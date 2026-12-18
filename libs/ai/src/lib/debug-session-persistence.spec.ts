@@ -150,9 +150,8 @@ describe('debug session persistence after a pause', () => {
     const firstId = syncOf(first)['id'] as string;
     const catalog = {
       source: 'browser-fetch',
-      method: 'POST',
-      url: '/__server-functions',
-      body: '{"id":"catalog"}',
+      method: 'GET',
+      url: '/api/catalog',
     };
     for (const [operationId, products] of [
       ['fetch-1', ['croissant']],

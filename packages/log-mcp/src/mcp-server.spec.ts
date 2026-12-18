@@ -99,7 +99,7 @@ describe('logs MCP server', () => {
     const baseline = JSON.parse(gunzipSync(baselineGzip).toString('utf8')) as {
       events: Array<Record<string, unknown>>;
     };
-    // The order server function answers 500 in the observed run.
+    // The order route answers 500 in the observed run.
     const observed = {
       ...baseline,
       events: baseline.events.map((event) =>
@@ -147,7 +147,7 @@ describe('logs MCP server', () => {
       );
       expect(expected.firstDivergence).toMatchObject({
         kind: 'changed-invariant',
-        expected: { key: 'server-fn:ecommerce.checkout' },
+        expected: { key: 'http:POST:/api/orders' },
       });
       expect(payload.result.dashboardUrl).toContain('#/compare?');
     } finally {

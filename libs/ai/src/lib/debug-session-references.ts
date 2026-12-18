@@ -90,7 +90,7 @@ const MAX_NESTED_JSON_DEPTH = 3;
 
 /**
  * Replaces recognized references recursively, preserving repeated identity.
- * A string that holds JSON (a server function answers a JSON string) is
+ * A string that holds JSON (a mocked answer is the codec's JSON text) is
  * decoded, traversed at the same path, then encoded back.
  */
 export function redactDebugSessionReferences(

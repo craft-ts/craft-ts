@@ -25,7 +25,7 @@ export type GuidedResumeMockCase =
   | Readonly<{ id: string; kind: 'failure'; message: string }>;
 
 export type GuidedResumeMockEndpoint = Readonly<{
-  /** Server-function id or exact `METHOD URL` for a Craft HTTP client call. */
+  /** The exact `METHOD URL` of a Craft HTTP client call, e.g. `GET /api/catalog`. */
   call: string;
   defaultCaseId?: string;
   cases: readonly GuidedResumeMockCase[];
@@ -159,11 +159,7 @@ export function resolveGuidedResumeMock(
 ): GuidedResumeMockResolution {
   const network = activeNetwork;
   if (!network) return { active: false };
-  const payload = isRecord(context.payload) ? context.payload : undefined;
-  const call =
-    typeof payload?.['id'] === 'string'
-      ? payload['id']
-      : `${context.method.toUpperCase()} ${normalizeRequestUrl(context)}`;
+  const call = `${context.method.toUpperCase()} ${normalizeRequestUrl(context)}`;
   const endpoint = network.mocks.find(
     (mock) => mock.call === call || normalizeMockCall(mock.call) === call,
   );
@@ -171,7 +167,7 @@ export function resolveGuidedResumeMock(
     return {
       active: true,
       error: new Error(
-        `Mode mocké : aucun jeu de données configuré pour l'appel ${call ?? `${context.method} ${context.url}`}. Aucune requête réelle n'a été envoyée.`,
+        `Mode mocké : aucun jeu de données configuré pour l'appel ${call}. Aucune requête réelle n'a été envoyée.`,
       ),
     };
   const caseId = activeChoices[endpoint.call];
@@ -197,11 +193,7 @@ export function resolveGuidedResumeMock(
         value: craftException(
           {
             _tag: selected.tag,
-            scope:
-              selected.scope ??
-              (normalizeMockCall(endpoint.call)
-                ? 'HttpClient'
-                : 'ServerFunction'),
+            scope: selected.scope ?? 'HttpClient',
             identifier: endpoint.call,
           },
           selected.payload,
@@ -210,17 +202,6 @@ export function resolveGuidedResumeMock(
     case 'failure':
       return { active: true, error: new Error(selected.message) };
   }
-}
-
-export function resolveGuidedResumeServerFunctionMock(
-  call: string,
-  input: unknown,
-): GuidedResumeMockResolution {
-  return resolveGuidedResumeMock({
-    method: 'POST',
-    url: '/__server-functions',
-    payload: { id: call, input },
-  });
 }
 
 function normalizeRequestUrl(context: CraftHttpTraceContext): string {

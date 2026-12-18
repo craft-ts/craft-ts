@@ -66,11 +66,7 @@ test.describe('démo agent : une remise appliquée deux fois', () => {
     await tools?.close();
   });
 
-  // Désactivé : l'agent scripté retrouve l'appel facturé par son nom de server
-  // function (`ecommerce.checkout`, via `session.story` et
-  // `session.recordedCall`) ; l'app n'en a plus, l'appel est POST /api/orders.
-  // réactivé par la PR F (recettes HTTP de libs/ai)
-  test.fixme(
+  test(
     'reproduire, signaler, diagnostiquer, corriger, rejouer',
     {
       // The app records on its own; the test reads that recording, it keeps no history.
@@ -167,7 +163,7 @@ test.describe('démo agent : une remise appliquée deux fois', () => {
       expect(diagnosis.symptom).toMatchObject({
         shown: 3.84,
         charged: 4.8,
-        call: 'ecommerce.checkout',
+        call: 'POST /api/orders',
         route: '/paiement',
       });
       expect(diagnosis.hypothesis).toMatchObject({

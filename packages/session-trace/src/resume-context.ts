@@ -110,8 +110,6 @@ export type ResumeRecordedCall = Readonly<{
   response?: Readonly<{ status?: number; body?: unknown }>;
 }>;
 
-const WRITE_CALL =
-  /(?:save|create|add|update|delete|remove|checkout|order|reset|login|logout|sign.?in|sign.?out|register|submit|send|pay)/i;
 const SIGN_OUT_CALL = /(?:logout|log.?out|sign.?out)/i;
 const TOKEN_KEY = /token|session/i;
 const VALUE_LIMIT = 600;
@@ -588,7 +586,7 @@ export function resumePrerequisites(
     session: sessionWithCondition,
     entities: dedupeEntities(entities).slice(0, 40),
     writes: [...calls.values()]
-      .filter((call) => call.method !== 'GET' && WRITE_CALL.test(call.name))
+      .filter((call) => call.method !== 'GET')
       .map((call) => ({
         sequence: call.sequence,
         call: call.name,
@@ -620,8 +618,8 @@ function sessionProbes(
         !call.failed &&
         call.status !== undefined &&
         call.status < 300 &&
-        !WRITE_CALL.test(call.name) &&
-        sendsToken(call.requestBody),
+        call.method === 'GET' &&
+        sendsCredential(call),
     );
   // Best: a read that answered who it was. Else any read the token opened.
   const whoAmI = reads.find(
@@ -637,13 +635,16 @@ function sessionProbes(
   } catch {
     // A relative url is already a path.
   }
-  const headers = Object.fromEntries(
-    Object.entries(record(call.headers)).flatMap(([key, value]) =>
+  const headers = Object.fromEntries([
+    ...Object.entries(record(call.headers)).flatMap(([key, value]) =>
       PROBE_HEADER.test(key) && typeof value === 'string'
         ? [[key.toLowerCase(), value]]
         : [],
     ),
-  );
+    ...(authorizationOf(call.headers) === undefined
+      ? []
+      : [['authorization', `Bearer ${live}`]]),
+  ]);
   return [
     {
       method: call.method,
@@ -662,6 +663,20 @@ function sessionProbes(
         : 'le jeton de la session est accepté par le serveur',
     },
   ];
+}
+
+function authorizationOf(headers: unknown): string | undefined {
+  const entry = Object.entries(record(headers)).find(([name]) =>
+    /^authorization$/i.test(name),
+  );
+  return typeof entry?.[1] === 'string' ? entry[1] : undefined;
+}
+
+/** A call carries its credential in `Authorization`, or in a `token` of its body. */
+function sendsCredential(call: Call): boolean {
+  return (
+    authorizationOf(call.headers) !== undefined || sendsToken(call.requestBody)
+  );
 }
 
 function sendsToken(value: unknown, depth = 0): boolean {
@@ -755,7 +770,7 @@ function callsOf(events: readonly Event[]): Map<Event, Call> {
       const requestBody = decodeJson(payload['body']);
       const call: Call = {
         sequence: num(event['sequence']),
-        name: callName(method, url, requestBody, payload['headers']),
+        name: callName(method, url),
         method,
         url,
         ...(payload['headers'] === undefined
@@ -784,25 +799,8 @@ function callKey(event: Event): string {
   return `${String(event['participantId'] ?? '')}:${String(event['operationId'])}`;
 }
 
-/** The function id for a craft server function, else `METHOD /path`. */
-function callName(
-  method: string,
-  url: string,
-  body: unknown,
-  headers: unknown,
-): string {
-  const header = Object.entries(record(headers)).find(
-    ([name]) => name.toLowerCase() === 'x-craft-function-id',
-  )?.[1];
-  if (typeof header === 'string' && !header.startsWith('craft-ref:'))
-    return header;
-  const decoded = record(body);
-  if (
-    method === 'POST' &&
-    typeof decoded['id'] === 'string' &&
-    'input' in decoded
-  )
-    return decoded['id'];
+/** A call is named `METHOD /path`. */
+function callName(method: string, url: string): string {
   let path = url;
   try {
     path = new URL(url, 'http://craft.invalid').pathname;
