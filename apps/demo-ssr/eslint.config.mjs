@@ -6,8 +6,7 @@ export default [
   ...baseConfig,
   {
     // Le préréglage sécurité couvre TOUT le code source, serveur compris :
-    // c'est là que vivent les registres de server functions, les adapters et
-    // la lecture des en-têtes.
+    // c'est là que vivent les adapters et la lecture des en-têtes.
     files: ['**/src/**/*.ts'],
     ignores: ['**/src/**/*.spec.ts', '**/src/**/*.test.ts'],
     plugins: {
@@ -89,21 +88,6 @@ export default [
   },
   {
     files: ['**/vite.config.ts', '**/vitest.config.ts'],
-    rules: {
-      '@nx/enforce-module-boundaries': 'off',
-    },
-  },
-  {
-    // The SSR entry deliberately consumes the server-function demo's shared
-    // facade and server registry to prove that one Node process can serve both
-    // concerns. These are explicit integration boundaries, not application
-    // code dependencies.
-    files: [
-      '**/src/server.ts',
-      '**/src/production-server.ts',
-      '**/src/app/pages/overview-page.ts',
-      '**/vite.ssr.config.ts',
-    ],
     rules: {
       '@nx/enforce-module-boundaries': 'off',
     },

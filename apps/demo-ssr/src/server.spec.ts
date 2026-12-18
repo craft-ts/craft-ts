@@ -18,12 +18,12 @@ describe('CraftTS SSR demo', () => {
     );
   });
 
-  it('uses the server-function registry in memory during SSR', async () => {
+  it('resolves the overview products during SSR without a network call', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     try {
       const result = await renderPage(new URL('http://localhost/'));
 
-      expect(result.html).toContain('Même façade, deux transports');
+      expect(result.html).toContain('Une query résolue au rendu');
       expect(result.html).toContain('Produits rendus : 3');
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
