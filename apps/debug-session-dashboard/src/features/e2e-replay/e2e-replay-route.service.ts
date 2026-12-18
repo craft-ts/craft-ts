@@ -28,10 +28,15 @@ export const { E2eReplayRoute: E2eReplayRouteService } = craftService(
         }));
       },
     });
+    let lastRequestedSource: string | undefined;
     yield* craftExpose(
       'loadSource',
       craftGen(function* (source: string | undefined) {
-        if (source) yield* sourceSession.call(source);
+        // Route generators can be resumed after resource state changes. Keep
+        // that replay from turning the same source into another method call.
+        if (!source || source === lastRequestedSource) return;
+        lastRequestedSource = source;
+        yield* sourceSession.call(source);
       }),
     );
     const sourceValue = sourceSession.value;

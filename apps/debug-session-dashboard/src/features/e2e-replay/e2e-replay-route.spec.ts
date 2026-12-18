@@ -13,10 +13,19 @@ it('reads the e2e reference it is given from the archive', async () => {
     `/e2e-replay?source=${encodeURIComponent(source)}`,
   );
   await vi.waitFor(async () => {
-    const call = fetched.mock.calls.findIndex(([input]) => String(input instanceof Request ? input.url : input) === source);
+    const call = fetched.mock.calls.findIndex(
+      ([input]) =>
+        String(input instanceof Request ? input.url : input) === source,
+    );
     expect(call).toBeGreaterThanOrEqual(0);
-    const response = await fetched.mock.results[call]!.value as Response;
+    const response = (await fetched.mock.results[call]!.value) as Response;
     expect(response.status).toBe(200);
   });
   expect(element.textContent).toContain('Replay E2E');
+  expect(
+    fetched.mock.calls.filter(
+      ([input]) =>
+        String(input instanceof Request ? input.url : input) === source,
+    ),
+  ).toHaveLength(1);
 });
