@@ -3,8 +3,9 @@
 <<< @/tests/snippets/guide/testing/architecture/query-params-route-ownership.spec.ts#example
 
 `assertQueryParamsRouteOwnership` keeps URL-backed state within the route that
-owns the URL. It accepts two forms: declare `queryParams` directly on the route,
-or declare it in a `scope: 'toProvide'` service that the route provides. The
+owns the URL. It accepts two forms: declare a `routeQueryParams` in the route's `queryParams`
+array, or declare `queryParams` in a `scope: 'toProvide'` service that the route
+provides. The
 service is mounted with the route's `.withProviders(...)`.
 
 ## Before — global or component-local URL state
@@ -28,15 +29,18 @@ problem: its lifetime follows the component rather than the route.
 ## After — declare it on the route
 
 ```typescript
+const searchFilters = routeQueryParams('filters', {
+  state: { page: { fallbackValue: 1, codec: numberCodec } },
+});
+
 craftRoute('search', {
   // ...
-  queryParams: function* () {
-    return yield* queryParams('filters', {
-      state: { page: { fallbackValue: 1, codec: numberCodec } },
-    });
-  },
+  queryParams: [searchFilters],
 });
 ```
+
+The page reads it with `yield* searchFilters()`; the route creates the state for
+its own URL and `RouteCheckedDI` knows it provides it.
 
 ## After — use a route-provided service
 
@@ -55,25 +59,9 @@ craftRoute('search', {
 }).withProviders(() => [provideSearchFilters()]);
 ```
 
-When the route declares `queryParams` itself, `.withProviders(...)` can pass
-that route-owned state into a service provider:
-
-```typescript
-craftRoute('search', {
-  // ...
-  queryParams: function* () {
-    return yield* queryParams('filters', {
-      state: { page: { fallbackValue: 1, codec: numberCodec } },
-    });
-  },
-}).withProviders(({ QueryParams }) => [
-  provideSearchFilters(function* () {
-    return yield* QueryParams();
-  }),
-]);
-```
-
 That keeps both the URL state and its configured service at the route boundary.
+The first form is the one to prefer: it types `navigate({ to, queryParams })`
+with the route's keys and needs no service of its own.
 
 ## Intentional exceptions
 

@@ -23,7 +23,7 @@ import {
   craftUnique,
   query,
 } from '@craft-ts/core';
-import { RoutePaginationQueryParams } from './qp-list-with-pagination.route';
+import { routePaginationQueryParams } from './qp-list-with-pagination.route';
 import { StatusComponent } from '../../../ui/status.component';
 import { ApiService, type User } from './api.service';
 import { example } from '../../shared/example.style';
@@ -33,7 +33,7 @@ export const { QpListWithPaginationView, provideQpListWithPaginationView } =
   craftService(
     { name: 'qpListWithPaginationView', providedIn: 'toProvide' },
     function* () {
-      const pagination = yield* RoutePaginationQueryParams();
+      const pagination = yield* routePaginationQueryParams();
       yield* craftExpose('pagination', pagination);
       // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a page of a pagination: no other query reads one of its users
       yield* query(

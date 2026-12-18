@@ -205,6 +205,10 @@ export * from './lib/linked-source';
 export * from './lib/mutation';
 export * from './lib/query-params';
 export {
+  routeQueryParams,
+  type RouteQueryParamsDefinition,
+} from './lib/route-query-params';
+export {
   pathParams,
   type PathParamsNavigationOptions,
   type PathParamsCodec,
@@ -940,6 +944,7 @@ export {
   type CraftRoutesPublicPropertiesErrors,
   type CraftRoutesResult,
   type CraftRouteYieldHelper,
+  type RouteProvidedNamesOf,
   type ParentRoutes,
   type ResolveCraftRouteComponentDeps,
   type RouteExceptionHandlerDepsMap,

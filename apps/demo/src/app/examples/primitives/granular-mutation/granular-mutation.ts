@@ -38,6 +38,7 @@ export const { GranularMutationView, provideGranularMutationView } =
   craftService(
     { name: 'granularMutationView', providedIn: 'toProvide' },
     function* () {
+      // eslint-disable-next-line craft-ts/no-query-params-outside-route -- demonstrates the queryParams primitive in a service; the route form of this list is the `query-params` demo
       const pagination = yield* queryParams(
         'pagination',
         paginationQueryParams(),

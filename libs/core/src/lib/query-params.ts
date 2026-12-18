@@ -98,7 +98,7 @@ export interface QueryParamsNavigationOptions {
   preserveFragment?: boolean;
 }
 
-type QueryParamsTrackedDependencies<
+export type QueryParamsTrackedDependencies<
   QueryParamsType,
   InsertionsYielded = never,
   Insertions = never,
@@ -109,7 +109,7 @@ type QueryParamsTrackedDependencies<
   ServiceDependencyMapFromValues<Insertions>
 >;
 
-type AnyQueryParamsConfig = {
+export type AnyQueryParamsConfig = {
   codec: QueryParamsCodec<any, any>;
   fallbackValue: any;
 };

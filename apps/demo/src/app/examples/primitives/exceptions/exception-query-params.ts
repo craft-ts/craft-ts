@@ -34,6 +34,7 @@ export const { ExceptionQueryParamsView, provideExceptionQueryParamsView } =
       const router = yield* CraftRouter(undefined, ({ navigate }) => ({
         navigate,
       }));
+      // eslint-disable-next-line craft-ts/no-query-params-outside-route -- demonstrates the decode exceptions of the queryParams primitive inside a service, with an untyped navigation on purpose
       yield* queryParams(
         'modeQueryParams',
         {

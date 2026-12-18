@@ -27,7 +27,7 @@ import { StatusComponent } from '../../../ui/status.component';
 import { ApiService, type User } from './api.service';
 import { example } from '../../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
-import { UserIdPathParams } from '../../shared/user-id-path-params';
+import { userIdPathParam } from '../../shared/user-id-path-params';
 
 export const { MutationDemoView, provideMutationDemoView } = craftService(
   { name: 'mutationDemoView', providedIn: 'toProvide' },
@@ -80,7 +80,7 @@ export const { MutationDemoView, provideMutationDemoView } = craftService(
         }),
       ),
     );
-    const userIdPathParams = yield* UserIdPathParams();
+    const userIdPathParams = yield* userIdPathParam();
     yield* craftMethod('goTo', function* (offset: number) {
       return yield* userIdPathParams.shiftUser(offset);
     });

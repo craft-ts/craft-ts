@@ -4,10 +4,7 @@ import {
   craftRoute,
   craftRoutes,
 } from '@craft-ts/core';
-import {
-  productIdPathParam,
-  provideProductIdPathParams,
-} from './product-id-path-params';
+import { productIdPathParam } from './product-id-path-params';
 import { provideCartLogsPageState } from './cart-logs-state';
 
 export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
@@ -26,21 +23,13 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
       withRetry(import('./store-pages')).then((module) => module.ProductPage),
     ),
     pathParams: { productId: productIdPathParam },
-  }).withProviders(({ ProductIdPathParams }) => [
-    provideProductIdPathParams(function* () {
-      return yield* ProductIdPathParams();
-    }),
-  ]),
+  }),
   craftRoute('formule/:productId', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./store-pages')).then((module) => module.FormulaPage),
     ),
     pathParams: { productId: productIdPathParam },
-  }).withProviders(({ ProductIdPathParams }) => [
-    provideProductIdPathParams(function* () {
-      return yield* ProductIdPathParams();
-    }),
-  ]),
+  }),
   craftRoute('panier', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./store-pages')).then((module) => module.CartPage),

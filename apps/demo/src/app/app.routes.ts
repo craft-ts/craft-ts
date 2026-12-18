@@ -12,19 +12,13 @@ import {
   type ViewTransitionPayloadDef,
 } from '@craft-ts/core';
 import { authGuard } from './guard/auth.guard';
-import {
-  provideRoutePaginationQueryParams,
-  routePaginationQueryParams,
-} from './examples/routes/list-with-pagination/qp-list-with-pagination.route';
+import { routePaginationQueryParams } from './examples/routes/list-with-pagination/qp-list-with-pagination.route';
 import type { AppProvidedNames, AppProvidedValues } from './app.config';
-import {
-  provideUserIdPathParams,
-  userIdPathParam,
-} from './examples/shared/user-id-path-params';
+import { userIdPathParam } from './examples/shared/user-id-path-params';
 
 // SOURCE OF TRUTH FOR THE DEMO ROUTES.
 // All demo routes are served and checked by default.
-export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
+export const { demoRoutes } = craftRoutes('demo', [
   /* demo-route: query */
   craftRoute(
     'query/:userId',
@@ -41,11 +35,7 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
         return globalError();
       }),
     },
-  ).withProviders(({ UserIdPathParams }) => [
-    provideUserIdPathParams(function* () {
-      return yield* UserIdPathParams();
-    }),
-  ]),
+  ),
 
   /* demo-route-end */ /* demo-route: mutation */
   craftRoute(
@@ -63,11 +53,7 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
         return globalError();
       }),
     },
-  ).withProviders(({ UserIdPathParams }) => [
-    provideUserIdPathParams(function* () {
-      return yield* UserIdPathParams();
-    }),
-  ]),
+  ),
 
   /* demo-route: debounced-web-search */
   {
@@ -492,12 +478,8 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
         ),
       ).then(({ default: component }) => component),
     ),
-    queryParams: routePaginationQueryParams,
-  }).withProviders(({ QueryParams }) => [
-    provideRoutePaginationQueryParams(function* () {
-      return yield* QueryParams();
-    }),
-  ]),
+    queryParams: [routePaginationQueryParams],
+  }),
 
   /* demo-route-end */ /* demo-route: guard-demo */
   craftRoute(

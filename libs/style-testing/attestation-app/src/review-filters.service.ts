@@ -41,6 +41,7 @@ export const { ReviewFilters } = craftService(
       },
     );
     const textParams = yield* craftPrivate(
+      // eslint-disable-next-line craft-ts/no-query-params-outside-route -- one page: the text filter is shared by every hash route, which are markers, so no single route owns it
       queryParams(
         'reviewTextFilter',
         {

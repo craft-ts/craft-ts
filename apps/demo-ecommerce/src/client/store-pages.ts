@@ -39,7 +39,7 @@ import {
   productEmoji,
   stockLabel,
 } from './shop-format';
-import { ProductIdPathParams } from './product-id-path-params';
+import { productIdPathParam } from './product-id-path-params';
 import { Cart, PromoClock, ShopUi, quantityInCart } from './shop-state';
 import type { Catalog, CartLine, Category, Product } from '../shared/model';
 import {
@@ -145,7 +145,7 @@ export const { ProductView, provideProductView } = craftService(
   { name: 'productView', providedIn: 'toProvide' },
   function* () {
     const { storeQuery } = yield* StorefrontView();
-    const productId = yield* ProductIdPathParams();
+    const productId = yield* productIdPathParam();
     const shopUi = yield* ShopUi();
     const currentProduct = yield* craftComputed('currentProduct', function* () {
       const id = yield* productId();
