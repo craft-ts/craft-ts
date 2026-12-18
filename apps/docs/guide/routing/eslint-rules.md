@@ -1857,6 +1857,68 @@ and an `insertStateReactOnMutation` whose `update` returns `mutationValue` (or a
 `insertReactOnQuery` that `set()`s `queryValue`) as it is. A transformed value is
 not reported. Derive the value instead of copying it. See [mutation reactions](/guide/testing/architecture/mutation-reactions).
 
+### Share a list's entities with the queries that read them {#prefer-insert-entity-cache}
+
+`craft-ts/prefer-insert-entity-cache` is part of `recommended` and
+`plainFrontend`, as an **error**. It offers no autofix: whether another query
+reads the same entity, and which cache they share, is a choice of the
+developer. It asks the question where the list is declared, and the answer is
+either the cache or a reason.
+
+It reports a `query` whose `loader` answers a **list of objects with an `id`**
+(a string or a number), read from the type of the loader: `Promise<User[]>`, a
+generator returning `readonly Order[]`, a list that may be an exception
+instead. It does not look at:
+
+- a query that already names `insertEntityCache`, alone or in an
+  `insertQueryPipe`, or whose insertions are not written in the call (a
+  variable, a spread: they cannot be read from one file);
+- a single entity, a list of objects without an `id`, an object that holds a
+  list;
+- a test or a documentation snippet: `*.spec.ts`, `*.types.spec.ts`,
+  `*.test.ts`, and a file under a `tests/` or `e2e/` directory.
+
+Before — a list and a detail load the same user twice, and the detail page
+waits for its loader although the list already knows the user:
+
+```typescript
+yield* query(
+  'usersRequest',
+  { params: () => true, loader: () => server.users() },
+  // ⚠ prefer-insert-entity-cache
+);
+```
+
+After — both queries share the entity, and the page of the detail starts from
+the listed user ([the cache](/guide/state/server-state#sharing-entities-between-queries)):
+
+```typescript
+yield* query(
+  'usersRequest',
+  { params: () => true, loader: () => server.users() },
+  insertEntityCache(UsersCache, { entities: (users) => users }),
+);
+```
+
+**A list nobody else reads** — a search, a page of a pagination — stays as it is,
+with a directive that says why:
+
+```typescript
+// eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: no page reads one of its results
+yield* query('search', { params: term, loader: findProducts });
+```
+
+The reason is required: `no-forbidden-eslint-disable` reports a
+`craft-ts/prefer-insert-entity-cache` directive without `-- <why>`, as it does
+for the design-system rules. A blanket `/* eslint-disable */` is out of its
+reach, as for them.
+
+**Limit.** ESLint sees one file. The rule cannot know whether a reader of the
+same entity exists elsewhere, so it reports every list of entities, and the
+reason on a directive is what a reviewer reads. A check on the architecture
+graph (two queries of the same element type with no cache in common) would be
+more precise; it is not written.
+
 ### Prefer a settled read for a derived data view
 
 ```ts

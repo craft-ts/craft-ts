@@ -145,6 +145,7 @@ const { Playground } = craftService(
       },
     });
 
+    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a todo list reloaded after each mutation: no other query reads a todo
     yield* query(
       'todos',
       {

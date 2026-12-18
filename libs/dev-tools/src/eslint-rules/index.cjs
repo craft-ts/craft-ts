@@ -102,6 +102,7 @@ const actionsOnlyFromGestures = require('./actions-only-from-gestures.cjs');
 const noSequentialPrimitiveActions = require('./no-sequential-primitive-actions.cjs');
 const noUntrackedInputRead = require('./no-untracked-input-read.cjs');
 const preferInsertStateReactOnMutation = require('./prefer-insert-state-react-on-mutation.cjs');
+const preferInsertEntityCache = require('./prefer-insert-entity-cache.cjs');
 const noRemoteWorkInCraftMethod = require('./no-remote-work-in-craft-method.cjs');
 const noTypeAssertionsInResourceLoader = require('./no-type-assertions-in-resource-loader.cjs');
 const noExplicitResourceLoaderType = require('./no-explicit-resource-loader-type.cjs');
@@ -379,6 +380,7 @@ const plugin = {
     'no-sequential-primitive-actions': noSequentialPrimitiveActions,
     'no-untracked-input-read': noUntrackedInputRead,
     'prefer-insert-state-react-on-mutation': preferInsertStateReactOnMutation,
+    'prefer-insert-entity-cache': preferInsertEntityCache,
   },
 };
 
