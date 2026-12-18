@@ -9,7 +9,9 @@ const DEFAULT_POLICY_FILE = '.craft/eslint-disable-policy.json';
  * The design system is the only way to style a component; bypassing it stays
  * possible for a third-party widget or rendered markdown, but the directive
  * must say why — `eslint-disable-next-line craft-ts/no-raw-class -- reason` —
- * because that reason is what the reviewer decides on in Review Attest.
+ * because that reason is what the reviewer decides on in Review Attest. Same
+ * for `prefer-insert-entity-cache`: a list kept out of the entity cache says
+ * which reader it has none for.
  */
 const REASON_REQUIRED_RULES = [
   'craft-ts/no-raw-class',
@@ -18,6 +20,8 @@ const REASON_REQUIRED_RULES = [
   'craft-ts/no-raw-css-value',
   'craft-ts/no-free-has',
   'craft-ts/style-file-boundary',
+  // A list left out of the entity cache says why: nobody else reads it.
+  'craft-ts/prefer-insert-entity-cache',
 ];
 
 module.exports = {
@@ -48,7 +52,7 @@ module.exports = {
       forbidden:
         "The ESLint rule '{{rule}}' is protected and must not be disabled. Remove this eslint-disable directive before reviewing the application.",
       missingReason:
-        "Disabling '{{rule}}' bypasses the design system and needs a reason: add ' -- <why>' to the directive. The reason is what the reviewer decides on in Review Attest.",
+        "Disabling '{{rule}}' needs a reason: add ' -- <why>' to the directive. The reason is what the reviewer decides on in Review Attest.",
       invalidPolicy:
         "The ESLint disable policy '{{file}}' is invalid: {{reason}}.",
     },
@@ -82,7 +86,9 @@ module.exports = {
           }
           if (parsed.forbidAll === true) {
             if (!Array.isArray(parsed.appliedRules)) {
-              throw new Error('appliedRules must be an array when forbidAll is true');
+              throw new Error(
+                'appliedRules must be an array when forbidAll is true',
+              );
             }
             const allowedRules = new Set(
               Array.isArray(parsed.allowedRules)

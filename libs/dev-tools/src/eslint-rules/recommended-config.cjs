@@ -15,6 +15,7 @@ module.exports = {
   // architecture check accepts a mutation read by a state, so following the
   // advice never contradicts it.
   'craft-ts/prefer-insert-state-react-on-mutation': 'error',
+  'craft-ts/prefer-insert-entity-cache': 'error',
   'craft-ts/craft-method-name-match': 'warn',
   'craft-ts/craft-computed-name-match': 'warn',
   'craft-ts/craft-state-name-match': 'warn',

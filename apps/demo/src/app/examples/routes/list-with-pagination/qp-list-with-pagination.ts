@@ -35,6 +35,7 @@ export const { QpListWithPaginationView, provideQpListWithPaginationView } =
     function* () {
       const pagination = yield* RoutePaginationQueryParams();
       yield* craftExpose('pagination', pagination);
+      // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a page of a pagination: no other query reads one of its users
       yield* query(
         'usersQuery',
         {
