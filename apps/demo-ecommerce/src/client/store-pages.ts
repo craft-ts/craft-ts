@@ -77,7 +77,6 @@ const isAvailable = (product: Product) =>
 export const { StorefrontView, provideStorefrontView } = craftService(
   { name: 'storefrontView', providedIn: 'toProvide' },
   function* () {
-    const cart = yield* Cart();
     yield* query(
       'storeQuery',
       {
@@ -114,7 +113,7 @@ export const { StorefrontView, provideStorefrontView } = craftService(
       method: (lines: readonly CartLine[]) => lines,
       loader: function* ({ params: lines }) {
         const order = yield* placeOrder({ lines });
-        if (!isCraftException(order)) yield* cart.cartLines.clear();
+        if (!isCraftException(order)) yield* (yield* Cart()).cartLines.clear();
         return order;
       },
     });
@@ -124,10 +123,9 @@ export const { StorefrontView, provideStorefrontView } = craftService(
 export const { SearchView, provideSearchView } = craftService(
   { name: 'searchView', providedIn: 'toProvide' },
   function* () {
-    const shopUi = yield* ShopUi();
     yield* query('searchQuery', {
       params: function* () {
-        return (yield* shopUi.searchTerm()).trim();
+        return (yield* (yield* ShopUi()).searchTerm()).trim();
       },
       loader: function* ({ params: search }) {
         if (!search) return [] as Product[];

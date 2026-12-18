@@ -35,14 +35,13 @@ export const { QpListWithPaginationView, provideQpListWithPaginationView } =
     function* () {
       const pagination = yield* RoutePaginationQueryParams();
       yield* craftExpose('pagination', pagination);
-      const api = yield* ApiService();
       yield* query(
         'usersQuery',
         {
           params: pagination,
           identifier: ({ page, pageSize }) => `${page}-${pageSize}`,
           loader: function* ({ params }) {
-            return yield* api.getDataList(params);
+            return yield* (yield* ApiService()).getDataList(params);
           },
         },
         insertQueryPipe(

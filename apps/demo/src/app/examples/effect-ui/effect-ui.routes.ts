@@ -181,14 +181,26 @@ export const { effectUiRoutes } = craftRoutes('effectUi', [
       return yield* QueryParams();
     }),
   ]),
-  craftRoute('people/:personId', {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./routing-person')).then(
-        ({ default: component }) => component,
+  craftRoute(
+    'people/:personId',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./routing-person')).then(
+          ({ default: component }) => component,
+        ),
       ),
-    ),
-    pathParams: { personId: personIdPathParam },
-  }).withProviders(({ PersonIdPathParams }) => [
+      pathParams: { personId: personIdPathParam },
+    },
+    {
+      // A segment that is not an integer: back to the list it came from.
+      INVALID_PERSON_ID: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/effect-ui/people');
+      }),
+      PathParamDecodeError: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/effect-ui/people');
+      }),
+    },
+  ).withProviders(({ PersonIdPathParams }) => [
     provideEffectPersonIdPathParams(function* () {
       return yield* PersonIdPathParams();
     }),
