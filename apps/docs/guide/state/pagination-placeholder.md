@@ -85,6 +85,40 @@ A prefetch does not write `params`, navigate, or apply a freshness policy.
 Use [route query params](/guide/testing/architecture/query-params-route-ownership)
 for a page number that should survive a reload or browser Back.
 
+## Drop the page you leave
+
+A `query` with an `identifier` keeps one resource per key and never abandons
+one. Select page 2, then page 3 at once, and **both** requests run to the end
+and land in the cache. `insertCancelOnLeave()` is the policy for a list where
+only the page on screen matters, a `switchMap` per key:
+
+<<< @/tests/snippets/guide/state/cancel-on-leave/projects.spec.ts#cancel-on-leave
+
+- A page **left while it loads for the first time** is aborted and goes back to
+  `idle`, with no value. It asks again when it becomes the current page.
+- A page **left while it reloads** goes back to the value it held before the
+  reload, and stays there: a page that holds a value is never asked again by
+  this insertion, as without it.
+- A page that already answered, or failed, is left alone.
+- A quick round trip (page 1, page 2, page 1 before page 2 answered) leaves one
+  request alive: the aborted answers are never published.
+
+`select(key).cancelLoading()` keeps its contract: it is an explicit gesture on one
+key and never loads anything by itself. `insertCancelOnLeave()` is the policy that
+decides, for the key you leave, to cancel it and to bring it back.
+
+Two things to know:
+
+- **Answer a page while it is the current one.** A page left before its first
+  answer is `idle` and empty; `select(key)` is typed as never idle, so no `idle`
+  handler of an [`asyncStateNode`](/guide/components/async-state-node) accepts
+  it, and a node that stays mounted on that page throws
+  `CraftUnhandledPendingError`. Mount the node of a page with an `ifNode` on the
+  current key, or read `currentPageStatus`, which never suspends.
+- **The identifier is the identity of the page.** The request a page asks again
+  is the one it was first asked with: an identifier has to carry every param
+  the loader reads.
+
 ## Load more: cumulative pages
 
 For a list that grows page after page, do not gather the pages yourself.

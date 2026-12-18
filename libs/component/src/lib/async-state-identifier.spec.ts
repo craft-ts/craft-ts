@@ -3,12 +3,21 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   asyncProcess,
   craftSignal,
+  insertCancelOnLeave,
   insertPaginationPlaceholderData,
+  insertQueryPipe,
   insertReloadOnFocus,
   mutation,
   query,
 } from '@craft-ts/core';
-import { asyncStateNode, craftComponent, div, ifNode, span } from '../index';
+import {
+  asyncStateNode,
+  CraftUnhandledPendingError,
+  craftComponent,
+  div,
+  ifNode,
+  span,
+} from '../index';
 import { renderCraftComponent } from './testing';
 
 /**
@@ -462,5 +471,227 @@ describe('asyncStateNode on a query with an identifier and insertPaginationPlace
       asyncStateNode(rows.currentPageStatus, { loading: () => span('…') });
       return div([]);
     });
+  });
+});
+
+describe('asyncStateNode on a query with an identifier and insertCancelOnLeave', () => {
+  it('answers loading again when a key left before its first answer is selected again', async () => {
+    const page = craftSignal(1);
+    const gate = gatedLoader();
+    const called = new Set<string>();
+    const app = craftComponent('identifierCancelOnLeave', function* () {
+      const rows = yield* query(
+        'rows',
+        {
+          params: () => page(),
+          identifier: (value) => String(value),
+          loader: gate.loader,
+        },
+        insertCancelOnLeave(),
+      );
+      const current = (key: string) =>
+        ifNode(
+          `current${key}`,
+          function* () {
+            return page() === Number(key) && rows.select(key) !== undefined;
+          },
+          () => {
+            const resource = rows.select(key)!;
+            return div([
+              asyncStateNode(resource, answers(key, called)),
+              span(function* () {
+                return `rows${key}=${(yield* resource.settledValue()).label}`;
+              }),
+            ]);
+          },
+        );
+      return div([current('1'), current('2')]);
+    });
+    const {
+      nativeElement: el,
+      destroy,
+      flush,
+    } = await renderCraftComponent(app);
+    try {
+      expect(el.textContent).toBe('[loading 1]');
+
+      // Page 1 is left before it answered: its request is dropped. Page 2 is
+      // a new resource, `loading` as it always is.
+      page.set(2);
+      await flush();
+      expect(el.textContent).toBe('[loading 2]');
+      gate.release(2);
+      await flush();
+      expect(el.textContent).toBe('rows2=rows2');
+
+      // Back on page 1: it asks again, so the node answers `loading` instead
+      // of leaving an empty page behind, and then shows the rows.
+      page.set(1);
+      await flush();
+      expect(gate.started).toEqual([1, 2, 1]);
+      expect(el.textContent).toBe('[loading 1]');
+      gate.release(1);
+      await flush();
+      expect(el.textContent).toBe('rows1=rows1');
+
+      expect([...called].sort()).toEqual(['loading 1', 'loading 2']);
+    } finally {
+      destroy();
+    }
+  });
+
+  it('leaves a node that outlives the turn of its key with an idle it cannot answer', async () => {
+    const page = craftSignal(1);
+    const gate = gatedLoader();
+    const called = new Set<string>();
+    const app = craftComponent('identifierCancelOnLeaveOutlived', function* () {
+      const rows = yield* query(
+        'rows',
+        {
+          params: () => page(),
+          identifier: (value) => String(value),
+          loader: gate.loader,
+        },
+        insertCancelOnLeave(),
+      );
+      // Mounted as soon as the resource of key 1 exists, and never unmounted:
+      // not the page on screen, a node that outlives the turn of its key.
+      return ifNode(
+        'key1Exists',
+        function* () {
+          return rows.select('1') !== undefined;
+        },
+        () => {
+          const resource = rows.select('1')!;
+          return div([
+            asyncStateNode(resource, answers('1', called)),
+            span(function* () {
+              return `data1=${(yield* resource.settledValue()).label}`;
+            }),
+          ]);
+        },
+      );
+    });
+    const { nativeElement: el, destroy } = await renderCraftComponent(app);
+    try {
+      expect(el.textContent).toBe('[loading 1]');
+      // Key 1 is left before its answer: it is `idle` and empty. The source
+      // is typed never idle (it has a request by the time `select` hands it
+      // out), so no `idle` handler is accepted for it: answer a key while it
+      // is the current one, as the specs above do, with an `ifNode` on it.
+      expect(() => page.set(2)).toThrow(CraftUnhandledPendingError);
+    } finally {
+      destroy();
+    }
+  });
+
+  it('keeps refusing the whole query as a source, and still takes select(key)', async () => {
+    const page = craftSignal(1);
+    const gate = gatedLoader();
+    const called = new Set<string>();
+    const app = craftComponent('identifierCancelOnLeaveSource', function* () {
+      const rows = yield* query(
+        'rows',
+        {
+          params: () => page(),
+          identifier: (value) => String(value),
+          loader: gate.loader,
+        },
+        insertCancelOnLeave(),
+      );
+      expect(() =>
+        // @ts-expect-error a query with an identifier has no settledValue
+        asyncStateNode(rows, answers('query', called)),
+      ).toThrow(
+        /CRAFT_ASYNC_STATE_SOURCE_INVALID.*resource with an identifier.*select\(key\).*ifNode/s,
+      );
+      expect(() =>
+        asyncStateNode(rows.select('2')!, answers('2', called)),
+      ).toThrow(/CRAFT_ASYNC_STATE_SOURCE_INVALID.*received undefined/s);
+      expect(() =>
+        asyncStateNode(rows.select('1')!, answers('1', called)),
+      ).not.toThrow();
+      return span('mounted');
+    });
+    const { nativeElement: el, destroy } = await renderCraftComponent(app);
+    try {
+      expect(el.textContent).toBe('mounted');
+    } finally {
+      destroy();
+    }
+  });
+
+  it('keeps the previous rows on screen through a leave and a return, with no handler for the page on screen', async () => {
+    const page = craftSignal(1);
+    const gate = gatedLoader();
+    const app = craftComponent(
+      'identifierCancelOnLeavePlaceholder',
+      function* () {
+        const rows = yield* query(
+          'rows',
+          {
+            params: () => page(),
+            identifier: (value) => String(value),
+            loader: gate.loader,
+          },
+          insertQueryPipe(
+            insertCancelOnLeave(),
+            insertPaginationPlaceholderData({
+              initialValue: { label: 'initial' },
+            }),
+          ),
+        );
+        return div([
+          span(function* () {
+            return `shown=${(yield* rows.currentPageData()).label} `;
+          }),
+          span(function* () {
+            return `status=${yield* rows.currentPageStatus()} `;
+          }),
+          span(function* () {
+            return `placeholder=${yield* rows.isPlaceHolderData()}`;
+          }),
+        ]);
+      },
+    );
+    const {
+      nativeElement: el,
+      destroy,
+      flush,
+    } = await renderCraftComponent(app);
+    try {
+      gate.release(1);
+      await flush();
+      expect(el.textContent).toBe(
+        'shown=rows1 status=resolved placeholder=false',
+      );
+
+      page.set(2);
+      page.set(3);
+      await flush();
+      expect(el.textContent).toBe(
+        'shown=rows1 status=loading placeholder=true',
+      );
+      gate.release(3);
+      await flush();
+      expect(el.textContent).toBe(
+        'shown=rows3 status=resolved placeholder=false',
+      );
+
+      // Page 2 was left before it answered: it asks again, and page 3 stays.
+      page.set(2);
+      await flush();
+      expect(gate.started).toEqual([1, 2, 3, 2]);
+      expect(el.textContent).toBe(
+        'shown=rows3 status=loading placeholder=true',
+      );
+      gate.release(2);
+      await flush();
+      expect(el.textContent).toBe(
+        'shown=rows2 status=resolved placeholder=false',
+      );
+    } finally {
+      destroy();
+    }
   });
 });
