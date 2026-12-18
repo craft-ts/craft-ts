@@ -19,6 +19,14 @@ export type ResourceAttemptCancellation =
   | 'destroy';
 
 /**
+ * Why an attempt started when `params` did not change: it is a reload asked by
+ * a reaction to a mutation (`insertReactOnMutation` with `reload`). An attempt
+ * that nothing asked for (new parameters, a first load, a reload policy) has no
+ * cause.
+ */
+export type ResourceAttemptStartCause = 'mutation';
+
+/**
  * Events of a loader invocation, not changes inferred from status().
  * Every `started` is followed by exactly one of `resolved`, `failed` or `cancelled`.
  *
@@ -33,7 +41,7 @@ export type ResourceAttemptEvent<Value = unknown, Params = unknown> = {
   readonly identifier?: string;
   readonly params: Params;
 } & (
-  | { readonly type: 'started' }
+  | { readonly type: 'started'; readonly cause?: ResourceAttemptStartCause }
   | { readonly type: 'resolved'; readonly value: Value }
   | { readonly type: 'failed'; readonly error: unknown }
   | { readonly type: 'cancelled'; readonly reason: ResourceAttemptCancellation }
@@ -118,7 +126,12 @@ export function createResourceAttemptEvents<Value>() {
       const current = holder;
       return current ? untracked(() => current(intent)) : false;
     },
-    start(signal: AbortSignal, params: unknown, identifier?: string) {
+    start(
+      signal: AbortSignal,
+      params: unknown,
+      identifier?: string,
+      cause?: ResourceAttemptStartCause,
+    ) {
       const attempt = {
         attemptId: ++sequence,
         ...(identifier === undefined ? {} : { identifier }),
@@ -127,7 +140,11 @@ export function createResourceAttemptEvents<Value>() {
         params: unwrapMethodParams(params),
       };
       attempts.set(signal, attempt);
-      emit({ ...attempt, type: 'started' });
+      emit({
+        ...attempt,
+        type: 'started',
+        ...(cause === undefined ? {} : { cause }),
+      });
     },
     noteFailure(signal: AbortSignal, error: unknown) {
       const attempt = attempts.get(signal);

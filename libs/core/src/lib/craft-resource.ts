@@ -25,6 +25,7 @@ import { unwrapMethodParams } from './util/method-trigger-nonce';
 import type {
   ResourceAttemptCancellation,
   ResourceAttemptChannel,
+  ResourceAttemptStartCause,
 } from './resource-attempt-events';
 
 export type CraftResourceOptions<Value, Params> = Omit<
@@ -121,7 +122,11 @@ export function craftResource<Value, Params>(
     options.attempts?.cancel(signal, reason);
   };
 
-  const startLoad = (params: Params, reload: boolean): void => {
+  const startLoad = (
+    params: Params,
+    reload: boolean,
+    cause?: ResourceAttemptStartCause,
+  ): void => {
     // A sibling resource can publish its reset before this resource's own
     // cleanup runs. No new work belongs to an injector tree being destroyed.
     for (
@@ -144,7 +149,7 @@ export function craftResource<Value, Params>(
           : { identifier: options.attemptIdentifier }),
         destroyed: destruction.signal,
         launch: () => {
-          if (!destroyed) startLoad(params, reload);
+          if (!destroyed) startLoad(params, reload, cause);
         },
       })
     ) {
@@ -199,6 +204,7 @@ export function craftResource<Value, Params>(
         controller.signal,
         params,
         options.attemptIdentifier,
+        cause,
       );
       if (destroyed || controller.signal.aborted || version !== requestVersion)
         return;
@@ -237,6 +243,7 @@ export function craftResource<Value, Params>(
         controller.signal,
         params,
         options.attemptIdentifier,
+        cause,
       );
       if (destroyed || controller.signal.aborted || version !== requestVersion)
         return;
@@ -465,11 +472,11 @@ export function craftResource<Value, Params>(
   const update = (
     updater: (value: Value | undefined) => Value | undefined,
   ): void => set(updater(untracked(valueState)));
-  const reload = (): boolean => {
+  const reload = (cause?: ResourceAttemptStartCause): boolean => {
     if (destroyed || !hasCurrentParams || currentParams === undefined) {
       return false;
     }
-    startLoad(currentParams, true);
+    startLoad(currentParams, true, cause);
     return true;
   };
   const cancelLoading = (): boolean => {

@@ -976,8 +976,9 @@ yield* query(
 ```
 
 There is no autofix: moving the declaration changes where the primitive lives, so
-the developer chooses. Sharing entities **across** keys is a normalized cache,
-which the framework refuses and leaves to the loader.
+the developer chooses. Sharing entities **across** keys is not a per-key cache:
+declare an entity cache in a service and let each query feed and read it
+([Sharing entities between queries](/guide/state/server-state#sharing-entities-between-queries)).
 
 ### Keep state insertion mutators private
 

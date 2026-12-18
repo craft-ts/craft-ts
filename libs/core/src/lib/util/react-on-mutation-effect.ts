@@ -8,6 +8,7 @@ import type { ResourceByIdRef } from '../resource-by-id';
 import type {
   ResourceAttemptEvent,
   ResourceAttemptEvents,
+  ResourceAttemptStartCause,
 } from '../resource-attempt-events';
 import type { CraftResourceRef } from './craft-resource-ref';
 import {
@@ -17,8 +18,11 @@ import {
 
 // The public insertion has already matched each producer/consumer type. The
 // heterogeneous indexed map and dotted patches are erased at this boundary.
+// A reload asked for by a mutation says so on the `started` event it causes.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Resource = CraftResourceRef<any, any>;
+type Resource = CraftResourceRef<any, any> & {
+  reload(cause: ResourceAttemptStartCause): boolean;
+};
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ResourceMap = ResourceByIdRef<string, any, any>;
 type Mutation = { events$: ResourceAttemptEvents } & (
@@ -166,7 +170,7 @@ function reloadWhen<C extends Context>(
   context: C,
 ) {
   if (typeof predicate === 'function' ? predicate(context) : predicate)
-    context.queryResource.reload();
+    context.queryResource.reload('mutation');
 }
 
 function patchQuery<C extends Context>(
