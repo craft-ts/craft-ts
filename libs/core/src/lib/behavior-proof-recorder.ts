@@ -2,6 +2,7 @@ import type { Provider } from './host/craft-compat';
 import { isCraftException } from './craft-exception';
 import { ɵHostTag } from './craft-service';
 import { provideFnWrapper, type FnWrapper } from './fn-wrapper';
+import { ɵonQueryMethodInvocation } from './query-method-invocation';
 
 /**
  * What a test exercised, read the way an e2e session trace reads it: one step
@@ -243,6 +244,27 @@ const behaviorProofFnWrapper: FnWrapper = function* (factory, thisArg, args) {
   }
 };
 
+let queryInvocationListenerInstalled = false;
+function installQueryInvocationListener(): void {
+  if (queryInvocationListenerInstalled) return;
+  queryInvocationListenerInstalled = true;
+  ɵonQueryMethodInvocation(({ hostTags, outcome, exception }) => {
+    if (!recording || outsideProof > 0) return;
+    const key = ɵbehaviorInvocationKey(hostTags);
+    if (!key) return;
+    const behavior = ɵbehaviorTarget(hostTags);
+    record({
+      key,
+      kind: 'invocation',
+      detail: {
+        outcome,
+        ...(outcome === 'failed' ? { exception: exception ?? 'unknown' } : {}),
+        ...(behavior ? { behavior } : {}),
+      },
+    });
+  });
+}
+
 function recordFailure(
   key: string,
   behavior: Readonly<{ behavior?: string }>,
@@ -279,6 +301,7 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 
 /** The wrapper that feeds the recording; inert while none is started. */
 export function ɵprovideBehaviorProofRecording(): Provider {
+  installQueryInvocationListener();
   return provideFnWrapper(
     'Warning: dependency injection here is not type-safe and may fail at runtime',
     behaviorProofFnWrapper,

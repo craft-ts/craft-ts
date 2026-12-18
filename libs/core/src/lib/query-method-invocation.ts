@@ -1,0 +1,21 @@
+/** Internal notification for method-triggered query loads that have settled. */
+export type ɵQueryMethodInvocation = Readonly<{
+  hostTags: readonly string[];
+  outcome: 'succeeded' | 'failed';
+  exception?: string;
+}>;
+
+const listeners = new Set<(event: ɵQueryMethodInvocation) => void>();
+
+export function ɵonQueryMethodInvocation(
+  listener: (event: ɵQueryMethodInvocation) => void,
+): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function ɵnotifyQueryMethodInvocation(
+  event: ɵQueryMethodInvocation,
+): void {
+  for (const listener of listeners) listener(event);
+}
