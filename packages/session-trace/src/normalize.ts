@@ -44,8 +44,6 @@ export type PortableSessionForTrace = Readonly<{
 }>;
 export type SessionTraceMarker = Readonly<{ label: string; at: number }>;
 export type NormalizeSessionTraceOptions = Readonly<{
-  /** URL paths that carry server functions; the function id is read from the JSON body. */
-  serverFunctionPaths?: readonly string[];
   /** Step markers recorded outside the page (`Date.now()`), inserted by time. */
   markers?: readonly SessionTraceMarker[];
 }>;
@@ -58,7 +56,6 @@ type Draft = Omit<SessionTraceStep, 'participant'> & {
   timestamp: number;
 };
 
-const DEFAULT_SERVER_FUNCTION_PATHS = ['/__server-functions'];
 const OPERATION_KINDS = new Set(['http', 'craft', 'navigation']);
 const END_PHASES = new Set(['succeeded', 'failed']);
 
@@ -67,9 +64,6 @@ export function normalizeSessionTrace(
   session: PortableSessionForTrace,
   options: NormalizeSessionTraceOptions = {},
 ): SessionTrace {
-  const serverFunctionPaths = new Set(
-    options.serverFunctionPaths ?? DEFAULT_SERVER_FUNCTION_PATHS,
-  );
   const events = [...session.events].sort(
     (a, b) => number(a['sequence']) - number(b['sequence']),
   );
@@ -136,7 +130,7 @@ export function normalizeSessionTrace(
           : undefined;
       const step =
         kind === 'http'
-          ? httpStep(start, end, serverFunctionPaths)
+          ? httpStep(start, end)
           : kind === 'craft'
             ? invocationStep(end, event)
             : navigationStep(end, event);
@@ -235,7 +229,6 @@ export function normalizeSessionTrace(
 function httpStep(
   start: Event,
   end: Event | undefined,
-  serverFunctionPaths: ReadonlySet<string>,
 ): Pick<SessionTraceStep, 'key' | 'kind' | 'detail'> {
   const request = record(start['payload']);
   const response = end ? record(end['response']) : {};
@@ -243,9 +236,6 @@ function httpStep(
     request['method'] ?? start['name'] ?? end?.['name'] ?? 'GET',
   ).toUpperCase();
   const path = routePath(String(request['url'] ?? ''));
-  const serverFunction = serverFunctionPaths.has(path)
-    ? record(parseJson(request['body']))['id']
-    : undefined;
   const status =
     typeof response['status'] === 'number' ? response['status'] : null;
   const outcome = !end
@@ -254,10 +244,7 @@ function httpStep(
       ? 'error'
       : 'ok';
   return {
-    key:
-      typeof serverFunction === 'string'
-        ? `server-fn:${clean(serverFunction)}`
-        : `http:${method}:${path}`,
+    key: `http:${method}:${path}`,
     kind: 'http',
     detail: {
       status,

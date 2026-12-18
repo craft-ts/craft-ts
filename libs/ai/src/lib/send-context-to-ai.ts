@@ -1127,7 +1127,7 @@ export function provideCraftDebugSessionCapture(
         }
         try {
           const result = yield* factory.apply(thisArg, args);
-          // A server function or a typed loader fails by RETURNING a Craft
+          // A typed loader or HTTP call fails by RETURNING a Craft
           // exception: recording it as a success would let a trace prove a
           // behaviour that did not happen.
           if (correlationId)

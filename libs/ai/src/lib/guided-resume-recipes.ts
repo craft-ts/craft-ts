@@ -18,7 +18,7 @@ import {
 } from './guided-resume-handoff';
 import {
   resolveGuidedResumeScenarioReferences,
-  resolveGuidedResumeServerFunctionMock,
+  resolveGuidedResumeMock,
   type GuidedResumeNetwork,
 } from './guided-resume-network';
 
@@ -50,8 +50,8 @@ type Recipe = Readonly<{
   steps: readonly RecipeStep[];
   cleanup: readonly RecipeCall[];
 }>;
-type RecipeCall = Readonly<Record<string, unknown>> &
-  Readonly<{ address: string; args?: readonly unknown[] }>;
+/** What `create` and the cleanup send: an HTTP request of the app. */
+type RecipeCall = Readonly<Record<string, unknown>> & Readonly<{ url: string }>;
 type RecipeRuntime = Readonly<{
   logServerUrl: string;
   requestId?: string;
@@ -455,21 +455,11 @@ async function executeStep(
     }
     case 'create': {
       requireWritePermission(recipe, 'create');
-      const result =
-        step['serverFunction'] !== false
-          ? await invokeServerFunction(step, context, runtime, timeoutMs)
-          : await invokeCall(step, context, runtime, timeoutMs);
+      const result = await sendRequest(step, context, runtime, timeoutMs);
       const as = typeof step['as'] === 'string' ? step['as'] : undefined;
-      const input = resolveValue(
-        step['input'] ??
-          (Array.isArray(step['args']) ? step['args'][0] : undefined),
-        context,
-        runtime,
-      );
+      const body = resolveValue(step['body'], context, runtime);
       const entityInput =
-        isRecord(input) && isRecord(input['product'])
-          ? input['product']
-          : input;
+        isRecord(body) && isRecord(body['product']) ? body['product'] : body;
       if (as)
         setPath(
           context.created,
@@ -695,71 +685,57 @@ async function invokeCall(
   );
 }
 
-async function invokeServerFunction(
+async function sendRequest(
   step: Readonly<Record<string, unknown>>,
   context: RunContext,
   runtime: RecipeRuntime,
   timeoutMs: number,
 ): Promise<unknown> {
-  const address = resolveValue(
-    step['address'] ?? step['function'],
-    context,
-    runtime,
-  );
-  if (typeof address !== 'string' || !address)
-    throw new Error('create.address must name a server function.');
-  const input = resolveValue(
-    step['input'] ??
-      (Array.isArray(step['args']) ? step['args'][0] : undefined),
-    context,
-    runtime,
-  );
-  const endpoint = resolveValue(
-    step['endpoint'] ?? '/__server-functions',
-    context,
-    runtime,
-  );
-  if (typeof endpoint !== 'string')
-    throw new Error('Server-function endpoint must be a path.');
-  const url = new URL(endpoint, location.origin);
+  const method = String(
+    resolveValue(step['method'] ?? 'POST', context, runtime),
+  ).toUpperCase();
+  const target = resolveValue(step['url'], context, runtime);
+  if (typeof target !== 'string' || !target)
+    throw new Error('create.url must be a path of the app.');
+  const url = new URL(target, location.origin);
   if (url.origin !== location.origin)
-    throw new Error(
-      'Recipe server-function calls must stay on the app origin.',
-    );
-  const mock = resolveGuidedResumeServerFunctionMock(address, input);
+    throw new Error('Recipe HTTP calls must stay on the app origin.');
+  const call = `${method} ${url.pathname}${url.search}`;
+  const headers = resolveValue(step['headers'] ?? {}, context, runtime);
+  const body = resolveValue(step['body'], context, runtime);
+  const mock = resolveGuidedResumeMock({ method, url: url.href });
   if (mock.active) {
     if ('error' in mock) throw mock.error;
-    return mock.value;
+    return typeof mock.value === 'string'
+      ? decodeAnswer(mock.value)
+      : mock.value;
   }
   const response = await withTimeout(
     fetch(url.href, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: address, input }),
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(isRecord(headers) ? (headers as Record<string, string>) : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
     timeoutMs,
-    address,
+    call,
   );
   const text = await response.text();
   if (!response.ok)
     throw new Error(
-      `Server function ${address} returned HTTP ${response.status}: ${text.slice(0, 400)}.`,
+      `${call} returned HTTP ${response.status}: ${text.slice(0, 400)}.`,
     );
-  return decodeServerFunctionAnswer(text);
+  return decodeAnswer(text);
 }
 
-function decodeServerFunctionAnswer(text: string): unknown {
-  let value: unknown = text;
-  for (let depth = 0; depth < 3 && typeof value === 'string'; depth++) {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      break;
-    }
+function decodeAnswer(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
   }
-  if (isRecord(value) && typeof value['__craftException'] === 'string')
-    throw new Error(`Server function failed: ${value['__craftException']}`);
-  return value;
 }
 
 function withTimeout<T>(
@@ -962,28 +938,11 @@ async function cleanupRun(
   for (const call of calls) {
     try {
       const resolved = resolveValue(call, context, runtime) as RecipeCall;
-      const args = Array.isArray(resolved.args) ? resolved.args : [];
-      if (
-        resolved['serverFunction'] === true ||
-        (resolved['serverFunction'] !== false && resolved.address.includes('.'))
-      )
-        await invokeServerFunction(
-          {
-            address: resolved.address,
-            args,
-            ...(resolved['input'] === undefined
-              ? {}
-              : { input: resolved['input'] }),
-            ...(resolved['endpoint'] === undefined
-              ? {}
-              : { endpoint: resolved['endpoint'] }),
-          },
-          context,
-          runtime,
-          STEP_TIMEOUT_MS,
-        );
-      else await runtime.methods.invoke(resolved.address, undefined, args);
-      results.push({ ok: true, detail: resolved.address });
+      await sendRequest(resolved, context, runtime, STEP_TIMEOUT_MS);
+      results.push({
+        ok: true,
+        detail: `${String(resolved['method'] ?? 'POST').toUpperCase()} ${resolved.url}`,
+      });
     } catch (error) {
       results.push({
         ok: false,
@@ -1066,7 +1025,7 @@ async function resolveRecipeScenarios(recipe: Recipe): Promise<Recipe> {
   };
 }
 
-type JournalEntry = Readonly<{ at?: string; effect?: string; status?: string }>;
+type JournalEntry = Readonly<{ at?: string }>;
 
 function guidedWriteJournal(): readonly JournalEntry[] {
   try {
@@ -1096,9 +1055,7 @@ function writesSinceStart(context: RunContext): readonly JournalEntry[] {
           typeof entry.at !== 'string' || entry.at >= context.startedAt!,
       )
     : journal.slice(context.writesAtStart);
-  return sinceStart.filter(
-    (entry) => entry.effect === 'write' || entry.status === 'held',
-  );
+  return sinceStart;
 }
 
 function activateWriteJournal(runtime: RecipeRuntime): boolean {
@@ -1155,7 +1112,7 @@ async function announce(
  * a cart line syncs it), so a read-only objective blocks it, unless the
  * simulated network is active at this step: every Craft call then answers from
  * a mock case and any other fetch or XHR fails closed, so the step cannot
- * write. `create` calls the server function directly and stays blocked
+ * write. `create` calls the app's API directly and stays blocked
  * whatever the network mode.
  */
 function requireWritePermission(

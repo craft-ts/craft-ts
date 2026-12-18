@@ -20,7 +20,7 @@ import {
  * (every node whose output may change with them) widens the set. Each node
  * names the coverage units a session shows when it runs that node —
  * `invocation:cart.add`, `interaction:CheckoutPage:button:confirm-order:click`,
- * `route-activation:storefront:cart`, `server-fn:checkout.process:ok` — and
+ * `route-activation:storefront:cart`, `http:POST:/api/orders:ok` — and
  * a session of the golden set is kept when one of its units is named.
  *
  * Cautious on purpose: a session replayed for nothing costs a replay, one left
@@ -293,14 +293,6 @@ export function needlesOf(
         ),
         needle(`^route:/${escape(path)}(:[a-z]+)?$`),
       ];
-    }
-    case 'server-function-family':
-    case 'server-function-misnamed':
-    case 'server-function-contract':
-    case 'server-function-client':
-    case 'server-function-server': {
-      const id = text('serverFunctionId');
-      return id ? [needle(`^server-fn:${escape(id)}:`)] : [];
     }
     default:
       return [];

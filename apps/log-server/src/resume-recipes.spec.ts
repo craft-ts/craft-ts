@@ -42,9 +42,7 @@ const recipe = {
     },
     { type: 'checkpoint' },
   ],
-  cleanup: [
-    { address: 'ecommerce.product.delete', args: ['{{created.product.id}}'] },
-  ],
+  cleanup: [{ method: 'DELETE', url: '/api/products/{{created.product.id}}' }],
   revisions: [
     {
       at: '2026-10-27T10:00:00.000Z',

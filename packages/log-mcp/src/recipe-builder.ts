@@ -45,7 +45,8 @@ export const RECIPE_BUILDER_PRELUDE = `
     if (isObject(success) && typeof success.scenarioId === 'string') {
       const version = typeof success.catalogVersion === 'string' ? success.catalogVersion : catalogVersion;
       need(typeof version === 'string', 'mockAll: the scenario of "' + id + '" needs a catalogVersion; pass options.catalogVersion from scenarios.search().');
-      const scenario = { operationId: typeof success.operationId === 'string' ? success.operationId : id, scenarioId: success.scenarioId, catalogVersion: version };
+      need(typeof success.operationId === 'string', 'mockAll: the scenario of "' + id + '" needs its operationId (from scenarios.search()); the call "' + id + '" is not an operation id.');
+      const scenario = { operationId: success.operationId, scenarioId: success.scenarioId, catalogVersion: version };
       return { id: success.id || success.scenarioId, kind: 'success', scenario, ...(success.nextChoices ? { nextChoices: success.nextChoices } : {}) };
     }
     if (isObject(success) && has(success, 'response'))
@@ -55,12 +56,14 @@ export const RECIPE_BUILDER_PRELUDE = `
   const builder = {
     goto(route, options) { text(route, 'goto route'); return add({ type: 'goto', route, ...(options || {}) }); },
     handoff(message, options) { text(message, 'handoff message'); return add({ type: 'handoff', message, ...(options || {}) }); },
-    create(address, options) {
-      text(address, 'create address');
+    create(request, options) {
+      text(request, 'create request');
+      const separator = request.indexOf(' ');
+      need(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].indexOf(request.slice(0, Math.max(separator, 0)).toUpperCase()) >= 0 && request.charAt(separator + 1) === '/', 'create needs "METHOD /path" (for example "PUT /api/products/p1"), not "' + request + '".');
       const o = options || {};
-      need(Object.prototype.hasOwnProperty.call(o, 'cleanup'), 'create "' + address + '" needs a cleanup: pass { cleanup: { address, args } } that undoes it, or { cleanup: null } when nothing outlives the run.');
+      need(Object.prototype.hasOwnProperty.call(o, 'cleanup'), 'create "' + request + '" needs a cleanup: pass { cleanup: { method, url } } that undoes it, or { cleanup: null } when nothing outlives the run.');
       const { cleanup: undo, ...rest } = o;
-      return add({ type: 'create', address, ...rest, ...(undo ? { cleanup: undo } : {}) });
+      return add({ type: 'create', method: request.slice(0, separator).toUpperCase(), url: request.slice(separator + 1), ...rest, ...(undo ? { cleanup: undo } : {}) });
     },
     ensure(condition, options) { need(condition && typeof condition === 'object', 'ensure needs a condition.'); return add({ type: 'ensure', condition, ...(options || {}) }); },
     invoke(address, args, options) { text(address, 'invoke address'); return add({ type: 'invoke', address, ...(args ? { args } : {}), ...(options || {}) }); },
@@ -121,7 +124,7 @@ export const RECIPE_BUILDER_PRELUDE = `
         const variants = has(extra, id) ? [].concat(extra[id]) : [];
         const cases = [first].concat(variants.map((scenarioId) => {
           text(scenarioId, 'mockAll: each scenario of "' + id + '"');
-          return successCase(id, { scenarioId }, o.catalogVersion);
+          return successCase(id, { scenarioId, operationId: first.scenario && first.scenario.operationId }, o.catalogVersion);
         })).concat([OFFLINE]).concat(raised.map((e) => {
           need(isObject(e) && typeof e.tag === 'string', 'mockAll: each exception of "' + id + '" needs { tag }.');
           return { id: e.id || e.tag, kind: 'exception', tag: e.tag, ...(has(e, 'payload') ? { payload: e.payload } : {}) };
@@ -133,7 +136,7 @@ export const RECIPE_BUILDER_PRELUDE = `
       return builder;
     },
     /** A call that runs after the recipe, or when it stops on a failure. */
-    cleanup(call) { need(call && typeof call.address === 'string', 'cleanup needs { address }.'); cleanup.push(call); return builder; },
+    cleanup(call) { need(call && typeof call.url === 'string', 'cleanup needs { method, url }.'); cleanup.push(call); return builder; },
     /** A raw step, for a step type this builder has no method for. */
     step(raw) { need(raw && typeof raw.type === 'string', 'step needs a type.'); return add({ ...raw }); },
     /** Reuse a function that adds steps, for example a sign-in. */
@@ -150,15 +153,15 @@ export const RECIPE_BUILDER_PRELUDE = `
 /** Declarations shown in the tool description. */
 export const RECIPE_BUILDER_TYPES = `
 type Condition = { route: string } | { text: string /* regexp on the visible page text */ } | { address: string; path?: string; equals?: unknown; notEquals?: unknown; exists?: boolean; matches?: string; unmasked?: boolean };
-type Call = { address: string; args?: unknown[]; input?: unknown; serverFunction?: boolean };
+type Call = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; url: string; headers?: Record<string, string>; body?: unknown };
 type Opts = { timeoutMs?: number };
 type MockCase = { id: string; kind: 'success'; response?: unknown; scenario?: { operationId: string; scenarioId: string; catalogVersion: string }; nextChoices?: Record<string, string> } | { id: string; kind: 'exception'; tag: string; payload?: unknown } | { id: string; kind: 'failure'; message: string };
 declare const recipe: {
   goto(route: string, o?: Opts): typeof recipe;
   /** Without \`until\`, the person observes the result here (needed once). */
   handoff(message: string, o?: { field?: string; until?: Condition; reuseMs?: number } & Opts): typeof recipe;
-  /** \`cleanup\` is required: the call that undoes the creation, or null. */
-  create(address: string, o: { cleanup: Call | null; function?: string; serverFunction?: boolean; input?: unknown; args?: unknown[]; as?: string; resultPath?: string; waitFor?: Condition } & Opts): typeof recipe;
+  /** An HTTP request of the app, as "METHOD /path". \`cleanup\` is required: the request that undoes the creation, or null. */
+  create(request: string, o: { cleanup: Call | null; headers?: Record<string, string>; body?: unknown; as?: string; resultPath?: string; waitFor?: Condition } & Opts): typeof recipe;
   ensure(condition: Condition, o?: { remedy?: object | object[] } & Opts): typeof recipe;
   invoke(address: string, args?: unknown[], o?: { as?: string; waitFor?: Condition } & Opts): typeof recipe;
   act(action: { goto: string } | { id: string; fill?: unknown; press?: string; match?: { index?: number; track?: string } }, o?: { waitFor?: Condition } & Opts): typeof recipe;
@@ -169,7 +172,7 @@ declare const recipe: {
   /** One invoke per story invocation whose address matches (substring or RegExp); skips masked args (logged) and nested calls unless nested. */
   fromInvocations(steps: Step[], filter?: RegExp | string, o?: { only?: string[] /* method names */; nested?: boolean }): typeof recipe;
   /** Adds to the mocked profile, per distinct call: its success, other catalog scenarios (case id = scenarioId, e.g. a business error), { id: 'offline', kind: 'failure' }, its exceptions; default case = the success unless defaults says otherwise. */
-  mockAll(calls: (string | Step)[], o: { success: Record<string, { scenarioId: string } | { operationId: string; scenarioId: string; catalogVersion: string } | { response: unknown } | unknown>; catalogVersion?: string; scenarios?: Record<string, string[]>; exceptions?: Record<string, { tag: string; payload?: unknown; id?: string }[]>; defaults?: Record<string, string> }): typeof recipe;
+  mockAll(calls: (string | Step)[], o: { success: Record<string, { operationId: string; scenarioId: string; catalogVersion?: string } | { response: unknown } | unknown>; catalogVersion?: string; scenarios?: Record<string, string[]>; exceptions?: Record<string, { tag: string; payload?: unknown; id?: string }[]>; defaults?: Record<string, string> }): typeof recipe;
   cleanup(call: Call): typeof recipe;
   step(raw: { type: string }): typeof recipe;
   use<A extends unknown[]>(fragment: (r: typeof recipe, ...args: A) => void, ...args: A): typeof recipe;
@@ -411,10 +414,6 @@ export async function checkScenarioReferences(
     )
       return [
         `${where}: scenario "${String(reference.operationId)}/${String(reference.scenarioId)}" does not exist; use one of ${operation.map((scenario) => scenario.scenarioId).join(', ')} (catalogVersion ${version}).`,
-      ];
-    if (reference.operationId !== reference.call)
-      return [
-        `${where}: the scenario belongs to "${String(reference.operationId)}", not to the mocked call; use a scenario of "${reference.call}" (catalogVersion ${version}).`,
       ];
     if (reference.catalogVersion !== version)
       return [

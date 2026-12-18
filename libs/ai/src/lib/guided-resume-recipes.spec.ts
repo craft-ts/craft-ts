@@ -56,12 +56,15 @@ function mockRuntime(
       return Response.json({ run: { id: RUN_ID } });
     if (url.pathname === '/sessions/resume-requests/latest')
       return Response.json({ request: null });
-    if (url.pathname === '/__server-functions') {
-      const request = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      serverCalls.push(request);
-      return Response.json({
-        products: [{ id: (request['input'] as Record<string, unknown>)['id'] }],
+    if (url.pathname.startsWith('/api/products')) {
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      serverCalls.push({
+        method: init?.method,
+        path: url.pathname,
+        headers: init?.headers,
+        body,
       });
+      return Response.json({ id: url.pathname.split('/').pop() });
     }
     return new Response(null, { status: 404 });
   }) as typeof fetch;
@@ -111,12 +114,12 @@ describe('guided resume recipe runner', () => {
     const recipe = makeRecipe([
       {
         type: 'create',
-        address: 'ecommerce.product.save',
-        input: {
-          token: '{{state adminDesk / state:session token}}',
-          id: 'resume-{{run}}',
-          name: 'Espresso {{run}}',
+        method: 'PUT',
+        url: '/api/products/resume-{{run}}',
+        headers: {
+          authorization: 'Bearer {{state adminDesk / state:session token}}',
         },
+        body: { id: 'resume-{{run}}', name: 'Espresso {{run}}' },
         as: 'product',
       },
       {
@@ -148,12 +151,10 @@ describe('guided resume recipe runner', () => {
       runResumeRecipe({ id: RECIPE_ID }, runtime),
     ).resolves.toMatchObject({ status: 'completed', runId: RUN_ID });
     expect(serverCalls[0]).toMatchObject({
-      id: 'ecommerce.product.save',
-      input: {
-        token: 'live-token',
-        id: `resume-${RUN_ID}`,
-        name: `Espresso ${RUN_ID}`,
-      },
+      method: 'PUT',
+      path: `/api/products/resume-${RUN_ID}`,
+      headers: { authorization: 'Bearer live-token' },
+      body: { name: `Espresso ${RUN_ID}` },
     });
     expect(state['adminDesk / state:productDraft']).toMatchObject({
       price: '4.83',
@@ -267,8 +268,9 @@ describe('guided resume recipe runner', () => {
       [
         {
           type: 'create',
-          address: 'ecommerce.product.save',
-          input: { id: 'resume-{{run}}', name: 'Espresso {{run}}' },
+          method: 'PUT',
+          url: '/api/products/resume-{{run}}',
+          body: { id: 'resume-{{run}}', name: 'Espresso {{run}}' },
           as: 'product',
         },
         {
@@ -284,8 +286,8 @@ describe('guided resume recipe runner', () => {
       ],
       [
         {
-          address: 'ecommerce.product.delete',
-          input: { id: '{{created.product.id}}' },
+          method: 'DELETE',
+          url: '/api/products/{{created.product.id}}',
         },
       ],
     );
@@ -302,12 +304,10 @@ describe('guided resume recipe runner', () => {
       failedStep: 1,
       repairRequired: true,
     });
-    expect(
-      serverCalls.map((call) => (call as Record<string, unknown>)['id']),
-    ).toEqual(['ecommerce.product.save', 'ecommerce.product.delete']);
-    expect((serverCalls[1] as Record<string, unknown>)['input']).toMatchObject({
-      id: 'resume-' + RUN_ID,
-    });
+    expect(serverCalls).toMatchObject([
+      { method: 'PUT', path: `/api/products/resume-${RUN_ID}` },
+      { method: 'DELETE', path: `/api/products/resume-${RUN_ID}` },
+    ]);
   });
 
   it('lets a read-only recipe click a named control while its network is simulated', async () => {
@@ -332,7 +332,7 @@ describe('guided resume recipe runner', () => {
         mode: 'mocked',
         mocks: [
           {
-            call: 'ecommerce.checkout',
+            call: 'POST /api/orders',
             defaultCaseId: 'refused',
             cases: [
               { id: 'placed', kind: 'success', response: '{}' },
@@ -462,7 +462,7 @@ describe('guided resume recipe runner', () => {
         mode: 'mocked',
         mocks: [
           {
-            call: 'ecommerce.cart.addLine',
+            call: 'POST /api/carts/lines',
             defaultCaseId: 'added',
             cases: [
               { id: 'added', kind: 'success', response: '{}' },
@@ -554,20 +554,17 @@ describe('guided resume recipe runner', () => {
     });
 
     it('counts the writes journaled since the run started, even when the journal rolled over', async () => {
-      const entry = (at: string, effect: string) => ({
+      const entry = (at: string) => ({
         at,
         method: 'POST',
-        url: `${location.origin}/__server-functions`,
-        effect,
+        url: `${location.origin}/api/orders`,
         transport: 'fetch',
         status: 'allowed',
       });
       sessionStorage.setItem(
         'craft-ts.guided-resume.writes',
         JSON.stringify(
-          Array.from({ length: 200 }, () =>
-            entry('2020-01-01T00:00:00.000Z', 'read'),
-          ),
+          Array.from({ length: 200 }, () => entry('2020-01-01T00:00:00.000Z')),
         ),
       );
       const { runtime } = mockRuntime(readOnlyGoto(), {});
@@ -581,9 +578,7 @@ describe('guided resume recipe runner', () => {
           sessionStorage.setItem(
             'craft-ts.guided-resume.writes',
             JSON.stringify(
-              [...journal, entry(new Date().toISOString(), 'write')].slice(
-                -200,
-              ),
+              [...journal, entry(new Date().toISOString())].slice(-200),
             ),
           );
           history.replaceState(null, '', route);
@@ -682,7 +677,7 @@ describe('guided resume recipe runner', () => {
         mode: 'mocked',
         mocks: [
           {
-            call: 'ecommerce.checkout',
+            call: 'POST /api/orders',
             defaultCaseId: 'placed',
             cases: [{ id: 'placed', kind: 'success', response: '{}' }],
           },

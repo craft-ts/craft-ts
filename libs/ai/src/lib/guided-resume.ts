@@ -82,13 +82,6 @@ export type GuidedResumeWrite = Readonly<{
   at: string;
   method: string;
   url: string;
-  /** The server function, when the request calls one. */
-  call?: string;
-  /**
-   * Server functions all go out as POST: one whose name reads like a write
-   * (save, create, login…) is a write, the others only read.
-   */
-  effect: 'read' | 'write';
   transport: 'fetch' | 'xhr' | 'form';
   status: 'allowed' | 'held';
 }>;
@@ -178,13 +171,8 @@ export function provideCraftGuidedResume(
       );
       ɵregisterCraftMcpBridgeMethod('app/writes', () => ({
         active: readMode(),
-        // Reads are counted, not listed: a poll would bury the writes.
-        writes: readJournal().filter(
-          (entry) => entry.effect === 'write' || entry.status === 'held',
-        ),
-        reads: readJournal().filter(
-          (entry) => entry.effect === 'read' && entry.status === 'allowed',
-        ).length,
+        // Only requests with a body are journaled: a GET poll never buries them.
+        writes: readJournal(),
         lastLaunch: readJson(LAST_LAUNCH_KEY),
         lastCheckpoint: readLastCheckpointValidity(),
       }));
@@ -724,15 +712,9 @@ async function replayMethod(
 
 let barrierInstalled = false;
 
-const WRITE_CALL =
-  /(?:save|create|add|update|delete|remove|checkout|order|reset|login|logout|sign.?in|sign.?out|register|submit|send|pay)/i;
-const SERVER_FUNCTION_HEADER = 'x-craft-function-id';
-
 type OutgoingRequest = Readonly<{
   method: string;
   url: URL;
-  header: (name: string) => string | null;
-  body: unknown;
   transport: GuidedResumeWrite['transport'];
 }>;
 
@@ -763,14 +745,10 @@ function holdsRequest(request: OutgoingRequest, quiet: string): boolean {
 }
 
 function journalRequest(request: OutgoingRequest, held: boolean): void {
-  const call =
-    request.header(SERVER_FUNCTION_HEADER) ?? serverFunctionIn(request.body);
   appendJournal({
     at: new Date().toISOString(),
     method: request.method,
     url: `${request.url.origin}${request.url.pathname}`,
-    ...(call ? { call } : {}),
-    effect: call && !WRITE_CALL.test(call) ? 'read' : 'write',
     transport: request.transport,
     status: held ? 'held' : 'allowed',
   });
@@ -778,21 +756,6 @@ function journalRequest(request: OutgoingRequest, held: boolean): void {
     console.warn(
       `[craft guided resume] write held: ${request.method} ${request.url.origin}${request.url.pathname}`,
     );
-}
-
-/** A server function call carries its id in the body: `{ id, input }`. */
-function serverFunctionIn(body: unknown): string | undefined {
-  if (typeof body !== 'string') return undefined;
-  try {
-    const parsed: unknown = JSON.parse(body);
-    return isRecord(parsed) &&
-      typeof parsed['id'] === 'string' &&
-      'input' in parsed
-      ? parsed['id']
-      : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 function heldError(method: string, url: URL): TypeError {
@@ -822,19 +785,7 @@ function guardFetch(quiet: string): void {
           `Reprise mockée : appel réseau non-Craft bloqué (${method} ${url.origin}${url.pathname}).`,
         ),
       );
-    const headers = new Headers(
-      init?.headers ?? (isRequest ? input.headers : undefined),
-    );
-    const held = holdsRequest(
-      {
-        method,
-        url,
-        header: (name) => headers.get(name),
-        body: init?.body,
-        transport: 'fetch',
-      },
-      quiet,
-    );
+    const held = holdsRequest({ method, url, transport: 'fetch' }, quiet);
     return held
       ? Promise.reject(heldError(method, url))
       : nativeFetch(input, init);
@@ -844,12 +795,8 @@ function guardFetch(quiet: string): void {
 function guardXhr(quiet: string): void {
   const prototype = XMLHttpRequest.prototype;
   const nativeOpen = prototype.open;
-  const nativeSetRequestHeader = prototype.setRequestHeader;
   const nativeSend = prototype.send;
-  const pending = new WeakMap<
-    XMLHttpRequest,
-    { method: string; url: URL; headers: Map<string, string> }
-  >();
+  const pending = new WeakMap<XMLHttpRequest, { method: string; url: URL }>();
   prototype.open = function (
     this: XMLHttpRequest,
     method: string,
@@ -859,7 +806,6 @@ function guardXhr(quiet: string): void {
     pending.set(this, {
       method: method.toUpperCase(),
       url: new URL(String(url), location.href),
-      headers: new Map(),
     });
     return (nativeOpen as (...args: unknown[]) => void).call(
       this,
@@ -868,14 +814,6 @@ function guardXhr(quiet: string): void {
       ...rest,
     );
   } as typeof prototype.open;
-  prototype.setRequestHeader = function (
-    this: XMLHttpRequest,
-    name: string,
-    value: string,
-  ) {
-    pending.get(this)?.headers.set(name.toLowerCase(), value);
-    return nativeSetRequestHeader.call(this, name, value);
-  };
   prototype.send = function (
     this: XMLHttpRequest,
     body?: Document | XMLHttpRequestBodyInit | null,
@@ -886,13 +824,7 @@ function guardXhr(quiet: string): void {
       (isGuidedResumeNetworkMocked()
         ? !isResumeInfrastructureRequest(request.url, quiet)
         : holdsRequest(
-            {
-              method: request.method,
-              url: request.url,
-              header: (name) => request.headers.get(name.toLowerCase()) ?? null,
-              body,
-              transport: 'xhr',
-            },
+            { method: request.method, url: request.url, transport: 'xhr' },
             quiet,
           ))
     ) {
@@ -947,8 +879,6 @@ function holdsFormPost(
   const request: OutgoingRequest = {
     method: 'POST',
     url,
-    header: () => null,
-    body: undefined,
     transport: 'form',
   };
   if (

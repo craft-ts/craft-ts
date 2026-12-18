@@ -370,7 +370,7 @@ export function registerResumeTools(server: McpServer): void {
           .string()
           .min(1)
           .optional()
-          .describe('Server function id or "METHOD /path"'),
+          .describe('"METHOD /path", e.g. "POST /api/orders"'),
         occurrence: z.number().int().nonnegative().optional(),
       },
       annotations: { readOnlyHint: true, destructiveHint: false },

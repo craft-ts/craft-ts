@@ -5121,7 +5121,7 @@ describe('recorded responses for repeated requests', () => {
   const call = (
     sequence: number,
     operationId: string,
-    id: string,
+    route: string,
     result: unknown,
     input: unknown = {},
   ) =>
@@ -5136,8 +5136,8 @@ describe('recorded responses for repeated requests', () => {
         payload: {
           source: 'browser-fetch',
           method: 'POST',
-          url: 'http://localhost/__server-functions',
-          body: JSON.stringify({ id, input }),
+          url: `http://localhost/api/${route}`,
+          body: JSON.stringify(input),
         },
       },
       {
@@ -5163,7 +5163,7 @@ describe('recorded responses for repeated requests', () => {
     truncated: false,
     clips: [],
     events: [
-      ...call(1, 'initial', 'shop.catalog', { products: ['initial'] }),
+      ...call(1, 'initial', 'catalog', { products: ['initial'] }),
       {
         id: 'click',
         sequence: 2,
@@ -5172,27 +5172,22 @@ describe('recorded responses for repeated requests', () => {
         phase: 'emitted',
         payload: { selector: '#add', action: 'click' },
       },
-      ...call(3, 'cart', 'shop.catalog', { products: ['cart'] }),
-      ...call(4, 'payment', 'shop.catalog', { products: ['payment'] }),
-      ...call(5, 'order', 'shop.checkout', { order: 1 }),
+      ...call(3, 'cart', 'catalog', { products: ['cart'] }),
+      ...call(4, 'payment', 'catalog', { products: ['payment'] }),
+      ...call(5, 'order', 'checkout', { order: 1 }),
     ],
   });
-  const request = (id: string) =>
-    new Request('http://localhost/__server-functions', {
+  const request = (route: string) =>
+    new Request(`http://localhost/api/${route}`, {
       method: 'POST',
-      body: JSON.stringify({ id, input: {} }),
+      body: JSON.stringify({}),
     });
 
   it('answers a request the app sends again with its recorded answer, without shifting the next ones', async () => {
     const resolver = createRecordedResponseResolver(session());
     const answers: unknown[] = [];
-    for (const id of [
-      'shop.catalog',
-      'shop.catalog',
-      'shop.catalog',
-      'shop.checkout',
-    ])
-      answers.push(await (await resolver(request(id)))?.json());
+    for (const route of ['catalog', 'catalog', 'catalog', 'checkout'])
+      answers.push(await (await resolver(request(route)))?.json());
     expect(answers).toEqual([
       { products: ['cart'] },
       { products: ['payment'] },
@@ -5203,13 +5198,13 @@ describe('recorded responses for repeated requests', () => {
 
   it('answers a late initial load with the answer recorded before the first interaction', async () => {
     const resolver = createRecordedResponseResolver(session());
-    await resolver(request('shop.catalog'));
-    await resolver(request('shop.catalog'));
-    expect(await (await resolver(request('shop.checkout')))?.json()).toEqual({
+    await resolver(request('catalog'));
+    await resolver(request('catalog'));
+    expect(await (await resolver(request('checkout')))?.json()).toEqual({
       order: 1,
     });
     // Every catalogue answer is known by now; an order sent twice is too.
-    expect(await (await resolver(request('shop.checkout')))?.json()).toEqual({
+    expect(await (await resolver(request('checkout')))?.json()).toEqual({
       order: 1,
     });
   });
@@ -5217,13 +5212,13 @@ describe('recorded responses for repeated requests', () => {
   it('answers two distinct requests sent in another order than recorded', async () => {
     const resolver = createRecordedResponseResolver(session());
     // The order before the catalogue: a page that no longer waits for it.
-    expect(await (await resolver(request('shop.checkout')))?.json()).toEqual({
+    expect(await (await resolver(request('checkout')))?.json()).toEqual({
       order: 1,
     });
-    expect(await (await resolver(request('shop.catalog')))?.json()).toEqual({
+    expect(await (await resolver(request('catalog')))?.json()).toEqual({
       products: ['cart'],
     });
-    expect(await (await resolver(request('shop.catalog')))?.json()).toEqual({
+    expect(await (await resolver(request('catalog')))?.json()).toEqual({
       products: ['payment'],
     });
   });
@@ -5241,7 +5236,7 @@ describe('recorded responses for repeated requests', () => {
       tolerances: [],
     };
     const resolver = createRecordedResponseResolver(session(), scenario);
-    expect(await resolver(request('shop.checkout'))).toBeUndefined();
+    expect(await resolver(request('checkout'))).toBeUndefined();
   });
 
   it('matches a request that carries a value restored from a redacted state', async () => {
@@ -5253,19 +5248,16 @@ describe('recorded responses for repeated requests', () => {
         ...call(
           5,
           'order',
-          'shop.checkout',
+          'checkout',
           { order: 1 },
           { token: 'real-token-1' },
         ),
       ],
     };
     const resolver = createRecordedResponseResolver(withToken);
-    const replayed = new Request('http://localhost/__server-functions', {
+    const replayed = new Request('http://localhost/api/checkout', {
       method: 'POST',
-      body: JSON.stringify({
-        id: 'shop.checkout',
-        input: { token: '[REDACTED]' },
-      }),
+      body: JSON.stringify({ token: '[REDACTED]' }),
     });
     expect(await (await resolver(replayed))?.json()).toEqual({ order: 1 });
   });
@@ -5286,7 +5278,7 @@ describe('recorded responses for repeated requests', () => {
         ...call(
           3,
           'cart-add-line',
-          'ecommerce.cart.addLine',
+          'carts/lines',
           { id: 'craft-ref:b74c23c0c03ce96a' },
           {
             cartId: 'craft-ref:b74c23c0c03ce96a',
@@ -5296,14 +5288,11 @@ describe('recorded responses for repeated requests', () => {
       ],
     } as SendContextReplayExport;
     const resolver = createRecordedResponseResolver(withCart);
-    const replayed = new Request('http://localhost/__server-functions', {
+    const replayed = new Request('http://localhost/api/carts/lines', {
       method: 'POST',
       body: JSON.stringify({
-        id: 'ecommerce.cart.addLine',
-        input: {
-          cartId: '73485724-b68d-4226-82f2-5ce27df68dcb',
-          line: { productId: 'pause-cafe', quantity: 1 },
-        },
+        cartId: '73485724-b68d-4226-82f2-5ce27df68dcb',
+        line: { productId: 'pause-cafe', quantity: 1 },
       }),
     });
 
@@ -5312,7 +5301,7 @@ describe('recorded responses for repeated requests', () => {
     });
   });
 
-  it('replays server-function responses by function id and recorded call order', async () => {
+  it('replays the responses of one route in the recorded call order, whatever the body', async () => {
     const recorded = session();
     const withCalls = {
       ...recorded,
@@ -5328,14 +5317,14 @@ describe('recorded responses for repeated requests', () => {
         ...call(
           3,
           'first-add-line',
-          'ecommerce.cart.addLine',
+          'carts/lines',
           { revision: 1 },
           { cartId: 'cart-1', line: { productId: 'coffee', quantity: 1 } },
         ).map((event) => ({ ...event, elapsedMs: 110 })),
         ...call(
           5,
           'second-add-line',
-          'ecommerce.cart.addLine',
+          'carts/lines',
           { revision: 2 },
           { cartId: 'cart-1', line: { productId: 'coffee', quantity: 1 } },
         ).map((event) => ({ ...event, elapsedMs: 130 })),
@@ -5343,16 +5332,13 @@ describe('recorded responses for repeated requests', () => {
     } as SendContextReplayExport;
     const resolver = createRecordedResponseResolver(withCalls);
     resolver.enableTimeline();
-    resolver.advanceTo(100);
+    resolver.advanceTo(130);
     const requestWithChangedInput = (quantity: number) =>
-      new Request('http://localhost/__server-functions', {
+      new Request('http://localhost/api/carts/lines', {
         method: 'POST',
         body: JSON.stringify({
-          id: 'ecommerce.cart.addLine',
-          input: {
-            cartId: 'cart-1',
-            line: { productId: 'coffee', quantity },
-          },
+          cartId: 'cart-1',
+          line: { productId: 'coffee', quantity },
         }),
       });
 
@@ -5369,21 +5355,18 @@ describe('recorded responses for repeated requests', () => {
     expect(await resolver(requestWithChangedInput(43))).toBeUndefined();
   });
 
-  it('does not match a different server-function id', async () => {
+  it('does not match a different route or method', async () => {
     const resolver = createRecordedResponseResolver(session());
-    const unknownFunction = new Request('http://localhost/__server-functions', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: 'ecommerce.cart.unknown',
-        input: {},
-      }),
+    expect(await resolver(request('carts/unknown'))).toBeUndefined();
+    const otherMethod = new Request('http://localhost/api/catalog', {
+      method: 'DELETE',
     });
-    expect(await resolver(unknownFunction)).toBeUndefined();
+    expect(await resolver(otherMethod)).toBeUndefined();
   });
 
   it('still stops on a request the recording never answered', async () => {
     const resolver = createRecordedResponseResolver(session());
-    expect(await resolver(request('shop.unknown'))).toBeUndefined();
+    expect(await resolver(request('unknown'))).toBeUndefined();
   });
 });
 
