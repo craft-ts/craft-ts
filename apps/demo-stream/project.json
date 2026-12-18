@@ -10,7 +10,7 @@
       "executor": "nx:run-commands",
       "parallelism": false,
       "options": {
-        "command": "node_modules/.bin/tsc -b libs/core/tsconfig.lib.json libs/component/tsconfig.lib.json libs/stream/tsconfig.lib.json --pretty false"
+        "command": "node tools/build-local-types.mjs apps/demo-stream/tsconfig.app.json --force"
       },
       "cache": false
     },
