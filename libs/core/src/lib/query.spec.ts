@@ -1,4 +1,4 @@
-import { computed, signal, type Signal } from './host/craft-compat';
+import { computed, effect, signal, type Signal } from './host/craft-compat';
 import { query, ResourceByIdLikeQueryRef } from './query';
 import { expectTypeOf } from 'vitest';
 import { CraftHttpClient, response } from './craft-http-client';
@@ -38,6 +38,12 @@ import {
 } from './reactive-read';
 import { craftSignal } from './host/craft-signal';
 import { setupCraftServiceTest } from './setup-craft-service-test';
+import { ɵregisterCraftTestProviders } from './craft-test-providers';
+import {
+  ɵprovideBehaviorProofRecording,
+  ɵstartBehaviorProofRecording,
+  ɵstopBehaviorProofRecording,
+} from './behavior-proof-recorder';
 import { craftExpose } from './craft-primitive-gen';
 import { withProviders } from './with-providers';
 
@@ -442,6 +448,45 @@ describe('query', () => {
 
       expect(loaded).toEqual(['user-3']);
     });
+  });
+
+  it('does not retrigger a reactive method call while recording a proof', async () => {
+    const unregister = ɵregisterCraftTestProviders([
+      ɵprovideBehaviorProofRecording(),
+    ]);
+    try {
+      await runInCraftContext(async () => {
+        const loaded: string[] = [];
+        const queryRef = craftUse(
+          query('reactiveQuery', {
+            method: (value: string) => value,
+            loader: async ({ params }) => {
+              loaded.push(params);
+              return params;
+            },
+          }),
+        );
+        const trigger = signal(0);
+        ɵstartBehaviorProofRecording();
+        const effectRef = effect(() => {
+          trigger();
+          queryRef.call('same-value');
+        });
+
+        await vi.runAllTimersAsync();
+        effectRef.destroy();
+        const proof = ɵstopBehaviorProofRecording();
+
+        expect(loaded).toEqual(['same-value']);
+        expect(proof.steps).toHaveLength(1);
+        expect(proof.steps[0]?.detail).toMatchObject({
+          outcome: 'succeeded',
+        });
+      });
+    } finally {
+      ɵstopBehaviorProofRecording();
+      unregister();
+    }
   });
 });
 

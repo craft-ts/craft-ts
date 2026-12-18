@@ -1,3 +1,5 @@
+import { untracked } from './host/craft-compat';
+
 /** Internal notification for method-triggered query loads that have settled. */
 export type ɵQueryMethodInvocation = Readonly<{
   hostTags: readonly string[];
@@ -18,5 +20,7 @@ export function ɵonQueryMethodInvocation(
 export function ɵnotifyQueryMethodInvocation(
   event: ɵQueryMethodInvocation,
 ): void {
-  for (const listener of listeners) listener(event);
+  untracked(() => {
+    for (const listener of listeners) listener(event);
+  });
 }

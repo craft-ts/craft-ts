@@ -2946,7 +2946,7 @@ function createQueryRef<
                 paramsResult = parsed.value;
               }
               methodParamsException.set(undefined);
-              const nextSequence = methodTriggerSeq() + 1;
+              const nextSequence = untracked(() => methodTriggerSeq()) + 1;
               methodInvocationHostTags.set(
                 nextSequence,
                 getInjector().get(ɵHOST_TAG_LIST),
@@ -3034,7 +3034,7 @@ function createQueryRef<
             }
 
             if (methodParamsException()) methodParamsException.set(undefined);
-            const nextSequence = methodTriggerSeq() + 1;
+            const nextSequence = untracked(() => methodTriggerSeq()) + 1;
             methodInvocationHostTags.set(
               nextSequence,
               getInjector().get(ɵHOST_TAG_LIST),
