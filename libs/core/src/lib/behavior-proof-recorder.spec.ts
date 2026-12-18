@@ -34,9 +34,11 @@ const { Basket } = craftService(
 );
 
 const loadedProducts: string[] = [];
-let resolveCancelledLoad: ((value: string[]) => void) | undefined;
-let cancelledLoadStarted = false;
-let cancelledLoadSignal: AbortSignal | undefined;
+const cancelledLoad = {
+  resolve: undefined as ((value: string[]) => void) | undefined,
+  started: false,
+  signal: undefined as AbortSignal | undefined,
+};
 const { Catalog } = craftService(
   { name: 'catalog', providedIn: 'toProvide' },
   function* () {
@@ -63,9 +65,9 @@ const { PendingCatalog } = craftService(
       method: (term: string) => term,
       loader: ({ abortSignal }) =>
         new Promise<string[]>((resolve) => {
-          cancelledLoadStarted = true;
-          cancelledLoadSignal = abortSignal;
-          resolveCancelledLoad = resolve;
+          cancelledLoad.started = true;
+          cancelledLoad.signal = abortSignal;
+          cancelledLoad.resolve = resolve;
         }),
     });
   },
@@ -231,16 +233,20 @@ describe('behaviour proof recording', () => {
   });
 
   it('does not prove a method query load cancelled before it settles', async () => {
-    cancelledLoadStarted = false;
-    resolveCancelledLoad = undefined;
-    cancelledLoadSignal = undefined;
+    cancelledLoad.started = false;
+    cancelledLoad.resolve = undefined;
+    cancelledLoad.signal = undefined;
     ɵstartBehaviorProofRecording();
     const { sut } = setupCraftServiceTest(PendingCatalog, {});
     sut.items.call('pending');
-    await vi.waitFor(() => expect(cancelledLoadStarted).toBe(true));
+    await vi.waitFor(() => expect(cancelledLoad.started).toBe(true));
     sut.items.cancelLoading();
-    expect(cancelledLoadSignal?.aborted).toBe(true);
-    resolveCancelledLoad?.(['pending']);
+    expect((cancelledLoad.signal as AbortSignal | undefined)?.aborted).toBe(
+      true,
+    );
+    (cancelledLoad.resolve as ((value: string[]) => void) | undefined)?.([
+      'pending',
+    ]);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(ɵstopBehaviorProofRecording().steps).toEqual([]);
   });
