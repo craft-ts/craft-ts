@@ -11,6 +11,7 @@ import {
   ɵcraftValueService,
   ɵbehaviorTarget,
   ɵisOutsideBehaviorProof,
+  ɵonQueryMethodInvocation,
 } from '@craft-ts/core/internal';
 import { ɵinjectSendContextSession } from './send-context-session';
 import { ɵinjectSendContextToAiBuffer } from './send-context-buffer';
@@ -725,6 +726,7 @@ export function provideCraftDebugSessionCapture(
   let craftCallSequence = 0;
   let emittingCraftCapture = false;
   const activeCraftInvocations = new Map<string, string[]>();
+  const capturedQueryInvocations = new Map<string, Set<string>>();
   const captureCraftEvent = (
     activeSession: SendContextSession,
     phase: 'started' | 'succeeded' | 'failed',
@@ -763,6 +765,60 @@ export function provideCraftDebugSessionCapture(
         /^(method|query|mutation|asyncProcess|queryParams):.+/.test(tag),
       );
   };
+  const captureSettledQuery = (
+    activeSession: SendContextSession,
+    {
+      hostTags,
+      correlationId: loadCorrelationId,
+      outcome,
+      exception,
+    }: Parameters<Parameters<typeof ɵonQueryMethodInvocation>[0]>[0],
+  ): void => {
+    if (
+      emittingCraftCapture ||
+      !activeSession?.activeClip ||
+      ɵisOutsideBehaviorProof()
+    )
+      return;
+    const actionHost = captureActionHost(hostTags);
+    if (!actionHost?.startsWith('query:')) return;
+    const correlationId =
+      loadCorrelationId ?? getCurrentStartCorrelationId() ?? undefined;
+    if (!correlationId) return;
+    const address = hostTags.map((tag) => tag.replace(/#\d+$/, '')).join(' / ');
+    if (correlationId) {
+      const addresses =
+        capturedQueryInvocations.get(correlationId) ?? new Set();
+      // The ordinary FnWrapper already emitted this query invocation in the
+      // same causal interaction. Keep its issue and avoid a second trace step.
+      if (addresses.has(address)) return;
+      addresses.add(address);
+      capturedQueryInvocations.set(correlationId, addresses);
+    }
+    const behavior = ɵbehaviorTarget(hostTags);
+    const details = {
+      name: actionHost,
+      operationId: `craft-call-${++craftCallSequence}`,
+      ...(correlationId ? { correlationId } : {}),
+      payload: {
+        comparable: false,
+        host: actionHost,
+        hostTags: hostTags.map((tag) => tag.replace(/#\d+$/, '')),
+        ...(behavior ? { behavior } : {}),
+        ...(typeof location === 'undefined'
+          ? {}
+          : { route: location.pathname }),
+      },
+    };
+    captureCraftEvent(activeSession, 'started', details);
+    captureCraftEvent(
+      activeSession,
+      outcome === 'failed' ? 'failed' : 'succeeded',
+      outcome === 'failed'
+        ? { ...details, response: { _tag: exception ?? 'unknown' } }
+        : details,
+    );
+  };
   const referenceRedactor = createDebugSessionReferenceRedactor(
     defaultSendContextRedactor,
   );
@@ -774,6 +830,13 @@ export function provideCraftDebugSessionCapture(
     provideSendContextRedactor(referenceRedactor.redactor),
     provideSendContextEventSource((createdSession) => {
       referenceRedactor.bind(createdSession);
+      const unsubscribe = ɵonQueryMethodInvocation((event) =>
+        captureSettledQuery(createdSession, event),
+      );
+      return () => {
+        unsubscribe();
+        capturedQueryInvocations.clear();
+      };
     }),
     ...(options.captureReplayArguments === true &&
     isLoopbackWebSocketUrl(options.webSocketUrl)
@@ -1083,6 +1146,14 @@ export function provideCraftDebugSessionCapture(
         const operationId = `craft-call-${++craftCallSequence}`;
         const behavior = ɵbehaviorTarget(hostTags);
         const correlationId = getCurrentStartCorrelationId() ?? undefined;
+        if (correlationId && actionHost.startsWith('query:')) {
+          const addresses =
+            capturedQueryInvocations.get(correlationId) ?? new Set();
+          addresses.add(
+            hostTags.map((tag) => tag.replace(/#\d+$/, '')).join(' / '),
+          );
+          capturedQueryInvocations.set(correlationId, addresses);
+        }
         const invocationStack = correlationId
           ? activeCraftInvocations.get(correlationId)
           : undefined;

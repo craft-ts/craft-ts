@@ -54,6 +54,13 @@ export function unwrapMethodParams<P>(
     : (value as P);
 }
 
+/** Read the call sequence without exposing the nonce to a query loader. */
+export function methodParamsSequence(value: unknown): number | undefined {
+  return isMethodParamsWrapper(value)
+    ? value[METHOD_TRIGGER_NONCE].seq
+    : undefined;
+}
+
 /**
  * Build an equality function for the wrapped request: a different `seq` always
  * forces a re-run; an identical `seq` delegates to the user-provided `equal` (or

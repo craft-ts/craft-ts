@@ -20,6 +20,7 @@ import {
   WritableSignal,
 } from './host/craft-compat';
 import { ɵoutsideBehaviorProof } from './behavior-proof-recorder';
+import { ɵnotifyQueryMethodInvocation } from './query-method-invocation';
 import {
   InsertionsResourcesFactory,
   InsertionByIdParams,
@@ -67,6 +68,7 @@ import {
 import { MergeObjects } from './util/util.type';
 import {
   methodParamsWrapperEqual,
+  methodParamsSequence,
   unwrapMethodParams,
   wrapMethodParams,
 } from './util/method-trigger-nonce';
@@ -2121,6 +2123,7 @@ function createQueryRef<
   // forcing the loader to re-run even when the method returns the same value or
   // `undefined`. Starts at 0 = "never called" to preserve idle.
   const methodTriggerSeq = signal(0);
+  const methodInvocationHostTags = new Map<number, readonly string[]>();
 
   const isConnectedToSource = isSignal(queryConfig.method);
   const isUsingIdentifier = 'identifier' in queryConfig;
@@ -2360,22 +2363,35 @@ function createQueryRef<
           // Unwrap the method-trigger nonce so the user loader and identifier logic
           // only ever see plain params (no-op for source / params-fn / byId modes).
           const rawParams = unwrapMethodParams(param.params);
+          const methodSequence =
+            methodParamsSequence(param.params) ?? methodTriggerSeq();
+          const invocationHostTags =
+            methodSequence === 0
+              ? undefined
+              : methodInvocationHostTags.get(methodSequence);
           const loaderParam = { ...param, params: rawParams } as typeof param;
           setLoaderException(undefined, getIdentifierFromParams(rawParams));
 
           try {
-            const step = await executeGeneratorCompatibleFactoryAsync({
-              factory: queryConfig.loader as unknown as (
-                param: ResourceLoaderParams<QueryParams>,
-              ) => Promise<QueryState>,
-              thisArg: undefined,
-              getInjector,
-              args: [loaderParam],
-              invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
-              appStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
-              // Query reloads cancel temporal awaits from the superseded load.
-              abortSignal: loaderParam.abortSignal,
-            });
+            const executeLoader = () =>
+              executeGeneratorCompatibleFactoryAsync({
+                factory: queryConfig.loader as unknown as (
+                  param: ResourceLoaderParams<QueryParams>,
+                ) => Promise<QueryState>,
+                thisArg: undefined,
+                getInjector,
+                args: [loaderParam],
+                invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
+                appStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+                // Query reloads cancel temporal awaits from the superseded load.
+                abortSignal: loaderParam.abortSignal,
+              });
+            // A method-triggered query proves the call once its resource load
+            // settles. Suppress the loader factory's immediate FnWrapper step:
+            // it would count pending or subsequently cancelled work as success.
+            const step = await (invocationHostTags
+              ? ɵoutsideBehaviorProof(executeLoader)
+              : executeLoader());
 
             if (step.kind === 'shortCircuit') {
               attempts.noteFailure(param.abortSignal, step.exception);
@@ -2387,6 +2403,13 @@ function createQueryRef<
                 }),
                 exceptionId,
               );
+              if (!param.abortSignal.aborted && invocationHostTags)
+                ɵnotifyQueryMethodInvocation({
+                  hostTags: invocationHostTags,
+                  ...(operationId ? { correlationId: operationId } : {}),
+                  outcome: 'failed',
+                  exception: step.exception._tag,
+                });
               return undefined as QueryState;
             }
 
@@ -2402,6 +2425,13 @@ function createQueryRef<
                 }),
                 exceptionId,
               );
+              if (!param.abortSignal.aborted && invocationHostTags)
+                ɵnotifyQueryMethodInvocation({
+                  hostTags: invocationHostTags,
+                  ...(operationId ? { correlationId: operationId } : {}),
+                  outcome: 'failed',
+                  exception: result._tag,
+                });
               return undefined as QueryState;
             }
 
@@ -2424,6 +2454,13 @@ function createQueryRef<
                   }),
                   exceptionId,
                 );
+                if (!param.abortSignal.aborted && invocationHostTags)
+                  ɵnotifyQueryMethodInvocation({
+                    hostTags: invocationHostTags,
+                    ...(operationId ? { correlationId: operationId } : {}),
+                    outcome: 'failed',
+                    exception: parsed.exception._tag,
+                  });
                 return undefined as QueryState;
               }
               validatedResult = parsed.value;
@@ -2431,17 +2468,37 @@ function createQueryRef<
 
             const successId = getIdentifierFromParams(rawParams);
             setLoaderException(undefined, successId);
+            if (!param.abortSignal.aborted && invocationHostTags)
+              ɵnotifyQueryMethodInvocation({
+                hostTags: invocationHostTags,
+                ...(operationId ? { correlationId: operationId } : {}),
+                outcome: 'succeeded',
+              });
             return validatedResult;
           } catch (error) {
             if (param.abortSignal.aborted) {
               return undefined as QueryState;
             }
+            if (invocationHostTags)
+              ɵnotifyQueryMethodInvocation({
+                hostTags: invocationHostTags,
+                ...(operationId ? { correlationId: operationId } : {}),
+                outcome: 'failed',
+                exception:
+                  typeof (error as { _tag?: unknown } | null)?._tag === 'string'
+                    ? (error as { _tag: string })._tag
+                    : error instanceof Error
+                      ? error.name
+                      : 'unknown',
+              });
             if (!isCraftException(error)) {
               ɵinjectTakeAppSnapshotIn(injector)?.();
             }
             throw error;
           } finally {
             if (operationId) correlationSvc?.endOperation(operationId);
+            if (methodSequence !== 0)
+              methodInvocationHostTags.delete(methodSequence);
           }
         }) as unknown as typeof queryConfig.loader)
       : undefined;
@@ -2889,6 +2946,11 @@ function createQueryRef<
                 paramsResult = parsed.value;
               }
               methodParamsException.set(undefined);
+              const nextSequence = untracked(() => methodTriggerSeq()) + 1;
+              methodInvocationHostTags.set(
+                nextSequence,
+                getInjector().get(ɵHOST_TAG_LIST),
+              );
               if (isUsingIdentifier) {
                 const id = queryConfig.identifier?.(
                   paramsResult as NonNullable<StripCraftException<QueryParams>>,
@@ -2902,7 +2964,7 @@ function createQueryRef<
                 ).addById(id as GroupIdentifier & string);
               }
               queryMethodParamsSignal.set(paramsResult);
-              methodTriggerSeq.update((n) => n + 1);
+              methodTriggerSeq.set(nextSequence);
               return yieldableInvocation<MethodYielded, QueryParams>(
                 paramsResult,
               );
@@ -2971,9 +3033,12 @@ function createQueryRef<
               paramsResult = parsedParams.value;
             }
 
-            if (methodParamsException()) {
-              methodParamsException.set(undefined);
-            }
+            if (methodParamsException()) methodParamsException.set(undefined);
+            const nextSequence = untracked(() => methodTriggerSeq()) + 1;
+            methodInvocationHostTags.set(
+              nextSequence,
+              getInjector().get(ɵHOST_TAG_LIST),
+            );
 
             if (isUsingIdentifier) {
               const id = queryConfig.identifier?.(paramsResult as any);
@@ -2991,7 +3056,7 @@ function createQueryRef<
             // is intentionally bumped last: Craft watches run synchronously,
             // so bumping it first would briefly expose the previous params
             // (undefined on the first call) and start an extra request.
-            methodTriggerSeq.update((n) => n + 1);
+            methodTriggerSeq.set(nextSequence);
             return yieldableInvocation<MethodYielded, QueryParams>(
               paramsResult,
             );

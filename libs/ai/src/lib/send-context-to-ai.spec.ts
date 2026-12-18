@@ -14,6 +14,7 @@ import {
   craftException,
   craftMethod,
   craftService,
+  query,
   setCurrentStartCorrelationId,
   type CraftServiceProvider,
 } from '@craft-ts/core';
@@ -185,6 +186,68 @@ describe('provideSendContextToAi', () => {
     ).toEqual([
       ['method:add', 'succeeded', undefined],
       ['method:reserve', 'failed', { _tag: 'OutOfStock' }],
+    ]);
+  });
+
+  it('captures a settled method query with its query host and catalog behavior', async () => {
+    const { Orders } = craftService(
+      { name: 'orders', providedIn: 'toProvide' },
+      function* () {
+        yield* query('placeOrderProcess', {
+          method: (orderId: string) => orderId,
+          loader: ({ params }) => ({ orderId: params }),
+        });
+      },
+    );
+    const { sut, injector } = setupCraftServiceTest(
+      Orders,
+      {},
+      {
+        providers: provideSendContextToAi({
+          recording: true,
+        }) as unknown as CraftServiceProvider[],
+      },
+    );
+    const session = injector.run(() => ɵinjectSendContextSession());
+    setCurrentStartCorrelationId('place-order-click');
+    try {
+      sut.placeOrderProcess.call('order-1');
+      await vi.waitFor(() =>
+        expect(sut.placeOrderProcess.hasValue()).toBe(true),
+      );
+    } finally {
+      setCurrentStartCorrelationId(null);
+    }
+    expect(
+      session?.events
+        .filter((event) => event.kind === 'craft')
+        .map((event) => [
+          event.name,
+          event.phase,
+          event.correlationId,
+          event.payload,
+        ]),
+    ).toEqual([
+      [
+        'query:placeOrderProcess',
+        'started',
+        'place-order-click',
+        expect.objectContaining({
+          host: 'query:placeOrderProcess',
+          hostTags: ['service:orders', 'query:placeOrderProcess'],
+          behavior: 'orders.placeOrderProcess',
+        }),
+      ],
+      [
+        'query:placeOrderProcess',
+        'succeeded',
+        'place-order-click',
+        expect.objectContaining({
+          host: 'query:placeOrderProcess',
+          hostTags: ['service:orders', 'query:placeOrderProcess'],
+          behavior: 'orders.placeOrderProcess',
+        }),
+      ],
     ]);
   });
 
