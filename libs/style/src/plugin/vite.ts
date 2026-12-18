@@ -17,7 +17,7 @@
  * bundler its host does not have is a plugin that breaks on the next upgrade.
  */
 import { existsSync, realpathSync, statSync } from 'node:fs';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, resolve } from 'node:path';
@@ -457,6 +457,8 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
       replayFocusActive: options.replayFocusActive ?? mode !== 'production',
     });
     if (options.dumpPath) {
+      // The folder is the plugin's to create: a fresh checkout has no `tmp/`.
+      await mkdir(dirname(options.dumpPath), { recursive: true });
       await writeFile(
         options.dumpPath,
         JSON.stringify(cached.dump, null, 2) + '\n',
