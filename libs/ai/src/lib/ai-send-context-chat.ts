@@ -14,6 +14,7 @@ import {
   type CraftServiceInput,
 } from '@craft-ts/core';
 import { type SendContextEvent } from './send-context-session';
+import { isPerformanceEvent } from './send-context-snapshot';
 import { drag as craftDrag } from '@craft-ts/core';
 import { craftService } from '@craft-ts/core';
 import { liveRegion } from '@craft-ts/component';
@@ -53,6 +54,7 @@ import {
   DEFAULT_SEND_CONTEXT_PROMPT_OPTIONS,
   describeTarget,
   formatEventLine,
+  summarizePerformance,
   type SendContextWebhookPayload,
   type SendContextPromptOptions,
 } from './send-context-prompt';
@@ -291,7 +293,7 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
     /** The session timeline, minus the noise this panel makes itself. */
     const appEvents = (): readonly SendContextEvent[] => {
       const events = readContext().events.filter(
-        (event) => !isAiOverlayEvent(event),
+        (event) => !isAiOverlayEvent(event) && !isPerformanceEvent(event),
       );
       if (!configuredEndpoint) return events;
 
@@ -450,11 +452,15 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       const pageCapture = options.includePageDomStyles
         ? captureAiDomStyles(document.documentElement)
         : undefined;
+      const performance = options.includeTimeline
+        ? summarizePerformance(ui.events.filter(isPerformanceEvent))
+        : undefined;
       return buildSendContextWebhookPayload(
         {
           instruction: text,
           targets: ui.targets,
           events: options.includeTimeline ? appEvents() : [],
+          ...(performance ? { performance } : {}),
           payload: ui.payload,
           captures: { component: componentCapture, page: pageCapture },
         },
@@ -979,14 +985,23 @@ export const AiSendContextChat = craftComponent(
   any
 >;
 
+// An event never changes once recorded: its row is built once, and the list
+// hands `forNode` the same row for it each time, so only a new event is work.
+const timelineRows = new WeakMap<SendContextEvent, SendContextTimelineRow>();
+
 function toTimelineRow(event: SendContextEvent): SendContextTimelineRow {
-  return {
-    id: event.id,
-    time: new Date(event.timestamp).toISOString().slice(11, 23),
-    phase: event.phase,
-    label: event.name ? `${event.kind} · ${event.name}` : String(event.kind),
-    title: formatEventLine(event),
-  };
+  let row = timelineRows.get(event);
+  if (!row) {
+    row = {
+      id: event.id,
+      time: new Date(event.timestamp).toISOString().slice(11, 23),
+      phase: event.phase,
+      label: event.name ? `${event.kind} · ${event.name}` : String(event.kind),
+      title: formatEventLine(event),
+    };
+    timelineRows.set(event, row);
+  }
+  return row;
 }
 
 /** One checkbox of the "What to copy" fieldset. */
