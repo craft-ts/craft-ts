@@ -39,11 +39,6 @@ export function awsPreset(
     ];
     const notes = [
       'The Function URL keeps the `{ id, input, context }` protocol, so a server-function behaves as it does locally.',
-      ...(manifest.functions && manifest.functions.ids.length > 0
-        ? [
-            `${manifest.functions.ids.length} server-function(s) share this deployment unit.`,
-          ]
-        : []),
       ...(manifest.lambda.permissions.length === 0
         ? [
             'No permission is declared: the function will only reach what its default execution role allows.',
@@ -92,7 +87,9 @@ export function awsPreset(
   if (manifest.runtime === 'node') {
     return {
       resources: [],
-      notes: ['A generic Node artefact is not converted to an ECS service automatically.'],
+      notes: [
+        'A generic Node artefact is not converted to an ECS service automatically.',
+      ],
       diagnostics: [
         unsupported(
           'Alchemy ECS needs an image, Docker context or an Effect server entrypoint; a generic CraftTS Node start command is not enough.',

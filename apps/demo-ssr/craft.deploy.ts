@@ -26,16 +26,6 @@ export default defineCraftDeployment({
     healthPath: '/health',
     readyPath: '/ready',
   },
-  functions: {
-    entry: 'apps/demo-with-server-function/src/server/server.ts',
-    basePath: '/api',
-    ids: [
-      'demo.products.list',
-      'demo.users.list',
-      'demo.users.authenticated-list',
-      'demo.users.portable-list',
-    ],
-  },
   env: [
     {
       name: 'HOST',

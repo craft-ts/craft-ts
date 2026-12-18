@@ -40,8 +40,6 @@ export const CRAFT_DEPLOYMENT_DIAGNOSTIC_CODES = [
   'CRAFT_DEPLOY_ENV_NAME_INVALID',
   'CRAFT_DEPLOY_ENV_VALUE_FORBIDDEN',
   'CRAFT_DEPLOY_ENV_UNDECLARED',
-  'CRAFT_DEPLOY_FUNCTION_ID_DUPLICATE',
-  'CRAFT_DEPLOY_FUNCTION_ID_UNKNOWN',
   'CRAFT_DEPLOY_ARTIFACT_MISSING',
   'CRAFT_DEPLOY_ARTIFACT_NO_ENTRY',
   'CRAFT_DEPLOY_ARTIFACT_NO_JAVASCRIPT',
@@ -319,20 +317,6 @@ export const CRAFT_DEPLOYMENT_DIAGNOSTICS: Readonly<
     cause:
       'The module graph of the runtime entry reads a variable the manifest does not list, so no provider can know it must be set.',
     fix: 'Declare the variable in `env`, or stop reading it from the runtime entry.',
-  },
-  CRAFT_DEPLOY_FUNCTION_ID_DUPLICATE: {
-    code: 'CRAFT_DEPLOY_FUNCTION_ID_DUPLICATE',
-    title: 'A server-function identifier is declared twice',
-    cause:
-      'The identifier is the routing key of the protocol, so a duplicate makes the exposed contract ambiguous.',
-    fix: 'Keep one declaration per identifier.',
-  },
-  CRAFT_DEPLOY_FUNCTION_ID_UNKNOWN: {
-    code: 'CRAFT_DEPLOY_FUNCTION_ID_UNKNOWN',
-    title: 'A declared server-function identifier is not in the registry entry',
-    cause:
-      'The identifier does not appear in the module graph of `functions.entry`.',
-    fix: 'Register the function in the entry, or remove the identifier from the manifest.',
   },
   CRAFT_DEPLOY_ARTIFACT_MISSING: {
     code: 'CRAFT_DEPLOY_ARTIFACT_MISSING',

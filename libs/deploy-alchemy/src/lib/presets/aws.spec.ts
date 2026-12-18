@@ -9,7 +9,6 @@ describe('aws preset', () => {
       runtime: 'lambda',
       platform: 'aws',
       lambda: { entry: 'dist/lambda.js', permissions: ['s3:GetObject'] },
-      functions: { entry: 'src/server.ts', ids: ['demo.users.list'] },
     });
 
     it('exposes the function through a Function URL', () => {

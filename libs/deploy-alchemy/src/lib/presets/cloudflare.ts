@@ -129,19 +129,11 @@ export function cloudflarePreset(
       ...(assets ? { assets } : {}),
       bindings: manifest.worker.bindings.map((binding) => binding.name),
       environment: environmentNames(request),
-      ...(manifest.functions
-        ? { serverFunctionsBasePath: manifest.functions.basePath }
-        : {}),
     },
   });
 
   if (assets) {
     notes.push(`Static assets are served by the Worker from \`${assets}\`.`);
-  }
-  if (manifest.functions && manifest.functions.ids.length > 0) {
-    notes.push(
-      `${manifest.functions.ids.length} server-function(s) are exposed under \`${manifest.functions.basePath}\`.`,
-    );
   }
 
   return { resources, notes, diagnostics };

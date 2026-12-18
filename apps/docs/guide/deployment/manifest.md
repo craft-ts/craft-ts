@@ -23,11 +23,15 @@ Accepted file names, in priority order: `craft.deploy.ts`, `craft.deploy.mts`,
 | `runtime`     | yes      | —            | `static`, `node`, `worker` or `lambda`.                   |
 | `platform`    | yes      | —            | Technical platform executing that runtime.                |
 | `client`      | depends  | —            | Browser build command and output directory.               |
-| `functions`   | no       | —            | Server-functions exposed by the deployment.               |
 | `env`         | no       | `[]`         | Environment variables expected, **without their values**. |
 | `artifact`    | no       | derived      | What a provider ships, and the source map policy.         |
 
 `client` is required for the `static` runtime and optional for the others.
+
+A `functions` field no longer exists. A manifest that still declares one, in
+`craft.deploy.ts` or in a serialised manifest, is refused with
+`CRAFT_DEPLOY_MANIFEST_INVALID_FIELD` on `functions` rather than read without
+it.
 
 ## Runtime sections
 
@@ -99,20 +103,6 @@ lambda: {
   permissions?: readonly string[],
 }
 ```
-
-## `functions`
-
-```ts
-functions: {
-  entry: string,               // module building the server-function registry
-  basePath?: string,           // default `/api`
-  ids?: readonly string[],     // identifiers exposed to clients
-}
-```
-
-The identifier is the routing key of the protocol, so a duplicate is refused.
-An identifier that never appears in the module graph of `entry` is reported as
-a warning.
 
 ## `env`
 
@@ -192,16 +182,6 @@ export default defineCraftDeployment({
     start: 'node dist/apps/demo-ssr/server/server.js',
     healthPath: '/health',
     readyPath: '/ready',
-  },
-  functions: {
-    entry: 'apps/demo-with-server-function/src/server/server.ts',
-    basePath: '/api',
-    ids: [
-      'demo.products.list',
-      'demo.users.list',
-      'demo.users.authenticated-list',
-      'demo.users.portable-list',
-    ],
   },
   env: [
     {

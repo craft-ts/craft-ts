@@ -194,13 +194,6 @@ function declaredPaths(
       });
     }
   }
-  if (manifest.functions) {
-    paths.push({
-      path: 'functions.entry',
-      value: manifest.functions.entry,
-      kind: 'source',
-    });
-  }
   if (manifest.client) {
     paths.push({
       path: 'client.outDir',
@@ -263,8 +256,6 @@ function checkModuleGraphs(
       checkEnvironment(manifest, graph, runtimeEntry, diagnostics);
     }
   }
-
-  checkFunctionIds(rootDir, manifest, diagnostics);
 }
 
 /** Module the static analysis reads: the source when declared, else the build output. */
@@ -352,31 +343,6 @@ function checkEnvironment(
       runtime: manifest.runtime,
       message: `\`${name}\` is read by the runtime entry and is not declared in \`env\`.`,
       fix: `Add \`{ name: '${name}', required: … }\` to \`env\`, or stop reading it from the entry.`,
-    });
-  }
-}
-
-function checkFunctionIds(
-  rootDir: string,
-  manifest: CraftDeploymentManifest,
-  diagnostics: CraftDeploymentDiagnostic[],
-): void {
-  const functions = manifest.functions;
-  if (!functions || functions.ids.length === 0) return;
-
-  const graph = readCraftModuleGraph(resolve(rootDir, functions.entry));
-  if (graph.missingEntry !== null) return;
-
-  for (const [index, id] of functions.ids.entries()) {
-    if (graph.source.includes(id)) continue;
-    diagnostics.push({
-      code: 'CRAFT_DEPLOY_FUNCTION_ID_UNKNOWN',
-      severity: 'warning',
-      path: `functions.ids[${index}]`,
-      file: functions.entry,
-      runtime: manifest.runtime,
-      message: `\`${id}\` does not appear in the module graph of \`${functions.entry}\`.`,
-      fix: 'Register the function in the entry, or remove the identifier from the manifest.',
     });
   }
 }
