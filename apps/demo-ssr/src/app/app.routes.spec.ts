@@ -2,7 +2,6 @@
 import { mountCraftComponent } from '@craft-ts/component';
 import {
   provideCraftRouter,
-  provideServerFunctionTransport,
   CraftInjector,
   runInCraftContext,
 } from '@craft-ts/core';
@@ -21,15 +20,7 @@ describe('SSR lab pages', () => {
     CraftTestBed.resetTestingModule();
     document.body.replaceChildren();
     CraftTestBed.configureTestingModule({
-      providers: [
-        provideCraftRouter(ssrRoutes.toRoutes()),
-        // The HTTP edge: the products the overview lists.
-        provideServerFunctionTransport((request) =>
-          request.id === 'demo.products.list'
-            ? [{ id: 'craft-starter', name: 'Craft Starter', available: true }]
-            : Promise.reject(new Error(`unexpected ${request.id}`)),
-        ),
-      ],
+      providers: [provideCraftRouter(ssrRoutes.toRoutes())],
     });
     element = document.createElement('div');
     document.body.append(element);
@@ -70,10 +61,10 @@ describe('SSR lab pages', () => {
     );
   });
 
-  it('lists the products the server function returns on the overview', async () => {
+  it('lists the local products on the overview', async () => {
     open('/');
     await vi.waitFor(() => {
-      expect(element.textContent).toContain('Produits rendus : 1');
+      expect(element.textContent).toContain('Produits rendus : 3');
       expect(element.textContent).toContain('Premier produit : Craft Starter');
     });
   });

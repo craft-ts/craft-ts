@@ -15,16 +15,23 @@ import { withProviders, craftService, CraftRouterLink } from '@craft-ts/core';
 import { craftComputed, query, settled } from '@craft-ts/core';
 import { page } from './page-layout';
 import { Pipeline } from './pipeline';
-import { getPublicProducts } from '../../../../demo-with-server-function/src/products/public-products.fn-client';
 import { page as pageStyle } from '../ssr-lab.style';
+
+type Product = Readonly<{ id: string; name: string }>;
+
+const PRODUCTS: readonly Product[] = [
+  { id: 'craft-starter', name: 'Craft Starter' },
+  { id: 'craft-pro', name: 'Craft Pro' },
+  { id: 'runtime-pass', name: 'Runtime Pass' },
+];
 
 export const { SsrOverviewPageView, provideSsrOverviewPageView } = craftService(
   { name: 'ssrOverviewPageView', providedIn: 'toProvide' },
   function* () {
-    const products = yield* query('serverFunctionProducts', {
+    const products = yield* query('localProducts', {
       params: () => true,
       loader: function* () {
-        return yield* getPublicProducts({});
+        return PRODUCTS;
       },
     });
     yield* craftComputed('resolvedProducts', function* () {
@@ -69,15 +76,15 @@ export const OverviewPage = craftComponent('SsrOverviewPage', () =>
         ).pipe(CraftRouterLink({ to: 'data' })),
       ]),
       article({ class: pageStyle.card }, [
-        span({ class: pageStyle.badge }, 'server function'),
-        h2({ class: pageStyle.cardTitle }, 'Même façade, deux transports'),
+        span({ class: pageStyle.badge }, 'query locale'),
+        h2({ class: pageStyle.cardTitle }, 'Une query résolue au rendu'),
         p(
           { class: pageStyle.text },
-          'Cette liste appelle la façade produit partagée avec la démo server functions. En SSR, application.invoke est utilisé directement ; après hydratation, le snapshot évite un second appel.',
+          'Cette liste vient d’une query locale, sans appel réseau : le serveur la résout pendant le rendu et le HTML initial la contient déjà.',
         ),
         // Reached by a client navigation, the page has no SSR snapshot:
         // the list waits for its query here, not in the whole page.
-        asyncStateNode(SsrOverviewPageView.serverFunctionProducts, {
+        asyncStateNode(SsrOverviewPageView.localProducts, {
           loading: () =>
             p({ class: pageStyle.muted }, 'Chargement des produits…'),
         }),
