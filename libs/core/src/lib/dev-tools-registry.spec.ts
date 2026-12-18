@@ -122,3 +122,48 @@ describe('dev tools function registry providers', () => {
     ).resolves.toEqual(expect.any(Array));
   });
 });
+
+describe('dev tools function registry wrapper on a call outside any primitive', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    CraftTestBed.resetTestingModule();
+  });
+
+  it('builds no Error to find out the call has no primitive runtime context', () => {
+    const registry = ɵcreateCraftFunctionRegistry();
+    const { injector } = setupCraftServiceTest(
+      RegistrySpecHost,
+      {},
+      {
+        providers: ɵprovideCraftFunctionRegistry(registry, () => true) as never,
+      },
+    );
+    // A method of a service, not of a state or a query: no primitive provides
+    // its runtime context, and every call asks for it.
+    const { PingHost } = craftService(
+      { name: 'PingHost', providedIn: 'global' },
+      function* () {
+        yield* craftMethod('ping', () => 1);
+      },
+    );
+    const ping = injector.run(() => craftUse(PingHost()));
+    injector.run(() => craftUse(ping.ping()));
+
+    const built: string[] = [];
+    const NativeError = globalThis.Error;
+    vi.stubGlobal(
+      'Error',
+      new Proxy(NativeError, {
+        construct(target, args, newTarget) {
+          built.push(String(args[0]));
+          return Reflect.construct(target, args, newTarget);
+        },
+      }),
+    );
+    for (let call = 0; call < 50; call++)
+      injector.run(() => craftUse(ping.ping()));
+    vi.unstubAllGlobals();
+
+    expect([...new Set(built)]).toEqual([]);
+  });
+});

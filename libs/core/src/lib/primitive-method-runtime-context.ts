@@ -1,7 +1,10 @@
+import { type Signal } from './host/craft-compat';
 import {
-  type Signal,
-} from './host/craft-compat';
-import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
+  type CraftServiceProvider,
+  ɵcraftValueService,
+  ɵresolveOptionalService,
+  ɵSERVICE_NOT_FOUND,
+} from './craft-service';
 import { rawReactiveFacade } from './reactive-read';
 
 export type PrimitiveMethodRuntimeKind =
@@ -58,8 +61,18 @@ export function injectPrimitiveMethodRuntimeContext():
   | PrimitiveMethodRuntimeContext
   | undefined {
   try {
-    return primitiveMethodRuntimeContextService.PRIMITIVE_METHOD_RUNTIME_CONTEXT_META_DATA.inject();
+    // Asked for at every call of every function the dev tools wrap, and absent
+    // from nearly all of them: a miss is a value here, never a thrown Error
+    // (each one costs a stack trace; a page of templates made hundreds of
+    // thousands of them in seconds).
+    const context = ɵresolveOptionalService(
+      primitiveMethodRuntimeContextService.PRIMITIVE_METHOD_RUNTIME_CONTEXT_META_DATA,
+    );
+    return context === ɵSERVICE_NOT_FOUND
+      ? undefined
+      : (context as PrimitiveMethodRuntimeContext | undefined);
   } catch {
+    // No injection context at all.
     return undefined;
   }
 }
@@ -93,7 +106,8 @@ export function ɵprovidePrimitiveMethodRuntimeContext(
   context: PrimitiveInsertionContext,
   originalFactory: (...args: never[]) => unknown,
 ): CraftServiceProvider {
-  return primitiveMethodRuntimeContextService.providePrimitiveMethodRuntimeContext({
+  return primitiveMethodRuntimeContextService.providePrimitiveMethodRuntimeContext(
+    {
       kind,
       get: () => rawReactiveFacade(context.state)(),
       set: (value: unknown) => context.set(value),
@@ -101,7 +115,8 @@ export function ɵprovidePrimitiveMethodRuntimeContext(
         context.update(updater),
       patch: (updater: (current: unknown) => object) => context.patch(updater),
       originalSource: originalFactory.toString(),
-    } satisfies PrimitiveMethodRuntimeContext);
+    } satisfies PrimitiveMethodRuntimeContext,
+  );
 }
 
 function injectRuntimeContextFor<Kind extends PrimitiveMethodRuntimeKind>(
