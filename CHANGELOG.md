@@ -51,6 +51,7 @@
 - **An `asyncProcess` whose `method` is a stream keeps its resource members:** with a `source$` or `toStream(…)` as `method`, the process was typed as a grouped one (`select(id)`), and `value`, `status` and `isLoading` were missing from its type.
 - **`no-imperative-template-action-chain` no longer counts a deep-yieldable read as an action:** with type information, `yield* page.id()` on an item of a `forNode(deepYieldable(...))` was taken for a service method, so `yield* PageList.select(yield* page.id())` was reported as two chained actions and pushed the id into the DOM (`value` + `closest`). TypeScript spells the `__craftDeepYieldable` marker `___craftDeepYieldable` internally, and the rule compared the escaped name.
 - **A service named like a route helper is no longer taken for provided:** a routed component that needs a service merely named `ContactsQueryParams` (for the route `contacts`) or `UserIdParams` passed `ValidateCascadeRoutesFile` and `META_DATA` without anything providing it, then failed at run time. The route-base helper names (`QueryParams`, `<Param>Params`, …) now count only for what the route's `.withProviders(...)` callback yields; a component needing such a service is reported until `.withProviders(...)` binds it.
+- **`craftStyle({ dumpPath })` creates the folder of the dump:** the plugin wrote the style graph without creating its parent, so a build on a checkout with no `tmp/` (or `.craft/`) failed with `ENOENT` unless another task had created the folder first.
 
 ### Repository (contributors)
 

@@ -6,7 +6,7 @@
  * emitting are the same ones the browser will see, without the two sides
  * sharing any state.
  */
-import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -149,6 +149,25 @@ describe('the plugin evaluates the style modules and emits the sheet', () => {
       });
     } finally {
       await rm(bare, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('writes the dump into a folder that does not exist yet', async () => {
+    // A fresh checkout has no `tmp/`: the dump is the plugin's to write, so the
+    // folder around it is too.
+    const scratch = await mkdtemp(join(tmpdir(), 'craft-style-dump-'));
+    try {
+      const dumpPath = join(scratch, 'tmp', 'nested', 'craft-style-graph.json');
+      const plugin = craftStyle({ alias, dumpPath });
+      plugin.configResolved?.({ root });
+      await plugin.load?.(plugin.resolveId?.('virtual:craft-style.css') ?? '');
+
+      const dump = JSON.parse(await readFile(dumpPath, 'utf8'));
+      expect(dump.classes.map((entry: { key: string }) => entry.key)).toContain(
+        'badge-root',
+      );
+    } finally {
+      await rm(scratch, { recursive: true, force: true });
     }
   }, 60_000);
 
