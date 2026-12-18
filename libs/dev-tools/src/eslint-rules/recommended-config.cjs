@@ -101,6 +101,7 @@ module.exports = {
   'craft-ts/prefer-insert-deep-yieldable': 'error',
   'craft-ts/no-type-assertions-in-craft-code': 'error',
   'craft-ts/no-imperative-template-action-chain': 'error',
+  'craft-ts/no-dom-closest-in-template-handler': 'error',
   'craft-ts/prefer-route-query-params-for-filter-state': 'warn',
   'craft-ts/no-imperative-storage-in-craft-method': 'error',
   'craft-ts/no-transition-actions': 'error',
