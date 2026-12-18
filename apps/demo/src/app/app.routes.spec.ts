@@ -161,6 +161,7 @@ describe('demo pages', () => {
     ['css-vars/property', 'demo:css-vars/property'],
     ['list-with-pagination', 'demo:list-with-pagination'],
     ['granular-mutation', 'demo:granular-mutation'],
+    ['entity-cache', 'demo:entity-cache'],
     ['full-demo', 'demo:full-demo'],
     ['pixel-art-matrix', 'demo:pixel-art-matrix'],
     ['exceptions', 'demo:exceptions'],

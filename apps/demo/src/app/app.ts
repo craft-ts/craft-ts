@@ -78,6 +78,7 @@ const NAV_GROUPS = [
       ['List Pagination', { to: 'list-with-pagination' }],
       ['Query Params', { to: 'query-params' }],
       ['Granular Mutation', { to: 'granular-mutation' }],
+      ['Entity cache', { to: 'entity-cache' }],
       ['Full Demo', { to: 'full-demo' }],
       ['Slow Page', { to: 'slow-page' }],
       ['View Transitions', { to: 'view-transitions' }],

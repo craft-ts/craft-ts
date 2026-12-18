@@ -269,6 +269,16 @@ export const { demoRoutes, DemoQueryParamsQueryParams } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: entity-cache */
+  {
+    path: 'entity-cache',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/primitives/entity-cache/entity-cache')).then(
+        ({ default: component }) => component,
+      ),
+    ),
+  },
+
   /* demo-route-end */ /* demo-route: full-demo */
   {
     path: 'full-demo',
@@ -573,6 +583,7 @@ type DemoRoutePath =
   | 'effect-ui/uploads'
   | 'list-with-pagination'
   | 'granular-mutation'
+  | 'entity-cache'
   | 'full-demo'
   | 'pixel-art'
   | 'pixel-art-matrix'
