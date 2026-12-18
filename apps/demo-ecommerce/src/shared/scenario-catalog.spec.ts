@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createStoreRepository } from '../server/database';
+import { createDemoRoutes } from '../server/routes';
 import {
   ecommerceCodecs,
   ECOMMERCE_CATALOG_VERSION,
@@ -24,7 +26,7 @@ function declaredAppRoutes(): string[] {
 }
 
 describe('e-commerce operation codecs and scenario catalog', () => {
-  it('round-trips business data through the server-function JSON text format', () => {
+  it('round-trips business data through the HTTP routes’ JSON text format', () => {
     const scenario = getEcommerceScenario(
       'ecommerce.catalog',
       'catalog-with-seasonal-products',
@@ -39,7 +41,7 @@ describe('e-commerce operation codecs and scenario catalog', () => {
     expect(JSON.parse(transport)).toHaveProperty('products');
   });
 
-  it('covers each declared server-function id once and links scenarios to known operations', () => {
+  it('declares each operation once and links scenarios to known operations', () => {
     const operationIds = ecommerceOperations.map(
       ({ operationId }) => operationId,
     );
@@ -52,21 +54,36 @@ describe('e-commerce operation codecs and scenario catalog', () => {
     ).toBe(true);
   });
 
-  it('keeps the inventory in sync with every portableServerFunction declaration', () => {
-    const source = readFileSync(
-      new URL('../server/functions.ts', import.meta.url),
-      'utf8',
+  it('keeps the inventory in sync with every HTTP route the server declares', () => {
+    const declared = createDemoRoutes(createStoreRepository())
+      .map(({ method, path }) => `${method} ${path}`)
+      .sort();
+    const inventoried = ecommerceOperations
+      .map(({ endpoint }) => endpoint)
+      .sort();
+    expect(inventoried).toEqual(declared);
+  });
+
+  it('attaches every scenario to one operation and its codec, once, and every operation to a scenario', () => {
+    const codecNames = Object.keys(ecommerceCodecs);
+    const keys = ecommerceScenarios.map(
+      ({ operationId, scenarioId }) => `${operationId}#${scenarioId}`,
     );
-    // The id may sit on the next line, as the formatter breaks a long call.
-    const declaredIds = [
-      ...source.matchAll(/portableServerFunction\(\s*'([^']+)'/g),
-    ]
-      .map(([, id]) => id)
-      .sort();
-    const catalogIds = ecommerceOperations
-      .map(({ operationId }) => operationId)
-      .sort();
-    expect(catalogIds).toEqual(declaredIds);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const operation of ecommerceOperations)
+      expect(codecNames).toContain(operation.codec);
+    for (const scenario of ecommerceScenarios) {
+      const operation = ecommerceOperations.find(
+        ({ operationId }) => operationId === scenario.operationId,
+      );
+      expect(operation?.codec).toBe(scenario.codec);
+    }
+    for (const { operationId } of ecommerceOperations)
+      expect(
+        ecommerceScenarios.some(
+          (scenario) => scenario.operationId === operationId,
+        ),
+      ).toBe(true);
   });
 
   it('returns transport-ready payloads for success references and metadata for failures', () => {

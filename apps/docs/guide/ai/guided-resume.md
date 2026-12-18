@@ -188,8 +188,8 @@ Two helpers cover the usual simulated recipe:
   invocations with masked arguments (with a console warning) and nested ones,
   caused by another invocation, whose replay would happen twice.
 - `recipe.mockAll(calls, { success, catalogVersion?, scenarios?, exceptions?, defaults? })`
-  mocks each call (operation ids or `call` story steps) with its success (a
-  `{ scenarioId }` of the catalog, a full reference or `{ response }`), the
+  mocks each call (`METHOD /path` names or `call` story steps) with its success (a
+  catalog scenario `{ operationId, scenarioId }`, a full reference or `{ response }`), the
   other catalog scenarios listed in `scenarios` (case id = scenario id), an
   `offline` failure and the given exceptions; the default case is the success
   unless `defaults` names another. The tab resolves a `business-error`
@@ -228,11 +228,11 @@ them, and an unreachable catalog only adds a warning.
   reached an agent or a repository: a committed file stays in its history.
 - **Write barrier.** Once launched, the tab holds writes (`fetch` or
   `XMLHttpRequest` with a body) to another origin than its own or loopback,
-  and journals the others; a server function named like a read is counted,
-  not listed.
+  and journals the others. Only requests that write (anything but `GET`,
+  `HEAD` and `OPTIONS`) are journaled.
 - **Mocked behavior.** A recipe can name decoded success values, typed Craft
-  exceptions and transport failures for Craft server functions. Every run must
-  select one case per function, either through `mockChoices` or a saved
+  exceptions and transport failures for Craft HTTP calls. Every run must
+  select one case per call, either through `mockChoices` or a saved
   `defaultCaseId`. An unconfigured Craft call fails closed. Non-Craft app
   `fetch` and XHR requests are blocked while this mode is active; the local log
   server stays available for recipe progress. The selection is active in the
@@ -259,13 +259,10 @@ deviations accepted. Probe strings may read the live state:
 
 ```json
 {
-  "method": "POST",
-  "url": "/api/server-functions",
-  "body": {
-    "id": "ecommerce.auth.me",
-    "input": {
-      "token": "{{state service:session / query:signInProcess token}}"
-    }
+  "method": "GET",
+  "url": "/api/auth/me",
+  "headers": {
+    "authorization": "Bearer {{state service:session / query:signInProcess token}}"
   },
   "expect": { "status": 200, "match": ["admin"] }
 }
@@ -283,8 +280,8 @@ of typed steps. The tab runner supports `handoff`, `create`, `ensure`, `goto`,
 `until`) is `{ route }`, `{ text }` (a regular expression on the visible page
 text, agent panels excluded) or
 `{ address, path?, equals | notEquals | exists | matches | unmasked }` on Craft
-state (`matches` tests an object or a list on its JSON); methods and server
-function calls are awaited, and condition checks have a per-step time limit.
+state (`matches` tests an object or a list on its JSON); methods are awaited,
+and condition checks have a per-step time limit.
 `ensure` gives the page a moment to render before it applies its remedy. A query or mutation that ended in a Craft
 exception is captured as `{ $craftException: '<Tag>', scope?, identifier?,
 payload }` (never written back on restore), so
@@ -294,6 +291,13 @@ matches: 'Stock insuffisant' }` or `path: '$craftException', equals:
 OTPs and similarly marked controls still require a human hand-off. A read-only
 objective (`mayWrite: false`) allows `act`, `invoke` and remedies only while
 the mocked network is active at that step; `create` always needs `mayWrite`.
+A `create` step and a cleanup call are HTTP requests of the app:
+`{ type: 'create', method: 'PUT', url: '/api/products/p1', headers: { authorization: 'Bearer {{state <address> token}}' }, body: { … }, as: 'product' }`
+sends `method` (`POST` by default) to `url`, a path of the same origin, with a
+JSON `body`; `as` stores the entity of the body (or `resultPath` of the answer)
+for `{{created.product.id}}`. The cleanup `{ method: 'DELETE', url: '/api/products/{{created.product.id}}' }`
+runs when the recipe ends or stops on a failure. Craft methods go through
+`invoke`.
 During an observation hand-off (no `until`) the agent panel folds and is
 restored afterwards.
 
@@ -341,19 +345,18 @@ when `objective.mayWrite` is `false`, the journal was active and recorded no
 write (older runs without `journalActive` no longer verify). The dashboard shows the latest status and failed step/error; repair
 the recipe from that step without weakening essential expectations.
 For a behavioral test, add `network: { mode: "mocked", mocks: [...] }` with
-one entry per server-function id or Craft HTTP endpoint and its named cases.
-Use the exact `METHOD URL` graph identity for a `CraftHttpClient` call, such
-as `POST /api/cart`. Leave out
+one entry per Craft HTTP call and its named cases. A call is its exact
+`METHOD URL`, such as `POST /api/cart`. Leave out
 `defaultCaseId` to choose on every run; set it to remember a case. A
 `recipe.network` activation applies that profile after a valid checkpoint has
 been restored, without replaying the recipe's setup steps. The log server
 requires at least one success and one failure case per mocked call; exception
 cases preserve their Craft discriminant. The success `response` is the value
-the app's server-function client receives (often a JSON string in this repo).
+the app's `CraftHttpClient` receives (often a JSON string in this repo).
 For stateful scenarios, a success case may include `nextChoices`, mapping other
 call ids to case ids. The current response is returned first; those cases apply
 to subsequent calls. For example, a successful delete can switch the next
-`ecommerce.admin.overview` response to a dataset without the deleted product.
+`GET /api/admin/overview` response to a dataset without the deleted product.
 A fresh `recipe.run` starts from the saved defaults again, so it can re-arm the
 initial dataset.
 When the person should do the deletion, prepare the admin view first, pause on
@@ -373,7 +376,7 @@ at the first recipe step.
     "mode": "mocked",
     "mocks": [
       {
-        "call": "ecommerce.cart.addLine",
+        "call": "POST /api/carts/cart-1/lines",
         "defaultCaseId": "added",
         "cases": [
           {

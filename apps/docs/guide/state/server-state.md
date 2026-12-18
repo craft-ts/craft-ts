@@ -591,6 +591,10 @@ insertion also persists the entry ([Persistence](/guide/state/persistence)): one
 
 To warm an entry without selecting it, compose the query with
 [`insertQueryPrefetch`](/guide/state/pagination-placeholder#prefetch-the-next-page-without-selecting-it).
+To drop the request of the entry you leave, and ask again when you come back,
+compose it with
+[`insertCancelOnLeave`](/guide/state/pagination-placeholder#drop-the-page-you-leave):
+`cancelLoading()` stays the explicit gesture on one key and never loads by itself.
 For a list that grows page after page, use
 [`insertCumulativePages`](/guide/state/pagination-placeholder#load-more-cumulative-pages)
 (not composable with a finite `gcTime`).

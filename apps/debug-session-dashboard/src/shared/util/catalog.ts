@@ -197,7 +197,6 @@ const englishCatalog = defineCatalog({
   coverageKindCommand: msg`commande`,
   coverageKindAsyncProcess: msg`processus`,
   coverageKindStateMachine: msg`machine à états`,
-  coverageKindServerFunction: msg`fonction serveur`,
   coverageKindHttpException: msg`exception HTTP`,
   coverageKindDeclared: msg`déclaré`,
   mutantKilled: msg`mutant tué`,

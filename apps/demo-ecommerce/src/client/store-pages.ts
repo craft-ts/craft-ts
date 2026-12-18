@@ -54,7 +54,7 @@ import { hasAgentDemoBug } from './agent-demo-switches';
 
 const loadStore = function* (): Generator<unknown, Catalog, unknown> {
   try {
-    return yield* catalog({});
+    return yield* catalog();
   } catch {
     return structuredClone(initialStore);
   }

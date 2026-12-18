@@ -55,7 +55,15 @@ describe('debug session local archive API', () => {
         type: 'session:sync',
         id,
         participantId: 'tab-profile',
-        test: { id: 'cart.checkout', title: 'checkout', specFile: 'e2e/cart.spec.ts', project: 'chromium', retry: 0, gitSha: 'f40a123cb', runId: '7a6c4f8e-1d2b-4c3a-9e8f-0123456789ab' },
+        test: {
+          id: 'cart.checkout',
+          title: 'checkout',
+          specFile: 'e2e/cart.spec.ts',
+          project: 'chromium',
+          retry: 0,
+          gitSha: 'f40a123cb',
+          runId: '7a6c4f8e-1d2b-4c3a-9e8f-0123456789ab',
+        },
         createdAt: new Date().toISOString(),
         participant: {
           title: 'Demo tab',
@@ -148,13 +156,24 @@ describe('debug session local archive API', () => {
       response.json(),
     );
     expect(list.sessions).toMatchObject([
-      { id, status: 'recording', eventCount: 3, test: { id: 'cart.checkout', project: 'chromium' } },
+      {
+        id,
+        status: 'recording',
+        eventCount: 3,
+        test: { id: 'cart.checkout', project: 'chromium' },
+      },
     ]);
-    const filtered = await fetch(`${baseUrl}/sessions?testId=cart.checkout`).then((response) => response.json());
+    const filtered = await fetch(
+      `${baseUrl}/sessions?testId=cart.checkout`,
+    ).then((response) => response.json());
     expect(filtered.sessions).toHaveLength(1);
-    const attempt = await fetch(`${baseUrl}/sessions?testId=cart.checkout&runId=7a6c4f8e-1d2b-4c3a-9e8f-0123456789ab`).then((response) => response.json());
+    const attempt = await fetch(
+      `${baseUrl}/sessions?testId=cart.checkout&runId=7a6c4f8e-1d2b-4c3a-9e8f-0123456789ab`,
+    ).then((response) => response.json());
     expect(attempt.sessions).toHaveLength(1);
-    const otherAttempt = await fetch(`${baseUrl}/sessions?testId=cart.checkout&runId=00000000-0000-4000-8000-000000000000`).then((response) => response.json());
+    const otherAttempt = await fetch(
+      `${baseUrl}/sessions?testId=cart.checkout&runId=00000000-0000-4000-8000-000000000000`,
+    ).then((response) => response.json());
     expect(otherAttempt.sessions).toHaveLength(0);
     const loaded = await fetch(`${baseUrl}/sessions/${id}`).then((response) =>
       response.json(),
@@ -244,18 +263,57 @@ describe('debug session local archive API', () => {
     const file = '2026-10-24T15-02-11Z-ab1234.session.json.gz';
     const compressed = gzipSync('{"format":"craft-debug-session","version":6}');
     writeFileSync(join(historyDir, file), compressed);
-    writeFileSync(join(historyDir, 'history.json'), JSON.stringify({
-      format: 'craft-e2e-session-history', schemaVersion: 1, id: 'cart.checkout', project: 'chromium', keep: 1,
-      runs: [{ file, traceHash: 'abc123', recordedAt: '2026-10-24T15:02:11.000Z', durationMs: 12, retry: 0, gitSha: 'f40a123cb', dirty: false, title: 'checkout', specFile: 'e2e/cart.spec.ts', environment: {}, sizeBytes: compressed.byteLength }],
-    }));
+    writeFileSync(
+      join(historyDir, 'history.json'),
+      JSON.stringify({
+        format: 'craft-e2e-session-history',
+        schemaVersion: 1,
+        id: 'cart.checkout',
+        project: 'chromium',
+        keep: 1,
+        runs: [
+          {
+            file,
+            traceHash: 'abc123',
+            recordedAt: '2026-10-24T15:02:11.000Z',
+            durationMs: 12,
+            retry: 0,
+            gitSha: 'f40a123cb',
+            dirty: false,
+            title: 'checkout',
+            specFile: 'e2e/cart.spec.ts',
+            environment: {},
+            sizeBytes: compressed.byteLength,
+          },
+        ],
+      }),
+    );
 
-    const list = await fetch(`${baseUrl}/e2e-sessions?root=0`).then((response) => response.json());
-    expect(list.sessions).toMatchObject([{ id: 'cart.checkout', project: 'chromium', runs: [{ file }] }]);
-    const downloaded = await fetch(`${baseUrl}/e2e-sessions/cart.checkout/chromium/${file}?root=0`);
+    const list = await fetch(`${baseUrl}/e2e-sessions?root=0`).then(
+      (response) => response.json(),
+    );
+    expect(list.sessions).toMatchObject([
+      { id: 'cart.checkout', project: 'chromium', runs: [{ file }] },
+    ]);
+    const downloaded = await fetch(
+      `${baseUrl}/e2e-sessions/cart.checkout/chromium/${file}?root=0`,
+    );
     expect(downloaded.status).toBe(200);
     expect(Buffer.from(await downloaded.arrayBuffer())).toEqual(compressed);
-    expect((await fetch(`${baseUrl}/e2e-sessions/cart.checkout/chromium/unlisted.session.json.gz?root=0`)).status).toBe(404);
-    expect((await fetch(`${baseUrl}/e2e-sessions/cart.checkout/chromium/${file}?root=../`)).status).toBe(404);
+    expect(
+      (
+        await fetch(
+          `${baseUrl}/e2e-sessions/cart.checkout/chromium/unlisted.session.json.gz?root=0`,
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await fetch(
+          `${baseUrl}/e2e-sessions/cart.checkout/chromium/${file}?root=../`,
+        )
+      ).status,
+    ).toBe(404);
   });
 
   it('computes the E2E comparison with the shared trace module and answers 404s with CORS headers', async () => {
@@ -263,24 +321,88 @@ describe('debug session local archive API', () => {
     const historyDir = join(root, 'shop.checkout', 'chromium');
     mkdirSync(historyDir, { recursive: true });
     const order = (status: number) => [
-      { id: 'e1', sequence: 1, timestamp: 1_000, kind: 'http', phase: 'started', operationId: 'fetch-1', payload: { method: 'POST', url: 'http://localhost/__server-functions', body: '{"id":"ecommerce.checkout"}' } },
-      { id: 'e2', sequence: 2, timestamp: 1_010, kind: 'http', phase: 'succeeded', operationId: 'fetch-1', response: { status, body: '"{}"' } },
+      {
+        id: 'e1',
+        sequence: 1,
+        timestamp: 1_000,
+        kind: 'http',
+        phase: 'started',
+        operationId: 'fetch-1',
+        payload: { method: 'POST', url: 'http://localhost/api/orders' },
+      },
+      {
+        id: 'e2',
+        sequence: 2,
+        timestamp: 1_010,
+        kind: 'http',
+        phase: 'succeeded',
+        operationId: 'fetch-1',
+        response: { status, body: '"{}"' },
+      },
     ];
     const file = '2026-10-24T15-02-11Z-ab1234.session.json.gz';
-    const compressed = gzipSync(JSON.stringify({ format: 'craft-debug-session', version: 6, events: order(200) }));
+    const compressed = gzipSync(
+      JSON.stringify({
+        format: 'craft-debug-session',
+        version: 6,
+        events: order(200),
+      }),
+    );
     writeFileSync(join(historyDir, file), compressed);
-    writeFileSync(join(historyDir, 'history.json'), JSON.stringify({
-      format: 'craft-e2e-session-history', schemaVersion: 1, id: 'shop.checkout', project: 'chromium', keep: 1,
-      runs: [{ file, traceHash: 'abc123', traceSchemaVersion: 2, recordedAt: '2026-10-24T15:02:11.000Z', durationMs: 12, retry: 0, gitSha: 'f40a123cb', dirty: false, title: 'checkout', specFile: 'e2e/checkout.spec.ts', environment: {}, sizeBytes: compressed.byteLength, markers: [] }],
-    }));
+    writeFileSync(
+      join(historyDir, 'history.json'),
+      JSON.stringify({
+        format: 'craft-e2e-session-history',
+        schemaVersion: 1,
+        id: 'shop.checkout',
+        project: 'chromium',
+        keep: 1,
+        runs: [
+          {
+            file,
+            traceHash: 'abc123',
+            traceSchemaVersion: 2,
+            recordedAt: '2026-10-24T15:02:11.000Z',
+            durationMs: 12,
+            retry: 0,
+            gitSha: 'f40a123cb',
+            dirty: false,
+            title: 'checkout',
+            specFile: 'e2e/checkout.spec.ts',
+            environment: {},
+            sizeBytes: compressed.byteLength,
+            markers: [],
+          },
+        ],
+      }),
+    );
     const observedId = '23e5a8e0-3f2c-4b09-a9fa-6b78ed0c5678';
-    sessionStore.begin(observedId, { format: 'craft-debug-session', version: 6, startUrl: 'http://localhost/', exportedAt: 1_000, truncated: false, clips: [], events: order(500) }, new Date().toISOString());
+    sessionStore.begin(
+      observedId,
+      {
+        format: 'craft-debug-session',
+        version: 6,
+        startUrl: 'http://localhost/',
+        exportedAt: 1_000,
+        truncated: false,
+        clips: [],
+        events: order(500),
+      },
+      new Date().toISOString(),
+    );
 
     const origin = 'http://localhost:4200';
-    const compared = await fetch(`${baseUrl}/e2e-sessions/compare?test=shop.checkout&project=chromium&run=${observedId}`, { headers: { origin } });
+    const compared = await fetch(
+      `${baseUrl}/e2e-sessions/compare?test=shop.checkout&project=chromium&run=${observedId}`,
+      { headers: { origin } },
+    );
     expect(compared.status).toBe(200);
     const body = await compared.json();
-    expect(body.comparison.firstDivergence).toMatchObject({ kind: 'changed-invariant', expected: { key: 'server-fn:ecommerce.checkout' }, fields: ['status', 'outcome'] });
+    expect(body.comparison.firstDivergence).toMatchObject({
+      kind: 'changed-invariant',
+      expected: { key: 'http:POST:/api/orders' },
+      fields: ['status', 'outcome'],
+    });
     expect(body.baselines).toHaveLength(1);
 
     for (const path of [
@@ -290,7 +412,9 @@ describe('debug session local archive API', () => {
     ]) {
       const missing = await fetch(`${baseUrl}${path}`, { headers: { origin } });
       expect(missing.status, path).toBe(404);
-      expect(missing.headers.get('access-control-allow-origin'), path).toBe(origin);
+      expect(missing.headers.get('access-control-allow-origin'), path).toBe(
+        origin,
+      );
     }
   });
 
@@ -383,10 +507,9 @@ describe('debug session local archive API', () => {
   });
 
   it('accepts the e-commerce demo origin for session capture', async () => {
-    socket = new WebSocket(
-      baseUrl.replace('http:', 'ws:') + '/sessions/ws',
-      { origin: 'http://localhost:4204' },
-    );
+    socket = new WebSocket(baseUrl.replace('http:', 'ws:') + '/sessions/ws', {
+      origin: 'http://localhost:4204',
+    });
 
     await once(socket, 'open');
     expect(socket.readyState).toBe(WebSocket.OPEN);
@@ -443,17 +566,37 @@ describe('debug session local archive API', () => {
     sessionStore.begin(id, empty, new Date().toISOString(), 'tab-a');
     sessionStore.begin(id, empty, new Date().toISOString(), 'tab-b');
     const extract = (body: unknown) =>
-      fetch(`${baseUrl}/sessions/extract`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      fetch(`${baseUrl}/sessions/extract`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
 
-    const response = await extract({ sessionId: id, participantIds: ['tab-b'] });
+    const response = await extract({
+      sessionId: id,
+      participantIds: ['tab-b'],
+    });
     expect(response.status).toBe(201);
     const { id: extracted } = (await response.json()) as { id: string };
-    expect(sessionStore.get(extracted)?.participants?.map((participant) => participant.id)).toEqual(['tab-b']);
-    expect(sessionStore.get(id)?.participants?.map((participant) => participant.id)).toEqual(['tab-a', 'tab-b']);
+    expect(
+      sessionStore
+        .get(extracted)
+        ?.participants?.map((participant) => participant.id),
+    ).toEqual(['tab-b']);
+    expect(
+      sessionStore.get(id)?.participants?.map((participant) => participant.id),
+    ).toEqual(['tab-a', 'tab-b']);
 
-    expect((await extract({ sessionId: id, participantIds: ['tab-z'] })).status).toBe(404);
-    expect((await extract({ sessionId: 'pas-un-id', participantIds: ['tab-b'] })).status).toBe(400);
-    expect((await extract({ sessionId: id, participantIds: [] })).status).toBe(400);
+    expect(
+      (await extract({ sessionId: id, participantIds: ['tab-z'] })).status,
+    ).toBe(404);
+    expect(
+      (await extract({ sessionId: 'pas-un-id', participantIds: ['tab-b'] }))
+        .status,
+    ).toBe(400);
+    expect((await extract({ sessionId: id, participantIds: [] })).status).toBe(
+      400,
+    );
   });
 
   it('puts back a copy of a session under its own id, as the archive gives it', async () => {
@@ -464,7 +607,15 @@ describe('debug session local archive API', () => {
       startUrl: 'http://localhost:4200/',
       exportedAt: Date.now(),
       truncated: false,
-      events: [{ id: 'click', sequence: 1, timestamp: Date.now(), kind: 'dom', phase: 'emitted' }],
+      events: [
+        {
+          id: 'click',
+          sequence: 1,
+          timestamp: Date.now(),
+          kind: 'dom',
+          phase: 'emitted',
+        },
+      ],
       clips: [],
     };
     const createdAt = new Date(Date.now() - 86_400_000).toISOString();
@@ -473,15 +624,25 @@ describe('debug session local archive API', () => {
     const copy = sessionStore.get(id)!;
     sessionStore.delete(id);
     const put = (body: unknown) =>
-      fetch(`${baseUrl}/sessions/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      fetch(`${baseUrl}/sessions/${id}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
 
     const restored = await put({ createdAt, session: copy });
     expect(restored.status).toBe(201);
     expect(sessionStore.get(id)).toEqual(copy);
-    expect(sessionStore.list()[0]).toMatchObject({ id, createdAt, status: 'completed' });
+    expect(sessionStore.list()[0]).toMatchObject({
+      id,
+      createdAt,
+      status: 'completed',
+    });
     // Already there: left as it is.
     expect((await put({ createdAt, session: copy })).status).toBe(200);
-    expect((await put({ createdAt, session: { format: 'autre' } })).status).toBe(400);
+    expect(
+      (await put({ createdAt, session: { format: 'autre' } })).status,
+    ).toBe(400);
   });
 
   it('rejects session deletion from an unlisted browser origin', async () => {

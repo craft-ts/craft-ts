@@ -32,7 +32,7 @@ const recipe = {
     },
     { type: 'checkpoint' },
   ],
-  cleanup: [{ address: 'products.delete', args: ['{{created.product.id}}'] }],
+  cleanup: [{ method: 'DELETE', url: '/api/products/{{created.product.id}}' }],
   revisions: [
     { at: '2026-10-27T10:00:00.000Z', by: 'ai', reason: 'Initial recipe.' },
   ],
@@ -189,5 +189,25 @@ describe('resume recipe API', () => {
     await expect(response.json()).resolves.toMatchObject({
       error: expect.stringContaining('handoff'),
     });
+  });
+
+  it('accepts a credential read from the live state, alone or as a Bearer header, and nothing else', async () => {
+    const create = (authorization: string) =>
+      post('/sessions/recipes', {
+        ...recipe,
+        steps: [
+          {
+            type: 'create',
+            method: 'PUT',
+            url: '/api/products/p1',
+            headers: { authorization },
+          },
+        ],
+      });
+    expect(
+      (await create('Bearer {{state session / state token}}')).status,
+    ).toBe(201);
+    expect((await create('{{state session / state token}}')).status).toBe(201);
+    expect((await create('Bearer pasted-token')).status).toBe(400);
   });
 });

@@ -55,15 +55,16 @@ export type ResumeRecipeMockCase =
 export type ResumeRecipeNetwork = Readonly<{
   mode: 'functional' | 'mocked';
   mocks: readonly Readonly<{
-    /** Stable Craft server-function id, e.g. `ecommerce.cart.addLine`. */
+    /** The exact `METHOD URL` of an HTTP call of the app, e.g. `GET /api/catalog`. */
     call: string;
     defaultCaseId?: string;
     cases: readonly ResumeRecipeMockCase[];
   }>[];
 }>;
 
+/** A cleanup call: an HTTP request of the app (`method`, `url`, `headers`, `body`). */
 export type ResumeRecipeCall = Readonly<Record<string, unknown>> &
-  Readonly<{ address: string }>;
+  Readonly<{ url: string }>;
 
 export type ResumeRecipe = Readonly<{
   id: string;
@@ -737,8 +738,11 @@ function containsSecretKey(value: unknown): boolean {
   );
 }
 
+/** A secret read from the live state when the step runs, alone or as `Bearer <ref>`. */
 function isLiveReference(value: unknown): boolean {
-  return typeof value === 'string' && /^\{\{state .+\}\}$/.test(value);
+  return (
+    typeof value === 'string' && /^(?:Bearer )?\{\{state .+\}\}$/.test(value)
+  );
 }
 
 function isRecipeStep(value: unknown): value is ResumeRecipeStep {
@@ -752,8 +756,8 @@ function isRecipeStep(value: unknown): value is ResumeRecipeStep {
 function isRecipeCall(value: unknown): value is ResumeRecipeCall {
   return (
     isRecord(value) &&
-    typeof value['address'] === 'string' &&
-    value['address'].length > 0
+    typeof value['url'] === 'string' &&
+    value['url'].length > 0
   );
 }
 function isRevision(

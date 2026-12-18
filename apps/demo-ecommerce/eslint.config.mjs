@@ -20,7 +20,7 @@ export default [
     plugins: { 'craft-ts': craftRules },
     rules: {
       ...craftRules.configs.recommended.rules,
-      // Server functions run outside Craft's browser temporal/random
+      // The HTTP routes run outside Craft's browser temporal/random
       // runtime. Keep the replay boundary checks scoped to Craft modules.
       'craft-ts/no-direct-temporal-globals': 'off',
       'craft-ts/no-direct-random-globals': 'off',

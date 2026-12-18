@@ -29,13 +29,13 @@ describe('resumeStory', () => {
       expect.arrayContaining([
         'route /admin',
         'interaction EcommerceLoginPanel:button:quick-sign-in:click',
-        'call ecommerce.auth.login',
-        'call ecommerce.admin.overview',
+        'call POST /api/auth/login',
+        'call GET /api/admin/overview',
         'interaction EcommerceAdminDashboard:button:stock-up:click',
       ]),
     );
     expect(
-      story.steps.find((step) => step.label === 'ecommerce.auth.login')?.detail,
+      story.steps.find((step) => step.label === 'POST /api/auth/login')?.detail,
     ).toEqual({ status: 200 });
   });
 
@@ -51,9 +51,10 @@ describe('resumePrerequisites probes', () => {
   it('prefers the recorded read that answered who was signed in', () => {
     const call = (
       sequence: number,
-      id: string,
-      input: unknown,
+      method: string,
+      url: string,
       answer: unknown,
+      body?: unknown,
     ) => [
       {
         sequence,
@@ -61,14 +62,14 @@ describe('resumePrerequisites probes', () => {
         phase: 'started',
         operationId: `op-${sequence}`,
         payload: {
-          method: 'POST',
-          url: 'http://localhost:4206/__server-functions',
+          method,
+          url: `http://localhost:4206${url}`,
           headers: {
-            'content-type': 'application/json',
-            'x-craft-function-id': id,
+            accept: 'application/json',
+            authorization: 'craft-ref:aa',
             cookie: 'secret',
           },
-          body: JSON.stringify({ id, input }),
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         },
       },
       {
@@ -76,7 +77,7 @@ describe('resumePrerequisites probes', () => {
         kind: 'http',
         phase: 'succeeded',
         operationId: `op-${sequence}`,
-        response: { status: 200, body: JSON.stringify(JSON.stringify(answer)) },
+        response: { status: 200, body: JSON.stringify(answer) },
       },
     ];
     const archive: ResumeArchive = {
@@ -93,39 +94,27 @@ describe('resumePrerequisites probes', () => {
             },
           },
         },
-        ...call(
-          2,
-          'shop.auth.me',
-          { token: 'craft-ref:aa' },
-          {
-            token: 'craft-ref:aa',
-            user: { id: 'ines', role: 'product-manager' },
-          },
-        ),
-        ...call(
-          4,
-          'shop.admin.overview',
-          { token: 'craft-ref:aa' },
-          { products: [] },
-        ),
+        ...call(2, 'GET', '/api/auth/me', {
+          token: 'craft-ref:aa',
+          user: { id: 'ines', role: 'product-manager' },
+        }),
+        ...call(4, 'GET', '/api/admin/overview', { products: [] }),
+        ...call(6, 'POST', '/api/orders', { id: 'o1' }, { lines: [] }),
       ],
     };
 
     const [probe] = resumePrerequisites(archive).probes;
 
     expect(probe).toMatchObject({
-      from: 'shop.auth.me',
-      url: '/__server-functions',
-      body: {
-        input: {
-          token: '{{state service:session / state:currentSession token}}',
-        },
-      },
+      from: 'GET /api/auth/me',
+      method: 'GET',
+      url: '/api/auth/me',
       expect: { status: 200, match: ['"role":"product-manager"'] },
     });
     expect(probe?.headers).toEqual({
-      'content-type': 'application/json',
-      'x-craft-function-id': 'shop.auth.me',
+      accept: 'application/json',
+      authorization:
+        'Bearer {{state service:session / state:currentSession token}}',
     });
   });
 });
@@ -142,9 +131,8 @@ describe('resumeStory polling', () => {
           phase: 'started',
           operationId,
           payload: {
-            method: 'POST',
-            url: '/__server-functions',
-            body: JSON.stringify({ id: 'shop.admin.overview', input: {} }),
+            method: 'GET',
+            url: '/api/admin/overview',
           },
         },
         {
@@ -182,10 +170,10 @@ describe('resumeStory polling', () => {
         step.detail?.['status'],
       ]),
     ).toEqual([
-      ['call', 'shop.admin.overview', 3, 200],
+      ['call', 'GET /api/admin/overview', 3, 200],
       ['interaction', 'Admin:button:edit-product:click', 1, undefined],
-      ['call', 'shop.admin.overview', 1, 200],
-      ['call', 'shop.admin.overview', 1, 500],
+      ['call', 'GET /api/admin/overview', 1, 200],
+      ['call', 'GET /api/admin/overview', 1, 500],
     ]);
     expect(story.steps[0]?.detail?.['lastSequence']).toBeGreaterThan(
       story.steps[0]!.sequence,
@@ -444,19 +432,16 @@ describe('resumePrerequisites', () => {
     );
     expect(new Set(kinds).size).toBe(kinds.length);
     expect(prerequisites.writes.map((write) => write.call)).toContain(
-      'ecommerce.auth.login',
+      'POST /api/auth/login',
     );
     // A ready probe: a recorded read the token opened, sent with the live token.
     expect(prerequisites.probes).toEqual([
       expect.objectContaining({
-        method: 'POST',
-        url: '/__server-functions',
-        from: 'ecommerce.admin.overview',
-        body: {
-          id: 'ecommerce.admin.overview',
-          input: {
-            token: `{{state ${prerequisites.session.signedInWhen?.address} token}}`,
-          },
+        method: 'GET',
+        url: '/api/admin/overview',
+        from: 'GET /api/admin/overview',
+        headers: {
+          authorization: `Bearer {{state ${prerequisites.session.signedInWhen?.address} token}}`,
         },
         expect: { status: 200 },
       }),
@@ -485,8 +470,7 @@ describe('resumePrerequisites', () => {
           operationId: 'op',
           payload: {
             method: 'POST',
-            url: '/__server-functions',
-            body: JSON.stringify({ id: 'shop.auth.logout', input: {} }),
+            url: '/api/auth/logout',
           },
         },
         {
@@ -534,12 +518,12 @@ describe('resumeTarget and resumeRecordedCall', () => {
       ),
     ).toBe(true);
     const login = resumeRecordedCall(adminEdit, {
-      call: 'ecommerce.auth.login',
+      call: 'POST /api/auth/login',
     });
     expect(login).toMatchObject({
       request: {
         method: 'POST',
-        url: expect.stringContaining('/__server-functions'),
+        url: expect.stringContaining('/api/auth/login'),
       },
       response: { status: 200 },
     });

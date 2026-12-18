@@ -4057,7 +4057,7 @@ export function createRecordedResponseResolver(
     started: SendContextEvent,
     request: Request,
     requestBody: string,
-    matchServerFunctionId = true,
+    matchBody = true,
   ): boolean => {
     if (!started.operationId || !isRecord(started.payload)) return false;
     const payload = started.payload;
@@ -4084,24 +4084,30 @@ export function createRecordedResponseResolver(
           ))
     )
       return false;
+    if (!matchBody) return true;
     const rawBody = payload['body'];
-    if (
-      !scenario &&
-      matchServerFunctionId &&
-      request.method.toUpperCase() === 'POST' &&
-      new URL(request.url).pathname.replace(/\/$/, '') === '/__server-functions'
-    ) {
-      const requestFunctionId = readServerFunctionId(requestBody);
-      return (
-        requestFunctionId !== undefined &&
-        readServerFunctionId(rawBody) === requestFunctionId
-      );
-    }
     return rawBody === undefined
       ? requestBody === ''
       : scenario
         ? bodyMatchesStrict(rawBody, requestBody, request, payload, scenario)
         : bodyMatches(rawBody, requestBody);
+  };
+  // The first recorded answer to this request not used yet. A request whose
+  // body changed since the recording (another quantity, a new draft) still
+  // takes the next recorded answer to the same `METHOD URL`, in the order of
+  // the recording.
+  const unusedStartIndex = (request: Request, requestBody: string): number => {
+    const exact = starts.findIndex(
+      (candidate, index) =>
+        !consumed.has(index) && matches(candidate, request, requestBody),
+    );
+    return exact >= 0
+      ? exact
+      : starts.findIndex(
+          (candidate, index) =>
+            !consumed.has(index) &&
+            matches(candidate, request, requestBody, false),
+        );
   };
   const finishOf = (started: SendContextEvent) =>
     session.events.find(
@@ -4135,11 +4141,7 @@ export function createRecordedResponseResolver(
       ? expected && matches(expected, request, requestBody)
         ? nextIndex
         : -1
-      : starts.findIndex(
-          (candidate, candidateIndex) =>
-            !consumed.has(candidateIndex) &&
-            matches(candidate, request, requestBody),
-        );
+      : unusedStartIndex(request, requestBody);
     const started = index >= 0 ? starts[index] : undefined;
     if (!started) {
       // A replayed app may send again a request it already sent (a query
@@ -4157,9 +4159,7 @@ export function createRecordedResponseResolver(
             ),
           ]
             .reverse()
-            .find((candidate) =>
-              matches(candidate, request, requestBody, false),
-            );
+            .find((candidate) => matches(candidate, request, requestBody));
       const repeatedFinish = repeated && finishOf(repeated);
       if (!repeatedFinish) return undefined;
       const repeatedResponse = recordedFetchResponse(repeatedFinish);
@@ -4173,20 +4173,7 @@ export function createRecordedResponseResolver(
     const response = recordedFetchResponse(finish);
     const dueMs =
       finish.globalElapsedMs ?? finish.elapsedMs ?? finish.timestamp;
-    const isServerFunctionRequest =
-      request.method.toUpperCase() === 'POST' &&
-      new URL(request.url).pathname.replace(/\/$/, '') ===
-        '/__server-functions';
-    // Server functions are awaited inside replayed Craft invocations. Waiting
-    // for their future virtual response time can deadlock the invocation
-    // against the event that must advance the replay clock, so deliver the
-    // recorded response immediately and let the recorded state events retain
-    // their own timeline positions.
-    if (
-      !timelineEnabled ||
-      dueMs <= currentElapsedMs ||
-      isServerFunctionRequest
-    ) {
+    if (!timelineEnabled || dueMs <= currentElapsedMs) {
       if (response instanceof Error) throw response;
       return response;
     }
@@ -4950,17 +4937,6 @@ function bodyMatches(expected: unknown, actual: string): boolean {
     return matchesRedacted(expected, actualValue);
   } catch {
     return actual.includes(String(expected));
-  }
-}
-
-function readServerFunctionId(body: unknown): string | undefined {
-  try {
-    const parsed = typeof body === 'string' ? JSON.parse(body) : body;
-    return isRecord(parsed) && typeof parsed['id'] === 'string'
-      ? parsed['id']
-      : undefined;
-  } catch {
-    return undefined;
   }
 }
 

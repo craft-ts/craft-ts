@@ -113,7 +113,6 @@ const KIND_LABEL: Readonly<Record<string, string>> = {
   command: i18n.t('coverageKindCommand'),
   'async-process': i18n.t('coverageKindAsyncProcess'),
   'state-machine': i18n.t('coverageKindStateMachine'),
-  'server-function': i18n.t('coverageKindServerFunction'),
   'http-exception': i18n.t('coverageKindHttpException'),
   declared: i18n.t('coverageKindDeclared'),
 };
@@ -172,11 +171,11 @@ function metaOf(
         ? i18n.t('coverageSeenOn', {
             date: sessionDate.format(new Date(latest.createdAt)),
           }) +
-          (entry.observations.length > 1
-            ? i18n.t('coverageSeenInSessions', {
-                count: entry.observations.length,
-              })
-            : '')
+            (entry.observations.length > 1
+              ? i18n.t('coverageSeenInSessions', {
+                  count: entry.observations.length,
+                })
+              : '')
         : '';
     default:
       return entry.file ?? '';
