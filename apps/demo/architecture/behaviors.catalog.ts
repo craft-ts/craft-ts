@@ -63,6 +63,11 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/examples/craft/lazy-layout/other.ts"
     },
     {
+      "id": "method:EntityCacheUserDetail.renameShown",
+      "kind": "method",
+      "file": "apps/demo/src/app/examples/primitives/entity-cache/user-detail.ts"
+    },
+    {
       "id": "method:appView.clearCache",
       "kind": "method",
       "file": "apps/demo/src/app/app.ts"
@@ -201,6 +206,11 @@ export const behaviorCatalog = {
       "id": "method:temporalReplayView.pingChloe",
       "kind": "method",
       "file": "apps/demo/src/app/examples/primitives/temporal-stream-replay/temporal-stream-replay.ts"
+    },
+    {
+      "id": "mutation:EntityCacheUserDetail.renameEntityUser#success",
+      "kind": "mutation",
+      "file": "apps/demo/src/app/examples/primitives/entity-cache/user-detail.ts"
     },
     {
       "id": "mutation:Playground.addTodo#success",
@@ -349,6 +359,11 @@ export const behaviorCatalog = {
     },
     {
       "id": "route:demo:design-system/scroll",
+      "kind": "route",
+      "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
+      "id": "route:demo:entity-cache",
       "kind": "route",
       "file": "apps/demo/src/app/app.routes.ts"
     },
