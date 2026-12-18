@@ -1606,6 +1606,7 @@ it('enables lifecycle review and the right frontend boundary in generated apps',
   expect(configs.plainFrontend.rules).toMatchObject({
     'craft-ts/server-function-client-match': 'error',
     'craft-ts/prefer-insert-state-react-on-mutation': 'error',
+    'craft-ts/prefer-insert-entity-cache': 'error',
     'craft-ts/no-attempt-params-replay': 'error',
     'craft-ts/prefer-query-inline-service-read': 'error',
     'craft-ts/prefer-route-param-codec': 'error',
