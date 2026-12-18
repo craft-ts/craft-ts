@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
 import {
-  createServerFunctionFetchTransport,
   LocalStoragePersister,
   provideCraftRouter,
   provideGlobalPersisterHandlerService,
   provideLocalStoragePersister,
-  provideServerFunctionTransport,
   provideSessionStoragePersister,
   provideStoragePersister,
   provideStorageService,
@@ -54,6 +52,11 @@ describe('demo e-commerce pages', () => {
 
   beforeEach(() => {
     CraftTestBed.resetTestingModule();
+    // jsdom has no page origin: the relative `/api/...` calls reach the server.
+    const nativeFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      nativeFetch(`${serverUrl}${input}`, init),
+    );
     document.body.replaceChildren();
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
@@ -78,11 +81,6 @@ describe('demo e-commerce pages', () => {
           return yield* SessionStorageService();
         }),
         provideCraftRouter(appRoutes.toRoutes()),
-        provideServerFunctionTransport(
-          createServerFunctionFetchTransport({
-            endpoint: `${serverUrl}/__server-functions`,
-          }),
-        ),
       ],
     });
     element = document.createElement('div');
@@ -96,6 +94,7 @@ describe('demo e-commerce pages', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     mounted.destroy();
     CraftTestBed.resetTestingModule();
   });

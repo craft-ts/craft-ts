@@ -127,9 +127,9 @@ function agentDemoPlugin(): Plugin {
   };
 }
 
-function serverFunctionsPlugin() {
+function demoServerPlugin() {
   return {
-    name: 'ecommerce-server-functions',
+    name: 'ecommerce-server',
     configureServer(server: ViteDevServer) {
       server.middlewares.use('/__craft/scenarios', (request, response) => {
         if (request.method !== 'GET') {
@@ -170,7 +170,7 @@ function serverFunctionsPlugin() {
           );
         }
       });
-      server.middlewares.use('/__server-functions', (request, response) => {
+      server.middlewares.use('/api', (request, response) => {
         const headers = new Headers();
         for (const [key, value] of Object.entries(request.headers))
           if (value !== undefined)
@@ -178,7 +178,8 @@ function serverFunctionsPlugin() {
         const method = request.method ?? 'GET';
         const hasBody = method !== 'GET' && method !== 'HEAD';
         const webRequest = new Request(
-          `http://${request.headers.host ?? 'localhost'}${request.url ?? '/'}`,
+          // `originalUrl` garde le préfixe `/api` que le middleware retire de `url`.
+          `http://${request.headers.host ?? 'localhost'}${request.originalUrl ?? request.url ?? '/'}`,
           {
             method,
             headers,
@@ -216,7 +217,7 @@ export default defineConfig({
   plugins: [
     craftTextLoaderPlugin(),
     agentDemoPlugin(),
-    serverFunctionsPlugin(),
+    demoServerPlugin(),
     craftStyle({
       include: [
         path.resolve(root, '../../libs/component/src'),

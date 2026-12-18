@@ -1,13 +1,10 @@
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  craftException,
   executeGeneratorCompatibleFactoryAsync,
   isCraftException,
-  provideServerFunctionTransport,
-  readServerFunctionFailure,
 } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
 import {
@@ -37,42 +34,16 @@ beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'craft-ecommerce-http-'));
   directories.push(directory);
   const application = createDemoApplication(join(directory, 'store.json'));
-  CraftTestBed.configureTestingModule({
-    providers: [
-      provideServerFunctionTransport(async (request) => {
-        const response = await application.handle(
-          new Request('http://ecommerce.test/__server-functions', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(request),
-          }),
-        );
-        const body: unknown = await response.json();
-        if (response.ok) return body;
-        const failure = readServerFunctionFailure(body);
-        if (failure)
-          return craftException(
-            {
-              _tag: failure._tag,
-              scope: 'ServerFunction',
-              identifier: request.id,
-            },
-            failure,
-          );
-        return craftException(
-          {
-            _tag: 'HttpError',
-            scope: 'ServerFunctionClient',
-            identifier: request.id,
-          },
-          { status: response.status },
-        );
-      }),
-    ],
-  });
+  // The client calls the routes by their relative URL: answer them in memory.
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+    application.handle(
+      new Request(new URL(input, 'http://ecommerce.test'), init),
+    ),
+  );
 });
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   CraftTestBed.resetTestingModule();
   await Promise.all(
     directories
@@ -91,10 +62,10 @@ async function invoke<Input, Output>(
     thisArg: undefined,
     getInjector: () => CraftTestBed.rootInjector,
     args: [],
-    invalidYieldErrorMessage: 'invalid e-commerce server function yield',
+    invalidYieldErrorMessage: 'invalid e-commerce client yield',
   });
   if (result.kind !== 'done')
-    throw new Error(`server function did not settle: ${result.kind}`);
+    throw new Error(`e-commerce client call did not settle: ${result.kind}`);
   return result.value as Output;
 }
 
@@ -108,7 +79,7 @@ async function adminToken(): Promise<string> {
 }
 
 describe('e-commerce authentication', () => {
-  it('revalidates persisted sessions through ecommerce.auth.me', async () => {
+  it('revalidates persisted sessions through GET /api/auth/me', async () => {
     const session = await invoke(signIn, {
       email: 'ines@atelier.demo',
       password: 'atelier-produit',
@@ -142,7 +113,7 @@ describe('e-commerce authentication', () => {
     ).toMatchObject({ _tag: 'AuthError' });
   });
 
-  it('refuses admin functions without an admin session, whatever the browser claims', async () => {
+  it('refuses admin routes without an admin session, whatever the browser claims', async () => {
     const client = await invoke(signIn, {
       email: 'leo@atelier.demo',
       password: 'atelier-client',
@@ -236,7 +207,7 @@ describe('e-commerce authentication', () => {
   });
 });
 
-describe('e-commerce server functions', () => {
+describe('e-commerce HTTP routes', () => {
   it('keeps catalogue reads read-only when the store file does not exist', async () => {
     await invoke(catalog, {});
     await expect(access(join(directory, 'store.json'))).rejects.toMatchObject({
@@ -276,7 +247,7 @@ describe('e-commerce server functions', () => {
     });
   });
 
-  it('searches the live catalog through the server function', async () => {
+  it('searches the live catalog through the HTTP route', async () => {
     expect(await invoke(searchCatalog, { query: 'croiss' })).toEqual([
       expect.objectContaining({
         id: 'croissant',
@@ -336,7 +307,7 @@ describe('e-commerce server functions', () => {
     );
   });
 
-  it('persists checkout, component stock changes and reset through the client/server registry', async () => {
+  it('persists checkout, component stock changes and reset through the HTTP routes', async () => {
     const initial = await invoke(catalog, {});
     const order = await invoke(placeOrder, {
       lines: [

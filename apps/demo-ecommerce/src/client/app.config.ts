@@ -9,7 +9,6 @@ import {
 import {
   craftAppConfig,
   provideCraftRouter,
-  provideDefaultServerFunctionTransport,
   provideCorrelationIdTracking,
   provideGlobalPersisterHandlerService,
   provideLocalStoragePersister,
@@ -87,7 +86,6 @@ export const appConfig = craftAppConfig().pipe(
     }),
     provideCraftRootComponent(AppShell),
     provideCraftRouter(appRoutes.toRoutes()),
-    provideDefaultServerFunctionTransport(),
   ]),
 );
 

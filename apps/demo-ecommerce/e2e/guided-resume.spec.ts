@@ -149,7 +149,12 @@ test.describe('reprise guidée par une IA simulée', () => {
     rmSync(logDirectory, { recursive: true, force: true });
   });
 
-  test(
+  // Désactivé : les étapes `create` et le nettoyage de la recette appellent
+  // POST /__server-functions {id,input} (libs/ai, guided-resume-recipes.ts), et
+  // `session.recordedCall` comme les libellés de `session.story` nomment les
+  // appels `ecommerce.*` des server functions, retirées de l'app.
+  // réactivé par la PR F (recettes HTTP de libs/ai)
+  test.fixme(
     'l’IA lit la session, ramène l’app au point, rend la main et fige le point',
     {
       // The app records on its own; the test reads that recording, it keeps no history.
@@ -165,7 +170,12 @@ test.describe('reprise guidée par une IA simulée', () => {
         .getByRole('button', { name: /Se connecter en tant que Camille/ })
         .click();
       await page.getByRole('link', { name: 'Mon compte' }).waitFor();
-      await expect(page.getByRole('list', { name: 'Produits' }).getByRole('listitem').first()).toBeVisible();
+      await expect(
+        page
+          .getByRole('list', { name: 'Produits' })
+          .getByRole('listitem')
+          .first(),
+      ).toBeVisible();
       let sessionId = '';
       await expect
         .poll(
@@ -289,7 +299,8 @@ test.describe('reprise guidée par une IA simulée', () => {
         beforeSequence,
         origin: new URL(await tab.url()).origin,
         name: 'Vérifier le brouillon Espresso',
-        summary: 'Prépare la connexion, puis vérifie le brouillon de prix créé.',
+        summary:
+          'Prépare la connexion, puis vérifie le brouillon de prix créé.',
         objective: {
           goal: 'Vérifier le brouillon de prix d’un Espresso créé par la recette',
           exact: ['brouillon à 4,83 €'],

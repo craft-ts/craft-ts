@@ -1,56 +1,13 @@
-import { createServer } from '@craft-ts/core/server';
-import { createServer as createHttpServer } from 'node:http';
-import { createStoreRepository, StoreRepository } from './database';
-import {
-  getCatalog,
-  searchCatalog,
-  createCart,
-  addCartLine,
-  getCart,
-  login,
-  getCurrentUser,
-  logout,
-  getAdminOverview,
-  saveProduct,
-  deleteProduct,
-  saveCategory,
-  deleteCategory,
-  checkout,
-  resetStore,
-} from './functions';
+import { createHttpServer } from '@craft-ts/core/server';
+import { createServer } from 'node:http';
+import { createStoreRepository } from './database';
+import { createDemoRoutes } from './routes';
 
 export function createDemoApplication(path?: string) {
-  const repository = createStoreRepository(path);
-  return createServer({
-    functions: [
-      getCatalog,
-      searchCatalog,
-      createCart,
-      addCartLine,
-      getCart,
-      login,
-      getCurrentUser,
-      logout,
-      getAdminOverview,
-      saveProduct,
-      deleteProduct,
-      saveCategory,
-      deleteCategory,
-      checkout,
-      resetStore,
-    ],
-    runtime: {
-      resolve: <Value>(dependency: object) => {
-        if (dependency !== StoreRepository)
-          throw new Error(`Unknown server dependency: ${String(dependency)}`);
-        return repository as Value;
-      },
-    },
-    runtimeOptions: {
-      maxBodyBytes: 1_048_576,
-      maxOutputBytes: 1_048_576,
-      timeoutMs: 15_000,
-    },
+  return createHttpServer({
+    routes: createDemoRoutes(createStoreRepository(path)),
+    maxBodyBytes: 1_048_576,
+    timeoutMs: 15_000,
   });
 }
 
@@ -60,8 +17,8 @@ export async function handleDemoRequest(request: Request): Promise<Response> {
 }
 
 export function createDemoNodeServer() {
-  const registry = createDemoApplication();
-  return createHttpServer((request, response) => {
+  const application = createDemoApplication();
+  return createServer((request, response) => {
     const headers = new Headers();
     for (const [key, value] of Object.entries(request.headers))
       if (value !== undefined)
@@ -78,7 +35,7 @@ export function createDemoNodeServer() {
           : {}),
       } as RequestInit,
     );
-    void registry
+    void application
       .handle(webRequest)
       .then(async (webResponse) => {
         response.statusCode = webResponse.status;

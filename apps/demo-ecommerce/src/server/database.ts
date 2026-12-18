@@ -1,5 +1,4 @@
 import { fileURLToPath } from 'node:url';
-import type { ServerFunctionDependency } from '@craft-ts/core';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -17,7 +16,7 @@ export class StoreError extends Error {
   readonly _tag = 'StoreError';
 }
 
-/** What the server functions read and write; every method is a plain Promise. */
+/** What the HTTP routes read and write; every method is a plain Promise. */
 export type StoreRepositoryService = {
   readonly read: () => Promise<StoreData>;
   readonly reset: () => Promise<StoreData>;
@@ -34,10 +33,6 @@ export type StoreRepositoryService = {
   readonly addCartLine: (cartId: string, line: CartLine) => Promise<ServerCart>;
   readonly getCart: (cartId: string) => Promise<ServerCart>;
 };
-
-/** Resolved from the server runtime by `withStore`, never imported by a handler. */
-export const StoreRepository: ServerFunctionDependency<StoreRepositoryService> =
-  Object.freeze({ id: 'ecommerce/StoreRepository' });
 
 const databasePath = fileURLToPath(
   new URL('../../data/store.json', import.meta.url),
