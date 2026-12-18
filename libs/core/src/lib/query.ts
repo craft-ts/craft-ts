@@ -20,7 +20,6 @@ import {
   WritableSignal,
 } from './host/craft-compat';
 import { ɵoutsideBehaviorProof } from './behavior-proof-recorder';
-import { ɵHOST_TAG_LIST } from './craft-service/host-tags';
 import { ɵnotifyQueryMethodInvocation } from './query-method-invocation';
 import {
   InsertionsResourcesFactory,
@@ -2364,27 +2363,35 @@ function createQueryRef<
           // Unwrap the method-trigger nonce so the user loader and identifier logic
           // only ever see plain params (no-op for source / params-fn / byId modes).
           const rawParams = unwrapMethodParams(param.params);
-          const methodSequence = methodParamsSequence(param.params);
+          const methodSequence =
+            methodParamsSequence(param.params) ?? methodTriggerSeq();
           const invocationHostTags =
-            methodSequence === undefined
+            methodSequence === 0
               ? undefined
               : methodInvocationHostTags.get(methodSequence);
           const loaderParam = { ...param, params: rawParams } as typeof param;
           setLoaderException(undefined, getIdentifierFromParams(rawParams));
 
           try {
-            const step = await executeGeneratorCompatibleFactoryAsync({
-              factory: queryConfig.loader as unknown as (
-                param: ResourceLoaderParams<QueryParams>,
-              ) => Promise<QueryState>,
-              thisArg: undefined,
-              getInjector,
-              args: [loaderParam],
-              invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
-              appStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
-              // Query reloads cancel temporal awaits from the superseded load.
-              abortSignal: loaderParam.abortSignal,
-            });
+            const executeLoader = () =>
+              executeGeneratorCompatibleFactoryAsync({
+                factory: queryConfig.loader as unknown as (
+                  param: ResourceLoaderParams<QueryParams>,
+                ) => Promise<QueryState>,
+                thisArg: undefined,
+                getInjector,
+                args: [loaderParam],
+                invalidYieldErrorMessage: QUERY_INVALID_YIELD_ERROR_MESSAGE,
+                appStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
+                // Query reloads cancel temporal awaits from the superseded load.
+                abortSignal: loaderParam.abortSignal,
+              });
+            // A method-triggered query proves the call once its resource load
+            // settles. Suppress the loader factory's immediate FnWrapper step:
+            // it would count pending or subsequently cancelled work as success.
+            const step = await (invocationHostTags
+              ? ɵoutsideBehaviorProof(executeLoader)
+              : executeLoader());
 
             if (step.kind === 'shortCircuit') {
               attempts.noteFailure(param.abortSignal, step.exception);
@@ -2399,6 +2406,7 @@ function createQueryRef<
               if (!param.abortSignal.aborted && invocationHostTags)
                 ɵnotifyQueryMethodInvocation({
                   hostTags: invocationHostTags,
+                  ...(operationId ? { correlationId: operationId } : {}),
                   outcome: 'failed',
                   exception: step.exception._tag,
                 });
@@ -2420,6 +2428,7 @@ function createQueryRef<
               if (!param.abortSignal.aborted && invocationHostTags)
                 ɵnotifyQueryMethodInvocation({
                   hostTags: invocationHostTags,
+                  ...(operationId ? { correlationId: operationId } : {}),
                   outcome: 'failed',
                   exception: result._tag,
                 });
@@ -2448,6 +2457,7 @@ function createQueryRef<
                 if (!param.abortSignal.aborted && invocationHostTags)
                   ɵnotifyQueryMethodInvocation({
                     hostTags: invocationHostTags,
+                    ...(operationId ? { correlationId: operationId } : {}),
                     outcome: 'failed',
                     exception: parsed.exception._tag,
                   });
@@ -2461,6 +2471,7 @@ function createQueryRef<
             if (!param.abortSignal.aborted && invocationHostTags)
               ɵnotifyQueryMethodInvocation({
                 hostTags: invocationHostTags,
+                ...(operationId ? { correlationId: operationId } : {}),
                 outcome: 'succeeded',
               });
             return validatedResult;
@@ -2471,6 +2482,7 @@ function createQueryRef<
             if (invocationHostTags)
               ɵnotifyQueryMethodInvocation({
                 hostTags: invocationHostTags,
+                ...(operationId ? { correlationId: operationId } : {}),
                 outcome: 'failed',
                 exception:
                   typeof (error as { _tag?: unknown } | null)?._tag === 'string'
@@ -2485,7 +2497,7 @@ function createQueryRef<
             throw error;
           } finally {
             if (operationId) correlationSvc?.endOperation(operationId);
-            if (methodSequence !== undefined)
+            if (methodSequence !== 0)
               methodInvocationHostTags.delete(methodSequence);
           }
         }) as unknown as typeof queryConfig.loader)

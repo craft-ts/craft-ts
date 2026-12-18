@@ -1,6 +1,7 @@
 /** Internal notification for method-triggered query loads that have settled. */
 export type ɵQueryMethodInvocation = Readonly<{
   hostTags: readonly string[];
+  correlationId?: string;
   outcome: 'succeeded' | 'failed';
   exception?: string;
 }>;
