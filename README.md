@@ -141,7 +141,6 @@ apps/
 ├── demo-ssr/                   server-side rendering and hydration
 ├── demo-stream/                typed streams and their observability
 ├── demo-terminal/              the same components rendered in a terminal
-├── demo-with-server-function/  the server-function proof of concept
 ├── debug-session-dashboard/    browse and replay recorded debug sessions
 ├── log-server/                 @craft-ts/log-server — local JSONL log ingestion
 ├── framework-benchmark/        rendering compared with React, Vue, Svelte, Solid

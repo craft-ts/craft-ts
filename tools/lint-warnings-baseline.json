@@ -8,9 +8,6 @@
   "apps/demo-terminal": {
     "craft-ts": 1
   },
-  "apps/demo-with-server-function": {
-    "craft-ts": 10
-  },
   "apps/framework-benchmark": {
     "no-non-null-assertion": 11
   },
