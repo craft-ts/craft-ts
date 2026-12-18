@@ -10,6 +10,8 @@
  */
 import {
   abstract,
+  type AnyCraftException,
+  craftException,
   craftGen,
   craftService,
   pathParams,
@@ -36,23 +38,42 @@ export const peopleQueryParams = craftGen(function* () {
   );
 });
 
-type EffectPeopleQueryParamsRef = ReturnType<
-  typeof peopleQueryParams
-> extends Generator<infer _Yielded, infer Ref, infer _Next>
-  ? Ref
-  : never;
+type EffectPeopleQueryParamsRef =
+  ReturnType<typeof peopleQueryParams> extends Generator<
+    infer _Yielded,
+    infer Ref,
+    infer _Next
+  >
+    ? Ref
+    : never;
 
-export const { EffectPeopleQueryParams, provideEffectPeopleQueryParams } = craftService(
-  { name: 'EffectPeopleQueryParams', providedIn: 'abstract' },
-  abstract<EffectPeopleQueryParamsRef>(),
-);
+export const { EffectPeopleQueryParams, provideEffectPeopleQueryParams } =
+  craftService(
+    { name: 'EffectPeopleQueryParams', providedIn: 'abstract' },
+    abstract<EffectPeopleQueryParamsRef>(),
+  );
 
-/** `/people/:personId` */
-export const personIdPathParam = pathParams('personId');
+/**
+ * `/people/:personId`: an `Int`, as in Effect UI. A segment that is not one
+ * never reaches the page: the route's handlers send it back to the list.
+ */
+export const personIdPathParam = pathParams('personId', {
+  codec: {
+    decode: (raw: string): number | AnyCraftException =>
+      /^\d+$/.test(raw)
+        ? Number(raw)
+        : craftException(
+            { _tag: 'INVALID_PERSON_ID', scope: 'parse' },
+            { raw },
+          ),
+    encode: (id: number) => String(id),
+  },
+});
 
 type EffectPersonIdPathParamsRef = PathParamsRefOf<typeof personIdPathParam>;
 
-export const { EffectPersonIdPathParams, provideEffectPersonIdPathParams } = craftService(
-  { name: 'EffectPersonIdPathParams', providedIn: 'abstract' },
-  abstract<EffectPersonIdPathParamsRef>(),
-);
+export const { EffectPersonIdPathParams, provideEffectPersonIdPathParams } =
+  craftService(
+    { name: 'EffectPersonIdPathParams', providedIn: 'abstract' },
+    abstract<EffectPersonIdPathParamsRef>(),
+  );

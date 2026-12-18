@@ -32,6 +32,12 @@ module.exports = {
   'craft-ts/no-reexposed-craft-service-utility': 'error',
   'craft-ts/require-craft-service-input-scope': 'error',
   'craft-ts/prefer-direct-craft-service-exposure': 'error',
+  // A service read that only a query's params or loader uses belongs there, not
+  // at the top of the service. About locality: the service exposes nothing more.
+  'craft-ts/prefer-query-inline-service-read': 'error',
+  // A route parameter is cast by its codec, which carries a typed failure; a
+  // `Number(...)` of the raw value hides the failure and types the cast by hand.
+  'craft-ts/prefer-route-param-codec': 'error',
   'craft-ts/prefer-craft-computed-for-reactive-generator': 'error',
   'craft-ts/prefer-craft-computed-for-reactive-array-length': 'error',
   'craft-ts/prefer-computed-local-dependency': 'error',

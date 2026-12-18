@@ -146,6 +146,74 @@ This is a review warning, not an error: names such as `page` can also mean
 pagination or page-local UI state. Keep those states when they do not choose
 the active route. The warning has no autofix.
 
+### Cast a route parameter in its codec {#cast-a-route-parameter-in-its-codec}
+
+A path segment and a query value reach the page as strings. A page that wraps the
+read in `Number(...)` casts it by hand, where nothing can report a value that
+does not cast: `Number('abc')` is `NaN`, and the page renders it.
+`craft-ts/prefer-route-param-codec` is an error in the `recommended` and
+`plainFrontend` presets. It reports `Number(...)`, `parseInt(...)`,
+`parseFloat(...)`, `Number.parseInt(...)`, `Number.parseFloat(...)`,
+`JSON.parse(...)` and `Boolean(...)` applied to a read of a `pathParams` or a
+`queryParams` that still yields a string: directly (`yield* userId()`,
+`yield* address.page()`), behind a `??`, or through a `const` bound to it. The
+rule is typed: it recognises the read by the type the primitive gives it, not
+by the name of the service, so it needs type information and leaves a read that
+a codec already decoded alone.
+
+Before — the service casts the segment where it reads it:
+
+```ts
+const userId = yield* UserIdPathParams();
+yield* query('userRequest', {
+  params: function* () {
+    return Number(yield* userId()); // ❌ craft-ts/prefer-route-param-codec
+  },
+  loader: function* ({ params }) {
+    return yield* (yield* ElfServer()).user(params);
+  },
+});
+```
+
+After — the parameter declares the cast once, and the page reads a `number`:
+
+```ts
+const userIdPathParam = pathParams('userId', {
+  codec: {
+    decode: (raw: string): number | AnyCraftException => {
+      const id = Number(raw);
+      return Number.isSafeInteger(id)
+        ? id
+        : craftException({ _tag: 'INVALID_USER_ID', scope: 'parse' }, { raw });
+    },
+    encode: (id: number) => String(id),
+  },
+});
+
+// In the service:
+const userId = yield* UserIdPathParams();
+yield* query('userRequest', {
+  params: function* () {
+    return yield* userId();
+  },
+  loader: function* ({ params }) {
+    return yield* (yield* ElfServer()).user(params);
+  },
+});
+```
+
+What a value that does not decode becomes depends on the primitive, so the
+message names the one it found:
+
+| Read of       | A value that does not decode                                                                                                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pathParams`  | Throws or returns a `craftException` from `decode`: the route's `handleExceptions` receives it (`PathParamDecodeError` for a throw) before the page runs. With a `fallbackValue`, the page gets the fallback and the exception stays on `hasException()` / `exception()`. |
+| `queryParams` | `codec` and `fallbackValue` are both required: the state falls back to `fallbackValue` and the exception is listed in the `exceptions` of the `queryParams`. It never reaches a route handler.                                                                            |
+
+The rule has no autofix: the codec belongs to the parameter's declaration, in
+another file, and choosing what an invalid value means is yours to decide. A
+`Number(raw)` inside the `decode` of a codec is the cast itself and stays.
+
 ## Use Craft state and computed values
 
 `craft-ts/no-direct-craft-reactivity` is enabled at `error` in the `recommended`
@@ -2082,6 +2150,59 @@ export const ReplayPanel = craftComponent('ReplayPanel', function* () {
 The rule allows yielded service reads inside template callbacks and does not
 autofix, because each value must be moved to the template binding that owns its
 use.
+
+## Read a service where a query uses it {#read-a-service-where-a-query-uses-it}
+
+A service body can read a dependency at its top and hand it to a query, or read
+it inside the `params` or `loader` that needs it. `craft-ts/prefer-query-inline-service-read`
+is an error in the `recommended` and `plainFrontend` presets. It reports a
+`const x = yield* Service()` at the top of a `craftService` body whose every use
+is inside the `params` or `loader` of a `query`, `mutation` or `asyncProcess`.
+
+Before — `ElfServer` is read at the top, and only the loader uses it:
+
+```ts
+function* () {
+  const server = yield* ElfServer(); // ❌ craft-ts/prefer-query-inline-service-read
+  yield* query('userRequest', {
+    params: () => 1,
+    loader: function* ({ params }) {
+      return yield* server.user(params);
+    },
+  });
+}
+```
+
+After — the loader reads it where it serves:
+
+```ts
+function* () {
+  yield* query('userRequest', {
+    params: () => 1,
+    loader: function* ({ params }) {
+      return yield* (yield* ElfServer()).user(params);
+    },
+  });
+}
+```
+
+This is about **locality**, not exposure. A `craftService` exposes only the
+named primitives it yields: `ElfServer` and its members are not part of the
+service's shortcut or its public type either way, and the dependencies the
+service needs are the same in both forms. Nor does the second form cost a
+second construction or load: the service is built once per injector, and a read
+in `params` or `loader` is one lookup per evaluation, evaluated and loaded as
+often as the same query without it. What changes is where a reader finds the
+dependency: in the request that needs it, not in the service's preamble.
+
+The rule leaves a read alone when anything else uses it, whether in the body
+(`craftExpose('server', server)`), in a `craftComputed` or `craftMethod`, in
+another property of the config, or through a destructuring. The editor offers the move as a **suggestion**, never as `eslint --fix`, because the read
+moves from when the service is built to each evaluation. With several uses in one generator
+`params` or `loader`, it declares `const x = yield* Service()` once at the top of that
+callback. Otherwise, when each use is directly in a generator callback, it reads the service
+inline at each use, as above. With an `async` callback, or a use inside a closure of several
+callbacks, there is no suggestion: turn the callback into a generator first.
 
 ## Promise and transport boundaries
 
