@@ -5,32 +5,32 @@
   "project": "chromium",
   "runs": [
     {
-      "dirty": true,
-      "durationMs": 4052,
+      "dirty": false,
+      "durationMs": 1408,
       "environment": {
         "browser": "chromium",
-        "browserVersion": "153.0.8010.12",
+        "browserVersion": "147.0.7727.15",
         "platform": "darwin"
       },
-      "file": "2026-11-02T18-53-48-352Z-a3e2b8.session.json.gz",
-      "gitSha": "1d5aa03be",
-      "lastAssertionAt": 1793645628318,
+      "file": "2026-12-18T22-04-14-228Z-b90349.session.json.gz",
+      "gitSha": "7bc0dcd53",
+      "lastAssertionAt": 1797631454223,
       "markers": [
         {
-          "at": 1793645624785,
+          "at": 1797631452959,
           "label": "ouvrir la boutique"
         },
         {
-          "at": 1793645628045,
+          "at": 1797631453912,
           "label": "confirmer la commande"
         }
       ],
-      "recordedAt": "2026-11-02T18:53:48.352Z",
+      "recordedAt": "2026-12-18T22:04:14.228Z",
       "retry": 0,
-      "sizeBytes": 14062,
+      "sizeBytes": 10453,
       "specFile": "apps/demo-ecommerce/e2e/checkout.spec.ts",
       "title": "parcourt boutique, panier et confirmation de commande",
-      "traceHash": "08b6dfbe22b069ae01de183a881c820c5953f3c2a9ca471a79bceaa7e19e1e44",
+      "traceHash": "4fb40ffbddc07eadba56673b86f491c7125f41a92ad5d31c6b2670d3f698c2b4",
       "traceSchemaVersion": 2
     }
   ],
