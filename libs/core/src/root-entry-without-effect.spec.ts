@@ -118,18 +118,16 @@ const effectModules = (packages: Set<string>) =>
   );
 
 describe('@craft-ts/core entry points', () => {
-  // `effect` is an optional peer of @craft-ts/core: an application without
-  // server functions must be able to import the root entry without it.
   it('the root entry never loads effect at run time', () => {
     expect(
       effectModules(runtimePackagesOf(join(sourceRoot, 'index.ts'))),
     ).toEqual([]);
   });
 
-  it('the server entry is where effect is loaded', () => {
+  it('the server entry never loads effect at run time', () => {
     expect(
       effectModules(runtimePackagesOf(join(sourceRoot, 'server.ts'))),
-    ).not.toEqual([]);
+    ).toEqual([]);
   });
 
   // The dev tools show and replace live state in clear: that is their job, and

@@ -12,7 +12,7 @@ client middleware
   → existing server middleware
   → verified session and role
   → server-function handler
-  → Effect service and Layer
+  → server dependency resolver
 ```
 
 The browser may announce an identifier through `clientContext`, but that value
@@ -24,15 +24,14 @@ middleware chain before the handler runs.
 
 The server side — `serverFunction`, `portableServerFunction`, middlewares,
 `craftRequestContext`, `serverLayer`, `createServer` and the HTTP, Lambda
-and Worker adapters — is imported from `@craft-ts/core/server`. It runs Effect
-programs, so it needs `effect` installed:
+and Worker adapters — is imported from `@craft-ts/core/server`:
 
 ```ts
 import { serverFunction } from '@craft-ts/core/server';
 ```
 
 The client side — `createServerFunctionClient`, the contracts and the client
-middlewares — stays in `@craft-ts/core`, which never loads `effect`.
+middlewares — stays in `@craft-ts/core`.
 
 ## Transport failures
 
@@ -64,12 +63,10 @@ export const listPublicAnimals = serverFunction(
   'animals.public-list',
   inputSchema,
   { exposure: 'client', output: outputSchema },
-).handler(({ input }) =>
-  Effect.gen(function* () {
-    const repository = yield* AnimalRepository;
-    return yield* repository.list(input.filter);
-  }),
-);
+).handler(({ input, resolve }) => {
+  const repository = resolve(AnimalRepository);
+  return repository.list(input.filter);
+});
 ```
 
 ## Protected function
@@ -83,12 +80,10 @@ export const listAdminAnimals = serverFunction(
   { exposure: 'client', output: outputSchema },
 )
   .use(requireAdminSession)
-  .handler(({ input }) =>
-    Effect.gen(function* () {
-      const repository = yield* AnimalRepository;
-      return yield* repository.listForAdmin(input.filter);
-    }),
-  );
+  .handler(({ input, resolve }) => {
+    const repository = resolve(AnimalRepository);
+    return repository.listForAdmin(input.filter);
+  });
 ```
 
 `requireAdminSession` is a `craftMiddleware(...).server(...)` value. It should

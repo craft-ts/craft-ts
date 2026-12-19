@@ -15,7 +15,6 @@ import {
   type AnyCraftMiddleware,
   type MergedMiddlewareContext,
   type MergedMiddlewareError,
-  type MergedMiddlewareRequirements,
   type MergeSchemaInputs,
   type MergeSchemaOutputs,
   type MiddlewareClientContextsOfAll,
@@ -28,12 +27,14 @@ import type {
 } from './middleware-schema-shared';
 import type { AnyServerLayer } from './server-layer';
 import type { CraftSchema } from './schema-validation';
-import type { CraftExceptionResult } from './craft-exception';
-import type * as Effect from 'effect/Effect';
-import { provideCraftRequestContexts } from './craft-request-context';
+import {
+  CRAFT_EXCEPTION_SYMBOL,
+  type AnyCraftException,
+} from './craft-exception';
+import { requestContextForHandshake } from './craft-request-context';
 
 /** Résout un token dans le DI **du serveur**, via le `runtime` du registre. */
-export type ServerFunctionRequired = <Value>(
+export type ServerFunctionResolver = <Value>(
   token: ServerFunctionDependency<Value>,
 ) => Value;
 
@@ -77,6 +78,8 @@ export type ServerFunctionHandlerContext<
   readonly input: MergeSchemaOutputs<Schemas>;
   /** Contexte produit par la chaîne de middleware, fusionné dans l'ordre. */
   readonly context: MergedMiddlewareContext<Middlewares>;
+  /** Executes a declared middleware on demand, with per-invocation memoization. */
+  readonly runMiddleware: (middleware: AnyCraftMiddleware) => Promise<unknown>;
   /**
    * Contexte envoyé par le **navigateur**, validé par le schéma du contrat.
    *
@@ -87,7 +90,9 @@ export type ServerFunctionHandlerContext<
   readonly clientContext: MergeOptionalSchemaOutputs<
     ServerFunctionClientContextSchemas<Contract, Middlewares>
   >;
-  readonly required: ServerFunctionRequired;
+  /** Validated client data indexed by named handshake, isolated per invocation. */
+  readonly requestContext: Readonly<Record<string, unknown>>;
+  readonly resolve: ServerFunctionResolver;
   readonly pipes: Pipes;
   /** Aborts when the HTTP client disconnects or the invocation times out. */
   readonly signal: AbortSignal;
@@ -114,33 +119,36 @@ export type ServerFunctionPublicError = Readonly<{
   readonly payload?: Readonly<Record<string, unknown>>;
 }>;
 
-type EffectErrorOf<Output> = Output extends Effect.Effect<
-  infer _Success,
-  infer Error,
-  infer _Requirements
->
-  ? Error
-  : never;
+type HandlerFailures<Output> =
+  Output extends PromiseLike<infer Value>
+    ? HandlerFailures<Value>
+    : Output extends Generator<infer Yielded, infer Returned, infer _Next>
+      ? Extract<
+          Yielded,
+          import('./craft-gen').CraftGenExceptionMarker<unknown>
+        > extends import('./craft-gen').CraftGenExceptionMarker<infer Failure>
+        ? Failure | Extract<Returned, AnyCraftException>
+        : Extract<Returned, AnyCraftException>
+      : Extract<Output, AnyCraftException>;
+
+type HandlerSuccess<Output> =
+  Output extends PromiseLike<infer Value>
+    ? HandlerSuccess<Value>
+    : Output extends Generator<infer _Yielded, infer Returned, infer _Next>
+      ? HandlerSuccess<Returned>
+      : Exclude<Output, AnyCraftException>;
 
 type TaggedErrorOf<Error> = Extract<Error, { readonly _tag: string }>;
 
 /**
- * The callback sees the business payload, not the transport metadata.
- * Craft exceptions already have a nested `payload`; tagged Effect errors use
- * their own properties as the payload.
+ * The callback sees the Craft exception's business payload.
  */
-export type ServerFunctionErrorPayload<Error> = Error extends CraftExceptionResult<
-  any,
-  infer Payload
->
-  ? unknown extends Payload
-    ? Error extends { readonly _tag: string }
-      ? Omit<Error, '_tag'>
-      : Payload
-    : Payload
-  : Error extends { readonly _tag: string }
-    ? Omit<Error, '_tag'>
-    : never;
+export type ServerFunctionErrorPayload<Error> = Error extends {
+  readonly [CRAFT_EXCEPTION_SYMBOL]: true;
+  readonly payload: infer Payload;
+}
+  ? Payload
+  : never;
 
 export type ServerFunctionErrorExposure<Error> = [
   TaggedErrorOf<Error>,
@@ -154,8 +162,11 @@ export type ServerFunctionErrorExposure<Error> = [
       ) => ServerFunctionPublicError;
     };
 
-type ServerFunctionErrorExposureOf<Output> = ServerFunctionErrorExposure<
-  EffectErrorOf<Output>
+type ServerFunctionErrorExposureOf<
+  Output,
+  Middlewares extends readonly AnyCraftMiddleware[] = readonly [],
+> = ServerFunctionErrorExposure<
+  HandlerFailures<Output> | MergedMiddlewareError<Middlewares>
 >;
 
 /** Compile-time marker added only after `.exposeErrors(...)` was called. */
@@ -191,20 +202,24 @@ export type ServerFunctionDefinition<
   /** Idem pour le contexte client attendu du navigateur. */
   readonly clientContextSchemas: readonly CraftSchema[];
   readonly handler: ServerFunctionHandler<Contract, Pipes, Output, Middlewares>;
-  readonly errorExposure?: ServerFunctionErrorExposureOf<Output>;
-  exposeErrors(
-    exposure: ServerFunctionErrorExposureOf<Output>,
+  readonly errorExposure?: unknown;
+  exposeErrors?(
+    exposure: ServerFunctionErrorExposureOf<Output, Middlewares>,
   ): ServerFunctionDefinition<Contract, Pipes, Output, Middlewares>;
   readonly invoke: (
     input: unknown,
     runtime?: ServerFunctionRuntime,
     clientContext?: Record<string, unknown>,
-  ) => Output | Promise<Output>;
+  ) => Output | Promise<HandlerSuccess<Output>>;
 };
 
 /** A definition that explicitly chose its HTTP error exposure policy. */
 export type ExposedServerFunctionDefinition<
-  Contract extends ServerFunctionContract<any, any, any> = ServerFunctionContract,
+  Contract extends ServerFunctionContract<
+    any,
+    any,
+    any
+  > = ServerFunctionContract,
   Pipes extends readonly ServerFunctionPipe[] = readonly ServerFunctionPipe[],
   Output = unknown,
   Middlewares extends
@@ -213,16 +228,17 @@ export type ExposedServerFunctionDefinition<
   ServerFunctionDefinition<Contract, Pipes, Output, Middlewares>,
   'errorExposure' | 'exposeErrors'
 > & {
-  readonly errorExposure: ServerFunctionErrorExposureOf<Output>;
-  exposeErrors(
-    exposure: ServerFunctionErrorExposureOf<Output>,
-  ): ExposedServerFunctionDefinition<Contract, Pipes, Output, Middlewares>;
+  readonly errorExposure: unknown;
   readonly [SERVER_FUNCTION_ERRORS_EXPOSED]: true;
 };
 
 /** Definition returned by `.handler(...)`, before the exposure policy exists. */
 export type UnexposedServerFunctionDefinition<
-  Contract extends ServerFunctionContract<any, any, any> = ServerFunctionContract,
+  Contract extends ServerFunctionContract<
+    any,
+    any,
+    any
+  > = ServerFunctionContract,
   Pipes extends readonly ServerFunctionPipe[] = readonly ServerFunctionPipe[],
   Output = unknown,
   Middlewares extends
@@ -232,7 +248,7 @@ export type UnexposedServerFunctionDefinition<
   'exposeErrors'
 > & {
   exposeErrors(
-    exposure: ServerFunctionErrorExposureOf<Output>,
+    exposure: ServerFunctionErrorExposureOf<Output, Middlewares>,
   ): ExposedServerFunctionDefinition<Contract, Pipes, Output, Middlewares>;
 };
 
@@ -244,33 +260,20 @@ export function requiresClientContext(
 }
 
 export type ServerFunctionRuntime = {
-  readonly resolve?: <Value>(dependency: ServerFunctionDependency<Value>) => Value;
+  readonly resolve?: <Value>(
+    dependency: ServerFunctionDependency<Value>,
+  ) => Value;
   readonly signal?: AbortSignal;
   readonly requestId?: string;
 };
 
 /**
- * Dès qu'un middleware est branché, le handler doit renvoyer un Effect : c'est
- * le seul moyen de composer la chaîne sans que le core dépende d'Effect au
- * runtime.
+ * Handlers are plain functions, promises, or Craft generators.
  */
-type HandlerOutputConstraint<
-  Middlewares extends readonly AnyCraftMiddleware[],
-> = Middlewares extends readonly [] ? unknown : Effect.Effect<any, any, any>;
+type HandlerOutputConstraint = unknown;
 
 /** Injecte les canaux d'erreur et de dépendances des middleware dans la sortie. */
-type ComposedOutput<
-  Middlewares extends readonly AnyCraftMiddleware[],
-  Output,
-> = Middlewares extends readonly []
-  ? Output
-  : Output extends Effect.Effect<infer Success, infer Error, infer Requirements>
-    ? Effect.Effect<
-        Success,
-        Error | MergedMiddlewareError<Middlewares>,
-        Requirements | MergedMiddlewareRequirements<Middlewares>
-      >
-    : Output;
+type ComposedOutput<Output> = Output;
 
 export type ServerFunctionBuilder<
   Contract extends ServerFunctionContract<any, any, any>,
@@ -294,7 +297,7 @@ export type ServerFunctionBuilder<
     readonly [...Middlewares, Middleware],
     readonly [...Schemas, ...MiddlewareSchemasOf<Middleware>]
   >;
-  readonly handler: <Output extends HandlerOutputConstraint<Middlewares>>(
+  readonly handler: <Output extends HandlerOutputConstraint>(
     handler: ServerFunctionHandler<
       Contract,
       Pipes,
@@ -305,7 +308,7 @@ export type ServerFunctionBuilder<
   ) => UnexposedServerFunctionDefinition<
     Contract,
     Pipes,
-    ComposedOutput<Middlewares, Output>,
+    ComposedOutput<Output>,
     Middlewares
   >;
 };
@@ -457,7 +460,7 @@ function createDefinition<
   pipes: Pipes,
   middlewares: Middlewares,
   handler: ServerFunctionHandler<Contract, Pipes, Output, Middlewares>,
-  errorExposure?: ServerFunctionErrorExposureOf<Output>,
+  errorExposure?: ServerFunctionErrorExposureOf<Output, Middlewares>,
 ): UnexposedServerFunctionDefinition<Contract, Pipes, Output, Middlewares> {
   const clientContextSchemas = collectMiddlewareClientContextSchemas(
     contract.clientContext as CraftSchema | undefined,
@@ -476,10 +479,15 @@ function createDefinition<
       return {
         ...createDefinition(contract, pipes, middlewares, handler, exposure),
         [SERVER_FUNCTION_ERRORS_EXPOSED]: true,
-      } as ExposedServerFunctionDefinition<Contract, Pipes, Output, Middlewares>;
+      } as ExposedServerFunctionDefinition<
+        Contract,
+        Pipes,
+        Output,
+        Middlewares
+      >;
     },
     invoke(input, runtime, clientContext) {
-      const required: ServerFunctionRequired = (token) => {
+      const resolve: ServerFunctionResolver = (token) => {
         if (!runtime?.resolve) {
           throw new Error(
             `Server function "${contract.id}" requires DI, but no server runtime resolver was provided.`,
@@ -487,30 +495,35 @@ function createDefinition<
         }
         return runtime.resolve(token);
       };
-const call = (context: Record<string, unknown>): Output =>
+      const requestContext: Record<string, unknown> = {};
+      for (const schema of clientContextSchemas) {
+        const declaration = requestContextForHandshake(schema);
+        if (declaration) requestContext[declaration.key] = clientContext ?? {};
+      }
+      const call = (
+        context: Record<string, unknown>,
+        runMiddleware: (middleware: AnyCraftMiddleware) => Promise<unknown>,
+      ): Output =>
         handler({
           input: input as never,
           context: context as never,
+          runMiddleware,
           clientContext: (clientContext ?? {}) as never,
-          required,
+          requestContext,
+          resolve,
           pipes,
           signal: runtime?.signal ?? NEVER_ABORT_SIGNAL,
           ...(runtime?.requestId ? { requestId: runtime.requestId } : {}),
         });
 
-      if (middlewares.length === 0) return call({});
       const program = runMiddlewareChain(
         middlewares,
         input,
-        ({ context }) => call(context),
-        clientContext ?? {},
-        required,
+        ({ context, runMiddleware }) => call(context, runMiddleware),
+        requestContext,
+        resolve,
       );
-      return provideCraftRequestContexts(
-        program,
-        clientContextSchemas,
-        (clientContext ?? {}) as Record<string, unknown>,
-      ) as Output;
+      return program as Promise<HandlerSuccess<Output>>;
     },
   };
 }
@@ -563,24 +576,18 @@ type AwaitedServerFunctionOutput<
 
 export type ServerFunctionSuccess<
   Definition extends ServerFunctionDefinition<any, any, any, any>,
-> =
-  AwaitedServerFunctionOutput<Definition> extends Effect.Effect<
-    infer Success,
-    infer _Error,
-    infer _Requirements
-  >
-    ? Success
-    : AwaitedServerFunctionOutput<Definition>;
+> = HandlerSuccess<AwaitedServerFunctionOutput<Definition>>;
 
 export type ServerFunctionError<
   Definition extends ServerFunctionDefinition<any, any, any, any>,
 > =
-  AwaitedServerFunctionOutput<Definition> extends Effect.Effect<
-    infer _Success,
-    infer Error,
-    infer _Requirements
+  Definition extends ServerFunctionDefinition<
+    any,
+    any,
+    infer Output,
+    infer Middlewares
   >
-    ? Error
+    ? HandlerFailures<Awaited<Output>> | MergedMiddlewareError<Middlewares>
     : never;
 
 /**

@@ -26,13 +26,7 @@
     "llms.txt"
   ],
   "peerDependencies": {
-    "effect": ">=4.0.0-rc.112 || >=4.0.0",
     "tslib": "^2.3.0"
-  },
-  "peerDependenciesMeta": {
-    "effect": {
-      "optional": true
-    }
   },
   "dependencies": {
     "alien-signals": "^3.2.1"

@@ -32,12 +32,12 @@ import {
   type UnexposedServerFunctionDefinition,
   type ServerFunctionDefinition,
   type ServerFunctionHandlerContext,
-  type ServerFunctionRequired,
+  type ServerFunctionResolver,
 } from './server-function';
 
 /**
  * A program is deliberately opaque to the core. It can be a Promise, a Task,
- * a TaskEither, an Effect value, or a synchronous application-defined value.
+ * an application-defined Task or a synchronous value.
  */
 export type ServerProgram<_Success = unknown, _Failure = unknown> = unknown;
 
@@ -104,14 +104,12 @@ type Fold<
 /**
  * Le seul argument que `.use(...)` d'une portable accepte : aucun.
  *
- * Un middleware Effect (`craftMiddleware(...).server(...)`) ne rend pas la main
- * à `next` — son `run` est un programme Effect, pas une couche. Le laisser
- * passer compilait, puis `invoke` rendait la valeur du middleware au lieu du
- * résultat du handler. La clé impossible à fournir porte le diagnostic : elle
- * apparaît telle quelle dans le message du compilateur.
+ * A server-function middleware is not a portable server layer. Portable functions
+ * compose server layers with `.pipe(...)`; use `serverFunction(...).use(...)`
+ * for `craftMiddleware(...).server(...)`.
  */
 type PortableUseRefused = {
-  readonly 'craft: an Effect middleware cannot run on a portable server function — compose it with .pipe(serverLayer(...)), or declare the function with serverFunction(...).use(...)': never;
+  readonly 'craft: server-function middleware cannot run on a portable function — compose with .pipe(serverLayer(...)), or use serverFunction(...).use(...)': never;
 };
 
 export type PortableServerFunctionBuilder<
@@ -219,10 +217,9 @@ export type PortableServerFunctionBuilder<
   /**
    * Refus délibéré, gardé en place pour que le compilateur dise pourquoi.
    *
-   * Un middleware Effect ne peut pas s'exécuter dans la chaîne d'une portable :
-   * `.use(...)` n'accepte donc aucun argument à la compilation et lève à
-   * l'exécution. Composez avec `.pipe(serverLayer(...))`, ou déclarez la
-   * fonction avec `serverFunction(...)` pour garder le middleware Effect.
+   * Les middlewares serveur ne font pas partie de la composition par couches
+   * d'une fonction portable. Composez avec `.pipe(serverLayer(...))`, ou
+   * déclarez la fonction avec `serverFunction(...)` pour utiliser `.use(...)`.
    *
    * @deprecated Jamais appelable ; voir `.pipe(...)`.
    */
@@ -338,23 +335,22 @@ export function portableServerFunction(
 }
 
 /**
- * Un `.use(...)` qui ne peut pas fonctionner doit se voir : la chaîne portable
- * appelle `run({ next })`, un middleware Effect ne rappelle jamais `next`, et la
- * fonction rendrait sa propre valeur sans exécuter le handler.
+ * Le `.use(...)` portable est refusé avec un diagnostic lisible ; les fonctions
+ * portables composent leurs couches avec `.pipe(serverLayer(...))`.
  */
 function refuseUse(functionId: string, middleware: unknown): string {
   const named =
     typeof middleware === 'object' &&
     middleware !== null &&
     typeof (middleware as { id?: unknown }).id === 'string'
-      ? ` (${isServerLayer(middleware) ? 'server layer' : 'Effect middleware'} "${(middleware as { id: string }).id}")`
+      ? ` (${isServerLayer(middleware) ? 'server layer' : 'server middleware'} "${(middleware as { id: string }).id}")`
       : '';
   const cause = isServerLayer(middleware)
     ? 'a server layer goes through .pipe(...), not .use(...)'
-    : 'an Effect middleware never calls next(), so the chain would return its value and skip the handler';
+    : 'server middleware belongs on serverFunction(...).use(...), not in the portable layer chain';
   return (
     `CRAFT_PORTABLE_SERVER_FUNCTION_USE_REFUSED: portableServerFunction("${functionId}").use(...)${named} is refused: ${cause}. ` +
-    'Compose a portable function with .pipe(serverLayer(...)), or declare the function with serverFunction(...).use(...) to keep an Effect middleware.'
+    'Compose a portable function with .pipe(serverLayer(...)), or declare it with serverFunction(...).use(...).'
   );
 }
 
@@ -476,7 +472,7 @@ function createPortableDefinition<
       >;
     },
     invoke(input, runtime, clientContext) {
-      const resolve: ServerFunctionRequired = (token) => {
+      const resolve: ServerFunctionResolver = (token) => {
         if (!runtime?.resolve) {
           throw new Error(
             `Server function "${contract.id}" requires DI, but no server runtime resolver was provided.`,
@@ -489,7 +485,7 @@ function createPortableDefinition<
           input: input as never,
           context: context as never,
           clientContext: (clientContext ?? {}) as never,
-          required: resolve,
+          resolve: resolve,
           pipes,
         } as never);
 

@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "c4b9c3254f778531",
+  "graphHash": "2d87b55f6f91673b",
   "routes": [
     "",
     "application",
@@ -20,7 +20,6 @@ export const architectureCatalog = {
     "CraftLogServerUrl",
     "FilterBarActionsView",
     "GlobalPersisterHandlerService",
-    "MiddlewareExecutionScope",
     "RetirementReasonChoice",
     "ReviewAppModel",
     "ReviewFilters",
@@ -508,7 +507,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:264>"
+      "url": "<unresolved:ai-send-context-chat.ts:266>"
     }
   ],
   "uniques": [],
@@ -716,10 +715,6 @@ export const architectureCatalog = {
       "CloseReview": [
         "libs/style-testing/attestation-app/src/close-review.service.ts",
         "libs/style-testing/attestation-app/src/review-action-dialogs.ts"
-      ],
-      "MiddlewareExecutionScope": [
-        "libs/core/src/lib/server-function-middleware.ts",
-        "libs/core/src/lib/server-function-middleware.ts"
       ]
     },
     "components": {},

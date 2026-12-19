@@ -9,6 +9,7 @@ import {
 } from './server-function';
 import type { CraftSchema } from './schema-validation';
 import { craftHandshakeName } from './craft-handshake';
+import { isCraftException } from './craft-exception';
 
 export type ServerFunctionServerOptions = {
   readonly runtime?: ServerFunctionRuntime;
@@ -164,7 +165,11 @@ export type Server = {
 
 export function createServer(
   options: ServerFunctionServerOptions & {
-    readonly functions: readonly ExposedServerFunctionDefinition<any, any, any>[];
+    readonly functions: readonly ExposedServerFunctionDefinition<
+      any,
+      any,
+      any
+    >[];
   },
 ): Server {
   const byId = new Map<
@@ -198,13 +203,18 @@ export function createServer(
     const invocation = createInvocationSignal(runtimeOptions);
     const context: ServerFunctionRequestContext = Object.freeze({
       id,
-      ...(runtimeOptions.requestId ? { requestId: runtimeOptions.requestId } : {}),
+      ...(runtimeOptions.requestId
+        ? { requestId: runtimeOptions.requestId }
+        : {}),
       signal: invocation.signal,
     });
     runtimeOptions.onInvoke?.(context);
     try {
       const work = (async () => {
-        await checkServerFunctionPermissions(definition, options.checkPermission);
+        await checkServerFunctionPermissions(
+          definition,
+          options.checkPermission,
+        );
         const invoked = definition.invoke(
           await parseServerFunctionInput(definition, input),
           {
@@ -298,7 +308,8 @@ export function createServer(
         const output = JSON.stringify(result);
         if (
           output !== undefined &&
-          byteLength(output) > (options.runtimeOptions?.maxOutputBytes ?? 1_000_000)
+          byteLength(output) >
+            (options.runtimeOptions?.maxOutputBytes ?? 1_000_000)
         ) {
           return secureJson(
             { error: { code: 'CRAFT_SERVER_FUNCTION_OUTPUT_TOO_LARGE' } },
@@ -338,10 +349,7 @@ export function createServer(
           const definition = byId.get(body['id'] as string);
           const errorExposure = definition?.errorExposure as
             | Readonly<
-                Record<
-                  string,
-                  (payload: unknown) => ServerFunctionPublicError
-                >
+                Record<string, (payload: unknown) => ServerFunctionPublicError>
               >
             | undefined;
           const handler = errorExposure?.[failure._tag];
@@ -387,12 +395,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Les réponses du protocole ne doivent jamais être mises en cache ni reniflées :
  * elles transportent des données de session.
  */
-const SECURE_RESPONSE_HEADERS: Readonly<Record<string, string>> = Object.freeze({
-  'content-type': 'application/json',
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  vary: 'Origin',
-});
+const SECURE_RESPONSE_HEADERS: Readonly<Record<string, string>> = Object.freeze(
+  {
+    'content-type': 'application/json',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    vary: 'Origin',
+  },
+);
 
 function secureJson(
   body: unknown,
@@ -518,7 +528,10 @@ function createInvocationSignal(options: ServerFunctionRuntimeOptions): {
     else options.signal.addEventListener('abort', abortParent, { once: true });
   }
   const timer = setTimeout(
-    () => controller.abort(new DOMException('Invocation timed out', 'TimeoutError')),
+    () =>
+      controller.abort(
+        new DOMException('Invocation timed out', 'TimeoutError'),
+      ),
     options.timeoutMs ?? 10_000,
   );
   return {
@@ -534,7 +547,8 @@ async function raceWithAbort<T>(
   work: Promise<T>,
   signal: AbortSignal,
 ): Promise<T> {
-  if (signal.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  if (signal.aborted)
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
   let abort: () => void = () => undefined;
   const cancelled = new Promise<never>((_, reject) => {
     abort = () =>
@@ -683,23 +697,17 @@ export type ServerFunctionFailure = {
 };
 
 /**
- * Sérialise un échec métier tagué (`Data.TaggedError` et assimilés) en objet
- * transportable. Effect rejette avec l'erreur elle-même, il n'y a donc pas de
- * `Cause` à déballer ici, et le core reste sans dépendance runtime sur Effect.
+ * Sérialise une CraftException en objet transportable.
  */
 export function toServerFunctionFailure(
   error: unknown,
 ): ServerFunctionFailure | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
-  const tag = (error as { _tag?: unknown })._tag;
-  if (typeof tag !== 'string') return undefined;
-
-  const failure: Record<string, unknown> = { _tag: tag };
-  for (const key of Object.getOwnPropertyNames(error)) {
-    if (key === 'stack' || key === '_tag') continue;
-    failure[key] = (error as Record<string, unknown>)[key];
-  }
-  return failure as ServerFunctionFailure;
+  if (!isCraftException(error)) return undefined;
+  return {
+    _tag: error._tag,
+    payload: error.payload,
+    [error._tag]: error.payload,
+  };
 }
 
 function serverFunctionFailureStatus(failure: ServerFunctionFailure): number {
@@ -718,7 +726,9 @@ function serverFunctionErrorPayload(
   failure: ServerFunctionFailure,
 ): ServerFunctionErrorPayload<ServerFunctionFailure> {
   if ('payload' in failure) {
-    return failure['payload'] as ServerFunctionErrorPayload<ServerFunctionFailure>;
+    return failure[
+      'payload'
+    ] as ServerFunctionErrorPayload<ServerFunctionFailure>;
   }
   const { _tag: _ignoredTag, ...payload } = failure;
   return payload as ServerFunctionErrorPayload<ServerFunctionFailure>;

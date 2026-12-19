@@ -262,7 +262,7 @@ export function craftHandshakeMiddleware<
 }
 
 const INVALID_YIELD_ERROR_MESSAGE =
-  'A client function middleware can only yield craft dependencies, craft primitives, or — with the Effect bridge installed — an Effect.';
+  'A client function middleware can only yield Craft dependencies and Craft primitives.';
 
 export async function runClientMiddlewareChainAsync(
   middlewares: readonly AnyCraftClientMiddleware[],

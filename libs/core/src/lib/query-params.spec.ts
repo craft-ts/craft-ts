@@ -25,7 +25,6 @@ import {
   ɵinjectCraftHistory,
   ɵinjectCraftRouterRuntime,
 } from './craft-router-tokens';
-import { Schema } from 'effect';
 import { craftExpose } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { source$ } from './source$';
@@ -676,7 +675,7 @@ describe('queryParams codecs', () => {
     });
   });
 
-  it('accepts synchronous Effect Schema decode and encode adapters', async () => {
+  it('accepts synchronous decode and encode adapters', async () => {
     await CraftTestBed.runInCraftContext(async () => {
       const router = CraftTestBed.runInCraftContext(
         () => ɵinjectCraftRouterRuntime()!,
@@ -689,8 +688,8 @@ describe('queryParams codecs', () => {
               search: {
                 fallbackValue: '',
                 codec: {
-                  decode: Schema.decodeUnknownSync(Schema.String),
-                  encode: Schema.encodeSync(Schema.String),
+                  decode: (value: string) => value,
+                  encode: (value: string) => value,
                 },
               },
             },

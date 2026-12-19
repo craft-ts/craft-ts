@@ -7,7 +7,8 @@ import type { ServerFunctionDependency } from './client-di-requirement';
 
 /**
  * Composition des server functions portables — la contrepartie générique de
- * `craftMiddleware(...).server(...)`, qui, lui, ne sait parler qu'Effect.
+ * `craftMiddleware(...).server(...)`, which uses a Craft generator and the
+ * invocation-local middleware runner.
  *
  * Trois canaux, jamais fusionnés : `input` (validé par les schémas), `context`
  * (produit par les couches, donc de confiance) et `clientContext` (déclaré par
@@ -54,13 +55,14 @@ export interface ServerProgramSuccess<Success> {
  * un `extends ServerProgramSuccess<infer S>` seul matche **tout** type, porteur
  * ou non, et renverrait `unknown` pour les autres.
  */
-export type ProgramSuccessOf<Program> = typeof PROGRAM_SUCCESS extends keyof Program
-  ? Program extends ServerProgramSuccess<infer Success>
-    ? Success
-    : never
-  : Program extends PromiseLike<infer Success>
-    ? Success
-    : Program;
+export type ProgramSuccessOf<Program> =
+  typeof PROGRAM_SUCCESS extends keyof Program
+    ? Program extends ServerProgramSuccess<infer Success>
+      ? Success
+      : never
+    : Program extends PromiseLike<infer Success>
+      ? Success
+      : Program;
 
 declare const LAYER_RESULT: unique symbol;
 
@@ -108,7 +110,9 @@ export type ServerLayerRunContext<
    */
   readonly next: ServerLayerNext;
   /** Résout une dépendance dans le runtime serveur de la server function. */
-  readonly resolve: <Value>(dependency: ServerFunctionDependency<Value>) => Value;
+  readonly resolve: <Value>(
+    dependency: ServerFunctionDependency<Value>,
+  ) => Value;
 };
 
 export type ServerLayerRun = (
@@ -140,7 +144,9 @@ export interface ServerLayer<
 export type AnyServerLayer = ServerLayer<any, any, any>;
 
 export type ServerLayerAddedOf<Layer> =
-  Layer extends ServerLayer<any, any, infer Added> ? Added : Record<never, never>;
+  Layer extends ServerLayer<any, any, infer Added>
+    ? Added
+    : Record<never, never>;
 
 export function isServerLayer(value: unknown): value is AnyServerLayer {
   return (
@@ -257,7 +263,11 @@ export const promiseProgramChain: ServerProgramChain = (
  * flatMapContext(({ context }) => loadPermissions(context.userId))
  * flatMapContext(({ context }) => loadTask(context.userId), taskChain)
  */
-export function flatMapContext<Input, ContextIn extends MiddlewareContext, Program>(
+export function flatMapContext<
+  Input,
+  ContextIn extends MiddlewareContext,
+  Program,
+>(
   project: (envelope: ServerEnvelope<Input, ContextIn>) => Program,
   chain: ServerProgramChain<Program> = promiseProgramChain as ServerProgramChain<Program>,
 ): ServerLayer<

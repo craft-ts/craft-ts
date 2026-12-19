@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "614ce2107adfbf80",
+  "graphHash": "f1c0d236150920e9",
   "routes": [
     "",
     ":recipeId",
@@ -19,7 +19,6 @@ export const architectureCatalog = {
     "CraftFieldValueControl",
     "CraftLogServerUrl",
     "GlobalPersisterHandlerService",
-    "MiddlewareExecutionScope",
     "ServerFunctionTransport",
     "StoragePersister",
     "StorageService",
@@ -493,7 +492,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:264>"
+      "url": "<unresolved:ai-send-context-chat.ts:266>"
     }
   ],
   "uniques": [],
@@ -619,12 +618,7 @@ export const architectureCatalog = {
     ]
   },
   "collisions": {
-    "services": {
-      "MiddlewareExecutionScope": [
-        "libs/core/src/lib/server-function-middleware.ts",
-        "libs/core/src/lib/server-function-middleware.ts"
-      ]
-    },
+    "services": {},
     "components": {},
     "routes": {
       "": [
