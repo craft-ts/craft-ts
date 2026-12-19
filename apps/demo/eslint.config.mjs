@@ -57,7 +57,7 @@ export default [
       // the same template and generator constraints as the rest of the app.
       'craft-ts/no-craft-service-component-same-file': 'off',
       'craft-ts/prefer-deep-yieldable-for-item': 'off',
-      'craft-ts/prefer-route-query-params-for-filter-state': 'off',
+      'craft-ts/prefer-query-params-for-filter-state': 'off',
       'craft-ts/prefer-browser-boundaries': 'off',
     },
   },

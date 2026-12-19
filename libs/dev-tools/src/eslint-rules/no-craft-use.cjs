@@ -1,11 +1,11 @@
-const TEST_FILE = /(?:^|[\\/])__tests__(?:[\\/]|$)|\.(?:spec|test)\.[cm]?[jt]sx?$/;
+const TEST_FILE =
+  /(?:^|[\\/])__tests__(?:[\\/]|$)|\.(?:spec|test)\.[cm]?[jt]sx?$/;
 
 module.exports = {
   meta: {
     type: 'suggestion',
     docs: {
-      description:
-        'Discourage synchronous craftUse calls outside test files.',
+      description: 'Discourage synchronous craftUse calls outside test files.',
     },
     schema: [],
     messages: {

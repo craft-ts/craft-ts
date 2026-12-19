@@ -48,7 +48,10 @@ function getGenerator(node, sourceCode, seen = new Set()) {
 
 function hasYieldedReactiveRead(node, checker, nodeMap) {
   if (!node || typeof node !== 'object') return false;
-  if (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
+  if (
+    node.type === 'FunctionExpression' ||
+    node.type === 'ArrowFunctionExpression'
+  ) {
     return false;
   }
   if (node.type === 'YieldExpression' && node.delegate) {
@@ -58,7 +61,11 @@ function hasYieldedReactiveRead(node, checker, nodeMap) {
 
     const tsCallee = nodeMap.get(call.callee);
     return tsCallee
-      ? hasReactiveValueBrand(checker, checker.getTypeAtLocation(tsCallee), new Set())
+      ? hasReactiveValueBrand(
+          checker,
+          checker.getTypeAtLocation(tsCallee),
+          new Set(),
+        )
       : false;
   }
 
@@ -77,11 +84,15 @@ function hasReactiveValueBrand(checker, type, seen) {
   if (!type || seen.has(type)) return false;
   seen.add(type);
   if (type.isUnion?.() || type.isIntersection?.()) {
-    return type.types.some((part) => hasReactiveValueBrand(checker, part, seen));
+    return type.types.some((part) =>
+      hasReactiveValueBrand(checker, part, seen),
+    );
   }
-  return checker.getPropertiesOfType(type).some((property) =>
-    String(property.escapedName).includes('RAW_REACTIVE_VALUE'),
-  );
+  return checker
+    .getPropertiesOfType(type)
+    .some((property) =>
+      String(property.escapedName).includes('RAW_REACTIVE_VALUE'),
+    );
 }
 
 function isPureDerivedGenerator(generator, checker, nodeMap) {
@@ -126,10 +137,7 @@ module.exports = {
       CallExpression(node) {
         if (!isCallTo(node, 'craftExpose') || node.arguments.length < 2) return;
         const [nameNode, valueNode] = node.arguments;
-        if (
-          nameNode.type !== 'Literal' ||
-          typeof nameNode.value !== 'string'
-        ) {
+        if (nameNode.type !== 'Literal' || typeof nameNode.value !== 'string') {
           return;
         }
 

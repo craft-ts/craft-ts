@@ -2,7 +2,7 @@ import { ɵcraftValueService } from './craft-service';
 import type { CraftRouteYieldHelper } from './craft-routes';
 
 /**
- * The route-scoped service behind a `pathParams` or `routeQueryParams`
+ * The route-scoped service behind a `pathParams` or `queryParams`
  * definition: the definition is read with `yield* definition()`, and the route
  * that declares it provides the value it creates for that route.
  */

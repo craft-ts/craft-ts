@@ -1,6 +1,9 @@
 function hasReactiveRead(node, checker, nodeMap) {
   if (!node || typeof node !== 'object') return false;
-  if (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
+  if (
+    node.type === 'FunctionExpression' ||
+    node.type === 'ArrowFunctionExpression'
+  ) {
     return false;
   }
   if (node.type === 'YieldExpression' && node.delegate) {
@@ -9,7 +12,11 @@ function hasReactiveRead(node, checker, nodeMap) {
       const tsCallee = nodeMap.get(call.callee);
       if (
         tsCallee &&
-        hasReactiveArrayBrand(checker, checker.getTypeAtLocation(tsCallee), new Set())
+        hasReactiveArrayBrand(
+          checker,
+          checker.getTypeAtLocation(tsCallee),
+          new Set(),
+        )
       ) {
         return true;
       }
@@ -28,10 +35,13 @@ function hasReactiveArrayBrand(checker, type, seen) {
   if (!type || seen.has(type)) return false;
   seen.add(type);
   if (type.isUnion?.() || type.isIntersection?.()) {
-    return type.types.some((part) => hasReactiveArrayBrand(checker, part, seen));
+    return type.types.some((part) =>
+      hasReactiveArrayBrand(checker, part, seen),
+    );
   }
   return checker.getPropertiesOfType(type).some((property) => {
-    if (!String(property.escapedName).includes('RAW_REACTIVE_VALUE')) return false;
+    if (!String(property.escapedName).includes('RAW_REACTIVE_VALUE'))
+      return false;
     const declaration = property.valueDeclaration ?? property.declarations?.[0];
     const brandType = declaration
       ? checker.getTypeOfSymbolAtLocation(property, declaration)

@@ -44,7 +44,7 @@ import {
 import { toStream } from '@craft-ts/stream';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
-import { peopleQueryParams } from './routing-people.route';
+import { EffectPeopleQueryParams } from './effect-people-query-params';
 import { addSearchToHistory, searchPeople } from './routing-domain';
 
 const NO_SEARCHES: readonly string[] = [];
@@ -52,7 +52,7 @@ const NO_SEARCHES: readonly string[] = [];
 export const { EffectPeopleView, provideEffectPeopleView } = craftService(
   { name: 'effectPeopleView', providedIn: 'toProvide' },
   function* () {
-    const searchParams = yield* peopleQueryParams();
+    const searchParams = yield* EffectPeopleQueryParams();
 
     // What is typed in the box; the URL only changes on submit.
     yield* state('searchInput', '', insertForm());
@@ -108,7 +108,7 @@ const EffectPeople = craftComponent('EffectPeople', () =>
           event.preventDefault();
           // An abstract (route-provided) service has no property shortcuts
           // yet, so the handler yields it instead of the view republishing it.
-          yield* (yield* peopleQueryParams()).search(
+          yield* (yield* EffectPeopleQueryParams()).search(
             yield* EffectPeopleView.searchInput(),
           );
         },

@@ -26,7 +26,8 @@ module.exports = {
         for (const specifier of node.specifiers) {
           if (specifier.type === 'ImportSpecifier') {
             const imported = getIdentifierName(specifier.imported);
-            if (imported === 'state') stateFactoryNames.add(specifier.local.name);
+            if (imported === 'state')
+              stateFactoryNames.add(specifier.local.name);
           } else if (specifier.type === 'ImportNamespaceSpecifier') {
             namespaceNames.add(specifier.local.name);
           }
@@ -72,7 +73,10 @@ function getIdentifierName(node) {
 
 function getPropertyName(member) {
   if (!member.computed) return getIdentifierName(member.property);
-  if (member.property.type === 'Literal' && typeof member.property.value === 'string')
+  if (
+    member.property.type === 'Literal' &&
+    typeof member.property.value === 'string'
+  )
     return member.property.value;
   return undefined;
 }
@@ -104,7 +108,11 @@ function isStateFactoryCall(node, stateFactoryNames, namespaceNames) {
   );
 }
 
-function isStateFactoryInitializer(initializer, stateFactoryNames, namespaceNames) {
+function isStateFactoryInitializer(
+  initializer,
+  stateFactoryNames,
+  namespaceNames,
+) {
   const current = unwrap(initializer);
   return (
     current?.type === 'CallExpression' &&
@@ -120,13 +128,20 @@ function findVariable(scope, name) {
   return undefined;
 }
 
-function variableIsState(variable, stateFactoryNames, namespaceNames, seen = new Set()) {
+function variableIsState(
+  variable,
+  stateFactoryNames,
+  namespaceNames,
+  seen = new Set(),
+) {
   if (!variable || seen.has(variable)) return false;
   seen.add(variable);
   return variable.defs.some((definition) => {
     const initializer = definition.node?.init;
     if (!initializer) return false;
-    if (isStateFactoryInitializer(initializer, stateFactoryNames, namespaceNames))
+    if (
+      isStateFactoryInitializer(initializer, stateFactoryNames, namespaceNames)
+    )
       return true;
     const source = unwrap(initializer);
     if (source?.type !== 'Identifier') return false;

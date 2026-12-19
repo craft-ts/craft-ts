@@ -223,7 +223,6 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
     ]);
 
     const navigationParams = yield* craftPrivate(
-      // eslint-disable-next-line craft-ts/no-query-params-outside-route -- one page: the hash routes are markers, and this model, provided at the app root, owns view and scenario for all of them (its insertion reads the model's own queries)
       queryParams(
         'reviewNavigation',
         {

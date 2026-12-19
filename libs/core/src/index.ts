@@ -203,11 +203,23 @@ export {
 export * from './lib/insert-select-resource';
 export * from './lib/linked-source';
 export * from './lib/mutation';
-export * from './lib/query-params';
 export {
-  routeQueryParams,
-  type RouteQueryParamsDefinition,
-} from './lib/route-query-params';
+  queryParams,
+  type AnyQueryParamsConfig,
+  type AnyQueryParamsDefinition,
+  type QueryParamDecodeError,
+  type QueryParamDecodeErrorPayload,
+  type QueryParamEncodeError,
+  type QueryParamEncodeErrorPayload,
+  type QueryParamsCodecConfig,
+  type QueryParamsConfig,
+  type QueryParamsDefinition,
+  type QueryParamsExceptions,
+  type QueryParamsNavigationOptions,
+  type QueryParamsOutput,
+  type QueryParamsToState,
+  type QueryParamsTrackedDependencies,
+} from './lib/query-params';
 export {
   pathParams,
   type PathParamsNavigationOptions,

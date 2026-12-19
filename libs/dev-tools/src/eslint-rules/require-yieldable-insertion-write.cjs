@@ -46,7 +46,9 @@ module.exports = {
     }
 
     function declaringFunction(identifier) {
-      let scope = sourceCode.getScope ? sourceCode.getScope(identifier) : undefined;
+      let scope = sourceCode.getScope
+        ? sourceCode.getScope(identifier)
+        : undefined;
       while (scope) {
         const variable = scope.set.get(identifier.name);
         if (variable) {

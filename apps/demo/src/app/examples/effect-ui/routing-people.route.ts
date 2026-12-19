@@ -11,26 +11,8 @@
 import {
   type AnyCraftException,
   craftException,
-  craftMethod,
   pathParams,
-  routeQueryParams,
 } from '@craft-ts/core';
-
-const textCodec = {
-  decode: (value: string) => value,
-  encode: (value: string) => value,
-};
-
-/** `?searchText=` — empty when absent. */
-export const peopleQueryParams = routeQueryParams(
-  'effectPeople',
-  { state: { searchText: { fallbackValue: '', codec: textCodec } } },
-  function* ({ patch }) {
-    yield* craftMethod('search', function* (searchText: string) {
-      return yield* patch({ searchText });
-    });
-  },
-);
 
 /**
  * `/people/:personId`: an `Int`, as in Effect UI. A segment that is not one

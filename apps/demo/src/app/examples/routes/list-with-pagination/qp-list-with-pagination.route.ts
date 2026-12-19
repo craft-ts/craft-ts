@@ -1,7 +1,7 @@
-import { craftMethod, routeQueryParams } from '@craft-ts/core';
+import { craftMethod, queryParams } from '@craft-ts/core';
 import { paginationQueryParams } from '../../../query-params.utils';
 
-export const routePaginationQueryParams = routeQueryParams(
+export const routePaginationQueryParams = queryParams(
   'routePagination',
   paginationQueryParams(),
   function* ({ patch, state }) {

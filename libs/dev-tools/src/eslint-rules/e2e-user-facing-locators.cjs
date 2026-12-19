@@ -15,7 +15,8 @@ const LOCATOR_METHODS = new Set([
 ]);
 
 // Playwright selector engines that do not name a class or an id.
-const USER_FACING_ENGINES = /^\s*(?:text|role|data-testid|internal:(?:role|text|label|attr|testid))=/;
+const USER_FACING_ENGINES =
+  /^\s*(?:text|role|data-testid|internal:(?:role|text|label|attr|testid))=/;
 
 /** `.foo` or `#foo` outside attribute brackets and quoted strings. */
 function namesClassOrId(selector) {
@@ -27,18 +28,24 @@ function namesClassOrId(selector) {
 }
 
 function staticString(node) {
-  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0]?.value.cooked ?? undefined;
+  if (node?.type === 'Literal' && typeof node.value === 'string')
+    return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0)
+    return node.quasis[0]?.value.cooked ?? undefined;
   return undefined;
 }
 
 module.exports = {
   meta: {
     type: 'problem',
-    docs: { description: 'Locate elements by role, label or text in e2e tests, not by CSS class or id.' },
+    docs: {
+      description:
+        'Locate elements by role, label or text in e2e tests, not by CSS class or id.',
+    },
     schema: [],
     messages: {
-      cssLocator: 'Localisez « {{selector}} » comme un utilisateur : getByRole, getByLabel ou getByText. Une classe ou un id CSS casse au premier changement de style, sans qu’aucun comportement n’ait changé.',
+      cssLocator:
+        'Localisez « {{selector}} » comme un utilisateur : getByRole, getByLabel ou getByText. Une classe ou un id CSS casse au premier changement de style, sans qu’aucun comportement n’ait changé.',
     },
   },
   create(context) {
@@ -49,7 +56,11 @@ module.exports = {
         if (!LOCATOR_METHODS.has(callee.property.name)) return;
         const selector = staticString(node.arguments[0]);
         if (selector === undefined || !namesClassOrId(selector)) return;
-        context.report({ node: node.arguments[0], messageId: 'cssLocator', data: { selector } });
+        context.report({
+          node: node.arguments[0],
+          messageId: 'cssLocator',
+          data: { selector },
+        });
       },
     };
   },

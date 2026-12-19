@@ -66,7 +66,8 @@ module.exports = {
 
         context.report({
           node: thenCalls[0].node,
-          messageId: name === undefined ? 'selectInLoaderUnknown' : 'selectInLoader',
+          messageId:
+            name === undefined ? 'selectInLoaderUnknown' : 'selectInLoader',
           data: name === undefined ? {} : { name },
           fix: fixable
             ? (fixer) => {
@@ -159,7 +160,10 @@ function isModuleImport(node) {
 
 /** `(m) => m.X`, `(m) => m['X']` or `({ X }) => X`. */
 function selectedExport(select) {
-  if (select?.type !== 'ArrowFunctionExpression' || select.params.length !== 1) {
+  if (
+    select?.type !== 'ArrowFunctionExpression' ||
+    select.params.length !== 1
+  ) {
     return undefined;
   }
   const [param] = select.params;

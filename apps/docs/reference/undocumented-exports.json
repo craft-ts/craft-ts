@@ -368,6 +368,7 @@
     "AnyCraftHandshake",
     "AnyCraftRouteDefinition",
     "AnyPathParamsDefinition",
+    "AnyQueryParamsDefinition",
     "AppCheckedDI",
     "AppConfigProvidedDependencyValuesKey",
     "AppConfigProvidedServiceNamesKey",

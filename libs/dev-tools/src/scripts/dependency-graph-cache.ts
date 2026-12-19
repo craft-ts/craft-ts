@@ -30,7 +30,7 @@ type CacheStatus = 'hit' | 'miss' | 'disabled' | 'unavailable';
 type RouteNavigationCacheStats = { hits: number; misses: number };
 type RouteNavigationSpan = readonly [start: number, width: number];
 
-const cacheVersion = 'craft-dependency-graph-v1';
+const cacheVersion = 'craft-dependency-graph-v3';
 const requireFromTool = createRequire(import.meta.url);
 const sha = (content: string | Buffer): string =>
   createHash('sha256').update(content).digest('hex');

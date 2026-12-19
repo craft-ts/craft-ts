@@ -91,8 +91,7 @@ module.exports = {
         const definition = variable?.defs.find(
           (candidate) => candidate.type === 'Variable',
         )?.node;
-        if (definition?.type !== 'VariableDeclarator')
-          return;
+        if (definition?.type !== 'VariableDeclarator') return;
 
         const utility = publicUtility(definition);
         if (!utility || key === utility.name) return;

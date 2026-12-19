@@ -3659,8 +3659,8 @@ export type QueryParamsRouteOwnershipOptions = {
 
 /**
  * A queryParams primitive must be declared by a route or by a provider-scoped
- * service that a route provides. Route `queryParams:` hooks are already
- * declarations at their owning route and do not need a primitive node.
+ * service that a route provides. Route `queryParams:` definitions are linked
+ * directly to their owning route by the dependency graph.
  */
 export function assertQueryParamsRouteOwnership(
   graph: DependencyGraph,
@@ -3680,6 +3680,17 @@ export function assertQueryParamsRouteOwnership(
     if (
       options.allow?.some(
         (entry) => entry.name === name && (!entry.file || entry.file === file),
+      )
+    ) {
+      return false;
+    }
+
+    if (
+      graph.edges.some(
+        (edge) =>
+          edge.kind === 'provides' &&
+          edge.to === primitive.id &&
+          nodesById.get(edge.from)?.kind === 'route',
       )
     ) {
       return false;
@@ -5455,7 +5466,11 @@ function providedLabels(
   return uniqueSorted(
     graph.edges
       .filter((edge) => edge.kind === 'provides' && edge.from === ownerId)
-      .map((edge) => nodesById.get(edge.to)?.label)
+      .map((edge) => {
+        const node = nodesById.get(edge.to);
+        const providerName = node?.details?.['providerName'];
+        return typeof providerName === 'string' ? providerName : node?.label;
+      })
       .filter((label): label is string => Boolean(label)),
   );
 }

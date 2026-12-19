@@ -8,9 +8,10 @@ const { createNameMatchRule } = require('./craft-name-match-utils.cjs');
  * exposes, where it would rename the service's API (see
  * `craft-name-match-utils.cjs`).
  */
-function createPrimitiveNameMatchRule(calleeName) {
+function createPrimitiveNameMatchRule(calleeName, definitionAliases) {
   return createNameMatchRule({
     calleeName,
+    definitionAliases,
     unnamedWhenSingleArgument: calleeName === 'state',
     description: `Require the ${calleeName}(...) name to match the variable it is bound to: inside a craftService it is the key the primitive is exposed under.`,
     requireImport: true,
@@ -23,5 +24,13 @@ module.exports = {
   'craft-mutation-name-match': createPrimitiveNameMatchRule('mutation'),
   'craft-async-process-name-match':
     createPrimitiveNameMatchRule('asyncProcess'),
-  'craft-query-params-name-match': createPrimitiveNameMatchRule('queryParams'),
+  'craft-query-params-name-match': createPrimitiveNameMatchRule(
+    'queryParams',
+    // A module-level definition, listed on a route, may carry the name of the
+    // helper `craftRoutes` returns for it.
+    (name) => [
+      `${name}QueryParams`,
+      `${name.charAt(0).toUpperCase()}${name.slice(1)}QueryParams`,
+    ],
+  ),
 };

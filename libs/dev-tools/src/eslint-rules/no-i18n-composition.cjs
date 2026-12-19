@@ -76,7 +76,8 @@ function isDirectTranslation(node) {
 function hasOtherPiece(node, sourceCode) {
   if (!node) return false;
   if (isTranslationCall(node)) return false;
-  if (node.type === 'CallExpression' && parseHyperscriptCall(node)) return false;
+  if (node.type === 'CallExpression' && parseHyperscriptCall(node))
+    return false;
 
   if (node.type === 'TemplateLiteral') {
     return (
@@ -118,7 +119,9 @@ const IGNORED_TYPE_FLAGS =
  */
 function isTextType(type) {
   const parts = type.isUnion?.() ? type.types : [type];
-  const rendered = parts.filter((part) => (part.flags & IGNORED_TYPE_FLAGS) === 0);
+  const rendered = parts.filter(
+    (part) => (part.flags & IGNORED_TYPE_FLAGS) === 0,
+  );
   return (
     rendered.length > 0 &&
     rendered.every((part) => (part.flags & TEXT_TYPE_FLAGS) !== 0)

@@ -72,11 +72,13 @@ module.exports = {
     function canSafelyFixAdjacentPair(temporaryDeclaration, useDeclaration) {
       return (
         getPreviousStatement(useDeclaration) === temporaryDeclaration &&
-        !sourceCode.getAllComments().some(
-          (comment) =>
-            comment.range[0] >= temporaryDeclaration.range[0] &&
-            comment.range[1] <= useDeclaration.range[0],
-        )
+        !sourceCode
+          .getAllComments()
+          .some(
+            (comment) =>
+              comment.range[0] >= temporaryDeclaration.range[0] &&
+              comment.range[1] <= useDeclaration.range[0],
+          )
       );
     }
 

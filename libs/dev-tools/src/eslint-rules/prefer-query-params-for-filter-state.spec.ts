@@ -4,9 +4,9 @@ import tsParser from '@typescript-eslint/parser';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const rule = require('./prefer-route-query-params-for-filter-state.cjs');
+const rule = require('./prefer-query-params-for-filter-state.cjs');
 
-describe('prefer-route-query-params-for-filter-state', () => {
+describe('prefer-query-params-for-filter-state', () => {
   it('reports state directly used as query params', async () => {
     const messages = await lint(`
       import { state } from '@craft-ts/core';

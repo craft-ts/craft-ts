@@ -70,10 +70,7 @@ import {
   type CraftServiceApi,
 } from './craft-service';
 import { CraftHttpClient, type CraftHttpRequest } from './craft-http-client';
-import {
-  routeQueryParams,
-  type RouteQueryParamsServiceName,
-} from './route-query-params';
+import { queryParams, type QueryParamsServiceName } from './query-params';
 import { pathParams } from './path-params';
 import { craftRouteTarget } from './craft-route-target';
 import {
@@ -803,8 +800,8 @@ describe('craftRoutes', () => {
     expect(normalizedException.scope).toBe('parse');
   });
 
-  it('should type a routeQueryParams definition by its service name and the keys it owns', () => {
-    const listQueryParams = routeQueryParams('list', {
+  it('should type a queryParams definition by its service name and the keys it owns', () => {
+    const listQueryParams = queryParams('list', {
       state: {
         page: {
           fallbackValue: 1,
@@ -824,11 +821,11 @@ describe('craftRoutes', () => {
     });
 
     expectTypeOf<
-      RouteQueryParamsServiceName<'list'>
+      QueryParamsServiceName<'list'>
     >().toEqualTypeOf<'ListQueryParams'>();
     expectTypeOf(listQueryParams).toBeFunction();
 
-    const routes = craftRoutes('player', [
+    const { playerRoutes, ListQueryParams } = craftRoutes('player', [
       {
         path: 'list',
         loadComponent: async () => null as unknown as Type<unknown>,
@@ -836,20 +833,21 @@ describe('craftRoutes', () => {
       },
     ]);
 
-    type ListEntry = (typeof routes.playerRoutes.META_DATA)[0];
+    type ListEntry = (typeof playerRoutes.META_DATA)[0];
     expectTypeOf<keyof ListEntry['queryParams']>().toEqualTypeOf<
       'page' | 'pageSize'
     >();
-    // The collection no longer publishes a helper to read them: the definition is read.
-    // @ts-expect-error read the definition itself, `yield* listQueryParams()`
-    routes.PlayerListQueryParams;
+    expectTypeOf(ListQueryParams).toEqualTypeOf(listQueryParams);
+    expect(playerRoutes.toRoutes().map((route) => route.path)).toEqual([
+      'list',
+    ]);
   });
 
   it('should yield route queryParams and keep them reactive with router updates', async () => {
     vi.useFakeTimers();
 
     try {
-      const listQueryParams = routeQueryParams(
+      const listQueryParams = queryParams(
         'pagination',
         {
           state: {
@@ -961,7 +959,7 @@ describe('craftRoutes', () => {
           loadComponent: async () => null as unknown as Type<unknown>,
         },
       ]);
-      const layoutQueryParams = routeQueryParams(
+      const layoutQueryParams = queryParams(
         'pagination',
         {
           state: {
@@ -2475,7 +2473,7 @@ describe('craftRoutes', () => {
           };
         }>),
         queryParams: [
-          routeQueryParams('pagination', {
+          queryParams('pagination', {
             state: {
               page: {
                 fallbackValue: 1,
@@ -3103,7 +3101,7 @@ describe('AppRoutes.META_DATA', () => {
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<QueryParamsRouteDeps>),
         queryParams: [
-          routeQueryParams(
+          queryParams(
             'queryParams',
             {
               state: {
@@ -3183,7 +3181,7 @@ describe('AppRoutes.META_DATA', () => {
         loadComponent: async () => null as unknown as Type<unknown>,
         ...({} as ComponentDepsCarrier<QueryParamsRouteDeps>),
         queryParams: [
-          routeQueryParams(
+          queryParams(
             'queryParams',
             {
               state: {
@@ -3229,7 +3227,7 @@ describe('AppRoutes.META_DATA', () => {
       {
         path: 'layout',
         queryParams: [
-          routeQueryParams('pagination', {
+          queryParams('pagination', {
             state: {
               page: {
                 fallbackValue: 1,
@@ -3491,14 +3489,14 @@ describe('route param definitions', () => {
     decode: (raw: string) => raw,
     encode: (text: string) => text,
   };
-  const contactsQueryParams = routeQueryParams(
+  const contactsQueryParams = queryParams(
     'contacts',
     { state: { page: { fallbackValue: 1, codec: pageCodec } } },
     function* ({ patch }) {
       yield* craftExpose('patch', patch);
     },
   );
-  const filtersQueryParams = routeQueryParams('filters', {
+  const filtersQueryParams = queryParams('filters', {
     state: { search: { fallbackValue: '', codec: textCodec } },
   });
   const userIdPathParam = pathParams('userId');
@@ -3522,21 +3520,11 @@ describe('route param definitions', () => {
         queryParams: [contactsQueryParams, filtersQueryParams],
         pathParams: { userId: userIdPathParam },
       }),
-      craftRoute('plain/:userId', {
-        loadComponent: load,
-        ...needs,
-        queryParams: [contactsQueryParams],
-        pathParams: { userId: userIdPathParam },
-      }),
     ]);
 
     expectTypeOf<
       ValidateCascadeRoutesFile<never, never, typeof listedRoutes>
-    >().toEqualTypeOf<
-      [
-        'The FiltersQueryParams service is not provided in path: "plain/:userId"',
-      ]
-    >();
+    >().toEqualTypeOf<true>();
   });
 
   it('refuses a route that does not list the definition its page reads', () => {
@@ -3569,7 +3557,7 @@ describe('route param definitions', () => {
   });
 
   it('refuses two definitions of one route that own the same key, naming the key and both', () => {
-    const clash = routeQueryParams('clash', {
+    const clash = queryParams('clash', {
       state: { page: { fallbackValue: 2, codec: pageCodec } },
     });
 
@@ -3586,19 +3574,34 @@ describe('route param definitions', () => {
     }
   });
 
-  it('refuses queryParamsHandling "" on a definition of a route', () => {
-    if (false) {
-      routeQueryParams('replace', {
-        state: { page: { fallbackValue: 1, codec: pageCodec } },
-        // @ts-expect-error a route's keys never replace the other keys of the URL
-        queryParamsHandling: '',
-      });
-    }
+  it('refuses duplicate queryParams helper names inside one collection', () => {
     expect(() =>
-      routeQueryParams('replace', {
-        state: { page: { fallbackValue: 1, codec: pageCodec } },
-        queryParamsHandling: '' as 'merge',
-      }),
+      craftRoutes('duplicates', [
+        craftRoute('first', {
+          loadComponent: load,
+          queryParams: [contactsQueryParams],
+        }),
+        craftRoute('second', {
+          loadComponent: load,
+          queryParams: [contactsQueryParams],
+        }),
+      ]),
+    ).toThrow(/duplicate queryParams helper "ContactsQueryParams"/);
+  });
+
+  it('refuses queryParamsHandling "" when the definition is listed on a route', () => {
+    expect(() =>
+      craftRoutes('replace', [
+        craftRoute('list', {
+          loadComponent: load,
+          queryParams: [
+            queryParams('replace', {
+              state: { page: { fallbackValue: 1, codec: pageCodec } },
+              queryParamsHandling: '' as 'merge',
+            }),
+          ],
+        }),
+      ]),
     ).toThrow(/replaces the whole query string/);
   });
 

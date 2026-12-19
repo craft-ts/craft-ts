@@ -437,7 +437,18 @@ export function runCraftGenerator({
 export function isGenerator(
   value: unknown,
 ): value is Generator<unknown, unknown, unknown> {
-  if (typeof value !== 'object' || value === null) return false;
+  if (
+    (typeof value !== 'object' && typeof value !== 'function') ||
+    value === null
+  )
+    return false;
+  if (
+    typeof value === 'function' &&
+    typeof (value as { [Symbol.iterator]?: unknown })[Symbol.iterator] !==
+      'function'
+  ) {
+    return false;
+  }
   // The object a generator function of this realm returns: recognized by the
   // prototype every generator shares, without a property lookup that has seen
   // every shape of node, props and row.

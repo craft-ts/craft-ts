@@ -15,5 +15,9 @@
     "vitest.config.ts",
     "vitest.config.mts"
   ],
-  "references": []
+  "references": [
+    {
+      "path": "../dev-tools/tsconfig.lib.json"
+    }
+  ]
 }

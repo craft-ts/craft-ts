@@ -130,11 +130,9 @@ parameters participate in Craft's normal yieldable DI graph.
 
 ## Query and path params: read the definition {#route-params}
 
-`routeQueryParams(name, config)` is `queryParams` made for a route, and `pathParams(name)` is the
-primitive of one path segment. Each returns a **definition**. List it on the route that owns it
-(`queryParams: [definition]`, an array: a route may declare several sets of keys;
-`pathParams: { userId: definition }`), then read it where the page needs it with
-`yield* definition()`, importing it from its own file.
+`queryParams(name, config)` can be yielded directly for local URL state or listed inline in a route's `queryParams` array. A listed definition is created lazily by the route and read with the typed
+helper returned by `craftRoutes`, such as `ContactsQueryParams()`. `pathParams(name)` remains a
+definition in `pathParams: { userId: definition }`, read with `yield* definition()`.
 
 <<< @/tests/snippets/guide/routing/route-providers/route-params.spec.ts#route-params
 
@@ -147,13 +145,12 @@ primitive of one path segment. Each returns a **definition**. List it on the rou
 - **The keys type the navigation.** `navigate({ to: 'contacts', queryParams: { page } })` is checked
   against the keys of every definition of the route. Two definitions of one route cannot own the
   same key: the compile error names the key and both definitions.
-- **A route's keys never replace the other keys of the URL**: `queryParamsHandling: ''` is refused
-  on a `routeQueryParams`.
-- **The service names** are derived from the name: `routeQueryParams('contacts', …)` provides
+- **A route's keys never replace the other keys of the URL**: `queryParamsHandling: ''` is refused when a definition is listed on a route.
+- **The service names** are derived from the name: `queryParams('contacts', …)` provides
   `ContactsQueryParams`, `pathParams('userId')` provides `UserIdPathParams`.
 
-A `queryParams(...)` outside a route stays for a URL state that belongs to no route;
-`craft-ts/no-query-params-outside-route` asks to declare it on its route.
+Use direct `yield* queryParams(...)` for state owned by a service. List route-owned URL keys in the
+route and read them through the generated helper.
 
 ## Decode a path parameter with a codec {#path-param-codec}
 

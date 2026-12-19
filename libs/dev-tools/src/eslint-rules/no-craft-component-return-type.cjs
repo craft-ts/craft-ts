@@ -77,7 +77,10 @@ module.exports = {
 
       'TSAsExpression, TSTypeAssertion'(node) {
         if (!isCraftComponentType(node.typeAnnotation)) return;
-        context.report({ node: node.typeAnnotation, messageId: 'erasedAssertion' });
+        context.report({
+          node: node.typeAnnotation,
+          messageId: 'erasedAssertion',
+        });
       },
     };
 

@@ -37,6 +37,15 @@
   "include": [],
   "references": [
     {
+      "path": "../../libs/test-type"
+    },
+    {
+      "path": "../../libs/component"
+    },
+    {
+      "path": "../../libs/core"
+    },
+    {
       "path": "./tsconfig.spec.json"
     }
   ]
