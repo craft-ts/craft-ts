@@ -2,8 +2,8 @@
 
 ### 🚀 Features
 
-- ⚠️  **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
-- ⚠️  **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
+- ⚠️ **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
+- ⚠️ **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
 
 ### 🩹 Fixes
 
