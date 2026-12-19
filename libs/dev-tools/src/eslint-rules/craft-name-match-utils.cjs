@@ -13,6 +13,11 @@ function createNameMatchRule({
   // repeats the name. TypeScript infers no type argument once one is written,
   // so a call that writes the earlier ones must write the name there too.
   nameTypeArgumentIndex = undefined,
+  // Other declared names a call that is NOT consumed with `yield*` may be
+  // bound to: a module-level `queryParams` definition is listed on a route and
+  // named like the helper `craftRoutes` returns for it (`fooQueryParams` or
+  // `FooQueryParams` for `'foo'`). Inside a service, only the name itself.
+  definitionAliases = undefined,
 }) {
   return {
     meta: {
@@ -208,6 +213,13 @@ function createNameMatchRule({
 
           if (isStringLiteral(firstArg)) {
             const actual = getStringLiteralValue(firstArg);
+            if (
+              definitionAliases &&
+              !isYielded(node) &&
+              definitionAliases(actual).includes(declaredName)
+            ) {
+              return;
+            }
             if (actual === declaredName) {
               checkNameTypeArgument(node, declaredName);
               return;
@@ -248,6 +260,19 @@ function createNameMatchRule({
  * generator is consumed: `yield* x(...)`, `craftUse(x(...))`,
  * `craftPrivate(x(...))` (and their combinations).
  */
+/** Whether a call is consumed with `yield*` (possibly through parentheses or `as`). */
+function isYielded(callNode) {
+  let parent = callNode.parent;
+  while (
+    parent &&
+    (parent.type === 'TSAsExpression' ||
+      parent.type === 'ParenthesizedExpression')
+  ) {
+    parent = parent.parent;
+  }
+  return parent?.type === 'YieldExpression' && parent.delegate === true;
+}
+
 function getDeclaredName(callNode) {
   let node = callNode;
   let parent = node.parent;

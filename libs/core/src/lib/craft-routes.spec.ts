@@ -838,6 +838,9 @@ describe('craftRoutes', () => {
       'page' | 'pageSize'
     >();
     expectTypeOf(ListQueryParams).toEqualTypeOf(listQueryParams);
+    expect(playerRoutes.toRoutes().map((route) => route.path)).toEqual([
+      'list',
+    ]);
   });
 
   it('should yield route queryParams and keep them reactive with router updates', async () => {

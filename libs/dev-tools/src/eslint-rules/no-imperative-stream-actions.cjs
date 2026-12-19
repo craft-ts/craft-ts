@@ -41,8 +41,7 @@ module.exports = {
     },
     schema: [],
     messages: {
-      emit:
-        'Do not emit into a source$ from a stream callback. Map the timed value into an event and merge it into the shared event stream.',
+      emit: 'Do not emit into a source$ from a stream callback. Map the timed value into an event and merge it into the shared event stream.',
       insertion:
         'Do not call {{primitive}}.{{method}}() from a stream callback. Handle the transition in the owning primitive insertion; use a suitable event source or asyncProcess for timed work.',
     },
@@ -74,7 +73,8 @@ module.exports = {
         for (const specifier of node.specifiers) {
           if (specifier.type !== 'ImportSpecifier') continue;
           const name = getName(specifier.imported);
-          if (INSERTION_METHODS[name]) primitiveNames.set(specifier.local.name, name);
+          if (INSERTION_METHODS[name])
+            primitiveNames.set(specifier.local.name, name);
         }
       },
 
@@ -99,7 +99,11 @@ module.exports = {
       'Program:exit'() {
         for (const callback of callbacks) {
           walk(callback.body, (node) => {
-            if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return;
+            if (
+              node.type !== 'CallExpression' ||
+              node.callee.type !== 'MemberExpression'
+            )
+              return;
             const method = getName(node.callee.property);
             if (method === 'emit') {
               context.report({ node, messageId: 'emit' });
@@ -135,7 +139,8 @@ function findPrimitive(node, primitiveNames) {
 }
 
 function getStreamOperator(callee, operators, namespaces) {
-  if (callee.type === 'Identifier' && operators.has(callee.name)) return callee.name;
+  if (callee.type === 'Identifier' && operators.has(callee.name))
+    return callee.name;
   if (
     callee.type === 'MemberExpression' &&
     !callee.computed &&
@@ -153,7 +158,10 @@ function getName(node) {
 }
 
 function isFunction(node) {
-  return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
+  return (
+    node?.type === 'ArrowFunctionExpression' ||
+    node?.type === 'FunctionExpression'
+  );
 }
 
 function walk(root, visit) {
@@ -166,8 +174,13 @@ function walk(root, visit) {
   for (const [key, value] of Object.entries(root)) {
     if (key === 'parent' || key === 'loc' || key === 'range') continue;
     if (Array.isArray(value)) {
-      for (const child of value) if (child && typeof child === 'object') walk(child, visit);
-    } else if (value && typeof value === 'object' && typeof value.type === 'string') {
+      for (const child of value)
+        if (child && typeof child === 'object') walk(child, visit);
+    } else if (
+      value &&
+      typeof value === 'object' &&
+      typeof value.type === 'string'
+    ) {
       walk(value, visit);
     }
   }

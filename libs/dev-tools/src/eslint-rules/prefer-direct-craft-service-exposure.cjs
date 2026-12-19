@@ -18,7 +18,8 @@ const SERVICE_PRIMITIVES = new Set([
 
 function yieldedCall(node) {
   const yielded = unwrap(node);
-  if (yielded?.type !== 'YieldExpression' || !yielded.delegate) return undefined;
+  if (yielded?.type !== 'YieldExpression' || !yielded.delegate)
+    return undefined;
   return unwrapYieldedCall(yielded.argument);
 }
 
@@ -152,7 +153,10 @@ module.exports = {
         }
         const pattern = variable?.id;
         const dependencyName = calleeName(initCall);
-        if (pattern?.type === 'Identifier' && isServiceName(dependencyName, exposedName)) {
+        if (
+          pattern?.type === 'Identifier' &&
+          isServiceName(dependencyName, exposedName)
+        ) {
           context.report({ node, messageId: 'directService' });
           return;
         }
@@ -201,11 +205,7 @@ function primitiveCall(call) {
   return { primitive, name: stringValue(name) };
 }
 
-function findExistingPrimitiveMember(
-  valueNode,
-  exposeNode,
-  sourceCode,
-) {
+function findExistingPrimitiveMember(valueNode, exposeNode, sourceCode) {
   const member = unwrap(valueNode);
   if (member?.type !== 'MemberExpression') return undefined;
 

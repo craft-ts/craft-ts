@@ -535,20 +535,21 @@ export function queryParams(
       untracked(() => createQueryParamsRef(name, config, ...insertions)),
     );
   })();
-  const definition: any = function* () {
+  const read = function* () {
     const reader = service.read();
     let step = reader.next();
     while (!step.done) {
       const request = step.value as {
         resolve?: (...args: unknown[]) => unknown;
       };
+      const resolve = request?.resolve;
       const wrapped =
-        request && typeof request.resolve === 'function'
+        typeof resolve === 'function'
           ? {
               ...request,
               resolve: (...args: unknown[]) => {
                 try {
-                  return request.resolve!(...args);
+                  return resolve(...args);
                 } catch (error) {
                   throw new Error(
                     `queryParams("${name}") has no route-provided state. List this definition in a route's queryParams: [...] or use yield* queryParams(...) directly.`,
@@ -562,10 +563,14 @@ export function queryParams(
     }
     return step.value;
   };
-  definition.next = local.next.bind(local);
-  definition.return = local.return?.bind(local);
-  definition.throw = local.throw?.bind(local);
-  definition[Symbol.iterator] = () => definition;
+  // One value, two roles: called, it reads the route-provided state; iterated
+  // directly (`yield* queryParams(...)`), it creates a local one.
+  const definition = Object.assign(read, {
+    next: local.next.bind(local),
+    return: local.return.bind(local),
+    throw: local.throw.bind(local),
+    [Symbol.iterator]: () => definition,
+  });
   Object.defineProperty(definition, QUERY_PARAMS_DEFINITION, {
     value: {
       name,

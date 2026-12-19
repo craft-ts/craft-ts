@@ -99,7 +99,11 @@ function isInsideAxisPoint(node, importedNames, namespaces) {
 
 // The catalog's own definitions (`defineToken({ kind: 'text' })`) describe
 // messages; they are not copy waiting to be translated.
-const I18N_DEFINITIONS = new Set(['defineToken', 'defineCatalog', 'defineLocale']);
+const I18N_DEFINITIONS = new Set([
+  'defineToken',
+  'defineCatalog',
+  'defineLocale',
+]);
 function isInsideI18nDefinition(node) {
   for (let current = node.parent; current; current = current.parent) {
     if (
@@ -163,12 +167,16 @@ function returnedExpressions(fn) {
       return;
     }
     for (const [key, value] of Object.entries(part)) {
-      if (['parent', 'loc', 'range', 'tokens', 'comments'].includes(key)) continue;
+      if (['parent', 'loc', 'range', 'tokens', 'comments'].includes(key))
+        continue;
       if (Array.isArray(value)) value.forEach(collect);
       else if (value && typeof value === 'object') collect(value);
     }
   };
-  if (fn.type === 'ArrowFunctionExpression' && fn.body.type !== 'BlockStatement')
+  if (
+    fn.type === 'ArrowFunctionExpression' &&
+    fn.body.type !== 'BlockStatement'
+  )
     return [fn.body];
   collect(fn.body);
   return returned;
@@ -230,7 +238,9 @@ function reportCopyLiterals(node, walk, depth = 0) {
       // A view-model row names its copy (`label`, `text`…); its other fields
       // are data (`side: 'baseline'`). A label table has no such field: every
       // value is copy.
-      const entries = node.properties.filter((entry) => entry.type === 'Property');
+      const entries = node.properties.filter(
+        (entry) => entry.type === 'Property',
+      );
       const displayEntries = entries.filter(isDisplayTextProperty);
       for (const entry of displayEntries.length > 0 ? displayEntries : entries)
         next(entry.value);
@@ -278,14 +288,24 @@ function reportCopyLiterals(node, walk, depth = 0) {
         // Imported text-producing helpers cannot be followed into their
         // module by this syntax-only rule. Flag the opaque boundary when its
         // name declares that it returns user-facing copy.
-        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && /(?:label|text|summary|describe)/i.test(node.callee.name)) walk.report(node);
+        if (
+          node.type === 'CallExpression' &&
+          node.callee.type === 'Identifier' &&
+          /(?:label|text|summary|describe)/i.test(node.callee.name)
+        )
+          walk.report(node);
         return;
       }
       // In a visible position, a technical value reached through a binding, a
       // helper or a computed is reported where it becomes text.
       let reachesTechnical = false;
       const followed = walk.reportTechnical
-        ? { ...walk, reportTechnical: () => { reachesTechnical = true; } }
+        ? {
+            ...walk,
+            reportTechnical: () => {
+              reachesTechnical = true;
+            },
+          }
         : walk;
       if (target.type === 'CallExpression') {
         // `const state = craftComputed(...)`: follow the computation.
@@ -372,7 +392,8 @@ module.exports = {
     const isCraftLiteralCall = (node) => {
       if (node.type !== 'CallExpression') return false;
       const callee = node.callee;
-      if (callee.type === 'Identifier') return craftLiteralNames.has(callee.name);
+      if (callee.type === 'Identifier')
+        return craftLiteralNames.has(callee.name);
       return (
         callee.type === 'MemberExpression' &&
         !callee.computed &&
@@ -420,15 +441,26 @@ module.exports = {
     const resolve = (node) => {
       if (node.type === 'CallExpression') {
         if (isCraftComputedCall(node)) return computationOf(node);
-        if (node.callee.type !== 'Identifier' || node.callee.name === 'i18n') return undefined;
+        if (node.callee.type !== 'Identifier' || node.callee.name === 'i18n')
+          return undefined;
         const scope = context.sourceCode.getScope(node);
         let current = scope;
         while (current) {
           const variable = current.set.get(node.callee.name);
           const def = variable && variable.defs[0];
           if (def) {
-            const target = def.node.type === 'FunctionDeclaration' ? def.node : def.node.init;
-            return target && ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(target.type) ? target : undefined;
+            const target =
+              def.node.type === 'FunctionDeclaration'
+                ? def.node
+                : def.node.init;
+            return target &&
+              [
+                'FunctionDeclaration',
+                'FunctionExpression',
+                'ArrowFunctionExpression',
+              ].includes(target.type)
+              ? target
+              : undefined;
           }
           current = current.upper;
         }
@@ -440,7 +472,8 @@ module.exports = {
         const variable = current.set.get(node.name);
         const def = variable && variable.defs[0];
         if (def) {
-          const target = def.node.type === 'FunctionDeclaration' ? def.node : def.node.init;
+          const target =
+            def.node.type === 'FunctionDeclaration' ? def.node : def.node.init;
           return target;
         }
         current = current.upper;
@@ -493,7 +526,8 @@ module.exports = {
             styleNamespaces.add(specifier.local.name);
           } else if (
             specifier.type === 'ImportSpecifier' &&
-            (specifier.imported.name ?? specifier.imported.value) === 'axisPoint'
+            (specifier.imported.name ?? specifier.imported.value) ===
+              'axisPoint'
           ) {
             axisPointNames.add(specifier.local.name);
           }
@@ -532,10 +566,12 @@ module.exports = {
           isInsideAxisPoint(node, axisPointNames, styleNamespaces) ||
           isInsideTranslationCall(node) ||
           isInsidePaletteDefinition(node) ||
-          !((node.key.type === 'Identifier' &&
-            DISPLAY_TEXT_PROPERTIES.has(node.key.name)) ||
+          !(
+            (node.key.type === 'Identifier' &&
+              DISPLAY_TEXT_PROPERTIES.has(node.key.name)) ||
             (node.key.type === 'Literal' &&
-              DISPLAY_TEXT_PROPERTIES.has(String(node.key.value))))
+              DISPLAY_TEXT_PROPERTIES.has(String(node.key.value)))
+          )
         ) {
           return;
         }
@@ -545,7 +581,9 @@ module.exports = {
         // A `kind` field may carry a technical discriminant; the other display
         // fields are text, so a craftLiteral value there is reported.
         const key =
-          node.key.type === 'Identifier' ? node.key.name : String(node.key.value);
+          node.key.type === 'Identifier'
+            ? node.key.name
+            : String(node.key.value);
         reportCopyLiterals(
           node.value,
           key === 'kind' ? computedWalk : visibleWalk,

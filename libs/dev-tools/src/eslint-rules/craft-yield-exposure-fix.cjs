@@ -183,7 +183,9 @@ function createReturnRemovalFix(fn, returnStatement, sourceCode) {
     if (hidden.length === 0) return fixes;
     const craftPrivate = coreReference(sourceCode, 'craftPrivate');
     for (const entry of hidden) {
-      fixes.push(fixer.insertTextBefore(entry.argument, `${craftPrivate.text}(`));
+      fixes.push(
+        fixer.insertTextBefore(entry.argument, `${craftPrivate.text}(`),
+      );
       fixes.push(fixer.insertTextAfter(entry.argument, ')'));
     }
     const importFix = craftPrivate.importFix?.(fixer);

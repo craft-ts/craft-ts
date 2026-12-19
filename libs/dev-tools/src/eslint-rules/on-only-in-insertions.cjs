@@ -145,10 +145,7 @@ function isInsertionOn(
     // the active step into each callback; they are not primitive insertions.
     if (name && transitionStepNames.has(name)) return true;
 
-    if (
-      (name && insertionPipeNames.has(name)) ||
-      name?.startsWith('insert')
-    ) {
+    if ((name && insertionPipeNames.has(name)) || name?.startsWith('insert')) {
       return current.arguments.some((argument) => contains(argument, node));
     }
 

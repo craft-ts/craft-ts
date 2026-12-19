@@ -101,8 +101,7 @@ function comparison(node, locals) {
   );
   const other = sides.find((side) => side !== readSide);
   if (!readSide || !other) return undefined;
-  const read =
-    yieldedMemberRead(readSide) ?? locals.get(readSide.name);
+  const read = yieldedMemberRead(readSide) ?? locals.get(readSide.name);
   return { read, operator: node.operator, other };
 }
 

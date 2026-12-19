@@ -94,9 +94,7 @@ module.exports = {
 
 /** The function a local `const name = function* …` / `function* name` binds. */
 function resolveLocalFunction(identifier, sourceCode) {
-  let scope = sourceCode.getScope
-    ? sourceCode.getScope(identifier)
-    : undefined;
+  let scope = sourceCode.getScope ? sourceCode.getScope(identifier) : undefined;
   while (scope) {
     const variable = scope.set.get(identifier.name);
     if (variable) {

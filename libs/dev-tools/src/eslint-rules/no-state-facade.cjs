@@ -40,7 +40,9 @@ function isCallableStateFacade(type) {
 
   return (
     type.type === 'TSTypeLiteral' &&
-    type.members.some((member) => member.type === 'TSCallSignatureDeclaration') &&
+    type.members.some(
+      (member) => member.type === 'TSCallSignatureDeclaration',
+    ) &&
     hasMutationMembers(type)
   );
 }

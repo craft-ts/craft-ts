@@ -64,7 +64,9 @@ const isConstantTrue = (node) =>
 function isOpenEnded(loop) {
   if (loop.type === 'ForStatement') {
     return (
-      (loop.test === null || isConstantTrue(loop.test) || some(loop.test, isYieldDelegate))
+      loop.test === null ||
+      isConstantTrue(loop.test) ||
+      some(loop.test, isYieldDelegate)
     );
   }
   return isConstantTrue(loop.test) || some(loop.test, isYieldDelegate);
@@ -100,4 +102,3 @@ module.exports = {
     };
   },
 };
-

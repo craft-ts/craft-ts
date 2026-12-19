@@ -99,7 +99,6 @@ import {
   ɵqueryParamsDefinitionInternals,
   type AnyQueryParamsDefinition,
   type QueryParamsDefinition,
-  type QueryParamsServiceName,
 } from './query-params';
 
 /** What a route's guard data sink holds before its guards have produced anything. */
@@ -407,7 +406,12 @@ type QueryParamsYieldHelpers<
 > = [QueryParamsDefinitionUnion<Routes[number]>] extends [never]
   ? {}
   : QueryParamsDefinitionUnion<Routes[number]> extends infer Definition
-    ? Definition extends QueryParamsDefinition<infer ServiceName, any, any, any>
+    ? Definition extends QueryParamsDefinition<
+        infer ServiceName,
+        infer _Keys,
+        infer _Output,
+        infer _Yielded
+      >
       ? { [Key in ServiceName]: Definition }
       : {}
     : {};
@@ -2959,7 +2963,7 @@ export function craftRoutes<
           `Route "${route.path}" queryParams must list definitions made with queryParams().`,
         );
       }
-      const { name, queryParamsHandling, service } =
+      const { name, queryParamsHandling } =
         ɵqueryParamsDefinitionInternals(definition);
       if (queryParamsHandling === '') {
         throw new Error(

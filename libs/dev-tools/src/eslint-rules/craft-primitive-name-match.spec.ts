@@ -22,10 +22,22 @@ describe('craft primitive name-match rules', () => {
 
   it.each([
     ['state', "state('count', 0)"],
-    ['query', "query('count', { params: () => 1, loader: function* () { return 1; } })"],
-    ['mutation', "mutation('count', { method: (x: number) => x, loader: function* () { return 1; } })"],
-    ['asyncProcess', "asyncProcess('count', { method: (x: number) => x, loader: function* () { return 1; } })"],
-    ['queryParams', "queryParams('count', { page: { parse: Number, serialize: String } })"],
+    [
+      'query',
+      "query('count', { params: () => 1, loader: function* () { return 1; } })",
+    ],
+    [
+      'mutation',
+      "mutation('count', { method: (x: number) => x, loader: function* () { return 1; } })",
+    ],
+    [
+      'asyncProcess',
+      "asyncProcess('count', { method: (x: number) => x, loader: function* () { return 1; } })",
+    ],
+    [
+      'queryParams',
+      "queryParams('count', { page: { parse: Number, serialize: String } })",
+    ],
   ])('accepts a %s whose name matches its binding', async (_, call) => {
     const { messages } = await lintFixture(`
       import { asyncProcess, mutation, query, queryParams, state } from '@craft-ts/core';
@@ -40,25 +52,40 @@ describe('craft primitive name-match rules', () => {
 
   it.each([
     ['state', "state('total', 0)"],
-    ['query', "query('total', { params: () => 1, loader: function* () { return 1; } })"],
-    ['mutation', "mutation('total', { method: (x: number) => x, loader: function* () { return 1; } })"],
-    ['asyncProcess', "asyncProcess('total', { method: (x: number) => x, loader: function* () { return 1; } })"],
-    ['queryParams', "queryParams('total', { page: { parse: Number, serialize: String } })"],
-  ])('reports and fixes a %s whose name differs from its binding', async (callee, call) => {
-    const { messages, output } = await lintFixture(
-      `
+    [
+      'query',
+      "query('total', { params: () => 1, loader: function* () { return 1; } })",
+    ],
+    [
+      'mutation',
+      "mutation('total', { method: (x: number) => x, loader: function* () { return 1; } })",
+    ],
+    [
+      'asyncProcess',
+      "asyncProcess('total', { method: (x: number) => x, loader: function* () { return 1; } })",
+    ],
+    [
+      'queryParams',
+      "queryParams('total', { page: { parse: Number, serialize: String } })",
+    ],
+  ])(
+    'reports and fixes a %s whose name differs from its binding',
+    async (callee, call) => {
+      const { messages, output } = await lintFixture(
+        `
 import { asyncProcess, mutation, query, queryParams, state } from '@craft-ts/core';
 
 function* setup() {
   const count = yield* ${call};
 }
 `,
-      { fix: true },
-    );
+        { fix: true },
+      );
 
-    expect(messages).toEqual([]);
-    expect(output).toContain(`const count = yield* ${callee}('count',`);
-  });
+      expect(messages).toEqual([]);
+      expect(output).toContain(`const count = yield* ${callee}('count',`);
+    },
+  );
 
   it('names an unnamed state after its binding', async () => {
     const { output } = await lintFixture(
@@ -105,6 +132,45 @@ export const { Users } = craftService({ name: 'Users', providedIn: 'global' }, f
       "query first argument 'userList' must match the declared name 'users'.",
     ]);
     expect(output).toContain("query('userList',");
+  });
+
+  it.each(['peopleQueryParams', 'PeopleQueryParams'])(
+    'accepts a module-level queryParams definition bound to %s',
+    async (binding) => {
+      const { messages } = await lintFixture(`
+        import { queryParams } from '@craft-ts/core';
+
+        export const ${binding} = queryParams('people', { state: {} });
+      `);
+
+      expect(messages).toEqual([]);
+    },
+  );
+
+  it('reports a module-level queryParams definition bound to an unrelated name', async () => {
+    const { messages } = await lintFixture(`
+      import { queryParams } from '@craft-ts/core';
+
+      export const filters = queryParams('people', { state: {} });
+    `);
+
+    expect(messages).toEqual([
+      "queryParams first argument 'people' must match the declared name 'filters'.",
+    ]);
+  });
+
+  it('keeps the exact name for a yielded queryParams: it is the key a service exposes', async () => {
+    const { messages } = await lintFixture(`
+      import { queryParams } from '@craft-ts/core';
+
+      function* setup() {
+        const peopleQueryParams = yield* queryParams('people', { state: {} });
+      }
+    `);
+
+    expect(messages).toEqual([
+      "queryParams first argument 'people' must match the declared name 'peopleQueryParams'.",
+    ]);
   });
 
   it('ignores a destructured state reader of an insertion', async () => {
