@@ -32,7 +32,6 @@ const releaseCheckArtifacts = [
   '.craft/review-app-style-graph.json',
   'apps/debug-session-dashboard/architecture/catalog.ts',
   'apps/demo/architecture/catalog.ts',
-  'apps/demo-with-server-function/architecture/catalog.ts',
   'apps/demo-ssr/architecture/catalog.ts',
   'apps/log-server/tsconfig.tsbuildinfo',
   'libs/style-testing/attestation-app/architecture/catalog.ts',

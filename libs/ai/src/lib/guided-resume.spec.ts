@@ -276,7 +276,7 @@ describe('guided resume', () => {
       HTMLFormElement.prototype.submit = nativeSubmit;
     });
 
-    it('holds writes to another origin, by fetch or XHR, and tells reads from writes', async () => {
+    it('holds writes to another origin, by fetch or XHR, and journals only writes', async () => {
       globalThis.fetch = async (input, init) => {
         sent.push(
           `fetch ${init?.method ?? 'GET'} ${new URL(String(input), location.href).href}`,
@@ -287,17 +287,9 @@ describe('guided resume', () => {
         sent.push('xhr sent');
       };
       ɵinstallGuidedResumeWriteBarrier('http://127.0.0.1:4319');
-      const serverFunction = (id: string) => ({
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-craft-function-id': id,
-        },
-        body: JSON.stringify({ id, input: {} }),
-      });
 
-      await fetch('/__server-functions', serverFunction('shop.admin.overview'));
-      await fetch('/__server-functions', serverFunction('shop.product.save'));
+      await fetch('/api/admin/overview');
+      await fetch('/api/products/espresso', { method: 'PUT', body: '{}' });
       await fetch('/api/products', { method: 'POST', body: '{}' });
       await fetch('https://payments.example.com/charges');
       await expect(
@@ -309,8 +301,8 @@ describe('guided resume', () => {
       await fetch('http://127.0.0.1:4319/logs', { method: 'POST', body: '{}' });
 
       const allowed = new XMLHttpRequest();
-      allowed.open('POST', '/__server-functions');
-      allowed.send(JSON.stringify({ id: 'shop.auth.login', input: {} }));
+      allowed.open('POST', '/api/auth/login');
+      allowed.send('{}');
       const held = new XMLHttpRequest();
       const failed = new Promise<string>((resolve) =>
         held.addEventListener('error', () => resolve('error')),
@@ -320,8 +312,8 @@ describe('guided resume', () => {
       await expect(failed).resolves.toBe('error');
 
       expect(sent).toEqual([
-        `fetch POST ${location.origin}/__server-functions`,
-        `fetch POST ${location.origin}/__server-functions`,
+        `fetch GET ${location.origin}/api/admin/overview`,
+        `fetch PUT ${location.origin}/api/products/espresso`,
         `fetch POST ${location.origin}/api/products`,
         'fetch GET https://payments.example.com/charges',
         'fetch POST http://127.0.0.1:4319/logs',
@@ -330,17 +322,16 @@ describe('guided resume', () => {
       expect(
         ɵreadGuidedResumeWrites().map((write) => [
           write.transport,
-          write.call ?? write.url,
-          write.effect,
+          write.method,
+          write.url,
           write.status,
         ]),
       ).toEqual([
-        ['fetch', 'shop.admin.overview', 'read', 'allowed'],
-        ['fetch', 'shop.product.save', 'write', 'allowed'],
-        ['fetch', `${location.origin}/api/products`, 'write', 'allowed'],
-        ['fetch', 'https://payments.example.com/charges', 'write', 'held'],
-        ['xhr', 'shop.auth.login', 'write', 'allowed'],
-        ['xhr', 'https://mail.example.com/messages', 'write', 'held'],
+        ['fetch', 'PUT', `${location.origin}/api/products/espresso`, 'allowed'],
+        ['fetch', 'POST', `${location.origin}/api/products`, 'allowed'],
+        ['fetch', 'POST', 'https://payments.example.com/charges', 'held'],
+        ['xhr', 'POST', `${location.origin}/api/auth/login`, 'allowed'],
+        ['xhr', 'PUT', 'https://mail.example.com/messages', 'held'],
       ]);
     });
 

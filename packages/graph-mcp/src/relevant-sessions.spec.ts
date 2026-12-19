@@ -136,20 +136,25 @@ describe('relevantGoldenSessions on the e-commerce demo', () => {
     });
   });
 
-  it('replays the sessions that call a server function when it changes', () => {
-    const checkout = node(
-      'server-function-family',
-      (details) => details['serverFunctionId'] === 'ecommerce.checkout',
-    );
-    const result = relevant([
-      { file: checkout.filePath, lines: [[checkout.line, checkout.line]] },
-    ]);
+  it('replays every session when an HTTP route of the shop changes, because the graph has no node for it', () => {
+    // A route lives in `server/routes.ts` and its call in `client/api.ts`,
+    // helpers the graph does not model: no node covers them, so no session can
+    // be left out. The recorded checkout does call that route.
+    const order = 'http:POST:/api/orders:ok';
     expect(
-      result.sessions.find((session) => session.sessionId === 'shop.checkout'),
-    ).toMatchObject({
-      hit: 'direct',
-      units: expect.arrayContaining(['server-fn:ecommerce.checkout:ok']),
-    });
+      goldenSet.sessions
+        .filter((session) => session.units.includes(order))
+        .map((session) => session.sessionId),
+    ).toEqual(['shop.checkout']);
+    for (const file of ['src/server/routes.ts', 'src/client/api.ts']) {
+      const result = relevant([{ file, lines: [[1, 1]] }]);
+      expect(result.unmappedFiles).toEqual([file]);
+      expect(hits(result)).toEqual({
+        'shop.checkout': 'unmapped',
+        'admin.edit-product': 'unmapped',
+        'admin.multicontext': 'unmapped',
+      });
+    }
   });
 
   it('ignores what a replay cannot show, and replays everything for a code file it does not know', () => {

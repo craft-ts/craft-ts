@@ -22,15 +22,15 @@ import {
 } from '@craft-ts/core';
 import { example } from '../shared/example.style';
 import { findPerson } from './routing-domain';
-import { EffectPersonIdPathParams } from './routing-people.route';
+import { personIdPathParam } from './routing-people.route';
 
 export const { EffectPersonView, provideEffectPersonView } = craftService(
   { name: 'effectPersonView', providedIn: 'toProvide' },
   function* () {
-    const personId = yield* EffectPersonIdPathParams();
+    const personId = yield* personIdPathParam();
     yield* craftComputed('lookup', function* () {
       const id = yield* personId();
-      const person = findPerson(Number(id));
+      const person = findPerson(id);
       return person === undefined
         ? { found: 'no', id, name: '', role: '' }
         : { found: 'yes', id, name: person.name, role: person.role };

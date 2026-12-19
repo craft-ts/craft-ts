@@ -98,7 +98,7 @@ export interface QueryParamsNavigationOptions {
   preserveFragment?: boolean;
 }
 
-type QueryParamsTrackedDependencies<
+export type QueryParamsTrackedDependencies<
   QueryParamsType,
   InsertionsYielded = never,
   Insertions = never,
@@ -109,7 +109,7 @@ type QueryParamsTrackedDependencies<
   ServiceDependencyMapFromValues<Insertions>
 >;
 
-type AnyQueryParamsConfig = {
+export type AnyQueryParamsConfig = {
   codec: QueryParamsCodec<any, any>;
   fallbackValue: any;
 };
@@ -190,7 +190,14 @@ export type QueryParamsOutput<
         { _config: QueryParamsType } & ServiceHelperDependencies<Dependencies>,
       ]
     >
-  >;
+  > & {
+    /**
+     * Type-only brand: a value of this type was read from a `queryParams`.
+     * `prefer-route-param-codec` tells it from any other reader by it, as it
+     * tells a `pathParams` by `__pathParamName`.
+     */
+    readonly __queryParamsRef?: true;
+  };
 
 function enrichQueryParamsParseException(
   exception: AnyCraftException,

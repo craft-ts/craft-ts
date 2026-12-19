@@ -26,18 +26,6 @@
       "port": 4300
     },
     {
-      "name": "demo-with-server-function",
-      "runtimeExecutable": "/Users/romaingeffrault/.nvm/versions/node/v22.23.0/bin/node",
-      "runtimeArgs": [
-        "node_modules/nx/bin/nx.js",
-        "serve",
-        "demo-with-server-function",
-        "--port",
-        "4202"
-      ],
-      "port": 4202
-    },
-    {
       "name": "demo-stream",
       "runtimeExecutable": "/Users/romaingeffrault/.nvm/versions/node/v22.23.0/bin/node",
       "runtimeArgs": [

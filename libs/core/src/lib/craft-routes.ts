@@ -89,10 +89,17 @@ import { provideCraftSsrPolicy, type CraftSsrPolicy } from './craft-ssr';
 import {
   ɵcreatePathParamsPrimitive,
   ɵisPathParamsDefinition,
+  ɵprovidePathParamsDefinition,
   type AnyPathParamsDefinition,
   type PathParamsDefinition,
-  type PathParamsRefOf,
+  type PathParamsServiceName,
 } from './path-params';
+import {
+  ɵisRouteQueryParamsDefinition,
+  ɵrouteQueryParamsInternals,
+  type AnyRouteQueryParamsDefinition,
+  type RouteQueryParamsDefinition,
+} from './route-query-params';
 
 /** What a route's guard data sink holds before its guards have produced anything. */
 const GUARD_DATA_NOT_PRODUCED = Symbol('craft-guard-data-not-produced');
@@ -232,16 +239,6 @@ type RouteCollectionDataServiceName<
   Name extends string,
   Path extends string,
 > = `${RouteCollectionServiceName<Name>}${RouteDataServiceName<Path>}`;
-type RouteQueryParamsServiceName<Path extends string> =
-  `${RouteBaseServiceName<Path>}QueryParams`;
-type RoutePathParamsServiceName<
-  Path extends string,
-  ParamName extends string,
-> = `${RouteBaseServiceName<Path>}${ParamServiceName<ParamName>}PathParams`;
-type RouteCollectionQueryParamsServiceName<
-  Name extends string,
-  Path extends string,
-> = `${RouteCollectionServiceName<Name>}${RouteQueryParamsServiceName<Path>}`;
 type RouteGuardedDataServiceName<Path extends string> =
   `${RouteBaseServiceName<Path>}GuardedData`;
 type RouteCollectionGuardedDataServiceName<
@@ -272,15 +269,6 @@ type RouteCollectionExportName<Name extends string> = Uncapitalize<
 >;
 type RoutesExportKey<Name extends string> =
   `${RouteCollectionExportName<Name>}Routes`;
-type RouteQueryParamsHelperName<
-  Name extends string,
-  Path extends string,
-> = RouteCollectionQueryParamsServiceName<Name, Path>;
-type RouteCollectionPathParamsServiceName<
-  Name extends string,
-  Path extends string,
-  ParamName extends string,
-> = `${RouteCollectionServiceName<Name>}${RoutePathParamsServiceName<Path, ParamName>}`;
 type RouteViewTransitionServiceName<Path extends string> =
   `${RouteBaseServiceName<Path>}ViewTransition`;
 type RouteCollectionViewTransitionServiceName<
@@ -297,10 +285,6 @@ type ProvideHelperName<Name extends string> = `provide${Capitalize<Name>}`;
 
 type ResolveGeneratorResult<Result> =
   Result extends Generator<any, infer Output, unknown> ? Output : Result;
-
-type RouteQueryParamsFactory<Output = unknown, Yielded = never> = () =>
-  | Output
-  | Generator<Yielded, Output, unknown>;
 
 type RouteRedirectToResult = string | CraftUrlTree;
 
@@ -347,12 +331,6 @@ type RouteDataOutput<RouteDefinition> = RouteDefinition extends {
   ? Signal<RouteData>
   : never;
 
-type RouteQueryParamsOutput<RouteDefinition> = RouteDefinition extends {
-  queryParams: (...args: any[]) => infer Result;
-}
-  ? ResolveGeneratorResult<Result>
-  : never;
-
 type UnwrapCanActivateReturn<T> =
   T extends Generator<any, infer Output, any>
     ? UnwrapCanActivateReturn<Output>
@@ -390,33 +368,62 @@ type RouteExceptionOutput<RouteDefinition, Code extends string> = Signal<
   >
 >;
 
-type RouteQueryParamsStateConfig<RouteDefinition> =
-  RouteQueryParamsOutput<RouteDefinition> extends {
-    _config: {
-      state: infer QueryParamsStateConfig extends object;
-    };
+// The `queryParams` definitions a route declares, as a union.
+type RouteQueryParamsDefinitionUnion<RouteDefinition> =
+  RouteDefinition extends {
+    queryParams: infer Definitions extends
+      readonly AnyRouteQueryParamsDefinition[];
   }
-    ? QueryParamsStateConfig
-    : RouteQueryParamsOutput<RouteDefinition> extends {
-          _config: infer QueryParamsStateConfig extends object;
-        }
-      ? QueryParamsStateConfig
-      : {};
+    ? Definitions[number]
+    : never;
 
-type RouteQueryParamsMetaData<RouteDefinition> = Simplify<{
-  [Key in Extract<
-    keyof RouteQueryParamsStateConfig<RouteDefinition>,
-    string
-  >]: string;
-}>;
+// The keys those definitions own, for the typed navigation of the route.
+type RouteQueryParamsKeys<RouteDefinition> =
+  RouteQueryParamsDefinitionUnion<RouteDefinition> extends infer Definition
+    ? Definition extends RouteQueryParamsDefinition<
+        infer _Name,
+        infer Keys,
+        infer _Output,
+        infer _Yielded
+      >
+      ? Keys
+      : never
+    : never;
 
-type RouteQueryParamsMetaDataField<RouteDefinition> = RouteDefinition extends {
-  queryParams: RouteQueryParamsFactory;
-}
-  ? {
-      queryParams: RouteQueryParamsMetaData<RouteDefinition>;
-    }
-  : {};
+// The service names of those definitions: what the route provides to its page.
+type RouteQueryParamsServiceNames<RouteDefinition> =
+  RouteQueryParamsDefinitionUnion<RouteDefinition> extends infer Definition
+    ? Definition extends RouteQueryParamsDefinition<
+        infer Name,
+        infer _Keys,
+        infer _Output,
+        infer _Yielded
+      >
+      ? Name
+      : never
+    : never;
+
+type RoutePathParamsServiceNames<RouteDefinition> =
+  RoutePathParamsDefinitions<RouteDefinition>[keyof RoutePathParamsDefinitions<RouteDefinition>] extends infer Definition
+    ? Definition extends PathParamsDefinition<
+        infer Name,
+        infer _Value,
+        infer _Encoded,
+        infer _Insertions
+      >
+      ? PathParamsServiceName<Name>
+      : never
+    : never;
+
+type RouteQueryParamsMetaDataField<RouteDefinition> = [
+  RouteQueryParamsDefinitionUnion<RouteDefinition>,
+] extends [never]
+  ? {}
+  : {
+      queryParams: Simplify<{
+        [Key in RouteQueryParamsKeys<RouteDefinition>]: string;
+      }>;
+    };
 
 // The output of the generated `injectXxxViewTransition()` helper: the declared
 // payload narrowed to `T | null` (the `null` = explicit opt-out the nav carries).
@@ -701,20 +708,6 @@ type RouteAutoProvidedServiceNames<
           RoutePath<RouteDefinition>
         >
       : never)
-  | (RouteDefinition extends { queryParams: RouteQueryParamsFactory }
-      ? RouteCollectionQueryParamsServiceName<
-          RouteCollectionName,
-          RoutePath<RouteDefinition>
-        >
-      : never)
-  | (keyof RoutePathParamsDefinitions<RouteDefinition> extends infer ParamName extends
-      string
-      ? RouteCollectionPathParamsServiceName<
-          RouteCollectionName,
-          RoutePath<RouteDefinition>,
-          ParamName
-        >
-      : never)
   | ([RouteGuardedDataOutput<RouteDefinition>] extends [never]
       ? never
       : RouteCollectionGuardedDataServiceName<
@@ -872,11 +865,26 @@ type RouteHoldUntilDepsMap<RouteDefinition> = RouteDefinition extends {
   ? ServiceDependencyMapFromYielded<Yielded>
   : {};
 
-type RouteQueryParamsDepsMap<RouteDefinition> = RouteDefinition extends {
-  queryParams: (...args: any[]) => infer Result;
-}
-  ? QueryParamsDependenciesFromReturn<Result>
-  : {};
+type RouteQueryParamsDepsMap<RouteDefinition> = [
+  RouteQueryParamsDefinitionUnion<RouteDefinition>,
+] extends [never]
+  ? {}
+  : Simplify<
+      MergeObjectUnion<
+        RouteQueryParamsDefinitionUnion<RouteDefinition> extends infer Definition
+          ? Definition extends RouteQueryParamsDefinition<
+              infer _Name,
+              infer _Keys,
+              infer Output,
+              infer Yielded
+            >
+            ? QueryParamsDependenciesFromReturn<
+                Generator<Yielded, Output, unknown>
+              >
+            : never
+          : never
+      >
+    >;
 
 // Services a generator `redirectTo` depends on, read off the generator's yields.
 // A non-generator `redirectTo` (plain string or plain `RedirectFunction`)
@@ -905,12 +913,43 @@ type RouteDepsMap<RouteDefinition> = Simplify<
   >
 >;
 
+// What the route provides to the components it renders, and to its children:
+// its auto-provisioned services, the definitions listed in `queryParams` and
+// `pathParams` (read by `yield* definition()`), and its own providers. The
+// route-base helper names (`<Param>Params`, `Data`, …) are not part of it: they
+// only name what the `.withProviders(...)` callback may yield, so a component
+// needing a service that merely bears such a name is still missing it. See
+// `RouteResolvedDepsMap`.
 type RouteSelfProvidedServiceNames<
   RouteDefinition,
   RouteCollectionName extends string,
 > =
   | RouteAutoProvidedServiceNames<RouteDefinition, RouteCollectionName>
-  | RouteSelfProvidedBaseNames<RouteDefinition>
+  | RouteQueryParamsServiceNames<RouteDefinition>
+  | RoutePathParamsServiceNames<RouteDefinition>
+  | RouteProvidedServiceNames<
+      RouteDefinition extends { providers: infer Providers } ? Providers : never
+    >
+  | RouteProvidedServiceNames<
+      RouteDefinition extends { providersFn: infer Providers }
+        ? Providers
+        : never
+    >;
+
+/**
+ * The service names one route provides to the components it renders: the
+ * definitions it lists in `queryParams` and `pathParams`, and what its
+ * `.withProviders(...)` returns. Give it to `RouteCheckedDI` as the available
+ * provider names of a hand-written per-route proof:
+ *
+ * ```ts
+ * type Provided = RouteProvidedNamesOf<typeof contactsRoute>;
+ * type _Check = RouteCheckedDI<ComponentDepsOf<typeof Page>, AppNames | Provided>;
+ * ```
+ */
+export type RouteProvidedNamesOf<RouteDefinition> =
+  | RouteQueryParamsServiceNames<RouteDefinition>
+  | RoutePathParamsServiceNames<RouteDefinition>
   | RouteProvidedServiceNames<
       RouteDefinition extends { providers: infer Providers } ? Providers : never
     >
@@ -929,6 +968,8 @@ type RouteResolvedDepsMap<
     RouteDepsMap<RouteDefinition>,
     | InheritedServiceNames
     | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
+    // Satisfied by the route itself: the helpers of `.withProviders(...)`.
+    | RouteSelfProvidedBaseNames<RouteDefinition>
   >
 >;
 
@@ -968,13 +1009,13 @@ type ShouldExposeRouteDeps<RouteDefinition> =
         ? true
         : HasGeneratorGuard<RouteDefinition> extends true
           ? true
-          : RouteDefinition extends { queryParams: RouteQueryParamsFactory }
-            ? true
-            : keyof RoutePathParamsDefinitions<RouteDefinition> extends never
+          : [RouteQueryParamsDefinitionUnion<RouteDefinition>] extends [never]
+            ? keyof RoutePathParamsDefinitions<RouteDefinition> extends never
               ? HasRedirectToGenerator<RouteDefinition> extends true
                 ? true
                 : false
-              : true;
+              : true
+            : true;
 
 export type ResolveCraftRouteComponentDeps<RouteDefinition> = Simplify<
   Omit<
@@ -1215,12 +1256,6 @@ type RoutePathParamsDefinitions<RouteDefinition> = RouteDefinition extends {
 }
   ? Definitions
   : {};
-type RoutePathParamsOutput<
-  RouteDefinition,
-  ParamName extends string,
-> = ParamName extends keyof RoutePathParamsDefinitions<RouteDefinition>
-  ? PathParamsRefOf<RoutePathParamsDefinitions<RouteDefinition>[ParamName]>
-  : never;
 type RoutePathParamsMetaData<RouteDefinition> =
   RoutePathParamsDefinitions<RouteDefinition>;
 type RoutePathParamsMetaDataField<RouteDefinition> =
@@ -1249,7 +1284,7 @@ type CraftRouteSharedFields<
       providersFn?: (helpers: any) => Providers;
       data?: RouteData;
       ssr?: CraftSsrPolicy;
-      queryParams?: RouteQueryParamsFactory;
+      queryParams?: readonly AnyRouteQueryParamsDefinition[];
       pathParams?: Record<string, AnyPathParamsDefinition>;
       redirectTo?: string | RouteRedirectToFactory<any>;
       paramsProvider?: [PathParamNames<Path>] extends [never]
@@ -1269,7 +1304,7 @@ type AnyCraftRouteSharedFields = Simplify<
       providersFn?: (helpers: any) => CraftHostRouteProviders;
       data?: Data;
       ssr?: CraftSsrPolicy;
-      queryParams?: RouteQueryParamsFactory;
+      queryParams?: readonly AnyRouteQueryParamsDefinition[];
       pathParams?: Record<string, AnyPathParamsDefinition>;
       redirectTo?: string | RouteRedirectToFactory<any>;
       paramsProvider?: (
@@ -1282,7 +1317,7 @@ type AnyCraftRouteHelperDefinition = {
   path: string;
   data?: Data;
   paramsProvider?: (...args: any[]) => Record<string, unknown>;
-  queryParams?: RouteQueryParamsFactory;
+  queryParams?: readonly AnyRouteQueryParamsDefinition[];
   pathParams?: Record<string, AnyPathParamsDefinition>;
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
@@ -1317,6 +1352,35 @@ type PathParamsDefinitionCheck<Path extends string, Def> = Def extends {
     : never
   : unknown;
 
+// Two definitions of one route cannot own the same key: the URL has one value
+// for it. The message names the key and both definitions.
+type QueryParamsCollision<
+  Definitions extends readonly unknown[],
+  Owners extends Record<string, string> = {},
+> = Definitions extends readonly [infer Head, ...infer Tail]
+  ? Head extends RouteQueryParamsDefinition<
+      infer Name,
+      infer Keys,
+      infer _Output,
+      infer _Yielded
+    >
+    ? Extract<Keys, keyof Owners> extends infer Duplicate extends string
+      ? [Duplicate] extends [never]
+        ? QueryParamsCollision<Tail, Owners & { [Key in Keys]: Name }>
+        : `queryParams: the key "${Duplicate}" is declared by both ${Owners[Duplicate & keyof Owners]} and ${Name}: give one of them another key`
+      : never
+    : never
+  : never;
+
+type QueryParamsDefinitionsCheck<Def> = Def extends {
+  queryParams: infer Definitions extends
+    readonly AnyRouteQueryParamsDefinition[];
+}
+  ? [QueryParamsCollision<Definitions>] extends [never]
+    ? unknown
+    : { queryParams: QueryParamsCollision<Definitions> }
+  : unknown;
+
 type ValidateRoutePathParams<
   Routes extends readonly AnyCraftRouteDefinition[],
 > = {
@@ -1325,6 +1389,7 @@ type ValidateRoutePathParams<
   }
     ? Routes[Index] &
         PathParamsDefinitionCheck<Path, Routes[Index]> &
+        QueryParamsDefinitionsCheck<Routes[Index]> &
         RouteChildrenDefinitionCheck<Routes[Index]>
     : Routes[Index];
 };
@@ -1338,10 +1403,22 @@ type ValidateRoutePathParams<
 // literal is still inferred into `Def`. Callbacks return `unknown` so every concrete
 // route def satisfies it.
 type CraftRouteLoaderHelperConstraint = {
+  // These route UX fields are part of the contextual constraint too. Leaving
+  // them out makes an inline lazy route with path/query definitions infer only
+  // the helper-shaped subset of its definition, losing its component target.
+  pendingComponent?: CraftPendingComponentInput;
+  errorComponent?: CraftExceptionComponentInput;
+  stayMs?: number;
+  blankMs?: number;
+  pendingMinMs?: number;
+  reactiveGuards?: boolean;
+  resolveAfterParent?: boolean;
+  retainSearchParams?: CraftSearchMiddleware['retain'];
+  stripSearchParams?: CraftSearchMiddleware['strip'];
   loadComponent?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
   loadChildren?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
   pathParams?: Record<string, AnyPathParamsDefinition>;
-  queryParams?: RouteQueryParamsFactory;
+  queryParams?: readonly AnyRouteQueryParamsDefinition[];
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
   holdUntil?: CraftRouteHoldUntil;
@@ -1405,7 +1482,8 @@ type RouteHelperShape<RouteDefinition> = RouteDefinition extends {
             }
           : {}) &
         (RouteDefinition extends {
-          queryParams: infer QueryParams extends RouteQueryParamsFactory;
+          queryParams: infer QueryParams extends
+            readonly AnyRouteQueryParamsDefinition[];
         }
           ? {
               queryParams: QueryParams;
@@ -1880,57 +1958,6 @@ type ParamYieldHelpers<
   >
 >;
 
-type QueryParamsHelpers<
-  Name extends string,
-  Routes extends readonly AnyCraftRouteHelperDefinition[],
-> = Simplify<
-  MergeObjectUnion<
-    Routes[number] extends infer RouteDefinition
-      ? RouteDefinition extends { queryParams: RouteQueryParamsFactory }
-        ? {
-            [Key in RouteQueryParamsHelperName<
-              Name,
-              RoutePath<RouteDefinition>
-            >]: CraftRouteYieldHelper<
-              RouteCollectionQueryParamsServiceName<
-                Name,
-                RoutePath<RouteDefinition>
-              >,
-              RouteQueryParamsOutput<RouteDefinition>
-            >;
-          }
-        : never
-      : never
-  >
->;
-
-type PathParamsHelpers<
-  Name extends string,
-  Routes extends readonly AnyCraftRouteHelperDefinition[],
-> = Simplify<
-  MergeObjectUnion<
-    Routes[number] extends infer RouteDefinition
-      ? RouteDefinition extends { pathParams: infer Definitions extends object }
-        ? {
-            [ParamName in keyof Definitions &
-              string as RouteCollectionPathParamsServiceName<
-              Name,
-              RoutePath<RouteDefinition>,
-              ParamName
-            >]: CraftRouteYieldHelper<
-              RouteCollectionPathParamsServiceName<
-                Name,
-                RoutePath<RouteDefinition>,
-                ParamName
-              >,
-              RoutePathParamsOutput<RouteDefinition, ParamName>
-            >;
-          }
-        : never
-      : never
-  >
->;
-
 // View transitions keep an imperative `injectXxxViewTransition()` helper;
 // route-level query params use their yieldable service name.
 // This helper generates
@@ -2077,33 +2104,12 @@ type RouteDataProviderHelper<RouteDefinition> = RouteDefinition extends {
     }
   : {};
 
-type RouteQueryParamsProviderHelper<RouteDefinition> = RouteDefinition extends {
-  queryParams: RouteQueryParamsFactory;
-}
-  ? {
-      QueryParams: CraftRouteHelper<
-        RouteQueryParamsServiceName<RoutePath<RouteDefinition>>,
-        RouteQueryParamsOutput<RouteDefinition>
-      >;
-    }
-  : {};
-
-type RoutePathParamsProviderHelpers<RouteDefinition> = {
-  [ParamName in keyof RoutePathParamsDefinitions<RouteDefinition> &
-    string as `${ParamServiceName<ParamName>}PathParams`]: CraftRouteHelper<
-    RoutePathParamsServiceName<RoutePath<RouteDefinition>, ParamName>,
-    RoutePathParamsOutput<RouteDefinition, ParamName>
-  >;
-};
-
 // The object handed to a route's `withProviders` callback: route-local short-named
 // service helpers for every auto-provisioned token that exists on the route.
 type RouteProviderHelpers<RouteDefinition> = Simplify<
   RouteParamProviderHelpers<RouteDefinition> &
-    RoutePathParamsProviderHelpers<RouteDefinition> &
     RouteGuardedDataProviderHelper<RouteDefinition> &
-    RouteDataProviderHelper<RouteDefinition> &
-    RouteQueryParamsProviderHelper<RouteDefinition>
+    RouteDataProviderHelper<RouteDefinition>
 >;
 
 // The route-base service names a route auto-provides (collection-less). Added to
@@ -2113,15 +2119,8 @@ type RouteSelfProvidedBaseNames<RouteDefinition> =
       string
       ? RouteParamBaseServiceName<ParamName>
       : never)
-  | (keyof RoutePathParamsDefinitions<RouteDefinition> extends infer ParamName extends
-      string
-      ? RoutePathParamsServiceName<RoutePath<RouteDefinition>, ParamName>
-      : never)
   | (RouteDefinition extends { data: Data }
       ? RouteDataServiceName<RoutePath<RouteDefinition>>
-      : never)
-  | (RouteDefinition extends { queryParams: RouteQueryParamsFactory }
-      ? RouteQueryParamsServiceName<RoutePath<RouteDefinition>>
       : never)
   | ([RouteGuardedDataOutput<RouteDefinition>] extends [never]
       ? never
@@ -2294,8 +2293,6 @@ type CraftRoutesSuccessResult<
   {
     [Key in RoutesExportKey<Name>]: CraftRoutesApp<Routes, Name, ParentMount>;
   } & ParamYieldHelpers<Name, RoutesHelperShape<Routes>> &
-    QueryParamsHelpers<Name, RoutesHelperShape<Routes>> &
-    PathParamsHelpers<Name, RoutesHelperShape<Routes>> &
     ViewTransitionInjectHelpers<Name, RoutesHelperShape<Routes>> &
     GuardedDataYieldHelpers<Name, RoutesHelperShape<Routes>> &
     ExceptionInjectHelpers<Name, RoutesHelperShape<Routes>>
@@ -2385,30 +2382,11 @@ function toRouteDataServiceName(path: string): string {
   return `${toRouteBaseServiceName(path)}Data`;
 }
 
-function toRouteQueryParamsServiceName(path: string): string {
-  return `${toRouteBaseServiceName(path)}QueryParams`;
-}
-
 function toRouteCollectionDataServiceName(
   routeCollectionName: string,
   routePath: string,
 ): string {
   return `${toRouteCollectionServiceName(routeCollectionName)}${toRouteDataServiceName(routePath)}`;
-}
-
-function toRouteCollectionQueryParamsServiceName(
-  routeCollectionName: string,
-  routePath: string,
-): string {
-  return `${toRouteCollectionServiceName(routeCollectionName)}${toRouteQueryParamsServiceName(routePath)}`;
-}
-
-function toRouteCollectionPathParamsServiceName(
-  routeCollectionName: string,
-  routePath: string,
-  paramName: string,
-): string {
-  return `${toRouteCollectionServiceName(routeCollectionName)}${toRouteBaseServiceName(routePath)}${toParamServiceName(paramName)}PathParams`;
 }
 
 function toRouteViewTransitionServiceName(path: string): string {
@@ -2573,17 +2551,17 @@ function createPathParamsParseStep(
   };
 }
 
-function executeRouteQueryParamsFactory<Output>(
+function executeRouteQueryParamsFactory(
   _routePath: string,
-  factory: RouteQueryParamsFactory<Output>,
-): Output {
+  factory: () => Generator<unknown, unknown, unknown>,
+): unknown {
   const injector = inject(CraftInjector);
 
   return runInCraftContext(injector, () => {
     const result = factory();
 
     if (!isGenerator(result)) {
-      return result as Output;
+      return result;
     }
 
     return runCraftGenerator({
@@ -2594,7 +2572,7 @@ function executeRouteQueryParamsFactory<Output>(
       multipleAppStartErrorMessage: ROUTE_QUERY_PARAMS_APP_START_ERROR_MESSAGE,
       onAppStartNotSupportedErrorMessage:
         ROUTE_QUERY_PARAMS_APP_START_ERROR_MESSAGE,
-    }).value as Output;
+    }).value;
   });
 }
 
@@ -2898,6 +2876,7 @@ export function craftRoute<
   path: Path,
   def: CraftRouteDefinitionInput<Def> &
     PathParamsDefinitionCheck<Path, Def> &
+    QueryParamsDefinitionsCheck<Def> &
     RouteHoldUntilDefinitionCheck<Def> &
     RouteChildrenDefinitionCheck<Def>,
   handlers: TypedExceptionHandlers<
@@ -2926,6 +2905,7 @@ export function craftRoute<
   path: Path,
   def: CraftRouteDefinitionInput<Def> &
     PathParamsDefinitionCheck<Path, Def> &
+    QueryParamsDefinitionsCheck<Def> &
     RouteHoldUntilDefinitionCheck<Def> &
     RouteChildrenDefinitionCheck<Def>,
 ): RouteWithProvidersBuilder<Simplify<Def & { path: Path }>>;
@@ -2977,29 +2957,6 @@ export function craftRoutes<
       registerRouteValueService(
         toRouteCollectionDataServiceName(routeCollectionName, route.path),
       );
-    }
-
-    if (route.queryParams !== undefined) {
-      registerRouteValueService(
-        toRouteCollectionQueryParamsServiceName(
-          routeCollectionName,
-          route.path,
-        ),
-        toRouteCollectionQueryParamsServiceName(
-          routeCollectionName,
-          route.path,
-        ),
-        'yield',
-      );
-    }
-
-    for (const paramName of Object.keys(route.pathParams ?? {})) {
-      const serviceName = toRouteCollectionPathParamsServiceName(
-        routeCollectionName,
-        route.path,
-        paramName,
-      );
-      registerRouteValueService(serviceName, serviceName, 'yield');
     }
 
     if (route.withLoaderViewTransitionImage !== undefined) {
@@ -3138,40 +3095,32 @@ export function craftRoutes<
       }
     }
 
-    if (route.queryParams !== undefined) {
-      const queryParamsFactory = route.queryParams;
-      const serviceName = toRouteCollectionQueryParamsServiceName(
-        routeCollectionName,
-        route.path,
-      );
-      const routeService = routeValueServices.get(serviceName);
-
-      if (routeService) {
-        autoProviders.push(
-          provideRouteValueService(serviceName, routeService, () =>
-            executeRouteQueryParamsFactory(route.path, queryParamsFactory),
-          ),
+    // The definitions the route lists are read by `yield* definition()`: the
+    // route provides, in its own injector, what each one creates for its URL.
+    for (const definition of route.queryParams ?? []) {
+      if (!ɵisRouteQueryParamsDefinition(definition)) {
+        throw new Error(
+          `Route "${route.path}" queryParams must list definitions made with routeQueryParams().`,
         );
       }
+      const { create, service } = ɵrouteQueryParamsInternals(definition);
+      autoProviders.push(
+        service.provide(() =>
+          executeRouteQueryParamsFactory(route.path, create),
+        ),
+      );
     }
 
     for (const [paramName, definition] of Object.entries(
       route.pathParams ?? {},
     )) {
-      const serviceName = toRouteCollectionPathParamsServiceName(
-        routeCollectionName,
-        route.path,
-        paramName,
-      );
-      const routeService = routeValueServices.get(serviceName);
-      if (!routeService) continue;
       if (!ɵisPathParamsDefinition(definition)) {
         throw new Error(
           `Route "${route.path}" pathParams.${paramName} must be created with pathParams().`,
         );
       }
       autoProviders.push(
-        provideRouteValueService(serviceName, routeService, () =>
+        ɵprovidePathParamsDefinition(definition, () =>
           executeRoutePathParamsPrimitive(
             definition.name,
             definition.config,
@@ -3398,27 +3347,6 @@ export function craftRoutes<
       addHelper(
         'Data',
         toRouteCollectionDataServiceName(routeCollectionName, route.path),
-      );
-    }
-
-    if (route.queryParams !== undefined) {
-      addHelper(
-        'QueryParams',
-        toRouteCollectionQueryParamsServiceName(
-          routeCollectionName,
-          route.path,
-        ),
-      );
-    }
-
-    for (const paramName of Object.keys(route.pathParams ?? {})) {
-      addHelper(
-        `${toParamServiceName(paramName)}PathParams`,
-        toRouteCollectionPathParamsServiceName(
-          routeCollectionName,
-          route.path,
-          paramName,
-        ),
       );
     }
 

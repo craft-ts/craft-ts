@@ -30,15 +30,15 @@ An operation (`http`, `craft`, `navigation` events sharing an `operationId`)
 is one step at its start, carrying its outcome and its duration. Each kind
 maps to one step kind:
 
-| Event                          | Step key                                                              |
-| ------------------------------ | --------------------------------------------------------------------- |
-| HTTP request                   | `http:<METHOD>:<path>`, or `server-fn:<id>` on a server function path |
-| Craft call                     | `invocation:<address>`                                                |
-| Router navigation              | `route:<path>` (other router events suffixed)                         |
-| Route activation               | `route-activation:<routePath>`                                        |
-| Primitive state                | `checkpoint:<address>`, only when the value changes                   |
-| DOM interaction                | `interaction:<interactionName>`                                       |
-| `test-marker`, fixture markers | `marker:<label>`                                                      |
+| Event                          | Step key                                            |
+| ------------------------------ | --------------------------------------------------- |
+| HTTP request                   | `http:<METHOD>:<path>`                              |
+| Craft call                     | `invocation:<address>`                              |
+| Router navigation              | `route:<path>` (other router events suffixed)       |
+| Route activation               | `route-activation:<routePath>`                      |
+| Primitive state                | `checkpoint:<address>`, only when the value changes |
+| DOM interaction                | `interaction:<interactionName>`                     |
+| `test-marker`, fixture markers | `marker:<label>`                                    |
 
 Other kinds are ignored and counted in `trace.ignored`, so a coverage gap shows.
 Instance counters, UUIDs, long numbers and dates never enter a key. A
@@ -64,7 +64,7 @@ findings but are never findings.
 `sessionCoverageUnits(trace)` reads what a session covers as units that survive
 a refactor: `route:/produits/:id`, `route-activation:<route>`, `flow:<a> -> <b>`,
 `invocation:cart.add` (`:failed` when it threw), `exception:<tag>`,
-`server-fn:<id>:ok|error:<4xx|5xx|network>`, `http:<METHOD>:<path>:…`,
+`http:<METHOD>:<path>:ok|error:<4xx|5xx|network>`,
 `checkpoint:<address>`, `interaction:<name>`. Identifiers in a path become
 `:id`; values never enter a unit.
 

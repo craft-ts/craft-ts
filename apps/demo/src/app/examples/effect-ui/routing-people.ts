@@ -44,7 +44,7 @@ import {
 import { toStream } from '@craft-ts/stream';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
-import { EffectPeopleQueryParams } from './routing-people.route';
+import { peopleQueryParams } from './routing-people.route';
 import { addSearchToHistory, searchPeople } from './routing-domain';
 
 const NO_SEARCHES: readonly string[] = [];
@@ -52,7 +52,7 @@ const NO_SEARCHES: readonly string[] = [];
 export const { EffectPeopleView, provideEffectPeopleView } = craftService(
   { name: 'effectPeopleView', providedIn: 'toProvide' },
   function* () {
-    const searchParams = yield* EffectPeopleQueryParams();
+    const searchParams = yield* peopleQueryParams();
 
     // What is typed in the box; the URL only changes on submit.
     yield* state('searchInput', '', insertForm());
@@ -72,6 +72,7 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
       },
     );
 
+    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: the person page reads the fixture directly, not a query
     yield* query(
       'people',
       {
@@ -107,7 +108,7 @@ const EffectPeople = craftComponent('EffectPeople', () =>
           event.preventDefault();
           // An abstract (route-provided) service has no property shortcuts
           // yet, so the handler yields it instead of the view republishing it.
-          yield* (yield* EffectPeopleQueryParams()).search(
+          yield* (yield* peopleQueryParams()).search(
             yield* EffectPeopleView.searchInput(),
           );
         },

@@ -1,46 +1,27 @@
 {
   "format": "craft-e2e-session-history",
   "id": "admin.multicontext",
-  "keep": 3,
+  "keep": 1,
   "project": "chromium",
   "runs": [
     {
       "dirty": true,
-      "durationMs": 1482,
+      "durationMs": 1709,
       "environment": {
         "browser": "chromium",
-        "browserVersion": "153.0.8010.12",
+        "browserVersion": "147.0.7727.15",
         "platform": "darwin"
       },
-      "file": "2026-11-02T11-58-51-791Z-943615.session.json.gz",
-      "gitSha": "39f926a4b",
-      "lastAssertionAt": 1793620731774,
+      "file": "2026-12-18T22-09-28-434Z-d9c6a4.session.json.gz",
+      "gitSha": "7bc0dcd53",
+      "lastAssertionAt": 1797631768426,
       "markers": [],
-      "recordedAt": "2026-11-02T11:58:51.791Z",
+      "recordedAt": "2026-12-18T22:09:28.434Z",
       "retry": 0,
-      "sizeBytes": 9190,
+      "sizeBytes": 7724,
       "specFile": "apps/demo-ecommerce/e2e/multicontext.spec.ts",
       "title": "rattache les contextes boutique et administration à une session",
-      "traceHash": "9b0436ffb9e25107733b47a1ac41d6eaed265688fa62e4bf4a44353bf8b00cb9",
-      "traceSchemaVersion": 2
-    },
-    {
-      "dirty": false,
-      "durationMs": 1111,
-      "environment": {
-        "browser": "chromium",
-        "browserVersion": "153.0.8010.12",
-        "platform": "darwin"
-      },
-      "file": "2026-10-25T16-11-53-213Z-d0c61f.session.json.gz",
-      "gitSha": "a91ba84ac",
-      "markers": [],
-      "recordedAt": "2026-10-25T16:11:53.213Z",
-      "retry": 0,
-      "sizeBytes": 6538,
-      "specFile": "apps/demo-ecommerce/e2e/multicontext.spec.ts",
-      "title": "rattache les contextes boutique et administration à une session",
-      "traceHash": "2bb36c3d7c4f0ed816c6b8ae839257e98426edf3ce45756ef912702712603716",
+      "traceHash": "96de139ea69c001456cb638cfc17ef4ca7ca4e834cb8ae79fffc2990d5ddda45",
       "traceSchemaVersion": 2
     }
   ],

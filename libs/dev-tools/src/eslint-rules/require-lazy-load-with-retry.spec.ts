@@ -5,7 +5,6 @@ import type { Linter } from 'eslint';
 import tsParser from '@typescript-eslint/parser';
 import { describe, expect, it } from 'vitest';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const rule = require('./require-lazy-load-with-retry.cjs');
 
 describe('require-lazy-load-with-retry', () => {

@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveGuidedResumeScenarioReferences,
-  resolveGuidedResumeServerFunctionMock,
+  resolveGuidedResumeMock,
   setGuidedResumeNetwork,
   type GuidedResumeNetwork,
 } from './guided-resume-network';
@@ -11,7 +11,7 @@ const network: GuidedResumeNetwork = {
   mode: 'mocked',
   mocks: [
     {
-      call: 'ecommerce.admin.overview',
+      call: 'GET http://localhost/api/admin/overview',
       defaultCaseId: 'ready',
       cases: [
         { id: 'ready', kind: 'success', response: 'with-donut' },
@@ -20,14 +20,14 @@ const network: GuidedResumeNetwork = {
       ],
     },
     {
-      call: 'ecommerce.product.delete',
+      call: 'DELETE /api/products/donut',
       defaultCaseId: 'removed',
       cases: [
         {
           id: 'removed',
           kind: 'success',
           response: 'deleted',
-          nextChoices: { 'ecommerce.admin.overview': 'deleted' },
+          nextChoices: { 'GET http://localhost/api/admin/overview': 'deleted' },
         },
         { id: 'offline', kind: 'failure', message: 'Offline' },
       ],
@@ -35,32 +35,50 @@ const network: GuidedResumeNetwork = {
   ],
 };
 
-afterEach(() => setGuidedResumeNetwork(undefined));
+beforeEach(() => vi.stubGlobal('location', { origin: 'http://localhost' }));
+afterEach(() => {
+  setGuidedResumeNetwork(undefined);
+  vi.unstubAllGlobals();
+});
 
 describe('guided resume network mock transitions', () => {
   it('uses a success case transition for subsequent calls and resets on rearm', () => {
     const choices = {
-      'ecommerce.admin.overview': 'ready',
-      'ecommerce.product.delete': 'removed',
+      'GET http://localhost/api/admin/overview': 'ready',
+      'DELETE /api/products/donut': 'removed',
     };
+    const overview = { method: 'GET', url: '/api/admin/overview' };
     setGuidedResumeNetwork(network, choices);
 
+    expect(resolveGuidedResumeMock(overview)).toEqual({
+      active: true,
+      value: 'with-donut',
+    });
     expect(
-      resolveGuidedResumeServerFunctionMock('ecommerce.admin.overview', {}),
-    ).toEqual({ active: true, value: 'with-donut' });
-    expect(
-      resolveGuidedResumeServerFunctionMock('ecommerce.product.delete', {
-        id: 'donut',
-      }),
+      resolveGuidedResumeMock({ method: 'DELETE', url: '/api/products/donut' }),
     ).toEqual({ active: true, value: 'deleted' });
-    expect(
-      resolveGuidedResumeServerFunctionMock('ecommerce.admin.overview', {}),
-    ).toEqual({ active: true, value: 'without-donut' });
+    expect(resolveGuidedResumeMock(overview)).toEqual({
+      active: true,
+      value: 'without-donut',
+    });
 
     setGuidedResumeNetwork(network, choices);
-    expect(
-      resolveGuidedResumeServerFunctionMock('ecommerce.admin.overview', {}),
-    ).toEqual({ active: true, value: 'with-donut' });
+    expect(resolveGuidedResumeMock(overview)).toEqual({
+      active: true,
+      value: 'with-donut',
+    });
+  });
+
+  it('fails closed on a call no mock names', () => {
+    setGuidedResumeNetwork(network, {});
+    const resolution = resolveGuidedResumeMock({
+      method: 'POST',
+      url: '/api/orders',
+    });
+    expect(resolution).toMatchObject({ active: true });
+    expect('error' in resolution && resolution.error.message).toContain(
+      'POST http://localhost/api/orders',
+    );
   });
 
   it('resolves a versioned scenario to its encoded transport response', async () => {
@@ -68,7 +86,7 @@ describe('guided resume network mock transitions', () => {
       mode: 'mocked',
       mocks: [
         {
-          call: 'ecommerce.catalog',
+          call: 'GET /api/catalog',
           defaultCaseId: 'catalog',
           cases: [
             {
@@ -110,7 +128,7 @@ describe('guided resume network mock transitions', () => {
       mode: 'mocked',
       mocks: [
         {
-          call: 'ecommerce.catalog',
+          call: 'GET /api/catalog',
           cases: [
             {
               id: 'catalog',
@@ -150,7 +168,7 @@ describe('guided resume network mock transitions', () => {
         mode: 'mocked',
         mocks: [
           {
-            call: 'ecommerce.checkout',
+            call: 'POST /api/orders',
             cases: [
               {
                 id: 'out-of-stock',

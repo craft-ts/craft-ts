@@ -141,7 +141,6 @@ apps/
 ├── demo-ssr/                   server-side rendering and hydration
 ├── demo-stream/                typed streams and their observability
 ├── demo-terminal/              the same components rendered in a terminal
-├── demo-with-server-function/  the server-function proof of concept
 ├── debug-session-dashboard/    browse and replay recorded debug sessions
 ├── log-server/                 @craft-ts/log-server — local JSONL log ingestion
 ├── framework-benchmark/        rendering compared with React, Vue, Svelte, Solid
@@ -273,11 +272,17 @@ Useful focused commands:
 ```bash
 npx nx test craft-ts-core
 npx nx lint craft-ts-core
+npm run lint:file -- libs/core/src/lib/craft-router.ts
 npx nx build craft-ts-core
 npx nx test docs
 npx nx build docs-herbier
 npx nx architecture demo
 ```
+
+`npm run lint:file -- <path>` lints one file with the ESLint config of its
+project, the verdict `nx lint` gives. Do not run `npx eslint <path>` from the
+repository root: it reads the root config alone, which the projects relax, and
+reports rules `nx lint` does not run.
 
 `npx nx architecture demo` runs the Vitest suite in `apps/demo/architecture/`.
 See [apps/demo/README.md](apps/demo/README.md) for the commands and the rules

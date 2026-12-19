@@ -124,34 +124,34 @@ const { ApiServicePlaygroundPlayground: ApiService } = craftService(
 const { Playground } = craftService(
   { name: 'Playground', providedIn: 'function' },
   function* () {
-    const api = yield* ApiService();
     const addTodo = yield* mutation('addTodo', {
       method: (title: string) => title,
       loader: function* ({ params: title }) {
-        return yield* api.addTodo(title);
+        return yield* (yield* ApiService()).addTodo(title);
       },
     });
 
     const toggleTodo = yield* mutation('toggleTodo', {
       method: (id: number) => id,
       loader: function* ({ params: id }) {
-        return yield* api.toggleTodo(id);
+        return yield* (yield* ApiService()).toggleTodo(id);
       },
     });
 
     const deleteTodo = yield* mutation('deleteTodo', {
       method: (id: number) => id,
       loader: function* ({ params: id }) {
-        return yield* api.deleteTodo(id);
+        return yield* (yield* ApiService()).deleteTodo(id);
       },
     });
 
+    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a todo list reloaded after each mutation: no other query reads a todo
     yield* query(
       'todos',
       {
         params: () => 'all',
         loader: function* () {
-          return yield* api.getTodos();
+          return yield* (yield* ApiService()).getTodos();
         },
       },
       insertQueryPipe(

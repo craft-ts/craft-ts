@@ -261,9 +261,9 @@ describe('resume tools', () => {
       session: { open: true },
     });
     await expect(
-      call('session.recordedCall', { call: 'ecommerce.auth.login' }),
+      call('session.recordedCall', { call: 'POST /api/auth/login' }),
     ).resolves.toMatchObject({
-      call: 'ecommerce.auth.login',
+      call: 'POST /api/auth/login',
       response: { status: 200 },
     });
   });

@@ -126,7 +126,6 @@ describe('setupCraftServiceTest', () => {
       },
     );
 
-    // eslint-disable-next-line no-constant-condition
     if (false) {
       //@ts-expect-error Counter should remain required because ParentCounter is provided and does not prune its children
       setupCraftServiceTest(RootCounter, {
@@ -309,7 +308,9 @@ describe('setupCraftServiceTest', () => {
         const counter = (yield* Counter()).counter;
 
         yield* craftExpose('read', () => craftUse(counter()));
-        yield* craftExpose('incrementThroughCounter', () => counter.increment());
+        yield* craftExpose('incrementThroughCounter', () =>
+          counter.increment(),
+        );
       },
     );
 
@@ -423,22 +424,32 @@ describe('setupCraftServiceTest', () => {
     const { Service1 } = craftService(
       { name: 'Service1', providedIn: 'global' },
       function* () {
-        yield* craftExpose('value', craftUse(
-          state('service1', 0, function* ({ update }) {
-            yield* craftMethod('increment', () => update((value) => value + 1));
-          }),
-        ));
+        yield* craftExpose(
+          'value',
+          craftUse(
+            state('service1', 0, function* ({ update }) {
+              yield* craftMethod('increment', () =>
+                update((value) => value + 1),
+              );
+            }),
+          ),
+        );
       },
     );
 
     const { Service2 } = craftService(
       { name: 'Service2', providedIn: 'global' },
       function* () {
-        yield* craftExpose('value', craftUse(
-          state('service2', 0, function* ({ update }) {
-            yield* craftMethod('increment', () => update((value) => value + 1));
-          }),
-        ));
+        yield* craftExpose(
+          'value',
+          craftUse(
+            state('service2', 0, function* ({ update }) {
+              yield* craftMethod('increment', () =>
+                update((value) => value + 1),
+              );
+            }),
+          ),
+        );
       },
     );
 
@@ -448,9 +459,12 @@ describe('setupCraftServiceTest', () => {
         const _service1 = yield* Service1();
         const _service2 = yield* Service2();
 
-        yield* craftExpose('state', yield* state('serviceHost', 0, function* ({ update }) {
-          yield* craftMethod('increment', () => update((value) => value + 1));
-        }));
+        yield* craftExpose(
+          'state',
+          yield* state('serviceHost', 0, function* ({ update }) {
+            yield* craftMethod('increment', () => update((value) => value + 1));
+          }),
+        );
       },
     );
 

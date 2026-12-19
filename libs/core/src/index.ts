@@ -16,6 +16,7 @@ export type {
   ResourceAttemptCancellation,
   ResourceAttemptEvent,
   ResourceAttemptEvents,
+  ResourceAttemptStartCause,
 } from './lib/resource-attempt-events';
 export {
   type CookieSameSite,
@@ -204,6 +205,10 @@ export * from './lib/linked-source';
 export * from './lib/mutation';
 export * from './lib/query-params';
 export {
+  routeQueryParams,
+  type RouteQueryParamsDefinition,
+} from './lib/route-query-params';
+export {
   pathParams,
   type PathParamsNavigationOptions,
   type PathParamsCodec,
@@ -323,7 +328,23 @@ export * from './lib/craft-pipe';
 export type { InsertionGenerator } from './lib/insertion-runtime';
 export * from './lib/insert-typed-pipes';
 export * from './lib/insert-pagination-placeholder-data';
+export {
+  craftEntityCache,
+  type CraftEntityCache,
+  type CraftEntityCacheOptions,
+  type EntityCacheId,
+  type EntityCacheInsertion,
+  type EntityCacheInsertionContext,
+  type EntityCacheStorageRequest,
+  type EntityCacheMerge,
+} from './lib/craft-entity-cache';
+export { insertEntityCache } from './lib/insert-entity-cache';
+export {
+  insertEntityCacheStorage,
+  type EntityCacheStorageOptions,
+} from './lib/insert-entity-cache-storage';
 export * from './lib/insert-query-prefetch';
+export * from './lib/insert-cancel-on-leave';
 export * from './lib/insert-query-cache';
 export * from './lib/insert-cumulative-pages';
 export * from './lib/resource-by-id';
@@ -923,6 +944,7 @@ export {
   type CraftRoutesPublicPropertiesErrors,
   type CraftRoutesResult,
   type CraftRouteYieldHelper,
+  type RouteProvidedNamesOf,
   type ParentRoutes,
   type ResolveCraftRouteComponentDeps,
   type RouteExceptionHandlerDepsMap,

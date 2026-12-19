@@ -20,7 +20,7 @@ import { craftWatch } from './host/craft-signal';
 import { CRAFT_NODE_DIRECTIVE } from './craft-node-directive';
 import { craftRoutes } from './craft-routes';
 import type { GetServiceDependencies } from './craft-service';
-import { queryParams } from './query-params';
+import { routeQueryParams } from './route-query-params';
 import { pathParams } from './path-params';
 import { viewTransitionPayload } from './craft-view-transition';
 
@@ -64,8 +64,8 @@ const { craftRouterTestRoutes } = craftRoutes('craftRouterTest', [
   {
     path: 'query-params',
     component: BlankComponent,
-    queryParams: function* () {
-      const pagination = yield* queryParams('pagination', {
+    queryParams: [
+      routeQueryParams('pagination', {
         state: {
           page: {
             fallbackValue: 1,
@@ -82,9 +82,8 @@ const { craftRouterTestRoutes } = craftRoutes('craftRouterTest', [
             },
           },
         },
-      });
-      return pagination;
-    },
+      }),
+    ],
   },
   {
     path: '**',

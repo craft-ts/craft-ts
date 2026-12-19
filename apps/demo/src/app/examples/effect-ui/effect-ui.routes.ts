@@ -1,11 +1,6 @@
 import { loadCraftComponent } from '@craft-ts/component';
 import { effectGuestGuard, effectSignedInGuard } from './auth-session';
-import {
-  peopleQueryParams,
-  personIdPathParam,
-  provideEffectPeopleQueryParams,
-  provideEffectPersonIdPathParams,
-} from './routing-people.route';
+import { peopleQueryParams, personIdPathParam } from './routing-people.route';
 import {
   assertExhaustiveRouteExceptions,
   craftExceptionHandler,
@@ -175,32 +170,36 @@ export const { effectUiRoutes } = craftRoutes('effectUi', [
         ({ default: component }) => component,
       ),
     ),
-    queryParams: peopleQueryParams,
-  }).withProviders(({ QueryParams }) => [
-    provideEffectPeopleQueryParams(function* () {
-      return yield* QueryParams();
-    }),
-  ]),
-  craftRoute('people/:personId', {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./routing-person')).then(
-        ({ default: component }) => component,
+    queryParams: [peopleQueryParams],
+  }),
+  craftRoute(
+    'people/:personId',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./routing-person')).then(
+          ({ default: component }) => component,
+        ),
       ),
-    ),
-    pathParams: { personId: personIdPathParam },
-  }).withProviders(({ PersonIdPathParams }) => [
-    provideEffectPersonIdPathParams(function* () {
-      return yield* PersonIdPathParams();
-    }),
-  ]),
+      pathParams: { personId: personIdPathParam },
+    },
+    {
+      // A segment that is not an integer: back to the list it came from.
+      INVALID_PERSON_ID: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/effect-ui/people');
+      }),
+      PathParamDecodeError: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/effect-ui/people');
+      }),
+    },
+  ),
 ]).withParent<ParentRoutes<'effect-ui'>>();
 
 assertExhaustiveRouteExceptions(effectUiRoutes);
 
 // One DI proof for every page of the collection. The collection is mounted
 // under `effect-ui` with no provider of its own, so each page may rely on the
-// router services and on what its route provides (`.withProviders(...)`, path
-// params), nothing else.
+// router services and on what its route provides (`queryParams`, `pathParams`,
+// `.withProviders(...)`), nothing else.
 type _CanRunEffectUiRoutes = CanRun<
   ValidateCascadeRoutesFile<
     'CraftRouter' | 'CraftActivatedRoute',

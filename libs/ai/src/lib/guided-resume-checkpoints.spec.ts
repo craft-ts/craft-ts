@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   cleanUpCheckpoint,
   reopenCheckpointFromUrl,
-  decodedAnswer,
   fillTemplate,
   runProbes,
   validateCheckpoint,
@@ -177,19 +176,17 @@ describe('resume checkpoints in the tab', () => {
     expect(calls).toEqual([`DELETE ${location.origin}/api/products/p-9034`]);
   });
 
-  it('matches a probe against the decoded answer of a server function', async () => {
-    // Server functions answer a JSON string that holds JSON.
-    const answer = JSON.stringify(
-      JSON.stringify({ token: 't', user: { role: 'admin' } }),
-    );
-    expect(decodedAnswer(answer)).toBe('{"token":"t","user":{"role":"admin"}}');
-    globalThis.fetch = async () => new Response(answer, { status: 200 });
+  it('matches a probe against the text of the answer', async () => {
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ token: 't', user: { role: 'admin' } }), {
+        status: 200,
+      });
     await expect(
       runProbes(
         [
           {
-            method: 'POST',
-            url: '/__server-functions',
+            method: 'GET',
+            url: '/api/auth/me',
             expect: { status: 200, match: ['"role":"admin"'] },
           },
         ],

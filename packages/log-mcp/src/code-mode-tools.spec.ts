@@ -392,7 +392,7 @@ describe('code mode tools', () => {
     it('refuses a creation that has no cleanup', async () => {
       const failing = await call('recipe.compose', {
         ...base,
-        code: `async () => { recipe.create('service:cart / method:add', { args: [1] }); }`,
+        code: `async () => { recipe.create('POST /api/carts/c1/lines', { body: { productId: 'p1' } }); }`,
       });
       expect(failing).toMatchObject({
         error: expect.stringContaining('needs a cleanup'),
@@ -403,16 +403,30 @@ describe('code mode tools', () => {
         ...base,
         dryRun: true,
         code: `async () => {
-          recipe.create('service:cart / method:add', { args: [1], cleanup: { address: 'service:cart / method:clear' } });
-          recipe.create('service:ui / method:open', { cleanup: null });
+          recipe.create('POST /api/carts/c1/lines', { body: { productId: 'p1' }, cleanup: { method: 'DELETE', url: '/api/carts/c1' } });
+          recipe.create('POST /api/ping', { cleanup: null });
         }`,
       });
       const steps = (undone['recipe'] as { steps: Record<string, unknown>[] })
         .steps;
       expect(steps[0]).toMatchObject({
-        cleanup: { address: 'service:cart / method:clear' },
+        type: 'create',
+        method: 'POST',
+        url: '/api/carts/c1/lines',
+        cleanup: { method: 'DELETE', url: '/api/carts/c1' },
       });
       expect(steps[1]).not.toHaveProperty('cleanup');
+    });
+
+    it('refuses a creation that does not name an HTTP request', async () => {
+      await expect(
+        call('recipe.compose', {
+          ...base,
+          code: `async () => { recipe.create('service:cart / method:add', { cleanup: null }); }`,
+        }),
+      ).resolves.toMatchObject({
+        error: expect.stringContaining('METHOD /path'),
+      });
     });
 
     it('rejects bad builder input with a readable message', async () => {
@@ -505,7 +519,7 @@ describe('code mode tools', () => {
       });
 
       const mocked = (scenario: Record<string, string>) => `async () => {
-        recipe.profile('mocked', [{ call: 'ecommerce.checkout', cases: [
+        recipe.profile('mocked', [{ call: 'POST /api/orders', cases: [
           { id: 'ok', kind: 'success', scenario: ${JSON.stringify(scenario)} },
           { id: 'ko', kind: 'failure', message: 'offline' },
         ] }]).network('mocked').handoff('Observez');
@@ -523,7 +537,7 @@ describe('code mode tools', () => {
         });
         expect(stale['issues']).toEqual([
           expect.stringMatching(
-            /Mock "ecommerce\.checkout" case "ok".*catalogVersion "ecommerce-old".*"ecommerce-6dcb8731a0d315e4"/,
+            /Mock "POST \/api\/orders" case "ok".*catalogVersion "ecommerce-old".*"ecommerce-6dcb8731a0d315e4"/,
           ),
         ]);
 
@@ -634,11 +648,11 @@ describe('code mode tools', () => {
         {
           sequence: 50,
           kind: 'call',
-          label: 'ecommerce.checkout',
+          label: 'POST /api/orders',
           detail: { status: 200 },
         },
-        { sequence: 51, kind: 'call', label: 'ecommerce.cart.get' },
-        { sequence: 52, kind: 'call', label: 'ecommerce.checkout' },
+        { sequence: 51, kind: 'call', label: 'GET /api/cart' },
+        { sequence: 52, kind: 'call', label: 'POST /api/orders' },
       ]);
 
       it('turns recorded invocations into invoke steps', async () => {
@@ -697,15 +711,15 @@ describe('code mode tools', () => {
             const steps = ${story};
             const { catalogVersion } = await scenarios.search();
             recipe
-              .profile('mocked', [{ call: 'ecommerce.auth.me', cases: [{ id: 'me', kind: 'success', response: '{}' }] }])
+              .profile('mocked', [{ call: 'GET /api/auth/me', cases: [{ id: 'me', kind: 'success', response: '{}' }] }])
               .mockAll(steps.filter((s) => s.kind === 'call'), {
                 catalogVersion,
                 success: {
-                  'ecommerce.checkout': { scenarioId: 'croissant-order-placed' },
-                  'ecommerce.cart.get': { response: '{"id":"cart","lines":[]}' },
+                  'POST /api/orders': { operationId: 'ecommerce.checkout', scenarioId: 'croissant-order-placed' },
+                  'GET /api/cart': { response: '{"id":"cart","lines":[]}' },
                 },
-                exceptions: { 'ecommerce.checkout': [{ tag: 'BusinessError', payload: { reason: 'formule' } }] },
-                defaults: { 'ecommerce.checkout': 'offline' },
+                exceptions: { 'POST /api/orders': [{ tag: 'BusinessError', payload: { reason: 'formule' } }] },
+                defaults: { 'POST /api/orders': 'offline' },
               })
               .network('mocked')
               .handoff('Observez');
@@ -716,11 +730,11 @@ describe('code mode tools', () => {
           mode: 'mocked',
           mocks: [
             {
-              call: 'ecommerce.auth.me',
+              call: 'GET /api/auth/me',
               cases: [{ id: 'me', kind: 'success', response: '{}' }],
             },
             {
-              call: 'ecommerce.checkout',
+              call: 'POST /api/orders',
               defaultCaseId: 'offline',
               cases: [
                 {
@@ -746,7 +760,7 @@ describe('code mode tools', () => {
               ],
             },
             {
-              call: 'ecommerce.cart.get',
+              call: 'GET /api/cart',
               defaultCaseId: 'success',
               cases: [
                 {
@@ -770,7 +784,7 @@ describe('code mode tools', () => {
           ...base,
           dryRun: true,
           code: `async () => {
-            recipe.mockAll(['ecommerce.cart.get'], { success: { 'ecommerce.cart.get': { operationId: 'ecommerce.cart.get', scenarioId: 'cart-with-croissants', catalogVersion: '${CATALOG.catalogVersion}' } } }).handoff('Observez');
+            recipe.mockAll(['GET /api/cart'], { success: { 'GET /api/cart': { operationId: 'ecommerce.cart.get', scenarioId: 'cart-with-croissants', catalogVersion: '${CATALOG.catalogVersion}' } } }).handoff('Observez');
           }`,
         });
         expect(created).toMatchObject({
@@ -779,7 +793,7 @@ describe('code mode tools', () => {
               mode: 'mocked',
               mocks: [
                 {
-                  call: 'ecommerce.cart.get',
+                  call: 'GET /api/cart',
                   defaultCaseId: 'cart-with-croissants',
                 },
               ],
@@ -790,16 +804,16 @@ describe('code mode tools', () => {
         const missing = await call('recipe.compose', {
           ...base,
           dryRun: true,
-          code: `async () => { recipe.mockAll(['ecommerce.checkout', 'ecommerce.cart.get'], { success: { 'ecommerce.cart.get': { response: '{}' } } }); }`,
+          code: `async () => { recipe.mockAll(['POST /api/orders', 'GET /api/cart'], { success: { 'GET /api/cart': { response: '{}' } } }); }`,
         });
         expect(missing).toMatchObject({
-          error: expect.stringContaining('"ecommerce.checkout" has no success'),
+          error: expect.stringContaining('"POST /api/orders" has no success'),
         });
 
         const shorthand = await call('recipe.compose', {
           ...base,
           dryRun: true,
-          code: `async () => { recipe.mockAll(['ecommerce.checkout'], { success: { 'ecommerce.checkout': { scenarioId: 'croissant-order-placed' } } }); }`,
+          code: `async () => { recipe.mockAll(['POST /api/orders'], { success: { 'POST /api/orders': { operationId: 'ecommerce.checkout', scenarioId: 'croissant-order-placed' } } }); }`,
         });
         expect(shorthand).toMatchObject({
           error: expect.stringContaining('catalogVersion'),
@@ -812,11 +826,11 @@ describe('code mode tools', () => {
           dryRun: true,
           code: `async () => {
             const { catalogVersion } = await scenarios.search();
-            recipe.mockAll(['ecommerce.checkout'], {
+            recipe.mockAll(['POST /api/orders'], {
               catalogVersion,
-              success: { 'ecommerce.checkout': { scenarioId: 'croissant-order-placed' } },
-              scenarios: { 'ecommerce.checkout': ['checkout-business-rejection'] },
-              defaults: { 'ecommerce.checkout': 'checkout-business-rejection' },
+              success: { 'POST /api/orders': { operationId: 'ecommerce.checkout', scenarioId: 'croissant-order-placed' } },
+              scenarios: { 'POST /api/orders': ['checkout-business-rejection'] },
+              defaults: { 'POST /api/orders': 'checkout-business-rejection' },
             }).network('mocked').handoff('Observez');
           }`,
         });
@@ -825,7 +839,7 @@ describe('code mode tools', () => {
           mode: 'mocked',
           mocks: [
             {
-              call: 'ecommerce.checkout',
+              call: 'POST /api/orders',
               defaultCaseId: 'checkout-business-rejection',
               cases: [
                 {

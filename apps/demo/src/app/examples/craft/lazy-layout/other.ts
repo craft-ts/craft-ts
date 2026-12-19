@@ -32,6 +32,7 @@ const { UsersApiOnError } = craftService(
         },
       ],
     }));
+    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a fixture list of the lazy-layout example: no other query reads one of its users
     yield* query('query', {
       params: () => true,
       loader: function* () {

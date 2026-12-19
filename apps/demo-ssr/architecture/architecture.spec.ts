@@ -88,8 +88,8 @@ describe('demo-ssr architecture', () => {
   it('requires resource loaders to declare their server-state boundary', () => {
     assertQueryMutationHasServerState(graph.graph, {
       // These are deliberately local loaders: the SSR lab demonstrates the
-      // renderer boundary itself rather than an HTTP/server-function client.
-      allow: ['ssrData', 'deferredData', 'clientOnlyData'],
+      // renderer boundary itself rather than an HTTP client.
+      allow: ['ssrData', 'deferredData', 'clientOnlyData', 'localProducts'],
     });
   });
 

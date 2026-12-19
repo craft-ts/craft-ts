@@ -106,11 +106,16 @@ function whoAmIProbe(recorded: Json, holder: string, expectText: string): Json {
           )
         : value;
   const url = new URL(request.url, 'http://app.invalid');
+  const authorization = `Bearer {{state ${holder} token}}`;
   return {
     method: request.method,
     url: `${url.pathname}${url.search}`,
-    headers: { 'content-type': 'application/json' },
-    body: withToken(body),
+    headers: {
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      // The archive withholds the credential header: the probe sends the live one.
+      authorization,
+    },
+    ...(body === undefined ? {} : { body: withToken(body) }),
     expect: { status: 200, match: [expectText] },
   };
 }
@@ -165,7 +170,12 @@ test.describe('reprise guidée par une IA simulée', () => {
         .getByRole('button', { name: /Se connecter en tant que Camille/ })
         .click();
       await page.getByRole('link', { name: 'Mon compte' }).waitFor();
-      await expect(page.getByRole('list', { name: 'Produits' }).getByRole('listitem').first()).toBeVisible();
+      await expect(
+        page
+          .getByRole('list', { name: 'Produits' })
+          .getByRole('listitem')
+          .first(),
+      ).toBeVisible();
       let sessionId = '';
       await expect
         .poll(
@@ -184,7 +194,7 @@ test.describe('reprise guidée par une IA simulée', () => {
         )
         .toEqual(
           expect.arrayContaining([
-            expect.stringContaining('ecommerce.auth.login'),
+            expect.stringContaining('POST /api/auth/login'),
           ]),
         );
       // The point is fixed now: later tabs may share the recording.
@@ -231,6 +241,7 @@ test.describe('reprise guidée par une IA simulée', () => {
       );
       expect(target.route).toBe('/admin');
       const holder = tokenHolder(target.primitives);
+      const bearer = `Bearer {{state ${holder} token}}`;
 
       // 4. Dans un navigateur vierge, l'IA ramène l'app au point.
       const resumeContext = await craftSessions.newContext();
@@ -282,14 +293,15 @@ test.describe('reprise guidée par une IA simulée', () => {
       // 6. La recette prépare la connexion, attend l'intervention humaine, puis
       //    reprend seule le scénario et fige un point lié à cette recette.
       const whoAmI = await tool<Json>(logs, 'session.recordedCall', {
-        call: 'ecommerce.auth.me',
+        call: 'GET /api/auth/me',
       });
       const recipe = await tool<{ id: string }>(registry, 'recipe.save', {
         sessionId,
         beforeSequence,
         origin: new URL(await tab.url()).origin,
         name: 'Vérifier le brouillon Espresso',
-        summary: 'Prépare la connexion, puis vérifie le brouillon de prix créé.',
+        summary:
+          'Prépare la connexion, puis vérifie le brouillon de prix créé.',
         objective: {
           goal: 'Vérifier le brouillon de prix d’un Espresso créé par la recette',
           exact: ['brouillon à 4,83 €'],
@@ -322,10 +334,11 @@ test.describe('reprise guidée par une IA simulée', () => {
             remedy: [
               {
                 type: 'create',
-                address: 'ecommerce.product.save',
+                method: 'PUT',
+                url: '/api/products/reprise-fixed',
                 as: 'referenceProduct',
-                input: {
-                  token: `{{state ${holder} token}}`,
+                headers: { authorization: bearer },
+                body: {
                   product: {
                     kind: 'simple',
                     id: 'reprise-fixed',
@@ -343,9 +356,10 @@ test.describe('reprise guidée par une IA simulée', () => {
           },
           {
             type: 'create',
-            address: 'ecommerce.product.save',
-            input: {
-              token: `{{state ${holder} token}}`,
+            method: 'PUT',
+            url: '/api/products/reprise-{{run}}',
+            headers: { authorization: bearer },
+            body: {
               product: {
                 kind: 'simple',
                 id: 'reprise-{{run}}',
@@ -387,15 +401,14 @@ test.describe('reprise guidée par une IA simulée', () => {
         ],
         cleanup: [
           {
-            address: 'ecommerce.product.delete',
-            input: {
-              token: `{{state ${holder} token}}`,
-              id: '{{created.product.id}}',
-            },
+            method: 'DELETE',
+            url: '/api/products/{{created.product.id}}',
+            headers: { authorization: bearer },
           },
           {
-            address: 'ecommerce.product.delete',
-            input: { token: `{{state ${holder} token}}`, id: 'reprise-fixed' },
+            method: 'DELETE',
+            url: '/api/products/reprise-fixed',
+            headers: { authorization: bearer },
           },
         ],
         revisions: [

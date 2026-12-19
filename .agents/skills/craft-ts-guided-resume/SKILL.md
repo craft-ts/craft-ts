@@ -196,7 +196,7 @@ cart or draft is present just because the route was restored. For required
 client-side state, use a valid checkpoint as the fast path and make sure the
 recipe has a supported, write-safe way to recreate it after expiry. Prefer an
 `invoke` of the app's state method to prepare it; keep mocked networking active
-and mock every downstream server function that method may call so setup cannot
+and mock every downstream HTTP call that method may make so setup cannot
 write to the real server. The recorded `invocation` steps of `session.story`
 give the exact method address and arguments the person's clicks produced (a
 cart line with its formula selections, for instance): derive the `invoke`
@@ -207,7 +207,10 @@ state. Never guess addresses; use `app.state` to find them.
 With `objective.mayWrite: false`, `act`, `invoke` and remedies run only while
 the mocked network is active at that step (every Craft call answers from a
 case, other requests fail closed); in functional mode they are blocked.
-`create` always needs `mayWrite: true`. Every run activates the write journal
+`create` always needs `mayWrite: true`; a `create` and its cleanup are HTTP
+requests of the app (`{ method, url, headers, body }`, the token in an
+`authorization: Bearer {{state <address> token}}` header), Craft methods go
+through `invoke`. Every run activates the write journal
 before step 1; a read-only run verifies only when `writes-checked` reports
 `journalActive: true` and 0 writes.
 
@@ -410,17 +413,18 @@ async () => {
   const { steps } = await session.story();
   const { catalogVersion } = await scenarios.search({ route: '/paiement' });
   recipe
-    .mockAll(['ecommerce.catalog', 'ecommerce.cart.get', 'ecommerce.cart.addLine', 'ecommerce.checkout'], {
+    // A call is the `METHOD URL` of the story step; its scenario names the catalog operation.
+    .mockAll(['GET /api/catalog', 'GET /api/carts/c1', 'POST /api/carts/c1/lines', 'POST /api/orders'], {
       catalogVersion,
       success: {
-        'ecommerce.catalog': { scenarioId: 'catalog-with-pastries-promotion' },
-        'ecommerce.cart.get': { scenarioId: 'cart-with-croissants-and-coffee-break' },
-        'ecommerce.cart.addLine': { scenarioId: 'cart-with-croissants-and-coffee-break' },
-        'ecommerce.checkout': { scenarioId: 'croissant-order-placed' },
+        'GET /api/catalog': { operationId: 'ecommerce.catalog', scenarioId: 'catalog-with-pastries-promotion' },
+        'GET /api/carts/c1': { operationId: 'ecommerce.cart.get', scenarioId: 'cart-with-croissants-and-coffee-break' },
+        'POST /api/carts/c1/lines': { operationId: 'ecommerce.cart.addLine', scenarioId: 'cart-with-croissants-and-coffee-break' },
+        'POST /api/orders': { operationId: 'ecommerce.checkout', scenarioId: 'croissant-order-placed' },
       },
       // A business-error scenario becomes its Craft exception in the tab.
-      scenarios: { 'ecommerce.checkout': ['checkout-out-of-stock'] },
-      defaults: { 'ecommerce.checkout': 'checkout-out-of-stock' },
+      scenarios: { 'POST /api/orders': ['checkout-out-of-stock'] },
+      defaults: { 'POST /api/orders': 'checkout-out-of-stock' },
     })
     .fromInvocations(steps, /^service:cart \//) // nested calls skipped
     .goto('/paiement')

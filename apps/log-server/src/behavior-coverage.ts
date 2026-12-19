@@ -25,8 +25,7 @@ export type BehaviorStepMatch =
       behavior?: string;
       uniquePath?: boolean;
       renders?: string;
-    }>
-  | Readonly<{ step: 'server-fn'; id: string }>;
+    }>;
 
 export type BehaviorCoverageEntry = Readonly<{
   id: string;
@@ -105,28 +104,21 @@ export function stepShowsBehavior(
       ? step.detail['behavior'] === match.target
       : String(step.detail['exception']) === match.exception;
   }
-  if (match.step === 'route') {
-    if (step.kind !== 'route') return false;
-    // A route that never activates is shown by the render it declares.
-    const shown =
-      match.renders === undefined
-        ? step.detail['outcome'] === 'activated'
-        : step.detail['outcome'] === 'failed' &&
-          step.detail['rendered'] === true &&
-          step.detail['exception'] === match.renders;
-    if (!shown) return false;
-    // Named as the catalog names it; a session recorded before, by a unique path.
-    const named = step.detail['behavior'];
-    return typeof named === 'string' && match.behavior !== undefined
-      ? named === match.behavior
-      : step.key === `route-activation:${match.path}` &&
-          match.uniquePath !== false;
-  }
-  return (
-    step.kind === 'http' &&
-    step.key === `server-fn:${match.id}` &&
-    step.detail['outcome'] === 'ok'
-  );
+  if (step.kind !== 'route') return false;
+  // A route that never activates is shown by the render it declares.
+  const shown =
+    match.renders === undefined
+      ? step.detail['outcome'] === 'activated'
+      : step.detail['outcome'] === 'failed' &&
+        step.detail['rendered'] === true &&
+        step.detail['exception'] === match.renders;
+  if (!shown) return false;
+  // Named as the catalog names it; a session recorded before, by a unique path.
+  const named = step.detail['behavior'];
+  return typeof named === 'string' && match.behavior !== undefined
+    ? named === match.behavior
+    : step.key === `route-activation:${match.path}` &&
+        match.uniquePath !== false;
 }
 
 /** The coverage of each app, with the sessions that show its unproven behaviours. */

@@ -23,14 +23,7 @@ import {
   createSecurityMiddleware,
   type ServerRoute,
 } from '@craft-ts/core/server';
-import {
-  authenticatedUserFromRequest,
-  handleServerFunctionRequest,
-  renderDeferredApi,
-  renderPage,
-  type RenderAssets,
-} from './server';
-import { createDemoApplication } from '../../demo-with-server-function/src/server/server';
+import { renderDeferredApi, renderPage, type RenderAssets } from './server';
 
 type ViteManifestEntry = Readonly<{
   file: string;
@@ -220,21 +213,6 @@ async function handleRequest(
     return;
   }
 
-  if (requestUrl.pathname === '/__server-functions') {
-    if (request.method !== 'POST') {
-      response.statusCode = 405;
-      response.setHeader('allow', 'POST');
-      response.end();
-      return;
-    }
-    await handleServerFunctionRequest(
-      request,
-      response,
-      authenticatedUserFromRequest(request),
-    );
-    return;
-  }
-
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.statusCode = 405;
     response.setHeader('allow', 'GET, HEAD');
@@ -246,21 +224,11 @@ async function handleRequest(
     return;
   }
 
-  const demo = createDemoApplication(authenticatedUserFromRequest(request));
-  try {
-    const result = await renderPage(
-      requestUrl,
-      assets,
-      demo.application,
-      cspNonce,
-    );
-    send(response, result.status, 'text/html; charset=utf-8', result.html, {
-      'cache-control': 'no-store',
-      'x-demo-rendered-by': 'ssr',
-    });
-  } finally {
-    demo.close();
-  }
+  const result = await renderPage(requestUrl, assets, cspNonce);
+  send(response, result.status, 'text/html; charset=utf-8', result.html, {
+    'cache-control': 'no-store',
+    'x-demo-rendered-by': 'ssr',
+  });
 }
 
 async function serveStaticFile(

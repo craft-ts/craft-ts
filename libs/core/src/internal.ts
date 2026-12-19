@@ -162,6 +162,7 @@ export {
   ɵisOutsideBehaviorProof,
   ɵbehaviorTarget,
 } from './lib/behavior-proof-recorder';
+export { ɵonQueryMethodInvocation } from './lib/query-method-invocation';
 export { ɵcraftTestProviders } from './lib/craft-test-providers';
 export { ɵexecuteFactoryIn } from './lib/craft-generator-runtime';
 export { ɵunwrapFieldExceptionSource } from './lib/form/field-exception';

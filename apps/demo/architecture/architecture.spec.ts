@@ -204,6 +204,10 @@ describe('demo architecture', () => {
         'people',
         'transfer',
         'signIn',
+        // Entity cache example: an in-memory fixture with a simulated latency.
+        'entityUsersRequest',
+        'entityUserRequest',
+        'renameEntityUser',
       ],
     });
   });

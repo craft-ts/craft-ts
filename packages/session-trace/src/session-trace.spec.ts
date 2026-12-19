@@ -45,20 +45,20 @@ describe('normalizeSessionTrace', () => {
   it('reads the checkout journey end to end', () => {
     const trace = normalizeSessionTrace(fixture('shop.checkout'));
     const journey = keys(trace).filter((key) =>
-      /^(server-fn|route:|interaction|invocation:service:cart)/.test(key),
+      /^(http:|route:|interaction|invocation:service:cart)/.test(key),
     );
     expect(journey).toEqual([
-      'server-fn:ecommerce.catalog',
+      'http:GET:/api/catalog',
       'interaction:EcommerceCataloguePage:button:add-product:click',
       ADD,
       'route:/panier',
       'route:/panier:end',
-      'server-fn:ecommerce.catalog',
+      'http:GET:/api/catalog',
       'route:/paiement',
       'route:/paiement:end',
-      'server-fn:ecommerce.catalog',
+      'http:GET:/api/catalog',
       CONFIRM,
-      'server-fn:ecommerce.checkout',
+      'http:POST:/api/orders',
       'invocation:service:cart / state:cartLines / method:clear',
     ]);
     expect(
@@ -67,16 +67,14 @@ describe('normalizeSessionTrace', () => {
     expect(keys(trace)).not.toContain('http:GET:/');
     expect(keys(trace).some((key) => key.includes('hover'))).toBe(false);
     expect(keys(trace).some((key) => /#\d/.test(key))).toBe(false);
-    expect(step(trace, 'server-fn:ecommerce.checkout')).toMatchObject({
+    expect(step(trace, 'http:POST:/api/orders')).toMatchObject({
       detail: {
         status: 200,
         outcome: 'ok',
         bodyKeys: ['createdAt', 'id', 'lines', 'total'],
       },
     });
-    expect(
-      step(trace, 'server-fn:ecommerce.catalog').durationMs,
-    ).toBeGreaterThan(0);
+    expect(step(trace, 'http:GET:/api/catalog').durationMs).toBeGreaterThan(0);
   });
 
   it('counts the event kinds it does not turn into steps', () => {
@@ -105,7 +103,7 @@ describe('normalizeSessionTrace', () => {
     });
   });
 
-  it('reports a 500 on the last server function under its id', () => {
+  it('reports a 500 on the last HTTP call under its route', () => {
     const broken = edit(fixture('shop.checkout'), (events) =>
       events.map((event) =>
         event['operationId'] === 'fetch-4' && event['phase'] === 'succeeded'
@@ -114,15 +112,14 @@ describe('normalizeSessionTrace', () => {
               response: {
                 ...(event['response'] as Event),
                 status: 500,
-                body: '"{\\"error\\":\\"boom\\"}"',
+                body: '{"error":"boom"}',
               },
             }
           : event,
       ),
     );
     expect(
-      step(normalizeSessionTrace(broken), 'server-fn:ecommerce.checkout')
-        .detail,
+      step(normalizeSessionTrace(broken), 'http:POST:/api/orders').detail,
     ).toEqual({ status: 500, outcome: 'error', bodyKeys: ['error'] });
   });
 
@@ -361,20 +358,58 @@ describe('normalizeSessionTrace', () => {
     ).toHaveLength(1);
   });
 
-  it('reads server function paths from the options', () => {
-    const request = session([
+  it('reads the calls of a CraftHttpClient: the value it answered, not a status and a body', () => {
+    const call = (
+      id: string,
+      url: string,
+      response: unknown,
+      phase = 'succeeded',
+    ) => [
       {
         kind: 'http',
         phase: 'started',
-        operationId: 'f',
-        sequence: 1,
-        payload: { method: 'POST', url: '/rpc', body: '{"id":"cart.add"}' },
+        operationId: id,
+        sequence: Number(id.slice(-1)) * 2,
+        payload: {
+          method: 'POST',
+          url,
+          payload: {},
+          source: 'craft-http-client',
+        },
       },
+      {
+        kind: 'http',
+        phase,
+        operationId: id,
+        sequence: Number(id.slice(-1)) * 2 + 1,
+        response,
+      },
+    ];
+    const trace = normalizeSessionTrace(
+      session([
+        ...call('c1', '/api/orders', { id: 'o1', total: 4.8 }),
+        // A Craft exception is returned as a value.
+        ...call('c2', '/api/auth/login', {
+          _tag: 'AuthError',
+          payload: { code: 'AUTH_REQUIRED' },
+        }),
+        ...call('c3', '/api/catalog', new Error('offline'), 'failed'),
+      ]),
+    );
+    expect(trace.steps.map((step) => [step.key, step.detail])).toEqual([
+      [
+        'http:POST:/api/orders',
+        { status: null, outcome: 'ok', bodyKeys: ['id', 'total'] },
+      ],
+      [
+        'http:POST:/api/auth/login',
+        { status: null, outcome: 'error', bodyKeys: ['_tag', 'payload'] },
+      ],
+      [
+        'http:POST:/api/catalog',
+        { status: null, outcome: 'error', bodyKeys: [] },
+      ],
     ]);
-    expect(keys(normalizeSessionTrace(request))).toEqual(['http:POST:/rpc']);
-    expect(
-      keys(normalizeSessionTrace(request, { serverFunctionPaths: ['/rpc'] })),
-    ).toEqual(['server-fn:cart.add']);
   });
 
   it('numbers participants by first appearance', () => {
@@ -442,7 +477,7 @@ describe('compareSessionTraces', () => {
         ),
       {
         kind: 'changed-invariant',
-        key: 'server-fn:ecommerce.checkout',
+        key: 'http:POST:/api/orders',
         fields: ['status', 'outcome', 'bodyKeys'],
       },
     ],
@@ -473,7 +508,7 @@ describe('compareSessionTraces', () => {
           }));
         return [...events, ...copies];
       },
-      { kind: 'extra-occurrence', key: 'server-fn:ecommerce.catalog' },
+      { kind: 'extra-occurrence', key: 'http:GET:/api/catalog' },
     ],
   ] as const)(
     'puts the first divergence of %s on the right step',
@@ -539,7 +574,7 @@ describe('compareSessionTraces', () => {
 
   it('does not compare a field that varies among green runs', () => {
     const run = (status: number, bodyKeys: string[]) =>
-      trace([{ key: 'server-fn:cart', detail: { status, bodyKeys } }]);
+      trace([{ key: 'http:POST:/api/cart', detail: { status, bodyKeys } }]);
     const result = compareSessionTraces(run(201, ['x']), [
       run(200, ['id']),
       run(201, ['id']),
@@ -653,14 +688,17 @@ describe('compareSessionTraces', () => {
 
   it('renders the report with every finding grouped by kind', () => {
     const baseline = trace([
-      { key: 'server-fn:catalog', detail: { status: 200 } },
+      { key: 'http:GET:/api/catalog', detail: { status: 200 } },
       { key: 'interaction:add' },
-      { key: 'server-fn:checkout', detail: { status: 200, outcome: 'ok' } },
+      { key: 'http:POST:/api/orders', detail: { status: 200, outcome: 'ok' } },
     ]);
     const observed = trace([
-      { key: 'server-fn:catalog', detail: { status: 200 } },
-      { key: 'server-fn:catalog', detail: { status: 200 } },
-      { key: 'server-fn:checkout', detail: { status: 500, outcome: 'error' } },
+      { key: 'http:GET:/api/catalog', detail: { status: 200 } },
+      { key: 'http:GET:/api/catalog', detail: { status: 200 } },
+      {
+        key: 'http:POST:/api/orders',
+        detail: { status: 500, outcome: 'error' },
+      },
       { key: 'exception:boom', kind: 'exception' },
     ]);
     expect(
@@ -676,17 +714,17 @@ describe('compareSessionTraces', () => {
 
       ## Première divergence
 
-      **Absent du run** : interaction:add (attendu après server-fn:catalog)
+      **Absent du run** : interaction:add (attendu après http:GET:/api/catalog)
 
       ## Trouvailles (4)
 
       ### Absent du run (1)
 
-      - interaction:add (attendu après server-fn:catalog)
+      - interaction:add (attendu après http:GET:/api/catalog)
 
       ### Valeur différente (1)
 
-      - server-fn:checkout · status : 200 → 500, outcome : "ok" → "error"
+      - http:POST:/api/orders · status : 200 → 500, outcome : "ok" → "error"
 
       ### Nouveau (1)
 
@@ -694,7 +732,7 @@ describe('compareSessionTraces', () => {
 
       ### En trop (1)
 
-      - server-fn:catalog · 2 fois au lieu de 1
+      - http:GET:/api/catalog · 2 fois au lieu de 1
 
       Bruit : 0 pas absents d'au moins une référence, non comparés.
 

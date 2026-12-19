@@ -9,10 +9,6 @@ const graphProjects = [
     project: 'apps/demo/tsconfig.app.json',
     output: 'craft-dependency-graph',
   },
-  {
-    project: 'apps/demo-with-server-function/tsconfig.graph.json',
-    output: 'craft-dependency-graph.demo-with-server-function',
-  },
 ];
 
 function runNode(args) {

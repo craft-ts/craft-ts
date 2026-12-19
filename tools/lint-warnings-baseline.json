@@ -1,0 +1,50 @@
+{
+  "apps/debug-session-dashboard": {
+    "craft-ts": 102
+  },
+  "apps/demo": {
+    "craft-ts": 45
+  },
+  "apps/demo-terminal": {
+    "craft-ts": 1
+  },
+  "apps/framework-benchmark": {
+    "no-non-null-assertion": 11
+  },
+  "apps/log-server": {
+    "no-non-null-assertion": 28
+  },
+  "libs/ai": {
+    "no-non-null-assertion": 58
+  },
+  "libs/component": {
+    "no-unused-vars": 187,
+    "no-non-null-assertion": 11
+  },
+  "libs/core": {
+    "no-unused-vars": 314,
+    "no-non-null-assertion": 40
+  },
+  "libs/dev-tools": {
+    "no-non-null-assertion": 42
+  },
+  "libs/docs-ui": {
+    "no-non-null-assertion": 20
+  },
+  "libs/playwright-sessions": {
+    "no-non-null-assertion": 9
+  },
+  "libs/style-testing/attestation-app": {
+    "no-non-null-assertion": 2,
+    "craft-ts": 22
+  },
+  "packages/graph-mcp": {
+    "no-non-null-assertion": 2
+  },
+  "packages/log-mcp": {
+    "no-non-null-assertion": 2
+  },
+  "packages/session-trace": {
+    "no-non-null-assertion": 74
+  }
+}

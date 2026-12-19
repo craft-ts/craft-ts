@@ -24,7 +24,7 @@ import { StatusComponent } from '../../../ui/status.component';
 import { ApiService } from './api.service';
 import { example } from '../../shared/example.style';
 import { buttonUi } from '@craft-ts/ui/style';
-import { UserIdPathParams } from '../../shared/user-id-path-params';
+import { userIdPathParam } from '../../shared/user-id-path-params';
 
 export const { GlobalQueryView, provideGlobalQueryView } = craftService(
   { name: 'globalQueryView', providedIn: 'toProvide' },
@@ -58,7 +58,7 @@ export const { GlobalQueryView, provideGlobalQueryView } = craftService(
         },
       ),
     );
-    const userIdPathParams = yield* UserIdPathParams();
+    const userIdPathParams = yield* userIdPathParam();
     yield* craftMethod('navigateNext', function* () {
       return yield* userIdPathParams.nextUser();
     });

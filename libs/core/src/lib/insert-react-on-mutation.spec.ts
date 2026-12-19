@@ -1,3 +1,4 @@
+import { signal } from './host/craft-compat';
 import { craftException } from './craft-exception';
 import { insertReactOnMutation } from './insert-react-on-mutation';
 import { mutation } from './mutation';
@@ -243,6 +244,37 @@ describe('insertReactOnMutation', () => {
       await vi.runAllTimersAsync();
       expect(update.mock.calls).toEqual([[{ name: 'latest' }]]);
       expect(craftUse(target.value())).toEqual({ name: 'latest' });
+    });
+  });
+  it('says on the started event that a mutation asked for the reload', async () => {
+    await runCraft(async () => {
+      const save = craftUse(
+        mutation('save', {
+          method: (text: string) => text,
+          loader: async ({ params }) => params,
+        }),
+      );
+      const id = signal(1);
+      const list = craftUse(
+        query(
+          'list',
+          { params: id, loader: async ({ params }) => ({ id: params }) },
+          insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
+        ),
+      );
+      await vi.runAllTimersAsync();
+      const started: unknown[] = [];
+      list.events$.subscribe((event) => {
+        if (event.type === 'started') started.push(event.cause);
+      });
+
+      id.set(2);
+      await vi.runAllTimersAsync();
+      save.mutate('go');
+      await vi.runAllTimersAsync();
+
+      // A new parameter has no cause; the reload a mutation asked for names it.
+      expect(started).toEqual([undefined, 'mutation']);
     });
   });
 });

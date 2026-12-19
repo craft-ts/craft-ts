@@ -34,6 +34,11 @@ const { Basket } = craftService(
 );
 
 const loadedProducts: string[] = [];
+const cancelledLoad = {
+  resolve: undefined as ((value: string[]) => void) | undefined,
+  started: false,
+  signal: undefined as AbortSignal | undefined,
+};
 const { Catalog } = craftService(
   { name: 'catalog', providedIn: 'toProvide' },
   function* () {
@@ -50,6 +55,21 @@ const { Catalog } = craftService(
         yield* craftMethod('hasProducts', () => resource.hasValue());
       },
     );
+  },
+);
+
+const { PendingCatalog } = craftService(
+  { name: 'pendingCatalog', providedIn: 'toProvide' },
+  function* () {
+    yield* query('items', {
+      method: (term: string) => term,
+      loader: ({ abortSignal }) =>
+        new Promise<string[]>((resolve) => {
+          cancelledLoad.started = true;
+          cancelledLoad.signal = abortSignal;
+          cancelledLoad.resolve = resolve;
+        }),
+    });
   },
 );
 
@@ -183,7 +203,7 @@ describe('behaviour proof recording', () => {
     ɵstartBehaviorProofRecording();
     sut.products.call('tea');
     await vi.waitFor(() => expect(loadedProducts).toEqual(['tea']));
-    await Promise.resolve();
+    await vi.waitFor(() => expect(sut.products.hasValue()).toBe(true));
     expect(ɵstopBehaviorProofRecording().steps).toEqual([
       {
         key: 'invocation:service:catalog / query:products',
@@ -210,6 +230,25 @@ describe('behaviour proof recording', () => {
         },
       },
     ]);
+  });
+
+  it('does not prove a method query load cancelled before it settles', async () => {
+    cancelledLoad.started = false;
+    cancelledLoad.resolve = undefined;
+    cancelledLoad.signal = undefined;
+    ɵstartBehaviorProofRecording();
+    const { sut } = setupCraftServiceTest(PendingCatalog, {});
+    sut.items.call('pending');
+    await vi.waitFor(() => expect(cancelledLoad.started).toBe(true));
+    sut.items.cancelLoading();
+    expect((cancelledLoad.signal as AbortSignal | undefined)?.aborted).toBe(
+      true,
+    );
+    (cancelledLoad.resolve as ((value: string[]) => void) | undefined)?.([
+      'pending',
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(ɵstopBehaviorProofRecording().steps).toEqual([]);
   });
 
   it('records nothing outside a recording, nor once its providers are gone', () => {

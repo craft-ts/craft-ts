@@ -10,7 +10,7 @@ primitive:
 
 - at run time, each `state`, `query` and `mutation` has a stable address
   (`service:cart / state:cartLines`); the recorder stores its values, the
-  interactions that changed them and every server function call with its
+  interactions that changed them and every HTTP call with its
   request and answer;
 - statically, the [graph](/guide/ai/mcp-tools#graph-mcp-craft-ts-graph-mcp)
   knows the same primitives — `checkoutPageView / craftComputed:totalLabel` —
@@ -56,7 +56,7 @@ promoted product taken more than once.
 | Step                              | MCP tools                                       | What the scripted agent learns                                                                                                                            |
 | --------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Read the report                   | `resume.request`                                | The recording, the point she reported from, and her words: two amounts, 3,84 € and 4,80 €.                                                                |
-| Find the server's truth           | `session.story`, `session.recordedCall`         | `ecommerce.checkout`, after the « confirm-order » click, answered `total: 4.8`: 4,80 € was charged, 3,84 € was only shown.                                |
+| Find the server's truth           | `session.story`, `session.recordedCall`         | `POST /api/orders`, after the « confirm-order » click, answered `total: 4.8`: 4,80 € was charged, 3,84 € was only shown.                                  |
 | Recompute from the recorded state | `session.target`, `session.recordedCall`        | Just before the click: route `/paiement`, cart `2 × croissant`, promotion −20 % on pastries. Applied once: 4,80 €. Applied twice: 3,84 €.                 |
 | Locate the primitive              | `graph.search`, `graph.neighbors`, `graph.node` | From the route `ecommerce:paiement`, the computed total of the page is `checkoutPageView / craftComputed:totalLabel`; its source calls `pricing.total()`. |
 | Measure the impact                | `graph.search`, `graph.node`                    | `cartPageView / craftComputed:subtotalLabel` calls the same helper: the cart shows the same wrong amount.                                                 |
@@ -173,7 +173,7 @@ resume request, the agent brings a live tab back to the reported point.
 - The bug is behind a switch so that the demo and its test are reproducible;
   the scripted agent locates the line, it does not edit it.
 - The scripted agent's rules fit this kind of report — two amounts, one of them
-  charged by a server function. A real agent brings the general reasoning.
+  charged by an HTTP call. A real agent brings the general reasoning.
 - The recording ends with the report itself. Its « Envoyer » cannot be replayed
   — the payload is never the same twice — so the replay may stop there, on the
   overlay's own state only. `verify-fix.ts` counts that stop as green when

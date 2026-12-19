@@ -190,8 +190,8 @@ const userIdPathParam = pathParams('userId', {}, function* ({ value, set }) {
   });
 });
 
-// The route provides its generated `UserIdPathParams` helper to the service.
-const userIdPathParams = yield* UserIdPathParams();
+// The route lists `userIdPathParam`: the service reads the definition.
+const userIdPathParams = yield* userIdPathParam();
 yield* craftMethod('navigate', function* (offset: number) {
   return yield* userIdPathParams.shiftUser(offset);
 });
@@ -210,9 +210,9 @@ The source check covers calls with a literal `to` path and an object-literal
 may express navigation behavior beyond updating the current route parameter.
 The rule is part of `assertDeclarativeArchitecture` and fails by default. It
 has no automatic fix: move the update to the owning route's `pathParams`
-insertion, then call the helper exposed by that route. See
-[route-provided helpers](/guide/routing/route-providers#pairing-with-an-abstract-service)
-for how routes expose these helpers through DI.
+insertion, then read the definition the route lists: see
+[route params](/guide/routing/route-providers#route-params) for how a route
+provides it through DI.
 
 In the demo, the primitive and Craft query/mutation examples now use the shared
 `UserIdPathParams` helper (`nextUser`, `previousUser`, `shiftUser`). The demo

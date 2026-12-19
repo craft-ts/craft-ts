@@ -163,7 +163,7 @@ test.describe('démo agent : une remise appliquée deux fois', () => {
       expect(diagnosis.symptom).toMatchObject({
         shown: 3.84,
         charged: 4.8,
-        call: 'ecommerce.checkout',
+        call: 'POST /api/orders',
         route: '/paiement',
       });
       expect(diagnosis.hypothesis).toMatchObject({

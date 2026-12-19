@@ -103,7 +103,6 @@ function* recipeSteps(): Generator<
   return (
     recipe?.steps.map((step, index) => ({
       index,
-      // eslint-disable-next-line craft-ts/require-i18n-text -- recipeStepView translates every step kind internally
       ...recipeStepView(step),
     })) ?? []
   );

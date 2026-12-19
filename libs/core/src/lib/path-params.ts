@@ -25,6 +25,12 @@ import { ɵinjectCraftHistory, ɵinjectCraftMatch } from './craft-router-tokens'
 import { craftWatch } from './host/craft-signal';
 import { injectFnWrapper } from './fn-wrapper';
 import { ɵcreateHostTaggedInjector } from './craft-service';
+import type { CraftRouteYieldHelper } from './craft-routes';
+import {
+  capitalizeName,
+  createRouteParamService,
+  type RouteParamService,
+} from './route-param-service';
 import {
   createYieldableInsertionMethod,
   isCraftMethod,
@@ -59,19 +65,38 @@ export interface PathParamsConfig<T = unknown, Encoded extends string = string>
 }
 
 const PATH_PARAMS_DEFINITION = Symbol('path-params-definition');
+const PATH_PARAMS_SERVICE = Symbol('path-params-service');
 
+/** The service name of a `pathParams('userId')` definition: `UserIdPathParams`. */
+export type PathParamsServiceName<Name extends string> =
+  `${Capitalize<Name>}PathParams`;
+
+/**
+ * What `pathParams(name, …)` returns. Declare it on the route
+ * (`pathParams: { userId: userIdPathParam }`), then read it where the page
+ * needs it with `yield* userIdPathParam()`: the route that declares it provides
+ * the value, so no abstract service and no `.withProviders(...)` bridge is
+ * needed.
+ */
 export interface PathParamsDefinition<
   Name extends string = string,
   T = unknown,
   Encoded extends string = string,
   Insertions extends object = Record<never, never>,
-> {
+> extends CraftRouteYieldHelper<
+    PathParamsServiceName<Name>,
+    PathParamsRef<Name, T, Insertions>
+  > {
   readonly name: Name;
   readonly config: PathParamsConfig<T, Encoded>;
   readonly insertion?: PathParamsInsertion<T>;
   /** Type-only: what the insertion exposes (derived from its yields). */
   readonly __insertions?: Insertions;
   readonly [PATH_PARAMS_DEFINITION]: true;
+  readonly [PATH_PARAMS_SERVICE]: RouteParamService<
+    PathParamsServiceName<string>,
+    PathParamsRef<string, unknown>
+  >;
 }
 
 export type AnyPathParamsDefinition = PathParamsDefinition<any, any, any, any>;
@@ -184,22 +209,35 @@ export function pathParams(
   config: PathParamsConfig<any> = {},
   insertion?: PathParamsInsertion<any>,
 ): PathParamsDefinition<any, any, any, any> {
-  return {
-    name,
+  const service = createRouteParamService<
+    PathParamsServiceName<string>,
+    PathParamsRef<string, unknown>
+  >(`${capitalizeName(name)}PathParams`);
+  // Read with `yield* definition()`: the generator of the service the route
+  // provides. `name` is the segment's name, not the function's.
+  const definition = Object.defineProperty(() => service.read(), 'name', {
+    value: name,
+  });
+  return Object.assign(definition, {
     config,
     ...(insertion ? { insertion } : {}),
-    [PATH_PARAMS_DEFINITION]: true,
-  };
+    [PATH_PARAMS_DEFINITION]: true as const,
+    [PATH_PARAMS_SERVICE]: service,
+  });
 }
 
 export function ɵisPathParamsDefinition(
   value: unknown,
 ): value is PathParamsDefinition {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    PATH_PARAMS_DEFINITION in value
-  );
+  return typeof value === 'function' && PATH_PARAMS_DEFINITION in value;
+}
+
+/** The provider that makes a route's instance of `definition` readable. */
+export function ɵprovidePathParamsDefinition(
+  definition: AnyPathParamsDefinition,
+  resolve: () => unknown,
+): unknown {
+  return definition[PATH_PARAMS_SERVICE].provide(resolve);
 }
 
 const PATH_PARAMS_INVALID_YIELD_ERROR_MESSAGE =

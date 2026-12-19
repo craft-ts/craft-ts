@@ -5,28 +5,28 @@
   "project": "chromium",
   "runs": [
     {
-      "dirty": true,
-      "durationMs": 2428,
+      "dirty": false,
+      "durationMs": 1598,
       "environment": {
         "browser": "chromium",
-        "browserVersion": "153.0.8010.12",
+        "browserVersion": "147.0.7727.15",
         "platform": "darwin"
       },
-      "file": "2026-11-02T11-58-49-243Z-dd060a.session.json.gz",
-      "gitSha": "39f926a4b",
-      "lastAssertionAt": 1793620729235,
+      "file": "2026-12-18T22-04-33-646Z-2505eb.session.json.gz",
+      "gitSha": "7bc0dcd53",
+      "lastAssertionAt": 1797631473641,
       "markers": [
         {
-          "at": 1793620728626,
+          "at": 1797631472987,
           "label": "modifier le stock"
         }
       ],
-      "recordedAt": "2026-11-02T11:58:49.243Z",
+      "recordedAt": "2026-12-18T22:04:33.646Z",
       "retry": 0,
-      "sizeBytes": 11370,
+      "sizeBytes": 9464,
       "specFile": "apps/demo-ecommerce/e2e/admin.spec.ts",
       "title": "se connecter et modifier un produit dans l’administration",
-      "traceHash": "dfddd6525279195d50bd0ba5107c50d490be9def8ee9d27d816558df8edb8faf",
+      "traceHash": "ff4cdf45aa6ad51bbef6035075a1ec4af93761ed344c2b19a0893681313b8ee9",
       "traceSchemaVersion": 2
     }
   ],

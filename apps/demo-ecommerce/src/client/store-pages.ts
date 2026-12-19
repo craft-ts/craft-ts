@@ -39,7 +39,7 @@ import {
   productEmoji,
   stockLabel,
 } from './shop-format';
-import { ProductIdPathParams } from './product-id-path-params';
+import { productIdPathParam } from './product-id-path-params';
 import { Cart, PromoClock, ShopUi, quantityInCart } from './shop-state';
 import type { Catalog, CartLine, Category, Product } from '../shared/model';
 import {
@@ -54,7 +54,7 @@ import { hasAgentDemoBug } from './agent-demo-switches';
 
 const loadStore = function* (): Generator<unknown, Catalog, unknown> {
   try {
-    return yield* catalog({});
+    return yield* catalog();
   } catch {
     return structuredClone(initialStore);
   }
@@ -77,7 +77,6 @@ const isAvailable = (product: Product) =>
 export const { StorefrontView, provideStorefrontView } = craftService(
   { name: 'storefrontView', providedIn: 'toProvide' },
   function* () {
-    const cart = yield* Cart();
     yield* query(
       'storeQuery',
       {
@@ -114,7 +113,7 @@ export const { StorefrontView, provideStorefrontView } = craftService(
       method: (lines: readonly CartLine[]) => lines,
       loader: function* ({ params: lines }) {
         const order = yield* placeOrder({ lines });
-        if (!isCraftException(order)) yield* cart.cartLines.clear();
+        if (!isCraftException(order)) yield* (yield* Cart()).cartLines.clear();
         return order;
       },
     });
@@ -124,10 +123,9 @@ export const { StorefrontView, provideStorefrontView } = craftService(
 export const { SearchView, provideSearchView } = craftService(
   { name: 'searchView', providedIn: 'toProvide' },
   function* () {
-    const shopUi = yield* ShopUi();
     yield* query('searchQuery', {
       params: function* () {
-        return (yield* shopUi.searchTerm()).trim();
+        return (yield* (yield* ShopUi()).searchTerm()).trim();
       },
       loader: function* ({ params: search }) {
         if (!search) return [] as Product[];
@@ -147,7 +145,7 @@ export const { ProductView, provideProductView } = craftService(
   { name: 'productView', providedIn: 'toProvide' },
   function* () {
     const { storeQuery } = yield* StorefrontView();
-    const productId = yield* ProductIdPathParams();
+    const productId = yield* productIdPathParam();
     const shopUi = yield* ShopUi();
     const currentProduct = yield* craftComputed('currentProduct', function* () {
       const id = yield* productId();

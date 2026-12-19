@@ -15,6 +15,7 @@ module.exports = {
   // architecture check accepts a mutation read by a state, so following the
   // advice never contradicts it.
   'craft-ts/prefer-insert-state-react-on-mutation': 'error',
+  'craft-ts/prefer-insert-entity-cache': 'error',
   'craft-ts/craft-method-name-match': 'warn',
   'craft-ts/craft-computed-name-match': 'warn',
   'craft-ts/craft-state-name-match': 'warn',
@@ -32,6 +33,15 @@ module.exports = {
   'craft-ts/no-reexposed-craft-service-utility': 'error',
   'craft-ts/require-craft-service-input-scope': 'error',
   'craft-ts/prefer-direct-craft-service-exposure': 'error',
+  // A service read that only a query's params or loader uses belongs there, not
+  // at the top of the service. About locality: the service exposes nothing more.
+  'craft-ts/prefer-query-inline-service-read': 'error',
+  // A route parameter is cast by its codec, which carries a typed failure; a
+  // `Number(...)` of the raw value hides the failure and types the cast by hand.
+  'craft-ts/prefer-route-param-codec': 'error',
+  // A warning on purpose: a URL state that belongs to no route (an app without
+  // a router) is a legitimate `queryParams`; it carries a disable with its reason.
+  'craft-ts/no-query-params-outside-route': 'warn',
   'craft-ts/prefer-craft-computed-for-reactive-generator': 'error',
   'craft-ts/prefer-craft-computed-for-reactive-array-length': 'error',
   'craft-ts/prefer-computed-local-dependency': 'error',
@@ -101,6 +111,7 @@ module.exports = {
   'craft-ts/prefer-insert-deep-yieldable': 'error',
   'craft-ts/no-type-assertions-in-craft-code': 'error',
   'craft-ts/no-imperative-template-action-chain': 'error',
+  'craft-ts/no-dom-closest-in-template-handler': 'error',
   'craft-ts/prefer-route-query-params-for-filter-state': 'warn',
   'craft-ts/no-imperative-storage-in-craft-method': 'error',
   'craft-ts/no-transition-actions': 'error',

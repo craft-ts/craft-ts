@@ -212,7 +212,7 @@ function registerGuidedResumeTools(
     'scenario.get',
     {
       description:
-        'Load one declared scenario from the connected application. Success cases include the exact encoded server-function transport response; failure cases include their declared error description.',
+        'Load one declared scenario from the connected application. Success cases include the exact encoded JSON text of the response; failure cases include their declared error description.',
       inputSchema: {
         clientId: z.string().min(1).optional(),
         operationId: z.string().min(1),
@@ -328,7 +328,7 @@ function registerGuidedResumeTools(
     bridge,
     'app.writes',
     'app/writes',
-    'List the writes the tab made since the guided resume started, by fetch or XHR: allowed (same origin, journaled) and held (another origin, never sent). A server function named like a read (overview, get…) is counted in `reads`, not listed.',
+    'List the writes the tab made since the guided resume started, by fetch or XHR: allowed (same origin, journaled) and held (another origin, never sent). Only requests with a body are journaled: a GET is never listed.',
     { clientId: z.string().min(1).optional() },
   );
 }
@@ -385,13 +385,14 @@ const condition = z
   ])
   .meta({ id: 'Condition' });
 
+const httpMethod = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+
 const recipeCall = z
   .object({
-    address: z.string().min(1),
-    args: z.array(z.unknown()).optional(),
-    input: z.unknown().optional(),
-    endpoint: z.string().optional(),
-    serverFunction: z.boolean().optional(),
+    method: httpMethod.optional(),
+    url: z.string().min(1).describe('A path of the app, e.g. /api/products/p1'),
+    headers: z.record(z.string(), z.string()).optional(),
+    body: z.unknown().optional(),
   })
   .meta({ id: 'RecipeCall' });
 
@@ -422,11 +423,13 @@ const recipeStep = z
     }),
     z.object({
       type: z.literal('create'),
-      address: z.string().min(1),
-      function: z.string().min(1).optional(),
-      serverFunction: z.boolean().optional(),
-      input: z.unknown().optional(),
-      args: z.array(z.unknown()).optional(),
+      method: httpMethod.optional(),
+      url: z
+        .string()
+        .min(1)
+        .describe('A path of the app, e.g. /api/products/p1'),
+      headers: z.record(z.string(), z.string()).optional(),
+      body: z.unknown().optional(),
       as: z.string().optional(),
       resultPath: z.string().optional(),
       cleanup: recipeCall.optional(),
@@ -733,7 +736,7 @@ function registerRecipeTools(
     'recipe.save',
     {
       description:
-        'Save or revise a guided-resume recipe in the log server. Saving never marks it verified: the answer reports draft or validation-failed with repairable issues. name: short, recognizable; summary: one sentence on the behavior verified; objective.goal: the precise goal. Build steps with the typed step schema: goto/create, handoff, network, act/invoke, essential expect, checkpoint; include an unconditioned handoff where the person observes the result. A mocked network names success and failure cases per server-function id or exact Craft HTTP call (METHOD URL); for success data prefer a scenario reference from scenario.search/get (stale ones are rejected), inline response only without a catalog; defaultCaseId remembers a choice. Never include secrets: credentials go through handoff.',
+        'Save or revise a guided-resume recipe in the log server. Saving never marks it verified: the answer reports draft or validation-failed with repairable issues. name: short, recognizable; summary: one sentence on the behavior verified; objective.goal: the precise goal. Build steps with the typed step schema: goto/create, handoff, network, act/invoke, essential expect, checkpoint; include an unconditioned handoff where the person observes the result. A mocked network names success and failure cases per exact Craft HTTP call (METHOD URL, e.g. GET /api/catalog); for success data prefer a scenario reference from scenario.search/get (stale ones are rejected), inline response only without a catalog; defaultCaseId remembers a choice. Never include secrets: credentials go through handoff.',
       inputSchema: {
         clientId: z.string().min(1).optional(),
         id: uuid().optional(),

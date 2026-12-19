@@ -1,3 +1,8 @@
+const {
+  getPropertyName,
+  isEventProperty,
+} = require('./template-event-utils.cjs');
+
 const CORE_PACKAGE = '@craft-ts/core';
 const REACTIVE_VALUE_BRAND = 'RAW_REACTIVE_VALUE';
 const READ_ONLY_FIELD_ACCESSORS = new Set(['file', 'filePath', 'line']);
@@ -26,7 +31,7 @@ module.exports = {
     schema: [],
     messages: {
       chain:
-        'Template event handlers must not chain imperative Craft actions ({{actions}}). Emit one source$ event and let query, mutation, and state react through on$. Reading a reactive value with yield* is allowed.',
+        'Template event handlers must not chain imperative Craft actions ({{actions}}). Emit one source$ event and let query, mutation, and state react through on$. To act on a list item, read it and call one action: `click: function* () { yield* todos.remove((yield* todo()).id) }`; never carry the item through the DOM (`value` + `closest`). Reading a reactive value with yield* is allowed.',
     },
   },
 
@@ -160,7 +165,10 @@ module.exports = {
         return type.types.some(hasBrand);
       }
       return checker.getPropertiesOfType(type).some((property) => {
-        const name = String(property.escapedName);
+        // `escapedName` doubles the underscores of a name that starts with two
+        // (`___craftDeepYieldable`): the readable `name` is what the marker is
+        // declared as.
+        const name = String(property.name ?? property.escapedName);
         return (
           name.includes(REACTIVE_VALUE_BRAND) || name === '__craftDeepYieldable'
         );
@@ -204,94 +212,6 @@ module.exports = {
   },
 };
 
-const DOM_EVENT_NAMES = new Set([
-  'abort',
-  'animationcancel',
-  'animationend',
-  'animationiteration',
-  'animationstart',
-  'auxclick',
-  'beforeinput',
-  'beforematch',
-  'beforetoggle',
-  'blur',
-  'canplay',
-  'canplaythrough',
-  'change',
-  'click',
-  'close',
-  'compositionend',
-  'compositionstart',
-  'compositionupdate',
-  'contextmenu',
-  'copy',
-  'cuechange',
-  'cut',
-  'dblclick',
-  'drag',
-  'dragend',
-  'dragenter',
-  'dragleave',
-  'dragover',
-  'dragstart',
-  'drop',
-  'error',
-  'focus',
-  'formdata',
-  'fullscreenchange',
-  'fullscreenerror',
-  'input',
-  'invalid',
-  'keydown',
-  'keypress',
-  'keyup',
-  'load',
-  'loadeddata',
-  'loadedmetadata',
-  'loadstart',
-  'mousedown',
-  'mouseenter',
-  'mouseleave',
-  'mousemove',
-  'mouseout',
-  'mouseover',
-  'mouseup',
-  'paste',
-  'pause',
-  'play',
-  'playing',
-  'pointercancel',
-  'pointerdown',
-  'pointerenter',
-  'pointerleave',
-  'pointermove',
-  'pointerout',
-  'pointerover',
-  'pointerup',
-  'reset',
-  'resize',
-  'scroll',
-  'submit',
-  'toggle',
-  'touchcancel',
-  'touchend',
-  'touchmove',
-  'touchstart',
-  'transitioncancel',
-  'transitionend',
-  'transitionrun',
-  'transitionstart',
-  'wheel',
-]);
-
-function isEventProperty(node) {
-  const propertyName = getPropertyName(node.key, false);
-  return Boolean(
-    propertyName &&
-      (DOM_EVENT_NAMES.has(propertyName) || /^on[A-Z]/.test(propertyName)),
-  );
-}
-
 function isNestedCraftComponent(node) {
   return (
     node.type === 'CallExpression' &&
@@ -317,14 +237,6 @@ function isFunction(node) {
 
 function getIdentifierName(node) {
   return node.type === 'Identifier' ? node.name : undefined;
-}
-
-function getPropertyName(node, computed) {
-  if (!computed && node.type === 'Identifier') return node.name;
-  if (computed && node.type === 'Literal' && typeof node.value === 'string') {
-    return node.value;
-  }
-  return undefined;
 }
 
 function walk(node, visitor) {

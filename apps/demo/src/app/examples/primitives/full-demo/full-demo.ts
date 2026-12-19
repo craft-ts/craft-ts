@@ -63,6 +63,7 @@ export const { FullDemoView, provideFullDemoView } = craftService(
         },
       ),
     );
+    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a todo list reloaded after each mutation: no other query reads a todo
     const todos = yield* query('todos', {
       method: (_: undefined) => undefined,
       loader: function* () {

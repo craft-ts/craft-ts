@@ -11,6 +11,9 @@ const noImplicitCraftState = require('./no-implicit-craft-state.cjs');
 const noReexposedCraftServiceUtility = require('./no-reexposed-craft-service-utility.cjs');
 const requireCraftServiceInputScope = require('./require-craft-service-input-scope.cjs');
 const preferDirectCraftServiceExposure = require('./prefer-direct-craft-service-exposure.cjs');
+const preferQueryInlineServiceRead = require('./prefer-query-inline-service-read.cjs');
+const preferRouteParamCodec = require('./prefer-route-param-codec.cjs');
+const noQueryParamsOutsideRoute = require('./no-query-params-outside-route.cjs');
 const preferCraftComputedForReactiveGenerator = require('./prefer-craft-computed-for-reactive-generator.cjs');
 const preferCraftComputedForReactiveArrayLength = require('./prefer-craft-computed-for-reactive-array-length.cjs');
 const preferComputedLocalDependency = require('./prefer-computed-local-dependency.cjs');
@@ -100,10 +103,12 @@ const actionsOnlyFromGestures = require('./actions-only-from-gestures.cjs');
 const noSequentialPrimitiveActions = require('./no-sequential-primitive-actions.cjs');
 const noUntrackedInputRead = require('./no-untracked-input-read.cjs');
 const preferInsertStateReactOnMutation = require('./prefer-insert-state-react-on-mutation.cjs');
+const preferInsertEntityCache = require('./prefer-insert-entity-cache.cjs');
 const noRemoteWorkInCraftMethod = require('./no-remote-work-in-craft-method.cjs');
 const noTypeAssertionsInResourceLoader = require('./no-type-assertions-in-resource-loader.cjs');
 const noExplicitResourceLoaderType = require('./no-explicit-resource-loader-type.cjs');
 const noImperativeTemplateActionChain = require('./no-imperative-template-action-chain.cjs');
+const noDomClosestInTemplateHandler = require('./no-dom-closest-in-template-handler.cjs');
 const preferRouteQueryParamsForFilterState = require('./prefer-route-query-params-for-filter-state.cjs');
 const noImperativeStorageInCraftMethod = require('./no-imperative-storage-in-craft-method.cjs');
 const noTransitionActions = require('./no-transition-actions.cjs');
@@ -198,6 +203,9 @@ const plugin = {
     'no-reexposed-craft-service-utility': noReexposedCraftServiceUtility,
     'require-craft-service-input-scope': requireCraftServiceInputScope,
     'prefer-direct-craft-service-exposure': preferDirectCraftServiceExposure,
+    'prefer-query-inline-service-read': preferQueryInlineServiceRead,
+    'prefer-route-param-codec': preferRouteParamCodec,
+    'no-query-params-outside-route': noQueryParamsOutsideRoute,
     'prefer-craft-computed-for-reactive-generator':
       preferCraftComputedForReactiveGenerator,
     'prefer-craft-computed-for-reactive-array-length':
@@ -289,6 +297,7 @@ const plugin = {
     'no-type-assertions-in-resource-loader': noTypeAssertionsInResourceLoader,
     'no-explicit-resource-loader-type': noExplicitResourceLoaderType,
     'no-imperative-template-action-chain': noImperativeTemplateActionChain,
+    'no-dom-closest-in-template-handler': noDomClosestInTemplateHandler,
     'prefer-route-query-params-for-filter-state':
       preferRouteQueryParamsForFilterState,
     'no-imperative-storage-in-craft-method': noImperativeStorageInCraftMethod,
@@ -373,6 +382,7 @@ const plugin = {
     'no-sequential-primitive-actions': noSequentialPrimitiveActions,
     'no-untracked-input-read': noUntrackedInputRead,
     'prefer-insert-state-react-on-mutation': preferInsertStateReactOnMutation,
+    'prefer-insert-entity-cache': preferInsertEntityCache,
   },
 };
 

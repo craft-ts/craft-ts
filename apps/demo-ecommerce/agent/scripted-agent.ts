@@ -423,7 +423,7 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Server functions answer JSON text: read it as data. */
+/** The HTTP routes answer JSON text: read it as data. */
 function decode(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   try {
