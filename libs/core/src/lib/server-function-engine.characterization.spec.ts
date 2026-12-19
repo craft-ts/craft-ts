@@ -395,7 +395,7 @@ describe('server middleware engine: failures', () => {
     const fixture = createEngineFixture(immediate);
     const server = createEngineServer([
       fixture.handlerFails.exposeErrors({
-        ItemMissing: ({ itemId }) => ({
+        ItemMissing: ({ itemId }: { itemId: string }) => ({
           code: 'ITEM_MISSING',
           status: 404,
           message: `No item ${itemId}.`,
@@ -518,35 +518,23 @@ describe('server middleware engine: the same middleware asked several times at o
     expect(fixture.trace.filter((name) => name === 'slow:one')).toHaveLength(1);
   });
 
-  // 14. KNOWN DEFECT, pinned as a failing test on purpose. Today the second read
-  // finds the first one still running and dies with `Cyclic middleware
-  // execution`, though nothing waits on anything. The rewrite of the engine
-  // must make this test pass: when it does, Vitest reports it as unexpectedly
-  // passing, and `it.fails` must become `it`.
-  it.fails(
-    'lets two overlapping reads of one request share one run of the middleware',
-    async () => {
-      const pauses = createPauses();
-      const fixture = createEngineFixture(pauses.pause);
-      const server = createEngineServer([
-        fixture.concurrentReads.exposeErrors({}),
-      ]);
-      pauses.open('one', 'slow');
+  // 14. Concurrent reads share the same in-flight middleware promise.
+  it('lets two overlapping reads of one request share one run of the middleware', async () => {
+    const pauses = createPauses();
+    const fixture = createEngineFixture(pauses.pause);
+    const server = createEngineServer([
+      fixture.concurrentReads.exposeErrors({}),
+    ]);
+    pauses.open('one', 'slow');
 
-      await expect(
-        server.invoke('engine.concurrent-reads', { tag: 'one' }),
-      ).resolves.toEqual({ once: 'slow-for-one', twice: 'slow-for-one' });
-      expect(fixture.trace.filter((name) => name === 'slow:one')).toHaveLength(
-        1,
-      );
-    },
-  );
+    await expect(
+      server.invoke('engine.concurrent-reads', { tag: 'one' }),
+    ).resolves.toEqual({ once: 'slow-for-one', twice: 'slow-for-one' });
+    expect(fixture.trace.filter((name) => name === 'slow:one')).toHaveLength(1);
+  });
 
-  // Measured, not assumed: yielding a middleware needs a chain to run it in,
-  // and a function with no `.use(...)` at all has none. The types do not say
-  // so, and the message is the engine's own (not pinned): only that the call is
-  // refused. A rewrite that makes this work is free to turn this test around.
-  it('refuses a handler that yields a middleware when the function has no chain', async () => {
+  // A yielded middleware can be executed lazily even without a declared chain.
+  it('runs a handler-yielded middleware when the function has no declared chain', async () => {
     const pauses = createPauses();
     const fixture = createEngineFixture(pauses.pause);
     const server = createEngineServer([
@@ -556,7 +544,7 @@ describe('server middleware engine: the same middleware asked several times at o
 
     await expect(
       server.invoke('engine.reads-without-chain', { tag: 'one' }),
-    ).rejects.toThrow();
+    ).resolves.toBe('slow-for-one');
   });
 });
 

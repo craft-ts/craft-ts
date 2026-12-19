@@ -12,7 +12,7 @@ import {
 import { CraftTestBed } from '@craft-ts/core/testing';
 import { createServer, serverFunction } from '@craft-ts/core/server';
 import { CraftToken } from './host/craft-compat';
-import { Data, Effect } from 'effect';
+import { craftException } from './craft-exception';
 
 type TestSchema<Input, Output> = StandardSchemaV1<Input, Output>;
 
@@ -79,8 +79,8 @@ describe('server functions', () => {
     const implementation = serverFunction(contract)
       .pipe(requireServerPermission('users:read'))
       .handler(
-        ({ input, required }) =>
-          `${(required(CurrentUser) as { id: string }).id}:${input}`,
+        ({ input, resolve }) =>
+          `${(resolve(CurrentUser) as { id: string }).id}:${input}`,
       )
       .exposeErrors({});
     const requests: ServerFunctionRequest[] = [];
@@ -213,16 +213,18 @@ describe('server functions', () => {
   });
 
   it('keeps the original error for direct invocation and projects it over HTTP', async () => {
-    class PrivateFailure extends Data.TaggedError('PrivateFailure')<{
-      readonly secret: string;
-    }> {}
+    const privateFailure = (payload: { readonly secret: string }) =>
+      craftException(
+        { _tag: 'PrivateFailure', scope: 'ServerFunction' },
+        payload,
+      );
 
     const implementation = serverFunction(
       'users.private-failure',
       numberSchema((value) => value),
       { exposure: 'client' },
     )
-      .handler(() => Effect.fail(new PrivateFailure({ secret: 'do-not-leak' })))
+      .handler(() => privateFailure({ secret: 'do-not-leak' }))
       .exposeErrors({
         PrivateFailure: (errorPayload) => ({
           code: 'PRIVATE_FAILURE',
@@ -233,20 +235,18 @@ describe('server functions', () => {
     const incomplete = serverFunction(
       'users.incomplete-failure',
       numberSchema((value) => value),
-    ).handler(() => Effect.fail(new PrivateFailure({ secret: 'hidden' })));
-    // @ts-expect-error every tagged Effect failure needs an HTTP projection
+    ).handler(() => privateFailure({ secret: 'hidden' }));
+    // @ts-expect-error every tagged Craft exception needs an HTTP projection
     incomplete.exposeErrors({});
     const server = createServer({
       functions: [implementation],
-      execute: (program) =>
-        Effect.runPromise(program as Effect.Effect<unknown, unknown, never>),
     });
 
     await expect(
       server.invoke('users.private-failure', 1),
     ).rejects.toMatchObject({
       _tag: 'PrivateFailure',
-      secret: 'do-not-leak',
+      payload: { secret: 'do-not-leak' },
     });
 
     const response = await server.handle(

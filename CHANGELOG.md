@@ -3,6 +3,31 @@
 ### ⚠️ Breaking changes
 
 - **core:** unify local and route-owned query params. Migration: replace `routeQueryParams(` with `queryParams(`. For inline route declarations, put `queryParams(...)` in `craftRoute(..., { queryParams: [...] })` and read it with the helper returned by `craftRoutes` (for example, `pagination` gives `PaginationQueryParams()`).
+- **core:** `@craft-ts/core` no longer depends on Effect. Server middleware now uses Craft generators; handlers may return a value, a Promise, or a Craft generator. Replace Effect service requirements with the server DI resolver.
+
+  ```ts
+  // Before
+  .server(() => Effect.gen(function* () {
+    const repository = yield* Repository;
+    return { value: yield* repository.find(id) };
+  }))
+  .handler(() => Effect.gen(function* () {
+    const repository = yield* Repository;
+    return yield* repository.find(id);
+  }))
+
+  // After
+  .server(function* ({ resolve }) {
+    const repository = resolve(Repository);
+    return { value: yield repository.find(id) };
+  })
+  .handler(function* ({ resolve }) {
+    const repository = resolve(Repository);
+    return yield repository.find(id);
+  })
+  ```
+
+  `exposeErrors(...)` now describes Craft exceptions returned from the handler or middleware. Use `craftException(...)` for typed failures.
 
 ## 0.15.0 (2026-12-18)
 
@@ -15,7 +40,7 @@
 - **component:** add pendingNode.only and switch exhaustive skeletons to the next pending source ([424206ab8](https://github.com/craft-ts/craft-ts/commit/424206ab8))
 - **component:** asyncStateNode and the idle obligation ([#123](https://github.com/craft-ts/craft-ts/pull/123))
 - **core:** add generated state machine checks ([fcb2fd117](https://github.com/craft-ts/craft-ts/commit/fcb2fd117))
-- **core:** give the injector's four errors a stable CRAFT*DI*\* code ([2a3386a33](https://github.com/craft-ts/craft-ts/commit/2a3386a33))
+- **core:** give the injector's four errors a stable `CRAFT_DI_*` code ([2a3386a33](https://github.com/craft-ts/craft-ts/commit/2a3386a33))
 - **core:** insertCancelOnLeave, a switchMap per key for an indexed query ([1acf7b289](https://github.com/craft-ts/craft-ts/commit/1acf7b289))
 - **core:** craftEntityCache and insertEntityCache ([8447c91e2](https://github.com/craft-ts/craft-ts/commit/8447c91e2))
 - **core:** insertEntityCacheStorage ([506794fb0](https://github.com/craft-ts/craft-ts/commit/506794fb0))

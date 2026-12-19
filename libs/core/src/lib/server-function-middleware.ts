@@ -1,5 +1,6 @@
-import * as Context from 'effect/Context';
-import * as Effect from 'effect/Effect';
+import { isPromiseAwaitRequest } from './craft-generator-runtime';
+import { isCraftException } from './craft-exception';
+import { isCraftGenShortCircuit } from './craft-gen';
 import {
   assertMiddlewareId,
   flattenMiddlewareGraph,
@@ -31,17 +32,18 @@ export {
   type OverwriteContext,
 };
 
-export type MiddlewareSchemasOf<Middleware> = Middleware extends CraftMiddleware<
-  any,
-  infer Schemas,
-  any,
-  any,
-  any,
-  any,
-  any
->
-  ? Schemas
-  : readonly [];
+export type MiddlewareSchemasOf<Middleware> =
+  Middleware extends CraftMiddleware<
+    any,
+    infer Schemas,
+    any,
+    any,
+    any,
+    any,
+    any
+  >
+    ? Schemas
+    : readonly [];
 
 export type MiddlewareSchemasOfAll<
   Middlewares extends readonly AnyCraftMiddleware[],
@@ -52,17 +54,18 @@ export type MiddlewareSchemasOfAll<
   ? readonly [...MiddlewareSchemasOf<Head>, ...MiddlewareSchemasOfAll<Tail>]
   : readonly [];
 
-export type MiddlewareClientContextsOf<Middleware> = Middleware extends CraftMiddleware<
-  any,
-  any,
-  any,
-  any,
-  any,
-  infer ClientSchemas,
-  any
->
-  ? ClientSchemas
-  : readonly [];
+export type MiddlewareClientContextsOf<Middleware> =
+  Middleware extends CraftMiddleware<
+    any,
+    any,
+    any,
+    any,
+    any,
+    infer ClientSchemas,
+    any
+  >
+    ? ClientSchemas
+    : readonly [];
 
 export type MiddlewareClientContextsOfAll<
   Middlewares extends readonly AnyCraftMiddleware[],
@@ -76,53 +79,43 @@ export type MiddlewareClientContextsOfAll<
     ]
   : readonly [];
 
-export type MiddlewareContextOf<Middleware> = Middleware extends CraftMiddleware<
-  any,
-  any,
-  any,
-  infer Context,
-  any,
-  any,
-  any
->
-  ? Context
-  : never;
+export type MiddlewareContextOf<Middleware> =
+  Middleware extends CraftMiddleware<
+    any,
+    any,
+    any,
+    infer Context,
+    any,
+    any,
+    any
+  >
+    ? Context
+    : never;
 
-export type MiddlewareValueOf<Middleware> = Middleware extends CraftMiddleware<
-  any,
-  any,
-  infer Value,
-  any,
-  any,
-  any,
-  any
->
-  ? Value
-  : never;
+export type MiddlewareValueOf<Middleware> =
+  Middleware extends CraftMiddleware<any, any, infer Value, any, any, any, any>
+    ? Value
+    : never;
 
-export type MiddlewareErrorOf<Middleware> = Middleware extends CraftMiddleware<
-  any,
-  any,
-  any,
-  any,
-  infer Error,
-  any,
-  any
->
-  ? Error
-  : never;
+export type MiddlewareErrorOf<Middleware> =
+  Middleware extends CraftMiddleware<any, any, any, any, infer Error, any, any>
+    ? Error
+    : Middleware extends { readonly __error?: infer Error }
+      ? NonNullable<Error>
+      : never;
 
-export type MiddlewareRequirementsOf<Middleware> = Middleware extends CraftMiddleware<
-  any,
-  any,
-  any,
-  any,
-  any,
-  any,
-  infer Requirements
->
-  ? Requirements
-  : never;
+export type MiddlewareRequirementsOf<Middleware> =
+  Middleware extends CraftMiddleware<
+    any,
+    any,
+    any,
+    any,
+    any,
+    any,
+    infer Requirements
+  >
+    ? Requirements
+    : never;
 
 export type MergedMiddlewareContext<
   Middlewares extends readonly AnyCraftMiddleware[],
@@ -147,19 +140,59 @@ export type MiddlewareRunContext<
 > = {
   readonly input: MergeSchemaOutputs<Schemas>;
   readonly context: ContextIn;
-  readonly resolve: <Value>(dependency: ServerFunctionDependency<Value>) => Value;
+  readonly requestContext: Record<string, unknown>;
+  readonly resolve: <Value>(
+    dependency: ServerFunctionDependency<Value>,
+  ) => Value;
 };
 
-type ServerMiddlewareProgram<
-  Value,
-  ContextOut extends MiddlewareContext,
-  Error,
-  Requirements,
-> = Effect.Effect<
-  CraftMiddlewareResult<Value, ContextOut>,
-  Error,
-  Requirements
->;
+type ServerMiddlewareProgram<Value, ContextOut extends MiddlewareContext> =
+  | Value
+  | CraftMiddlewareResult<Value, ContextOut>
+  | Promise<Value | CraftMiddlewareResult<Value, ContextOut>>
+  | Generator<
+      unknown,
+      Value | CraftMiddlewareResult<Value, ContextOut>,
+      unknown
+    >;
+
+type AwaitedMiddlewareOutput<Output> =
+  Output extends PromiseLike<infer Value>
+    ? AwaitedMiddlewareOutput<Value>
+    : Output extends Generator<infer _Yielded, infer Value, infer _Next>
+      ? AwaitedMiddlewareOutput<Value>
+      : Output;
+type MiddlewareSuccess<Output> =
+  Exclude<
+    AwaitedMiddlewareOutput<Output>,
+    import('./craft-exception').AnyCraftException
+  > extends { readonly value: infer Value }
+    ? Value
+    : Exclude<
+        AwaitedMiddlewareOutput<Output>,
+        import('./craft-exception').AnyCraftException
+      >;
+type MiddlewareContextOutput<Output> =
+  AwaitedMiddlewareOutput<Output> extends {
+    readonly value: unknown;
+    readonly context: infer Context extends MiddlewareContext;
+  }
+    ? Context
+    : Record<never, never>;
+type MiddlewareFailure<Output> =
+  Output extends PromiseLike<infer Value>
+    ? MiddlewareFailure<Value>
+    : Output extends Generator<infer Yielded, infer Returned, infer _Next>
+      ?
+          | import('./craft-gen').ExtractCraftGenExceptions<Yielded>
+          | Extract<Returned, import('./craft-exception').AnyCraftException>
+      : Extract<Output, import('./craft-exception').AnyCraftException>;
+
+const MIDDLEWARE_YIELD = Symbol('craft.server-middleware-yield');
+type MiddlewareYieldRequest = {
+  readonly [MIDDLEWARE_YIELD]: true;
+  readonly middleware: AnyCraftMiddleware;
+};
 
 export interface CraftMiddleware<
   Id extends string = string,
@@ -177,12 +210,11 @@ export interface CraftMiddleware<
   readonly dependencies: readonly AnyCraftMiddleware[];
   readonly run: (
     context: MiddlewareRunContext<Schemas, MiddlewareContext>,
-  ) => ServerMiddlewareProgram<Value, ContextOut, Error, Requirements>;
+  ) => ServerMiddlewareProgram<Value, ContextOut>;
   [Symbol.iterator](): {
-    next(...args: ReadonlyArray<any>): IteratorResult<
-      Effect.Effect<Value, Error, Requirements>,
-      Value
-    >;
+    next(
+      ...args: ReadonlyArray<any>
+    ): IteratorResult<MiddlewareYieldRequest, Value>;
   };
   readonly __contextOut?: ContextOut;
   readonly __value?: Value;
@@ -233,7 +265,10 @@ export type AnyCraftMiddlewarePipeMember =
 export function clientContext<Schema extends CraftSchema>(
   schema: Schema,
 ): CraftClientContextDeclaration<Schema> {
-  return Object.freeze({ kind: 'server-function-client-context' as const, schema });
+  return Object.freeze({
+    kind: 'server-function-client-context' as const,
+    schema,
+  });
 }
 
 type CraftMiddlewareBuilderState = {
@@ -250,10 +285,18 @@ type ApplyCraftMiddlewarePipeMember<
   Member extends AnyCraftMiddlewarePipeMember,
 > = Member extends AnyCraftMiddleware
   ? {
-      readonly schemas: readonly [...State['schemas'], ...MiddlewareSchemasOf<Member>];
-      readonly contextIn: OverwriteContext<State['contextIn'], MiddlewareContextOf<Member>>;
+      readonly schemas: readonly [
+        ...State['schemas'],
+        ...MiddlewareSchemasOf<Member>,
+      ];
+      readonly contextIn: OverwriteContext<
+        State['contextIn'],
+        MiddlewareContextOf<Member>
+      >;
       readonly error: State['error'] | MiddlewareErrorOf<Member>;
-      readonly requirements: State['requirements'] | MiddlewareRequirementsOf<Member>;
+      readonly requirements:
+        | State['requirements']
+        | MiddlewareRequirementsOf<Member>;
       readonly provides: readonly [
         ...State['provides'],
         ...ClientMiddlewareProvidesOf<Member>,
@@ -266,7 +309,10 @@ type ApplyCraftMiddlewarePipeMember<
   : Member extends AnyCraftClientMiddleware
     ? {
         readonly schemas: State['schemas'];
-        readonly contextIn: OverwriteContext<State['contextIn'], ClientMiddlewareContextOf<Member>>;
+        readonly contextIn: OverwriteContext<
+          State['contextIn'],
+          ClientMiddlewareContextOf<Member>
+        >;
         readonly error: State['error'];
         readonly requirements: State['requirements'];
         readonly provides: readonly [
@@ -318,7 +364,9 @@ export interface CraftMiddlewareBuilder<
   Provides extends readonly CraftSchema[] = readonly [],
   ClientSchemas extends readonly CraftSchema[] = readonly [],
 > {
-  readonly pipe: <const Members extends readonly AnyCraftMiddlewarePipeMember[]>(
+  readonly pipe: <
+    const Members extends readonly AnyCraftMiddlewarePipeMember[],
+  >(
     ...members: Members
   ) => CraftMiddlewareBuilderFromState<
     Id,
@@ -346,7 +394,9 @@ export interface CraftMiddlewareBuilder<
       Provides,
       readonly [...ClientSchemas, ...MiddlewareClientContextsOf<Middleware>]
     >;
-    <Middleware extends AnyCraftClientMiddleware>(middleware: Middleware): CraftMiddlewareBuilder<
+    <Middleware extends AnyCraftClientMiddleware>(
+      middleware: Middleware,
+    ): CraftMiddlewareBuilder<
       Id,
       Schemas,
       ContextIn,
@@ -356,7 +406,9 @@ export interface CraftMiddlewareBuilder<
       ClientSchemas
     >;
   };
-  readonly input: <Schema extends CraftSchema>(schema: Schema) => CraftMiddlewareBuilder<
+  readonly input: <Schema extends CraftSchema>(
+    schema: Schema,
+  ) => CraftMiddlewareBuilder<
     Id,
     readonly [...Schemas, Schema],
     ContextIn,
@@ -365,7 +417,9 @@ export interface CraftMiddlewareBuilder<
     Provides,
     ClientSchemas
   >;
-  readonly clientContext: <Schema extends CraftSchema>(schema: Schema) => CraftMiddlewareBuilder<
+  readonly clientContext: <Schema extends CraftSchema>(
+    schema: Schema,
+  ) => CraftMiddlewareBuilder<
     Id,
     Schemas,
     ContextIn,
@@ -374,7 +428,9 @@ export interface CraftMiddlewareBuilder<
     Provides,
     readonly [...ClientSchemas, Schema]
   >;
-  readonly provides: <Schema extends CraftSchema>(schema: Schema) => CraftMiddlewareBuilder<
+  readonly provides: <Schema extends CraftSchema>(
+    schema: Schema,
+  ) => CraftMiddlewareBuilder<
     Id,
     Schemas,
     ContextIn,
@@ -383,30 +439,31 @@ export interface CraftMiddlewareBuilder<
     readonly [...Provides, Schema],
     ClientSchemas
   >;
-  readonly server: <
-    Value,
-    ContextOut extends MiddlewareContext = Record<never, never>,
-    RunError = never,
-    RunRequirements = never,
-  >(
-    run: (
-      context: MiddlewareRunContext<Schemas, ContextIn>,
-    ) => ServerMiddlewareProgram<Value, ContextOut, RunError, RunRequirements>,
+  readonly server: <Output>(
+    run: (context: MiddlewareRunContext<Schemas, ContextIn>) => Output,
   ) => CraftMiddleware<
     Id,
     Schemas,
-    Value,
-    OverwriteContext<ContextIn, ContextOut>,
-    Error | RunError,
+    MiddlewareSuccess<Output>,
+    OverwriteContext<ContextIn, MiddlewareContextOutput<Output>>,
+    Error | MiddlewareFailure<Output>,
     ClientSchemas,
-    Requirements | RunRequirements
+    Requirements
   >;
   readonly client: <ContextOut extends MiddlewareContext>(
-    run: (context: ClientMiddlewareRunContext<ContextIn>) => Generator<unknown, ContextOut, unknown>,
-  ) => CraftClientMiddleware<Id, Provides, OverwriteContext<ContextIn, ContextOut>>;
+    run: (
+      context: ClientMiddlewareRunContext<ContextIn>,
+    ) => Generator<unknown, ContextOut, unknown>,
+  ) => CraftClientMiddleware<
+    Id,
+    Provides,
+    OverwriteContext<ContextIn, ContextOut>
+  >;
 }
 
-export function craftMiddleware<const Id extends string>(id: Id): CraftMiddlewareBuilder<
+export function craftMiddleware<const Id extends string>(
+  id: Id,
+): CraftMiddlewareBuilder<
   Id,
   readonly [],
   Record<never, never>,
@@ -447,36 +504,66 @@ function makeBuilder(
           nextClientContexts = [...nextClientContexts, member.schema];
           continue;
         }
-        nextInputs = member.kind === 'server-function-middleware'
-          ? [...nextInputs, ...member.inputs]
-          : nextInputs;
+        nextInputs =
+          member.kind === 'server-function-middleware'
+            ? [...nextInputs, ...member.inputs]
+            : nextInputs;
         nextDependencies = [...nextDependencies, member];
-        nextProvides = member.kind === 'client-function-middleware'
-          ? [...nextProvides, ...member.provides]
-          : nextProvides;
-        nextClientContexts = member.kind === 'server-function-middleware'
-          ? [...nextClientContexts, ...member.clientContexts]
-          : nextClientContexts;
+        nextProvides =
+          member.kind === 'client-function-middleware'
+            ? [...nextProvides, ...member.provides]
+            : nextProvides;
+        nextClientContexts =
+          member.kind === 'server-function-middleware'
+            ? [...nextClientContexts, ...member.clientContexts]
+            : nextClientContexts;
       }
-      return makeBuilder(id, nextInputs, nextDependencies, nextProvides, nextClientContexts);
+      return makeBuilder(
+        id,
+        nextInputs,
+        nextDependencies,
+        nextProvides,
+        nextClientContexts,
+      );
     },
     use(middleware: AnyMiddlewareValue) {
       return makeBuilder(
         id,
-        middleware.kind === 'server-function-middleware' ? [...inputs, ...middleware.inputs] : inputs,
+        middleware.kind === 'server-function-middleware'
+          ? [...inputs, ...middleware.inputs]
+          : inputs,
         [...dependencies, middleware],
-        middleware.kind === 'client-function-middleware' ? [...provides, ...middleware.provides] : provides,
-        middleware.kind === 'server-function-middleware' ? [...clientContexts, ...middleware.clientContexts] : clientContexts,
+        middleware.kind === 'client-function-middleware'
+          ? [...provides, ...middleware.provides]
+          : provides,
+        middleware.kind === 'server-function-middleware'
+          ? [...clientContexts, ...middleware.clientContexts]
+          : clientContexts,
       );
     },
     input(schema: CraftSchema) {
-      return makeBuilder(id, [...inputs, schema], dependencies, provides, clientContexts);
+      return makeBuilder(
+        id,
+        [...inputs, schema],
+        dependencies,
+        provides,
+        clientContexts,
+      );
     },
     provides(schema: CraftSchema) {
-      return makeBuilder(id, inputs, dependencies, [...provides, schema], clientContexts);
+      return makeBuilder(
+        id,
+        inputs,
+        dependencies,
+        [...provides, schema],
+        clientContexts,
+      );
     },
     clientContext(schema: CraftSchema) {
-      return makeBuilder(id, inputs, dependencies, provides, [...clientContexts, schema]);
+      return makeBuilder(id, inputs, dependencies, provides, [
+        ...clientContexts,
+        schema,
+      ]);
     },
     server(run: CraftMiddleware['run']) {
       const middleware = {
@@ -484,11 +571,18 @@ function makeBuilder(
         id,
         inputs,
         clientContexts,
-        dependencies: assertSameFamily(id, dependencies, 'server-function-middleware'),
+        dependencies: assertSameFamily(
+          id,
+          dependencies,
+          'server-function-middleware',
+        ),
         run,
-        *[Symbol.iterator]() {
-          const scope = yield* MiddlewareExecutionScope;
-          return yield* scope.execute(middleware);
+        *[Symbol.iterator](): Generator<
+          MiddlewareYieldRequest,
+          unknown,
+          unknown
+        > {
+          return yield { [MIDDLEWARE_YIELD]: true as const, middleware };
         },
       } as unknown as AnyCraftMiddleware;
       return Object.freeze(middleware);
@@ -498,7 +592,11 @@ function makeBuilder(
         kind: 'client-function-middleware' as const,
         id,
         provides,
-        dependencies: assertSameFamily(id, dependencies, 'client-function-middleware'),
+        dependencies: assertSameFamily(
+          id,
+          dependencies,
+          'client-function-middleware',
+        ),
         run,
         *[Symbol.iterator]() {
           return yield* createClientMiddlewareYieldable(middleware);
@@ -509,7 +607,9 @@ function makeBuilder(
   };
 }
 
-function isClientContextDeclaration(value: AnyCraftMiddlewarePipeMember): value is CraftClientContextDeclaration {
+function isClientContextDeclaration(
+  value: AnyCraftMiddlewarePipeMember,
+): value is CraftClientContextDeclaration {
   return value.kind === 'server-function-client-context';
 }
 
@@ -529,26 +629,39 @@ function assertSameFamily<Kind extends AnyMiddlewareValue['kind']>(
 }
 
 export function isCraftMiddleware(value: unknown): value is AnyCraftMiddleware {
-  return typeof value === 'object' && value !== null &&
-    (value as { kind?: unknown }).kind === 'server-function-middleware';
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { kind?: unknown }).kind === 'server-function-middleware'
+  );
 }
 
-export function flattenMiddlewares(middlewares: readonly AnyCraftMiddleware[]): readonly AnyCraftMiddleware[] {
+export function flattenMiddlewares(
+  middlewares: readonly AnyCraftMiddleware[],
+): readonly AnyCraftMiddleware[] {
   return flattenMiddlewareGraph(middlewares);
 }
 
-export function collectMiddlewareSchemas(contractInput: CraftSchema, middlewares: readonly AnyCraftMiddleware[]): readonly CraftSchema[] {
+export function collectMiddlewareSchemas(
+  contractInput: CraftSchema,
+  middlewares: readonly AnyCraftMiddleware[],
+): readonly CraftSchema[] {
   const schemas: CraftSchema[] = [contractInput];
   for (const middleware of flattenMiddlewares(middlewares)) {
-    for (const schema of middleware.inputs) if (!schemas.includes(schema)) schemas.push(schema);
+    for (const schema of middleware.inputs)
+      if (!schemas.includes(schema)) schemas.push(schema);
   }
   return schemas;
 }
 
-export function collectMiddlewareClientContextSchemas(contractClientContext: CraftSchema | undefined, middlewares: readonly AnyCraftMiddleware[]): readonly CraftSchema[] {
+export function collectMiddlewareClientContextSchemas(
+  contractClientContext: CraftSchema | undefined,
+  middlewares: readonly AnyCraftMiddleware[],
+): readonly CraftSchema[] {
   const schemas = contractClientContext ? [contractClientContext] : [];
   for (const middleware of flattenMiddlewares(middlewares)) {
-    for (const schema of middleware.clientContexts) if (!schemas.includes(schema)) schemas.push(schema);
+    for (const schema of middleware.clientContexts)
+      if (!schemas.includes(schema)) schemas.push(schema);
   }
   return schemas;
 }
@@ -556,58 +669,89 @@ export function collectMiddlewareClientContextSchemas(contractClientContext: Cra
 export type MiddlewareChainHandler = (context: {
   readonly input: unknown;
   readonly context: MiddlewareContext;
+  readonly runMiddleware: (middleware: AnyCraftMiddleware) => Promise<unknown>;
 }) => unknown;
 
-type MiddlewareCacheEntry = { readonly value: unknown; readonly context: MiddlewareContext };
-
-export type MiddlewareExecutionScopeShape = {
-  readonly execute: (middleware: AnyCraftMiddleware) => Effect.Effect<unknown, unknown, unknown>;
-  readonly context: MiddlewareContext;
-};
-
-export class MiddlewareExecutionScope extends Context.Service<
-  MiddlewareExecutionScope,
-  MiddlewareExecutionScopeShape
->()('craft/server-function-middleware-scope') {}
-
-function createMiddlewareExecutionScope(
-  input: unknown,
-  resolve: <Value>(dependency: ServerFunctionDependency<Value>) => Value,
-): MiddlewareExecutionScopeShape {
-  const cache = new Map<string, MiddlewareCacheEntry>();
-  const running = new Set<string>();
-  let context: MiddlewareContext = {};
-  const execute = (middleware: AnyCraftMiddleware): Effect.Effect<unknown, unknown, unknown> => {
-    const cached = cache.get(middleware.id);
-    if (cached) return Effect.succeed(cached.value);
-    if (running.has(middleware.id)) {
-      return Effect.die(new Error(`Cyclic middleware execution involving "${middleware.id}".`));
+async function driveServerGenerator<T>(
+  iterator: Generator<unknown, T, unknown>,
+  execute: (
+    middleware: AnyCraftMiddleware,
+    path: readonly string[],
+  ) => Promise<unknown>,
+  path: readonly string[],
+): Promise<T> {
+  let step = iterator.next();
+  while (!step.done) {
+    const yielded = step.value;
+    try {
+      if (isMiddlewareYieldRequest(yielded))
+        step = iterator.next(await execute(yielded.middleware, path));
+      else if (isPromiseAwaitRequest(yielded))
+        step = iterator.next(await yielded.value);
+      else if (
+        yielded &&
+        typeof (yielded as PromiseLike<unknown>).then === 'function'
+      )
+        step = iterator.next(await yielded);
+      else
+        throw new Error(
+          'Unsupported value yielded by a server function generator. Yield a middleware or a promise.',
+        );
+    } catch (error) {
+      step =
+        iterator.throw?.(error) ??
+        (() => {
+          throw error;
+        })();
     }
-    return Effect.gen(function* () {
-      running.add(middleware.id);
-      try {
-        const result = yield* middleware.run({ input: input as never, context: context as never, resolve });
-        const normalized = normalizeMiddlewareResult(result);
-        const published = normalized.context ?? {};
-        context = { ...context, ...published };
-        cache.set(middleware.id, { value: normalized.value, context: published });
-        return normalized.value;
-      } finally {
-        running.delete(middleware.id);
-      }
-    });
-  };
-  return { execute, get context() { return context; } };
+  }
+  if (isCraftException(step.value)) throw step.value;
+  return step.value;
+}
+function isMiddlewareYieldRequest(
+  value: unknown,
+): value is MiddlewareYieldRequest {
+  return !!value && typeof value === 'object' && MIDDLEWARE_YIELD in value;
+}
+async function evaluateServerValue(
+  value: unknown,
+  execute: (
+    middleware: AnyCraftMiddleware,
+    path: readonly string[],
+  ) => Promise<unknown>,
+  path: readonly string[],
+): Promise<unknown> {
+  if (typeof value === 'function')
+    return evaluateServerValue((value as () => unknown)(), execute, path);
+  if (value && typeof (value as PromiseLike<unknown>).then === 'function')
+    return evaluateServerValue(await value, execute, path);
+  if (value && typeof (value as Iterator<unknown>).next === 'function') {
+    try {
+      return await driveServerGenerator(
+        value as Generator<unknown, unknown, unknown>,
+        execute,
+        path,
+      );
+    } catch (error) {
+      if (isCraftGenShortCircuit(error)) throw error.exception;
+      throw error;
+    }
+  }
+  if (isCraftException(value)) throw value;
+  return value;
 }
 
-function normalizeMiddlewareResult(value: unknown): CraftMiddlewareResult<unknown> {
+function normalizeMiddlewareResult(
+  value: unknown,
+): CraftMiddlewareResult<unknown> {
   if (typeof value === 'object' && value !== null && 'value' in value) {
     const candidate = value as { value: unknown; context?: unknown };
     return {
       value: candidate.value,
-      context: typeof candidate.context === 'object' && candidate.context !== null
-        ? candidate.context as MiddlewareContext
-        : undefined,
+      context:
+        typeof candidate.context === 'object' && candidate.context !== null
+          ? (candidate.context as MiddlewareContext)
+          : undefined,
     };
   }
   return { value };
@@ -618,16 +762,58 @@ export function runMiddlewareChain(
   input: unknown,
   handler: MiddlewareChainHandler,
   _clientContext: MiddlewareContext = {},
-  resolve: <Value>(dependency: ServerFunctionDependency<Value>) => Value = () => {
-    throw new Error('This server middleware requires DI, but no server runtime resolver was provided.');
+  resolve: <Value>(
+    dependency: ServerFunctionDependency<Value>,
+  ) => Value = () => {
+    throw new Error(
+      'This server middleware requires DI, but no server runtime resolver was provided.',
+    );
   },
-): Effect.Effect<unknown, unknown, unknown> {
+): Promise<unknown> {
   const chain = flattenMiddlewares(middlewares);
-  const scope = createMiddlewareExecutionScope(input, resolve);
-  const program = Effect.gen(function* () {
-    for (const middleware of chain) yield* scope.execute(middleware);
-    const result = handler({ input, context: scope.context });
-    return Effect.isEffect(result) ? yield* result : result;
-  });
-  return Effect.provideService(program, MiddlewareExecutionScope, scope);
+  const cache = new Map<string, Promise<unknown>>();
+  let context: MiddlewareContext = {};
+  const execute = (
+    middleware: AnyCraftMiddleware,
+    path: readonly string[] = [],
+  ): Promise<unknown> => {
+    if (path.includes(middleware.id))
+      return Promise.reject(
+        new Error(`Cyclic middleware execution involving "${middleware.id}".`),
+      );
+    const cached = cache.get(middleware.id);
+    if (cached) return cached;
+    const nextPath = [...path, middleware.id];
+    const work = Promise.resolve().then(async () => {
+      const result = await evaluateServerValue(
+        middleware.run({
+          input: input as never,
+          context: context as never,
+          requestContext: _clientContext as Record<string, unknown>,
+          resolve,
+        }) as unknown,
+        execute,
+        nextPath,
+      );
+      if (isCraftException(result)) throw result;
+      const normalized = normalizeMiddlewareResult(result);
+      const published = normalized.context ?? {};
+      context = { ...context, ...published };
+      return normalized.value;
+    });
+    cache.set(middleware.id, work);
+    return work;
+  };
+  return (async () => {
+    for (const middleware of chain) await execute(middleware);
+    return evaluateServerValue(
+      handler({
+        input,
+        context,
+        runMiddleware: (middleware) => execute(middleware, []),
+      }),
+      execute,
+      [],
+    );
+  })();
 }

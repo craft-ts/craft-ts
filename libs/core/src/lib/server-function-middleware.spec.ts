@@ -1,120 +1,121 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Context, Data, Effect, Layer, Schema } from 'effect';
-import { craftHandshake } from '@craft-ts/core';
-import { CraftTestBed } from '@craft-ts/core/testing';
+import { describe, expect, it } from 'vitest';
+import { craftException } from './craft-exception';
+import { craftHandshake } from './craft-handshake';
+import {
+  craftRequestContext,
+  readCraftRequestContext,
+} from './craft-request-context';
+import { createServer } from './server';
 import {
   clientContext,
   craftMiddleware,
-  craftRequestContext,
-  createServer,
   flattenMiddlewares,
-  serverFunction,
-} from '@craft-ts/core/server';
-import { runMiddlewareChain } from './server-function-middleware';
+  type AnyCraftMiddleware,
+} from './server-function-middleware';
+import { serverFunction } from './server-function';
+import type { StandardSchemaV1 } from './standard-schema';
 
-class Trace extends Context.Service<Trace, string[]>()(
-  'test/yieldable-trace',
-) {}
-class CurrentUser extends Context.Service<
-  CurrentUser,
-  { readonly id: string; readonly role: 'admin' | 'member' }
->()('test/yieldable-current-user') {}
-class AdminRequired extends Data.TaggedError('AdminRequired')<{
-  readonly authenticatedUserId: string;
-}> {}
+const stringFieldSchema = <const Key extends string>(
+  key: Key,
+): StandardSchemaV1<Record<Key, string>> => ({
+  '~standard': {
+    version: 1,
+    vendor: 'craft-test',
+    types: {
+      input: {} as Record<Key, string>,
+      output: {} as Record<Key, string>,
+    },
+    validate(value) {
+      return value !== null &&
+        typeof value === 'object' &&
+        typeof (value as Record<string, unknown>)[key] === 'string'
+        ? {
+            value: {
+              [key]: (value as Record<Key, string>)[key],
+            } as Record<Key, string>,
+          }
+        : { issues: [{ message: `Expected a string field: ${key}` }] };
+    },
+  },
+});
 
-const inputSchema = Schema.toStandardSchemaV1(
-  Schema.Struct({ filter: Schema.String }),
-);
+const inputSchema = stringFieldSchema('filter');
 const claimedHandshake = craftHandshake(
   'test.claimed-user',
-  Schema.toStandardSchemaV1(Schema.Struct({ userId: Schema.String })),
+  stringFieldSchema('userId'),
 );
-const ClaimedUserContext = craftRequestContext(claimedHandshake);
+const claimedUserContext = craftRequestContext(claimedHandshake);
+const adminRequired = (payload: { authenticatedUserId: string }) =>
+  craftException({ _tag: 'AdminRequired', scope: 'ServerFunction' }, payload);
 
-const adminOnly = craftMiddleware('test.admin-only').server(() =>
-  Effect.gen(function* () {
-    const trace = yield* Trace;
-    const user = yield* CurrentUser;
-    trace.push('admin');
-    if (user.role !== 'admin') {
-      return yield* new AdminRequired({ authenticatedUserId: user.id });
-    }
-    return { value: user, context: { authenticatedUser: user } };
-  }),
-);
-
-const matchingUser = craftMiddleware('test.matching-user')
-  .pipe(adminOnly, clientContext(claimedHandshake))
-  .server(() =>
-    Effect.gen(function* () {
-      const trace = yield* Trace;
-      const admin = yield* adminOnly;
-      const claimed = yield* ClaimedUserContext;
-      trace.push(`match:${claimed.userId}`);
-      if (claimed.userId !== admin.id) {
-        return yield* Effect.fail(new Error('claimed user mismatch'));
-      }
-      return { value: admin };
-    }),
-  );
-
-const audited = craftMiddleware('test.audit')
-  .pipe(matchingUser)
-  .server(() =>
-    Effect.gen(function* () {
-      const trace = yield* Trace;
-      const user = yield* matchingUser;
-      trace.push(`audit:${user.id}`);
-      return { value: user, context: { auditId: 'audit-1' } };
-    }),
-  );
-
-function makeServer(
-  role: 'admin' | 'member',
-  trace: string[],
-  fn = serverFunction('test.users', inputSchema, { exposure: 'client' })
-    .use(audited)
-    .handler(({ context }) =>
-      Effect.gen(function* () {
-        const user = yield* matchingUser;
-        trace.push(`handler:${user.id}`);
-        return `${context.auditId}/${user.id}`;
-      }),
-    )
-    .exposeErrors({
-      AdminRequired: (errorPayload) => ({
-        code: 'ADMIN_REQUIRED',
-        status: 403,
-        payload: { authenticatedUserId: errorPayload.authenticatedUserId },
-      }),
-    }),
-) {
-  const layer = Layer.mergeAll(
-    Layer.succeed(Trace)(trace),
-    Layer.succeed(CurrentUser)({ id: 'u-1', role }),
-  );
-  return createServer({
-    functions: [fn],
-    execute(value) {
-      return Effect.isEffect(value)
-        ? Effect.runPromise(
-            Effect.provide(
-              value as Effect.Effect<unknown, unknown, Trace | CurrentUser>,
-              layer,
-            ),
-          )
-        : value;
-    },
-  });
-}
-
-describe('yieldable server middleware', () => {
-  beforeEach(() => CraftTestBed.resetTestingModule());
-
-  it('returns the business value from yield* and runs .use before the handler', async () => {
+describe('generator server middleware', () => {
+  it('resolves dependencies and memoizes a yielded middleware', async () => {
     const trace: string[] = [];
-    const server = makeServer('admin', trace);
+    const token = {};
+    const adminOnly = craftMiddleware('test.admin-only').server(
+      ({ resolve }) => {
+        const currentUser = resolve(token) as {
+          readonly id: string;
+          readonly role: 'admin' | 'member';
+        };
+        trace.push('admin');
+        if (currentUser.role !== 'admin')
+          return adminRequired({ authenticatedUserId: currentUser.id });
+        return {
+          value: currentUser,
+          context: { authenticatedUser: currentUser },
+        };
+      },
+    );
+    const matchingUser = craftMiddleware('test.matching-user')
+      .pipe(adminOnly, clientContext(claimedHandshake))
+      .server(({ requestContext }) =>
+        (function* () {
+          const admin = (yield* adminOnly) as {
+            readonly id: string;
+            readonly role: 'admin' | 'member';
+          };
+          const claimed = readCraftRequestContext(
+            requestContext,
+            claimedUserContext,
+          );
+          trace.push(`match:${claimed.userId}`);
+          if (claimed.userId !== admin.id)
+            throw new Error('claimed user mismatch');
+          return { value: admin };
+        })(),
+      );
+    const audited = craftMiddleware('test.audit')
+      .pipe(matchingUser)
+      .server(() =>
+        (function* () {
+          const user = yield* matchingUser;
+          trace.push(`audit:${user.id}`);
+          return { value: user, context: { auditId: 'audit-1' } };
+        })(),
+      );
+    const fn = serverFunction('test.users', inputSchema, { exposure: 'client' })
+      .use(audited)
+      .handler(({ context }) =>
+        (function* () {
+          const user = yield* matchingUser;
+          trace.push(`handler:${user.id}`);
+          return `${context.auditId}/${user.id}`;
+        })(),
+      )
+      .exposeErrors({
+        AdminRequired: (payload: { authenticatedUserId: string }) => ({
+          code: 'ADMIN_REQUIRED',
+          status: 403,
+          payload,
+        }),
+      });
+    const server = createServer({
+      functions: [fn],
+      runtime: {
+        resolve: <Value>() => ({ id: 'u-1', role: 'admin' }) as Value,
+      },
+    });
 
     await expect(
       server.invoke('test.users', { filter: 'ada' }, { userId: 'u-1' }),
@@ -122,59 +123,50 @@ describe('yieldable server middleware', () => {
     expect(trace).toEqual(['admin', 'match:u-1', 'audit:u-1', 'handler:u-1']);
   });
 
-  it('memoizes a middleware yielded after the same middleware was used', async () => {
-    const trace: string[] = [];
-    const server = makeServer('admin', trace);
-
-    await server.invoke('test.users', { filter: 'ada' }, { userId: 'u-1' });
-    expect(trace.filter((entry) => entry === 'match:u-1')).toHaveLength(1);
-  });
-
-  it('short-circuits on a middleware failure and does not call the handler', async () => {
-    const trace: string[] = [];
-    const server = makeServer('member', trace);
-
-    await expect(
-      server.invoke('test.users', { filter: 'ada' }, { userId: 'u-1' }),
-    ).rejects.toMatchObject({ _tag: 'AdminRequired' });
-    expect(trace).toEqual(['admin']);
-  });
-
-  it('detects duplicate implementations and dependency cycles', () => {
-    const other = craftMiddleware('test.audit').server(() =>
-      Effect.succeed({ value: undefined }),
+  it('projects a typed Craft exception returned by a middleware', async () => {
+    const gate = craftMiddleware('test.gate').server(() =>
+      (function* () {
+        return adminRequired({ authenticatedUserId: 'u-1' });
+      })(),
     );
-    expect(() => flattenMiddlewares([audited, other])).toThrow(
-      'Duplicate middleware id "test.audit"',
-    );
-  });
-});
-
-describe('yieldable server middleware execution scope', () => {
-  // Pin de la branche `Cyclic middleware execution` : aucun test ne la couvrait.
-  // Un middleware qui s'attend lui-même est un vrai cycle, pas un faux positif.
-  it('refuses a middleware that yields itself', async () => {
-    const runSelf = (): Effect.Effect<{ readonly value: unknown }> =>
-      Effect.gen(function* () {
-        return { value: yield* selfYielding };
+    const fn = serverFunction('test.denied', inputSchema, {
+      exposure: 'client',
+    })
+      .use(gate)
+      .handler(() => 'unreachable')
+      .exposeErrors({
+        AdminRequired: ({ authenticatedUserId }) => ({
+          code: 'DENIED',
+          payload: { authenticatedUserId },
+        }),
       });
-    const selfYielding = craftMiddleware('test.self-yielding').server(runSelf);
-
+    const server = createServer({ functions: [fn] });
     await expect(
-      Effect.runPromise(
-        runMiddlewareChain(
-          [selfYielding],
-          {},
-          () => 'handler',
-        ) as Effect.Effect<unknown>,
-      ),
-    ).rejects.toThrow(
-      'Cyclic middleware execution involving "test.self-yielding".',
+      server.invoke('test.denied', { filter: 'x' }),
+    ).rejects.toMatchObject({ _tag: 'AdminRequired' });
+  });
+
+  it('rejects duplicate implementations and a true dependency cycle', async () => {
+    const first = craftMiddleware('test.duplicate').server(() => ({
+      value: 1,
+    }));
+    const other = craftMiddleware('test.duplicate').server(() => ({
+      value: 2,
+    }));
+    expect(() => flattenMiddlewares([first, other])).toThrow(
+      'Duplicate middleware id "test.duplicate"',
     );
+    const self: AnyCraftMiddleware = craftMiddleware('test.self').server(() =>
+      (function* () {
+        return yield* self;
+      })(),
+    );
+    const fn = serverFunction('test.cycle', inputSchema)
+      .use(self)
+      .handler(() => 'unreachable')
+      .exposeErrors({});
+    await expect(
+      createServer({ functions: [fn] }).invoke('test.cycle', { filter: 'x' }),
+    ).rejects.toThrow('Cyclic middleware execution involving "test.self".');
   });
 });
-
-// @ts-expect-error next is intentionally absent from the new middleware API.
-craftMiddleware('test.no-next').server(({ next }) =>
-  Effect.succeed({ value: next }),
-);
