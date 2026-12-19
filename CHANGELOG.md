@@ -10,18 +10,6 @@
 - **build:** aligner le lockfile sur @craft-ts/dev-tools 0.15.0 ([2b7b1b4fb](https://github.com/craft-ts/craft-ts/commit/2b7b1b4fb))
 - **core:** ramener queryParams unifié sous les cliquets any et warnings ([539e0e73c](https://github.com/craft-ts/craft-ts/commit/539e0e73c))
 
-### ⚠️  Breaking Changes
-
-- **core:** retirer Effect du moteur de server functions (middlewares en générateurs)  ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
-- **core:** unifier queryParams local et route-owned  ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
-
-### ❤️ Thank You
-
-- Claude Opus 5.5
-- Romain
-
-## Unreleased
-
 ### ⚠️ Breaking changes
 
 - **core:** unify local and route-owned query params. Migration: replace `routeQueryParams(` with `queryParams(`. For inline route declarations, put `queryParams(...)` in `craftRoute(..., { queryParams: [...] })` and read it with the helper returned by `craftRoutes` (for example, `pagination` gives `PaginationQueryParams()`).
@@ -50,6 +38,11 @@
   ```
 
   `exposeErrors(...)` now describes Craft exceptions returned from the handler or middleware. Use `craftException(...)` for typed failures.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Romain
 
 ## 0.15.0 (2026-12-18)
 
