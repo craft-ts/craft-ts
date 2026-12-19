@@ -1,3 +1,9 @@
+## Unreleased
+
+### ⚠️ Breaking changes
+
+- **core:** unify local and route-owned query params. Migration: replace `routeQueryParams(` with `queryParams(`. For inline route declarations, put `queryParams(...)` in `craftRoute(..., { queryParams: [...] })` and read it with the helper returned by `craftRoutes` (for example, `pagination` gives `PaginationQueryParams()`).
+
 ## 0.15.0 (2026-12-18)
 
 ### 🚀 Features
@@ -9,18 +15,18 @@
 - **component:** add pendingNode.only and switch exhaustive skeletons to the next pending source ([424206ab8](https://github.com/craft-ts/craft-ts/commit/424206ab8))
 - **component:** asyncStateNode and the idle obligation ([#123](https://github.com/craft-ts/craft-ts/pull/123))
 - **core:** add generated state machine checks ([fcb2fd117](https://github.com/craft-ts/craft-ts/commit/fcb2fd117))
-- **core:** give the injector's four errors a stable CRAFT_DI_* code ([2a3386a33](https://github.com/craft-ts/craft-ts/commit/2a3386a33))
+- **core:** give the injector's four errors a stable CRAFT*DI*\* code ([2a3386a33](https://github.com/craft-ts/craft-ts/commit/2a3386a33))
 - **core:** insertCancelOnLeave, a switchMap per key for an indexed query ([1acf7b289](https://github.com/craft-ts/craft-ts/commit/1acf7b289))
 - **core:** craftEntityCache and insertEntityCache ([8447c91e2](https://github.com/craft-ts/craft-ts/commit/8447c91e2))
 - **core:** insertEntityCacheStorage ([506794fb0](https://github.com/craft-ts/craft-ts/commit/506794fb0))
-- ⚠️  **core:** route query params are definitions read by yield*, an array per route ([3bf3954b2](https://github.com/craft-ts/craft-ts/commit/3bf3954b2))
+- ⚠️ **core:** route query params are definitions read by yield\*, an array per route ([3bf3954b2](https://github.com/craft-ts/craft-ts/commit/3bf3954b2))
 - **core:** add query method settlement hook ([b2a3293da](https://github.com/craft-ts/craft-ts/commit/b2a3293da))
 - **demo:** share entities between a list and a detail with craftEntityCache ([00add311e](https://github.com/craft-ts/craft-ts/commit/00add311e))
-- ⚠️  **deploy:** remove the `functions` field from the deployment manifest ([e0c7de897](https://github.com/craft-ts/craft-ts/commit/e0c7de897))
-- ⚠️  **dev-tools:** craft create no longer generates an Effect project ([49477b3f2](https://github.com/craft-ts/craft-ts/commit/49477b3f2))
+- ⚠️ **deploy:** remove the `functions` field from the deployment manifest ([e0c7de897](https://github.com/craft-ts/craft-ts/commit/e0c7de897))
+- ⚠️ **dev-tools:** craft create no longer generates an Effect project ([49477b3f2](https://github.com/craft-ts/craft-ts/commit/49477b3f2))
 - **dev-tools:** lint a service read hoisted away from its loader, and a cast of a route parameter ([783e09ecb](https://github.com/craft-ts/craft-ts/commit/783e09ecb))
 - **dev-tools:** prefer-insert-entity-cache ([afadfa46d](https://github.com/craft-ts/craft-ts/commit/afadfa46d))
-- ⚠️  **stream:** toChanges, and remove afterRecomputation ([69c21b386](https://github.com/craft-ts/craft-ts/commit/69c21b386))
+- ⚠️ **stream:** toChanges, and remove afterRecomputation ([69c21b386](https://github.com/craft-ts/craft-ts/commit/69c21b386))
 
 ### 🩹 Fixes
 
@@ -50,12 +56,12 @@
 - **session-trace:** read the calls of a CraftHttpClient, recorded as their decoded value ([cef576f46](https://github.com/craft-ts/craft-ts/commit/cef576f46))
 - **style:** create the folder of the style graph dump before writing it ([160a32c28](https://github.com/craft-ts/craft-ts/commit/160a32c28))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **core:** route query params are definitions read by yield*, an array per route  ([3bf3954b2](https://github.com/craft-ts/craft-ts/commit/3bf3954b2))
-- **deploy:** remove the `functions` field from the deployment manifest  ([e0c7de897](https://github.com/craft-ts/craft-ts/commit/e0c7de897))
-- **stream:** toChanges, and remove afterRecomputation  ([69c21b386](https://github.com/craft-ts/craft-ts/commit/69c21b386))
-- **dev-tools:** craft create no longer generates an Effect project  ([49477b3f2](https://github.com/craft-ts/craft-ts/commit/49477b3f2))
+- **core:** route query params are definitions read by yield\*, an array per route ([3bf3954b2](https://github.com/craft-ts/craft-ts/commit/3bf3954b2))
+- **deploy:** remove the `functions` field from the deployment manifest ([e0c7de897](https://github.com/craft-ts/craft-ts/commit/e0c7de897))
+- **stream:** toChanges, and remove afterRecomputation ([69c21b386](https://github.com/craft-ts/craft-ts/commit/69c21b386))
+- **dev-tools:** craft create no longer generates an Effect project ([49477b3f2](https://github.com/craft-ts/craft-ts/commit/49477b3f2))
 
 ### ❤️ Thank You
 
@@ -92,11 +98,7 @@
   - `@craft-ts/session-trace`: `NormalizeSessionTraceOptions.serverFunctionPaths` is removed. An HTTP call is the step `http:<METHOD>:<path>` and the coverage unit `http:<METHOD>:<path>:ok|error:…`; the `server-fn:` step, unit family and `CoverageBehaviorMatch` variant are gone. A recorded call is named `METHOD /path` in the story, in `session.recordedCall` and in the signed-in probes, which send the live token in `Authorization: Bearer`.
   - `@craft-ts/log-mcp` and `@craft-ts/function-registry-mcp`: the recipe builder's `recipe.create` takes `'METHOD /path'` and `{ headers, body }`, `recipe.mockAll` needs the scenario's `operationId` (a call is no longer one), and the `recipe.save` schema drops `serverFunction`, `endpoint`, `input` and `address` from `create` and cleanup calls. `@craft-ts/graph-mcp` no longer maps server-function nodes to sessions.
   - What to do: re-record the sessions and recipes that name `ecommerce.*`-style ids; replace them with the HTTP call they made.
-- **A route's `queryParams` and `pathParams` are definitions the page reads with `yield*`:** `craftRoute('contacts', { queryParams: [contactsQueryParams] })` takes an array of definitions made with the new `routeQueryParams(name, config, insertion?)` (the signature of `queryParams`), and `pathParams: { userId: userIdPathParam }` keeps its form. The page reads `yield* contactsQueryParams()` and `yield* userIdPathParam()`: the route creates the state for its own URL and provides it, `RouteCheckedDI` and `ValidateCascadeRoutesFile` refuse a page that reads a definition its route does not list, and the new `RouteProvidedNamesOf<typeof route>` gives the names a route provides to a hand-written proof.
-  - Removed: the object form `queryParams: function* () {…}` of a route (a function no longer type-checks there); the `QueryParams` and `<Param>PathParams` helpers of the `.withProviders(...)` callback, and the abstract service plus `provideX(function* () { return yield* QueryParams(); })` bridge they fed; and the collection helpers `<Collection><Path>QueryParams` and `<Collection><Path><Param>PathParams` (`DemoQueryParamsQueryParams`). The raw `<Param>Params` helpers stay.
-  - What to do: move the `queryParams(...)` call of the route to a file next to the page, as `routeQueryParams(name, config, insertion?)`; list it in the route's `queryParams` array; delete the abstract service, its `Ref` type and the `.withProviders(...)` bridge; read the definition where the abstract service was read. A `pathParams(...)` is read the same way: replace `yield* UserIdPathParams()` by `yield* userIdPathParam()`. Service names are derived from the name: `routeQueryParams('contacts', …)` provides `ContactsQueryParams` and `pathParams('userId')` provides `UserIdPathParams`.
-  - Several definitions per route are allowed, each readable alone; two of them owning the same key is a compile error that names the key and both definitions. `queryParamsHandling: ''` is refused on a `routeQueryParams` (a route's keys never replace the others), at the type and at run time. The keys of every definition type `navigate({ to, queryParams })`.
-  - `queryParams(...)` stays for a URL state that belongs to no route, and the new `craft-ts/no-query-params-outside-route` (a `warn` in `recommended`) asks to declare it on its route; a legitimate exception carries `eslint-disable-next-line craft-ts/no-query-params-outside-route -- <reason>`.
+- **Route-owned query params share the `queryParams(...)` API:** definitions may be declared inline in a route and read through a typed helper returned by `craftRoutes`. Route definitions are lazy, preserve the route-owned URL keys, and type navigation. Duplicate helper names are refused.
 
 ### Added
 

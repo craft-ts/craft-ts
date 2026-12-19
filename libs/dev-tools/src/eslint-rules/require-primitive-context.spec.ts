@@ -56,6 +56,21 @@ describe('require-primitive-context', () => {
     expect(result.messages).toEqual([]);
   });
 
+  it('allows lazy queryParams definitions at module scope and in route lists', async () => {
+    const result = await lint(`
+      import { craftRoute, craftRoutes, queryParams } from '@craft-ts/core';
+
+      export const shared = queryParams('shared', { state: {} });
+      const routes = craftRoutes('demo', [
+        craftRoute('search', {
+          queryParams: [queryParams('search', { state: {} })],
+        }),
+      ]);
+    `);
+
+    expect(result.messages).toEqual([]);
+  });
+
   it('reports a query declared in the insertion of a state', async () => {
     const result = await lint(`
       import { craftService, query, state } from '@craft-ts/core';

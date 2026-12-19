@@ -20,7 +20,7 @@ import {
   craftService,
   pathParams,
   provideCraftRouter,
-  routeQueryParams,
+  queryParams,
   withProviders,
   type CanRun,
   type ValidateCascadeRoutesFile,
@@ -31,35 +31,49 @@ const pageCodec = {
   encode: (page: number) => String(page),
 };
 
+function _contactsQueryParamsDefinitionType() {
+  return queryParams('contacts', {
+    state: { page: { fallbackValue: 1, codec: pageCodec } },
+  });
+}
+type ContactsQueryParamsDefinition = ReturnType<
+  typeof _contactsQueryParamsDefinitionType
+>;
+
 // The route owns these keys: `navigate({ to: 'contacts', queryParams: { page } })` is typed by them.
-export const contactsQueryParams = routeQueryParams('contacts', {
-  state: { page: { fallbackValue: 1, codec: pageCodec } },
-});
 export const userIdPathParam = pathParams('userId');
-
-// A service of the page reads what its route provides: no abstract service, no bridge.
-export const { Directory, provideDirectory } = craftService(
-  { name: 'Directory', providedIn: 'toProvide' },
-  function* () {
-    const address = yield* contactsQueryParams();
-    const userId = yield* userIdPathParam();
-    yield* craftComputed('title', function* () {
-      return `Page ${String(yield* address.page())} of ${yield* userId()}`;
-    });
-  },
-);
-
-export const { appRoutes } = craftRoutes('app', [
+const appRouteResult = craftRoutes('app', [
   craftRoute('contacts/:userId', {
     ...loadCraftComponent(async () =>
       craftComponent('ContactsPage', () => heading(Directory.title)).pipe(
         withProviders(() => [provideDirectory()]),
       ),
     ),
-    queryParams: [contactsQueryParams],
+    queryParams: [
+      queryParams('contacts', {
+        state: { page: { fallbackValue: 1, codec: pageCodec } },
+      }),
+    ],
     pathParams: { userId: userIdPathParam },
   }),
 ]);
+export const appRoutes = appRouteResult.appRoutes;
+export const ContactsQueryParams: ContactsQueryParamsDefinition =
+  appRouteResult.ContactsQueryParams;
+
+// A service of the page reads what its route provides: no abstract service, no bridge.
+export const { Directory, provideDirectory } = craftService(
+  { name: 'Directory', providedIn: 'toProvide' },
+  function* () {
+    // Resolving route providers can instantiate their declared state, so keep
+    // this outside craftComputed even though its reader is only used there.
+    const address = yield* ContactsQueryParams();
+    const userId = yield* userIdPathParam();
+    yield* craftComputed('title', function* () {
+      return `Page ${String(yield* address.page())} of ${yield* userId()}`;
+    });
+  },
+);
 
 // A page reading a definition its route does not list is a compile error here.
 type _CheckApp = ValidateCascadeRoutesFile<

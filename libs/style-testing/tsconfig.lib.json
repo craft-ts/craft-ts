@@ -21,6 +21,9 @@
       "path": "../component/tsconfig.lib.json"
     },
     {
+      "path": "../ai/tsconfig.lib.json"
+    },
+    {
       "path": "../dev-tools/tsconfig.lib.json"
     }
   ]

@@ -95,6 +95,23 @@ describe('require-primitive-generator-unwrap', () => {
     expect(messages).toEqual([]);
   });
 
+  it('does not report lazy queryParams definitions in route lists or module declarations', async () => {
+    const { messages } = await lintFixture({
+      'src/app/routes.ts': `
+        import { craftRoute, craftRoutes, queryParams } from '@craft-ts/core';
+
+        export const shared = queryParams('shared', { state: {} });
+        export const routes = craftRoutes('demo', [
+          craftRoute('list', {
+            queryParams: [queryParams('list', { state: {} })],
+          }),
+        ]);
+      `,
+    });
+
+    expect(messages).toEqual([]);
+  });
+
   it('does not report a direct primitive return from a craftService factory', async () => {
     const { messages } = await lintFixture({
       'src/app/counter.ts': `

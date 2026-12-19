@@ -80,6 +80,14 @@ describe('queryParams', () => {
     vi.useRealTimers();
   });
 
+  it('explains how to use a callable definition that is not provided by a route', () => {
+    const definition = queryParams('unlistedFilters', { state: {} });
+
+    expect(() => craftUse(definition())).toThrow(
+      'queryParams("unlistedFilters") has no route-provided state. List this definition in a route\'s queryParams: [...] or use yield* queryParams(...) directly.',
+    );
+  });
+
   it('should create a query params', () => {
     CraftTestBed.runInCraftContext(() => {
       const myQueryParams = craftUse(

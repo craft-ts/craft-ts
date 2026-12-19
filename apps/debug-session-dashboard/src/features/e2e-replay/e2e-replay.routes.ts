@@ -3,29 +3,18 @@ import {
   assertExhaustiveRouteExceptions,
   craftRoute,
   craftRoutes,
-  routeQueryParams,
 } from '@craft-ts/core';
+import { E2eReplayQueryParams } from './e2e-replay-query-params';
 
-export const { e2eReplayRoutes } = craftRoutes('e2e-replay', [
+const e2eReplayRoutesResult = craftRoutes('e2e-replay', [
   craftRoute('', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./e2e-replay-route')).then(
         (module) => module.E2eReplayRoute,
       ),
     ),
-    queryParams: [
-      routeQueryParams('e2eReplay', {
-        state: {
-          source: {
-            fallbackValue: '',
-            codec: {
-              decode: (value: string) => value,
-              encode: (value: string) => value,
-            },
-          },
-        },
-      }),
-    ],
+    queryParams: [E2eReplayQueryParams],
   }),
 ]);
+export const e2eReplayRoutes = e2eReplayRoutesResult.e2eReplayRoutes;
 assertExhaustiveRouteExceptions(e2eReplayRoutes);

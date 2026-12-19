@@ -289,52 +289,45 @@ An encode failure raises `QueryParamEncodeError` before router navigation starts
 every primitive.
 
 ::: details Advanced — declaring query params on the route
-Query parameters can live in the route rather than in a component, so they belong
-to the URL definition itself. `routeQueryParams` has the signature of
-`queryParams`; list it in the `queryParams` array of the route that owns its
-keys, then read it with `yield*` where the page needs it:
+Route-owned query parameters can be declared inline in the route. `craftRoutes` returns a typed
+helper named from the definition, which a page reads with `yield*`:
 
 ```typescript
-export const paginationQueryParams = routeQueryParams(
-  'pagination',
-  {
-    state: {
-      page: { fallbackValue: 1, codec: numberCodec },
-      pageSize: { fallbackValue: 4, codec: numberCodec },
-    },
-  },
-  function* ({ patch, state }) {
-    yield* craftMethod('nextPage', function* () {
-      const current = yield* state();
-      return yield* patch({ page: current.page + 1 });
-    });
-    yield* craftMethod('previousPage', function* () {
-      const current = yield* state();
-      return yield* patch({ page: current.page - 1 });
-    });
-    yield* craftMethod('updatePageSize', function* (pageSize: number) {
-      return yield* patch({ pageSize, page: 1 });
-    });
-  },
-);
-
-export const { demoRoutes } = craftRoutes('demo', [
+export const { demoRoutes, PaginationQueryParams } = craftRoutes('demo', [
   craftRoute('query-params', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./qp-list-with-pagination')).then(
         ({ default: component }) => component,
       ),
     ),
-    queryParams: [paginationQueryParams],
+    queryParams: [
+      queryParams('pagination', {
+        state: {
+          page: { fallbackValue: 1, codec: numberCodec },
+          pageSize: { fallbackValue: 4, codec: numberCodec },
+        },
+      }, function* ({ patch, state }) {
+        yield* craftMethod('nextPage', function* () {
+          const current = yield* state();
+          return yield* patch({ page: current.page + 1 });
+        });
+        yield* craftMethod('previousPage', function* () {
+          const current = yield* state();
+          return yield* patch({ page: current.page - 1 });
+        });
+        yield* craftMethod('updatePageSize', function* (pageSize: number) {
+          return yield* patch({ pageSize, page: 1 });
+        });
+      }),
+    ],
   }),
 ]);
 ```
 
-A service of the page reads it, importing the definition from its own file (not
-the route collection, so a lazy page has no import cycle):
+A service of the page reads the generated helper:
 
 ```typescript
-const pagination = yield* paginationQueryParams();
+const pagination = yield* PaginationQueryParams();
 ```
 
 The route creates the state for its own URL and provides it to the page it
@@ -343,9 +336,7 @@ reads a definition its route does not list. A route can list several
 definitions, one set of keys each; two definitions of one route cannot own the
 same key (a compile error naming the key and both definitions), and none can use
 `queryParamsHandling: ''`, which would erase the keys of the others. The keys
-type `navigate({ to, queryParams })` for that route. A `queryParams` outside a
-route stays available for a URL state that belongs to no route, and
-`craft-ts/no-query-params-outside-route` asks to declare it on its route.
+type `navigate({ to, queryParams })` for that route. Use direct `yield* queryParams(...)` for URL state owned by a service rather than by a route.
 Read more in [route providers](/guide/routing/route-providers#route-params).
 
 Working source:

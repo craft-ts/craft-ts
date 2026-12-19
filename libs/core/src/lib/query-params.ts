@@ -83,6 +83,58 @@ import {
   type YieldableReactiveValue,
 } from './reactive-read';
 import type { YieldableInsertionMethods } from './yieldable';
+import {
+  capitalizeName,
+  createRouteParamService,
+  type RouteParamService,
+} from './route-param-service';
+import type { CraftRouteYieldHelper } from './craft-routes';
+
+const QUERY_PARAMS_DEFINITION = Symbol('query-params-definition');
+
+/** The service name made available by craftRoutes for a listed definition. */
+export type QueryParamsServiceName<Name extends string> =
+  `${Capitalize<Name>}QueryParams`;
+
+export interface QueryParamsDefinitionInternals<
+  Keys extends string = string,
+  Output = unknown,
+  Yielded = never,
+> {
+  readonly name: string;
+  readonly queryParamsHandling?: string;
+  readonly keys?: Keys;
+  readonly output?: Output;
+  readonly yielded?: Yielded;
+  readonly service: RouteParamService<string, unknown>;
+  readonly create: () => Generator<unknown, unknown, unknown>;
+}
+
+/** A queryParams generator that can also be listed on a craft route. */
+export type QueryParamsDefinition<
+  ServiceName extends string = string,
+  Keys extends string = string,
+  Output = unknown,
+  Yielded = never,
+> = CraftRouteYieldHelper<ServiceName, Output> & {
+  readonly [QUERY_PARAMS_DEFINITION]: QueryParamsDefinitionInternals<
+    Keys,
+    Output,
+    Yielded
+  >;
+};
+
+export type AnyQueryParamsDefinition = QueryParamsDefinition<
+  string,
+  string,
+  unknown,
+  unknown
+>;
+
+type QueryParamsDefinitionOf<Name extends string, Ref, Keys extends string> =
+  Ref extends Generator<infer Yielded, infer Output, unknown>
+    ? QueryParamsDefinition<QueryParamsServiceName<Name>, Keys, Output, Yielded>
+    : never;
 
 export interface QueryParamsNavigationOptions {
   /**
@@ -274,8 +326,11 @@ export type QueryParamsConfig<
  * - Providing reactive signals for each query parameter
  *
  * @remarks
- * **Important:** This function must be called within an injection context.
- * If called outside an injection context, it will only return an object containing the configuration under `_config`.
+ * Calling `queryParams(...)` creates a lazy generator; it creates no state
+ * until that generator is iterated. Inside a craft service, `yield*` it to
+ * create a local state. At module level, list the same definition in a route's
+ * `queryParams: [...]` and call it from the page to read the route-provided
+ * state.
  *
  * @param name - The query params manager name. Used to key the returned record
  *   (`const pagination = yield* queryParams('pagination', config)`) and as the
@@ -302,7 +357,8 @@ export type QueryParamsConfig<
  *   - `_config`: The original configuration
  *
  *   Consume it with `yield*` inside a generator host (craftService factory,
- *   craftGen, …).
+ *   craftGen, …). A module-level definition listed on a route can also be
+ *   called and yielded to read that route's provided state.
  *
  * @example
  * Basic usage
@@ -407,7 +463,15 @@ export function queryParams<
 ): NamedCraftPrimitiveGen<
   Name,
   QueryParamsOutput<QueryParamsType, {}, QueryParamsState>
->;
+> &
+  QueryParamsDefinitionOf<
+    Name,
+    NamedCraftPrimitiveGen<
+      Name,
+      QueryParamsOutput<QueryParamsType, {}, QueryParamsState>
+    >,
+    Extract<keyof QueryParamsType, string>
+  >;
 export function queryParams<
   Name extends string,
   QueryParamsType extends Record<string, AnyQueryParamsConfig>,
@@ -434,7 +498,24 @@ export function queryParams<
       InsertionOutputs<Insertion1Yielded>
     >
   >
->;
+> &
+  QueryParamsDefinitionOf<
+    Name,
+    NamedCraftPrimitiveGen<
+      Name,
+      QueryParamsOutput<
+        QueryParamsType,
+        InsertionOutputs<Insertion1Yielded>,
+        QueryParamsState,
+        QueryParamsTrackedDependencies<
+          QueryParamsType,
+          Insertion1Yielded,
+          InsertionOutputs<Insertion1Yielded>
+        >
+      >
+    >,
+    Extract<keyof QueryParamsType, string>
+  >;
 
 export function queryParams(
   name: string,
@@ -444,11 +525,61 @@ export function queryParams(
   ...insertions: any[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
-  // Untracked: creating a primitive never subscribes whoever creates it.
-  return createNamedPrimitiveGen(
-    name,
-    untracked(() => createQueryParamsRef(name, config, ...insertions)),
-  );
+  const serviceName = `${capitalizeName(name)}QueryParams`;
+  const service = createRouteParamService<string, unknown>(serviceName);
+  const local = (function* () {
+    // Keep creation inside iteration: a module-level route definition has no
+    // Craft context until its route provider resolves it.
+    return yield* createNamedPrimitiveGen(
+      name,
+      untracked(() => createQueryParamsRef(name, config, ...insertions)),
+    );
+  })();
+  const definition: any = function* () {
+    const reader = service.read();
+    let step = reader.next();
+    while (!step.done) {
+      const request = step.value as {
+        resolve?: (...args: unknown[]) => unknown;
+      };
+      const wrapped =
+        request && typeof request.resolve === 'function'
+          ? {
+              ...request,
+              resolve: (...args: unknown[]) => {
+                try {
+                  return request.resolve!(...args);
+                } catch (error) {
+                  throw new Error(
+                    `queryParams("${name}") has no route-provided state. List this definition in a route's queryParams: [...] or use yield* queryParams(...) directly.`,
+                    { cause: error },
+                  );
+                }
+              },
+            }
+          : step.value;
+      step = reader.next(yield wrapped);
+    }
+    return step.value;
+  };
+  definition.next = local.next.bind(local);
+  definition.return = local.return?.bind(local);
+  definition.throw = local.throw?.bind(local);
+  definition[Symbol.iterator] = () => definition;
+  Object.defineProperty(definition, QUERY_PARAMS_DEFINITION, {
+    value: {
+      name,
+      queryParamsHandling: config.queryParamsHandling,
+      service,
+      create: () =>
+        (queryParams as (...args: unknown[]) => Generator)(
+          name,
+          config,
+          ...insertions,
+        ),
+    },
+  });
+  return definition;
 }
 
 /**
@@ -941,4 +1072,16 @@ function createQueryParamsRef<
       ? deepYieldable(publicQueryParams)
       : publicQueryParams
   ) as QueryParamsOutput<QueryParamsType, {}, QueryParamsState>;
+}
+
+export function ɵisQueryParamsDefinition(
+  value: unknown,
+): value is AnyQueryParamsDefinition {
+  return typeof value === 'function' && QUERY_PARAMS_DEFINITION in value;
+}
+
+export function ɵqueryParamsDefinitionInternals(
+  definition: AnyQueryParamsDefinition,
+): QueryParamsDefinitionInternals<string, unknown, unknown> {
+  return definition[QUERY_PARAMS_DEFINITION];
 }

@@ -1,6 +1,6 @@
 import { i18n } from '../../shared/util/catalog';
 import { craftComponent, div, heading } from '@craft-ts/component';
-import { CraftActivatedRoute } from '@craft-ts/core';
+import { E2eReplayQueryParams } from './e2e-replay-query-params';
 import { E2eReplayRouteService } from './e2e-replay-route.service';
 
 const SESSION_SERVER_URL =
@@ -23,9 +23,7 @@ function sourceFromQuery(source: string | undefined): string | undefined {
 /** Loads one versioned portable session into this isolated dashboard replay. */
 export const E2eReplayRoute = craftComponent('E2eReplayRoute', function* () {
   yield* (yield* E2eReplayRouteService()).loadSource(
-    sourceFromQuery(
-      (yield* CraftActivatedRoute()).snapshot.queryParams['source'],
-    ),
+    sourceFromQuery(yield* (yield* E2eReplayQueryParams()).source()),
   );
   return div([
     heading(i18n.t('copy.copy021')),

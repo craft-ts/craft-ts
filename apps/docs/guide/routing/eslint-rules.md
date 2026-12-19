@@ -214,60 +214,32 @@ The rule has no autofix: the codec belongs to the parameter's declaration, in
 another file, and choosing what an invalid value means is yours to decide. A
 `Number(raw)` inside the `decode` of a codec is the cast itself and stays.
 
-## Declare query params on their route {#declare-query-params-on-their-route}
+## Choose the owner for query params {#query-params-owner}
 
-A page's query params belong to its URL, and the URL belongs to a route. A free
-`queryParams(...)` call in a service types nothing about the route that renders
-it: `navigate({ to, queryParams })` cannot check its keys, nothing says which
-route owns them, and two services can claim the same key.
-`craft-ts/no-query-params-outside-route` is a warning in the `recommended` and
-`plainFrontend` presets. It reports a call to `queryParams` imported from
-`@craft-ts/core`, and leaves specs alone. It is a warning, not an error, because
-a URL state that belongs to no route is legitimate; it then carries a disable
-with its reason. The rule has no autofix: the definition moves to its own file,
-the route lists it, and each reader changes.
-
-Before — a service declares the URL state it needs:
+`queryParams(...)` supports both a local URL state and a route-owned definition. Yield it directly
+inside a service when that service owns the URL state. Put the call in a route's `queryParams` array
+when the route owns the keys; `craftRoutes` returns a typed `${CapitalizeName}QueryParams` helper
+for the page to read. The helper also types navigation to that route.
 
 ```ts
-export const { Contacts, provideContacts } = craftService(
-  { name: 'Contacts', providedIn: 'toProvide' },
-  function* () {
-    const address = yield* queryParams('contacts', {
-      state: { page: { fallbackValue: 1, codec: pageCodec } },
-    }); // ⚠ craft-ts/no-query-params-outside-route
-    yield* query('pages', { params: address, loader });
-  },
-);
+export const { contactsRoutes, ContactsQueryParams } = craftRoutes('contacts', [
+  craftRoute('list', {
+    ...loadCraftComponent(/* … */),
+    queryParams: [
+      queryParams('contacts', {
+        state: { page: { fallbackValue: 1, codec: pageCodec } },
+      }),
+    ],
+  }),
+]);
+
+// contacts-page.service.ts
+const address = yield* ContactsQueryParams();
 ```
 
-After — the route lists the definition, and the service reads it:
-
-```ts
-// contacts.route.ts
-export const contactsQueryParams = routeQueryParams('contacts', {
-  state: { page: { fallbackValue: 1, codec: pageCodec } },
-});
-
-// app.routes.ts
-craftRoute('contacts', { ...loadCraftComponent(/* … */), queryParams: [contactsQueryParams] });
-
-// contacts.ts
-const address = yield* contactsQueryParams();
-yield* query('pages', { params: address, loader });
-```
-
-The route provides what it created for its own URL, `RouteCheckedDI` knows it, and
-the keys type the navigation to that route. See
-[route params](/guide/routing/route-providers#route-params).
-
-Outside any route (an app with a single page whose sections are markers, say),
-keep the call and write why:
-
-```ts
-// eslint-disable-next-line craft-ts/no-query-params-outside-route -- one page: no route owns this key
-const view = yield* queryParams('view', { state: { view: { fallbackValue: '', codec } } });
-```
+A route definition is created lazily when the route resolves it, so it can be declared inline at
+module scope. A definition with `queryParamsHandling: ''` cannot be listed on a route because it
+would replace other query keys.
 
 ## Use Craft state and computed values
 
@@ -1023,7 +995,7 @@ export default [
       'craft-ts/prefer-insert-deep-yieldable': 'error',
       'craft-ts/no-imperative-template-action-chain': 'error',
       'craft-ts/no-dom-closest-in-template-handler': 'error',
-      'craft-ts/prefer-route-query-params-for-filter-state': 'warn',
+      'craft-ts/prefer-query-params-for-filter-state': 'warn',
       'craft-ts/no-imperative-storage-in-craft-method': 'error',
       'craft-ts/no-transition-actions': 'error',
       'craft-ts/require-craft-resource-trigger-yield': 'error',
@@ -1074,7 +1046,7 @@ is the only primitive an insertion may declare, and `craftPipe`, which composes
 the insertion it sits in, is not a declaration.
 
 A primitive born in an insertion lives and dies with its host and is invisible
-to the rules that read the service level (`prefer-route-query-params-for-filter-state`,
+to the rules that read the service level (`prefer-query-params-for-filter-state`,
 `actions-only-from-gestures`): it escapes them, it does not satisfy them.
 
 Before — a query declared in the insertion of a state:
@@ -1597,7 +1569,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/prefer-insert-deep-yieldable`: rejects adapting a property of a primitive result with `deepYieldable(...)`; add `insertDeepYieldable()` to the primitive and read the property directly. A property published by `craftComputed(...)` in the primitive's insertion is not reported: a `craftComputed` takes no insertion, so `deepYieldable(...)` at the read site is its form. See [A `craftComputed` is read differently](#a-craftcomputed-is-read-differently)
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
-- `craft-ts/prefer-route-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
+- `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
 - `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `eslint --fix` does not decide which replacement matches the intent.
 - `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
 - `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls

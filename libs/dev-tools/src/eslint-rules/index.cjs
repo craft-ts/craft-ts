@@ -13,7 +13,6 @@ const requireCraftServiceInputScope = require('./require-craft-service-input-sco
 const preferDirectCraftServiceExposure = require('./prefer-direct-craft-service-exposure.cjs');
 const preferQueryInlineServiceRead = require('./prefer-query-inline-service-read.cjs');
 const preferRouteParamCodec = require('./prefer-route-param-codec.cjs');
-const noQueryParamsOutsideRoute = require('./no-query-params-outside-route.cjs');
 const preferCraftComputedForReactiveGenerator = require('./prefer-craft-computed-for-reactive-generator.cjs');
 const preferCraftComputedForReactiveArrayLength = require('./prefer-craft-computed-for-reactive-array-length.cjs');
 const preferComputedLocalDependency = require('./prefer-computed-local-dependency.cjs');
@@ -109,7 +108,7 @@ const noTypeAssertionsInResourceLoader = require('./no-type-assertions-in-resour
 const noExplicitResourceLoaderType = require('./no-explicit-resource-loader-type.cjs');
 const noImperativeTemplateActionChain = require('./no-imperative-template-action-chain.cjs');
 const noDomClosestInTemplateHandler = require('./no-dom-closest-in-template-handler.cjs');
-const preferRouteQueryParamsForFilterState = require('./prefer-route-query-params-for-filter-state.cjs');
+const preferQueryParamsForFilterState = require('./prefer-query-params-for-filter-state.cjs');
 const noImperativeStorageInCraftMethod = require('./no-imperative-storage-in-craft-method.cjs');
 const noTransitionActions = require('./no-transition-actions.cjs');
 const requireCraftResourceTriggerYield = require('./require-craft-resource-trigger-yield.cjs');
@@ -205,7 +204,6 @@ const plugin = {
     'prefer-direct-craft-service-exposure': preferDirectCraftServiceExposure,
     'prefer-query-inline-service-read': preferQueryInlineServiceRead,
     'prefer-route-param-codec': preferRouteParamCodec,
-    'no-query-params-outside-route': noQueryParamsOutsideRoute,
     'prefer-craft-computed-for-reactive-generator':
       preferCraftComputedForReactiveGenerator,
     'prefer-craft-computed-for-reactive-array-length':
@@ -298,8 +296,7 @@ const plugin = {
     'no-explicit-resource-loader-type': noExplicitResourceLoaderType,
     'no-imperative-template-action-chain': noImperativeTemplateActionChain,
     'no-dom-closest-in-template-handler': noDomClosestInTemplateHandler,
-    'prefer-route-query-params-for-filter-state':
-      preferRouteQueryParamsForFilterState,
+    'prefer-query-params-for-filter-state': preferQueryParamsForFilterState,
     'no-imperative-storage-in-craft-method': noImperativeStorageInCraftMethod,
     'no-transition-actions': noTransitionActions,
     'require-craft-resource-trigger-yield': requireCraftResourceTriggerYield,

@@ -79,6 +79,18 @@ module.exports = {
           return;
         }
 
+        // A queryParams definition may be declared directly in a route's
+        // `queryParams: [...]` list. craftRoute/craftRoutes own its context,
+        // even though the call is not nested inside a generator callback.
+        if (
+          node.callee.name === 'queryParams' &&
+          (isListedQueryParamsDefinition(node, sourceCode) ||
+            isModuleLevelQueryParamsDefinition(node) ||
+            isNonGeneratorQueryParamsFactory(node))
+        ) {
+          return;
+        }
+
         const { host, insertion } = climbToHost(node, sourceCode);
         if (host) {
           // `state` is the one primitive an insertion may declare, and
@@ -102,6 +114,64 @@ module.exports = {
     };
   },
 };
+
+function isListedQueryParamsDefinition(node, sourceCode) {
+  let current = node;
+  while (current?.parent) {
+    current = current.parent;
+    if (
+      current.type === 'Property' &&
+      current.key?.type === 'Identifier' &&
+      current.key.name === 'queryParams' &&
+      current.value.type === 'ArrayExpression'
+    ) {
+      let owner = current.parent?.parent;
+      while (owner) {
+        if (
+          owner.type === 'CallExpression' &&
+          owner.callee.type === 'Identifier' &&
+          ['craftRoute', 'craftRoutes'].includes(owner.callee.name) &&
+          isAllowedHostImport(owner.callee, sourceCode)
+        ) {
+          return true;
+        }
+        owner = owner.parent;
+      }
+      return false;
+    }
+  }
+  return false;
+}
+
+function isModuleLevelQueryParamsDefinition(node) {
+  const declaration = node.parent;
+  if (declaration?.type !== 'VariableDeclarator' || declaration.init !== node) {
+    return false;
+  }
+  let current = declaration.parent?.parent;
+  if (
+    current?.type === 'ExportNamedDeclaration' ||
+    current?.type === 'ExportDefaultDeclaration'
+  ) {
+    current = current.parent;
+  }
+  return current?.type === 'Program';
+}
+
+function isNonGeneratorQueryParamsFactory(node) {
+  let current = node.parent;
+  while (current) {
+    if (
+      current.type === 'FunctionDeclaration' ||
+      current.type === 'FunctionExpression' ||
+      current.type === 'ArrowFunctionExpression'
+    ) {
+      return current.generator !== true;
+    }
+    current = current.parent;
+  }
+  return false;
+}
 
 /**
  * Climbs from a primitive call to its Craft host. `insertion` names the

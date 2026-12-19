@@ -2594,6 +2594,7 @@ function collectRoutes(
         };
         routeInfos.push(route);
         analyzeRouteObject(builder, route);
+        collectRouteQueryParamsProviders(builder, route);
         let entry = element.asKind(SyntaxKind.CallExpression);
         while (entry && entry !== builderCall) {
           collectProviderCalls(
@@ -2615,6 +2616,48 @@ function collectRoutes(
         ...routeInfos,
       ]);
     }
+  }
+}
+
+/** Link a lazy queryParams definition listed on the route that owns it. */
+function collectRouteQueryParamsProviders(
+  builder: GraphBuilder,
+  route: RouteInfo,
+): void {
+  const property = route.object.getProperty('queryParams');
+  if (!property || !Node.isPropertyAssignment(property)) return;
+  const array = property
+    .getInitializer()
+    ?.asKind(SyntaxKind.ArrayLiteralExpression);
+  if (!array) return;
+
+  for (const element of array.getElements()) {
+    let definition = unwrapExpression(element);
+    if (Node.isIdentifier(definition)) {
+      const symbol =
+        definition.getSymbol()?.getAliasedSymbol() ?? definition.getSymbol();
+      const declaration = symbol
+        ?.getDeclarations()
+        .find(Node.isVariableDeclaration);
+      const initializer = declaration?.getInitializer();
+      if (initializer) definition = unwrapExpression(initializer);
+    }
+    const call = Node.isCallExpression(definition) ? definition : undefined;
+    if (!call || primitiveFactoryName(call) !== 'queryParams') continue;
+    const primitive = addPrimitiveNode(
+      builder,
+      call,
+      'queryParams',
+      route.node.id,
+    );
+    const definitionName = getStringArgument(call, 0) ?? 'queryParams';
+    primitive.details = {
+      ...(primitive.details ?? {}),
+      providerName: `${definitionName.charAt(0).toUpperCase()}${definitionName.slice(1)}QueryParams`,
+    };
+    addEdge(builder, route.node.id, primitive.id, 'provides', 'ast', {
+      via: 'queryParams',
+    });
   }
 }
 

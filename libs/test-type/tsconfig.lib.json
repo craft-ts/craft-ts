@@ -6,5 +6,10 @@
     "declaration": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../dev-tools/tsconfig.lib.json"
+    }
+  ]
 }

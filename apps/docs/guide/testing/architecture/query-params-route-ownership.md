@@ -3,7 +3,7 @@
 <<< @/tests/snippets/guide/testing/architecture/query-params-route-ownership.spec.ts#example
 
 `assertQueryParamsRouteOwnership` keeps URL-backed state within the route that
-owns the URL. It accepts two forms: declare a `routeQueryParams` in the route's `queryParams`
+owns the URL. It accepts two forms: declare a `queryParams` in the route's `queryParams`
 array, or declare `queryParams` in a `scope: 'toProvide'` service that the route
 provides. The
 service is mounted with the route's `.withProviders(...)`.
@@ -29,7 +29,7 @@ problem: its lifetime follows the component rather than the route.
 ## After — declare it on the route
 
 ```typescript
-const searchFilters = routeQueryParams('filters', {
+const searchFilters = queryParams('filters', {
   state: { page: { fallbackValue: 1, codec: numberCodec } },
 });
 

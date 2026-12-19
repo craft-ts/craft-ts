@@ -80,6 +80,10 @@ module.exports = {
         if (
           isConsumed(node) ||
           isDirectFactoryReturn(node) ||
+          (node.callee.name === 'queryParams' &&
+            (isInsideRouteQueryParamsList(node, sourceCode, context) ||
+              isModuleLevelQueryParamsDefinition(node) ||
+              isNonGeneratorQueryParamsFactory(node))) ||
           isTrackedTypeOnlyPosition(node)
         ) {
           return;
@@ -114,6 +118,65 @@ module.exports = {
   },
 };
 
+function isModuleLevelQueryParamsDefinition(node) {
+  const declaration = node.parent;
+  if (declaration?.type !== 'VariableDeclarator' || declaration.init !== node) {
+    return false;
+  }
+  let current = declaration.parent?.parent;
+  if (
+    current?.type === 'ExportNamedDeclaration' ||
+    current?.type === 'ExportDefaultDeclaration'
+  ) {
+    current = current.parent;
+  }
+  return current?.type === 'Program';
+}
+
+function isNonGeneratorQueryParamsFactory(node) {
+  let current = node.parent;
+  while (current) {
+    if (
+      current.type === 'FunctionDeclaration' ||
+      current.type === 'FunctionExpression' ||
+      current.type === 'ArrowFunctionExpression'
+    ) {
+      return current.generator !== true;
+    }
+    current = current.parent;
+  }
+  return false;
+}
+
+function isInsideRouteQueryParamsList(node, sourceCode, context) {
+  let current = node;
+  while (current?.parent) {
+    current = current.parent;
+    if (
+      current.type === 'Property' &&
+      current.key?.type === 'Identifier' &&
+      current.key.name === 'queryParams' &&
+      current.value.type === 'ArrayExpression'
+    ) {
+      let owner = current.parent?.parent;
+      while (owner) {
+        if (
+          owner.type === 'CallExpression' &&
+          owner.callee.type === 'Identifier' &&
+          ['craftRoute', 'craftRoutes'].includes(owner.callee.name) &&
+          resolvesToImport(owner.callee, sourceCode, context) ===
+            '@craft-ts/core'
+        ) {
+          return true;
+        }
+        owner = owner.parent;
+      }
+      return false;
+    }
+  }
+  return false;
+}
+
 function resolvesToImport(identifier, sourceCode, context) {
   const scope = sourceCode.getScope
     ? sourceCode.getScope(identifier)
@@ -127,7 +190,9 @@ function resolvesToImport(identifier, sourceCode, context) {
       if (variable.defs.length === 0) {
         return undefined;
       }
-      const imports = variable.defs.filter((def) => def.type === 'ImportBinding');
+      const imports = variable.defs.filter(
+        (def) => def.type === 'ImportBinding',
+      );
       if (imports.length !== variable.defs.length) return undefined;
       return imports[0].parent.source.value;
     }
