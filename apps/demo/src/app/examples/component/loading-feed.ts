@@ -89,7 +89,7 @@ const { LoadingFeedView, provideLoadingFeedView } = craftService(
 
 const activity = (message: string) =>
   span({ class: feedUi.activity }, [
-    span({ class: example.spinner, 'aria-hidden': 'true' }, ''),
+    span({ class: example.spinner, 'aria-hidden': 'true' }),
     message,
   ]);
 

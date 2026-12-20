@@ -56,7 +56,7 @@ const { DailyReportView, provideDailyReportView } = craftService(
 
 const activity = (label: string) =>
   span({ class: reportUi.activity }, [
-    span({ class: reportUi.dot, 'aria-hidden': 'true' }, ''),
+    span({ class: reportUi.dot, 'aria-hidden': 'true' }),
     label,
   ]);
 

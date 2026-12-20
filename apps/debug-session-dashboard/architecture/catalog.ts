@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "f1c0d236150920e9",
+  "graphHash": "aeb21794c70bf497",
   "routes": [
     "",
     ":recipeId",
@@ -182,6 +182,7 @@ export const architectureCatalog = {
     "differencesHidden",
     "dismiss",
     "dismissedWarnings",
+    "e2eReplay",
     "effective",
     "environmentWarningHidden",
     "environmentWarningState",
@@ -506,9 +507,14 @@ export const architectureCatalog = {
     "docModeView",
     "docSeasonView",
     "docTabsView",
+    "queryParams:e2eReplay",
     "replayRoute"
   ],
-  "routeProviders": {},
+  "routeProviders": {
+    "": [
+      "E2eReplayQueryParams"
+    ]
+  },
   "componentProviders": {
     "DebugSessionDashboard": [
       "docModeView",
@@ -614,6 +620,13 @@ export const architectureCatalog = {
         "kind": "component",
         "name": "DocTabs",
         "file": "libs/ui/src/tabs/tabs.ts"
+      }
+    ],
+    "E2eReplayQueryParams": [
+      {
+        "kind": "route",
+        "name": "",
+        "file": "apps/debug-session-dashboard/src/features/e2e-replay/e2e-replay.routes.ts"
       }
     ]
   },
