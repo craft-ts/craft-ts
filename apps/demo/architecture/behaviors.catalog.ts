@@ -275,7 +275,7 @@ export const behaviorCatalog = {
     {
       "id": "mutation:loadingOrdersView.dispatchOrder#success",
       "kind": "mutation",
-      "file": "apps/demo/src/app/examples/component/loading-orders.ts"
+      "file": "apps/demo/src/app/examples/component/loading-orders.service.ts"
     },
     {
       "id": "mutation:loginFormView.submitted#success",
