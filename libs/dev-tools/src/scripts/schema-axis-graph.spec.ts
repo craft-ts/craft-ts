@@ -145,7 +145,9 @@ describe('a linked axis passes', () => {
         }),
       }),
     ).toEqual([]);
-  });
+    // Type-checks `effect` and `@craft-ts/core` from cold: seconds alone, far
+    // more beside the other projects of a CI run.
+  }, 120_000);
 
   it('binds a one-point flag axis to a boolean, and says what is unstyled', async () => {
     const { graph, findings } = await analyse({

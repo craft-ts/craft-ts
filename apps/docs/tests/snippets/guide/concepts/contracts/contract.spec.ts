@@ -107,11 +107,7 @@ import {
   span,
 } from '@craft-ts/component';
 import type { ExceptionCodesOf, RequirementsOf } from '@craft-ts/core';
-import { asyncSlot, craftStyles, unit } from '@craft-ts/style';
-
-const ui = craftStyles('profile', {
-  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
-});
+import { ui } from './contract.style';
 
 const ProfileCard = craftComponent('ProfileCard', function* () {
   return div([

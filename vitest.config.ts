@@ -58,6 +58,14 @@ export default defineConfig({
       'libs/style-testing/attestation-app/src/tier-legend.style.spec.ts',
       'tools/**/*.spec.ts',
     ],
+    // Specs assert an indicator right after the action; the tiers of smart
+    // loading have their own specs, which provide their own timings.
+    setupFiles: [
+      path.join(
+        workspaceRoot,
+        'libs/core/src/instant-async-timings.vitest-setup.ts',
+      ),
+    ],
     reporters: ['default'],
   },
 });

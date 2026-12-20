@@ -19,6 +19,10 @@ import { asyncStateNode } from '@craft-ts/component';
 
 ## A state, a handler
 
+The container pays for the room the feedback takes, with a sheet from a `*.style` module:
+
+<<< @/tests/snippets/guide/components/async-state-node.style.ts#sheet
+
 <<< @/tests/snippets/guide/components/async-state-node.spec.ts#async-state-node
 
 The list reads `users.settledValue`. Without the node, that read would be

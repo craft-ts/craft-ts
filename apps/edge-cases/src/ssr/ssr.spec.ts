@@ -6,6 +6,7 @@
  * React ReactDOMFizzServer-test / ReactDOMHydrationDiff-test.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ssrFeedback } from './ssr-feedback.style';
 import {
   asyncStateNode,
   button,
@@ -80,8 +81,8 @@ describe('[SSR] rendu serveur et hydratation', () => {
     );
     const App = craftComponent('EdgeSsrApp', function* () {
       const { firstName, users } = yield* EdgeSsrQuery();
-      return div([
-        asyncStateNode(users, { loading: () => p('loading') }),
+      return div({ class: ssrFeedback.slot }, [
+        asyncStateNode(users, { busy: () => p('loading') }),
         div([
           span({ class: 'name' }, firstName),
           button({ class: 'action', click: () => undefined }, 'go'),
@@ -209,9 +210,9 @@ describe('[SSR] rendu serveur et hydratation', () => {
     );
     const App = craftComponent('EdgeSsrFb', function* () {
       const { value, slow } = yield* EdgeSsrFallback();
-      return div([
+      return div({ class: ssrFeedback.slot }, [
         asyncStateNode(slow, {
-          loading: () => p({ class: 'fb' }, 'chargement'),
+          busy: () => p({ class: 'fb' }, 'chargement'),
         }),
         div([
           span({ class: 'v' }, function* () {
@@ -240,9 +241,9 @@ describe('[SSR] rendu serveur et hydratation', () => {
     );
     const App = craftComponent('EdgeSsrClientOnly', function* () {
       const { value, slow } = yield* EdgeSsrClient();
-      return div([
+      return div({ class: ssrFeedback.slot }, [
         asyncStateNode(slow, {
-          loading: () => p({ class: 'fb' }, 'chargement'),
+          busy: () => p({ class: 'fb' }, 'chargement'),
         }),
         div([
           span({ class: 'v' }, function* () {

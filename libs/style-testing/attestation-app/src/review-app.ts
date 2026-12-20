@@ -1,6 +1,7 @@
 import {
   a,
   article,
+  asyncStateNode,
   craftComponent,
   div,
   forNode,
@@ -10,6 +11,7 @@ import {
   ifNode,
   li,
   main,
+  noFeedback,
   p,
   section,
   small,
@@ -171,6 +173,14 @@ export const ReviewApp = craftComponent('ReviewApp', function* () {
   // Exposed through the service, the collection loses its deep brand at the
   // type level; the runtime root is already deep, so this only restores it.
   return div({ class: reviewTheme.root, 'data-reviewTheme': themeAttribute }, [
+    // The review is a local tool: the queue and a template's source answer from
+    // the local server, and the panels stay in place (empty queue, no source)
+    // until they arrive, so no indicator is shown for either.
+    asyncStateNode([review, sourceDetail], {
+      busy: noFeedback(
+        'The queue and the template source are local reads; the panels render their empty state until the answer arrives.',
+      ),
+    }),
     ifNode(reviewFailed, () =>
       section('ReviewQueueError', { class: notice.root, role: 'alert' }, [
         span({ class: notice.icon, 'aria-hidden': 'true' }, '!'),
