@@ -107,7 +107,9 @@ undischargedObligations(graph); // required somewhere, discharged nowhere
 channel: the strategy lays the CSS and discharges the obligation in one
 declaration, so they cannot be separated. `asyncStateNode` demands one from its
 parent; `craftComponent` checks the demand (`ComponentSlotErrors`), because
-context obligations are not verified by default. See
+context obligations are not verified by default. The strategy also says how the
+feedback sits (`overlay` lies over the data, the others replace it): the
+renderer reads it from the class, so `asyncStateNode` has no option for it. See
 [asyncStateNode](../components/async-state-node.md).
 
 ## The marked way out

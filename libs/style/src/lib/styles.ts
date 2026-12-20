@@ -363,6 +363,50 @@ export function ɵcraftStyleClassesForSelfState(
   return names;
 }
 
+/** How a container's `asyncSlot` strategy seats the feedback it holds. */
+export type AsyncSlotPlacement = 'over' | 'replace';
+
+let slotAtoms: {
+  size: number;
+  byClass: ReadonlyMap<string, AsyncSlotPlacement>;
+} = { size: -1, byClass: new Map() };
+
+/**
+ * What the `asyncSlot` an element wears says about its feedback: **`'over'`**
+ * for `asyncSlot.overlay` (the data stays under the indicator), **`'replace'`**
+ * for `stack`, `reserved` and `shift` (the indicator stands in for the data),
+ * `undefined` when the class carries no slot. Read from the atoms the slot
+ * wrote — the renderer needs no CSS, so it answers on the server too.
+ */
+export function ɵasyncSlotPlacementOfClass(
+  className: string,
+): AsyncSlotPlacement | undefined {
+  if (slotAtoms.size !== atoms.size) {
+    const byClass = new Map<string, AsyncSlotPlacement>();
+    for (const atom of atoms.values()) {
+      if (
+        atom.property === '--craft-slot-position' &&
+        atom.value === 'absolute'
+      ) {
+        byClass.set(atom.className, 'over');
+      } else if (
+        atom.property === '--craft-slot-display' &&
+        !byClass.has(atom.className)
+      ) {
+        byClass.set(atom.className, 'replace');
+      }
+    }
+    slotAtoms = { size: atoms.size, byClass };
+  }
+  let placement: AsyncSlotPlacement | undefined;
+  for (const token of className.split(' ')) {
+    const found = slotAtoms.byClass.get(token);
+    if (found === 'over') return 'over';
+    if (found) placement = found;
+  }
+  return placement;
+}
+
 /** From the rendered class string back to the sheet key, for the matrix. */
 export const classKeyOf = (className: string): string | undefined =>
   byClassName.get(className);

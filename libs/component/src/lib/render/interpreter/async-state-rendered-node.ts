@@ -78,20 +78,24 @@ function timingOf(node: MountedAsyncStateNode): 'smart' | 'immediate' {
     : 'smart';
 }
 
-function placementOf(
+/**
+ * Does the loading indicator of this site stand in for its content? The
+ * container's `asyncSlot` says so — `overlay` leaves the data where it is, any
+ * other strategy puts the indicator in its place — so the site declares
+ * nothing and cannot contradict its container. Without a slot to read (a class
+ * built elsewhere) a query replaces and a user action does not. Either way
+ * there must be something to withhold: a user action's own result never is.
+ */
+function replacesContent(
   node: MountedAsyncStateNode,
-): 'replace' | 'over' | undefined {
-  return node.targets.find((target) => target.handlers.placement)?.handlers
-    .placement;
-}
-
-/** Does the loading indicator of this site stand in for its content? */
-function replacesContent(node: MountedAsyncStateNode): boolean {
-  const declared = placementOf(node);
-  if (declared) return declared === 'replace';
+  slot: 'over' | 'replace' | undefined,
+): boolean {
   const context = node.declarationContext as RenderContext | undefined;
-  if (!context) return true;
-  return sourceNotices(node, context).some((notice) => !isUserAction(notice));
+  if (!context) return slot !== 'over';
+  return (
+    slot !== 'over' &&
+    sourceNotices(node, context).some((notice) => !isUserAction(notice))
+  );
 }
 
 /** The sources whose settled read an indicator that replaces content withholds. */
@@ -99,10 +103,9 @@ function heldNotices(
   node: MountedAsyncStateNode,
   context: RenderContext,
 ): readonly CraftSettledReadNotice[] {
-  const notices = sourceNotices(node, context);
-  return placementOf(node) === 'replace'
-    ? notices
-    : notices.filter((notice) => !isUserAction(notice));
+  return sourceNotices(node, context).filter(
+    (notice) => !isUserAction(notice),
+  );
 }
 
 /** What a handler set renders for a state of its source. */
@@ -169,7 +172,7 @@ export class AsyncStateRenderedNode implements RenderedNode {
     this.presence = new AsyncPresence({
       injector: context.injector,
       immediate: timingOf(node) === 'immediate',
-      replacesContent: replacesContent(node),
+      replacesContent: replacesContent(node, context.asyncSlotPlacement),
       bypass: () => bypassesTiming(context),
       onHold: (holding) => this.hold(holding),
     });

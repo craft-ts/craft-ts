@@ -124,13 +124,13 @@ type ExceptionHandlers<Codes extends string> = {
   readonly [Code in Codes]: AsyncExceptionHandler;
 };
 
-/** Whether an indicator replaces the content or lies over it. */
-export type AsyncStatePlacement = 'replace' | 'over';
-
 /**
  * How the indicator of an `asyncStateNode` behaves in time — smart loading.
  * Every key is optional and none is an obligation: the defaults are the tiers
- * of `provideAsyncTimings`.
+ * of `provideAsyncTimings`. Whether the indicator replaces the content or lies
+ * over it is not an option: the container's `asyncSlot` decides it
+ * (`overlay` leaves the data in place, the other strategies hold it back for
+ * the indicator's minimum time), so a site cannot contradict its container.
  */
 export type AsyncStateTimingOptions = {
   /**
@@ -141,15 +141,6 @@ export type AsyncStateTimingOptions = {
    * minimum still applies: an acknowledged click does not blink.
    */
   readonly timing?: AsyncTiming;
-  /**
-   * Whether the indicator **replaces** the content (a skeleton, an
-   * `asyncSlot.stack`) or lies **over** it (`asyncSlot.overlay`). A replacing
-   * indicator holds the data back for its minimum time; one laid over lets the
-   * data in at once. Defaults to `'replace'` for a query and `'over'` for a
-   * mutation or an asyncProcess; a `reloading` keeps its value either way.
-   * Declare `'over'` for a container that uses `asyncSlot.overlay`.
-   */
-  readonly placement?: AsyncStatePlacement;
   /**
    * Shown instead of `loading` / `reloading` / `busy` once the source has been
    * busy for `provideAsyncTimings({ slow })` — « Toujours en cours… ». It

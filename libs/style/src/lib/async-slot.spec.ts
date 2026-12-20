@@ -22,6 +22,7 @@ import {
   registeredClasses,
   resetStyleRegistry,
   when,
+  ɵasyncSlotPlacementOfClass,
 } from './styles.ts';
 
 beforeEach(() => {
@@ -117,6 +118,27 @@ describe('a strategy is a discharge and the CSS that backs it', () => {
     expect(css).toContain(`[${ASYNC_SLOT_ATTRIBUTE}]`);
     expect(css).toMatch(/position:var\(--craft-slot-position,\s*static\)/);
     expect(css).toMatch(/max-block-size:var\(--craft-slot-max-block-size,\s*none\)/);
+  });
+});
+
+describe('the placement the renderer reads from the container class', () => {
+  it('overlay lies over; stack, reserved and shift stand in; others say nothing', () => {
+    const slots = craftStyles('placement', {
+      over: [asyncSlot.overlay],
+      stack: [asyncSlot.stack],
+      room: [asyncSlot.reserved({ block: unit.rem(2) })],
+      moved: [asyncSlot.shift('placement spec')],
+      plain: [padding(unit.rem(1))],
+    });
+    expect(ɵasyncSlotPlacementOfClass(slots.over)).toBe('over');
+    expect(ɵasyncSlotPlacementOfClass(slots.stack)).toBe('replace');
+    expect(ɵasyncSlotPlacementOfClass(slots.room)).toBe('replace');
+    expect(ɵasyncSlotPlacementOfClass(slots.moved)).toBe('replace');
+    expect(ɵasyncSlotPlacementOfClass(slots.plain)).toBeUndefined();
+    // Composed with other classes, the slot is still found.
+    expect(ɵasyncSlotPlacementOfClass(`${slots.plain} ${slots.over}`)).toBe(
+      'over',
+    );
   });
 });
 

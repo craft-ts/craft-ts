@@ -62,11 +62,22 @@ Piped onto a node, `pendingNode()` detaches the subtree from the document while
 a source read below it is loading, and puts it back when the data arrives:
 
 ```typescript
+// `page.status` is an `asyncSlot.reserved({ block: unit.rem(1.5) })`.
 div([
-  asyncStateNode(users, { loading: () => p('Chargement…') }),
+  div({ class: page.status }, [
+    asyncStateNode(users, { loading: () => p('Chargement…') }),
+  ]),
   div([span(teams), span(total)]).pipe(pendingNode()),
 ]);
 ```
+
+A `loading`, `reloading` or `busy` feedback appears and disappears, so it must
+sit under an ancestor that declares what it takes from the layout
+(`asyncSlot.*`); without one `craftComponent` reports
+`ERROR_async_feedback_without_a_slot`. The other fragments of this page leave the
+slot out to stay short: see [A feedback needs a slot](./async-state-node.md#a-feedback-needs-a-slot-asyncslot).
+Whether that indicator replaces the data (held back for its minimum time) or
+lies over it is read from the slot: `overlay` lies over, the others replace.
 
 The subtree stays **mounted** (its nodes live in a DocumentFragment, not
 hidden by CSS), so its state survives the wait. The indicator is the

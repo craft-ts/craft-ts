@@ -21,7 +21,7 @@ is nothing to yield.
 ```typescript
 tasksQuery.value(); // Task[] | undefined — never throws
 tasksQuery.isLoading(); // boolean
-tasksQuery.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
+tasksQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
 tasksQuery.exception(); // craftException | undefined
 ```
 

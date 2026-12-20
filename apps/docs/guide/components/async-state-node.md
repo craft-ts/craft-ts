@@ -100,6 +100,10 @@ header([
 asyncStateNode.observe(save, { loading: () => p('Saving…') });
 ```
 
+The fragments of this page leave out the `asyncSlot` of the container to stay
+short; any of them that answers `loading`, `reloading` or `busy` needs one on an
+ancestor, see [below](#a-feedback-needs-a-slot-asyncslot).
+
 `asyncStateNode.observe` raises and lifts **no** obligation, and the source need
 not be rendered in the component: it is purely informative. Any subset of
 exception codes may be shown.
@@ -224,6 +228,12 @@ div({ class: ui.status }, [
 | `asyncSlot.reserved({ block, inline })` | a fixed room, paid by the container; the feedback is clamped to it                 |
 | `asyncSlot.stack`                       | the cell of a grid it shares with the content (the content takes `asyncSlot.cell`) |
 | `asyncSlot.shift('reason')`             | something, on purpose: the reason is mandatory and counted as debt                 |
+
+The slot also tells the renderer how the feedback sits, so a site declares
+nothing about it: under `overlay` the feedback lies **over** the data, which
+shows at once; under `stack`, `reserved` and `shift` it **replaces** the data
+for its minimum time (see [smart loading](#smart-loading-when-the-indicator-shows)).
+The nearest slot above wins.
 
 The renderer marks the element that holds a feedback in flight with
 `data-craft-async-slot`, and only then; the CSS of the slot reads it. The mark
@@ -366,7 +376,11 @@ to answer.
 const userName = yield* craftComputed('userName', function* () {
   return (yield* user.value())?.name ?? '';
 });
-div([asyncStateNode(userName, { loading: () => p('Loading…') }), p(userName)]);
+div([
+  // `card.status` is an `asyncSlot.reserved({ block: unit.rem(1.5) })`.
+  div({ class: card.status }, asyncStateNode(userName, { loading: () => p('Loading…') })),
+  p(userName),
+]);
 ```
 
 Limits: a function-form computed (`() => user.hasValue()`) has no link, and a
@@ -454,7 +468,7 @@ immediate truth; an empty live region is busy at once, even before the
 indicator exists. On the server, and while hydrating, there is no timer: the
 indicator is rendered as before.
 
-Three options at the site, with no new obligation:
+Two options at the site, with no new obligation:
 
 ```ts
 asyncStateNode(rows, {
@@ -465,21 +479,19 @@ asyncStateNode(save, {
   loading: () => p('Saving…'),
   timing: 'immediate',               // no `after`: an acknowledged action
 });
-asyncStateNode.observe(rows, {
-  loading: () => Bar(),
-  placement: 'over',                 // data shows at once, the bar lingers
-});
 ```
 
 - `timing: 'smart' | 'immediate'`. A **mutation** or an **asyncProcess** is a
   user action: `immediate` by default, since an unacknowledged click feels
   broken. A **query** follows its params: `smart`. `minimum` applies to both.
-- `placement: 'replace' | 'over'`. When the indicator **replaces** the content
-  (a skeleton, `asyncSlot.stack`), data is held back until `minimum` has
-  elapsed. When it sits **over** the content (`asyncSlot.overlay`, a kept value
-  in `reloading`), data shows at once and only the indicator lingers. The
-  runtime cannot read the CSS slot, so an overlay declares `placement: 'over'`.
-  Queries default to `replace`, actions to `over`.
+- **Replace or over** is not an option: the nearest `asyncSlot` above says it.
+  Under `asyncSlot.overlay` the indicator lies **over** the content, so data
+  shows at once and only the indicator lingers. Under `stack`, `reserved` or
+  `shift` it **replaces** the content (a skeleton): data is held back until
+  `minimum` has elapsed. A mutation or an asyncProcess never holds its own
+  result. A site therefore cannot contradict its container. The slot is read
+  from the container's class when it mounts; a class that is not a Craft style
+  carries no slot, and a query then replaces.
 - `slow: () => …`, see above.
 
 On an element: `div({ asyncPhase: rows, asyncTiming: 'immediate' })`, and

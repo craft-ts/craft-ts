@@ -156,7 +156,6 @@ export const loadingTiming = craftComponent('loadingTiming', () =>
             asyncStateNode.observe(quote, {
               loading: bar,
               reloading: bar,
-              placement: 'over',
               // A calculation the user launched is acknowledged at once by
               // default; this decorative bar waits like a query's would.
               timing: 'smart',

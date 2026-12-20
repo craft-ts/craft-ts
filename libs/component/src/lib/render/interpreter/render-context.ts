@@ -65,6 +65,11 @@ export interface RenderContext {
   readonly fieldExceptionBoundary?: FieldExceptionBoundaryRegistration;
   /** Lexical context of content declared by the parent component. */
   readonly declarationContext?: RenderContext;
+  /**
+   * How the nearest `asyncSlot` above seats a feedback: over the data it
+   * leaves in place, or in place of it. Read from the container's class.
+   */
+  readonly asyncSlotPlacement?: 'over' | 'replace';
   /** Current heading outline level (1–6). `heading()` reads this; `headingSection` increments it. */
   readonly headingLevel?: number;
   /** Directives composed around the current component. */
@@ -186,6 +191,7 @@ class RenderEnvironment {
   fieldExceptionBoundary: FieldExceptionBoundaryRegistration | undefined;
   declarationContext: RenderContext | undefined;
   headingLevel: number | undefined;
+  asyncSlotPlacement: 'over' | 'replace' | undefined;
   directiveNames: readonly string[] | undefined;
   mode: 'create' | 'hydrate';
   hydration: HydrationCursor | undefined;
@@ -208,6 +214,7 @@ class RenderEnvironment {
     this.fieldExceptionBoundary = source.fieldExceptionBoundary;
     this.declarationContext = source.declarationContext;
     this.headingLevel = source.headingLevel;
+    this.asyncSlotPlacement = source.asyncSlotPlacement;
     this.directiveNames = source.directiveNames;
     this.mode = source.mode;
     this.hydration = source.hydration;
@@ -287,6 +294,9 @@ class RenderContextState implements RenderContext {
   }
   get headingLevel(): number | undefined {
     return this.environment.headingLevel;
+  }
+  get asyncSlotPlacement(): 'over' | 'replace' | undefined {
+    return this.environment.asyncSlotPlacement;
   }
   get directiveNames(): readonly string[] | undefined {
     return this.environment.directiveNames;

@@ -1234,8 +1234,6 @@ export interface AsyncStateHandlerSet {
   readonly slow?: AsyncStateFallback;
   /** When the indicator appears; see `AsyncTiming`. */
   readonly timing?: 'smart' | 'immediate';
-  /** Whether the indicator replaces the content or lies over it. */
-  readonly placement?: 'replace' | 'over';
   readonly exception?: Readonly<Record<string, AsyncExceptionHandler>>;
   readonly reloadException?: Readonly<Record<string, AsyncExceptionHandler>>;
 }

@@ -52,12 +52,12 @@ const identifier = userQuery.currentIdentifier();
 
 ## Returned Properties
 
-| Property            | Type                     | Description                                                                                                                                 |
-| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `currentPageData`   | `Signal<T>`              | The data for the current page, or placeholder data from the previous page during loading. Falls back to `initialValue` (never `undefined`). |
-| `currentPageStatus` | `Signal<ResourceStatus>` | The loading status of the current page (`'idle'`, `'loading'`, `'resolved'`, `'error'`)                                                     |
-| `isPlaceHolderData` | `Signal<boolean>`        | `true` when showing previous page data as a placeholder                                                                                     |
-| `currentIdentifier` | `Signal<string>`         | The identifier of the current page                                                                                                          |
+| Property            | Type                          | Description                                                                                                                                 |
+| ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `currentPageData`   | `Signal<T>`                   | The data for the current page, or placeholder data from the previous page during loading. Falls back to `initialValue` (never `undefined`). |
+| `currentPageStatus` | `Signal<CraftResourceStatus>` | The status of the current page (`'idle'`, `'loading'`, `'reloading'`, `'resolved'`, `'local'`, `'exception'`). Never suspends               |
+| `isPlaceHolderData` | `Signal<boolean>`             | `true` when showing previous page data as a placeholder                                                                                     |
+| `currentIdentifier` | `Signal<string>`              | The identifier of the current page                                                                                                          |
 
 ## Prefetch the next page without selecting it
 

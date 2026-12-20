@@ -61,6 +61,7 @@ import {
   removeNode,
   createNativeElement,
 } from './host-nodes';
+import { ɵasyncSlotPlacementOfClass } from '@craft-ts/style';
 import {
   type RenderContext,
   childContext,
@@ -434,6 +435,7 @@ export class ElementRenderedNode implements RenderedNode {
   private phaseRegistration: AsyncStateRegistration | undefined;
 
   private readonly node: NativeElement;
+  private appliedClass: string | undefined;
   private readonly replayTarget: ɵCraftReplayTargetRecord;
   private tag: string;
   private context: RenderContext;
@@ -456,13 +458,17 @@ export class ElementRenderedNode implements RenderedNode {
     this.adoptPhase(initial);
     this.patchProperties(initial);
     this.installDialog(initial);
+    const slot = this.slotPlacement(initial);
     const nested =
       this.tag === 'dialog'
         ? childContext(context, {
             rootScope: undefined,
             headingLevel: 1,
+            ...(slot ? { asyncSlotPlacement: slot } : {}),
           })
-        : context;
+        : slot
+          ? childContext(context, { asyncSlotPlacement: slot })
+          : context;
     this.children = patchRenderedChildren(
       this.node,
       this.children,
@@ -473,6 +479,19 @@ export class ElementRenderedNode implements RenderedNode {
     );
     this.reapplySelectValue(initial);
     this.openDialog(initial);
+  }
+
+  /**
+   * The `asyncSlot` this element wears, if any: what an `asyncStateNode` below
+   * reads to know whether its indicator lies over the data or replaces it.
+   */
+  private slotPlacement(
+    _node: ElementNodeBase<any, any, any, any, any, any, any, any>,
+  ): 'over' | 'replace' | undefined {
+    // The class the host just received, so a class binding is not evaluated twice.
+    return this.appliedClass === undefined
+      ? undefined
+      : ɵasyncSlotPlacementOfClass(this.appliedClass);
   }
 
   /**
@@ -593,6 +612,7 @@ export class ElementRenderedNode implements RenderedNode {
         next['class'],
         () => className(next['class'], this.context),
         (value) => {
+          this.appliedClass = value ? String(value) : undefined;
           if (value) {
             renderer.setAttribute(this.node, 'class', String(value));
           } else {
@@ -609,6 +629,7 @@ export class ElementRenderedNode implements RenderedNode {
         containsRenderBinding(this.props['class']))
     ) {
       const value = className(next['class'], this.context);
+      this.appliedClass = value || undefined;
       if (value) {
         renderer.setAttribute(this.node, 'class', value);
       } else {

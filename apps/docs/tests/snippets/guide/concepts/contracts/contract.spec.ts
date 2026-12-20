@@ -107,10 +107,17 @@ import {
   span,
 } from '@craft-ts/component';
 import type { ExceptionCodesOf, RequirementsOf } from '@craft-ts/core';
+import { asyncSlot, craftStyles, unit } from '@craft-ts/style';
+
+const ui = craftStyles('profile', {
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
+});
 
 const ProfileCard = craftComponent('ProfileCard', function* () {
   return div([
-    asyncStateNode(Profile.user, { loading: () => p('Loading…') }), // answers 'user'
+    div({ class: ui.status }, [
+      asyncStateNode(Profile.user, { loading: () => p('Loading…') }), // answers 'user'
+    ]),
     span(Profile.welcome)
       .pipe(pendingNode())
       .pipe(

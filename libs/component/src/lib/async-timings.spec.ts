@@ -8,7 +8,7 @@ import {
 } from '@craft-ts/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asyncStateNode, button, craftComponent, div, p } from '../index';
-import { slotted } from './async-slot.fixture';
+import { overlaid, slotted } from './async-slot.fixture';
 import { renderCraftComponent } from './testing';
 
 const delay = (ms: number) =>
@@ -34,11 +34,12 @@ async function mount(root: unknown) {
 
 const text = (element: Element) => element.textContent ?? '';
 
-/** A query answering after `answerMs`, rendered with the given placement/timing. */
+/** A query answering after `answerMs`, rendered with the given timing, in the given slot. */
 function queryApp(
   answerMs: number,
   options: Record<string, unknown> = {},
   tag = `timingsQuery${++counter}`,
+  place: typeof slotted | typeof overlaid = slotted,
 ) {
   return craftComponent(tag, function* () {
     const rows = yield* query('rows', {
@@ -49,7 +50,7 @@ function queryApp(
       },
     });
     return div({ 'data-testid': 'root' }, [
-      slotted(
+      place(
         asyncStateNode(rows, {
           loading: () => p('LOADING'),
           slow: () => p('SLOW'),
@@ -105,9 +106,10 @@ describe('smart loading — tiers of an async indicator', () => {
     }
   });
 
-  it('with placement "over", data shows at once while the indicator lingers', async () => {
+  it('in an asyncSlot.overlay, data shows at once while the indicator lingers', async () => {
+    // Nothing is declared on the node: the container's slot says it lies over.
     const { nativeElement, advance, destroy } = await mount(
-      queryApp(350, { placement: 'over' }, 'timingsOver'),
+      queryApp(350, {}, 'timingsOver', overlaid),
     );
     try {
       await advance(310);
