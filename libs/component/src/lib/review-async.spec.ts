@@ -31,7 +31,7 @@ function* model() {
   const users = yield* query(
     'users',
     {
-      params: () => true,
+      params: () => true as const,
       loader: async () => {
         await new Promise((r) => setTimeout(r, 100));
         return { label: 'value' };

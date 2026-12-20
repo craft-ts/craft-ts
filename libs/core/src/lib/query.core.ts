@@ -96,9 +96,13 @@ export type ResourceReloadSources<Name extends string, Outputs> = 0 extends 1 &
     ? // An unnamed context (a pipe) must accept the reload sources of the
       // query that will host it.
       string
-    : Outputs extends ReloadInsertion
-      ? Name
-      : Extract<Name, PublishedReloadNames<Outputs[keyof Outputs]>>;
+    : [unknown] extends [Outputs]
+      ? // An insertion that does not know what precedes it (its `Previous` is
+        // not inferable) accepts whatever the query it joins reloads.
+        string
+      : Outputs extends ReloadInsertion
+        ? Name
+        : Extract<Name, PublishedReloadNames<Outputs[keyof Outputs]>>;
 
 /** What a `preservePreviousValue` option may be. */
 export type PreservePreviousValue = (() => boolean) | undefined;

@@ -22,7 +22,10 @@ import { renderCraftComponent } from './testing';
 const { NestedReady } = craftService(
   { name: 'NestedReady', providedIn: 'global' },
   function* () {
-    yield* query('ready', { params: () => true, loader: async () => 'ready' });
+    yield* query('ready', {
+      params: () => true as const,
+      loader: async () => 'ready',
+    });
   },
 );
 
@@ -184,7 +187,8 @@ describe('nested holdUntil (F-15)', () => {
         holdUntil: function* () {
           attempts += 1;
           // e.g. a service only the parent component provides: missing in the early run.
-          if (attempts === 1) throw new Error('early run cannot see the parent component');
+          if (attempts === 1)
+            throw new Error('early run cannot see the parent component');
           return (yield* NestedReady()).ready;
         },
       }),

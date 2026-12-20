@@ -178,7 +178,7 @@ describe('asyncPhase runtime', () => {
   it('observePhase writes the attribute without answering the phase', async () => {
     const root = craftComponent('phaseObserve', function* () {
       const users = yield* query('users', {
-        params: () => 'a',
+        params: () => 'a' as const,
         loader: async () => {
           await delay(100);
           return [{ id: 'a' }];

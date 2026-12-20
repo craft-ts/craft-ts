@@ -33,7 +33,7 @@ function* model() {
   const users = yield* query(
     'users',
     {
-      params: () => true,
+      params: () => true as const,
       loader: async () => ({ label: 'before' }),
     },
     insertReactOnMutation(save, {
@@ -60,7 +60,7 @@ function* rejectable() {
   });
   const list = yield* query(
     'list',
-    { params: () => true, loader: async () => [{ id: 1 }] },
+    { params: () => true as const, loader: async () => [{ id: 1 }] },
     insertReactOnMutation(save, { optimisticUpdate: () => [] }),
   );
   const count = yield* craftComputed('count', function* () {
@@ -123,7 +123,7 @@ it('distinguishes writes in a pipe, skipping disabled reactions', () => {
     const noop = yield* mutation('noop', config);
     const list = yield* query(
       'list',
-      { params: () => true, loader: async () => [{ id: 1 }] },
+      { params: () => true as const, loader: async () => [{ id: 1 }] },
       insertQueryPipe(
         insertReactOnMutation(save, {
           update: ({ mutationValue }) => [mutationValue],

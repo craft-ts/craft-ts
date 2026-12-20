@@ -41,7 +41,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
   it('has no fallback, reloading or idle slot to get wrong', () => {
     craftComponent('noSlots', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -54,7 +54,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
     });
     craftComponent('noIdle', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -67,7 +67,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
     });
     craftComponent('noReloading', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -83,7 +83,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
   it('has no per-source forms', () => {
     craftComponent('noForms', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -107,7 +107,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
   it('leaves the obligations to the one node that answers them', () => {
     const _unanswered = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -122,7 +122,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
 
     const _answered = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -140,11 +140,11 @@ describe('single responder: a hidden answer is refused (B1)', () => {
   it('refuses an asyncStateNode inside the subtree a boundary detaches', () => {
     const _detached = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderA,
       });
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -170,7 +170,7 @@ describe('single responder: one answer per source and state (B3)', () => {
   it('refuses the same state answered in two sibling divs', () => {
     const _siblings = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -187,7 +187,7 @@ describe('single responder: one answer per source and state (B3)', () => {
   it('refuses two sibling divs answering while a catchNode covers the read', () => {
     const _siblingsWithCatch = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderA,
       });
       return div([
@@ -206,7 +206,7 @@ describe('single responder: one answer per source and state (B3)', () => {
   it('refuses the same state answered in a header and a footer', () => {
     const _headerFooter = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       return div([
@@ -223,7 +223,7 @@ describe('single responder: one answer per source and state (B3)', () => {
   it('refuses nodes produced by a map, which can repeat an answer', () => {
     const _mapped = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderOk,
       });
       const nodes = [1, 2].map(() => asyncStateNode(users, { loading: note }));
@@ -242,7 +242,7 @@ describe('single responder: reloadException is checked like exception', () => {
   it('refuses a code the source never raises', () => {
     craftComponent('reloadExtra', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: loaderA,
       });
       return div([

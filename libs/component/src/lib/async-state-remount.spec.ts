@@ -51,7 +51,7 @@ function rowsPage() {
     function* () {
       yield* query(
         'rows',
-        { params: () => true, loader: gate.loader },
+        { params: () => true as const, loader: gate.loader },
         function* ({ settledState }) {
           yield* craftComputed('label', function* () {
             return (yield* settledState()).text;

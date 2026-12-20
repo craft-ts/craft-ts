@@ -38,7 +38,7 @@ const { ReloadContract, provideReloadContract } = craftService(
     const users = yield* query(
       'users',
       {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
           return { label: `revision ${++revision}` };
@@ -132,7 +132,7 @@ describe('reload obligations', () => {
       function* () {
         const { label, save, users } = yield* ReloadContract();
         const orders = yield* query('orders', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => ({ total: 0 }),
         });
         const total = yield* craftComputed('total', function* () {
@@ -153,7 +153,7 @@ describe('reload obligations', () => {
       function* () {
         const orders = yield* query(
           'orders',
-          { params: () => true, loader: async () => ({ total: 0 }) },
+          { params: () => true as const, loader: async () => ({ total: 0 }) },
           insertReloadOnFocus,
         );
         const total = yield* craftComputed('total', function* () {
@@ -218,7 +218,7 @@ describe('reload obligations', () => {
     craftComponent('perSourceReload', function* () {
       const { label, save, users } = yield* ReloadContract();
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => ({ total: 0 }),
       });
       const total = yield* craftComputed('total', function* () {
@@ -240,7 +240,7 @@ describe('reload obligations', () => {
       const root = craftComponent('sharedQueryIndicator', function* () {
         const { label, save, users } = yield* ReloadContract();
         const orders = yield* query('orders', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await new Promise((resolve) => setTimeout(resolve, 200));
             return { total: 7 };
@@ -351,7 +351,7 @@ describe('reload obligations', () => {
       const orders = yield* query(
         'orders',
         {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await new Promise((resolve) => setTimeout(resolve, 200));
             return { total: 7 };

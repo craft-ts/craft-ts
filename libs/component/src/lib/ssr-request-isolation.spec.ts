@@ -108,7 +108,7 @@ describe('SSR request isolation', () => {
       function* () {
         const request = ++builds;
         const visitor = yield* query('visitor', {
-          params: () => true,
+          params: () => true as const,
           loader: () =>
             new Promise<string>((resolve) => {
               releases[request - 1] = () => resolve(`visitor ${request}`);

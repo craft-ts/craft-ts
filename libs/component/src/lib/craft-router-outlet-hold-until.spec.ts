@@ -33,7 +33,7 @@ const { HoldReport } = craftService(
   { name: 'HoldReport', providedIn: 'global' },
   function* () {
     yield* query('holdReport', {
-      params: () => true,
+      params: () => true as const,
       loader: function* () {
         behavior.loads.push('report');
         yield* craftSleep(behavior.reportMs);
@@ -49,7 +49,7 @@ const { HoldAudit } = craftService(
   { name: 'HoldAudit', providedIn: 'global' },
   function* () {
     yield* query('holdAudit', {
-      params: () => true,
+      params: () => true as const,
       loader: function* () {
         behavior.loads.push('audit');
         yield* craftSleep(behavior.auditMs);
@@ -65,7 +65,7 @@ const { HoldScoped, provideHoldScoped } = craftService(
   { name: 'HoldScoped', providedIn: 'toProvide' },
   function* () {
     yield* query('holdScoped', {
-      params: () => true,
+      params: () => true as const,
       loader: function* () {
         behavior.loads.push('scoped');
         yield* craftSleep(behavior.reportMs);

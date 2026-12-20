@@ -22,7 +22,10 @@ import { renderCraftComponent } from './testing';
 const { PreloadReady } = craftService(
   { name: 'PreloadReady', providedIn: 'global' },
   function* () {
-    yield* query('ready', { params: () => true, loader: async () => 'ready' });
+    yield* query('ready', {
+      params: () => true as const,
+      loader: async () => 'ready',
+    });
   },
 );
 

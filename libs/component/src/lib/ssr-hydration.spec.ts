@@ -125,7 +125,7 @@ describe('Craft SSR and hydration', () => {
       { name: 'ssrQueryAppView', providedIn: 'toProvide' },
       function* () {
         const users = yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             loads += 1;
             await Promise.resolve();
@@ -216,7 +216,7 @@ describe('Craft SSR and hydration', () => {
       { name: 'ssrFallbackView', providedIn: 'toProvide' },
       function* () {
         const value = yield* query('slow', {
-          params: () => true,
+          params: () => true as const,
           loader: never,
         });
         yield* craftComputed('text', function* () {
@@ -247,7 +247,7 @@ describe('Craft SSR and hydration', () => {
       { name: 'ssrUndeclaredView', providedIn: 'toProvide' },
       function* () {
         const value = yield* query('undeclared', {
-          params: () => true,
+          params: () => true as const,
           loader: never,
         });
         yield* craftComputed('text', function* () {
@@ -277,7 +277,7 @@ describe('Craft SSR and hydration', () => {
       { name: 'ssrNeverSettlesView', providedIn: 'toProvide' },
       function* () {
         const value = yield* query('neverSettles', {
-          params: () => true,
+          params: () => true as const,
           loader: () => new Promise<string>(() => undefined),
         });
         yield* craftComputed('text', function* () {
@@ -326,7 +326,7 @@ describe('Craft SSR and hydration', () => {
         { name: 'routePolicyDefaultView', providedIn: 'toProvide' },
         function* () {
           const value = yield* query('routeValue', {
-            params: () => true,
+            params: () => true as const,
             loader: async () => {
               routeLoads += 1;
               return 'route ready';
@@ -366,7 +366,7 @@ describe('Craft SSR and hydration', () => {
         { name: 'localClientPolicyView', providedIn: 'toProvide' },
         function* () {
           const value = yield* query('clientValue', {
-            params: () => true,
+            params: () => true as const,
             loader: async () => {
               clientLoads += 1;
               return 'must not render';
@@ -408,7 +408,7 @@ describe('Craft SSR and hydration', () => {
       { name: 'lazySsrPageView', providedIn: 'toProvide' },
       function* () {
         const value = yield* query('lazyRouteValue', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             queryLoads += 1;
             return 'lazy route ready';
@@ -623,7 +623,7 @@ describe('Craft SSR and hydration', () => {
         { name: 'undeclaredRoutePageView', providedIn: 'toProvide' },
         function* () {
           const value = yield* query('routeWithoutPolicy', {
-            params: () => true,
+            params: () => true as const,
             loader: () => new Promise<string>(() => undefined),
           });
           yield* craftComputed('text', function* () {
@@ -1043,7 +1043,10 @@ describe('transferred values of repeated rows', () => {
       function* (_: { readonly label: Input<string> }) {
         const { text, details } = yield* RowData();
         return li([
-          asyncStateNode(details, { loading: () => p('loading') }),
+          asyncStateNode(details, {
+            loading: () => p('loading'),
+            reloading: () => p('loading'),
+          }),
           span(function* () {
             return String(yield* text());
           }).pipe(pendingNode({ ssr: 'block' })),

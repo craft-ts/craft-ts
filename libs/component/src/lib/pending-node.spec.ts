@@ -97,7 +97,7 @@ describe('pendingNode', () => {
       { name: 'pendingRootView', providedIn: 'toProvide' },
       function* () {
         const users = yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<User[]> => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return [{ id: '1', name: 'Ada' }];
@@ -168,7 +168,7 @@ describe('pendingNode', () => {
       { name: 'collectionView', providedIn: 'toProvide' },
       function* () {
         yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<User[]> => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return [{ id: '1', name: 'Ada' }];
@@ -200,7 +200,7 @@ describe('pendingNode', () => {
       { name: 'twoSourcesView', providedIn: 'toProvide' },
       function* () {
         yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
             return usersFail()
@@ -209,7 +209,7 @@ describe('pendingNode', () => {
           },
         });
         yield* query('orders', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<User[]> => {
             await new Promise((resolve) => setTimeout(resolve, 100000));
             return [{ id: 'o', name: 'order' }];
@@ -249,7 +249,7 @@ describe('pendingNode', () => {
       { name: 'pendingDirectView', providedIn: 'toProvide' },
       function* () {
         const label = yield* query('label', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<{ text: string }> => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return { text: 'prêt' };
@@ -306,7 +306,10 @@ describe('pendingNode', () => {
     const root = craftComponent('pendingWithException', function* () {
       const { users, firstName } = yield* PendingWithExceptionView();
       return section([
-        asyncStateNode(users, { loading: () => p('chargement') }),
+        asyncStateNode(users, {
+          loading: () => p('chargement'),
+          reloading: () => p('chargement'),
+        }),
         div([span(firstName)])
           .pipe(pendingNode())
           .pipe(
@@ -428,7 +431,7 @@ describe('pendingNode type-level contract', () => {
         yield* query(
           'users',
           {
-            params: () => true,
+            params: () => true as const,
             loader: async (): Promise<User[]> => [],
           },
           function* ({ resource }) {
@@ -501,7 +504,7 @@ describe('pendingNode type-level contract', () => {
       // asyncStateNode to show its loading state
       function* () {
         const users = yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<{ text: string }> => ({ text: '' }),
         });
         const label = yield* craftComputed('label', function* () {

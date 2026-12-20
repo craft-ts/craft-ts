@@ -52,6 +52,7 @@ describe('asyncStateNode type-level contract', () => {
           asyncStateNode(users, {
             idle: note,
             loading: note,
+            reloading: note,
             exception: { USERS_FORBIDDEN: () => p('forbidden') },
           }),
         ]),
@@ -70,7 +71,7 @@ describe('asyncStateNode type-level contract', () => {
       });
       return div([
         header([asyncStateNode(users, { idle: note })]),
-        footer([asyncStateNode(users, { loading: note })]),
+        footer([asyncStateNode(users, { loading: note, reloading: note })]),
         forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
     });
@@ -83,7 +84,7 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        header([asyncStateNode(users, { loading: note })]),
+        header([asyncStateNode(users, { loading: note, reloading: note })]),
         forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
     };
@@ -93,7 +94,7 @@ describe('asyncStateNode type-level contract', () => {
 
     const missingLoading = function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       return div([
@@ -107,14 +108,14 @@ describe('asyncStateNode type-level contract', () => {
 
     const missingException = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () =>
           Math.random() > 0.5
             ? craftException({ _tag: 'USERS_FORBIDDEN' })
             : [{ id: 1 }],
       });
       return div([
-        header([asyncStateNode(users, { loading: note })]),
+        header([asyncStateNode(users, { loading: note, reloading: note })]),
         forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
     };
@@ -126,7 +127,7 @@ describe('asyncStateNode type-level contract', () => {
   it('checks exception handlers exhaustively on the codes of the source', () => {
     craftComponent('exhaustiveCodes', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () =>
           Math.random() > 0.5
             ? craftException({ _tag: 'A' })
@@ -144,7 +145,7 @@ describe('asyncStateNode type-level contract', () => {
     });
     void function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () =>
           Math.random() > 0.5
             ? craftException({ _tag: 'A' })
@@ -168,7 +169,7 @@ describe('asyncStateNode type-level contract', () => {
   it('refuses an idle handler for a source that is never idle', () => {
     void function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       asyncStateNode(
@@ -182,7 +183,7 @@ describe('asyncStateNode type-level contract', () => {
   it('refuses the same state answered twice', () => {
     const twoNodes = function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       return div([
@@ -197,7 +198,7 @@ describe('asyncStateNode type-level contract', () => {
 
     const nodeAndBoundary = function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       return div([
@@ -216,7 +217,7 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        header([asyncStateNode(users, { loading: note })]),
+        header([asyncStateNode(users, { loading: note, reloading: note })]),
         div([asyncStateNode(users, { idle: note })]),
         forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
@@ -227,7 +228,7 @@ describe('asyncStateNode type-level contract', () => {
   it('refuses an exception answered twice', () => {
     const nodeAndCatch = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () =>
           Math.random() > 0.5 ? craftException({ _tag: 'A' }) : [{ id: 1 }],
       });
@@ -246,7 +247,7 @@ describe('asyncStateNode type-level contract', () => {
   it('refuses a handler for a source this template does not render', () => {
     const notRendered = function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       return div([asyncStateNode(orders, { loading: note })]);
@@ -278,7 +279,7 @@ describe('asyncStateNode type-level contract', () => {
 
     const observeDoesNotAnswer = function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       return div([
@@ -294,11 +295,11 @@ describe('asyncStateNode type-level contract', () => {
   it('answers several sources with one shared handler set', () => {
     craftComponent('array', function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 2 }],
       });
       return div([
@@ -315,7 +316,7 @@ describe('asyncStateNode type-level contract', () => {
   it('does not let a handler escape a conditional, row or empty branch', () => {
     const conditional = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [1],
       });
       return div([
@@ -324,33 +325,34 @@ describe('asyncStateNode type-level contract', () => {
           function* () {
             return false;
           },
-          () => asyncStateNode(users, { loading: note }),
+          () => asyncStateNode(users, { loading: note, reloading: note }),
         ),
         forNode(users.settledValue, { track: (id) => id }, row),
       ]);
     };
     const loop = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [1],
       });
       return div([
         forNode([] as number[], { track: (id) => id }, () =>
-          asyncStateNode(users, { loading: note }),
+          asyncStateNode(users, { loading: note, reloading: note }),
         ),
         forNode(users.settledValue, { track: (id) => id }, row),
       ]);
     };
     const empty = function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [1],
       });
       return forNode(
         users.settledValue,
         {
           track: (id) => id,
-          empty: () => asyncStateNode(users, { loading: note }),
+          empty: () =>
+            asyncStateNode(users, { loading: note, reloading: note }),
         },
         row,
       );
@@ -368,7 +370,7 @@ describe('asyncStateNode type-level contract', () => {
   it('allows a response in the same branch as its read, or outside it', () => {
     craftComponent('branchLocal', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => (userId() ? craftException({ _tag: 'FAIL' }) : [1]),
       });
       const branch = () =>
@@ -387,11 +389,11 @@ describe('asyncStateNode type-level contract', () => {
     });
     craftComponent('branchParent', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [1],
       });
       return div([
-        asyncStateNode(users, { loading: note }),
+        asyncStateNode(users, { loading: note, reloading: note }),
         ifNode(
           'visible',
           function* () {
@@ -407,8 +409,14 @@ describe('asyncStateNode type-level contract', () => {
     const loader = async () =>
       userId() ? craftException({ _tag: 'OFFLINE' }) : [1];
     const incomplete = function* () {
-      const users = yield* query('users', { params: () => true, loader });
-      const orders = yield* query('orders', { params: () => true, loader });
+      const users = yield* query('users', {
+        params: () => true as const,
+        loader,
+      });
+      const orders = yield* query('orders', {
+        params: () => true as const,
+        loader,
+      });
       return div([
         asyncStateNode(users, { loading: note, exception: { OFFLINE: note } }),
         asyncStateNode(orders, { loading: note }),
@@ -422,8 +430,14 @@ describe('asyncStateNode type-level contract', () => {
     // @ts-expect-error OFFLINE is still missing on orders
     craftComponent('incompletePair', incomplete);
     craftComponent('independentAnswers', function* () {
-      const users = yield* query('users', { params: () => true, loader });
-      const orders = yield* query('orders', { params: () => true, loader });
+      const users = yield* query('users', {
+        params: () => true as const,
+        loader,
+      });
+      const orders = yield* query('orders', {
+        params: () => true as const,
+        loader,
+      });
       return div([
         asyncStateNode(users, { loading: note, exception: { OFFLINE: note } }),
         asyncStateNode(orders, { loading: note }),
@@ -438,12 +452,12 @@ describe('asyncStateNode type-level contract', () => {
   it('keeps individual code sets through multiple settled reads in a computed', () => {
     craftComponent('computedPairs', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () =>
           userId() ? craftException({ _tag: 'FORBIDDEN' }) : [1],
       });
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () =>
           userId() ? craftException({ _tag: 'OFFLINE' }) : [1],
       });
@@ -471,7 +485,7 @@ describe('asyncStateNode type-level contract', () => {
       const list = yield* query(
         'list',
         {
-          params: () => true,
+          params: () => true as const,
           loader: async () =>
             userId() ? craftException({ _tag: 'REFUSED' }) : [1],
         },
@@ -606,14 +620,14 @@ describe('asyncStateNode type-level contract', () => {
     craftComponent('throughComputed', function* () {
       const { users, count, open } = yield* AsyncStateView();
       return div([
-        asyncStateNode(users, { idle: note, loading: note }),
+        asyncStateNode(users, { idle: note, loading: note, reloading: note }),
         ifNode(open, () => span(count)),
       ]);
     });
     const missing = function* () {
       const { users, count, open } = yield* AsyncStateView();
       return div([
-        asyncStateNode(users, { loading: note }),
+        asyncStateNode(users, { loading: note, reloading: note }),
         ifNode(open, () => span(count)),
       ]);
     };
@@ -629,7 +643,7 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        asyncStateNode(users, { loading: note, idle: note }),
+        asyncStateNode(users, { loading: note, idle: note, reloading: note }),
         forNode(users.settledValue, { track: (user) => user.id }, row).pipe(
           pendingNode(),
         ),
@@ -641,7 +655,7 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        asyncStateNode(users, { loading: note }),
+        asyncStateNode(users, { loading: note, reloading: note }),
         forNode(users.settledValue, { track: (user) => user.id }, row).pipe(
           pendingNode(),
         ),
@@ -652,7 +666,7 @@ describe('asyncStateNode type-level contract', () => {
     }>();
     craftComponent('alwaysActiveNeedsNoIdle', function* () {
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
       return div([
@@ -666,7 +680,7 @@ describe('asyncStateNode type-level contract', () => {
   describe('busy and noFeedback', () => {
     const ordersOf = function* () {
       return yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => [{ id: 1 }],
       });
     };
@@ -716,7 +730,7 @@ describe('asyncStateNode type-level contract', () => {
       const withArray = function* () {
         const orders = yield* ordersOf();
         const users = yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => [{ id: 2 }],
         });
         return div([
@@ -747,7 +761,7 @@ describe('asyncStateNode type-level contract', () => {
         });
         const orders = yield* query(
           'orders',
-          { params: () => true, loader: async () => [{ id: 1 }] },
+          { params: () => true as const, loader: async () => [{ id: 1 }] },
           insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
         );
         return div([
@@ -767,7 +781,7 @@ describe('asyncStateNode type-level contract', () => {
         });
         const orders = yield* query(
           'orders',
-          { params: () => true, loader: async () => [{ id: 1 }] },
+          { params: () => true as const, loader: async () => [{ id: 1 }] },
           insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
         );
         return div([

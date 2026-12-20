@@ -9,13 +9,7 @@ import {
   state,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
-import {
-  asyncStateNode,
-  div,
-  noFeedback,
-  p,
-  span,
-} from '../index';
+import { asyncStateNode, div, noFeedback, p, span } from '../index';
 import type { ComponentTemplateErrors } from './component';
 
 type Errors<Template> = ComponentTemplateErrors<Template>;
@@ -26,7 +20,7 @@ describe('async obligations travel through every read of the phase', () => {
     it('requires a loading handler when a binding reads `.value()`', () => {
       const rawValue = function* () {
         const users = yield* query('users', {
-          params: () => signal<string | undefined>('a')(),
+          params: () => 'a' as const,
           loader: async () => [{ label: 'x' }],
         });
         return div([
@@ -44,7 +38,7 @@ describe('async obligations travel through every read of the phase', () => {
   describe('hole 1 — every raw read of a phase', () => {
     const usersOf = function* () {
       return yield* query('users', {
-        params: () => signal<string | undefined>('a')(),
+        params: () => 'a' as const,
         loader: async () => [{ label: 'x' }],
       });
     };
@@ -131,7 +125,7 @@ describe('async obligations travel through every read of the phase', () => {
         const users = yield* query(
           'users',
           {
-            params: () => signal<string | undefined>('a')(),
+            params: () => 'a' as const,
             loader: async () => [{ label: 'x' }],
           },
           insertReactOnMutation(rename, {
@@ -292,6 +286,94 @@ describe('async obligations travel through every read of the phase', () => {
         ]);
       };
       expectTypeOf<Errors<typeof saved>>().toEqualTypeOf<unknown>();
+    });
+  });
+  describe('hole 4 — a query run again by its method or a plain params function', () => {
+    type Reloaded = {
+      readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'users';
+    };
+
+    it('requires reloading for a query run again by its method', () => {
+      const missing = function* () {
+        const users = yield* query('users', {
+          method: (term: string) => term,
+          loader: async ({ params }) => [{ label: params }],
+        });
+        return div([
+          asyncStateNode(users, { idle: note, loading: note }),
+          span(function* () {
+            return (yield* settled(users))[0].label;
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<Reloaded>();
+
+      const answered = function* () {
+        const users = yield* query('users', {
+          method: (term: string) => term,
+          loader: async ({ params }) => [{ label: params }],
+        });
+        return div([
+          asyncStateNode(users, { idle: note, busy: note }),
+          span(function* () {
+            return (yield* settled(users))[0].label;
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+    });
+
+    it('requires reloading for a plain function params that depends on a signal', () => {
+      const missing = function* () {
+        const term = signal<string>('a');
+        const users = yield* query('users', {
+          params: () => term(),
+          loader: async ({ params }) => [{ label: params }],
+        });
+        return div([
+          asyncStateNode(users, { loading: note }),
+          span(function* () {
+            return (yield* settled(users))[0].label;
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<Reloaded>();
+
+      const answered = function* () {
+        const term = signal<string>('a');
+        const users = yield* query('users', {
+          params: () => term(),
+          loader: async ({ params }) => [{ label: params }],
+        });
+        return div([
+          asyncStateNode(users, {
+            loading: note,
+            reloading: noFeedback('La liste précédente reste affichée.'),
+          }),
+          span(function* () {
+            return (yield* settled(users))[0].label;
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+    });
+
+    it('asks nothing of a query that can never run twice', () => {
+      const never = function* () {
+        const users = yield* query('users', {
+          params: function* () {
+            return 'a';
+          },
+          loader: async ({ params }) => [{ label: params }],
+        });
+        return div([
+          asyncStateNode(users, { loading: note }),
+          span(function* () {
+            return (yield* settled(users))[0].label;
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof never>>().toEqualTypeOf<unknown>();
     });
   });
 });

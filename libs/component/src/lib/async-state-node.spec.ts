@@ -128,7 +128,7 @@ describe('asyncStateNode runtime', () => {
   it('shows an initial exception at the node and nothing at the data', async () => {
     const root = craftComponent('initialException', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return craftException({ _tag: 'USERS_DOWN' });
@@ -164,7 +164,7 @@ describe('asyncStateNode runtime', () => {
   it('works when the node comes after the data it reports on', async () => {
     const root = craftComponent('nodeAfterData', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return [{ id: 1 }];
@@ -204,6 +204,7 @@ describe('asyncStateNode runtime', () => {
           asyncStateNode(users, {
             idle: () => p('Saisissez un id'),
             loading: () => p('Chargement…'),
+            reloading: () => p('Chargement…'),
           }),
         ]),
         ul([
@@ -237,14 +238,14 @@ describe('asyncStateNode runtime', () => {
   it('shows one indicator for several sources in the same state', async () => {
     const root = craftComponent('sharedIndicator', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return [{ id: 1 }];
         },
       });
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(20);
           return [{ id: 2 }];
@@ -279,14 +280,14 @@ describe('asyncStateNode runtime', () => {
   it('answers each source with its own handlers', async () => {
     const root = craftComponent('eachSource', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return [{ id: 1 }];
         },
       });
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(20);
           return [{ id: 2 }];
@@ -438,6 +439,7 @@ describe('idle next to a pendingNode boundary', () => {
       return div([
         asyncStateNode(users, {
           loading: () => p('Chargement…'),
+          reloading: () => p('Chargement…'),
           idle: () => (idleText ? p(idleText) : []),
         }),
         ul([
@@ -614,14 +616,14 @@ describe('idle next to a pendingNode boundary', () => {
     it('shares busy between several sources', async () => {
       const root = craftComponent('busyArray', function* () {
         const a = yield* query('a', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await delay(100);
             return [{ id: 'a' }];
           },
         });
         const b = yield* query('b', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await delay(200);
             return [{ id: 'b' }];

@@ -41,7 +41,7 @@ it('clears only the expired bindings and renders them again after idle', async (
     });
     return div([
       span('static'),
-      asyncStateNode(rows, { loading, idle }),
+      asyncStateNode(rows, { loading, reloading: loading, idle }),
       forNode(rows.settledValue, { track: (x) => x }, () => span('row')),
       span(function* () {
         return (yield* rows.settledValue())[0];
@@ -84,7 +84,7 @@ it('does not render the empty block of a suspended collection', async () => {
       },
     });
     return div([
-      asyncStateNode(rows, { loading, idle }),
+      asyncStateNode(rows, { loading, reloading: loading, idle }),
       forNode(
         rows.settledValue,
         { track: (x) => x, empty: () => span('empty') },
@@ -123,7 +123,7 @@ it('moves the same source from idle to loading and back, with a boundary hiding 
       },
     });
     return div([
-      asyncStateNode(a, { loading, idle }),
+      asyncStateNode(a, { loading, reloading: loading, idle }),
       div([
         forNode(a.settledValue, { track: (x) => x }, () => span('row')),
       ]).pipe(pendingNode()),
@@ -158,7 +158,7 @@ it.each([true, false])(
         loader: async () => [1],
       });
       const b = yield* query('b', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await wait();
           return [2];
@@ -171,7 +171,7 @@ it.each([true, false])(
         span('b'),
       );
       return div([
-        asyncStateNode([a, b], { idle, loading }),
+        asyncStateNode([a, b], { idle, loading, reloading: loading }),
         div(first ? [left, right] : [right, left]).pipe(pendingNode()),
       ]);
     });
@@ -200,14 +200,14 @@ it('keeps every failure visible next to a shared spinner despite a silent idle s
       loader: async () => [1],
     });
     const b = yield* query('b', {
-      params: () => true,
+      params: () => true as const,
       loader: async () => {
         await wait();
         return id() ? [2] : craftException({ _tag: 'B' });
       },
     });
     const c = yield* query('c', {
-      params: () => true,
+      params: () => true as const,
       loader: async () => {
         await wait();
         await wait();
@@ -218,6 +218,7 @@ it('keeps every failure visible next to a shared spinner despite a silent idle s
       asyncStateNode([a, b, c], {
         idle: () => [],
         loading,
+        reloading: loading,
         exception: { B: () => span('blocked'), C: () => span('closed') },
       }),
       forNode(a.settledValue, { track: (x) => x }, () => span('a')),
@@ -250,7 +251,7 @@ it('announces repeated saves even with a retained value and only a dependent que
     });
     const rows = yield* query(
       'rows',
-      { params: () => true, loader: async () => [1] },
+      { params: () => true as const, loader: async () => [1] },
       insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
     );
     return div([
@@ -291,7 +292,7 @@ it('does not swallow a technical rendering failure as a business exception', asy
   const failure = new Error('render failed');
   const app = craftComponent('technicalFailure', function* () {
     const a = yield* query('a', {
-      params: () => true,
+      params: () => true as const,
       loader: async () => [1],
     });
     return div([

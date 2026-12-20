@@ -352,6 +352,16 @@ seen); the runtime answers both phases whatever the class; `asyncPhase` and
 - `selectOrCreate` can return an idle resource. For grouped writes, expose
   the relevant selected instance: a group is not itself a settled reader.
 - A `reloading` handler for a source that cannot reload is not rejected.
+- A query run again (a `method` with an argument, or a plain `params` function
+  that may read a signal) keeps its previous value, so it owes `reloading`
+  (or `busy` / `noFeedback`). Only a generator `params` without reactive read,
+  or a function returning a literal typed as such (`() => true as const`), is
+  seen as constant: a bare `() => true` is widened to `boolean`. A `method`
+  with no argument is not a method (no `call`). The public `status()` stays
+  `'loading'` on that second run (only an explicit `reload()` sets
+  `'reloading'`); the node shows its `reloading` view because the value is kept.
+- An insertion that does not know what precedes it accepts any reload source of
+  the query it joins: that check is not strict there.
 - `hasValue()` and `resource.snapshot` are not tracked. A function-form
   `craftComputed` cannot read a yieldable ref, so it has nothing to carry.
 - The `preservePreviousValue` rule covers the main `asyncProcess` overloads;

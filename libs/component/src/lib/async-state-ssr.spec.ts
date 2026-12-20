@@ -21,7 +21,7 @@ const loading = () => span('waiting');
 it('honours the route policy even when only a remote indicator owns the read', async () => {
   const app = craftComponent('remoteServerActivity', function* () {
     const a = yield* query('a', {
-      params: () => true,
+      params: () => true as const,
       loader: async () => [1],
     });
     return div([
@@ -52,11 +52,15 @@ it('never waits for idle and resumes a blocking read on a business failure', asy
       loader: async () => [1],
     });
     const b = yield* query('b', {
-      params: () => true,
+      params: () => true as const,
       loader: async () => (id() ? [2] : craftException({ _tag: 'DOWN' })),
     });
     return div([
-      asyncStateNode(a, { loading, idle: () => span('idle') }),
+      asyncStateNode(a, {
+        loading,
+        reloading: loading,
+        idle: () => span('idle'),
+      }),
       asyncStateNode(b, {
         loading,
         exception: { DOWN: () => span('offline') },

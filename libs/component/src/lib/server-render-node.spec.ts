@@ -31,7 +31,7 @@ describe('Craft server renderer without browser globals', () => {
       function* () {
         yield* state('title', 'server');
         const result = yield* query('nodeQuery', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => 'resolved in node',
         });
         yield* craftComputed('resolved', function* () {

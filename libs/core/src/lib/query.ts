@@ -181,6 +181,56 @@ type ReactiveReload<Yielded> = [
   ? {}
   : import('./query.core').ReloadInsertion;
 
+// A plain (non generator) `params` function may read a signal the type cannot
+// see, and a `method` runs again on every call: both start a second request
+// that keeps the previous value on screen. Two plain shapes are provably
+// constant and owe nothing: a function returning a single literal
+// (`() => true`, the "fetch once" idiom) and a generator without reactive read
+// (judged by what it yields, see `ReactiveReload`).
+type IsUnion<T, All = T> = T extends unknown
+  ? [All] extends [T]
+    ? false
+    : true
+  : never;
+type IsUnitType<T> = [T] extends [never]
+  ? false
+  : [T] extends [string | number | boolean | bigint | null | undefined]
+    ? string extends T
+      ? false
+      : number extends T
+        ? false
+        : bigint extends T
+          ? false
+          : [IsUnion<T>] extends [false]
+            ? true
+            : false
+    : false;
+// `{}` (not `unknown`) on purpose: `unknown` would read as « outputs not known »
+// in `ResourceReloadSources`.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+type PlainParamsReload<ParamsFn> = [ParamsFn] extends [never]
+  ? {}
+  : NonNullable<ParamsFn> extends (...args: never[]) => infer Result
+    ? [Result] extends [Generator<unknown, unknown, unknown>]
+      ? {}
+      : IsUnitType<Result> extends true
+        ? {}
+        : import('./query.core').ReloadInsertion
+    : {};
+type ParamsFnConstraint = (
+  ...args: never[]
+) => string | number | boolean | bigint | symbol | null | undefined | object;
+
+type MethodReload<ArgParams> = [unknown] extends [ArgParams]
+  ? {}
+  : import('./query.core').ReloadInsertion;
+
+/** The reload obligation a query config hands to its insertions. */
+type QueryReload<ParamsYielded, ArgParams, ParamsFn> =
+  ReactiveReload<ParamsYielded> &
+    MethodReload<ArgParams> &
+    PlainParamsReload<ParamsFn>;
+
 type QueryTrackedDependencies<
   ParamsYielded = never,
   MethodYielded = never,
@@ -1414,6 +1464,623 @@ export function query<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
+  ParamsFn extends ParamsFnConstraint = never,
+  Exceptions extends ResourceExceptionConstraints = {
+    params:
+      | ExtractCraftException<QueryParams>
+      | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
+    loader:
+      | ExtractCraftException<QueryState>
+      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+  },
+>(
+  name: Name,
+  queryConfig: QueryConfig<
+    QueryState,
+    QueryParams,
+    QueryArgsParams,
+    SourceParams,
+    GroupIdentifier,
+    FromObjectGroupIdentifier,
+    FromObjectState,
+    FromObjectResourceParams,
+    ParamsYielded,
+    MethodYielded,
+    LoaderYielded,
+    StreamYielded
+  > & { readonly params: ParamsFn; readonly method?: never },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    StripCraftException<QueryState>,
+    StripCraftException<QueryParams>,
+    QueryArgsParams,
+    StripCraftException<QueryParams>,
+    GroupIdentifier,
+    QueryReload<ParamsYielded, QueryArgsParams, ParamsFn>,
+    Exceptions,
+    QueryTrackedDependencies<
+      ParamsYielded,
+      MethodYielded,
+      LoaderYielded,
+      StreamYielded,
+      never,
+      never
+    >,
+    false,
+    MethodYielded,
+    Name
+  >
+>;
+export function query<
+  const Name extends string,
+  QueryState extends object | undefined,
+  QueryParams,
+  QueryArgsParams,
+  SourceParams,
+  GroupIdentifier,
+  FromObjectGroupIdentifier extends string,
+  FromObjectState,
+  FromObjectResourceParams,
+  ParamsYielded = never,
+  MethodYielded = never,
+  LoaderYielded = never,
+  StreamYielded = never,
+  Insertion1Yielded = never,
+  ParamsFn extends ParamsFnConstraint = never,
+  Exceptions extends ResourceExceptionConstraints = {
+    params:
+      | ExtractCraftException<QueryParams>
+      | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
+    loader:
+      | ExtractCraftException<QueryState>
+      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+  },
+>(
+  name: Name,
+  queryConfig: QueryConfig<
+    QueryState,
+    QueryParams,
+    QueryArgsParams,
+    SourceParams,
+    GroupIdentifier,
+    FromObjectGroupIdentifier,
+    FromObjectState,
+    FromObjectResourceParams,
+    ParamsYielded,
+    MethodYielded,
+    LoaderYielded,
+    StreamYielded
+  > & { readonly params: ParamsFn; readonly method?: never },
+  insertion1: InsertionsResourcesFactory<
+    NoInfer<GroupIdentifier>,
+    NoInfer<StripCraftException<QueryState>>,
+    NoInfer<StripCraftException<QueryParams>>,
+    NoInfer<Exceptions>,
+    InsertionOutputs<Insertion1Yielded>,
+    QueryReload<ParamsYielded, QueryArgsParams, ParamsFn>,
+    Insertion1Yielded,
+    Name
+  >,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    StripCraftException<QueryState>,
+    StripCraftException<QueryParams>,
+    QueryArgsParams,
+    StripCraftException<QueryParams>,
+    GroupIdentifier,
+    InsertionOutputs<Insertion1Yielded> &
+      QueryReload<ParamsYielded, QueryArgsParams, ParamsFn>,
+    Exceptions,
+    QueryTrackedDependencies<
+      ParamsYielded,
+      MethodYielded,
+      LoaderYielded,
+      StreamYielded,
+      Insertion1Yielded,
+      never,
+      InsertionOutputs<Insertion1Yielded>
+    >,
+    false,
+    MethodYielded,
+    Name
+  >
+>;
+export function query<
+  Name extends string,
+  MethodSchema extends CraftSchema,
+  ParamsSchema extends CraftSchema,
+  LoaderSchema extends CraftSchema,
+  LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    methodSchema: MethodSchema;
+    paramsSchema: ParamsSchema;
+    loaderSchema: LoaderSchema;
+    method: (args: SchemaOutput<MethodSchema>) => SchemaInput<ParamsSchema>;
+    loader: (
+      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    SchemaOutput<LoaderSchema>,
+    SchemaOutput<ParamsSchema>,
+    SchemaInput<MethodSchema>,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    {},
+    ResourceExceptionConstraints & {
+      params: never;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    QueryTrackedDependencies<never, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  MethodSchema extends CraftSchema,
+  ParamsSchema extends CraftSchema,
+  LoaderSchema extends CraftSchema,
+>(
+  name: Name,
+  queryConfig: SchemaQueryConfig<MethodSchema, ParamsSchema, LoaderSchema>,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    SchemaOutput<LoaderSchema>,
+    SchemaOutput<ParamsSchema>,
+    SchemaInput<MethodSchema>,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    {},
+    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {},
+    true,
+    never,
+    Name
+  >
+>;
+
+/**
+ * Declared next to the all-schemas overload, and BEFORE the generator ones, on
+ * purpose: overload resolution stops at the first match, and the generator
+ * overloads accept a `method` of any shape. Declared after them, this one was
+ * never reached, so `methodSchema` stopped contextually typing its `method`
+ * argument and both `method`'s parameter and the loader's `params` silently
+ * fell back to `unknown`.
+ */
+export function query<
+  Name extends string,
+  MethodSchema extends CraftSchema,
+  Params,
+  LoaderState extends object | undefined,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    methodSchema: MethodSchema;
+    method: (args: SchemaOutput<MethodSchema>) => Params;
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<Params>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    StripCraftException<LoaderState>,
+    StripCraftException<Params>,
+    SchemaInput<MethodSchema>,
+    StripCraftException<Params>,
+    unknown,
+    {},
+    ResourceExceptionConstraints & {
+      params: ExtractCraftException<Params>;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    QueryTrackedDependencies<never, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  MethodSchema extends CraftSchema,
+  Params,
+  State extends object | undefined,
+>(
+  name: Name,
+  queryConfig: {
+    methodSchema: MethodSchema;
+    method: (args: SchemaOutput<MethodSchema>) => Params;
+    loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    providers?: never;
+    [key: string]: unknown;
+  } & RejectGeneratorLoaderState<NoInfer<State>>,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    State,
+    Params,
+    SchemaInput<MethodSchema>,
+    Params,
+    unknown,
+    {},
+    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {},
+    true,
+    never,
+    Name
+  >
+>;
+
+/**
+ * Generator-returning loaders need a dedicated overload. Without it, a
+ * generator is structurally an object and can be inferred as the resource
+ * state by one of the legacy overloads; its yielded exception markers would
+ * then disappear from the query's exception contract.
+ */
+export function query<
+  Name extends string,
+  QueryState extends object | undefined,
+  QueryParams,
+  ParamsYielded = never,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    params:
+      | (() => QueryParams)
+      | (() => Generator<ParamsYielded, QueryParams, unknown>);
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+    ) => Generator<LoaderYielded, QueryState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  } & NoIdentifierNorSchema,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    StripCraftException<Awaited<QueryState>>,
+    StripCraftException<QueryParams>,
+    unknown,
+    StripCraftException<QueryParams>,
+    unknown,
+    ReactiveReload<ParamsYielded>,
+    ResourceExceptionConstraints & {
+      params:
+        | ExtractCraftException<QueryParams>
+        | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>;
+      loader:
+        | ExtractCraftException<Awaited<QueryState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+    },
+    QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
+    false,
+    never,
+    Name
+  >
+>;
+
+/**
+ * A generator `method` needs its own overload for the same reason a generator
+ * `params` does: `GeneratorCompatibleFactory` places a naked `Params` beside
+ * the generator in a union, so the generator itself is inferred as the params
+ * type and the loader then receives a service request where it expects the
+ * value the method returned.
+ */
+export function query<
+  Name extends string,
+  QueryState extends object | undefined,
+  QueryParams,
+  QueryArgsParams,
+  MethodYielded = never,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    method: (
+      args: QueryArgsParams,
+    ) => Generator<MethodYielded, QueryParams, unknown>;
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+    ) => Generator<LoaderYielded, QueryState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  } & NoIdentifierNorSchema,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    StripCraftException<Awaited<QueryState>>,
+    StripCraftException<QueryParams>,
+    QueryArgsParams,
+    StripCraftException<QueryParams>,
+    unknown,
+    {},
+    ResourceExceptionConstraints & {
+      params:
+        | ExtractCraftException<QueryParams>
+        | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
+      loader:
+        | ExtractCraftException<Awaited<QueryState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+    },
+    QueryTrackedDependencies<never, MethodYielded, LoaderYielded>,
+    false,
+    MethodYielded,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  QueryState extends object | undefined,
+  QueryParams,
+  QueryArgsParams,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    method: (args: QueryArgsParams) => QueryParams;
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+    ) => Generator<LoaderYielded, QueryState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  } & NoIdentifierNorSchema,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    StripCraftException<QueryState>,
+    StripCraftException<QueryParams>,
+    QueryArgsParams,
+    StripCraftException<QueryParams>,
+    unknown,
+    {},
+    ResourceExceptionConstraints & {
+      params: ExtractCraftException<QueryParams>;
+      loader:
+        | ExtractCraftException<Awaited<QueryState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+    },
+    QueryTrackedDependencies<never, never, LoaderYielded>,
+    false,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  ParamsSchema extends CraftSchema,
+  LoaderState extends object | undefined,
+  ParamsYielded = never,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    paramsSchema: ParamsSchema;
+    params:
+      | ((...args: never[]) => unknown)
+      | (() => Generator<ParamsYielded, unknown, unknown>);
+    loader: (
+      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    StripCraftException<LoaderState>,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    ReactiveReload<ParamsYielded>,
+    ResourceExceptionConstraints & {
+      params: Extract<
+        ExtractCraftGenExceptions<ParamsYielded>,
+        AnyCraftException
+      >;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  ParamsSchema extends CraftSchema,
+  ParamsState extends object | undefined,
+>(
+  name: Name,
+  queryConfig: {
+    paramsSchema: ParamsSchema;
+    params: (...args: never[]) => unknown;
+    loader: (
+      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+    ) => Promise<ParamsState> | ParamsState;
+    providers?: never;
+    [key: string]: unknown;
+  } & RejectGeneratorLoaderState<NoInfer<ParamsState>>,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    ParamsState,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    SchemaOutput<ParamsSchema>,
+    unknown,
+    {},
+    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {},
+    true,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  LoaderSchema extends CraftSchema,
+  LoaderParams,
+  LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
+  ParamsYielded = never,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    loaderSchema: LoaderSchema;
+    params:
+      | (() => LoaderParams)
+      | (() => Generator<ParamsYielded, LoaderParams, unknown>);
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    SchemaOutput<LoaderSchema>,
+    StripCraftException<LoaderParams>,
+    unknown,
+    StripCraftException<LoaderParams>,
+    unknown,
+    ReactiveReload<ParamsYielded>,
+    ResourceExceptionConstraints & {
+      params:
+        | ExtractCraftException<LoaderParams>
+        | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  LoaderSchema extends CraftSchema,
+  LoaderParams,
+>(
+  name: Name,
+  queryConfig: {
+    loaderSchema: LoaderSchema;
+    params: () => LoaderParams;
+    loader: (
+      param: ResourceLoaderParams<LoaderParams>,
+    ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    SchemaOutput<LoaderSchema>,
+    LoaderParams,
+    unknown,
+    LoaderParams,
+    unknown,
+    {},
+    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {},
+    true,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  LoaderSchema extends CraftSchema,
+  LoaderParams,
+  LoaderArgs,
+  LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
+  LoaderYielded = never,
+>(
+  name: Name,
+  queryConfig: {
+    loaderSchema: LoaderSchema;
+    method: (args: LoaderArgs) => LoaderParams;
+    loader: (
+      param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
+    ) => Generator<LoaderYielded, LoaderState, unknown>;
+    providers?: never;
+    [key: string]: unknown;
+  },
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  QueryOutput<
+    SchemaOutput<LoaderSchema>,
+    StripCraftException<LoaderParams>,
+    LoaderArgs,
+    StripCraftException<LoaderParams>,
+    unknown,
+    {},
+    ResourceExceptionConstraints & {
+      params: ExtractCraftException<LoaderParams>;
+      loader:
+        | ExtractCraftException<Awaited<LoaderState>>
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      parse: SchemaParseExceptions;
+    },
+    QueryTrackedDependencies<never, never, LoaderYielded>,
+    true,
+    never,
+    Name
+  >
+>;
+
+export function query<
+  Name extends string,
+  QueryState extends object | undefined,
+  QueryParams,
+  QueryArgsParams,
+  SourceParams,
+  GroupIdentifier,
+  FromObjectGroupIdentifier extends string,
+  FromObjectState,
+  FromObjectResourceParams,
+  ParamsYielded = never,
+  MethodYielded = never,
+  LoaderYielded = never,
+  StreamYielded = never,
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<QueryParams>
@@ -1447,7 +2114,7 @@ export function query<
     QueryArgsParams,
     StripCraftException<QueryParams>,
     GroupIdentifier,
-    ReactiveReload<ParamsYielded>,
+    QueryReload<ParamsYielded, QueryArgsParams, never>,
     Exceptions,
     QueryTrackedDependencies<
       ParamsYielded,
@@ -1508,7 +2175,7 @@ export function query<
     NoInfer<StripCraftException<QueryParams>>,
     NoInfer<Exceptions>,
     InsertionOutputs<Insertion1Yielded>,
-    ReactiveReload<ParamsYielded>,
+    QueryReload<ParamsYielded, QueryArgsParams, never>,
     Insertion1Yielded,
     Name
   >,
@@ -1520,7 +2187,8 @@ export function query<
     QueryArgsParams,
     StripCraftException<QueryParams>,
     GroupIdentifier,
-    InsertionOutputs<Insertion1Yielded> & ReactiveReload<ParamsYielded>,
+    InsertionOutputs<Insertion1Yielded> &
+      QueryReload<ParamsYielded, QueryArgsParams, never>,
     Exceptions,
     QueryTrackedDependencies<
       ParamsYielded,
@@ -1919,7 +2587,7 @@ export function query<
       }
     >,
     InsertionOutputs<InsertionYielded>,
-    {},
+    import('./query.core').ReloadInsertion,
     InsertionYielded,
     Name,
     Name

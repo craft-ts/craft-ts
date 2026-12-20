@@ -39,7 +39,7 @@ const look = craftStyles('phaseTypes', {
 
 const usersOf = function* () {
   return yield* query('users', {
-    params: () => signal<string | undefined>('a')(),
+    params: () => 'a' as const,
     loader: async () => [{ label: 'x' }],
   });
 };
@@ -169,7 +169,7 @@ describe('asyncPhase discharges the phases its class styles', () => {
     const two = function* () {
       const users = yield* usersOf();
       const orders = yield* query('orders', {
-        params: () => signal<string | undefined>('a')(),
+        params: () => 'a' as const,
         loader: async () => [{ total: 1 }],
       });
       return div({ class: look.loadingOnly, asyncPhase: [users, orders] }, [
@@ -186,7 +186,7 @@ describe('asyncPhase discharges the phases its class styles', () => {
     const unstyled = function* () {
       const users = yield* usersOf();
       const orders = yield* query('orders', {
-        params: () => signal<string | undefined>('a')(),
+        params: () => 'a' as const,
         loader: async () => [{ total: 1 }],
       });
       return div({ class: look.unrelated, asyncPhase: [users, orders] }, [
