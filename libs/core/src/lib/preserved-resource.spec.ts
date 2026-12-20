@@ -28,7 +28,7 @@ describe('Preserved Resource', () => {
 
       // Simulate a query that modifies the resource
       initialParams.set({ data: 'modified' });
-      expect(resource.status()).toEqual('loading');
+      expect(resource.status()).toEqual('reloading');
 
       // Assert that the resource state is preserved
       expect(resource.value()).toEqual('initial');

@@ -200,7 +200,7 @@ describe('mutation', () => {
       expect(craftUse(mutationRef.value())).toEqual({ value: 'first' });
 
       mutationRef.mutate('second');
-      expect(craftUse(mutationRef.status())).toBe('loading');
+      expect(craftUse(mutationRef.status())).toBe('reloading');
       expect(craftUse(mutationRef.value())).toEqual({ value: 'first' });
 
       await vi.runAllTimersAsync();

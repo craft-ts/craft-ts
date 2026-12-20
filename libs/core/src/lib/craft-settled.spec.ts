@@ -214,7 +214,7 @@ describe('settledValue on query', () => {
       ]);
 
       currentId.set('second');
-      expect(craftUse(users.status())).toBe('loading');
+      expect(craftUse(users.status())).toBe('reloading');
       // Stale-while-revalidate: a refetch must not blank a filled screen.
       expect(craftUse(users.settledValue())).toEqual([
         { id: 'first', name: 'Ada' },

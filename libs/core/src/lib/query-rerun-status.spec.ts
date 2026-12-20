@@ -26,10 +26,10 @@ const gate = (): Gate => {
 /**
  * The type-level `reloading` obligation of a query run again (by its `method`,
  * or by a plain `params` function) rests on this runtime fact: the second run
- * keeps the previous value on screen while the resource is busy again. The
- * `status` signal itself says `'loading'` (a params/method run restarts the
- * load; only an explicit `reload()` says `'reloading'`): what the screen shows
- * is the previous value, which an `asyncStateNode` answers with `reloading`.
+ * keeps the previous value on screen while the resource is busy again, and the
+ * `status` signal says `'reloading'` (not `'loading'`): a new run that keeps a
+ * previous value is a reload. `isLoading` stays true. Without a kept value
+ * (first load, `preservePreviousValue: () => false`) the status is `'loading'`.
  */
 describe('a query run again keeps its previous value while it loads', () => {
   it('method called twice', async () => {
@@ -57,7 +57,8 @@ describe('a query run again keeps its previous value while it loads', () => {
 
     craftUse(users.call('b'));
     await flush();
-    expect(craftUse(users.status())).toBe('loading');
+    expect(craftUse(users.status())).toBe('reloading');
+    expect(craftUse(users.isLoading())).toBe(true);
     expect(craftUse(users.value())).toEqual([{ label: 'a' }]);
     gates.get('b')!.resolve();
     await flush();
@@ -86,10 +87,67 @@ describe('a query run again keeps its previous value while it loads', () => {
 
     term.set('b');
     await flush();
-    expect(craftUse(users.status())).toBe('loading');
+    expect(craftUse(users.status())).toBe('reloading');
+    expect(craftUse(users.isLoading())).toBe(true);
     expect(craftUse(users.value())).toEqual([{ label: 'a' }]);
     gates[1]!.resolve();
     await flush();
     expect(craftUse(users.value())).toEqual([{ label: 'b' }]);
+  });
+});
+
+describe('loading vs reloading when a run starts', () => {
+  const setup = (preserve: boolean) => {
+    const term = signal('a');
+    const gates = [gate(), gate()];
+    let call = 0;
+    const users = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        query('users', {
+          params: () => term(),
+          preservePreviousValue: () => preserve,
+          loader: async ({ params }) => {
+            await gates[call++]!.promise;
+            return [{ label: params }];
+          },
+        }),
+      ),
+    );
+    return { term, gates, users };
+  };
+
+  it('first load stays loading', async () => {
+    const { users } = setup(true);
+    await flush();
+    expect(craftUse(users.status())).toBe('loading');
+    expect(craftUse(users.isLoading())).toBe(true);
+  });
+
+  it('a defaultValue is not a previous value', async () => {
+    const users = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        query('users', {
+          params: () => 'a',
+          defaultValue: [] as { label: string }[],
+          loader: async ({ params }) => {
+            await new Promise(() => undefined);
+            return [{ label: params }];
+          },
+        }),
+      ),
+    );
+    await flush();
+    expect(craftUse(users.status())).toBe('loading');
+  });
+
+  it('without preservePreviousValue the rerun stays loading', async () => {
+    const { term, gates, users } = setup(false);
+    await flush();
+    gates[0]!.resolve();
+    await flush();
+    term.set('b');
+    await flush();
+    expect(craftUse(users.status())).toBe('loading');
+    expect(craftUse(users.isLoading())).toBe(true);
   });
 });

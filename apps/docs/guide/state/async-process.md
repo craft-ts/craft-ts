@@ -26,7 +26,7 @@ const { delay } =
 // In a tracked generator, consume the trigger with yield*.
 yield* delay.method('success');
 
-delay.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
+delay.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
 delay.isLoading();
 delay.hasValue();
 delay.value(); // never throws
