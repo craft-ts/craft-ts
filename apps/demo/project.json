@@ -113,6 +113,29 @@
       },
       "cache": false
     },
+    "layout-proofs": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/demo",
+        "env": { "E2E_SERVER": "vite" },
+        "commands": [
+          "rm -rf .craft/layout-proofs",
+          "npx playwright test --project=chromium $(grep -rl expectStableLayout e2e)"
+        ],
+        "parallel": false
+      },
+      "inputs": [
+        "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/e2e/**/*.ts",
+        "{projectRoot}/index.html",
+        "{projectRoot}/vite.config.ts",
+        "{projectRoot}/playwright.config.ts",
+        "{workspaceRoot}/libs/*/src/**/*.ts",
+        "{workspaceRoot}/tsconfig.base.json"
+      ],
+      "outputs": ["{projectRoot}/.craft/layout-proofs"],
+      "cache": true
+    },
     "architecture": {
       "executor": "nx:run-commands",
       "options": {
@@ -125,10 +148,11 @@
         "{projectRoot}/tsconfig.graph.json",
         "{projectRoot}/tsconfig.architecture.json",
         "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
-        "{projectRoot}/.craft/behavior-proofs.json"
+        "{projectRoot}/.craft/behavior-proofs.json",
+        "{projectRoot}/.craft/layout-proofs/*.json"
       ],
       "cache": false,
-      "dependsOn": ["test"]
+      "dependsOn": ["test", "layout-proofs"]
     },
     "serve-static": {
       "continuous": true,

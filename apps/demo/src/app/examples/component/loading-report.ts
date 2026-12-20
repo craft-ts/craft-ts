@@ -4,7 +4,6 @@ import {
   craftComponent,
   div,
   heading,
-  ifNode,
   p,
   section,
   span,
@@ -17,7 +16,6 @@ import {
   withProviders,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
-import { example } from '../shared/example.style';
 import { reportUi } from './loading-report.style';
 
 const yesterday = [
@@ -67,15 +65,20 @@ export const loadingReport = craftComponent('loadingReport', () =>
     div({ class: reportUi.copy }, [
       heading({ class: reportUi.title }, 'Bilan de la veille'),
       div({ class: reportUi.row }, [
-        asyncStateNode(DailyReportView.dailyReport, {
-          idle: () =>
-            span({ class: reportUi.detail }, 'Regroupez les ventes par canal.'),
-          loading: () => activity('Calcul du bilan…'),
-          // A subsequent run keeps the last report in the paragraph below.
-          reloading: () => activity('Nouveau calcul…'),
-        }),
+        div({ class: reportUi.line }, [
+          asyncStateNode(DailyReportView.dailyReport, {
+            idle: () =>
+              span(
+                { class: reportUi.detail },
+                'Regroupez les ventes par canal.',
+              ),
+            loading: () => activity('Calcul du bilan…'),
+            // A subsequent run keeps the last report in the paragraph below.
+            reloading: () => activity('Nouveau calcul…'),
+          }),
+        ]),
         p(
-          { class: reportUi.detail, 'aria-live': 'polite' },
+          { class: reportUi.summary, 'aria-live': 'polite' },
           DailyReportView.dailyReport.summary,
         ),
       ]),
@@ -89,12 +92,9 @@ export const loadingReport = craftComponent('loadingReport', () =>
         disabled: DailyReportView.dailyReport.isLoading,
         click: DailyReportView.dailyReport.method,
       },
-      [
-        ifNode('showReportSpinner', DailyReportView.dailyReport.isLoading, () =>
-          span({ class: example.spinner, 'aria-hidden': 'true' }, ''),
-        ),
-        'Calculer le bilan',
-      ],
+      // No spinner inside the button: its width would change while the report
+      // computes. The activity line above already says so.
+      'Calculer le bilan',
     ),
   ]),
 ).pipe(withProviders(() => [provideDailyReportView()]));

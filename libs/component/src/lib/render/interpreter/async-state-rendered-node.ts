@@ -23,6 +23,7 @@ import {
   type AsyncStateRegistration,
 } from './async-state-notice';
 import { announceStatus, alertStatus } from './boundary-rendered-nodes';
+import { reportShownAsyncFeedback } from './async-feedback-probe';
 
 /** Whatever `asyncStateNode` produced: the member of `CraftNode`. */
 type MountedAsyncStateNode = Extract<
@@ -158,9 +159,28 @@ export class AsyncStateRenderedNode implements RenderedNode {
     }
     if (activity && (activity.priority > 1 || !shown.length)) {
       const children = childrenFor(activity.handlers, activity.view);
-      if (children !== undefined) shown.push(children);
+      if (children !== undefined) {
+        shown.push(children);
+        if (activity.view.kind === 'loading' || activity.view.kind === 'reloading')
+          this.reportShown(node, activity.view.kind);
+      }
     }
     this.view.patchChildren(shown);
+  }
+
+  /** Tells an e2e probe, when one listens, that this feedback is on screen. */
+  private reportShown(
+    node: MountedAsyncStateNode,
+    phase: 'loading' | 'reloading',
+  ): void {
+    const context =
+      (node.declarationContext as RenderContext | undefined) ?? this.context;
+    const sources = node.targets.flatMap((target) =>
+      noticesOfResource(target.resource, this.context).map(
+        (notice) => notice.source,
+      ),
+    );
+    reportShownAsyncFeedback(context.componentName, sources, phase);
   }
 
   firstNode(): NativeNode {

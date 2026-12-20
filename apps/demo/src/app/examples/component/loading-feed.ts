@@ -124,10 +124,8 @@ export const loadingFeed = craftComponent('loadingFeed', () =>
       ),
     ),
     div({ class: feedUi.footer }, [
-      asyncStateNode(activityFeed, {
-        loading: () => activity('Chargement du journal…'),
-        reloading: () => activity('Chargement des opérations précédentes…'),
-      }),
+      // The button comes first so that the feedback, which comes and goes
+      // after it, never pushes it.
       ifNode(
         'olderEvents',
         activityFeed.hasOlderEvents,
@@ -145,6 +143,10 @@ export const loadingFeed = craftComponent('loadingFeed', () =>
           ),
         () => span({ class: feedUi.time }, 'Début du journal'),
       ),
+      asyncStateNode(activityFeed, {
+        loading: () => activity('Chargement du journal…'),
+        reloading: () => activity('Chargement des opérations précédentes…'),
+      }),
     ]),
   ]),
 ).pipe(withProviders(() => [provideLoadingFeedView()]));

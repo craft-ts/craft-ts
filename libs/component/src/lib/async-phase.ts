@@ -8,6 +8,7 @@ import {
   registerAsyncStateTargets,
   type AsyncStateRegistration,
 } from './render/interpreter/async-state-notice';
+import { reportShownAsyncFeedback } from './render/interpreter/async-feedback-probe';
 import type { RenderContext } from './render/interpreter/render-context';
 import {
   currentCraftRenderContext,
@@ -148,12 +149,16 @@ export function asyncPhaseBinding(
   }
   const reader = (): AsyncPhaseName => {
     let worst: AsyncPhaseName = 'resolved';
+    const sources: string[] = [];
     for (const resource of resources) {
       for (const notice of noticesOfResource(resource, context)) {
+        sources.push(notice.source);
         const phase = phaseOfNotice(notice);
         if (RANK[phase] > RANK[worst]) worst = phase;
       }
     }
+    if (worst === 'loading' || worst === 'reloading')
+      reportShownAsyncFeedback(context.componentName, sources, worst);
     return worst;
   };
   bySource.set(source as object, reader);

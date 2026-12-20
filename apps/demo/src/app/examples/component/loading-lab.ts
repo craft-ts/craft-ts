@@ -100,7 +100,7 @@ const { dailySales, dailyVolume, packingEstimate } = LoadingLabView;
 const salesActivity = (label: string) =>
   div([
     span({ class: lab.status }, label),
-    div({ class: timing.track, 'aria-hidden': 'true' }, [
+    div({ class: [timing.track, lab.activityTrack], 'aria-hidden': 'true' }, [
       div({ class: timing.bar }),
     ]),
   ]);

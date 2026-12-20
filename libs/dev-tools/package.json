@@ -62,6 +62,10 @@
       "types": "./src/scripts/behavior-catalog.d.ts",
       "default": "./src/scripts/behavior-catalog.js"
     },
+    "./layout-proof": {
+      "types": "./src/scripts/layout-proof.d.ts",
+      "default": "./src/scripts/layout-proof.js"
+    },
     "./graph-metrics": {
       "types": "./src/scripts/graph-metrics.d.ts",
       "default": "./src/scripts/graph-metrics.js"

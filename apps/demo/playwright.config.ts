@@ -29,9 +29,14 @@ export default defineConfig({
   webServer: process.env['BASE_URL']
     ? undefined
     : {
-        command: production
-          ? 'npm run build:demo:production && NX_DAEMON=false npx nx serve-static demo --port 3000'
-          : 'NX_DAEMON=false npx nx serve demo --port 3000',
+        // `E2E_SERVER=vite` (the `layout-proofs` target): the dev server alone,
+        // without the typecheck watcher `nx serve` starts next to it.
+        command:
+          process.env['E2E_SERVER'] === 'vite'
+            ? 'npx vite --config apps/demo/vite.config.ts --port 3000 --strictPort'
+            : production
+              ? 'npm run build:demo:production && NX_DAEMON=false npx nx serve-static demo --port 3000'
+              : 'NX_DAEMON=false npx nx serve demo --port 3000',
         url: 'http://localhost:3000',
         reuseExistingServer: true,
         cwd: workspaceRoot,

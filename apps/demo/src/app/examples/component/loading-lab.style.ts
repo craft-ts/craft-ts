@@ -14,6 +14,8 @@ import {
   fontSize,
   fontWeight,
   gap,
+  insetBlockEnd,
+  insetInline,
   gridTemplateColumns,
   justifyContent,
   keyframes,
@@ -24,6 +26,7 @@ import {
   num,
   opacity,
   p,
+  position,
   radii,
   radius,
   space,
@@ -85,5 +88,18 @@ export const lab = craftStyles('loadingLab', {
       direction: 'alternate',
     }),
   ],
-  statusLine: [minBlockSize(unit.rem(1.5))],
+  // The line owns the room of one line of text. The indicator's track lies
+  // over its bottom edge instead of stacking under the text: showing or
+  // hiding it changes nothing around it.
+  statusLine: [
+    position.relative,
+    display.flex,
+    alignItems.center,
+    minBlockSize(unit.rem(1.5)),
+  ],
+  activityTrack: [
+    position.absolute,
+    insetInline(unit.px(0)),
+    insetBlockEnd(unit.px(0)),
+  ],
 });

@@ -38,6 +38,7 @@ import {
   readBehaviorCatalogAtBase,
   readBehaviorMutantOutcomes,
   readBehaviorProofIndex,
+  readLayoutProofIndex,
   readBehaviorProofIndexAtBase,
   writeBehaviorCoverage,
 } from '@craft-ts/dev-tools/behavior-catalog';
@@ -379,11 +380,18 @@ describe('demo architecture', () => {
           rootDir,
           catalogPath: 'apps/demo/architecture/behaviors.catalog.ts',
         }),
+        // Each loading feedback owes a browser test showing that it does not
+        // move the layout (`expectStableLayout`, in apps/demo/e2e).
+        layoutFeedback: true,
         waivers: behaviorWaiverList,
         testFiles: findBehaviorTestFiles(rootDir, ['apps/demo/src']),
         // The unit tests leave their proofs in an index out of git (`nx test`
         // runs first); at the base, the index main's last CI run published.
-        traces: readBehaviorProofIndex(appDir),
+        traces: {
+          ...readBehaviorProofIndex(appDir),
+          // The layout proofs the e2e tests left (`.craft/layout-proofs/`).
+          ...readLayoutProofIndex(appDir),
+        },
         baseTraces: readBehaviorProofIndexAtBase(appDir),
       });
       // Read by the log server for the dashboard's coverage page.

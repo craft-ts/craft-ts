@@ -408,9 +408,11 @@ seen); the runtime answers both phases whatever the class; `asyncPhase` and
   (or `busy` / `noFeedback`). Only a generator `params` without reactive read,
   or a function returning a literal typed as such (`() => true as const`), is
   seen as constant: a bare `() => true` is widened to `boolean`. A `method`
-  with no argument is not a method (no `call`). The public `status()` stays
-  `'loading'` on that second run (only an explicit `reload()` sets
-  `'reloading'`); the node shows its `reloading` view because the value is kept.
+  with no argument is not a method (no `call`). The public `status()` reads
+  `'reloading'` on that second run, as for an explicit `reload()`: a run that
+  starts while a previous value is kept is a reload (`isLoading()` stays
+  `true`). Without a kept value (first load, `defaultValue` only, or
+  `preservePreviousValue: () => false`) it stays `'loading'`.
 - An insertion that does not know what precedes it accepts any reload source of
   the query it joins: that check is not strict there.
 - `hasValue()` and `resource.snapshot` are not tracked. A function-form

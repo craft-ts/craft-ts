@@ -19,6 +19,7 @@ import {
   keyframes,
   lineWidth,
   margin,
+  minBlockSize,
   num,
   opacity,
   p,
@@ -51,7 +52,16 @@ export const reportUi = craftStyles('dailyReport', {
     radius(radii.xl),
   ],
   copy: [display.grid, gap(space(1))],
-  row: [display.flex, flexWrap.wrap, alignItems.center, gap(space(3))],
+  // The feedback line and the summary each keep their own line, reserved
+  // whether or not they hold something: neither pushes the other.
+  row: [display.grid, gap(space(1))],
+  line: [display.flex, alignItems.center, minBlockSize(unit.em(1.5))],
+  summary: [
+    margin(space(0)),
+    ...font(text.sm),
+    color(theme.inkMuted),
+    minBlockSize(unit.em(1.5)),
+  ],
   title: [
     margin(space(0)),
     ...font(text.lg),

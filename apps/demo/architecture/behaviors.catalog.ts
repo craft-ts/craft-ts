@@ -78,6 +78,106 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/examples/craft/lazy-layout/other.ts"
     },
     {
+      "id": "layout-stable:EffectPeople.people#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/effect-ui/routing-people.ts"
+    },
+    {
+      "id": "layout-stable:EffectPeople.people#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/effect-ui/routing-people.ts"
+    },
+    {
+      "id": "layout-stable:dispatchReceipt.dispatchOrder#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-orders.ts"
+    },
+    {
+      "id": "layout-stable:loadingExport.orderExport#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-export.ts"
+    },
+    {
+      "id": "layout-stable:loadingExport.orderExport#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-export.ts"
+    },
+    {
+      "id": "layout-stable:loadingFeed.activityFeed#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-feed.ts"
+    },
+    {
+      "id": "layout-stable:loadingFeed.activityFeed#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-feed.ts"
+    },
+    {
+      "id": "layout-stable:loadingLab.dailySales+dailyVolume#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-lab.ts"
+    },
+    {
+      "id": "layout-stable:loadingLab.dailySales+dailyVolume#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-lab.ts"
+    },
+    {
+      "id": "layout-stable:loadingLab.packingEstimate#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-lab.ts"
+    },
+    {
+      "id": "layout-stable:loadingOrders.recentOrders#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-orders.ts"
+    },
+    {
+      "id": "layout-stable:loadingOrders.recentOrders#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-orders.ts"
+    },
+    {
+      "id": "layout-stable:loadingReport.dailyReport#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-report.ts"
+    },
+    {
+      "id": "layout-stable:loadingReport.dailyReport#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-report.ts"
+    },
+    {
+      "id": "layout-stable:loadingTiming.deliveryQuote#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-timing.ts"
+    },
+    {
+      "id": "layout-stable:loadingTiming.deliveryQuote#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-timing.ts"
+    },
+    {
+      "id": "layout-stable:pendingNodeDemo.usersComponentPendingNodeDemo#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/pending-node-demo.ts"
+    },
+    {
+      "id": "layout-stable:pendingNodeDemo.usersComponentPendingNodeDemo#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/pending-node-demo.ts"
+    },
+    {
+      "id": "layout-stable:pendingNodeExceptionDemo.issue#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/pending-node-exception-demo.ts"
+    },
+    {
+      "id": "layout-stable:pendingNodeExceptionDemo.issue#reloading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/pending-node-exception-demo.ts"
+    },
+    {
       "id": "method:EntityCacheUserDetail.renameShown",
       "kind": "method",
       "file": "apps/demo/src/app/examples/primitives/entity-cache/user-detail.ts"

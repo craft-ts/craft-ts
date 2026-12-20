@@ -213,3 +213,67 @@ it('GET /api/sessions answers within its budget on a realistic data set', async 
 ```
 
 A project created with `craft new` carries this reminder in its testing guide.
+
+## A loading feedback must not move the page
+
+A spinner, a skeleton or a progress bar that arrives without room reserved for
+it pushes the content below it: a layout shift. The behaviour catalog of the
+architecture suite lists one obligation per feedback site, and each needs a
+browser test that proves the layout stays put.
+
+An obligation is `layout-stable:<component>.<sources>#<phase>`, for example
+`layout-stable:loadingLab.dailySales+dailyVolume#reloading`. Every
+`asyncStateNode` that answers `loading`, `reloading` or `busy`, and every
+`asyncPhase` element option, owes one per phase. `noFeedback(reason)` owes
+nothing. The catalog turns it on with `buildBehaviorCatalog(graph, { layoutFeedback: true })`.
+
+```typescript
+import { expectStableLayout } from '@craft-ts/dev-tools/layout-proof';
+
+test('the sales bar does not move the page', async ({ page }) => {
+  await page.goto('/loading-lab');
+  await expectStableLayout(
+    page,
+    async () => {
+      await page.getByRole('button', { name: 'Actualiser' }).click();
+    },
+    { shows: ['layout-stable:loadingLab.dailySales+dailyVolume#reloading'] },
+  );
+});
+```
+
+`expectStableLayout` records the browser's `layout-shift` entries while the
+scenario runs and fails when their sum exceeds `maxCls` (default `0`). Unlike
+the Core Web Vitals score, it also counts a shift that follows a click, which
+is the case of a feedback the user just triggered (`ignoreRecentInput: true`
+opts out). It writes a proof, under `.craft/layout-proofs/` (out of git), only
+for the sites the page really displayed during the scenario, through a marker
+the runtime reports and that does nothing outside a test. `shows` makes the
+test fail if a site never appeared, so a scenario cannot pass by showing
+nothing.
+
+A site without a proof is a violation of the architecture test, as any other
+behaviour. Excuse it with a reasoned `behavior-unproven` entry in
+`architecture/behavior-waivers.ts`; the entry fails once the site is proven or
+gone. To remove the shift rather than excuse it, reserve the room in CSS (a
+stacked grid, an overlay on an edge), not a fixed height copied from the
+content.
+
+### Producing the proofs
+
+The proofs come from the browser, so the architecture suite needs them on disk.
+In an app that opts in, `nx architecture` depends on a `layout-proofs` target
+that deletes `.craft/layout-proofs/`, then runs only the Playwright specs that
+call `expectStableLayout` (chromium, against the Vite dev server Playwright
+starts itself). Nothing to run by hand:
+
+```bash
+npx nx run demo:architecture     # runs demo:test and demo:layout-proofs first
+npx nx run demo:layout-proofs    # the proofs alone (about 40 s)
+```
+
+Nx caches `layout-proofs` on the sources and the e2e files, so an unchanged
+tree replays the proofs instead of starting a browser. In CI, install chromium
+before the architecture step (`npx playwright install --with-deps chromium`).
+Running `vitest` on the architecture suite directly, without this target,
+fails with `has no proof`; the message names the command to run.
