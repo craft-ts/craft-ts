@@ -1,55 +1,6 @@
-## 0.16.0 (2026-12-19)
-
-### 🚀 Features
-
-- ⚠️ **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
-- ⚠️ **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
-
-### 🩹 Fixes
-
-- **build:** aligner le lockfile sur @craft-ts/dev-tools 0.15.0 ([2b7b1b4fb](https://github.com/craft-ts/craft-ts/commit/2b7b1b4fb))
-- **core:** ramener queryParams unifié sous les cliquets any et warnings ([539e0e73c](https://github.com/craft-ts/craft-ts/commit/539e0e73c))
-
-### ⚠️ Breaking Changes
-
-- **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
-- **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
-
-### ❤️ Thank You
-
-- Claude Opus 5.5
-- Romain
-
 ## Unreleased
 
 ### ⚠️ Breaking changes
-
-- **core:** unify local and route-owned query params. Migration: replace `routeQueryParams(` with `queryParams(`. For inline route declarations, put `queryParams(...)` in `craftRoute(..., { queryParams: [...] })` and read it with the helper returned by `craftRoutes` (for example, `pagination` gives `PaginationQueryParams()`).
-- **core:** `@craft-ts/core` no longer depends on Effect. Server middleware now uses Craft generators; handlers may return a value, a Promise, or a Craft generator. Replace Effect service requirements with the server DI resolver.
-
-  ```ts
-  // Before
-  .server(() => Effect.gen(function* () {
-    const repository = yield* Repository;
-    return { value: yield* repository.find(id) };
-  }))
-  .handler(() => Effect.gen(function* () {
-    const repository = yield* Repository;
-    return yield* repository.find(id);
-  }))
-
-  // After
-  .server(function* ({ resolve }) {
-    const repository = resolve(Repository);
-    return { value: yield repository.find(id) };
-  })
-  .handler(function* ({ resolve }) {
-    const repository = resolve(Repository);
-    return yield repository.find(id);
-  })
-  ```
-
-  `exposeErrors(...)` now describes Craft exceptions returned from the handler or middleware. Use `craftException(...)` for typed failures.
 
 - **core, component:** typing only (no runtime change). The loading and reloading obligations of async data now also cover the cases that used to slip through. A template that no longer compiles gets an `ERROR_async_source_loading_without_a_handler` or `ERROR_async_source_reloaded_without_a_reloading_handler` naming the source; answer it with `asyncStateNode(source, { busy | loading | reloading })`, or `noFeedback('reason')` when showing nothing is intended.
   - A raw read of a query, mutation or asyncProcess (`.value`, `.status`, `.isLoading`, and `resource.value/status/isLoading`) in a binding or in a generator `craftComputed` carries the same loading (and reloading, when the source can reload) obligation as `settled()`. It propagates through derived computeds. `hasValue()` and function-form computeds (which cannot read a yieldable ref) are not tracked.
@@ -86,6 +37,52 @@
 ### 🩹 Fixes
 
 - **dev-tools:** `input-action-form` no longer takes a statically `readOnly` or `disabled` `input`/`textarea` for a user input, so a read-only field displaying an action's result does not force a form.
+
+## 0.16.0 (2026-12-19)
+
+### 🚀 Features
+
+- ⚠️ **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
+- ⚠️ **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
+
+### 🩹 Fixes
+
+- **build:** aligner le lockfile sur @craft-ts/dev-tools 0.15.0 ([2b7b1b4fb](https://github.com/craft-ts/craft-ts/commit/2b7b1b4fb))
+- **core:** ramener queryParams unifié sous les cliquets any et warnings ([539e0e73c](https://github.com/craft-ts/craft-ts/commit/539e0e73c))
+
+### ⚠️ Breaking changes
+
+- **core:** unify local and route-owned query params. Migration: replace `routeQueryParams(` with `queryParams(`. For inline route declarations, put `queryParams(...)` in `craftRoute(..., { queryParams: [...] })` and read it with the helper returned by `craftRoutes` (for example, `pagination` gives `PaginationQueryParams()`).
+- **core:** `@craft-ts/core` no longer depends on Effect. Server middleware now uses Craft generators; handlers may return a value, a Promise, or a Craft generator. Replace Effect service requirements with the server DI resolver.
+
+  ```ts
+  // Before
+  .server(() => Effect.gen(function* () {
+    const repository = yield* Repository;
+    return { value: yield* repository.find(id) };
+  }))
+  .handler(() => Effect.gen(function* () {
+    const repository = yield* Repository;
+    return yield* repository.find(id);
+  }))
+
+  // After
+  .server(function* ({ resolve }) {
+    const repository = resolve(Repository);
+    return { value: yield repository.find(id) };
+  })
+  .handler(function* ({ resolve }) {
+    const repository = resolve(Repository);
+    return yield repository.find(id);
+  })
+  ```
+
+  `exposeErrors(...)` now describes Craft exceptions returned from the handler or middleware. Use `craftException(...)` for typed failures.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Romain
 
 ## 0.15.0 (2026-12-18)
 
