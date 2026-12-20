@@ -103,9 +103,7 @@ function heldNotices(
   node: MountedAsyncStateNode,
   context: RenderContext,
 ): readonly CraftSettledReadNotice[] {
-  return sourceNotices(node, context).filter(
-    (notice) => !isUserAction(notice),
-  );
+  return sourceNotices(node, context).filter((notice) => !isUserAction(notice));
 }
 
 /** What a handler set renders for a state of its source. */

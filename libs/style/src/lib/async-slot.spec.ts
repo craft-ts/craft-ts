@@ -117,7 +117,9 @@ describe('a strategy is a discharge and the CSS that backs it', () => {
     });
     expect(css).toContain(`[${ASYNC_SLOT_ATTRIBUTE}]`);
     expect(css).toMatch(/position:var\(--craft-slot-position,\s*static\)/);
-    expect(css).toMatch(/max-block-size:var\(--craft-slot-max-block-size,\s*none\)/);
+    expect(css).toMatch(
+      /max-block-size:var\(--craft-slot-max-block-size,\s*none\)/,
+    );
   });
 });
 

@@ -24,14 +24,14 @@ export type Driver =
       readonly value: string;
     }
   | { readonly kind: 'resize'; readonly minInlineSize: string }
-  | {
+  | ({
       readonly kind: 'resizeContainer';
       readonly container: string;
     } & (
       | { readonly minInlineSize: string }
       /** Exact width to use when exercising an upper-bound query. */
       | { readonly inlineSize: string }
-    )
+    ))
   | {
       readonly kind: 'setAttribute';
       readonly name: string;

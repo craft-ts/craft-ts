@@ -99,7 +99,10 @@ const proofs = test.describe('layout stays put while loading', () => {
       page,
       async () => {
         // Client-side: the page document, and the probe in it, stay.
-        await page.getByTestId('nav-panel').getByRole('link', { name: 'Loading Lab' }).click();
+        await page
+          .getByTestId('nav-panel')
+          .getByRole('link', { name: 'Loading Lab' })
+          .click();
         await expect(page.getByText('Chargement des ventes…')).toBeVisible();
         await expect(page.getByText('Chargement du journal…')).toBeVisible();
         await expect(page.getByText('Chargement des commandes…')).toBeVisible();

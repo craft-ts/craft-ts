@@ -148,9 +148,7 @@ export const asyncSlot = {
   reserved: (room: ReservedRoom) =>
     provides(
       slot([
-        ...(room.block
-          ? [declaration('min-block-size', room.block.css)]
-          : []),
+        ...(room.block ? [declaration('min-block-size', room.block.css)] : []),
         ...(room.inline
           ? [declaration('min-inline-size', room.inline.css)]
           : []),
@@ -177,6 +175,8 @@ export const asyncSlot = {
         'CRAFT_ASYNC_SLOT_SHIFT_REASON_REQUIRED: asyncSlot.shift(reason) needs a non-empty reason that says why moving the layout is intended.',
       );
     }
-    return provides(slot(varsOf({}, `async feedback shifts the layout: ${reason}`)));
+    return provides(
+      slot(varsOf({}, `async feedback shifts the layout: ${reason}`)),
+    );
   },
 } as const;
