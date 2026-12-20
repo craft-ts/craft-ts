@@ -8,7 +8,7 @@ import {
   query,
   settled,
 } from '@craft-ts/core';
-import { describe, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   asyncStateNode,
   button,
@@ -19,6 +19,7 @@ import {
   forNode,
   header,
   ifNode,
+  noFeedback,
   p,
   pendingNode,
   span,
@@ -660,6 +661,133 @@ describe('asyncStateNode type-level contract', () => {
           pendingNode(),
         ),
       ]);
+    });
+  });
+  describe('busy and noFeedback', () => {
+    const ordersOf = function* () {
+      return yield* query('orders', {
+        params: () => true,
+        loader: async () => [{ id: 1 }],
+      });
+    };
+
+    it('lets busy answer loading and reloading, and noFeedback answer a phase', () => {
+      const withBusy = function* () {
+        const orders = yield* ordersOf();
+        return div([
+          asyncStateNode(orders, { busy: note }),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<Errors<typeof withBusy>>().toEqualTypeOf<unknown>();
+
+      const withBusyOverride = function* () {
+        const orders = yield* ordersOf();
+        return div([
+          asyncStateNode(orders, { busy: note, loading: note }),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<Errors<typeof withBusyOverride>>().toEqualTypeOf<unknown>();
+
+      const withNoFeedback = function* () {
+        const orders = yield* ordersOf();
+        return div([
+          asyncStateNode(orders, {
+            loading: note,
+            reloading: noFeedback('Les commandes restent valables.'),
+          }),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<Errors<typeof withNoFeedback>>().toEqualTypeOf<unknown>();
+
+      const withBusyNoFeedback = function* () {
+        const orders = yield* ordersOf();
+        return div([
+          asyncStateNode(orders, { busy: noFeedback('Rien à signaler.') }),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<
+        Errors<typeof withBusyNoFeedback>
+      >().toEqualTypeOf<unknown>();
+
+      const withArray = function* () {
+        const orders = yield* ordersOf();
+        const users = yield* query('users', {
+          params: () => true,
+          loader: async () => [{ id: 2 }],
+        });
+        return div([
+          asyncStateNode([users, orders], { busy: note }),
+          forNode(users.settledValue, { track: (u) => u.id }, row),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<Errors<typeof withArray>>().toEqualTypeOf<unknown>();
+    });
+
+    it('still refuses what nothing answers', () => {
+      const nothing = function* () {
+        const orders = yield* ordersOf();
+        return div([
+          asyncStateNode(orders, {}),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<Errors<typeof nothing>>().toEqualTypeOf<{
+        readonly ERROR_async_source_loading_without_a_handler: 'orders';
+      }>();
+
+      const onlyLoading = function* () {
+        const save = yield* mutation('save', {
+          method: (id: number) => id,
+          loader: async ({ params }) => [params],
+        });
+        const orders = yield* query(
+          'orders',
+          { params: () => true, loader: async () => [{ id: 1 }] },
+          insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
+        );
+        return div([
+          asyncStateNode(save, { loading: note }),
+          asyncStateNode(orders, { loading: note }),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<Errors<typeof onlyLoading>>().toEqualTypeOf<{
+        readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'orders';
+      }>();
+
+      const busyAnswersReload = function* () {
+        const save = yield* mutation('save', {
+          method: (id: number) => id,
+          loader: async ({ params }) => [params],
+        });
+        const orders = yield* query(
+          'orders',
+          { params: () => true, loader: async () => [{ id: 1 }] },
+          insertReactOnMutation(save, { reload: { onMutationResolved: true } }),
+        );
+        return div([
+          asyncStateNode(save, { busy: note }),
+          asyncStateNode(orders, { busy: note }),
+          forNode(orders.settledValue, { track: (o) => o.id }, row),
+        ]);
+      };
+      expectTypeOf<Errors<typeof busyAnswersReload>>().toEqualTypeOf<unknown>();
+    });
+
+    it('requires a literal, non-empty reason', () => {
+      const dynamic = 'x' as string;
+      expect(() => {
+        // @ts-expect-error an empty reason says nothing
+        noFeedback('');
+      }).toThrow('CRAFT_NO_FEEDBACK_REASON_REQUIRED');
+      // @ts-expect-error the reason must be a literal
+      expect(noFeedback(dynamic).reason).toBe('x');
+      expectTypeOf(noFeedback('Pourquoi.').reason).toEqualTypeOf<'Pourquoi.'>();
     });
   });
 });

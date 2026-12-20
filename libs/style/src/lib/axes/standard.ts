@@ -294,6 +294,63 @@ export const ariaSelected = {
   }) as AxisPoint<'ariaSelected', 'selected'>,
 } as const;
 
+// ─── async activity ──────────────────────────────────────────────────────────
+
+/**
+ * The states `data-async-phase` can hold. They are the `CraftResourceStatus` of
+ * `@craft-ts/core`, restated here so this package stays usable without the
+ * renderer; `async-phase.spec.ts` in `@craft-ts/component` keeps both in step.
+ */
+export const ASYNC_PHASES = [
+  'idle',
+  'loading',
+  'reloading',
+  'resolved',
+  'local',
+  'exception',
+] as const;
+
+export type AsyncPhaseName = (typeof ASYNC_PHASES)[number];
+
+/**
+ * The phase of the async resource(s) an element is bound to, as an axis.
+ *
+ * ```ts
+ * const price = craftStyles('price', {
+ *   root: [
+ *     ...transitions([prop.opacity], { duration: unit.ms(160) }),
+ *     when(asyncPhase.reloading, [opacity(num(0.55))]),
+ *   ],
+ * });
+ * // …and in the template: div({ class: price.root, asyncPhase: quote }, …)
+ * ```
+ *
+ * It is a **state** axis — the renderer writes `data-async-phase` on the
+ * element, so the states are mutually exclusive by construction and the
+ * animation is pure CSS: no DOM write per frame.
+ *
+ * Styling `asyncPhase.loading` / `asyncPhase.reloading` is also what lets the
+ * element answer the matching obligation of the resource it is bound to: the
+ * class is the UX decision, and the type checker reads it there. A sheet that
+ * does not style the state leaves the usual `ERROR_async_source_*` in place.
+ *
+ * Motion needs no extra branch: the foundation collapses every animation and
+ * transition under `motion.reduced`, so only the **static** declarations
+ * (opacity, colour, outline…) remain — the feedback survives, the movement
+ * does not.
+ */
+export const asyncPhase = Object.fromEntries(
+  ASYNC_PHASES.map((state) => [
+    state,
+    axisPoint(
+      'asyncPhase',
+      state,
+      `&[data-async-phase='${state}']`,
+      { kind: 'setAttribute', name: 'data-async-phase', value: state },
+    ),
+  ]),
+) as { readonly [State in AsyncPhaseName]: AxisPoint<'asyncPhase', State> };
+
 /** Every standard point, for the specs that assert each one has a driver. */
 export const STANDARD_AXES = [
   ...Object.values(scheme),
@@ -310,4 +367,5 @@ export const STANDARD_AXES = [
   ...Object.values(ariaInvalid),
   ...Object.values(ariaChecked),
   ...Object.values(ariaSelected),
+  ...Object.values(asyncPhase),
 ] as const;

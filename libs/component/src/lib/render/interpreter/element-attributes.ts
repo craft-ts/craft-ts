@@ -16,6 +16,7 @@ import {
   isCraftDevMode,
   runInCraftContext,
 } from '@craft-ts/core';
+import { asyncPhaseBinding } from '../../async-phase';
 import type { EffectRef } from '../../host-runtime';
 import {
   isCraftMultiUrlAttribute,
@@ -282,6 +283,7 @@ const NO_ATTRIBUTES: ReadonlyMap<string, unknown> = new Map();
 
 export function flattenAttributes(
   props: Readonly<Record<string, unknown>>,
+  context: RenderContext,
 ): ReadonlyMap<string, unknown> {
   let attributes: Map<string, unknown> | undefined;
   for (const key of Object.keys(props)) {
@@ -290,6 +292,13 @@ export function flattenAttributes(
       const nested = value as Record<string, unknown>;
       for (const attribute of Object.keys(nested)) {
         (attributes ??= new Map()).set(attribute, nested[attribute]);
+      }
+    } else if (key === 'asyncPhase' || key === 'observePhase') {
+      if (value !== undefined && value !== null) {
+        (attributes ??= new Map()).set(
+          'data-async-phase',
+          asyncPhaseBinding(value, context),
+        );
       }
     } else if (
       key !== 'class' &&
@@ -582,8 +591,8 @@ export class HostPropertyBindings {
 
   patch(next: Readonly<Record<string, unknown>>): void {
     const renderer = this.context.renderer;
-    const previousAttributes = flattenAttributes(this.props);
-    const nextAttributes = flattenAttributes(next);
+    const previousAttributes = flattenAttributes(this.props, this.context);
+    const nextAttributes = flattenAttributes(next, this.context);
 
     for (const key of previousAttributes.keys()) {
       if (!nextAttributes.has(key)) {

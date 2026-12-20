@@ -16,11 +16,13 @@
  * Source: https://github.com/Effect-TS/ui/tree/main/examples/counter
  */
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
   heading,
   ifNode,
+  noFeedback,
   p,
   section,
 } from '@craft-ts/component';
@@ -93,6 +95,11 @@ export const { EffectCounterView, provideEffectCounterView } = craftService(
 
 const EffectCounter = craftComponent('EffectCounter', () =>
   section({ class: example.page, 'data-testid': 'effect-counter' }, [
+    asyncStateNode(EffectCounterView.delayedReset, {
+      busy: noFeedback(
+        'The reset button and its label are bound to isLoading.',
+      ),
+    }),
     heading({ class: example.title }, 'Counter'),
     p(
       { class: example.text, 'data-exampleText': 'muted' },

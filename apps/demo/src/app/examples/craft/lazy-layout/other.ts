@@ -1,4 +1,10 @@
-import { craftComponent, div, p } from '@craft-ts/component';
+import {
+  asyncStateNode,
+  craftComponent,
+  div,
+  noFeedback,
+  p,
+} from '@craft-ts/component';
 import {
   withProviders,
   craftException,
@@ -61,6 +67,9 @@ export const { OtherView, provideOtherView } = craftService(
 
 export const OtherComponent = craftComponent('OtherComponent', () =>
   div([
+    asyncStateNode(OtherView.users.query, {
+      busy: noFeedback('The paragraph below prints the status itself.'),
+    }),
     p(OtherView.other.getValue),
     p(function* () {
       const { users } = yield* OtherView();

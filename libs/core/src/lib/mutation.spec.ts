@@ -1874,7 +1874,7 @@ describe('mutation — providers', () => {
         }),
       );
       expectTypeOf(withNull.value).toMatchTypeOf<
-        YieldableReactiveValue<null | undefined>
+        YieldableReactiveValue<null | undefined, string, unknown>
       >();
 
       const withString = craftUse(
@@ -1886,7 +1886,7 @@ describe('mutation — providers', () => {
         }),
       );
       expectTypeOf(withString.value).toMatchTypeOf<
-        YieldableReactiveValue<string | undefined>
+        YieldableReactiveValue<string | undefined, string, unknown>
       >();
     });
   });

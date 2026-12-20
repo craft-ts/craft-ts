@@ -23,6 +23,7 @@ export {
   YIELDABLE_METHOD,
   YIELDABLE_VALUE,
   type NamedYieldableValue,
+  type YieldableValueName,
 } from './reactive-read';
 
 /** Brand used by insertion-owned synchronous selectors/read helpers. */

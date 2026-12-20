@@ -1,16 +1,18 @@
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
   fieldErrorNode,
-  forNode,
   form,
+  forNode,
+  heading,
   input,
   li,
+  noFeedback,
   p,
   span,
   ul,
-  heading,
 } from '@craft-ts/component';
 import {
   withProviders,
@@ -102,6 +104,17 @@ export const { FullDemoView, provideFullDemoView } = craftService(
 
 const FullDemo = craftComponent('FullDemo', () =>
   div({ class: example.card }, [
+    asyncStateNode(FullDemoView.todos, {
+      busy: noFeedback(
+        'The status badge in the title shows the loading state.',
+      ),
+    }),
+    asyncStateNode(FullDemoView.removeTodo, {
+      busy: noFeedback('Each remove button is disabled while isLoading.'),
+    }),
+    asyncStateNode(FullDemoView.addTodo, {
+      busy: noFeedback('The add button is disabled while isLoading.'),
+    }),
     heading({ class: example.title }, [
       'Full primitives demo ',
       StatusComponent({ status: FullDemoView.todos.status }),

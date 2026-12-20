@@ -171,6 +171,30 @@ const scenarios: readonly RouteScenario[] = [
       expect(page.getByText('Last action: Direct action')).toBeVisible(),
   },
   {
+    title: 'loading lab: refresh the dashboard',
+    path: '/loading-lab',
+    content: 'Activité du jour',
+    action: async (page) => page.getByRole('button', { name: 'Actualiser les chiffres' }).click(),
+    // Check the user-visible transitions directly, including stale data during refresh.
+    traceUpdate: false,
+    verify: async (page) => {
+      const main = page.locator('main');
+      await expect(main).toContainText('Actualisation des ventes…');
+      await expect(main).toContainText('148 commandes');
+      await expect(main).toContainText('149 commandes');
+      await expect(main).not.toContainText('Actualisation des ventes…');
+      await expect(main).toContainText('21 min');
+      const report = page.getByRole('button', { name: 'Calculer le bilan' });
+      await report.click();
+      await expect(main).toContainText('Calcul du bilan…');
+      await expect(main).toContainText('128 commandes ·');
+      await report.click();
+      await expect(main).toContainText('Nouveau calcul…');
+      await expect(main).toContainText('128 commandes ·');
+      await expect(main).not.toContainText('Nouveau calcul…');
+    },
+  },
+  {
     title: 'pending node: reload the settled value',
     path: '/pending-node',
     content: 'settledValue + pendingNode',

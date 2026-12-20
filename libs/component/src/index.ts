@@ -101,8 +101,11 @@ export {
   type PendingOptions,
   type PendingResidualSources,
 } from './lib/pending-node';
+export type { AsyncPhaseSource } from './lib/async-phase';
 export {
   asyncStateNode,
+  noFeedback,
+  type NoFeedback,
   type AsyncStateHandlers,
   type AsyncStateObserveHandlers,
   type AsyncStateSource,

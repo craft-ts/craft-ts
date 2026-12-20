@@ -2,18 +2,18 @@
 
 ### 🚀 Features
 
-- ⚠️  **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
-- ⚠️  **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
+- ⚠️ **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
+- ⚠️ **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
 
 ### 🩹 Fixes
 
 - **build:** aligner le lockfile sur @craft-ts/dev-tools 0.15.0 ([2b7b1b4fb](https://github.com/craft-ts/craft-ts/commit/2b7b1b4fb))
 - **core:** ramener queryParams unifié sous les cliquets any et warnings ([539e0e73c](https://github.com/craft-ts/craft-ts/commit/539e0e73c))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **core:** retirer Effect du moteur de server functions (middlewares en générateurs)  ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
-- **core:** unifier queryParams local et route-owned  ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
+- **core:** retirer Effect du moteur de server functions (middlewares en générateurs) ([1c6c1491f](https://github.com/craft-ts/craft-ts/commit/1c6c1491f))
+- **core:** unifier queryParams local et route-owned ([f9e9c17fb](https://github.com/craft-ts/craft-ts/commit/f9e9c17fb))
 
 ### ❤️ Thank You
 
@@ -50,6 +50,22 @@
   ```
 
   `exposeErrors(...)` now describes Craft exceptions returned from the handler or middleware. Use `craftException(...)` for typed failures.
+
+- **core, component:** typing only (no runtime change). The loading and reloading obligations of async data now also cover the cases that used to slip through. A template that no longer compiles gets an `ERROR_async_source_loading_without_a_handler` or `ERROR_async_source_reloaded_without_a_reloading_handler` naming the source; answer it with `asyncStateNode(source, { busy | loading | reloading })`, or `noFeedback('reason')` when showing nothing is intended.
+  - A raw read of a query, mutation or asyncProcess (`.value`, `.status`, `.isLoading`, and `resource.value/status/isLoading`) in a binding or in a generator `craftComputed` carries the same loading (and reloading, when the source can reload) obligation as `settled()`. It propagates through derived computeds. `hasValue()` and function-form computeds (which cannot read a yieldable ref) are not tracked.
+  - A query whose `params` read reactive values now keeps its reload obligation inside its insertions (a `craftComputed` over `settledState` used to lose it, so removing `reloading` still compiled).
+  - An `asyncProcess` that declares `preservePreviousValue` (any function, `() => false` included: TypeScript widens it) requires `reloading`, `busy` or `noFeedback`, because a second run keeps the old value on screen. The specialised stream and schema overloads are not covered yet.
+  - A `mutation` keeps accepting `loading` alone even with `preservePreviousValue`: the renderer reuses the `loading` handler for a repeated mutation run when there is no `reloading` handler.
+
+### 🚀 Features
+
+- **component:** `noFeedback(reason)` assumes explicitly that a phase of an `asyncStateNode` (`loading`, `reloading`, …) shows nothing: it lifts the obligation like a handler, renders nothing, and carries a literal, non-empty reason.
+- **component:** `asyncStateNode(source, { busy })` answers `loading` and `reloading` with one indicator; an explicit `loading` or `reloading` wins over `busy`.
+- **style, component:** `asyncPhase` is an official state axis of `@craft-ts/style` (`idle`, `loading`, `reloading`, `resolved`, `local`, `exception`, emitted on `data-async-phase`). The element option `asyncPhase: resource` (or `[a, b]`, the most urgent phase wins) binds it reactively to an existing element, so a class can animate it in pure CSS (`when(asyncPhase.reloading, [...])`). It discharges `loading` only if the element's class styles `asyncPhase.loading`, and `reloading` only if it styles `asyncPhase.reloading`; otherwise `ERROR_async_source_*` stays. `observePhase` writes the attribute without answering anything. `prefers-reduced-motion` is handled by the global foundation: animations and transitions are neutralised, static declarations stay.
+
+### 🩹 Fixes
+
+- **dev-tools:** `input-action-form` no longer takes a statically `readOnly` or `disabled` `input`/`textarea` for a user input, so a read-only field displaying an action's result does not force a form.
 
 ## 0.15.0 (2026-12-18)
 

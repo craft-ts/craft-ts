@@ -19,6 +19,7 @@ import {
   transitionStep,
   withProviders,
 } from '@craft-ts/core';
+import { asyncStateNode, noFeedback } from './async-state-node';
 import { craftComponent } from './component';
 import { button, div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
@@ -60,9 +61,16 @@ describe('a primitive declared in a component factory', () => {
         params: () => true,
         loader: direct.load,
       });
-      return p(function* () {
-        return String(yield* user.value());
-      });
+      return div([
+        asyncStateNode(user, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
+        p(function* () {
+          return String(yield* user.value());
+        }),
+      ]);
     });
     const { ServedUserView, provideServedUserView } = craftService(
       { name: 'servedUserView', providedIn: 'toProvide' },
@@ -72,9 +80,16 @@ describe('a primitive declared in a component factory', () => {
     );
     const Served = craftComponent('ServedQuery', function* () {
       const { user } = yield* ServedUserView();
-      return p(function* () {
-        return String(yield* user.value());
-      });
+      return div([
+        asyncStateNode(user, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
+        p(function* () {
+          return String(yield* user.value());
+        }),
+      ]);
     }).pipe(withProviders(() => [provideServedUserView()]));
 
     const throughFactory = await renderCraftComponent(Direct);
@@ -112,9 +127,16 @@ describe('a primitive declared in a component factory', () => {
         params: () => true,
         loader: work.load,
       });
-      return p(function* () {
-        return String(yield* greeting.value());
-      });
+      return div([
+        asyncStateNode(greeting, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
+        p(function* () {
+          return String(yield* greeting.value());
+        }),
+      ]);
     });
 
     const view = await renderCraftComponent(Page);
@@ -161,6 +183,11 @@ describe('a primitive declared in a component factory', () => {
       });
       return div([
         button('save', { click: () => saving.mutate('Ada') }, 'Save'),
+        asyncStateNode(saving, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
         p(saving.status),
       ]);
     });

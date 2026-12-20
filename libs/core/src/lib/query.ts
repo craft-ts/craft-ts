@@ -26,6 +26,8 @@ import {
   InsertionByIdParams,
   GlobalQueryInsertionOutput,
   type ResourceReloadSources,
+  type RawPhaseReads,
+  type RawPhaseResource,
   type ResourceIdleSources,
   type MutationLinks,
   PerIdentifierQueryInsertionOutput,
@@ -605,10 +607,14 @@ export type ResourceLikeQueryRef<
             ResourceIdleSources<Name, Params, 'query', IsMethod>
           >,
           'reload'
-        > & { readonly settledValue: MutationLinks<Insertions> };
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        > & {
+          readonly settledValue: MutationLinks<Insertions>;
+        } & RawPhaseResource<Value, Name, Insertions>;
+        readonly value: Signal<Value | undefined> &
+          RawPhaseReads<Name, Insertions>;
+        readonly status: Signal<CraftResourceStatus> &
+          RawPhaseReads<Name, Insertions>;
+        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
         /** Cancels this query instance's active load and restores its prior state. */
         cancelLoading(): boolean;
         hasValue(): boolean;
@@ -678,9 +684,11 @@ export type ResourceByIdLikeQueryRef<
    */
   select: (id: GroupIdentifier) =>
     | ({
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        readonly value: Signal<Value | undefined> &
+          RawPhaseReads<Name, Insertions>;
+        readonly status: Signal<CraftResourceStatus> &
+          RawPhaseReads<Name, Insertions>;
+        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
         /** Cancels this query instance's active load and restores its prior state. */
         cancelLoading(): boolean;
         hasValue(): boolean;
@@ -702,9 +710,10 @@ export type ResourceByIdLikeQueryRef<
    * not exist yet.
    */
   selectOrCreate: (id: GroupIdentifier) => {
-    readonly value: Signal<Value | undefined>;
-    readonly status: Signal<CraftResourceStatus>;
-    readonly isLoading: Signal<boolean>;
+    readonly value: Signal<Value | undefined> & RawPhaseReads<Name, Insertions>;
+    readonly status: Signal<CraftResourceStatus> &
+      RawPhaseReads<Name, Insertions>;
+    readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
     /** Cancels this query instance's active load and restores its prior state. */
     cancelLoading(): boolean;
     hasValue(): boolean;
@@ -1499,7 +1508,7 @@ export function query<
     NoInfer<StripCraftException<QueryParams>>,
     NoInfer<Exceptions>,
     InsertionOutputs<Insertion1Yielded>,
-    {},
+    ReactiveReload<ParamsYielded>,
     Insertion1Yielded,
     Name
   >,

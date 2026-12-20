@@ -653,6 +653,30 @@ describe('createArchitectureGraph', () => {
     expect(inputActionFormViolations(graph.graph)).toHaveLength(1);
   });
 
+  it('ignores a read-only field showing the result of the action', async () => {
+    const files = (textareaOptions: string) => ({
+      'export-page.ts': `
+        ${STUBS}
+        const ExportPage = craftComponent('ExportPage', function* () {
+          const orderExport = yield* asyncProcess('orderExport', {
+            method: function* () { return { csv: 'a;b' }; },
+            loader: function* () { return {}; },
+          });
+          return div([
+            textarea('Csv', { ${textareaOptions} value: orderExport.csv }),
+            button({ click: function* () { yield* orderExport.method(); } }),
+          ]);
+        });
+      `,
+    });
+
+    const readOnly = await graphOf(files('readOnly: true,'));
+    expect(inputActionFormViolations(readOnly.graph)).toEqual([]);
+
+    const editable = await graphOf(files(''));
+    expect(inputActionFormViolations(editable.graph)).toHaveLength(1);
+  });
+
   it('accepts the same service flow when the component declares a Craft form', async () => {
     const graph = await graphOf({
       'todo-store.ts': `

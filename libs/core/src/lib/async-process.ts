@@ -25,6 +25,11 @@ import {
   InsertionsResourcesFactory,
   type PublicResourceInsertions,
   type ResourceReloadSources,
+  type RawPhaseReads,
+  type PreservePreviousConfig,
+  type PreservePreviousValue,
+  type PreservedReload,
+  type RawPhaseResource,
   type ResourceIdleSources,
 } from './query.core';
 import {
@@ -239,10 +244,13 @@ export type AsyncProcessRef<
             ResourceLikeAsyncProcessExceptionUnion<AsyncProcessExceptions>,
             ResourceReloadSources<Name, Insertions>,
             Name
-          >;
-          readonly value: Signal<Value | undefined>;
-          readonly status: Signal<CraftResourceStatus>;
-          readonly isLoading: Signal<boolean>;
+          > &
+            RawPhaseResource<Value, Name, Insertions>;
+          readonly value: Signal<Value | undefined> &
+            RawPhaseReads<Name, Insertions>;
+          readonly status: Signal<CraftResourceStatus> &
+            RawPhaseReads<Name, Insertions>;
+          readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
           hasValue(): boolean;
           /**
            * The settled read: never `undefined`, never a value while an
@@ -289,9 +297,12 @@ export type AsyncProcessRef<
            */
           select: (id: GroupIdentifier) =>
             | ({
-                readonly value: Signal<Value | undefined>;
-                readonly status: Signal<CraftResourceStatus>;
-                readonly isLoading: Signal<boolean>;
+                readonly value: Signal<Value | undefined> &
+                  RawPhaseReads<Name, Insertions>;
+                readonly status: Signal<CraftResourceStatus> &
+                  RawPhaseReads<Name, Insertions>;
+                readonly isLoading: Signal<boolean> &
+                  RawPhaseReads<Name, Insertions>;
                 hasValue(): boolean;
                 readonly settledValue: CraftSettledSignal<
                   Exclude<Value, undefined>,
@@ -306,9 +317,12 @@ export type AsyncProcessRef<
               >)
             | undefined;
           selectOrCreate: (id: GroupIdentifier) => {
-            readonly value: Signal<Value | undefined>;
-            readonly status: Signal<CraftResourceStatus>;
-            readonly isLoading: Signal<boolean>;
+            readonly value: Signal<Value | undefined> &
+              RawPhaseReads<Name, Insertions>;
+            readonly status: Signal<CraftResourceStatus> &
+              RawPhaseReads<Name, Insertions>;
+            readonly isLoading: Signal<boolean> &
+              RawPhaseReads<Name, Insertions>;
             hasValue(): boolean;
             readonly settledValue: CraftSettledSignal<
               Exclude<Value, undefined>,
@@ -1254,6 +1268,7 @@ export function asyncProcess<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
+  Preserve extends PreservePreviousValue = undefined,
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
       | ExtractCraftException<AsyncProcessParams>
@@ -1275,7 +1290,8 @@ export function asyncProcess<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  >,
+  > &
+    PreservePreviousConfig<Preserve>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
@@ -1284,7 +1300,7 @@ export function asyncProcess<
     AsyncProcessArgsParams,
     SourceParams,
     GroupIdentifier,
-    {},
+    PreservedReload<Preserve>,
     Exceptions,
     AsyncProcessTrackedDependencies<
       ParamsYielded,
@@ -1310,6 +1326,7 @@ export function asyncProcess<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
+  Preserve extends PreservePreviousValue = undefined,
   Insertion1Yielded = never,
   Exceptions extends AsyncProcessExceptionConstraints = {
     params:
@@ -1332,14 +1349,15 @@ export function asyncProcess<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  >,
+  > &
+    PreservePreviousConfig<Preserve>,
   insertion1: InsertionsResourcesFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<AsyncProcesstate>>,
     NoInfer<StripCraftException<AsyncProcessParams>>,
     NoInfer<Exceptions>,
     InsertionOutputs<Insertion1Yielded>,
-    {},
+    PreservedReload<Preserve>,
     Insertion1Yielded,
     Name,
     Name
@@ -1352,7 +1370,7 @@ export function asyncProcess<
     AsyncProcessArgsParams,
     SourceParams,
     GroupIdentifier,
-    InsertionOutputs<Insertion1Yielded>,
+    InsertionOutputs<Insertion1Yielded> & PreservedReload<Preserve>,
     Exceptions,
     AsyncProcessTrackedDependencies<
       ParamsYielded,

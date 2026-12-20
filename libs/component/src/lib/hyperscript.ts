@@ -1,3 +1,4 @@
+import { registerAsyncPhase, type AsyncPhaseSource } from './async-phase';
 import type { HostEventName, HostPropertyName } from './render/host-properties';
 import type {
   CraftNodeChildrenDependencies,
@@ -39,6 +40,19 @@ export type HostProps = Pick<
 } & {
   readonly class?: ClassValue;
   readonly style?: StyleValue;
+  /**
+   * Wears the phase of one or several async resources as `data-async-phase`,
+   * so the element's class can animate it in pure CSS. When that class styles
+   * `asyncPhase.loading` / `asyncPhase.reloading`, the element also answers
+   * those phases of the resources — no `asyncStateNode` needed for them.
+   */
+  readonly asyncPhase?: AsyncPhaseSource;
+  /**
+   * Same attribute, but **answers nothing**: another node already decides what
+   * the user sees in these phases, and this element only decorates. Use it the
+   * way `asyncStateNode.observe` is used.
+   */
+  readonly observePhase?: AsyncPhaseSource;
   readonly attrs?: Readonly<Record<string, string | number | boolean | null>>;
   readonly [dataAttribute: `data-${string}`]: unknown;
   readonly [ariaAttribute: `aria-${string}`]: unknown;
@@ -221,11 +235,17 @@ export function h<
     ? (propsOrChildren as CraftNodeChildren)
     : maybeChildren;
 
-  return new ɵElementVNode(
+  const vnode = new ɵElementVNode(
     tag,
     props as Readonly<Record<string, unknown>>,
     children ?? [],
-  ) as unknown as ElementNode<
+  );
+  const phaseSource = (props as { readonly asyncPhase?: unknown } | undefined)
+    ?.asyncPhase;
+  if (phaseSource !== undefined && phaseSource !== null) {
+    registerAsyncPhase(vnode, phaseSource);
+  }
+  return vnode as unknown as ElementNode<
     CraftNodeDependencies<
       HProps<PropsOrChildren>,
       HChildren<Tag, PropsOrChildren, MaybeChildren>

@@ -4219,6 +4219,9 @@ function knownStyleAxisAttributes(
       ? name.getLiteralValue()
       : name.getText();
     if (text.startsWith('data-')) names.push(text.toLowerCase());
+    // `asyncPhase` / `observePhase` write `data-async-phase` on the element.
+    else if (text === 'asyncPhase' || text === 'observePhase')
+      names.push('data-async-phase');
   }
   return [...new Set(names)].sort();
 }
@@ -5726,7 +5729,11 @@ function templateRoleOf(
         owner &&
         ['input', 'textarea'].includes(owner.getExpression().getText())
       ) {
-        return 'input-value';
+        // A statically read-only or disabled element displays a value; the
+        // user cannot type into it, so it is not a form input.
+        return options && isStaticallyNonEditable(options)
+          ? undefined
+          : 'input-value';
       }
 
       if (
@@ -5739,6 +5746,16 @@ function templateRoleOf(
     current = current.getParent();
   }
   return undefined;
+}
+
+function isStaticallyNonEditable(options: ObjectLiteralExpression): boolean {
+  return ['readOnly', 'readonly', 'disabled'].some((name) => {
+    const property = options.getProperty(name);
+    return (
+      Node.isPropertyAssignment(property) &&
+      property.getInitializer()?.getKind() === SyntaxKind.TrueKeyword
+    );
+  });
 }
 
 function templateHandlerIdOf(node: Node): string | undefined {

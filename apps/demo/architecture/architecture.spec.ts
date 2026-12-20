@@ -176,6 +176,13 @@ describe('demo architecture', () => {
         'users',
         // This page is a focused pendingNode example with a deterministic local fixture.
         'usersComponentPendingNodeDemo',
+        // The loading lab simulates variable latency and a recoverable failure locally.
+        'dailySales',
+        'dailyVolume',
+        'packingEstimate',
+        'recentOrders',
+        'activityFeed',
+        'dispatchOrder',
         'issue',
         'user',
         'add',
@@ -217,6 +224,16 @@ describe('demo architecture', () => {
       // The debounced search input is intentionally ephemeral: asyncProcess
       // owns the debounce before the query receives its server params.
       allow: [
+        {
+          // How far the visitor has scrolled is local to this panel.
+          name: 'activityLimit',
+          file: 'apps/demo/src/app/examples/component/loading-feed.ts',
+        },
+        {
+          // A per-visit refresh counter has no navigable meaning.
+          name: 'dashboardRevision',
+          file: 'apps/demo/src/app/examples/component/loading-lab.ts',
+        },
         {
           name: 'searchInput',
           file: 'apps/demo/src/app/examples/primitives/debounced-web-search/debounced-web-search.ts',

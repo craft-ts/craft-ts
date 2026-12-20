@@ -1,0 +1,297 @@
+import {
+  asyncProcess,
+  craftComputed,
+  craftSignal as signal,
+  insertReactOnMutation,
+  mutation,
+  query,
+  settled,
+  state,
+} from '@craft-ts/core';
+import { describe, expectTypeOf, it } from 'vitest';
+import {
+  asyncStateNode,
+  div,
+  noFeedback,
+  p,
+  span,
+} from '../index';
+import type { ComponentTemplateErrors } from './component';
+
+type Errors<Template> = ComponentTemplateErrors<Template>;
+const note = () => p('…');
+
+describe('async obligations travel through every read of the phase', () => {
+  describe('hole 1 — raw reads', () => {
+    it('requires a loading handler when a binding reads `.value()`', () => {
+      const rawValue = function* () {
+        const users = yield* query('users', {
+          params: () => signal<string | undefined>('a')(),
+          loader: async () => [{ label: 'x' }],
+        });
+        return div([
+          p(function* () {
+            return (yield* users.value())?.[0]?.label ?? '';
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof rawValue>>().toEqualTypeOf<{
+        readonly ERROR_async_source_loading_without_a_handler: 'users';
+      }>();
+    });
+  });
+
+  describe('hole 1 — every raw read of a phase', () => {
+    const usersOf = function* () {
+      return yield* query('users', {
+        params: () => signal<string | undefined>('a')(),
+        loader: async () => [{ label: 'x' }],
+      });
+    };
+    type Loading = {
+      readonly ERROR_async_source_loading_without_a_handler: 'users';
+    };
+
+    it('covers status() and isLoading()', () => {
+      const status = function* () {
+        const users = yield* usersOf();
+        return div([
+          p(function* () {
+            return String(yield* users.status());
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof status>>().toEqualTypeOf<Loading>();
+      const isLoading = function* () {
+        const users = yield* usersOf();
+        return div([
+          p(function* () {
+            return String(yield* users.isLoading());
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof isLoading>>().toEqualTypeOf<Loading>();
+      const resourceValue = function* () {
+        const users = yield* usersOf();
+        return div([
+          p(function* () {
+            return String(yield* users.resource.value());
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof resourceValue>>().toEqualTypeOf<Loading>();
+    });
+
+    it('is carried by a generator craftComputed, and by a computed of a computed', () => {
+      const computed = function* () {
+        const users = yield* usersOf();
+        const label = yield* craftComputed('label', function* () {
+          return (yield* users.value())?.[0]?.label ?? '';
+        });
+        return div([span(label)]);
+      };
+      expectTypeOf<Errors<typeof computed>>().toEqualTypeOf<Loading>();
+
+      const transitive = function* () {
+        const users = yield* usersOf();
+        const label = yield* craftComputed('label', function* () {
+          return (yield* users.value())?.[0]?.label ?? '';
+        });
+        const upper = yield* craftComputed('upper', function* () {
+          return (yield* label()).toUpperCase();
+        });
+        return div([span(upper)]);
+      };
+      expectTypeOf<Errors<typeof transitive>>().toEqualTypeOf<Loading>();
+    });
+
+    it('is lifted by the handler of the phase', () => {
+      const answered = function* () {
+        const users = yield* usersOf();
+        const label = yield* craftComputed('label', function* () {
+          return (yield* users.value())?.[0]?.label ?? '';
+        });
+        return div([
+          asyncStateNode(users, { loading: note }),
+          span(label),
+          p(function* () {
+            return (yield* users.value())?.[0]?.label ?? '';
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+    });
+
+    it('asks for reloading too when the source is reloadable', () => {
+      const save = function* () {
+        const rename = yield* mutation('rename', {
+          method: (name: string) => name,
+          loader: async ({ params }) => [{ label: params }],
+        });
+        const users = yield* query(
+          'users',
+          {
+            params: () => signal<string | undefined>('a')(),
+            loader: async () => [{ label: 'x' }],
+          },
+          insertReactOnMutation(rename, {
+            reload: { onMutationResolved: true },
+          }),
+        );
+        return div([
+          asyncStateNode.observe(rename, { busy: note }),
+          asyncStateNode(users, { loading: note }),
+          p(function* () {
+            return (yield* users.value())?.[0]?.label ?? '';
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof save>>().toEqualTypeOf<{
+        readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'users';
+      }>();
+    });
+  });
+
+  describe('hole 2 — reloading lost', () => {
+    it('requires reloading for a query inserted with a computed and preservePreviousValue', () => {
+      const missing = function* () {
+        const revision = yield* state('revision', 0);
+        const sales = yield* query(
+          'sales',
+          {
+            params: function* () {
+              return yield* revision();
+            },
+            preservePreviousValue: () => true,
+            loader: async ({ params }) => ({ euros: params }),
+          },
+          function* ({ settledState }) {
+            yield* craftComputed('label', function* () {
+              return (yield* settledState()).euros + ' €';
+            });
+          },
+        );
+        return div([
+          asyncStateNode(sales, { loading: note }),
+          span(sales.label),
+        ]);
+      };
+      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<{
+        readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'sales';
+      }>();
+    });
+  });
+
+  describe('hole 3 — a process run again keeps its previous value', () => {
+    it('requires reloading when the previous value is preserved', () => {
+      const missing = function* () {
+        const report = yield* asyncProcess('report', {
+          method: (id: number) => id,
+          preservePreviousValue: () => true,
+          loader: async ({ params }) => ({ total: params }),
+        });
+        return div([
+          asyncStateNode(report, { idle: note, loading: note }),
+          span(function* () {
+            return String((yield* settled(report)).total);
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<{
+        readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'report';
+      }>();
+
+      const answered = function* () {
+        const report = yield* asyncProcess('report', {
+          method: (id: number) => id,
+          preservePreviousValue: () => true,
+          loader: async ({ params }) => ({ total: params }),
+        });
+        return div([
+          asyncStateNode(report, {
+            idle: note,
+            loading: note,
+            reloading: noFeedback('Le bilan précédent reste affiché.'),
+          }),
+          span(function* () {
+            return String((yield* settled(report)).total);
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+
+      const busy = function* () {
+        const report = yield* asyncProcess('report', {
+          method: (id: number) => id,
+          preservePreviousValue: () => true,
+          loader: async ({ params }) => ({ total: params }),
+        });
+        return div([
+          asyncStateNode(report, { idle: note, busy: note }),
+          span(function* () {
+            return String((yield* settled(report)).total);
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof busy>>().toEqualTypeOf<unknown>();
+    });
+
+    it('keeps a process that drops its value on a second run unchanged', () => {
+      const dropped = function* () {
+        const report = yield* asyncProcess('report', {
+          method: (id: number) => id,
+          loader: async ({ params }) => ({ total: params }),
+        });
+        return div([
+          asyncStateNode(report, { idle: note, loading: note }),
+          span(function* () {
+            return String((yield* settled(report)).total);
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof dropped>>().toEqualTypeOf<unknown>();
+    });
+
+    it('carries the obligation into a computed of the insertion', () => {
+      const missing = function* () {
+        const report = yield* asyncProcess(
+          'report',
+          {
+            method: (id: number) => id,
+            preservePreviousValue: () => true,
+            loader: async ({ params }) => ({ total: params }),
+          },
+          function* ({ settledState }) {
+            yield* craftComputed('label', function* () {
+              return (yield* settledState()).total + ' €';
+            });
+          },
+        );
+        return div([
+          asyncStateNode(report, { idle: note, loading: note }),
+          span(report.label),
+        ]);
+      };
+      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<{
+        readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'report';
+      }>();
+    });
+
+    it('accepts loading alone for a mutation: a repeated save is announced as loading', () => {
+      const saved = function* () {
+        const save = yield* mutation('save', {
+          method: (id: number) => id,
+          preservePreviousValue: () => true,
+          loader: async ({ params }) => [params],
+        });
+        return div([
+          asyncStateNode(save, { idle: note, loading: note }),
+          span(function* () {
+            return String((yield* settled(save))[0]);
+          }),
+        ]);
+      };
+      expectTypeOf<Errors<typeof saved>>().toEqualTypeOf<unknown>();
+    });
+  });
+});

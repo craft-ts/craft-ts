@@ -1,5 +1,6 @@
 import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { Signal, WritableSignal } from './host/craft-compat';
+import type { CraftResourceStatus } from './util/craft-resource-status';
 import {
   FilterQueryById,
   PatchMutationQuery,
@@ -29,7 +30,10 @@ import type {
   YieldableReactiveSignal,
   YieldableReactiveValue,
 } from './reactive-read';
-import type { CraftSettledYieldableValue } from './craft-settled';
+import type {
+  CraftPhaseReadBrand,
+  CraftSettledYieldableValue,
+} from './craft-settled';
 import type { CraftInsertionMarkerRequest } from './craft-primitive-gen';
 import { SERVICE_TRACKED_DEPS_REQUEST_MARKER } from './craft-generator-markers';
 
@@ -88,9 +92,46 @@ type PublishedReloadNames<Member> = Member extends (...args: any[]) => any
 export type ResourceReloadSources<Name extends string, Outputs> = 0 extends 1 &
   Outputs
   ? never
-  : Outputs extends ReloadInsertion
-    ? Name
-    : Extract<Name, PublishedReloadNames<Outputs[keyof Outputs]>>;
+  : string extends Name
+    ? // An unnamed context (a pipe) must accept the reload sources of the
+      // query that will host it.
+      string
+    : Outputs extends ReloadInsertion
+      ? Name
+      : Extract<Name, PublishedReloadNames<Outputs[keyof Outputs]>>;
+
+/** What a `preservePreviousValue` option may be. */
+export type PreservePreviousValue = (() => boolean) | undefined;
+
+/** Lets a config's `preservePreviousValue` be inferred as written (`() => true`). */
+export type PreservePreviousConfig<Preserve extends PreservePreviousValue> = {
+  readonly preservePreviousValue?: Preserve;
+};
+
+/**
+ * A resource that declares `preservePreviousValue` may keep its previous value
+ * while it runs again, so that second run shows the old value and needs its
+ * own UX decision (`reloading`, `busy` or `noFeedback`). The return of the
+ * function is not inspected: TypeScript widens `() => false` to
+ * `() => boolean`, so any declaration counts. Drop the option to get the
+ * default (the value is dropped, the second run is a plain `loading`).
+ */
+export type PreservedReload<Preserve> = [Preserve] extends [undefined]
+  ? {}
+  : ReloadInsertion;
+
+/** The brand of a raw `value` / `status` / `isLoading` read of a resource. */
+export type RawPhaseReads<Name extends string, Outputs> = CraftPhaseReadBrand<
+  Name,
+  ResourceReloadSources<Name, Outputs>
+>;
+
+/** The phase-exposing members of a resource's `resource` handle, branded like the ref's own. */
+export type RawPhaseResource<Value, Name extends string, Outputs> = {
+  readonly value: Signal<Value | undefined> & RawPhaseReads<Name, Outputs>;
+  readonly status: Signal<CraftResourceStatus> & RawPhaseReads<Name, Outputs>;
+  readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Outputs>;
+};
 
 /**
  * The sources whose settled read may suspend because the resource has not

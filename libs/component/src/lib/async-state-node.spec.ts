@@ -14,11 +14,13 @@ import {
   div,
   forNode,
   header,
+  noFeedback,
   p,
   pendingNode,
   span,
   ul,
 } from '../index';
+import type { CraftNodeChildren } from './render/vnode';
 import { renderCraftComponent } from './testing';
 
 const delay = (ms: number) =>
@@ -496,5 +498,161 @@ describe('idle next to a pendingNode boundary', () => {
     await expect(mount(root)).rejects.toBeInstanceOf(
       CraftUnhandledPendingError,
     );
+  });
+  describe('busy and noFeedback', () => {
+    const build = (
+      handlers: (...sources: never[]) => Record<string, unknown> = () => ({}),
+      name = 'busyLab',
+    ) => {
+      const search = signal('ada');
+      // Handlers are dynamic here: the typed contract lives in the types spec.
+      const untyped = craftComponent as unknown as (
+        name: string,
+        template: () => Generator<unknown, unknown, never>,
+      ) => unknown;
+      const root = untyped(name, function* () {
+        const users = yield* query('users', {
+          params: () => search(),
+          loader: async ({ params }) => {
+            await delay(100);
+            return [{ id: params, name: `user ${params}` }];
+          },
+        });
+        return div([
+          header([
+            (
+              asyncStateNode as unknown as (
+                s: unknown,
+                h: unknown,
+              ) => CraftNodeChildren
+            )(users, handlers()),
+          ]),
+          ul([
+            forNode(users.settledValue, { track: (user) => user.id }, (user) =>
+              span(function* () {
+                return (yield* user()).name;
+              }),
+            ),
+          ]),
+        ]);
+      });
+      return { search, root };
+    };
+
+    it('renders busy at first load and on reload', async () => {
+      const { search, root } = build(() => ({ busy: () => p('Occupé…') }));
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle();
+        expect(text(nativeElement, 'header')).toBe('');
+        search.set('grace');
+        await settle(1);
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        expect(text(nativeElement, 'ul')).toBe('user ada');
+        await settle();
+        expect(text(nativeElement, 'header')).toBe('');
+      } finally {
+        destroy();
+      }
+    });
+
+    it('prefers an explicit loading over busy', async () => {
+      const { search, root } = build(
+        () => ({ busy: () => p('Occupé…'), loading: () => p('Squelette') }),
+        'busyPriority',
+      );
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Squelette');
+        await settle();
+        search.set('grace');
+        await settle(1);
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle();
+      } finally {
+        destroy();
+      }
+    });
+
+    it('renders nothing for noFeedback, as busy or as a phase', async () => {
+      const { search, root } = build(
+        () => ({
+          loading: () => p('Chargement…'),
+          reloading: noFeedback('Les lignes restent valables.'),
+        }),
+        'noFeedbackReload',
+      );
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Chargement…');
+        await settle();
+        search.set('grace');
+        await settle(1);
+        expect(text(nativeElement, 'header')).toBe('');
+        expect(text(nativeElement, 'ul')).toBe('user ada');
+        await settle();
+        expect(text(nativeElement, 'ul')).toBe('user grace');
+      } finally {
+        destroy();
+      }
+
+      const silent = build(
+        () => ({ busy: noFeedback('Rien à montrer.') }),
+        'noFeedbackBusy',
+      );
+      const second = await mount(silent.root);
+      try {
+        expect(text(second.nativeElement, 'header')).toBe('');
+        await second.settle();
+        expect(text(second.nativeElement, 'ul')).toBe('user ada');
+      } finally {
+        second.destroy();
+      }
+    });
+
+    it('shares busy between several sources', async () => {
+      const root = craftComponent('busyArray', function* () {
+        const a = yield* query('a', {
+          params: () => true,
+          loader: async () => {
+            await delay(100);
+            return [{ id: 'a' }];
+          },
+        });
+        const b = yield* query('b', {
+          params: () => true,
+          loader: async () => {
+            await delay(200);
+            return [{ id: 'b' }];
+          },
+        });
+        return div([
+          header([asyncStateNode([a, b], { busy: () => p('Occupé…') })]),
+          ul([
+            forNode(a.settledValue, { track: (x) => x.id }, (x) =>
+              span(function* () {
+                return (yield* x()).id;
+              }),
+            ),
+            forNode(b.settledValue, { track: (x) => x.id }, (x) =>
+              span(function* () {
+                return (yield* x()).id;
+              }),
+            ),
+          ]),
+        ]);
+      });
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle(150);
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle(100);
+        expect(text(nativeElement, 'header')).toBe('');
+      } finally {
+        destroy();
+      }
+    });
   });
 });

@@ -23,12 +23,12 @@ import type {
   ServiceHelperDependencies,
 } from './craft-service';
 import type { CraftGenExceptionMarker } from './craft-gen';
+import { markNamedReactiveProperties, markYieldableValue } from './yieldable';
 import {
-  markNamedReactiveProperties,
-  markYieldableValue,
-  YIELDABLE_VALUE,
-} from './yieldable';
-import { DEEP_YIELDABLE, type YieldableReactiveValue } from './reactive-read';
+  DEEP_YIELDABLE,
+  type YieldableReactiveValue,
+  type YieldableValueName,
+} from './reactive-read';
 import type { CraftInsertionMarkerRequest } from './insertion-marker';
 import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
 
@@ -169,7 +169,7 @@ export type NamedPrimitive<Name extends string, Ref> = Ref extends {
     : Ref extends YieldableReactiveValue<infer State, any>
       ? RenamedReactiveValueMembers<Ref> & YieldableReactiveValue<State, Name>
       : Ref extends Signal<any>
-        ? Ref & { readonly [YIELDABLE_VALUE]: Name }
+        ? Ref & YieldableValueName<Name>
         : Ref;
 
 /**

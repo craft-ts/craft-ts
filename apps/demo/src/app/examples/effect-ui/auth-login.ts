@@ -9,6 +9,7 @@
  * appearing is what sends the user to the dashboard.
  */
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
@@ -19,6 +20,7 @@ import {
   ifNode,
   input,
   label,
+  noFeedback,
   p,
 } from '@craft-ts/component';
 import {
@@ -79,6 +81,11 @@ const EffectAuthLogin = craftComponent('EffectAuthLogin', () =>
       },
     },
     [
+      asyncStateNode(EffectAuthSession.signIn, {
+        busy: noFeedback(
+          'The submit button and its label are bound to isLoading.',
+        ),
+      }),
       heading({ class: example.title }, 'Sign in'),
       p(
         { class: example.text, 'data-exampleText': 'muted' },

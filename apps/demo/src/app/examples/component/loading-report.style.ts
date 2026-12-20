@@ -1,0 +1,81 @@
+import {
+  alignItems,
+  animate,
+  bg,
+  blockSize,
+  borderColor,
+  borderStyle,
+  borderWidth,
+  color,
+  craftStyles,
+  display,
+  easing,
+  flexWrap,
+  font,
+  fontWeight,
+  gap,
+  inlineSize,
+  justifyContent,
+  keyframes,
+  lineWidth,
+  margin,
+  num,
+  opacity,
+  p,
+  radii,
+  radius,
+  space,
+  text,
+  unit,
+} from '@craft-ts/style';
+
+import { theme } from '@craft-ts/ui/style';
+
+const pulse = keyframes('reportPulse', {
+  from: [opacity(num(0.25))],
+  to: [opacity(num(1))],
+});
+
+export const reportUi = craftStyles('dailyReport', {
+  card: [
+    display.flex,
+    flexWrap.wrap,
+    alignItems.center,
+    justifyContent.spaceBetween,
+    gap(space(4)),
+    p(space(5)),
+    bg(theme.raised),
+    borderWidth(lineWidth.hairline),
+    borderStyle.solid,
+    borderColor(theme.line),
+    radius(radii.xl),
+  ],
+  copy: [display.grid, gap(space(1))],
+  row: [display.flex, flexWrap.wrap, alignItems.center, gap(space(3))],
+  title: [
+    margin(space(0)),
+    ...font(text.lg),
+    fontWeight(num(650)),
+    color(theme.ink),
+  ],
+  detail: [margin(space(0)), ...font(text.sm), color(theme.inkMuted)],
+  activity: [
+    display.inlineFlex,
+    alignItems.center,
+    gap(space(2)),
+    ...font(text.sm),
+    color(theme.tipInk),
+  ],
+  dot: [
+    inlineSize(space(2)),
+    blockSize(space(2)),
+    radius(radii.full),
+    bg(theme.tipInk),
+    ...animate(pulse, {
+      duration: unit.ms(480),
+      easing: easing.easeInOut,
+      iterations: 'infinite',
+      direction: 'alternate',
+    }),
+  ],
+});

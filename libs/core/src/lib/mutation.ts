@@ -28,6 +28,8 @@ import {
   type PublicResourceInsertions,
   type MutationInsertionMethods,
   type ResourceReloadSources,
+  type RawPhaseReads,
+  type RawPhaseResource,
   type ResourceIdleSources,
   ResourceExceptionConstraints,
 } from './query.core';
@@ -651,10 +653,13 @@ export type ResourceLikeMutationRef<
             Name
           >,
           'reload'
-        >;
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        > &
+          RawPhaseResource<Value, Name, Insertions>;
+        readonly value: Signal<Value | undefined> &
+          RawPhaseReads<Name, Insertions>;
+        readonly status: Signal<CraftResourceStatus> &
+          RawPhaseReads<Name, Insertions>;
+        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
         hasValue(): boolean;
         /**
          * The settled read: never `undefined`, never a value while an exception
@@ -718,9 +723,11 @@ export type ResourceByIdLikeMutationRef<
    */
   select: (id: GroupIdentifier) =>
     | ({
-        readonly value: Signal<Value | undefined>;
-        readonly status: Signal<CraftResourceStatus>;
-        readonly isLoading: Signal<boolean>;
+        readonly value: Signal<Value | undefined> &
+          RawPhaseReads<Name, Insertions>;
+        readonly status: Signal<CraftResourceStatus> &
+          RawPhaseReads<Name, Insertions>;
+        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
         hasValue(): boolean;
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
@@ -736,9 +743,10 @@ export type ResourceByIdLikeMutationRef<
    * not exist yet.
    */
   selectOrCreate: (id: GroupIdentifier) => {
-    readonly value: Signal<Value | undefined>;
-    readonly status: Signal<CraftResourceStatus>;
-    readonly isLoading: Signal<boolean>;
+    readonly value: Signal<Value | undefined> & RawPhaseReads<Name, Insertions>;
+    readonly status: Signal<CraftResourceStatus> &
+      RawPhaseReads<Name, Insertions>;
+    readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
     hasValue(): boolean;
     readonly settledValue: CraftSettledSignal<
       Exclude<Value, undefined>,

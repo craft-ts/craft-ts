@@ -42,6 +42,41 @@ A group shares one activity indicator (`loading` before `reloading`, then `idle`
 Each failed source still gets its own alert. Even an intentionally silent idle
 handler cannot hide a sibling's failure.
 
+## `busy`: one indicator for both
+
+When `loading` and `reloading` show the same thing, `busy` answers both:
+
+```ts
+asyncStateNode(users, { busy: () => Spinner() });
+asyncStateNode([users, teams], { busy: () => Spinner() }); // shared by the group
+```
+
+An explicit `loading` or `reloading` wins over `busy` for its own phase:
+`{ busy: () => Spinner(), loading: () => Skeleton() }` shows the skeleton on the
+first load and the spinner on every reload. `busy` does not answer `idle` or
+exceptions.
+
+## `noFeedback(reason)`: no feedback, on purpose
+
+Silence is a UX decision too. `noFeedback` assumes it explicitly, with the
+reason, and lifts the obligation exactly like a handler:
+
+```ts
+import { noFeedback } from '@craft-ts/component';
+
+asyncStateNode(price, {
+  loading: () => Skeleton(),
+  reloading: noFeedback('Le prix précédent reste valable pendant le recalcul.'),
+});
+```
+
+It works wherever a handler is accepted (`loading`, `reloading`, `idle`,
+`busy`). The `reason` must be a non-empty string literal — `noFeedback('')` does
+not compile — and it stays readable on the handler (`handler.reason`) and in its
+type. At runtime nothing is rendered for the phase, as with `() => []`; a mutation
+without `reloading` still reuses `loading` for a new attempt, but an explicit
+`reloading: noFeedback(...)` keeps that retry silent.
+
 ## Forms
 
 ```typescript
@@ -108,7 +143,7 @@ div([
 
 `idle: () => []` is legitimate: it says « nothing to show until the user acts »
 and is **not** the same as `reloading: () => []`, which hides a refresh while
-the old value stays on screen.
+the old value stays on screen. Prefer `noFeedback(reason)` for that silence.
 
 Idle is distinct from loading at runtime: `CraftNotSettled` carries
 `reason: 'idle' | 'loading'`. A `pendingNode` holds nothing back for an idle
@@ -223,6 +258,85 @@ Two things stay as they are:
   `catchNode` (or an `exception` handler) must cover its codes.
 - `isPlaceHolderData` tells that the rows shown are stale, if you want to say so.
 
+## Raw reads carry the same obligations
+
+Reading `users.value`, `users.status`, `users.isLoading` (or the same members of
+`users.resource`) in a template binding or in a generator `craftComputed` is
+not a way around the check: the read carries the same `loading` obligation as
+`settled()`, plus `reloading` when the source can reload. It propagates through
+every computed derived from it, so a value derived twice still asks for an
+answer.
+
+```typescript
+// ❌ ERROR_async_source_loading_without_a_handler: 'users'
+div([span(function* () { return (yield* users.value())?.length; })]);
+
+// ✅
+div([
+  asyncStateNode(users, { busy: noFeedback('The count is cosmetic.') }),
+  span(function* () { return (yield* users.value())?.length; }),
+]);
+```
+
+Raw reads carry no `idle` obligation (a source that never started shows its
+empty value, as before) and no exception obligation.
+
+### A second run that keeps the old value
+
+- A **query**'s `preservePreviousValue` defaults to `true`; a query whose
+  `params` read reactive values asks for `reloading` (or `busy`), also for the
+  `craftComputed`s of its insertions.
+- An **asyncProcess** that declares `preservePreviousValue` (any function:
+  TypeScript widens `() => false` to `() => boolean`, so the return value is not
+  read) asks for `reloading`, `busy` or `noFeedback`, because the second run
+  keeps the previous result on screen. Without the option, the second run
+  empties the value and a plain `loading` is enough.
+- A **mutation** keeps accepting `loading` alone, even with
+  `preservePreviousValue`: the renderer reuses the `loading` handler for a
+  repeated mutation run when no `reloading` handler exists. A mutation that was
+  never triggered stays silent (`idle` is not demanded).
+
+## `asyncPhase`: animate an existing element in CSS
+
+`asyncStateNode` inserts a new element. To give feedback on an element that is
+already there (a price that fades while it reloads), bind the resource to it and
+style the phase in the class. CSS costs no DOM write per frame.
+
+```ts
+import { asyncPhase, craftStyles, opacity, num, transitions, prop, unit, when } from '@craft-ts/style';
+
+const timing = craftStyles('timing', {
+  price: [
+    ...transitions([prop.opacity], { duration: unit.ms(160) }),
+    when(asyncPhase.reloading, [opacity(num(0.55))]),
+  ],
+});
+
+strong({ class: timing.price, asyncPhase: quote }, quote.label);
+// several sources: asyncPhase: [quote, delivery] (the most urgent phase wins)
+```
+
+The element carries `data-async-phase="idle | loading | reloading | resolved |
+local | exception"`, following the resource.
+
+**Discharge.** The binding answers `loading` only if the class styles
+`asyncPhase.loading`, and `reloading` only if it styles `asyncPhase.reloading`
+(even nested under another condition). Otherwise the usual
+`ERROR_async_source_*` stays. With a union of classes, every branch must style
+the phase. `idle` and `exception` are never discharged: keep an `asyncStateNode`.
+
+**`observePhase`.** Same attribute, answers nothing. Use it when an
+`asyncStateNode` already answers the phase, otherwise the compiler reports
+`ERROR_async_state_handled_twice`.
+
+**Reduced motion.** The global foundation neutralises animations and transitions
+under `prefers-reduced-motion`, so static declarations (opacity, colour) stay as
+the static feedback. A class can also give `motion.reduced` an explicit look.
+
+Limits: the class is checked by its type brand only (a dynamic class is not
+seen); the runtime answers both phases whatever the class; `asyncPhase` and
+`observePhase` cannot be combined on one element.
+
 ## Current limits
 
 - A handler inside a conditional branch or row covers that branch or row only.
@@ -238,5 +352,9 @@ Two things stay as they are:
 - `selectOrCreate` can return an idle resource. For grouped writes, expose
   the relevant selected instance: a group is not itself a settled reader.
 - A `reloading` handler for a source that cannot reload is not rejected.
+- `hasValue()` and `resource.snapshot` are not tracked. A function-form
+  `craftComputed` cannot read a yieldable ref, so it has nothing to carry.
+- The `preservePreviousValue` rule covers the main `asyncProcess` overloads;
+  the specialised stream and schema ones are not covered yet.
 - Server rendering follows the route's suspension policy for loading, not idle.
   Unexpected technical errors propagate to the host, not a business-code handler.

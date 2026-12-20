@@ -1,3 +1,4 @@
+import type { AsyncPhaseAnswers } from '../async-phase';
 import type {
   AnyCraftException,
   CraftChannels,
@@ -395,6 +396,7 @@ type ElementNodePendingSources<
   | PendingSources
   | CraftNodeChildrenAsyncSources<Children>
   | CraftNodeChildrenAsyncSources<Props[keyof Props]>
+  | AsyncPhaseAnswers<Props>
   | DuplicateHandledAmong<Children>;
 
 type ElementNodeSettledExceptions<

@@ -152,6 +152,7 @@ describe('demo pages', () => {
     ['content-projection', 'demo:content-projection'],
     ['control-room', 'demo:control-room'],
     ['pixel-art', 'demo:pixel-art'],
+    ['loading-lab', 'demo:loading-lab'],
     ['pending-node', 'demo:pending-node'],
     ['pending-node/exception', 'demo:pending-node/exception'],
     ['css-vars', 'demo:css-vars'],
@@ -263,6 +264,53 @@ describe('demo pages', () => {
     );
     expect(activated).toContain('demo:guard-demo');
   });
+
+  it('keeps panels usable while sales refresh, a dispatch fails and the report reruns', async ({
+    skip,
+  }) => {
+    skip(unrelatedTo('demo:loading-lab'));
+    const { element } = await open('loading-lab', 'demo:loading-lab');
+    await showsText(element, 'Chargement des ventes…');
+    await showsText(element, 'Chargement des commandes…');
+    await showsText(element, '148 commandes');
+    expect(element.textContent).toContain('24 min');
+    await click(element, 'refreshDashboard');
+    await click(element, 'dispatchRecentOrder');
+    await click(element, 'generateDailyReport');
+    await showsText(element, 'Actualisation des ventes…');
+    expect(element.textContent).toContain('148 commandes');
+    expect(element.textContent).toContain('Expédition en cours…');
+    expect(element.textContent).toContain('Calcul du bilan…');
+    await showsText(element, 'Transporteur indisponible');
+    await showsText(element, '128 commandes ·');
+    await showsText(element, '149 commandes');
+    expect(element.textContent).toContain('21 min');
+    expect(element.textContent).not.toContain('Actualisation des ventes…');
+    await click(element, 'dispatchRecentOrder');
+    await click(element, 'generateDailyReport');
+    await showsText(element, 'Nouveau calcul…');
+    expect(element.textContent).toContain('128 commandes ·');
+    await vi.waitFor(
+      () => {
+        expect(
+          element.querySelector('[aria-label="Expédier la commande 4821"]'),
+        ).toBeNull();
+        expect(element.textContent).not.toContain('Nouveau calcul…');
+        expect(element.textContent).not.toContain('Transporteur indisponible');
+      },
+      { timeout: 5000 },
+    );
+    await click(element, 'refreshRecentOrders');
+    await showsText(element, 'Actualisation…');
+    expect(element.textContent).toContain('Nina Morel');
+    await vi.waitFor(
+      () => expect(element.textContent).not.toContain('Actualisation…'),
+      { timeout: 5000 },
+    );
+    expect(
+      element.querySelector('[aria-label="Expédier la commande 4821"]'),
+    ).toBeNull();
+  }, 20000);
 
   it('loads the teams, then reloads them behind the pending boundary', async ({
     skip,

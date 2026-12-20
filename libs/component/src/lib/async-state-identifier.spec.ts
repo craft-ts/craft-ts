@@ -130,7 +130,12 @@ describe('asyncStateNode on a query with an identifier', () => {
       expect(called.size).toBe(0);
       return span(function* () {
         const one = rows.select('1');
-        return `key1 ${one ? yield* one.status() : 'absent'}`;
+        // The status is read on purpose before any key exists: the per-key
+        // answers are the subject of the other specs, not of this refusal.
+        const status = one?.status as unknown as
+          | (() => Generator<never, string, unknown>)
+          | undefined;
+        return `key1 ${status ? yield* status() : 'absent'}`;
       });
     });
     const {

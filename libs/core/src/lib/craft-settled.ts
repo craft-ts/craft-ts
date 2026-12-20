@@ -112,6 +112,25 @@ export type CraftSettledSignal<
 > = Signal<Value> &
   CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
 
+/**
+ * The brand carried by a *raw* read of an async resource (`value`, `status`,
+ * `isLoading`, `snapshot`): reading the phase of a source without going
+ * through `settledValue` still owes its loading and reloading phases a UX
+ * decision. Exceptions and idle are not raised by a raw read (it returns
+ * `undefined` instead of throwing), so they stay out of the brand.
+ *
+ * Empty when the source name is not a literal: an unnamed resource has no
+ * source to point at.
+ */
+export type CraftPhaseReadBrand<
+  Source extends string,
+  ReloadSources extends string = never,
+> = string extends Source
+  ? {}
+  : [Source] extends [never]
+    ? {}
+    : CraftSettledBrand<Source, never, ReloadSources, never, never>;
+
 /** Preserve associations before a computed merges independent sources and codes. */
 export type SettledOriginsOf<Value> = Value extends {
   readonly __craftSettledOrigins__: infer Origins;

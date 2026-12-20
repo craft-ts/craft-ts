@@ -3,6 +3,8 @@
  * their node directives) and headings.
  */
 
+import { adoptAsyncPhase, asyncPhaseBinding } from '../../async-phase';
+import type { AsyncStateRegistration } from './async-state-notice';
 import {
   ɵcraftBatch,
   ɵrunCraftCleanups,
@@ -428,6 +430,7 @@ export class ElementRenderedNode implements RenderedNode {
   private craftNodeDirectiveMounts: CraftNodeDirectiveMount[] = [];
   private localName: string | undefined;
   private dialogCleanup: (() => void) | undefined;
+  private phaseRegistration: AsyncStateRegistration | undefined;
 
   private readonly node: NativeElement;
   private readonly replayTarget: ɵCraftReplayTargetRecord;
@@ -449,6 +452,7 @@ export class ElementRenderedNode implements RenderedNode {
       context.replayTargetStable !== false,
       context.replayTargets,
     );
+    this.adoptPhase(initial);
     this.patchProperties(initial);
     this.installDialog(initial);
     const nested =
@@ -486,7 +490,7 @@ export class ElementRenderedNode implements RenderedNode {
     if (this.tag !== 'select') {
       return;
     }
-    const value = flattenAttributes(node.props).get('value');
+    const value = flattenAttributes(node.props, this.context).get('value');
     if (value === null || value === undefined) {
       return;
     }
@@ -520,6 +524,7 @@ export class ElementRenderedNode implements RenderedNode {
       return false;
     }
 
+    this.adoptPhase(node);
     this.patchProperties(node);
     this.installDialog(node);
     this.children = patchRenderedChildren(
@@ -544,7 +549,15 @@ export class ElementRenderedNode implements RenderedNode {
       // so they are read straight from the object, in its order.
       for (const key of Object.keys(next)) {
         const value = next[key];
-        if (
+        if (key === 'asyncPhase' || key === 'observePhase') {
+          if (value !== undefined && value !== null) {
+            this.patchAttribute(
+              'data-async-phase',
+              asyncPhaseBinding(value, this.context),
+              undefined,
+            );
+          }
+        } else if (
           key !== 'class' &&
           key !== 'style' &&
           key !== 'directives' &&
@@ -556,8 +569,8 @@ export class ElementRenderedNode implements RenderedNode {
         }
       }
     } else {
-      const previousAttributes = flattenAttributes(this.props);
-      const nextAttributes = flattenAttributes(next);
+      const previousAttributes = flattenAttributes(this.props, this.context);
+      const nextAttributes = flattenAttributes(next, this.context);
 
       for (const key of previousAttributes.keys()) {
         if (!nextAttributes.has(key)) {
@@ -883,11 +896,26 @@ export class ElementRenderedNode implements RenderedNode {
     }
   }
 
+  /** An element bound with `asyncPhase` answers the activity of its sources. */
+  private adoptPhase(node: {
+    readonly props: Readonly<Record<string, unknown>>;
+  }): void {
+    const source = node.props['asyncPhase'];
+    if (source === undefined && this.phaseRegistration === undefined) return;
+    const previous = this.phaseRegistration;
+    this.phaseRegistration =
+      source === undefined || source === null
+        ? undefined
+        : adoptAsyncPhase(node, source, this.context);
+    if (previous && previous !== this.phaseRegistration) previous.release();
+  }
+
   destroy(detached?: boolean): void {
     if (this.destroyed) return;
     this.destroyed = true;
     // Every release runs, in this order, before any failure surfaces.
     let errors: unknown[] | undefined;
+    this.phaseRegistration?.release();
     ɵunlinkCraftReplayTarget(this.replayTarget);
     if (this.dialogCleanup) {
       try {

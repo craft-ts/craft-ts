@@ -573,6 +573,7 @@ export {
   YIELDABLE_METHOD,
   YIELDABLE_VALUE,
   type NamedYieldableValue,
+  type YieldableValueName,
   NON_YIELDABLE_INSERTION_METHOD,
   CRAFT_METHOD,
   type YieldableSignal,

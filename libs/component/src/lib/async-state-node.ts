@@ -56,6 +56,61 @@ export type AsyncStateIdleNames<Source> = Source extends unknown
   ? CraftSettledIdleSourcesOf<SettledOf<Source>>
   : never;
 
+declare const noFeedbackReason: unique symbol;
+
+/**
+ * What {@link noFeedback} returns: a handler that renders nothing, and carries
+ * the reason why, visible in the type and at runtime.
+ */
+export type NoFeedback<Reason extends string = string> = (() => []) & {
+  readonly [noFeedbackReason]: Reason;
+  readonly reason: Reason;
+};
+
+/**
+ * Assumes, explicitly, that a phase of activity shows nothing. It answers the
+ * phase exactly like a handler would — the obligation is lifted — and renders
+ * nothing, like `() => []`, but says why.
+ *
+ * ```ts
+ * asyncStateNode(price, {
+ *   loading: () => Skeleton(),
+ *   reloading: noFeedback('Le prix précédent reste valable pendant le recalcul.'),
+ * });
+ * ```
+ *
+ * The reason must be a non-empty string literal.
+ */
+export function noFeedback<const Reason extends string>(
+  reason: '' extends Reason ? never : Reason,
+): NoFeedback<Reason> {
+  if (typeof reason !== 'string' || reason.trim() === '') {
+    throw new Error(
+      'CRAFT_NO_FEEDBACK_REASON_REQUIRED: noFeedback(reason) needs a non-empty reason that says why this phase shows nothing.',
+    );
+  }
+  const handler = (() => []) as unknown as {
+    -readonly [Key in 'reason']: string;
+  } & (() => []);
+  handler.reason = reason;
+  return handler as unknown as NoFeedback<Reason>;
+}
+
+/** `busy` answers `loading` and `reloading`; an explicit one of them wins. */
+function withBusy(
+  handlers: AsyncStateTarget['handlers'] & {
+    readonly busy?: AsyncStateFallback;
+  },
+): AsyncStateTarget['handlers'] {
+  const { busy, ...rest } = handlers;
+  if (!busy) return handlers;
+  return {
+    ...rest,
+    loading: rest.loading ?? busy,
+    reloading: rest.reloading ?? busy,
+  };
+}
+
 type ExceptionHandlers<Codes extends string> = {
   readonly [Code in Codes]: AsyncExceptionHandler;
 };
@@ -68,6 +123,11 @@ type ExceptionHandlers<Codes extends string> = {
 export type AsyncStateHandlers<Codes extends string> = {
   /** The source has not started: no params yet, never triggered. */
   readonly idle?: AsyncStateFallback;
+  /**
+   * Shortcut answering both `loading` and `reloading` with one indicator. An
+   * explicit `loading` or `reloading` wins over it for its own phase.
+   */
+  readonly busy?: AsyncStateFallback;
   /** The source has no value yet. */
   readonly loading?: AsyncStateFallback;
   /** The source refetches while its previous value stays visible. */
@@ -83,6 +143,7 @@ export type AsyncStateHandlers<Codes extends string> = {
 /** `asyncStateNode.observe` answers nothing: any subset of codes may be shown. */
 export type AsyncStateObserveHandlers<Codes extends string> = {
   readonly idle?: AsyncStateFallback;
+  readonly busy?: AsyncStateFallback;
   readonly loading?: AsyncStateFallback;
   readonly reloading?: AsyncStateFallback;
   readonly exception?: Partial<ExceptionHandlers<Codes>>;
@@ -116,10 +177,14 @@ type HandledStates<
 > =
   | (Handlers extends { readonly loading: AsyncStateFallback }
       ? HandledState<Names, 'loading'>
-      : never)
+      : Handlers extends { readonly busy: AsyncStateFallback }
+        ? HandledState<Names, 'loading'>
+        : never)
   | (Handlers extends { readonly reloading: AsyncStateFallback }
       ? HandledState<Names, 'reloading'>
-      : never)
+      : Handlers extends { readonly busy: AsyncStateFallback }
+        ? HandledState<Names, 'reloading'>
+        : never)
   | (Handlers extends { readonly idle: AsyncStateFallback }
       ? HandledState<IdleNames, 'idle'>
       : never)
@@ -340,7 +405,7 @@ export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
     createAsyncStateNode(
       'component',
       sourcesOf('asyncStateNode', source).map((resource) =>
-        targetOf(resource, handlers),
+        targetOf(resource, withBusy(handlers)),
       ),
     ),
   {
@@ -351,7 +416,7 @@ export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
       createAsyncStateNode(
         'observe',
         sourcesOf('asyncStateNode.observe', source).map((resource) =>
-          targetOf(resource, handlers),
+          targetOf(resource, withBusy(handlers)),
         ),
       ),
   },
