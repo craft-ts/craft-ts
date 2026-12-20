@@ -4,6 +4,7 @@ import {
   provideCraftRouteLoadErrorComponent,
   provideCraftLoopGuard,
 } from '@craft-ts/component';
+import { provideAsyncTimings } from '@craft-ts/core';
 import {
   provideCraftDebugReplayBridge,
   provideCraftDebugSessionCapture,
@@ -84,6 +85,9 @@ const developmentProviders = import.meta.env.DEV
           localReplayDashboardOrigin.replace('localhost', '127.0.0.1'),
         ],
       }),
+      // Smart loading: no indicator for an answer under 300ms, then at least
+      // 400ms on screen, and the « slow » tier past 3s (these are the defaults).
+      provideAsyncTimings({ after: 300, minimum: 400, slow: 3000 }),
       provideCraftLoopGuard({
         tripBreaker: true,
         // This route deliberately renders 13 independent counter services;

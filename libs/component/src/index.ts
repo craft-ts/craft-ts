@@ -109,7 +109,10 @@ export {
   type AsyncStateHandlers,
   type AsyncStateObserveHandlers,
   type AsyncStateSource,
+  type AsyncStatePlacement,
+  type AsyncStateTimingOptions,
 } from './lib/async-state-node';
+export type { AsyncTiming } from './lib/async-presence';
 export * from './lib/field-error-node';
 export * from './lib/match-node';
 export * from './lib/directive';

@@ -2013,7 +2013,7 @@ function createAsyncProcessRef<
                     }))
                   : selectExceptions,
               });
-              attachCraftSettledValue(name, result);
+              attachCraftSettledValue(name, result, 'asyncProcess');
               return result;
             })();
           },
@@ -2046,7 +2046,7 @@ function createAsyncProcessRef<
                   }))
                 : selectExceptions,
             });
-            attachCraftSettledValue(name, result);
+            attachCraftSettledValue(name, result, 'asyncProcess');
             return result;
           },
         }
@@ -2229,7 +2229,7 @@ function createAsyncProcessRef<
   >;
 
   if (!isUsingIdentifier) {
-    attachCraftSettledValue(name, asyncOutput as object);
+    attachCraftSettledValue(name, asyncOutput as object, 'asyncProcess');
   }
 
   if (methodStream) {

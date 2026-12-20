@@ -994,6 +994,11 @@ export {
   provideCraftRouteTarget,
 } from './lib/craft-route-target';
 export {
+  provideAsyncTimings,
+  DEFAULT_ASYNC_TIMINGS,
+  type AsyncTimings,
+} from './lib/async-timings';
+export {
   craftLoadingFeature,
   isCraftLoadingFeature,
   withPendingComponent,
@@ -1121,6 +1126,7 @@ export {
   type CraftPendingMarker,
   type ExtractCraftPendingSources,
   type CraftSettledReadNotice,
+  type CraftSettledSourceKind,
   type CraftSettledReadObserver,
   type SettleableResource,
 } from './lib/craft-settled';

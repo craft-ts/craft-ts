@@ -9,6 +9,12 @@ import {
   type AsyncStateRegistration,
 } from './render/interpreter/async-state-notice';
 import { reportShownAsyncFeedback } from './render/interpreter/async-feedback-probe';
+import {
+  AsyncPresence,
+  bypassesTiming,
+  type AsyncPresenceView,
+  type AsyncTiming,
+} from './async-presence';
 import type { RenderContext } from './render/interpreter/render-context';
 import {
   currentCraftRenderContext,
@@ -113,29 +119,56 @@ const RANK: Readonly<Record<AsyncPhaseName, number>> = {
   resolved: 0,
 };
 
-const bindings = new WeakMap<object, WeakMap<object, () => AsyncPhaseName>>();
+/** What an element bound to async sources wears, as readers for its attributes. */
+export interface AsyncPhaseBindings {
+  /** `data-async-phase`: the phase **shown** — the real one, behind the tiers. */
+  readonly phase: () => AsyncPhaseName;
+  /** `data-async-slow`: present while a shown activity has become slow. */
+  readonly slow: () => true | undefined;
+}
+
+type BindingKey = AsyncTiming | 'default';
+const bindings = new WeakMap<
+  object,
+  WeakMap<object, Map<BindingKey, AsyncPhaseBindings>>
+>();
+
+function resourcesOf(source: unknown): readonly AsyncStateResource[] {
+  return (
+    Array.isArray(source) ? source : [source]
+  ) as readonly AsyncStateResource[];
+}
 
 /**
- * The reactive reader behind `data-async-phase`. Several sources collapse to
- * the most urgent phase: any `loading`, else any `reloading`, else any
- * `exception`, else `idle`, else `resolved`.
+ * The reactive readers behind `data-async-phase` and `data-async-slow`.
+ *
+ * Several sources collapse to the most urgent phase: any `loading`, else any
+ * `reloading`, else any `exception`, else `idle`, else `resolved`. That is the
+ * **real** phase; what the element wears is the real phase seen through the
+ * tiers of smart loading (see {@link AsyncPresence}) — a `loading` /
+ * `reloading` shows only after `after` ms and stays `minimum` ms, and
+ * `data-async-slow` joins it after `slow` ms. Until the activity shows, the
+ * phase that was on screen stays. `exception`, `idle`, `resolved` and `local`
+ * are never delayed. Under SSR and hydration nothing is delayed.
  *
  * A resource is read the way a template reads it — through its notice — so one
  * a service provides resolves like one the component created. Cached by
- * context and source, so a re-render hands the renderer the same function and
- * the binding is not torn down and rebuilt.
+ * context, source and timing, so a re-render hands the renderer the same
+ * function and the binding is not torn down and rebuilt.
  */
-export function asyncPhaseBinding(
+export function asyncPhaseBindings(
   source: unknown,
   context: RenderContext,
-): () => AsyncPhaseName {
+  timing?: AsyncTiming,
+): AsyncPhaseBindings {
   let bySource = bindings.get(context);
   if (!bySource) bindings.set(context, (bySource = new WeakMap()));
-  const cached = bySource.get(source as object);
+  let byTiming = bySource.get(source as object);
+  if (!byTiming) bySource.set(source as object, (byTiming = new Map()));
+  const key: BindingKey = timing ?? 'default';
+  const cached = byTiming.get(key);
   if (cached) return cached;
-  const resources = (
-    Array.isArray(source) ? source : [source]
-  ) as readonly AsyncStateResource[];
+  const resources = resourcesOf(source);
   for (const resource of resources) {
     if (
       typeof (resource as { readonly settledValue?: unknown } | undefined)
@@ -147,7 +180,29 @@ export function asyncPhaseBinding(
       );
     }
   }
-  const reader = (): AsyncPhaseName => {
+  // A click is acknowledged at once; a query follows its params and may wait.
+  const actionsOnly = (): boolean => {
+    const notices = resources.flatMap((resource) =>
+      noticesOfResource(resource, context),
+    );
+    return (
+      notices.length > 0 &&
+      notices.every(
+        (notice) =>
+          notice.kind === 'mutation' || notice.kind === 'asyncProcess',
+      )
+    );
+  };
+  let presence: AsyncPresence | undefined;
+  let shownBefore: AsyncPhaseName | undefined;
+  let view: AsyncPresenceView = {
+    kind: undefined,
+    slow: false,
+    holding: false,
+  };
+  // Each attribute is its own effect, and both must hear the presence's timers:
+  // both derive (idempotently); only the phase reports what it shows.
+  const derive = (report: boolean): AsyncPhaseName => {
     let worst: AsyncPhaseName = 'resolved';
     const sources: string[] = [];
     for (const resource of resources) {
@@ -157,12 +212,48 @@ export function asyncPhaseBinding(
         if (RANK[phase] > RANK[worst]) worst = phase;
       }
     }
-    if (worst === 'loading' || worst === 'reloading')
-      reportShownAsyncFeedback(context.componentName, sources, worst);
-    return worst;
+    presence ??= new AsyncPresence({
+      injector: context.injector,
+      immediate:
+        (timing ?? (actionsOnly() ? 'immediate' : 'smart')) === 'immediate',
+      // The attribute paints; it never stands in for content.
+      replacesContent: false,
+      bypass: () => bypassesTiming(context),
+    });
+    const activity =
+      worst === 'loading' || worst === 'reloading' ? worst : undefined;
+    view = presence.read(activity);
+    let shown: AsyncPhaseName;
+    if (view.kind) {
+      shown = view.kind;
+      if (report)
+        reportShownAsyncFeedback(context.componentName, sources, view.kind);
+    } else if (activity) {
+      // Not worth showing yet: the phase on screen stays.
+      shown = shownBefore ?? (activity === 'loading' ? 'idle' : 'resolved');
+    } else {
+      shown = worst;
+    }
+    if (report) shownBefore = shown;
+    return shown;
   };
-  bySource.set(source as object, reader);
-  return reader;
+  const phase = (): AsyncPhaseName => derive(true);
+  const slow = (): true | undefined => {
+    derive(false);
+    return view.slow ? true : undefined;
+  };
+  const entry = { phase, slow };
+  byTiming.set(key, entry);
+  return entry;
+}
+
+/** The `data-async-phase` reader alone; see {@link asyncPhaseBindings}. */
+export function asyncPhaseBinding(
+  source: unknown,
+  context: RenderContext,
+  timing?: AsyncTiming,
+): () => AsyncPhaseName {
+  return asyncPhaseBindings(source, context, timing).phase;
 }
 
 // ─── what the runtime answers ───────────────────────────────────────────────

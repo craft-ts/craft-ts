@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expectRouteToSettle, renderCraftComponent } from '@craft-ts/component';
+import { provideAsyncTimings } from '@craft-ts/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { demoRoutes } from '../../app.routes';
 import { loadingLab } from './loading-lab';
@@ -52,8 +53,11 @@ it('shows early results and keeps the shared indicator until both sales reads fi
   }
 });
 
-it('delays only the bar and keeps it visible for 400 ms even when the quote arrives earlier', async () => {
-  const page = await renderCraftComponent(loadingLab);
+it('delays only the bar, after 300 ms, and keeps it visible for 400 ms even when the quote arrives earlier', async () => {
+  // This spec is about the tiers: the suite's instant timings do not apply.
+  const page = await renderCraftComponent(loadingLab, {
+    providers: [provideAsyncTimings({ after: 300, minimum: 400 })],
+  });
   const panel = page.element.querySelector('[data-testid="quote-lab"]')!;
   const bar = () => panel.querySelector('[data-testid="quote-bar"]');
   const advance = async (ms: number) => {
@@ -73,18 +77,21 @@ it('delays only the bar and keeps it visible for 400 ms even when the quote arri
     await advance(140);
     expect(bar()).toBeNull();
     await request('quoteShort');
+    // Launched by the user: the skeleton is acknowledged at once…
     expect(panel.textContent).toContain('4,80 €');
     expect(
       panel.querySelector('[data-testid="quote-skeleton"]'),
     ).not.toBeNull();
-    await advance(199);
+    // …the decorative bar waits for `after`.
+    await advance(299);
     expect(bar()).toBeNull();
     await advance(1);
     expect(bar()).not.toBeNull();
-    await advance(100);
+    await advance(150);
     expect(panel.textContent).toContain('5,10 €');
     expect(panel.querySelector('[data-testid="quote-skeleton"]')).toBeNull();
-    await advance(299);
+    // The answer is in, the bar stays until it has been shown `minimum`.
+    await advance(249);
     expect(bar()).not.toBeNull();
     await advance(1);
     expect(bar()).toBeNull();

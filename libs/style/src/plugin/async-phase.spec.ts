@@ -54,7 +54,8 @@ const css = () =>
 
 describe('the asyncPhase axis', () => {
   it('has one point per CraftResourceStatus, each reachable by an attribute driver', () => {
-    expect(Object.keys(asyncPhase).sort()).toEqual([...ASYNC_PHASES].sort());
+    const { slow: _slow, ...phases } = asyncPhase;
+    expect(Object.keys(phases).sort()).toEqual([...ASYNC_PHASES].sort());
     expect([...ASYNC_PHASES].sort()).toEqual([
       'exception',
       'idle',
@@ -63,7 +64,7 @@ describe('the asyncPhase axis', () => {
       'reloading',
       'resolved',
     ]);
-    for (const point of Object.values(asyncPhase)) {
+    for (const point of Object.values(phases)) {
       expect(STANDARD_AXES).toContain(point);
       expect(point.driver).toEqual({
         kind: 'setAttribute',
@@ -71,6 +72,30 @@ describe('the asyncPhase axis', () => {
         value: point.point,
       });
     }
+  });
+
+  it('has a slow tier laid over the phase, on its own attribute', () => {
+    expect(STANDARD_AXES).toContain(asyncPhase.slow);
+    expect(asyncPhase.slow.driver).toEqual({
+      kind: 'setAttribute',
+      name: 'data-async-slow',
+      value: '',
+    });
+    craftStyles('apSlow', {
+      root: [
+        when(asyncPhase.loading, [opacity(num(0.4))]),
+        when(asyncPhase.slow, [opacity(num(0.2))]),
+      ],
+    });
+    const out = css();
+    // Next to the phase, not instead of it: both rules can apply at once.
+    expect(out).toContain("[data-async-phase='loading']");
+    expect(out).toContain('[data-async-slow]');
+    const [root] = registeredClasses();
+    expect(root.axes).toEqual({
+      asyncPhase: ['loading'],
+      asyncPhaseSlow: ['slow'],
+    });
   });
 
   it('emits on data-async-phase, one value at a time', () => {

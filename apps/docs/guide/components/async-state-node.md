@@ -432,6 +432,63 @@ Limits: the class is checked by its type brand only (a dynamic class is not
 seen); the runtime answers both phases whatever the class; `asyncPhase` and
 `observePhase` cannot be combined on one element.
 
+## Smart loading: when the indicator shows
+
+An indicator that flashes for 80 ms is noise. The **displayed** phase (what
+`asyncStateNode` renders and what `data-async-phase` carries) follows three
+tiers, set once for the app:
+
+```ts
+provideAsyncTimings({ after: 300, minimum: 400, slow: 3000 }); // the defaults
+```
+
+- **`after`** – a source answering sooner shows no indicator at all: the data is
+  there directly. Aligned with the router's `stayMs`.
+- **`minimum`** – once shown, an indicator stays at least this long, so an
+  answer landing just after it does not make it blink.
+- **`slow`** – this long after the request started, the `slow` handler and
+  `asyncPhase.slow` step in, laid over `loading` / `reloading`.
+
+Only the display is delayed. `status()`, `isLoading()` and `aria-busy` stay the
+immediate truth; an empty live region is busy at once, even before the
+indicator exists. On the server, and while hydrating, there is no timer: the
+indicator is rendered as before.
+
+Three options at the site, with no new obligation:
+
+```ts
+asyncStateNode(rows, {
+  loading: () => Skeleton(),
+  slow: () => p('Still working…'),   // past `slow` ms
+});
+asyncStateNode(save, {
+  loading: () => p('Saving…'),
+  timing: 'immediate',               // no `after`: an acknowledged action
+});
+asyncStateNode.observe(rows, {
+  loading: () => Bar(),
+  placement: 'over',                 // data shows at once, the bar lingers
+});
+```
+
+- `timing: 'smart' | 'immediate'`. A **mutation** or an **asyncProcess** is a
+  user action: `immediate` by default, since an unacknowledged click feels
+  broken. A **query** follows its params: `smart`. `minimum` applies to both.
+- `placement: 'replace' | 'over'`. When the indicator **replaces** the content
+  (a skeleton, `asyncSlot.stack`), data is held back until `minimum` has
+  elapsed. When it sits **over** the content (`asyncSlot.overlay`, a kept value
+  in `reloading`), data shows at once and only the indicator lingers. The
+  runtime cannot read the CSS slot, so an overlay declares `placement: 'over'`.
+  Queries default to `replace`, actions to `over`.
+- `slow: () => …`, see above.
+
+On an element: `div({ asyncPhase: rows, asyncTiming: 'immediate' })`, and
+`when(asyncPhase.slow, [...])` in CSS (`data-async-slow`, paint only).
+
+Tests: the shared vitest setup `instant-async-timings.vitest-setup` provides
+`{ after: 0, minimum: 0 }`; a spec about the tiers provides its own
+`provideAsyncTimings` and drives them with fake timers.
+
 ## Current limits
 
 - A handler inside a conditional branch or row covers that branch or row only.

@@ -17,17 +17,6 @@ import {
   craftSleep,
   withProviders,
 } from '@craft-ts/core';
-import {
-  concat,
-  concatMap,
-  ignoreElements,
-  map,
-  of,
-  streamSignal,
-  switchMap,
-  timer,
-  toChanges,
-} from '@craft-ts/stream';
 import { buttonUi } from '@craft-ts/ui/style';
 import { lab } from './loading-lab.style';
 import { timing } from './loading-timing.style';
@@ -35,7 +24,7 @@ import { timing } from './loading-timing.style';
 const { DeliveryLabView, provideDeliveryLabView } = craftService(
   { name: 'deliveryLabView', providedIn: 'toProvide' },
   function* () {
-    const deliveryQuote = yield* asyncProcess(
+    yield* asyncProcess(
       'deliveryQuote',
       {
         method: (delay: number) => delay,
@@ -44,7 +33,7 @@ const { DeliveryLabView, provideDeliveryLabView } = craftService(
           yield* craftSleep(params);
           return {
             price:
-              params === 80 ? '4,80 €' : params === 300 ? '5,10 €' : '5,60 €',
+              params === 80 ? '4,80 €' : params === 450 ? '5,10 €' : '5,60 €',
           };
         },
       },
@@ -53,22 +42,6 @@ const { DeliveryLabView, provideDeliveryLabView } = craftService(
           return (yield* settledState()).price;
         });
       },
-    );
-
-    // A fast response cancels the pending timer. Hold the decorative bar,
-    // never the result or the ability to launch another request.
-    yield* streamSignal(
-      'quoteBar',
-      toChanges(deliveryQuote.isLoading).pipe(
-        switchMap((busy) =>
-          busy ? timer(200).pipe(map(() => true)) : of(false),
-        ),
-        concatMap((visible) =>
-          visible
-            ? concat(of(true), timer(400).pipe(ignoreElements()))
-            : of(false),
-        ),
-      ),
     );
   },
 );
@@ -83,6 +56,10 @@ const skeleton = () =>
     },
     [div({ class: timing.beam })],
   );
+
+// Not rewritten here: the bar shows after `after` ms and stays `minimum` ms,
+// which is what `provideAsyncTimings` decides for the whole app.
+const bar = () => div({ class: timing.bar, 'data-testid': 'quote-bar' });
 
 export const loadingTiming = craftComponent('loadingTiming', () =>
   section({ class: lab.card, 'data-testid': 'quote-lab' }, [
@@ -110,10 +87,10 @@ export const loadingTiming = craftComponent('loadingTiming', () =>
             'data-variant': 'secondary',
             disabled: quote.isLoading,
             click: function* () {
-              yield* quote.method(300);
+              yield* quote.method(450);
             },
           },
-          '300 ms',
+          '450 ms',
         ),
         button(
           'quoteSlow',
@@ -141,6 +118,7 @@ export const loadingTiming = craftComponent('loadingTiming', () =>
           asyncStateNode(quote, {
             idle: () => span({ class: lab.muted }, 'En attente'),
             busy: skeleton,
+            timing: 'immediate',
           }),
           ifNode(
             'showQuote',
@@ -157,6 +135,7 @@ export const loadingTiming = craftComponent('loadingTiming', () =>
           asyncStateNode.observe(quote, {
             idle: () => span({ class: lab.muted }, 'En attente'),
             loading: () => span({ class: lab.muted }, 'Estimation · 5 €'),
+            timing: 'smart',
           }),
           strong(
             { class: timing.price, observePhase: quote },
@@ -174,22 +153,27 @@ export const loadingTiming = craftComponent('loadingTiming', () =>
           strong(quote.quoteLabel),
           div(
             { class: timing.track, 'aria-hidden': 'true' },
-            ifNode(
-              'showQuoteBar',
-              function* () {
-                return (yield* DeliveryLabView.quoteBar.value()) ?? false;
-              },
-              () => div({ class: timing.bar, 'data-testid': 'quote-bar' }),
-            ),
+            asyncStateNode.observe(quote, {
+              loading: bar,
+              reloading: bar,
+              placement: 'over',
+              // A calculation the user launched is acknowledged at once by
+              // default; this decorative bar waits like a query's would.
+              timing: 'smart',
+            }),
           ),
         ]),
-        span({ class: lab.muted }, 'Après 200 ms, visible au moins 400 ms.'),
+        span(
+          { class: lab.muted },
+          'Après 300 ms, visible au moins 400 ms (provideAsyncTimings).',
+        ),
       ]),
     ]),
     div({ class: lab.statusLine, 'aria-live': 'polite' }, [
       asyncStateNode.observe(quote, {
         loading: () => span({ class: lab.status }, 'Calcul du tarif…'),
         reloading: () => span({ class: lab.status }, 'Mise à jour du tarif…'),
+        timing: 'smart',
       }),
     ]),
   ]),

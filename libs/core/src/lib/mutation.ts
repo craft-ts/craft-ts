@@ -2348,7 +2348,7 @@ function createMutationRef<
                     }))
                   : selectExceptions,
               });
-              attachCraftSettledValue(name, result);
+              attachCraftSettledValue(name, result, 'mutation');
               return result;
             })();
           },
@@ -2381,7 +2381,7 @@ function createMutationRef<
                   }))
                 : selectExceptions,
             });
-            attachCraftSettledValue(name, result);
+            attachCraftSettledValue(name, result, 'mutation');
             return result;
           },
         }
@@ -2621,7 +2621,7 @@ function createMutationRef<
   }
 
   if (!isUsingIdentifier) {
-    attachCraftSettledValue(name, output);
+    attachCraftSettledValue(name, output, 'mutation');
   }
 
   // Captured before the reactive facade wraps the resource and before the

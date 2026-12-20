@@ -1,3 +1,4 @@
+import type { AsyncTiming } from './async-presence';
 import { registerAsyncPhase, type AsyncPhaseSource } from './async-phase';
 import type { HostEventName, HostPropertyName } from './render/host-properties';
 import type {
@@ -53,6 +54,13 @@ export type HostProps = Pick<
    * way `asyncStateNode.observe` is used.
    */
   readonly observePhase?: AsyncPhaseSource;
+  /**
+   * When the phase of `asyncPhase` / `observePhase` is worn: `'smart'` (default
+   * — no `loading` for a fast answer, shown after `after`, kept `minimum`) or
+   * `'immediate'` (at once, for what the user just did). Defaults to
+   * `'immediate'` when every source is a mutation or an asyncProcess.
+   */
+  readonly asyncTiming?: AsyncTiming;
   readonly attrs?: Readonly<Record<string, string | number | boolean | null>>;
   readonly [dataAttribute: `data-${string}`]: unknown;
   readonly [ariaAttribute: `aria-${string}`]: unknown;

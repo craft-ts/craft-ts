@@ -304,6 +304,19 @@ export function announceStatus(
   );
 }
 
+/**
+ * The live region of an indicator that is not on screen yet: empty, and busy.
+ * It carries no slot mark — an empty box must not take the slot's place, nor
+ * intercept anything — and the indicator, when it comes, fills this very box.
+ */
+export function busyStatus(): CraftNodeChildren {
+  return a11yElement(
+    'span',
+    { 'aria-live': 'polite', 'aria-atomic': 'true', 'aria-busy': 'true' },
+    [],
+  );
+}
+
 /** An exception shown where it is reported: a live region, like a `catchNode`. */
 export function alertStatus(children: CraftNodeChildren): CraftNodeChildren {
   return hasLiveRegion(children)

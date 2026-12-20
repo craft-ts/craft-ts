@@ -74,6 +74,12 @@ export const timing = craftStyles('quoteTiming', {
     bg(theme.line),
   ],
   beam: [...moving, bg(theme.raised), opacity(num(0.65))],
-  track: [clipOverflow.inline, blockSize(unit.px(4)), radius(radii.full)],
+  // The bar's feedback fills the track: laid over it, never in its flow.
+  track: [
+    clipOverflow.inline,
+    blockSize(unit.px(4)),
+    radius(radii.full),
+    asyncSlot.overlay,
+  ],
   bar: [...moving, bg(theme.action)],
 });

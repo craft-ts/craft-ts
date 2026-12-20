@@ -1,4 +1,4 @@
-import { computed, type Signal } from './host/craft-compat';
+import { computed, signal, type Signal } from './host/craft-compat';
 import { ɵbrandAsCraftSignal } from './host/craft-signal';
 import { RAW_REACTIVE_VALUE } from './reactive-read';
 import {
@@ -350,7 +350,16 @@ export interface CraftSettledReadNotice {
   /** Present when the read comes from a resource: lets a listener show its exception. */
   readonly hasException?: Signal<boolean>;
   readonly exceptions?: Signal<{ readonly list: readonly AnyCraftException[] }>;
+  /**
+   * What kind of primitive the notice reports on, when known. A mutation or an
+   * asyncProcess is the answer to something the user did; a query follows its
+   * params.
+   */
+  readonly kind?: CraftSettledSourceKind;
 }
+
+/** The primitive a settled read comes from. */
+export type CraftSettledSourceKind = 'query' | 'mutation' | 'asyncProcess';
 
 export type CraftSettledReadObserver = (notice: CraftSettledReadNotice) => void;
 
@@ -431,6 +440,37 @@ const phaseSignalOwners = new WeakMap<
   { readonly name: string; readonly resource: SettleableResource }
 >();
 const noticesByResource = new WeakMap<object, CraftSettledReadNotice>();
+const kindsByResource = new WeakMap<object, CraftSettledSourceKind>();
+/**
+ * How many holds keep the settled read of a notice suspended. Created with the
+ * notice, so a read and a hold taken later always meet on the same signal.
+ */
+const holdsByNotice = new WeakMap<
+  CraftSettledReadNotice,
+  ReturnType<typeof signal<number>>
+>();
+
+/**
+ * Keeps the **settled read** of the source behind `notice` suspended — as if it
+ * had no value yet — until the returned release is called. The source itself
+ * (`status`, `value`, `isLoading`) is untouched: only what a template reads
+ * through `settledValue` is withheld.
+ *
+ * This is what lets an async indicator that *replaces* its content stay up for
+ * a minimum time without the content showing beneath it. A business exception
+ * is never withheld. Releasing twice is harmless.
+ */
+export function ɵholdSettledRead(notice: CraftSettledReadNotice): () => void {
+  const holds = holdsByNotice.get(notice);
+  if (!holds) return () => undefined;
+  holds.update((count) => count + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds.update((count) => count - 1);
+  };
+}
 
 /** One notice per resource, so every reader of a resource reports the same one. */
 function noticeOfSettleable(
@@ -445,8 +485,10 @@ function noticeOfSettleable(
       value: resource.value,
       hasException: resource.hasException,
       exceptions: resource.exceptions,
+      kind: kindsByResource.get(resource),
     };
     noticesByResource.set(resource, notice);
+    holdsByNotice.set(notice, signal(0));
   }
   return notice;
 }
@@ -554,6 +596,13 @@ export function craftSettledValue<Value>(
       );
     }
 
+    // A value is there, but an indicator that replaces it is still owed its
+    // minimum time on screen: the read stays suspended. Read after the
+    // exception checks, so a failure is never withheld.
+    if ((holdsByNotice.get(notice)?.() ?? 0) > 0) {
+      throw new CraftNotSettled(source, 'loading', notice);
+    }
+
     return value as Value;
   });
   return ɵbrandAsCraftSignal(() => {
@@ -637,8 +686,18 @@ export function* settled<
  * enumerable members, so a hidden property would not survive the trip into the
  * template.
  */
-export function attachCraftSettledValue(name: string, ref: object): void {
+export function attachCraftSettledValue(
+  name: string,
+  ref: object,
+  kind?: CraftSettledSourceKind,
+): void {
   if ('settledValue' in ref) return;
+  if (kind) {
+    kindsByResource.set(ref, kind);
+    const inner = (ref as { readonly resource?: unknown }).resource;
+    if (typeof inner === 'object' && inner !== null)
+      kindsByResource.set(inner, kind);
+  }
 
   const resource = ref as unknown as SettleableResource & {
     readonly isLoading?: unknown;

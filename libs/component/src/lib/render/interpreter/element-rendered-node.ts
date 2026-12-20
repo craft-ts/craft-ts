@@ -3,7 +3,8 @@
  * their node directives) and headings.
  */
 
-import { adoptAsyncPhase, asyncPhaseBinding } from '../../async-phase';
+import type { AsyncTiming } from '../../async-presence';
+import { adoptAsyncPhase, asyncPhaseBindings } from '../../async-phase';
 import type { AsyncStateRegistration } from './async-state-notice';
 import {
   ɵcraftBatch,
@@ -551,17 +552,20 @@ export class ElementRenderedNode implements RenderedNode {
         const value = next[key];
         if (key === 'asyncPhase' || key === 'observePhase') {
           if (value !== undefined && value !== null) {
-            this.patchAttribute(
-              'data-async-phase',
-              asyncPhaseBinding(value, this.context),
-              undefined,
+            const bound = asyncPhaseBindings(
+              value,
+              this.context,
+              next['asyncTiming'] as AsyncTiming | undefined,
             );
+            this.patchAttribute('data-async-phase', bound.phase, undefined);
+            this.patchAttribute('data-async-slow', bound.slow, undefined);
           }
         } else if (
           key !== 'class' &&
           key !== 'style' &&
           key !== 'directives' &&
           key !== 'labelledBy' &&
+          key !== 'asyncTiming' &&
           key !== 'onClose' &&
           !eventNameFor(key, value)
         ) {

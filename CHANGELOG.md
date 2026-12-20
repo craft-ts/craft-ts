@@ -75,6 +75,7 @@
 
 ### 🚀 Features
 
+- **component, core, style:** smart async loading. `provideAsyncTimings({ after: 300, minimum: 400, slow: 3000 })` delays only the *displayed* phase: no indicator for a fast answer, a minimum display time, and a slow tier. New site options on `asyncStateNode` (`timing: 'smart' | 'immediate'`, `placement: 'replace' | 'over'`, `slow`), the `asyncTiming` element prop and the `asyncPhase.slow` style axis (`data-async-slow`, paint only). Mutations and `asyncProcess` default to `immediate`. `status()`, `isLoading()` and `aria-busy` stay immediate; no timers on the server or while hydrating.
 - **component, core:** `asyncStateNode` and the `asyncPhase` option accept a computed (`craftComputed` over `settled()` or raw reads, or a service shortcut) and follow the aggregated phase of the resources it read; no `craftExpose` needed just to answer a derived value.
 - **component:** `noFeedback(reason)` assumes explicitly that a phase of an `asyncStateNode` (`loading`, `reloading`, …) shows nothing: it lifts the obligation like a handler, renders nothing, and carries a literal, non-empty reason.
 - **component:** `asyncStateNode(source, { busy })` answers `loading` and `reloading` with one indicator; an explicit `loading` or `reloading` wins over `busy`.

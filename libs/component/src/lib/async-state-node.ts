@@ -7,6 +7,7 @@ import type {
 } from '@craft-ts/core';
 import type { AsyncSlotObligation } from '@craft-ts/style';
 import type { HandledState } from './pending-node';
+import type { AsyncTiming } from './async-presence';
 import {
   registerAsyncStateTargets,
   carryAsyncStateRegistration,
@@ -123,40 +124,76 @@ type ExceptionHandlers<Codes extends string> = {
   readonly [Code in Codes]: AsyncExceptionHandler;
 };
 
+/** Whether an indicator replaces the content or lies over it. */
+export type AsyncStatePlacement = 'replace' | 'over';
+
+/**
+ * How the indicator of an `asyncStateNode` behaves in time — smart loading.
+ * Every key is optional and none is an obligation: the defaults are the tiers
+ * of `provideAsyncTimings`.
+ */
+export type AsyncStateTimingOptions = {
+  /**
+   * `'smart'` (default): no indicator for a fast response, one after
+   * `provideAsyncTimings({ after })`, kept at least `minimum`.
+   * `'immediate'`: shown at once — for what a user just did. Defaults to
+   * `'immediate'` for a mutation or an asyncProcess, `'smart'` otherwise. The
+   * minimum still applies: an acknowledged click does not blink.
+   */
+  readonly timing?: AsyncTiming;
+  /**
+   * Whether the indicator **replaces** the content (a skeleton, an
+   * `asyncSlot.stack`) or lies **over** it (`asyncSlot.overlay`). A replacing
+   * indicator holds the data back for its minimum time; one laid over lets the
+   * data in at once. Defaults to `'replace'` for a query and `'over'` for a
+   * mutation or an asyncProcess; a `reloading` keeps its value either way.
+   * Declare `'over'` for a container that uses `asyncSlot.overlay`.
+   */
+  readonly placement?: AsyncStatePlacement;
+  /**
+   * Shown instead of `loading` / `reloading` / `busy` once the source has been
+   * busy for `provideAsyncTimings({ slow })` — « Toujours en cours… ». It
+   * answers no state of its own: without an activity handler it shows nothing.
+   */
+  readonly slow?: AsyncStateFallback;
+};
+
 /**
  * The handlers of an `asyncStateNode`. Any state may be left out — another node
  * or a `pendingNode` answers it — but `exception` is checked exhaustively
  * against the codes the sources may raise.
  */
-export type AsyncStateHandlers<Codes extends string> = {
-  /** The source has not started: no params yet, never triggered. */
-  readonly idle?: AsyncStateFallback;
-  /**
-   * Shortcut answering both `loading` and `reloading` with one indicator. An
-   * explicit `loading` or `reloading` wins over it for its own phase.
-   */
-  readonly busy?: AsyncStateFallback;
-  /** The source has no value yet. */
-  readonly loading?: AsyncStateFallback;
-  /** The source refetches while its previous value stays visible. */
-  readonly reloading?: AsyncStateFallback;
-  readonly exception?: ExceptionHandlers<Codes>;
-  /**
-   * An exception raised while the previous value is still displayed. Defaults
-   * to `exception` when absent.
-   */
-  readonly reloadException?: ExceptionHandlers<Codes>;
-};
+export type AsyncStateHandlers<Codes extends string> =
+  AsyncStateTimingOptions & {
+    /** The source has not started: no params yet, never triggered. */
+    readonly idle?: AsyncStateFallback;
+    /**
+     * Shortcut answering both `loading` and `reloading` with one indicator. An
+     * explicit `loading` or `reloading` wins over it for its own phase.
+     */
+    readonly busy?: AsyncStateFallback;
+    /** The source has no value yet. */
+    readonly loading?: AsyncStateFallback;
+    /** The source refetches while its previous value stays visible. */
+    readonly reloading?: AsyncStateFallback;
+    readonly exception?: ExceptionHandlers<Codes>;
+    /**
+     * An exception raised while the previous value is still displayed. Defaults
+     * to `exception` when absent.
+     */
+    readonly reloadException?: ExceptionHandlers<Codes>;
+  };
 
 /** `asyncStateNode.observe` answers nothing: any subset of codes may be shown. */
-export type AsyncStateObserveHandlers<Codes extends string> = {
-  readonly idle?: AsyncStateFallback;
-  readonly busy?: AsyncStateFallback;
-  readonly loading?: AsyncStateFallback;
-  readonly reloading?: AsyncStateFallback;
-  readonly exception?: Partial<ExceptionHandlers<Codes>>;
-  readonly reloadException?: Partial<ExceptionHandlers<Codes>>;
-};
+export type AsyncStateObserveHandlers<Codes extends string> =
+  AsyncStateTimingOptions & {
+    readonly idle?: AsyncStateFallback;
+    readonly busy?: AsyncStateFallback;
+    readonly loading?: AsyncStateFallback;
+    readonly reloading?: AsyncStateFallback;
+    readonly exception?: Partial<ExceptionHandlers<Codes>>;
+    readonly reloadException?: Partial<ExceptionHandlers<Codes>>;
+  };
 
 type HandlerFunctionChildren<Handler> = Handler extends (
   ...args: never[]
@@ -240,14 +277,15 @@ type ShowsActivity<Handlers> =
  * must be placed where the container reserved its room (`asyncSlot.*`).
  * `craftComponent` reports it as `ERROR_async_feedback_without_a_slot`.
  */
-type AsyncSlotDemand<Handlers> = true extends ShowsActivity<Handlers>
-  ? {
-      readonly accumulate: never;
-      readonly obligations: AsyncSlotObligation;
-      readonly discharges: never;
-      readonly violates: never;
-    }
-  : never;
+type AsyncSlotDemand<Handlers> =
+  true extends ShowsActivity<Handlers>
+    ? {
+        readonly accumulate: never;
+        readonly obligations: AsyncSlotObligation;
+        readonly discharges: never;
+        readonly violates: never;
+      }
+    : never;
 
 type AsyncStateNodeOf<Pending extends string, Handlers> = AsyncStateNode<
   CraftNodeChildrenDependencies<AsyncStateHandlerChildren<Handlers>>,

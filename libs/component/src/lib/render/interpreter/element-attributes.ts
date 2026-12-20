@@ -16,7 +16,8 @@ import {
   isCraftDevMode,
   runInCraftContext,
 } from '@craft-ts/core';
-import { asyncPhaseBinding } from '../../async-phase';
+import type { AsyncTiming } from '../../async-presence';
+import { asyncPhaseBindings } from '../../async-phase';
 import type { EffectRef } from '../../host-runtime';
 import {
   isCraftMultiUrlAttribute,
@@ -295,16 +296,20 @@ export function flattenAttributes(
       }
     } else if (key === 'asyncPhase' || key === 'observePhase') {
       if (value !== undefined && value !== null) {
-        (attributes ??= new Map()).set(
-          'data-async-phase',
-          asyncPhaseBinding(value, context),
+        const bound = asyncPhaseBindings(
+          value,
+          context,
+          props['asyncTiming'] as AsyncTiming | undefined,
         );
+        (attributes ??= new Map()).set('data-async-phase', bound.phase);
+        (attributes ??= new Map()).set('data-async-slow', bound.slow);
       }
     } else if (
       key !== 'class' &&
       key !== 'style' &&
       key !== 'directives' &&
       key !== 'labelledBy' &&
+      key !== 'asyncTiming' &&
       key !== 'onClose' &&
       !eventNameFor(key, value)
     ) {

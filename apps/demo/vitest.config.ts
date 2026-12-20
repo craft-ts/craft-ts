@@ -79,6 +79,10 @@ export default defineConfig({
     // .craft/behavior-proofs.json, which the architecture suite reads.
     setupFiles: [
       path.join(workspaceRoot, 'libs/core/src/behavior-proofs.vitest-setup.ts'),
+      path.join(
+        workspaceRoot,
+        'libs/core/src/instant-async-timings.vitest-setup.ts',
+      ),
     ],
     reporters: process.env['CRAFT_DEMO_AFFECTED_REPORT']
       ? ['default']

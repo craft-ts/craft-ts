@@ -348,7 +348,7 @@ export type AsyncPhaseName = (typeof ASYNC_PHASES)[number];
  * (opacity, colour, outline…) remain — the feedback survives, the movement
  * does not.
  */
-export const asyncPhase = Object.fromEntries(
+const asyncPhaseStates = Object.fromEntries(
   ASYNC_PHASES.map((state) => [
     state,
     axisPoint(
@@ -360,8 +360,34 @@ export const asyncPhase = Object.fromEntries(
     ),
   ]),
 ) as {
-  readonly [State in AsyncPhaseName]: AxisPoint<'asyncPhase', State> & PaintOnly;
+  readonly [State in AsyncPhaseName]: AxisPoint<'asyncPhase', State> &
+    PaintOnly;
 };
+
+/** The attribute the renderer writes while a shown loading has become slow. */
+export const ASYNC_SLOW_ATTRIBUTE = 'data-async-slow';
+
+/**
+ * The **slow** tier of an async phase: the element is still `loading` or
+ * `reloading` — styled by those points as ever — and has been for longer than
+ * `provideAsyncTimings({ slow })`. It is a tier laid over the phase, not a
+ * phase of its own, so `when(asyncPhase.slow, …)` adds to what the phase paints
+ * (`data-async-slow` is present next to `data-async-phase`). Paint-only, like
+ * the rest of the axis. The renderer flips an attribute and nothing else: any
+ * movement is a CSS transition.
+ */
+const asyncPhaseSlow = axisPoint(
+  'asyncPhaseSlow',
+  'slow',
+  `&[${ASYNC_SLOW_ATTRIBUTE}]`,
+  { kind: 'setAttribute', name: ASYNC_SLOW_ATTRIBUTE, value: '' },
+  { paintOnly: true },
+) as AxisPoint<'asyncPhaseSlow', 'slow'> & PaintOnly;
+
+export const asyncPhase = {
+  ...asyncPhaseStates,
+  slow: asyncPhaseSlow,
+} as typeof asyncPhaseStates & { readonly slow: typeof asyncPhaseSlow };
 
 /** Every standard point, for the specs that assert each one has a driver. */
 export const STANDARD_AXES = [

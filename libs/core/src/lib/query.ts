@@ -3548,7 +3548,7 @@ function createQueryRef<
                     }))
                   : selectExceptions,
               });
-              attachCraftSettledValue(name, result);
+              attachCraftSettledValue(name, result, 'query');
               return applyIdentifierInsertions(result, id);
             })();
           },
@@ -3582,7 +3582,7 @@ function createQueryRef<
                   }))
                 : selectExceptions,
             });
-            attachCraftSettledValue(name, result);
+            attachCraftSettledValue(name, result, 'query');
             return applyIdentifierInsertions(result, id);
           },
         }
@@ -3745,7 +3745,7 @@ function createQueryRef<
   );
 
   if (!isUsingIdentifier) {
-    attachCraftSettledValue(name, queryOutputWithoutInsertions);
+    attachCraftSettledValue(name, queryOutputWithoutInsertions, 'query');
   }
 
   // Captured before the reactive facade wraps the resource and before the
