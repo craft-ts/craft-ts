@@ -13,7 +13,7 @@
     "typecheck-app-start-snippets": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p apps/docs/tsconfig.app-start-snippets.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.app-start-snippets.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
@@ -26,7 +26,7 @@
     "typecheck-spec": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p apps/docs/tsconfig.spec.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.spec.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
@@ -39,7 +39,7 @@
     "typecheck-architecture-docs": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p apps/docs/tsconfig.architecture-docs.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.architecture-docs.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",

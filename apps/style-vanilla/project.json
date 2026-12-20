@@ -36,7 +36,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p apps/style-vanilla/tsconfig.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p apps/style-vanilla/tsconfig.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",

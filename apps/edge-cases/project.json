@@ -16,7 +16,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/edge-cases",
-        "command": "tsc -p tsconfig.spec.json --noEmit --pretty false"
+        "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",

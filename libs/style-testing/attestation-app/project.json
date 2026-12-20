@@ -9,7 +9,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "libs/style-testing/attestation-app",
-        "command": "tsc -p tsconfig.app.json --noEmit --pretty false"
+        "command": "node ../../../tools/tsc.mjs -p tsconfig.app.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
@@ -72,7 +72,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "libs/style-testing/attestation-app",
-        "command": "tsc -p tsconfig.architecture.json --noEmit --pretty false"
+        "command": "node ../../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",

@@ -19,7 +19,7 @@
       "dependsOn": ["build-local-types"],
       "options": {
         "cwd": "apps/debug-session-dashboard",
-        "command": "tsc -p tsconfig.app.json --noEmit --pretty false"
+        "command": "node ../../tools/tsc.mjs -p tsconfig.app.json --noEmit --pretty false"
       }
     },
     "build": {
@@ -75,7 +75,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/debug-session-dashboard",
-        "command": "tsc -p tsconfig.architecture.json --noEmit --pretty false"
+        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
       },
       "inputs": [
         "{projectRoot}/tsconfig.json",

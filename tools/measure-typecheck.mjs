@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tscBinary } from './tsc.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = join(repoRoot, 'tools', '.typecheck-baseline.json');
@@ -73,8 +74,8 @@ function runOnce(project) {
   let output = '';
   try {
     output = execFileSync(
-      'npx',
-      ['tsc', '-p', project, '--noEmit', '--extendedDiagnostics'],
+      process.execPath,
+      [tscBinary(repoRoot), '-p', project, '--noEmit', '--extendedDiagnostics'],
       { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
   } catch (error) {

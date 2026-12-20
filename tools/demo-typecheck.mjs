@@ -1,9 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
+import { tscBinary } from './tsc.mjs';
 
 const workspaceRoot = resolve(import.meta.dirname, '..');
-const tscPath = resolve(workspaceRoot, 'node_modules/.bin/tsc');
+const tscPath = tscBinary(workspaceRoot);
 const nonBlocking = process.argv.includes('--non-blocking');
 const watch = process.argv.includes('--watch');
 const projectArgument = process.argv.find((argument) =>
@@ -36,8 +37,9 @@ writeStatus('running');
 
 if (watch) {
   const child = spawn(
-    tscPath,
+    process.execPath,
     [
+      tscPath,
       '-p',
       configName,
       '--noEmit',
@@ -81,8 +83,8 @@ if (watch) {
   });
 } else {
   const result = spawnSync(
-    tscPath,
-    ['-p', configName, '--noEmit', '--pretty', 'false'],
+    process.execPath,
+    [tscPath, '-p', configName, '--noEmit', '--pretty', 'false'],
     {
       cwd: projectRoot,
       stdio: 'inherit',

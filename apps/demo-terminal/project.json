@@ -17,7 +17,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/demo-terminal",
-        "command": "tsc -p tsconfig.json --pretty false"
+        "command": "node ../../tools/tsc.mjs -p tsconfig.json --pretty false"
       },
       "cache": true
     },

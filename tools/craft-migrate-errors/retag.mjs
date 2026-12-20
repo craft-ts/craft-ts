@@ -33,6 +33,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
+import { tscBinary } from '../tsc.mjs';
 
 const args = process.argv.slice(2);
 const project = args.find((a) => !a.startsWith('--'));
@@ -76,7 +77,7 @@ const ACTIONABLE = new Set([
 function runTsc() {
   let output = '';
   try {
-    output = execFileSync('npx', ['tsc', '-p', project, '--noEmit'], {
+    output = execFileSync(process.execPath, [tscBinary(), '-p', project, '--noEmit'], {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     });
