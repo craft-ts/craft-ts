@@ -97,11 +97,13 @@ export const pendingNodeDemo = craftComponent('pendingNodeDemo', () =>
       },
       'Reload',
     ),
-    asyncStateNode(PendingNodeDemoView.usersComponentPendingNodeDemo, {
-      idle: () => [], // The service calls users immediately on initialization.
-      reloading: () => p('Refreshing teams…'),
-      loading: () => p({ class: pendingDemo.skeleton }, 'Loading teams…'),
-    }),
+    div({ class: pendingDemo.statusSlot }, [
+      asyncStateNode(PendingNodeDemoView.usersComponentPendingNodeDemo, {
+        idle: () => [], // The service calls users immediately on initialization.
+        reloading: () => p('Refreshing teams…'),
+        loading: () => p({ class: pendingDemo.skeleton }, 'Loading teams…'),
+      }),
+    ]),
     div([
       ul({ class: pendingDemo.list }, [
         li([

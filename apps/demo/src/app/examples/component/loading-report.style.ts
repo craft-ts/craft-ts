@@ -1,4 +1,5 @@
 import {
+  asyncSlot,
   alignItems,
   animate,
   bg,
@@ -55,7 +56,11 @@ export const reportUi = craftStyles('dailyReport', {
   // The feedback line and the summary each keep their own line, reserved
   // whether or not they hold something: neither pushes the other.
   row: [display.grid, gap(space(1))],
-  line: [display.flex, alignItems.center, minBlockSize(unit.em(1.5))],
+  line: [
+    display.flex,
+    alignItems.center,
+    asyncSlot.reserved({ block: unit.em(1.5) }),
+  ],
   summary: [
     margin(space(0)),
     ...font(text.sm),

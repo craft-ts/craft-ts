@@ -26,7 +26,13 @@ import {
   type TemplateSettledExceptions,
   type ValidComponentFactoryInputs,
 } from './types';
-import type { ComponentNode, CraftNodeChildren } from './render/vnode';
+import type {
+  ComponentNode,
+  CraftNodeChildren,
+  CraftNodeChildrenChannels,
+} from './render/vnode';
+import type { TemplateChildren } from './types';
+import type { AsyncSlotObligation } from '@craft-ts/style';
 import type { HostProps } from './hyperscript';
 import type {
   DemandsOf,
@@ -265,6 +271,35 @@ export type ComponentTemplateErrors<Template> = ValidPendingSources<
 > &
   ValidSettledExceptions<NoInfer<Template>>;
 
+/**
+ * What `craftComponent(...)` refuses about the *room* of a template's loading
+ * feedback: empty (`unknown`) when every feedback sits under a slot. Apart from
+ * `ComponentTemplateErrors` — it answers another question (where), not which
+ * sources are handled.
+ */
+export type ComponentSlotErrors<Template> = ValidAsyncSlots<NoInfer<Template>>;
+
+/**
+ * Feedback shown by an `asyncStateNode` must sit in a container that declares
+ * how it reserves room (`asyncSlot.overlay/stack/reserved/shift`). The
+ * obligation travels the style channel; anything still open at the component
+ * root has no slot.
+ */
+type ValidAsyncSlots<Template> = [
+  Extract<
+    CraftNodeChildrenChannels<TemplateChildren<Template>> extends {
+      obligations: infer O;
+    }
+      ? O
+      : never,
+    AsyncSlotObligation
+  >,
+] extends [never]
+  ? unknown
+  : {
+      readonly ERROR_async_feedback_without_a_slot: 'Put the feedback under an element whose class uses asyncSlot.overlay, asyncSlot.stack, asyncSlot.reserved({ block }) or asyncSlot.shift(reason).';
+    };
+
 type EmptyComponentMeta = {};
 
 export type ComponentOf<
@@ -312,6 +347,7 @@ export function craftComponent<
     ValidComponentFactoryInputs<Template> &
     ValidPendingSources<NoInfer<Template>> &
     ValidSettledExceptions<NoInfer<Template>> &
+    ValidAsyncSlots<NoInfer<Template>> &
     ValidHeadingNeed<NoInfer<Template>>,
 ): ComponentOf<Name, EmptyComponentMeta, Template> {
   return createCraftComponent<Name, EmptyComponentMeta, Template>({

@@ -1,4 +1,5 @@
 import {
+  asyncSlot,
   alignItems,
   bg,
   borderColor,
@@ -8,6 +9,7 @@ import {
   craftStyles,
   cursor,
   display,
+  fontVariantNumeric,
   flexWrap,
   font,
   fontWeight,
@@ -16,7 +18,9 @@ import {
   justifyContent,
   lineWidth,
   margin,
+  minBlockSize,
   maxInlineSize,
+  minInlineSize,
   num,
   p,
   radii,
@@ -43,8 +47,20 @@ export const exportUi = craftStyles('loadingExport', {
   ],
   header: [...row, justifyContent.spaceBetween],
   title: [...font(text.lg), fontWeight(num(650)), margin(space(0))],
+  // Start and cancel swap in place: the same width, so the header keeps its shape.
+  trigger: [minInlineSize(unit.rem(10))],
   row: [...row, ...font(text.sm), color(theme.tipInk)],
+  // One line for the hint and for the progress: the card never moves between them.
+  progressLine: [asyncSlot.reserved({ block: unit.rem(1.75) })],
+  // The CSV summary appears when the export ends: its line is already there.
+  result: [minBlockSize(unit.rem(1.5))],
   meter: [inlineSize(unit.rem(12)), maxInlineSize(unit.pct(100))],
+  // The count gains digits as it runs: its room is that of three of them.
+  count: [
+    display.inlineBlock,
+    fontVariantNumeric.tabularNums,
+    inlineSize(unit.rem(1.75)),
+  ],
   detail: [...font(text.sm), color(theme.inkMuted)],
   summary: [cursor.pointer, color(theme.link), ...font(text.sm)],
   csv: [

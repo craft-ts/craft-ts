@@ -1,5 +1,6 @@
 import {
   alignItems,
+  asyncSlot,
   animate,
   bg,
   borderColor,
@@ -95,8 +96,11 @@ export const lab = craftStyles('loadingLab', {
     position.relative,
     display.flex,
     alignItems.center,
-    minBlockSize(unit.rem(1.5)),
+    // The room of one line, paid by the line: the feedback is clamped to it.
+    asyncSlot.reserved({ block: unit.rem(1.5) }),
   ],
+  // The estimate's note lies over the value's own room: nothing is added.
+  estimate: [asyncSlot.overlay],
   activityTrack: [
     position.absolute,
     insetInline(unit.px(0)),

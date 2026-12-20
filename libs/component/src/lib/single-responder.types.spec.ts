@@ -23,6 +23,7 @@ import {
   span,
 } from '../index';
 import type { ComponentTemplateErrors } from './component';
+import { slotted } from './async-slot.fixture';
 
 type Errors<Template> = ComponentTemplateErrors<Template>;
 const row = () => span('row');
@@ -45,7 +46,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
         loader: loaderOk,
       });
       return div([
-        asyncStateNode(users, { loading: note }),
+        slotted(asyncStateNode(users, { loading: note })),
         forNode(users.settledValue, { track: (u) => u.id }, row).pipe(
           // @ts-expect-error a boundary has no fallback: asyncStateNode answers
           pendingNode({ fallback: note }),
@@ -58,7 +59,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
         loader: loaderOk,
       });
       return div([
-        asyncStateNode(users, { loading: note }),
+        slotted(asyncStateNode(users, { loading: note })),
         forNode(users.settledValue, { track: (u) => u.id }, row).pipe(
           // @ts-expect-error a boundary has no idle slot
           pendingNode({ idle: note }),
@@ -71,7 +72,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
         loader: loaderOk,
       });
       return div([
-        asyncStateNode(users, { loading: note }),
+        slotted(asyncStateNode(users, { loading: note })),
         forNode(users.settledValue, { track: (u) => u.id }, row).pipe(
           // @ts-expect-error a boundary has no reloading slot
           pendingNode({ reloading: note }),
@@ -87,7 +88,7 @@ describe('single responder: a boundary answers nothing (B2)', () => {
         loader: loaderOk,
       });
       return div([
-        asyncStateNode(users, { loading: note }),
+        slotted(asyncStateNode(users, { loading: note })),
         forNode(users.settledValue, { track: (u) => u.id }, row).pipe(
           // @ts-expect-error a boundary is not a responder
           pendingNode.exhaustive({ users: { pending: note, idle: note } }),
@@ -246,14 +247,16 @@ describe('single responder: reloadException is checked like exception', () => {
         loader: loaderA,
       });
       return div([
-        asyncStateNode(
-          users,
-          // @ts-expect-error ZZZ is not an exception code of users
-          {
-            loading: note,
-            exception: { A: note },
-            reloadException: { A: note, ZZZ: note },
-          },
+        slotted(
+          asyncStateNode(
+            users,
+            // @ts-expect-error ZZZ is not an exception code of users
+            {
+              loading: note,
+              exception: { A: note },
+              reloadException: { A: note, ZZZ: note },
+            },
+          ),
         ),
         forNode(users.settledValue, { track: (u) => u.id }, row),
       ]);

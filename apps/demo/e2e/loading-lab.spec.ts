@@ -173,9 +173,9 @@ const proofs = test.describe('layout stays put while loading', () => {
     );
   });
 
-  // The dispatch cell swaps a button for two stacked lines: CLS 0.0022 on the
-  // row. Waived in behavior-waivers.ts until the cell reserves its height.
-  test.fixme('one order being sent', async ({ page }) => {
+  // The dispatch cell reserves the height of its two lines (asyncSlot.reserved):
+  // the button and its feedback take the same room.
+  test('one order being sent', async ({ page }) => {
     await openSettledLab(page);
     await expectStableLayout(
       page,
@@ -212,9 +212,9 @@ const proofs = test.describe('layout stays put while loading', () => {
     );
   });
 
-  // The CSV details arrive under the progress and the card grows: CLS 0.0049.
-  // Waived in behavior-waivers.ts.
-  test.fixme('the order export while it runs', async ({ page }) => {
+  // The progress line reserves its room (asyncSlot.reserved): the hint, the
+  // progress and the CSV details that follow them do not move the card.
+  test('the order export while it runs', async ({ page }) => {
     await openSettledLab(page);
     const progress = page.getByRole('progressbar', {
       name: 'Commandes exportées',

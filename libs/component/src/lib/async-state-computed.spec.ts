@@ -15,6 +15,7 @@ import {
   span,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -61,10 +62,12 @@ describe('a computed answers for the resources it read', () => {
       });
       return div([
         div({ 'data-testid': 'state' }, [
-          asyncStateNode(label, {
-            loading: () => p('Chargement…'),
-            reloading: () => p('Actualisation…'),
-          }),
+          slotted(
+            asyncStateNode(label, {
+              loading: () => p('Chargement…'),
+              reloading: () => p('Actualisation…'),
+            }),
+          ),
         ]),
         span({ 'data-testid': 'label' }, label),
       ]);
@@ -101,7 +104,7 @@ describe('a computed answers for the resources it read', () => {
       });
       return div([
         div({ 'data-testid': 'state' }, [
-          asyncStateNode(label, { loading: () => p('Chargement…') }),
+          slotted(asyncStateNode(label, { loading: () => p('Chargement…') })),
         ]),
         span({ 'data-testid': 'label' }, label),
       ]);
@@ -141,9 +144,11 @@ describe('a computed answers for the resources it read', () => {
       });
       return div([
         div({ 'data-testid': 'state' }, [
-          asyncStateNode(shout, {
-            busy: () => p('Chargement…'),
-          }),
+          slotted(
+            asyncStateNode(shout, {
+              busy: () => p('Chargement…'),
+            }),
+          ),
         ]),
         span({ 'data-testid': 'label' }, shout),
       ]);
@@ -175,7 +180,7 @@ describe('a computed answers for the resources it read', () => {
         return (yield* users.value())?.[0]?.name ?? '';
       });
       return div([
-        asyncStateNode(label, { busy: noFeedback('Observed only.') }),
+        slotted(asyncStateNode(label, { busy: noFeedback('Observed only.') })),
         div({ 'data-testid': 'box', observePhase: label }, [span(label)]),
       ]);
     });

@@ -11,6 +11,7 @@
   "include": ["**/*.ts"],
   "exclude": [
     "**/*.spec.ts",
+    "**/*.fixture.ts",
     "**/*.test.ts",
     "vitest.config.ts",
     "declaration-emit/**"

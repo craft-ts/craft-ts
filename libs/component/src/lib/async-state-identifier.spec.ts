@@ -19,6 +19,7 @@ import {
   span,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 /**
  * What `asyncStateNode` does on a `query` with an `identifier`.
@@ -98,26 +99,26 @@ describe('asyncStateNode on a query with an identifier', () => {
       // nothing, in no state, and say nothing about it.
       const refused = [
         // @ts-expect-error a query with an identifier has no settledValue
-        () => asyncStateNode(rows, handlers),
+        () => slotted(asyncStateNode(rows, handlers)),
         // @ts-expect-error the array form takes the same sources
-        () => asyncStateNode([rows], handlers),
+        () => slotted(asyncStateNode([rows], handlers)),
         // @ts-expect-error `observe` reads the same members
-        () => asyncStateNode.observe(rows, handlers),
+        () => slotted(asyncStateNode.observe(rows, handlers)),
         // @ts-expect-error `observe` in its array form
-        () => asyncStateNode.observe([rows], handlers),
+        () => slotted(asyncStateNode.observe([rows], handlers)),
         // @ts-expect-error one whole query among resources spoils the array
-        () => asyncStateNode([rows.select('1')!, rows], handlers),
+        () => slotted(asyncStateNode([rows.select('1')!, rows], handlers)),
         // @ts-expect-error a grouped process has no settledValue either
-        () => asyncStateNode(grouped, handlers),
+        () => slotted(asyncStateNode(grouped, handlers)),
         // @ts-expect-error nor a grouped mutation
-        () => asyncStateNode(saved, handlers),
+        () => slotted(asyncStateNode(saved, handlers)),
       ];
       // The one form the array type used to let through: no source at all.
       const empty = [
         // @ts-expect-error an empty array answers nothing
-        () => asyncStateNode([], handlers),
+        () => slotted(asyncStateNode([], handlers)),
         // @ts-expect-error nor does an empty `observe`
-        () => asyncStateNode.observe([], handlers),
+        () => slotted(asyncStateNode.observe([], handlers)),
       ];
       for (const call of empty) {
         expect(call).toThrow(/CRAFT_ASYNC_STATE_SOURCE_INVALID.*no source/s);
@@ -167,7 +168,7 @@ describe('asyncStateNode on a query with an identifier', () => {
       // until the page reaches it. What is left to say so is the run time.
       expect(rows.select('2')).toBeUndefined();
       expect(() =>
-        asyncStateNode(rows.select('2')!, answers('2', called)),
+        slotted(asyncStateNode(rows.select('2')!, answers('2', called))),
       ).toThrow(/asyncStateNode.*received undefined.*select\(key\).*ifNode/s);
       return span('mounted');
     });
@@ -198,7 +199,7 @@ describe('asyncStateNode on a query with an identifier', () => {
           () => {
             const resource = rows.select(key)!;
             return div([
-              asyncStateNode(resource, answers(key, called)),
+              slotted(asyncStateNode(resource, answers(key, called))),
               span(function* () {
                 return `data${key}=${(yield* resource.settledValue()).label} `;
               }),
@@ -265,7 +266,7 @@ describe('asyncStateNode on a query with an identifier', () => {
           () => {
             const resource = rows.select(key)!;
             return div([
-              asyncStateNode(resource, answers(key, called)),
+              slotted(asyncStateNode(resource, answers(key, called))),
               span(function* () {
                 return `rows${key}=${(yield* resource.settledValue()).label}`;
               }),
@@ -328,7 +329,7 @@ describe('asyncStateNode on a query with an identifier', () => {
         () => {
           const resource = rows.select('1')!;
           return div([
-            asyncStateNode(resource, answers('1', called)),
+            slotted(asyncStateNode(resource, answers('1', called))),
             span(function* () {
               return `data1=${(yield* resource.settledValue()).label}`;
             }),
@@ -386,7 +387,7 @@ describe('asyncStateNode on a query with an identifier and insertPaginationPlace
           () => {
             const resource = rows.select(key)!;
             return div([
-              asyncStateNode(resource, answers(key, called)),
+              slotted(asyncStateNode(resource, answers(key, called))),
               span(function* () {
                 return `data${key}=${(yield* resource.settledValue()).label} `;
               }),
@@ -474,7 +475,9 @@ describe('asyncStateNode on a query with an identifier and insertPaginationPlace
       expectTypeOf(rows.currentPageStatus).not.toHaveProperty('settledValue');
       // currentPageStatus is a computed derived from the query: a derived
       // source, it follows the phase of `rows`.
-      asyncStateNode(rows.currentPageStatus, { loading: () => span('…') });
+      slotted(
+        asyncStateNode(rows.currentPageStatus, { loading: () => span('…') }),
+      );
       return div([]);
     });
   });
@@ -504,7 +507,7 @@ describe('asyncStateNode on a query with an identifier and insertCancelOnLeave',
           () => {
             const resource = rows.select(key)!;
             return div([
-              asyncStateNode(resource, answers(key, called)),
+              slotted(asyncStateNode(resource, answers(key, called))),
               span(function* () {
                 return `rows${key}=${(yield* resource.settledValue()).label}`;
               }),
@@ -570,7 +573,7 @@ describe('asyncStateNode on a query with an identifier and insertCancelOnLeave',
         () => {
           const resource = rows.select('1')!;
           return div([
-            asyncStateNode(resource, answers('1', called)),
+            slotted(asyncStateNode(resource, answers('1', called))),
             span(function* () {
               return `data1=${(yield* resource.settledValue()).label}`;
             }),
@@ -607,15 +610,15 @@ describe('asyncStateNode on a query with an identifier and insertCancelOnLeave',
       );
       expect(() =>
         // @ts-expect-error a query with an identifier has no settledValue
-        asyncStateNode(rows, answers('query', called)),
+        slotted(asyncStateNode(rows, answers('query', called))),
       ).toThrow(
         /CRAFT_ASYNC_STATE_SOURCE_INVALID.*resource with an identifier.*select\(key\).*ifNode/s,
       );
       expect(() =>
-        asyncStateNode(rows.select('2')!, answers('2', called)),
+        slotted(asyncStateNode(rows.select('2')!, answers('2', called))),
       ).toThrow(/CRAFT_ASYNC_STATE_SOURCE_INVALID.*received undefined/s);
       expect(() =>
-        asyncStateNode(rows.select('1')!, answers('1', called)),
+        slotted(asyncStateNode(rows.select('1')!, answers('1', called))),
       ).not.toThrow();
       return span('mounted');
     });

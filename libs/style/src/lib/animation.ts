@@ -158,7 +158,7 @@ export interface AnimateOptions {
 export function animate(
   token: KeyframesToken,
   options: AnimateOptions,
-): readonly Declaration[] {
+): readonly Declaration<`animation-${string}`>[] {
   const iterations = options.iterations ?? 1;
   if (iterations !== 'infinite' && !(iterations >= 0)) {
     throw new Error(
@@ -206,7 +206,7 @@ export interface TransitionOptions {
 export function transitions(
   properties: readonly [TransitionableProperty, ...TransitionableProperty[]],
   options: TransitionOptions,
-): readonly Declaration[] {
+): readonly Declaration<`transition-${string}`>[] {
   return [
     declaration('transition-property', properties.join(', ')),
     declaration('transition-duration', options.duration.css),

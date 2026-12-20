@@ -21,7 +21,15 @@ import type {
   StyleChannels,
   StyleChannelsCarrier,
 } from './channels.ts';
-import type { AnyAxisPoint, AxisPoint, WritesSyntaxOf } from './axes/index.ts';
+import {
+  isLayoutShifting,
+  isPaintProperty,
+  type AnyAxisPoint,
+  type AxisPoint,
+  type IsPaintOnly,
+  type PaintProperty,
+  type WritesSyntaxOf,
+} from './axes/index.ts';
 import type { VarWrite } from './css-vars.ts';
 import type { ColorProvenance } from './tokens/units.ts';
 import type { Declaration } from './props/factory.ts';
@@ -90,9 +98,37 @@ export type SheetItem =
  * nothing to conjoin with. That constraint is what makes such an axis provably
  * orthogonal to the axes that move boxes, without analysing any CSS.
  */
-export type AllowedItems<Point> = [WritesSyntaxOf<Point>] extends [never]
-  ? readonly SheetItem[]
+export type AllowedItems<Point, Items = unknown> = [
+  WritesSyntaxOf<Point>,
+] extends [never]
+  ? IsPaintOnly<Point> extends true
+    ? PaintOnlyItems<Items>
+    : readonly SheetItem[]
   : readonly VarWrite<WritesSyntaxOf<Point>>[];
+
+/** The properties an item writes, however deep it nests them. */
+type PropertiesIn<Item> =
+  Item extends Declaration<infer Property>
+    ? Property
+    : Item extends Conditional<AnyAxisPoint, infer Inner>
+      ? PropertiesIn<Inner[number]>
+      : Item extends PseudoBlock<PseudoElementName, infer Inner>
+        ? PropertiesIn<Inner[number]>
+        : Item extends readonly (infer Child)[]
+          ? PropertiesIn<Child>
+          : never;
+
+type LayoutPropertiesIn<Items> = Exclude<PropertiesIn<Items>, PaintProperty>;
+
+/**
+ * A state that must not move the page (`asyncPhase`) accepts the properties
+ * that paint. Anything else is named in the error, with the way out.
+ */
+type PaintOnlyItems<Items> = [LayoutPropertiesIn<Items>] extends [never]
+  ? readonly SheetItem[]
+  : {
+      readonly [Property in LayoutPropertiesIn<Items> as `ERROR_this_state_must_not_move_the_layout_but_it_sets_${Property}`]: 'A state that flips while a request is in flight may only paint (opacity, colour, background, transform, filter, outline, shadow, cursor, visibility). Reserve room with an asyncSlot instead, or accept the shift explicitly with shiftsLayout(reason, ...).';
+    };
 
 /** Applies declarations under a condition. Nestable, and nothing else. */
 export function when<
@@ -104,9 +140,10 @@ export function when<
   // type parameter: as a constraint it is resolved while `Point` is still being
   // inferred, so `AllowedItems<Point>` falls back to the unconstrained branch
   // and checks nothing. On the parameter it is checked once `Point` is known.
-  items: Items & AllowedItems<Point>,
+  items: Items & AllowedItems<Point, Items>,
 ): Conditional<Point, Items> {
   assertLive(at, items as readonly SheetItem[]);
+  assertPaintOnly(at, items as readonly SheetItem[]);
   return { kind: 'when', at, items };
 }
 
@@ -136,6 +173,26 @@ function assertLive(at: AnyAxisPoint, items: readonly SheetItem[]): void {
       );
     }
   }
+}
+
+/**
+ * The runtime twin of {@link PaintOnlyItems}: a sheet that got past the types
+ * (a cast, plain JavaScript) still cannot ship a layout change under a state
+ * that flips during a request. It throws at registration, which under the build
+ * plugin is a build failure.
+ */
+function assertPaintOnly(at: AnyAxisPoint, items: readonly unknown[]): void {
+  if (!at.paintOnly) return;
+  const visit = (item: unknown): void => {
+    if (Array.isArray(item)) return item.forEach(visit);
+    if (isConditional(item) || isPseudoBlock(item)) return visit(item.items);
+    if (!isDeclaration(item) || isLayoutShifting(item)) return;
+    if (isPaintProperty(item.property)) return;
+    throw new Error(
+      `craftStyles: '${at.axis}.${at.point}' sets '${item.property}', which changes the layout. A state that flips while a request is in flight may only paint (opacity, colour, background, transform, filter, outline, shadow, cursor, visibility). Reserve room with an asyncSlot, or accept the shift explicitly with shiftsLayout(reason, ...).`,
+    );
+  };
+  items.forEach(visit);
 }
 
 // ─── contract inference ─────────────────────────────────────────────────────

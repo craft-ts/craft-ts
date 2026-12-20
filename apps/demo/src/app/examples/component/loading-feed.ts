@@ -143,10 +143,12 @@ export const loadingFeed = craftComponent('loadingFeed', () =>
           ),
         () => span({ class: feedUi.time }, 'Début du journal'),
       ),
-      asyncStateNode(activityFeed, {
-        loading: () => activity('Chargement du journal…'),
-        reloading: () => activity('Chargement des opérations précédentes…'),
-      }),
+      div({ class: feedUi.status }, [
+        asyncStateNode(activityFeed, {
+          loading: () => activity('Chargement du journal…'),
+          reloading: () => activity('Chargement des opérations précédentes…'),
+        }),
+      ]),
     ]),
   ]),
 ).pipe(withProviders(() => [provideLoadingFeedView()]));

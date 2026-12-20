@@ -1,9 +1,11 @@
 import type {
   CraftSettledBrand,
+  MergeChannelUnion,
   CraftSettledCodesOf,
   CraftSettledIdleSourcesOf,
   CraftSettledSourcesOf,
 } from '@craft-ts/core';
+import type { AsyncSlotObligation } from '@craft-ts/style';
 import type { HandledState } from './pending-node';
 import {
   registerAsyncStateTargets,
@@ -210,13 +212,53 @@ type AsyncStatePending<Source, Handlers> =
   | (Source extends unknown ? HandledStates<Source, Handlers> : never)
   | ConditionalSources<AsyncStateHandlerChildren<Handlers>>;
 
+/** A handler that shows something: anything but `noFeedback(reason)`. */
+type ShowsFeedback<Handler> = [Handler] extends [undefined]
+  ? false
+  : [Handler] extends [NoFeedback]
+    ? false
+    : true;
+
+/**
+ * Does this handler set show a loading feedback — `loading`, `reloading` or
+ * `busy` answered with something other than `noFeedback(reason)`? Then the
+ * node owes the page a slot: see {@link AsyncSlotObligation}.
+ */
+type ShowsActivity<Handlers> =
+  | (Handlers extends { readonly loading: infer Handler }
+      ? ShowsFeedback<Handler>
+      : never)
+  | (Handlers extends { readonly reloading: infer Handler }
+      ? ShowsFeedback<Handler>
+      : never)
+  | (Handlers extends { readonly busy: infer Handler }
+      ? ShowsFeedback<Handler>
+      : never);
+
+/**
+ * What the node asks of an ancestor: a feedback that appears and disappears
+ * must be placed where the container reserved its room (`asyncSlot.*`).
+ * `craftComponent` reports it as `ERROR_async_feedback_without_a_slot`.
+ */
+type AsyncSlotDemand<Handlers> = true extends ShowsActivity<Handlers>
+  ? {
+      readonly accumulate: never;
+      readonly obligations: AsyncSlotObligation;
+      readonly discharges: never;
+      readonly violates: never;
+    }
+  : never;
+
 type AsyncStateNodeOf<Pending extends string, Handlers> = AsyncStateNode<
   CraftNodeChildrenDependencies<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenExceptions<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenRawFieldExceptions<AsyncStateHandlerChildren<Handlers>>,
   Pending,
   ConditionalCodes<AsyncStateHandlerChildren<Handlers>>,
-  CraftNodeChildrenChannels<AsyncStateHandlerChildren<Handlers>>
+  MergeChannelUnion<
+    | CraftNodeChildrenChannels<AsyncStateHandlerChildren<Handlers>>
+    | AsyncSlotDemand<Handlers>
+  >
 >;
 
 /** A handler for a state that can never happen is refused where it is written. */

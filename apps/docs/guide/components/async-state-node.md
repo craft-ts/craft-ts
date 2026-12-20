@@ -193,6 +193,45 @@ asyncStateNode.observe(save, { loading: () => p('Saving…') }),
 A component that does render `save.settledValue` answers `idle` (never
 triggered), `loading` and its exceptions with `asyncStateNode(save, …)`.
 
+## A feedback needs a slot: `asyncSlot`
+
+A loading feedback that arrives without room pushes the page. The compiler now
+asks the container to say what the feedback takes from the layout. An
+`asyncStateNode` with a `loading`, `reloading`, `busy` or `observe` handler
+(not `noFeedback`) must sit under an ancestor, in the same template, that
+declares a slot. Without one, `craftComponent` reports
+`ERROR_async_feedback_without_a_slot`.
+
+```ts
+import { asyncSlot, craftStyles, unit } from '@craft-ts/style';
+
+const ui = craftStyles('orders', {
+  // Before: minBlockSize(unit.rem(1.5)), a number copied from the content.
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
+  // The skeleton and the list share one cell.
+  body: [asyncSlot.stack],
+  cell: [asyncSlot.cell],
+});
+
+div({ class: ui.status }, [
+  asyncStateNode(orders, { loading: () => span('Chargement…') }),
+]);
+```
+
+| Slot                                    | What the feedback takes from the layout                                            |
+| --------------------------------------- | ---------------------------------------------------------------------------------- |
+| `asyncSlot.overlay`                     | nothing: it lies over the container (`position: relative` + inset 0)               |
+| `asyncSlot.reserved({ block, inline })` | a fixed room, paid by the container; the feedback is clamped to it                 |
+| `asyncSlot.stack`                       | the cell of a grid it shares with the content (the content takes `asyncSlot.cell`) |
+| `asyncSlot.shift('reason')`             | something, on purpose: the reason is mandatory and counted as debt                 |
+
+The renderer marks the element that holds a feedback in flight with
+`data-craft-async-slot`, and only then; the CSS of the slot reads it. The mark
+disappears once the source has settled.
+
+`shift` is named after the container, not `layoutShift`, because the
+obligation lives in the style channel of the container that answers it.
+
 ## What the compiler enforces
 
 Each message is an `ERROR_…` key on the template argument of `craftComponent`:
@@ -211,6 +250,7 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | `ERROR_async_state_handles_exceptions_not_raised_here`           | an exception handler for a code the sources never raise                   |
 | `ERROR_async_state_exception_handled_twice`                      | an exception code answered by a node **and** a `catchNode`                |
 | `ERROR_async_state_answered_inside_a_pendingNode`                | an answer placed under a boundary that hides it, e.g. `users:loading`     |
+| `ERROR_async_feedback_without_a_slot`                            | a loading feedback with no `asyncSlot` on an ancestor                     |
 
 ## Runtime behaviour
 
@@ -351,7 +391,11 @@ source read only in a branch not yet taken is linked once that branch runs.
 
 `asyncStateNode` inserts a new element. To give feedback on an element that is
 already there (a price that fades while it reloads), bind the resource to it and
-style the phase in the class. CSS costs no DOM write per frame.
+style the phase in the class. CSS costs no DOM write per frame. The phase
+axis only takes paint properties (`opacity`, colour, `filter`, `transform`,
+shadow…): a layout property such as `display` or `padding` is a type error
+(`ERROR_this_state_must_not_move_the_layout_but_it_sets_<property>`). To move
+the layout on purpose, wrap it: `shiftsLayout('reason', display.none)`.
 
 ```ts
 import { asyncPhase, craftStyles, opacity, num, transitions, prop, unit, when } from '@craft-ts/style';

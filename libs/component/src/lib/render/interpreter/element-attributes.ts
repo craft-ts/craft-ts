@@ -364,7 +364,9 @@ export function applyAttribute(
         ? ɵsafeResourceUrlWithin(value, resourceOrigins, urlOptions)
         : safeUrl(value, urlOptions);
   }
-  if (key.startsWith('data-craft-')) {
+  // The one reserved attribute the renderer writes through props: the box a
+  // slot feedback lives in (`ASYNC_SLOT_ATTRIBUTE` of `@craft-ts/style`).
+  if (key.startsWith('data-craft-') && key !== 'data-craft-async-slot') {
     if (isCraftDevMode()) {
       throw new Error(
         'data-craft-* attributes are reserved for the Craft renderer.',

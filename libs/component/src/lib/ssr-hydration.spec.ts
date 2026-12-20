@@ -48,6 +48,7 @@ import {
   type CraftComponent,
   type Input,
 } from '../index';
+import { slotted } from './async-slot.fixture';
 
 function configFor(component: CraftComponent<any>) {
   return { providers: [provideCraftRootComponent(component)] };
@@ -142,7 +143,7 @@ describe('Craft SSR and hydration', () => {
     const app = craftComponent('SsrQueryApp', function* () {
       const { firstName, users } = yield* SsrQueryAppView();
       return div([
-        asyncStateNode(users, { loading: () => p('loading') }),
+        slotted(asyncStateNode(users, { loading: () => p('loading') })),
         div([
           span({ class: 'name' }, firstName),
           button({ class: 'action', click: () => undefined }, 'action'),
@@ -229,7 +230,7 @@ describe('Craft SSR and hydration', () => {
     const withPolicy = craftComponent('SsrFallback', function* () {
       const { text, slow } = yield* SsrFallbackView();
       return div([
-        asyncStateNode(slow, { loading: () => p('skeleton') }),
+        slotted(asyncStateNode(slow, { loading: () => p('skeleton') })),
         div(
           span(function* () {
             return String(yield* text());
@@ -259,7 +260,7 @@ describe('Craft SSR and hydration', () => {
     const withoutPolicy = craftComponent('SsrUndeclared', function* () {
       const { text, undeclared } = yield* SsrUndeclaredView();
       return div([
-        asyncStateNode(undeclared, { loading: () => p('waiting') }),
+        slotted(asyncStateNode(undeclared, { loading: () => p('waiting') })),
         div(
           span(function* () {
             return String(yield* text());
@@ -289,7 +290,7 @@ describe('Craft SSR and hydration', () => {
     const app = craftComponent('SsrNeverSettles', function* () {
       const { text, neverSettles } = yield* SsrNeverSettlesView();
       return div([
-        asyncStateNode(neverSettles, { loading: () => p('waiting') }),
+        slotted(asyncStateNode(neverSettles, { loading: () => p('waiting') })),
         div(
           span(function* () {
             return String(yield* text());
@@ -342,7 +343,9 @@ describe('Craft SSR and hydration', () => {
     const routeDefault = craftComponent('RoutePolicyDefault', function* () {
       const { text, routeValue } = yield* RoutePolicyDefaultView();
       return div([
-        asyncStateNode(routeValue, { loading: () => p('route shell') }),
+        slotted(
+          asyncStateNode(routeValue, { loading: () => p('route shell') }),
+        ),
         div(
           span(function* () {
             return String(yield* text());
@@ -382,7 +385,9 @@ describe('Craft SSR and hydration', () => {
     const localClient = craftComponent('LocalClientPolicy', function* () {
       const { text, clientValue } = yield* LocalClientPolicyView();
       return div([
-        asyncStateNode(clientValue, { loading: () => p('client shell') }),
+        slotted(
+          asyncStateNode(clientValue, { loading: () => p('client shell') }),
+        ),
         div(
           span(function* () {
             return String(yield* text());
@@ -424,7 +429,9 @@ describe('Craft SSR and hydration', () => {
     const page = craftComponent('LazySsrPage', function* () {
       const { text, lazyRouteValue } = yield* LazySsrPageView();
       return div([
-        asyncStateNode(lazyRouteValue, { loading: () => p('lazy pending') }),
+        slotted(
+          asyncStateNode(lazyRouteValue, { loading: () => p('lazy pending') }),
+        ),
         p({ class: 'lazy-page' }, function* () {
           return String(yield* text());
         }).pipe(pendingNode()),
@@ -635,7 +642,9 @@ describe('Craft SSR and hydration', () => {
     const page = craftComponent('UndeclaredRoutePage', function* () {
       const { text, routeWithoutPolicy } = yield* UndeclaredRoutePageView();
       return div([
-        asyncStateNode(routeWithoutPolicy, { loading: () => p('pending') }),
+        slotted(
+          asyncStateNode(routeWithoutPolicy, { loading: () => p('pending') }),
+        ),
         p(function* () {
           return String(yield* text());
         }).pipe(pendingNode()),
@@ -1043,10 +1052,12 @@ describe('transferred values of repeated rows', () => {
       function* (_: { readonly label: Input<string> }) {
         const { text, details } = yield* RowData();
         return li([
-          asyncStateNode(details, {
-            loading: () => p('loading'),
-            reloading: () => p('loading'),
-          }),
+          slotted(
+            asyncStateNode(details, {
+              loading: () => p('loading'),
+              reloading: () => p('loading'),
+            }),
+          ),
           span(function* () {
             return String(yield* text());
           }).pipe(pendingNode({ ssr: 'block' })),

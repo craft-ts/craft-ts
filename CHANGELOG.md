@@ -60,6 +60,18 @@
   - A `mutation` keeps accepting `loading` alone even with `preservePreviousValue`: the renderer reuses the `loading` handler for a repeated mutation run when there is no `reloading` handler.
 - **component, core:** typing and runtime. Showing the phase now discharges the obligation: a read of `isLoading` or `status` (of the resource or of a computed derived from it) placed in `disabled`, `aria-busy`, a rendered text child, `class` or a `data-*` attribute answers `loading` (and `reloading` for a reloadable source). A read shown nowhere discharges nothing, and `.value()` keeps its obligations. Tests that expected `status()`/`isLoading()` in a text child to be an error are inverted. `asyncStateNode` plus `disabled: x.isLoading` on one source is accepted (no `ERROR_async_state_handled_twice`). Existing `noFeedback(...)` that only said "the button follows isLoading" can be removed.
 - **core:** a run that starts while a previous value is kept now reports `status() === 'reloading'` instead of `'loading'`, whatever starts it: a changed `params` signal, a `method` called again, or `reload()`. It applies to `query`, to `asyncProcess` and `mutation` configured with `preservePreviousValue`, and to each entry of a grouped (`identifier`) resource. Without a kept value (first load, a `defaultValue` alone, `preservePreviousValue: () => false`) the status stays `'loading'`. `isLoading()` is `true` in both cases (unchanged). Migration: code that tested `status() === 'loading'` to detect a rerun with data on screen must also test `'reloading'` (or read `isLoading()`). `asyncStateNode` renders the same views as before, and a mutation without a `reloading` handler still reuses its `loading` handler.
+- **component, style:** a loading feedback must now declare what it takes from the layout. `asyncStateNode` with a `loading`, `reloading`, `busy` or `observe` handler needs an ancestor styled with `asyncSlot.overlay`, `asyncSlot.stack`, `asyncSlot.reserved({ block, inline })` or `asyncSlot.shift('reason')`, otherwise `craftComponent` reports `ERROR_async_feedback_without_a_slot`. Migration: put a slot on the container.
+
+  ```ts
+  // Before
+  status: [minBlockSize(unit.rem(1.5))],
+  // After
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
+  ```
+
+  Only `asyncSlot.shift('reason')` (a reason is mandatory) lets the feedback move the page. The renderer marks the element of a feedback in flight with `data-craft-async-slot`.
+- **style:** the `asyncPhase` axis (and `when(asyncPhase.*)`) accepts paint properties only (`opacity`, colour, `filter`, `transform`…): a layout property is a type error, and throws at registration if the type is bypassed. Migration: `shiftsLayout('reason', ...declarations)` for an intended move.
+- **dev-tools:** `layout-stable` obligations are no longer owed for feedbacks under `overlay`, `reserved` or `shift` (the library and the types make them stable), nor for `asyncPhase` / `observePhase`. They remain for `asyncSlot.stack` and for a class the scanner cannot read.
 
 ### 🚀 Features
 

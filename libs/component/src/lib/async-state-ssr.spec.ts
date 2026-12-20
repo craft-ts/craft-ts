@@ -16,6 +16,7 @@ import {
   provideCraftRootComponent,
   renderCraft,
 } from '../index';
+import { slotted } from './async-slot.fixture';
 
 const loading = () => span('waiting');
 it('honours the route policy even when only a remote indicator owns the read', async () => {
@@ -25,7 +26,7 @@ it('honours the route policy even when only a remote indicator owns the read', a
       loader: async () => [1],
     });
     return div([
-      asyncStateNode(a, { loading }),
+      slotted(asyncStateNode(a, { loading })),
       forNode(a.settledValue, { track: (x) => x }, () => span('ready')),
     ]);
   });
@@ -56,15 +57,19 @@ it('never waits for idle and resumes a blocking read on a business failure', asy
       loader: async () => (id() ? [2] : craftException({ _tag: 'DOWN' })),
     });
     return div([
-      asyncStateNode(a, {
-        loading,
-        reloading: loading,
-        idle: () => span('idle'),
-      }),
-      asyncStateNode(b, {
-        loading,
-        exception: { DOWN: () => span('offline') },
-      }),
+      slotted(
+        asyncStateNode(a, {
+          loading,
+          reloading: loading,
+          idle: () => span('idle'),
+        }),
+      ),
+      slotted(
+        asyncStateNode(b, {
+          loading,
+          exception: { DOWN: () => span('offline') },
+        }),
+      ),
       forNode(a.settledValue, { track: (x) => x }, () => span('a')),
       forNode(b.settledValue, { track: (x) => x }, () => span('b')),
     ]);

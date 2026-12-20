@@ -84,6 +84,11 @@ export interface AxisPoint<Axis extends string, Point extends string> {
    * means unconstrained. See `defineAxis(..., { writes })`.
    */
   readonly writes?: readonly string[];
+  /**
+   * Set on a point whose rules may only paint (`asyncPhase`): `when` refuses a
+   * property that lays out, in the types and again when the sheet registers.
+   */
+  readonly paintOnly?: true;
 }
 
 export type AnyAxisPoint = AxisPoint<string, string>;

@@ -15,6 +15,7 @@ import {
   span,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 /**
  * A service gives the template the same shortcut object every time it is
@@ -64,7 +65,7 @@ function rowsPage() {
     div([
       // The shortcut, read from outside any injector: the same object on
       // every mount.
-      asyncStateNode(Rows.rows, { loading: () => p('loading') }),
+      slotted(asyncStateNode(Rows.rows, { loading: () => p('loading') })),
       div([span(Rows.rows.label)]).pipe(pendingNode()),
     ]),
   ).pipe(withProviders(() => [provideRows()]));

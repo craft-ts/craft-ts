@@ -12,6 +12,7 @@
  * The combinators that stay inside a component (`+`, `~`, `:nth-child`) are not
  * restricted; `no-free-has` enforces the rest.
  */
+import type { PaintOnly } from './paint.ts';
 import { axisPoint, type AxisPoint, type Driver } from './types.ts';
 
 const media = (
@@ -334,6 +335,14 @@ export type AsyncPhaseName = (typeof ASYNC_PHASES)[number];
  * class is the UX decision, and the type checker reads it there. A sheet that
  * does not style the state leaves the usual `ERROR_async_source_*` in place.
  *
+ * **It only paints.** The state flips while a request is in flight, so what it
+ * styles must not move the page: `when(asyncPhase.*, [...])` accepts opacity,
+ * colours, backgrounds, transforms, filters, outlines, shadows, cursor,
+ * visibility and the like — and refuses a size, a margin, `display`,
+ * `position`, a font size… with a compile error (and a throw at registration).
+ * Room for an indicator is reserved by an `asyncSlot`, not by this axis;
+ * `shiftsLayout(reason, ...)` is the explicit way out.
+ *
  * Motion needs no extra branch: the foundation collapses every animation and
  * transition under `motion.reduced`, so only the **static** declarations
  * (opacity, colour, outline…) remain — the feedback survives, the movement
@@ -347,9 +356,12 @@ export const asyncPhase = Object.fromEntries(
       state,
       `&[data-async-phase='${state}']`,
       { kind: 'setAttribute', name: 'data-async-phase', value: state },
+      { paintOnly: true },
     ),
   ]),
-) as { readonly [State in AsyncPhaseName]: AxisPoint<'asyncPhase', State> };
+) as {
+  readonly [State in AsyncPhaseName]: AxisPoint<'asyncPhase', State> & PaintOnly;
+};
 
 /** Every standard point, for the specs that assert each one has a driver. */
 export const STANDARD_AXES = [

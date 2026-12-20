@@ -297,6 +297,8 @@ export function announceStatus(
       'aria-live': 'polite',
       'aria-atomic': 'true',
       'aria-busy': busy ? 'true' : 'false',
+      // The container's slot strategy (overlay / reserved / …) styles this box.
+      ...(busy ? { 'data-craft-async-slot': '' } : {}),
     },
     children,
   );

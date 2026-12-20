@@ -25,6 +25,7 @@ import {
   span,
 } from '../index';
 import type { ComponentTemplateErrors } from './component';
+import { slotted } from './async-slot.fixture';
 
 const userId = signal<string | undefined>(undefined);
 const row = () => span('row');
@@ -49,12 +50,14 @@ describe('asyncStateNode type-level contract', () => {
       });
       return div([
         header([
-          asyncStateNode(users, {
-            idle: note,
-            loading: note,
-            reloading: note,
-            exception: { USERS_FORBIDDEN: () => p('forbidden') },
-          }),
+          slotted(
+            asyncStateNode(users, {
+              idle: note,
+              loading: note,
+              reloading: note,
+              exception: { USERS_FORBIDDEN: () => p('forbidden') },
+            }),
+          ),
         ]),
         forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
@@ -70,8 +73,10 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        header([asyncStateNode(users, { idle: note })]),
-        footer([asyncStateNode(users, { loading: note, reloading: note })]),
+        header([slotted(asyncStateNode(users, { idle: note }))]),
+        footer([
+          slotted(asyncStateNode(users, { loading: note, reloading: note })),
+        ]),
         forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
     });
@@ -136,10 +141,12 @@ describe('asyncStateNode type-level contract', () => {
               : [{ id: 1 }],
       });
       return div([
-        asyncStateNode(users, {
-          loading: note,
-          exception: { A: note, B: note },
-        }),
+        slotted(
+          asyncStateNode(users, {
+            loading: note,
+            exception: { A: note, B: note },
+          }),
+        ),
         forNode(users.settledValue, { track: (user) => user.id }, row),
       ]);
     });
@@ -303,7 +310,7 @@ describe('asyncStateNode type-level contract', () => {
         loader: async () => [{ id: 2 }],
       });
       return div([
-        asyncStateNode([users, orders], { loading: note }),
+        slotted(asyncStateNode([users, orders], { loading: note })),
         forNode(users.settledValue, { track: (user) => user.id }, row),
         forNode(orders.settledValue, { track: (order) => order.id }, row),
       ]);
@@ -375,7 +382,9 @@ describe('asyncStateNode type-level contract', () => {
       });
       const branch = () =>
         div([
-          asyncStateNode(users, { loading: note, exception: { FAIL: note } }),
+          slotted(
+            asyncStateNode(users, { loading: note, exception: { FAIL: note } }),
+          ),
           forNode(users.settledValue, { track: (id) => id }, row),
         ]);
       return ifNode(
@@ -393,7 +402,7 @@ describe('asyncStateNode type-level contract', () => {
         loader: async () => [1],
       });
       return div([
-        asyncStateNode(users, { loading: note, reloading: note }),
+        slotted(asyncStateNode(users, { loading: note, reloading: note })),
         ifNode(
           'visible',
           function* () {
@@ -439,8 +448,13 @@ describe('asyncStateNode type-level contract', () => {
         loader,
       });
       return div([
-        asyncStateNode(users, { loading: note, exception: { OFFLINE: note } }),
-        asyncStateNode(orders, { loading: note }),
+        slotted(
+          asyncStateNode(users, {
+            loading: note,
+            exception: { OFFLINE: note },
+          }),
+        ),
+        slotted(asyncStateNode(orders, { loading: note })),
         forNode(users.settledValue, { track: (id) => id }, row),
         forNode(orders.settledValue, { track: (id) => id }, row).pipe(
           catchNode.exhaustive({ OFFLINE: note }),
@@ -465,11 +479,18 @@ describe('asyncStateNode type-level contract', () => {
         return [...(yield* settled(users)), ...(yield* settled(orders))];
       });
       return div([
-        asyncStateNode(users, {
-          loading: note,
-          exception: { FORBIDDEN: note },
-        }),
-        asyncStateNode(orders, { loading: note, exception: { OFFLINE: note } }),
+        slotted(
+          asyncStateNode(users, {
+            loading: note,
+            exception: { FORBIDDEN: note },
+          }),
+        ),
+        slotted(
+          asyncStateNode(orders, {
+            loading: note,
+            exception: { OFFLINE: note },
+          }),
+        ),
         forNode(combined, { track: (id) => id }, row),
       ]);
     });
@@ -492,14 +513,14 @@ describe('asyncStateNode type-level contract', () => {
         insertReactOnMutation(save, { optimisticUpdate: () => [] }),
       );
       const rows = div([
-        asyncStateNode(list, { loading: note }),
+        slotted(asyncStateNode(list, { loading: note })),
         forNode(list.settledValue, { track: (id) => id }, row).pipe(
           catchNode.exhaustive({ REFUSED: note }),
         ),
       ]);
       const result = () =>
         div([
-          asyncStateNode(save, { loading: note, idle: note }),
+          slotted(asyncStateNode(save, { loading: note, idle: note })),
           forNode(save.settledValue, { track: (id) => id }, row).pipe(
             catchNode.exhaustive({ REFUSED: note }),
           ),
@@ -537,10 +558,12 @@ describe('asyncStateNode type-level contract', () => {
         () =>
           div([
             rows,
-            asyncStateNode(save, {
-              loading: note,
-              exception: { REFUSED: note },
-            }),
+            slotted(
+              asyncStateNode(save, {
+                loading: note,
+                exception: { REFUSED: note },
+              }),
+            ),
           ]),
       );
     });
@@ -583,7 +606,7 @@ describe('asyncStateNode type-level contract', () => {
           'Save',
         ),
         forNode(save.settledValue, { track: (item) => item.id }, row),
-        asyncStateNode(save, { loading: note, idle: () => [] }),
+        slotted(asyncStateNode(save, { loading: note, idle: () => [] })),
       ]);
     });
     craftComponent('triggeredMutation', function* () {
@@ -620,7 +643,9 @@ describe('asyncStateNode type-level contract', () => {
     craftComponent('throughComputed', function* () {
       const { users, count, open } = yield* AsyncStateView();
       return div([
-        asyncStateNode(users, { idle: note, loading: note, reloading: note }),
+        slotted(
+          asyncStateNode(users, { idle: note, loading: note, reloading: note }),
+        ),
         ifNode(open, () => span(count)),
       ]);
     });
@@ -643,7 +668,9 @@ describe('asyncStateNode type-level contract', () => {
         loader: async ({ params }) => [{ id: params }],
       });
       return div([
-        asyncStateNode(users, { loading: note, idle: note, reloading: note }),
+        slotted(
+          asyncStateNode(users, { loading: note, idle: note, reloading: note }),
+        ),
         forNode(users.settledValue, { track: (user) => user.id }, row).pipe(
           pendingNode(),
         ),
@@ -670,7 +697,7 @@ describe('asyncStateNode type-level contract', () => {
         loader: async () => [{ id: 1 }],
       });
       return div([
-        asyncStateNode(orders, { loading: note }),
+        slotted(asyncStateNode(orders, { loading: note })),
         forNode(orders.settledValue, { track: (order) => order.id }, row).pipe(
           pendingNode(),
         ),

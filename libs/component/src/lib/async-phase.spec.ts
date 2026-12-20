@@ -19,6 +19,7 @@ import {
   ul,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -85,9 +86,11 @@ describe('asyncPhase runtime', () => {
         [
           // `asyncPhase` answers loading and reloading; a failure still needs
           // its own handler.
-          asyncStateNode(users, {
-            exception: { USERS_DOWN: () => p('Service indisponible') },
-          }),
+          slotted(
+            asyncStateNode(users, {
+              exception: { USERS_DOWN: () => p('Service indisponible') },
+            }),
+          ),
           ul([
             forNode(users.settledValue, { track: (user) => user.id }, (user) =>
               span(function* () {
@@ -186,7 +189,7 @@ describe('asyncPhase runtime', () => {
       });
       return div([
         // Someone else answers loading; the element only wears the phase.
-        asyncStateNode(users, { loading: () => p('Chargement…') }),
+        slotted(asyncStateNode(users, { loading: () => p('Chargement…') })),
         span(
           { class: look.root, observePhase: users, 'data-testid': 'host' },
           function* () {

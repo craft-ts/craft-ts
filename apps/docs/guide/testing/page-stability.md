@@ -221,10 +221,20 @@ it pushes the content below it: a layout shift. The behaviour catalog of the
 architecture suite lists one obligation per feedback site, and each needs a
 browser test that proves the layout stays put.
 
+The cheap way to stay put is a slot: `asyncSlot.overlay`, `reserved` or
+`shift(reason)` on the container (see [asyncStateNode](../components/async-state-node.md)).
+The compiler checks that a slot exists, and the library builds the element that
+holds the feedback, so `overlay`, `reserved` and `shift` need no browser proof:
+the architecture suite owes no `layout-stable` site for them. A feedback under
+`asyncSlot.stack` still owes one, because the content must take `asyncSlot.cell`
+and a type cannot see it; so does a feedback whose class the scanner cannot read
+(a dynamic class), the safe default. `asyncPhase` and `observePhase` owe
+nothing: that axis only accepts paint properties.
+
 An obligation is `layout-stable:<component>.<sources>#<phase>`, for example
 `layout-stable:loadingLab.dailySales+dailyVolume#reloading`. Every
-`asyncStateNode` that answers `loading`, `reloading` or `busy`, and every
-`asyncPhase` element option, owes one per phase. `noFeedback(reason)` owes
+`asyncStateNode` that answers `loading`, `reloading` or `busy` outside such a
+slot owes one per phase. `noFeedback(reason)` owes
 nothing. The catalog turns it on with `buildBehaviorCatalog(graph, { layoutFeedback: true })`.
 
 ```typescript
@@ -255,9 +265,10 @@ nothing.
 A site without a proof is a violation of the architecture test, as any other
 behaviour. Excuse it with a reasoned `behavior-unproven` entry in
 `architecture/behavior-waivers.ts`; the entry fails once the site is proven or
-gone. To remove the shift rather than excuse it, reserve the room in CSS (a
-stacked grid, an overlay on an edge), not a fixed height copied from the
-content.
+gone. To remove the shift rather than excuse it, use a slot. A proof also
+catches what the slot does not own: the content that appears when the load ends
+(give it its line in advance) or a number that gains digits (a fixed width and
+`tabularNums`).
 
 ### Producing the proofs
 

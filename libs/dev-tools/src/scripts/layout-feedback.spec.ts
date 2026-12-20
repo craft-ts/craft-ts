@@ -11,6 +11,7 @@ import { behaviorProofsFromTrace } from './behavior-proofs.ts';
 import {
   layoutFeedbackSitesOfSource,
   layoutStableId,
+  slotStrategiesOfSource,
 } from './layout-feedback-sites.ts';
 import {
   LAYOUT_PROOF_DIRECTORY,
@@ -68,22 +69,91 @@ describe('layoutFeedbackSitesOfSource', () => {
     ).toEqual(['layout-stable:lab.deliveryQuote#loading']);
   });
 
-  it('counts an asyncPhase option as both phases', () => {
+  it('owes nothing to an element wearing asyncPhase: the axis only paints', () => {
     expect(
       ids(`craftComponent('lab', () => {
         const x = { asyncPhase: view.people };
       })`),
-    ).toEqual([
-      'layout-stable:lab.people#loading',
-      'layout-stable:lab.people#reloading',
-    ]);
+    ).toEqual([]);
+  });
+
+  describe('slot strategies', () => {
+    const styles = `
+      export const ui = craftStyles('ui', {
+        over: [asyncSlot.overlay],
+        room: [asyncSlot.reserved({ block: unit.rem(2) }), display.flex],
+        swap: [asyncSlot.stack],
+        moves: [asyncSlot.shift('the list grows on purpose')],
+        plain: [display.flex],
+      });`;
+    const strategies = slotStrategiesOfSource(styles);
+    const sitesIn = (cls: string, header = '') =>
+      layoutFeedbackSitesOfSource(
+        `${header}
+        craftComponent('lab', () =>
+          div({ class: ${cls} }, [
+            asyncStateNode(view.sales, { loading: () => 'a' }),
+          ]),
+        )`,
+        'x.ts',
+        'x.ts',
+        strategies,
+      ).map((site) => site.id);
+
+    it('reads the strategy each style key declares', () => {
+      expect([...strategies]).toEqual([
+        ['ui.over', 'overlay'],
+        ['ui.room', 'reserved'],
+        ['ui.swap', 'stack'],
+        ['ui.moves', 'shift'],
+      ]);
+    });
+
+    it.each(['ui.over', 'ui.room', 'ui.moves', '[ui.plain, ui.room]'])(
+      'owes no proof to a feedback in %s: stable by construction',
+      (cls) => {
+        expect(sitesIn(cls)).toEqual([]);
+      },
+    );
+
+    it('keeps the proof for a stack: the content must join the cell', () => {
+      expect(sitesIn('ui.swap')).toEqual(['layout-stable:lab.sales#loading']);
+    });
+
+    it('keeps the proof when the container declares no slot, or one it cannot read', () => {
+      expect(sitesIn('ui.plain')).toEqual(['layout-stable:lab.sales#loading']);
+      expect(sitesIn('elsewhere.room')).toEqual([
+        'layout-stable:lab.sales#loading',
+      ]);
+    });
+
+    it('follows an import alias to the styles', () => {
+      expect(
+        sitesIn('s.room', "import { ui as s } from './ui.style';"),
+      ).toEqual([]);
+    });
+
+    it('does not look past the component that owns the feedback', () => {
+      expect(
+        layoutFeedbackSitesOfSource(
+          `div({ class: ui.room }, [
+            craftComponent('lab', () => asyncStateNode(view.sales, { loading: () => 'a' })),
+          ])`,
+          'x.ts',
+          'x.ts',
+          strategies,
+        ).map((site) => site.id),
+      ).toEqual(['layout-stable:lab.sales#loading']);
+    });
   });
 });
 
 describe('layout proofs', () => {
   const catalog: BehaviorCatalog = {
     version: 1,
-    behaviors: [{ id: 'layout-stable:lab.sales#loading', kind: 'layout-stable' }],
+    behaviors: [
+      { id: 'layout-stable:lab.sales#loading', kind: 'layout-stable' },
+    ],
   };
   const trace = (outcome: string, key = 'layout-stable:lab.sales#loading') => ({
     steps: [{ key, kind: 'layout', detail: { behavior: key, outcome } }],
@@ -98,7 +168,10 @@ describe('layout proofs', () => {
   it('does not prove from a shifting layout or an unknown id', () => {
     expect(behaviorProofsFromTrace(catalog, trace('shifted'))).toEqual([]);
     expect(
-      behaviorProofsFromTrace(catalog, trace('stable', 'layout-stable:lab.other#loading')),
+      behaviorProofsFromTrace(
+        catalog,
+        trace('stable', 'layout-stable:lab.other#loading'),
+      ),
     ).toEqual([]);
   });
 
@@ -113,7 +186,12 @@ describe('layout proofs', () => {
       const write = (name: string, file: string) =>
         writeFileSync(
           join(appDir, LAYOUT_PROOF_DIRECTORY, name),
-          JSON.stringify({ version: 1, file, test: 'sales', trace: trace('stable') }),
+          JSON.stringify({
+            version: 1,
+            file,
+            test: 'sales',
+            trace: trace('stable'),
+          }),
         );
       write('a.json', 'e2e/lab.spec.ts');
       write('b.json', 'e2e/gone.spec.ts');

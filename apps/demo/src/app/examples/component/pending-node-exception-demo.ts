@@ -122,13 +122,18 @@ export const pendingNodeExceptionDemo = craftComponent(
           'Issue (rejected)',
         ),
       ]),
-      asyncStateNode(PendingNodeExceptionDemoView.issue, {
-        idle: () => p('Choose an invoice to issue.'),
-        loading: () =>
-          pendingStatusMessage(pendingDemo.skeleton, 'Waiting for an invoice…'),
-        reloading: () =>
-          pendingStatusMessage(pendingDemo.reloading, 'Re-issuing…'),
-      }),
+      div({ class: pendingDemo.statusSlot }, [
+        asyncStateNode(PendingNodeExceptionDemoView.issue, {
+          idle: () => p('Choose an invoice to issue.'),
+          loading: () =>
+            pendingStatusMessage(
+              pendingDemo.skeleton,
+              'Waiting for an invoice…',
+            ),
+          reloading: () =>
+            pendingStatusMessage(pendingDemo.reloading, 'Re-issuing…'),
+        }),
+      ]),
       div([
         ul({ class: pendingDemo.list }, [
           li(['Invoice: ', strong(PendingNodeExceptionDemoView.issue.summary)]),

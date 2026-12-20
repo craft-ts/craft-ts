@@ -88,7 +88,10 @@ const progress = () =>
       value: OrderExportView.written$.value,
       'aria-label': 'Commandes exportées',
     }),
-    span([OrderExportView.written$.value, ' / 128 commandes']),
+    span([
+      span({ class: ui.count }, OrderExportView.written$.value),
+      ' / 128 commandes',
+    ]),
   ]);
 
 export const loadingExport = craftComponent('loadingExport', () =>
@@ -102,7 +105,7 @@ export const loadingExport = craftComponent('loadingExport', () =>
           button(
             'cancelOrderExport',
             {
-              class: buttonUi.root,
+              class: [buttonUi.root, ui.trigger],
               'data-variant': 'secondary',
               type: 'button',
               click: OrderExportView.orderExport.cancel,
@@ -113,7 +116,7 @@ export const loadingExport = craftComponent('loadingExport', () =>
           button(
             'startOrderExport',
             {
-              class: buttonUi.root,
+              class: [buttonUi.root, ui.trigger],
               'data-variant': 'secondary',
               type: 'button',
               click: OrderExportView.orderExport.method,
@@ -122,26 +125,30 @@ export const loadingExport = craftComponent('loadingExport', () =>
           ),
       ),
     ]),
-    asyncStateNode(OrderExportView.orderExport, {
-      idle: () => span({ class: ui.detail }, OrderExportView.idleHint),
-      loading: progress,
-      reloading: progress,
-    }),
-    ifNode('orderExportReady', OrderExportView.orderExport.ready, () =>
-      details([
-        summary(
-          'showOrderCsv',
-          { class: ui.summary },
-          OrderExportView.resultHint,
-        ),
-        textarea('orderCsv', {
-          class: ui.csv,
-          readOnly: true,
-          rows: 6,
-          'aria-label': 'CSV à copier',
-          value: OrderExportView.orderExport.csv,
-        }),
-      ]),
-    ),
+    div({ class: ui.progressLine }, [
+      asyncStateNode(OrderExportView.orderExport, {
+        idle: () => span({ class: ui.detail }, OrderExportView.idleHint),
+        loading: progress,
+        reloading: progress,
+      }),
+    ]),
+    div({ class: ui.result }, [
+      ifNode('orderExportReady', OrderExportView.orderExport.ready, () =>
+        details([
+          summary(
+            'showOrderCsv',
+            { class: ui.summary },
+            OrderExportView.resultHint,
+          ),
+          textarea('orderCsv', {
+            class: ui.csv,
+            readOnly: true,
+            rows: 6,
+            'aria-label': 'CSV à copier',
+            value: OrderExportView.orderExport.csv,
+          }),
+        ]),
+      ),
+    ]),
   ]),
 ).pipe(withProviders(() => [provideOrderExportView()]));

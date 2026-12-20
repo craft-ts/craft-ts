@@ -22,6 +22,7 @@ import {
 } from '../index';
 import type { CraftNodeChildren } from './render/vnode';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -68,11 +69,13 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, {
-            loading: () => p('Chargement…'),
-            reloading: () => p('Actualisation…'),
-            exception: { USERS_DOWN: () => p('Service indisponible') },
-          }),
+          slotted(
+            asyncStateNode(users, {
+              loading: () => p('Chargement…'),
+              reloading: () => p('Actualisation…'),
+              exception: { USERS_DOWN: () => p('Service indisponible') },
+            }),
+          ),
         ]),
         ul([
           forNode(users.settledValue, { track: (user) => user.id }, (user) =>
@@ -136,10 +139,12 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, {
-            loading: () => p('Chargement…'),
-            exception: { USERS_DOWN: () => p('Service indisponible') },
-          }),
+          slotted(
+            asyncStateNode(users, {
+              loading: () => p('Chargement…'),
+              exception: { USERS_DOWN: () => p('Service indisponible') },
+            }),
+          ),
         ]),
         ul([
           forNode(
@@ -176,7 +181,9 @@ describe('asyncStateNode runtime', () => {
             span('row'),
           ),
         ]),
-        div([asyncStateNode(users, { loading: () => p('Chargement…') })]),
+        div([
+          slotted(asyncStateNode(users, { loading: () => p('Chargement…') })),
+        ]),
       ]);
     });
     const { nativeElement, settle, destroy } = await mount(root);
@@ -201,11 +208,13 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, {
-            idle: () => p('Saisissez un id'),
-            loading: () => p('Chargement…'),
-            reloading: () => p('Chargement…'),
-          }),
+          slotted(
+            asyncStateNode(users, {
+              idle: () => p('Saisissez un id'),
+              loading: () => p('Chargement…'),
+              reloading: () => p('Chargement…'),
+            }),
+          ),
         ]),
         ul([
           forNode(users.settledValue, { track: (user) => user.id }, () =>
@@ -253,7 +262,11 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode([users, orders], { loading: () => p('Chargement…') }),
+          slotted(
+            asyncStateNode([users, orders], {
+              loading: () => p('Chargement…'),
+            }),
+          ),
         ]),
         forNode(users.settledValue, { track: (user) => user.id }, () =>
           span('u'),
@@ -295,8 +308,8 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, { loading: () => p('users…') }),
-          asyncStateNode(orders, { loading: () => p('orders…') }),
+          slotted(asyncStateNode(users, { loading: () => p('users…') })),
+          slotted(asyncStateNode(orders, { loading: () => p('orders…') })),
         ]),
         forNode(users.settledValue, { track: (user) => user.id }, () =>
           span('u'),
@@ -340,11 +353,13 @@ describe('asyncStateNode runtime', () => {
           'Save',
         ),
         header([
-          asyncStateNode(save, {
-            idle: () => p('Rien à enregistrer'),
-            loading: () => p('Enregistrement…'),
-            exception: { SAVE_REFUSED: () => p('Refusé') },
-          }),
+          slotted(
+            asyncStateNode(save, {
+              idle: () => p('Rien à enregistrer'),
+              loading: () => p('Enregistrement…'),
+              exception: { SAVE_REFUSED: () => p('Refusé') },
+            }),
+          ),
         ]),
         ul([
           forNode(save.settledValue, { track: (item) => item.id }, (item) =>
@@ -395,7 +410,9 @@ describe('asyncStateNode runtime', () => {
           },
           [
             'Save',
-            asyncStateNode.observe(save, { loading: () => span(' Saving…') }),
+            slotted(
+              asyncStateNode.observe(save, { loading: () => span(' Saving…') }),
+            ),
           ],
         ),
       ]);
@@ -437,11 +454,13 @@ describe('idle next to a pendingNode boundary', () => {
         },
       });
       return div([
-        asyncStateNode(users, {
-          loading: () => p('Chargement…'),
-          reloading: () => p('Chargement…'),
-          idle: () => (idleText ? p(idleText) : []),
-        }),
+        slotted(
+          asyncStateNode(users, {
+            loading: () => p('Chargement…'),
+            reloading: () => p('Chargement…'),
+            idle: () => (idleText ? p(idleText) : []),
+          }),
+        ),
         ul([
           forNode(users.settledValue, { track: (user) => user.id }, () =>
             span('row'),
@@ -488,7 +507,7 @@ describe('idle next to a pendingNode boundary', () => {
           loader: async ({ params }) => [{ id: params }],
         });
         return div([
-          asyncStateNode(users, { loading: () => p('Chargement…') }),
+          slotted(asyncStateNode(users, { loading: () => p('Chargement…') })),
           ul([
             forNode(users.settledValue, { track: (user) => user.id }, () =>
               span('row'),
@@ -630,7 +649,9 @@ describe('idle next to a pendingNode boundary', () => {
           },
         });
         return div([
-          header([asyncStateNode([a, b], { busy: () => p('Occupé…') })]),
+          header([
+            slotted(asyncStateNode([a, b], { busy: () => p('Occupé…') })),
+          ]),
           ul([
             forNode(a.settledValue, { track: (x) => x.id }, (x) =>
               span(function* () {

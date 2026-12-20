@@ -18,6 +18,7 @@ import {
   ifNode,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 const wait = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const loading = () => span('busy');
@@ -41,7 +42,7 @@ it('clears only the expired bindings and renders them again after idle', async (
     });
     return div([
       span('static'),
-      asyncStateNode(rows, { loading, reloading: loading, idle }),
+      slotted(asyncStateNode(rows, { loading, reloading: loading, idle })),
       forNode(rows.settledValue, { track: (x) => x }, () => span('row')),
       span(function* () {
         return (yield* rows.settledValue())[0];
@@ -84,7 +85,7 @@ it('does not render the empty block of a suspended collection', async () => {
       },
     });
     return div([
-      asyncStateNode(rows, { loading, reloading: loading, idle }),
+      slotted(asyncStateNode(rows, { loading, reloading: loading, idle })),
       forNode(
         rows.settledValue,
         { track: (x) => x, empty: () => span('empty') },
@@ -123,7 +124,7 @@ it('moves the same source from idle to loading and back, with a boundary hiding 
       },
     });
     return div([
-      asyncStateNode(a, { loading, reloading: loading, idle }),
+      slotted(asyncStateNode(a, { loading, reloading: loading, idle })),
       div([
         forNode(a.settledValue, { track: (x) => x }, () => span('row')),
       ]).pipe(pendingNode()),
@@ -171,7 +172,7 @@ it.each([true, false])(
         span('b'),
       );
       return div([
-        asyncStateNode([a, b], { idle, loading, reloading: loading }),
+        slotted(asyncStateNode([a, b], { idle, loading, reloading: loading })),
         div(first ? [left, right] : [right, left]).pipe(pendingNode()),
       ]);
     });
@@ -215,12 +216,14 @@ it('keeps every failure visible next to a shared spinner despite a silent idle s
       },
     });
     return div([
-      asyncStateNode([a, b, c], {
-        idle: () => [],
-        loading,
-        reloading: loading,
-        exception: { B: () => span('blocked'), C: () => span('closed') },
-      }),
+      slotted(
+        asyncStateNode([a, b, c], {
+          idle: () => [],
+          loading,
+          reloading: loading,
+          exception: { B: () => span('blocked'), C: () => span('closed') },
+        }),
+      ),
       forNode(a.settledValue, { track: (x) => x }, () => span('a')),
       forNode(b.settledValue, { track: (x) => x }, () => span('b')),
       forNode(c.settledValue, { track: (x) => x }, () => span('c')),
@@ -263,8 +266,8 @@ it('announces repeated saves even with a retained value and only a dependent que
         },
         'save',
       ),
-      asyncStateNode(save, { loading }),
-      asyncStateNode(rows, { loading: () => [], reloading: () => [] }),
+      slotted(asyncStateNode(save, { loading })),
+      slotted(asyncStateNode(rows, { loading: () => [], reloading: () => [] })),
       div([
         forNode(rows.settledValue, { track: (x) => x }, () => span('row')),
       ]).pipe(pendingNode()),
@@ -296,7 +299,7 @@ it('does not swallow a technical rendering failure as a business exception', asy
       loader: async () => [1],
     });
     return div([
-      asyncStateNode(a, { loading }),
+      slotted(asyncStateNode(a, { loading })),
       forNode(a.settledValue, { track: (x) => x }, () => span('row')),
       span(function* () {
         throw failure;
@@ -346,13 +349,15 @@ it('distinguishes a failed refresh from a first failure after returning to idle'
       },
     });
     return div([
-      asyncStateNode(a, {
-        idle,
-        loading,
-        reloading: () => span('refresh'),
-        exception: { DOWN: () => span('offline') },
-        reloadException: { DOWN: () => span('stale') },
-      }),
+      slotted(
+        asyncStateNode(a, {
+          idle,
+          loading,
+          reloading: () => span('refresh'),
+          exception: { DOWN: () => span('offline') },
+          reloadException: { DOWN: () => span('stale') },
+        }),
+      ),
       forNode(a.settledValue, { track: (x) => x }, () => span('row')),
     ]);
   });

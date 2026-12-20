@@ -145,7 +145,7 @@ export const loadingLab = craftComponent('loadingLab', () =>
       ]),
       div({ class: lab.card }, [
         span({ class: lab.muted }, 'Préparation estimée'),
-        div({ class: lab.value }, [
+        div({ class: [lab.value, lab.estimate] }, [
           asyncStateNode(packingEstimate, {
             loading: () => span({ class: lab.status }, 'Estimation…'),
             reloading: noFeedback(

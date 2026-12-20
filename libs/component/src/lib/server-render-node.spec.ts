@@ -23,6 +23,7 @@ import {
   li,
   type Input,
 } from '../index';
+import { slotted } from './async-slot.fixture';
 
 describe('Craft server renderer without browser globals', () => {
   it('renders state, styles and a blocking query in a Node environment', async () => {
@@ -43,7 +44,7 @@ describe('Craft server renderer without browser globals', () => {
     const app = craftComponent('NodeSsrApp', function* () {
       const { title, resolved, nodeQuery } = yield* NodeSsrAppView();
       return div([
-        asyncStateNode(nodeQuery, { loading: () => p('pending') }),
+        slotted(asyncStateNode(nodeQuery, { loading: () => p('pending') })),
         div([
           p(title),
           span(function* () {

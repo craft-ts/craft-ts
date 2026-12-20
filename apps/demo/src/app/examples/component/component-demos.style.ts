@@ -5,6 +5,7 @@
  * `styles` strings; it is written once here.
  */
 import {
+  asyncSlot,
   alignItems,
   bg,
   borderColor,
@@ -195,6 +196,8 @@ export const pendingDemo = craftStyles('pendingDemo', {
   actions: [display.flex, flexWrap.wrap, gap(space(2))],
   list: [display.grid, gap(space(1)), paddingInlineStart(space(5))],
   count: [font(text.sm), opacity(num(0.72))],
+  // A status box keeps its room whether it shows feedback or not.
+  statusSlot: [asyncSlot.reserved({ block: unit.rem(3) })],
   skeleton: [
     ...callout(ui.text.pending, ui.surface.pending),
     fontWeight(num(650)),

@@ -1,5 +1,6 @@
 import {
   alignItems,
+  asyncSlot,
   bg,
   blockSize,
   borderBlockStartColor,
@@ -23,6 +24,7 @@ import {
   lineWidth,
   listStyleType,
   margin,
+  minBlockSize,
   num,
   p,
   px,
@@ -74,8 +76,22 @@ export const orderUi = craftStyles('loadingOrders', {
   name: [fontWeight(num(600))],
   detail: [...font(text.xs), color(theme.inkMuted)],
   amount: [fontVariantNumeric.tabularNums, fontWeight(num(600))],
-  action: [inlineSize(unit.rem(10)), textAlign.end],
+  // The action cell already has the room of its receipt: a row never grows on click.
+  action: [
+    inlineSize(unit.rem(10)),
+    minBlockSize(unit.rem(3.4)),
+    textAlign.end,
+  ],
   progress: [display.grid, gap(space(1))],
+  // The room a row's action takes, whether it shows the button or its feedback.
+  receipt: [asyncSlot.reserved({ block: unit.rem(3.4) })],
+  // The refresh note keeps its own corner of the header.
+  headerStatus: [
+    asyncSlot.reserved({ block: unit.rem(1.4), inline: unit.rem(9) }),
+  ],
+  // The skeleton and the list share one cell: the cell is the larger of them.
+  body: [asyncSlot.stack],
+  cell: [asyncSlot.cell],
   sent: [
     color(theme.tipInk),
     bg(theme.tipSurface),

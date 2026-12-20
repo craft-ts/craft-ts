@@ -1,4 +1,5 @@
 import {
+  asyncSlot,
   alignItems,
   bg,
   borderBlockStartColor,
@@ -68,6 +69,8 @@ export const feedUi = craftStyles('loadingFeed', {
     font(text.sm),
   ],
   time: [color(theme.inkMuted), fontVariantNumeric.tabularNums, font(text.sm)],
+  // The feedback keeps its own line, whether it shows or not.
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
   footer: [
     ...separator,
     display.flex,

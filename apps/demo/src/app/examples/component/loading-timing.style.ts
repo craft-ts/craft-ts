@@ -1,4 +1,5 @@
 import {
+  asyncSlot,
   animate,
   asyncPhase,
   bg,
@@ -15,7 +16,6 @@ import {
   inlineSize,
   keyframes,
   margin,
-  minBlockSize,
   num,
   opacity,
   p,
@@ -56,7 +56,12 @@ export const timing = craftStyles('quoteTiming', {
     radius(radii.lg),
     bg(theme.surface),
   ],
-  output: [display.grid, minBlockSize(unit.rem(2.4)), ...font(text.lg)],
+  // Room for the price and the note that may sit above it: the box never grows.
+  output: [
+    display.grid,
+    ...font(text.lg),
+    asyncSlot.reserved({ block: unit.rem(3.6) }),
+  ],
   price: [
     ...transitions([prop.opacity], { duration: unit.ms(160) }),
     when(asyncPhase.reloading, [opacity(num(0.55))]),
