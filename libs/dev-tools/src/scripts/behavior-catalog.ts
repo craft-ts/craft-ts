@@ -29,6 +29,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { relativeGraphPath } from './architecture-graph.ts';
+import { layoutFeedbackSites } from './layout-feedback-sites.ts';
 import {
   behaviorProofIndex,
   provenBehaviors,
@@ -38,8 +39,10 @@ import {
 
 export * from './behavior-proofs.ts';
 export * from './behavior-proof-index.ts';
+export * from './layout-proof-index.ts';
 export * from './behavior-mutants.ts';
 export * from './behavior-coverage.ts';
+export * from './layout-feedback-sites.ts';
 import type {
   DependencyGraph,
   DependencyGraphNode,
@@ -57,6 +60,11 @@ export const BEHAVIOR_KINDS = [
   'server-function',
   'http-exception',
   'declared',
+  /**
+   * A loading feedback (`asyncStateNode` phase, `asyncPhase`): owed a browser
+   * test showing that it does not move the layout (`layout-proof.ts`).
+   */
+  'layout-stable',
 ] as const;
 
 export type BehaviorKind = (typeof BEHAVIOR_KINDS)[number];
@@ -109,6 +117,12 @@ export type BehaviorCatalogOptions = {
    * it does, only by what it is declared to do.
    */
   readonly routeRenders?: Readonly<Record<string, string>>;
+  /**
+   * Owes a `layout-stable:<component>.<sources>#<phase>` proof for every
+   * loading feedback the sources show. Off by default: an app opts in once
+   * its e2e tests can measure.
+   */
+  readonly layoutFeedback?: boolean;
 };
 
 export type BehaviorCatalogProblem = {
@@ -271,6 +285,11 @@ export function buildBehaviorCatalog(
         file(endpoint),
       );
     }
+  }
+
+  if (options.layoutFeedback) {
+    for (const site of layoutFeedbackSites(graph.rootDir, options.sourceRoots))
+      add(site.id, 'layout-stable', site.file);
   }
 
   for (const declared of options.declared ?? []) {
@@ -823,7 +842,10 @@ export function behaviorObligationsReport(
     ...ratchet.waiverProblems,
     ...ratchet.unproven.map(
       (id) =>
-        `Behaviour '${id}' has no proof. Cover it with a test, or add a reasoned { rule: 'behavior-unproven', target: '${id}' } to architecture/behavior-waivers.ts.`,
+        `Behaviour '${id}' has no proof. Cover it with a test, or add a reasoned { rule: 'behavior-unproven', target: '${id}' } to architecture/behavior-waivers.ts.` +
+        (id.startsWith('layout-stable:')
+          ? ' Layout proofs come from the browser tests: produce them with `npx nx run <app>:layout-proofs` (`nx architecture` runs it first), and prove the site with `expectStableLayout`.'
+          : ''),
     ),
     ...ratchet.lost.map(
       (id) =>

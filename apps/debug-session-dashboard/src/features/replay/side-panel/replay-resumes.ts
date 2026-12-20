@@ -1,4 +1,5 @@
 import {
+  asyncStateNode,
   button,
   craftComponent,
   details,
@@ -6,6 +7,7 @@ import {
   forNode,
   heading,
   li,
+  noFeedback,
   ol,
   p,
   pre,
@@ -15,7 +17,10 @@ import {
 } from '@craft-ts/component';
 import { CraftRouter } from '@craft-ts/core';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
-import { type ResumeMessage } from '../../../shared/data-access/resume-thread.service';
+import {
+  ResumeThread,
+  type ResumeMessage,
+} from '../../../shared/data-access/resume-thread.service';
 import { ReplaySession } from '../../../shared/state/replay-session';
 import {
   SessionArchive,
@@ -456,6 +461,13 @@ export const ReplayResumes = craftComponent('ReplayResumes', function* () {
   return div({ class: ui.sideBody }, [
     div({ class: ui.scroll }, [
       div({ class: ui.sideStack }, [
+        // The thread is read again every few seconds: its section stays hidden
+        // until the first message, and a refresh keeps the messages in place.
+        asyncStateNode(ResumeThread.thread, {
+          busy: noFeedback(
+            'The thread section is hidden until the first message, and the polling refresh keeps the messages on screen.',
+          ),
+        }),
         request,
         thread,
         points,

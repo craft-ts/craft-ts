@@ -1,10 +1,13 @@
 import type {
   CraftSettledBrand,
+  MergeChannelUnion,
   CraftSettledCodesOf,
   CraftSettledIdleSourcesOf,
   CraftSettledSourcesOf,
 } from '@craft-ts/core';
+import type { AsyncSlotObligation } from '@craft-ts/style';
 import type { HandledState } from './pending-node';
+import type { AsyncTiming } from './async-presence';
 import {
   registerAsyncStateTargets,
   carryAsyncStateRegistration,
@@ -28,11 +31,17 @@ import {
 
 /**
  * Anything that exposes a craft async resource: a `query`, a `mutation` or an
- * `asyncProcess` — created in the component or provided by a service.
+ * `asyncProcess` — created in the component or provided by a service — or a
+ * computed derived from them.
  */
-export type AsyncStateSource = {
-  readonly settledValue: CraftSettledBrand<string, any, string, string>;
-};
+export type AsyncStateSource =
+  | {
+      readonly settledValue: CraftSettledBrand<string, any, string, string>;
+    }
+  // A derived value (`craftComputed`, `settled(...)` or a raw read of a
+  // resource, possibly through a service shortcut): it keeps a runtime link to
+  // the resources it read and follows the aggregated phase of those.
+  | (CraftSettledBrand<string, unknown, string, string> & (() => unknown));
 
 /** One source, or several — never none: an empty array answers nothing. */
 type AsyncStateSources =
@@ -41,7 +50,7 @@ type AsyncStateSources =
 
 type SettledOf<Source> = Source extends { readonly settledValue: infer Settled }
   ? Settled
-  : never;
+  : Source;
 
 /** The declared names of the sources — what the obligation system calls them. */
 export type AsyncStateNames<Source> = Source extends unknown
@@ -56,8 +65,81 @@ export type AsyncStateIdleNames<Source> = Source extends unknown
   ? CraftSettledIdleSourcesOf<SettledOf<Source>>
   : never;
 
+/**
+ * What {@link noFeedback} returns: a handler that renders nothing, and carries
+ * the reason why, visible in the type and at runtime.
+ */
+export type NoFeedback<Reason extends string = string> = (() => []) & {
+  readonly reason: Reason;
+};
+
+/**
+ * Assumes, explicitly, that a phase of activity shows nothing. It answers the
+ * phase exactly like a handler would — the obligation is lifted — and renders
+ * nothing, like `() => []`, but says why.
+ *
+ * ```ts
+ * asyncStateNode(price, {
+ *   loading: () => Skeleton(),
+ *   reloading: noFeedback('Le prix précédent reste valable pendant le recalcul.'),
+ * });
+ * ```
+ *
+ * The reason must be a non-empty string literal.
+ */
+export function noFeedback<const Reason extends string>(
+  reason: '' extends Reason ? never : Reason,
+): NoFeedback<Reason> {
+  if (typeof reason !== 'string' || reason.trim() === '') {
+    throw new Error(
+      'CRAFT_NO_FEEDBACK_REASON_REQUIRED: noFeedback(reason) needs a non-empty reason that says why this phase shows nothing.',
+    );
+  }
+  return Object.assign((): [] => [], { reason });
+}
+
+/** `busy` answers `loading` and `reloading`; an explicit one of them wins. */
+function withBusy(
+  handlers: AsyncStateTarget['handlers'] & {
+    readonly busy?: AsyncStateFallback;
+  },
+): AsyncStateTarget['handlers'] {
+  const { busy, ...rest } = handlers;
+  if (!busy) return handlers;
+  return {
+    ...rest,
+    loading: rest.loading ?? busy,
+    reloading: rest.reloading ?? busy,
+  };
+}
+
 type ExceptionHandlers<Codes extends string> = {
   readonly [Code in Codes]: AsyncExceptionHandler;
+};
+
+/**
+ * How the indicator of an `asyncStateNode` behaves in time — smart loading.
+ * Every key is optional and none is an obligation: the defaults are the tiers
+ * of `provideAsyncTimings`. Whether the indicator replaces the content or lies
+ * over it is not an option: the container's `asyncSlot` decides it
+ * (`overlay` leaves the data in place, the other strategies hold it back for
+ * the indicator's minimum time), so a site cannot contradict its container.
+ */
+export type AsyncStateTimingOptions = {
+  /**
+   * `'smart'` (default): no indicator for a fast response, one after
+   * `provideAsyncTimings({ after })`, kept at least `minimum`.
+   * `'immediate'`: shown at once — for what a user just did. Defaults to
+   * `'immediate'` for a mutation or an asyncProcess, `'smart'` otherwise. The
+   * minimum still applies: an acknowledged click does not blink.
+   */
+  readonly timing?: AsyncTiming;
+  /**
+   * Shown instead of `loading` / `reloading` / `busy` once the source has been
+   * busy for `provideAsyncTimings({ slow })` — « Toujours en cours… ». It
+   * answers no state of its own: without an activity handler it shows nothing.
+   */
+  readonly slow?: AsyncStateFallback;
 };
 
 /**
@@ -65,29 +147,37 @@ type ExceptionHandlers<Codes extends string> = {
  * or a `pendingNode` answers it — but `exception` is checked exhaustively
  * against the codes the sources may raise.
  */
-export type AsyncStateHandlers<Codes extends string> = {
-  /** The source has not started: no params yet, never triggered. */
-  readonly idle?: AsyncStateFallback;
-  /** The source has no value yet. */
-  readonly loading?: AsyncStateFallback;
-  /** The source refetches while its previous value stays visible. */
-  readonly reloading?: AsyncStateFallback;
-  readonly exception?: ExceptionHandlers<Codes>;
-  /**
-   * An exception raised while the previous value is still displayed. Defaults
-   * to `exception` when absent.
-   */
-  readonly reloadException?: ExceptionHandlers<Codes>;
-};
+export type AsyncStateHandlers<Codes extends string> =
+  AsyncStateTimingOptions & {
+    /** The source has not started: no params yet, never triggered. */
+    readonly idle?: AsyncStateFallback;
+    /**
+     * Shortcut answering both `loading` and `reloading` with one indicator. An
+     * explicit `loading` or `reloading` wins over it for its own phase.
+     */
+    readonly busy?: AsyncStateFallback;
+    /** The source has no value yet. */
+    readonly loading?: AsyncStateFallback;
+    /** The source refetches while its previous value stays visible. */
+    readonly reloading?: AsyncStateFallback;
+    readonly exception?: ExceptionHandlers<Codes>;
+    /**
+     * An exception raised while the previous value is still displayed. Defaults
+     * to `exception` when absent.
+     */
+    readonly reloadException?: ExceptionHandlers<Codes>;
+  };
 
 /** `asyncStateNode.observe` answers nothing: any subset of codes may be shown. */
-export type AsyncStateObserveHandlers<Codes extends string> = {
-  readonly idle?: AsyncStateFallback;
-  readonly loading?: AsyncStateFallback;
-  readonly reloading?: AsyncStateFallback;
-  readonly exception?: Partial<ExceptionHandlers<Codes>>;
-  readonly reloadException?: Partial<ExceptionHandlers<Codes>>;
-};
+export type AsyncStateObserveHandlers<Codes extends string> =
+  AsyncStateTimingOptions & {
+    readonly idle?: AsyncStateFallback;
+    readonly busy?: AsyncStateFallback;
+    readonly loading?: AsyncStateFallback;
+    readonly reloading?: AsyncStateFallback;
+    readonly exception?: Partial<ExceptionHandlers<Codes>>;
+    readonly reloadException?: Partial<ExceptionHandlers<Codes>>;
+  };
 
 type HandlerFunctionChildren<Handler> = Handler extends (
   ...args: never[]
@@ -116,10 +206,14 @@ type HandledStates<
 > =
   | (Handlers extends { readonly loading: AsyncStateFallback }
       ? HandledState<Names, 'loading'>
-      : never)
+      : Handlers extends { readonly busy: AsyncStateFallback }
+        ? HandledState<Names, 'loading'>
+        : never)
   | (Handlers extends { readonly reloading: AsyncStateFallback }
       ? HandledState<Names, 'reloading'>
-      : never)
+      : Handlers extends { readonly busy: AsyncStateFallback }
+        ? HandledState<Names, 'reloading'>
+        : never)
   | (Handlers extends { readonly idle: AsyncStateFallback }
       ? HandledState<IdleNames, 'idle'>
       : never)
@@ -139,13 +233,54 @@ type AsyncStatePending<Source, Handlers> =
   | (Source extends unknown ? HandledStates<Source, Handlers> : never)
   | ConditionalSources<AsyncStateHandlerChildren<Handlers>>;
 
+/** A handler that shows something: anything but `noFeedback(reason)`. */
+type ShowsFeedback<Handler> = [Handler] extends [undefined]
+  ? false
+  : [Handler] extends [NoFeedback]
+    ? false
+    : true;
+
+/**
+ * Does this handler set show a loading feedback — `loading`, `reloading` or
+ * `busy` answered with something other than `noFeedback(reason)`? Then the
+ * node owes the page a slot: see {@link AsyncSlotObligation}.
+ */
+type ShowsActivity<Handlers> =
+  | (Handlers extends { readonly loading: infer Handler }
+      ? ShowsFeedback<Handler>
+      : never)
+  | (Handlers extends { readonly reloading: infer Handler }
+      ? ShowsFeedback<Handler>
+      : never)
+  | (Handlers extends { readonly busy: infer Handler }
+      ? ShowsFeedback<Handler>
+      : never);
+
+/**
+ * What the node asks of an ancestor: a feedback that appears and disappears
+ * must be placed where the container reserved its room (`asyncSlot.*`).
+ * `craftComponent` reports it as `ERROR_async_feedback_without_a_slot`.
+ */
+type AsyncSlotDemand<Handlers> =
+  true extends ShowsActivity<Handlers>
+    ? {
+        readonly accumulate: never;
+        readonly obligations: AsyncSlotObligation;
+        readonly discharges: never;
+        readonly violates: never;
+      }
+    : never;
+
 type AsyncStateNodeOf<Pending extends string, Handlers> = AsyncStateNode<
   CraftNodeChildrenDependencies<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenExceptions<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenRawFieldExceptions<AsyncStateHandlerChildren<Handlers>>,
   Pending,
   ConditionalCodes<AsyncStateHandlerChildren<Handlers>>,
-  CraftNodeChildrenChannels<AsyncStateHandlerChildren<Handlers>>
+  MergeChannelUnion<
+    | CraftNodeChildrenChannels<AsyncStateHandlerChildren<Handlers>>
+    | AsyncSlotDemand<Handlers>
+  >
 >;
 
 /** A handler for a state that can never happen is refused where it is written. */
@@ -307,6 +442,18 @@ function refusal(api: string, source: unknown): string {
   );
 }
 
+/**
+ * A derived value is a function (a computed, or its service shortcut). A
+ * resource with an identifier is a function-less object with `select`, and
+ * keeps its dedicated refusal.
+ */
+function isDerivedSource(candidate: unknown): boolean {
+  return (
+    typeof candidate === 'function' &&
+    typeof (candidate as { readonly select?: unknown }).select !== 'function'
+  );
+}
+
 function sourcesOf(
   api: string,
   source: AsyncStateSource | readonly AsyncStateSource[],
@@ -322,7 +469,8 @@ function sourcesOf(
   for (const candidate of sources) {
     if (
       typeof (candidate as { readonly settledValue?: unknown } | undefined)
-        ?.settledValue !== 'function'
+        ?.settledValue !== 'function' &&
+      !isDerivedSource(candidate)
     ) {
       throw new Error(
         `CRAFT_ASYNC_STATE_SOURCE_INVALID: ${refusal(api, candidate)}`,
@@ -340,7 +488,7 @@ export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
     createAsyncStateNode(
       'component',
       sourcesOf('asyncStateNode', source).map((resource) =>
-        targetOf(resource, handlers),
+        targetOf(resource, withBusy(handlers)),
       ),
     ),
   {
@@ -351,7 +499,7 @@ export const asyncStateNode: AsyncStateNodeFactory = Object.assign(
       createAsyncStateNode(
         'observe',
         sourcesOf('asyncStateNode.observe', source).map((resource) =>
-          targetOf(resource, handlers),
+          targetOf(resource, withBusy(handlers)),
         ),
       ),
   },

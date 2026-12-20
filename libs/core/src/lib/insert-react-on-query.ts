@@ -25,7 +25,12 @@ export type ReactOnQueryContext<QueryValue, StateValue, Insertions> = {
  */
 export function insertReactOnQuery<QueryValue, StateValue, Insertions>(
   query: {
-    readonly value: YieldableReactiveValue<QueryValue | undefined>;
+    // A raw read of a resource carries its phase markers: only the value matters.
+    readonly value: YieldableReactiveValue<
+      QueryValue | undefined,
+      string,
+      unknown
+    >;
   },
   options: {
     readonly filter?: (
@@ -37,7 +42,9 @@ export function insertReactOnQuery<QueryValue, StateValue, Insertions>(
   },
 ): InsertionsStateFactory<StateValue, {}, Insertions> {
   return function* (context) {
-    const querySignal = rawReactiveValue(query.value);
+    const querySignal = rawReactiveValue(
+      query.value as YieldableReactiveValue<QueryValue | undefined>,
+    );
     const stateSignal = rawReactiveValue(context.state);
     const insertions = rawReactiveFacade(context.insertions);
 

@@ -1024,7 +1024,12 @@ type VisitAvailableAction<
           any,
           infer Props,
           infer Nested,
-          infer ActualLocalName
+          infer ActualLocalName,
+          infer _Exceptions,
+          infer _Handled,
+          infer _Fields,
+          infer _Pending,
+          infer _Settled
         >
       ?
           | (ActionElementMatches<
@@ -1237,7 +1242,12 @@ type VisitNamedElementIdentities<
             infer Tag extends string,
             any,
             infer Nested,
-            infer LocalName
+            infer LocalName,
+            infer _Exceptions,
+            infer _Handled,
+            infer _Fields,
+            infer _Pending,
+            infer _Settled
           >
         ? LiteralString<Extract<LocalName, string>> extends infer Name extends
             string
@@ -1378,16 +1388,17 @@ type TemplateContextPaths<
  * cannot enumerate: when nothing is left to complete from, any name is
  * accepted and the assertion itself says whether it holds.
  */
-export type TemplateContextMethodOf<Template> = Extract<
-  TemplateContextPaths<TemplateContextOf<Template>>,
-  string
-> extends infer Paths extends string
-  ? [Paths] extends [never]
-    ? string
-    : '' extends Paths
+export type TemplateContextMethodOf<Template> =
+  Extract<
+    TemplateContextPaths<TemplateContextOf<Template>>,
+    string
+  > extends infer Paths extends string
+    ? [Paths] extends [never]
       ? string
-      : Paths
-  : string;
+      : '' extends Paths
+        ? string
+        : Paths
+    : string;
 
 type NamedElementPropsOf<
   Children,
@@ -1406,7 +1417,12 @@ type NamedElementPropsOf<
             infer Tag,
             infer Props,
             infer Nested,
-            infer LocalName
+            infer LocalName,
+            infer _Exceptions,
+            infer _Handled,
+            infer _Fields,
+            infer _Pending,
+            infer _Settled
           >
         ? NamedElementMatches<
             Owner,
@@ -1538,7 +1554,12 @@ type NamedElementDelegatesToContextOf<
           infer Tag,
           infer Props,
           infer Nested,
-          infer LocalName
+          infer LocalName,
+          infer _Exceptions,
+          infer _Handled,
+          infer _Fields,
+          infer _Pending,
+          infer _Settled
         >
       ?
           | (NamedElementMatches<
@@ -1681,7 +1702,12 @@ type NamedElementRendersStateWhenOf<
           infer Tag,
           infer Props,
           infer Nested,
-          infer LocalName
+          infer LocalName,
+          infer _Exceptions,
+          infer _Handled,
+          infer _Fields,
+          infer _Pending,
+          infer _Settled
         >
       ?
           | (NamedElementMatches<
@@ -1881,7 +1907,12 @@ type VisitNamedElement<
           infer Tag,
           any,
           infer Nested,
-          infer LocalName
+          infer LocalName,
+          infer _Exceptions,
+          infer _Handled,
+          infer _Fields,
+          infer _Pending,
+          infer _Settled
         >
       ?
           | (NamedElementMatches<
@@ -2086,15 +2117,17 @@ export type ComponentTags<
  * an error naming the tags the host cannot show. A `string` vocabulary (a host
  * that shows every tag) accepts everything.
  */
-export type HostShowsComponent<Component, Vocabulary extends string> =
-  string extends Vocabulary
+export type HostShowsComponent<
+  Component,
+  Vocabulary extends string,
+> = string extends Vocabulary
+  ? unknown
+  : [Exclude<ComponentTags<Component>, Vocabulary>] extends [never]
     ? unknown
-    : [Exclude<ComponentTags<Component>, Vocabulary>] extends [never]
-      ? unknown
-      : {
-          readonly ERROR_host_cannot_show: Exclude<
-            ComponentTags<Component>,
-            Vocabulary
-          >;
-          readonly host_shows: Vocabulary;
-        };
+    : {
+        readonly ERROR_host_cannot_show: Exclude<
+          ComponentTags<Component>,
+          Vocabulary
+        >;
+        readonly host_shows: Vocabulary;
+      };

@@ -1290,6 +1290,7 @@ checks exported arrow functions.
   ```ts
   const pendingStatusMessage = (message: string) => p(message);
 
+  // Fragments omit the `asyncSlot` ancestor that `asyncStateNode` requires.
   // ❌ The annotation erases the concrete node/dependency information.
   asyncStateNode(users, {
     loading: (): CraftNodeChildren => pendingStatusMessage('Loading…'),
@@ -2717,6 +2718,7 @@ return forNode(users.settledValue, { track: (user) => user.id }, renderRow);
 
 // Correct: both a pending request and a successful empty list are covered.
 return div([
+  // (inside an element whose class carries an `asyncSlot`)
   asyncStateNode(users, { loading: () => UsersSkeleton() }),
   forNode(users.settledValue, { track: (user) => user.id, empty: () => p('No users') }, renderRow)
     .pipe(pendingNode())

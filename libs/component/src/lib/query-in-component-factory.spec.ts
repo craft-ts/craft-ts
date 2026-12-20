@@ -19,6 +19,7 @@ import {
   transitionStep,
   withProviders,
 } from '@craft-ts/core';
+import { asyncStateNode, noFeedback } from './async-state-node';
 import { craftComponent } from './component';
 import { button, div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
@@ -57,24 +58,41 @@ describe('a primitive declared in a component factory', () => {
     const served = countedLoader();
     const Direct = craftComponent('DirectQuery', function* () {
       const user = yield* query('user', {
-        params: () => true,
+        params: () => true as const,
         loader: direct.load,
       });
-      return p(function* () {
-        return String(yield* user.value());
-      });
+      return div([
+        asyncStateNode(user, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
+        p(function* () {
+          return String(yield* user.value());
+        }),
+      ]);
     });
     const { ServedUserView, provideServedUserView } = craftService(
       { name: 'servedUserView', providedIn: 'toProvide' },
       function* () {
-        yield* query('user', { params: () => true, loader: served.load });
+        yield* query('user', {
+          params: () => true as const,
+          loader: served.load,
+        });
       },
     );
     const Served = craftComponent('ServedQuery', function* () {
       const { user } = yield* ServedUserView();
-      return p(function* () {
-        return String(yield* user.value());
-      });
+      return div([
+        asyncStateNode(user, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
+        p(function* () {
+          return String(yield* user.value());
+        }),
+      ]);
     }).pipe(withProviders(() => [provideServedUserView()]));
 
     const throughFactory = await renderCraftComponent(Direct);
@@ -93,7 +111,7 @@ describe('a primitive declared in a component factory', () => {
   it('loads a query once when nothing reads it', async () => {
     const user = countedLoader();
     const Unread = craftComponent('UnreadQuery', function* () {
-      yield* query('user', { params: () => true, loader: user.load });
+      yield* query('user', { params: () => true as const, loader: user.load });
       return p('static');
     });
 
@@ -109,12 +127,19 @@ describe('a primitive declared in a component factory', () => {
     const work = countedLoader();
     const Page = craftComponent('DirectAsyncProcess', function* () {
       const greeting = yield* asyncProcess('greeting', {
-        params: () => true,
+        params: () => true as const,
         loader: work.load,
       });
-      return p(function* () {
-        return String(yield* greeting.value());
-      });
+      return div([
+        asyncStateNode(greeting, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
+        p(function* () {
+          return String(yield* greeting.value());
+        }),
+      ]);
     });
 
     const view = await renderCraftComponent(Page);
@@ -161,6 +186,11 @@ describe('a primitive declared in a component factory', () => {
       });
       return div([
         button('save', { click: () => saving.mutate('Ada') }, 'Save'),
+        asyncStateNode(saving, {
+          busy: noFeedback(
+            'The spec asserts the settled text, not the loading state.',
+          ),
+        }),
         p(saving.status),
       ]);
     });
@@ -191,9 +221,13 @@ const mutated = countedLoader();
 
 const declarations: Record<string, () => Generator<unknown, unknown, unknown>> =
   {
-    query: () => query('q', { params: () => true, loader: queried.load }),
+    query: () =>
+      query('q', { params: () => true as const, loader: queried.load }),
     asyncProcess: () =>
-      asyncProcess('a', { params: () => true, loader: processed.load }),
+      asyncProcess('a', {
+        params: () => true as const,
+        loader: processed.load,
+      }),
     mutation: () =>
       mutation('m', {
         method: (name: string) => name,

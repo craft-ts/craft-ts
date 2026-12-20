@@ -18,7 +18,7 @@
     "trace"
   ],
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=24.11.0"
   },
   "author": "Romain Geffrault",
   "license": "MIT",

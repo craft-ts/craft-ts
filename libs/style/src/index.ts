@@ -14,6 +14,7 @@ export * from './lib/css-vars.ts';
 export * from './lib/props/index.ts';
 export * from './lib/axes/index.ts';
 export * from './lib/obligations.ts';
+export * from './lib/async-slot.ts';
 export * from './lib/styles.ts';
 export * from './lib/pseudo.ts';
 export * from './lib/animation.ts';

@@ -26,6 +26,7 @@ import {
   span,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 const { ReloadContract, provideReloadContract } = craftService(
   { name: 'reloadContract', providedIn: 'toProvide' },
@@ -38,7 +39,7 @@ const { ReloadContract, provideReloadContract } = craftService(
     const users = yield* query(
       'users',
       {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
           return { label: `revision ${++revision}` };
@@ -70,10 +71,12 @@ describe('reload obligations', () => {
         CraftSettledReloadSourcesOf<typeof result.settledValue>
       >().toEqualTypeOf<'pageResult'>();
       return div([
-        asyncStateNode(result, {
-          loading: skeleton,
-          reloading: () => span('refresh'),
-        }),
+        slotted(
+          asyncStateNode(result, {
+            loading: skeleton,
+            reloading: () => span('refresh'),
+          }),
+        ),
         span(function* () {
           return (yield* settled(result)).page;
         }),
@@ -88,8 +91,8 @@ describe('reload obligations', () => {
       function* () {
         const { label, save, users } = yield* ReloadContract();
         return div([
-          asyncStateNode(save, { loading: () => span('saving') }),
-          asyncStateNode(users, { loading: skeleton }),
+          slotted(asyncStateNode(save, { loading: () => span('saving') })),
+          slotted(asyncStateNode(users, { loading: skeleton })),
           span(label),
         ]);
       },
@@ -106,8 +109,8 @@ describe('reload obligations', () => {
       function* () {
         const { label, save, users } = yield* ReloadContract();
         return div([
-          asyncStateNode(save, { loading: () => span('saving') }),
-          asyncStateNode(users, { reloading: () => span('refresh') }),
+          slotted(asyncStateNode(save, { loading: () => span('saving') })),
+          slotted(asyncStateNode(users, { reloading: () => span('refresh') })),
           span(label),
         ]);
       },
@@ -118,7 +121,7 @@ describe('reload obligations', () => {
       function* () {
         const { label, save } = yield* ReloadContract();
         return div([
-          asyncStateNode(save, { loading: () => span('saving') }),
+          slotted(asyncStateNode(save, { loading: () => span('saving') })),
           span(label),
         ]).pipe(pendingNode());
       },
@@ -132,16 +135,18 @@ describe('reload obligations', () => {
       function* () {
         const { label, save, users } = yield* ReloadContract();
         const orders = yield* query('orders', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => ({ total: 0 }),
         });
         const total = yield* craftComputed('total', function* () {
           return (yield* settled(orders)).total;
         });
         return div([
-          asyncStateNode(save, { loading: () => span('saving') }),
-          asyncStateNode(users, { loading: skeleton }),
-          asyncStateNode(orders, { loading: skeleton, reloading: skeleton }),
+          slotted(asyncStateNode(save, { loading: () => span('saving') })),
+          slotted(asyncStateNode(users, { loading: skeleton })),
+          slotted(
+            asyncStateNode(orders, { loading: skeleton, reloading: skeleton }),
+          ),
           span(label),
           span(total),
         ]);
@@ -153,7 +158,7 @@ describe('reload obligations', () => {
       function* () {
         const orders = yield* query(
           'orders',
-          { params: () => true, loader: async () => ({ total: 0 }) },
+          { params: () => true as const, loader: async () => ({ total: 0 }) },
           insertReloadOnFocus,
         );
         const total = yield* craftComputed('total', function* () {
@@ -166,7 +171,7 @@ describe('reload obligations', () => {
           CraftSettledReloadSourcesOf<typeof total>
         >().toEqualTypeOf<'orders'>();
         return div([
-          asyncStateNode(orders, { loading: skeleton }),
+          slotted(asyncStateNode(orders, { loading: skeleton })),
           span(total),
         ]);
       },
@@ -183,8 +188,8 @@ describe('reload obligations', () => {
           return (yield* label()).length > 0;
         });
         return div([
-          asyncStateNode(save, { loading: () => span('saving') }),
-          asyncStateNode(users, { loading: skeleton }),
+          slotted(asyncStateNode(save, { loading: () => span('saving') })),
+          slotted(asyncStateNode(users, { loading: skeleton })),
           ifNode(visible, () => p('shown')),
         ]);
       },
@@ -207,7 +212,7 @@ describe('reload obligations', () => {
           return (yield* settled(compute)).total;
         });
         return div([
-          asyncStateNode(compute, { loading: skeleton }),
+          slotted(asyncStateNode(compute, { loading: skeleton })),
           span(total),
         ]);
       },
@@ -218,16 +223,16 @@ describe('reload obligations', () => {
     craftComponent('perSourceReload', function* () {
       const { label, save, users } = yield* ReloadContract();
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => ({ total: 0 }),
       });
       const total = yield* craftComputed('total', function* () {
         return (yield* settled(orders)).total;
       });
       return div([
-        asyncStateNode(save, { loading: () => span('saving') }),
-        asyncStateNode(users, usersAnswer),
-        asyncStateNode(orders, { loading: skeleton }),
+        slotted(asyncStateNode(save, { loading: () => span('saving') })),
+        slotted(asyncStateNode(users, usersAnswer)),
+        slotted(asyncStateNode(orders, { loading: skeleton })),
         span(label),
         span(total),
       ]);
@@ -240,7 +245,7 @@ describe('reload obligations', () => {
       const root = craftComponent('sharedQueryIndicator', function* () {
         const { label, save, users } = yield* ReloadContract();
         const orders = yield* query('orders', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await new Promise((resolve) => setTimeout(resolve, 200));
             return { total: 7 };
@@ -250,7 +255,7 @@ describe('reload obligations', () => {
           return (yield* settled(orders)).total;
         });
         return div([
-          asyncStateNode(save, { loading: () => span('saving') }),
+          slotted(asyncStateNode(save, { loading: () => span('saving') })),
           button(
             {
               click: function* () {
@@ -260,10 +265,12 @@ describe('reload obligations', () => {
             'save',
           ),
           div([span(label), p(total)]).pipe(pendingNode()),
-          asyncStateNode([users, orders], {
-            loading: () => span('busy'),
-            reloading: () => span('busy'),
-          }),
+          slotted(
+            asyncStateNode([users, orders], {
+              loading: () => span('busy'),
+              reloading: () => span('busy'),
+            }),
+          ),
         ]);
       }).pipe(withProviders(() => [provideReloadContract()]));
       const { nativeElement, flush, destroy } =
@@ -301,11 +308,13 @@ describe('reload obligations', () => {
       const root = craftComponent('portalRefreshIndicator', function* () {
         const { label, save, users } = yield* ReloadContract();
         return div([
-          asyncStateNode(save, { loading: () => span('saving') }),
-          asyncStateNode(users, {
-            loading: skeleton,
-            reloading: () => portalNode(toolbar, span('refreshing users')),
-          }),
+          slotted(asyncStateNode(save, { loading: () => span('saving') })),
+          slotted(
+            asyncStateNode(users, {
+              loading: skeleton,
+              reloading: () => portalNode(toolbar, span('refreshing users')),
+            }),
+          ),
           button(
             {
               click: function* () {
@@ -351,7 +360,7 @@ describe('reload obligations', () => {
       const orders = yield* query(
         'orders',
         {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await new Promise((resolve) => setTimeout(resolve, 200));
             return { total: 7 };
@@ -367,7 +376,7 @@ describe('reload obligations', () => {
     const root = craftComponent('severalSources', function* () {
       const { label, total, save, users, orders } = yield* usersAndOrders();
       return div([
-        asyncStateNode(save, { loading: () => span('saving') }),
+        slotted(asyncStateNode(save, { loading: () => span('saving') })),
         button(
           {
             click: function* () {
@@ -376,14 +385,18 @@ describe('reload obligations', () => {
           },
           'save',
         ),
-        asyncStateNode(users, {
-          loading: () => p('users…'),
-          reloading: () => p('u↻'),
-        }),
-        asyncStateNode(orders, {
-          loading: () => p('orders…'),
-          reloading: () => p('o↻'),
-        }),
+        slotted(
+          asyncStateNode(users, {
+            loading: () => p('users…'),
+            reloading: () => p('u↻'),
+          }),
+        ),
+        slotted(
+          asyncStateNode(orders, {
+            loading: () => p('orders…'),
+            reloading: () => p('o↻'),
+          }),
+        ),
         div([span(label), span(total)]).pipe(pendingNode()),
       ]);
     }).pipe(withProviders(() => [provideReloadContract()]));
@@ -424,7 +437,9 @@ describe('reload obligations', () => {
       // @ts-expect-error the indicator reads users, which nothing answers
       function* () {
         const { label, save } = yield* ReloadContract();
-        return div([asyncStateNode(save, { loading: () => span(label) })]);
+        return div([
+          slotted(asyncStateNode(save, { loading: () => span(label) })),
+        ]);
       },
     );
   });

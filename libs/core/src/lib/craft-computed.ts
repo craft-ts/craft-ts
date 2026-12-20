@@ -27,6 +27,7 @@ import type {
   ExtractCraftPendingSources,
   ExtractCraftReloadSources,
   ExtractCraftIdleSources,
+  ExtractCraftDataSources,
 } from './craft-settled';
 import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
 import {
@@ -67,7 +68,9 @@ type SettledBrandFromYielded<Yielded> = [
       ExtractCraftPendingSources<Yielded>,
       ExtractCraftGenExceptions<Yielded>,
       ExtractCraftReloadSources<Yielded>,
-      ExtractCraftIdleSources<Yielded>
+      ExtractCraftIdleSources<Yielded>,
+      never,
+      ExtractCraftDataSources<Yielded>
     > &
       WithSettledOrigins<SettledOriginsOf<Yielded>>;
 
@@ -85,7 +88,8 @@ export type TrackedCraftComputed<
         ExtractCraftGenExceptions<Yielded>,
         ExtractCraftReloadSources<Yielded>,
         ExtractCraftIdleSources<Yielded>,
-        SettledOriginsOf<Yielded>
+        SettledOriginsOf<Yielded>,
+        ExtractCraftDataSources<Yielded>
       >
 > &
   ServiceHelperDependencies<ServiceDependencyMapFromYielded<Yielded>> &

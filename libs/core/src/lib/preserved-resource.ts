@@ -4,6 +4,7 @@ import { craftResource, type CraftResourceOptions } from './craft-resource';
 import { runCraftCleanups } from './lifecycle';
 import {
   CRAFT_SIGNAL,
+  craftBatch,
   craftComputed,
   craftSignal,
   craftWatch,
@@ -20,13 +21,23 @@ export function preservedResource<T, R>(
     __craftRawStatus: Signal<string>;
   };
   const preserved = craftSignal<T | undefined>(config.defaultValue);
-  const publish = (value: T | undefined): void => {
-    preserved.set(value);
+  // True once a real value (resolved, local, or set by the user) is kept. The
+  // initial `defaultValue` is not a previous value: the first load stays
+  // `'loading'`.
+  const keepsPrevious = craftSignal(false);
+  const publish = (value: T | undefined, real = true): void => {
+    craftBatch(() => {
+      preserved.set(value);
+      keepsPrevious.set(real && value !== undefined);
+    });
   };
   const preserveWatch = craftWatch(() => {
     const status = raw.__craftRawStatus();
     if (status !== 'loading' && status !== 'reloading') {
-      publish(status === 'error' ? undefined : raw.__craftRawValue());
+      publish(
+        status === 'error' ? undefined : raw.__craftRawValue(),
+        status !== 'idle',
+      );
     }
   });
   const value = (() => {
@@ -37,6 +48,13 @@ export function preservedResource<T, R>(
   Object.defineProperty(value, CRAFT_SIGNAL, {
     value: true,
     enumerable: false,
+  });
+  // A run that starts while a previous value is kept is a reload: the raw
+  // resource says `'loading'` (it wipes its own value), the public status says
+  // `'reloading'`. `isLoading` is true in both cases and is left untouched.
+  const status = craftComputed(() => {
+    const current = original.status();
+    return current === 'loading' && keepsPrevious() ? 'reloading' : current;
   });
   const state = craftComputed(() => value());
   const hasValue = (() =>
@@ -62,7 +80,7 @@ export function preservedResource<T, R>(
     // not hide preserved content during a reload.
     hasValue,
     snapshot: original.snapshot,
-    status: original.status,
+    status,
     // Internal channel only: not part of the CraftResourceRef surface, kept at
     // runtime for `craftUntilSettled` (see craft-resource.ts).
     error: (

@@ -28,7 +28,8 @@ describe('[ASYNC] query : courses, annulation, déduplication', () => {
       const q = craftUse(
         query('race', {
           params: () => id(),
-          loader: ({ params }) => (params === 'a' ? slow.promise : fast.promise),
+          loader: ({ params }) =>
+            params === 'a' ? slow.promise : fast.promise,
         }),
       );
       await settle();
@@ -94,7 +95,8 @@ describe('[ASYNC] query : courses, annulation, déduplication', () => {
       await settle();
       page.set(2);
       await settle();
-      expect(craftUse(q.status())).toBe('loading');
+      // The previous value is kept on screen: « reloading », not « loading ».
+      expect(craftUse(q.status())).toBe('reloading');
       expect(craftUse(q.value())).toBe('page 1');
       gate.resolve();
       await settle();
@@ -239,7 +241,9 @@ describe('[ASYNC] query : erreurs, retry, reload', () => {
         query('retry-exhausted', {
           params: () => 'k',
           loader: function* () {
-            return yield* always().pipe(retry({ times: 2, backoff: 'exponential', delayMs: 5 }));
+            return yield* always().pipe(
+              retry({ times: 2, backoff: 'exponential', delayMs: 5 }),
+            );
           },
         }),
       );
@@ -338,7 +342,13 @@ describe('[ASYNC] query : erreurs, retry, reload', () => {
   it('[ASYNC-15] rechargement périodique (`refetchInterval`) — TanStack queryObserver.test « refetchInterval »', () =>
     inCraft(async () => {
       const loader = vi.fn(async () => ({ n: 1 }));
-      craftUse(query('polled', { params: () => 'x', loader }, insertReloadInterval(1000)));
+      craftUse(
+        query(
+          'polled',
+          { params: () => 'x', loader },
+          insertReloadInterval(1000),
+        ),
+      );
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(3000);
       expect(loader).toHaveBeenCalledTimes(4);

@@ -38,6 +38,7 @@ import {
   readBehaviorCatalogAtBase,
   readBehaviorMutantOutcomes,
   readBehaviorProofIndex,
+  readLayoutProofIndex,
   readBehaviorProofIndexAtBase,
   writeBehaviorCoverage,
 } from '@craft-ts/dev-tools/behavior-catalog';
@@ -176,6 +177,13 @@ describe('demo architecture', () => {
         'users',
         // This page is a focused pendingNode example with a deterministic local fixture.
         'usersComponentPendingNodeDemo',
+        // The loading lab simulates variable latency and a recoverable failure locally.
+        'dailySales',
+        'dailyVolume',
+        'packingEstimate',
+        'recentOrders',
+        'activityFeed',
+        'dispatchOrder',
         'issue',
         'user',
         'add',
@@ -217,6 +225,16 @@ describe('demo architecture', () => {
       // The debounced search input is intentionally ephemeral: asyncProcess
       // owns the debounce before the query receives its server params.
       allow: [
+        {
+          // How far the visitor has scrolled is local to this panel.
+          name: 'activityLimit',
+          file: 'apps/demo/src/app/examples/component/loading-feed.ts',
+        },
+        {
+          // A per-visit refresh counter has no navigable meaning.
+          name: 'dashboardRevision',
+          file: 'apps/demo/src/app/examples/component/loading-lab.ts',
+        },
         {
           name: 'searchInput',
           file: 'apps/demo/src/app/examples/primitives/debounced-web-search/debounced-web-search.ts',
@@ -362,11 +380,18 @@ describe('demo architecture', () => {
           rootDir,
           catalogPath: 'apps/demo/architecture/behaviors.catalog.ts',
         }),
+        // Each loading feedback owes a browser test showing that it does not
+        // move the layout (`expectStableLayout`, in apps/demo/e2e).
+        layoutFeedback: true,
         waivers: behaviorWaiverList,
         testFiles: findBehaviorTestFiles(rootDir, ['apps/demo/src']),
         // The unit tests leave their proofs in an index out of git (`nx test`
         // runs first); at the base, the index main's last CI run published.
-        traces: readBehaviorProofIndex(appDir),
+        traces: {
+          ...readBehaviorProofIndex(appDir),
+          // The layout proofs the e2e tests left (`.craft/layout-proofs/`).
+          ...readLayoutProofIndex(appDir),
+        },
         baseTraces: readBehaviorProofIndexAtBase(appDir),
       });
       // Read by the log server for the dashboard's coverage page.

@@ -18,6 +18,7 @@
  * (muted, error, success), `data-exampleAlert` and `data-exampleField`.
  */
 import {
+  asyncSlot,
   alignContent,
   at,
   alignItems,
@@ -128,7 +129,6 @@ export const textTone = defineStateAxis('exampleText', [
   'success',
   'done',
 ]);
-
 
 const hairline = (tint: Parameters<typeof borderColor>[0]) => [
   borderWidth(lineWidth.hairline),
@@ -343,7 +343,12 @@ export const example = craftStyles('example', {
     borderBlockStartColor(theme.line),
   ],
   /** The page-size picker of a pagination bar: it keeps the left, the rest keeps the right. */
-  pageSize: [...control, fontWeight(weight.medium), cursor.pointer, marginInlineEnd.auto],
+  pageSize: [
+    ...control,
+    fontWeight(weight.medium),
+    cursor.pointer,
+    marginInlineEnd.auto,
+  ],
   currentPage: [
     alignSelf.center,
     minWidth(space(6)),
@@ -363,7 +368,10 @@ export const example = craftStyles('example', {
     ...hairline(theme.line),
     radius(radii.xl),
     bg(theme.surface),
-    ...transitions([prop.borderColor], { duration: duration.fast, easing: ease }),
+    ...transitions([prop.borderColor], {
+      duration: duration.fast,
+      easing: ease,
+    }),
     when(interaction.hover, [borderColor(theme.lineStrong)]),
   ],
   /** The label of a list item; `data-exampleText="done"` strikes it through. */
@@ -383,6 +391,8 @@ export const example = craftStyles('example', {
     bg(theme.dangerSurface),
   ],
   hint: [...font(text.xs), color(theme.inkMuted)],
+  // A status line keeps its room whether it shows feedback or not.
+  statusSlot: [asyncSlot.reserved({ block: unit.rem(1.5) })],
   spinner: [
     display.inlineBlock,
     inlineSize(space(4)),

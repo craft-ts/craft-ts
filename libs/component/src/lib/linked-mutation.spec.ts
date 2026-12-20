@@ -20,6 +20,7 @@ import {
 } from '../index';
 import { renderCraftComponent } from './testing';
 import type { ComponentTemplateErrors } from './component';
+import { slotted } from './async-slot.fixture';
 
 const wait = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
 function* model() {
@@ -33,7 +34,7 @@ function* model() {
   const users = yield* query(
     'users',
     {
-      params: () => true,
+      params: () => true as const,
       loader: async () => ({ label: 'before' }),
     },
     insertReactOnMutation(save, {
@@ -60,7 +61,7 @@ function* rejectable() {
   });
   const list = yield* query(
     'list',
-    { params: () => true, loader: async () => [{ id: 1 }] },
+    { params: () => true as const, loader: async () => [{ id: 1 }] },
     insertReactOnMutation(save, { optimisticUpdate: () => [] }),
   );
   const count = yield* craftComputed('count', function* () {
@@ -86,11 +87,13 @@ it('requires a linked exception response even when only the optimistic result is
   craftComponent('rejectableWrite', function* () {
     const { save, list, count } = yield* rejectable();
     return div([
-      asyncStateNode(save, {
-        loading: () => p('Saving'),
-        exception: { REFUSED: () => p('Refused') },
-      }),
-      asyncStateNode(list, { loading: fetching }),
+      slotted(
+        asyncStateNode(save, {
+          loading: () => p('Saving'),
+          exception: { REFUSED: () => p('Refused') },
+        }),
+      ),
+      slotted(asyncStateNode(list, { loading: fetching })),
       span(count).pipe(listPending),
     ]);
   });
@@ -123,7 +126,7 @@ it('distinguishes writes in a pipe, skipping disabled reactions', () => {
     const noop = yield* mutation('noop', config);
     const list = yield* query(
       'list',
-      { params: () => true, loader: async () => [{ id: 1 }] },
+      { params: () => true as const, loader: async () => [{ id: 1 }] },
       insertQueryPipe(
         insertReactOnMutation(save, {
           update: ({ mutationValue }) => [mutationValue],
@@ -163,11 +166,13 @@ it('reports a rejected optimistic write and its retry, without reading the mutat
         },
         'Save',
       ),
-      asyncStateNode(save, {
-        loading: () => p('Saving'),
-        exception: { REFUSED: () => p('Refused') },
-      }),
-      asyncStateNode(list, { loading: fetching }),
+      slotted(
+        asyncStateNode(save, {
+          loading: () => p('Saving'),
+          exception: { REFUSED: () => p('Refused') },
+        }),
+      ),
+      slotted(asyncStateNode(list, { loading: fetching })),
       span(count).pipe(listPending),
     ]);
   });
@@ -207,8 +212,8 @@ it('shows mutation activity while retaining query data, including on the second 
         },
         'Save',
       ),
-      asyncStateNode(save, { loading: () => p('Saving') }),
-      asyncStateNode(users, { loading: fetching }),
+      slotted(asyncStateNode(save, { loading: () => p('Saving') })),
+      slotted(asyncStateNode(users, { loading: fetching })),
       span(label).pipe(listPending),
     ]);
   });

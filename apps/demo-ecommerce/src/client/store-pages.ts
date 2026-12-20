@@ -1095,7 +1095,7 @@ const FormulaComposer = craftComponent(
 
 const FormulaPage = craftComponent('EcommerceFormulaPage', function* () {
   const { storeQuery } = yield* StorefrontView();
-  return main([
+  return main({ 'aria-busy': storeQuery.isLoading }, [
     a('formula-back', { class: 'text-link back-link' }, '← La boutique').pipe(
       CraftRouterLink({ to: 'catalogue' }),
     ),

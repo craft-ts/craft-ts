@@ -62,11 +62,22 @@ Piped onto a node, `pendingNode()` detaches the subtree from the document while
 a source read below it is loading, and puts it back when the data arrives:
 
 ```typescript
+// `page.status` is an `asyncSlot.reserved({ block: unit.rem(1.5) })`.
 div([
-  asyncStateNode(users, { loading: () => p('Chargement…') }),
+  div({ class: page.status }, [
+    asyncStateNode(users, { loading: () => p('Chargement…') }),
+  ]),
   div([span(teams), span(total)]).pipe(pendingNode()),
 ]);
 ```
+
+A `loading`, `reloading` or `busy` feedback appears and disappears, so it must
+sit under an ancestor that declares what it takes from the layout
+(`asyncSlot.*`); without one `craftComponent` reports
+`ERROR_async_feedback_without_a_slot`. The other fragments of this page leave the
+slot out to stay short: see [A feedback needs a slot](./async-state-node.md#a-feedback-needs-a-slot-asyncslot).
+Whether that indicator replaces the data (held back for its minimum time) or
+lies over it is read from the slot: `overlay` lies over, the others replace.
 
 The subtree stays **mounted** (its nodes live in a DocumentFragment, not
 hidden by CSS), so its state survives the wait. The indicator is the
@@ -187,7 +198,9 @@ asyncStateNode(users, {
 ::: warning Do not silence the check with an empty handler
 `reloading: () => []` compiles, because the compiler checks that a handler
 exists, not what it displays. The user then gets no feedback while stale data is
-shown. If the refresh really needs no indicator, remove the reload trigger.
+shown. If the refresh really needs no indicator, say so with
+`reloading: noFeedback('Why the previous value stays valid.')` (see
+[asyncStateNode](./async-state-node.md)) — or remove the reload trigger.
 :::
 
 A source needs a `reloading` handler when its insertions declare a trigger
@@ -240,12 +253,16 @@ snapshot.
 
 ## Current limits
 
-- A parameter change or arbitrary side effect can trigger another load without
-  a declared reload marker. Its indicator works at runtime but is not required
+- A side effect that is not a reactive `params` read (a `method` called again,
+  or a `params` that is a plain function) can trigger another load without a
+  declared reload marker. Its indicator works at runtime but is not required
   statically. Keep literal source names: widened `string` cannot identify a
   particular source.
 - The compiler checks that a handler exists, not that it returns visible
-  content. Raw `value` reads do not participate. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
+  content. Raw `value`, `status` and `isLoading` reads do participate (see
+  [Raw reads carry the same obligations](./async-state-node.md#raw-reads-carry-the-same-obligations)),
+  but `hasValue()` and a function-form `craftComputed` (which cannot read a
+  yieldable ref) do not. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
   catches common unguarded bindings, not arbitrary data flow.
 - A component cannot yet delegate its answers to its caller: the checks are
   enforced on each `craftComponent` template. Delegation to the caller is

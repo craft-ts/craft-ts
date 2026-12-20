@@ -573,6 +573,7 @@ export {
   YIELDABLE_METHOD,
   YIELDABLE_VALUE,
   type NamedYieldableValue,
+  type YieldableValueName,
   NON_YIELDABLE_INSERTION_METHOD,
   CRAFT_METHOD,
   type YieldableSignal,
@@ -993,6 +994,11 @@ export {
   provideCraftRouteTarget,
 } from './lib/craft-route-target';
 export {
+  provideAsyncTimings,
+  DEFAULT_ASYNC_TIMINGS,
+  type AsyncTimings,
+} from './lib/async-timings';
+export {
   craftLoadingFeature,
   isCraftLoadingFeature,
   withPendingComponent,
@@ -1109,15 +1115,18 @@ export {
   type CraftSettledSourcesOf,
   type CraftSettledReloadSourcesOf,
   type CraftSettledIdleSourcesOf,
+  type CraftSettledDataSourcesOf,
   type CraftSettledReplacedSourcesOf,
   type CraftSettledLoadingSourcesOf,
   type ExtractCraftReloadSources,
   type ExtractCraftIdleSources,
+  type ExtractCraftDataSources,
   type CraftSettledExceptionsOf,
   type CraftSettledCodesOf,
   type CraftPendingMarker,
   type ExtractCraftPendingSources,
   type CraftSettledReadNotice,
+  type CraftSettledSourceKind,
   type CraftSettledReadObserver,
   type SettleableResource,
 } from './lib/craft-settled';

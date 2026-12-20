@@ -64,6 +64,7 @@ vitest.config.*.timestamp*
 .craft/evidence/
 .craft/runs/
 **/.craft/behavior-proofs.json
+**/.craft/layout-proofs/
 **/.craft/behavior-mutants.json
 **/.craft/behavior-coverage.json
 .craft/craft-dependency-graph.json

@@ -14,12 +14,15 @@ import {
   div,
   forNode,
   header,
+  noFeedback,
   p,
   pendingNode,
   span,
   ul,
 } from '../index';
+import type { CraftNodeChildren } from './render/vnode';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -66,11 +69,13 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, {
-            loading: () => p('Chargement…'),
-            reloading: () => p('Actualisation…'),
-            exception: { USERS_DOWN: () => p('Service indisponible') },
-          }),
+          slotted(
+            asyncStateNode(users, {
+              loading: () => p('Chargement…'),
+              reloading: () => p('Actualisation…'),
+              exception: { USERS_DOWN: () => p('Service indisponible') },
+            }),
+          ),
         ]),
         ul([
           forNode(users.settledValue, { track: (user) => user.id }, (user) =>
@@ -126,7 +131,7 @@ describe('asyncStateNode runtime', () => {
   it('shows an initial exception at the node and nothing at the data', async () => {
     const root = craftComponent('initialException', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return craftException({ _tag: 'USERS_DOWN' });
@@ -134,10 +139,12 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, {
-            loading: () => p('Chargement…'),
-            exception: { USERS_DOWN: () => p('Service indisponible') },
-          }),
+          slotted(
+            asyncStateNode(users, {
+              loading: () => p('Chargement…'),
+              exception: { USERS_DOWN: () => p('Service indisponible') },
+            }),
+          ),
         ]),
         ul([
           forNode(
@@ -162,7 +169,7 @@ describe('asyncStateNode runtime', () => {
   it('works when the node comes after the data it reports on', async () => {
     const root = craftComponent('nodeAfterData', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return [{ id: 1 }];
@@ -174,7 +181,9 @@ describe('asyncStateNode runtime', () => {
             span('row'),
           ),
         ]),
-        div([asyncStateNode(users, { loading: () => p('Chargement…') })]),
+        div([
+          slotted(asyncStateNode(users, { loading: () => p('Chargement…') })),
+        ]),
       ]);
     });
     const { nativeElement, settle, destroy } = await mount(root);
@@ -199,10 +208,13 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, {
-            idle: () => p('Saisissez un id'),
-            loading: () => p('Chargement…'),
-          }),
+          slotted(
+            asyncStateNode(users, {
+              idle: () => p('Saisissez un id'),
+              loading: () => p('Chargement…'),
+              reloading: () => p('Chargement…'),
+            }),
+          ),
         ]),
         ul([
           forNode(users.settledValue, { track: (user) => user.id }, () =>
@@ -235,14 +247,14 @@ describe('asyncStateNode runtime', () => {
   it('shows one indicator for several sources in the same state', async () => {
     const root = craftComponent('sharedIndicator', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return [{ id: 1 }];
         },
       });
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(20);
           return [{ id: 2 }];
@@ -250,7 +262,11 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode([users, orders], { loading: () => p('Chargement…') }),
+          slotted(
+            asyncStateNode([users, orders], {
+              loading: () => p('Chargement…'),
+            }),
+          ),
         ]),
         forNode(users.settledValue, { track: (user) => user.id }, () =>
           span('u'),
@@ -277,14 +293,14 @@ describe('asyncStateNode runtime', () => {
   it('answers each source with its own handlers', async () => {
     const root = craftComponent('eachSource', function* () {
       const users = yield* query('users', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(10);
           return [{ id: 1 }];
         },
       });
       const orders = yield* query('orders', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           await delay(20);
           return [{ id: 2 }];
@@ -292,8 +308,8 @@ describe('asyncStateNode runtime', () => {
       });
       return div([
         header([
-          asyncStateNode(users, { loading: () => p('users…') }),
-          asyncStateNode(orders, { loading: () => p('orders…') }),
+          slotted(asyncStateNode(users, { loading: () => p('users…') })),
+          slotted(asyncStateNode(orders, { loading: () => p('orders…') })),
         ]),
         forNode(users.settledValue, { track: (user) => user.id }, () =>
           span('u'),
@@ -337,11 +353,13 @@ describe('asyncStateNode runtime', () => {
           'Save',
         ),
         header([
-          asyncStateNode(save, {
-            idle: () => p('Rien à enregistrer'),
-            loading: () => p('Enregistrement…'),
-            exception: { SAVE_REFUSED: () => p('Refusé') },
-          }),
+          slotted(
+            asyncStateNode(save, {
+              idle: () => p('Rien à enregistrer'),
+              loading: () => p('Enregistrement…'),
+              exception: { SAVE_REFUSED: () => p('Refusé') },
+            }),
+          ),
         ]),
         ul([
           forNode(save.settledValue, { track: (item) => item.id }, (item) =>
@@ -392,7 +410,9 @@ describe('asyncStateNode runtime', () => {
           },
           [
             'Save',
-            asyncStateNode.observe(save, { loading: () => span(' Saving…') }),
+            slotted(
+              asyncStateNode.observe(save, { loading: () => span(' Saving…') }),
+            ),
           ],
         ),
       ]);
@@ -434,10 +454,13 @@ describe('idle next to a pendingNode boundary', () => {
         },
       });
       return div([
-        asyncStateNode(users, {
-          loading: () => p('Chargement…'),
-          idle: () => (idleText ? p(idleText) : []),
-        }),
+        slotted(
+          asyncStateNode(users, {
+            loading: () => p('Chargement…'),
+            reloading: () => p('Chargement…'),
+            idle: () => (idleText ? p(idleText) : []),
+          }),
+        ),
         ul([
           forNode(users.settledValue, { track: (user) => user.id }, () =>
             span('row'),
@@ -484,7 +507,7 @@ describe('idle next to a pendingNode boundary', () => {
           loader: async ({ params }) => [{ id: params }],
         });
         return div([
-          asyncStateNode(users, { loading: () => p('Chargement…') }),
+          slotted(asyncStateNode(users, { loading: () => p('Chargement…') })),
           ul([
             forNode(users.settledValue, { track: (user) => user.id }, () =>
               span('row'),
@@ -496,5 +519,163 @@ describe('idle next to a pendingNode boundary', () => {
     await expect(mount(root)).rejects.toBeInstanceOf(
       CraftUnhandledPendingError,
     );
+  });
+  describe('busy and noFeedback', () => {
+    const build = (
+      handlers: (...sources: never[]) => Record<string, unknown> = () => ({}),
+      name = 'busyLab',
+    ) => {
+      const search = signal('ada');
+      // Handlers are dynamic here: the typed contract lives in the types spec.
+      const untyped = craftComponent as unknown as (
+        name: string,
+        template: () => Generator<unknown, unknown, never>,
+      ) => unknown;
+      const root = untyped(name, function* () {
+        const users = yield* query('users', {
+          params: () => search(),
+          loader: async ({ params }) => {
+            await delay(100);
+            return [{ id: params, name: `user ${params}` }];
+          },
+        });
+        return div([
+          header([
+            (
+              asyncStateNode as unknown as (
+                s: unknown,
+                h: unknown,
+              ) => CraftNodeChildren
+            )(users, handlers()),
+          ]),
+          ul([
+            forNode(users.settledValue, { track: (user) => user.id }, (user) =>
+              span(function* () {
+                return (yield* user()).name;
+              }),
+            ),
+          ]),
+        ]);
+      });
+      return { search, root };
+    };
+
+    it('renders busy at first load and on reload', async () => {
+      const { search, root } = build(() => ({ busy: () => p('Occupé…') }));
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle();
+        expect(text(nativeElement, 'header')).toBe('');
+        search.set('grace');
+        await settle(1);
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        expect(text(nativeElement, 'ul')).toBe('user ada');
+        await settle();
+        expect(text(nativeElement, 'header')).toBe('');
+      } finally {
+        destroy();
+      }
+    });
+
+    it('prefers an explicit loading over busy', async () => {
+      const { search, root } = build(
+        () => ({ busy: () => p('Occupé…'), loading: () => p('Squelette') }),
+        'busyPriority',
+      );
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Squelette');
+        await settle();
+        search.set('grace');
+        await settle(1);
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle();
+      } finally {
+        destroy();
+      }
+    });
+
+    it('renders nothing for noFeedback, as busy or as a phase', async () => {
+      const { search, root } = build(
+        () => ({
+          loading: () => p('Chargement…'),
+          reloading: noFeedback('Les lignes restent valables.'),
+        }),
+        'noFeedbackReload',
+      );
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Chargement…');
+        await settle();
+        search.set('grace');
+        await settle(1);
+        expect(text(nativeElement, 'header')).toBe('');
+        expect(text(nativeElement, 'ul')).toBe('user ada');
+        await settle();
+        expect(text(nativeElement, 'ul')).toBe('user grace');
+      } finally {
+        destroy();
+      }
+
+      const silent = build(
+        () => ({ busy: noFeedback('Rien à montrer.') }),
+        'noFeedbackBusy',
+      );
+      const second = await mount(silent.root);
+      try {
+        expect(text(second.nativeElement, 'header')).toBe('');
+        await second.settle();
+        expect(text(second.nativeElement, 'ul')).toBe('user ada');
+      } finally {
+        second.destroy();
+      }
+    });
+
+    it('shares busy between several sources', async () => {
+      const root = craftComponent('busyArray', function* () {
+        const a = yield* query('a', {
+          params: () => true as const,
+          loader: async () => {
+            await delay(100);
+            return [{ id: 'a' }];
+          },
+        });
+        const b = yield* query('b', {
+          params: () => true as const,
+          loader: async () => {
+            await delay(200);
+            return [{ id: 'b' }];
+          },
+        });
+        return div([
+          header([
+            slotted(asyncStateNode([a, b], { busy: () => p('Occupé…') })),
+          ]),
+          ul([
+            forNode(a.settledValue, { track: (x) => x.id }, (x) =>
+              span(function* () {
+                return (yield* x()).id;
+              }),
+            ),
+            forNode(b.settledValue, { track: (x) => x.id }, (x) =>
+              span(function* () {
+                return (yield* x()).id;
+              }),
+            ),
+          ]),
+        ]);
+      });
+      const { nativeElement, settle, destroy } = await mount(root);
+      try {
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle(150);
+        expect(text(nativeElement, 'header')).toBe('Occupé…');
+        await settle(100);
+        expect(text(nativeElement, 'header')).toBe('');
+      } finally {
+        destroy();
+      }
+    });
   });
 });

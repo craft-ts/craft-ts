@@ -11,6 +11,7 @@ import {
   span,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 it.each(['real', 'fake'])(
   'settles an inline query without recreating it on every result (%s clock)',
@@ -29,7 +30,12 @@ it.each(['real', 'fake'])(
         renders++;
         const users = yield* query('users', { params: () => name(), loader });
         return div([
-          asyncStateNode(users, { loading: () => p('loading') }),
+          slotted(
+            asyncStateNode(users, {
+              loading: () => p('loading'),
+              reloading: () => p('loading'),
+            }),
+          ),
           forNode(users.settledValue, { track: (user) => user.id }, (user) =>
             span(function* () {
               return (yield* user()).name;

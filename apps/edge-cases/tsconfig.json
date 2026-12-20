@@ -40,6 +40,9 @@
       "path": "../../libs/test-type"
     },
     {
+      "path": "../../libs/style"
+    },
+    {
       "path": "../../libs/component"
     },
     {

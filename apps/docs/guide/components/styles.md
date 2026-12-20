@@ -34,16 +34,18 @@ The component imports it and binds **one constant class per element**:
 
 ## Where each thing goes
 
-| You want                                 | Write                                                                                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| the component's own look                 | `craftStyles('name', { root: [...] })` in `name.style.ts`                                                                                  |
-| a variant (tone, size, selected)         | `defineStateAxis(...)`, then `when(axis.point, [...])`; the template sets `data-*`                                                         |
-| a state the platform already announces   | `ariaCurrent`, `ariaPressed`, `ariaInvalid`, `ariaChecked`, `ariaSelected`, `interaction.hover` / `.focus` / `.focusVisible` / `.disabled` |
-| a value known only at runtime            | `cssVars(...)` in the sheet, `assign(...)` in the template                                                                                 |
-| a child that follows its parent's state  | a variable declared with `{ inherits: true }`, set by the parent, read by the child                                                        |
-| page defaults (`body`, links, the theme) | [`craftGlobalStyles`](/guide/style/foundation)                                                                                             |
-| a web font                               | [`defineFont`](/guide/style/foundation)                                                                                                    |
-| `::before`, `@keyframes`, transitions    | [`pseudo.*`, `keyframes`, `animate`](/guide/style/pseudo-elements)                                                                         |
+| You want                                 | Write                                                                                                                                                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the component's own look                 | `craftStyles('name', { root: [...] })` in `name.style.ts`                                                                                                                                                         |
+| a variant (tone, size, selected)         | `defineStateAxis(...)`, then `when(axis.point, [...])`; the template sets `data-*`                                                                                                                                |
+| a state the platform already announces   | `ariaCurrent`, `ariaPressed`, `ariaInvalid`, `ariaChecked`, `ariaSelected`, `interaction.hover` / `.focus` / `.focusVisible` / `.disabled`                                                                        |
+| a value known only at runtime            | `cssVars(...)` in the sheet, `assign(...)` in the template                                                                                                                                                        |
+| room for a loading feedback              | `asyncSlot.overlay` / `stack` / `reserved({ block })` / `shift(reason)` on the container; [`asyncStateNode`](/guide/components/async-state-node#a-feedback-needs-a-slot-asyncslot) refuses to compile without one |
+| an element that follows its source       | `when(asyncPhase.loading, [...])` (paint only), `asyncPhase: source` on the element                                                                                                                               |
+| a child that follows its parent's state  | a variable declared with `{ inherits: true }`, set by the parent, read by the child                                                                                                                               |
+| page defaults (`body`, links, the theme) | [`craftGlobalStyles`](/guide/style/foundation)                                                                                                                                                                    |
+| a web font                               | [`defineFont`](/guide/style/foundation)                                                                                                                                                                           |
+| `::before`, `@keyframes`, transitions    | [`pseudo.*`, `keyframes`, `animate`](/guide/style/pseudo-elements)                                                                                                                                                |
 
 The reset and the good defaults — focus ring, reduced motion, colour scheme —
 come from `@craft-ts/style` itself. An app has no `styles.css` to write.
@@ -73,7 +75,11 @@ Across the application, in the base architecture rules
   linking a stylesheet;
 - `style-obligations-discharged`, `no-dangling-css-vars` — a `requires` nobody
   provides, a variable read and never declared (a host page's variable is
-  read through its [style contract](/guide/style/tokens#host-variables)).
+  read through its [style contract](/guide/style/tokens#host-variables));
+- `layout-stable` (a behaviour of the catalog, opt-in) — a loading feedback
+  under `asyncSlot.stack`, or in a class the scanner cannot read, owes a browser
+  test that measures its layout shift
+  ([page stability](/guide/testing/page-stability#a-loading-feedback-must-not-move-the-page)).
 
 A component carries no CSS: `craftComponent` takes no configuration object, so
 there is no `styles`, `stylesUrl` or `cssVars` option.

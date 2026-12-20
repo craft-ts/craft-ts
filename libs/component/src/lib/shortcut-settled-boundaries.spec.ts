@@ -23,6 +23,7 @@ import type {
   CraftNodeChildrenPendingSources,
   CraftNodeChildrenSettledExceptions,
 } from './render/vnode';
+import { slotted } from './async-slot.fixture';
 
 const loadUser = craftGen(function* (id: string) {
   if (id === 'guest') return craftException({ _tag: 'NOT_AUTHENTICATED' });
@@ -61,7 +62,7 @@ describe('a settled read bound through a service shortcut', () => {
   it('is accepted once the node and the catchNode cover it', () => {
     const Card = craftComponent('ShortcutSettledCard', function* () {
       return div([
-        asyncStateNode(Profile.user, { loading: () => p('Loading…') }),
+        slotted(asyncStateNode(Profile.user, { loading: () => p('Loading…') })),
         span(Profile.welcome).pipe(
           catchNode.exhaustive({
             NOT_AUTHENTICATED: () => p('Sign in first'),
@@ -81,7 +82,9 @@ describe('a settled read bound through a service shortcut', () => {
         // @ts-expect-error - NOT_AUTHENTICATED and NOT_FOUND are not caught.
         function* () {
           return div([
-            asyncStateNode(Profile.user, { loading: () => p('Loading…') }),
+            slotted(
+              asyncStateNode(Profile.user, { loading: () => p('Loading…') }),
+            ),
             span(Profile.welcome),
           ]);
         },

@@ -285,7 +285,7 @@ const { userQuery } = query(
 
 // On page load:
 // - If cache is < 1 min old  → status: 'local', no reload
-// - If cache is 1–10 min old → status: 'loading', value still visible (SWR)
+// - If cache is 1–10 min old → status: 'reloading', value still visible (SWR)
 // - If cache is > 10 min old → entry deleted, loads fresh
 ```
 

@@ -31,7 +31,9 @@ jobs:
       VITEST_MAX_WORKERS: 1
       NODE_OPTIONS: --max-old-space-size=6144
     if: github.event_name == 'pull_request' || github.event_name == 'push'
-    runs-on: ubuntu-latest
+    # Pinned like the nightly job: `architecture` runs the browser tests that
+    # leave the layout proofs, and Playwright does not support ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,6 +69,10 @@ jobs:
           else
             echo "No green run on main yet: the unit proofs are not compared."
           fi
+
+      # `demo:architecture` also depends on `demo:layout-proofs`: a few Playwright
+      # tests (a Vite dev server, chromium only) that leave the layout proofs.
+      - run: npx playwright install --with-deps chromium
 
       # `architecture` depends on `test`, which writes the unit proof index.
       - run: npx nx run-many -t architecture --parallel=1

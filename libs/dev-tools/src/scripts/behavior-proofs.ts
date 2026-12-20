@@ -125,6 +125,15 @@ export function behaviorProofSteps(
       const id = `server-function:${step.key.slice('server-fn:'.length)}`;
       if (ids.has(id)) prove(id, step.key);
     }
+    if (
+      step.kind === 'layout' &&
+      step.key.startsWith('layout-stable:') &&
+      step.detail['outcome'] === 'stable'
+    ) {
+      // Written by `expectStableLayout`, only for a feedback that was shown.
+      const id = String(step.detail['behavior']);
+      if (ids.has(id)) prove(id, step.key);
+    }
     if (step.kind === 'guard' && step.detail['outcome'] === 'allowed') {
       // Named by the runtime as the catalog names it: `demo:admin.canActivate`.
       const id = `guard:${String(step.detail['behavior'])}`;

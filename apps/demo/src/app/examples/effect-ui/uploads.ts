@@ -11,6 +11,7 @@
  * Source: https://github.com/Effect-TS/ui/tree/main/examples/interrupting-commands
  */
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
@@ -18,11 +19,12 @@ import {
   heading,
   ifNode,
   li,
+  noFeedback,
   p,
   section,
   span,
-  ul,
   type Input,
+  ul,
 } from '@craft-ts/component';
 import {
   withProviders,
@@ -115,6 +117,11 @@ const EffectUploadRow = craftComponent(
   'EffectUploadRow',
   (inputs: { readonly upload: Input<Upload> }) =>
     li({ class: example.item }, [
+      asyncStateNode(EffectUploadRowView.transfer, {
+        busy: noFeedback(
+          'The phase badge and the cancel button follow the status.',
+        ),
+      }),
       div({ class: example.row }, [
         span({ class: example.itemTitle }, function* () {
           return (yield* inputs.upload()).fileName;

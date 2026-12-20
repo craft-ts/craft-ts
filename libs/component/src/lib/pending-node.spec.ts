@@ -42,6 +42,7 @@ import type {
   CraftNodeChildrenPendingSources,
   CraftNodeChildrenSettledExceptions,
 } from './render/vnode';
+import { slotted } from './async-slot.fixture';
 
 /** Records what the renderer reports to a debug session, without `@craft-ts/ai`. */
 function recordRuntimeEvents() {
@@ -97,7 +98,7 @@ describe('pendingNode', () => {
       { name: 'pendingRootView', providedIn: 'toProvide' },
       function* () {
         const users = yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<User[]> => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return [{ id: '1', name: 'Ada' }];
@@ -113,7 +114,7 @@ describe('pendingNode', () => {
     const root = craftComponent('pendingRoot', function* () {
       const { users, firstName } = yield* PendingRootView();
       return section([
-        asyncStateNode(users, { loading: () => p('chargement') }),
+        slotted(asyncStateNode(users, { loading: () => p('chargement') })),
         div([span(firstName)]).pipe(pendingNode()),
       ]);
     }).pipe(withProviders(() => [providePendingRootView()]));
@@ -127,7 +128,9 @@ describe('pendingNode', () => {
     expect(element.textContent).toContain('chargement');
     expect(element.textContent).not.toContain('Ada');
     // The boundary renders nothing of its own: no indicator is hosted in it.
-    expect(element.querySelector('div')).toBeNull();
+    // (The only `div` is the slot fixture around the feedback.)
+    expect(element.querySelectorAll('div')).toHaveLength(1);
+    expect(element.querySelector('div > span > div')).toBeNull();
     await assertAccessible(element);
 
     await vi.runAllTimersAsync();
@@ -168,7 +171,7 @@ describe('pendingNode', () => {
       { name: 'collectionView', providedIn: 'toProvide' },
       function* () {
         yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<User[]> => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return [{ id: '1', name: 'Ada' }];
@@ -179,7 +182,7 @@ describe('pendingNode', () => {
     const root = craftComponent('pendingCollection', function* () {
       const { users } = yield* CollectionView();
       return div([
-        asyncStateNode(users, { loading: () => p('loading') }),
+        slotted(asyncStateNode(users, { loading: () => p('loading') })),
         forNode(users.settledValue, { track: (user) => user.id }, () =>
           span('row'),
         ).pipe(pendingNode()),
@@ -200,7 +203,7 @@ describe('pendingNode', () => {
       { name: 'twoSourcesView', providedIn: 'toProvide' },
       function* () {
         yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
             return usersFail()
@@ -209,7 +212,7 @@ describe('pendingNode', () => {
           },
         });
         yield* query('orders', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<User[]> => {
             await new Promise((resolve) => setTimeout(resolve, 100000));
             return [{ id: 'o', name: 'order' }];
@@ -220,11 +223,13 @@ describe('pendingNode', () => {
     const root = craftComponent('pendingTwoSources', function* () {
       const { users, orders } = yield* TwoSourcesView();
       return div([
-        asyncStateNode(users, {
-          loading: () => p('USERS-LOADING'),
-          exception: { USERS_ERR: () => p('USERS-ERR') },
-        }),
-        asyncStateNode(orders, { loading: () => p('ORDERS-LOADING') }),
+        slotted(
+          asyncStateNode(users, {
+            loading: () => p('USERS-LOADING'),
+            exception: { USERS_ERR: () => p('USERS-ERR') },
+          }),
+        ),
+        slotted(asyncStateNode(orders, { loading: () => p('ORDERS-LOADING') })),
         div([
           forNode(users.settledValue, { track: (u) => u.id }, () =>
             span('user'),
@@ -249,7 +254,7 @@ describe('pendingNode', () => {
       { name: 'pendingDirectView', providedIn: 'toProvide' },
       function* () {
         const label = yield* query('label', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<{ text: string }> => {
             await new Promise((resolve) => setTimeout(resolve, 1000));
             return { text: 'prêt' };
@@ -265,7 +270,7 @@ describe('pendingNode', () => {
     const root = craftComponent('pendingDirect', function* () {
       const { label, text } = yield* PendingDirectView();
       return div([
-        asyncStateNode(label, { loading: () => p('attente') }),
+        slotted(asyncStateNode(label, { loading: () => p('attente') })),
         div([span(text)]).pipe(pendingNode()),
       ]);
     }).pipe(withProviders(() => [providePendingDirectView()]));
@@ -306,7 +311,12 @@ describe('pendingNode', () => {
     const root = craftComponent('pendingWithException', function* () {
       const { users, firstName } = yield* PendingWithExceptionView();
       return section([
-        asyncStateNode(users, { loading: () => p('chargement') }),
+        slotted(
+          asyncStateNode(users, {
+            loading: () => p('chargement'),
+            reloading: () => p('chargement'),
+          }),
+        ),
         div([span(firstName)])
           .pipe(pendingNode())
           .pipe(
@@ -385,7 +395,7 @@ describe('pendingNode type-level contract', () => {
     );
     craftComponent('coveredList', () =>
       div([
-        asyncStateNode(users, { loading: () => p('…') }),
+        slotted(asyncStateNode(users, { loading: () => p('…') })),
         pending.pipe(
           catchNode.exhaustive({ MISSING_USER_ID: () => p('missing') }),
         ),
@@ -428,7 +438,7 @@ describe('pendingNode type-level contract', () => {
         yield* query(
           'users',
           {
-            params: () => true,
+            params: () => true as const,
             loader: async (): Promise<User[]> => [],
           },
           function* ({ resource }) {
@@ -443,7 +453,7 @@ describe('pendingNode type-level contract', () => {
     const root = craftComponent('pendingInsertionResource', function* () {
       const { users } = yield* PendingInsertionResourceView();
       return div([
-        asyncStateNode(users, { loading: () => p('…') }),
+        slotted(asyncStateNode(users, { loading: () => p('…') })),
         div([span(users.count)]).pipe(pendingNode()),
       ]);
     }).pipe(withProviders(() => [providePendingInsertionResourceView()]));
@@ -487,7 +497,7 @@ describe('pendingNode type-level contract', () => {
       () => {
         const { users } = _asyncFailingTemplate();
         return div([
-          asyncStateNode(users, { loading: () => p('…') }),
+          slotted(asyncStateNode(users, { loading: () => p('…') })),
           div([span(users.settledValue)]).pipe(pendingNode()),
         ]);
       },
@@ -501,7 +511,7 @@ describe('pendingNode type-level contract', () => {
       // asyncStateNode to show its loading state
       function* () {
         const users = yield* query('users', {
-          params: () => true,
+          params: () => true as const,
           loader: async (): Promise<{ text: string }> => ({ text: '' }),
         });
         const label = yield* craftComputed('label', function* () {

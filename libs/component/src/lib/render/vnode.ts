@@ -1,3 +1,4 @@
+import type { AsyncPhaseAnswers } from '../async-phase';
 import type {
   AnyCraftException,
   CraftChannels,
@@ -17,6 +18,8 @@ import type {
   CraftSettledLoadingSourcesOf,
   CraftSettledReloadSourcesOf,
   CraftSettledIdleSourcesOf,
+  CraftSettledDataSourcesOf,
+  ExtractCraftDataSources,
   ExtractCraftReloadSources,
   ExtractCraftIdleSources,
   ExtractCraftGenExceptions,
@@ -69,6 +72,7 @@ import {
   type MutationDemand,
   type MutationFailure,
   type HandledStateToken,
+  type ShownState,
   type HandledTwiceOf,
   type DemandsOf,
 } from '../pending-node';
@@ -394,8 +398,40 @@ type ElementNodePendingSources<
 > =
   | PendingSources
   | CraftNodeChildrenAsyncSources<Children>
-  | CraftNodeChildrenAsyncSources<Props[keyof Props]>
+  | PropsAsyncSources<Props>
+  | AsyncPhaseAnswers<Props>
   | DuplicateHandledAmong<Children>;
+
+/**
+ * The properties of an element in which reading the **phase** of a resource
+ * (`isLoading`, `status`, or a computed that derives only from them) shows that
+ * phase to the user, and so answers the loading (and reloading) obligation of
+ * the resource:
+ *
+ * - `disabled` — a control that refuses input while the resource works;
+ * - `aria-busy` — the standard announcement of a busy region;
+ * - `class` — a class (or class variant) chosen from the phase, read through a
+ *   generator callback;
+ * - `data-*` — an attribute a stylesheet selects on.
+ *
+ * Any other property (`title`, `hidden`, an `ifNode` condition…) does not show
+ * the phase: a read placed there keeps the obligation. The list is closed on
+ * purpose — extend it here, and in the docs, not at the call site. Rendered
+ * text children are visible too (see {@link CraftNodeChildrenAsyncSources}).
+ * Reading the **data** (`value`, `settledValue`) never answers anything.
+ */
+export type VisiblePhaseProperty =
+  | 'disabled'
+  | 'aria-busy'
+  | 'class'
+  | `data-${string}`;
+
+/** The demands of the props, a visible one letting a phase read answer for itself. */
+type PropsAsyncSources<Props extends object> = {
+  [Key in keyof Props]: Key extends VisiblePhaseProperty
+    ? CraftNodeChildrenAsyncSources<Props[Key]>
+    : CraftNodeChildrenDemandedSources<Props[Key]>;
+}[keyof Props];
 
 type ElementNodeSettledExceptions<
   Props extends object,
@@ -1194,6 +1230,10 @@ export interface AsyncStateHandlerSet {
   readonly idle?: AsyncStateFallback;
   readonly loading?: AsyncStateFallback;
   readonly reloading?: AsyncStateFallback;
+  /** Replaces the activity indicator once the source has become slow. */
+  readonly slow?: AsyncStateFallback;
+  /** When the indicator appears; see `AsyncTiming`. */
+  readonly timing?: 'smart' | 'immediate';
   readonly exception?: Readonly<Record<string, AsyncExceptionHandler>>;
   readonly reloadException?: Readonly<Record<string, AsyncExceptionHandler>>;
 }
@@ -1474,17 +1514,51 @@ type ReadOrigins<
         >
       : never);
 
-type CraftNodeDirectPendingSources<Value> =
+/** The sources of a value that it reads only as an indicator: no data. */
+type PhaseOnlySources<Value> = Exclude<
+  | CraftSettledSourcesOf<Value>
+  | ExtractCraftPendingSources<ChildBindingYielded<Value>>,
+  | CraftSettledDataSourcesOf<Value>
+  | ExtractCraftDataSources<ChildBindingYielded<Value>>
+>;
+
+/**
+ * What a value left in a position that shows it asks of the template.
+ *
+ * `Visible` positions (rendered text, the {@link VisiblePhaseProperty} list)
+ * turn a read of the phase alone into a {@link ShownState} — an answer —
+ * instead of a demand.
+ */
+type CraftNodeDirectPendingSources<
+  Value,
+  Visible extends boolean,
+  Shown extends string = Visible extends true ? PhaseOnlySources<Value> : never,
+> =
   IsAny<Value> extends true
     ? never
     : // Either a bound `settledValue` / async `craftComputed` (branded signal),
       // or a child node that still carries uncovered sources of its own.
-      | CraftSettledLoadingSourcesOf<Value>
+      | Exclude<
+            | CraftSettledLoadingSourcesOf<Value>
+            | ExtractCraftPendingSources<ChildBindingYielded<Value>>,
+            Shown
+          >
         | ReadOrigins<Value>
-        | ExtractCraftPendingSources<ChildBindingYielded<Value>>
         | ReloadDemand<
-            | CraftSettledReloadSourcesOf<Value>
-            | ExtractCraftReloadSources<ChildBindingYielded<Value>>
+            Exclude<
+              | CraftSettledReloadSourcesOf<Value>
+              | ExtractCraftReloadSources<ChildBindingYielded<Value>>,
+              Shown
+            >
+          >
+        | ShownState<Shown, 'loading'>
+        | ShownState<
+            Extract<
+              | CraftSettledReloadSourcesOf<Value>
+              | ExtractCraftReloadSources<ChildBindingYielded<Value>>,
+              Shown
+            >,
+            'reloading'
           >
         | IdleDemand<
             | CraftSettledIdleSourcesOf<Value>
@@ -1496,10 +1570,21 @@ type CraftNodeDirectPendingSources<Value> =
               : Sources
             : never);
 
+/**
+ * The demands of children — rendered, hence visible: `p(save.status)` shows the
+ * phase, and so answers it.
+ */
 export type CraftNodeChildrenAsyncSources<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
-    ? CraftNodeDirectPendingSources<Child>
-    : CraftNodeDirectPendingSources<Value>
+    ? CraftNodeDirectPendingSources<Child, true>
+    : CraftNodeDirectPendingSources<Value, true>
+  : never;
+
+/** The demands of a value placed where the phase it reads is not shown. */
+export type CraftNodeChildrenDemandedSources<Value> = Value extends unknown
+  ? Value extends readonly (infer Child)[]
+    ? CraftNodeDirectPendingSources<Child, false>
+    : CraftNodeDirectPendingSources<Value, false>
   : never;
 
 /**

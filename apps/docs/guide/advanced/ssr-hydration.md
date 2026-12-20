@@ -105,7 +105,10 @@ describes data and its loader.
 
 ```ts
 div([
-  asyncStateNode(users, { loading: () => UserListSkeleton() }),
+  // `page.status` is an `asyncSlot.reserved({ block: unit.rem(12) })`.
+  div({ class: page.status }, [
+    asyncStateNode(users, { loading: () => UserListSkeleton() }),
+  ]),
   div(UserList()).pipe(pendingNode({ ssr: 'block' })),
 ]);
 ```
@@ -120,7 +123,11 @@ The three modes are:
 
 The shell sent for `fallback` and `client` is the `loading` handler of the
 `asyncStateNode` that answers the source: it sits outside the boundary, so the
-server renders it while the subtree waits.
+server renders it while the subtree waits. It sits under an `asyncSlot` like any
+loading feedback, and the smart-loading tiers (`provideAsyncTimings`: 300 / 400 /
+3000 ms) do not apply on the server nor while hydrating: the indicator is
+rendered at once, as the page was, and what the browser hydrates is what the
+server sent.
 
 A route can provide the page default:
 

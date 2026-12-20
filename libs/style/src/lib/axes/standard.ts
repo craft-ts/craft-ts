@@ -12,6 +12,7 @@
  * The combinators that stay inside a component (`+`, `~`, `:nth-child`) are not
  * restricted; `no-free-has` enforces the rest.
  */
+import type { PaintOnly } from './paint.ts';
 import { axisPoint, type AxisPoint, type Driver } from './types.ts';
 
 const media = (
@@ -294,6 +295,100 @@ export const ariaSelected = {
   }) as AxisPoint<'ariaSelected', 'selected'>,
 } as const;
 
+// ─── async activity ──────────────────────────────────────────────────────────
+
+/**
+ * The states `data-async-phase` can hold. They are the `CraftResourceStatus` of
+ * `@craft-ts/core`, restated here so this package stays usable without the
+ * renderer; `async-phase.spec.ts` in `@craft-ts/component` keeps both in step.
+ */
+export const ASYNC_PHASES = [
+  'idle',
+  'loading',
+  'reloading',
+  'resolved',
+  'local',
+  'exception',
+] as const;
+
+export type AsyncPhaseName = (typeof ASYNC_PHASES)[number];
+
+/**
+ * The phase of the async resource(s) an element is bound to, as an axis.
+ *
+ * ```ts
+ * const price = craftStyles('price', {
+ *   root: [
+ *     ...transitions([prop.opacity], { duration: unit.ms(160) }),
+ *     when(asyncPhase.reloading, [opacity(num(0.55))]),
+ *   ],
+ * });
+ * // …and in the template: div({ class: price.root, asyncPhase: quote }, …)
+ * ```
+ *
+ * It is a **state** axis — the renderer writes `data-async-phase` on the
+ * element, so the states are mutually exclusive by construction and the
+ * animation is pure CSS: no DOM write per frame.
+ *
+ * Styling `asyncPhase.loading` / `asyncPhase.reloading` is also what lets the
+ * element answer the matching obligation of the resource it is bound to: the
+ * class is the UX decision, and the type checker reads it there. A sheet that
+ * does not style the state leaves the usual `ERROR_async_source_*` in place.
+ *
+ * **It only paints.** The state flips while a request is in flight, so what it
+ * styles must not move the page: `when(asyncPhase.*, [...])` accepts opacity,
+ * colours, backgrounds, transforms, filters, outlines, shadows, cursor,
+ * visibility and the like — and refuses a size, a margin, `display`,
+ * `position`, a font size… with a compile error (and a throw at registration).
+ * Room for an indicator is reserved by an `asyncSlot`, not by this axis;
+ * `shiftsLayout(reason, ...)` is the explicit way out.
+ *
+ * Motion needs no extra branch: the foundation collapses every animation and
+ * transition under `motion.reduced`, so only the **static** declarations
+ * (opacity, colour, outline…) remain — the feedback survives, the movement
+ * does not.
+ */
+const asyncPhaseStates = Object.fromEntries(
+  ASYNC_PHASES.map((state) => [
+    state,
+    axisPoint(
+      'asyncPhase',
+      state,
+      `&[data-async-phase='${state}']`,
+      { kind: 'setAttribute', name: 'data-async-phase', value: state },
+      { paintOnly: true },
+    ),
+  ]),
+) as {
+  readonly [State in AsyncPhaseName]: AxisPoint<'asyncPhase', State> &
+    PaintOnly;
+};
+
+/** The attribute the renderer writes while a shown loading has become slow. */
+export const ASYNC_SLOW_ATTRIBUTE = 'data-async-slow';
+
+/**
+ * The **slow** tier of an async phase: the element is still `loading` or
+ * `reloading` — styled by those points as ever — and has been for longer than
+ * `provideAsyncTimings({ slow })`. It is a tier laid over the phase, not a
+ * phase of its own, so `when(asyncPhase.slow, …)` adds to what the phase paints
+ * (`data-async-slow` is present next to `data-async-phase`). Paint-only, like
+ * the rest of the axis. The renderer flips an attribute and nothing else: any
+ * movement is a CSS transition.
+ */
+const asyncPhaseSlow = axisPoint(
+  'asyncPhaseSlow',
+  'slow',
+  `&[${ASYNC_SLOW_ATTRIBUTE}]`,
+  { kind: 'setAttribute', name: ASYNC_SLOW_ATTRIBUTE, value: '' },
+  { paintOnly: true },
+) as AxisPoint<'asyncPhaseSlow', 'slow'> & PaintOnly;
+
+export const asyncPhase = {
+  ...asyncPhaseStates,
+  slow: asyncPhaseSlow,
+} as typeof asyncPhaseStates & { readonly slow: typeof asyncPhaseSlow };
+
 /** Every standard point, for the specs that assert each one has a driver. */
 export const STANDARD_AXES = [
   ...Object.values(scheme),
@@ -310,4 +405,5 @@ export const STANDARD_AXES = [
   ...Object.values(ariaInvalid),
   ...Object.values(ariaChecked),
   ...Object.values(ariaSelected),
+  ...Object.values(asyncPhase),
 ] as const;

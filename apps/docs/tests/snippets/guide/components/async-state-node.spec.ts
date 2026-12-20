@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
+import { craftException, provideAsyncTimings, query } from '@craft-ts/core';
 // The snippet drives the search from outside, as a store would.
 // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
-import { craftException, craftSignal, query } from '@craft-ts/core';
+import { craftSignal } from '@craft-ts/core';
 import { renderCraftComponent } from '@craft-ts/component/testing';
+import { ui } from './async-state-node.style';
 
 import {
   asyncStateNode,
@@ -37,7 +39,7 @@ const Users = craftComponent('users', function* () {
   });
 
   return div([
-    header([
+    header({ class: ui.status }, [
       asyncStateNode(users, {
         loading: () => p('Loading…'),
         reloading: () => p('Refreshing…'),
@@ -60,7 +62,10 @@ const Users = craftComponent('users', function* () {
 
 it('answers loading, then reloading with the previous value kept, then the exception', async () => {
   search.set('Ada');
-  const { element, flush, destroy } = await renderCraftComponent(Users);
+  const { element, flush, destroy } = await renderCraftComponent(Users, {
+    // The test shows the indicator at once instead of after the smart delay.
+    providers: [provideAsyncTimings({ after: 0, minimum: 0 })],
+  });
   try {
     // First load: the indicator, and an empty list.
     expect(element.textContent).toBe('Loading…');

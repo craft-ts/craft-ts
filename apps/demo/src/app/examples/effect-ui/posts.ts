@@ -12,11 +12,13 @@
  */
 import {
   article,
+  asyncStateNode,
   craftComponent,
   forNode,
   heading,
   ifNode,
   input,
+  noFeedback,
   p,
   section,
   ul,
@@ -80,6 +82,11 @@ export const { EffectPostsView } = craftService(
 
 const EffectPosts = craftComponent('EffectPosts', () =>
   section({ class: example.card, 'data-testid': 'effect-posts' }, [
+    asyncStateNode(EffectPostsView.posts, {
+      busy: noFeedback(
+        'The Loading posts hint below is bound to isLoading, and the previous result stays on screen.',
+      ),
+    }),
     heading({ class: example.title }, 'Posts'),
     p(
       { class: example.text, 'data-exampleText': 'muted' },

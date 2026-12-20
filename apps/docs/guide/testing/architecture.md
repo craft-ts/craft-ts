@@ -898,6 +898,22 @@ warn by default; raise them with `severity`, or waive one route
 (`target: 'primitive:asyncProcess:follow'`). See
 [page stability](/guide/testing/page-stability).
 
+### `layout-stable`: a loading feedback owes a measured proof
+
+A feedback that appears and disappears must not move the page. The behaviour
+catalog (`buildBehaviorCatalog(graph, { layoutFeedback: true })`) lists one
+obligation per site, `layout-stable:<component>.<sources>#<phase>`, and the
+architecture suite fails a site that has no proof written by a browser test
+(`expectStableLayout`, which sums the page's `layout-shift` entries and requires
+none). The scanner reads each `asyncStateNode` that answers `loading`,
+`reloading` or `busy`: a slot that is stable by construction (`asyncSlot.overlay`,
+`reserved`, `shift(reason)`), `noFeedback(reason)`, and the paint-only
+`asyncPhase` / `observePhase` owe nothing; `asyncSlot.stack` and a class the
+scanner cannot read do. Excuse a site with a reasoned `behavior-unproven`
+waiver, which fails once the site is proven or gone. See
+[page stability](/guide/testing/page-stability#a-loading-feedback-must-not-move-the-page)
+for the proof, the `layout-proofs` Nx target and the CI step.
+
 ### `folder-layout-placement` and `folder-layout-layers`: warnings
 
 Every file has one folder its imports give it: the shell's own files in

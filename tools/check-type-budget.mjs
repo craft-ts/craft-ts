@@ -455,7 +455,11 @@ ${proof('Exported')}`,
     // reads a different module order. Importing only `craft-state-machine-runtime`
     // from that module's place gives 1_895_675, and the same fixture is 2_167_795
     // with the asyncProcess `GroupIdentifier` default put back to `string`.
-    totalBudget: 2_220_000,
+    // 2_183_110 with the async feedback obligations (PR #159), 2_243_385 once
+    // the element patterns of `template-contract.ts` infer the five parameters
+    // `ElementNodeBase` gained (exceptions, handled, fields, pending, settled):
+    // a base cost of the library, the fixture itself checks nothing new.
+    totalBudget: 2_280_000,
     source: () => emptyProviderRefuses(),
   },
 ];

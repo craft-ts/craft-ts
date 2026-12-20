@@ -1,5 +1,6 @@
-import { computed, type Signal } from './host/craft-compat';
+import { computed, signal, type Signal } from './host/craft-compat';
 import { ɵbrandAsCraftSignal } from './host/craft-signal';
+import { RAW_REACTIVE_VALUE } from './reactive-read';
 import {
   CraftGenShortCircuit,
   type CraftGenExceptionMarker,
@@ -77,6 +78,7 @@ export interface CraftSettledBrand<
   ReloadSources extends string = string,
   IdleSources extends string = string,
   ReplacedSources extends string = string,
+  DataSources extends string = Source,
 > {
   // Required (never present at runtime) so that extraction is exact: an
   // unbranded signal simply does not match, instead of matching with the
@@ -94,6 +96,12 @@ export interface CraftSettledBrand<
      * claims no `asyncStateNode`. Their exceptions are still demanded.
      */
     readonly replaced: ReplacedSources;
+    /**
+     * Sources whose **data** the reader depends on. A source listed in
+     * `source` but not here is read as an indicator only (`isLoading`,
+     * `status`): displaying that read is already a way of showing the phase.
+     */
+    readonly data: DataSources;
   };
 }
 
@@ -111,6 +119,33 @@ export type CraftSettledSignal<
   IdleSources extends string = never,
 > = Signal<Value> &
   CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
+
+/**
+ * The brand carried by a *raw* read of an async resource (`value`, `status`,
+ * `isLoading`, `snapshot`): reading the phase of a source without going
+ * through `settledValue` still owes its loading and reloading phases a UX
+ * decision. Exceptions and idle are not raised by a raw read (it returns
+ * `undefined` instead of throwing), so they stay out of the brand.
+ *
+ * Empty when the source name is not a literal: an unnamed resource has no
+ * source to point at.
+ */
+export type CraftPhaseReadBrand<
+  Source extends string,
+  ReloadSources extends string = never,
+  DataSources extends string = Source,
+> = string extends Source
+  ? {}
+  : [Source] extends [never]
+    ? {}
+    : CraftSettledBrand<
+        Source,
+        never,
+        ReloadSources,
+        never,
+        never,
+        DataSources
+      >;
 
 /** Preserve associations before a computed merges independent sources and codes. */
 export type SettledOriginsOf<Value> = Value extends {
@@ -133,8 +168,9 @@ export type CraftSettledReadMarkers<
   ReloadSources extends string = never,
   IdleSources extends string = never,
   Origins = never,
+  DataSources extends string = Source,
 > =
-  | (CraftPendingMarker<Source, ReloadSources, IdleSources> &
+  | (CraftPendingMarker<Source, ReloadSources, IdleSources, DataSources> &
       WithSettledOrigins<
         | Origins
         | ([Extract<Origins, { readonly code: string }>] extends [never]
@@ -172,6 +208,19 @@ export type CraftSettledReloadSourcesOf<Value> =
       ? never
       : Sources
     : never;
+
+/** Subset of sources whose data (not only their phase) the value depends on. */
+export type CraftSettledDataSourcesOf<Value> = Value extends {
+  readonly [CRAFT_SETTLED_BRAND]: {
+    readonly data: infer Sources;
+  };
+}
+  ? Sources extends string
+    ? string extends Sources
+      ? never
+      : Sources
+    : never
+  : never;
 
 /** Subset of pending sources that may be idle: they have not started yet. */
 export type CraftSettledIdleSourcesOf<Value> =
@@ -243,14 +292,24 @@ export interface CraftPendingMarker<
   Source extends string,
   ReloadSources extends string = never,
   IdleSources extends string = never,
+  DataSources extends string = Source,
 > {
   readonly __craftPendingSource__: Source;
   readonly __craftReloadSources__: ReloadSources;
   readonly __craftIdleSources__: IdleSources;
+  /** The sources whose data (not only their phase) the computation reads. */
+  readonly __craftDataSources__: DataSources;
 }
 
 export type ExtractCraftReloadSources<Yielded> =
   Yielded extends CraftPendingMarker<string, infer Sources, any>
+    ? string extends Sources
+      ? never
+      : Sources
+    : never;
+
+export type ExtractCraftDataSources<Yielded> =
+  Yielded extends CraftPendingMarker<string, string, string, infer Sources>
     ? string extends Sources
       ? never
       : Sources
@@ -291,7 +350,16 @@ export interface CraftSettledReadNotice {
   /** Present when the read comes from a resource: lets a listener show its exception. */
   readonly hasException?: Signal<boolean>;
   readonly exceptions?: Signal<{ readonly list: readonly AnyCraftException[] }>;
+  /**
+   * What kind of primitive the notice reports on, when known. A mutation or an
+   * asyncProcess is the answer to something the user did; a query follows its
+   * params.
+   */
+  readonly kind?: CraftSettledSourceKind;
 }
+
+/** The primitive a settled read comes from. */
+export type CraftSettledSourceKind = 'query' | 'mutation' | 'asyncProcess';
 
 export type CraftSettledReadObserver = (notice: CraftSettledReadNotice) => void;
 
@@ -332,6 +400,120 @@ export function ɵsettledNoticeOf(
     // A suspended or failed read still reported its source first.
   }
   return found;
+}
+
+/**
+ * Every notice a read reports, in the order it reported them — the runtime
+ * link from a *derived* value to the async sources behind it.
+ *
+ * A `craftComputed` that reads resources, through `yield* settled(resource)` or
+ * through a raw read (`yield* resource.value()`, `status()`, `isLoading()`),
+ * replays the notices of what it read each time it is read in turn, a computed
+ * of a computed included. Collecting them is how an `asyncStateNode` or an
+ * `asyncPhase` handed such a computed follows the aggregated phase of its
+ * sources. The outcome of the read itself is dropped.
+ *
+ * Only reads that actually ran are known: a source behind a branch the
+ * computation did not take is not linked until it takes it.
+ */
+export function ɵsettledNoticesOf(
+  read: () => unknown,
+): readonly CraftSettledReadNotice[] {
+  const found = new Set<CraftSettledReadNotice>();
+  try {
+    ɵwithSettledReadObserver((notice) => {
+      found.add(notice);
+    }, read);
+  } catch {
+    // A suspended or failed read still reported its sources first.
+  }
+  return [...found];
+}
+
+/**
+ * The raw phase signals of a resource (`value`, `status`, `isLoading`) and the
+ * resource they belong to. A generator reading one of them reports the
+ * resource's notice, so the computed it runs in remembers where it comes from.
+ */
+const phaseSignalOwners = new WeakMap<
+  object,
+  { readonly name: string; readonly resource: SettleableResource }
+>();
+const noticesByResource = new WeakMap<object, CraftSettledReadNotice>();
+const kindsByResource = new WeakMap<object, CraftSettledSourceKind>();
+/**
+ * How many holds keep the settled read of a notice suspended. Created with the
+ * notice, so a read and a hold taken later always meet on the same signal.
+ */
+const holdsByNotice = new WeakMap<
+  CraftSettledReadNotice,
+  ReturnType<typeof signal<number>>
+>();
+
+/**
+ * Keeps the **settled read** of the source behind `notice` suspended — as if it
+ * had no value yet — until the returned release is called. The source itself
+ * (`status`, `value`, `isLoading`) is untouched: only what a template reads
+ * through `settledValue` is withheld.
+ *
+ * This is what lets an async indicator that *replaces* its content stay up for
+ * a minimum time without the content showing beneath it. A business exception
+ * is never withheld. Releasing twice is harmless.
+ */
+export function ɵholdSettledRead(notice: CraftSettledReadNotice): () => void {
+  const holds = holdsByNotice.get(notice);
+  if (!holds) return () => undefined;
+  holds.update((count) => count + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds.update((count) => count - 1);
+  };
+}
+
+/** One notice per resource, so every reader of a resource reports the same one. */
+function noticeOfSettleable(
+  source: string,
+  resource: SettleableResource,
+): CraftSettledReadNotice {
+  let notice = noticesByResource.get(resource);
+  if (!notice) {
+    notice = {
+      source,
+      status: resource.status,
+      value: resource.value,
+      hasException: resource.hasException,
+      exceptions: resource.exceptions,
+      kind: kindsByResource.get(resource),
+    };
+    noticesByResource.set(resource, notice);
+    holdsByNotice.set(notice, signal(0));
+  }
+  return notice;
+}
+
+function registerPhaseSignal(
+  signal: unknown,
+  owner: { readonly name: string; readonly resource: SettleableResource },
+): void {
+  if (typeof signal !== 'function') return;
+  phaseSignalOwners.set(signal, owner);
+  const raw = Reflect.get(signal, RAW_REACTIVE_VALUE) as unknown;
+  if (typeof raw === 'function') phaseSignalOwners.set(raw, owner);
+}
+
+/**
+ * Reports to the active observer that `read` — a signal a generator is about
+ * to read — is a raw phase read of a resource. Nothing happens for any other
+ * signal, or when nobody observes.
+ */
+export function ɵnoticeRawPhaseRead(read: unknown): void {
+  if (!activeSettledReadObserver || typeof read !== 'function') return;
+  const owner = phaseSignalOwners.get(read);
+  if (owner) {
+    activeSettledReadObserver(noticeOfSettleable(owner.name, owner.resource));
+  }
 }
 
 /** A cached computation may be rendered in multiple boundaries. Record its
@@ -389,13 +571,7 @@ export function craftSettledValue<Value>(
   source: string,
   resource: SettleableResource,
 ): CraftSettledSignal<Value> {
-  const notice: CraftSettledReadNotice = {
-    source,
-    status: resource.status,
-    value: resource.value,
-    hasException: resource.hasException,
-    exceptions: resource.exceptions,
-  };
+  const notice = noticeOfSettleable(source, resource);
   const read = computed(() => {
     const status = resource.status();
 
@@ -418,6 +594,13 @@ export function craftSettledValue<Value>(
         status === 'idle' ? 'idle' : 'loading',
         notice,
       );
+    }
+
+    // A value is there, but an indicator that replaces it is still owed its
+    // minimum time on screen: the read stays suspended. Read after the
+    // exception checks, so a failure is never withheld.
+    if ((holdsByNotice.get(notice)?.() ?? 0) > 0) {
+      throw new CraftNotSettled(source, 'loading', notice);
     }
 
     return value as Value;
@@ -503,16 +686,35 @@ export function* settled<
  * enumerable members, so a hidden property would not survive the trip into the
  * template.
  */
-export function attachCraftSettledValue(name: string, ref: object): void {
+export function attachCraftSettledValue(
+  name: string,
+  ref: object,
+  kind?: CraftSettledSourceKind,
+): void {
   if ('settledValue' in ref) return;
+  if (kind) {
+    kindsByResource.set(ref, kind);
+    const inner = (ref as { readonly resource?: unknown }).resource;
+    if (typeof inner === 'object' && inner !== null)
+      kindsByResource.set(inner, kind);
+  }
+
+  // `ref` is an `object`: a plain downcast to the members read below.
+  const resource = ref as SettleableResource & {
+    readonly isLoading?: unknown;
+    readonly resource?: Record<string, unknown>;
+  };
+  const owner = { name, resource };
+  for (const handle of [resource, resource.resource]) {
+    if (!handle) continue;
+    registerPhaseSignal(handle.value, owner);
+    registerPhaseSignal(handle.status, owner);
+    registerPhaseSignal(handle.isLoading, owner);
+  }
 
   let cached: CraftSettledSignal<unknown> | undefined;
   Object.defineProperty(ref, 'settledValue', {
-    get: () =>
-      (cached ??= craftSettledValue(
-        name,
-        ref as unknown as SettleableResource,
-      )),
+    get: () => (cached ??= craftSettledValue(name, resource)),
     enumerable: true,
     configurable: true,
   });

@@ -181,9 +181,14 @@ result carries the full async state:
 ```typescript
 userQuery.value(); // User | undefined — never throws
 userQuery.isLoading(); // boolean
-userQuery.status(); // 'idle' | 'loading' | 'resolved' | 'exception'
+userQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
 userQuery.exception(); // craftException | undefined
 ```
+
+`status()` is `'loading'` while a run starts with no value to show (first load,
+or `preservePreviousValue: () => false`) and `'reloading'` when a new run
+(`params` changed, `method` called again, or `reload()`) starts while the
+previous value stays on screen. `isLoading()` is `true` in both cases.
 
 ::: tip
 `value()` is safe to read in templates and computed signals: it returns

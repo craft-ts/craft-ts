@@ -16,6 +16,8 @@ import {
   isCraftDevMode,
   runInCraftContext,
 } from '@craft-ts/core';
+import type { AsyncTiming } from '../../async-presence';
+import { asyncPhaseBindings } from '../../async-phase';
 import type { EffectRef } from '../../host-runtime';
 import {
   isCraftMultiUrlAttribute,
@@ -282,6 +284,7 @@ const NO_ATTRIBUTES: ReadonlyMap<string, unknown> = new Map();
 
 export function flattenAttributes(
   props: Readonly<Record<string, unknown>>,
+  context: RenderContext,
 ): ReadonlyMap<string, unknown> {
   let attributes: Map<string, unknown> | undefined;
   for (const key of Object.keys(props)) {
@@ -291,11 +294,22 @@ export function flattenAttributes(
       for (const attribute of Object.keys(nested)) {
         (attributes ??= new Map()).set(attribute, nested[attribute]);
       }
+    } else if (key === 'asyncPhase' || key === 'observePhase') {
+      if (value !== undefined && value !== null) {
+        const bound = asyncPhaseBindings(
+          value,
+          context,
+          props['asyncTiming'] as AsyncTiming | undefined,
+        );
+        (attributes ??= new Map()).set('data-async-phase', bound.phase);
+        (attributes ??= new Map()).set('data-async-slow', bound.slow);
+      }
     } else if (
       key !== 'class' &&
       key !== 'style' &&
       key !== 'directives' &&
       key !== 'labelledBy' &&
+      key !== 'asyncTiming' &&
       key !== 'onClose' &&
       !eventNameFor(key, value)
     ) {
@@ -355,7 +369,9 @@ export function applyAttribute(
         ? ɵsafeResourceUrlWithin(value, resourceOrigins, urlOptions)
         : safeUrl(value, urlOptions);
   }
-  if (key.startsWith('data-craft-')) {
+  // The one reserved attribute the renderer writes through props: the box a
+  // slot feedback lives in (`ASYNC_SLOT_ATTRIBUTE` of `@craft-ts/style`).
+  if (key.startsWith('data-craft-') && key !== 'data-craft-async-slot') {
     if (isCraftDevMode()) {
       throw new Error(
         'data-craft-* attributes are reserved for the Craft renderer.',
@@ -582,8 +598,8 @@ export class HostPropertyBindings {
 
   patch(next: Readonly<Record<string, unknown>>): void {
     const renderer = this.context.renderer;
-    const previousAttributes = flattenAttributes(this.props);
-    const nextAttributes = flattenAttributes(next);
+    const previousAttributes = flattenAttributes(this.props, this.context);
+    const nextAttributes = flattenAttributes(next, this.context);
 
     for (const key of previousAttributes.keys()) {
       if (!nextAttributes.has(key)) {

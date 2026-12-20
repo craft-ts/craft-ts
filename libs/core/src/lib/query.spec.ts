@@ -116,7 +116,7 @@ describe('query', () => {
       expect(craftUse(queryRef.value())).toEqual({ id: 'first' });
 
       currentId.set('second');
-      expect(craftUse(queryRef.status())).toBe('loading');
+      expect(craftUse(queryRef.status())).toBe('reloading');
       expect(craftUse(queryRef.value())).toEqual({ id: 'first' });
 
       await vi.runAllTimersAsync();

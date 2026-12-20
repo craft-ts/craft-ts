@@ -101,6 +101,17 @@ extractionGaps(graph); // components no sheet is known to style
 undischargedObligations(graph); // required somewhere, discharged nowhere
 ```
 
+## An obligation that crosses to the component: `asyncSlot`
+
+`asyncSlot.overlay`, `stack`, `reserved({ block })` and `shift(reason)` use this
+channel: the strategy lays the CSS and discharges the obligation in one
+declaration, so they cannot be separated. `asyncStateNode` demands one from its
+parent; `craftComponent` checks the demand (`ComponentSlotErrors`), because
+context obligations are not verified by default. The strategy also says how the
+feedback sits (`overlay` lies over the data, the others replace it): the
+renderer reads it from the class, so `asyncStateNode` has no option for it. See
+[asyncStateNode](../components/async-state-node.md).
+
 ## The marked way out
 
 ```ts

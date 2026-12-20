@@ -29,7 +29,7 @@ function sessionsPage() {
     { name: serviceName, providedIn: 'toProvide' },
     function* () {
       yield* query('sessions', {
-        params: () => true,
+        params: () => true as const,
         loader: async () => {
           loads += 1;
           return [1, 2, 3];

@@ -42,7 +42,7 @@ It is designed to keep application behavior close to where it is used while maki
 ## Installation
 
 `@craft-ts/core` and `@craft-ts/component` provide the runtime and component
-model. Node.js 20.19+ (or 22.12+) and TypeScript 7+ are required.
+model. Node.js 24.11+ (current LTS) and TypeScript 7+ are required.
 
 ```bash
 npm install @craft-ts/core @craft-ts/component
@@ -196,7 +196,7 @@ workspace dependencies; the subtree is read-only reference material only.
 
 ### Prerequisites
 
-- Node.js 20.19+ (or 22.12+)
+- Node.js 24.11+ (current LTS)
 - npm
 
 Install the exact dependency versions from the lockfile:

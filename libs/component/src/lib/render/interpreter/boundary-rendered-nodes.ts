@@ -297,8 +297,23 @@ export function announceStatus(
       'aria-live': 'polite',
       'aria-atomic': 'true',
       'aria-busy': busy ? 'true' : 'false',
+      // The container's slot strategy (overlay / reserved / …) styles this box.
+      ...(busy ? { 'data-craft-async-slot': '' } : {}),
     },
     children,
+  );
+}
+
+/**
+ * The live region of an indicator that is not on screen yet: empty, and busy.
+ * It carries no slot mark — an empty box must not take the slot's place, nor
+ * intercept anything — and the indicator, when it comes, fills this very box.
+ */
+export function busyStatus(): CraftNodeChildren {
+  return a11yElement(
+    'span',
+    { 'aria-live': 'polite', 'aria-atomic': 'true', 'aria-busy': 'true' },
+    [],
   );
 }
 

@@ -24,8 +24,8 @@ import type {
   UrlValue,
 } from '../tokens/units.ts';
 
-export interface Declaration {
-  readonly property: string;
+export interface Declaration<Property extends string = string> {
+  readonly property: Property;
   readonly value: string;
   /** Carried over from `unsafeLength`: the debt travels with the declaration. */
   readonly unproven: string;
@@ -73,20 +73,27 @@ export type Camel<Name extends string> =
     ? `${Head}${Capitalize<Camel<Tail>>}`
     : Name;
 
-export type KeywordMembers<Keywords extends string> = {
-  readonly [Keyword in Keywords as Camel<Keyword>]: Declaration;
+export type KeywordMembers<
+  Keywords extends string,
+  Property extends string = string,
+> = {
+  readonly [Keyword in Keywords as Camel<Keyword>]: Declaration<Property>;
 };
 
 export type ValueProp<
   Terminals extends TerminalName,
   Keywords extends string,
-> = ((value: TerminalValues[Terminals]) => Declaration) &
-  KeywordMembers<Keywords>;
+  Property extends string = string,
+> = ((value: TerminalValues[Terminals]) => Declaration<Property>) &
+  KeywordMembers<Keywords, Property>;
 
 const camel = (name: string): string =>
   name.replace(/-([a-z0-9])/g, (_, char: string) => char.toUpperCase());
 
-export const declaration = (property: string, value: string): Declaration => ({
+export const declaration = <const Property extends string>(
+  property: Property,
+  value: string,
+): Declaration<Property> => ({
   property,
   value,
   unproven: '',
@@ -100,21 +107,28 @@ const members = (
     keywords.map((keyword) => [camel(keyword), declaration(property, keyword)]),
   );
 
-export function keywordProp<const Keywords extends readonly string[]>(
-  property: string,
+export function keywordProp<
+  const Property extends string,
+  const Keywords extends readonly string[],
+>(
+  property: Property,
   keywords: Keywords,
-): KeywordMembers<Keywords[number]> {
-  return members(property, keywords) as KeywordMembers<Keywords[number]>;
+): KeywordMembers<Keywords[number], Property> {
+  return members(property, keywords) as KeywordMembers<
+    Keywords[number],
+    Property
+  >;
 }
 
 export function valueProp<
+  const Property extends string,
   const Terminals extends readonly TerminalName[],
   const Keywords extends readonly string[],
 >(
-  property: string,
+  property: Property,
   _terminals: Terminals,
   keywords: Keywords,
-): ValueProp<Terminals[number], Keywords[number]> {
+): ValueProp<Terminals[number], Keywords[number], Property> {
   const set = (value: {
     readonly css: string;
     readonly unproven: string;
@@ -128,7 +142,7 @@ export function valueProp<
   return Object.assign(
     set,
     members(property, keywords),
-  ) as unknown as ValueProp<Terminals[number], Keywords[number]>;
+  ) as unknown as ValueProp<Terminals[number], Keywords[number], Property>;
 }
 
 declare const PROPERTY_NAME: unique symbol;

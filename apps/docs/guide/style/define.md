@@ -120,6 +120,18 @@ disagree:
 Set the attribute for accessibility; the sheet follows it. A second `data-*`
 attribute for the same state would be one more thing to keep in sync.
 
+`asyncPhase` (`idle`, `loading`, `reloading`, `resolved`, `local`, `exception`,
+and the `slow` tier) follows the state of a query, a mutation or an
+asyncProcess bound to the element (`div({ class, asyncPhase: quote })`). It is a
+**paint-only** axis: it accepts opacity, colour, background, transform, filter,
+outline, shadow, cursor and visibility, and refuses anything that moves the
+layout (`ERROR_this_state_must_not_move_the_layout_but_it_sets_<property>`;
+`shiftsLayout(reason, …)` is the way out). Room for a feedback is reserved by an
+`asyncSlot` (`overlay`, `stack`, `reserved({ block })`, `shift(reason)`), a
+[context obligation](./obligations.md#an-obligation-that-crosses-to-the-component-asyncslot)
+that an `asyncStateNode` demands from its ancestors. See
+[asyncPhase](../components/async-state-node.md#asyncphase-animate-an-existing-element-in-css).
+
 ### `axisPoint` — the escape hatch
 
 `axisPoint(axis, point, open, driver, extra)` builds a point by hand, for a

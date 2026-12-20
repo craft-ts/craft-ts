@@ -177,6 +177,17 @@ nodes stay mounted, they aren't CSS `hidden`). The `asyncStateNode` indicator is
 source stays visible; `aria-busy` signals the refresh. Focus in the source is
 restored when it resumes.
 
+With smart loading (`provideAsyncTimings`, defaults `after: 300`, `minimum: 400`,
+`slow: 3000` ms) only the _displayed_ indicator is delayed: the live region is
+`aria-busy="true"` from the start of the request, empty until the indicator
+shows, and `status()` / `isLoading()` stay immediate. Server rendering and
+hydration have no timer. The box that holds a feedback in flight carries
+`data-craft-async-slot`; the `asyncSlot` of the container decides what it takes
+from the layout, never what is announced. `asyncPhase` on an element only paints
+(`data-async-phase`), so it is a visual cue on top of `aria-busy`, not a
+substitute for it. `noFeedback('reason')` shows and announces nothing: the
+reason is the justification to review.
+
 `catchNode` wraps the error message in `role="alert"` if the fallback isn't
 already a live region.
 

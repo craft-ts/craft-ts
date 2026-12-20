@@ -20,6 +20,7 @@ import {
   craftComponent,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 function* model() {
   yield* state('visible', true, function* ({ set }) {
     yield* craftMethod('hide', () => set(false));
@@ -31,7 +32,7 @@ function* model() {
   const users = yield* query(
     'users',
     {
-      params: () => true,
+      params: () => true as const,
       loader: async () => {
         await new Promise((r) => setTimeout(r, 100));
         return { label: 'value' };
@@ -62,7 +63,9 @@ it.each(['sameName', 'control'])(
       const b = yield* B();
       const visible = b.visible;
       return div([
-        asyncStateNode([a.save, b.save], { loading: () => span('saving') }),
+        slotted(
+          asyncStateNode([a.save, b.save], { loading: () => span('saving') }),
+        ),
         button(
           {
             click: function* () {
@@ -79,10 +82,12 @@ it.each(['sameName', 'control'])(
           },
           'save',
         ),
-        asyncStateNode([a.users, b.users], {
-          loading: () => span('waiting'),
-          reloading: () => span('refresh'),
-        }),
+        slotted(
+          asyncStateNode([a.users, b.users], {
+            loading: () => span('waiting'),
+            reloading: () => span('refresh'),
+          }),
+        ),
         div(
           mode === 'sameName'
             ? [span(a.label), span(b.label)]

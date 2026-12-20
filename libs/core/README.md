@@ -11,7 +11,7 @@ async processes, mutations, URL state, forms, services, routing and testing.
 npm install @craft-ts/core@beta
 ```
 
-The current beta requires Node.js 20.19+ (or 22.12+). CraftTS has no
+The current beta requires Node.js 24.11+ (current LTS). CraftTS has no
 framework runtime dependency: reactivity is built on
 [alien-signals](https://github.com/stackblitz/alien-signals).
 

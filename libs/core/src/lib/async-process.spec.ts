@@ -151,7 +151,7 @@ describe('AsyncProcess', () => {
       expect(craftUse(processRef.value())).toEqual({ value: 'first' });
 
       processRef.method('second');
-      expect(craftUse(processRef.status())).toBe('loading');
+      expect(craftUse(processRef.status())).toBe('reloading');
       expect(craftUse(processRef.value())).toEqual({ value: 'first' });
 
       await vi.runAllTimersAsync();

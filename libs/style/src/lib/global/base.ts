@@ -33,6 +33,7 @@ import {
   transitionDuration,
 } from '../props/generated.ts';
 import { motion, scheme } from '../axes/standard.ts';
+import { ASYNC_SLOT_ATTRIBUTE, ASYNC_SLOT_VARS } from '../async-slot.ts';
 import { when } from '../styles.ts';
 import { darkOf, palette } from '../tokens/palette.ts';
 import { num, unit } from '../tokens/units.ts';
@@ -58,7 +59,35 @@ export const craftBase = foundation.tokens;
 /** Their `@property` blocks — emitted by the build when the foundation is on. */
 export const CRAFT_BASE_VARS = foundation.declarations;
 
+/**
+ * The element an `asyncStateNode` renders its loading feedback in. It owns no
+ * look: every property reads a custom property that the container's
+ * `asyncSlot.*` wrote, so the container alone decides how the feedback sits —
+ * out of the flow (`overlay`), in the content's cell (`stack`), clamped to a
+ * room (`reserved`) — and the neutral values are an element that is not there.
+ */
+const SLOT_PROPERTIES: readonly (readonly [string, string])[] = [
+  ['display', '--craft-slot-display'],
+  ['position', '--craft-slot-position'],
+  ['inset-block', '--craft-slot-inset-block'],
+  ['inset-inline', '--craft-slot-inset-inline'],
+  ['grid-area', '--craft-slot-area'],
+  ['max-block-size', '--craft-slot-max-block-size'],
+  ['max-inline-size', '--craft-slot-max-inline-size'],
+  ['overflow-block', '--craft-slot-overflow-block'],
+  ['overflow-inline', '--craft-slot-overflow-inline'],
+];
+
+const slotBlock: GlobalBlock = {
+  selector: `[${ASYNC_SLOT_ATTRIBUTE}]`,
+  items: SLOT_PROPERTIES.map(([property, variable]) => {
+    const fallback = ASYNC_SLOT_VARS.find(([name]) => name === variable)?.[2];
+    return declaration(property, `var(${variable}, ${fallback})`);
+  }),
+};
+
 export const CRAFT_BASE: readonly GlobalBlock[] = [
+  slotBlock,
   {
     selector: ':root',
     items: [

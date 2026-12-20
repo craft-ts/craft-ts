@@ -6,8 +6,11 @@ export type AsyncStateAnswer = 'loading' | 'idle' | 'reloading';
 
 /** One `asyncStateNode` target that answers states for a component. */
 export interface AsyncStateAnswering {
-  /** The source it answers, once known (a resource target learns it on mount). */
-  readonly notice: () => CraftSettledReadNotice | undefined;
+  /**
+   * The sources it answers, once known (a resource target learns it on mount).
+   * A derived computed answers each resource it read.
+   */
+  readonly notices: () => readonly CraftSettledReadNotice[];
   readonly handlers: AsyncStateHandlerSet;
 }
 
@@ -71,7 +74,8 @@ export class AsyncStateScope {
   ): boolean {
     if (!notice) return false;
     for (const entry of this.answering) {
-      if (entry.handlers[state] && entry.notice() === notice) return true;
+      if (entry.handlers[state] && entry.notices().includes(notice))
+        return true;
     }
     return false;
   }
@@ -82,7 +86,7 @@ export class AsyncStateScope {
   ): boolean {
     if (!notice) return false;
     for (const entry of this.answering) {
-      if (entry.notice() !== notice) continue;
+      if (!entry.notices().includes(notice)) continue;
       if (
         entry.handlers.exception?.[code] ||
         (this.hasValue(notice) && entry.handlers.reloadException?.[code])

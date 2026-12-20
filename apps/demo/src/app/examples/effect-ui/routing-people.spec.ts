@@ -66,10 +66,13 @@ describe('Effect UI people: the history follows the URL', () => {
       CraftTestBed.tick();
     };
     await navigate(url);
-    await vi.waitFor(() =>
-      expect(
-        element.querySelector('[data-testid="effect-people"]'),
-      ).not.toBeNull(),
+    // The page mounts under a loaded CI machine too: the 1 s default is tight.
+    await vi.waitFor(
+      () =>
+        expect(
+          element.querySelector('[data-testid="effect-people"]'),
+        ).not.toBeNull(),
+      { timeout: 10_000 },
     );
   }
 

@@ -37,6 +37,7 @@ import {
   type ɵDebugSessionRecorder,
 } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { asyncStateNode, noFeedback } from '../async-state-node';
 import { craftComponent } from '../component';
 import { withHostProps } from '../composition';
 import { craftDirective } from '../directive';
@@ -1254,9 +1255,14 @@ describe('functional component interpreter', () => {
 
     const child = craftComponent('queryChild', function* () {
       const { value } = yield* QueryChildView();
-      return p(function* () {
-        return (yield* value.value())?.status ?? 'loading';
-      });
+      return div([
+        asyncStateNode(value, {
+          busy: noFeedback('The paragraph itself shows the loading text.'),
+        }),
+        p(function* () {
+          return (yield* value.value())?.status ?? 'loading';
+        }),
+      ]);
     }).pipe(withProviders(() => [provideQueryChildView()]));
     const { QueryParentView, provideQueryParentView } = craftService(
       { name: 'queryParentView', providedIn: 'toProvide' },
@@ -1305,6 +1311,9 @@ describe('functional component interpreter', () => {
       const { todos, add } = yield* ComposedQueryView();
       return section([
         p('source'),
+        asyncStateNode(todos, {
+          busy: noFeedback('The status paragraph shows the loading state.'),
+        }),
         p(function* () {
           return yield* todos.status();
         }),

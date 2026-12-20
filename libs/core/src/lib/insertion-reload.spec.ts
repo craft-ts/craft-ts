@@ -43,7 +43,10 @@ describe('insertion reload', () => {
           loader: async () => ({ id: 'x' }),
         }),
       );
-      const config = { params: () => 'x', loader: async () => ({ id: 'x' }) };
+      const config = {
+        params: () => 'x' as const,
+        loader: async () => ({ id: 'x' }),
+      };
       const plain = craftUse(query('plain', config));
       const users = craftUse(
         query(
@@ -208,7 +211,7 @@ describe('insertion reload', () => {
       const fake = craftUse(
         query(
           'fake',
-          { params: () => true, loader: config.loader },
+          { params: () => true as const, loader: config.loader },
           function* ({ cancelLoading }) {
             yield* craftMethod('reload', () => cancelLoading());
           },

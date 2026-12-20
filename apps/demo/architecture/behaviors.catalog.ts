@@ -3,9 +3,19 @@ export const behaviorCatalog = {
   "version": 1,
   "behaviors": [
     {
+      "id": "async-process:dailyReportView.dailyReport#success",
+      "kind": "async-process",
+      "file": "apps/demo/src/app/examples/component/loading-report.ts"
+    },
+    {
       "id": "async-process:debouncedWebSearchView.debouncedSearch#success",
       "kind": "async-process",
       "file": "apps/demo/src/app/examples/primitives/debounced-web-search/debounced-web-search.ts"
+    },
+    {
+      "id": "async-process:deliveryLabView.deliveryQuote#success",
+      "kind": "async-process",
+      "file": "apps/demo/src/app/examples/component/loading-timing.ts"
     },
     {
       "id": "async-process:effectCounterView.delayedReset#success",
@@ -16,6 +26,11 @@ export const behaviorCatalog = {
       "id": "async-process:effectFilePreviewView.preview#success",
       "kind": "async-process",
       "file": "apps/demo/src/app/examples/effect-ui/file-preview.ts"
+    },
+    {
+      "id": "async-process:orderExportView.orderExport#success",
+      "kind": "async-process",
+      "file": "apps/demo/src/app/examples/component/loading-export.ts"
     },
     {
       "id": "command:exceptionsView.userQuery#success",
@@ -61,6 +76,11 @@ export const behaviorCatalog = {
       "id": "http-exception:GET users#PASSWORD_REQUIRED",
       "kind": "http-exception",
       "file": "apps/demo/src/app/examples/craft/lazy-layout/other.ts"
+    },
+    {
+      "id": "layout-stable:loadingOrders.recentOrders#loading",
+      "kind": "layout-stable",
+      "file": "apps/demo/src/app/examples/component/loading-orders.ts"
     },
     {
       "id": "method:EntityCacheUserDetail.renameShown",
@@ -163,6 +183,11 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/examples/primitives/query/query.ts"
     },
     {
+      "id": "method:loadingFeedView.scrollActivity",
+      "kind": "method",
+      "file": "apps/demo/src/app/examples/component/loading-feed.ts"
+    },
+    {
       "id": "method:mutationDemoView.goTo",
       "kind": "method",
       "file": "apps/demo/src/app/examples/primitives/mutation/mutation.ts"
@@ -246,6 +271,11 @@ export const behaviorCatalog = {
       "id": "mutation:granularMutationView.updateUserName#success",
       "kind": "mutation",
       "file": "apps/demo/src/app/examples/primitives/granular-mutation/granular-mutation.ts"
+    },
+    {
+      "id": "mutation:loadingOrdersView.dispatchOrder#success",
+      "kind": "mutation",
+      "file": "apps/demo/src/app/examples/component/loading-orders.service.ts"
     },
     {
       "id": "mutation:loginFormView.submitted#success",
@@ -409,6 +439,11 @@ export const behaviorCatalog = {
     },
     {
       "id": "route:demo:list-with-pagination",
+      "kind": "route",
+      "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
+      "id": "route:demo:loading-lab",
       "kind": "route",
       "file": "apps/demo/src/app/app.routes.ts"
     },

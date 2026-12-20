@@ -6,7 +6,7 @@ contract already wired up.
 
 ## Prerequisites
 
-The beta toolchain requires Node.js 20.19 or newer. The `craft` executable is
+The beta toolchain requires Node.js 24.11 (current LTS) or newer. The `craft` executable is
 published by `@craft-ts/dev-tools`; it is not provided by the unrelated npm
 package named `craft`.
 

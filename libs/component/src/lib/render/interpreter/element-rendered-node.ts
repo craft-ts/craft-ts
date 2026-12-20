@@ -3,6 +3,9 @@
  * their node directives) and headings.
  */
 
+import type { AsyncTiming } from '../../async-presence';
+import { adoptAsyncPhase, asyncPhaseBindings } from '../../async-phase';
+import type { AsyncStateRegistration } from './async-state-notice';
 import {
   ɵcraftBatch,
   ɵrunCraftCleanups,
@@ -58,6 +61,7 @@ import {
   removeNode,
   createNativeElement,
 } from './host-nodes';
+import { ɵasyncSlotPlacementOfClass } from '@craft-ts/style';
 import {
   type RenderContext,
   childContext,
@@ -428,8 +432,10 @@ export class ElementRenderedNode implements RenderedNode {
   private craftNodeDirectiveMounts: CraftNodeDirectiveMount[] = [];
   private localName: string | undefined;
   private dialogCleanup: (() => void) | undefined;
+  private phaseRegistration: AsyncStateRegistration | undefined;
 
   private readonly node: NativeElement;
+  private appliedClass: string | undefined;
   private readonly replayTarget: ɵCraftReplayTargetRecord;
   private tag: string;
   private context: RenderContext;
@@ -449,15 +455,20 @@ export class ElementRenderedNode implements RenderedNode {
       context.replayTargetStable !== false,
       context.replayTargets,
     );
+    this.adoptPhase(initial);
     this.patchProperties(initial);
     this.installDialog(initial);
+    const slot = this.slotPlacement();
     const nested =
       this.tag === 'dialog'
         ? childContext(context, {
             rootScope: undefined,
             headingLevel: 1,
+            ...(slot ? { asyncSlotPlacement: slot } : {}),
           })
-        : context;
+        : slot
+          ? childContext(context, { asyncSlotPlacement: slot })
+          : context;
     this.children = patchRenderedChildren(
       this.node,
       this.children,
@@ -468,6 +479,17 @@ export class ElementRenderedNode implements RenderedNode {
     );
     this.reapplySelectValue(initial);
     this.openDialog(initial);
+  }
+
+  /**
+   * The `asyncSlot` this element wears, if any: what an `asyncStateNode` below
+   * reads to know whether its indicator lies over the data or replaces it.
+   */
+  private slotPlacement(): 'over' | 'replace' | undefined {
+    // The class the host just received, so a class binding is not evaluated twice.
+    return this.appliedClass === undefined
+      ? undefined
+      : ɵasyncSlotPlacementOfClass(this.appliedClass);
   }
 
   /**
@@ -486,7 +508,7 @@ export class ElementRenderedNode implements RenderedNode {
     if (this.tag !== 'select') {
       return;
     }
-    const value = flattenAttributes(node.props).get('value');
+    const value = flattenAttributes(node.props, this.context).get('value');
     if (value === null || value === undefined) {
       return;
     }
@@ -520,6 +542,7 @@ export class ElementRenderedNode implements RenderedNode {
       return false;
     }
 
+    this.adoptPhase(node);
     this.patchProperties(node);
     this.installDialog(node);
     this.children = patchRenderedChildren(
@@ -544,11 +567,22 @@ export class ElementRenderedNode implements RenderedNode {
       // so they are read straight from the object, in its order.
       for (const key of Object.keys(next)) {
         const value = next[key];
-        if (
+        if (key === 'asyncPhase' || key === 'observePhase') {
+          if (value !== undefined && value !== null) {
+            const bound = asyncPhaseBindings(
+              value,
+              this.context,
+              next['asyncTiming'] as AsyncTiming | undefined,
+            );
+            this.patchAttribute('data-async-phase', bound.phase, undefined);
+            this.patchAttribute('data-async-slow', bound.slow, undefined);
+          }
+        } else if (
           key !== 'class' &&
           key !== 'style' &&
           key !== 'directives' &&
           key !== 'labelledBy' &&
+          key !== 'asyncTiming' &&
           key !== 'onClose' &&
           !eventNameFor(key, value)
         ) {
@@ -556,8 +590,8 @@ export class ElementRenderedNode implements RenderedNode {
         }
       }
     } else {
-      const previousAttributes = flattenAttributes(this.props);
-      const nextAttributes = flattenAttributes(next);
+      const previousAttributes = flattenAttributes(this.props, this.context);
+      const nextAttributes = flattenAttributes(next, this.context);
 
       for (const key of previousAttributes.keys()) {
         if (!nextAttributes.has(key)) {
@@ -576,6 +610,7 @@ export class ElementRenderedNode implements RenderedNode {
         next['class'],
         () => className(next['class'], this.context),
         (value) => {
+          this.appliedClass = value ? String(value) : undefined;
           if (value) {
             renderer.setAttribute(this.node, 'class', String(value));
           } else {
@@ -592,6 +627,7 @@ export class ElementRenderedNode implements RenderedNode {
         containsRenderBinding(this.props['class']))
     ) {
       const value = className(next['class'], this.context);
+      this.appliedClass = value || undefined;
       if (value) {
         renderer.setAttribute(this.node, 'class', value);
       } else {
@@ -883,11 +919,26 @@ export class ElementRenderedNode implements RenderedNode {
     }
   }
 
+  /** An element bound with `asyncPhase` answers the activity of its sources. */
+  private adoptPhase(node: {
+    readonly props: Readonly<Record<string, unknown>>;
+  }): void {
+    const source = node.props['asyncPhase'];
+    if (source === undefined && this.phaseRegistration === undefined) return;
+    const previous = this.phaseRegistration;
+    this.phaseRegistration =
+      source === undefined || source === null
+        ? undefined
+        : adoptAsyncPhase(node, source, this.context);
+    if (previous && previous !== this.phaseRegistration) previous.release();
+  }
+
   destroy(detached?: boolean): void {
     if (this.destroyed) return;
     this.destroyed = true;
     // Every release runs, in this order, before any failure surfaces.
     let errors: unknown[] | undefined;
+    this.phaseRegistration?.release();
     ɵunlinkCraftReplayTarget(this.replayTarget);
     if (this.dialogCleanup) {
       try {

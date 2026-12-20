@@ -26,6 +26,7 @@ import {
   span,
   type CraftComponent,
 } from '../index';
+import { slotted } from './async-slot.fixture';
 
 /**
  * A server renders every request in one process. These renders run side by
@@ -108,7 +109,7 @@ describe('SSR request isolation', () => {
       function* () {
         const request = ++builds;
         const visitor = yield* query('visitor', {
-          params: () => true,
+          params: () => true as const,
           loader: () =>
             new Promise<string>((resolve) => {
               releases[request - 1] = () => resolve(`visitor ${request}`);
@@ -122,7 +123,7 @@ describe('SSR request isolation', () => {
     const App = craftComponent('SsrIsolationVisitorApp', function* () {
       const { name, visitor } = yield* SsrIsolationVisitor();
       return div([
-        asyncStateNode(visitor, { loading: () => p('loading') }),
+        slotted(asyncStateNode(visitor, { loading: () => p('loading') })),
         div([
           span({ class: 'visitor' }, function* () {
             return String(yield* name());

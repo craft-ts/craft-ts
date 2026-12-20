@@ -1,12 +1,14 @@
 import {
+  asyncStateNode,
   craftComponent,
   div,
   h,
+  heading,
   ifNode,
+  noFeedback,
   option,
   p,
   select,
-  heading,
 } from '@craft-ts/component';
 import {
   withProviders,
@@ -98,6 +100,11 @@ const CraftServiceUserDetailComponent = craftComponent(
   'CraftServiceUserDetailComponent',
   () =>
     div({ class: example.centered }, [
+      asyncStateNode(CraftServiceUserDetailView.userName, {
+        busy: noFeedback(
+          'The card falls back to the Loading user text while there is no value.',
+        ),
+      }),
       heading({ class: example.title }, 'craftService User Detail (query)'),
       div({ class: example.row, 'data-testid': 'user-controls' }, [
         select(

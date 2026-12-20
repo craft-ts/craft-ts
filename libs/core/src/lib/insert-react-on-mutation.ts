@@ -6,6 +6,7 @@ import type {
 import {
   InsertionParams,
   QueryDeclarativeEffect,
+  type PublicResourceInsertions,
   type ReloadInsertionRequest,
   type MutationActivityRequest,
   ResourceExceptionConstraints,
@@ -380,8 +381,8 @@ export function insertReactOnMutation<
           identifier: (
             params: NonNullable<QueryResourceParams>,
           ) => QueryGroupIdentifier;
-          insertions: keyof QueryInsertions extends string
-            ? QueryInsertions
+          insertions: keyof PublicResourceInsertions<QueryInsertions> extends string
+            ? PublicResourceInsertions<QueryInsertions>
             : never;
         },
   ): Generator<

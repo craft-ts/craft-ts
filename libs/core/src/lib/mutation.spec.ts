@@ -200,7 +200,7 @@ describe('mutation', () => {
       expect(craftUse(mutationRef.value())).toEqual({ value: 'first' });
 
       mutationRef.mutate('second');
-      expect(craftUse(mutationRef.status())).toBe('loading');
+      expect(craftUse(mutationRef.status())).toBe('reloading');
       expect(craftUse(mutationRef.value())).toEqual({ value: 'first' });
 
       await vi.runAllTimersAsync();
@@ -1874,7 +1874,7 @@ describe('mutation — providers', () => {
         }),
       );
       expectTypeOf(withNull.value).toMatchTypeOf<
-        YieldableReactiveValue<null | undefined>
+        YieldableReactiveValue<null | undefined, string, unknown>
       >();
 
       const withString = craftUse(
@@ -1886,7 +1886,7 @@ describe('mutation — providers', () => {
         }),
       );
       expectTypeOf(withString.value).toMatchTypeOf<
-        YieldableReactiveValue<string | undefined>
+        YieldableReactiveValue<string | undefined, string, unknown>
       >();
     });
   });

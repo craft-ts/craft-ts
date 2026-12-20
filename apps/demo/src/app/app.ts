@@ -51,6 +51,7 @@ const NAV_GROUPS = [
       ['Type-safe i18n', { to: 'i18n' }],
       ['Reactive Composition', { to: 'component-composition' }],
       ['Content Projection', { to: 'content-projection' }],
+      ['Loading Lab', { to: 'loading-lab' }],
       ['Pending Block', { to: 'pending-node' }],
       ['Pending Block — Exception', { to: 'pending-node/exception' }],
       ['CSS Variables — Overview', { to: 'css-vars' }],

@@ -164,6 +164,15 @@ export const { demoRoutes } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: loading-lab */
+  craftRoute('loading-lab', {
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/component/loading-lab')).then(
+        ({ default: component }) => component,
+      ),
+    ),
+  }),
+
   /* demo-route-end */ /* demo-route: pending-node */
   {
     path: 'pending-node',
@@ -539,6 +548,7 @@ type DemoRoutePath =
   | 'view-transitions/:photoId'
   | 'component-composition'
   | 'content-projection'
+  | 'loading-lab'
   | 'pending-node'
   | 'pending-node/exception'
   | 'css-vars'

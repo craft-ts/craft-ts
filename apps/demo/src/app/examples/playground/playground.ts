@@ -1,13 +1,15 @@
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
   forNode,
+  heading,
   ifNode,
   input,
+  noFeedback,
   p,
   span,
-  heading,
 } from '@craft-ts/component';
 import {
   withProviders,
@@ -200,6 +202,9 @@ export const { PlaygroundView, providePlaygroundView } = craftService(
 
 const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
   div({ class: example.card }, [
+    asyncStateNode(PlaygroundView.pg.todos, {
+      busy: noFeedback('The list falls back to its empty state while loading.'),
+    }),
     heading({ class: example.title }, 'Playground'),
     p(
       { class: example.text, 'data-exampleText': 'muted' },

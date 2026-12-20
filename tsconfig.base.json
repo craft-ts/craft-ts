@@ -95,6 +95,9 @@
       "@craft-ts/dev-tools/behavior-catalog": [
         "./libs/dev-tools/src/scripts/behavior-catalog.ts"
       ],
+      "@craft-ts/dev-tools/layout-proof": [
+        "./libs/dev-tools/src/scripts/layout-proof.ts"
+      ],
       "@craft-ts/dev-tools/graph-metrics": [
         "./libs/dev-tools/src/scripts/graph-metrics.ts"
       ],

@@ -178,10 +178,12 @@ const EffectPeople = craftComponent('EffectPeople', () =>
         ),
       ),
     ]).pipe(pendingNode()),
-    asyncStateNode(EffectPeopleView.people, {
-      loading: () => p({ class: example.hint }, 'Loading people…'),
-      reloading: () => p({ class: example.hint }, 'Loading people…'),
-    }),
+    div({ class: example.statusSlot }, [
+      asyncStateNode(EffectPeopleView.people, {
+        loading: () => p({ class: example.hint }, 'Loading people…'),
+        reloading: () => p({ class: example.hint }, 'Loading people…'),
+      }),
+    ]),
   ]),
 ).pipe(withProviders(() => [provideEffectPeopleView()]));
 

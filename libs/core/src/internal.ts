@@ -166,14 +166,17 @@ export { ɵonQueryMethodInvocation } from './lib/query-method-invocation';
 export { ɵcraftTestProviders } from './lib/craft-test-providers';
 export { ɵexecuteFactoryIn } from './lib/craft-generator-runtime';
 export { ɵunwrapFieldExceptionSource } from './lib/form/field-exception';
+export { ɵinjectAsyncTimings } from './lib/async-timings';
 export {
   ɵregisterDefaultCraftPendingComponent,
   ɵinjectCraftLoadingText,
 } from './lib/craft-pending';
 export { ɵinjectCraftRouteActivationTracker } from './lib/craft-route-activation';
 export {
+  ɵholdSettledRead,
   ɵwithSettledReadObserver,
   ɵsettledNoticeOf,
+  ɵsettledNoticesOf,
 } from './lib/craft-settled';
 export {
   ɵwasReplayDomEventCaptured,
