@@ -392,7 +392,7 @@ export type YieldableReactiveSignal<
     infer Exceptions,
     infer ReloadSources,
     infer IdleSources,
-    any,
+    string,
     infer DataSources
   >
     ? CraftSettledReadMarkers<

@@ -309,7 +309,7 @@ export type ExtractCraftReloadSources<Yielded> =
     : never;
 
 export type ExtractCraftDataSources<Yielded> =
-  Yielded extends CraftPendingMarker<string, any, any, infer Sources>
+  Yielded extends CraftPendingMarker<string, string, string, infer Sources>
     ? string extends Sources
       ? never
       : Sources
@@ -699,11 +699,12 @@ export function attachCraftSettledValue(
       kindsByResource.set(inner, kind);
   }
 
-  const resource = ref as unknown as SettleableResource & {
+  // `ref` is an `object`: a plain downcast to the members read below.
+  const resource = ref as SettleableResource & {
     readonly isLoading?: unknown;
     readonly resource?: Record<string, unknown>;
   };
-  const owner = { name, resource: resource as SettleableResource };
+  const owner = { name, resource };
   for (const handle of [resource, resource.resource]) {
     if (!handle) continue;
     registerPhaseSignal(handle.value, owner);
@@ -713,11 +714,7 @@ export function attachCraftSettledValue(
 
   let cached: CraftSettledSignal<unknown> | undefined;
   Object.defineProperty(ref, 'settledValue', {
-    get: () =>
-      (cached ??= craftSettledValue(
-        name,
-        ref as unknown as SettleableResource,
-      )),
+    get: () => (cached ??= craftSettledValue(name, resource)),
     enumerable: true,
     configurable: true,
   });

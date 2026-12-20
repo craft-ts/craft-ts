@@ -458,7 +458,7 @@ export class ElementRenderedNode implements RenderedNode {
     this.adoptPhase(initial);
     this.patchProperties(initial);
     this.installDialog(initial);
-    const slot = this.slotPlacement(initial);
+    const slot = this.slotPlacement();
     const nested =
       this.tag === 'dialog'
         ? childContext(context, {
@@ -485,9 +485,7 @@ export class ElementRenderedNode implements RenderedNode {
    * The `asyncSlot` this element wears, if any: what an `asyncStateNode` below
    * reads to know whether its indicator lies over the data or replaces it.
    */
-  private slotPlacement(
-    _node: ElementNodeBase<any, any, any, any, any, any, any, any>,
-  ): 'over' | 'replace' | undefined {
+  private slotPlacement(): 'over' | 'replace' | undefined {
     // The class the host just received, so a class binding is not evaluated twice.
     return this.appliedClass === undefined
       ? undefined

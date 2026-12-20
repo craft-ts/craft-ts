@@ -82,15 +82,13 @@ export function isPaintProperty(property: string): boolean {
   return /^border-[a-z-]+-color$/.test(property);
 }
 
-declare const SHIFTS_LAYOUT: unique symbol;
-
 /**
  * A declaration its author accepts to move the layout, and says why. It travels
  * as debt (`unproven`), like every other escape hatch of the package, so the
  * graph counts it.
  */
 export type LayoutShiftingDeclaration = Declaration<'opacity'> & {
-  readonly [SHIFTS_LAYOUT]: true;
+  readonly shiftsLayout: true;
 };
 
 /**
@@ -114,16 +112,19 @@ export function shiftsLayout(
   }
   return declarations.flat().map(
     (declaration) =>
+      // Narrowing `property` to `'opacity'` is the point: it is what lets the
+      // declaration through the paint-only check of `when(...)`. The mark
+      // itself is a real field, the one `isLayoutShifting` reads.
       ({
         ...declaration,
         unproven: `layout shift accepted: ${reason}`,
-        shiftsLayout: true,
-      }) as unknown as LayoutShiftingDeclaration,
+        shiftsLayout: true as const,
+      }) as LayoutShiftingDeclaration,
   );
 }
 
 export const isLayoutShifting = (declaration: Declaration): boolean =>
-  (declaration as { shiftsLayout?: boolean }).shiftsLayout === true;
+  'shiftsLayout' in declaration && declaration.shiftsLayout === true;
 
 declare const PAINT_ONLY: unique symbol;
 

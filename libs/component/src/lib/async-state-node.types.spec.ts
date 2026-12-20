@@ -713,25 +713,25 @@ describe('asyncStateNode type-level contract', () => {
     };
 
     it('lets busy answer loading and reloading, and noFeedback answer a phase', () => {
-      const withBusy = function* () {
+      const _withBusy = function* () {
         const orders = yield* ordersOf();
         return div([
           asyncStateNode(orders, { busy: note }),
           forNode(orders.settledValue, { track: (o) => o.id }, row),
         ]);
       };
-      expectTypeOf<Errors<typeof withBusy>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _withBusy>>().toEqualTypeOf<unknown>();
 
-      const withBusyOverride = function* () {
+      const _withBusyOverride = function* () {
         const orders = yield* ordersOf();
         return div([
           asyncStateNode(orders, { busy: note, loading: note }),
           forNode(orders.settledValue, { track: (o) => o.id }, row),
         ]);
       };
-      expectTypeOf<Errors<typeof withBusyOverride>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _withBusyOverride>>().toEqualTypeOf<unknown>();
 
-      const withNoFeedback = function* () {
+      const _withNoFeedback = function* () {
         const orders = yield* ordersOf();
         return div([
           asyncStateNode(orders, {
@@ -741,9 +741,9 @@ describe('asyncStateNode type-level contract', () => {
           forNode(orders.settledValue, { track: (o) => o.id }, row),
         ]);
       };
-      expectTypeOf<Errors<typeof withNoFeedback>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _withNoFeedback>>().toEqualTypeOf<unknown>();
 
-      const withBusyNoFeedback = function* () {
+      const _withBusyNoFeedback = function* () {
         const orders = yield* ordersOf();
         return div([
           asyncStateNode(orders, { busy: noFeedback('Rien à signaler.') }),
@@ -751,10 +751,10 @@ describe('asyncStateNode type-level contract', () => {
         ]);
       };
       expectTypeOf<
-        Errors<typeof withBusyNoFeedback>
+        Errors<typeof _withBusyNoFeedback>
       >().toEqualTypeOf<unknown>();
 
-      const withArray = function* () {
+      const _withArray = function* () {
         const orders = yield* ordersOf();
         const users = yield* query('users', {
           params: () => true as const,
@@ -766,22 +766,22 @@ describe('asyncStateNode type-level contract', () => {
           forNode(orders.settledValue, { track: (o) => o.id }, row),
         ]);
       };
-      expectTypeOf<Errors<typeof withArray>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _withArray>>().toEqualTypeOf<unknown>();
     });
 
     it('still refuses what nothing answers', () => {
-      const nothing = function* () {
+      const _nothing = function* () {
         const orders = yield* ordersOf();
         return div([
           asyncStateNode(orders, {}),
           forNode(orders.settledValue, { track: (o) => o.id }, row),
         ]);
       };
-      expectTypeOf<Errors<typeof nothing>>().toEqualTypeOf<{
+      expectTypeOf<Errors<typeof _nothing>>().toEqualTypeOf<{
         readonly ERROR_async_source_loading_without_a_handler: 'orders';
       }>();
 
-      const onlyLoading = function* () {
+      const _onlyLoading = function* () {
         const save = yield* mutation('save', {
           method: (id: number) => id,
           loader: async ({ params }) => [params],
@@ -797,11 +797,11 @@ describe('asyncStateNode type-level contract', () => {
           forNode(orders.settledValue, { track: (o) => o.id }, row),
         ]);
       };
-      expectTypeOf<Errors<typeof onlyLoading>>().toEqualTypeOf<{
+      expectTypeOf<Errors<typeof _onlyLoading>>().toEqualTypeOf<{
         readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'orders';
       }>();
 
-      const busyAnswersReload = function* () {
+      const _busyAnswersReload = function* () {
         const save = yield* mutation('save', {
           method: (id: number) => id,
           loader: async ({ params }) => [params],
@@ -817,7 +817,9 @@ describe('asyncStateNode type-level contract', () => {
           forNode(orders.settledValue, { track: (o) => o.id }, row),
         ]);
       };
-      expectTypeOf<Errors<typeof busyAnswersReload>>().toEqualTypeOf<unknown>();
+      expectTypeOf<
+        Errors<typeof _busyAnswersReload>
+      >().toEqualTypeOf<unknown>();
     });
 
     it('requires a literal, non-empty reason', () => {

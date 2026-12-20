@@ -1,9 +1,4 @@
-import {
-  asyncProcess,
-  craftSignal as signal,
-  query,
-  settled,
-} from '@craft-ts/core';
+import { asyncProcess, query, settled } from '@craft-ts/core';
 import {
   asyncPhase,
   craftStyles,
@@ -53,7 +48,7 @@ const reportOf = function* () {
 
 describe('asyncPhase discharges the phases its class styles', () => {
   it('answers loading when the class styles asyncPhase.loading', () => {
-    const answered = function* () {
+    const _answered = function* () {
       const users = yield* usersOf();
       return div({ class: look.loadingOnly, asyncPhase: users }, [
         span(function* () {
@@ -61,11 +56,11 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _answered>>().toEqualTypeOf<unknown>();
   });
 
   it('keeps the loading error when the class styles another state', () => {
-    const wrong = function* () {
+    const _wrong = function* () {
       const users = yield* usersOf();
       return div({ class: look.reloadingOnly, asyncPhase: users }, [
         span(function* () {
@@ -73,10 +68,10 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof wrong>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _wrong>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
-    const other = function* () {
+    const _other = function* () {
       const users = yield* usersOf();
       return div({ class: look.onlyOtherStates, asyncPhase: users }, [
         span(function* () {
@@ -84,13 +79,13 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof other>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _other>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
   });
 
   it('keeps the error when the class styles no phase, or there is no class', () => {
-    const unstyled = function* () {
+    const _unstyled = function* () {
       const users = yield* usersOf();
       return div({ class: look.unrelated, asyncPhase: users }, [
         span(function* () {
@@ -98,10 +93,10 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof unstyled>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _unstyled>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
-    const classless = function* () {
+    const _classless = function* () {
       const users = yield* usersOf();
       return div({ asyncPhase: users }, [
         span(function* () {
@@ -109,13 +104,13 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof classless>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _classless>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
   });
 
   it('counts a state styled under another condition', () => {
-    const nested = function* () {
+    const _nested = function* () {
       const users = yield* usersOf();
       return div({ class: look.nestedBoth, asyncPhase: users }, [
         span(function* () {
@@ -123,11 +118,11 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof nested>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _nested>>().toEqualTypeOf<unknown>();
   });
 
   it('answers loading and reloading separately for a source that keeps its value', () => {
-    const both = function* () {
+    const _both = function* () {
       const report = yield* reportOf();
       return div({ class: look.both, asyncPhase: report }, [
         span(function* () {
@@ -136,9 +131,9 @@ describe('asyncPhase discharges the phases its class styles', () => {
         asyncStateNode(report, { idle: () => p('…') }),
       ]);
     };
-    expectTypeOf<Errors<typeof both>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _both>>().toEqualTypeOf<unknown>();
 
-    const loadingOnly = function* () {
+    const _loadingOnly = function* () {
       const report = yield* reportOf();
       return div({ class: look.loadingOnly, asyncPhase: report }, [
         span(function* () {
@@ -147,11 +142,11 @@ describe('asyncPhase discharges the phases its class styles', () => {
         asyncStateNode(report, { idle: () => p('…') }),
       ]);
     };
-    expectTypeOf<Errors<typeof loadingOnly>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _loadingOnly>>().toEqualTypeOf<{
       readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'report';
     }>();
 
-    const reloadingOnly = function* () {
+    const _reloadingOnly = function* () {
       const report = yield* reportOf();
       return div({ class: look.reloadingOnly, asyncPhase: report }, [
         span(function* () {
@@ -160,13 +155,13 @@ describe('asyncPhase discharges the phases its class styles', () => {
         asyncStateNode(report, { idle: () => p('…') }),
       ]);
     };
-    expectTypeOf<Errors<typeof reloadingOnly>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _reloadingOnly>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'report';
     }>();
   });
 
   it('answers several sources at once, each phase only when styled', () => {
-    const two = function* () {
+    const _two = function* () {
       const users = yield* usersOf();
       const orders = yield* query('orders', {
         params: () => 'a' as const,
@@ -181,9 +176,9 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof two>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _two>>().toEqualTypeOf<unknown>();
 
-    const unstyled = function* () {
+    const _unstyled = function* () {
       const users = yield* usersOf();
       const orders = yield* query('orders', {
         params: () => 'a' as const,
@@ -198,13 +193,13 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof unstyled>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _unstyled>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users' | 'orders';
     }>();
   });
 
   it('refuses a class union where one branch does not style the phase', () => {
-    const branch = function* (flag: boolean) {
+    const _branch = function* (flag: boolean) {
       const users = yield* usersOf();
       return div(
         {
@@ -218,13 +213,13 @@ describe('asyncPhase discharges the phases its class styles', () => {
         ],
       );
     };
-    expectTypeOf<Errors<typeof branch>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _branch>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
   });
 
   it('observePhase wears the phase and answers nothing', () => {
-    const observed = function* () {
+    const _observed = function* () {
       const users = yield* usersOf();
       return div([
         div({ class: look.both, observePhase: users }, [p('decor')]),
@@ -233,13 +228,13 @@ describe('asyncPhase discharges the phases its class styles', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof observed>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _observed>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
   });
 
   it('refuses a second answer to a phase another node already answers', () => {
-    const twice = function* () {
+    const _twice = function* () {
       const users = yield* usersOf();
       return div([
         asyncStateNode(users, { loading: note }),
@@ -250,18 +245,18 @@ describe('asyncPhase discharges the phases its class styles', () => {
         ]),
       ]);
     };
-    expectTypeOf<Errors<typeof twice>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _twice>>().toEqualTypeOf<{
       readonly ERROR_async_state_handled_twice: 'users:loading';
     }>();
   });
 
   it('refuses a binding for a source the template never renders', () => {
-    const lonely = function* () {
+    const _lonely = function* () {
       const users = yield* usersOf();
       return div({ class: look.both, asyncPhase: users }, [p('static')]);
     };
     expectTypeOf<
-      keyof Errors<typeof lonely>
+      keyof Errors<typeof _lonely>
     >().toEqualTypeOf<'ERROR_async_state_handled_for_a_source_not_rendered_here'>();
   });
 });

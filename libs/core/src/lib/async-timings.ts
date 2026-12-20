@@ -47,10 +47,7 @@ const asyncTimingsService = ɵcraftValueService(
   { name: 'AsyncTimings', providedIn: 'toProvide' },
   (inputs: { $provided?: Partial<AsyncTimings> }) =>
     validated(inputs.$provided ?? {}),
-) as unknown as {
-  provideAsyncTimings: (value?: Partial<AsyncTimings>) => Provider;
-  ASYNC_TIMINGS_META_DATA: { inject(): AsyncTimings };
-};
+);
 
 /**
  * Sets, for the application (or a subtree providing it), when an async

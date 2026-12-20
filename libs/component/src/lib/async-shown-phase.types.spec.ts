@@ -26,31 +26,31 @@ const usersOf = function* () {
 
 describe('reading the phase to SHOW it answers the obligation', () => {
   it('a disabled button follows isLoading', () => {
-    const template = function* () {
+    const _template = function* () {
       const save = yield* saveOf();
       return div([
         button({ type: 'submit', disabled: save.isLoading }, 'Enregistrer'),
       ]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
   });
 
   it('an aria-busy attribute follows isLoading', () => {
-    const template = function* () {
+    const _template = function* () {
       const save = yield* saveOf();
       return div({ 'aria-busy': save.isLoading }, [p('Profil')]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
   });
 
   it('a rendered text child follows status', () => {
-    const template = function* () {
+    const _template = function* () {
       const save = yield* saveOf();
       return div([p(save.status)]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
 
-    const generator = function* () {
+    const _generator = function* () {
       const save = yield* saveOf();
       return div([
         span(function* () {
@@ -58,11 +58,11 @@ describe('reading the phase to SHOW it answers the obligation', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof generator>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _generator>>().toEqualTypeOf<unknown>();
   });
 
   it('a read shown nowhere answers nothing', () => {
-    const notShown = function* () {
+    const _notShown = function* () {
       const users = yield* usersOf();
       return div([
         // An `ifNode` condition and a `title` are not visible properties.
@@ -73,13 +73,13 @@ describe('reading the phase to SHOW it answers the obligation', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof notShown>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _notShown>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
   });
 
   it('keeps a data read answering its own obligation, an indicator elsewhere discharges it', () => {
-    const dataOnly = function* () {
+    const _dataOnly = function* () {
       const users = yield* usersOf();
       return div([
         span(function* () {
@@ -87,11 +87,11 @@ describe('reading the phase to SHOW it answers the obligation', () => {
         }),
       ]);
     };
-    expectTypeOf<Errors<typeof dataOnly>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _dataOnly>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
 
-    const discharged = function* () {
+    const _discharged = function* () {
       const users = yield* usersOf();
       return div([
         span(function* () {
@@ -100,11 +100,11 @@ describe('reading the phase to SHOW it answers the obligation', () => {
         button({ type: 'button', disabled: users.isLoading }, 'Rafraîchir'),
       ]);
     };
-    expectTypeOf<Errors<typeof discharged>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _discharged>>().toEqualTypeOf<unknown>();
   });
 
   it('discharges reloading too for a reloadable source', () => {
-    const template = function* () {
+    const _template = function* () {
       const rename = yield* mutation('rename', {
         method: (name: string) => name,
         loader: async ({ params }) => [{ label: params }],
@@ -127,31 +127,31 @@ describe('reading the phase to SHOW it answers the obligation', () => {
         button({ type: 'button', disabled: users.isLoading }, 'Rafraîchir'),
       ]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
   });
 
   it('a derived computed that only reads the phase is shown like the phase', () => {
-    const template = function* () {
+    const _template = function* () {
       const save = yield* saveOf();
       const busy = yield* craftComputed('busy', function* () {
         return yield* save.isLoading();
       });
       return div([button({ type: 'submit', disabled: busy }, 'Enregistrer')]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
   });
 
   it('accepts an asyncStateNode AND a disabled button on the same source', () => {
-    const template = function* () {
+    const _template = function* () {
       const save = yield* saveOf();
       return div([
         asyncStateNode(save, { loading: note }),
         button({ type: 'submit', disabled: save.isLoading }, 'Enregistrer'),
       ]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
 
-    const withData = function* () {
+    const _withData = function* () {
       const users = yield* usersOf();
       return div([
         asyncStateNode(users, { loading: note }),
@@ -161,22 +161,22 @@ describe('reading the phase to SHOW it answers the obligation', () => {
         button({ type: 'button', disabled: users.isLoading }, 'Rafraîchir'),
       ]);
     };
-    expectTypeOf<Errors<typeof withData>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _withData>>().toEqualTypeOf<unknown>();
   });
 
   it('shows the phase through class and data-* properties', () => {
-    const template = function* () {
+    const _template = function* () {
       const save = yield* saveOf();
       const tone = yield* craftComputed('tone', function* () {
         return (yield* save.isLoading()) ? 'busy' : 'calm';
       });
       return div({ class: tone, 'data-busy': save.status }, [p('Profil')]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
   });
 
   it('keeps the obligation of a computed that mixes data and phase', () => {
-    const template = function* () {
+    const _template = function* () {
       const users = yield* usersOf();
       const summary = yield* craftComputed('summary', function* () {
         const first = (yield* users.value())?.[0]?.label ?? '';
@@ -187,28 +187,28 @@ describe('reading the phase to SHOW it answers the obligation', () => {
         button({ type: 'button', disabled: users.isLoading }, 'Rafraîchir'),
       ]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
 
-    const unshown = function* () {
+    const _unshown = function* () {
       const users = yield* usersOf();
       const summary = yield* craftComputed('summary', function* () {
         return (yield* users.value())?.[0]?.label ?? '';
       });
       return div([p(summary)]);
     };
-    expectTypeOf<Errors<typeof unshown>>().toEqualTypeOf<{
+    expectTypeOf<Errors<typeof _unshown>>().toEqualTypeOf<{
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     }>();
   });
 
   it('answers a computed with asyncStateNode', () => {
-    const template = function* () {
+    const _template = function* () {
       const users = yield* usersOf();
       const summary = yield* craftComputed('summary', function* () {
         return (yield* users.value())?.[0]?.label ?? '';
       });
       return div([asyncStateNode(summary, { loading: note }), p(summary)]);
     };
-    expectTypeOf<Errors<typeof template>>().toEqualTypeOf<unknown>();
+    expectTypeOf<Errors<typeof _template>>().toEqualTypeOf<unknown>();
   });
 });

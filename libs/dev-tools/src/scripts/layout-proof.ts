@@ -28,7 +28,10 @@ import { createHash } from 'node:crypto';
 import { dirname, relative, resolve } from 'node:path';
 import { test } from '@playwright/test';
 import { layoutStableId } from './layout-feedback-sites.ts';
-import { LAYOUT_PROOF_DIRECTORY, type LayoutProofFile } from './layout-proof-index.ts';
+import {
+  LAYOUT_PROOF_DIRECTORY,
+  type LayoutProofFile,
+} from './layout-proof-index.ts';
 
 /** The part of Playwright's `Page` the probe needs. */
 export type LayoutProofPage = {
@@ -55,17 +58,31 @@ export type StableLayoutMeasure = {
   readonly shown: readonly string[];
 };
 
-type Probe = {
-  __craftShownFeedback?: unknown[];
-  __craftLayoutProbe?: { stop: () => unknown };
+/** What the probe hands back when it stops. */
+type RawMeasure = {
+  readonly shifts: StableLayoutMeasure['shifts'];
+  readonly shown: readonly {
+    readonly component?: string;
+    readonly sources: readonly string[];
+    readonly phase: string;
+  }[];
 };
+
+declare global {
+  // The renderer fills `__craftShownFeedback` while a test listens; the probe
+  // installed by `startLayoutMeasure` lives next to it.
+  // eslint-disable-next-line no-var
+  var __craftShownFeedback: RawMeasure['shown'][number][] | undefined;
+  // eslint-disable-next-line no-var
+  var __craftLayoutProbe: { stop: () => RawMeasure } | undefined;
+}
 
 /** Starts watching: shifts from now on, and the feedback shown from now on. */
 export async function startLayoutMeasure(page: LayoutProofPage): Promise<void> {
   await page.evaluate(() => {
-    const host = globalThis as unknown as Probe;
+    const host = globalThis;
     const since = performance.now();
-    const shifts: unknown[] = [];
+    const shifts: StableLayoutMeasure['shifts'][number][] = [];
     host.__craftShownFeedback = [];
     const collect = (entries: PerformanceEntryList) => {
       for (const raw of entries) {
@@ -89,7 +106,9 @@ export async function startLayoutMeasure(page: LayoutProofPage): Promise<void> {
     };
     // `buffered` replays what happened before; those shifts are the page
     // load's, not the scenario's, and `since` drops them.
-    const observer = new PerformanceObserver((list) => collect(list.getEntries()));
+    const observer = new PerformanceObserver((list) =>
+      collect(list.getEntries()),
+    );
     observer.observe({ type: 'layout-shift', buffered: true });
     host.__craftLayoutProbe = {
       stop: () => {
@@ -115,16 +134,11 @@ export async function stopLayoutMeasure(
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       ),
   );
-  const raw = (await page.evaluate(() => {
-    const probe = (globalThis as unknown as Probe).__craftLayoutProbe;
-    (globalThis as unknown as Probe).__craftShownFeedback ??= [];
+  const raw = await page.evaluate((): RawMeasure | undefined => {
+    const probe = globalThis.__craftLayoutProbe;
+    globalThis.__craftShownFeedback ??= [];
     return probe?.stop();
-  })) as
-    | {
-        shifts: StableLayoutMeasure['shifts'];
-        shown: { component?: string; sources: string[]; phase: string }[];
-      }
-    | undefined;
+  });
   if (!raw) throw new Error('expectStableLayout: the probe was not started.');
   const counted = raw.shifts.filter(
     (shift) => !(ignoreRecentInput && shift.hadRecentInput),
@@ -134,11 +148,9 @@ export async function stopLayoutMeasure(
     shifts: raw.shifts,
     shown: [
       ...new Set(
-        raw.shown
-          .filter((feedback) => feedback.component)
-          .map((feedback) =>
-            layoutStableId(feedback.component!, feedback.sources, feedback.phase),
-          ),
+        raw.shown.flatMap(({ component, sources, phase }) =>
+          component ? [layoutStableId(component, sources, phase)] : [],
+        ),
       ),
     ].sort(),
   };
@@ -167,7 +179,9 @@ function finish(
   maxCls: number,
   options: StableLayoutOptions,
 ): StableLayoutMeasure {
-  const missing = (options.shows ?? []).filter((id) => !measure.shown.includes(id));
+  const missing = (options.shows ?? []).filter(
+    (id) => !measure.shown.includes(id),
+  );
   if (missing.length > 0)
     throw new Error(
       `expectStableLayout: these feedbacks never showed during the scenario, so nothing was measured for them:\n${missing.join('\n')}\nShown: ${measure.shown.join(', ') || 'nothing'}. Slow the request down.`,
@@ -196,7 +210,10 @@ function writeProof(shown: readonly string[]): void {
       })),
     },
   };
-  const name = createHash('sha1').update(`${file}\n${proof.test}`).digest('hex').slice(0, 16);
+  const name = createHash('sha1')
+    .update(`${file}\n${proof.test}`)
+    .digest('hex')
+    .slice(0, 16);
   const path = resolve(appDir, LAYOUT_PROOF_DIRECTORY, `${name}.json`);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(proof, null, 2)}\n`);

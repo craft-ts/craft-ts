@@ -41,7 +41,7 @@ export type AsyncStateSource =
   // A derived value (`craftComputed`, `settled(...)` or a raw read of a
   // resource, possibly through a service shortcut): it keeps a runtime link to
   // the resources it read and follows the aggregated phase of those.
-  | (CraftSettledBrand<string, any, string, string> & (() => unknown));
+  | (CraftSettledBrand<string, unknown, string, string> & (() => unknown));
 
 /** One source, or several — never none: an empty array answers nothing. */
 type AsyncStateSources =
@@ -65,14 +65,11 @@ export type AsyncStateIdleNames<Source> = Source extends unknown
   ? CraftSettledIdleSourcesOf<SettledOf<Source>>
   : never;
 
-declare const noFeedbackReason: unique symbol;
-
 /**
  * What {@link noFeedback} returns: a handler that renders nothing, and carries
  * the reason why, visible in the type and at runtime.
  */
 export type NoFeedback<Reason extends string = string> = (() => []) & {
-  readonly [noFeedbackReason]: Reason;
   readonly reason: Reason;
 };
 
@@ -98,11 +95,7 @@ export function noFeedback<const Reason extends string>(
       'CRAFT_NO_FEEDBACK_REASON_REQUIRED: noFeedback(reason) needs a non-empty reason that says why this phase shows nothing.',
     );
   }
-  const handler = (() => []) as unknown as {
-    -readonly [Key in 'reason']: string;
-  } & (() => []);
-  handler.reason = reason;
-  return handler as unknown as NoFeedback<Reason>;
+  return Object.assign((): [] => [], { reason });
 }
 
 /** `busy` answers `loading` and `reloading`; an explicit one of them wins. */

@@ -18,7 +18,7 @@ const note = () => p('…');
 describe('async obligations travel through every read of the phase', () => {
   describe('hole 1 — raw reads', () => {
     it('requires a loading handler when a binding reads `.value()`', () => {
-      const rawValue = function* () {
+      const _rawValue = function* () {
         const users = yield* query('users', {
           params: () => 'a' as const,
           loader: async () => [{ label: 'x' }],
@@ -29,7 +29,7 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof rawValue>>().toEqualTypeOf<{
+      expectTypeOf<Errors<typeof _rawValue>>().toEqualTypeOf<{
         readonly ERROR_async_source_loading_without_a_handler: 'users';
       }>();
     });
@@ -49,7 +49,7 @@ describe('async obligations travel through every read of the phase', () => {
     it('covers resource.value(); status() and isLoading() answer for themselves when shown', () => {
       // The phase is what a template reads to SHOW it: rendered as text, it is
       // already the feedback (see async-shown-phase.types.spec.ts).
-      const status = function* () {
+      const _status = function* () {
         const users = yield* usersOf();
         return div([
           p(function* () {
@@ -57,8 +57,8 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof status>>().toEqualTypeOf<unknown>();
-      const isLoading = function* () {
+      expectTypeOf<Errors<typeof _status>>().toEqualTypeOf<unknown>();
+      const _isLoading = function* () {
         const users = yield* usersOf();
         return div([
           p(function* () {
@@ -66,8 +66,8 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof isLoading>>().toEqualTypeOf<unknown>();
-      const resourceValue = function* () {
+      expectTypeOf<Errors<typeof _isLoading>>().toEqualTypeOf<unknown>();
+      const _resourceValue = function* () {
         const users = yield* usersOf();
         return div([
           p(function* () {
@@ -75,20 +75,20 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof resourceValue>>().toEqualTypeOf<Loading>();
+      expectTypeOf<Errors<typeof _resourceValue>>().toEqualTypeOf<Loading>();
     });
 
     it('is carried by a generator craftComputed, and by a computed of a computed', () => {
-      const computed = function* () {
+      const _computed = function* () {
         const users = yield* usersOf();
         const label = yield* craftComputed('label', function* () {
           return (yield* users.value())?.[0]?.label ?? '';
         });
         return div([span(label)]);
       };
-      expectTypeOf<Errors<typeof computed>>().toEqualTypeOf<Loading>();
+      expectTypeOf<Errors<typeof _computed>>().toEqualTypeOf<Loading>();
 
-      const transitive = function* () {
+      const _transitive = function* () {
         const users = yield* usersOf();
         const label = yield* craftComputed('label', function* () {
           return (yield* users.value())?.[0]?.label ?? '';
@@ -98,11 +98,11 @@ describe('async obligations travel through every read of the phase', () => {
         });
         return div([span(upper)]);
       };
-      expectTypeOf<Errors<typeof transitive>>().toEqualTypeOf<Loading>();
+      expectTypeOf<Errors<typeof _transitive>>().toEqualTypeOf<Loading>();
     });
 
     it('is lifted by the handler of the phase', () => {
-      const answered = function* () {
+      const _answered = function* () {
         const users = yield* usersOf();
         const label = yield* craftComputed('label', function* () {
           return (yield* users.value())?.[0]?.label ?? '';
@@ -115,11 +115,11 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _answered>>().toEqualTypeOf<unknown>();
     });
 
     it('asks for reloading too when the source is reloadable', () => {
-      const save = function* () {
+      const _save = function* () {
         const rename = yield* mutation('rename', {
           method: (name: string) => name,
           loader: async ({ params }) => [{ label: params }],
@@ -142,7 +142,7 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof save>>().toEqualTypeOf<{
+      expectTypeOf<Errors<typeof _save>>().toEqualTypeOf<{
         readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'users';
       }>();
     });
@@ -150,7 +150,7 @@ describe('async obligations travel through every read of the phase', () => {
 
   describe('hole 2 — reloading lost', () => {
     it('requires reloading for a query inserted with a computed and preservePreviousValue', () => {
-      const missing = function* () {
+      const _missing = function* () {
         const revision = yield* state('revision', 0);
         const sales = yield* query(
           'sales',
@@ -172,7 +172,7 @@ describe('async obligations travel through every read of the phase', () => {
           span(sales.label),
         ]);
       };
-      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<{
+      expectTypeOf<Errors<typeof _missing>>().toEqualTypeOf<{
         readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'sales';
       }>();
     });
@@ -180,7 +180,7 @@ describe('async obligations travel through every read of the phase', () => {
 
   describe('hole 3 — a process run again keeps its previous value', () => {
     it('requires reloading when the previous value is preserved', () => {
-      const missing = function* () {
+      const _missing = function* () {
         const report = yield* asyncProcess('report', {
           method: (id: number) => id,
           preservePreviousValue: () => true,
@@ -193,11 +193,11 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<{
+      expectTypeOf<Errors<typeof _missing>>().toEqualTypeOf<{
         readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'report';
       }>();
 
-      const answered = function* () {
+      const _answered = function* () {
         const report = yield* asyncProcess('report', {
           method: (id: number) => id,
           preservePreviousValue: () => true,
@@ -214,9 +214,9 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _answered>>().toEqualTypeOf<unknown>();
 
-      const busy = function* () {
+      const _busy = function* () {
         const report = yield* asyncProcess('report', {
           method: (id: number) => id,
           preservePreviousValue: () => true,
@@ -229,11 +229,11 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof busy>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _busy>>().toEqualTypeOf<unknown>();
     });
 
     it('keeps a process that drops its value on a second run unchanged', () => {
-      const dropped = function* () {
+      const _dropped = function* () {
         const report = yield* asyncProcess('report', {
           method: (id: number) => id,
           loader: async ({ params }) => ({ total: params }),
@@ -245,11 +245,11 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof dropped>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _dropped>>().toEqualTypeOf<unknown>();
     });
 
     it('carries the obligation into a computed of the insertion', () => {
-      const missing = function* () {
+      const _missing = function* () {
         const report = yield* asyncProcess(
           'report',
           {
@@ -268,13 +268,13 @@ describe('async obligations travel through every read of the phase', () => {
           span(report.label),
         ]);
       };
-      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<{
+      expectTypeOf<Errors<typeof _missing>>().toEqualTypeOf<{
         readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'report';
       }>();
     });
 
     it('accepts loading alone for a mutation: a repeated save is announced as loading', () => {
-      const saved = function* () {
+      const _saved = function* () {
         const save = yield* mutation('save', {
           method: (id: number) => id,
           preservePreviousValue: () => true,
@@ -287,7 +287,7 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof saved>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _saved>>().toEqualTypeOf<unknown>();
     });
   });
   describe('hole 4 — a query run again by its method or a plain params function', () => {
@@ -296,7 +296,7 @@ describe('async obligations travel through every read of the phase', () => {
     };
 
     it('requires reloading for a query run again by its method', () => {
-      const missing = function* () {
+      const _missing = function* () {
         const users = yield* query('users', {
           method: (term: string) => term,
           loader: async ({ params }) => [{ label: params }],
@@ -308,9 +308,9 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<Reloaded>();
+      expectTypeOf<Errors<typeof _missing>>().toEqualTypeOf<Reloaded>();
 
-      const answered = function* () {
+      const _answered = function* () {
         const users = yield* query('users', {
           method: (term: string) => term,
           loader: async ({ params }) => [{ label: params }],
@@ -322,11 +322,11 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _answered>>().toEqualTypeOf<unknown>();
     });
 
     it('requires reloading for a plain function params that depends on a signal', () => {
-      const missing = function* () {
+      const _missing = function* () {
         const term = signal<string>('a');
         const users = yield* query('users', {
           params: () => term(),
@@ -339,9 +339,9 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof missing>>().toEqualTypeOf<Reloaded>();
+      expectTypeOf<Errors<typeof _missing>>().toEqualTypeOf<Reloaded>();
 
-      const answered = function* () {
+      const _answered = function* () {
         const term = signal<string>('a');
         const users = yield* query('users', {
           params: () => term(),
@@ -357,11 +357,11 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof answered>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _answered>>().toEqualTypeOf<unknown>();
     });
 
     it('asks nothing of a query that can never run twice', () => {
-      const never = function* () {
+      const _never = function* () {
         const users = yield* query('users', {
           params: function* () {
             return 'a';
@@ -375,7 +375,7 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof never>>().toEqualTypeOf<unknown>();
+      expectTypeOf<Errors<typeof _never>>().toEqualTypeOf<unknown>();
     });
   });
 });
