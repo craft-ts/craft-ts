@@ -22,7 +22,7 @@
     "ai-agents"
   ],
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=24.11.0"
   },
   "publishConfig": {
     "access": "public"

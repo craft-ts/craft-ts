@@ -733,7 +733,7 @@ function packageJson(context: TemplateContext): string {
     name: context.projectName,
     private: true,
     type: 'module',
-    engines: { node: '>=20.19.0' },
+    engines: { node: '>=24.11.0' },
     scripts: {
       dev: 'node scripts/dev.mjs',
       'reset:starter': 'node scripts/reset-starter.mjs',
@@ -3151,7 +3151,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.19.0
+          node-version: 24.11.0
           cache: npm
       - run: npm ci
       - run: npm run lint

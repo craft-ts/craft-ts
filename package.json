@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=24.11.0"
   },
   "scripts": {
     "typecheck": "tsc -b tsconfig.json --pretty false",
