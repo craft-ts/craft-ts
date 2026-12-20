@@ -10,7 +10,10 @@ test('reads the major of a tsc banner or a package version', () => {
 
 test('accepts tsc 7 next to typescript 6', () => {
   assert.deepEqual(
-    versionProblems({ tscVersion: 'Version 7.0.2', typescriptVersion: '6.0.3' }),
+    versionProblems({
+      tscVersion: 'Version 7.0.2',
+      typescriptVersion: '6.0.3',
+    }),
     [],
   );
 });

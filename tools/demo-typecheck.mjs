@@ -14,7 +14,8 @@ const configArgument = process.argv.find((argument) =>
   argument.startsWith('--config='),
 );
 const projectName = projectArgument?.slice('--project='.length) || 'demo';
-const configName = configArgument?.slice('--config='.length) || 'tsconfig.app.json';
+const configName =
+  configArgument?.slice('--config='.length) || 'tsconfig.app.json';
 const projectRoot = resolve(workspaceRoot, 'apps', projectName);
 const statusPath = resolve(
   workspaceRoot,
@@ -79,7 +80,7 @@ if (watch) {
 
   child.on('exit', (code, signal) => {
     if (signal === null && code !== 0) writeStatus('failed');
-    process.exitCode = nonBlocking ? 0 : code ?? 1;
+    process.exitCode = nonBlocking ? 0 : (code ?? 1);
   });
 } else {
   const result = spawnSync(
@@ -93,5 +94,6 @@ if (watch) {
 
   const status = result.status === 0 ? 'passed' : 'failed';
   writeStatus(status);
-  process.exitCode = result.status === 0 || nonBlocking ? 0 : result.status ?? 1;
+  process.exitCode =
+    result.status === 0 || nonBlocking ? 0 : (result.status ?? 1);
 }

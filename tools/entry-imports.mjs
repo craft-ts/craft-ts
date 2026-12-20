@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import ts from 'typescript';
+import { parseSource, walk } from './oxc.mjs';
 
 /**
  * The packages a TypeScript entry point reaches through its relative imports,
@@ -21,73 +21,63 @@ const resolveRelative = (from, specifier) =>
     .map((candidate) => resolve(dirname(from), candidate))
     .find((candidate) => candidate.endsWith('.ts') && existsSync(candidate));
 
-/** Whether a declaration survives compilation, i.e. loads its module. */
+/**
+ * Whether an import or export declaration survives compilation, i.e. loads its
+ * module. `node` is an ESTree `ImportDeclaration`, `ExportNamedDeclaration` or
+ * `ExportAllDeclaration`.
+ */
 export function loadsAtRunTime(node) {
-  if (ts.isExportDeclaration(node)) {
-    if (node.isTypeOnly) return false;
-    const clause = node.exportClause;
+  if (node.type === 'ImportDeclaration') {
+    if (node.importKind === 'type') return false;
+    // Only named bindings can all be type-only: a default or namespace import
+    // is a value, and `import {} from 'x'` is kept for its side effects.
     return !(
-      clause &&
-      ts.isNamedExports(clause) &&
-      clause.elements.length > 0 &&
-      clause.elements.every((element) => element.isTypeOnly)
+      node.specifiers.length > 0 &&
+      node.specifiers.every(
+        (specifier) =>
+          specifier.type === 'ImportSpecifier' &&
+          specifier.importKind === 'type',
+      )
     );
   }
-  const clause = node.importClause;
-  if (!clause) return true;
-  if (clause.isTypeOnly) return false;
-  const bindings = clause.namedBindings;
+  if (node.exportKind === 'type') return false;
   return !(
-    !clause.name &&
-    bindings &&
-    ts.isNamedImports(bindings) &&
-    bindings.elements.length > 0 &&
-    bindings.elements.every((element) => element.isTypeOnly)
+    node.type === 'ExportNamedDeclaration' &&
+    node.specifiers.length > 0 &&
+    node.specifiers.every((specifier) => specifier.exportKind === 'type')
   );
 }
 
+const isStringLiteral = (node) =>
+  node?.type === 'Literal' && typeof node.value === 'string';
+
 /** Every module specifier of one source text, flagged run time or type only. */
 export function specifiersOfSource(fileName, text) {
-  const source = ts.createSourceFile(
-    fileName,
-    text,
-    ts.ScriptTarget.Latest,
-    false,
-  );
+  const { program } = parseSource(fileName, text);
   const found = [];
-  for (const statement of source.statements) {
+  for (const statement of program.body) {
     if (
-      (ts.isImportDeclaration(statement) ||
-        ts.isExportDeclaration(statement)) &&
-      statement.moduleSpecifier &&
-      ts.isStringLiteral(statement.moduleSpecifier)
+      (statement.type === 'ImportDeclaration' ||
+        statement.type === 'ExportNamedDeclaration' ||
+        statement.type === 'ExportAllDeclaration') &&
+      isStringLiteral(statement.source)
     ) {
       found.push({
-        text: statement.moduleSpecifier.text,
+        text: statement.source.value,
         runtime: loadsAtRunTime(statement),
       });
     }
   }
-  const visit = (node) => {
-    if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments[0] &&
-      ts.isStringLiteral(node.arguments[0])
-    ) {
-      found.push({ text: node.arguments[0].text, runtime: true });
+  walk(program, (node) => {
+    // `import('pkg')`.
+    if (node.type === 'ImportExpression' && isStringLiteral(node.source)) {
+      found.push({ text: node.source.value, runtime: true });
     }
     // `import('pkg').Type` in a type position.
-    if (
-      ts.isImportTypeNode(node) &&
-      ts.isLiteralTypeNode(node.argument) &&
-      ts.isStringLiteral(node.argument.literal)
-    ) {
-      found.push({ text: node.argument.literal.text, runtime: false });
+    if (node.type === 'TSImportType' && isStringLiteral(node.source)) {
+      found.push({ text: node.source.value, runtime: false });
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+  });
   return found;
 }
 

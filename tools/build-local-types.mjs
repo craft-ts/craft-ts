@@ -14,7 +14,8 @@ import { existsSync, statSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import { readJsonc } from './oxc.mjs';
+import { tscBinary } from './tsc.mjs';
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -25,12 +26,7 @@ const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  */
 export function referencedProjects(tsconfigPath, root = workspaceRoot) {
   const file = resolve(root, tsconfigPath);
-  const { config, error } = ts.readConfigFile(file, ts.sys.readFile);
-  if (error) {
-    throw new Error(
-      `${tsconfigPath}: ${ts.flattenDiagnosticMessageText(error.messageText, '\n')}`,
-    );
-  }
+  const config = readJsonc(file);
   const references = config?.references ?? [];
   if (references.length === 0) {
     throw new Error(
@@ -66,8 +62,9 @@ function main(argv) {
     return 0;
   }
   const result = spawnSync(
-    resolve(workspaceRoot, 'node_modules/.bin/tsc'),
+    process.execPath,
     [
+      tscBinary(workspaceRoot),
       '-b',
       ...projects,
       ...(flags.includes('--force') ? ['--force'] : []),

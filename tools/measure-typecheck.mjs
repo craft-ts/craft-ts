@@ -41,7 +41,9 @@ function parseArgs(argv) {
     else if (arg === '--compare') args.compare = true;
     else if (arg === '--threshold') args.threshold = Number(argv[(i += 1)]);
     else if (arg === '--help' || arg === '-h') {
-      console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]);
+      console.log(
+        readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0],
+      );
       process.exit(0);
     }
   }
@@ -134,7 +136,10 @@ if (args.compare) {
   }
   const deltas = {
     ms: percentDelta(recorded.ms, result.ms),
-    instantiations: percentDelta(recorded.instantiations, result.instantiations),
+    instantiations: percentDelta(
+      recorded.instantiations,
+      result.instantiations,
+    ),
   };
   console.log(
     JSON.stringify(

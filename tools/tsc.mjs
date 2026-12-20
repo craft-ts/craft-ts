@@ -15,9 +15,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Absolute path of the TypeScript 7 `tsc` entry point. */
-export function tscBinary(
-  root = join(import.meta.dirname, '..'),
-) {
+export function tscBinary(root = join(import.meta.dirname, '..')) {
   const manifest = createRequire(join(root, 'package.json')).resolve(
     '@typescript/native/package.json',
   );
