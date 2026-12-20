@@ -391,14 +391,17 @@ export type YieldableReactiveSignal<
     infer Source,
     infer Exceptions,
     infer ReloadSources,
-    infer IdleSources
+    infer IdleSources,
+    any,
+    infer DataSources
   >
     ? CraftSettledReadMarkers<
         Source,
         Exceptions,
         ReloadSources,
         IdleSources,
-        SettledOriginsOf<Value>
+        SettledOriginsOf<Value>,
+        DataSources
       >
     : never
 > &

@@ -17,7 +17,7 @@ import {
 import { createRenderEffect } from './template-bindings';
 import type { AsyncStateScope } from './async-state-scope';
 import {
-  noticeOfResource,
+  noticesOfResource,
   registerAsyncStateTargets,
   carriedAsyncStateRegistration,
   type AsyncStateRegistration,
@@ -126,35 +126,35 @@ export class AsyncStateRenderedNode implements RenderedNode {
       | { handlers: AsyncStateHandlerSet; view: StateView; priority: number }
       | undefined;
     for (const target of node.targets) {
-      const notice = noticeOfResource(target.resource, this.context);
-      if (!notice) continue;
-      const view = viewOf(notice);
-      const handlers = target.handlers;
-      if (view.kind === 'exception') {
-        const children = childrenFor(
-          handlers,
-          this.scope?.hasValue(notice) ? { ...view, hasValue: true } : view,
+      for (const notice of noticesOfResource(target.resource, this.context)) {
+        const view = viewOf(notice);
+        const handlers = target.handlers;
+        if (view.kind === 'exception') {
+          const children = childrenFor(
+            handlers,
+            this.scope?.hasValue(notice) ? { ...view, hasValue: true } : view,
+          );
+          if (children !== undefined) shown.push(children);
+          continue;
+        }
+        this.scope?.recordValue(
+          notice,
+          view.kind === 'none' || view.kind === 'reloading',
         );
-        if (children !== undefined) shown.push(children);
-        continue;
+        if (view.kind === 'none' || view.kind === 'technical') continue;
+        // A repeated mutation is another save, not a query refresh. Keep
+        // announcing the action unless the author supplied a separate slot.
+        const kind =
+          view.kind === 'reloading' &&
+          !handlers.reloading &&
+          'mutate' in target.resource
+            ? 'loading'
+            : view.kind;
+        if (!handlers[kind]) continue;
+        const priority = kind === 'loading' ? 3 : kind === 'reloading' ? 2 : 1;
+        if (!activity || priority > activity.priority)
+          activity = { handlers, view: { kind }, priority };
       }
-      this.scope?.recordValue(
-        notice,
-        view.kind === 'none' || view.kind === 'reloading',
-      );
-      if (view.kind === 'none' || view.kind === 'technical') continue;
-      // A repeated mutation is another save, not a query refresh. Keep
-      // announcing the action unless the author supplied a separate slot.
-      const kind =
-        view.kind === 'reloading' &&
-        !handlers.reloading &&
-        'mutate' in target.resource
-          ? 'loading'
-          : view.kind;
-      if (!handlers[kind]) continue;
-      const priority = kind === 'loading' ? 3 : kind === 'reloading' ? 2 : 1;
-      if (!activity || priority > activity.priority)
-        activity = { handlers, view: { kind }, priority };
     }
     if (activity && (activity.priority > 1 || !shown.length)) {
       const children = childrenFor(activity.handlers, activity.view);

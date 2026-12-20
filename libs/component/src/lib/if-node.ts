@@ -7,7 +7,7 @@ import type { Yieldable } from '@craft-ts/core';
 import type {
   CraftNodeChildren,
   CraftNodeChildrenDependencies,
-  CraftNodeChildrenAsyncSources,
+  CraftNodeChildrenDemandedSources,
   CraftNodeChildrenSettledExceptions,
   IfNode,
 } from './render/vnode';
@@ -41,7 +41,7 @@ export function ifNode<
   BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>,
   ReturnType<TrueBranch>,
   FalseBranch extends (...args: any[]) => infer False ? False : never,
-  CraftNodeChildrenAsyncSources<ConditionFactory>,
+  CraftNodeChildrenDemandedSources<ConditionFactory>,
   CraftNodeChildrenSettledExceptions<ConditionFactory>
 >;
 
@@ -61,7 +61,7 @@ export function ifNode<
     (BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>),
   ReturnType<TrueBranch>,
   FalseBranch extends (...args: any[]) => infer False ? False : never,
-  CraftNodeChildrenAsyncSources<ConditionFactory>,
+  CraftNodeChildrenDemandedSources<ConditionFactory>,
   CraftNodeChildrenSettledExceptions<ConditionFactory>
 >;
 

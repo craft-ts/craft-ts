@@ -458,7 +458,7 @@ describe('asyncStateNode on a query with an identifier and insertPaginationPlace
     }
   });
 
-  it('cannot be answered through currentPageStatus: it is a value, not a settled source', () => {
+  it('answers through currentPageStatus as a derived source, not as a settled source', () => {
     // Never mounted: this only has to compile, and to fail to compile where
     // the comment says it does.
     craftComponent('identifierPlaceholderStatusIsNotASource', function* () {
@@ -472,7 +472,8 @@ describe('asyncStateNode on a query with an identifier and insertPaginationPlace
         insertPaginationPlaceholderData({ initialValue: { label: '' } }),
       );
       expectTypeOf(rows.currentPageStatus).not.toHaveProperty('settledValue');
-      // @ts-expect-error currentPageStatus is not an async source
+      // currentPageStatus is a computed derived from the query: a derived
+      // source, it follows the phase of `rows`.
       asyncStateNode(rows.currentPageStatus, { loading: () => span('…') });
       return div([]);
     });

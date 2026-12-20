@@ -109,12 +109,6 @@ const FullDemo = craftComponent('FullDemo', () =>
         'The status badge in the title shows the loading state.',
       ),
     }),
-    asyncStateNode(FullDemoView.removeTodo, {
-      busy: noFeedback('Each remove button is disabled while isLoading.'),
-    }),
-    asyncStateNode(FullDemoView.addTodo, {
-      busy: noFeedback('The add button is disabled while isLoading.'),
-    }),
     heading({ class: example.title }, [
       'Full primitives demo ',
       StatusComponent({ status: FullDemoView.todos.status }),

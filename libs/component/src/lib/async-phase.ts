@@ -4,7 +4,7 @@ import type { HandledState } from './pending-node';
 import {
   carriedAsyncStateRegistration,
   carryAsyncStateRegistration,
-  noticeOfResource,
+  noticesOfResource,
   registerAsyncStateTargets,
   type AsyncStateRegistration,
 } from './render/interpreter/async-state-notice';
@@ -138,20 +138,21 @@ export function asyncPhaseBinding(
   for (const resource of resources) {
     if (
       typeof (resource as { readonly settledValue?: unknown } | undefined)
-        ?.settledValue !== 'function'
+        ?.settledValue !== 'function' &&
+      typeof resource !== 'function'
     ) {
       throw new Error(
-        'CRAFT_ASYNC_PHASE_SOURCE_INVALID: `asyncPhase` takes a query, a mutation or an asyncProcess (or a non-empty array of them).',
+        'CRAFT_ASYNC_PHASE_SOURCE_INVALID: `asyncPhase` takes a query, a mutation, an asyncProcess or a computed derived from them (or a non-empty array of them).',
       );
     }
   }
   const reader = (): AsyncPhaseName => {
     let worst: AsyncPhaseName = 'resolved';
     for (const resource of resources) {
-      const notice = noticeOfResource(resource, context);
-      if (!notice) continue;
-      const phase = phaseOfNotice(notice);
-      if (RANK[phase] > RANK[worst]) worst = phase;
+      for (const notice of noticesOfResource(resource, context)) {
+        const phase = phaseOfNotice(notice);
+        if (RANK[phase] > RANK[worst]) worst = phase;
+      }
     }
     return worst;
   };

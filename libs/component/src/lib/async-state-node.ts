@@ -28,11 +28,17 @@ import {
 
 /**
  * Anything that exposes a craft async resource: a `query`, a `mutation` or an
- * `asyncProcess` — created in the component or provided by a service.
+ * `asyncProcess` — created in the component or provided by a service — or a
+ * computed derived from them.
  */
-export type AsyncStateSource = {
-  readonly settledValue: CraftSettledBrand<string, any, string, string>;
-};
+export type AsyncStateSource =
+  | {
+      readonly settledValue: CraftSettledBrand<string, any, string, string>;
+    }
+  // A derived value (`craftComputed`, `settled(...)` or a raw read of a
+  // resource, possibly through a service shortcut): it keeps a runtime link to
+  // the resources it read and follows the aggregated phase of those.
+  | (CraftSettledBrand<string, any, string, string> & (() => unknown));
 
 /** One source, or several — never none: an empty array answers nothing. */
 type AsyncStateSources =
@@ -41,7 +47,7 @@ type AsyncStateSources =
 
 type SettledOf<Source> = Source extends { readonly settledValue: infer Settled }
   ? Settled
-  : never;
+  : Source;
 
 /** The declared names of the sources — what the obligation system calls them. */
 export type AsyncStateNames<Source> = Source extends unknown
@@ -372,6 +378,18 @@ function refusal(api: string, source: unknown): string {
   );
 }
 
+/**
+ * A derived value is a function (a computed, or its service shortcut). A
+ * resource with an identifier is a function-less object with `select`, and
+ * keeps its dedicated refusal.
+ */
+function isDerivedSource(candidate: unknown): boolean {
+  return (
+    typeof candidate === 'function' &&
+    typeof (candidate as { readonly select?: unknown }).select !== 'function'
+  );
+}
+
 function sourcesOf(
   api: string,
   source: AsyncStateSource | readonly AsyncStateSource[],
@@ -387,7 +405,8 @@ function sourcesOf(
   for (const candidate of sources) {
     if (
       typeof (candidate as { readonly settledValue?: unknown } | undefined)
-        ?.settledValue !== 'function'
+        ?.settledValue !== 'function' &&
+      !isDerivedSource(candidate)
     ) {
       throw new Error(
         `CRAFT_ASYNC_STATE_SOURCE_INVALID: ${refusal(api, candidate)}`,

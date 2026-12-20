@@ -57,6 +57,7 @@ export type MutationNames<Sources> =
   Sources extends MutationDemand<infer Name> ? Name : never;
 declare const HANDLED_STATE: unique symbol;
 declare const DISCHARGED_STATE: unique symbol;
+declare const SHOWN_STATE: unique symbol;
 declare const DISCHARGED_CODE: unique symbol;
 declare const RAISED_CODE: unique symbol;
 declare const HANDLED_TWICE: unique symbol;
@@ -94,6 +95,21 @@ export type HandledState<
   Name extends string,
   State extends HandledStateName,
 > = string & { readonly [HANDLED_STATE]: StateEntry<Name, State> };
+/**
+ * A phase read (`isLoading`, `status`) placed in a **visible** property: the
+ * user already sees the phase there, so it answers the `loading` (and, for a
+ * reloadable source, `reloading`) demand of that source.
+ *
+ * Unlike {@link HandledState} it does not count as an answer for the
+ * « handled twice » check: a disabled button and an `asyncStateNode` spinner
+ * on the same source are a normal pairing. It does count as rendering the
+ * source, so an `asyncStateNode` for a source only shown that way is accepted.
+ */
+export type ShownState<
+  Name extends string,
+  State extends 'loading' | 'reloading',
+> = string & { readonly [SHOWN_STATE]: StateEntry<Name, State> };
+export type ShownStateToken = ShownState<string, 'loading' | 'reloading'>;
 export type DischargedState<
   Name extends string,
   State extends AsyncStateName,
@@ -188,6 +204,7 @@ export type AsyncStateToken =
   | MutationFailure<ExceptionToken>
   | LocalAnswer<unknown>
   | HandledStateToken
+  | ShownStateToken
   | DischargedState<string, AsyncStateName>
   | DischargedCode<ExceptionToken>
   | ExceptionToken
@@ -223,6 +240,10 @@ type CodeOfEntry<Entry> = Entry extends {
 /** The demands an `asyncStateNode` answers. */
 export type HandledDemands<Sources> = DemandOfEntry<
   EntryOf<Extract<Sources, HandledStateToken>, typeof HANDLED_STATE>
+>;
+/** The demands a visible phase read answers (see {@link ShownState}). */
+export type ShownDemands<Sources> = DemandOfEntry<
+  EntryOf<Extract<Sources, ShownStateToken>, typeof SHOWN_STATE>
 >;
 /** The demands a boundary answered below. */
 export type DischargedDemands<Sources> = DemandOfEntry<

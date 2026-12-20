@@ -1,12 +1,10 @@
 import {
-  asyncStateNode,
   button,
   craftComponent,
   div,
   heading,
   ifNode,
   input,
-  noFeedback,
   p,
   pre,
   type Input,
@@ -106,9 +104,6 @@ const MutationDemoComponent = craftComponent(
   'MutationDemoComponent',
   (_inputs: { readonly userId: Input<string> }) =>
     div({ class: example.card, 'data-exampleCard': 'dark' }, [
-      asyncStateNode(MutationDemoView.updateUserName, {
-        busy: noFeedback('The save status below reads isLoading and status.'),
-      }),
       heading({ class: example.title }, 'Update user'),
       div({ class: example.text }, [
         'User ',

@@ -16,6 +16,7 @@ import type {
   CraftSettledSourcesOf,
   CraftSettledReloadSourcesOf,
   CraftSettledIdleSourcesOf,
+  CraftSettledDataSourcesOf,
   CraftSettledReplacedSourcesOf,
   WithSettledOrigins,
   SettledOriginsOf,
@@ -763,7 +764,8 @@ type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
       CraftSettledIdleSourcesOf<Value>,
       [CraftSettledReplacedSourcesOf<Value>] extends [never]
         ? string
-        : CraftSettledReplacedSourcesOf<Value>
+        : CraftSettledReplacedSourcesOf<Value>,
+      CraftSettledDataSourcesOf<Value>
     > &
       WithSettledOrigins<SettledOriginsOf<Value>>) &
   // A form field reached through a shortcut keeps the validation metadata its

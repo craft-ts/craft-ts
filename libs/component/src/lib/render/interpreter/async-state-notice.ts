@@ -1,5 +1,5 @@
 import { untracked } from '../../host-runtime';
-import { ɵsettledNoticeOf } from '@craft-ts/core/internal';
+import { ɵsettledNoticeOf, ɵsettledNoticesOf } from '@craft-ts/core/internal';
 import type { CraftSettledReadNotice } from '@craft-ts/core';
 import type { AsyncStateResource, AsyncStateTarget } from '../vnode';
 import type { RenderContext } from './render-context';
@@ -53,6 +53,34 @@ export function noticeOfResource(
   return notice;
 }
 
+/**
+ * The notices behind a source: the one of a resource, or — for a `craftComputed`
+ * handed in place of a resource — those of every resource the computed read.
+ *
+ * A derived value keeps a runtime link to its sources (each read of it replays
+ * the notices of what it read), so answering it is answering them. The link is
+ * dynamic: a source the computed has not read yet is not known yet, so nothing
+ * is cached for a computed and each call re-reads it.
+ */
+export function noticesOfResource(
+  resource: AsyncStateResource,
+  context: RenderContext,
+): readonly CraftSettledReadNotice[] {
+  if (
+    typeof (resource as { readonly settledValue?: unknown }).settledValue ===
+    'function'
+  ) {
+    const notice = noticeOfResource(resource, context);
+    return notice ? [notice] : [];
+  }
+  if (typeof resource !== 'function') return [];
+  return untracked(() =>
+    ɵsettledNoticesOf(() =>
+      executeTemplateCallback(resource as () => unknown, [], context),
+    ),
+  );
+}
+
 /** What a node registered with its component when it was created. */
 export interface AsyncStateRegistration {
   readonly scope: AsyncStateScope;
@@ -83,7 +111,7 @@ export function registerAsyncStateTargets(
 ): AsyncStateRegistration {
   const entries = targets.map(
     (target): AsyncStateAnswering => ({
-      notice: () => noticeOfResource(target.resource, context),
+      notices: () => noticesOfResource(target.resource, context),
       get handlers() {
         return target.handlers;
       },

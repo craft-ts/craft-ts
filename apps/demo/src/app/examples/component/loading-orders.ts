@@ -7,7 +7,6 @@ import {
   heading,
   ifNode,
   li,
-  noFeedback,
   pendingNode,
   section,
   span,
@@ -113,11 +112,6 @@ const dispatchReceipt = craftComponent(
       String(id),
     );
     return div([
-      asyncStateNode(LoadingOrdersView.recentOrders, {
-        busy: noFeedback(
-          'The list above already shows the refresh; here the button only follows isLoading.',
-        ),
-      }),
       asyncStateNode(entry, {
         idle: () => send(inputs.orderId),
         // Optimistically project the new status only in this row. Until the

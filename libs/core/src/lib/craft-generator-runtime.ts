@@ -3,6 +3,7 @@ import type { CraftInjector } from './host/craft-injector';
 import type { Subscribable } from './stream-kernel/subscribable';
 import type { ConcreteServiceScope } from './craft-service.shared';
 import { untracked } from './host/craft-signal';
+import { ɵnoticeRawPhaseRead } from './craft-settled';
 import {
   injectFnWrapper,
   ɵIDENTITY_FN_ADAPTER,
@@ -316,6 +317,7 @@ export function runCraftGenerator({
       for (const observer of ɵinjectReactiveReadObservers()) {
         observer({ reader: reactiveReader, dependency: yielded.identity });
       }
+      ɵnoticeRawPhaseRead(yielded.read);
       current = iterator.next(
         ɵwithActiveReactiveReader(yielded.identity, yielded.read),
       );
@@ -638,6 +640,7 @@ export function resolveCraftGeneratorYield(
     for (const observer of ɵinjectReactiveReadObservers()) {
       observer({ dependency: yielded.identity });
     }
+    ɵnoticeRawPhaseRead(yielded.read);
     return {
       handled: true,
       value: ɵwithActiveReactiveReader(yielded.identity, yielded.read),

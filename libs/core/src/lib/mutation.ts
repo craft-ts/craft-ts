@@ -658,8 +658,9 @@ export type ResourceLikeMutationRef<
         readonly value: Signal<Value | undefined> &
           RawPhaseReads<Name, Insertions>;
         readonly status: Signal<CraftResourceStatus> &
-          RawPhaseReads<Name, Insertions>;
-        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
+          RawPhaseReads<Name, Insertions, 'indicator'>;
+        readonly isLoading: Signal<boolean> &
+          RawPhaseReads<Name, Insertions, 'indicator'>;
         hasValue(): boolean;
         /**
          * The settled read: never `undefined`, never a value while an exception
@@ -726,8 +727,9 @@ export type ResourceByIdLikeMutationRef<
         readonly value: Signal<Value | undefined> &
           RawPhaseReads<Name, Insertions>;
         readonly status: Signal<CraftResourceStatus> &
-          RawPhaseReads<Name, Insertions>;
-        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
+          RawPhaseReads<Name, Insertions, 'indicator'>;
+        readonly isLoading: Signal<boolean> &
+          RawPhaseReads<Name, Insertions, 'indicator'>;
         hasValue(): boolean;
         readonly settledValue: CraftSettledSignal<
           Exclude<Value, undefined>,
@@ -745,8 +747,9 @@ export type ResourceByIdLikeMutationRef<
   selectOrCreate: (id: GroupIdentifier) => {
     readonly value: Signal<Value | undefined> & RawPhaseReads<Name, Insertions>;
     readonly status: Signal<CraftResourceStatus> &
-      RawPhaseReads<Name, Insertions>;
-    readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
+      RawPhaseReads<Name, Insertions, 'indicator'>;
+    readonly isLoading: Signal<boolean> &
+      RawPhaseReads<Name, Insertions, 'indicator'>;
     hasValue(): boolean;
     readonly settledValue: CraftSettledSignal<
       Exclude<Value, undefined>,

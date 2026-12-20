@@ -174,6 +174,7 @@ export { ɵinjectCraftRouteActivationTracker } from './lib/craft-route-activatio
 export {
   ɵwithSettledReadObserver,
   ɵsettledNoticeOf,
+  ɵsettledNoticesOf,
 } from './lib/craft-settled';
 export {
   ɵwasReplayDomEventCaptured,

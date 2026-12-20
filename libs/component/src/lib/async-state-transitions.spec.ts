@@ -319,7 +319,7 @@ it('does not discharge a same-name reader through another instance or a reload-o
   };
   const other = { ...notice };
   scope.register({
-    notice: () => notice,
+    notices: () => [notice],
     handlers: {
       loading,
       exception: { FAIL: () => span('fail') },

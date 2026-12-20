@@ -281,6 +281,57 @@ div([
 Raw reads carry no `idle` obligation (a source that never started shows its
 empty value, as before) and no exception obligation.
 
+### Showing the phase answers it
+
+`.value()` (and any read of data) keeps the obligations. A read of **`isLoading`
+or `status`** — of the resource, or of a computed derived from it — discharges
+`loading` (and `reloading`, when the source can reload) as soon as it sits in a
+**visible property**. The list is closed:
+
+| Visible property             | Example                                              |
+| ---------------------------- | ---------------------------------------------------- |
+| `disabled`                   | `button({ disabled: save.isLoading }, 'Save')`       |
+| `aria-busy`                  | `div({ 'aria-busy': save.isLoading }, [...])`        |
+| a rendered text child        | `p(save.status)`, `span(function* () { ... })`       |
+| `class` (and class variants) | `div({ class: tone })` with `tone` reading the phase |
+| `data-*` attributes          | `div({ 'data-busy': save.status })`                  |
+
+```typescript
+// ✅ the button shows the phase: nothing else to write
+button({ type: 'submit', disabled: save.isLoading }, 'Save');
+
+// ❌ read but shown nowhere (ifNode condition, title, ...): nothing is discharged
+div({ title: users.status });
+```
+
+Displayed **data** from the same source still owes its answer unless a
+visible phase read of that source sits somewhere in the component:
+`span(users.value…)` plus `button({ disabled: users.isLoading })` is accepted.
+
+`asyncStateNode(save, { loading })` **and** `disabled: save.isLoading` on the
+same source are both accepted: showing the phase is a discharge, not a
+handler, so it never raises `ERROR_async_state_handled_twice`. That error
+stays for two nodes answering the same state.
+
+### A computed as a source
+
+A `craftComputed` that reads resources (through `settled()` or a raw read in a
+generator) keeps a runtime link to them. `asyncStateNode` and the `asyncPhase`
+option accept it and follow the aggregated phase of its sources (`loading`
+before `reloading` before `idle`), as they do for an array of sources. This
+lets you drop a `craftExpose` that only existed to give the template something
+to answer.
+
+```typescript
+const userName = yield* craftComputed('userName', function* () {
+  return (yield* user.value())?.name ?? '';
+});
+div([asyncStateNode(userName, { loading: () => p('Loading…') }), p(userName)]);
+```
+
+Limits: a function-form computed (`() => user.hasValue()`) has no link, and a
+source read only in a branch not yet taken is linked once that branch runs.
+
 ### A second run that keeps the old value
 
 - A **query**'s `preservePreviousValue` defaults to `true`; a query whose

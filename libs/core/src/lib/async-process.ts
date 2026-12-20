@@ -249,8 +249,9 @@ export type AsyncProcessRef<
           readonly value: Signal<Value | undefined> &
             RawPhaseReads<Name, Insertions>;
           readonly status: Signal<CraftResourceStatus> &
-            RawPhaseReads<Name, Insertions>;
-          readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
+            RawPhaseReads<Name, Insertions, 'indicator'>;
+          readonly isLoading: Signal<boolean> &
+            RawPhaseReads<Name, Insertions, 'indicator'>;
           hasValue(): boolean;
           /**
            * The settled read: never `undefined`, never a value while an
@@ -300,9 +301,9 @@ export type AsyncProcessRef<
                 readonly value: Signal<Value | undefined> &
                   RawPhaseReads<Name, Insertions>;
                 readonly status: Signal<CraftResourceStatus> &
-                  RawPhaseReads<Name, Insertions>;
+                  RawPhaseReads<Name, Insertions, 'indicator'>;
                 readonly isLoading: Signal<boolean> &
-                  RawPhaseReads<Name, Insertions>;
+                  RawPhaseReads<Name, Insertions, 'indicator'>;
                 hasValue(): boolean;
                 readonly settledValue: CraftSettledSignal<
                   Exclude<Value, undefined>,
@@ -320,9 +321,9 @@ export type AsyncProcessRef<
             readonly value: Signal<Value | undefined> &
               RawPhaseReads<Name, Insertions>;
             readonly status: Signal<CraftResourceStatus> &
-              RawPhaseReads<Name, Insertions>;
+              RawPhaseReads<Name, Insertions, 'indicator'>;
             readonly isLoading: Signal<boolean> &
-              RawPhaseReads<Name, Insertions>;
+              RawPhaseReads<Name, Insertions, 'indicator'>;
             hasValue(): boolean;
             readonly settledValue: CraftSettledSignal<
               Exclude<Value, undefined>,

@@ -80,7 +80,6 @@ export const { CraftServiceUserDetailView, provideCraftServiceUserDetailView } =
         yield* craftMethod('selectUser', (value: string) => set(value));
       });
       const { user } = yield* craftPrivate(User({ userId }));
-      yield* craftExpose('user', user);
       yield* craftComputed('hasValue', () => user.hasValue());
       yield* craftComputed('hasException', function* () {
         return yield* user.hasException();
@@ -101,7 +100,7 @@ const CraftServiceUserDetailComponent = craftComponent(
   'CraftServiceUserDetailComponent',
   () =>
     div({ class: example.centered }, [
-      asyncStateNode(CraftServiceUserDetailView.user, {
+      asyncStateNode(CraftServiceUserDetailView.userName, {
         busy: noFeedback(
           'The card falls back to the Loading user text while there is no value.',
         ),

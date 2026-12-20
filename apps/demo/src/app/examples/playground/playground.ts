@@ -205,11 +205,6 @@ const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
     asyncStateNode(PlaygroundView.pg.todos, {
       busy: noFeedback('The list falls back to its empty state while loading.'),
     }),
-    asyncStateNode(PlaygroundView.pg.addTodo, {
-      busy: noFeedback(
-        'The add button label and disabled state follow isLoading.',
-      ),
-    }),
     heading({ class: example.title }, 'Playground'),
     p(
       { class: example.text, 'data-exampleText': 'muted' },

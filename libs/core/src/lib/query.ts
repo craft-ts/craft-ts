@@ -663,8 +663,9 @@ export type ResourceLikeQueryRef<
         readonly value: Signal<Value | undefined> &
           RawPhaseReads<Name, Insertions>;
         readonly status: Signal<CraftResourceStatus> &
-          RawPhaseReads<Name, Insertions>;
-        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
+          RawPhaseReads<Name, Insertions, 'indicator'>;
+        readonly isLoading: Signal<boolean> &
+          RawPhaseReads<Name, Insertions, 'indicator'>;
         /** Cancels this query instance's active load and restores its prior state. */
         cancelLoading(): boolean;
         hasValue(): boolean;
@@ -737,8 +738,9 @@ export type ResourceByIdLikeQueryRef<
         readonly value: Signal<Value | undefined> &
           RawPhaseReads<Name, Insertions>;
         readonly status: Signal<CraftResourceStatus> &
-          RawPhaseReads<Name, Insertions>;
-        readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
+          RawPhaseReads<Name, Insertions, 'indicator'>;
+        readonly isLoading: Signal<boolean> &
+          RawPhaseReads<Name, Insertions, 'indicator'>;
         /** Cancels this query instance's active load and restores its prior state. */
         cancelLoading(): boolean;
         hasValue(): boolean;
@@ -762,8 +764,9 @@ export type ResourceByIdLikeQueryRef<
   selectOrCreate: (id: GroupIdentifier) => {
     readonly value: Signal<Value | undefined> & RawPhaseReads<Name, Insertions>;
     readonly status: Signal<CraftResourceStatus> &
-      RawPhaseReads<Name, Insertions>;
-    readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Insertions>;
+      RawPhaseReads<Name, Insertions, 'indicator'>;
+    readonly isLoading: Signal<boolean> &
+      RawPhaseReads<Name, Insertions, 'indicator'>;
     /** Cancels this query instance's active load and restores its prior state. */
     cancelLoading(): boolean;
     hasValue(): boolean;

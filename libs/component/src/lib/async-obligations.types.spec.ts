@@ -46,7 +46,9 @@ describe('async obligations travel through every read of the phase', () => {
       readonly ERROR_async_source_loading_without_a_handler: 'users';
     };
 
-    it('covers status() and isLoading()', () => {
+    it('covers resource.value(); status() and isLoading() answer for themselves when shown', () => {
+      // The phase is what a template reads to SHOW it: rendered as text, it is
+      // already the feedback (see async-shown-phase.types.spec.ts).
       const status = function* () {
         const users = yield* usersOf();
         return div([
@@ -55,7 +57,7 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof status>>().toEqualTypeOf<Loading>();
+      expectTypeOf<Errors<typeof status>>().toEqualTypeOf<unknown>();
       const isLoading = function* () {
         const users = yield* usersOf();
         return div([
@@ -64,7 +66,7 @@ describe('async obligations travel through every read of the phase', () => {
           }),
         ]);
       };
-      expectTypeOf<Errors<typeof isLoading>>().toEqualTypeOf<Loading>();
+      expectTypeOf<Errors<typeof isLoading>>().toEqualTypeOf<unknown>();
       const resourceValue = function* () {
         const users = yield* usersOf();
         return div([

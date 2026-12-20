@@ -35,6 +35,7 @@ import type {
   RaisedPairs,
   ExceptionCodes,
   DischargedDemands,
+  ShownDemands,
   DoubleHandledCodes,
   HiddenAnswerLabels,
   DoubleHandledDemands,
@@ -108,10 +109,14 @@ type NamesOfDemands<Demand> =
 type ValidateAsyncSlots<
   Sources,
   // What the template asks for, minus what an `asyncStateNode` answers.
-  Remaining = Exclude<DemandsOf<Sources>, HandledDemands<Sources>>,
+  Remaining = Exclude<
+    DemandsOf<Sources>,
+    HandledDemands<Sources> | ShownDemands<Sources>
+  >,
   // Every demand the template makes, answered by a boundary or not.
   Present =
     | DemandsOf<Sources>
+    | ShownDemands<Sources>
     | DischargedDemands<Sources>
     | MutationNames<Sources>,
   MissingActivity = Exclude<MutationNames<Sources>, ActivityAnswers<Sources>>,

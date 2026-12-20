@@ -124,17 +124,30 @@ export type PreservedReload<Preserve> = [Preserve] extends [undefined]
   ? {}
   : ReloadInsertion;
 
-/** The brand of a raw `value` / `status` / `isLoading` read of a resource. */
-export type RawPhaseReads<Name extends string, Outputs> = CraftPhaseReadBrand<
+/**
+ * The brand of a raw `value` / `status` / `isLoading` read of a resource.
+ *
+ * `value` reads the resource's **data**. `status` and `isLoading` read its
+ * **phase** (`'indicator'`): displayed in a visible property they already show
+ * that phase, so they carry the obligation without being data.
+ */
+export type RawPhaseReads<
+  Name extends string,
+  Outputs,
+  Kind extends 'data' | 'indicator' = 'data',
+> = CraftPhaseReadBrand<
   Name,
-  ResourceReloadSources<Name, Outputs>
+  ResourceReloadSources<Name, Outputs>,
+  Kind extends 'indicator' ? never : Name
 >;
 
 /** The phase-exposing members of a resource's `resource` handle, branded like the ref's own. */
 export type RawPhaseResource<Value, Name extends string, Outputs> = {
   readonly value: Signal<Value | undefined> & RawPhaseReads<Name, Outputs>;
-  readonly status: Signal<CraftResourceStatus> & RawPhaseReads<Name, Outputs>;
-  readonly isLoading: Signal<boolean> & RawPhaseReads<Name, Outputs>;
+  readonly status: Signal<CraftResourceStatus> &
+    RawPhaseReads<Name, Outputs, 'indicator'>;
+  readonly isLoading: Signal<boolean> &
+    RawPhaseReads<Name, Outputs, 'indicator'>;
 };
 
 /**
