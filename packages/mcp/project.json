@@ -17,6 +17,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "dependsOn": ["build"],
       "options": {
         "command": "npm test --workspace @craft-ts/mcp"
       }
