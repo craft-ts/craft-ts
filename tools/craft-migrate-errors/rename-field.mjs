@@ -50,8 +50,18 @@ if (!project || !FROM || !TO) {
 const ERROR_LINE = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/;
 
 const ACTIONABLE = new Set([
-  'TS2344', 'TS2353', 'TS2551', 'TS2339', 'TS4111', 'TS2464',
-  'TS2538', 'TS7053', 'TS2322', 'TS2352', 'TS2345', 'TS2769',
+  'TS2344',
+  'TS2353',
+  'TS2551',
+  'TS2339',
+  'TS4111',
+  'TS2464',
+  'TS2538',
+  'TS7053',
+  'TS2322',
+  'TS2352',
+  'TS2345',
+  'TS2769',
   'TS2741', // property is missing
   'TS2739',
   'TS2740',
@@ -60,10 +70,14 @@ const ACTIONABLE = new Set([
 function runTsc() {
   let output = '';
   try {
-    output = execFileSync(process.execPath, [tscBinary(), '-p', project, '--noEmit'], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    output = execFileSync(
+      process.execPath,
+      [tscBinary(), '-p', project, '--noEmit'],
+      {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
   } catch (error) {
     output = `${error.stdout ?? ''}${error.stderr ?? ''}`;
   }
@@ -115,8 +129,7 @@ function guarded(member) {
   if (!NOT_WITH) return false;
   const container = member.parent;
   if (!container) return false;
-  const members =
-    container.properties ?? container.members ?? undefined;
+  const members = container.properties ?? container.members ?? undefined;
   if (!members) return false;
   return members.some(
     (other) =>
@@ -146,10 +159,7 @@ function hits(node) {
       }
       return;
     }
-    if (
-      ts.isPropertyAccessExpression(current) &&
-      current.name.text === FROM
-    ) {
+    if (ts.isPropertyAccessExpression(current) && current.name.text === FROM) {
       push(current.name, false);
       return;
     }
@@ -178,7 +188,11 @@ function hits(node) {
   }
 
   let container = node;
-  for (let depth = 0; depth < 6 && container && found.length === 0; depth += 1) {
+  for (
+    let depth = 0;
+    depth < 6 && container && found.length === 0;
+    depth += 1
+  ) {
     if (
       ts.isObjectLiteralExpression(container) ||
       ts.isTypeLiteralNode(container)
@@ -242,7 +256,8 @@ while (round < maxRounds) {
     if (edits.length === 0) continue;
     let text = readFileSync(path, 'utf8');
     for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
-      text = text.slice(0, edit.start) + edit.replacement + text.slice(edit.end);
+      text =
+        text.slice(0, edit.start) + edit.replacement + text.slice(edit.end);
     }
     writeFileSync(path, text);
     cache.delete(path);
