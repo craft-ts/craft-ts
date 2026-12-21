@@ -2,6 +2,7 @@
   "name": "docs",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "tags": ["type:app", "publish:private"],
   "targets": {
     "test": {
       "executor": "nx:run-commands",
@@ -12,47 +13,45 @@
     },
     "typecheck-app-start-snippets": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.app-start-snippets.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.app-start-snippets.json",
         "{projectRoot}/tests/snippets/guide/app/app-start/**/*.ts",
         "^production"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.app-start-snippets.json --noEmit --pretty false"
+      }
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.spec.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/tests/**/*.ts",
         "{projectRoot}/vitest.config.mts"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.spec.json --noEmit --pretty false"
+      }
     },
     "typecheck-architecture-docs": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.architecture-docs.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.architecture-docs.json",
         "{projectRoot}/tests/snippets/guide/testing/architecture/**/*.ts"
-      ]
+      ],
+      "options": {
+        "command": "node tools/tsc.mjs -p apps/docs/tsconfig.architecture-docs.json --noEmit --pretty false"
+      }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
       "options": {
-        "maxWarnings": -1
+        "max-warnings": -1
       }
     }
-  },
-  "tags": ["type:app", "publish:private"]
+  }
 }

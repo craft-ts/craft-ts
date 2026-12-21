@@ -2,8 +2,9 @@
 // A glob in a project's flat config can be silently inactive.
 //
 // `eslint .` run in a project resolves `files` and `ignores` from the directory
-// of its eslint.config.mjs. The `@nx/eslint:lint` executor behind `nx lint`
-// passes that config explicitly from the workspace root, and ESLint then
+// of its eslint.config.mjs. The `eslint <project> --config <file>` command that
+// `@nx/eslint/plugin` infers for `nx lint` passes that config explicitly from
+// the workspace root, and ESLint then
 // resolves the same patterns from the root: `src/**/*.ts` matches nothing there,
 // and the block stops applying without a word. A pattern must therefore start
 // with `**/` and name nothing above its own project.
@@ -18,6 +19,7 @@ import { ESLint } from 'eslint';
 import { readdirSync } from 'node:fs';
 import { dirname, join, matchesGlob, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseEslintCommand } from './eslint-command.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const skipped = new Set([
@@ -121,15 +123,9 @@ const scopes = [];
 for (const { root: project, targets } of nodes) {
   const lint = targets?.lint;
   if (!lint) continue;
-  if (lint.executor === '@nx/eslint:lint') {
-    const given = lint.options?.lintFilePatterns ?? ['{projectRoot}'];
-    scopes.push(
-      ...given.map((pattern) =>
-        pattern
-          .replace('{projectRoot}', project)
-          .replace('{workspaceRoot}/', ''),
-      ),
-    );
+  const parsed = parseEslintCommand(lint.options?.command);
+  if (parsed && (lint.options.cwd ?? '.') === '.') {
+    scopes.push(...parsed.paths);
   } else if (lint.options?.command === 'eslint .') {
     scopes.push(lint.options.cwd ?? project);
   } else {

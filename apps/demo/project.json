@@ -9,10 +9,6 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-local-types"],
-      "options": {
-        "cwd": "apps/demo",
-        "command": "node ../../tools/demo-typecheck.mjs"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
@@ -21,22 +17,22 @@
         "!{projectRoot}/src/**/*.spec.ts",
         "!{projectRoot}/src/**/*.test.ts"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "apps/demo",
+        "command": "node ../../tools/demo-typecheck.mjs"
+      }
     },
     "build-local-types": {
       "executor": "nx:run-commands",
       "parallelism": false,
+      "cache": false,
       "options": {
         "command": "node tools/build-local-types.mjs apps/demo/tsconfig.app.json --force"
-      },
-      "cache": false
+      }
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
-      "options": {
-        "cwd": "apps/demo",
-        "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
@@ -44,14 +40,14 @@
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/src/**/*.d.ts"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "apps/demo",
+        "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
+      }
     },
     "typecheck-architecture": {
       "executor": "nx:run-commands",
-      "options": {
-        "cwd": "apps/demo",
-        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
@@ -59,11 +55,16 @@
         "{projectRoot}/architecture/**/*.ts",
         "{workspaceRoot}/libs/dev-tools/src/**/*.ts"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "apps/demo",
+        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
+      }
     },
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/apps/demo"],
+      "defaultConfiguration": "production",
       "options": {
         "command": "npx vite build --config apps/demo/vite.config.ts"
       },
@@ -74,8 +75,7 @@
         "development": {
           "command": "npx vite build --config apps/demo/vite.config.ts --mode development"
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "serve": {
       "continuous": true,
@@ -95,35 +95,23 @@
         "parallel": true
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
     "test": {
       "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"],
       "options": {
         "command": "node tools/run-lib-vitest.mjs apps/demo/vitest.config.ts",
         "forwardAllArgs": true
-      },
-      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"]
+      }
     },
     "affected-check": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {
         "command": "node tools/demo-affected.mjs"
-      },
-      "cache": false
+      }
     },
     "layout-proofs": {
       "executor": "nx:run-commands",
-      "options": {
-        "cwd": "apps/demo",
-        "env": { "E2E_SERVER": "vite" },
-        "commands": [
-          "rm -rf .craft/layout-proofs",
-          "npx playwright test --project=chromium $(grep -rl expectStableLayout e2e)"
-        ],
-        "parallel": false
-      },
       "inputs": [
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/e2e/**/*.ts",
@@ -134,14 +122,21 @@
         "{workspaceRoot}/tsconfig.base.json"
       ],
       "outputs": ["{projectRoot}/.craft/layout-proofs"],
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "apps/demo",
+        "env": {
+          "E2E_SERVER": "vite"
+        },
+        "commands": [
+          "rm -rf .craft/layout-proofs",
+          "npx playwright test --project=chromium $(grep -rl expectStableLayout e2e)"
+        ],
+        "parallel": false
+      }
     },
     "architecture": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --config vitest.architecture.config.ts",
-        "cwd": "apps/demo"
-      },
       "inputs": [
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/architecture/**/*.ts",
@@ -152,7 +147,11 @@
         "{projectRoot}/.craft/layout-proofs/*.json"
       ],
       "cache": false,
-      "dependsOn": ["test", "layout-proofs"]
+      "dependsOn": ["test", "layout-proofs"],
+      "options": {
+        "command": "NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --config vitest.architecture.config.ts",
+        "cwd": "apps/demo"
+      }
     },
     "serve-static": {
       "continuous": true,
@@ -161,7 +160,11 @@
         "buildTarget": "demo:build",
         "staticFilePath": "dist/apps/demo",
         "spa": true
-      }
+      },
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"]
     },
     "review-generate": {
       "executor": "nx:run-commands",

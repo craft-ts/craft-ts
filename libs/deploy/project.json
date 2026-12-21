@@ -18,16 +18,16 @@
     },
     "typecheck-manifests": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/tsc.mjs -p libs/deploy/tsconfig.manifests.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.manifests.json",
         "{projectRoot}/src/**/*.ts",
         "{workspaceRoot}/apps/*/craft.deploy.ts"
-      ]
+      ],
+      "options": {
+        "command": "node tools/tsc.mjs -p libs/deploy/tsconfig.manifests.json --noEmit --pretty false"
+      }
     },
     "test": {
       "executor": "nx:run-commands",
@@ -38,21 +38,20 @@
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/tsc.mjs -p libs/deploy/tsconfig.spec.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/src/**/*.ts"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "command": "node tools/tsc.mjs -p libs/deploy/tsconfig.spec.json --noEmit --pretty false"
+      }
     },
     "lint": {
-      "executor": "@nx/eslint:lint",
       "options": {
-        "maxWarnings": -1
+        "max-warnings": -1
       }
     },
     "typecheck": {

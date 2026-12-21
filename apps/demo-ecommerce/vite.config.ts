@@ -25,6 +25,7 @@ import {
   linkReportToRecording,
   type ReportLink,
 } from './agent/report-gateway.ts';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -250,6 +251,7 @@ export default defineConfig({
         ),
       },
     }),
+    nxReadySignal(),
   ],
   server: {
     port: Number(process.env['CRAFT_DEMO_ECOMMERCE_PORT'] ?? 4204),

@@ -7,22 +7,19 @@
   "targets": {
     "start": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {
         "command": "node apps/demo-terminal/run.mjs",
         "tty": true
-      },
-      "cache": false
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
+      "cache": true,
       "options": {
         "cwd": "apps/demo-terminal",
         "command": "node ../../tools/tsc.mjs -p tsconfig.json --pretty false"
-      },
-      "cache": true
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint"
+      }
     },
     "test": {
       "executor": "nx:run-commands",

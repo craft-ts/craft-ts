@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { craftProductionBuildOptions } from '../../tools/vite-production-options.mjs';
 import { craftStyle } from '../../libs/style/src/plugin/vite.ts';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -56,6 +57,7 @@ export default defineConfig({
         ),
       },
     }),
+    nxReadySignal(),
   ],
   resolve: {
     tsconfigPaths: true,

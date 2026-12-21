@@ -82,3 +82,4 @@ apps/demo-ecommerce/data/store.json
 /artifacts
 # Written by `npm run graph:update` and `craft graph`; regenerate locally.
 /craft-dependency-graph.*
+.vitest

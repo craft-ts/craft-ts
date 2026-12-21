@@ -9,10 +9,10 @@
     "build-local-types": {
       "executor": "nx:run-commands",
       "parallelism": false,
+      "cache": false,
       "options": {
         "command": "node tools/build-local-types.mjs apps/debug-session-dashboard/tsconfig.app.json --force"
-      },
-      "cache": false
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
@@ -25,6 +25,7 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/apps/debug-session-dashboard"],
+      "defaultConfiguration": "production",
       "options": {
         "command": "npx vite build --config apps/debug-session-dashboard/vite.config.ts"
       },
@@ -35,8 +36,7 @@
         "development": {
           "command": "npx vite build --config apps/debug-session-dashboard/vite.config.ts --mode development"
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "serve": {
       "continuous": true,
@@ -49,18 +49,14 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"],
       "options": {
         "command": "npx vitest run --config apps/debug-session-dashboard/vitest.config.ts",
         "forwardAllArgs": true
-      },
-      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"]
+      }
     },
     "architecture": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "npx vitest run --config vitest.architecture.config.ts",
-        "cwd": "apps/debug-session-dashboard"
-      },
       "inputs": [
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/architecture/**/*.ts",
@@ -69,23 +65,24 @@
         "{projectRoot}/.craft/behavior-proofs.json"
       ],
       "cache": true,
-      "dependsOn": ["test"]
+      "dependsOn": ["test"],
+      "options": {
+        "command": "npx vitest run --config vitest.architecture.config.ts",
+        "cwd": "apps/debug-session-dashboard"
+      }
     },
     "typecheck-architecture": {
       "executor": "nx:run-commands",
-      "options": {
-        "cwd": "apps/debug-session-dashboard",
-        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
-      },
       "inputs": [
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.architecture.json",
         "{projectRoot}/architecture/**/*.ts"
       ],
-      "cache": true
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint"
+      "cache": true,
+      "options": {
+        "cwd": "apps/debug-session-dashboard",
+        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
+      }
     }
   }
 }

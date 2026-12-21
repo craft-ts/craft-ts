@@ -35,18 +35,15 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/tsc.mjs -p apps/style-vanilla/tsconfig.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/**/*.ts"
       ],
-      "cache": true
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint"
+      "cache": true,
+      "options": {
+        "command": "node tools/tsc.mjs -p apps/style-vanilla/tsconfig.json --noEmit --pretty false"
+      }
     }
   }
 }

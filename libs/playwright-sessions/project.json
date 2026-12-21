@@ -1,18 +1,15 @@
 {
   "name": "playwright-sessions",
-  "tags": ["type:lib", "publish:private"],
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
   "sourceRoot": "libs/playwright-sessions/src",
+  "tags": ["type:lib", "publish:private"],
   "targets": {
     "test": {
       "executor": "nx:run-commands",
       "options": {
         "command": "npx vitest run --config libs/playwright-sessions/vitest.config.ts"
       }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint"
     },
     "typecheck": {
       "executor": "nx:run-commands",

@@ -78,6 +78,42 @@
       "options": {
         "targetName": "e2e"
       }
+    },
+    {
+      "plugin": "@nx/eslint/plugin",
+      "options": {
+        "cwd": "workspaceRoot",
+        "targetName": "lint"
+      },
+      "include": [
+        "apps/debug-session-dashboard/**/*",
+        "apps/demo/**/*",
+        "apps/demo-ecommerce/**/*",
+        "apps/demo-ssr/**/*",
+        "apps/demo-stream/**/*",
+        "apps/demo-terminal/**/*",
+        "apps/docs/**/*",
+        "apps/docs-herbier/**/*",
+        "apps/edge-cases/**/*",
+        "apps/style-vanilla/**/*",
+        "libs/ai/**/*",
+        "libs/attest/**/*",
+        "libs/cli/**/*",
+        "libs/component/**/*",
+        "libs/core/**/*",
+        "libs/deploy/**/*",
+        "libs/deploy-alchemy/**/*",
+        "libs/docs-ui/**/*",
+        "libs/i18n/**/*",
+        "libs/playwright-sessions/**/*",
+        "libs/stream/**/*",
+        "libs/style/**/*",
+        "libs/style-testing/**/*",
+        "libs/ui/**/*",
+        "packages/devtools-extension/**/*",
+        "packages/graph-mcp/**/*"
+      ],
+      "exclude": ["libs/style/example/**/*"]
     }
   ],
   "targetDefaults": {
@@ -86,10 +122,6 @@
     },
     "test": {
       "cache": true
-    },
-    "@nx/eslint:lint": {
-      "cache": true,
-      "inputs": ["default", "^default", "lintRules"]
     },
     "lint": {
       "cache": true,
@@ -154,5 +186,8 @@
     }
   },
   "generators": {},
-  "analytics": false
+  "analytics": false,
+  "affected": {
+    "legacy": true
+  }
 }
