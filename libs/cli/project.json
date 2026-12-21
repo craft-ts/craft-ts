@@ -40,11 +40,6 @@
       "options": {
         "max-warnings": -1
       }
-    },
-    "typecheck": {
-      "options": {
-        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
-      }
     }
   }
 }

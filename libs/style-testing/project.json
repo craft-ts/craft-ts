@@ -65,11 +65,6 @@
         "command": "npx playwright test --config libs/style-testing/playwright.config.ts",
         "forwardAllArgs": true
       }
-    },
-    "typecheck": {
-      "options": {
-        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
-      }
     }
   }
 }

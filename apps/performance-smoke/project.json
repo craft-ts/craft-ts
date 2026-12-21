@@ -22,6 +22,11 @@
       "options": {
         "command": "node apps/performance-smoke/smoke.test.mjs"
       }
+    },
+    "typecheck": {
+      "options": {
+        "command": "tsgo --noEmit"
+      }
     }
   }
 }
