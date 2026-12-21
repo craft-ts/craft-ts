@@ -3,6 +3,10 @@
 //
 // - `@typescript/native` is TypeScript 7 (Go). It type-checks and compiles, and
 //   every call goes through tools/tsc.mjs.
+// - `tsgo` is the command the @nx/js/typescript plugin runs for the inferred
+//   `typecheck` targets (`compiler: "tsgo"` in nx.json). The plugin expects the
+//   @typescript/native-preview nightly; the `craft-tsgo` package (tools/tsgo)
+//   provides the command and runs the same TypeScript 7 as tools/tsc.mjs.
 // - `typescript` stays on 6.x. TypeScript 7 no longer ships the JavaScript
 //   compiler API, and typescript-eslint, Nx, ts-morph's host and libs/dev-tools
 //   still call it.
@@ -27,16 +31,28 @@ export function majorOf(version) {
 
 /**
  * The problems with the installed compilers; empty when the workspace is as
- * intended. `tscVersion` is what the TS 7 binary prints, `typescriptVersion`
- * the version of the `typescript` package.
+ * intended. `tscVersion` is what the TS 7 binary prints, `tsgoVersion` what
+ * the `tsgo` command Nx runs prints, `typescriptVersion` the version of the
+ * `typescript` package.
  */
-export function versionProblems({ tscVersion, typescriptVersion }) {
+export function versionProblems({
+  tscVersion,
+  tsgoVersion,
+  typescriptVersion,
+}) {
   const problems = [];
   if (majorOf(tscVersion) !== 7) {
     problems.push(
       `The compiler run by tools/tsc.mjs is "${tscVersion}", not 7.x. ` +
         'Type-checking and builds are calibrated on TypeScript 7 ' +
         '(@typescript/native); TypeScript 6 reports TS2589/TS2590 errors on craft-ts types.',
+    );
+  }
+  if (majorOf(tsgoVersion) !== 7) {
+    problems.push(
+      `The "tsgo" command run by the inferred typecheck targets is "${tsgoVersion}", not 7.x. ` +
+        'It comes from the "craft-tsgo" package (tools/tsgo, a file: dependency): ' +
+        'run `npm install` so node_modules/.bin/tsgo exists and points to it.',
     );
   }
   if (majorOf(typescriptVersion) !== 6) {
@@ -55,11 +71,17 @@ function installedVersions(root) {
   const run = spawnSync(process.execPath, [tscBinary(root), '-v'], {
     encoding: 'utf8',
   });
+  const tsgo = spawnSync(join(root, 'node_modules', '.bin', 'tsgo'), ['-v'], {
+    encoding: 'utf8',
+  });
   const manifest = createRequire(join(root, 'package.json')).resolve(
     'typescript/package.json',
   );
   return {
     tscVersion: (run.stdout ?? '').trim() || `unreadable (${run.stderr})`,
+    tsgoVersion:
+      (tsgo.stdout ?? '').trim() ||
+      `unreadable (${tsgo.error?.message ?? tsgo.stderr})`,
     typescriptVersion: JSON.parse(readFileSync(manifest, 'utf8')).version,
   };
 }
@@ -72,7 +94,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.exitCode = 1;
   } else {
     console.log(
-      `TypeScript versions ok: tsc ${versions.tscVersion}, typescript ${versions.typescriptVersion}.`,
+      `TypeScript versions ok: tsc ${versions.tscVersion}, tsgo ${versions.tsgoVersion}, typescript ${versions.typescriptVersion}.`,
     );
   }
 }

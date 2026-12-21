@@ -2,7 +2,7 @@
 /**
  * Ceiling on the lint warnings that no CI run turns into a failure.
  *
- * Every `lint` target of the workspace runs with `maxWarnings: -1` (or, for the
+ * Every `lint` target of the workspace runs with `max-warnings: -1` (or, for the
  * `eslint .` targets, without `--max-warnings`): a rule set to `warn` is a
  * message nobody has to answer. A dead type slipped into `main` through
  * `@typescript-eslint/no-unused-vars`, which three projects set to `warn`.
@@ -46,6 +46,7 @@ import { availableParallelism } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { parseEslintCommand } from './eslint-command.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const BASELINE_PATH = join(
@@ -141,28 +142,19 @@ export function lowerBaseline(baseline, current) {
 }
 
 /**
- * How a `lint` target runs ESLint: the executor lints the project from the
- * workspace root with the project's config; an `eslint .` command lints from
- * its own directory. undefined when the target is neither.
+ * How a `lint` target runs ESLint: `eslint <paths> --config <file>` lints from
+ * the workspace root with the project's config (what `@nx/eslint/plugin`
+ * infers); an `eslint .` command lints from its own directory. undefined when
+ * the target is neither.
  */
 export function eslintInvocation(project, lint) {
-  if (lint.executor === '@nx/eslint:lint') {
-    const given = lint.options?.lintFilePatterns ?? ['{projectRoot}'];
-    return {
-      cwd: '.',
-      args: [
-        '--config',
-        `${project}/eslint.config.mjs`,
-        ...given.map((pattern) =>
-          pattern
-            .replace('{projectRoot}', project)
-            .replace('{workspaceRoot}/', ''),
-        ),
-      ],
-    };
-  }
-  if (lint.options?.command === 'eslint .') {
+  const command = lint.options?.command;
+  if (command === 'eslint .') {
     return { cwd: lint.options.cwd ?? project, args: ['.'] };
+  }
+  const parsed = parseEslintCommand(command);
+  if (parsed?.config && (lint.options.cwd ?? '.') === '.') {
+    return { cwd: '.', args: ['--config', parsed.config, ...parsed.paths] };
   }
   return undefined;
 }

@@ -1,10 +1,10 @@
 {
   "name": "demo-ssr",
-  "tags": ["type:app", "publish:private"],
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/demo-ssr/src",
+  "tags": ["type:app", "publish:private"],
   "targets": {
     "serve": {
       "continuous": true,
@@ -26,6 +26,7 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/apps/demo-ssr"],
+      "defaultConfiguration": "production",
       "options": {
         "command": "npx vite build --config apps/demo-ssr/vite.config.ts && npx vite build --config apps/demo-ssr/vite.ssr.config.ts"
       },
@@ -36,8 +37,7 @@
         "development": {
           "command": "npx vite build --config apps/demo-ssr/vite.config.ts --mode development && npx vite build --config apps/demo-ssr/vite.ssr.config.ts --mode development"
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "start-production": {
       "continuous": true,
@@ -52,22 +52,15 @@
         "command": "node tools/demo-typecheck.mjs --project=demo-ssr --config=tsconfig.json"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
     "test": {
       "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"],
       "options": {
         "command": "npx vitest run --config apps/demo-ssr/vitest.config.ts"
-      },
-      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"]
+      }
     },
     "architecture": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "npx vitest run --config vitest.architecture.config.ts",
-        "cwd": "apps/demo-ssr"
-      },
       "inputs": [
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/architecture/**/*.ts",
@@ -77,7 +70,11 @@
         "{projectRoot}/.craft/behavior-proofs.json"
       ],
       "cache": true,
-      "dependsOn": ["test"]
+      "dependsOn": ["test"],
+      "options": {
+        "command": "npx vitest run --config vitest.architecture.config.ts",
+        "cwd": "apps/demo-ssr"
+      }
     },
     "review-generate": {
       "executor": "nx:run-commands",
@@ -96,17 +93,17 @@
     },
     "typecheck-architecture": {
       "executor": "nx:run-commands",
-      "options": {
-        "cwd": "apps/demo-ssr",
-        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
-      },
       "inputs": [
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.architecture.json",
         "{projectRoot}/architecture/**/*.ts",
         "{workspaceRoot}/libs/dev-tools/src/**/*.ts"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "apps/demo-ssr",
+        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
+      }
     }
   }
 }

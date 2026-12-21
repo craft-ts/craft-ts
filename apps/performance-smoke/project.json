@@ -19,7 +19,14 @@
     },
     "smoke": {
       "executor": "nx:run-commands",
-      "options": { "command": "node apps/performance-smoke/smoke.test.mjs" }
+      "options": {
+        "command": "node apps/performance-smoke/smoke.test.mjs"
+      }
+    },
+    "typecheck": {
+      "options": {
+        "command": "tsgo --noEmit"
+      }
     }
   }
 }

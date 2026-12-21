@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 // Vite loads this config with Node before workspace aliases are available.
 // The generated app template uses the same source-path import for its plugin.
 import { craftStyle } from '../../style/src/plugin/vite.ts';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const root = import.meta.dirname;
 const aliases = {
@@ -37,6 +38,7 @@ export default defineConfig({
       include: [resolve(root, '../../component/src')],
       alias: aliases,
     }),
+    nxReadySignal(),
   ],
   build: {
     outDir: resolve(root, '../../../dist/review-attestation-app'),

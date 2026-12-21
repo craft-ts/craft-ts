@@ -14,26 +14,23 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
-      "options": {
-        "cwd": "apps/edge-cases",
-        "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/src/**/*.ts"
       ],
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "apps/edge-cases",
+        "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
+      }
     },
     "catalog-check": {
       "executor": "nx:run-commands",
       "options": {
         "command": "node apps/edge-cases/scripts/check-catalog.mjs"
       }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint"
     }
   }
 }

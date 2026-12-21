@@ -162,19 +162,27 @@ test('names the heaviest files of a family first, and only that family', () => {
 test('runs ESLint as the lint target of the project does', () => {
   assert.deepEqual(
     eslintInvocation('libs/a', {
-      executor: '@nx/eslint:lint',
-      options: { maxWarnings: -1 },
+      executor: 'nx:run-commands',
+      options: {
+        cwd: '.',
+        command: 'eslint libs/a --config libs/a/eslint.config.mjs',
+        'max-warnings': -1,
+      },
     }),
     { cwd: '.', args: ['--config', 'libs/a/eslint.config.mjs', 'libs/a'] },
   );
   assert.deepEqual(
     eslintInvocation('libs/a', {
-      executor: '@nx/eslint:lint',
-      options: { lintFilePatterns: ['{projectRoot}/src', '{workspaceRoot}/x'] },
+      executor: 'nx:run-commands',
+      options: {
+        cwd: '.',
+        command:
+          'eslint "libs/a/e2e/**/*.ts" --config libs/a/eslint.config.mjs',
+      },
     }),
     {
       cwd: '.',
-      args: ['--config', 'libs/a/eslint.config.mjs', 'libs/a/src', 'x'],
+      args: ['--config', 'libs/a/eslint.config.mjs', 'libs/a/e2e/**/*.ts'],
     },
   );
   assert.deepEqual(

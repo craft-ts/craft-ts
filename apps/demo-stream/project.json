@@ -9,34 +9,32 @@
     "build-local-types": {
       "executor": "nx:run-commands",
       "parallelism": false,
+      "cache": false,
       "options": {
         "command": "node tools/build-local-types.mjs apps/demo-stream/tsconfig.app.json --force"
-      },
-      "cache": false
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-local-types"],
+      "cache": true,
       "options": {
         "cwd": "apps/demo-stream",
         "command": "node ../../tools/tsc.mjs -p tsconfig.app.json --noEmit --pretty false"
-      },
-      "cache": true
+      }
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
+      "cache": true,
       "options": {
         "cwd": "apps/demo-stream",
         "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
-      },
-      "cache": true
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint"
+      }
     },
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/apps/demo-stream"],
+      "defaultConfiguration": "production",
       "options": {
         "command": "npx vite build --config apps/demo-stream/vite.config.ts"
       },
@@ -47,8 +45,7 @@
         "development": {
           "command": "npx vite build --config apps/demo-stream/vite.config.ts --mode development"
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "serve": {
       "continuous": true,

@@ -1,2 +1,4 @@
 .claude/worktrees
 .jj
+# Local `tsgo` command (tools/tsgo), installed as a dependency: not a project.
+tools/tsgo

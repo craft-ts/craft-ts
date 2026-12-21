@@ -14,11 +14,6 @@
         "tsConfig": "libs/test-type/tsconfig.lib.json",
         "assets": ["libs/test-type/*.md"]
       }
-    },
-    "typecheck": {
-      "options": {
-        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
-      }
     }
   }
 }

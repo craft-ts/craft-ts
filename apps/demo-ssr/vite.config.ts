@@ -4,6 +4,7 @@ import { defineConfig, type ViteDevServer } from 'vite';
 import * as path from 'node:path';
 import { loadCraftStyle } from '../../tools/vite-craft-style-loader.mjs';
 import { craftProductionBuildOptions } from '../../tools/vite-production-options.mjs';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const craftStyle = await loadCraftStyle();
 
@@ -131,6 +132,7 @@ export default defineConfig({
         ),
       },
     }),
+    nxReadySignal(),
   ],
   server: {
     port: 4300,

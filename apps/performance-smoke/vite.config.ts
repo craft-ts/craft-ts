@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { craftStyle } from '../../libs/style/src/plugin/vite.ts';
 import { craftProductionBuildOptions } from '../../tools/vite-production-options.mjs';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(directory, '../..');
@@ -27,6 +28,7 @@ export default defineConfig({
       alias: aliases,
       include: [resolve(workspace, 'libs/component/src')],
     }),
+    nxReadySignal(),
   ],
   resolve: { alias: aliases },
   server: {

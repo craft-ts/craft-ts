@@ -1,9 +1,9 @@
 {
   "name": "demo-ecommerce",
-  "tags": ["type:app", "publish:private"],
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/demo-ecommerce/src",
+  "tags": ["type:app", "publish:private"],
   "targets": {
     "serve": {
       "continuous": true,
@@ -16,6 +16,7 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/apps/demo-ecommerce"],
+      "defaultConfiguration": "production",
       "options": {
         "command": "npx vite build --config apps/demo-ecommerce/vite.config.ts"
       },
@@ -26,8 +27,7 @@
         "development": {
           "command": "npx vite build --config apps/demo-ecommerce/vite.config.ts --mode development"
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
@@ -35,31 +35,28 @@
         "command": "node tools/tsc.mjs -p apps/demo-ecommerce/tsconfig.json --noEmit --pretty false"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
-    },
     "test": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "vitest run --config apps/demo-ecommerce/vitest.config.ts"
-      },
       "inputs": [
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/vitest.config.ts",
         "{workspaceRoot}/libs/core/src/**/*.ts",
         "{workspaceRoot}/libs/dev-tools/src/scripts/behavior-proof-index.ts"
       ],
-      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"]
+      "outputs": ["{projectRoot}/.craft/behavior-proofs.json"],
+      "options": {
+        "command": "vitest run --config apps/demo-ecommerce/vitest.config.ts"
+      }
     },
     "architecture": {
       "executor": "nx:run-commands",
       "dependsOn": [
         "test",
-        { "projects": ["@craft-ts/session-trace"], "target": "build" }
+        {
+          "projects": ["@craft-ts/session-trace"],
+          "target": "build"
+        }
       ],
-      "options": {
-        "command": "npx vitest run --config apps/demo-ecommerce/vitest.architecture.config.ts"
-      },
       "inputs": [
         "{workspaceRoot}/libs/dev-tools/src/scripts/{architecture-graph,dependency-graph,behavior-catalog,behavior-proofs,behavior-proof-index}.ts",
         "{workspaceRoot}/libs/playwright-sessions/src/{history,history-store,reference-traces}.ts",
@@ -73,7 +70,10 @@
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/vitest.architecture.config.ts",
         "{projectRoot}/playwright.config.ts"
-      ]
+      ],
+      "options": {
+        "command": "npx vitest run --config apps/demo-ecommerce/vitest.architecture.config.ts"
+      }
     },
     "agent-demo": {
       "executor": "nx:run-commands",
@@ -101,8 +101,13 @@
       }
     },
     "lint-e2e": {
-      "executor": "@nx/eslint:lint",
-      "options": { "lintFilePatterns": ["apps/demo-ecommerce/e2e/**/*.ts"] }
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default", "lintRules"],
+      "options": {
+        "cwd": ".",
+        "command": "eslint \"apps/demo-ecommerce/e2e/**/*.ts\" --config apps/demo-ecommerce/eslint.config.mjs"
+      }
     },
     "e2e": {
       "executor": "nx:run-commands",

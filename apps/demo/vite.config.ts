@@ -9,6 +9,7 @@ import { craftTextLoaderPlugin } from '../../tools/vite-text-loader-plugin.mjs';
 // would not resolve here.
 import { craftStyle } from '../../libs/style/src/plugin/vite.ts';
 import { craftProductionBuildOptions } from '../../tools/vite-production-options.mjs';
+import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const typecheckStatusPath = path.resolve(
@@ -100,6 +101,7 @@ export default defineConfig({
         ),
       },
     }),
+    nxReadySignal(),
   ],
   server: {
     port: Number(process.env['CRAFT_DEMO_PORT'] ?? '4200'),

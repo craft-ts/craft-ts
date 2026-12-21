@@ -30,26 +30,20 @@
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/tsc.mjs -p libs/attest/tsconfig.spec.json --noEmit --pretty false"
-      },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/src/**/*.ts"
       ],
-      "cache": true
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
+      "cache": true,
       "options": {
-        "maxWarnings": -1
+        "command": "node tools/tsc.mjs -p libs/attest/tsconfig.spec.json --noEmit --pretty false"
       }
     },
-    "typecheck": {
+    "lint": {
       "options": {
-        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
+        "max-warnings": -1
       }
     }
   }

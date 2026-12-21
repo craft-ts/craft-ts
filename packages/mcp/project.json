@@ -26,11 +26,6 @@
       "options": {
         "packageRoot": "{projectRoot}"
       }
-    },
-    "typecheck": {
-      "options": {
-        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
-      }
     }
   }
 }
