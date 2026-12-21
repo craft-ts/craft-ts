@@ -9,14 +9,14 @@
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "options": {
-        "command": "tsc -b libs/docs-ui/tsconfig.lib.json --pretty false"
+        "command": "node tools/tsc.mjs -b libs/docs-ui/tsconfig.lib.json --pretty false"
       }
     },
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["^build"],
       "options": {
-        "command": "tsc -b libs/docs-ui/tsconfig.lib.json --pretty false"
+        "command": "node tools/tsc.mjs -b libs/docs-ui/tsconfig.lib.json --pretty false"
       }
     },
     "test": {
@@ -29,7 +29,7 @@
     "typecheck-spec": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p libs/docs-ui/tsconfig.spec.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p libs/docs-ui/tsconfig.spec.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
@@ -53,7 +53,7 @@
     "typecheck-preview": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p libs/docs-ui/tsconfig.preview.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p libs/docs-ui/tsconfig.preview.json --noEmit --pretty false"
       }
     }
   }

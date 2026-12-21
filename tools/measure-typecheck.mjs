@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tscBinary } from './tsc.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = join(repoRoot, 'tools', '.typecheck-baseline.json');
@@ -40,7 +41,9 @@ function parseArgs(argv) {
     else if (arg === '--compare') args.compare = true;
     else if (arg === '--threshold') args.threshold = Number(argv[(i += 1)]);
     else if (arg === '--help' || arg === '-h') {
-      console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]);
+      console.log(
+        readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0],
+      );
       process.exit(0);
     }
   }
@@ -73,8 +76,8 @@ function runOnce(project) {
   let output = '';
   try {
     output = execFileSync(
-      'npx',
-      ['tsc', '-p', project, '--noEmit', '--extendedDiagnostics'],
+      process.execPath,
+      [tscBinary(repoRoot), '-p', project, '--noEmit', '--extendedDiagnostics'],
       { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
   } catch (error) {
@@ -133,7 +136,10 @@ if (args.compare) {
   }
   const deltas = {
     ms: percentDelta(recorded.ms, result.ms),
-    instantiations: percentDelta(recorded.instantiations, result.instantiations),
+    instantiations: percentDelta(
+      recorded.instantiations,
+      result.instantiations,
+    ),
   };
   console.log(
     JSON.stringify(

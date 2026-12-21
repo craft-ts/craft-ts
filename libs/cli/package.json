@@ -47,7 +47,7 @@
   "peerDependencies": {
     "@craft-ts/dev-tools": "^0.17.0",
     "@craft-ts/style-testing": "^0.17.0",
-    "typescript": ">=5.4.0"
+    "typescript": ">=5.4.0 <7"
   },
   "peerDependenciesMeta": {
     "@craft-ts/dev-tools": {

@@ -1,13 +1,24 @@
-import type ts from 'typescript';
-
 export interface ModuleSpecifier {
   readonly text: string;
   readonly runtime: boolean;
 }
 
-export declare function loadsAtRunTime(
-  node: ts.ImportDeclaration | ts.ExportDeclaration,
-): boolean;
+/** An ESTree import or export declaration, as `oxc-parser` produces it. */
+export interface ModuleDeclarationNode {
+  readonly type:
+    | 'ImportDeclaration'
+    | 'ExportNamedDeclaration'
+    | 'ExportAllDeclaration';
+  readonly importKind?: 'type' | 'value';
+  readonly exportKind?: 'type' | 'value';
+  readonly specifiers?: readonly {
+    readonly type: string;
+    readonly importKind?: 'type' | 'value';
+    readonly exportKind?: 'type' | 'value';
+  }[];
+}
+
+export declare function loadsAtRunTime(node: ModuleDeclarationNode): boolean;
 
 export declare function specifiersOfSource(
   fileName: string,

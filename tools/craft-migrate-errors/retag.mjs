@@ -33,6 +33,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
+import { tscBinary } from '../tsc.mjs';
 
 const args = process.argv.slice(2);
 const project = args.find((a) => !a.startsWith('--'));
@@ -76,10 +77,14 @@ const ACTIONABLE = new Set([
 function runTsc() {
   let output = '';
   try {
-    output = execFileSync('npx', ['tsc', '-p', project, '--noEmit'], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    output = execFileSync(
+      process.execPath,
+      [tscBinary(), '-p', project, '--noEmit'],
+      {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
   } catch (error) {
     output = `${error.stdout ?? ''}${error.stderr ?? ''}`;
   }
@@ -156,7 +161,10 @@ function discriminantIdentifiers(node) {
       return;
     }
     // `something.code`
-    if (ts.isPropertyAccessExpression(current) && current.name.text === 'code') {
+    if (
+      ts.isPropertyAccessExpression(current) &&
+      current.name.text === 'code'
+    ) {
       push(current.name, false);
       return;
     }

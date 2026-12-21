@@ -2,6 +2,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -54,7 +55,9 @@ function toDocsPath(filePath) {
 }
 
 function parsePage(filePath) {
-  const { body, description } = stripFrontmatter(readFileSync(filePath, 'utf8'));
+  const { body, description } = stripFrontmatter(
+    readFileSync(filePath, 'utf8'),
+  );
   const titleMatch = /^#\s+(.+)$/m.exec(body);
   return {
     path: toDocsPath(filePath),
@@ -64,10 +67,14 @@ function parsePage(filePath) {
   };
 }
 
-const pages = walkMarkdown(docsRoot).map(parsePage).sort((a, b) =>
-  a.path.localeCompare(b.path),
-);
+const pages = walkMarkdown(docsRoot)
+  .map(parsePage)
+  .sort((a, b) => a.path.localeCompare(b.path));
 
 mkdirSync(dirname(outFile), { recursive: true });
-writeFileSync(outFile, `${JSON.stringify(pages, null, 2)}\n`);
+// build and test both run this script and may run in parallel: write to a
+// temporary file then rename, so a reader never sees a half-written index.
+const tmpFile = `${outFile}.${process.pid}.tmp`;
+writeFileSync(tmpFile, `${JSON.stringify(pages, null, 2)}\n`);
+renameSync(tmpFile, outFile);
 process.stdout.write(`Wrote ${pages.length} docs pages to ${outFile}\n`);

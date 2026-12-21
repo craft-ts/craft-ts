@@ -38,6 +38,11 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # tsc must be TypeScript 7 and the `typescript` package 6.x: `.bin/tsc`
+      # flips between the two when the lockfile changes.
+      - run: node --test tools/check-typescript-versions.test.mjs
+      - run: npm run typescript:check
+
       # NX_BASE / NX_HEAD: the last green run on main, or the PR's merge base.
       - uses: nrwl/nx-set-shas@v4
 

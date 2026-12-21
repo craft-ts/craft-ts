@@ -17,6 +17,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "dependsOn": ["build"],
       "options": {
         "command": "npm test --workspace @craft-ts/mcp"
       }
@@ -24,6 +25,11 @@
     "nx-release-publish": {
       "options": {
         "packageRoot": "{projectRoot}"
+      }
+    },
+    "typecheck": {
+      "options": {
+        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
       }
     }
   }

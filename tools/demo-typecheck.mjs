@@ -1,9 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
+import { tscBinary } from './tsc.mjs';
 
 const workspaceRoot = resolve(import.meta.dirname, '..');
-const tscPath = resolve(workspaceRoot, 'node_modules/.bin/tsc');
+const tscPath = tscBinary(workspaceRoot);
 const nonBlocking = process.argv.includes('--non-blocking');
 const watch = process.argv.includes('--watch');
 const projectArgument = process.argv.find((argument) =>
@@ -13,7 +14,8 @@ const configArgument = process.argv.find((argument) =>
   argument.startsWith('--config='),
 );
 const projectName = projectArgument?.slice('--project='.length) || 'demo';
-const configName = configArgument?.slice('--config='.length) || 'tsconfig.app.json';
+const configName =
+  configArgument?.slice('--config='.length) || 'tsconfig.app.json';
 const projectRoot = resolve(workspaceRoot, 'apps', projectName);
 const statusPath = resolve(
   workspaceRoot,
@@ -36,8 +38,9 @@ writeStatus('running');
 
 if (watch) {
   const child = spawn(
-    tscPath,
+    process.execPath,
     [
+      tscPath,
       '-p',
       configName,
       '--noEmit',
@@ -77,12 +80,12 @@ if (watch) {
 
   child.on('exit', (code, signal) => {
     if (signal === null && code !== 0) writeStatus('failed');
-    process.exitCode = nonBlocking ? 0 : code ?? 1;
+    process.exitCode = nonBlocking ? 0 : (code ?? 1);
   });
 } else {
   const result = spawnSync(
-    tscPath,
-    ['-p', configName, '--noEmit', '--pretty', 'false'],
+    process.execPath,
+    [tscPath, '-p', configName, '--noEmit', '--pretty', 'false'],
     {
       cwd: projectRoot,
       stdio: 'inherit',
@@ -91,5 +94,6 @@ if (watch) {
 
   const status = result.status === 0 ? 'passed' : 'failed';
   writeStatus(status);
-  process.exitCode = result.status === 0 || nonBlocking ? 0 : result.status ?? 1;
+  process.exitCode =
+    result.status === 0 || nonBlocking ? 0 : (result.status ?? 1);
 }

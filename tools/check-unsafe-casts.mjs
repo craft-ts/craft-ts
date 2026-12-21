@@ -25,7 +25,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { parseSource, walk } from './oxc.mjs';
 
 export const COUNTERS = ['any', 'asUnknownAs', 'tsIgnore', 'tsExpectError'];
 
@@ -75,65 +75,39 @@ function directiveOf(comment) {
 
 function skipParentheses(node) {
   let current = node;
-  while (ts.isParenthesizedExpression(current)) current = current.expression;
+  while (current.type === 'ParenthesizedExpression') {
+    current = current.expression;
+  }
   return current;
 }
 
 function isAssertion(node) {
-  return ts.isAsExpression(node) || ts.isTypeAssertionExpression(node);
+  return node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion';
 }
 
 /** Counts the escape hatches of one source text. */
 export function countUnsafeCasts(text, fileName = 'file.ts') {
   const counts = Object.fromEntries(COUNTERS.map((name) => [name, 0]));
-  const kind = /\.tsx$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const source = ts.createSourceFile(
-    fileName,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    kind,
-  );
-  const seenComments = new Set();
-  // TypeScript honours a directive wherever its comment sits, a comment at
-  // the end of a line included: leading and trailing ranges both count.
-  const readComments = (position) => {
-    for (const range of [
-      ...(ts.getTrailingCommentRanges(text, position) ?? []),
-      ...(ts.getLeadingCommentRanges(text, position) ?? []),
-    ]) {
-      if (seenComments.has(range.pos)) continue;
-      seenComments.add(range.pos);
-      const directive = directiveOf(text.slice(range.pos, range.end));
-      if (directive) counts[directive] += 1;
-    }
-  };
-
-  const visit = (node) => {
-    // A JSDoc comment is a comment: `{any}` in it types nothing.
-    if (
-      node.kind >= ts.SyntaxKind.FirstJSDocNode &&
-      node.kind <= ts.SyntaxKind.LastJSDocNode
-    ) {
-      return;
-    }
-    if (node.kind === ts.SyntaxKind.AnyKeyword) counts.any += 1;
+  const { program, comments } = parseSource(fileName, text);
+  // The compiler honours a directive wherever its comment sits, a comment at
+  // the end of a line included. A JSDoc comment is a comment too: `{any}` in
+  // it types nothing, and the parser does not read it as a type.
+  for (const comment of comments) {
+    const directive = directiveOf(text.slice(comment.start, comment.end));
+    if (directive) counts[directive] += 1;
+  }
+  walk(program, (node) => {
+    if (node.type === 'TSAnyKeyword') counts.any += 1;
     if (isAssertion(node)) {
       const inner = skipParentheses(node.expression);
       if (
         isAssertion(inner) &&
-        inner.type.kind === ts.SyntaxKind.UnknownKeyword
+        inner.typeAnnotation.type === 'TSUnknownKeyword'
       ) {
         counts.asUnknownAs += 1;
       }
     }
-    const children = node.getChildren(source);
-    // Comments live in the trivia before a token: punctuation included.
-    if (children.length === 0) readComments(node.pos);
-    for (const child of children) visit(child);
-  };
-  visit(source);
-  readComments(source.endOfFileToken.pos);
+  });
   return counts;
 }
 

@@ -25,7 +25,7 @@
     "typecheck-spec": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p packages/graph-mcp/tsconfig.spec.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p packages/graph-mcp/tsconfig.spec.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
@@ -39,6 +39,11 @@
       "executor": "@nx/eslint:lint",
       "options": {
         "maxWarnings": -1
+      }
+    },
+    "typecheck": {
+      "options": {
+        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
       }
     }
   }

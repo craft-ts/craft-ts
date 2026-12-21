@@ -98,7 +98,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/demo-ssr",
-        "command": "tsc -p tsconfig.architecture.json --noEmit --pretty false"
+        "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
       },
       "inputs": [
         "{projectRoot}/tsconfig.json",

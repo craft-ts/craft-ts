@@ -45,7 +45,7 @@
     "typecheck-spec": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "tsc -p libs/style-testing/tsconfig.spec.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p libs/style-testing/tsconfig.spec.json --noEmit --pretty false"
       },
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
@@ -65,6 +65,11 @@
       "options": {
         "command": "npx playwright test --config libs/style-testing/playwright.config.ts",
         "forwardAllArgs": true
+      }
+    },
+    "typecheck": {
+      "options": {
+        "command": "node ../../tools/tsc.mjs --build tsconfig.json --emitDeclarationOnly"
       }
     }
   }

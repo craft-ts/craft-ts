@@ -35,10 +35,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tscBinary } from './tsc.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workDir = join(repoRoot, 'tmp', 'type-budget');
-const tscPath = join(repoRoot, 'node_modules', '.bin', 'tsc');
+const tscPath = tscBinary(repoRoot);
 
 const args = process.argv.slice(2);
 const asJson = args.includes('--json');
@@ -502,8 +503,8 @@ function compile(name, depth, source, emitDeclarations) {
   let output = '';
   try {
     output = execFileSync(
-      tscPath,
-      ['-p', config, '--extendedDiagnostics', '--pretty', 'false'],
+      process.execPath,
+      [tscPath, '-p', config, '--extendedDiagnostics', '--pretty', 'false'],
       { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
   } catch (error) {

@@ -15,7 +15,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
+import { parseSource, walk as walkNodes } from '../oxc.mjs';
 
 const [field, ...roots] = process.argv.slice(2);
 if (!field || roots.length === 0) {
@@ -39,63 +39,68 @@ for (const root of roots) {
     const text = readFileSync(path, 'utf8');
     if (!text.includes(field)) continue;
 
-    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+    const { program } = parseSource(path, text);
+    const lineOf = (node) => text.slice(0, node.start).split('\n').length;
+    const hasField = (type) =>
+      type.type === 'TSTypeLiteral' &&
+      type.members.some(
+        (member) =>
+          member.key?.type === 'Identifier' && member.key.name === field,
+      );
 
-    const visit = (node) => {
+    walkNodes(program, (node) => {
       // `X extends { field: … }` — a conditional type whose check reads it.
-      if (ts.isConditionalTypeNode(node)) {
-        const extendsType = node.extendsType;
-        if (ts.isTypeLiteralNode(extendsType)) {
-          for (const member of extendsType.members) {
-            if (
-              member.name &&
-              ts.isIdentifier(member.name) &&
-              member.name.text === field
-            ) {
-              findings.push({
-                path,
-                line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-                kind: 'conditional',
-                text: node.getText().split('\n')[0].slice(0, 90),
-              });
-            }
+      if (node.type === 'TSConditionalType' && hasField(node.extendsType)) {
+        // One finding per matching member, as the member loop always did.
+        for (const member of node.extendsType.members) {
+          if (member.key?.type === 'Identifier' && member.key.name === field) {
+            findings.push({
+              path,
+              line: lineOf(node),
+              kind: 'conditional',
+              text: text
+                .slice(node.start, node.end)
+                .split('\n')[0]
+                .slice(0, 90),
+            });
           }
         }
       }
 
       // `Extract<X, { field: … }>` and friends.
       if (
-        ts.isTypeReferenceNode(node) &&
-        ts.isIdentifier(node.typeName) &&
-        ['Extract', 'Exclude', 'Omit', 'Pick'].includes(node.typeName.text)
+        node.type === 'TSTypeReference' &&
+        node.typeName.type === 'Identifier' &&
+        ['Extract', 'Exclude', 'Omit', 'Pick'].includes(node.typeName.name)
       ) {
-        for (const argument of node.typeArguments ?? []) {
-          if (!ts.isTypeLiteralNode(argument)) continue;
+        for (const argument of node.typeArguments?.params ?? []) {
+          if (argument.type !== 'TSTypeLiteral') continue;
           for (const member of argument.members) {
             if (
-              member.name &&
-              ts.isIdentifier(member.name) &&
-              member.name.text === field
+              member.key?.type === 'Identifier' &&
+              member.key.name === field
             ) {
               findings.push({
                 path,
-                line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-                kind: node.typeName.text,
-                text: node.getText().replace(/\s+/g, ' ').slice(0, 90),
+                line: lineOf(node),
+                kind: node.typeName.name,
+                text: text
+                  .slice(node.start, node.end)
+                  .replace(/\s+/g, ' ')
+                  .slice(0, 90),
               });
             }
           }
         }
       }
-
-      node.forEachChild(visit);
-    };
-    source.forEachChild(visit);
+    });
   }
 }
 
 if (findings.length === 0) {
-  console.log(`No type-position read of \`${field}\` found. Nothing can break silently.`);
+  console.log(
+    `No type-position read of \`${field}\` found. Nothing can break silently.`,
+  );
   process.exit(0);
 }
 

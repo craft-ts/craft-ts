@@ -32,7 +32,7 @@
     "typecheck": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "npx tsc -p apps/demo-ecommerce/tsconfig.json --noEmit --pretty false"
+        "command": "node tools/tsc.mjs -p apps/demo-ecommerce/tsconfig.json --noEmit --pretty false"
       }
     },
     "lint": {

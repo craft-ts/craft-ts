@@ -27,11 +27,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tscBinary } from './tsc.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workDir = join(repoRoot, 'tmp', 'type-limits');
 const traceDir = join(workDir, 'trace');
-const tscPath = join(repoRoot, 'node_modules', '.bin', 'tsc');
+const tscPath = tscBinary(repoRoot);
 const asJson = process.argv.includes('--json');
 
 const ceilings = {
@@ -68,8 +69,8 @@ writeFileSync(
 let output = '';
 try {
   output = execFileSync(
-    tscPath,
-    ['-p', config, '--pretty', 'false', '--generateTrace', traceDir],
+    process.execPath,
+    [tscPath, '-p', config, '--pretty', 'false', '--generateTrace', traceDir],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   );
 } catch (error) {

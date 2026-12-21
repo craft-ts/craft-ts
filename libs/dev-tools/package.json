@@ -147,7 +147,7 @@
   "peerDependencies": {
     "@playwright/test": ">=1.52.0",
     "eslint": ">=9.0.0",
-    "typescript": ">=6.0.0",
+    "typescript": ">=6.0.0 <7",
     "vitest": ">=4.0.0"
   },
   "peerDependenciesMeta": {

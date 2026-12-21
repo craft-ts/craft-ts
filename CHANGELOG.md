@@ -1,32 +1,39 @@
+## Unreleased
+
+### 🩹 Fixes
+
+- **dev-tools, cli, style-testing:** borner le peer `typescript` à `<7` : ces paquets appellent l'API JavaScript du compilateur, que TypeScript 7 ne fournit plus
+- **tools:** appeler explicitement le binaire TypeScript 7 (`@typescript/native`) via `tools/tsc.mjs` pour le typecheck, et vérifier avec `tools/check-typescript-versions.mjs` que `tsc` est en 7.x et le paquet `typescript` en 6.x
+
 ## 0.17.0 (2026-12-20)
 
 ### 🚀 Features
 
-- ⚠️  **component:** rendre le feedback async obligatoire et exhaustif à la compilation ([5c285b8a6](https://github.com/craft-ts/craft-ts/commit/5c285b8a6))
+- ⚠️ **component:** rendre le feedback async obligatoire et exhaustif à la compilation ([5c285b8a6](https://github.com/craft-ts/craft-ts/commit/5c285b8a6))
 - **component:** une phase affichée décharge l'obligation et asyncStateNode répond à un computed dérivé ([ac72f7dfa](https://github.com/craft-ts/craft-ts/commit/ac72f7dfa))
-- ⚠️  **component:** slots typés pour placer le feedback async sans décalage de layout ([1ad474a7f](https://github.com/craft-ts/craft-ts/commit/1ad474a7f))
+- ⚠️ **component:** slots typés pour placer le feedback async sans décalage de layout ([1ad474a7f](https://github.com/craft-ts/craft-ts/commit/1ad474a7f))
 - **component:** smart loading avec provideAsyncTimings ([8f703310b](https://github.com/craft-ts/craft-ts/commit/8f703310b))
-- ⚠️  **component:** placement du feedback déduit du slot du conteneur + doc à jour ([381a012ae](https://github.com/craft-ts/craft-ts/commit/381a012ae))
-- ⚠️  **core:** exiger un reloading pour les queries relancées par params ou method ([168dd9859](https://github.com/craft-ts/craft-ts/commit/168dd9859))
+- ⚠️ **component:** placement du feedback déduit du slot du conteneur + doc à jour ([381a012ae](https://github.com/craft-ts/craft-ts/commit/381a012ae))
+- ⚠️ **core:** exiger un reloading pour les queries relancées par params ou method ([168dd9859](https://github.com/craft-ts/craft-ts/commit/168dd9859))
 - **dev-tools:** règle d'architecture layout-stable prouvée par mesure de CLS ([de928efdf](https://github.com/craft-ts/craft-ts/commit/de928efdf))
 
 ### 🩹 Fixes
 
 - **ci:** obligations async, setup de timings instantanés et lint/typage des apps touchées par la branche ([651f08ded](https://github.com/craft-ts/craft-ts/commit/651f08ded))
-- ⚠️  **core:** statut 'reloading' quand une valeur précédente est conservée ([fe1487c3a](https://github.com/craft-ts/craft-ts/commit/fe1487c3a))
+- ⚠️ **core:** statut 'reloading' quand une valeur précédente est conservée ([fe1487c3a](https://github.com/craft-ts/craft-ts/commit/fe1487c3a))
 - **core:** typer les casts et avertissements ajoutés par la branche sans échapper au typage ([4e0c1e071](https://github.com/craft-ts/craft-ts/commit/4e0c1e071))
 - **demo:** retirer le texte vide des pastilles décoratives et régénérer les catalogues d'architecture ([9eb53dc8d](https://github.com/craft-ts/craft-ts/commit/9eb53dc8d))
 - **lockfile:** sync dev-tools 0.16.0 ([829d74f9b](https://github.com/craft-ts/craft-ts/commit/829d74f9b))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **component:** placement du feedback déduit du slot du conteneur + doc à jour  ([381a012ae](https://github.com/craft-ts/craft-ts/commit/381a012ae))
-- **component:** slots typés pour placer le feedback async sans décalage de layout  ([1ad474a7f](https://github.com/craft-ts/craft-ts/commit/1ad474a7f))
-- **core:** statut 'reloading' quand une valeur précédente est conservée  ([fe1487c3a](https://github.com/craft-ts/craft-ts/commit/fe1487c3a))
-- **core:** exiger un reloading pour les queries relancées par params ou method  ([168dd9859](https://github.com/craft-ts/craft-ts/commit/168dd9859))
+- **component:** placement du feedback déduit du slot du conteneur + doc à jour ([381a012ae](https://github.com/craft-ts/craft-ts/commit/381a012ae))
+- **component:** slots typés pour placer le feedback async sans décalage de layout ([1ad474a7f](https://github.com/craft-ts/craft-ts/commit/1ad474a7f))
+- **core:** statut 'reloading' quand une valeur précédente est conservée ([fe1487c3a](https://github.com/craft-ts/craft-ts/commit/fe1487c3a))
+- **core:** exiger un reloading pour les queries relancées par params ou method ([168dd9859](https://github.com/craft-ts/craft-ts/commit/168dd9859))
   `() => true` en params est élargi en boolean et exige un
   reloading ; écrire `() => true as const` pour une valeur constante.
-- **component:** rendre le feedback async obligatoire et exhaustif à la compilation  ([5c285b8a6](https://github.com/craft-ts/craft-ts/commit/5c285b8a6))
+- **component:** rendre le feedback async obligatoire et exhaustif à la compilation ([5c285b8a6](https://github.com/craft-ts/craft-ts/commit/5c285b8a6))
   des templates qui compilaient sans feedback de chargement ou
   de rechargement sont désormais refusés par TypeScript.
 
