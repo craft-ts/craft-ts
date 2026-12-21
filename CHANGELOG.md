@@ -5,6 +5,10 @@
 - **tools:** passer à Nx 24.1.1 ; les targets `typecheck` inférées par `@nx/js/typescript` appellent `tsgo` (`compiler: "tsgo"` dans nx.json), fourni par le paquet local `craft-tsgo` (`tools/tsgo`) qui exécute TypeScript 7 (`@typescript/native`) plutôt que le nightly `@typescript/native-preview` ; les 19 surcharges `typecheck` par projet deviennent une seule commande dans `targetDefaults.typecheck` (le mode `noEmit` inféré par Nx 24 ne gère pas les références de projet, `--build --emitDeclarationOnly` reste nécessaire) ; `npm run typescript:check` vérifie aussi que `tsgo` est en 7.x
 - **tools:** migrations Nx 24 : les targets `lint` explicites (`@nx/eslint:lint`, supprimé) passent au plugin `@nx/eslint/plugin`, `affected.legacy` reste à `true` (sélection par projet comme avant), `nxReadySignal()` ajouté aux configs Vite des apps servies
 
+### ⚠️ Breaking Changes
+
+- **dev-tools:** `@nx/devkit` passe en `^24.1.1` : les projets qui utilisent les générateurs ou exécuteurs de `@craft-ts/dev-tools` doivent être sur Nx 24 (pas de support de Nx 23)
+
 ### 🩹 Fixes
 
 - **dev-tools, cli, style-testing:** borner le peer `typescript` à `<7` : ces paquets appellent l'API JavaScript du compilateur, que TypeScript 7 ne fournit plus
