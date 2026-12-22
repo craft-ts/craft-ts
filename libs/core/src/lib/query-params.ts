@@ -136,7 +136,16 @@ type QueryParamsDefinitionOf<Name extends string, Ref, Keys extends string> =
     ? QueryParamsDefinition<QueryParamsServiceName<Name>, Keys, Output, Yielded>
     : never;
 
+export function debounce(timeMs: number) {
+  return { method: 'debounce' as const, timeMs };
+}
+export function throttle(timeMs: number) {
+  return { method: 'throttle' as const, timeMs };
+}
+
 export interface QueryParamsNavigationOptions {
+  /** Delay until idle or write immediately and at most once per interval thereafter. */
+  limitUrlUpdates?: ReturnType<typeof debounce | typeof throttle>;
   /**
    * How the write treats the other params of the URL. Defaults to `'merge'`:
    * a `queryParams` only governs its own keys. `'preserve'` keeps the whole
@@ -720,6 +729,13 @@ function createQueryParamsRef<
   const originalSet = queryParamsState.set.bind(queryParamsState);
 
   // Navigation helper
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastWrite = -Infinity;
+  let destroyed = false;
+  inject(DestroyRef).onDestroy(() => {
+    destroyed = true;
+    clearTimeout(timer);
+  });
   const navigate = (
     newState: QueryParamsToState<QueryParamsType>,
     navOptions?: QueryParamsNavigationOptions,
@@ -754,7 +770,10 @@ function createQueryParamsRef<
 
     const mergedOptions = { ...options, ...navOptions };
 
-    queueMicrotask(() => {
+    clearTimeout(timer);
+    const write = () => {
+      if (destroyed) return;
+      lastWrite = Date.now();
       const current = history.get();
       let nextParams = serializedParams;
       const handling = mergedOptions.queryParamsHandling;
@@ -790,7 +809,16 @@ function createQueryParamsRef<
         return;
       }
       history.push(url);
-    });
+    };
+    const limit = mergedOptions.limitUrlUpdates;
+    if (!limit) queueMicrotask(write);
+    else if (limit.method === 'debounce')
+      timer = setTimeout(write, limit.timeMs);
+    else {
+      const remaining = lastWrite + limit.timeMs - Date.now();
+      if (remaining > 0) timer = setTimeout(write, remaining);
+      else write();
+    }
   };
 
   // Create individual property signals

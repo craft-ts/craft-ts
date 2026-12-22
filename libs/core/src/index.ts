@@ -205,6 +205,8 @@ export * from './lib/linked-source';
 export * from './lib/mutation';
 export {
   queryParams,
+  debounce,
+  throttle,
   type AnyQueryParamsConfig,
   type AnyQueryParamsDefinition,
   type QueryParamDecodeError,

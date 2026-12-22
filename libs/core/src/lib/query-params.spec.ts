@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { debounce, throttle } from './query-params';
 import { CraftTestBed } from './host/craft-test-bed';
 import { queryParams } from './query-params';
 import { signalSource } from './signal-source';
@@ -911,6 +912,33 @@ describe('queryParams codecs', () => {
         f.set({ tags: ['a'] });
         await vi.runAllTimersAsync();
         expect(r.url).toBe('/');
+      }));
+    it('debounces local edits and throttles per call', async () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const r = ɵinjectCraftRouterRuntime()!;
+        const f = craftUse(
+          queryParams(
+            'filters',
+            { state: { text }, limitUrlUpdates: debounce(100) },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+        f.set({ text: 'a' });
+        await vi.advanceTimersByTimeAsync(60);
+        f.set({ text: 'b' });
+        expect(craftUse(f.text())).toBe('b');
+        await vi.advanceTimersByTimeAsync(99);
+        expect(r.url).toBe('/');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(r.url).toBe('/?text=b');
+        await vi.advanceTimersByTimeAsync(100);
+        for (const value of ['c', 'd', 'e'])
+          f.set({ text: value }, { limitUrlUpdates: throttle(50) });
+        expect(r.url).toBe('/?text=c');
+        await vi.advanceTimersByTimeAsync(50);
+        expect(r.url).toBe('/?text=e');
       }));
     it('does not erase the params of another queryParams on the same route', async () => {
       await CraftTestBed.runInCraftContext(async () => {
