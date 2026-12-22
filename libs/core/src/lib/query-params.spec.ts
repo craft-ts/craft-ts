@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { debounce, throttle } from './query-params';
+import { queryParamsDebounce, queryParamsThrottle } from './query-params';
 import { CraftTestBed } from './host/craft-test-bed';
 import { queryParams } from './query-params';
 import { signalSource } from './signal-source';
@@ -919,7 +919,7 @@ describe('queryParams codecs', () => {
         const f = craftUse(
           queryParams(
             'filters',
-            { state: { text }, limitUrlUpdates: debounce(100) },
+            { state: { text }, limitUrlUpdates: queryParamsDebounce(100) },
             function* ({ set }) {
               yield* craftExpose('set', set);
             },
@@ -935,7 +935,7 @@ describe('queryParams codecs', () => {
         expect(r.url).toBe('/?text=b');
         await vi.advanceTimersByTimeAsync(100);
         for (const value of ['c', 'd', 'e'])
-          f.set({ text: value }, { limitUrlUpdates: throttle(50) });
+          f.set({ text: value }, { limitUrlUpdates: queryParamsThrottle(50) });
         expect(r.url).toBe('/?text=c');
         await vi.advanceTimersByTimeAsync(50);
         expect(r.url).toBe('/?text=e');

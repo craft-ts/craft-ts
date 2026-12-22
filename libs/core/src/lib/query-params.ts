@@ -149,16 +149,18 @@ function historyMode(options?: QueryParamsNavigationOptions) {
   );
 }
 
-export function debounce(timeMs: number) {
+export function queryParamsDebounce(timeMs: number) {
   return { method: 'debounce' as const, timeMs };
 }
-export function throttle(timeMs: number) {
+export function queryParamsThrottle(timeMs: number) {
   return { method: 'throttle' as const, timeMs };
 }
 
 export interface QueryParamsNavigationOptions {
   /** Delay until idle or write immediately and at most once per interval thereafter. */
-  limitUrlUpdates?: ReturnType<typeof debounce | typeof throttle>;
+  limitUrlUpdates?: ReturnType<
+    typeof queryParamsDebounce | typeof queryParamsThrottle
+  >;
   /**
    * How the write treats the other params of the URL. Defaults to `'merge'`:
    * a `queryParams` only governs its own keys. `'preserve'` keeps the whole
