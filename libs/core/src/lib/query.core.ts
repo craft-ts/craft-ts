@@ -301,13 +301,8 @@ export type IdentifierQueryInsertionFactory<
   };
 };
 
-export interface QueryParamsNavigationOptions {
-  /** Defaults to `'merge'`; `''` replaces the whole query string. */
-  queryParamsHandling?: 'merge' | 'preserve' | '';
-  onSameUrlNavigation?: 'reload' | 'ignore';
-  replaceUrl?: boolean;
-  skipLocationChange?: boolean;
-}
+export type QueryParamsNavigationOptions =
+  import('./query-params').QueryParamsNavigationOptions;
 
 export type MutationResourceRefHelper<
   QueryAndMutationRecord extends QueryAndMutationRecordConstraints,

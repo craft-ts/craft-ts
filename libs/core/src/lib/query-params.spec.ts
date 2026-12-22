@@ -827,7 +827,7 @@ describe('queryParams codecs', () => {
       );
       const navigate = vi.spyOn(
         CraftTestBed.runInCraftContext(() => ɵinjectCraftHistory()!),
-        'push',
+        'replace',
       );
       const filters = craftUse(
         queryParams(
@@ -866,6 +866,25 @@ describe('queryParams codecs', () => {
       },
     };
 
+    it('replaces by default and supports explicit push', async () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const h = ɵinjectCraftHistory()!;
+        const push = vi.spyOn(h, 'push');
+        const replace = vi.spyOn(h, 'replace');
+        const f = craftUse(
+          queryParams('filters', { state: { text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
+        );
+        f.set({ text: 'a' });
+        await vi.runAllTimersAsync();
+        expect(replace).toHaveBeenCalled();
+        f.set({ text: 'b' }, { history: 'push' });
+        await vi.runAllTimersAsync();
+        f.set({ text: 'c' }, { replaceUrl: false });
+        await vi.runAllTimersAsync();
+        expect(push).toHaveBeenCalledTimes(2);
+      }));
     it('does not erase the params of another queryParams on the same route', async () => {
       await CraftTestBed.runInCraftContext(async () => {
         const router = CraftTestBed.runInCraftContext(
@@ -976,7 +995,7 @@ describe('queryParams codecs', () => {
 
         search.set({ q: 'craft' });
         await vi.runAllTimersAsync();
-        view.set({ tab: 'visual' });
+        view.set({ tab: 'visual' }, { history: 'push' });
         await vi.runAllTimersAsync();
         expect(router.url).toBe('/?q=craft&tab=visual');
 

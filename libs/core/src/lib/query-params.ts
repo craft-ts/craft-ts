@@ -145,6 +145,9 @@ export interface QueryParamsNavigationOptions {
    */
   queryParamsHandling?: 'merge' | 'preserve' | '';
   onSameUrlNavigation?: 'reload' | 'ignore';
+  /** Defaults to replace. Takes precedence over replaceUrl at the same level. */
+  history?: 'push' | 'replace';
+  /** Alias for history. false pushes a new entry. */
   replaceUrl?: boolean;
   skipLocationChange?: boolean;
   preserveFragment?: boolean;
@@ -340,7 +343,7 @@ export type QueryParamsConfig<
  *   - `state`: Record of query parameter configurations, each with `fallbackValue` and `codec`
  *   - `queryParamsHandling` (optional): How to handle the other query params of the URL: `'merge'` (default, only this `queryParams`' keys are written), `'preserve'` (leave the query string untouched) or `''` (replace the whole query string)
  *   - `onSameUrlNavigation` (optional): Behavior on same URL navigation ('reload' | 'ignore')
- *   - `replaceUrl` (optional): Whether to replace the URL in browser history
+ *   - history defaults to replace. Use push or replaceUrl: false for a new entry.
  *   - `skipLocationChange` (optional): Whether to skip updating the browser's location
  * @param insertion1 - Optional single insertion to add custom methods, computed values or side effects to the query param manager.
  *   It is a generator function of a context with `state`, `config`, `set`, `update`, `patch` and `reset`;
@@ -758,7 +761,16 @@ function createQueryParamsRef<
         history.skip(url, null);
         return;
       }
-      if (mergedOptions.replaceUrl) {
+      if (
+        (navOptions?.history ??
+          (navOptions?.replaceUrl != null
+            ? navOptions.replaceUrl
+              ? 'replace'
+              : 'push'
+            : (options.history ??
+              (options.replaceUrl === false ? 'push' : 'replace')))) ===
+        'replace'
+      ) {
         history.replace(url);
         return;
       }
