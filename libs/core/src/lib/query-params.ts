@@ -786,8 +786,11 @@ function createQueryParamsRef<
     const mergedOptions = { ...defaults, ...options, ...navOptions };
 
     clearTimeout(timer);
-    const write = () => {
-      if (destroyed) return;
+    // A pending debounce/throttle write is dropped once the owner is destroyed
+    // (it would land on the next route); an unthrottled write keeps the
+    // previous microtask behavior and always lands.
+    const write = (timed = false) => {
+      if (timed && destroyed) return;
       lastWrite = Date.now();
       const current = history.get();
       let nextParams = serializedParams;
@@ -824,12 +827,12 @@ function createQueryParamsRef<
       history.push(url);
     };
     const limit = mergedOptions.limitUrlUpdates;
-    if (!limit) queueMicrotask(write);
+    if (!limit) queueMicrotask(() => write());
     else if (limit.method === 'debounce')
-      timer = setTimeout(write, limit.timeMs);
+      timer = setTimeout(() => write(true), limit.timeMs);
     else {
       const remaining = lastWrite + limit.timeMs - Date.now();
-      if (remaining > 0) timer = setTimeout(write, remaining);
+      if (remaining > 0) timer = setTimeout(() => write(true), remaining);
       else write();
     }
   };
