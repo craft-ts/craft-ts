@@ -23,6 +23,7 @@
 
 ### 🔥 Performance
 
+- **tools, dev-tools:** passer le typecheck et les builds de TypeScript 7.0.2 à 7.1.2, et l'installer dans les projets générés. Le typecheck de la démo passe d'environ 14 s à 6 s.
 - **dev-tools:** le graphe de dépendances ne parcourt plus qu'une fois chaque morceau de code, et ne refait plus la recherche des fonctions serveur à chaque appel. Le graphe produit est identique.
 
 ## 0.17.0 (2026-12-20)

@@ -813,7 +813,7 @@ function packageJson(context: TemplateContext): string {
       // `tsc` is TypeScript 7 (npm links the bin of `@typescript/native` first).
       // `typescript` stays on 6 for what needs its JavaScript API: the Craft
       // tooling and typescript-eslint.
-      '@typescript/native': 'npm:typescript@7.0.2',
+      '@typescript/native': 'npm:typescript@7.1.2',
       '@eslint/js': '^9.0.0',
       eslint: '^9.0.0',
       'eslint-config-prettier': '^10.0.0',
