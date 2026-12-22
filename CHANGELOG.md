@@ -19,6 +19,8 @@
 - **dev-tools, cli, style-testing:** borner le peer `typescript` à `<7` : ces paquets appellent l'API JavaScript du compilateur, que TypeScript 7 ne fournit plus
 - **tools:** appeler explicitement le binaire TypeScript 7 (`@typescript/native`) via `tools/tsc.mjs` pour le typecheck, et vérifier avec `tools/check-typescript-versions.mjs` que `tsc` est en 7.x et le paquet `typescript` en 6.x
 
+- **component, core:** compatibilité des types avec TypeScript 7.1 : `CraftNode` n'est plus défini à partir de lui-même (erreur TS5115), et un `params` générateur de `query`, `mutation` et `asyncProcess` transmet bien sa valeur au `loader`, pas le générateur
+
 ### 🔥 Performance
 
 - **dev-tools:** le graphe de dépendances ne parcourt plus qu'une fois chaque morceau de code, et ne refait plus la recherche des fonctions serveur à chaque appel. Le graphe produit est identique.

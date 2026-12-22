@@ -57,3 +57,36 @@ type _ForRenderIndexIsReader = Expect<
 type _ForTrackIndexIsNumber = Expect<
   Equal<Parameters<ForNode['track']>[1], number>
 >;
+
+import type { CraftNode, CraftNodeChildren, ElementNode } from './vnode';
+import type { ShownState } from '../pending-node';
+
+// The open union is closed with `any` children so that it is not defined in
+// terms of itself; what it accepts must not move because of that.
+type ElementAsking<Sources extends string> = ElementNode<
+  {},
+  'button',
+  Readonly<Record<string, unknown>>,
+  'Save',
+  undefined,
+  never,
+  never,
+  never,
+  Sources
+>;
+type IsCraftNode<Node> = [Node] extends [CraftNode] ? true : false;
+type _PlainElementIsCraftNode = Expect<
+  Equal<IsCraftNode<ElementAsking<never>>, true>
+>;
+type _ElementShowingItsLoadingIsCraftNode = Expect<
+  Equal<IsCraftNode<ElementAsking<ShownState<'save', 'loading'>>>, true>
+>;
+type _UnansweredDemandIsNotCraftNode = Expect<
+  Equal<IsCraftNode<ElementAsking<'save'>>, false>
+>;
+type _OpenElementKeepsItsChildrenType = Expect<
+  Equal<
+    Extract<CraftNode, { readonly kind: 'element' }>['children'],
+    CraftNodeChildren
+  >
+>;

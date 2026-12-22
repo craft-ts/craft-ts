@@ -1116,9 +1116,9 @@ export function mutation<
   name: Name,
   mutationConfig: {
     paramsSchema: ParamsSchema;
-    params:
-      | (() => SchemaInput<ParamsSchema>)
-      | (() => Generator<ParamsYielded, SchemaInput<ParamsSchema>, unknown>);
+    params: () =>
+      | SchemaInput<ParamsSchema>
+      | Generator<ParamsYielded, SchemaInput<ParamsSchema>, unknown>;
     loader: (
       param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1196,9 +1196,9 @@ export function mutation<
   name: Name,
   mutationConfig: {
     loaderSchema: LoaderSchema;
-    params:
-      | (() => LoaderParams)
-      | (() => Generator<ParamsYielded, LoaderParams, unknown>);
+    params: () =>
+      | LoaderParams
+      | Generator<ParamsYielded, LoaderParams, unknown>;
     loader: (
       param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;

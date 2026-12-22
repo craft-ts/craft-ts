@@ -400,7 +400,20 @@ type ElementNodePendingSources<
   | CraftNodeChildrenAsyncSources<Children>
   | PropsAsyncSources<Props>
   | AsyncPhaseAnswers<Props>
-  | DuplicateHandledAmong<Children>;
+  | DuplicateHandledAmong<Children>
+  | OpenElementShownState<Props, Children>;
+
+/**
+ * An element of the open {@link CraftNode} union, whose props and children are
+ * both unknown, may show the loading of any source. Without this, an element
+ * that does show one would not be a `CraftNode`.
+ */
+type OpenElementShownState<Props extends object, Children> =
+  IsAny<Children> extends true
+    ? string extends keyof Props
+      ? ShownState<string, 'loading'>
+      : never
+    : never;
 
 /**
  * The properties of an element in which reading the **phase** of a resource
@@ -1238,8 +1251,23 @@ export interface AsyncStateHandlerSet {
   readonly reloadException?: Readonly<Record<string, AsyncExceptionHandler>>;
 }
 
+/**
+ * The element member of {@link CraftNode}, typed so that the union is not
+ * defined in terms of itself.
+ *
+ * What a node carries (exceptions, pending sources, channels…) is computed from
+ * its `Children`. With the default `CraftNodeChildren`, the carriers of the
+ * union would be computed from the union itself, a cycle TypeScript 7.1 reports
+ * (TS5115). `any` closes it, and `children` keeps its real type. The union must
+ * stay closed: a member added to it takes `any` for its children too.
+ */
+interface AnyElementNode
+  extends ElementNodeBase<any, string, Readonly<Record<string, unknown>>, any> {
+  readonly children: CraftNodeChildren;
+}
+
 export type CraftNode =
-  | ElementNodeBase<any>
+  | AnyElementNode
   | TextNode
   | ReactiveTextNode
   | ServiceShortcutTextNode
@@ -1254,7 +1282,7 @@ export type CraftNode =
   | PendingNode<any, any, any, any>
   | AsyncStateNode<object, string, unknown, string>
   | FieldErrorNode<any, any, any>
-  | MatchNode<any, any>
+  | MatchNode<any, any, any>
   | ProjectionNode<any, any>
   | PortalNode<any, any>
   | TemplateNode<any, any, any>;
@@ -1387,13 +1415,26 @@ export interface SealedTemplateOutput<
 }
 
 export type ComponentHeadingNeedOf<Component> =
-  Component extends CraftComponent<any, any, any, any, any, any, infer Template>
-    ? Template extends (...args: any[]) => infer Output
-      ? CraftNodeChildrenHeadingNeed<
-          Output extends Generator<any, infer Children, any> ? Children : Output
+  // `any` would read as the widest template, whose output is the open union.
+  IsAny<Component> extends true
+    ? never
+    : Component extends CraftComponent<
+          any,
+          any,
+          any,
+          any,
+          any,
+          any,
+          infer Template
         >
-      : never
-    : never;
+      ? Template extends (...args: any[]) => infer Output
+        ? CraftNodeChildrenHeadingNeed<
+            Output extends Generator<any, infer Children, any>
+              ? Children
+              : Output
+          >
+        : never
+      : never;
 
 export interface ProjectionNode<
   Dependencies extends object = {},
