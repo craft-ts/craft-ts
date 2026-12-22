@@ -38,6 +38,11 @@ import {
   syncActiveRouteSessionId,
 } from './replay-state';
 
+/** A key repeated in the address arrives as an array: its last value counts. */
+const lastValue = (
+  value: string | readonly string[] | undefined,
+): string | undefined => (typeof value === 'string' ? value : value?.at(-1));
+
 /**
  * The address and the archive, together: the hash names the session to open,
  * a session that finishes loading becomes the open recording, a deletion that
@@ -206,9 +211,9 @@ export const { ReplayRoute, provideReplayRoute } = craftService(
       });
       if (comparison) {
         e2eComparison.comparison.call({
-          test: route.queryParams['test'] ?? '',
-          project: route.queryParams['project'] ?? '',
-          run: route.queryParams['run'] ?? '',
+          test: lastValue(route.queryParams['test']) ?? '',
+          project: lastValue(route.queryParams['project']) ?? '',
+          run: lastValue(route.queryParams['run']) ?? '',
         });
       }
       // Read when the page opens: the archive looks through every session.
@@ -216,9 +221,9 @@ export const { ReplayRoute, provideReplayRoute } = craftService(
       // The same: the suite is computed from every recorded session.
       if (suite) void goldenSuite.suiteOpenings.open();
       if (id) {
-        requestedEventId = route.queryParams['event'] || undefined;
-        const behavior = route.queryParams['behavior'];
-        const app = route.queryParams['app'];
+        requestedEventId = lastValue(route.queryParams['event']) || undefined;
+        const behavior = lastValue(route.queryParams['behavior']);
+        const app = lastValue(route.queryParams['app']);
         requestedE2e =
           requestedEventId && behavior && app ? { app, behavior } : undefined;
       }
