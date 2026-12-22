@@ -103,6 +103,7 @@ export interface QueryParamsDefinitionInternals<
 > {
   readonly name: string;
   readonly queryParamsHandling?: string;
+  readonly state: Record<string, AnyQueryParamsConfig>;
   readonly keys?: Keys;
   readonly output?: Output;
   readonly yielded?: Yielded;
@@ -492,7 +493,7 @@ export function queryParams<
       QueryParamsOutput<QueryParamsType, {}, QueryParamsState>
     >,
     Extract<keyof QueryParamsType, string>
-  >;
+  > & { readonly ɵqueryValues?: QueryParamsToState<QueryParamsType> };
 export function queryParams<
   Name extends string,
   QueryParamsType extends Record<string, AnyQueryParamsConfig>,
@@ -536,7 +537,7 @@ export function queryParams<
       >
     >,
     Extract<keyof QueryParamsType, string>
-  >;
+  > & { readonly ɵqueryValues?: QueryParamsToState<QueryParamsType> };
 
 export function queryParams(
   name: string,
@@ -595,6 +596,7 @@ export function queryParams(
   Object.defineProperty(definition, QUERY_PARAMS_DEFINITION, {
     value: {
       name,
+      state: config.state,
       queryParamsHandling: config.queryParamsHandling,
       service,
       create: () =>

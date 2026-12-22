@@ -99,6 +99,10 @@ export interface CraftRouteMeta {
    */
   readonly resolveAfterParent?: boolean;
   /** Search-param rules applied to every URL built for this route. */
+  readonly queryState?: Record<
+    string,
+    import('./query-params').AnyQueryParamsConfig
+  >;
   readonly searchMiddleware?: CraftSearchMiddleware;
   /**
    * This route opted into a shared-element view transition: the outlet drives
