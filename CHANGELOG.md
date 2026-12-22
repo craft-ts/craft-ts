@@ -2,10 +2,15 @@
 
 ### 🚀 Features
 
+- **core:** `queryParams` accepte un comparateur `eq`, les tableaux en clés répétées et les codecs `queryParamCodec`. Les liens typés acceptent les valeurs décodées et omettent les valeurs par défaut. Une chaîne reste brute si la valeur par défaut du codec n’est pas une chaîne.
+- **core:** `limitUrlUpdates` accepte `debounce(ms)` ou `throttle(ms)` sans retarder l’état local. `provideCraftRouter(routes, withQueryParamsDefaults({...}))` configure les options globales et le traitement final `processUrlSearchParams`.
+
 - **tools:** passer à Nx 24.1.1 ; les targets `typecheck` inférées par `@nx/js/typescript` appellent `tsgo` (`compiler: "tsgo"` dans nx.json), fourni par le paquet local `craft-tsgo` (`tools/tsgo`) qui exécute TypeScript 7 (`@typescript/native`) plutôt que le nightly `@typescript/native-preview` ; les 19 surcharges `typecheck` par projet deviennent une seule commande dans `targetDefaults.typecheck` (le mode `noEmit` inféré par Nx 24 ne gère pas les références de projet, `--build --emitDeclarationOnly` reste nécessaire) ; `npm run typescript:check` vérifie aussi que `tsgo` est en 7.x
 - **tools:** migrations Nx 24 : les targets `lint` explicites (`@nx/eslint:lint`, supprimé) passent au plugin `@nx/eslint/plugin`, `affected.legacy` reste à `true` (sélection par projet comme avant), `nxReadySignal()` ajouté aux configs Vite des apps servies
 
 ### ⚠️ Breaking Changes
+
+- **core:** `queryParams` remplace désormais l’entrée d’historique par défaut. Utiliser `history: 'push'` ou `replaceUrl: false` pour conserver une entrée par écriture. Les clés répétées dans `CraftQueryParams` sont des `string[]`. Les codecs personnalisés doivent gérer `string | string[]` si une clé peut être répétée.
 
 - **dev-tools:** `@nx/devkit` passe en `^24.1.1` : les projets qui utilisent les générateurs ou exécuteurs de `@craft-ts/dev-tools` doivent être sur Nx 24 (pas de support de Nx 23)
 
