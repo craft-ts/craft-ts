@@ -20,6 +20,7 @@ import { craftWatch } from './host/craft-signal';
 import { CRAFT_NODE_DIRECTIVE } from './craft-node-directive';
 import { craftRoutes } from './craft-routes';
 import type { GetServiceDependencies } from './craft-service';
+import { queryParamCodec } from './query-param-codecs';
 import { queryParams } from './query-params';
 import { pathParams } from './path-params';
 import { viewTransitionPayload } from './craft-view-transition';
@@ -68,11 +69,8 @@ const { craftRouterTestRoutes } = craftRoutes('craftRouterTest', [
       queryParams('pagination', {
         state: {
           page: {
-            fallbackValue: 1,
-            codec: {
-              decode: (value: string) => parseInt(value, 10),
-              encode: (value: number) => String(value),
-            },
+            fallbackValue: 0,
+            codec: queryParamCodec.index(),
           },
           pageSize: {
             fallbackValue: 10,
@@ -234,8 +232,8 @@ describe('CraftRouter', () => {
         router.navigateByUrl({
           to: 'query-params',
           queryParams: {
-            // @ts-expect-error query params must be strings
-            page: 2,
+            // @ts-expect-error page accepts numbers and raw strings
+            page: true,
           },
         });
 
@@ -302,6 +300,11 @@ describe('CraftRouter', () => {
     });
     expect(craftRouter.serializeUrl(articleTree)).toBe('/articles/hello-world');
 
+    const decodedTree = craftRouter.createUrlTree({
+      to: 'query-params',
+      queryParams: { page: 1, pageSize: 10 },
+    });
+    expect(craftRouter.serializeUrl(decodedTree)).toBe('/query-params?page=2');
     const queryTree = craftRouter.createUrlTree({
       to: 'query-params',
       queryParams: {
@@ -325,7 +328,7 @@ describe('CraftRouter', () => {
     await craftRouter.navigate({
       to: 'query-params',
       queryParams: {
-        page: '3',
+        page: 2,
       },
     });
     expect(craftRouter.url).toBe('/query-params?page=3');

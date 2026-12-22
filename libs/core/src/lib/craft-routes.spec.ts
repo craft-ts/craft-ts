@@ -3141,7 +3141,7 @@ describe('AppRoutes.META_DATA', () => {
       readonly [
         {
           path: 'list';
-          queryParams: { page: string };
+          queryParams: { page: string | number };
           deps: {
             PaginationRules: {
               providedIn: 'global';
@@ -3203,7 +3203,7 @@ describe('AppRoutes.META_DATA', () => {
     ]);
 
     expectTypeOf(appRoutes.META_PATHS).toEqualTypeOf<
-      readonly [{ path: 'counter'; queryParams: { page: string } }]
+      readonly [{ path: 'counter'; queryParams: { page: string | number } }]
     >();
   });
 
@@ -3247,7 +3247,7 @@ describe('AppRoutes.META_DATA', () => {
       readonly [
         {
           path: 'layout';
-          queryParams: { page: string };
+          queryParams: { page: string | number };
           deps: {};
         },
         {

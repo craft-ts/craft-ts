@@ -428,13 +428,20 @@ type RoutePathParamsServiceNames<RouteDefinition> =
       : never
     : never;
 
+type QueryValue<D, K> = D extends { readonly ɵqueryValues?: infer V }
+  ? K extends keyof V
+    ? V[K]
+    : never
+  : never;
 type QueryParamsMetaDataField<RouteDefinition> = [
   QueryParamsDefinitionUnion<RouteDefinition>,
 ] extends [never]
   ? {}
   : {
       queryParams: Simplify<{
-        [Key in QueryParamsKeys<RouteDefinition>]: string;
+        [Key in QueryParamsKeys<RouteDefinition>]:
+          | string
+          | QueryValue<QueryParamsDefinitionUnion<RouteDefinition>, Key>;
       }>;
     };
 
@@ -3278,6 +3285,7 @@ export function craftRoutes<
         : undefined;
 
     const hasCraftChain =
+      !!_queryParams?.length ||
       canActivate !== undefined ||
       canMatch !== undefined ||
       holdUntil !== undefined ||
@@ -3306,6 +3314,11 @@ export function craftRoutes<
           pathParams: route.pathParams as
             | Record<string, AnyPathParamsDefinition>
             | undefined,
+          queryState: Object.fromEntries(
+            (_queryParams ?? []).flatMap((d) =>
+              Object.entries(ɵqueryParamsDefinitionInternals(d).state),
+            ),
+          ),
           guardDataSink: guardDataSignal,
           exceptionSinks,
           pendingComponent,

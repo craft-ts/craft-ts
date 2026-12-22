@@ -138,7 +138,7 @@ export function createRouteInjector(
 /** The snapshots a route's guards and holdUntil receive. */
 export function matchToSnapshot(match: CraftMatch): {
   params: Record<string, string>;
-  queryParams: Record<string, string>;
+  queryParams: Record<string, string | string[]>;
   data: Record<string | symbol, unknown>;
   url: unknown[];
   routeConfig: { path: string };

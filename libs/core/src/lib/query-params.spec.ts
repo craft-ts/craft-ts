@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { queryParamsDebounce, queryParamsThrottle } from './query-params';
 import { CraftTestBed } from './host/craft-test-bed';
 import { queryParams } from './query-params';
 import { signalSource } from './signal-source';
@@ -827,7 +828,7 @@ describe('queryParams codecs', () => {
       );
       const navigate = vi.spyOn(
         CraftTestBed.runInCraftContext(() => ɵinjectCraftHistory()!),
-        'push',
+        'replace',
       );
       const filters = craftUse(
         queryParams(
@@ -866,6 +867,79 @@ describe('queryParams codecs', () => {
       },
     };
 
+    it('replaces by default and supports explicit push', async () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const h = ɵinjectCraftHistory()!;
+        const push = vi.spyOn(h, 'push');
+        const replace = vi.spyOn(h, 'replace');
+        const f = craftUse(
+          queryParams('filters', { state: { text } }, function* ({ set }) {
+            yield* craftExpose('set', set);
+          }),
+        );
+        f.set({ text: 'a' });
+        await vi.runAllTimersAsync();
+        expect(replace).toHaveBeenCalled();
+        f.set({ text: 'b' }, { history: 'push' });
+        await vi.runAllTimersAsync();
+        f.set({ text: 'c' }, { replaceUrl: false });
+        await vi.runAllTimersAsync();
+        expect(push).toHaveBeenCalledTimes(2);
+      }));
+    it('omits equivalent arrays', async () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const r = ɵinjectCraftRouterRuntime()!;
+        const f = craftUse(
+          queryParams(
+            'filters',
+            {
+              state: {
+                tags: {
+                  fallbackValue: ['a'],
+                  codec: {
+                    decode: (s: string) => s.split(','),
+                    encode: (v: string[]) => v.join(','),
+                    eq: (a: string[], b: string[]) => a.join() === b.join(),
+                  },
+                },
+              },
+            },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+        f.set({ tags: ['a'] });
+        await vi.runAllTimersAsync();
+        expect(r.url).toBe('/');
+      }));
+    it('debounces local edits and throttles per call', async () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const r = ɵinjectCraftRouterRuntime()!;
+        const f = craftUse(
+          queryParams(
+            'filters',
+            { state: { text }, limitUrlUpdates: queryParamsDebounce(100) },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+        f.set({ text: 'a' });
+        await vi.advanceTimersByTimeAsync(60);
+        f.set({ text: 'b' });
+        expect(craftUse(f.text())).toBe('b');
+        await vi.advanceTimersByTimeAsync(99);
+        expect(r.url).toBe('/');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(r.url).toBe('/?text=b');
+        await vi.advanceTimersByTimeAsync(100);
+        for (const value of ['c', 'd', 'e'])
+          f.set({ text: value }, { limitUrlUpdates: queryParamsThrottle(50) });
+        expect(r.url).toBe('/?text=c');
+        await vi.advanceTimersByTimeAsync(50);
+        expect(r.url).toBe('/?text=e');
+      }));
     it('does not erase the params of another queryParams on the same route', async () => {
       await CraftTestBed.runInCraftContext(async () => {
         const router = CraftTestBed.runInCraftContext(
@@ -976,7 +1050,7 @@ describe('queryParams codecs', () => {
 
         search.set({ q: 'craft' });
         await vi.runAllTimersAsync();
-        view.set({ tab: 'visual' });
+        view.set({ tab: 'visual' }, { history: 'push' });
         await vi.runAllTimersAsync();
         expect(router.url).toBe('/?q=craft&tab=visual');
 

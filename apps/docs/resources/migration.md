@@ -155,6 +155,35 @@ architecture suite as well. Finally, exercise forms, navigation, pending/error U
 the browser: those lifecycle behaviours cannot be fully established by a
 structural codemod.
 
+## Upgrading to 0.18
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### `queryParams` replaces the history entry by default
+
+A `queryParams` write used to push a new history entry, so typing into a filter
+filled the back button with one entry per keystroke. It now replaces the current
+entry. To keep one entry per write, say so on the declaration, on one call, or
+for the whole app:
+
+```typescript
+yield* queryParams('filters', { state, history: 'push' });
+filters.set(next, { history: 'push' }); // replaceUrl: false is an alias
+provideCraftRouter(routes, withQueryParamsDefaults({ history: 'push' }));
+```
+
+`pathParams` and the router's own `navigate` are unchanged: they still push.
+
+### Repeated query keys are arrays
+
+`?tag=a&tag=b` used to keep only the last value. `CraftQueryParams` is now
+`Record<string, string | string[]>`: a repeated key is a `string[]`, and a
+`string[]` is written back as a repeated key. A custom codec's `decode` may
+receive a `string[]` when its key appears more than once; handle it, or use
+`queryParamCodec.nativeArrayOf(...)`. Code that reads raw search params
+(search middleware, `parseSearchParams`) must accept both shapes.
+
 ## Upgrading to 0.14
 
 Upgrade every `@craft-ts/*` package together, then work through the entries

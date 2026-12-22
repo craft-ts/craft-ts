@@ -1,3 +1,4 @@
+import { QUERY_DEFAULTS } from './query-params-defaults';
 import {
   assertInCraftContext,
   batch,
@@ -103,6 +104,7 @@ export interface QueryParamsDefinitionInternals<
 > {
   readonly name: string;
   readonly queryParamsHandling?: string;
+  readonly state: Record<string, AnyQueryParamsConfig>;
   readonly keys?: Keys;
   readonly output?: Output;
   readonly yielded?: Yielded;
@@ -136,7 +138,29 @@ type QueryParamsDefinitionOf<Name extends string, Ref, Keys extends string> =
     ? QueryParamsDefinition<QueryParamsServiceName<Name>, Keys, Output, Yielded>
     : never;
 
+function historyMode(options?: QueryParamsNavigationOptions) {
+  return (
+    options?.history ??
+    (options?.replaceUrl === undefined
+      ? undefined
+      : options.replaceUrl
+        ? 'replace'
+        : 'push')
+  );
+}
+
+export function queryParamsDebounce(timeMs: number) {
+  return { method: 'debounce' as const, timeMs };
+}
+export function queryParamsThrottle(timeMs: number) {
+  return { method: 'throttle' as const, timeMs };
+}
+
 export interface QueryParamsNavigationOptions {
+  /** Delay until idle or write immediately and at most once per interval thereafter. */
+  limitUrlUpdates?: ReturnType<
+    typeof queryParamsDebounce | typeof queryParamsThrottle
+  >;
   /**
    * How the write treats the other params of the URL. Defaults to `'merge'`:
    * a `queryParams` only governs its own keys. `'preserve'` keeps the whole
@@ -145,6 +169,9 @@ export interface QueryParamsNavigationOptions {
    */
   queryParamsHandling?: 'merge' | 'preserve' | '';
   onSameUrlNavigation?: 'reload' | 'ignore';
+  /** Defaults to replace. Takes precedence over replaceUrl at the same level. */
+  history?: 'push' | 'replace';
+  /** Alias for history. false pushes a new entry. */
   replaceUrl?: boolean;
   skipLocationChange?: boolean;
   preserveFragment?: boolean;
@@ -306,7 +333,8 @@ export interface QueryParamsCodecConfig<
   fallbackValue: NoInfer<T>;
 }
 
-type QueryParamsCodec<Encoded, Decoded> = {
+export type QueryParamsCodec<Encoded, Decoded> = {
+  eq?: (a: Decoded, b: Decoded) => boolean;
   decode(input: Encoded): Decoded | AnyCraftException;
   encode(value: Decoded): Encoded | AnyCraftException;
 };
@@ -340,7 +368,7 @@ export type QueryParamsConfig<
  *   - `state`: Record of query parameter configurations, each with `fallbackValue` and `codec`
  *   - `queryParamsHandling` (optional): How to handle the other query params of the URL: `'merge'` (default, only this `queryParams`' keys are written), `'preserve'` (leave the query string untouched) or `''` (replace the whole query string)
  *   - `onSameUrlNavigation` (optional): Behavior on same URL navigation ('reload' | 'ignore')
- *   - `replaceUrl` (optional): Whether to replace the URL in browser history
+ *   - history defaults to replace. Use push or replaceUrl: false for a new entry.
  *   - `skipLocationChange` (optional): Whether to skip updating the browser's location
  * @param insertion1 - Optional single insertion to add custom methods, computed values or side effects to the query param manager.
  *   It is a generator function of a context with `state`, `config`, `set`, `update`, `patch` and `reset`;
@@ -452,6 +480,14 @@ export type QueryParamsConfig<
  * console.log(yield* mode.hasException()); // true/false
  * console.log((yield* mode.exceptions()).parse.mode?.INVALID_MODE_FROM_URL);
  * ```
+ *
+ * @example
+ * ```ts
+ * const filters = queryParams('filters', { state: {
+ *   page: { codec: queryParamCodec.index(), fallbackValue: 0 },
+ *   tag: { codec: queryParamCodec.nativeArrayOf(queryParamCodec.string()), fallbackValue: [] },
+ * }});
+ * ```
  */
 export function queryParams<
   Name extends string,
@@ -471,7 +507,7 @@ export function queryParams<
       QueryParamsOutput<QueryParamsType, {}, QueryParamsState>
     >,
     Extract<keyof QueryParamsType, string>
-  >;
+  > & { readonly ɵqueryValues?: QueryParamsToState<QueryParamsType> };
 export function queryParams<
   Name extends string,
   QueryParamsType extends Record<string, AnyQueryParamsConfig>,
@@ -515,7 +551,7 @@ export function queryParams<
       >
     >,
     Extract<keyof QueryParamsType, string>
-  >;
+  > & { readonly ɵqueryValues?: QueryParamsToState<QueryParamsType> };
 
 export function queryParams(
   name: string,
@@ -574,6 +610,7 @@ export function queryParams(
   Object.defineProperty(definition, QUERY_PARAMS_DEFINITION, {
     value: {
       name,
+      state: config.state,
       queryParamsHandling: config.queryParamsHandling,
       service,
       create: () =>
@@ -617,9 +654,12 @@ function createQueryParamsRef<
   const history = ɵinjectCraftHistory()!;
   const location = ɵinjectCraftLocation()!;
 
+  const defaults = inject(QUERY_DEFAULTS, { optional: true });
   const { state: queryParamsConfig, ...options } = config;
 
-  const decodeQueryParamsState = (rawParams: Record<string, string>) =>
+  const decodeQueryParamsState = (
+    rawParams: Record<string, string | string[]>,
+  ) =>
     Object.entries(queryParamsConfig).reduce(
       (acc, [key, config]) => {
         const rawValue = rawParams[key];
@@ -706,6 +746,13 @@ function createQueryParamsRef<
   const originalSet = queryParamsState.set.bind(queryParamsState);
 
   // Navigation helper
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastWrite = -Infinity;
+  let destroyed = false;
+  inject(DestroyRef).onDestroy(() => {
+    destroyed = true;
+    clearTimeout(timer);
+  });
   const navigate = (
     newState: QueryParamsToState<QueryParamsType>,
     navOptions?: QueryParamsNavigationOptions,
@@ -715,7 +762,11 @@ function createQueryParamsRef<
       (acc, [key, config]) => {
         const currentValue = newState[key];
         // Skip if value equals fallback value
-        if (currentValue !== config.fallbackValue) {
+        if (
+          !(config.codec.eq
+            ? config.codec.eq(currentValue, config.fallbackValue)
+            : currentValue === config.fallbackValue)
+        ) {
           try {
             const encoded = config.codec.encode(currentValue);
             if (isCraftException(encoded)) {
@@ -734,11 +785,17 @@ function createQueryParamsRef<
     // Update the local state only after all codecs have encoded successfully.
     originalSet(newState);
 
-    const mergedOptions = { ...options, ...navOptions };
+    const mergedOptions = { ...defaults, ...options, ...navOptions };
 
-    queueMicrotask(() => {
+    clearTimeout(timer);
+    // A pending debounce/throttle write is dropped once the owner is destroyed
+    // (it would land on the next route); an unthrottled write keeps the
+    // previous microtask behavior and always lands.
+    const write = (timed = false) => {
+      if (timed && destroyed) return;
+      lastWrite = Date.now();
       const current = history.get();
-      let nextParams = serializedParams as Record<string, string>;
+      let nextParams = serializedParams;
       const handling = mergedOptions.queryParamsHandling;
       if (handling === 'preserve') {
         nextParams = parseSearchParams(current.search);
@@ -750,7 +807,9 @@ function createQueryParamsRef<
         for (const key of Object.keys(queryParamsConfig)) delete others[key];
         nextParams = { ...others, ...nextParams };
       }
-      const search = serializeSearchParams(nextParams);
+      const search = serializeSearchParams(
+        defaults?.processUrlSearchParams?.(nextParams) ?? nextParams,
+      );
       const url = `${current.pathname}${search}${
         mergedOptions.preserveFragment === false ? '' : current.hash
       }`;
@@ -758,12 +817,26 @@ function createQueryParamsRef<
         history.skip(url, null);
         return;
       }
-      if (mergedOptions.replaceUrl) {
+      if (
+        (historyMode(navOptions) ??
+          historyMode(options) ??
+          defaults?.history ??
+          'replace') === 'replace'
+      ) {
         history.replace(url);
         return;
       }
       history.push(url);
-    });
+    };
+    const limit = mergedOptions.limitUrlUpdates;
+    if (!limit) queueMicrotask(() => write());
+    else if (limit.method === 'debounce')
+      timer = setTimeout(() => write(true), limit.timeMs);
+    else {
+      const remaining = lastWrite + limit.timeMs - Date.now();
+      if (remaining > 0) timer = setTimeout(() => write(true), remaining);
+      else write();
+    }
   };
 
   // Create individual property signals

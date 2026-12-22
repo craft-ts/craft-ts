@@ -35,12 +35,14 @@ export interface CraftSearchMiddleware {
 /** Applies a route's {@link CraftSearchMiddleware} rules to the search params of a URL. */
 export function applyCraftSearchMiddleware(
   rules: readonly CraftSearchMiddleware[],
-  current: Readonly<Record<string, string>>,
-  next: Readonly<Record<string, string>>,
-): Record<string, string> {
-  const query: Record<string, string> = { ...next };
+  current: Readonly<Record<string, string | string[]>>,
+  next: Readonly<Record<string, string | string[]>>,
+): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = { ...next };
   for (const { retain, strip } of rules) {
-    for (const name of retain === true ? Object.keys(current) : (retain ?? [])) {
+    for (const name of retain === true
+      ? Object.keys(current)
+      : (retain ?? [])) {
       if (!(name in query) && name in current) query[name] = current[name]!;
     }
     if (Array.isArray(strip)) {
@@ -97,6 +99,10 @@ export interface CraftRouteMeta {
    */
   readonly resolveAfterParent?: boolean;
   /** Search-param rules applied to every URL built for this route. */
+  readonly queryState?: Record<
+    string,
+    import('./query-params').AnyQueryParamsConfig
+  >;
   readonly searchMiddleware?: CraftSearchMiddleware;
   /**
    * This route opted into a shared-element view transition: the outlet drives

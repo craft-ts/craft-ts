@@ -8,10 +8,7 @@ export interface CraftHistory {
   get(): CraftLocation;
   getState(): unknown;
   listen(
-    fn: (
-      location: CraftLocation,
-      source?: 'browser' | 'programmatic',
-    ) => void,
+    fn: (location: CraftLocation, source?: 'browser' | 'programmatic') => void,
   ): () => void;
   push(url: string, state?: unknown): void;
   replace(url: string, state?: unknown): void;
@@ -24,7 +21,7 @@ export interface CraftHistory {
   dispose(): void;
 }
 
-export type CraftQueryParams = Record<string, string>;
+export type CraftQueryParams = Record<string, string | string[]>;
 
 export type CraftCompiledRoute = {
   path: string;
@@ -151,24 +148,26 @@ export function parseSearchParams(search: string): CraftQueryParams {
     const eq = pair.indexOf('=');
     const key = decodeURIComponent(eq === -1 ? pair : pair.slice(0, eq));
     const value = decodeURIComponent(eq === -1 ? '' : pair.slice(eq + 1));
-    params[key] = value;
+    const previous = Object.hasOwn(params, key) ? params[key] : undefined;
+    if (Array.isArray(previous)) previous.push(value);
+    else
+      Object.defineProperty(params, key, {
+        value: previous === undefined ? value : [previous, value],
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
   }
   return params;
 }
 
 export function serializeSearchParams(params: CraftQueryParams): string {
-  const entries = Object.entries(params).filter(
-    ([, value]) => value !== undefined && value !== null && value !== '',
+  const pairs = Object.entries(params).flatMap(([key, value]) =>
+    (Array.isArray(value) ? value : value ? [value] : []).map(
+      (item) => encodeURIComponent(key) + '=' + encodeURIComponent(item),
+    ),
   );
-  if (entries.length === 0) {
-    return '';
-  }
-  return `?${entries
-    .map(
-      ([key, value]) =>
-        `${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
-    )
-    .join('&')}`;
+  return pairs.length ? '?' + pairs.join('&') : '';
 }
 
 export function readWindowLocation(
@@ -747,14 +746,15 @@ export function buildPathFromTemplate(
 
 export function createUrlFromParts(
   pathname: string,
-  queryParams?: Record<string, string | undefined> | null,
+  queryParams?: Record<string, string | string[] | undefined> | null,
   fragment?: string | null,
 ): string {
   const search = serializeSearchParams(
     Object.fromEntries(
       Object.entries(queryParams ?? {}).filter(
-        (entry): entry is [string, string] =>
-          typeof entry[1] === 'string' && entry[1].length > 0,
+        (entry): entry is [string, string | string[]] =>
+          Array.isArray(entry[1]) ||
+          (typeof entry[1] === 'string' && entry[1].length > 0),
       ),
     ),
   );

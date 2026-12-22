@@ -1,3 +1,4 @@
+import { isQueryDefaults } from './query-params-defaults';
 import {
   DestroyRef,
   CraftInjector,
@@ -225,8 +226,16 @@ type QueryParamsNamesFromRouteMetaData<RouteMetaData> = RouteMetaData extends {
 type QueryParamsNamesForPath<Path extends string> =
   QueryParamsNamesFromRouteMetaData<RegisteredRouteMetaDataForPath<Path>>;
 
+type RouteQueryValue<M, K> = M extends { queryParams: infer V }
+  ? K extends keyof V
+    ? V[K]
+    : never
+  : never;
 type RouteQueryParamsMap<Path extends string> = Simplify<{
-  [Key in QueryParamsNamesForPath<Path>]?: string;
+  [Key in QueryParamsNamesForPath<Path>]?: RouteQueryValue<
+    RegisteredRouteMetaDataForPath<Path>,
+    Key
+  >;
 }>;
 
 type RouteParamsField<Path extends string> = [PathParamNames<Path>] extends [
@@ -380,7 +389,7 @@ type WithInternalHelperDependencies<Helper> = ServiceHelperDependencies<
 type CraftRouterInputWithOptionalQueryParams = {
   to: string;
   params?: Record<string, string>;
-  queryParams?: Record<string, string> | null;
+  queryParams?: Record<string, unknown> | null;
   fragment?: string | null;
   viewTransition?: CraftViewTransitionInput;
 };
@@ -534,6 +543,7 @@ export function provideCraftRouter(
 
   return [
     ...getCraftRootDefaultProviders(),
+    ...features.filter(isQueryDefaults),
     routerService.provideCraftRouter() as unknown as Provider,
     ...provideCraftRouterRuntime(
       configuredRoutes,
@@ -1122,14 +1132,41 @@ function createNativeCraftRouter(
     input: CraftRouterInputWithOptionalQueryParams & CraftNavigationExtras,
   ): string => {
     const current = history.get();
-    let query = input.queryParams ?? undefined;
+    let query =
+      input.queryParamsHandling === 'merge'
+        ? parseSearchParams(current.search)
+        : undefined;
+    if (input.queryParams && input.queryParamsHandling !== 'preserve') {
+      query ??= {};
+      const state = findQueryState(compiledRoutes, input.to);
+      for (const [key, value] of Object.entries(input.queryParams)) {
+        if (value === undefined || value === null) {
+          delete query[key];
+          continue;
+        }
+        const cfg = state && Object.hasOwn(state, key) ? state[key] : undefined;
+        if (
+          !cfg ||
+          (typeof value === 'string' && typeof cfg.fallbackValue !== 'string')
+        ) {
+          query[key] = Array.isArray(value) ? value.map(String) : String(value);
+          continue;
+        }
+        if (
+          cfg.codec.eq
+            ? cfg.codec.eq(value, cfg.fallbackValue)
+            : value === cfg.fallbackValue
+        ) {
+          delete query[key];
+          continue;
+        }
+        const encoded = cfg.codec.encode(value);
+        if (isCraftException(encoded)) throw encoded;
+        query[key] = encoded;
+      }
+    }
     if (input.queryParamsHandling === 'preserve') {
       query = parseSearchParams(current.search);
-    } else if (input.queryParamsHandling === 'merge') {
-      query = {
-        ...parseSearchParams(current.search),
-        ...(input.queryParams ?? {}),
-      };
     }
     const rules = findSearchMiddleware(compiledRoutes, input.to);
     if (rules.length > 0) {
@@ -1348,6 +1385,26 @@ function findSearchMiddleware(
     if (nested?.length) return nested;
   }
   return [];
+}
+
+function findQueryState(
+  routes: readonly CraftCompiledRoute[],
+  target: string,
+  parent = '',
+  inherited: Record<string, import('./query-params').AnyQueryParamsConfig> = {},
+): typeof inherited | undefined {
+  for (const route of routes) {
+    const path = [parent, route.path].filter(Boolean).join('/');
+    const state = {
+      ...inherited,
+      ...getCraftRouteMeta(route.data)?.queryState,
+    };
+    if (path === target) return state;
+    const nested =
+      route.children && findQueryState(route.children, target, path, state);
+    if (nested) return nested;
+  }
+  return undefined;
 }
 
 function findPathParamsDefinitions(
