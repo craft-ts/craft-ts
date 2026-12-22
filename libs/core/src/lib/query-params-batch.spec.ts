@@ -62,3 +62,14 @@ describe('queryParams following the URL', () => {
     });
   });
 });
+
+import {
+  parseSearchParams,
+  serializeSearchParams,
+} from './host/craft-router-runtime';
+it('round trips repeated keys and omits empty arrays', () => {
+  const search = '?tag=a&tag=b%2Cc&page=2';
+  const parsed = parseSearchParams(search);
+  expect(parsed).toEqual({ tag: ['a', 'b,c'], page: '2' });
+  expect(serializeSearchParams({ ...parsed, empty: [] })).toBe(search);
+});

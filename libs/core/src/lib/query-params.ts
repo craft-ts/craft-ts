@@ -623,7 +623,9 @@ function createQueryParamsRef<
 
   const { state: queryParamsConfig, ...options } = config;
 
-  const decodeQueryParamsState = (rawParams: Record<string, string>) =>
+  const decodeQueryParamsState = (
+    rawParams: Record<string, string | string[]>,
+  ) =>
     Object.entries(queryParamsConfig).reduce(
       (acc, [key, config]) => {
         const rawValue = rawParams[key];
@@ -746,7 +748,7 @@ function createQueryParamsRef<
 
     queueMicrotask(() => {
       const current = history.get();
-      let nextParams = serializedParams as Record<string, string>;
+      let nextParams = serializedParams;
       const handling = mergedOptions.queryParamsHandling;
       if (handling === 'preserve') {
         nextParams = parseSearchParams(current.search);

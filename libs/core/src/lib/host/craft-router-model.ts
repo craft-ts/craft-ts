@@ -80,7 +80,7 @@ export type CraftRouteSnapshot = {
   routeConfig: CraftRouteConfig | null;
   url: CraftUrlSegment[];
   params: Record<string, string>;
-  queryParams: Record<string, string>;
+  queryParams: Record<string, string | string[]>;
   fragment: string | null;
   data: Data;
   outlet: string;

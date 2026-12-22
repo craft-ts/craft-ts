@@ -56,14 +56,14 @@ export type CraftRouterNavigationApi = {
   createUrlTree(input: {
     to: string;
     params?: Record<string, string>;
-    queryParams?: Record<string, string> | null;
+    queryParams?: Record<string, string | string[]> | null;
     fragment?: string | null;
   }): CraftUrlTree;
   navigate(
     input: {
       to: string;
       params?: Record<string, string>;
-      queryParams?: Record<string, string> | null;
+      queryParams?: Record<string, string | string[]> | null;
       fragment?: string | null;
     } & CraftNavigationExtras,
   ): Promise<boolean>;

@@ -380,7 +380,7 @@ type WithInternalHelperDependencies<Helper> = ServiceHelperDependencies<
 type CraftRouterInputWithOptionalQueryParams = {
   to: string;
   params?: Record<string, string>;
-  queryParams?: Record<string, string> | null;
+  queryParams?: Record<string, string | string[]> | null;
   fragment?: string | null;
   viewTransition?: CraftViewTransitionInput;
 };
