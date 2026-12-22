@@ -456,6 +456,14 @@ export type QueryParamsConfig<
  * console.log(yield* mode.hasException()); // true/false
  * console.log((yield* mode.exceptions()).parse.mode?.INVALID_MODE_FROM_URL);
  * ```
+ *
+ * @example
+ * ```ts
+ * const filters = queryParams('filters', { state: {
+ *   page: { codec: queryParamCodec.index(), fallbackValue: 0 },
+ *   tag: { codec: queryParamCodec.nativeArrayOf(queryParamCodec.string()), fallbackValue: [] },
+ * }});
+ * ```
  */
 export function queryParams<
   Name extends string,

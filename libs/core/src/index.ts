@@ -1135,3 +1135,4 @@ export * from './lib/craft-contract';
 export * from './lib/craft-control-flow';
 export { CRAFT_SERVICE_PROVIDER_BRAND } from './lib/craft-service.shared';
 export type { FlattenDependencyTree } from './lib/craft-service.shared';
+export { queryParamCodec } from './lib/query-param-codecs';
