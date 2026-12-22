@@ -1,3 +1,4 @@
+import { QUERY_DEFAULTS } from './query-params-defaults';
 import {
   assertInCraftContext,
   batch,
@@ -136,6 +137,17 @@ type QueryParamsDefinitionOf<Name extends string, Ref, Keys extends string> =
   Ref extends Generator<infer Yielded, infer Output, unknown>
     ? QueryParamsDefinition<QueryParamsServiceName<Name>, Keys, Output, Yielded>
     : never;
+
+function historyMode(options?: QueryParamsNavigationOptions) {
+  return (
+    options?.history ??
+    (options?.replaceUrl === undefined
+      ? undefined
+      : options.replaceUrl
+        ? 'replace'
+        : 'push')
+  );
+}
 
 export function debounce(timeMs: number) {
   return { method: 'debounce' as const, timeMs };
@@ -640,6 +652,7 @@ function createQueryParamsRef<
   const history = ɵinjectCraftHistory()!;
   const location = ɵinjectCraftLocation()!;
 
+  const defaults = inject(QUERY_DEFAULTS, { optional: true });
   const { state: queryParamsConfig, ...options } = config;
 
   const decodeQueryParamsState = (
@@ -770,7 +783,7 @@ function createQueryParamsRef<
     // Update the local state only after all codecs have encoded successfully.
     originalSet(newState);
 
-    const mergedOptions = { ...options, ...navOptions };
+    const mergedOptions = { ...defaults, ...options, ...navOptions };
 
     clearTimeout(timer);
     const write = () => {
@@ -789,7 +802,9 @@ function createQueryParamsRef<
         for (const key of Object.keys(queryParamsConfig)) delete others[key];
         nextParams = { ...others, ...nextParams };
       }
-      const search = serializeSearchParams(nextParams);
+      const search = serializeSearchParams(
+        defaults?.processUrlSearchParams?.(nextParams) ?? nextParams,
+      );
       const url = `${current.pathname}${search}${
         mergedOptions.preserveFragment === false ? '' : current.hash
       }`;
@@ -798,14 +813,10 @@ function createQueryParamsRef<
         return;
       }
       if (
-        (navOptions?.history ??
-          (navOptions?.replaceUrl != null
-            ? navOptions.replaceUrl
-              ? 'replace'
-              : 'push'
-            : (options.history ??
-              (options.replaceUrl === false ? 'push' : 'replace')))) ===
-        'replace'
+        (historyMode(navOptions) ??
+          historyMode(options) ??
+          defaults?.history ??
+          'replace') === 'replace'
       ) {
         history.replace(url);
         return;

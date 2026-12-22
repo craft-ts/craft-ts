@@ -1,3 +1,4 @@
+import { isQueryDefaults } from './query-params-defaults';
 import {
   DestroyRef,
   CraftInjector,
@@ -542,6 +543,7 @@ export function provideCraftRouter(
 
   return [
     ...getCraftRootDefaultProviders(),
+    ...features.filter(isQueryDefaults),
     routerService.provideCraftRouter() as unknown as Provider,
     ...provideCraftRouterRuntime(
       configuredRoutes,
