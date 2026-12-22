@@ -31,8 +31,21 @@ A URL only holds strings. Every parameter must declare how it converts both ways
 
 `fallbackValue` is what you get when the parameter is absent — so the state type
 is never `undefined`. The decoded type is your application type; the encoded one
-is what appears in the URL. It works the same for dates, enums, arrays
-(`value.split(',')`) and JSON blobs.
+is what appears in the URL.
+
+You rarely write one by hand: `queryParamCodec` ships the common ones —
+`integer()`, `boolean()`, `literal([...])`, dates, `index()` for page numbers,
+arrays and validated JSON.
+
+```typescript
+import { queryParamCodec } from '@craft-ts/core';
+
+{ fallbackValue: 1, codec: queryParamCodec.integer() }
+```
+
+A write replaces the current history entry, so a filter you type into doesn't
+fill the back button. See [queryParams](/guide/state/url-state) for every codec
+and for debouncing URL writes.
 
 Codecs are synchronous, because they run inside the reactive URL computation.
 

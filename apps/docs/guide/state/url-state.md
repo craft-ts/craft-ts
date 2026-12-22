@@ -17,24 +17,15 @@ yourself syncing a `state` with the URL, you want this primitive instead.
 ## The common case
 
 ```typescript
-import { queryParams, craftExpose } from '@craft-ts/core';
-
-const numberCodec = {
-  decode: (value: string) => parseInt(value, 10),
-  encode: (value: number) => String(value),
-};
-const booleanCodec = {
-  decode: (value: string) => value === 'true',
-  encode: (value: boolean) => String(value),
-};
+import { queryParams, queryParamCodec, craftExpose } from '@craft-ts/core';
 
 const pagination =
   yield* queryParams(
     'pagination',
     {
       state: {
-        page: { fallbackValue: 1, codec: numberCodec },
-        showArchived: { fallbackValue: false, codec: booleanCodec },
+        page: { fallbackValue: 1, codec: queryParamCodec.integer() },
+        showArchived: { fallbackValue: false, codec: queryParamCodec.boolean() },
       },
     },
     function* ({ set, update, patch, reset }) {
@@ -76,6 +67,58 @@ search.set({ q: '' }); //       /?tab=visual
 | `'merge'` (default) | Writes the own keys, keeps the others.             |
 | `'preserve'`        | Leaves the query string untouched.                 |
 | `''`                | Replaces the whole query string with the own keys. |
+
+## History and write frequency
+
+A write **replaces** the current history entry by default, so typing in a
+filter does not fill the back button. The local state always changes at once;
+only the URL write follows these options, on the declaration or on one call:
+
+| Option                    | Effect                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `history: 'replace'`      | Default. Rewrites the current entry.                                                    |
+| `history: 'push'`         | Adds an entry per write (`replaceUrl: false` is an alias).                              |
+| `limitUrlUpdates`         | `queryParamsDebounce(ms)` or `queryParamsThrottle(ms)`: rate-limits the URL write only. |
+| `skipLocationChange`      | Updates the router without touching the address bar.                                    |
+| `preserveFragment: false` | Drops the `#fragment` on write.                                                         |
+
+```typescript
+import { queryParams, queryParamCodec, queryParamsDebounce } from '@craft-ts/core';
+
+const search =
+  yield* queryParams('search', {
+    state: { q: { fallbackValue: '', codec: queryParamCodec.string() } },
+    limitUrlUpdates: queryParamsDebounce(300), // the URL follows 300 ms after the last keystroke
+  });
+
+search.set({ q: 'craft' }, { history: 'push' }); // this one gets its own entry
+```
+
+The last state wins. A pending debounced or throttled write is dropped when the
+owner of the `queryParams` is destroyed, so it never lands on the next route.
+
+### App-wide defaults
+
+`withQueryParamsDefaults` sets these options for every `queryParams` of the app.
+A declaration overrides it, and a call overrides the declaration.
+
+```typescript
+import { provideCraftRouter, queryParamsThrottle, withQueryParamsDefaults } from '@craft-ts/core';
+
+provideCraftRouter(
+  routes,
+  withQueryParamsDefaults({
+    history: 'replace',
+    limitUrlUpdates: queryParamsThrottle(100),
+    // Last hook before the URL is written: sorted keys give canonical URLs.
+    processUrlSearchParams: (params) =>
+      Object.fromEntries(Object.entries(params).sort(([a], [b]) => a.localeCompare(b))),
+  }),
+);
+```
+
+It accepts `history`, `limitUrlUpdates`, `queryParamsHandling`,
+`preserveFragment` and `processUrlSearchParams`.
 
 ## Path parameters
 
@@ -133,8 +176,8 @@ use the existing raw parameter helpers; `pathParams` does not bind optional
 segments yet.
 
 `set` and `update` replace only the selected segment and preserve the other path
-segments, query string, and fragment. They add a history entry by default;
-`{ replaceUrl: true }` replaces the current entry. `skipLocationChange` is also
+segments, query string, and fragment. Unlike `queryParams`, they add a history
+entry by default; `{ replaceUrl: true }` replaces the current entry. `skipLocationChange` is also
 available in the same options object.
 
 When `fallbackValue` is present, a decode failure uses that value and remains
@@ -171,28 +214,72 @@ The decoded type is your application type; the encoded one is what appears in th
 address bar.
 
 `fallbackValue` is what you get when the parameter is absent — which is why the
-state type is never `undefined`.
+state type is never `undefined`. A value equal to its fallback leaves the URL.
 
-Codecs stay synchronous because they run inside the reactive URL computation.
-`@craft-ts/core` deliberately doesn't depend on a validation library: supply a
-small `{ decode, encode }` pair directly, or adapt one from the library you
-already use.
+### Built-in codecs
+
+`queryParamCodec` covers the usual cases. An invalid value never throws: it
+returns a `QueryParamDecodeError`, so the state keeps its fallback and the
+failure shows in `exceptions()`.
+
+| Codec                             | State type        | In the URL                     |
+| --------------------------------- | ----------------- | ------------------------------ |
+| `string()`                        | `string`          | as is                          |
+| `integer()`                       | `number`          | `?page=3`                      |
+| `float()`                         | `number`          | `?ratio=0.5`                   |
+| `boolean()`                       | `boolean`         | `true` / `false`               |
+| `literal(['asc', 'desc'])`        | `'asc' \| 'desc'` | one of the listed strings      |
+| `numberLiteral([10, 25, 50])`     | `10 \| 25 \| 50`  | one of the listed numbers      |
+| `isoDate()`                       | `Date`            | `2026-12-22`                   |
+| `isoDateTime()`                   | `Date`            | `2026-12-22T08:00:00.000Z`     |
+| `timestamp()`                     | `Date`            | milliseconds since the epoch   |
+| `index()`                         | `number`, from 0  | from 1: state `0` is `?page=1` |
+| `arrayOf(codec, separator = ',')` | `T[]`             | `?tags=a,b`                    |
+| `nativeArrayOf(codec)`            | `T[]`             | repeated key: `?tag=a&tag=b`   |
+| `json(validate)`                  | `T`               | `JSON.stringify` of the value  |
 
 ```typescript
-// arrays
-tags: {
-  fallbackValue: [],
-  codec: {
-    decode: (value) => value.split(',').filter(Boolean),
-    encode: (value) => value.join(','),
-  },
-},
+import { queryParamCodec as c } from '@craft-ts/core';
 
-// plain strings
-q: { fallbackValue: '', codec: { decode: String, encode: String } },
+const filters =
+  yield* queryParams('filters', {
+    state: {
+      page: { fallbackValue: 0, codec: c.index() }, // offset = page * pageSize
+      sort: { fallbackValue: 'asc', codec: c.literal(['asc', 'desc']) },
+      tags: { fallbackValue: [], codec: c.nativeArrayOf(c.string()) },
+      since: { fallbackValue: new Date(0), codec: c.isoDate() },
+    },
+  });
 ```
 
-The same pattern covers dates, enums and JSON-encoded objects.
+`index()` lets the business code count pages from 0 (`items.slice(page * size)`)
+while the address bar shows `?page=1` for the first one. Use `integer()` when
+your API already expects the first page to be `1`.
+
+`json(validate)` takes a function returning the value (or a `craftException`),
+or any synchronous [Standard Schema](https://standardschema.dev) such as a Zod
+or Valibot schema. An asynchronous schema is refused as a decode error.
+
+### Custom codecs
+
+A codec is a `{ decode, encode, eq? }` object. Codecs stay synchronous because
+they run inside the reactive URL computation. `decode` receives a `string`, or a
+`string[]` when the key is repeated in the URL; `encode` may return a
+`string[]` to write a repeated key.
+
+```typescript
+const csv = {
+  decode: (raw: string | string[]) =>
+    (Array.isArray(raw) ? raw.join(',') : raw).split(',').filter(Boolean),
+  encode: (value: string[]) => value.join(','),
+  // Without eq, a fallback is compared with ===: an array or a Date equal to
+  // its fallback would still be written to the URL.
+  eq: (a: string[], b: string[]) =>
+    a.length === b.length && a.every((v, i) => v === b[i]),
+};
+```
+
+The built-in codecs for dates and arrays already provide `eq`.
 
 ## Effect Schema adapter
 
@@ -234,7 +321,7 @@ Craft, while an Effect query or loader reacts to the resulting typed state.
 yield* queryParams(
     'pagination',
     {
-      state: { page: { fallbackValue: 1, codec: numberCodec } },
+      state: { page: { fallbackValue: 1, codec: queryParamCodec.integer() } },
     },
     function* ({ state, patch }) {
       yield* craftMethod('nextPage', function* () {
@@ -303,8 +390,8 @@ export const { demoRoutes, PaginationQueryParams } = craftRoutes('demo', [
     queryParams: [
       queryParams('pagination', {
         state: {
-          page: { fallbackValue: 1, codec: numberCodec },
-          pageSize: { fallbackValue: 4, codec: numberCodec },
+          page: { fallbackValue: 1, codec: queryParamCodec.integer() },
+          pageSize: { fallbackValue: 4, codec: queryParamCodec.integer() },
         },
       }, function* ({ patch, state }) {
         yield* craftMethod('nextPage', function* () {
@@ -336,7 +423,16 @@ reads a definition its route does not list. A route can list several
 definitions, one set of keys each; two definitions of one route cannot own the
 same key (a compile error naming the key and both definitions), and none can use
 `queryParamsHandling: ''`, which would erase the keys of the others. The keys
-type `navigate({ to, queryParams })` for that route. Use direct `yield* queryParams(...)` for URL state owned by a service rather than by a route.
+type `navigate({ to, queryParams })` for that route, with their decoded values:
+the definition's codec encodes them and a value equal to its fallback is left
+out of the URL.
+
+```typescript
+yield* CraftRouter.navigate({ to: 'query-params', queryParams: { page: 2 } });
+// → /query-params?page=2 ; { page: 1 } gives /query-params
+```
+
+A raw string is still accepted, as is, for a key whose fallback is not a string. Use direct `yield* queryParams(...)` for URL state owned by a service rather than by a route.
 Read more in [route providers](/guide/routing/route-providers#route-params).
 
 Working source:
@@ -349,7 +445,7 @@ The insertion can be a generator, so a rule can come from a service:
 ```typescript
 yield* queryParams(
     'pagination',
-    { state: { page: { fallbackValue: 1, codec: numberCodec } } },
+    { state: { page: { fallbackValue: 1, codec: queryParamCodec.integer() } } },
     function* ({ patch, state }) {
       yield* craftMethod('nextPage', function* () {
         const current = yield* state();
