@@ -252,6 +252,58 @@ describe('analyzeDependencyGraph reactive granularity', () => {
     );
   });
 
+  it('finds the server function of a call whatever the calls before it went through', async () => {
+    const root = await fixture({
+      'cart.ts': `
+        ${CRAFT_STUBS}
+        declare function serverFunction(id: string): unknown;
+        declare function createServerFunctionClient<T>(id: T): (...args: any[]) => Generator<unknown, unknown, unknown>;
+        serverFunction('cart.add');
+        serverFunction('cart.remove');
+        const rawAdd = createServerFunctionClient(craftUnique('cart.add'));
+        const rawRemove = createServerFunctionClient(craftUnique('cart.remove'));
+        const lines: any = state('lines', [], function* () {
+          return {
+            add: function* () { yield* rawAdd(); },
+            remove: function* () { yield* rawRemove(); },
+            clear: function* () {},
+          };
+        });
+        function* clearLines(): any { yield* lines.clear(); }
+        function* local(): any {}
+        // Each calls the other: 'even' is still being followed when 'odd' is.
+        function* even(): any { yield* odd(); yield* rawAdd(); }
+        function* odd(): any { yield* even(); }
+        const { Cart } = craftService({ name: 'Cart', providedIn: 'global' }, function* () {
+          yield* craftEffect('clears', function* () { yield* clearLines(); });
+          yield* craftEffect('adds', function* () { yield* lines.add(); });
+          yield* craftEffect('removes', function* () { yield* lines.remove(); });
+          yield* craftEffect('local', function* () { yield* local(); });
+          yield* craftEffect('localAgain', function* () { yield* local(); });
+          yield* craftEffect('startsEven', function* () { yield* even(); });
+          yield* craftEffect('startsOdd', function* () { yield* odd(); });
+        });
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+    const serverCallsOf = (name: string) =>
+      edgesFrom(graph, `craftEffect:${name}`, 'calls')
+        .filter((edge) => edge.details?.['serverFunction'])
+        .map((edge) => graph.nodes.find((node) => node.id === edge.to)?.label);
+
+    expect(serverCallsOf('clears')).toEqual([]);
+    expect(serverCallsOf('adds')).toEqual(['cart.add']);
+    expect(serverCallsOf('removes')).toEqual(['cart.remove']);
+    expect(serverCallsOf('local')).toEqual([]);
+    expect(serverCallsOf('localAgain')).toEqual([]);
+    expect(serverCallsOf('startsEven')).toEqual(['cart.add']);
+    expect(serverCallsOf('startsOdd')).toEqual(['cart.add']);
+  });
+
   it('reads the methods an insertion exposes from what it yields', async () => {
     const root = await fixture({
       'counter.ts': `

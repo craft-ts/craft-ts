@@ -23,6 +23,7 @@ import {
 } from './architecture-graph.js';
 
 import providerOperators from '../eslint-rules/component-provider-operators.cjs';
+import { descendantsOfKind } from './descendants-of-kind.js';
 import { collectDataFlowGraph } from './data-flow-graph.js';
 import { collectClientStorageGraph } from './client-storage-graph.js';
 import {
@@ -502,6 +503,20 @@ type GraphBuilder = {
   spans: Map<string, NodeSourceSpan>;
   /** Declaration ranges and JSDoc of the same nodes. Kept out of the JSON. */
   docSources: Map<string, NodeDocSource>;
+  serverFunctionLookup?: ServerFunctionLookup;
+};
+
+/** What `serverFunctionFamilyForCall` keeps from one call to the next. */
+type ServerFunctionLookup = {
+  readonly hasFamilies: boolean;
+  readonly familyById: ReadonlyMap<string, DependencyGraphNode>;
+  /** Per file, the `craftUnique` calls naming a family, in source order. */
+  readonly uniqueFamilies: Map<
+    SourceFile,
+    { pos: number; end: number; family: DependencyGraphNode }[]
+  >;
+  /** Declarations followed to the end without reaching a server function. */
+  readonly withoutFamily: Set<Node>;
 };
 
 export function prepareDependencyGraph(
@@ -1558,7 +1573,8 @@ function collectServices(
   sourceFiles: readonly SourceFile[],
 ): void {
   for (const sourceFile of sourceFiles) {
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       if (call.getExpression().getText() !== 'craftService') continue;
@@ -1643,7 +1659,8 @@ function collectFnWrappers(
 ): void {
   for (const sourceFile of sourceFiles) {
     let ordinal = 0;
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       if (!isProvideFnWrapperCall(call)) continue;
@@ -1727,7 +1744,8 @@ function collectFnWrapperRequirements(
     const key = `${current.body.getSourceFile().getFilePath()}:${current.body.getStart()}`;
     if (visited.has(key)) continue;
     visited.add(key);
-    for (const nestedCall of current.body.getDescendantsOfKind(
+    for (const nestedCall of descendantsOfKind(
+      current.body,
       SyntaxKind.CallExpression,
     )) {
       const service = findServiceForCall(builder, nestedCall);
@@ -1878,7 +1896,8 @@ function collectServiceAccess(
 
   for (const sourceFile of sourceFiles) {
     if (/\.(spec|test)\.tsx?$/.test(sourceFile.getFilePath())) continue;
-    for (const identifier of sourceFile.getDescendantsOfKind(
+    for (const identifier of descendantsOfKind(
+      sourceFile,
       SyntaxKind.Identifier,
     )) {
       const text = identifier.getText();
@@ -2270,7 +2289,8 @@ function linkPipedProviders(builder: GraphBuilder): void {
   ]);
   for (const sourceFile of builder.project.getSourceFiles()) {
     if (sourceFile.isDeclarationFile()) continue;
-    for (const pipe of sourceFile.getDescendantsOfKind(
+    for (const pipe of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       const access = pipe.getExpression();
@@ -2376,7 +2396,8 @@ function collectSources(
   sourceFiles: readonly SourceFile[],
 ): void {
   for (const sourceFile of sourceFiles) {
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       const creator = sourceCreatorOf(call);
@@ -2417,7 +2438,8 @@ function collectCraftUniques(
   sourceFiles: readonly SourceFile[],
 ): void {
   for (const sourceFile of sourceFiles) {
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       if (call.getExpression().getText() !== 'craftUnique') continue;
@@ -2431,7 +2453,8 @@ function collectComponents(
   sourceFiles: readonly SourceFile[],
 ): void {
   for (const sourceFile of sourceFiles) {
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       if (call.getExpression().getText() !== 'craftComponent') continue;
@@ -2513,11 +2536,12 @@ function renderedExceptionTags(
       ?.asKind(SyntaxKind.ObjectLiteralExpression)
       ?.getProperties() ?? []) {
       if (!Node.isPropertyAssignment(property)) continue;
-      const renders = property
-        .getDescendantsOfKind(SyntaxKind.CallExpression)
-        .some((call) =>
-          /(^|\.)renderComponent$/.test(call.getExpression().getText()),
-        );
+      const renders = descendantsOfKind(
+        property,
+        SyntaxKind.CallExpression,
+      ).some((call) =>
+        /(^|\.)renderComponent$/.test(call.getExpression().getText()),
+      );
       const name = property.getNameNode();
       if (renders)
         tags.add(
@@ -2533,7 +2557,8 @@ function collectRoutes(
   sourceFiles: readonly SourceFile[],
 ): void {
   for (const sourceFile of sourceFiles) {
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       if (call.getExpression().getText() !== 'craftRoutes') continue;
@@ -2666,7 +2691,8 @@ function collectAppConfigs(
   sourceFiles: readonly SourceFile[],
 ): void {
   for (const sourceFile of sourceFiles) {
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       if (call.getExpression().getText() !== 'craftAppConfig') continue;
@@ -2681,8 +2707,9 @@ function collectAppConfigs(
         nameNode && Node.isIdentifier(nameNode)
           ? nameNode.getText()
           : 'appConfig';
-      const calls =
-        object?.getDescendantsOfKind(SyntaxKind.CallExpression) ?? [];
+      const calls = object
+        ? [...descendantsOfKind(object, SyntaxKind.CallExpression)]
+        : [];
       let receiver = call;
       for (;;) {
         const access = receiver.getParentIfKind(
@@ -2699,7 +2726,7 @@ function collectAppConfigs(
         for (const { operator, name } of pipedProviderOperators(pipe)) {
           if (name === 'withProviders') {
             calls.push(
-              ...operator.getDescendantsOfKind(SyntaxKind.CallExpression),
+              ...descendantsOfKind(operator, SyntaxKind.CallExpression),
             );
           }
         }
@@ -2847,9 +2874,9 @@ function routeHasTargetComponent(object: ObjectLiteralExpression): boolean {
   ) {
     return true;
   }
-  return object
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .some((call) => call.getExpression().getText() === 'loadCraftComponent');
+  return descendantsOfKind(object, SyntaxKind.CallExpression).some(
+    (call) => call.getExpression().getText() === 'loadCraftComponent',
+  );
 }
 
 type TypeCheckHints = {
@@ -2949,7 +2976,8 @@ function collectRouteChecks(builder: GraphBuilder): void {
       linkMapperToAppConfig(builder, mapper.id, resolved, appConfig);
     }
 
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       if (
@@ -3040,9 +3068,9 @@ function collectTypeCheckHints(node: Node): TypeCheckHints {
     ),
     strings: [
       ...(Node.isStringLiteral(node) ? [node.getLiteralValue()] : []),
-      ...node
-        .getDescendantsOfKind(SyntaxKind.StringLiteral)
-        .map((literal) => literal.getLiteralValue()),
+      ...descendantsOfKind(node, SyntaxKind.StringLiteral).map((literal) =>
+        literal.getLiteralValue(),
+      ),
     ],
     typeofNames: [...text.matchAll(/\btypeof\s+([A-Za-z_$][\w$]*)/g)].map(
       (match) => match[1] ?? '',
@@ -3166,9 +3194,7 @@ function analyzeServiceBodies(builder: GraphBuilder): void {
   for (const service of builder.services) {
     const factory = service.call.getArguments()[1];
     if (!factory) continue;
-    for (const call of factory.getDescendantsOfKind(
-      SyntaxKind.CallExpression,
-    )) {
+    for (const call of descendantsOfKind(factory, SyntaxKind.CallExpression)) {
       const httpClientUsage = findCraftHttpClientUsage(call);
       if (httpClientUsage) {
         const ownerNode = ownerNodeForCall(builder, call, service.node.id);
@@ -3194,9 +3220,7 @@ function analyzeServiceBodies(builder: GraphBuilder): void {
     const bindings = collectReactiveBindings(builder, factory, service.node.id);
     // An explicitly exposed callable is an alias, not a new action. Keep its
     // target so a template output binding can own a source in another service.
-    for (const call of factory.getDescendantsOfKind(
-      SyntaxKind.CallExpression,
-    )) {
+    for (const call of descendantsOfKind(factory, SyntaxKind.CallExpression)) {
       if (call.getExpression().getText() !== 'craftExpose') continue;
       // A craftExpose in an insertion exposes a member of that primitive, not
       // of the service.
@@ -3235,7 +3259,7 @@ function analyzePrimitiveStateWrites(
       bindingKey?: string;
     }
   >();
-  for (const call of factory.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  for (const call of descendantsOfKind(factory, SyntaxKind.CallExpression)) {
     if (primitiveFactoryName(call) !== 'state') continue;
     const declaration = primitiveVariableDeclaration(call);
     const primitiveName = getStringArgument(call, 0);
@@ -3256,7 +3280,7 @@ function analyzePrimitiveStateWrites(
   }
   if (states.size === 0) return;
 
-  for (const call of factory.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  for (const call of descendantsOfKind(factory, SyntaxKind.CallExpression)) {
     const expression = call.getExpression();
     if (!Node.isPropertyAccessExpression(expression)) continue;
     const chain = propertyAccessChain(expression);
@@ -3305,7 +3329,8 @@ function analyzeComponents(builder: GraphBuilder): void {
       for (const part of componentImplementationParts(implementation)) {
         if (!part) continue;
         collectServiceBindingsFromReturns(component, part, builder);
-        for (const nested of part.getDescendantsOfKind(
+        for (const nested of descendantsOfKind(
+          part,
           SyntaxKind.CallExpression,
         )) {
           const httpClientUsage = findCraftHttpClientUsage(nested);
@@ -4341,7 +4366,7 @@ function analyzePrimitiveInsertionMetadata(builder: GraphBuilder): void {
     }
   }
   for (const { node, ownerId } of scopes) {
-    for (const call of node.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+    for (const call of descendantsOfKind(node, SyntaxKind.CallExpression)) {
       if (isPrimitiveFactory(call)) {
         const primitive = primitiveFactoryName(call);
         const methods = primitive
@@ -4402,7 +4427,7 @@ function analyzeInsertions(builder: GraphBuilder): void {
     }
   }
   for (const { node, ownerId } of scopes) {
-    for (const call of node.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+    for (const call of descendantsOfKind(node, SyntaxKind.CallExpression)) {
       const name = call.getExpression().getText();
       if (name === 'insertReactOnMutation') {
         addReactOnMutation(builder, call, ownerId, 'query');
@@ -4432,7 +4457,8 @@ function indexPropertyAccessesByName(project: Project): PropertyAccessIndex {
   const index: PropertyAccessIndex = new Map();
   let order = 0;
   for (const sourceFile of project.getSourceFiles()) {
-    for (const access of sourceFile.getDescendantsOfKind(
+    for (const access of descendantsOfKind(
+      sourceFile,
       SyntaxKind.PropertyAccessExpression,
     )) {
       const name = access.getName();
@@ -4745,10 +4771,12 @@ function serviceForBindingReference(
     const variable = declaration.getFirstAncestorByKind(
       SyntaxKind.VariableDeclaration,
     );
-    const serviceCall = variable
-      ?.getInitializer()
-      ?.getDescendantsOfKind(SyntaxKind.CallExpression)
-      .find((call) => findServiceForCall(builder, call));
+    const initializer = variable?.getInitializer();
+    const serviceCall =
+      initializer &&
+      descendantsOfKind(initializer, SyntaxKind.CallExpression).find((call) =>
+        findServiceForCall(builder, call),
+      );
     const service = serviceCall && findServiceForCall(builder, serviceCall);
     if (service) return service;
   }
@@ -4921,7 +4949,8 @@ function analyzeRoutes(builder: GraphBuilder): void {
           }
         }
         if (property.getName() === 'loadComponent') {
-          for (const identifier of property.getDescendantsOfKind(
+          for (const identifier of descendantsOfKind(
+            property,
             SyntaxKind.Identifier,
           )) {
             const component = findComponentForExpression(builder, identifier);
@@ -5016,9 +5045,11 @@ function collectRouteHookServiceDependencies(
     const scope = pendingScopes.shift();
     if (!scope) continue;
 
-    const calls = scope.getDescendantsOfKind(SyntaxKind.CallExpression);
     // A handler map can itself be a call: `craftRoute(p, d, handlersFor(x))`.
-    if (Node.isCallExpression(scope)) calls.unshift(scope);
+    const calls = [
+      ...(Node.isCallExpression(scope) ? [scope] : []),
+      ...descendantsOfKind(scope, SyntaxKind.CallExpression),
+    ];
     for (const call of calls) {
       const httpClientUsage = findCraftHttpClientUsage(call);
       if (httpClientUsage) addHttpClientUsage(builder, hookId, httpClientUsage);
@@ -5069,9 +5100,7 @@ function collectProviderCalls(
   via?: string,
 ): void {
   if (!container) return;
-  for (const call of container.getDescendantsOfKind(
-    SyntaxKind.CallExpression,
-  )) {
+  for (const call of descendantsOfKind(container, SyntaxKind.CallExpression)) {
     if (via !== 'withProviders' && isInsideWhenPredicate(call, container))
       continue;
     const helper = via
@@ -5111,7 +5140,8 @@ function collectServiceBindingsFromReturns(
   part: Node,
   builder: GraphBuilder,
 ): void {
-  for (const yieldExpression of part.getDescendantsOfKind(
+  for (const yieldExpression of descendantsOfKind(
+    part,
     SyntaxKind.YieldExpression,
   )) {
     const expression = yieldExpression.getExpression();
@@ -5132,7 +5162,8 @@ function collectServicePropertyUses(
   const parts = [[template, 'template']] as const;
   for (const [part, usage] of parts) {
     if (!part) continue;
-    for (const access of part.getDescendantsOfKind(
+    for (const access of descendantsOfKind(
+      part,
       SyntaxKind.PropertyAccessExpression,
     )) {
       const chain = propertyAccessChain(access);
@@ -5192,7 +5223,8 @@ function addSourceInteractions(
 ): void {
   for (const source of builder.sources) {
     for (const name of source.variableNames) {
-      for (const access of node.getDescendantsOfKind(
+      for (const access of descendantsOfKind(
+        node,
         SyntaxKind.PropertyAccessExpression,
       )) {
         const text = access.getText();
@@ -5246,7 +5278,7 @@ function addSourceInteractions(
           addEdge(builder, owner.id, source.node.id, 'reads', 'ast');
         }
       }
-      for (const call of node.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+      for (const call of descendantsOfKind(node, SyntaxKind.CallExpression)) {
         const expression = call.getExpression().getText();
         if (expression !== 'on$') continue;
         if (call.getArguments()[0]?.getText() === name) {
@@ -5367,7 +5399,7 @@ function collectReactiveBindings(
 ): Map<string, ReactiveBinding> {
   const bindings = new Map<string, ReactiveBinding>();
 
-  for (const call of scope.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  for (const call of descendantsOfKind(scope, SyntaxKind.CallExpression)) {
     if (!isPrimitiveFactory(call)) continue;
     const primitive = primitiveFactoryName(call);
     if (!primitive) continue;
@@ -5437,7 +5469,7 @@ function analyzeReactiveDependencies(
   aggregateOwnerId: string,
   component?: ComponentInfo,
 ): void {
-  for (const call of scope.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  for (const call of descendantsOfKind(scope, SyntaxKind.CallExpression)) {
     if (isResourcePrimitive(call)) {
       const host = addOwnedPrimitive(builder, call, aggregateOwnerId);
       const params = resourceParamsInitializer(call);
@@ -5707,9 +5739,9 @@ function analyzeTemplateDependencies(
 }
 
 function containsCallNamed(node: Node, name: string): boolean {
-  return node
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .some((call) => call.getExpression().getText() === name);
+  return descendantsOfKind(node, SyntaxKind.CallExpression).some(
+    (call) => call.getExpression().getText() === name,
+  );
 }
 
 function templateRoleOf(
@@ -5992,7 +6024,8 @@ export function collectPrimitiveMethodAliases(
     changed = false;
 
     for (const scope of [setup, template]) {
-      for (const declaration of scope.getDescendantsOfKind(
+      for (const declaration of descendantsOfKind(
+        scope,
         SyntaxKind.VariableDeclaration,
       )) {
         const name = declaration.getNameNode();
@@ -6080,12 +6113,13 @@ export function collectReactiveExpressions(scope: Node): Node[] {
     expressions.push(node);
   };
 
-  for (const yieldExpression of scope.getDescendantsOfKind(
+  for (const yieldExpression of descendantsOfKind(
+    scope,
     SyntaxKind.YieldExpression,
   )) {
     add(unwrapExpression(yieldExpression.getExpression()));
   }
-  for (const call of scope.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+  for (const call of descendantsOfKind(scope, SyntaxKind.CallExpression)) {
     if (
       isPrimitiveFactory(call) ||
       findCraftHttpClientUsage(call) ||
@@ -6095,13 +6129,14 @@ export function collectReactiveExpressions(scope: Node): Node[] {
     }
     add(call);
   }
-  for (const access of scope.getDescendantsOfKind(
+  for (const access of descendantsOfKind(
+    scope,
     SyntaxKind.PropertyAccessExpression,
   )) {
     if (access.getParent()?.isKind(SyntaxKind.CallExpression)) continue;
     add(access);
   }
-  for (const identifier of scope.getDescendantsOfKind(SyntaxKind.Identifier)) {
+  for (const identifier of descendantsOfKind(scope, SyntaxKind.Identifier)) {
     if (isBindingName(identifier)) continue;
     const parent = identifier.getParent();
     if (parent?.isKind(SyntaxKind.PropertyAssignment)) {
@@ -6214,7 +6249,7 @@ function resolvePrimitiveSymbolTarget(
     if (Node.isPropertyAccessExpression(callee)) {
       candidates.push(
         callee,
-        ...callee.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression),
+        ...descendantsOfKind(callee, SyntaxKind.PropertyAccessExpression),
       );
     } else {
       candidates.push(callee);
@@ -6222,7 +6257,7 @@ function resolvePrimitiveSymbolTarget(
   } else if (Node.isPropertyAccessExpression(expression)) {
     candidates.push(
       expression,
-      ...expression.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression),
+      ...descendantsOfKind(expression, SyntaxKind.PropertyAccessExpression),
     );
   } else {
     candidates.push(expression);
@@ -6968,7 +7003,8 @@ export function templateParameterNames(template: Node): Set<string> {
   const names = new Set(parameter ? getBindingNames(parameter) : []);
   // The template names its reactive surface twice: through its input parameter,
   // and through what it takes from its service — `const x = yield* …`.
-  for (const declaration of template.getDescendantsOfKind(
+  for (const declaration of descendantsOfKind(
+    template,
     SyntaxKind.VariableDeclaration,
   )) {
     if (!declaration.getInitializer()?.isKind(SyntaxKind.YieldExpression))
@@ -7166,6 +7202,10 @@ function serverFunctionFamilyForCall(
   builder: GraphBuilder,
   call: CallExpression,
 ): DependencyGraphNode | undefined {
+  const lookup = (builder.serverFunctionLookup ??=
+    createServerFunctionLookup(builder));
+  if (!lookup.hasFamilies) return undefined;
+
   const identifier = rootIdentifier(call.getExpression());
   const symbol = identifier?.getSymbol();
   const resolved = symbol?.getAliasedSymbol() ?? symbol;
@@ -7177,84 +7217,138 @@ function serverFunctionFamilyForCall(
       if (family) return family;
     }
   }
+  if (lookup.familyById.size === 0) return undefined;
 
   // Follow project-local wrappers such as api.signIn -> rawLogin ->
   // createServerFunctionClient(craftUnique('auth.login')). The
   // traversal is bounded by declaration identity so recursive helpers cannot
   // make graph construction loop forever.
   const visited = new Set<Node>();
+  // Whether what is being followed gives the same answer from any call. It
+  // does not once it meets a primitive, whose answer depends on the member
+  // read, or a declaration still being followed.
+  let reusable = true;
   const visit = (node: Node): DependencyGraphNode | undefined => {
-    const uniqueCalls = [
-      ...(Node.isCallExpression(node) ? [node] : []),
-      ...node.getDescendantsOfKind(SyntaxKind.CallExpression),
-    ];
-    for (const uniqueCall of uniqueCalls) {
-      if (uniqueCall.getExpression().getText() !== 'craftUnique') continue;
-      const id = getStringArgument(uniqueCall, 0);
-      if (!id) continue;
-      const family = [...builder.nodes.values()].find(
-        (candidate) =>
-          candidate.kind === 'server-function-family' &&
-          candidate.details?.['serverFunctionId'] === id,
-      );
-      if (family) return family;
-    }
+    const family = firstUniqueFamilyWithin(lookup, node);
+    if (family) return family;
 
     if (!Node.isCallExpression(node)) {
-      for (const nestedCall of uniqueCalls) {
+      for (const nestedCall of descendantsOfKind(
+        node,
+        SyntaxKind.CallExpression,
+      )) {
         const found = visit(nestedCall);
         if (found) return found;
       }
     }
 
-    const expressions = Node.isCallExpression(node)
-      ? [node.getExpression()]
+    const expression = Node.isCallExpression(node)
+      ? node.getExpression()
       : Node.isIdentifier(node)
-        ? [node]
-        : [];
-    for (const expression of expressions) {
-      const identifier = rootIdentifier(expression);
-      const resolved =
-        identifier?.getSymbol()?.getAliasedSymbol() ?? identifier?.getSymbol();
-      for (const declaration of resolved?.getDeclarations() ?? []) {
-        if (visited.has(declaration)) continue;
-        visited.add(declaration);
-        if (Node.isVariableDeclaration(declaration)) {
-          const initializer = declaration.getInitializer();
-          // Reading a primitive (`yield* cartLines()`) does not call the
-          // server functions its methods use; `cartLines.add(...)` calls
-          // only what `add` does.
-          const primitive = initializer && primitiveFactoryOf(initializer);
-          if (primitive) {
-            const member = firstMemberName(expression);
-            const definition = member
-              ? primitiveMemberDefinition(primitive, member)
-              : undefined;
-            if (definition) {
-              const found = visit(definition);
-              if (found) return found;
-            }
-            continue;
-          }
-          if (initializer) {
-            const found = visit(initializer);
-            if (found) return found;
-          }
-        } else if (
-          Node.isFunctionDeclaration(declaration) ||
-          Node.isMethodDeclaration(declaration) ||
-          Node.isFunctionExpression(declaration) ||
-          Node.isArrowFunction(declaration)
-        ) {
-          const found = visit(declaration);
-          if (found) return found;
-        }
+        ? node
+        : undefined;
+    const identifier = expression && rootIdentifier(expression);
+    if (!identifier) return undefined;
+    const resolved =
+      identifier.getSymbol()?.getAliasedSymbol() ?? identifier.getSymbol();
+    for (const declaration of resolved?.getDeclarations() ?? []) {
+      if (lookup.withoutFamily.has(declaration)) continue;
+      if (visited.has(declaration)) {
+        reusable = false;
+        continue;
       }
+      visited.add(declaration);
+      const reusableBefore = reusable;
+      reusable = true;
+      const found = visitDeclaration(declaration, expression);
+      if (found) return found;
+      if (reusable) lookup.withoutFamily.add(declaration);
+      reusable &&= reusableBefore;
     }
     return undefined;
   };
+  const visitDeclaration = (
+    declaration: Node,
+    expression: Node,
+  ): DependencyGraphNode | undefined => {
+    if (Node.isVariableDeclaration(declaration)) {
+      const initializer = declaration.getInitializer();
+      if (!initializer) return undefined;
+      // Reading a primitive (`yield* cartLines()`) does not call the
+      // server functions its methods use; `cartLines.add(...)` calls
+      // only what `add` does.
+      const primitive = primitiveFactoryOf(initializer);
+      if (!primitive) return visit(initializer);
+      reusable = false;
+      const member = firstMemberName(expression);
+      const definition = member
+        ? primitiveMemberDefinition(primitive, member)
+        : undefined;
+      return definition && visit(definition);
+    }
+    return Node.isFunctionDeclaration(declaration) ||
+      Node.isMethodDeclaration(declaration) ||
+      Node.isFunctionExpression(declaration) ||
+      Node.isArrowFunction(declaration)
+      ? visit(declaration)
+      : undefined;
+  };
 
   return visit(call);
+}
+
+/** Built at the first lookup, once every server-function collector has run. */
+function createServerFunctionLookup(
+  builder: GraphBuilder,
+): ServerFunctionLookup {
+  const familyById = new Map<string, DependencyGraphNode>();
+  let hasFamilies = false;
+  for (const node of builder.nodes.values()) {
+    if (node.kind !== 'server-function-family') continue;
+    hasFamilies = true;
+    const id = node.details?.['serverFunctionId'];
+    if (typeof id === 'string' && !familyById.has(id)) familyById.set(id, node);
+  }
+  return {
+    hasFamilies,
+    familyById,
+    uniqueFamilies: new Map(),
+    withoutFamily: new Set(),
+  };
+}
+
+/** The family of the first `craftUnique('<server function id>')` in `node`, itself included. */
+function firstUniqueFamilyWithin(
+  lookup: ServerFunctionLookup,
+  node: Node,
+): DependencyGraphNode | undefined {
+  const sourceFile = node.getSourceFile();
+  let uniqueFamilies = lookup.uniqueFamilies.get(sourceFile);
+  if (!uniqueFamilies) {
+    uniqueFamilies = [];
+    if (sourceFile.getFullText().includes('craftUnique')) {
+      for (const call of descendantsOfKind(
+        sourceFile,
+        SyntaxKind.CallExpression,
+      )) {
+        if (call.getExpression().getText() !== 'craftUnique') continue;
+        const id = getStringArgument(call, 0);
+        const family = id ? lookup.familyById.get(id) : undefined;
+        if (family)
+          uniqueFamilies.push({
+            pos: call.getPos(),
+            end: call.getEnd(),
+            family,
+          });
+      }
+    }
+    lookup.uniqueFamilies.set(sourceFile, uniqueFamilies);
+  }
+  if (uniqueFamilies.length === 0) return undefined;
+  const pos = node.getPos();
+  const end = node.getEnd();
+  return uniqueFamilies.find((call) => call.pos >= pos && call.end <= end)
+    ?.family;
 }
 
 type DependencyGraphUniqueCallSite = {
@@ -7595,7 +7689,8 @@ function findCraftHttpClientUsage(
   const exceptionConfig = config?.getProperty('exceptions');
   const exceptions = new Set<string>();
   if (exceptionConfig) {
-    for (const returned of exceptionConfig.getDescendantsOfKind(
+    for (const returned of descendantsOfKind(
+      exceptionConfig,
       SyntaxKind.ReturnStatement,
     )) {
       const value = returned.getExpression();
@@ -7670,8 +7765,7 @@ function getHttpClientConfig(
     if (Node.isParenthesizedExpression(body)) body = body.getExpression();
     const returnedConfig = body.asKind(SyntaxKind.ObjectLiteralExpression);
     if (returnedConfig) return returnedConfig;
-    return body
-      .getDescendantsOfKind(SyntaxKind.ReturnStatement)
+    return descendantsOfKind(body, SyntaxKind.ReturnStatement)
       .map((statement) =>
         statement.getExpression()?.asKind(SyntaxKind.ObjectLiteralExpression),
       )
@@ -7987,8 +8081,7 @@ function propertyAccessChain(
 }
 
 function findDynamicImportSpecifiers(node: Node): string[] {
-  return node
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
+  return descendantsOfKind(node, SyntaxKind.CallExpression)
     .filter((call) => call.getExpression().getText() === 'import')
     .map((call) => getStringArgument(call, 0))
     .filter((value): value is string => value !== undefined);
@@ -7998,13 +8091,11 @@ function findDynamicImportExportNames(
   node: Node,
   specifier: string,
 ): string[] | undefined {
-  const importCall = node
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .find(
-      (call) =>
-        call.getExpression().getText() === 'import' &&
-        getStringArgument(call, 0) === specifier,
-    );
+  const importCall = descendantsOfKind(node, SyntaxKind.CallExpression).find(
+    (call) =>
+      call.getExpression().getText() === 'import' &&
+      getStringArgument(call, 0) === specifier,
+  );
   if (!importCall) return undefined;
 
   let current: Node = importCall;
@@ -8237,7 +8328,8 @@ function stableOrdinal(
   let buckets = families.get(family);
   if (!buckets) {
     buckets = new Map<string, number[]>();
-    for (const candidate of sourceFile.getDescendantsOfKind(
+    for (const candidate of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       const candidateKey = stableFamilyKey(family, candidate);
@@ -8659,12 +8751,13 @@ function collectServerFunctions(
       declaresApi(sourceFile, 'portableServerFunction')
     )
       continue;
-    const declarations = sourceFile
-      .getDescendantsOfKind(SyntaxKind.CallExpression)
-      .filter((call) => {
-        const name = call.getExpression().getText();
-        return name === 'serverFunction' || name === 'portableServerFunction';
-      });
+    const declarations = descendantsOfKind(
+      sourceFile,
+      SyntaxKind.CallExpression,
+    ).filter((call) => {
+      const name = call.getExpression().getText();
+      return name === 'serverFunction' || name === 'portableServerFunction';
+    });
     const found = declarations.map((call) => {
       const id = call
         .getArguments()[0]
@@ -8814,9 +8907,9 @@ function chainedCallObjectKeys(call: CallExpression, method: string): string[] {
         ...(argument?.asKind(SyntaxKind.ObjectLiteralExpression)
           ? [argument.asKindOrThrow(SyntaxKind.ObjectLiteralExpression)]
           : []),
-        ...(argument?.getDescendantsOfKind(
-          SyntaxKind.ObjectLiteralExpression,
-        ) ?? []),
+        ...(argument
+          ? descendantsOfKind(argument, SyntaxKind.ObjectLiteralExpression)
+          : []),
       ];
       for (const literal of literals) {
         for (const property of literal.getProperties()) {
@@ -8988,7 +9081,8 @@ function collectServerFunctionMiddlewares(
   // boundaries as family nodes too, keyed by the public server-function id.
   for (const sourceFile of sourceFiles) {
     if (serverFunctionSuffix(sourceFile.getBaseName())) continue;
-    for (const call of sourceFile.getDescendantsOfKind(
+    for (const call of descendantsOfKind(
+      sourceFile,
       SyntaxKind.CallExpression,
     )) {
       const callee = call.getExpression().getText();
@@ -9195,7 +9289,7 @@ function collectHandshakes(
       if (!initializer) continue;
       const call = [
         ...(Node.isCallExpression(initializer) ? [initializer] : []),
-        ...initializer.getDescendantsOfKind(SyntaxKind.CallExpression),
+        ...descendantsOfKind(initializer, SyntaxKind.CallExpression),
       ].find(
         (candidate) => candidate.getExpression().getText() === 'craftHandshake',
       );
@@ -9302,7 +9396,7 @@ function handshakeNameOfDeclaration(
   if (!initializer) return undefined;
   const call = [
     ...(Node.isCallExpression(initializer) ? [initializer] : []),
-    ...initializer.getDescendantsOfKind(SyntaxKind.CallExpression),
+    ...descendantsOfKind(initializer, SyntaxKind.CallExpression),
   ].find(
     (candidate) => candidate.getExpression().getText() === 'craftHandshake',
   );
@@ -9339,7 +9433,8 @@ function referencedHandshakes(
 ): HandshakePart[] {
   const found = new Set<HandshakePart>();
 
-  for (const identifier of sourceFile.getDescendantsOfKind(
+  for (const identifier of descendantsOfKind(
+    sourceFile,
     SyntaxKind.Identifier,
   )) {
     const local = registry.get(
@@ -9387,9 +9482,7 @@ function clientMiddlewareNodeId(
  */
 function findClientContextAttachments(sourceFile: SourceFile): string[] {
   const names: string[] = [];
-  for (const call of sourceFile.getDescendantsOfKind(
-    SyntaxKind.CallExpression,
-  )) {
+  for (const call of descendantsOfKind(sourceFile, SyntaxKind.CallExpression)) {
     if (call.getExpression().getText() !== 'craftClientMiddleware') continue;
     for (const argument of call.getArguments()) {
       const identifier = argument.asKind(SyntaxKind.Identifier);
@@ -9418,13 +9511,15 @@ function collectClientContextReads(
     ) {
       continue;
     }
-    for (const access of sourceFile.getDescendantsOfKind(
+    for (const access of descendantsOfKind(
+      sourceFile,
       SyntaxKind.PropertyAccessExpression,
     )) {
       if (!access.getExpression().getText().endsWith('clientContext')) continue;
       reads.add(access.getName());
     }
-    for (const pattern of sourceFile.getDescendantsOfKind(
+    for (const pattern of descendantsOfKind(
+      sourceFile,
       SyntaxKind.ObjectBindingPattern,
     )) {
       const initializer = pattern
@@ -9459,7 +9554,7 @@ function findCraftMiddlewares(
     if (!initializer) continue;
     const candidates = [
       ...(Node.isCallExpression(initializer) ? [initializer] : []),
-      ...initializer.getDescendantsOfKind(SyntaxKind.CallExpression),
+      ...descendantsOfKind(initializer, SyntaxKind.CallExpression),
     ];
     // `craftHandshakeMiddleware(handshake, run)` est un middleware client
     // complet en une déclaration : son id et son schéma viennent du handshake.
@@ -9661,12 +9756,10 @@ function declaresClientMiddleware(baseName: string): boolean {
 function findServerFunctionContract(
   sourceFile: SourceFile,
 ): { id?: string; exposure?: string } | undefined {
-  const call = sourceFile
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .find(
-      (candidate) =>
-        candidate.getExpression().getText() === 'serverFunctionContract',
-    );
+  const call = descendantsOfKind(sourceFile, SyntaxKind.CallExpression).find(
+    (candidate) =>
+      candidate.getExpression().getText() === 'serverFunctionContract',
+  );
   const object = call
     ?.getArguments()[0]
     ?.asKind(SyntaxKind.ObjectLiteralExpression);
@@ -9691,7 +9784,7 @@ function findServerFunction(
       layerPipes: readonly string[];
     }
   | undefined {
-  const calls = sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression);
+  const calls = descendantsOfKind(sourceFile, SyntaxKind.CallExpression);
   const serverCall = calls.find((candidate) => {
     const expression = candidate.getExpression().getText();
     return (
@@ -9771,12 +9864,10 @@ function findClientContractFamily(
       identityStatic?: boolean;
     }
   | undefined {
-  const call = sourceFile
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .find(
-      (candidate) =>
-        candidate.getExpression().getText() === 'createServerFunctionClient',
-    );
+  const call = descendantsOfKind(sourceFile, SyntaxKind.CallExpression).find(
+    (candidate) =>
+      candidate.getExpression().getText() === 'createServerFunctionClient',
+  );
   if (!call) return undefined;
 
   const identity = findClientIdentity(call, byPath);

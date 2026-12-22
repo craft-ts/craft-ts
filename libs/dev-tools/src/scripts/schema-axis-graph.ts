@@ -32,6 +32,7 @@ import {
   type Symbol as MorphSymbol,
   type Type,
 } from 'ts-morph';
+import { descendantsOfKind } from './descendants-of-kind.ts';
 import type {
   DependencyGraph,
   DependencyGraphCollector,
@@ -107,8 +108,7 @@ const specFilesUnder = (directory: string): string[] =>
 
 const collectAxes = (sourceFiles: readonly SourceFile[]): Axis[] =>
   sourceFiles.flatMap((sourceFile) =>
-    sourceFile
-      .getDescendantsOfKind(SyntaxKind.CallExpression)
+    descendantsOfKind(sourceFile, SyntaxKind.CallExpression)
       .filter((call) => callsInto(call, AXIS_FACTORIES, AXIS_MODULE))
       .map((call): Axis => {
         const [prefix] = call.getArguments();
@@ -182,12 +182,9 @@ const isSkipped = (node: Node): boolean =>
 
 const referencesTo = (name: Node): Node[] => {
   const symbol = name.getSymbol();
-  return name
-    .getSourceFile()
-    .getDescendantsOfKind(SyntaxKind.Identifier)
-    .filter(
-      (identifier) => identifier !== name && identifier.getSymbol() === symbol,
-    );
+  return descendantsOfKind(name.getSourceFile(), SyntaxKind.Identifier).filter(
+    (identifier) => identifier !== name && identifier.getSymbol() === symbol,
+  );
 };
 
 /**
@@ -394,7 +391,7 @@ const bindAxes = (
   const fromApplication = (node: Node): boolean =>
     applicationFiles.has(node.getSourceFile());
   for (const call of specFiles.flatMap((file) =>
-    file.getDescendantsOfKind(SyntaxKind.CallExpression),
+    descendantsOfKind(file, SyntaxKind.CallExpression),
   )) {
     if (!callsInto(call, new Set(['schemaCases']), CASES_MODULE)) continue;
     const [schema, options] = call.getArguments();

@@ -5,6 +5,7 @@ import {
   type SourceFile,
   type VariableDeclaration,
 } from 'ts-morph';
+import { descendantsOfKind } from './descendants-of-kind.js';
 import type {
   DependencyGraphEdge,
   DependencyGraphNode,
@@ -128,7 +129,7 @@ export function collectDataFlowGraph(
     const result = new Set(info.classifications);
     const initializer = info.declaration.getInitializer();
     if (!initializer) return result;
-    for (const identifier of initializer.getDescendantsOfKind(SyntaxKind.Identifier)) {
+    for (const identifier of descendantsOfKind(initializer, SyntaxKind.Identifier)) {
       for (const target of schemaByName.get(identifier.getText()) ?? []) {
         for (const value of classificationsFor(target, nextSeen)) result.add(value);
       }
@@ -138,9 +139,9 @@ export function collectDataFlowGraph(
 
   for (const sourceFile of sourceFiles) {
     if (!sourceFile.getBaseName().endsWith('.fn-serveur.ts')) continue;
-    const serverFunction = sourceFile
-      .getDescendantsOfKind(SyntaxKind.CallExpression)
-      .find((call) => call.getExpression().getText() === 'serverFunction');
+    const serverFunction = descendantsOfKind(sourceFile, SyntaxKind.CallExpression).find(
+      (call) => call.getExpression().getText() === 'serverFunction',
+    );
     if (!serverFunction) continue;
     const id = serverFunction
       .getArguments()[0]
@@ -197,7 +198,7 @@ export function collectDataFlowGraph(
 function containsSchema(node: Node): boolean {
   return [
     ...(Node.isCallExpression(node) ? [node] : []),
-    ...node.getDescendantsOfKind(SyntaxKind.CallExpression),
+    ...descendantsOfKind(node, SyntaxKind.CallExpression),
   ].some((call) => call.getExpression().getText().startsWith('Schema.'));
 }
 
@@ -205,7 +206,7 @@ function findSchemaAnnotations(node: Node): string[] {
   const values = new Set<string>();
   for (const call of [
     ...(Node.isCallExpression(node) ? [node] : []),
-    ...node.getDescendantsOfKind(SyntaxKind.CallExpression),
+    ...descendantsOfKind(node, SyntaxKind.CallExpression),
   ]) {
     const value = readSensitivity(call);
     if (value) values.add(value);
@@ -217,7 +218,7 @@ function findSchemaAnnotation(node: Node | undefined, value: string): Node | und
   if (!node) return undefined;
   return [
     ...(Node.isCallExpression(node) ? [node] : []),
-    ...node.getDescendantsOfKind(SyntaxKind.CallExpression),
+    ...descendantsOfKind(node, SyntaxKind.CallExpression),
   ].find((call) => readSensitivity(call) === value);
 }
 

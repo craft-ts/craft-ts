@@ -6,6 +6,7 @@ import {
   type SourceFile,
 } from 'ts-morph';
 import { clientStorageAccess } from './client-storage-access.js';
+import { descendantsOfKind } from './descendants-of-kind.js';
 import type {
   DependencyGraphContribution,
   DependencyGraphNode,
@@ -173,7 +174,7 @@ export function collectClientStorageGraph(
   ]);
   for (const file of sourceFiles) {
     if (file.isInNodeModules()) continue;
-    for (const call of file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+    for (const call of descendantsOfKind(file, SyntaxKind.CallExpression)) {
       const owner = ownerOf(call);
       if (!owner) continue;
       add(calls, owner, call);
@@ -193,7 +194,8 @@ export function collectClientStorageGraph(
         parents.set(target, callers);
       }
     }
-    for (const statement of file.getDescendantsOfKind(
+    for (const statement of descendantsOfKind(
+      file,
       SyntaxKind.ReturnStatement,
     )) {
       const owner = ownerOf(statement);
