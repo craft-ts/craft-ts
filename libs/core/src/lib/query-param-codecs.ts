@@ -97,7 +97,7 @@ function array<T>(codec: Codec<T>, separator?: string): Codec<T[]> {
     },
     eq: (a, b) =>
       a.length === b.length &&
-      a.every((v, i) => (codec.eq ? codec.eq(v, b[i]!) : v === b[i])),
+      a.every((v, i) => (codec.eq ? codec.eq(v, b[i]) : v === b[i])),
   };
 }
 export const queryParamCodec = {

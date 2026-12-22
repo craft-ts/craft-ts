@@ -38,7 +38,8 @@ const asJson = process.argv.includes('--json');
 const ceilings = {
   instantiateType_DepthLimit: 0,
   checkCrossProductUnion_DepthLimit: 0,
-  recursiveTypeRelatedTo_DepthLimit: 690,
+  // Same sources: 711 with TypeScript 7.0.2, 865 with 7.1.2.
+  recursiveTypeRelatedTo_DepthLimit: 890,
 };
 
 rmSync(workDir, { recursive: true, force: true });
