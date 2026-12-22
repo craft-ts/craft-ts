@@ -885,6 +885,33 @@ describe('queryParams codecs', () => {
         await vi.runAllTimersAsync();
         expect(push).toHaveBeenCalledTimes(2);
       }));
+    it('omits equivalent arrays', async () =>
+      CraftTestBed.runInCraftContext(async () => {
+        const r = ɵinjectCraftRouterRuntime()!;
+        const f = craftUse(
+          queryParams(
+            'filters',
+            {
+              state: {
+                tags: {
+                  fallbackValue: ['a'],
+                  codec: {
+                    decode: (s: string) => s.split(','),
+                    encode: (v: string[]) => v.join(','),
+                    eq: (a: string[], b: string[]) => a.join() === b.join(),
+                  },
+                },
+              },
+            },
+            function* ({ set }) {
+              yield* craftExpose('set', set);
+            },
+          ),
+        );
+        f.set({ tags: ['a'] });
+        await vi.runAllTimersAsync();
+        expect(r.url).toBe('/');
+      }));
     it('does not erase the params of another queryParams on the same route', async () => {
       await CraftTestBed.runInCraftContext(async () => {
         const router = CraftTestBed.runInCraftContext(

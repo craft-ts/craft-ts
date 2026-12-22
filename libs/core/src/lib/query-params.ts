@@ -309,7 +309,8 @@ export interface QueryParamsCodecConfig<
   fallbackValue: NoInfer<T>;
 }
 
-type QueryParamsCodec<Encoded, Decoded> = {
+export type QueryParamsCodec<Encoded, Decoded> = {
+  eq?: (a: Decoded, b: Decoded) => boolean;
   decode(input: Encoded): Decoded | AnyCraftException;
   encode(value: Decoded): Encoded | AnyCraftException;
 };
@@ -718,7 +719,11 @@ function createQueryParamsRef<
       (acc, [key, config]) => {
         const currentValue = newState[key];
         // Skip if value equals fallback value
-        if (currentValue !== config.fallbackValue) {
+        if (
+          !(config.codec.eq
+            ? config.codec.eq(currentValue, config.fallbackValue)
+            : currentValue === config.fallbackValue)
+        ) {
           try {
             const encoded = config.codec.encode(currentValue);
             if (isCraftException(encoded)) {

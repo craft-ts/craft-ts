@@ -211,6 +211,7 @@ export {
   type QueryParamDecodeErrorPayload,
   type QueryParamEncodeError,
   type QueryParamEncodeErrorPayload,
+  type QueryParamsCodec,
   type QueryParamsCodecConfig,
   type QueryParamsConfig,
   type QueryParamsDefinition,
