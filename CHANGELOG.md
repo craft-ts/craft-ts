@@ -23,6 +23,7 @@
 
 - **component, core:** compatibilité des types avec TypeScript 7.1 : `CraftNode` n'est plus défini à partir de lui-même (erreur TS5115), et un `params` générateur de `query`, `mutation` et `asyncProcess` transmet bien sa valeur au `loader`, pas le générateur
 - **core, component:** exposer `ConcreteServiceApi` et `HeadingNode` dans les entrées `/internal` : avec TypeScript 7.1, les fichiers `.d.ts` d'une bibliothèque construite sur Craft pouvaient pointer vers un chemin interne du paquet
+- **dev-tools:** un projet créé par `craft create` compile et passe le lint dès le départ : sa page d'accueil répond maintenant au chargement de sa requête, et à l'erreur `HttpError` quand il a un serveur
 - **debug-session-dashboard:** lire la dernière valeur d'un paramètre d'URL répété, qui est maintenant un `string[]`
 
 ### 🔥 Performance
