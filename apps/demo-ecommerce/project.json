@@ -58,7 +58,7 @@
         }
       ],
       "inputs": [
-        "{workspaceRoot}/libs/dev-tools/src/scripts/{architecture-graph,dependency-graph,behavior-catalog,behavior-proofs,behavior-proof-index}.ts",
+        "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
         "{workspaceRoot}/libs/playwright-sessions/src/{history,history-store,reference-traces}.ts",
         "{workspaceRoot}/packages/session-trace/src/normalize.ts",
         "{projectRoot}/e2e/__sessions__/**/*",
@@ -68,6 +68,7 @@
         "{projectRoot}/e2e/**/*.ts",
         "{projectRoot}/architecture/**/*.ts",
         "{projectRoot}/tsconfig.json",
+        "{projectRoot}/tsconfig.graph.json",
         "{projectRoot}/vitest.architecture.config.ts",
         "{projectRoot}/playwright.config.ts"
       ],

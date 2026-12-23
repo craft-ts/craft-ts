@@ -62,6 +62,7 @@
         "{projectRoot}/architecture/**/*.ts",
         "{projectRoot}/tsconfig.graph.json",
         "{projectRoot}/tsconfig.architecture.json",
+        "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
         "{projectRoot}/.craft/behavior-proofs.json"
       ],
       "cache": true,

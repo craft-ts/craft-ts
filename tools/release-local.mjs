@@ -32,6 +32,7 @@ const releaseCheckArtifacts = [
   'apps/debug-session-dashboard/architecture/catalog.ts',
   'apps/demo/architecture/catalog.ts',
   'apps/demo-ssr/architecture/catalog.ts',
+  'apps/demo-ecommerce/architecture/catalog.ts',
   'apps/log-server/tsconfig.tsbuildinfo',
   'libs/style-testing/attestation-app/architecture/catalog.ts',
   'packages/function-registry-mcp/tsconfig.tsbuildinfo',
