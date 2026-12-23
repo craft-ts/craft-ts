@@ -8,22 +8,21 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
-import { CraftRouter } from '@craft-ts/core';
+import { CraftRouter, type GetServiceOutput } from '@craft-ts/core';
 import {
   categoryName,
   categoryTone,
   euros,
-  lineKey,
   productEmoji,
   stockLabel,
 } from './shop-format';
-import { quantityInCart } from './shop-state';
+import { quantityInCart, type Cart } from './shop-state';
 import {
   isPromotionActive,
   promotionCountdown,
   type Promotion,
 } from '../shared/promotion';
-import type { CartLine, Category, Product } from '../shared/model';
+import type { Category, Product } from '../shared/model';
 import type { Pricing, Read } from './pricing';
 import { isAvailable } from './storefront-view';
 
@@ -40,16 +39,8 @@ function* goToProduct(product: Product) {
     });
 }
 
-/** Ce que les gabarits partagés lisent du service Cart. */
-interface CartApi {
-  readonly cartLines: Read<readonly CartLine[]> & {
-    readonly add: (line: CartLine) => Generator<unknown, unknown, unknown>;
-    readonly shift: (
-      key: string,
-      delta: number,
-    ) => Generator<unknown, unknown, unknown>;
-  };
-}
+/** Le service Cart, que les pages passent aux gabarits partagés. */
+type CartApi = GetServiceOutput<typeof Cart>;
 
 /** La promotion de la semaine et le temps qu'il lui reste, à la seconde. */
 export function promoBanner(
@@ -187,11 +178,7 @@ export function addToCartControl(
             'aria-label': 'Retirer un exemplaire',
             *click() {
               const value = yield* product();
-              if (value)
-                yield* cart.cartLines.shift(
-                  lineKey({ productId: value.id }),
-                  -1,
-                );
+              if (value) yield* cart.cartLines.decreaseProduct(value.id);
             },
           },
           '−',
@@ -220,11 +207,7 @@ export function addToCartControl(
             },
             *click() {
               const value = yield* product();
-              if (value)
-                yield* cart.cartLines.shift(
-                  lineKey({ productId: value.id }),
-                  1,
-                );
+              if (value) yield* cart.cartLines.increaseProduct(value.id);
             },
           },
           '+',

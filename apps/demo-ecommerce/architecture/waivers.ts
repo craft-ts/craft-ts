@@ -11,11 +11,6 @@ export const architectureWaiverList = defineArchitectureWaivers(
   architectureCatalog,
   [
     {
-      rule: 'primitive-methods-used-once',
-      target: '*',
-      reason: 'known-findings.ts lists each finding, so a new one still fails.',
-    },
-    {
       rule: 'no-unused-primitive-methods',
       target: '*',
       reason: 'known-findings.ts lists each finding, so a new one still fails.',

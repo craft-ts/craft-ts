@@ -149,7 +149,7 @@ const FormulaComposer = craftComponent(
             },
             *click() {
               const picks = (yield* shopUi.formulaPicks())[formula.id] ?? {};
-              yield* cart.cartLines.add({
+              yield* cart.cartLines.addFormula({
                 productId: formula.id,
                 quantity: 1,
                 selections: formula.groups.map((group) => ({
