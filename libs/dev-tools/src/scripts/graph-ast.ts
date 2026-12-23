@@ -1,6 +1,6 @@
 /**
  * The syntax tree, symbols and types the dependency graph reads, on top of the
- * TypeScript 7.1 API (the compiler written in Go, `@typescript/native`).
+ * TypeScript 7.1 API, answered by `tsrs` (the port of that compiler to Rust).
  *
  * Read-only: it keeps the names and the results of ts-morph for the part the
  * graph uses, so a collector reads the same way as before. It has no edits;
@@ -12,10 +12,10 @@
  * Files are parsed by a child process. {@link Project.close} stops it: text and
  * syntax stay readable afterwards, symbols and types do not.
  */
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname } from 'node:path';
-import * as ast from '@typescript/native/ast';
+import * as ast from 'tsrs/ast';
 import {
   API,
   SymbolFlags,
@@ -26,8 +26,8 @@ import {
   type Signature as NativeSignature,
   type Symbol as NativeSymbol,
   type Type as NativeType,
-} from '@typescript/native/sync';
-import { serverFS, type FileSystemCallbacks } from '@typescript/native/fs';
+} from 'tsrs/sync';
+import { serverFS, type FileSystemCallbacks } from 'tsrs/fs';
 
 export const SyntaxKind = ast.SyntaxKind;
 export type SyntaxKind = ast.SyntaxKind;
@@ -39,7 +39,21 @@ const K = ast.SyntaxKind;
 /** The package whose compiler answers, for cache keys. */
 export const nativeCompilerPackage: string = createRequire(
   import.meta.url,
-).resolve('@typescript/native/package.json');
+).resolve('tsrs/package.json');
+
+/**
+ * Another compiler to ask, by the path of its binary: TypeScript 7.1 itself
+ * speaks the same protocol, which lets a test compare the two graphs.
+ */
+export function compilerOverride(): string | undefined {
+  const path = process.env['CRAFT_GRAPH_COMPILER'];
+  if (!path) return undefined;
+  // The API waits forever for the answer of a binary that does not exist.
+  if (!existsSync(path)) {
+    throw new Error(`CRAFT_GRAPH_COMPILER: no compiler at ${path}.`);
+  }
+  return path;
+}
 
 /* ------------------------------------------------------------------------ *
  * Project
@@ -146,7 +160,12 @@ export class Project {
       'files' in options
         ? memoryFileSystem(options.files)
         : options.observer && observedFileSystem(options.observer);
-    this.#api = new API({ cwd: dirname(config), ...(fs ? { fs } : {}) });
+    const tsserverPath = compilerOverride();
+    this.#api = new API({
+      cwd: dirname(config),
+      ...(fs ? { fs } : {}),
+      ...(tsserverPath ? { tsserverPath } : {}),
+    });
     try {
       const [project] = this.#api
         .createSnapshot({ openProjects: [config] })

@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  compilerOverride,
   nativeCompilerPackage,
   Node,
   type CallExpression,
@@ -76,6 +77,7 @@ function analyserFingerprint(): string {
       process.arch,
       // Carries the exact version of the compiler.
       sha(readFileSync(nativeCompilerPackage)),
+      compilerOverride(),
       modules,
     ]),
   );

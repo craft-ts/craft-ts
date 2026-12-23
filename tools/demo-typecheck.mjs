@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
-import { tscBinary } from './tsc.mjs';
+import { compilerFor } from './tsc.mjs';
 
 const workspaceRoot = resolve(import.meta.dirname, '..');
-const tscPath = tscBinary(workspaceRoot);
+const tscPath = compilerFor(['--noEmit'], workspaceRoot);
 const nonBlocking = process.argv.includes('--non-blocking');
 const watch = process.argv.includes('--watch');
 const projectArgument = process.argv.find((argument) =>
