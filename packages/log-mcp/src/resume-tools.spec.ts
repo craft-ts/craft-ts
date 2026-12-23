@@ -286,7 +286,8 @@ describe('resume tools', () => {
       name: 'reprise-guidee',
       arguments: { requestId: REQUEST, sessionId: SESSION },
     });
-    const text = (prompt.messages[0]?.content as { text: string }).text;
+    const text =
+      (prompt.messages[0]?.content as { text: string } | undefined)?.text ?? '';
     expect(text).toContain('app.handoff');
     // Doctor and read-only discovery precede the goal interview; app actions follow it.
     const doctor = text.indexOf('1. Si le prompt contient un requestId');

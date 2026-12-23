@@ -9,7 +9,15 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { isSensitiveControl } from '@craft-ts/core/devtools';
 import { connectDebugSessionFetchCapture } from './debug-session-fetch-capture';
 import { connectDebugSessionFormCapture } from './debug-session-form-capture';
@@ -195,9 +203,10 @@ async function fetched(name: string) {
   stop();
   window.fetch = original;
   const [request, response] = session.events;
+  assert(request && response);
   return {
-    request: (request?.payload as { body: string }).body,
-    response: (response?.response as { body: string }).body,
+    request: (request.payload as { body: string }).body,
+    response: (response.response as { body: string }).body,
   };
 }
 

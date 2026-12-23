@@ -36,7 +36,15 @@ import {
   type ɵDebugSessionEventPhase,
   type ɵDebugSessionRecorder,
 } from '@craft-ts/core/internal';
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { asyncStateNode, noFeedback } from '../async-state-node';
 import { craftComponent } from '../component';
 import { withHostProps } from '../composition';
@@ -2855,7 +2863,8 @@ describe('functional component interpreter', () => {
       outcome: 'loaded',
     });
     expect(imports).toBe(2);
-    const targetId = (activation?.payload as { targetId: string }).targetId;
+    assert(activation);
+    const targetId = (activation.payload as { targetId: string }).targetId;
     recorded.destroy();
 
     ɵsetCraftReplayMode(true);
@@ -3029,7 +3038,8 @@ describe('functional component interpreter', () => {
           );
         await Promise.resolve();
         expect(loader).toHaveBeenCalledOnce();
-        const targetId = (activation?.payload as { targetId: string }).targetId;
+        assert(activation);
+        const targetId = (activation.payload as { targetId: string }).targetId;
         const resolution = ɵresolveCraftDeferReplayTarget(targetId);
         expect(resolution.status).toBe('resolved');
         if (resolution.status === 'resolved')
@@ -3065,8 +3075,9 @@ describe('functional component interpreter', () => {
       });
       const observers: Array<{ intersect: () => void }> = [];
       class TestIntersectionObserver {
-        private observing = false;
-        constructor(private readonly callback: IntersectionObserverCallback) {
+        readonly observe = vi.fn();
+        readonly disconnect = vi.fn();
+        constructor(callback: IntersectionObserverCallback) {
           observers.push({
             intersect: () =>
               callback(
@@ -3074,12 +3085,6 @@ describe('functional component interpreter', () => {
                 this as unknown as IntersectionObserver,
               ),
           });
-        }
-        observe(): void {
-          this.observing = true;
-        }
-        disconnect(): void {
-          this.observing = false;
         }
       }
       vi.stubGlobal(
@@ -3115,7 +3120,8 @@ describe('functional component interpreter', () => {
           (event) => event.kind === 'defer' && event.phase === 'started',
         );
         expect(activation?.payload).toMatchObject({ trigger });
-        const targetId = (activation?.payload as { targetId: string }).targetId;
+        assert(activation);
+        const targetId = (activation.payload as { targetId: string }).targetId;
         expect(targetId).toEqual(expect.any(String));
         recorded.destroy();
 

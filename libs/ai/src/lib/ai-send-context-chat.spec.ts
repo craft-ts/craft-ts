@@ -318,7 +318,7 @@ describe('AiSendContextChat', () => {
       expect(writeText).not.toHaveBeenCalled();
 
       const firstBody = JSON.parse(
-        String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
+        String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
       );
       rendered.nativeElement
         .querySelector<HTMLButtonElement>(
@@ -333,7 +333,7 @@ describe('AiSendContextChat', () => {
         ?.click();
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
       const retryBody = JSON.parse(
-        String((fetchMock.mock.calls[1]?.[1] as RequestInit).body),
+        String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body),
       );
       expect(retryBody).toEqual(firstBody);
 
@@ -422,7 +422,7 @@ describe('AiSendContextChat', () => {
       ?.click();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     const body = JSON.parse(
-      String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
+      String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
     ) as { events: Array<{ operationId?: string }> };
     expect(body.events.map((event) => event.operationId)).toEqual([
       'application-1',

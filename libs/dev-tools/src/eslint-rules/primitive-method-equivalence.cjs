@@ -289,7 +289,9 @@ function sameTarget(left, right) {
 function walk(node, visit) {
   visit(node);
   for (const key of Object.keys(node)) {
-    if (key === 'parent') continue;
+    // The tokens and comments of a program are not nodes: Oxlint's `getScope`
+    // throws on them.
+    if (key === 'parent' || key === 'tokens' || key === 'comments') continue;
     const value = node[key];
     if (Array.isArray(value)) {
       for (const child of value) {

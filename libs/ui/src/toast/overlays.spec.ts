@@ -70,11 +70,9 @@ describe('toasts', () => {
     const toast = region?.querySelector('[data-tone="tip"]');
     expect(toast).not.toBeNull();
 
-    (
-      region?.querySelector(
-        '[aria-label="Dismiss notification"]',
-      ) as HTMLButtonElement
-    ).click();
+    region
+      ?.querySelector<HTMLButtonElement>('[aria-label="Dismiss notification"]')
+      ?.click();
     await rendered.flush();
     expect(rendered.element.textContent).not.toContain('Saved');
     rendered.destroy();

@@ -71,9 +71,7 @@ type RawMeasure = {
 declare global {
   // The renderer fills `__craftShownFeedback` while a test listens; the probe
   // installed by `startLayoutMeasure` lives next to it.
-  // eslint-disable-next-line no-var
   var __craftShownFeedback: RawMeasure['shown'][number][] | undefined;
-  // eslint-disable-next-line no-var
   var __craftLayoutProbe: { stop: () => RawMeasure } | undefined;
 }
 

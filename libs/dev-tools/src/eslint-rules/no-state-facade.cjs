@@ -56,7 +56,8 @@ function isCallableStateFacadeInterface(body) {
 
 function hasMutationMembers(type) {
   const methods = new Set(
-    type.members
+    // A type literal lists its members in `members`, an interface in `body`.
+    (type.members ?? type.body)
       .map((member) => getMemberName(member.key))
       .filter((name) => MUTATION_METHODS.has(name)),
   );
