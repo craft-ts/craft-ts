@@ -11,11 +11,6 @@ export const architectureWaiverList = defineArchitectureWaivers(
   architectureCatalog,
   [
     {
-      rule: 'no-unused-primitive-methods',
-      target: '*',
-      reason: 'known-findings.ts lists each finding, so a new one still fails.',
-    },
-    {
       rule: 'mutation-react-on',
       target: 'primitive:cart.syncServerCart',
       reason: 'Its loader writes the server cart into cartState itself.',

@@ -184,7 +184,7 @@ describe('relevantGoldenSessions on the e-commerce demo', () => {
   it('puts a removed line in the nodes around it, not in the call on the line before', () => {
     // « Ajouter au panier » no longer forgets the choices: the line after the
     // cart's `add` is gone. The cart is read by every page; the composer is not.
-    const file = `${app}/src/client/store-pages.ts`;
+    const file = `${app}/src/client/formula-page.ts`;
     const forget =
       readFileSync(file, 'utf8')
         .split('\n')
@@ -194,8 +194,8 @@ describe('relevantGoldenSessions on the e-commerce demo', () => {
     expect(forget).toBeGreaterThan(1);
     // The diff `git diff -U0` gives for that removal.
     const diff = [
-      '--- a/src/client/store-pages.ts',
-      '+++ b/src/client/store-pages.ts',
+      '--- a/src/client/formula-page.ts',
+      '+++ b/src/client/formula-page.ts',
       `@@ -${forget} +${forget - 1},0 @@`,
     ].join('\n');
     const result = relevant(

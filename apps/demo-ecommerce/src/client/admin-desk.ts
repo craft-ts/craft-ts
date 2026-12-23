@@ -68,7 +68,32 @@ function nextGroupId(groups: readonly GroupDraft[]): string {
   return `group-${index}`;
 }
 
-export const emptyProductDraft = (categoryId: string): ProductDraft => ({
+function withNewGroup(draft: ProductDraft, categoryId: string): ProductDraft {
+  return {
+    ...draft,
+    groups: [
+      ...draft.groups,
+      { id: nextGroupId(draft.groups), categoryId, min: '1', max: '1' },
+    ],
+  };
+}
+
+function withGroupChanges(
+  draft: ProductDraft | undefined,
+  groupId: string,
+  changes: Partial<GroupDraft>,
+): ProductDraft | undefined {
+  return (
+    draft && {
+      ...draft,
+      groups: draft.groups.map((group) =>
+        group.id === groupId ? { ...group, ...changes } : group,
+      ),
+    }
+  );
+}
+
+const emptyProductDraft = (categoryId: string): ProductDraft => ({
   isNew: true,
   id: '',
   kind: 'simple',
@@ -136,40 +161,60 @@ export const { AdminDesk } = craftService(
       'productDraft',
       undefined as ProductDraft | undefined,
       function* ({ set, update }) {
-        yield* craftMethod('open', (draft: ProductDraft) => set(draft));
-        yield* craftMethod('close', () => set(undefined));
-        yield* craftMethod('edit', (changes: Partial<ProductDraft>) =>
-          update((draft) => draft && { ...draft, ...changes }),
+        yield* craftMethod('create', (categoryId: string) =>
+          set(emptyProductDraft(categoryId)),
         );
-        yield* craftMethod('addGroup', (categoryId: string) =>
+        yield* craftMethod('openExisting', (draft: ProductDraft) => set(draft));
+        yield* craftMethod('closeFromBackdrop', () => set(undefined));
+        yield* craftMethod('closeFromHeader', () => set(undefined));
+        yield* craftMethod('cancel', () => set(undefined));
+        yield* craftMethod('closeSaved', () => set(undefined));
+        yield* craftMethod('chooseSimple', () =>
+          update((draft) => draft && { ...draft, kind: 'simple' }),
+        );
+        // Une formule commence avec un groupe : on n'en ajoute un que s'il n'y en a pas.
+        yield* craftMethod('chooseFormula', (firstCategoryId: string) =>
           update(
             (draft) =>
               draft && {
-                ...draft,
-                groups: [
-                  ...draft.groups,
-                  {
-                    id: nextGroupId(draft.groups),
-                    categoryId,
-                    min: '1',
-                    max: '1',
-                  },
-                ],
+                ...(draft.groups.length
+                  ? draft
+                  : withNewGroup(draft, firstCategoryId)),
+                kind: 'formule',
               },
           ),
         );
+        yield* craftMethod('rename', (name: string) =>
+          update((draft) => draft && { ...draft, name }),
+        );
+        yield* craftMethod('changeEmoji', (emoji: string) =>
+          update((draft) => draft && { ...draft, emoji }),
+        );
+        yield* craftMethod('describe', (description: string) =>
+          update((draft) => draft && { ...draft, description }),
+        );
+        yield* craftMethod('changeCategory', (categoryId: string) =>
+          update((draft) => draft && { ...draft, categoryId }),
+        );
+        yield* craftMethod('changePrice', (price: string) =>
+          update((draft) => draft && { ...draft, price }),
+        );
+        yield* craftMethod('changeStock', (stock: string) =>
+          update((draft) => draft && { ...draft, stock }),
+        );
+        yield* craftMethod('addGroup', (categoryId: string) =>
+          update((draft) => draft && withNewGroup(draft, categoryId)),
+        );
         yield* craftMethod(
-          'editGroup',
-          (groupId: string, changes: Partial<GroupDraft>) =>
-            update(
-              (draft) =>
-                draft && {
-                  ...draft,
-                  groups: draft.groups.map((group) =>
-                    group.id === groupId ? { ...group, ...changes } : group,
-                  ),
-                },
-            ),
+          'changeGroupCategory',
+          (groupId: string, categoryId: string) =>
+            update((draft) => withGroupChanges(draft, groupId, { categoryId })),
+        );
+        yield* craftMethod('changeGroupMin', (groupId: string, min: string) =>
+          update((draft) => withGroupChanges(draft, groupId, { min })),
+        );
+        yield* craftMethod('changeGroupMax', (groupId: string, max: string) =>
+          update((draft) => withGroupChanges(draft, groupId, { max })),
         );
         yield* craftMethod('removeGroup', (groupId: string) =>
           update(

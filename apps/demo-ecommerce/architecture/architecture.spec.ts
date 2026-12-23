@@ -65,6 +65,7 @@ describe('demo e-commerce architecture', () => {
 
   it('gives each call site its own primitive method', () => {
     assertPrimitiveMethodsUsedOnce(graph);
+    assertNoUnusedPrimitiveMethods(graph);
   });
 
   it('requires query and mutation loaders to use server state', () => {
@@ -99,7 +100,6 @@ describe('demo e-commerce architecture', () => {
 
   // Exact both ways: a new finding fails, and so does a fixed one still listed.
   it.each<[keyof typeof knownFindings, (graph: Graph) => void]>([
-    ['no-unused-primitive-methods', assertNoUnusedPrimitiveMethods],
     ['craft-effect-no-imperative-sync', assertCraftEffectNoImperativeSync],
   ])('reports nothing new for %s', (rule, assertion) => {
     expect(findingsOf(() => assertion(graph), graph.rootDir)).toEqual(

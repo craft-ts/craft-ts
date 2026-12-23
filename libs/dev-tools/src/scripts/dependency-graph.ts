@@ -6638,6 +6638,54 @@ function isOwnedBy(
   return false;
 }
 
+/**
+ * The primitive a local only renames: `const draft = desk.productDraft`,
+ * `const { productDraft: draft } = desk` or `const draft = productDraft`.
+ * Followed by symbol, so a parameter or an inner local named like the alias is
+ * not taken for it.
+ */
+function primitiveAliasTarget(
+  builder: GraphBuilder,
+  reference: Node | undefined,
+  bindings: Map<string, ReactiveBinding>,
+  depth = 0,
+): DependencyGraphNode | undefined {
+  if (!reference || depth > 8) return undefined;
+  for (const declaration of reference.getSymbol()?.getDeclarations() ?? []) {
+    if (Node.isBindingElement(declaration)) {
+      const property = declaration.getPropertyNameNode()?.getText();
+      const owner = declaration.getParent()?.getParent();
+      if (!property || !Node.isVariableDeclaration(owner)) continue;
+      const service = serviceInstanceOf(builder, owner.getInitializer());
+      const primitive =
+        service && findPrimitiveByName(builder, service.node.id, property);
+      if (primitive) return primitive;
+      continue;
+    }
+    if (!Node.isVariableDeclaration(declaration)) continue;
+    const value = unwrapExpression(declaration.getInitializer());
+    if (Node.isPropertyAccessExpression(value)) {
+      const service = serviceInstanceOf(builder, value.getExpression());
+      const primitive =
+        service &&
+        findPrimitiveByName(builder, service.node.id, value.getName());
+      if (primitive) return primitive;
+      continue;
+    }
+    if (!Node.isIdentifier(value)) continue;
+    const binding = bindings.get(value.getText());
+    if (
+      binding?.bindingKey &&
+      binding.bindingKey === symbolKey(value.getSymbol())
+    ) {
+      return builder.nodes.get(binding.primitiveId);
+    }
+    const target = primitiveAliasTarget(builder, value, bindings, depth + 1);
+    if (target) return target;
+  }
+  return undefined;
+}
+
 function resolveReactiveChain(
   builder: GraphBuilder,
   chain: string[],
@@ -6681,10 +6729,13 @@ function resolveReactiveChain(
       };
     }
   }
-  const binding = bindings.get(root);
   const reference = rootIdentifier(
     Node.isCallExpression(node) ? node.getExpression() : node,
   );
+  const alias = primitiveAliasTarget(builder, reference, bindings);
+  const binding: ReactiveBinding | undefined = alias
+    ? { primitiveId: alias.id }
+    : bindings.get(root);
   const referenceKey = reference ? symbolKey(reference.getSymbol()) : undefined;
   if (
     binding?.bindingKey &&
@@ -6728,9 +6779,14 @@ function resolveReactiveChain(
         rest.slice(1).join('.'),
         node,
       );
+      // `desk.productDraft.close()`: `close` is a method of the member, which
+      // the service itself does not expose.
+      const memberMethod =
+        method ||
+        isLikelyMethod(rest.slice(1), node, builder, memberPrimitive.id);
       return {
         id: propertyNode.id,
-        kind: method ? 'calls' : 'depends-on',
+        kind: memberMethod ? 'calls' : 'depends-on',
         details: { path: rest.join('.') },
       };
     }

@@ -478,6 +478,59 @@ describe('analyzeDependencyGraph reactive granularity', () => {
     );
   });
 
+  it('follows a local that renames a primitive of a service', async () => {
+    const root = await fixture({
+      'desk.ts': `
+        ${CRAFT_STUBS}
+
+        const { Desk } = craftService(
+          { name: 'Desk', providedIn: 'global' },
+          function* () {
+            const productDraft = yield* state('productDraft', '', function* ({ set }) {
+              yield* craftMethod('open', () => set('open'));
+              yield* craftMethod('close', () => set(''));
+              yield* craftMethod('rename', () => set('name'));
+              yield* craftMethod('forgotten', () => set('never'));
+            });
+            return { productDraft };
+          },
+        );
+
+        const DeskView = craftComponent('DeskView', function* () {
+          const desk = yield* Desk();
+          const draft = desk.productDraft;
+          const again = draft;
+          const { productDraft: renamed } = desk;
+          const title = craftComputed('title', function* () {
+            return yield* draft();
+          });
+          const shadow = (draft: { forgotten(): void }) => draft.forgotten();
+          return div([
+            span(function* () { return yield* title(); }),
+            button({ *click() { yield* draft.open(); } }, ['open']),
+            button({ *click() { yield* again.close(); } }, ['close']),
+            button({ *click() { yield* renamed.rename(); } }, ['rename']),
+            button({ click() { shadow({ forgotten() {} }); } }, ['other']),
+          ]);
+        });
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    expect(edgeLabels(graph, 'craftComputed:title', 'depends-on')).toContain(
+      'depends-on->state:productDraft',
+    );
+    expect(edgeLabels(graph, 'DeskView', 'calls').sort()).toEqual([
+      'calls->craftMethod:close',
+      'calls->craftMethod:open',
+      'calls->craftMethod:rename',
+    ]);
+  });
+
   it('tracks query resource readers and nested computed-to-computed dependencies', async () => {
     const root = await fixture({
       'search.ts': `

@@ -2302,6 +2302,32 @@ export type PrimitiveMethodUsageViolation = {
   callSites: readonly PrimitiveMethodUsageSite[];
 };
 
+/**
+ * The nodes a call to a primitive's method can resolve to: its property, and,
+ * when an insertion yields it (`yield* craftMethod('increment', …)`), the
+ * craftMethod primitive its owner contains.
+ */
+function primitiveMethodNodeIds(
+  graph: DependencyGraph,
+  nodesById: ReadonlyMap<string, DependencyGraphNode>,
+  propertyId: string,
+  primitiveId: string,
+  method: string,
+): ReadonlySet<string> {
+  return new Set([
+    propertyId,
+    ...graph.edges
+      .filter(
+        (edge) =>
+          edge.kind === 'contains' &&
+          edge.from === primitiveId &&
+          nodesById.get(edge.to)?.details?.['primitive'] === 'craftMethod' &&
+          nodesById.get(edge.to)?.details?.['name'] === method,
+      )
+      .map((edge) => edge.to),
+  ]);
+}
+
 export function primitiveMethodUsageViolations(
   graph: DependencyGraph,
 ): PrimitiveMethodUsageViolation[] {
@@ -2330,21 +2356,13 @@ export function primitiveMethodUsageViolations(
 
   return [...methodProperties.entries()].flatMap(
     ([propertyId, { primitive, method }]) => {
-      // A method an insertion yields (`yield* craftMethod('increment', …)`) is
-      // a craftMethod primitive contained by its owner: calls resolve to it.
-      const targets = new Set([
+      const targets = primitiveMethodNodeIds(
+        graph,
+        nodesById,
         propertyId,
-        ...graph.edges
-          .filter(
-            (edge) =>
-              edge.kind === 'contains' &&
-              edge.from === primitive.id &&
-              nodesById.get(edge.to)?.details?.['primitive'] ===
-                'craftMethod' &&
-              nodesById.get(edge.to)?.details?.['name'] === method,
-          )
-          .map((edge) => edge.to),
-      ]);
+        primitive.id,
+        method,
+      );
       const callSites = graph.edges
         .filter((edge) => edge.kind === 'calls' && targets.has(edge.to))
         .flatMap((edge) => {
@@ -2429,9 +2447,20 @@ export function unusedPrimitiveMethodViolations(
       !primitive ||
       primitive.kind !== 'primitive' ||
       typeof method !== 'string' ||
-      method.includes('.') ||
+      method.includes('.')
+    ) {
+      return [];
+    }
+    const targets = primitiveMethodNodeIds(
+      graph,
+      nodesById,
+      property.id,
+      primitive.id,
+      method,
+    );
+    if (
       graph.edges.some(
-        (edge) => edge.to === property.id && edge.kind !== 'contains',
+        (edge) => edge.kind !== 'contains' && targets.has(edge.to),
       )
     ) {
       return [];
