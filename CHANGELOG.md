@@ -9,6 +9,7 @@
 - **tools:** le dépôt et sa CI passent à Oxlint, ESLint est retiré. Les targets `lint` viennent du plugin `@nx/oxlint`. `npx oxlint <chemin>` analyse un fichier avec la configuration de son projet, et `npm run dependencies:check` contrôle les dépendances des `package.json`
 - **dev-tools:** les projets créés par `craft create` utilisent Oxlint (`oxlint.config.mts`, `npm run lint` lance `oxlint`)
 - **dev-tools:** un preset Craft s'utilise directement dans `extends` : `extends: [craftRules.configs.recommended]`
+- **dev-tools:** le graphe de dépendances suit une primitive de service renommée dans une variable (`const draft = desk.productDraft`, `const { productDraft: draft } = desk`) et compte comme un appel une méthode sans argument appelée sur l'instance du service (`desk.productDraft.close()`). Des méthodes partagées par plusieurs endroits, invisibles jusqu'ici, peuvent donc apparaître dans les règles d'architecture
 - **tools:** migrations Nx 24 : `affected.legacy` reste à `true` (sélection par projet comme avant), `nxReadySignal()` ajouté aux configs Vite des apps servies
 
 ### ⚠️ Breaking Changes

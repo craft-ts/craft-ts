@@ -539,6 +539,75 @@ describe('unused primitive methods', () => {
       ),
     ).not.toContain('changeClient');
   });
+
+  it('counts the calls made through a local that renames the primitive', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+        const { Desk } = craftService({ name: 'Desk' }, function* () {
+          const productDraft = yield* state('productDraft', '', function* ({ set }: any) {
+            yield* craftMethod('open', () => set('open'));
+            yield* craftMethod('close', () => set(''));
+            yield* craftMethod('forgotten', () => set('never'));
+          });
+          return { productDraft };
+        });
+        const Page = craftComponent('Page', function* () {
+          const desk = yield* Desk();
+          const draft = desk.productDraft;
+          return div([
+            button('open', { *click() { yield* draft.open(); } }, 'Open'),
+            button('cross', { *click() { yield* draft.close(); } }, 'Cross'),
+            button('cancel', { *click() { yield* draft.close(); } }, 'Cancel'),
+          ]);
+        });
+      `,
+    });
+
+    expect(
+      unusedPrimitiveMethodViolations(graph.graph).map(
+        (violation) => violation.method,
+      ),
+    ).toEqual(['forgotten']);
+    expect(
+      primitiveMethodUsageViolations(graph.graph).map(
+        ({ method, callSites }) => [method, callSites.length],
+      ),
+    ).toEqual([['close', 2]]);
+  });
+
+  it('counts a call without argument made on the service instance', async () => {
+    const graph = await graphOf({
+      'app.ts': `
+        declare const craftMethod: any, state: any, button: any, div: any, craftComponent: any;
+        type Draft = { (): Generator<unknown, string>; close(): Generator<unknown, void> };
+        declare function craftService(
+          options: { name: string },
+          factory: () => Generator<any, any>,
+        ): { Desk: () => Generator<never, { productDraft: Draft }> };
+        const { Desk } = craftService({ name: 'Desk' }, function* () {
+          const productDraft = yield* state('productDraft', '', function* ({ set }: any) {
+            yield* craftMethod('close', () => set(''));
+          });
+          return { productDraft };
+        });
+        const Page = craftComponent('Page', function* () {
+          const desk = yield* Desk();
+          const draft = desk.productDraft;
+          return div([
+            button('cross', { *click() { yield* draft.close(); } }, 'Cross'),
+            button('cancel', { *click() { yield* desk.productDraft.close(); } }, 'Cancel'),
+          ]);
+        });
+      `,
+    });
+
+    expect(
+      primitiveMethodUsageViolations(graph.graph).map(
+        ({ method, callSites }) => [method, callSites.length],
+      ),
+    ).toEqual([['close', 2]]);
+  });
 });
 
 describe('event-only craftMethod architecture', () => {

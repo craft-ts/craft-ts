@@ -35,7 +35,6 @@ import {
 import {
   AdminDesk,
   draftFromProduct,
-  emptyProductDraft,
   productFromDraft,
   type AdminTab,
 } from './admin-desk';
@@ -245,7 +244,7 @@ export const { AdminView, provideAdminView } = craftService(
           text: successText(action),
         });
         if (action.type === 'product-save' && !action.quiet)
-          yield* desk.productDraft.close();
+          yield* desk.productDraft.closeSaved();
         if (action.type === 'category-save')
           yield* desk.categoryDraft.closeSaved();
         // Chaque appel relance le chargement, même avec la même révision.
@@ -313,7 +312,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
           *click() {
             const categories = yield* adminStore.categories();
             yield* desk.deskNotice.clearForNewProduct();
-            yield* draft.open(emptyProductDraft(categories[0]?.id ?? ''));
+            yield* draft.create(categories[0]?.id ?? '');
           },
         },
         '＋ Nouveau produit',
@@ -440,7 +439,9 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   class: 'button button-soft small',
                   *click() {
                     yield* desk.deskNotice.clearForProductEdit();
-                    yield* draft.open(draftFromProduct(yield* product()));
+                    yield* draft.openExisting(
+                      draftFromProduct(yield* product()),
+                    );
                   },
                 },
                 'Modifier',
@@ -706,7 +707,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
     div('product-editor-backdrop', {
       class: 'drawer-backdrop',
       *click() {
-        yield* draft.close();
+        yield* draft.closeFromBackdrop();
       },
     }),
     aside(
@@ -747,7 +748,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
               class: 'icon-button',
               'aria-label': 'Fermer l’éditeur',
               *click() {
-                yield* draft.close();
+                yield* draft.closeFromHeader();
               },
             },
             '✕',
@@ -792,7 +793,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                         : 'false';
                     },
                     *click() {
-                      yield* draft.edit({ kind: 'simple' });
+                      yield* draft.chooseSimple();
                     },
                   },
                   'Produit simple',
@@ -807,12 +808,9 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                         : 'false';
                     },
                     *click() {
-                      const current = yield* draft();
-                      yield* draft.edit({ kind: 'formule' });
-                      if (current && !current.groups.length)
-                        yield* draft.addGroup(
-                          (yield* adminStore.categories())[0]?.id ?? '',
-                        );
+                      yield* draft.chooseFormula(
+                        (yield* adminStore.categories())[0]?.id ?? '',
+                      );
                     },
                   },
                   'Formule à composer',
@@ -830,7 +828,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     return (yield* draft())?.name ?? '';
                   },
                   *input(event) {
-                    yield* draft.edit({ name: event.currentTarget.value });
+                    yield* draft.rename(event.currentTarget.value);
                   },
                 }),
               ]),
@@ -844,7 +842,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     return (yield* draft())?.emoji ?? '';
                   },
                   *input(event) {
-                    yield* draft.edit({ emoji: event.currentTarget.value });
+                    yield* draft.changeEmoji(event.currentTarget.value);
                   },
                 }),
               ]),
@@ -858,7 +856,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   return (yield* draft())?.description ?? '';
                 },
                 *input(event) {
-                  yield* draft.edit({ description: event.currentTarget.value });
+                  yield* draft.describe(event.currentTarget.value);
                 },
               }),
             ]),
@@ -873,9 +871,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                       return (yield* draft())?.categoryId ?? '';
                     },
                     *change(event) {
-                      yield* draft.edit({
-                        categoryId: event.currentTarget.value,
-                      });
+                      yield* draft.changeCategory(event.currentTarget.value);
                     },
                   },
                   forNode(
@@ -914,7 +910,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     return (yield* draft())?.price ?? '';
                   },
                   *input(event) {
-                    yield* draft.edit({ price: event.currentTarget.value });
+                    yield* draft.changePrice(event.currentTarget.value);
                   },
                 }),
               ]),
@@ -936,7 +932,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                       return (yield* draft())?.stock ?? '0';
                     },
                     *input(event) {
-                      yield* draft.edit({ stock: event.currentTarget.value });
+                      yield* draft.changeStock(event.currentTarget.value);
                     },
                   }),
                 ]),
@@ -970,9 +966,10 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                                 return (yield* group()).categoryId;
                               },
                               *change(event) {
-                                yield* draft.editGroup((yield* group()).id, {
-                                  categoryId: event.currentTarget.value,
-                                });
+                                yield* draft.changeGroupCategory(
+                                  (yield* group()).id,
+                                  event.currentTarget.value,
+                                );
                               },
                             },
                             forNode(
@@ -1008,9 +1005,10 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                               return (yield* group()).min;
                             },
                             *input(event) {
-                              yield* draft.editGroup((yield* group()).id, {
-                                min: event.currentTarget.value,
-                              });
+                              yield* draft.changeGroupMin(
+                                (yield* group()).id,
+                                event.currentTarget.value,
+                              );
                             },
                           }),
                         ]),
@@ -1024,9 +1022,10 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                               return (yield* group()).max;
                             },
                             *input(event) {
-                              yield* draft.editGroup((yield* group()).id, {
-                                max: event.currentTarget.value,
-                              });
+                              yield* draft.changeGroupMax(
+                                (yield* group()).id,
+                                event.currentTarget.value,
+                              );
                             },
                           }),
                         ]),
@@ -1076,7 +1075,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   type: 'button',
                   class: 'button button-soft',
                   *click() {
-                    yield* draft.close();
+                    yield* draft.cancel();
                   },
                 },
                 'Annuler',
