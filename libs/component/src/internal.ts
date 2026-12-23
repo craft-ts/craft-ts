@@ -35,6 +35,7 @@ export type {
   ComponentNode as ɵComponentNode,
   ContentDependenciesFromProps as ɵContentDependenciesFromProps,
   ElementNode as ɵElementNode,
+  HeadingNode as ɵHeadingNode,
   ElementNodeChannels as ɵElementNodeChannels,
   PipedCraftNodeDirective as ɵPipedCraftNodeDirective,
   ProjectionNode as ɵProjectionNode,

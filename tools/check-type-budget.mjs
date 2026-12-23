@@ -460,7 +460,8 @@ ${proof('Exported')}`,
     // the element patterns of `template-contract.ts` infer the five parameters
     // `ElementNodeBase` gained (exceptions, handled, fields, pending, settled):
     // a base cost of the library, the fixture itself checks nothing new.
-    totalBudget: 2_280_000,
+    // 2_370_161 on main with TypeScript 7.0.2, 2_418_052 with 7.1.2.
+    totalBudget: 2_480_000,
     source: () => emptyProviderRefuses(),
   },
 ];

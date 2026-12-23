@@ -267,6 +267,7 @@ export type {
   YieldPropertyShortcuts as ɵYieldPropertyShortcuts,
 } from './lib/craft-service';
 export type { MergeObjectUnion as ɵMergeObjectUnion } from './lib/craft-service.shared';
+export type { ConcreteServiceApi as ɵConcreteServiceApi } from './lib/craft-service/service-api-types';
 export type {
   FormExceptionMap as ɵFormExceptionMap,
   ValidatedFormValueBrand as ɵValidatedFormValueBrand,

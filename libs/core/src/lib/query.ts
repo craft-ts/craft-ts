@@ -1137,9 +1137,7 @@ export function query<
 >(
   name: Name,
   queryConfig: {
-    params:
-      | (() => QueryParams)
-      | (() => Generator<ParamsYielded, QueryParams, unknown>);
+    params: () => QueryParams | Generator<ParamsYielded, QueryParams, unknown>;
     loader: (
       param: ResourceLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1346,9 +1344,9 @@ export function query<
   name: Name,
   queryConfig: {
     loaderSchema: LoaderSchema;
-    params:
-      | (() => LoaderParams)
-      | (() => Generator<ParamsYielded, LoaderParams, unknown>);
+    params: () =>
+      | LoaderParams
+      | Generator<ParamsYielded, LoaderParams, unknown>;
     loader: (
       param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1754,9 +1752,7 @@ export function query<
 >(
   name: Name,
   queryConfig: {
-    params:
-      | (() => QueryParams)
-      | (() => Generator<ParamsYielded, QueryParams, unknown>);
+    params: () => QueryParams | Generator<ParamsYielded, QueryParams, unknown>;
     loader: (
       param: ResourceLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1963,9 +1959,9 @@ export function query<
   name: Name,
   queryConfig: {
     loaderSchema: LoaderSchema;
-    params:
-      | (() => LoaderParams)
-      | (() => Generator<ParamsYielded, LoaderParams, unknown>);
+    params: () =>
+      | LoaderParams
+      | Generator<ParamsYielded, LoaderParams, unknown>;
     loader: (
       param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;

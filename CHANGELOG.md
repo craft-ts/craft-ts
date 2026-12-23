@@ -19,8 +19,13 @@
 - **dev-tools, cli, style-testing:** borner le peer `typescript` à `<7` : ces paquets appellent l'API JavaScript du compilateur, que TypeScript 7 ne fournit plus
 - **tools:** appeler explicitement le binaire TypeScript 7 (`@typescript/native`) via `tools/tsc.mjs` pour le typecheck, et vérifier avec `tools/check-typescript-versions.mjs` que `tsc` est en 7.x et le paquet `typescript` en 6.x
 
+- **component, core:** compatibilité des types avec TypeScript 7.1 : `CraftNode` n'est plus défini à partir de lui-même (erreur TS5115), et un `params` générateur de `query`, `mutation` et `asyncProcess` transmet bien sa valeur au `loader`, pas le générateur
+- **core, component:** exposer `ConcreteServiceApi` et `HeadingNode` dans les entrées `/internal` : avec TypeScript 7.1, les fichiers `.d.ts` d'une bibliothèque construite sur Craft pouvaient pointer vers un chemin interne du paquet
+- **debug-session-dashboard:** lire la dernière valeur d'un paramètre d'URL répété, qui est maintenant un `string[]`
+
 ### 🔥 Performance
 
+- **tools, dev-tools:** passer le typecheck et les builds de TypeScript 7.0.2 à 7.1.2, et l'installer dans les projets générés. Le typecheck de la démo passe d'environ 14 s à 6 s.
 - **dev-tools:** le graphe de dépendances ne parcourt plus qu'une fois chaque morceau de code, et ne refait plus la recherche des fonctions serveur à chaque appel. Le graphe produit est identique.
 
 ## 0.17.0 (2026-12-20)
