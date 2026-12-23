@@ -784,6 +784,7 @@ export {
   type CraftNodeDirectiveDefinition,
   type CraftNodeDirective,
 } from './lib/craft-node-directive';
+export { emitOutput } from './lib/emit-output';
 export {
   provideFnWrapper,
   provideFnWrapObserver,
