@@ -3,7 +3,7 @@
 // `@nx/js:tsc` drives the compiler through its JavaScript API, which TypeScript 7
 // no longer ships. This executor keeps what Nx did around the compiler — the
 // path mappings to built dependencies, the assets and the published
-// `package.json` — and compiles with the native `tsc` binary.
+// `package.json` — and compiles with the workspace's compiler (tools/tsc.mjs).
 
 const { spawnSync } = require('node:child_process');
 const { mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
@@ -15,17 +15,7 @@ const {
   calculateProjectBuildableDependencies,
   createTmpTsConfig,
 } = require('@nx/js/internal');
-
-/**
- * The TypeScript 7 binary, resolved by package name: `node_modules/.bin/tsc` is
- * claimed by both `typescript` (6, kept for the compiler API) and this one.
- */
-function tscBinary(root) {
-  const manifest = require.resolve('@typescript/native/package.json', {
-    paths: [root],
-  });
-  return join(dirname(manifest), 'bin', 'tsc');
-}
+const { tscBinary } = require('../tsc.mjs');
 
 module.exports = async function build(options, context) {
   const root = context.root;

@@ -41,7 +41,7 @@
     "!dist/**/*.spec.js.map"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node ../../tools/tsc.mjs -p tsconfig.json",
     "test": "vitest run --config vitest.config.mts"
   },
   "devDependencies": {

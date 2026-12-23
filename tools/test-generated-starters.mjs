@@ -272,12 +272,8 @@ function assertStaticStarter(cell, directory, name) {
       `${name}: effect must be a dependency exactly when a server is enabled`,
     );
   }
-  if (
-    !manifest.devDependencies?.['@typescript/native']?.startsWith(
-      'npm:typescript@7.',
-    )
-  ) {
-    throw new Error(`${name}: TypeScript 7 (@typescript/native) is missing`);
+  if (!manifest.devDependencies?.tsrs?.startsWith('7.')) {
+    throw new Error(`${name}: TypeScript 7 (tsrs) is missing`);
   }
   if (!manifest.scripts?.['style:check']) {
     throw new Error(`${name}: required style check script missing`);
@@ -290,15 +286,15 @@ function assertStaticStarter(cell, directory, name) {
   }
 }
 
-/** The starter's scripts call `tsc`: the installed bin must be TypeScript 7. */
+/** The starter's scripts call `tsrs`: the installed bin must be TypeScript 7. */
 function assertTypeScript7(directory) {
   const version = execFileSync(
-    join(directory, 'node_modules/.bin/tsc'),
+    join(directory, 'node_modules/.bin/tsrs'),
     ['--version'],
     { encoding: 'utf8' },
   ).trim();
   if (!version.startsWith('Version 7.')) {
-    throw new Error(`${directory}: tsc must be TypeScript 7, got ${version}`);
+    throw new Error(`${directory}: tsrs must be TypeScript 7, got ${version}`);
   }
 }
 

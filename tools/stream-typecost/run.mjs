@@ -21,6 +21,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tscBinary } from '../tsc.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = resolve(here, '../..');
@@ -165,9 +166,9 @@ function measure(caseName) {
   let failed = false;
   try {
     output = execFileSync(
-      'npx',
+      process.execPath,
       [
-        'tsc',
+        tscBinary(workspaceRoot),
         '-p',
         relative(workspaceRoot, configPath),
         '--extendedDiagnostics',

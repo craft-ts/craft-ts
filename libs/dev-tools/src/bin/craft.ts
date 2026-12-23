@@ -42,6 +42,7 @@ import {
   organizeProject,
   type OrganizerConfig,
 } from '../scripts/folder-layout.js';
+import { findLocalBinary, findTypeChecker } from '../scripts/local-binary.js';
 import { applyFolderLayoutProposal } from '../scripts/apply-folder-layout.js';
 import {
   BEHAVIOR_MUTANT_E2E_CACHE,
@@ -1042,13 +1043,18 @@ async function runCreate(argv: string[]): Promise<number> {
 }
 
 function runI18nCommand(command: 'check' | 'test'): number {
-  const executable = command === 'check' ? 'tsc' : 'vitest';
+  const root = process.cwd();
+  const name = command === 'check' ? 'tsc' : 'vitest';
+  const executable =
+    (command === 'check'
+      ? findTypeChecker(root)
+      : findLocalBinary(root, name)) ?? `node_modules/.bin/${name}`;
   const args =
     command === 'check'
       ? ['-p', 'tsconfig.app.json', '--noEmit', '--pretty', 'false']
       : ['run', '--config', 'vitest.config.ts'];
-  const result = spawnSync(`node_modules/.bin/${executable}`, args, {
-    cwd: process.cwd(),
+  const result = spawnSync(executable, args, {
+    cwd: root,
     stdio: 'inherit',
   });
   if (result.error) {

@@ -27,10 +27,11 @@
 
 ### 🔥 Performance
 
-- **tools, dev-tools:** passer le typecheck et les builds de TypeScript 7.0.2 à 7.1.2, et l'installer dans les projets générés. Le typecheck de la démo passe d'environ 14 s à 6 s.
+- **tools, dev-tools:** passer le typecheck et les builds de TypeScript 7.0.2 à 7.1.2. Le typecheck de la démo passe d'environ 14 s à 6 s.
 - **dev-tools:** le graphe de dépendances ne parcourt plus qu'une fois chaque morceau de code, et ne refait plus la recherche des fonctions serveur à chaque appel. Le graphe produit est identique.
 - **dev-tools:** l'analyse du graphe de dépendances passe à TypeScript 7.1, exécuté par `tsrs` (sa version en Rust) : environ quatre fois plus rapide sur la démo (de 33 s à 8 s)
-- **tools:** en local, les contrôles de types sans écriture (`--noEmit`) passent par `tsrs` : environ trois fois plus rapide sur la démo. La CI et les builds restent sur TypeScript 7.1
+- **tools:** tous les contrôles de types et les builds passent par `tsrs`, en local et dans la CI : environ trois fois plus rapide sur la démo. Les fichiers produits sont identiques à ceux de TypeScript 7.1. `CRAFT_TSC=typescript` relance une commande avec le compilateur d'origine (`@typescript/native`), qui ne sert plus que de référence pour le graphe et pour `type-limits`
+- **dev-tools:** les projets générés contrôlent leurs types avec `tsrs` au lieu de `@typescript/native`. `craft route add`, `craft route verify` et `craft i18n check` utilisent `tsrs` dans un projet qui en dépend, et `tsc` dans les autres
 
 ## 0.17.0 (2026-12-20)
 

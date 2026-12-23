@@ -124,7 +124,10 @@
         "production",
         "^production",
         {
-          "externalDependencies": ["@typescript/native"]
+          "externalDependencies": ["tsrs"]
+        },
+        {
+          "env": "CRAFT_TSC"
         }
       ],
       "options": {
@@ -145,10 +148,14 @@
         "production",
         "^production",
         "{workspaceRoot}/tools/tsc7/*",
+        "{workspaceRoot}/tools/tsc.mjs",
         "{workspaceRoot}/tsconfig.base.json",
         "{workspaceRoot}/tsconfig.built-packages.json",
         {
-          "runtime": "node node_modules/@typescript/native/bin/tsc -v"
+          "externalDependencies": ["tsrs"]
+        },
+        {
+          "env": "CRAFT_TSC"
         }
       ]
     }

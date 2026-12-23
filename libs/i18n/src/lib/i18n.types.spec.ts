@@ -6,7 +6,7 @@
  * `Expect<Equal<…>>` pinning the type it produces when it is green.
  *
  * This file is only meaningful under
- * `npx tsc -p libs/i18n/tsconfig.spec.json --noEmit`, which is what
+ * `node tools/tsc.mjs -p libs/i18n/tsconfig.spec.json --noEmit`, which is what
  * `nx run craft-ts-i18n:typecheck-spec` runs. Vitest erases types; it would
  * report every fixture below as passing whatever the compiler thought.
  *
@@ -91,11 +91,16 @@ const fr = defineLocaleLike(en, 'fr-FR', {
 const locales = [en, fr] as const;
 const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
 
-const diLocale = defineLocale('en-US', defineCatalog({
-  order: msg`Order total ${clientAmount}.`,
-}));
+const diLocale = defineLocale(
+  'en-US',
+  defineCatalog({
+    order: msg`Order total ${clientAmount}.`,
+  }),
+);
 const diRuntime = createI18nRuntime({ locales: [diLocale] });
-const diTranslate = diRuntime.bind(function* () { return; });
+const diTranslate = diRuntime.bind(function* () {
+  return;
+});
 const _diReader = diTranslate('order', { clientAmount: 1234.5 });
 type DiReaderDeps = ComponentDepsOf<typeof _diReader>;
 
@@ -107,7 +112,10 @@ type _KeysAreClosed = Expect<
 >;
 
 type _TranslationDependenciesAreInferred = Expect<
-  Equal<keyof TranslationDependencies<typeof diLocale, 'order'>, 'ClientCurrency'>
+  Equal<
+    keyof TranslationDependencies<typeof diLocale, 'order'>,
+    'ClientCurrency'
+  >
 >;
 type _ReaderCarriesDependencies = Expect<
   Equal<keyof DiReaderDeps, 'ClientCurrency'>

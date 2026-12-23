@@ -34,7 +34,7 @@
     "craft-ts-log-server": "dist/main.js"
   },
   "scripts": {
-    "build": "npm run build --workspace @craft-ts/session-trace && tsc -p tsconfig.json",
+    "build": "npm run build --workspace @craft-ts/session-trace && node ../../tools/tsc.mjs -p tsconfig.json",
     "start": "npm run build && node dist/main.js",
     "test": "vitest run --config vitest.config.mts"
   },

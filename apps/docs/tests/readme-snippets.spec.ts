@@ -27,7 +27,7 @@ import { packageEntryPoints, workspaceRoot } from './package-entry-points';
  * its fence — ```ts no-check — so an exclusion is visible where it is made.
  */
 
-const tscBin = join(workspaceRoot, 'node_modules/.bin/tsc');
+const tscBin = join(workspaceRoot, 'node_modules/.bin/tsrs');
 
 const TS_LANGS = new Set(['ts', 'typescript', 'mts', 'cts']);
 const NO_CHECK = /(^|\s)no-check(\s|$)/;

@@ -48,7 +48,7 @@ describe('publishable declarations', () => {
       );
       try {
         execFileSync(
-          join(workspaceRoot, 'node_modules/.bin/tsc'),
+          join(workspaceRoot, 'node_modules/.bin/tsrs'),
           ['-p', join(scratch, 'tsconfig.json'), '--pretty', 'false'],
           { cwd: workspaceRoot, encoding: 'utf8', stdio: 'pipe' },
         );

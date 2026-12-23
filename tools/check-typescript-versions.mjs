@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Two TypeScript versions live in this workspace on purpose:
 //
-// - `@typescript/native` is TypeScript 7 (Go). It type-checks and compiles, and
-//   every call goes through tools/tsc.mjs.
-// - `tsrs` is the port of TypeScript 7 to Rust. It answers the dependency graph
-//   and, outside CI, the checks that write nothing (see tools/tsc.mjs).
+// - `tsrs` is the port of TypeScript 7 to Rust. It type-checks, compiles and
+//   answers the dependency graph; every call goes through tools/tsc.mjs.
+// - `@typescript/native` is the original TypeScript 7 (Go). It serves as the
+//   reference for the graph and runs tools/check-type-limits.mjs.
 // - `tsgo` is the command the @nx/js/typescript plugin runs for the inferred
 //   `typecheck` targets (`compiler: "tsgo"` in nx.json). The plugin expects the
 //   @typescript/native-preview nightly; the `craft-tsgo` package (tools/tsgo)
@@ -13,8 +13,8 @@
 //   compiler API, and typescript-eslint, Nx, ts-morph's host and libs/dev-tools
 //   still call it.
 //
-// `node_modules/.bin/tsc` belongs to whichever of the two the package manager
-// installed last, so a lockfile change can flip it silently. This check fails
+// `node_modules/.bin/tsc` belongs to whichever of `typescript` and
+// `@typescript/native` the package manager installed last, so a lockfile change can flip it silently. This check fails
 // when either side drifts, with the reason.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ export function versionProblems({
     problems.push(
       `The compiler run by tools/tsc.mjs is "${tscVersion}", not 7.x. ` +
         'Type-checking and builds are calibrated on TypeScript 7 ' +
-        '(@typescript/native); TypeScript 6 reports TS2589/TS2590 errors on craft-ts types.',
+        '(tsrs); TypeScript 6 reports TS2589/TS2590 errors on craft-ts types.',
     );
   }
   if (majorOf(tsgoVersion) !== 7) {
@@ -62,8 +62,8 @@ export function versionProblems({
       `The "typescript" package is ${typescriptVersion}, not 6.x. ` +
         'TypeScript 7 has no JavaScript compiler API, so typescript-eslint, ' +
         'Nx (@nx/js/typescript) and libs/dev-tools would crash. ' +
-        'Keep "typescript" on 6.x until they support 7, and use ' +
-        '"@typescript/native" for the TypeScript 7 binary.',
+        'Keep "typescript" on 6.x until they support 7: ' +
+        'the TypeScript 7 compiler is "tsrs".',
     );
   }
   return problems;

@@ -11,6 +11,7 @@ import {
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { Node, Project, ScriptTarget, SyntaxKind, ts } from 'ts-morph';
+import { findLocalBinary, findTypeChecker } from '../local-binary.js';
 import { listAngularProjects } from './route-command.js';
 
 const execFileAsync = promisify(execFile);
@@ -90,13 +91,12 @@ export async function runRouteVerification(
   const context = resolveProjectContext(rootDir, options);
   const log = options.log ?? (options.json ? () => undefined : console.log);
   const diagnostics: string[] = [];
-  const compiler =
-    findLocalBinary(rootDir, 'ngc') ?? findLocalBinary(rootDir, 'tsc');
+  const compiler = findLocalBinary(rootDir, 'ngc') ?? findTypeChecker(rootDir);
 
   if (!compiler) {
     return failedResult(
       context,
-      'No local ngc or tsc binary was found. Install the project dependencies before running route verification.',
+      'No local ngc, tsrs or tsc binary was found. Install the project dependencies before running route verification.',
     );
   }
 
@@ -869,17 +869,6 @@ async function listFiles(
     }
   }
   return result;
-}
-
-function findLocalBinary(rootDir: string, name: string): string | undefined {
-  let current = rootDir;
-  while (true) {
-    const candidate = join(current, 'node_modules', '.bin', name);
-    if (existsSync(candidate)) return candidate;
-    const parent = dirname(current);
-    if (parent === current) return undefined;
-    current = parent;
-  }
 }
 
 function commandOutput(value: unknown): string {
