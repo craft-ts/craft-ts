@@ -47,6 +47,28 @@ const { Profile } = craftService(
   },
 );
 
+// The value is computed in the query's own insertion: the template reaches it one
+// level deeper (`Account.user.displayName`).
+const { Account } = craftService(
+  { name: 'Account', providedIn: 'toProvide' },
+  function* () {
+    yield* query(
+      'user',
+      {
+        params: () => '1',
+        loader: function* ({ params }) {
+          return yield* loadUser(params);
+        },
+      },
+      function* ({ settledState }) {
+        yield* craftComputed('displayName', function* () {
+          return (yield* settledState()).name;
+        });
+      },
+    );
+  },
+);
+
 describe('a settled read bound through a service shortcut', () => {
   it('asks for its source and its exact codes', () => {
     const _bare = span(Profile.welcome);
@@ -88,6 +110,42 @@ describe('a settled read bound through a service shortcut', () => {
             span(Profile.welcome),
           ]);
         },
+      );
+
+    expect(typeof _typeOnly).toBe('function');
+  });
+
+  it('is answered by an asyncStateNode when computed in the query insertion', () => {
+    const Card = craftComponent('ShortcutInsertionCard', () =>
+      div([
+        slotted(
+          asyncStateNode(Account.user, {
+            busy: () => p('Loading…'),
+            exception: {
+              NOT_AUTHENTICATED: () => p('Sign in first'),
+              NOT_FOUND: () => p('Nobody here'),
+            },
+          }),
+        ),
+        span(Account.user.displayName),
+      ]),
+    );
+
+    expect(typeof Card).toBe('function');
+  });
+
+  it('is refused when computed in the insertion and a code is unanswered', () => {
+    const _typeOnly = () =>
+      craftComponent(
+        'ShortcutInsertionUncaught',
+        // @ts-expect-error - NOT_AUTHENTICATED and NOT_FOUND are not answered.
+        () =>
+          div([
+            slotted(
+              asyncStateNode(Account.user, { busy: () => p('Loading…') }),
+            ),
+            span(Account.user.displayName),
+          ]),
       );
 
     expect(typeof _typeOnly).toBe('function');

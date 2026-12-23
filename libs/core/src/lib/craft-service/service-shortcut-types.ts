@@ -381,7 +381,7 @@ type DeepInjectPropertyShortcuts<
       ? {
           [Member in Exclude<
             Extract<keyof Value, string>,
-            Exclude<keyof Function, 'call'> | 'then'
+            Exclude<keyof Function, 'call'> | 'then' | '__craftSettledOrigins__'
           >]: WithTrackedDependencies<
             {
               (): Value[Member];
@@ -440,6 +440,8 @@ type ShortcutDefinedMembers<Value> = [
  * here as well, the same key held a shortcut onto the brand
  * (`View.total[brand].exceptions._tag`) intersected with the brand, and the
  * exception codes a `catchNode` reads off `View.total` stopped being the codes.
+ * `__craftSettledOrigins__` follows the same rule at every depth: the deeper
+ * levels (`View.query.total`) list string keys only and exclude it by name.
  *
  * The validation metadata of a form field (`CRAFT_FIELD_VALIDATION_CASES`,
  * `CRAFT_FIELD_VALIDATORS`) is carried by the same brand and is left out too:
@@ -816,7 +818,7 @@ type DeepYieldPropertyShortcuts<
       ? {
           [Member in Exclude<
             Extract<keyof Value, string>,
-            Exclude<keyof Function, 'call'> | 'then'
+            Exclude<keyof Function, 'call'> | 'then' | '__craftSettledOrigins__'
           >]: DeepYieldPropertyShortcut<
             Scope,
             Inputs,
