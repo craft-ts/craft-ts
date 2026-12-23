@@ -12,10 +12,12 @@ describe('route path-param navigation architecture rule', () => {
     const nodes = collect(graph, project);
 
     expect(nodes.map((node) => node.details?.['scope'])).toEqual(['route']);
-    expect(routePathParamNavigationFindings({
-      ...graph,
-      nodes: [...graph.nodes, ...nodes],
-    })).toEqual([
+    expect(
+      routePathParamNavigationFindings({
+        ...graph,
+        nodes: [...graph.nodes, ...nodes],
+      }),
+    ).toEqual([
       expect.objectContaining({
         target: 'users.ts:4',
         message: expect.stringContaining(
@@ -31,7 +33,10 @@ describe('route path-param navigation architecture rule', () => {
 
     expect(nodes.map((node) => node.details?.['scope'])).toEqual(['outside']);
     expect(
-      routePathParamNavigationFindings({ ...graph, nodes: [...graph.nodes, ...nodes] }),
+      routePathParamNavigationFindings({
+        ...graph,
+        nodes: [...graph.nodes, ...nodes],
+      }),
     ).toEqual([]);
   });
 
@@ -41,15 +46,20 @@ describe('route path-param navigation architecture rule', () => {
 
     expect(nodes.map((node) => node.details?.['scope'])).toEqual(['ambiguous']);
     expect(
-      routePathParamNavigationFindings({ ...graph, nodes: [...graph.nodes, ...nodes] }),
+      routePathParamNavigationFindings({
+        ...graph,
+        nodes: [...graph.nodes, ...nodes],
+      }),
     ).toEqual([]);
   });
 });
 
-function graphFor(options: {
-  provideServiceOnComponent?: boolean;
-  secondOwnerRoute?: boolean;
-} = {}): { graph: DependencyGraph; project: Project } {
+function graphFor(
+  options: {
+    provideServiceOnComponent?: boolean;
+    secondOwnerRoute?: boolean;
+  } = {},
+): { graph: DependencyGraph; project: Project } {
   const project = new Project({
     files: {
       '/demo/users.ts': `import { CraftRouter } from '@craft-ts/core';
@@ -141,10 +151,12 @@ craftMethod('nextUser', function* () {
 
 function collect(graph: DependencyGraph, project: Project) {
   const sourceFile = project.getSourceFileOrThrow('/demo/users.ts');
-  return collectRouteNavigations.collect({
-    project,
-    rootDir: graph.rootDir,
-    sourceFiles: [sourceFile],
-    graph,
-  }).nodes ?? [];
+  return (
+    collectRouteNavigations.collect({
+      project,
+      rootDir: graph.rootDir,
+      sourceFiles: [sourceFile],
+      graph,
+    }).nodes ?? []
+  );
 }

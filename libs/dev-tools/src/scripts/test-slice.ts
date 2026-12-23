@@ -51,9 +51,13 @@ export function testBodyHashes(
 ): ReadonlyMap<string, string> {
   const hashes = new Map<string, string>();
 
-  const nameOf = (call: import('./graph-ast.js').CallExpression): string | undefined => {
+  const nameOf = (
+    call: import('./graph-ast.js').CallExpression,
+  ): string | undefined => {
     const first = call.getArguments()[0];
-    return first && Node.isStringLiteral(first) ? first.getLiteralValue() : undefined;
+    return first && Node.isStringLiteral(first)
+      ? first.getLiteralValue()
+      : undefined;
   };
 
   const calleeOf = (call: import('./graph-ast.js').CallExpression): string => {
@@ -161,7 +165,10 @@ export function createTestSliceIndex(
   );
   const graph =
     options.graph ??
-    analyzeDependencyGraph({ rootDir, tsConfigFilePath: options.tsConfigFilePath });
+    analyzeDependencyGraph({
+      rootDir,
+      tsConfigFilePath: options.tsConfigFilePath,
+    });
   const slices = createSliceIndex(graph);
 
   const project = new Project({ tsConfigFilePath });
@@ -180,7 +187,8 @@ export function createTestSliceIndex(
     else nodesByFile.set(node.filePath, [node.id]);
   }
 
-  const relativeToRoot = (path: string): string => posix(relative(rootDir, path));
+  const relativeToRoot = (path: string): string =>
+    posix(relative(rootDir, path));
 
   /**
    * The root, removed from anywhere inside an identifier.
@@ -190,7 +198,9 @@ export function createTestSliceIndex(
    * recordings of the same slice would then share no leaf at all.
    */
   const stripRoot = (id: string): string =>
-    posix(id).split(`${posix(rootDir)}/`).join('');
+    posix(id)
+      .split(`${posix(rootDir)}/`)
+      .join('');
 
   const specFiles = project
     .getSourceFiles()
@@ -223,7 +233,9 @@ export function createTestSliceIndex(
     if (sourceFile) {
       for (const path of importClosure(sourceFile, rootDir)) {
         for (const nodeId of nodesByFile.get(path) ?? []) {
-          for (const [id, hash] of Object.entries(sliceOf(slices, nodeId).leaves)) {
+          for (const [id, hash] of Object.entries(
+            sliceOf(slices, nodeId).leaves,
+          )) {
             leaves[stripRoot(id)] = hash;
           }
         }
@@ -253,7 +265,8 @@ export function createTestSliceIndex(
     slices,
     specFiles,
     leavesFor,
-    fingerprintFor: (file, fullName) => fingerprintOf(leavesFor(file, fullName)),
+    fingerprintFor: (file, fullName) =>
+      fingerprintOf(leavesFor(file, fullName)),
   };
 }
 
