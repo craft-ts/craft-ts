@@ -113,6 +113,7 @@ export const { AdminView, provideAdminView } = craftService(
   function* () {
     const temporalRuntime = yield* CraftTemporalRuntime();
     const session = yield* Session();
+    const desk = yield* AdminDesk();
     const tokenOf = function* () {
       return (yield* session.currentSession())?.token ?? '';
     };
@@ -214,7 +215,6 @@ export const { AdminView, provideAdminView } = craftService(
     yield* query('adminAction', {
       method: (action: AdminAction) => action,
       loader: function* ({ params: action }) {
-        const desk = yield* AdminDesk();
         const token = yield* tokenOf();
         let result: unknown;
         switch (action.type) {
@@ -237,7 +237,7 @@ export const { AdminView, provideAdminView } = craftService(
         if (yield* leaveOnAuthFailure(result)) return result;
         const failure = failureOf(result);
         if (failure) {
-          yield* desk.deskNotice.show({ tone: 'error', text: failure.message });
+          yield* desk.deskNotice.showFailure(failure.message);
           return result;
         }
         yield* desk.deskNotice.show({
@@ -246,7 +246,8 @@ export const { AdminView, provideAdminView } = craftService(
         });
         if (action.type === 'product-save' && !action.quiet)
           yield* desk.productDraft.close();
-        if (action.type === 'category-save') yield* desk.categoryDraft.close();
+        if (action.type === 'category-save')
+          yield* desk.categoryDraft.closeSaved();
         // Chaque appel relance le chargement, même avec la même révision.
         yield* adminStore.call(0);
         return result;
@@ -311,7 +312,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
           class: 'button',
           *click() {
             const categories = yield* adminStore.categories();
-            yield* desk.deskNotice.show(undefined);
+            yield* desk.deskNotice.clearForNewProduct();
             yield* draft.open(emptyProductDraft(categories[0]?.id ?? ''));
           },
         },
@@ -438,7 +439,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   type: 'button',
                   class: 'button button-soft small',
                   *click() {
-                    yield* desk.deskNotice.show(undefined);
+                    yield* desk.deskNotice.clearForProductEdit();
                     yield* draft.open(draftFromProduct(yield* product()));
                   },
                 },
@@ -487,13 +488,8 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
             type: 'button',
             class: 'button',
             *click() {
-              yield* desk.deskNotice.show(undefined);
-              yield* desk.categoryDraft.open({
-                isNew: true,
-                id: '',
-                name: '',
-                description: '',
-              });
+              yield* desk.deskNotice.clearForNewCategory();
+              yield* desk.categoryDraft.create();
             },
           },
           '＋ Nouvelle catégorie',
@@ -542,11 +538,8 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     type: 'button',
                     class: 'button button-soft small',
                     *click() {
-                      yield* desk.deskNotice.show(undefined);
-                      yield* desk.categoryDraft.open({
-                        ...(yield* category()),
-                        isNew: false,
-                      });
+                      yield* desk.deskNotice.clearForCategoryEdit();
+                      yield* desk.categoryDraft.openExisting(yield* category());
                     },
                   },
                   'Modifier',
@@ -629,9 +622,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   return (yield* desk.categoryDraft())?.name ?? '';
                 },
                 *input(event) {
-                  yield* desk.categoryDraft.edit({
-                    name: event.currentTarget.value,
-                  });
+                  yield* desk.categoryDraft.rename(event.currentTarget.value);
                 },
               }),
             ]),
@@ -643,9 +634,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   return (yield* desk.categoryDraft())?.description ?? '';
                 },
                 *input(event) {
-                  yield* desk.categoryDraft.edit({
-                    description: event.currentTarget.value,
-                  });
+                  yield* desk.categoryDraft.describe(event.currentTarget.value);
                 },
               }),
             ]),
@@ -656,7 +645,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   type: 'button',
                   class: 'button button-soft',
                   *click() {
-                    yield* desk.categoryDraft.close();
+                    yield* desk.categoryDraft.cancel();
                   },
                 },
                 'Annuler',
@@ -781,7 +770,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                 : current.id;
               const product = productFromDraft(current, id);
               if (typeof product === 'string')
-                yield* desk.deskNotice.show({ tone: 'error', text: product });
+                yield* desk.deskNotice.showInvalidProduct(product);
               else yield* adminAction.call({ type: 'product-save', product });
             },
           },
@@ -1182,7 +1171,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
               class: 'icon-button',
               'aria-label': 'Masquer',
               *click() {
-                yield* desk.deskNotice.show(undefined);
+                yield* desk.deskNotice.dismiss();
               },
             },
             '✕',

@@ -63,6 +63,10 @@ describe('demo e-commerce architecture', () => {
     });
   });
 
+  it('gives each call site its own primitive method', () => {
+    assertPrimitiveMethodsUsedOnce(graph);
+  });
+
   it('requires query and mutation loaders to use server state', () => {
     assertQueryMutationHasServerState(graph, {
       // These loaders call the server through `client/api.ts`, whose wrapper
@@ -95,7 +99,6 @@ describe('demo e-commerce architecture', () => {
 
   // Exact both ways: a new finding fails, and so does a fixed one still listed.
   it.each<[keyof typeof knownFindings, (graph: Graph) => void]>([
-    ['primitive-methods-used-once', assertPrimitiveMethodsUsedOnce],
     ['no-unused-primitive-methods', assertNoUnusedPrimitiveMethods],
     ['craft-effect-no-imperative-sync', assertCraftEffectNoImperativeSync],
   ])('reports nothing new for %s', (rule, assertion) => {

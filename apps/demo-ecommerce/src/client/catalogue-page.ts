@@ -121,7 +121,7 @@ export const CataloguePage = craftComponent(
                   : 'false';
               },
               *click() {
-                yield* shopUi.categoryFilter.choose('all');
+                yield* shopUi.categoryFilter.showAll();
               },
             },
             'Tout',

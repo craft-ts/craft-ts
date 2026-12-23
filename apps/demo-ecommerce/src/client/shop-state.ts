@@ -92,9 +92,28 @@ export const { Cart } = craftService(
           yield* context.update((lines) => mergeLine(lines, line));
           yield* changed();
         });
-        yield* craftMethod('shift', function* (key: string, delta: number) {
-          if (delta === 0) return;
-          yield* context.update((lines) => shiftQuantity(lines, key, delta));
+        yield* craftMethod('addFormula', function* (line: CartLine) {
+          yield* context.update((lines) => mergeLine(lines, line));
+          yield* changed();
+        });
+        // Les cartes de la boutique ajustent un produit simple, le panier
+        // ajuste une ligne, qui peut être une formule composée.
+        yield* craftMethod('increaseProduct', function* (productId: string) {
+          const key = lineKey({ productId });
+          yield* context.update((lines) => shiftQuantity(lines, key, 1));
+          yield* changed();
+        });
+        yield* craftMethod('decreaseProduct', function* (productId: string) {
+          const key = lineKey({ productId });
+          yield* context.update((lines) => shiftQuantity(lines, key, -1));
+          yield* changed();
+        });
+        yield* craftMethod('increaseLine', function* (key: string) {
+          yield* context.update((lines) => shiftQuantity(lines, key, 1));
+          yield* changed();
+        });
+        yield* craftMethod('decreaseLine', function* (key: string) {
+          yield* context.update((lines) => shiftQuantity(lines, key, -1));
           yield* changed();
         });
         yield* craftMethod('remove', function* (key: string) {
@@ -291,6 +310,7 @@ export const { ShopUi } = craftService(
   function* () {
     yield* state('categoryFilter', 'all', function* ({ set }) {
       yield* craftMethod('choose', (categoryId: string) => set(categoryId));
+      yield* craftMethod('showAll', () => set('all'));
     });
     yield* state('searchTerm', '', function* ({ set }) {
       yield* craftMethod('search', (value: string) => set(value));

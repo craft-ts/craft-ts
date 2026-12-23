@@ -133,9 +133,8 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
                           class: 'stepper-button',
                           'aria-label': 'Retirer un exemplaire',
                           *click() {
-                            yield* cart.cartLines.shift(
+                            yield* cart.cartLines.decreaseLine(
                               lineKey((yield* line()).line),
-                              -1,
                             );
                           },
                         },
@@ -154,9 +153,8 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
                             return (yield* line()).cannotIncrease;
                           },
                           *click() {
-                            yield* cart.cartLines.shift(
+                            yield* cart.cartLines.increaseLine(
                               lineKey((yield* line()).line),
-                              1,
                             );
                           },
                         },
