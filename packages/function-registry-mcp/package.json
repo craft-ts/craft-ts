@@ -34,7 +34,7 @@
     "craft-ts-registry-mcp": "dist/main.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node ../../tools/tsc.mjs -p tsconfig.json",
     "start": "npm run build && node dist/main.js",
     "test": "vitest run --config vitest.config.mts"
   },

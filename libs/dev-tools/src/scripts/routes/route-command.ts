@@ -21,6 +21,7 @@ import {
   SyntaxKind,
   ts,
 } from 'ts-morph';
+import { findLocalBinary, findTypeChecker } from '../local-binary.js';
 import { findAngularDecoratedClass } from './angular-class-detection.js';
 
 const execFileAsync = promisify(execFile);
@@ -1398,7 +1399,7 @@ export async function validateRouteChangedFiles(
   }
   if (options.skipTypeCheck) return diagnostics;
   const ngc = findLocalBinary(rootDir, 'ngc');
-  const tsc = findLocalBinary(rootDir, 'tsc');
+  const tsc = findTypeChecker(rootDir);
   const typeChecker =
     basename(tsConfigFilePath) === 'tsconfig.app.json' && ngc ? ngc : tsc;
   if (typeChecker && existsSync(tsConfigFilePath)) {
@@ -1492,17 +1493,6 @@ function parseEslintResults(output: string): EslintResult[] | undefined {
 
 function eslintFingerprint(filePath: string, message: EslintMessage): string {
   return `${resolve(filePath)}\0${message.ruleId ?? ''}\0${message.message}`;
-}
-
-function findLocalBinary(rootDir: string, name: string): string | undefined {
-  let current = rootDir;
-  while (true) {
-    const candidate = join(current, 'node_modules', '.bin', name);
-    if (existsSync(candidate)) return candidate;
-    const parent = dirname(current);
-    if (parent === current) return undefined;
-    current = parent;
-  }
 }
 
 function listFilesOnDisk(rootDir: string): string[] {

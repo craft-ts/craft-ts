@@ -27,12 +27,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tscBinary } from './tsc.mjs';
+import { typescriptBinary } from './tsc.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workDir = join(repoRoot, 'tmp', 'type-limits');
 const traceDir = join(workDir, 'trace');
-const tscPath = tscBinary(repoRoot);
+// The one check left on @typescript/native: tsrs has no --generateTrace.
+const tscPath = typescriptBinary(repoRoot);
 const asJson = process.argv.includes('--json');
 
 const ceilings = {

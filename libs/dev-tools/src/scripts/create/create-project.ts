@@ -740,7 +740,7 @@ function packageJson(context: TemplateContext): string {
       build: 'vite build',
       lint: 'eslint .',
       typecheck: 'node scripts/typecheck.mjs',
-      'typecheck-spec': 'tsc -p tsconfig.spec.json --noEmit',
+      'typecheck-spec': 'tsrs -p tsconfig.spec.json --noEmit',
       ...(hasI18n
         ? { 'i18n:check': 'craft i18n check', 'i18n:test': 'craft i18n test' }
         : {}),
@@ -782,7 +782,7 @@ function packageJson(context: TemplateContext): string {
           }
         : {}),
       architecture: 'vitest run --config vitest.architecture.config.ts',
-      'typecheck-architecture': 'tsc -p tsconfig.architecture.json --noEmit',
+      'typecheck-architecture': 'tsrs -p tsconfig.architecture.json --noEmit',
     },
     dependencies: {
       '@craft-ts/component': craftPackage(),
@@ -810,10 +810,10 @@ function packageJson(context: TemplateContext): string {
       'aria-query': '^5.3.2',
       jsdom: '^27.1.0',
       tslib: '^2.3.0',
-      // `tsc` is TypeScript 7 (npm links the bin of `@typescript/native` first).
-      // `typescript` stays on 6 for what needs its JavaScript API: the Craft
-      // tooling and typescript-eslint.
-      '@typescript/native': 'npm:typescript@7.1.2',
+      // `tsrs` is TypeScript 7 (its port to Rust): the scripts type-check with
+      // it. `typescript` stays on 6 for what needs its JavaScript API: the
+      // Craft tooling and typescript-eslint.
+      tsrs: '7.1.0',
       '@eslint/js': '^9.0.0',
       eslint: '^9.0.0',
       'eslint-config-prettier': '^10.0.0',
@@ -980,7 +980,7 @@ writeStatus('running');
 const projects = ${JSON.stringify(projects)};
 let exitCode = 0;
 for (const project of projects) {
-  const result = spawnSync(resolve(projectRoot, 'node_modules/.bin/tsc'), [
+  const result = spawnSync(resolve(projectRoot, 'node_modules/.bin/tsrs'), [
     '-p', project, '--noEmit', '--pretty', 'false',
   ], { cwd: projectRoot, stdio: 'inherit' });
   if (result.status !== 0) exitCode = result.status ?? 1;

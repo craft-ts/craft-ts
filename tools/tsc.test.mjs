@@ -1,29 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compilerFor, tscBinary } from './tsc.mjs';
+import { tscBinary, typescriptBinary } from './tsc.mjs';
 
-const usesTsrs = (args, env) =>
-  /tsrs[\\/]bin[\\/]tsrs$/.test(compilerFor(args, undefined, env));
-
-test('a check that writes nothing runs on tsrs outside CI', () => {
-  assert.equal(usesTsrs(['-p', 'x.json', '--noEmit'], {}), true);
+test('everything runs on tsrs, in CI too', () => {
+  for (const env of [{}, { CI: 'true' }, { CRAFT_TSC: 'tsrs' }]) {
+    assert.match(tscBinary(undefined, env), /tsrs[\\/]bin[\\/]tsrs$/);
+  }
 });
 
-test('CI and anything that writes files stay on TypeScript', () => {
-  const typescript = tscBinary();
+test('CRAFT_TSC=typescript runs the original compiler', () => {
   assert.equal(
-    compilerFor(['--noEmit'], undefined, { CI: 'true' }),
-    typescript,
+    tscBinary(undefined, { CRAFT_TSC: 'typescript' }),
+    typescriptBinary(),
   );
-  assert.equal(compilerFor(['-b', 'x.json'], undefined, {}), typescript);
-  assert.equal(
-    compilerFor(['-b', 'x.json'], undefined, { CRAFT_TSC: 'tsrs' }),
-    typescript,
-  );
+  assert.doesNotMatch(typescriptBinary(), /tsrs[\\/]bin/);
 });
 
-test('CRAFT_TSC picks the compiler, and refuses an unknown one', () => {
-  assert.equal(usesTsrs(['--noEmit'], { CI: 'true', CRAFT_TSC: 'tsrs' }), true);
-  assert.equal(usesTsrs(['--noEmit'], { CRAFT_TSC: 'typescript' }), false);
-  assert.throws(() => compilerFor([], undefined, { CRAFT_TSC: 'tsgo' }));
+test('CRAFT_TSC refuses an unknown compiler', () => {
+  assert.throws(
+    () => tscBinary(undefined, { CRAFT_TSC: 'tsgo' }),
+    /use "typescript" or "tsrs"/,
+  );
 });

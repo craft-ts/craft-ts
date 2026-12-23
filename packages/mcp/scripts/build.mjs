@@ -10,7 +10,11 @@ execFileSync(process.execPath, [join(packageRoot, 'scripts/bundle-docs.mjs')], {
 });
 
 execFileSync(
-  join(packageRoot, '../../node_modules/.bin/tsc'),
-  ['-p', join(packageRoot, 'tsconfig.json')],
+  process.execPath,
+  [
+    join(packageRoot, '../../tools/tsc.mjs'),
+    '-p',
+    join(packageRoot, 'tsconfig.json'),
+  ],
   { stdio: 'inherit', cwd: packageRoot },
 );

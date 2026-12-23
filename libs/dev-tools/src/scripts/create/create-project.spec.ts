@@ -31,15 +31,15 @@ const devToolsRange = `^${
     ) as { version: string }
   ).version
 }`;
-// The `tsc` of a starter is the one this workspace type-checks with.
-const workspaceTypeScriptNative = (
+// A starter type-checks with the same compiler as this workspace.
+const workspaceTsrs = (
   JSON.parse(
     readFileSync(
       join(import.meta.dirname, '../../../../../package.json'),
       'utf8',
     ),
   ) as { devDependencies: Record<string, string> }
-).devDependencies['@typescript/native'];
+).devDependencies['tsrs'];
 const require = createRequire(import.meta.url);
 
 // Vendoring a reference commits in the fixture repository: give Git an
@@ -406,9 +406,7 @@ describe('createCraftProject', () => {
     expect(packageJson.devDependencies['effect']).toBeUndefined();
     expect(packageJson.devDependencies?.['typescript']).toBe('^6.0.3');
     // Every variant type-checks with TypeScript 7.
-    expect(packageJson.devDependencies?.['@typescript/native']).toBe(
-      workspaceTypeScriptNative,
-    );
+    expect(packageJson.devDependencies?.['tsrs']).toBe(workspaceTsrs);
     expect(packageJson.devDependencies['@vitest/browser-playwright']).toBe(
       '^4.0.0',
     );

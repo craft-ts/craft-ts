@@ -2,12 +2,12 @@
   "name": "craft-tsgo",
   "version": "7.1.2",
   "private": true,
-  "description": "Provides the `tsgo` command that @nx/js/typescript runs with compiler \"tsgo\", and runs the TypeScript 7 release (@typescript/native) instead of the @typescript/native-preview nightly it normally comes from.",
+  "description": "Provides the `tsgo` command that @nx/js/typescript runs with compiler \"tsgo\", and runs the compiler of this workspace (tsrs, see tools/tsc.mjs) instead of the @typescript/native-preview nightly it normally comes from.",
   "type": "module",
   "bin": {
     "tsgo": "./bin/tsgo.mjs"
   },
   "dependencies": {
-    "@typescript/native": "npm:typescript@7.1.2"
+    "tsrs": "7.1.0"
   }
 }

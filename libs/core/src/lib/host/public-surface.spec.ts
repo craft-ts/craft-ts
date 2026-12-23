@@ -102,10 +102,13 @@ describe('public surface', () => {
     'typechecks that Angular DI names stay off the public index',
     { timeout: 60_000 },
     () => {
-      execSync('npx tsc -p libs/core/tsconfig.public-surface.json --noEmit', {
-        encoding: 'utf8',
-        cwd: join(here, '../../../../../'),
-      });
+      execSync(
+        'node tools/tsc.mjs -p libs/core/tsconfig.public-surface.json --noEmit',
+        {
+          encoding: 'utf8',
+          cwd: join(here, '../../../../../'),
+        },
+      );
     },
   );
 

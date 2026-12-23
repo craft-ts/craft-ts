@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `tsgo`, as the @nx/js/typescript plugin calls it with `compiler: "tsgo"`,
-// running the TypeScript 7 release this workspace pins (@typescript/native)
-// rather than the `@typescript/native-preview` nightly build.
+// running the compiler of this workspace (tools/tsc.mjs) rather than the
+// `@typescript/native-preview` nightly build.
 import { spawnSync } from 'node:child_process';
 import { tscBinary } from '../../tsc.mjs';
 

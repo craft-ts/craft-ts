@@ -5,7 +5,7 @@ maintenant plutôt qu'à la vague 3. **Ce n'est pas le package**, c'est un exemp
 compile.
 
 ```sh
-npx tsc -p libs/style/tsconfig.spec.json --noEmit
+node tools/tsc.mjs -p libs/style/tsconfig.spec.json --noEmit
 npx vitest run --config libs/style/vitest.config.mts
 ```
 
@@ -120,7 +120,7 @@ ancêtre la ramène à `never`. Ça marche sur les canaux réellement commités
 (`libs/core/src/lib/render/channels.ts`), pas sur une maquette.
 
 Vérifié : retirer `provides(scrollPort.block)` de `shell.main` fait échouer
-`npx tsc -p libs/style/tsconfig.spec.json` — avant tout lancement de l'app.
+`node tools/tsc.mjs -p libs/style/tsconfig.spec.json` — avant tout lancement de l'app.
 
 ## Le message d'erreur, en vrai
 
