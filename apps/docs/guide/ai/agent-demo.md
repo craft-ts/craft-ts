@@ -47,7 +47,7 @@ plugs a real agent in its place.
    still goes through, and the checkout screen of the replay now shows
    4,80 € — the amount the server charged.
 
-The bug itself is one line of `src/client/store-pages.ts`: the cart total
+The bug itself is one line of `src/client/pricing.ts`: the cart total
 discounts again a line whose unit price was already discounted, but only for a
 promoted product taken more than once.
 
@@ -60,7 +60,7 @@ promoted product taken more than once.
 | Recompute from the recorded state | `session.target`, `session.recordedCall`        | Just before the click: route `/paiement`, cart `2 × croissant`, promotion −20 % on pastries. Applied once: 4,80 €. Applied twice: 3,84 €.                 |
 | Locate the primitive              | `graph.search`, `graph.neighbors`, `graph.node` | From the route `ecommerce:paiement`, the computed total of the page is `checkoutPageView / craftComputed:totalLabel`; its source calls `pricing.total()`. |
 | Measure the impact                | `graph.search`, `graph.node`                    | `cartPageView / craftComputed:subtotalLabel` calls the same helper: the cart shows the same wrong amount.                                                 |
-| Read the cause                    | (the file at the graph's location)              | `pricingOf().total` in `src/client/store-pages.ts`, and in it the line that gives `promotedPrice` a value it already produced.                            |
+| Read the cause                    | (the file at the graph's location, its import)  | `pricingOf().total` in `src/client/pricing.ts`, and in it the line that gives `promotedPrice` a value it already produced.                                |
 | Answer in the session's thread    | `resume.say`                                    | The diagnosis appears beside the replay in the dashboard.                                                                                                 |
 | Check the fix on her recording    | `sessions.replay` (+ the suite's runner)        | The journey replays with every click proven; the replayed checkout screen shows 4,80 €, never 3,84 €.                                                     |
 

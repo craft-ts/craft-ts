@@ -20,7 +20,7 @@ export const behaviorCatalog = {
     {
       "id": "command:storefrontView.placeOrderProcess#success",
       "kind": "command",
-      "file": "src/client/store-pages.ts"
+      "file": "src/client/storefront-view.ts"
     },
     {
       "id": "method:cartLogsPageState.addProduct",

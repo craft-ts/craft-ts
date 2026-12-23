@@ -10,29 +10,31 @@ import { provideCartLogsPageState } from './cart-logs-state';
 export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
   craftRoute('', {
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./store-pages')).then((module) => module.HomePage),
+      withRetry(import('./home-page')).then((module) => module.HomePage),
     ),
   }),
   craftRoute('catalogue', {
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./store-pages')).then((module) => module.CataloguePage),
+      withRetry(import('./catalogue-page')).then(
+        (module) => module.CataloguePage,
+      ),
     ),
   }),
   craftRoute('produit/:productId', {
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./store-pages')).then((module) => module.ProductPage),
+      withRetry(import('./product-page')).then((module) => module.ProductPage),
     ),
     pathParams: { productId: productIdPathParam },
   }),
   craftRoute('formule/:productId', {
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./store-pages')).then((module) => module.FormulaPage),
+      withRetry(import('./formula-page')).then((module) => module.FormulaPage),
     ),
     pathParams: { productId: productIdPathParam },
   }),
   craftRoute('panier', {
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./store-pages')).then((module) => module.CartPage),
+      withRetry(import('./cart-page')).then((module) => module.CartPage),
     ),
   }),
   craftRoute('panier-logs', {
@@ -44,7 +46,9 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
   }).withProviders(() => [provideCartLogsPageState()]),
   craftRoute('paiement', {
     ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./store-pages')).then((module) => module.CheckoutPage),
+      withRetry(import('./checkout-page')).then(
+        (module) => module.CheckoutPage,
+      ),
     ),
   }),
   craftRoute('connexion', {

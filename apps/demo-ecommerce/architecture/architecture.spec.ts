@@ -57,6 +57,7 @@ describe('demo e-commerce architecture', () => {
   it('names clickable elements, proves route DI and keeps lazy pages lazy', () => {
     assertInteractiveElementNamed(graph);
     assertRouteDiProofs(graph);
+    assertRouteComponentsInSeparateFiles(graph);
     assertLazyRouteTargetsStayLazy(graph, {
       entryPoints: ['apps/demo-ecommerce/src/client/main.ts'],
     });
@@ -97,10 +98,6 @@ describe('demo e-commerce architecture', () => {
     ['primitive-methods-used-once', assertPrimitiveMethodsUsedOnce],
     ['no-unused-primitive-methods', assertNoUnusedPrimitiveMethods],
     ['craft-effect-no-imperative-sync', assertCraftEffectNoImperativeSync],
-    [
-      'route-components-in-separate-files',
-      assertRouteComponentsInSeparateFiles,
-    ],
   ])('reports nothing new for %s', (rule, assertion) => {
     expect(findingsOf(() => assertion(graph), graph.rootDir)).toEqual(
       knownFindings[rule],

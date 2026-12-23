@@ -181,7 +181,7 @@ test.describe('démo agent : une remise appliquée deux fois', () => {
         'cartPageView / craftComputed:subtotalLabel',
       ]);
       expect(diagnosis.cause).toMatchObject({
-        file: 'src/client/store-pages.ts',
+        file: 'src/client/pricing.ts',
         helper: 'pricingOf().total',
       });
       expect(diagnosis.cause.suspect?.code).toContain(
