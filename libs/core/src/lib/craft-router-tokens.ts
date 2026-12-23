@@ -144,7 +144,9 @@ const craftLocationService = ɵcraftValueService(
 const craftMatchService = ɵcraftValueService(
   { name: 'CraftMatch', providedIn: 'toProvide' },
   function* (inputs: {
-    $provided?: CraftSignal<CraftMatch | null> | (() => CraftSignal<CraftMatch | null>);
+    $provided?:
+      | CraftSignal<CraftMatch | null>
+      | (() => CraftSignal<CraftMatch | null>);
   }) {
     const provided = inputs.$provided
       ? isCraftSignal(inputs.$provided)
@@ -173,7 +175,10 @@ const craftMatchService = ɵcraftValueService(
         return;
       }
       match.set(syncMatch);
-      if (syncMatch?.route.redirectTo && typeof syncMatch.route.redirectTo === 'string') {
+      if (
+        syncMatch?.route.redirectTo &&
+        typeof syncMatch.route.redirectTo === 'string'
+      ) {
         const target = syncMatch.route.redirectTo;
         if (target !== serializeLocation(nextLocation)) {
           history.replace(target, history.getState());
@@ -185,7 +190,9 @@ const craftMatchService = ɵcraftValueService(
 ) as unknown as {
   CraftMatch: () => Generator<never, CraftSignal<CraftMatch | null>, unknown>;
   provideCraftMatch: (
-    value: CraftSignal<CraftMatch | null> | (() => CraftSignal<CraftMatch | null>),
+    value:
+      | CraftSignal<CraftMatch | null>
+      | (() => CraftSignal<CraftMatch | null>),
   ) => unknown;
   CRAFT_MATCH_META_DATA: {
     inject(): CraftSignal<CraftMatch | null>;
@@ -198,7 +205,11 @@ const craftChildMatchService = ɵcraftValueService(
     return inputs.$provided;
   },
 ) as unknown as {
-  CraftChildMatch: () => Generator<never, CraftSignal<CraftMatch | null>, unknown>;
+  CraftChildMatch: () => Generator<
+    never,
+    CraftSignal<CraftMatch | null>,
+    unknown
+  >;
   provideCraftChildMatch: (value: CraftSignal<CraftMatch | null>) => unknown;
   CRAFT_CHILD_MATCH_META_DATA: {
     inject(): CraftSignal<CraftMatch | null>;
@@ -255,7 +266,8 @@ const craftPreparedRouteChainsService = ɵcraftValueService(
 
 export const provideCraftPreparedRouteChains = (
   value: CraftPreparedRouteChains,
-): unknown => craftPreparedRouteChainsService.provideCraftPreparedRouteChains(value);
+): unknown =>
+  craftPreparedRouteChainsService.provideCraftPreparedRouteChains(value);
 export const ɵinjectCraftPreparedRouteChains = () => {
   try {
     return craftPreparedRouteChainsService.CRAFT_PREPARED_ROUTE_CHAINS_META_DATA.inject();
@@ -266,7 +278,9 @@ export const ɵinjectCraftPreparedRouteChains = () => {
 
 const craftRouterRuntimeService = ɵcraftValueService(
   { name: 'CraftRouterRuntime', providedIn: 'toProvide' },
-  function* (inputs: { $provided: CraftRouterNavigationApi | (() => CraftRouterNavigationApi) }) {
+  function* (inputs: {
+    $provided: CraftRouterNavigationApi | (() => CraftRouterNavigationApi);
+  }) {
     return typeof inputs.$provided === 'function'
       ? inputs.$provided()
       : inputs.$provided;
@@ -309,7 +323,9 @@ export const ɵinjectCraftLocation = () => {
 
 export const CraftMatch = craftMatchService.CraftMatch;
 export const provideCraftMatch = (
-  value: CraftSignal<CraftMatch | null> | (() => CraftSignal<CraftMatch | null>),
+  value:
+    | CraftSignal<CraftMatch | null>
+    | (() => CraftSignal<CraftMatch | null>),
 ): unknown => craftMatchService.provideCraftMatch(value);
 export const ɵinjectCraftMatch = () => {
   try {
@@ -331,7 +347,8 @@ export const ɵinjectCraftChildMatch = () => {
   }
 };
 
-export const CraftCompiledRoutes = craftCompiledRoutesService.CraftCompiledRoutes;
+export const CraftCompiledRoutes =
+  craftCompiledRoutesService.CraftCompiledRoutes;
 export const provideCraftCompiledRoutes = (
   value: readonly CraftCompiledRoute[],
 ): unknown => craftCompiledRoutesService.provideCraftCompiledRoutes(value);

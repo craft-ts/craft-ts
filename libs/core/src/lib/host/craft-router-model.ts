@@ -106,7 +106,6 @@ export type CraftRouteContext = {
   pathFromRoot: CraftRouteContext[];
 };
 
-
 export abstract class CraftTitleStrategy {
   abstract updateTitle(snapshot: CraftRouterState): void;
   buildTitle(snapshot: CraftRouterState): string | undefined {
