@@ -40,6 +40,8 @@ export default [
     // Node loads these before any alias exists, so they import the Vite plugin
     // and the shared build options from source by path.
     files: [
+      '**/oxlint.config.mts',
+      '**/oxlint.published.config.mts',
       '**/architecture/load-graph.ts',
       '**/vite.config.{ts,mts}',
       '**/vitest.config.{ts,mts}',

@@ -88,7 +88,6 @@ const restrictedDomGlobals = [
 ];
 
 module.exports = {
-  name: 'craft-ts/no-dom-globals',
   files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
   rules: {
     'no-restricted-globals': ['error', ...restrictedDomGlobals],

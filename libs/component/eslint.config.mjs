@@ -34,7 +34,9 @@ export default [
         'error',
         {
           ignoredDependencies: ['tslib', 'vitest'],
-          ignoredFiles: ['{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}'],
+          ignoredFiles: [
+            '{projectRoot}/{eslint,oxlint}.config.{js,cjs,mjs,ts,cts,mts}',
+          ],
         },
       ],
     },

@@ -224,6 +224,7 @@ class NativeCraftInjector implements CraftInjector {
    * are environment injectors placed right under one of these: that
    * environment, not the empty root, owns `providedIn: 'root'` defaults.
    */
+  // oxlint-disable-next-line no-unused-private-class-members -- read on the parent, below
   private readonly bare: boolean;
   // A default built in the empty root would not see the app's providers (its
   // registry, its router): the environment right below it owns them instead.

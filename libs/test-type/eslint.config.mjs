@@ -10,7 +10,9 @@ export default [
         'error',
         {
           ignoredDependencies: ['tslib'],
-          ignoredFiles: ['{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}'],
+          ignoredFiles: [
+            '{projectRoot}/{eslint,oxlint}.config.{js,cjs,mjs,ts,cts,mts}',
+          ],
         },
       ],
     },

@@ -207,7 +207,6 @@ type IsUnitType<T> = [T] extends [never]
     : false;
 // `{}` (not `unknown`) on purpose: `unknown` would read as « outputs not known »
 // in `ResourceReloadSources`.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type PlainParamsReload<ParamsFn> = [ParamsFn] extends [never]
   ? {}
   : NonNullable<ParamsFn> extends (...args: never[]) => infer Result

@@ -1,6 +1,4 @@
-import {
-  signal as craftSignal,
-} from '../host/craft-compat';
+import { signal as craftSignal } from '../host/craft-compat';
 import { Equal, Expect } from 'test-type';
 import { describe, expectTypeOf, it } from 'vitest';
 import {
@@ -33,9 +31,7 @@ describe('GetDeps', () => {
       },
     );
 
-    type CounterDependency = GetServiceDependencies<
-      typeof Counter
-    >;
+    type CounterDependency = GetServiceDependencies<typeof Counter>;
     type ComponentDeps = GetDeps<{
       deps: {
         Counter: CounterDependency;
@@ -121,13 +117,11 @@ describe('GetDeps', () => {
       },
     );
 
-        class StatusComponent {}
+    class StatusComponent {}
 
     class HttpClient {}
 
-    type CounterDependency = GetServiceDependencies<
-      typeof Counter
-    >;
+    type CounterDependency = GetServiceDependencies<typeof Counter>;
     type StatusDeps = GetDeps<{
       deps: {
         CommonModule: CommonModule;
@@ -163,13 +157,11 @@ describe('GetDeps', () => {
       },
     );
 
-        class StatusComponent {}
+    class StatusComponent {}
 
     class HttpClient {}
 
-    type CounterDependency = GetServiceDependencies<
-      typeof Counter
-    >;
+    type CounterDependency = GetServiceDependencies<typeof Counter>;
     type StatusDeps = GetDeps<{
       deps: {
         Counter: CounterDependency;
@@ -212,9 +204,7 @@ describe('GetDeps', () => {
       },
     );
 
-    type CounterDependency = GetServiceDependencies<
-      typeof Counter
-    >;
+    type CounterDependency = GetServiceDependencies<typeof Counter>;
     type CounterExtendedDependency = GetServiceDependencies<
       typeof CounterExtended
     >;
@@ -252,9 +242,7 @@ describe('GetDeps', () => {
       },
     );
 
-    type CounterDependency = GetServiceDependencies<
-      typeof Counter
-    >;
+    type CounterDependency = GetServiceDependencies<typeof Counter>;
     type CounterDependencyMap = ExtractDeps<typeof Counter>;
     type ComponentDeps = GetDeps<{
       deps: {
@@ -319,10 +307,11 @@ describe('GetDeps', () => {
 
 describe('GetPublicComponentProperties', () => {
   it('extracts only input signals from the public component instance surface', () => {
-        class LoginFormComponent {
+    class LoginFormComponent {
       readonly userId = input<string>();
       readonly userMandatoryId = craftSignal<string>(undefined as never);
       protected readonly protectedField = 'protected';
+      // oxlint-disable-next-line no-unused-private-class-members
       private readonly privateField = 'private';
 
       submit() {
@@ -348,7 +337,7 @@ describe('GetPublicComponentProperties', () => {
   });
 
   it('accepts an instance type directly', () => {
-        class LoginFormComponent {
+    class LoginFormComponent {
       readonly userId = input<string>();
       readonly userMandatoryId = craftSignal<string>(undefined as never);
     }
@@ -364,7 +353,7 @@ describe('GetPublicComponentProperties', () => {
   });
 
   it('strips internal InputSignal brand symbols — input properties are exposed as plain callables', () => {
-        class SignalComponent {
+    class SignalComponent {
       readonly label = input<string>();
       readonly count = craftSignal<number>(undefined as never);
     }
@@ -384,7 +373,7 @@ describe('GetPublicComponentProperties', () => {
   });
 
   it('omits non-signal public members', () => {
-        class MixedComponent {
+    class MixedComponent {
       readonly value = input<boolean>();
       compute(): string {
         return 'result';

@@ -125,7 +125,6 @@ export class CraftDirectiveRenderedNode implements RenderedNode {
   private readonly scopedInjector: CraftInjector | undefined;
 
   private node: CraftDirectiveNode<any, any, any>;
-  private readonly context: RenderContext;
 
   constructor(
     node: CraftDirectiveNode<any, any, any>,
@@ -134,7 +133,6 @@ export class CraftDirectiveRenderedNode implements RenderedNode {
     context: RenderContext,
   ) {
     this.node = node;
-    this.context = context;
     this.descriptor = signal(node);
     this.registrationReleases = node.directives.map((directive) =>
       ɵregisterCraftTarget(

@@ -30,6 +30,7 @@
 
 ### 🔥 Performance
 
+- **tools, dev-tools:** Oxlint est configuré à côté d'ESLint, avec les mêmes règles, y compris celles de Craft qui lisent les types. `npm run lint:compare` compare les deux outils, `npm run dependencies:check` contrôle les dépendances des `package.json` sans ESLint. Première étape avant de retirer ESLint.
 - **tools, dev-tools:** passer le typecheck et les builds de TypeScript 7.0.2 à 7.1.2. Le typecheck de la démo passe d'environ 14 s à 6 s.
 - **dev-tools:** le graphe de dépendances ne parcourt plus qu'une fois chaque morceau de code, et ne refait plus la recherche des fonctions serveur à chaque appel. Le graphe produit est identique.
 - **dev-tools:** l'analyse du graphe de dépendances passe à TypeScript 7.1, exécuté par `tsrs` (sa version en Rust) : environ quatre fois plus rapide sur la démo (de 33 s à 8 s)
