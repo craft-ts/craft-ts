@@ -1,14 +1,9 @@
-import { Project, SyntaxKind } from 'ts-morph';
 import { describe, expect, it } from 'vitest';
 import { descendantsOfKind } from './descendants-of-kind';
+import { Project, SyntaxKind } from './graph-ast';
 
 const sourceFileOf = (text: string) =>
-  new Project({ useInMemoryFileSystem: true }).createSourceFile('a.ts', text);
-
-const textsIn = (sourceFile: ReturnType<typeof sourceFileOf>) =>
-  descendantsOfKind(sourceFile, SyntaxKind.CallExpression).map((call) =>
-    call.getText(),
-  );
+  new Project({ files: { '/a.ts': text } }).getSourceFileOrThrow('/a.ts');
 
 describe('descendantsOfKind', () => {
   it('returns what getDescendantsOfKind returns, walked once per node and kind', () => {
@@ -22,18 +17,5 @@ describe('descendantsOfKind', () => {
         descendantsOfKind(sourceFile, kind),
       );
     }
-  });
-
-  it('sees the edits made to the file since the last walk', () => {
-    const sourceFile = sourceFileOf('a();');
-    expect(textsIn(sourceFile)).toEqual(['a()']);
-
-    sourceFile.addStatements('b();');
-    expect(textsIn(sourceFile)).toEqual(['a()', 'b()']);
-
-    descendantsOfKind(sourceFile, SyntaxKind.CallExpression)[0].replaceWithText(
-      'c()',
-    );
-    expect(textsIn(sourceFile)).toEqual(['c()', 'b()']);
   });
 });

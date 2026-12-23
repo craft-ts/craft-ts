@@ -16,7 +16,7 @@ import {
   SyntaxKind,
   type CallExpression,
   type ObjectLiteralExpression,
-} from 'ts-morph';
+} from './graph-ast.js';
 import {
   createSliceIndex,
   fingerprintOf,
@@ -578,16 +578,18 @@ const obligationOf = (
   };
 };
 
-function derive(
-  graph: DependencyGraph,
-  options: TemplateObligationOptions,
-): {
+type DerivedObligations = {
   readonly obligations: readonly TemplateObligation[];
   readonly diagnostics: readonly DependencyGraphDiagnostic[];
   readonly sites: ReadonlyMap<string, string>;
   readonly rawTargets: ReadonlyMap<string, string>;
   readonly details: ReadonlyMap<string, TemplateObligationDetail>;
-} {
+};
+
+function derive(
+  graph: DependencyGraph,
+  options: TemplateObligationOptions,
+): DerivedObligations {
   const rootDir = resolve(options.rootDir ?? graph.rootDir);
   const project = new Project({
     tsConfigFilePath: resolve(
@@ -595,6 +597,18 @@ function derive(
       options.tsConfigFilePath ?? graph.tsConfigFilePath,
     ),
   });
+  try {
+    return deriveFrom(graph, project, rootDir);
+  } finally {
+    project.close();
+  }
+}
+
+function deriveFrom(
+  graph: DependencyGraph,
+  project: Project,
+  rootDir: string,
+): DerivedObligations {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
   const accumulated = new Map<string, Accumulated>();
   const diagnostics: DependencyGraphDiagnostic[] = [];

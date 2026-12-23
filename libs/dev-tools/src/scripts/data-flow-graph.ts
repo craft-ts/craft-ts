@@ -4,7 +4,7 @@ import {
   type CallExpression,
   type SourceFile,
   type VariableDeclaration,
-} from 'ts-morph';
+} from './graph-ast.js';
 import { descendantsOfKind } from './descendants-of-kind.js';
 import type {
   DependencyGraphEdge,
@@ -60,9 +60,10 @@ const outputId = (filePath: string, line: number) =>
  * propagation is intentionally conservative: only statically named schema
  * variables are followed, and no transform is assumed to remove sensitivity.
  */
-export function collectDataFlowGraph(
-  sourceFiles: readonly SourceFile[],
-): { nodes: DependencyGraphNode[]; edges: DependencyGraphEdge[] } {
+export function collectDataFlowGraph(sourceFiles: readonly SourceFile[]): {
+  nodes: DependencyGraphNode[];
+  edges: DependencyGraphEdge[];
+} {
   const nodes = new Map<string, DependencyGraphNode>();
   const edges = new Map<string, DependencyGraphEdge>();
   const schemas = new Map<string, SchemaInfo>();
@@ -97,10 +98,16 @@ export function collectDataFlowGraph(
     }
   }
 
-  const classifications = new Map<string, { schema: SchemaInfo; value: string; node: Node }>();
+  const classifications = new Map<
+    string,
+    { schema: SchemaInfo; value: string; node: Node }
+  >();
   for (const info of schemas.values()) {
     for (const value of info.classifications) {
-      const annotation = findSchemaAnnotation(info.declaration.getInitializer(), value);
+      const annotation = findSchemaAnnotation(
+        info.declaration.getInitializer(),
+        value,
+      );
       if (!annotation) continue;
       classifications.set(`${info.filePath}#${info.name}:${value}`, {
         schema: info,
@@ -122,16 +129,23 @@ export function collectDataFlowGraph(
     }
   }
 
-  const classificationsFor = (info: SchemaInfo, seen = new Set<string>()): Set<string> => {
+  const classificationsFor = (
+    info: SchemaInfo,
+    seen = new Set<string>(),
+  ): Set<string> => {
     const key = `${info.filePath}#${info.name}`;
     if (seen.has(key)) return new Set();
     const nextSeen = new Set([...seen, key]);
     const result = new Set(info.classifications);
     const initializer = info.declaration.getInitializer();
     if (!initializer) return result;
-    for (const identifier of descendantsOfKind(initializer, SyntaxKind.Identifier)) {
+    for (const identifier of descendantsOfKind(
+      initializer,
+      SyntaxKind.Identifier,
+    )) {
       for (const target of schemaByName.get(identifier.getText()) ?? []) {
-        for (const value of classificationsFor(target, nextSeen)) result.add(value);
+        for (const value of classificationsFor(target, nextSeen))
+          result.add(value);
       }
     }
     return result;
@@ -139,9 +153,10 @@ export function collectDataFlowGraph(
 
   for (const sourceFile of sourceFiles) {
     if (!sourceFile.getBaseName().endsWith('.fn-serveur.ts')) continue;
-    const serverFunction = descendantsOfKind(sourceFile, SyntaxKind.CallExpression).find(
-      (call) => call.getExpression().getText() === 'serverFunction',
-    );
+    const serverFunction = descendantsOfKind(
+      sourceFile,
+      SyntaxKind.CallExpression,
+    ).find((call) => call.getExpression().getText() === 'serverFunction');
     if (!serverFunction) continue;
     const id = serverFunction
       .getArguments()[0]
@@ -161,7 +176,10 @@ export function collectDataFlowGraph(
       : undefined;
     const values = schema ? [...classificationsFor(schema)] : [];
     const outputNode: DependencyGraphNode = {
-      id: outputId(sourceFile.getFilePath(), serverFunction.getStartLineNumber()),
+      id: outputId(
+        sourceFile.getFilePath(),
+        serverFunction.getStartLineNumber(),
+      ),
       kind: 'external-output',
       label: `${id ?? 'server-function'} response`,
       filePath: sourceFile.getFilePath(),
@@ -177,17 +195,25 @@ export function collectDataFlowGraph(
 
     for (const value of values) {
       const source = [...classifications.values()].find(
-        (candidate) => candidate.value === value &&
+        (candidate) =>
+          candidate.value === value &&
           classificationsFor(candidate.schema).has(value),
       );
       if (!source) continue;
       addEdge({
-        from: classificationId(source.schema.filePath, source.schema.name, value),
+        from: classificationId(
+          source.schema.filePath,
+          source.schema.name,
+          value,
+        ),
         to: outputNode.id,
         kind: 'exposes-data',
         evidence: 'ast',
         details: { classification: value, resolution: 'static' },
-        proof: proof(output, `server function output: ${schemaName ?? 'unknown schema'}`),
+        proof: proof(
+          output,
+          `server function output: ${schemaName ?? 'unknown schema'}`,
+        ),
       });
     }
   }
@@ -214,7 +240,10 @@ function findSchemaAnnotations(node: Node): string[] {
   return [...values];
 }
 
-function findSchemaAnnotation(node: Node | undefined, value: string): Node | undefined {
+function findSchemaAnnotation(
+  node: Node | undefined,
+  value: string,
+): Node | undefined {
   if (!node) return undefined;
   return [
     ...(Node.isCallExpression(node) ? [node] : []),

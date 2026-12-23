@@ -14,6 +14,10 @@
 
 - **dev-tools:** `@nx/devkit` passe en `^24.1.1` : les projets qui utilisent les générateurs ou exécuteurs de `@craft-ts/dev-tools` doivent être sur Nx 24 (pas de support de Nx 23)
 
+- **dev-tools:** le graphe de dépendances lit le code avec TypeScript 7.1 et non plus avec ts-morph. Un collecteur personnalisé (`collectors`) doit importer `Node` et `SyntaxKind` depuis `@craft-ts/dev-tools/graph-ast` ; importés de `ts-morph`, ils ne correspondent à rien et le collecteur ne trouve plus rien. Les méthodes gardent leur nom, mais le projet est en lecture seule. Dans le graphe, les propriétés d'un type (`outputProperties`, `points`) et le texte des types suivent maintenant l'ordre de TypeScript 7
+
+- **dev-tools:** ce paquet installe maintenant TypeScript 7.1 (`@typescript/native`), qui fournit aussi une commande `tsc`. Dans un projet resté sur TypeScript 6, `npx tsc` lance donc la 7.1
+
 ### 🩹 Fixes
 
 - **dev-tools, cli, style-testing:** borner le peer `typescript` à `<7` : ces paquets appellent l'API JavaScript du compilateur, que TypeScript 7 ne fournit plus
@@ -27,6 +31,7 @@
 
 - **tools, dev-tools:** passer le typecheck et les builds de TypeScript 7.0.2 à 7.1.2, et l'installer dans les projets générés. Le typecheck de la démo passe d'environ 14 s à 6 s.
 - **dev-tools:** le graphe de dépendances ne parcourt plus qu'une fois chaque morceau de code, et ne refait plus la recherche des fonctions serveur à chaque appel. Le graphe produit est identique.
+- **dev-tools:** l'analyse du graphe de dépendances passe à TypeScript 7.1 : environ deux fois plus rapide sur la démo (de 33 s à 14 s)
 
 ## 0.17.0 (2026-12-20)
 

@@ -1,17 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  nativeCompilerPackage,
   Node,
-  Project,
-  ts,
   type CallExpression,
+  type FileReadObserver,
   type SourceFile,
-} from 'ts-morph';
+} from './graph-ast.js';
 import {
   analyzeDependencyGraph,
   dependencyGraphSourceFiles,
@@ -28,10 +27,14 @@ import {
 
 type CacheStatus = 'hit' | 'miss' | 'disabled' | 'unavailable';
 type RouteNavigationCacheStats = { hits: number; misses: number };
+type LoadedDependencyGraph = {
+  graph: DependencyGraph;
+  cache: CacheStatus;
+  routeNavigations?: RouteNavigationCacheStats;
+};
 type RouteNavigationSpan = readonly [start: number, width: number];
 
-const cacheVersion = 'craft-dependency-graph-v3';
-const requireFromTool = createRequire(import.meta.url);
+const cacheVersion = 'craft-dependency-graph-v4';
 const sha = (content: string | Buffer): string =>
   createHash('sha256').update(content).digest('hex');
 const slashes = (path: string): string => path.replaceAll('\\', '/');
@@ -66,39 +69,29 @@ function analyserFingerprint(): string {
       slashes(path.slice(sourceDir.length)),
       sha(readFileSync(path)),
     ]);
-  const tsMorph = requireFromTool.resolve('ts-morph');
-  const common = createRequire(tsMorph).resolve('@ts-morph/common');
-  const tools = [tsMorph, common].map((path) => sha(readFileSync(path)));
   return sha(
     JSON.stringify([
       process.version,
       process.platform,
       process.arch,
-      ts.version,
+      // Carries the exact version of the compiler.
+      sha(readFileSync(nativeCompilerPackage)),
       modules,
-      tools,
     ]),
   );
 }
 
-/** TypeScript reads config inheritance and package metadata through this host. */
-function recordingFileSystem() {
-  const host = new Project().getFileSystem();
-  const read = host.readFileSync.bind(host);
-  const realpath = host.realpathSync.bind(host);
+/** The compiler also reads config inheritance and package metadata. */
+function recordReads() {
   const contents = new Map<string, string>();
   const links = new Map<string, string>();
-  host.readFileSync = (path, encoding) => {
-    const text = read(path, encoding);
-    contents.set(path, sha(text));
-    return text;
+  const observer: FileReadObserver = {
+    read: (path, text) => void contents.set(path, sha(text)),
+    link: (path, target) => {
+      if (path !== target) links.set(path, target);
+    },
   };
-  host.realpathSync = (path) => {
-    const target = realpath(path);
-    if (path !== target) links.set(path, target);
-    return target;
-  };
-  return { host, contents, links };
+  return { observer, contents, links };
 }
 
 function relocateGraph(
@@ -201,7 +194,6 @@ async function prepareCachedRouteNavigations(
         JSON.stringify([
           analyser,
           sourceFile.getScriptKind(),
-          sourceFile.compilerNode.languageVersion,
           sourceFile.getFullText(),
         ]),
       );
@@ -251,11 +243,7 @@ export async function loadDependencyGraphForCommand(
     readonly enabled?: boolean;
     readonly cacheDirectory?: string;
   } = {},
-): Promise<{
-  graph: DependencyGraph;
-  cache: CacheStatus;
-  routeNavigations?: RouteNavigationCacheStats;
-}> {
+): Promise<LoadedDependencyGraph> {
   // Unknown collectors may read inputs outside the TypeScript program.
   const collectors = options.collectors ?? [];
   if (
@@ -265,8 +253,22 @@ export async function loadDependencyGraphForCommand(
     return { graph: analyzeDependencyGraph(options), cache: 'disabled' };
   }
 
-  const files = recordingFileSystem();
-  const prepared = prepareDependencyGraph(options, files.host);
+  const files = recordReads();
+  const prepared = prepareDependencyGraph(options, files.observer);
+  try {
+    return await loadPreparedGraph(options, prepared, files, cacheDirectory);
+  } finally {
+    prepared.project.close();
+  }
+}
+
+async function loadPreparedGraph(
+  options: AnalyzeDependencyGraphOptions,
+  prepared: ReturnType<typeof prepareDependencyGraph>,
+  files: ReturnType<typeof recordReads>,
+  cacheDirectory: string,
+): Promise<LoadedDependencyGraph> {
+  const collectors = options.collectors ?? [];
   const { project, rootDir, tsConfigFilePath } = prepared;
   const root = slashes(rootDir);
   const roots = new Set([root]);
@@ -289,7 +291,7 @@ export async function loadDependencyGraphForCommand(
     return normalized;
   };
   const fingerprint = (analyser: string): string => {
-    const sources = project.getProgram().compilerObject.getSourceFiles();
+    const sources = project.getProgramFiles();
     // Where a source literally mentions its checkout, keep the cached graph
     // local so that rebasing cannot rewrite the user's code or proof excerpts.
     const embeddedRoot = sources.some(

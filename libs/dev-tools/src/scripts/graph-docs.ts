@@ -9,7 +9,12 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
-import { Node, SyntaxKind, ts, type SourceFile } from 'ts-morph';
+import {
+  getLeadingCommentRanges,
+  Node,
+  SyntaxKind,
+  type SourceFile,
+} from './graph-ast.js';
 import { matchPathGlob } from './architecture-graph.js';
 import type {
   DependencyGraph,
@@ -78,7 +83,8 @@ function declarationChain(source: Node): Node[] {
 /** Where a declaration begins once the comments on the lines above it count. */
 function leadingStart(node: Node): number {
   const text = node.getSourceFile().getFullText();
-  for (const range of ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []) {
+  for (const range of getLeadingCommentRanges(text, node.getFullStart()) ??
+    []) {
     const lineStart = text.lastIndexOf('\n', range.pos - 1) + 1;
     if (/^[ \t]*$/.test(text.slice(lineStart, range.pos))) return range.pos;
   }
@@ -155,18 +161,18 @@ export function rationaleComments(
   const text = sourceFile.getFullText();
   const found = new Map<number, string | undefined>();
   const collect = (position: number): void => {
-    for (const range of ts.getLeadingCommentRanges(text, position) ?? []) {
+    for (const range of getLeadingCommentRanges(text, position) ?? []) {
       if (!found.has(range.pos)) {
         found.set(range.pos, rationaleText(text.slice(range.pos, range.end)));
       }
     }
   };
-  const visit = (node: ts.Node): void => {
-    collect(node.pos);
-    collect(node.end);
-    ts.forEachChild(node, visit);
+  const visit = (node: Node): void => {
+    collect(node.getPos());
+    collect(node.getEnd());
+    node.forEachChildAsArray().forEach(visit);
   };
-  visit(sourceFile.compilerNode);
+  visit(sourceFile);
   return [...found]
     .flatMap(([position, value]) => (value ? [{ position, text: value }] : []))
     .sort((left, right) => left.position - right.position);
@@ -197,7 +203,8 @@ export function attachNodeDocs(
     const locate = createInnermostLocator(ranges, depthOf);
     for (const comment of commentsOf(filePath)) {
       const owner = locate(comment.position);
-      if (owner) rationale.set(owner, [...(rationale.get(owner) ?? []), comment.text]);
+      if (owner)
+        rationale.set(owner, [...(rationale.get(owner) ?? []), comment.text]);
     }
   }
   for (const node of graph.nodes) {
@@ -273,7 +280,9 @@ export function markdownDocsContribution(
       }
     });
 
-    const location = relative(graph.rootDir, page.filePath).split('\\').join('/');
+    const location = relative(graph.rootDir, page.filePath)
+      .split('\\')
+      .join('/');
     for (const [label, line] of cited) {
       const matches = byLabel.get(label) ?? [];
       if (matches.length === 1) {
@@ -298,7 +307,12 @@ export function markdownDocsContribution(
   return { nodes, edges, diagnostics };
 }
 
-const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'coverage', 'tmp']);
+const SKIPPED_DIRECTORIES = new Set([
+  'node_modules',
+  'dist',
+  'coverage',
+  'tmp',
+]);
 
 /** Markdown files under `rootDir` whose relative path matches a glob. */
 export function findMarkdownPages(
@@ -310,7 +324,10 @@ export function findMarkdownPages(
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) {
-        if (!entry.name.startsWith('.') && !SKIPPED_DIRECTORIES.has(entry.name)) {
+        if (
+          !entry.name.startsWith('.') &&
+          !SKIPPED_DIRECTORIES.has(entry.name)
+        ) {
           walk(path);
         }
         continue;
@@ -339,6 +356,9 @@ export function createMarkdownDocsCollector(options: {
   return {
     name: 'markdown-docs',
     collect: ({ rootDir, graph }) =>
-      markdownDocsContribution(graph, findMarkdownPages(rootDir, options.include)),
+      markdownDocsContribution(
+        graph,
+        findMarkdownPages(rootDir, options.include),
+      ),
   };
 }

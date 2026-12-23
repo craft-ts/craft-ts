@@ -16,7 +16,7 @@
  * complexity and no line count, and the graph says so in a diagnostic, instead
  * of reporting a reassuring `1`.
  */
-import { Node, SyntaxKind } from 'ts-morph';
+import { Node, SyntaxKind } from './graph-ast.js';
 import { PRODUCES_BACKWARD, PRODUCES_FORWARD } from './code-slice.js';
 import type {
   DependencyGraph,

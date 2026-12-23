@@ -1,8 +1,8 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Project } from 'ts-morph';
 import { afterEach, describe, expect, it } from 'vitest';
+import { Project } from './graph-ast';
 import {
   assertMetricThresholds,
   graphHash,
@@ -99,11 +99,12 @@ function span(start: number, end: number, filePath = '/a.ts'): NodeSourceSpan {
   return { filePath, start, end, startLine: 1, endLine: 3 };
 }
 
+const sourceFileOf = (text: string) =>
+  new Project({ files: { '/a.ts': text } }).getSourceFileOrThrow('/a.ts');
+
 describe('cyclomaticDecisionPoints', () => {
   it('counts every kind of decision point and nothing else', () => {
-    const project = new Project({ useInMemoryFileSystem: true });
-    const file = project.createSourceFile(
-      'kinds.ts',
+    const file = sourceFileOf(
       `
       declare const a: boolean, b: boolean, n: number | undefined;
       declare const xs: number[], o: Record<string, number>;
@@ -130,9 +131,7 @@ describe('cyclomaticDecisionPoints', () => {
   });
 
   it('gives each operator of a chain its own position', () => {
-    const project = new Project({ useInMemoryFileSystem: true });
-    const file = project.createSourceFile(
-      'chain.ts',
+    const file = sourceFileOf(
       'declare const a: boolean, b: boolean, c: boolean;\nexport const x = a && b && c;\n',
     );
 

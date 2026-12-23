@@ -105,7 +105,7 @@ describe('a linked axis passes', () => {
     expect(findings).toEqual([]);
     expect(axisNode(graph)?.details).toEqual({
       attribute: 'data-status',
-      points: ['pending', 'paid'],
+      points: ['paid', 'pending'],
       boundBy: [
         { path: 'status', spec: 'src/order.spec.ts:9', unstyledLiterals: [] },
       ],

@@ -11,12 +11,12 @@ import {
   PropertyAccessExpression,
   SourceFile,
   Symbol as TsMorphSymbol,
+  SymbolFlags,
   SyntaxKind,
-  ts,
   Type,
   VariableDeclaration,
-  type FileSystemHost,
-} from 'ts-morph';
+  type FileReadObserver,
+} from './graph-ast.js';
 import {
   architectureCatalogToTypeScript,
   buildArchitectureCatalog,
@@ -433,7 +433,7 @@ type ServiceInfo = {
   helpers: Set<string>;
   call: CallExpression;
   outputPropertyNames: Set<string>;
-  outputType?: import('ts-morph').Type;
+  outputType?: import('./graph-ast.js').Type;
 };
 
 type ComponentInfo = {
@@ -444,7 +444,7 @@ type ComponentInfo = {
 
 type ServiceReference = {
   service: ServiceInfo;
-  identifier: import('ts-morph').Identifier;
+  identifier: import('./graph-ast.js').Identifier;
 };
 
 type RouteInfo = {
@@ -521,7 +521,7 @@ type ServerFunctionLookup = {
 
 export function prepareDependencyGraph(
   options: AnalyzeDependencyGraphOptions = {},
-  fileSystem?: FileSystemHost,
+  observer?: FileReadObserver,
 ) {
   const rootDir = resolve(options.rootDir ?? process.cwd());
   const tsConfigFilePath = resolve(
@@ -533,7 +533,7 @@ export function prepareDependencyGraph(
     tsConfigFilePath,
     project: new Project({
       tsConfigFilePath,
-      ...(fileSystem ? { fileSystem } : {}),
+      ...(observer ? { observer } : {}),
     }),
   };
 }
@@ -582,7 +582,21 @@ export function dependencyGraphSourceFiles(
 
 export function analyzeDependencyGraph(
   options: AnalyzeDependencyGraphOptions = {},
-  prepared = prepareDependencyGraph(options),
+  /** Stays open: whoever prepared a project closes it. */
+  prepared?: ReturnType<typeof prepareDependencyGraph>,
+): DependencyGraph {
+  if (prepared) return analyzePreparedGraph(options, prepared);
+  const own = prepareDependencyGraph(options);
+  try {
+    return analyzePreparedGraph(options, own);
+  } finally {
+    own.project.close();
+  }
+}
+
+function analyzePreparedGraph(
+  options: AnalyzeDependencyGraphOptions,
+  prepared: ReturnType<typeof prepareDependencyGraph>,
 ): DependencyGraph {
   const { rootDir, tsConfigFilePath, project } = prepared;
   const builder: GraphBuilder = {
@@ -1635,7 +1649,11 @@ function collectServices(
         service.outputPropertyNames.add(property.getName());
       }
       if (node.details) {
-        node.details['outputProperties'] = [...service.outputPropertyNames];
+        // `__@iterator@411` ends with an id of the compiler, which follows
+        // unrelated changes of the program.
+        node.details['outputProperties'] = [...service.outputPropertyNames].map(
+          (name) => name.replace(/^(__@.+)@\d+$/, '$1'),
+        );
         node.details['helpers'] = [...service.helpers];
       }
       builder.services.push(service);
@@ -1946,7 +1964,7 @@ function collectServiceAccess(
 }
 
 function isMemberNamePosition(
-  identifier: import('ts-morph').Identifier,
+  identifier: import('./graph-ast.js').Identifier,
 ): boolean {
   const parent = identifier.getParent();
   return (
@@ -1965,7 +1983,7 @@ function isProvisionHelper(helper: string): boolean {
  * and neither is `typeof X` in a type position.
  */
 function isServiceBindingSite(
-  identifier: import('ts-morph').Identifier,
+  identifier: import('./graph-ast.js').Identifier,
 ): boolean {
   const parent = identifier.getParent();
   if (
@@ -2145,7 +2163,9 @@ function enclosingDeclarationName(node: Node): string {
 }
 
 /** `View.a.b.c` → `['a', 'b', 'c']`; a bare `View` or `View()` → `[]`. */
-function readMemberPath(identifier: import('ts-morph').Identifier): string[] {
+function readMemberPath(
+  identifier: import('./graph-ast.js').Identifier,
+): string[] {
   const names: string[] = [];
   let current: Node = identifier;
   for (;;) {
@@ -2236,7 +2256,7 @@ function providerOperatorOfSymbol(symbol: TsMorphSymbol | undefined) {
           : undefined;
       if (operator) return operator;
     }
-    const next = current.hasFlags(ts.SymbolFlags.Alias)
+    const next = current.hasFlags(SymbolFlags.Alias)
       ? current.getImmediatelyAliasedSymbol()
       : undefined;
     // `export *` has no specifier to read: the hop resolves straight to the
@@ -3960,10 +3980,10 @@ function resolveTemplateBinding(
 }
 
 type TemplateHelperFunction =
-  | import('ts-morph').ArrowFunction
-  | import('ts-morph').FunctionDeclaration
-  | import('ts-morph').FunctionExpression
-  | import('ts-morph').MethodDeclaration;
+  | import('./graph-ast.js').ArrowFunction
+  | import('./graph-ast.js').FunctionDeclaration
+  | import('./graph-ast.js').FunctionExpression
+  | import('./graph-ast.js').MethodDeclaration;
 
 function isTemplateHelperFunction(node: Node): node is TemplateHelperFunction {
   return (
@@ -4572,7 +4592,7 @@ function addExposedPrimitiveMethodUsageEdges(
 
 function primitiveVariableDeclaration(
   call: CallExpression,
-): import('ts-morph').VariableDeclaration | undefined {
+): import('./graph-ast.js').VariableDeclaration | undefined {
   let current: Node | undefined = call.getParent();
   while (current) {
     if (Node.isVariableDeclaration(current)) return current;
@@ -4588,7 +4608,9 @@ function primitiveVariableDeclaration(
   return undefined;
 }
 
-function bindingIdentifierNodes(node: Node): import('ts-morph').Identifier[] {
+function bindingIdentifierNodes(
+  node: Node,
+): import('./graph-ast.js').Identifier[] {
   if (Node.isIdentifier(node)) return [node];
   if (Node.isObjectBindingPattern(node) || Node.isArrayBindingPattern(node)) {
     return node
@@ -4660,7 +4682,7 @@ function collectInsertionMethods(node: Node, methods: Set<string>): void {
  * `const x = yield* <call>` — looking through `craftPrivate(<call>)`.
  */
 function insertionYieldedCalls(
-  node: import('ts-morph').FunctionExpression,
+  node: import('./graph-ast.js').FunctionExpression,
 ): { call: CallExpression; isPrivate: boolean }[] {
   const body = node.getBody();
   if (!Node.isBlock(body)) return [];
@@ -4702,9 +4724,9 @@ function insertionYieldedCalls(
 
 function returnedObject(
   node:
-    | import('ts-morph').ArrowFunction
-    | import('ts-morph').FunctionExpression,
-): import('ts-morph').ObjectLiteralExpression | undefined {
+    | import('./graph-ast.js').ArrowFunction
+    | import('./graph-ast.js').FunctionExpression,
+): import('./graph-ast.js').ObjectLiteralExpression | undefined {
   let body = node.getBody();
   if (Node.isParenthesizedExpression(body)) body = body.getExpression();
   if (Node.isObjectLiteralExpression(body)) return body;
@@ -4765,7 +4787,7 @@ function findServiceMutation(
 
 function serviceForBindingReference(
   builder: GraphBuilder,
-  identifier: import('ts-morph').Identifier,
+  identifier: import('./graph-ast.js').Identifier,
 ): ServiceInfo | undefined {
   for (const declaration of identifier.getSymbol()?.getDeclarations() ?? []) {
     const variable = declaration.getFirstAncestorByKind(
@@ -6099,8 +6121,8 @@ function samePrimitiveMethodAlias(
 function isFunctionNode(
   node: Node,
 ): node is
-  | import('ts-morph').ArrowFunction
-  | import('ts-morph').FunctionExpression {
+  | import('./graph-ast.js').ArrowFunction
+  | import('./graph-ast.js').FunctionExpression {
   return Node.isArrowFunction(node) || Node.isFunctionExpression(node);
 }
 
@@ -6309,7 +6331,7 @@ function resolvePrimitiveSymbolTarget(
  */
 function symbolDesignatesPrimitive(
   builder: GraphBuilder,
-  symbol: import('ts-morph').Symbol,
+  symbol: import('./graph-ast.js').Symbol,
   primitive: DependencyGraphNode,
   candidate: Node | undefined,
   seen: Set<Node> = new Set(),
@@ -6372,7 +6394,7 @@ function symbolDesignatesPrimitive(
  */
 function bindingDesignatesPrimitive(
   builder: GraphBuilder,
-  element: import('ts-morph').BindingElement,
+  element: import('./graph-ast.js').BindingElement,
   primitive: DependencyGraphNode,
   seen: Set<Node>,
 ): boolean {
@@ -6985,7 +7007,7 @@ function initializerDeclaration(
 
 function initializerProperty(
   call: CallExpression,
-): import('ts-morph').PropertyAssignment | undefined {
+): import('./graph-ast.js').PropertyAssignment | undefined {
   const property = call.getFirstAncestorByKind(SyntaxKind.PropertyAssignment);
   if (!property) return undefined;
   const initializer = unwrapExpression(property.getInitializer());
@@ -7017,7 +7039,7 @@ export function templateParameterNames(template: Node): Set<string> {
 }
 
 export function isBindingName(
-  identifier: import('ts-morph').Identifier,
+  identifier: import('./graph-ast.js').Identifier,
 ): boolean {
   const parent = identifier.getParent();
   return (
@@ -7496,7 +7518,7 @@ function staticLiteralValue(node: Node | undefined): unknown | undefined {
 }
 
 function staticPropertyName(
-  property: import('ts-morph').PropertyAssignment,
+  property: import('./graph-ast.js').PropertyAssignment,
 ): string | undefined {
   const nameNode = property.getNameNode();
   if (Node.isIdentifier(nameNode)) return nameNode.getText();
@@ -7703,7 +7725,7 @@ function findCraftHttpClientUsage(
       }
     }
     // Imported rule arrays and aliases: inspect Generator<Yield, Return> types.
-    const inspect = (type: import('ts-morph').Type, depth = 0): void => {
+    const inspect = (type: import('./graph-ast.js').Type, depth = 0): void => {
       if (depth > 8) return;
       const tag = type.getProperty('_tag')?.getTypeAtLocation(exceptionConfig);
       const discriminant = tag?.getLiteralValue();
@@ -7906,7 +7928,9 @@ function primitiveName(call: CallExpression): string | undefined {
   return PRIMITIVES.has(name) ? name : undefined;
 }
 
-function getServiceHelperOutputType(type: import('ts-morph').Type | undefined) {
+function getServiceHelperOutputType(
+  type: import('./graph-ast.js').Type | undefined,
+) {
   const signature = type?.getCallSignatures()[0];
   const returnType = signature?.getReturnType();
   const typeArguments = returnType?.getTypeArguments();
@@ -7980,7 +8004,9 @@ function primitiveMemberDefinition(
   return undefined;
 }
 
-function rootIdentifier(node: Node): import('ts-morph').Identifier | undefined {
+function rootIdentifier(
+  node: Node,
+): import('./graph-ast.js').Identifier | undefined {
   let current = node;
   while (Node.isPropertyAccessExpression(current)) {
     current = current.getExpression();
@@ -8025,7 +8051,7 @@ function findComponentBoundService(
 function findBindingElement(
   node: Node | undefined,
   helperName: string,
-): import('ts-morph').BindingElement | undefined {
+): import('./graph-ast.js').BindingElement | undefined {
   if (!node || !Node.isObjectBindingPattern(node)) return undefined;
   return node.getElements().find((element) => {
     if (!Node.isBindingElement(element)) return false;
@@ -8055,7 +8081,7 @@ function findBindingNameNode(
 }
 
 function symbolKey(
-  symbol: import('ts-morph').Symbol | undefined,
+  symbol: import('./graph-ast.js').Symbol | undefined,
 ): string | undefined {
   if (!symbol) return undefined;
   const resolved = symbol.getAliasedSymbol() ?? symbol;

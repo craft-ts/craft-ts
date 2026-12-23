@@ -1,13 +1,9 @@
-import type { Node, SyntaxKind, ts } from 'ts-morph';
+import type { Node, SyntaxKind } from './graph-ast.js';
 
 type DescendantsByKind = Map<SyntaxKind, readonly Node[]>;
 
-/**
- * Keyed by the compiler node, not by its ts-morph wrapper: an edit made through
- * ts-morph re-parses the file and gives the same wrapper a new compiler node,
- * so a migration never reads the descendants from before its own edit.
- */
-const descendants = new WeakMap<ts.Node, DescendantsByKind>();
+/** A project is read-only: the descendants of a node never change. */
+const descendants = new WeakMap<Node, DescendantsByKind>();
 
 /**
  * `node.getDescendantsOfKind(kind)`, walked once per node and kind. The graph
@@ -21,10 +17,10 @@ export function descendantsOfKind<TKind extends SyntaxKind>(
   type Result = readonly ReturnType<
     typeof node.getDescendantsOfKind<TKind>
   >[number][];
-  let byKind = descendants.get(node.compilerNode);
+  let byKind = descendants.get(node);
   if (!byKind) {
     byKind = new Map();
-    descendants.set(node.compilerNode, byKind);
+    descendants.set(node, byKind);
   }
   let found = byKind.get(kind);
   if (!found) {

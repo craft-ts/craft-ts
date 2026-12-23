@@ -4,7 +4,7 @@ import {
   SyntaxKind,
   type CallExpression,
   type SourceFile,
-} from 'ts-morph';
+} from './graph-ast.js';
 import { clientStorageAccess } from './client-storage-access.js';
 import { descendantsOfKind } from './descendants-of-kind.js';
 import type {

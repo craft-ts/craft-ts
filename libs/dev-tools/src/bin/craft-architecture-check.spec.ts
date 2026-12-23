@@ -95,7 +95,8 @@ it.skipIf(process.platform === 'win32')(
       const modules = join(root, 'node_modules');
       mkdirSync(join(modules, '.bin'), { recursive: true });
       const require = createRequire(import.meta.url);
-      for (const name of ['ts-morph', 'typescript']) {
+      mkdirSync(join(modules, '@typescript'));
+      for (const name of ['ts-morph', 'typescript', '@typescript/native']) {
         symlinkSync(
           dirname(require.resolve(`${name}/package.json`)),
           join(modules, name),

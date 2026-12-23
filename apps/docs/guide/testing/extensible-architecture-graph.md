@@ -59,11 +59,13 @@ instead of creating a kind for every local symbol.
 
 ## 2. Write a collector
 
-A collector receives the shared `ts-morph` project and the source files already
+A collector receives the shared TypeScript project and the source files already
 selected by the graph's tsconfig. It returns a contribution; it does not call
 architecture rules or mutate a renderer.
 
 ```typescript
+import { Node, SyntaxKind } from '@craft-ts/dev-tools/graph-ast';
+
 const repositoryCollector: DependencyGraphCollector = {
   name: 'repository-backend',
 
@@ -72,16 +74,29 @@ const repositoryCollector: DependencyGraphCollector = {
     const edges = [];
 
     for (const sourceFile of sourceFiles) {
-      // Inspect declarations and calls with ts-morph here.
+      for (const call of sourceFile.getDescendantsOfKind(
+        SyntaxKind.CallExpression,
+      )) {
+        if (!Node.isIdentifier(call.getExpression())) continue;
+        // Inspect the call here.
+      }
       // Add a node or relation only when the syntax/type evidence is clear.
       void rootDir;
-      void sourceFile;
     }
 
     return { nodes, edges };
   },
 };
 ```
+
+The project runs on TypeScript 7.1 and is read-only. Its nodes, symbols and
+types keep the method names of ts-morph, but `Node` and `SyntaxKind` must come
+from `@craft-ts/dev-tools/graph-ast`: importing them from `ts-morph` compares
+the numbers of another TypeScript version and silently finds nothing. Read what
+you need during `collect`; symbols and types are gone once the graph is built.
+
+To test a collector without files on disk, use
+`new Project({ files: { '/a.ts': '…' } })` and close it with `project.close()`.
 
 Every contributed node needs a stable `id`, a `kind`, and a human-readable
 `label`. Every relation must point to nodes in the contribution or to nodes
