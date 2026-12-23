@@ -13,7 +13,7 @@
  *   is named in the `budget.perKey` of such a call, so the number of
  *   iterations a test tolerates is written down.
  *
- * ESLint sees one file and the routes live in another from the tests; the graph
+ * Oxlint sees one file and the routes live in another from the tests; the graph
  * knows both the routes and the primitives. Both rules name a target, so a
  * deliberate gap is waived per route or primitive, with a reason.
  */
@@ -182,8 +182,7 @@ const isOpenEndedLoop = (node: ts.Node): boolean => {
   if (ts.isWhileStatement(node) || ts.isDoStatement(node)) {
     const test = node.expression;
     return (
-      test.kind === ts.SyntaxKind.TrueKeyword ||
-      containsYieldDelegate(test)
+      test.kind === ts.SyntaxKind.TrueKeyword || containsYieldDelegate(test)
     );
   }
   if (ts.isForStatement(node)) {

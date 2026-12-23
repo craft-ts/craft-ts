@@ -253,13 +253,13 @@ The local component receives the same `injectCraftRouteLoadError()` and
 ## DI checks
 
 Route-load error components participate in the same generated DI checks as other error surfaces.
-The ESLint rule `craft-ts/require-exception-component-di-check` generates
+The Oxlint rule `craft-ts/require-exception-component-di-check` generates
 `RouteExceptionComponentCheckedDI` checks for:
 
 - global `withRouteLoadError(...)` components;
 - route-local `provideRouteLoadErrorComponent(...)` components.
 
-Run ESLint with `--fix` after adding or changing a route-load error component:
+Run Oxlint with `--fix` after adding or changing a route-load error component:
 
 ```bash
 npx nx lint your-app --fix

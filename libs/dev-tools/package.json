@@ -1,7 +1,7 @@
 {
   "name": "@craft-ts/dev-tools",
   "version": "0.17.0",
-  "description": "Development tools for craft-ts: ESLint configs, ESLint rules, and codemods",
+  "description": "Development tools for craft-ts: Oxlint rules and presets, and codemods",
   "sideEffects": true,
   "author": "Romain Geffrault",
   "license": "MIT",
@@ -21,9 +21,9 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
-    "./eslint-rules": {
-      "types": "./src/eslint-rules/index.d.cts",
-      "default": "./src/eslint-rules/index.cjs"
+    "./oxlint-rules": {
+      "types": "./src/oxlint-rules/index.d.cts",
+      "default": "./src/oxlint-rules/index.cjs"
     },
     "./style-report": {
       "types": "./src/scripts/style-report.d.ts",
@@ -106,9 +106,9 @@
       "types": "./src/scripts/architecture-waivers.d.ts",
       "default": "./src/scripts/architecture-waivers.js"
     },
-    "./scripts/eslint-disables.js": {
-      "types": "./src/scripts/eslint-disables.d.ts",
-      "default": "./src/scripts/eslint-disables.js"
+    "./scripts/oxlint-disables.js": {
+      "types": "./src/scripts/oxlint-disables.d.ts",
+      "default": "./src/scripts/oxlint-disables.js"
     }
   },
   "generators": "./generators.json",
@@ -151,7 +151,7 @@
   },
   "peerDependencies": {
     "@playwright/test": ">=1.52.0",
-    "eslint": ">=9.0.0",
+    "oxlint": ">=1.99.0",
     "typescript": ">=6.0.0 <7",
     "vitest": ">=4.0.0"
   },
@@ -162,7 +162,7 @@
     "vitest": {
       "optional": true
     },
-    "eslint": {
+    "oxlint": {
       "optional": true
     }
   },
@@ -175,9 +175,8 @@
   "keywords": [
     "craft-ts",
     "codemod",
-    "eslint",
-    "eslint-config",
-    "eslint-plugin",
+    "oxlint",
+    "oxlint-plugin",
     "typescript"
   ]
 }

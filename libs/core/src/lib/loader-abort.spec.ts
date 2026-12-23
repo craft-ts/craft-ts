@@ -12,7 +12,7 @@ import {
 import { CraftTestBed } from '../testing';
 
 // What an aborted attempt still executes, per primitive. The recipe documented
-// in `guide/state/server-state.md` and the ESLint rule
+// in `guide/state/server-state.md` and the Oxlint rule
 // `no-dead-abort-check-in-query-loader` both rest on these facts.
 
 afterEach(() => CraftTestBed.resetTestingModule());

@@ -60,15 +60,14 @@ A working example lives in the demo, at `apps/demo/src/app/examples/i18n/`.
 its own pages already take their copy from the catalogue. A project generated
 without i18n never sees the rule. To add it by hand to an existing application:
 
-```js
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+```ts
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [
-  {
-    plugins: { 'craft-ts': craftRules },
-    rules: { ...craftRules.configs.i18n.rules },
-  },
-];
+export default defineConfig({
+  extends: [craftRules.configs.i18n],
+});
 ```
 
 `craft-ts/require-i18n-text` reports static text in visible headings,
@@ -142,7 +141,7 @@ span(function* () {
 ```
 
 This forces every locale to keep the same sentence shape and makes the date a
-second, untranslated fragment. With the i18n preset, ESLint reports:
+second, untranslated fragment. With the i18n preset, Oxlint reports:
 
 > Do not compose translated text with other text or values. Put the complete
 > message in the i18n catalogue and pass dynamic values as translation
@@ -217,6 +216,6 @@ Hyperscript helpers, component calls and node helpers such as `ifNode(...)` or
 `forNode(...)` are never counted as text. An identifier, member read or other
 call counts as text only when typed lint proves its type is a string or a
 number; without type information the rule does not guess, because such a value
-is as likely to hold a node (`const spinner = span(...)`). Enable typed lint
-(`parserOptions.projectService`) to catch `[i18n.t('label'), value]`. There is
+is as likely to hold a node (`const spinner = span(...)`). The types come from the nearest
+`tsconfig.json`, which must include the file to catch `[i18n.t('label'), value]`. There is
 no autofix: only you can write the complete catalogue message.

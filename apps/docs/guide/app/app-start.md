@@ -121,7 +121,7 @@ Here it is end to end:
 <<< @/tests/snippets/guide/app/app-start/appconfig.spec.ts#appconfig
 
 ::: tip The registry augmentation is generated
-The `declare module` block is written for you by the craft-ts ESLint plugin —
+The `declare module` block is written for you by the craft-ts Oxlint plugin —
 you rarely type it by hand.
 :::
 

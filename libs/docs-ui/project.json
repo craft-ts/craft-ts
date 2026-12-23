@@ -37,11 +37,6 @@
         "command": "node tools/tsc.mjs -p libs/docs-ui/tsconfig.spec.json --noEmit --pretty false"
       }
     },
-    "lint": {
-      "options": {
-        "max-warnings": -1
-      }
-    },
     "preview": {
       "executor": "nx:run-commands",
       "cache": false,

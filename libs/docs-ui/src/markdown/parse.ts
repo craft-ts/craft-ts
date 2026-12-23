@@ -13,10 +13,7 @@ import { parse as parseYaml } from 'yaml';
 import type StateBlock from 'markdown-it/lib/rules_block/state_block.mjs';
 import type Token from 'markdown-it/lib/token.mjs';
 import type { CalloutTone } from '@craft-ts/ui';
-import {
-  languageOf,
-  type CodeHighlighter,
-} from './highlight.ts';
+import { languageOf, type CodeHighlighter } from './highlight.ts';
 import {
   extractRegion,
   parseLineRanges,
@@ -198,7 +195,7 @@ const textOf = (inlines: readonly Inline[]): string =>
 // The id VitePress gives a heading (`@mdit-vue/shared`), so an anchor that was linked
 // before the move still lands: accents dropped, punctuation folded into one dash, a
 // leading digit prefixed with `_`. The em dash is not punctuation to it, and stays.
-// eslint-disable-next-line no-control-regex -- VitePress strips exactly these
+// oxlint-disable-next-line no-control-regex -- VitePress strips exactly these
 const CONTROL = /[\u0000-\u001f]/g;
 const SPECIAL = /[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g;
 const COMBINING = /[\u0300-\u036F]/g;
@@ -228,7 +225,10 @@ const withoutCustomId = (
   const match = last?.type === 'text' ? CUSTOM_ID.exec(last.content) : null;
   if (!last || !match) return { tokens, id: undefined };
   const rest = last.content.slice(0, match.index);
-  const trimmed = rest === '' ? tokens.slice(0, -1) : [...tokens.slice(0, -1), { ...last, content: rest } as Token];
+  const trimmed =
+    rest === ''
+      ? tokens.slice(0, -1)
+      : [...tokens.slice(0, -1), { ...last, content: rest } as Token];
   return { tokens: trimmed, id: match[1] };
 };
 
@@ -587,13 +587,16 @@ export async function parsePage(
         }
         case 'html_block': {
           const html = token.content.trim();
-          const component = /^<([A-Z][A-Za-z0-9]*)\s*\/?>(?:<\/\1>)?$/.exec(html);
+          const component = /^<([A-Z][A-Za-z0-9]*)\s*\/?>(?:<\/\1>)?$/.exec(
+            html,
+          );
           if (component) {
             out.push({ t: 'component', name: component[1] as string });
             break;
           }
-          const figure =
-            /^<div\b([^>]*)>\s*<img\b([^>]*?)\/?>\s*<\/div>$/.exec(html);
+          const figure = /^<div\b([^>]*)>\s*<img\b([^>]*?)\/?>\s*<\/div>$/.exec(
+            html,
+          );
           if (figure) {
             const attr = (source: string, name: string) =>
               new RegExp(`\\b${name}="([^"]*)"`).exec(source)?.[1] ?? '';
@@ -636,7 +639,9 @@ export async function parsePage(
     if (first?.t !== 'paragraph') return undefined;
     const lead = first.children[0];
     if (lead?.t !== 'text') return undefined;
-    const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/.exec(lead.text);
+    const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/.exec(
+      lead.text,
+    );
     if (!match) return undefined;
     const rest = first.children.slice(1);
     const remaining: Inline[] = [
@@ -651,7 +656,9 @@ export async function parsePage(
       tone: GITHUB_ALERTS[match[1] as string] as CalloutTone,
       caption: '',
       children: [
-        ...(remaining.length ? [{ t: 'paragraph', children: remaining } as const] : []),
+        ...(remaining.length
+          ? [{ t: 'paragraph', children: remaining } as const]
+          : []),
         ...inner.slice(1),
       ],
     };

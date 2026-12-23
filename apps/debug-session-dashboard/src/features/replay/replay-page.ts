@@ -51,14 +51,14 @@ function replayPageChildren(
  * rail at the edge opens the journal, the gaps, the resumes and the details.
  */
 // The explicit boundary avoids a TS2589 in this composed page template.
-// eslint-disable-next-line craft-ts/no-craft-component-return-type
+// oxlint-disable-next-line craft-ts/no-craft-component-return-type
 export const ReplayPage: CraftComponent = craftComponent(
   'ReplayPage',
   function* () {
     // This page fans the active replay state into child panels and the title slot.
-    // eslint-disable-next-line craft-ts/no-component-service-binding
+    // oxlint-disable-next-line craft-ts/no-component-service-binding
     const view = yield* ReplayPageViewModel();
-    // eslint-disable-next-line craft-ts/no-component-service-binding
+    // oxlint-disable-next-line craft-ts/no-component-service-binding
     const route = yield* ReplayRoute();
     return div(
       {

@@ -532,7 +532,7 @@ type WithRequiredAlt<Tag extends 'img' | 'area', Props extends object> = Props &
 /**
  * `img` / `area` must declare `alt` at the type level — including `''` for
  * decorative images. There is no children-only overload: a missing `alt` is a
- * compile error, not an ESLint opt-out.
+ * compile error, not an Oxlint opt-out.
  */
 export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
   <

@@ -75,7 +75,7 @@ export type MigrateInsertionsOptions = {
   json?: boolean;
   jsonFilePath?: string;
   failOnManual?: boolean;
-  eslint?: boolean;
+  oxlint?: boolean;
   /** Also rewrite ```ts / ```typescript fences of the Markdown files. */
   markdown?: boolean;
   log?: (message: string) => void;
@@ -89,7 +89,7 @@ export type MigrateInsertionsResult = {
   legacyInsertions: number;
   /** Old-style insertions still on disk (after `--write`, the manual ones). */
   remainingLegacyInsertions: number;
-  eslintRan: boolean;
+  oxlintRan: boolean;
   exitCode: number;
 };
 
@@ -269,13 +269,13 @@ export async function runInsertionsMigration(
     );
   }
 
-  let eslintRan = false;
-  if (options.write && options.eslint !== false && touched.length > 0) {
-    await runEslint(
+  let oxlintRan = false;
+  if (options.write && options.oxlint !== false && touched.length > 0) {
+    await runOxlint(
       touched.map((file) => file.getFilePath()),
       rootDir,
     );
-    eslintRan = true;
+    oxlintRan = true;
   }
 
   const remainingLegacyInsertions = options.write
@@ -290,7 +290,7 @@ export async function runInsertionsMigration(
     diagnostics,
     legacyInsertions,
     remainingLegacyInsertions,
-    eslintRan,
+    oxlintRan,
     exitCode:
       (options.check && remainingLegacyInsertions > 0) ||
       (options.failOnManual && diagnostics.some((item) => item.manual))
@@ -2399,9 +2399,9 @@ function defaultTsConfig(rootDir: string): string {
   return join(rootDir, 'tsconfig.json');
 }
 
-async function runEslint(files: readonly string[], rootDir: string) {
+async function runOxlint(files: readonly string[], rootDir: string) {
   try {
-    await execFileAsync('npx', ['eslint', '--fix', ...files], { cwd: rootDir });
+    await execFileAsync('npx', ['oxlint', '--fix', ...files], { cwd: rootDir });
   } catch {
     // Lint findings are not migration failures.
   }

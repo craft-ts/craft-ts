@@ -25,7 +25,7 @@ confirm three things exist; without them the sheets typecheck and emit nothing.
 
 A current project created by `craft create` with typed CSS already has the
 required wiring. An older project must be migrated explicitly; do not assume
-updating the package rewrites its Vite, ESLint or CI configuration.
+updating the package rewrites its Vite, Oxlint or CI configuration.
 
 ## Hard rules
 
@@ -119,7 +119,7 @@ a clean application.
 Do not overstate coverage. Background images, alpha, unknown sizes, dynamic
 classes and incomplete render contexts become indeterminate when they reach the
 graph. External CSS, inline styles outside CraftTS, canvas/SVG text, generated
-content, filters and blend modes may be invisible altogether. The ESLint
+content, filters and blend modes may be invisible altogether. The Oxlint
 `uncovered` option only suppresses lint for a path; it does not add a gap to the
 contrast report. Font-script and cap-height differences, including CJK, are not
 detected from the CSS size/weight convention.
@@ -130,7 +130,7 @@ detected from the CSS size/weight convention.
 2. Name palettes with `definePalette('name', spec)`.
 3. Add the dump path to `craftStyle()` and keep
    `virtual:craft-style.css` imported once at app entry.
-4. Enable the `typedCss` ESLint preset and migrate hand-written hover to
+4. Enable the `typedCss` Oxlint preset and migrate hand-written hover to
    `interaction.hover`.
 5. Add the build-plus-`craft-graph --style-contrast` command as `style:check`.
 6. Run once with `--allow-indeterminate`, close visible gaps, remove the flag,

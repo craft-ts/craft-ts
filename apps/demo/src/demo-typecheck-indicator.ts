@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { typecheckIndicator } from './demo-typecheck-indicator.style';
 
-/* eslint-disable craft-ts/prefer-browser-boundaries, craft-ts/prefer-craft-http-transport, craft-ts/no-async-await -- Dev-server bootstrap adapter, intentionally outside the Craft component tree. */
+/* oxlint-disable craft-ts/prefer-browser-boundaries, craft-ts/prefer-craft-http-transport, craft-ts/no-async-await -- Dev-server bootstrap adapter, intentionally outside the Craft component tree. */
 /*
  * This is a small dev-server bridge, deliberately kept outside the Craft
  * component tree so it can appear as soon as the page is loaded.

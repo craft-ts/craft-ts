@@ -10,7 +10,7 @@ Review the requested scope with the declarative migration skill. Default to
 `propose` when the user asks for a review and use `apply` when they request
 changes.
 
-1. Run the opt-in ESLint preset as an aid to the review. Inspect primitive
+1. Run the opt-in Oxlint preset as an aid to the review. Inspect primitive
    ownership, initial values, dependencies, and failure paths in the source.
 2. In `propose`, give the candidate changes with file references, reasons,
    and behavioral implications.

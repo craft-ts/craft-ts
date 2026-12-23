@@ -15,7 +15,7 @@ type _CheckPendingDI = RouteCheckedDI<
 type _CanRunPending = CanRun<_CheckPendingDI>;
 ```
 
-The ESLint rule `require-pending-component-di-check` generates and refreshes this block on `--fix`.
+The Oxlint rule `require-pending-component-di-check` generates and refreshes this block on `--fix`.
 
 ## View transitions and exhaustive exceptions
 

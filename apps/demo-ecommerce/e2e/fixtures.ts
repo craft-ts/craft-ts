@@ -9,10 +9,13 @@ export { expect, craftSession } from '@craft-ts/playwright-sessions';
  */
 export const test = craftTest.extend<{ freshStore: void }>({
   // Playwright reads a fixture's dependencies from this destructuring: none here.
-  // eslint-disable-next-line no-empty-pattern
-  freshStore: [async ({}, use) => {
-    const store = process.env['CRAFT_DEMO_ECOMMERCE_STORE'];
-    if (store) rmSync(store, { force: true });
-    await use();
-  }, { auto: true }],
+  freshStore: [
+    // oxlint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const store = process.env['CRAFT_DEMO_ECOMMERCE_STORE'];
+      if (store) rmSync(store, { force: true });
+      await use();
+    },
+    { auto: true },
+  ],
 });

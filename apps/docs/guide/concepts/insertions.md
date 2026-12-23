@@ -199,7 +199,7 @@ forNode(
 `insertDeepYieldable('products')` leaves `catalog.products` unchanged and adds
 `catalog.deepYieldableProducts`. `forNode` applies the item projection only to
 the named deep reader; ordinary lists keep their existing `yield* item()`
-contract. The `craft-ts/prefer-deep-yieldable-for-item` ESLint rule warns when
+contract. The `craft-ts/prefer-deep-yieldable-for-item` Oxlint rule warns when
 the before pattern is repeated in a component template.
 
 ### Derived collections with multiple owners
@@ -332,7 +332,7 @@ const board = yield* state(
 
 **Returning an object.** An insertion cannot return: `return { … }` throws,
 and so does an arrow function returning an object. Yield what you expose. The
-`craft-ts/no-insertion-return` ESLint rule reports both, and
+`craft-ts/no-insertion-return` Oxlint rule reports both, and
 `craft-migrate-insertions` rewrites the old syntax (see
 [Migrating insertions to yields](/guide/migration/insertions-yield)).
 

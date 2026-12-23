@@ -133,7 +133,7 @@ export function startFunctionRegistryBridge({
   createSocket = (socketUrl) => new WebSocket(socketUrl),
   getPageInfo,
   navigate,
-  // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+  // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
   getDocument = () => globalThis.document,
 }: {
   injector: CraftInjector;
@@ -155,7 +155,7 @@ export function startFunctionRegistryBridge({
   let handshakeComplete = false;
 
   const persistStorage = (): Pick<Storage, 'getItem' | 'setItem'> =>
-    // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+    // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
     globalThis.sessionStorage;
 
   const publishSurface = (): void => {
@@ -317,15 +317,15 @@ export function respondToBridgeMessage(
   socket: JsonSender,
   rawMessage: unknown,
   registry: FunctionRegistry = functionRegistry,
-  // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+  // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
   getDocument: () => Document = () => globalThis.document,
   getPageInfo: () => Readonly<{
     pageUrl?: string;
     pageTitle?: string;
   }> = () => ({
-    // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+    // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
     pageUrl: globalThis.location?.href,
-    // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+    // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
     pageTitle: globalThis.document?.title,
   }),
   navigate?: (url: string) => Promise<void>,
@@ -360,15 +360,15 @@ export function respondToBridgeMessage(
 export function handleFunctionRegistryRequest(
   request: RegistryBridgeRequest,
   registry: FunctionRegistry = functionRegistry,
-  // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+  // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
   getDocument: () => Document = () => globalThis.document,
   getPageInfo: () => Readonly<{
     pageUrl?: string;
     pageTitle?: string;
   }> = () => ({
-    // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+    // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
     pageUrl: globalThis.location?.href,
-    // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+    // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
     pageTitle: globalThis.document?.title,
   }),
   navigate?: (url: string) => Promise<void>,

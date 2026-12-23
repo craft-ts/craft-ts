@@ -520,25 +520,25 @@ describe('craft-ts attest', () => {
     expect(err.join('\n')).toContain('visual must be an object');
   });
 
-  it('lists eslint-disable directives, and re-asks only when the bypass changes', async () => {
+  it('lists oxlint-disable directives, and re-asks only when the bypass changes', async () => {
     const { root, io, out } = await workspace();
     const card = (prefix: string, reason: string) =>
-      `${prefix}// eslint-disable-next-line craft-ts/no-raw-class -- ${reason}\ndiv({ class: 'prose' }, html);\n`;
+      `${prefix}// oxlint-disable-next-line craft-ts/no-raw-class -- ${reason}\ndiv({ class: 'prose' }, html);\n`;
     await writeFile(join(root, 'article.ts'), card('', 'markdown output'));
 
     expect(
       await runAttestCommand(
-        ['status', '--kind', 'eslint-disable'],
+        ['status', '--kind', 'oxlint-disable'],
         io,
         dependencies(),
       ),
     ).toBe(1);
     expect(out.join('\n')).toContain(
-      'missing  eslint-disable:article.ts:craft-ts/no-raw-class:1',
+      'missing  oxlint-disable:article.ts:craft-ts/no-raw-class:1',
     );
 
     await runAttestCommand(
-      ['renew', '--all', '--kind', 'eslint-disable'],
+      ['renew', '--all', '--kind', 'oxlint-disable'],
       io,
       dependencies(),
     );
@@ -550,7 +550,7 @@ describe('craft-ts attest', () => {
     out.length = 0;
     expect(
       await runAttestCommand(
-        ['status', '--kind', 'eslint-disable'],
+        ['status', '--kind', 'oxlint-disable'],
         io,
         dependencies(),
       ),
@@ -562,7 +562,7 @@ describe('craft-ts attest', () => {
     out.length = 0;
     expect(
       await runAttestCommand(
-        ['status', '--kind', 'eslint-disable'],
+        ['status', '--kind', 'oxlint-disable'],
         io,
         dependencies(),
       ),
@@ -600,7 +600,7 @@ describe('craft-ts attest', () => {
     );
     expect(
       await runAttestCommand(
-        ['status', '--kind', 'eslint-disable'],
+        ['status', '--kind', 'oxlint-disable'],
         io,
         dependencies(),
       ),

@@ -22,6 +22,7 @@ import {
   ts,
 } from 'ts-morph';
 import { findLocalBinary, findTypeChecker } from '../local-binary.js';
+import { parseOxlintReport, type OxlintMessage } from '../oxlint-report.js';
 import { findAngularDecoratedClass } from './angular-class-detection.js';
 
 const execFileAsync = promisify(execFile);
@@ -217,10 +218,10 @@ export async function runRouteAdd(
     return { changedFiles: [], diagnostics, exitCode: 0, plan };
   }
 
-  const eslintBaseline =
+  const oxlintBaseline =
     options.validate === false
       ? new Set<string>()
-      : await captureRouteEslintBaseline(rootDir, sourceRoot, plan.files);
+      : await captureRouteOxlintBaseline(rootDir, sourceRoot, plan.files);
 
   const targetCollection = ensureFeatureCollection(
     project,
@@ -306,7 +307,7 @@ export async function runRouteAdd(
         sourceRoot,
         tsConfigFilePath,
         changedFiles,
-        eslintBaseline,
+        oxlintBaseline,
       )),
     );
   }
@@ -400,10 +401,10 @@ export async function runRouteSplit(
     return { changedFiles: [], diagnostics: [], exitCode: 0, plan };
   }
 
-  const eslintBaseline =
+  const oxlintBaseline =
     options.validate === false
       ? new Set<string>()
-      : await captureRouteEslintBaseline(rootDir, sourceRoot, plan.files);
+      : await captureRouteOxlintBaseline(rootDir, sourceRoot, plan.files);
 
   const routesName = `${uncapitalize(toPascalCase(collectionName))}Routes`;
   const movedText = matches.map((element) =>
@@ -474,7 +475,7 @@ export async function runRouteSplit(
           sourceRoot,
           tsConfigFilePath,
           changedFiles,
-          eslintBaseline,
+          oxlintBaseline,
         );
   return {
     changedFiles,
@@ -1365,34 +1366,32 @@ export async function validateRouteChangedFiles(
   sourceRoot: string,
   tsConfigFilePath: string,
   files: string[],
-  eslintBaseline: Set<string>,
+  oxlintBaseline: Set<string>,
   options: { skipTypeCheck?: boolean } = {},
 ): Promise<RouteCommandDiagnostic[]> {
   const diagnostics: RouteCommandDiagnostic[] = [];
-  const eslint = findLocalBinary(rootDir, 'eslint');
-  if (eslint && files.length > 0) {
-    const lint = await runEslintJson(eslint, ['--fix', ...files], sourceRoot);
+  const oxlint = findLocalBinary(rootDir, 'oxlint');
+  if (oxlint && files.length > 0) {
+    const lint = await runOxlintJson(oxlint, ['--fix', ...files], sourceRoot);
     if (lint.failure) {
       diagnostics.push({
         code: 'VALIDATION_FAILED',
-        message: `ESLint failed after writing changes: ${lint.failure}`,
+        message: `Oxlint failed after writing changes: ${lint.failure}`,
       });
     } else if (lint.failed) {
-      const newMessages = lint.results.flatMap((result) =>
-        result.messages
-          .filter(
-            (message) =>
-              !eslintBaseline.has(eslintFingerprint(result.filePath, message)),
-          )
-          .map(
-            (message) =>
-              `${result.filePath}:${message.line ?? 0}:${message.column ?? 0} ${message.message}${message.ruleId ? ` (${message.ruleId})` : ''}`,
-          ),
-      );
+      const newMessages = lint.messages
+        .filter(
+          (message) =>
+            !oxlintBaseline.has(oxlintFingerprint(sourceRoot, message)),
+        )
+        .map(
+          (message) =>
+            `${message.filePath}:${message.line ?? 0}:${message.column ?? 0} ${message.message}${message.ruleId ? ` (${message.ruleId})` : ''}`,
+        );
       if (newMessages.length > 0) {
         diagnostics.push({
           code: 'VALIDATION_FAILED',
-          message: `ESLint failed after writing changes: ${newMessages.join('\n')}`,
+          message: `Oxlint failed after writing changes: ${newMessages.join('\n')}`,
         });
       }
     }
@@ -1425,74 +1424,48 @@ export async function validateRouteChangedFiles(
   return diagnostics;
 }
 
-type EslintMessage = {
-  column?: number;
-  line?: number;
-  message: string;
-  ruleId?: string | null;
-};
-
-type EslintResult = {
-  filePath: string;
-  messages: EslintMessage[];
-};
-
-export async function captureRouteEslintBaseline(
+export async function captureRouteOxlintBaseline(
   rootDir: string,
   sourceRoot: string,
   files: string[],
 ): Promise<Set<string>> {
-  const eslint = findLocalBinary(rootDir, 'eslint');
+  const oxlint = findLocalBinary(rootDir, 'oxlint');
   const existingFiles = files.filter((file) => existsSync(file));
-  if (!eslint || existingFiles.length === 0) return new Set();
-  const lint = await runEslintJson(eslint, existingFiles, sourceRoot);
+  if (!oxlint || existingFiles.length === 0) return new Set();
+  const lint = await runOxlintJson(oxlint, existingFiles, sourceRoot);
   if (lint.failure) return new Set();
   return new Set(
-    lint.results.flatMap((result) =>
-      result.messages.map((message) =>
-        eslintFingerprint(result.filePath, message),
-      ),
-    ),
+    lint.messages.map((message) => oxlintFingerprint(sourceRoot, message)),
   );
 }
 
-async function runEslintJson(
-  eslint: string,
+async function runOxlintJson(
+  oxlint: string,
   args: string[],
   cwd: string,
 ): Promise<{
   failed: boolean;
   failure?: string;
-  results: EslintResult[];
+  messages: OxlintMessage[];
 }> {
   try {
     const { stdout } = await execFileAsync(
-      eslint,
-      ['--format', 'json', ...args],
+      oxlint,
+      ['--format', 'json', '--no-error-on-unmatched-pattern', ...args],
       { cwd, maxBuffer: 20 * 1024 * 1024 },
     );
-    return { failed: false, results: parseEslintResults(stdout) ?? [] };
+    return { failed: false, messages: parseOxlintReport(stdout) ?? [] };
   } catch (error) {
-    const stdout = commandStdout(error);
-    const results = parseEslintResults(stdout);
-    return results
-      ? { failed: true, results }
-      : { failed: true, failure: commandError(error), results: [] };
+    const messages = parseOxlintReport(commandStdout(error));
+    return messages
+      ? { failed: true, messages }
+      : { failed: true, failure: commandError(error), messages: [] };
   }
 }
 
-function parseEslintResults(output: string): EslintResult[] | undefined {
-  if (!output.trim()) return undefined;
-  try {
-    const value: unknown = JSON.parse(output);
-    return Array.isArray(value) ? (value as EslintResult[]) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function eslintFingerprint(filePath: string, message: EslintMessage): string {
-  return `${resolve(filePath)}\0${message.ruleId ?? ''}\0${message.message}`;
+/** Oxlint names a file from the directory it runs in. */
+function oxlintFingerprint(cwd: string, message: OxlintMessage): string {
+  return `${resolve(cwd, message.filePath)}\0${message.ruleId ?? ''}\0${message.message}`;
 }
 
 function listFilesOnDisk(rootDir: string): string[] {

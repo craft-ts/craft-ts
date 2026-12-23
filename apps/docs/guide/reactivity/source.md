@@ -41,7 +41,7 @@ type SourceOptions<T> = {
 
 ### Parameters
 
-- **`name: string`** - Name matching the variable/property this source is assigned to. Used for host tagging and dev-tools snapshot reporting, consistent with `craftComputed`/`craftEffect`. The [`craft-ts/craft-source-name-match`](/guide/routing/eslint-rules) ESLint rule enforces the match and offers a quick fix.
+- **`name: string`** - Name matching the variable/property this source is assigned to. Used for host tagging and dev-tools snapshot reporting, consistent with `craftComputed`/`craftEffect`. The [`craft-ts/craft-source-name-match`](/guide/routing/oxlint-rules) Oxlint rule enforces the match and offers a quick fix.
 
 ### Type arguments
 
@@ -232,8 +232,8 @@ yield* on$(localPatches$, (patches) => applyPatches(patches));
 - Recorded debug sessions keep the source name; an emission that is not a
   native DOM event also records its member name.
 
-The ESLint rule
-[`craft-ts/no-multiple-source-emissions`](/guide/routing/eslint-rules#one-emission-site-per-source)
+The Oxlint rule
+[`craft-ts/no-multiple-source-emissions`](/guide/routing/oxlint-rules#one-emission-site-per-source)
 reports a `source$` emitted, or a group member called, from more than one
 place.
 

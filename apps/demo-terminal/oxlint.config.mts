@@ -1,6 +1,6 @@
 import { defineConfig } from 'oxlint';
 import baseConfig from '../../oxlint.config.mts';
-import craftRules from '../../libs/dev-tools/src/eslint-rules/oxlint.cjs';
+import craftRules from '../../libs/dev-tools/src/oxlint-rules/index.cjs';
 
 export default defineConfig({
   extends: [baseConfig],

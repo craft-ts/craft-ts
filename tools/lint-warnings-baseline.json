@@ -18,11 +18,11 @@
     "no-non-null-assertion": 58
   },
   "libs/component": {
-    "no-unused-vars": 187,
+    "no-unused-vars": 111,
     "no-non-null-assertion": 11
   },
   "libs/core": {
-    "no-unused-vars": 314,
+    "no-unused-vars": 206,
     "no-non-null-assertion": 40
   },
   "libs/dev-tools": {

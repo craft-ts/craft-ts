@@ -247,7 +247,7 @@ export type ChannelsOfSheet<Item> = MergeStyleChannels<{
  * A branded class. At runtime it is a string — the existing renderer sets it
  * as-is — but its type carries the variants it produces and the channel it
  * opens. What typing cannot prevent (writing `class: 'badge'` by hand) the
- * `no-raw-class` ESLint rule forbids: partial tightness buys 0 % of the
+ * `no-raw-class` Oxlint rule forbids: partial tightness buys 0 % of the
  * guarantee, not 90 %.
  */
 export type CraftClass<

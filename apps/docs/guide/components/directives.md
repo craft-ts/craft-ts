@@ -86,7 +86,7 @@ Set CSS `touch-action` to match the interaction: use `none` when the gesture
 must own touch movement, or preserve vertical page scrolling for horizontal
 swipes with `pan-y`.
 
-The `prefer-craft-pointer-gestures` ESLint rule flags files that combine native
+The `prefer-craft-pointer-gestures` Oxlint rule flags files that combine native
 pointer listeners, coordinate tracking, and gesture phases. It has no autofix:
 move the interaction to `drag` or `swipe`, or wrap durable Craft work in
 `runCraftReplayTrigger(...)` when the gesture is genuinely custom.
@@ -121,7 +121,7 @@ event pipeline, including event hooks and generator callbacks. Use the event
 name as the key, such as `click`, `submit`, or `keydown`. Do not also put that
 event in the element's props; `eventAction` rejects duplicate handlers.
 
-The recommended ESLint rule `craft-ts/no-event-only-craft-method` and the
+The recommended Oxlint rule `craft-ts/no-event-only-craft-method` and the
 default architecture rule `no-event-only-craft-method` report a `craftMethod`
 that only modifies an event and delegates to one action, even when that method
 is declared in a different file from the element.

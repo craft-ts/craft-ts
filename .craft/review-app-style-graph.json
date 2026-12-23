@@ -3244,12 +3244,12 @@
     },
     {
       "key": "reviewTemplateEvidence-root",
-      "className": "display-grid-7zijv5 gap-10px-y3vj0g padding-18px-u8avj9 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-12px-co7rhh background-color-var-review-surface-18g1tj reviewKind-visual-display-none-3nyeyt reviewKind-folder-layout-display-none-u6ep6h reviewKind-eslint-disable-display-none-ohhiwp reviewKind-architecture-waiver-display-none-oji9wv",
+      "className": "display-grid-7zijv5 gap-10px-y3vj0g padding-18px-u8avj9 border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-line-qn4c7o border-radius-12px-co7rhh background-color-var-review-surface-18g1tj reviewKind-visual-display-none-3nyeyt reviewKind-folder-layout-display-none-u6ep6h reviewKind-oxlint-disable-display-none-tghqdl reviewKind-architecture-waiver-display-none-oji9wv",
       "axes": {
         "reviewKind": [
           "architecture-waiver",
-          "eslint-disable",
           "folder-layout",
+          "oxlint-disable",
           "visual"
         ]
       },
@@ -3267,7 +3267,7 @@
         "background-color-var-review-surface-18g1tj",
         "reviewKind-visual-display-none-3nyeyt",
         "reviewKind-folder-layout-display-none-u6ep6h",
-        "reviewKind-eslint-disable-display-none-ohhiwp",
+        "reviewKind-oxlint-disable-display-none-tghqdl",
         "reviewKind-architecture-waiver-display-none-oji9wv"
       ],
       "unproven": [],
@@ -3684,12 +3684,12 @@
     },
     {
       "key": "reviewVisualEvidence-diff",
-      "className": "margin-block-start-18px-dp14t3 padding-block-16px-k6jioz padding-inline-18px-d503rl border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-9px-i4f51n background-color-var-review-surface-18g1tj reviewKind-template-display-none-n05m15 reviewKind-removal-display-none-7unyr7 reviewKind-folder-layout-display-none-u6ep6h reviewKind-eslint-disable-display-none-ohhiwp reviewKind-architecture-waiver-display-none-oji9wv",
+      "className": "margin-block-start-18px-dp14t3 padding-block-16px-k6jioz padding-inline-18px-d503rl border-width-1px-ez4wnb border-style-solid-za5aks border-color-var-review-lineStrong-7mf6qj border-radius-9px-i4f51n background-color-var-review-surface-18g1tj reviewKind-template-display-none-n05m15 reviewKind-removal-display-none-7unyr7 reviewKind-folder-layout-display-none-u6ep6h reviewKind-oxlint-disable-display-none-tghqdl reviewKind-architecture-waiver-display-none-oji9wv",
       "axes": {
         "reviewKind": [
           "architecture-waiver",
-          "eslint-disable",
           "folder-layout",
+          "oxlint-disable",
           "removal",
           "template"
         ]
@@ -3709,7 +3709,7 @@
         "reviewKind-template-display-none-n05m15",
         "reviewKind-removal-display-none-7unyr7",
         "reviewKind-folder-layout-display-none-u6ep6h",
-        "reviewKind-eslint-disable-display-none-ohhiwp",
+        "reviewKind-oxlint-disable-display-none-tghqdl",
         "reviewKind-architecture-waiver-display-none-oji9wv"
       ],
       "unproven": [],
@@ -4013,12 +4013,12 @@
     },
     {
       "key": "reviewVisualEvidence-toolbar",
-      "className": "display-flex-kr444s flex-direction-column-13nmya align-items-stretch-mblgwc gap-16px-2bdjle margin-block-end-10px-eoou6m reviewKind-template-display-none-n05m15 reviewKind-removal-display-none-7unyr7 reviewKind-folder-layout-display-none-u6ep6h reviewKind-eslint-disable-display-none-ohhiwp reviewKind-architecture-waiver-display-none-oji9wv viewport-wide-flex-direction-row-370ow5 viewport-wide-flex-wrap-wrap-z0oo9i viewport-wide-align-items-center-oqxvzv viewport-wide-justify-content-space-between-masc2b",
+      "className": "display-flex-kr444s flex-direction-column-13nmya align-items-stretch-mblgwc gap-16px-2bdjle margin-block-end-10px-eoou6m reviewKind-template-display-none-n05m15 reviewKind-removal-display-none-7unyr7 reviewKind-folder-layout-display-none-u6ep6h reviewKind-oxlint-disable-display-none-tghqdl reviewKind-architecture-waiver-display-none-oji9wv viewport-wide-flex-direction-row-370ow5 viewport-wide-flex-wrap-wrap-z0oo9i viewport-wide-align-items-center-oqxvzv viewport-wide-justify-content-space-between-masc2b",
       "axes": {
         "reviewKind": [
           "architecture-waiver",
-          "eslint-disable",
           "folder-layout",
+          "oxlint-disable",
           "removal",
           "template"
         ],
@@ -4038,7 +4038,7 @@
         "reviewKind-template-display-none-n05m15",
         "reviewKind-removal-display-none-7unyr7",
         "reviewKind-folder-layout-display-none-u6ep6h",
-        "reviewKind-eslint-disable-display-none-ohhiwp",
+        "reviewKind-oxlint-disable-display-none-tghqdl",
         "reviewKind-architecture-waiver-display-none-oji9wv",
         "viewport-wide-flex-direction-row-370ow5",
         "viewport-wide-flex-wrap-wrap-z0oo9i",
@@ -9140,21 +9140,21 @@
       "selectorConditions": 1
     },
     {
-      "className": "reviewKind-eslint-disable-display-none-ohhiwp",
-      "property": "display",
-      "value": "none",
-      "conditions": [
-        "reviewKind:eslint-disable"
-      ],
-      "unproven": "",
-      "selectorConditions": 1
-    },
-    {
       "className": "reviewKind-folder-layout-display-none-u6ep6h",
       "property": "display",
       "value": "none",
       "conditions": [
         "reviewKind:folder-layout"
+      ],
+      "unproven": "",
+      "selectorConditions": 1
+    },
+    {
+      "className": "reviewKind-oxlint-disable-display-none-tghqdl",
+      "property": "display",
+      "value": "none",
+      "conditions": [
+        "reviewKind:oxlint-disable"
       ],
       "unproven": "",
       "selectorConditions": 1

@@ -19,7 +19,7 @@ npm install --save-dev @craft-ts/style-testing
 
 `@craft-ts/style` carries the vocabulary — tokens, kinds, typed custom
 properties, axes, sheets, obligations. `@craft-ts/dev-tools` carries the
-`craft-graph` contrast command and the ESLint guard rails.
+`craft-graph` contrast command and the Oxlint guard rails.
 `@craft-ts/style-testing` carries the optional scenario matrix and the drivers
 that reach each of its points; it never ships to the browser, so it belongs in
 `devDependencies` when visual scenarios or attestation are enabled.

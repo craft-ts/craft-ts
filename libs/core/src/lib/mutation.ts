@@ -1711,11 +1711,11 @@ export function mutation<
 
 export function mutation(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   mutationConfig: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: any[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   return createLazyNamedPrimitiveGen(name, (scopeProviders) =>
     createMutationRef(name, mutationConfig, scopeProviders, ...insertions),

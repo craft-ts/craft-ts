@@ -105,7 +105,7 @@ export const {
               reload: { onMutationException: true },
             }),
             function* ({ resource }) {
-              // eslint-disable-next-line craft-ts/prefer-resource-default-value -- `draft` is seeded from this value and needs it never undefined; `defaultValue` does not narrow `value` yet.
+              // oxlint-disable-next-line craft-ts/prefer-resource-default-value -- `draft` is seeded from this value and needs it never undefined; `defaultValue` does not narrow `value` yet.
               yield* craftComputed('profileSource', function* () {
                 return (yield* resource.value()) ?? INITIAL_PROFILE;
               });

@@ -106,7 +106,7 @@
       "inputs": ["default", "^default", "lintRules"],
       "options": {
         "cwd": ".",
-        "command": "eslint \"apps/demo-ecommerce/e2e/**/*.ts\" --config apps/demo-ecommerce/eslint.config.mjs"
+        "command": "oxlint apps/demo-ecommerce/e2e"
       }
     },
     "e2e": {

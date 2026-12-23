@@ -34,7 +34,7 @@ import type {
  * extra code is a compile error). Each handler picks an {@link CraftExceptionOutcome}.
  *
  * Outcomes delegated to the application-wide error component (`globalError()`)
- * are mirrored into the {@link CraftGlobalExceptionRegistry} by an ESLint
+ * are mirrored into the {@link CraftGlobalExceptionRegistry} by an Oxlint
  * autofix, so the global error component can read **all** of its possible
  * exceptions, typed, via {@link injectCraftGlobalError}.
  */
@@ -462,14 +462,14 @@ export function assertExhaustiveRouteExceptions<RoutesApp>(
  * }
  * ```
  *
- * Maintained automatically by the `global-exception-registry-match` ESLint
+ * Maintained automatically by the `global-exception-registry-match` Oxlint
  * autofix — do not edit by hand.
  */
 export interface CraftGlobalExceptionRegistry {}
 
 /**
  * The typed exception object for a `code` on a route `Path` of a `craftRoutes`
- * collection. Resolves through the collection's phantom `_routes`, so the ESLint
+ * collection. Resolves through the collection's phantom `_routes`, so the Oxlint
  * autofix can write `CraftRouteExceptionType<typeof demoRoutes, '<path>', '<code>'>`
  * from literals alone (no type checker needed).
  */

@@ -6,6 +6,9 @@
     "test": "node --test common.test.mjs",
     "bench": "node run.mjs"
   },
+  "nx": {
+    "includedScripts": []
+  },
   "dependencies": {
     "@effect/platform-browser": "4.1.2",
     "@foldkit/vite-plugin": "0.29.0",

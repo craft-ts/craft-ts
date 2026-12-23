@@ -49,7 +49,7 @@ const SOURCE = /\.(?:[cm]?ts|tsx)$/;
 const NOT_SHIPPED = [
   /\.(?:spec|test|e2e|test-d|bench)\.[cm]?tsx?$/,
   /\.generated\.[cm]?tsx?$/,
-  /^(?:vite|vitest|playwright|jest|eslint|tsup)\.config\.[cm]?ts$/,
+  /^(?:vite|vitest|playwright|jest|oxlint|tsup)\.config\.[cm]?ts$/,
 ];
 /** A first comment that says the file is produced by a tool. */
 const GENERATED_HEADER =

@@ -310,7 +310,7 @@ describe('RouteCheckedDI', () => {
     // union of names (app + route), and the cascade check unions it with the
     // names DERIVED from the component's `GenDeps.provided`. If a provider is
     // dropped from `@Component.providers` AND the `legacy dependency synchronization`
-    // ESLint rule has synced `GenDeps.provided` (i.e. the service is removed
+    // Oxlint rule has synced `GenDeps.provided` (i.e. the service is removed
     // from `provided`), the cascade check must surface the error.
     const { GlobalSvc } = craftService(
       { name: 'GlobalSvc', providedIn: 'global' },
@@ -359,7 +359,7 @@ describe('RouteCheckedDI', () => {
     expectTypeOf<CanRun<CHECK_OK>>().toEqualTypeOf<true>();
 
     // ----- Case B: GenDeps.provided no longer lists CompSvc (the user
-    // removed the provider from @Component.providers AND ESLint synced the
+    // removed the provider from @Component.providers AND Oxlint synced the
     // GenDeps). The cascade check must now report CompSvc as missing.
     type TestDeps_Broken = GetDeps<{
       deps: {

@@ -1,5 +1,5 @@
 // The navigation of the site is data in docs-herbier; this spec pins what it lists.
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { siteAt } from '../../docs-herbier/src/server/site';
 import { readDoc } from './read-doc';
 
@@ -215,16 +215,16 @@ describe('Type-safe DI/Routes setup doc page', () => {
     expect(scaling).toContain('loadCraftComponent');
   });
 
-  it('points at the dedicated ESLint rules page', () => {
-    expect(content).toContain('](/guide/routing/eslint-rules)');
+  it('points at the dedicated Oxlint rules page', () => {
+    expect(content).toContain('](/guide/routing/oxlint-rules)');
   });
 });
 
-describe('ESLint rules doc page', () => {
-  const content = readDoc('../guide/routing/eslint-rules.md');
+describe('Oxlint rules doc page', () => {
+  const content = readDoc('../guide/routing/oxlint-rules.md');
 
   it('documents the plugin entry point and the enforced rules', () => {
-    expect(content).toContain('@craft-ts/dev-tools/eslint-rules');
+    expect(content).toContain('@craft-ts/dev-tools/oxlint-rules');
     expect(content).toContain(
       "'craft-ts/require-pending-component-di-check': 'error'",
     );

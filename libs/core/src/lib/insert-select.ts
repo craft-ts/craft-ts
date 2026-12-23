@@ -224,11 +224,11 @@ const INSERT_SELECT_APP_START_ERROR_MESSAGE =
 
 function createInsertSelectItemRuntime(
   entityName: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...itemInsertions: InsertionsStateFactory<any, any, any, any>[]
 ) {
   return (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     context: any,
   ) => {
     const {
@@ -596,11 +596,11 @@ function createInsertSelectItemRuntime(
 
 function createInsertSelectPropertyRuntime(
   propertyKey: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...propertyInsertions: InsertionsStateFactory<any, any, any, any>[]
 ) {
   return (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     context: any,
   ) => {
     const {
@@ -919,17 +919,17 @@ function createInsertSelectPropertyRuntime(
 
 function createDeferredInsertSelectRuntime(
   entityName: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: InsertionsStateFactory<any, any, any, any>[]
 ) {
   return (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     context: any,
   ) => {
     const selectMethodName = `select${capitalize(entityName)}`;
     const runtimeInjector = inject(CraftInjector);
     let activeIsArray: boolean | undefined;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     let activeRuntime: any;
 
     const getActiveRuntime = () => {
@@ -1093,11 +1093,11 @@ export function insertSelect<
 
 export function insertSelect(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: InsertionsStateFactory<any, any, any, any>[]
 ): any {
   return function* insertSelectInsertion(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     context: any,
   ): Generator<unknown, void, unknown> {
     // Driven by the primitive's insertion runtime inside its insertion

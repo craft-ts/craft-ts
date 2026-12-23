@@ -52,7 +52,7 @@ npm install -D @craft-ts/dev-tools
 Every `@craft-ts/*` package is released together under one version.
 `@craft-ts/core` provides the reactive primitives, `@craft-ts/component`
 provides functional components, and `@craft-ts/dev-tools` provides the
-codemods and ESLint rules used by the type-safe DI and routing workflow.
+codemods and Oxlint rules used by the type-safe DI and routing workflow.
 
 Effect is not required. Only `@craft-ts/deploy-alchemy` and the server
 functions of `@craft-ts/core/server` need `effect` installed. Effect Schema
@@ -158,7 +158,7 @@ libs/
 │                        and the review application
 ├── attest/              @craft-ts/attest — the attestation ledger
 ├── i18n/                @craft-ts/i18n — type-safe, framework-independent i18n
-├── dev-tools/           @craft-ts/dev-tools — codemods, ESLint rules, the graph,
+├── dev-tools/           @craft-ts/dev-tools — codemods, Oxlint rules, the graph,
 │                        the `craft` binary
 ├── cli/                 @craft-ts/cli — the `craft-ts` binary
 ├── deploy/              @craft-ts/deploy — the deployment manifest and checks
@@ -272,17 +272,15 @@ Useful focused commands:
 ```bash
 npx nx test craft-ts-core
 npx nx lint craft-ts-core
-npm run lint:file -- libs/core/src/lib/craft-router.ts
+npx oxlint libs/core/src/lib/craft-router.ts
 npx nx build craft-ts-core
 npx nx test docs
 npx nx build docs-herbier
 npx nx architecture demo
 ```
 
-`npm run lint:file -- <path>` lints one file with the ESLint config of its
-project, the verdict `nx lint` gives. Do not run `npx eslint <path>` from the
-repository root: it reads the root config alone, which the projects relax, and
-reports rules `nx lint` does not run.
+`npx oxlint <path>` lints a file or a folder with the Oxlint config of its
+project, the verdict `nx lint` gives. Oxlint finds that config by itself.
 
 `npx nx architecture demo` runs the Vitest suite in `apps/demo/architecture/`.
 See [apps/demo/README.md](apps/demo/README.md) for the commands and the rules

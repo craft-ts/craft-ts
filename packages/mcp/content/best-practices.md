@@ -80,7 +80,7 @@ Decision page: `/guide/concepts/choose-primitive`.
 9. **Keep DI checks derived.** Use `ComponentDepsOf` instead of maintaining a separate component dependency alias. Keep `_Check*` / `_CanRun*` blocks in sync with route collections.
 10. **Keep component factories declarative.** Do not declare `craftComputed(...)` in `craftComponent(...)`; put reactive derivations in a `craftService(...)` view model and let the component render its exposed readers.
 
-Install `@craft-ts/dev-tools` and enable the `craft-ts/*` ESLint rules. They are the compiler's partner: a missing route check or a raw `inject()` should fail CI, not production. The generated README documents `npm run lint`, `typecheck`, `test`, `architecture`, `e2e`, and, for EffectTS v4, `effect-check`.
+Install `@craft-ts/dev-tools` and enable the `craft-ts/*` Oxlint rules. They are the compiler's partner: a missing route check or a raw `inject()` should fail CI, not production. The generated README documents `npm run lint`, `typecheck`, `test`, `architecture`, `e2e`, and, for EffectTS v4, `effect-check`.
 
 The `architecture/` suite is the graph contract: unique HTTP, unique identities, armed route DI proofs, folder lanes. Scaffold it at app start (`craft-ts-architecture-tests`, `craft-migrate-architecture`). During a feature, run it. Do not add an architecture rule for the feature. Add a new `it()` only to freeze a spotted smell so it cannot recur.
 

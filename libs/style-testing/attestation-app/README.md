@@ -4,7 +4,7 @@ The attestation application is the unified review surface for visual captures
 and historical template obligations. The production CLI currently leaves
 template-obligation generation disabled; the app keeps fixture data to verify
 that older records remain reviewable. It follows the same CraftTS constraints
-as the applications it reviews: the recommended ESLint rules, a dedicated graph
+as the applications it reviews: the recommended Oxlint rules, a dedicated graph
 configuration, and executable architecture checks.
 
 It also reviews itself. This requires two successive sessions rather than one

@@ -198,7 +198,7 @@ export function createCraftServiceApi(
     };
 
     // The helper closes over metadata that is initialized immediately below.
-    // eslint-disable-next-line prefer-const
+    // oxlint-disable-next-line prefer-const
     let abstractMetaData: InternalServiceMetaData;
 
     const abstractInjectHelper = () => {
@@ -285,7 +285,7 @@ export function createCraftServiceApi(
   runtimeDefinition.token = token;
 
   // The helper closes over metadata that is initialized immediately below.
-  // eslint-disable-next-line prefer-const
+  // oxlint-disable-next-line prefer-const
   let serviceMetaData: InternalServiceMetaData;
 
   const api: Record<string, unknown> = {

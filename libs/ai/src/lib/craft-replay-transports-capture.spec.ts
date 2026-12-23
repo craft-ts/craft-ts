@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* eslint-disable @typescript-eslint/no-empty-function -- The fakes stand in for browser transports whose methods have nothing to do here. */
+/* oxlint-disable @typescript-eslint/no-empty-function -- The fakes stand in for browser transports whose methods have nothing to do here. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSendContextSession } from './send-context-session';
 import {

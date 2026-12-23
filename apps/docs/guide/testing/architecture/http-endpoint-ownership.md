@@ -39,7 +39,7 @@ a write are different contracts.
 
 ## Why this is graph-wide
 
-ESLint can flag a local HTTP style mistake. It cannot see that a second feature
+Oxlint can flag a local HTTP style mistake. It cannot see that a second feature
 has claimed an endpoint already owned elsewhere. The graph can inspect every
 call site in one assertion.
 

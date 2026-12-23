@@ -46,7 +46,7 @@ insertSelectFormTree(
 
 ## When an input drives an action
 
-The recommended ESLint preset enables
+The recommended Oxlint preset enables
 `craft-ts/require-form-for-input-action`. It catches the common interaction
 where an input writes a local value and a button later reads that value to call
 an action such as `mutation.mutate(...)` or `asyncProcess.method(...)`. The

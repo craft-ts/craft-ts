@@ -24,7 +24,7 @@ import type {
   ServiceMigrationDiagnostic,
   ServiceMigrationDiagnosticCode,
 } from './migration-diagnostic.js';
-import { migrateEslintConfig } from '../migration-workspace.js';
+import { migrateOxlintConfig } from '../migration-workspace.js';
 
 const execFileAsync = promisify(execFile);
 export type MigrateServicesOptions = {
@@ -37,7 +37,7 @@ export type MigrateServicesOptions = {
   json?: boolean;
   jsonFilePath?: string;
   failOnManual?: boolean;
-  eslint?: boolean;
+  oxlint?: boolean;
   log?: (message: string) => void;
 };
 
@@ -52,7 +52,7 @@ export type MigrateServicesResult = {
   files: MigratedServiceFile[];
   diagnostics: ServiceMigrationDiagnostic[];
   remainingLegacyServices: number;
-  eslintRan: boolean;
+  oxlintRan: boolean;
   exitCode: number;
 };
 
@@ -164,10 +164,10 @@ export async function runServicesMigration(
   );
   annotateRemainingExplicitSubscribes(sourceFiles, diagnostics, touched);
   rewriteProviders(sourceFiles, descriptors, diagnostics, touched);
-  const eslintConfig = migrateEslintConfig(project, dirname(tsConfigFilePath));
-  if (eslintConfig) touched.add(eslintConfig);
+  const oxlintConfig = migrateOxlintConfig(project, dirname(tsConfigFilePath));
+  if (oxlintConfig) touched.add(oxlintConfig);
   for (const file of touched) {
-    if (file === eslintConfig) file.formatText();
+    if (file === oxlintConfig) file.formatText();
     else file.organizeImports();
     getFileReport(files, file.getFilePath()).changed = true;
   }
@@ -175,13 +175,13 @@ export async function runServicesMigration(
   if (options.write) {
     await Promise.all([...touched].map((file) => file.save()));
   }
-  let eslintRan = false;
-  if (options.write && options.eslint !== false && touched.size > 0) {
-    await runEslint(
+  let oxlintRan = false;
+  if (options.write && options.oxlint !== false && touched.size > 0) {
+    await runOxlint(
       [...touched].map((file) => file.getFilePath()),
       rootDir,
     );
-    eslintRan = true;
+    oxlintRan = true;
   }
 
   const remainingLegacyServices = options.write
@@ -198,7 +198,7 @@ export async function runServicesMigration(
     files: [...files.values()],
     diagnostics,
     remainingLegacyServices,
-    eslintRan,
+    oxlintRan,
     exitCode:
       (options.check && remainingLegacyServices > 0) ||
       (options.failOnManual && diagnostics.length > 0)
@@ -1340,11 +1340,11 @@ function defaultTsConfig(rootDir: string): string {
   return join(rootDir, 'tsconfig.json');
 }
 
-async function runEslint(files: string[], cwd: string): Promise<void> {
-  const local = join(cwd, 'node_modules', '.bin', 'eslint');
+async function runOxlint(files: string[], cwd: string): Promise<void> {
+  const local = join(cwd, 'node_modules', '.bin', 'oxlint');
   await execFileAsync(
-    existsSync(local) ? local : 'eslint',
-    ['--fix', ...files],
+    existsSync(local) ? local : 'oxlint',
+    ['--fix', '--no-error-on-unmatched-pattern', ...files],
     { cwd },
   );
 }

@@ -125,7 +125,7 @@ const todos =
 yield* todos.move(todoId, 'up');
 ```
 
-The recommended and Effect ESLint presets enable
+The recommended and Effect Oxlint presets enable
 `craft-ts/no-external-state-transition`. It flags calls such as
 `todos.replace(nextTodos)` or `todos.update(transition)` outside the state
 insertion. Named state commands remain available to callers; simple values
@@ -157,7 +157,7 @@ reset.emit(); // after yield* / craftUse, myState is 0
 ```
 
 Like every craft primitive, a source is **named**, and the name must match the
-variable it is assigned to — the `craft-ts/craft-source-name-match` ESLint rule
+variable it is assigned to — the `craft-ts/craft-source-name-match` Oxlint rule
 enforces it and autofixes it.
 
 Note that `onIncrement` and `onReset` are **not** exposed on `myState`. Methods

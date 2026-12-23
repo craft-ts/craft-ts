@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- typing-only spec: values exist to be inspected through `typeof`. */
+/* oxlint-disable @typescript-eslint/no-unused-vars -- typing-only spec: values exist to be inspected through `typeof`. */
 import { describe, expectTypeOf, it } from 'vitest';
 import type {
   CompleteServiceDependencyMapFromYielded,

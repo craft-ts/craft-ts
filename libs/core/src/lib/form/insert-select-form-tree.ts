@@ -31,9 +31,9 @@ import {
 
 type EmptyFormOutputs = Record<never, never>;
 // Runtime dispatch erases the types proved by the public overloads above it.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line @typescript-eslint/no-explicit-any
 type RuntimeFormInsertion = InsertionsFormFactory<any, any, any, any, any>;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line @typescript-eslint/no-explicit-any
 type RuntimeFormContext = InsertionFormFactoryContext<any, any, any>;
 
 type RuntimeSubFormOptions = Parameters<typeof buildSubForm<unknown>>[0];

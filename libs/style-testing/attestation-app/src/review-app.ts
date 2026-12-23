@@ -42,11 +42,11 @@ export const ReviewApp = craftComponent('ReviewApp', function* () {
   // This root fans the model's reactive sources out to several independently
   // rendered panels. Keep the shared bindings here so those panels receive the
   // same service values and actions.
-  // eslint-disable-next-line craft-ts/no-component-service-binding
+  // oxlint-disable-next-line craft-ts/no-component-service-binding
   const { locale } = yield* ReviewPreferences(undefined, ({ locale }) => ({
     locale,
   }));
-  // eslint-disable-next-line craft-ts/no-component-service-binding
+  // oxlint-disable-next-line craft-ts/no-component-service-binding
   const {
     themeAttribute,
     noteState,

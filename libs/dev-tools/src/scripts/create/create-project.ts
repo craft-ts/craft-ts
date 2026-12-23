@@ -478,7 +478,7 @@ bootstrapCraft.
    component CSS and no inline style: element defaults and the app shell live
    in src/app/app.style.ts (craftGlobalStyles, craftStyles), the design system
    in src/app/ui/, and a component's own rules in a *.style.ts next to it. A
-   deliberate bypass is an eslint-disable with its reason, or an entry in
+   deliberate bypass is an oxlint-disable with its reason, or an entry in
    architecture/waivers.ts; both are listed for a decision in Review Attest.
    A sheet may import @craft-ts/style vocabulary and nothing else; the build plugin
    evaluates it in Node. Static variation goes to a class the emitter wrote
@@ -497,7 +497,7 @@ bootstrapCraft.
    colour, background, font metric, template class, theme or visual axis. It
    proves WCAG AA text contrast from the style dump and template graph without
    a browser. Do not leave --allow-indeterminate in CI, do not treat an
-   uncovered ESLint path as analysed, and do not describe this text-contrast
+   uncovered Oxlint path as analysed, and do not describe this text-contrast
    proof as a complete accessibility audit.
 8. Run the focused test, then npm run lint and fix every lint error before
    continuing. Keep derived values on their owning Craft primitive, read
@@ -517,8 +517,8 @@ bootstrapCraft.
 
 Review new and changed reactive code with the general craft-ts skill's
 Declarative review (get_skill). Use craftRules.configs.declarative alongside
-this project's normal ESLint config, without --fix. If it is not enabled,
-append the preset in a temporary flat-config overlay and lint the changed
+this project's normal Oxlint config, without --fix. If it is not enabled,
+append the preset in a temporary overlay config and lint the changed
 source. Fix safe simplifications or record why the current behavior is needed.
 These are advisory warnings; keep the normal lint and CI gates separate.
 
@@ -738,7 +738,9 @@ function packageJson(context: TemplateContext): string {
       dev: 'node scripts/dev.mjs',
       'reset:starter': 'node scripts/reset-starter.mjs',
       build: 'vite build',
-      lint: 'eslint .',
+      // The vendored `.references` carry their own configs, which Oxlint would
+      // load, ignored folder or not.
+      lint: 'oxlint --disable-nested-config .',
       typecheck: 'node scripts/typecheck.mjs',
       'typecheck-spec': 'tsrs -p tsconfig.spec.json --noEmit',
       ...(hasI18n
@@ -812,14 +814,12 @@ function packageJson(context: TemplateContext): string {
       tslib: '^2.3.0',
       // `tsrs` is TypeScript 7 (its port to Rust): the scripts type-check with
       // it. `typescript` stays on 6 for what needs its JavaScript API: the
-      // Craft tooling and typescript-eslint.
+      // Craft tooling and its lint rules.
       tsrs: '7.1.0',
-      '@eslint/js': '^9.0.0',
-      eslint: '^9.0.0',
-      'eslint-config-prettier': '^10.0.0',
       'eslint-plugin-playwright': '^2.0.0',
+      // Its JS plugins are still alpha: a minor version may change them.
+      oxlint: '1.99.0',
       typescript: '^6.0.3',
-      'typescript-eslint': '^8.0.0',
       vite: '^8.0.0',
       vitest: '^4.0.0',
     },
@@ -1069,93 +1069,76 @@ export default defineConfig({
 });
 `;
 
-const eslintConfig = (i18n = false) => `import js from '@eslint/js';
-import prettier from 'eslint-config-prettier';
+const oxlintConfig = (
+  i18n = false,
+) => `import craftRules from '@craft-ts/dev-tools/oxlint-rules';
 import playwright from 'eslint-plugin-playwright';
-import tseslint from 'typescript-eslint';
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+import { defineConfig } from 'oxlint';
 
-export default tseslint.config(
-  {
-    ignores: [
-      'dist/**',
-      'node_modules/**',
-      '.references/**',
-      '**/.references/**',
-      '**/architecture/catalog.ts',
-    ],
+export default defineConfig({
+  plugins: ['typescript', 'oxc'],
+  categories: { correctness: 'error' },
+  ignorePatterns: [
+    'dist/**',
+    'node_modules/**',
+    '**/.references/**',
+    '**/architecture/catalog.ts',
+  ],
+  rules: {
+    'no-case-declarations': 'error',
+    'no-empty': 'error',
+    'no-fallthrough': 'error',
+    'no-prototype-builtins': 'error',
+    'no-var': 'error',
+    'prefer-const': 'error',
+    '@typescript-eslint/ban-ts-comment': 'error',
+    '@typescript-eslint/no-empty-object-type': 'error',
+    '@typescript-eslint/no-explicit-any': 'error',
+    '@typescript-eslint/no-namespace': 'error',
+    '@typescript-eslint/no-unsafe-function-type': 'error',
+    // An _-prefixed parameter declares a contract (a component's inputs)
+    // before the body reads it.
+    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
   },
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-  {
-    files: ['src/**/*.ts'],
-    ignores: ['src/**/*.spec.ts', 'src/**/*.test.ts'],
-    plugins: { 'craft-ts': craftRules },
-    rules: {
-      ...craftRules.configs.security.rules,
-      'no-nested-ternary': 'error',
-    },
-  },
-  {
-    files: ['src/**/*.ts'],
-    ignores: [
-      'src/server/**/*.ts',
-      'src/**/*.fn-serveur.ts',
-      'src/**/*.mw-serveur.ts',
-      'src/**/*.spec.ts',
-      'src/**/*.test.ts',
-    ],
-    plugins: { 'craft-ts': craftRules },
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.app.json', './tsconfig.spec.json'],
-        tsconfigRootDir: import.meta.dirname,
+  overrides: [
+    {
+      files: ['src/**/*.ts'],
+      excludeFiles: ['src/**/*.spec.ts', 'src/**/*.test.ts'],
+      jsPlugins: craftRules.configs.security.jsPlugins,
+      rules: {
+        ...craftRules.configs.security.rules,
+        'no-nested-ternary': 'error',
       },
     },
-    rules: {
-      // This preset enforces remote placement, loader inference, route-level
-      // filter params and source-driven template actions.
-      ...craftRules.configs.plainFrontend.rules,
-${i18n ? '      // Visible text belongs to src/i18n, not to a template literal.\n      ...craftRules.configs.i18n.rules,\n' : ''}      // Keeps npm run style:check honest: a :hover or a colour written
-      // outside the DSL is invisible to it, so the run would come back clean
-      // on styles nobody proved.
-      ...craftRules.configs.typedCss.rules,
-      // An _-prefixed parameter declares a contract (a component's inputs)
-      // before the body reads it.
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-    },
-  },
-  {
-    files: ['src/**/*.spec.ts', 'src/**/*.test.ts'],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.spec.json'],
-        tsconfigRootDir: import.meta.dirname,
+    {
+      files: ['src/**/*.ts'],
+      excludeFiles: [
+        'src/server/**/*.ts',
+        'src/**/*.fn-serveur.ts',
+        'src/**/*.mw-serveur.ts',
+        'src/**/*.spec.ts',
+        'src/**/*.test.ts',
+      ],
+      jsPlugins: craftRules.configs.plainFrontend.jsPlugins,
+      rules: {
+        // This preset enforces remote placement, loader inference, route-level
+        // filter params and source-driven template actions.
+        ...craftRules.configs.plainFrontend.rules,
+${i18n ? '        // Visible text belongs to src/i18n, not to a template literal.\n        ...craftRules.configs.i18n.rules,\n' : ''}        // Keeps npm run style:check honest: a :hover or a colour written
+        // outside the DSL is invisible to it, so the run would come back clean
+        // on styles nobody proved.
+        ...craftRules.configs.typedCss.rules,
       },
     },
-    rules: {
-      'craft-ts/no-async-await': 'off',
-      'craft-ts/no-throw': 'off',
-      'craft-ts/prefer-browser-boundaries': 'off',
-      'craft-ts/prefer-craft-template-blocks': 'off',
-      'craft-ts/no-ephemeral-template-form-state': 'off',
+    {
+      files: ['e2e/**/*.ts'],
+      jsPlugins: [
+        { name: 'playwright', specifier: 'eslint-plugin-playwright' },
+      ],
+      rules: playwright.configs['flat/recommended'].rules,
     },
-  },
-  {
-    files: ['e2e/**/*.ts'],
-    ...playwright.configs['flat/recommended'],
-  },
-  {
-    files: ['scripts/**/*.mjs'],
-    languageOptions: {
-      globals: {
-        console: 'readonly',
-        process: 'readonly',
-      },
-    },
-  },
-  prettier,
-);
+  ],
+});
 `;
 
 function indexHtml(locale: string): string {
@@ -2005,7 +1988,7 @@ function typecheckIndicatorTs(context: TemplateContext): string {
 import { typecheckIndicator } from './dev-typecheck-indicator.style';
 ${i18nImport}import { ɵinjectCraftTemporalRuntime } from '@craft-ts/core/internal';
 
-/* eslint-disable craft-ts/prefer-browser-boundaries, craft-ts/prefer-craft-http-transport, craft-ts/no-async-await -- Dev-server bootstrap adapter, intentionally outside the Craft component tree. */
+/* oxlint-disable craft-ts/prefer-browser-boundaries, craft-ts/prefer-craft-http-transport, craft-ts/no-async-await -- Dev-server bootstrap adapter, intentionally outside the Craft component tree. */
 export function startCraftTypecheckIndicator(): void {
   if (!import.meta.env.DEV) return;${i18nRuntime}
 
@@ -2125,7 +2108,7 @@ function routesTs(context: TemplateContext): string {
     }),
 `
       : '';
-  return `/* eslint-disable require-yield -- Route exception outcomes are synchronous by design. */
+  return `/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
 import { loadCraftComponent } from '@craft-ts/component';
 import {
   assertExhaustiveRouteExceptions,
@@ -2208,7 +2191,7 @@ declare module '@craft-ts/core' {
 function domainRoutesTs(context: TemplateContext): string {
   const domain = context.config.domain;
   const type = typeNameForTemplate(domain);
-  return `/* eslint-disable require-yield -- Route exception outcomes are synchronous by design. */
+  return `/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
 import { loadCraftComponent } from '@craft-ts/component';
 import { craftRoutes, type CanRun, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
 
@@ -2543,7 +2526,12 @@ function referenceFiles(context: TemplateContext): Record<string, string> {
   "javascript.preferences.autoImportFileExcludePatterns": [".references/**"],
   "files.exclude": { ".references/**": true },
   "files.watcherExclude": { ".references/**": true },
-  "search.exclude": { ".references/**": true }
+  "search.exclude": { ".references/**": true }${
+    // In an Nx workspace the project's own config is a nested one.
+    context.config.workspace.kind === 'nx'
+      ? ''
+      : ',\n  "oxc.disableNestedConfig": true'
+  }
 }
 `;
   const updater = `import { execFileSync } from 'node:child_process'; import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'; import { join, relative, resolve } from 'node:path';
@@ -3223,7 +3211,7 @@ function readme(context: TemplateContext): string {
     ...(designSystem ? ['- a typed-CSS design-system composition;'] : []),
     '- development logs forwarded from Craft Console.* to a local JSONL server;',
     '- MCP configuration for Craft guidance, logs and the browser page surface;',
-    '- flat-config ESLint with Craft rules;',
+    '- Oxlint with Craft rules;',
     '- unit tests, graph-wide architecture tests and a Playwright E2E flow.',
     ...(i18n
       ? [
@@ -3335,7 +3323,7 @@ function readme(context: TemplateContext): string {
     '',
     '### Declarative review',
     '',
-    'Review new and changed reactive code with the [declarative ESLint preset](https://craft-ts.github.io/craft/guide/routing/eslint-rules.html#let-the-framework-do-the-step-declarative-preset).',
+    'Review new and changed reactive code with the [declarative Oxlint preset](https://craft-ts.github.io/craft/guide/routing/oxlint-rules.html#let-the-framework-do-the-step-declarative-preset).',
     'Run it alongside the normal lint as an advisory review, not a blocking CI gate.',
     '',
     '### Architecture tests',
@@ -3572,7 +3560,7 @@ function templates(context: TemplateContext): Record<string, string> {
     'scripts/reset-starter.mjs': resetStarterScript(context),
     'vite.config.ts': viteConfig(context),
     'vitest.config.ts': vitestConfig,
-    'eslint.config.mjs': eslintConfig(context.config.i18n.enabled),
+    'oxlint.config.mts': oxlintConfig(context.config.i18n.enabled),
     'playwright.config.ts': playwrightConfig,
     'index.html': indexHtml(context.defaultLocale),
     '.mcp.json': mcpConfig,

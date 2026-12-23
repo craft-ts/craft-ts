@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 const repoRoot = resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 
-const CONFIGS = '{projectRoot}/{eslint,oxlint}.config.{js,cjs,mjs,ts,cts,mts}';
+const CONFIGS = '{projectRoot}/oxlint.config.mts';
 
 /** The checked libraries, and what they may leave undeclared. */
 const LIBRARIES = {

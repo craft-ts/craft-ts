@@ -3,7 +3,7 @@
  *
  * A service may be provided and carry state, but if nothing ever reads one of
  * its members or fires one of its actions it does nothing a reader can see.
- * ESLint sees one file and cannot tell; the graph carries, per service, how
+ * Oxlint sees one file and cannot tell; the graph carries, per service, how
  * many places read it (`accessCount`, counted from references — see
  * `collectServiceAccess`).
  */

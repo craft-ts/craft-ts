@@ -33,7 +33,7 @@ export type MigratePrimitivesOptions = {
   json?: boolean;
   jsonFilePath?: string;
   failOnManual?: boolean;
-  eslint?: boolean;
+  oxlint?: boolean;
   log?: (message: string) => void;
 };
 
@@ -48,7 +48,7 @@ export type MigratePrimitivesResult = {
   diagnostics: PrimitiveMigrationDiagnostic[];
   remainingAngularSignals: number;
   remainingSignalForms: number;
-  eslintRan: boolean;
+  oxlintRan: boolean;
   exitCode: number;
 };
 
@@ -148,13 +148,13 @@ export async function runPrimitivesMigration(
     await Promise.all([...touched].map((file) => file.save()));
   }
 
-  let eslintRan = false;
-  if (options.write && options.eslint !== false && touched.size > 0) {
-    await runEslint(
+  let oxlintRan = false;
+  if (options.write && options.oxlint !== false && touched.size > 0) {
+    await runOxlint(
       [...touched].map((file) => file.getFilePath()),
       rootDir,
     );
-    eslintRan = true;
+    oxlintRan = true;
   }
 
   const remainingAngularSignals = countAngularSignalImports(project, rootDir);
@@ -165,7 +165,7 @@ export async function runPrimitivesMigration(
     diagnostics,
     remainingAngularSignals,
     remainingSignalForms,
-    eslintRan,
+    oxlintRan,
     exitCode:
       (options.check &&
         (remainingAngularSignals > 0 || remainingSignalForms > 0)) ||
@@ -639,11 +639,11 @@ function defaultTsConfig(rootDir: string): string {
   return join(rootDir, 'tsconfig.json');
 }
 
-async function runEslint(files: string[], cwd: string): Promise<void> {
-  const local = join(cwd, 'node_modules', '.bin', 'eslint');
+async function runOxlint(files: string[], cwd: string): Promise<void> {
+  const local = join(cwd, 'node_modules', '.bin', 'oxlint');
   await execFileAsync(
-    existsSync(local) ? local : 'eslint',
-    ['--fix', ...files],
+    existsSync(local) ? local : 'oxlint',
+    ['--fix', '--no-error-on-unmatched-pattern', ...files],
     { cwd },
   );
 }

@@ -35,8 +35,8 @@ function parseArgs(argv: string[]): MigrateOptions {
       case '--fail-on-manual':
         options.failOnManual = true;
         break;
-      case '--no-eslint':
-        options.eslint = false;
+      case '--no-oxlint':
+        options.oxlint = false;
         break;
       case '--collection-name':
         options.collectionName = argv[++index];
@@ -76,7 +76,7 @@ Options:
   --check                      Fail while supported legacy code remains.
   --json [path]                Print the combined report, or write it to path.
   --fail-on-manual             Fail when manual diagnostics are emitted.
-  --no-eslint                  Do not run ESLint --fix after writes.
+  --no-oxlint                  Do not run Oxlint --fix after writes.
   --collection-name <name>     Override the inferred root routes name.
   --parent-mount <path>        Pin a route collection to its parent mount.
   --parent-names <a,b>         Named providers inherited by the route collection.

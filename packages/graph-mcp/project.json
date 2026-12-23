@@ -34,11 +34,6 @@
       "options": {
         "command": "node tools/tsc.mjs -p packages/graph-mcp/tsconfig.spec.json --noEmit --pretty false"
       }
-    },
-    "lint": {
-      "options": {
-        "max-warnings": -1
-      }
     }
   }
 }

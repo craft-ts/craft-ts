@@ -202,4 +202,4 @@ Never write the `CraftComponent<…>` arguments yourself.
 - [Components](/guide/components/)
 - [Scaling routes](/guide/routing/scaling): DI proofs and when they fail closed
 - [Testing components](/guide/testing/components)
-- [ESLint rules](/guide/routing/eslint-rules)
+- [Oxlint rules](/guide/routing/oxlint-rules)

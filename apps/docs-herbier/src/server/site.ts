@@ -115,7 +115,7 @@ const guideSidebar: readonly SidebarEntry[] = [
     items: [
       { text: 'Setup', link: '/guide/routing/setup' },
       { text: 'CLI automation', link: '/guide/routing/automation' },
-      { text: 'ESLint rules', link: '/guide/routing/eslint-rules' },
+      { text: 'Oxlint rules', link: '/guide/routing/oxlint-rules' },
       { text: 'Route providers', link: '/guide/routing/route-providers' },
       { text: 'Route guards', link: '/guide/routing/guards' },
       {

@@ -36,6 +36,6 @@ line so the method can be split into context-specific insertion methods.
 
 ## See also
 
-- [`craft-ts/no-reused-primitive-method`](/guide/routing/eslint-rules)
+- [`craft-ts/no-reused-primitive-method`](/guide/routing/oxlint-rules)
 - [Insertions](/guide/concepts/insertions)
 - [The architecture graph](/guide/testing/architecture)

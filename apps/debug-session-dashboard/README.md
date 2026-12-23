@@ -297,12 +297,12 @@ npx nx run debug-session-dashboard:architecture
 npx nx run debug-session-dashboard:typecheck-architecture
 ```
 
-`eslint.config.mjs` takes the `style`, `a11y`, `security` and `typedCss` presets
+`oxlint.config.mts` takes the `style`, `a11y`, `security` and `typedCss` presets
 for every file under `src`, and `recommended` for the code. `architecture/`
 runs the declarative architecture rules, the design-system ones included.
 
-No file is exempt from them: there is no ESLint override and no
-`eslint-disable`; each architecture waiver is listed with its reason in
+No file is exempt from them: there is no Oxlint override and no
+`oxlint-disable`; each architecture waiver is listed with its reason in
 `architecture/waivers.ts`. The replay engine is split by what it is:
 
 - `session-archive.service.ts` and `replay-route.service.ts` are `craftService`s:

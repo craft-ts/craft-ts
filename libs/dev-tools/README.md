@@ -1,6 +1,6 @@
 # @craft-ts/dev-tools
 
-Development tools for CraftTS: ESLint rules, codemods, route automation, and
+Development tools for CraftTS: Oxlint rules, codemods, route automation, and
 static dependency-graph tooling.
 
 ## Installation
@@ -60,7 +60,7 @@ configuration never points at them. The application uses the published npm
 packages declared in `package.json`. Refresh subtrees with
 `npm run update:references` (or the generated `update:craft-ts` script).
 
-The starter includes a routed page, a typed API call, flat-config ESLint, unit
+The starter includes a routed page, a typed API call, an Oxlint config, unit
 tests, a graph-wide `architecture/` suite, Playwright E2E tests, development
 logs forwarded to a local JSONL server, `.mcp.json` for Craft/log/page MCP
 servers, a browser type-check indicator, and a GitHub Actions workflow with an
@@ -297,17 +297,16 @@ built-in service detail keys and value types.
 See the [folder layout guide](/guide/testing/folder-layout) for the full
 configuration reference.
 
-## ESLint rules
+## Oxlint rules
 
 ```ts
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [
-  {
-    files: ['**/*.ts'],
-    ...craftRules.configs.recommended,
-  },
-];
+export default defineConfig({
+  extends: [craftRules.configs.recommended],
+});
 ```
 
 The rules cover, among other things:
@@ -334,16 +333,16 @@ generic state writes will need to move behind named state commands.
 Apply the preset alone — on a library or a tooling folder that does not take
 `recommended` — with `craftRules.configs.security`.
 
-Run `eslint --fix` after changing generated dependency aliases or route
+Run `oxlint --fix` after changing generated dependency aliases or route
 metadata. Keep the generated aliases and proofs in the source file so the
 compiler and architecture suite can verify them.
 
 ## Editor and AI workflows
 
-The same ESLint fixes and codemods can be called by editors and coding agents.
+The same Oxlint fixes and codemods can be called by editors and coding agents.
 For a complete workflow, see:
 
 - [Routing setup](https://craft-ts.github.io/craft/guide/routing/setup)
-- [ESLint rules](https://craft-ts.github.io/craft/guide/routing/eslint-rules)
+- [Oxlint rules](https://craft-ts.github.io/craft/guide/routing/oxlint-rules)
 - [Migration](https://craft-ts.github.io/craft/resources/migration)
 - [Coding agents](https://craft-ts.github.io/craft/resources/ai-agents)

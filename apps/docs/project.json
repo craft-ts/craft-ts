@@ -47,11 +47,6 @@
       "options": {
         "command": "node tools/tsc.mjs -p apps/docs/tsconfig.architecture-docs.json --noEmit --pretty false"
       }
-    },
-    "lint": {
-      "options": {
-        "max-warnings": -1
-      }
     }
   }
 }

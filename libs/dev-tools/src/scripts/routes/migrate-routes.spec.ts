@@ -225,8 +225,8 @@ describe('routes migration', () => {
       'utf8',
     );
     await writeFile(
-      join(rootDir, 'eslint.config.js'),
-      `export default [{ files: ['**/*.ts'], rules: { 'no-console': 'error' } }];\n`,
+      join(rootDir, 'oxlint.config.mts'),
+      `export default { overrides: [{ files: ['**/*.ts'], rules: { 'no-console': 'error' } }] };\n`,
       'utf8',
     );
 
@@ -238,11 +238,11 @@ describe('routes migration', () => {
 
     const config = await readFile(join(rootDir, 'app.config.ts'), 'utf8');
     const main = await readFile(join(rootDir, 'main.ts'), 'utf8');
-    const eslint = await readFile(join(rootDir, 'eslint.config.js'), 'utf8');
+    const oxlint = await readFile(join(rootDir, 'oxlint.config.mts'), 'utf8');
     expect(config).toContain('craftAppConfig({');
     expect(config).toContain('provideCraftRouter(routes.toRoutes())');
     expect(main).toContain('toApplicationConfig(appConfig)');
-    expect(eslint).toContain(
+    expect(oxlint).toContain(
       "'@typescript-eslint/explicit-function-return-type': 'off'",
     );
   }, 30_000);

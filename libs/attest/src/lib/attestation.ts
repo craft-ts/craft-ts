@@ -29,7 +29,7 @@ export type SubjectKind =
   | 'api-surface'
   | 'template'
   | 'folder-layout'
-  | 'eslint-disable'
+  | 'oxlint-disable'
   | 'architecture-waiver'
   /** A difference a regression-suite session shows between base and head, approved. */
   | 'golden-session';

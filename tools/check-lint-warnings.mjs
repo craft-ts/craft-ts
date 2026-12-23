@@ -2,13 +2,13 @@
 /**
  * Ceiling on the lint warnings that no CI run turns into a failure.
  *
- * Every `lint` target of the workspace runs with `max-warnings: -1` (or, for the
- * `eslint .` targets, without `--max-warnings`): a rule set to `warn` is a
- * message nobody has to answer. A dead type slipped into `main` through
+ * No `lint` target fails on a warning: a rule set to `warn` is a message nobody
+ * has to answer. A dead type slipped into `main` through
  * `@typescript-eslint/no-unused-vars`, which three projects set to `warn`.
  *
- * This runs ESLint the way each `lint` target does and counts, per project, the
- * warnings of three families, each with its reason:
+ * This runs Oxlint once on the workspace, each file with the config nearest to
+ * it as in `nx lint`, and counts, per project, the warnings of three families,
+ * each with its reason:
  *
  * - `no-unused-vars`: dead code that reached `main`;
  * - `no-non-null-assertion`: a `!` hides the `undefined` a caller should
@@ -17,13 +17,13 @@
  *
  * `no-explicit-any` is left out on purpose: `tools/check-unsafe-casts.mjs`
  * already holds a ceiling on `any`. The two are not the same measure: the AST
- * counter reads what is written, ESLint reads what is reproached. On
+ * counter reads what is written, Oxlint reads what is reproached. On
  * `@craft-ts/core` (1 179 against 1 038 on cd7625051, a gap of 141):
  *
- *   104  `any` under an `eslint-disable`: the AST counts them, ESLint does not;
+ *   104  `any` under an `oxlint-disable`: the AST counts them, Oxlint does not;
  *    41  `any` in server-function-middleware.ts, where the root config turns
  *        the rule off;
- *    -4  `any` ESLint reports in files the AST counter does not ship-count.
+ *    -4  `any` Oxlint reports in files the AST counter does not ship-count.
  *
  * The gap is mostly the number of waivers: a new `any`, hidden behind a
  * directive or not, raises the cast ceiling, so this one need not count it.
@@ -42,11 +42,9 @@
 import { createProjectGraphAsync } from '@nx/devkit';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { parseEslintCommand } from './eslint-command.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const BASELINE_PATH = join(
@@ -56,35 +54,46 @@ export const BASELINE_PATH = join(
 
 /** The warning families under a ceiling: name -> whether a rule belongs to it. */
 export const FAMILIES = {
-  'no-unused-vars': (ruleId) =>
-    ruleId === 'no-unused-vars' ||
-    ruleId === '@typescript-eslint/no-unused-vars',
-  'no-non-null-assertion': (ruleId) =>
-    ruleId === '@typescript-eslint/no-non-null-assertion',
-  'craft-ts': (ruleId) => ruleId.startsWith('craft-ts/'),
+  'no-unused-vars': (code) => /\(no-unused-vars\)$/.test(code),
+  'no-non-null-assertion': (code) => /\(no-non-null-assertion\)$/.test(code),
+  'craft-ts': (code) => code.startsWith('craft-ts('),
 };
-const WARNING = 1;
+
+/** The deepest of the project `roots` that holds `file`. */
+export function owningProject(file, roots) {
+  return roots
+    .filter((root) => file.startsWith(`${root}/`))
+    .sort((left, right) => right.length - left.length)[0];
+}
 
 /**
- * Counts the warnings of ESLint's JSON `results` by family.
- * `files` maps each file that carries some to its counts.
+ * Counts the warnings of Oxlint's JSON `diagnostics` by project and family.
+ * `files` maps each file that carries some to its counts. A file outside every
+ * project is not counted.
  */
-export function countWarnings(results, root) {
-  const totals = Object.fromEntries(Object.keys(FAMILIES).map((f) => [f, 0]));
-  const files = {};
-  for (const result of results) {
-    for (const message of result.messages) {
-      if (message.severity !== WARNING || !message.ruleId) continue;
-      for (const [family, belongs] of Object.entries(FAMILIES)) {
-        if (!belongs(message.ruleId)) continue;
-        totals[family] += 1;
-        const file = relative(root, result.filePath);
-        files[file] ??= {};
-        files[file][family] = (files[file][family] ?? 0) + 1;
-      }
+export function countWarnings(diagnostics, roots) {
+  const report = Object.fromEntries(
+    roots.map((root) => [
+      root,
+      {
+        totals: Object.fromEntries(Object.keys(FAMILIES).map((f) => [f, 0])),
+        files: {},
+      },
+    ]),
+  );
+  for (const { severity, code, filename } of diagnostics) {
+    if (severity !== 'warning' || !code) continue;
+    const project = report[owningProject(filename, roots)];
+    if (!project) continue;
+    for (const [family, belongs] of Object.entries(FAMILIES)) {
+      if (!belongs(code)) continue;
+      project.totals[family] += 1;
+      project.files[filename] ??= {};
+      project.files[filename][family] =
+        (project.files[filename][family] ?? 0) + 1;
     }
   }
-  return { totals, files };
+  return report;
 }
 
 /** The baseline shape: the non-zero totals of each project, keys sorted. */
@@ -141,39 +150,17 @@ export function lowerBaseline(baseline, current) {
     : { baseline: current, rejected: [] };
 }
 
-/**
- * How a `lint` target runs ESLint: `eslint <paths> --config <file>` lints from
- * the workspace root with the project's config (what `@nx/eslint/plugin`
- * infers); an `eslint .` command lints from its own directory. undefined when
- * the target is neither.
- */
-export function eslintInvocation(project, lint) {
-  const command = lint.options?.command;
-  if (command === 'eslint .') {
-    return { cwd: lint.options.cwd ?? project, args: ['.'] };
-  }
-  const parsed = parseEslintCommand(command);
-  if (parsed?.config && (lint.options.cwd ?? '.') === '.') {
-    return { cwd: '.', args: ['--config', parsed.config, ...parsed.paths] };
-  }
-  return undefined;
-}
-
-function runEslint(invocation) {
+function runOxlint(paths) {
   return new Promise((resolveRun, rejectRun) => {
     const child = spawn(
       process.execPath,
       [
-        join(repoRoot, 'node_modules/eslint/bin/eslint.js'),
-        '--format',
-        'json',
+        join(repoRoot, 'node_modules/oxlint/bin/oxlint'),
+        '--format=json',
         '--no-error-on-unmatched-pattern',
-        ...invocation.args,
+        ...paths,
       ],
-      {
-        cwd: join(repoRoot, invocation.cwd),
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
+      { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     const out = [];
     const err = [];
@@ -183,11 +170,12 @@ function runEslint(invocation) {
     child.on('close', (code) => {
       const text = Buffer.concat(out).toString('utf8');
       try {
-        resolveRun(JSON.parse(text));
+        resolveRun(JSON.parse(text).diagnostics);
       } catch {
+        // Oxlint prints its own failures (a config it rejects) as plain text.
         rejectRun(
           new Error(
-            `eslint exited ${code} without a JSON report: ${Buffer.concat(err).toString('utf8').slice(0, 500)}`,
+            `oxlint exited ${code} without a JSON report: ${(text + Buffer.concat(err).toString('utf8')).slice(0, 500)}`,
           ),
         );
       }
@@ -195,46 +183,18 @@ function runEslint(invocation) {
   });
 }
 
-/** Runs `tasks` with at most `limit` at a time. */
-async function pool(tasks, limit) {
-  const results = new Array(tasks.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, tasks.length) }, async () => {
-      while (next < tasks.length) {
-        const index = next++;
-        results[index] = await tasks[index]();
-      }
-    }),
-  );
-  return results;
-}
-
 async function collect(only) {
   const graph = await createProjectGraphAsync();
-  const failures = [];
-  const jobs = [];
-  for (const { data } of Object.values(graph.nodes)) {
-    const lint = data.targets?.lint;
-    if (!lint || data.root === '.') continue;
-    if (only.length > 0 && !only.includes(data.root)) continue;
-    const invocation = eslintInvocation(data.root, lint);
-    if (!invocation) {
-      failures.push(
-        `${data.root}: cannot tell how its lint target runs ESLint`,
-      );
-      continue;
-    }
-    jobs.push({ project: data.root, invocation });
+  const roots = Object.values(graph.nodes)
+    .filter(({ data }) => data.targets?.lint && data.root !== '.')
+    .map(({ data }) => data.root);
+  const unknown = only.filter((root) => !roots.includes(root));
+  if (unknown.length > 0) {
+    throw new Error(`No project with a lint target in ${unknown.join(', ')}.`);
   }
-  const report = {};
-  await pool(
-    jobs.map(({ project, invocation }) => async () => {
-      report[project] = countWarnings(await runEslint(invocation), repoRoot);
-    }),
-    Math.min(4, availableParallelism()),
-  );
-  return { report, failures };
+  const linted = only.length > 0 ? only : roots;
+  const report = countWarnings(await runOxlint(linted), roots);
+  return Object.fromEntries(linted.map((root) => [root, report[root]]));
 }
 
 async function main() {
@@ -242,11 +202,7 @@ async function main() {
   const only = args.flatMap((arg, index) =>
     args[index - 1] === '--project' ? [arg.replace(/\/$/, '')] : [],
   );
-  const { report, failures } = await collect(only);
-  if (failures.length > 0) {
-    console.error(failures.join('\n'));
-    return 1;
-  }
+  const report = await collect(only);
   const current = toBaseline(report);
 
   if (args.includes('--json')) {
@@ -327,7 +283,7 @@ async function main() {
     }
   }
   console.error(
-    'A warning no CI run fails on is a message nobody answers: fix the code the warning points at. Run `npm run lint:file -- <path>` to see it.',
+    'A warning no CI run fails on is a message nobody answers: fix the code the warning points at. Run `npx oxlint <path>` to see it.',
   );
   return 1;
 }

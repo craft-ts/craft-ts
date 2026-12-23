@@ -262,7 +262,7 @@ snapshot.
   content. Raw `value`, `status` and `isLoading` reads do participate (see
   [Raw reads carry the same obligations](./async-state-node.md#raw-reads-carry-the-same-obligations)),
   but `hasValue()` and a function-form `craftComputed` (which cannot read a
-  yieldable ref) do not. The [ESLint rule](../routing/eslint-rules.md#keep-async-results-visible-to-the-template-checker)
+  yieldable ref) do not. The [Oxlint rule](../routing/oxlint-rules.md#keep-async-results-visible-to-the-template-checker)
   catches common unguarded bindings, not arbitrary data flow.
 - A component cannot yet delegate its answers to its caller: the checks are
   enforced on each `craftComponent` template. Delegation to the caller is

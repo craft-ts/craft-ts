@@ -31,7 +31,7 @@ export type MigrateComponentsOptions = {
   check?: boolean;
   json?: boolean;
   failOnManual?: boolean;
-  eslint?: boolean;
+  oxlint?: boolean;
   log?: (message: string) => void;
 };
 

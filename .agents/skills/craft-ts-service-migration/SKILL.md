@@ -119,7 +119,7 @@ type _CanRunFeature = CanRun<_CheckFeatureDI>;
 
 Keep `ProvidedValues` limited to Craft service values. Migrate remaining framework-token dependencies before declaring a route migration complete.
 
-## ESLint Expectations
+## Oxlint Expectations
 
 Ensure these rules are enabled for migrated projects:
 

@@ -6,7 +6,10 @@
 - **core:** `limitUrlUpdates` accepte `queryParamsDebounce(ms)` ou `queryParamsThrottle(ms)` sans retarder l’état local. `provideCraftRouter(routes, withQueryParamsDefaults({...}))` configure les options globales et le traitement final `processUrlSearchParams`.
 
 - **tools:** passer à Nx 24.1.1 ; les targets `typecheck` inférées par `@nx/js/typescript` appellent `tsgo` (`compiler: "tsgo"` dans nx.json), fourni par le paquet local `craft-tsgo` (`tools/tsgo`) qui exécute TypeScript 7 (`@typescript/native`) plutôt que le nightly `@typescript/native-preview` ; les 19 surcharges `typecheck` par projet deviennent une seule commande dans `targetDefaults.typecheck` (le mode `noEmit` inféré par Nx 24 ne gère pas les références de projet, `--build --emitDeclarationOnly` reste nécessaire) ; `npm run typescript:check` vérifie aussi que `tsgo` est en 7.x
-- **tools:** migrations Nx 24 : les targets `lint` explicites (`@nx/eslint:lint`, supprimé) passent au plugin `@nx/eslint/plugin`, `affected.legacy` reste à `true` (sélection par projet comme avant), `nxReadySignal()` ajouté aux configs Vite des apps servies
+- **tools:** le dépôt et sa CI passent à Oxlint, ESLint est retiré. Les targets `lint` viennent du plugin `@nx/oxlint`. `npx oxlint <chemin>` analyse un fichier avec la configuration de son projet, et `npm run dependencies:check` contrôle les dépendances des `package.json`
+- **dev-tools:** les projets créés par `craft create` utilisent Oxlint (`oxlint.config.mts`, `npm run lint` lance `oxlint`)
+- **dev-tools:** un preset Craft s'utilise directement dans `extends` : `extends: [craftRules.configs.recommended]`
+- **tools:** migrations Nx 24 : `affected.legacy` reste à `true` (sélection par projet comme avant), `nxReadySignal()` ajouté aux configs Vite des apps servies
 
 ### ⚠️ Breaking Changes
 
@@ -16,7 +19,16 @@
 
 - **dev-tools:** le graphe de dépendances lit le code avec TypeScript 7.1 et non plus avec ts-morph. Un collecteur personnalisé (`collectors`) doit importer `Node` et `SyntaxKind` depuis `@craft-ts/dev-tools/graph-ast` ; importés de `ts-morph`, ils ne correspondent à rien et le collecteur ne trouve plus rien. Les méthodes gardent leur nom, mais le projet est en lecture seule. Dans le graphe, les propriétés d'un type (`outputProperties`, `points`) et le texte des types suivent maintenant l'ordre de TypeScript 7
 
+- **dev-tools:** les règles Craft ne fonctionnent plus qu'avec Oxlint, ESLint n'est plus pris en charge. À changer dans un projet existant :
+  - l'import `@craft-ts/dev-tools/eslint-rules` devient `@craft-ts/dev-tools/oxlint-rules`, dans un `oxlint.config.mts` ;
+  - la règle `craft-ts/no-forbidden-eslint-disable` devient `craft-ts/no-forbidden-oxlint-disable`, et les commentaires `eslint-disable` deviennent `oxlint-disable` ;
+  - le fichier `.craft/eslint-disable-policy.json` devient `.craft/oxlint-disable-policy.json` ;
+  - l'option `--no-eslint` des migrations devient `--no-oxlint` ;
+  - dans les attestations, les sujets `eslint-disable:` deviennent `oxlint-disable:`
+
 ### 🩹 Fixes
+
+- **dev-tools:** `no-throw` ne prend plus un import de type de `craftException` pour un import utilisable, et la correction de `require-exception-component-di-check` n'ajoute plus de virgule en trop
 
 - **dev-tools, cli, style-testing:** borner le peer `typescript` à `<7` : ces paquets appellent l'API JavaScript du compilateur, que TypeScript 7 ne fournit plus
 - **tools:** appeler explicitement le binaire TypeScript 7 (`@typescript/native`) via `tools/tsc.mjs` pour le typecheck, et vérifier avec `tools/check-typescript-versions.mjs` que `tsc` est en 7.x et le paquet `typescript` en 6.x
@@ -30,7 +42,6 @@
 
 ### 🔥 Performance
 
-- **tools, dev-tools:** Oxlint est configuré à côté d'ESLint, avec les mêmes règles, y compris celles de Craft qui lisent les types. `npm run lint:compare` compare les deux outils, `npm run dependencies:check` contrôle les dépendances des `package.json` sans ESLint. Première étape avant de retirer ESLint.
 - **tools, dev-tools:** passer le typecheck et les builds de TypeScript 7.0.2 à 7.1.2. Le typecheck de la démo passe d'environ 14 s à 6 s.
 - **dev-tools:** le graphe de dépendances ne parcourt plus qu'une fois chaque morceau de code, et ne refait plus la recherche des fonctions serveur à chaque appel. Le graphe produit est identique.
 - **dev-tools:** l'analyse du graphe de dépendances passe à TypeScript 7.1, exécuté par `tsrs` (sa version en Rust) : environ quatre fois plus rapide sur la démo (de 33 s à 8 s)

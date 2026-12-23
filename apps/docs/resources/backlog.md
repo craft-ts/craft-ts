@@ -6,7 +6,7 @@
 - [x] Accept any RxJS-shaped source (`Subscribable`) without an explicit dependency on RxJs — core ships a structural contract and `@craft-ts/stream` interops both ways
 - [ ] Accept an Observable/`Subscribable` as params for mutation/query/asyncProcess
 - [ ] Clean internal code
-- [ ] Explore explicit type safe error in primitive / use eslint to force handling it (create adapter for OpenApi contract, TS-Rest contract...)
+- [ ] Explore explicit type safe error in primitive / use oxlint to force handling it (create adapter for OpenApi contract, TS-Rest contract...)
 - [ ] Explore a way to handle selectedIds (that can be used for bulk delete ...), creating a dedicated state, or a dedicated insertion. It will expose all selected, some selected, toggleOne/toggleAll...
 - [ ] Add to-source$ utility to create a source from a DOM event
 - [ ] Propose a state or pattern to handle trees (to explore)

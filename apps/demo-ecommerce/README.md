@@ -52,7 +52,7 @@ La promotion simulée se termine le 31 décembre 2099 : la vitrine calcule les p
 
 Les tests de `e2e/` importent `test` et `craftSession` depuis `./fixtures`, puis déclarent un identifiant stable avec `annotation: craftSession({ id: '...' })`. Encadre les actions importantes avec `craftSessions.step(...)` ; crée les contextes supplémentaires avec `craftSessions.newContext()` pour qu’ils rejoignent la même session.
 
-Lance la suite avec `npm run e2e:demo-ecommerce`. Avant Playwright, cette commande exécute ESLint — qui interdit de contourner la fixture — puis le contrôle d’architecture — qui vérifie les annotations, l’unicité des IDs et la cohérence des historiques versionnés. Pour enregistrer volontairement de nouvelles références vertes, utilise `npm run e2e:demo-ecommerce:update`, vérifie le diff de `e2e/__sessions__/`, puis commit les références souhaitées.
+Lance la suite avec `npm run e2e:demo-ecommerce`. Avant Playwright, cette commande exécute Oxlint — qui interdit de contourner la fixture — puis le contrôle d’architecture — qui vérifie les annotations, l’unicité des IDs et la cohérence des historiques versionnés. Pour enregistrer volontairement de nouvelles références vertes, utilise `npm run e2e:demo-ecommerce:update`, vérifie le diff de `e2e/__sessions__/`, puis commit les références souhaitées.
 
 ## Comptes de démonstration
 

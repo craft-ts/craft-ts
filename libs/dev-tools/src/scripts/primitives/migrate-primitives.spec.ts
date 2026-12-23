@@ -61,14 +61,12 @@ describe('primitives migration', () => {
     await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
     const output = await readFile(join(root, 'api.service.ts'), 'utf8');
-    expect(output).toContain(
-      'deleteItem: function* (itemId: string) {',
-    );
+    expect(output).toContain('deleteItem: function* (itemId: string) {');
     expect(output).toContain('const _state = yield* state();');
     expect(output).toContain('const deletedItem = _state.find(');
     expect(output).not.toContain('__craftRead');
@@ -90,7 +88,7 @@ describe('primitives migration', () => {
     await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     const first = await readFile(join(root, 'readers.ts'), 'utf8');
@@ -98,12 +96,14 @@ describe('primitives migration', () => {
     await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     const second = await readFile(join(root, 'readers.ts'), 'utf8');
 
-    expect(first).toContain('export const readOutsideGenerator = () => craftUse(state());');
+    expect(first).toContain(
+      'export const readOutsideGenerator = () => craftUse(state());',
+    );
     expect(first).toContain('const _queryRefvalue = yield* queryRef.value();');
     expect(first).toContain('return _queryRefvalue;');
     expect(first).not.toContain('__craftRead');
@@ -127,14 +127,16 @@ describe('primitives migration', () => {
     const result = await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
     const output = await readFile(join(root, 'wizard.ts'), 'utf8');
     expect(result.diagnostics).toEqual([]);
     expect(output).toContain("import { computed } from '@angular/core'");
-    expect(output).toContain("import { craftMethod, craftUse, state } from '@craft-ts/core'");
+    expect(output).toContain(
+      "import { craftMethod, craftUse, state } from '@craft-ts/core'",
+    );
     expect(output).toContain(
       "activeStep = craftUse(state('activeStep', 'delivery', function* ({ set, update }) { yield* craftMethod('set', set); yield* craftMethod('update', update); }))",
     );
@@ -162,7 +164,7 @@ describe('primitives migration', () => {
     await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -208,7 +210,7 @@ describe('primitives migration', () => {
     const first = await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     const output = await readFile(join(root, 'wizard.ts'), 'utf8');
@@ -222,7 +224,7 @@ describe('primitives migration', () => {
     await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     const secondOutput = await readFile(join(root, 'wizard.ts'), 'utf8');
@@ -259,7 +261,7 @@ describe('primitives migration', () => {
     const result = await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -267,7 +269,9 @@ describe('primitives migration', () => {
     expect(output).toContain(
       "craftUse(state('discount', 0, function* ({ set, update }) { yield* craftMethod('set', set); yield* craftMethod('update', update); }))",
     );
-    expect(output).toContain("craftUse(state('checkoutForm', { coupon: { code:");
+    expect(output).toContain(
+      "craftUse(state('checkoutForm', { coupon: { code:",
+    );
     expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
       'SIGNAL_FORM_REQUIRES_INSERT_FORM',
       'ASYNC_VALIDATOR_REQUIRES_QUERY',
@@ -315,7 +319,7 @@ describe('primitives migration', () => {
     const result = await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -351,7 +355,7 @@ describe('primitives migration', () => {
       rootDir: root,
       write: false,
       check: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -380,13 +384,13 @@ describe('primitives migration', () => {
     const first = await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     await runPrimitivesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 

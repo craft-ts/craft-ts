@@ -73,8 +73,8 @@ instead of the whole service, which is what keeps test registers small. See
 
 The `craft-ts/require-yieldable-reactive-read`,
 `craft-ts/require-yieldable-insertion-write` and
-`craft-ts/require-yieldable-template-method` ESLint rules enforce this. See
-[ESLint rules](/guide/routing/eslint-rules).
+`craft-ts/require-yieldable-template-method` Oxlint rules enforce this. See
+[Oxlint rules](/guide/routing/oxlint-rules).
 
 ## `craftGen` — a tracked generator outside a service
 
@@ -158,6 +158,6 @@ consumed exactly once — don't store one and `yield*` it twice.
 ## See Also
 
 - [Route guards](/guide/routing/guards)
-- [ESLint rules](/guide/routing/eslint-rules) — `require-yieldable-reactive-read` and siblings
+- [Oxlint rules](/guide/routing/oxlint-rules) — `require-yieldable-reactive-read` and siblings
 - [Program operators](/guide/advanced/program-operators) — `catchTag` and `retry`
 - [Exceptions as values](/guide/concepts/exceptions)

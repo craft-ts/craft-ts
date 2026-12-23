@@ -1,0 +1,61 @@
+import { createRequire } from 'node:module';
+import { describe, expect, it } from 'vitest';
+import { RuleLinter } from './rule-linter';
+
+const require = createRequire(import.meta.url);
+const rule = require('./no-craft-primitive-type-assertion.cjs');
+
+const MESSAGE =
+  'Do not cast a Craft primitive generator through another type (for example `as unknown as Generator<...>`). Remove the assertions and keep the primitive contract inferred from its configuration and insertions.';
+
+describe('no-craft-primitive-type-assertion', () => {
+  it('reports the chained assertion used to force a primitive generator type', async () => {
+    const messages = await lint(`
+      import { query } from '@craft-ts/core';
+
+      function* test() {
+        const generator = query('spaceItems', { loader: function* () { return []; } }) as unknown as Generator<unknown, { readonly items: string[] }, unknown>;
+        yield generator;
+      }
+    `);
+
+    expect(messages).toEqual([MESSAGE]);
+  });
+
+  it('follows aliases and supports every resource primitive', async () => {
+    const messages = await lint(`
+      import { query as createQuery } from '@craft-ts/core';
+      import { mutation } from '@craft-ts/core';
+
+      function* test() {
+        const first = createQuery('first', { loader: function* () { return []; } }) as unknown as unknown;
+        const second = mutation('second', { loader: () => undefined }) as unknown as Generator<unknown, string, unknown>;
+        yield first;
+        yield second;
+      }
+    `);
+
+    expect(messages).toEqual([MESSAGE, MESSAGE]);
+  });
+
+  it('allows a single assertion and unrelated chained assertions', async () => {
+    const messages = await lint(`
+      import { query } from '@craft-ts/core';
+
+      const value = query('spaceItems', { loader: function* () { return []; } }) as unknown;
+      const unrelated = makeValue() as unknown as string;
+    `);
+
+    expect(messages).toEqual([]);
+  });
+});
+
+async function lint(source: string): Promise<string[]> {
+  const linter = new RuleLinter({
+    plugins: { local: { rules: { rule: rule } } },
+    rules: { 'local/rule': 'error' },
+  });
+
+  const [result] = linter.lintText(source, 'fixture.ts');
+  return result.messages.map((message) => message.message);
+}

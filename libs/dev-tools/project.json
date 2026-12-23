@@ -19,19 +19,14 @@
           "libs/dev-tools/generators.json",
           "libs/dev-tools/.npmignore",
           {
-            "input": "libs/dev-tools/src/eslint",
-            "glob": "**/*.mjs",
-            "output": "src/eslint"
-          },
-          {
-            "input": "libs/dev-tools/src/eslint-rules",
+            "input": "libs/dev-tools/src/oxlint-rules",
             "glob": "**/*.cjs",
-            "output": "src/eslint-rules"
+            "output": "src/oxlint-rules"
           },
           {
-            "input": "libs/dev-tools/src/eslint-rules",
+            "input": "libs/dev-tools/src/oxlint-rules",
             "glob": "**/*.d.cts",
-            "output": "src/eslint-rules"
+            "output": "src/oxlint-rules"
           },
           {
             "input": "libs/dev-tools/src",

@@ -23,7 +23,7 @@ The `:feature` capture permits a feature to depend on its own folder while
 forbidding a sibling. A denylist such as `features/**` would accidentally forbid
 self-dependencies too.
 
-## Why this is not just ESLint
+## Why this is not just Oxlint
 
 Nx `depConstraints` protect project-to-project imports. This rule protects
 folders within an app, including routes, services and components that belong to

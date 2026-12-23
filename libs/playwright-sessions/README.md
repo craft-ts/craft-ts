@@ -36,7 +36,7 @@ test('place an order', {
 - `craftSessions.runId`: the UUID of this attempt, stored in the session's test
   metadata (`GET /sessions?testId=…&runId=…` returns this attempt only).
 
-The `craft-ts/e2e-session-contract` ESLint rule checks this form file by file
+The `craft-ts/e2e-session-contract` Oxlint rule checks this form file by file
 (set `fixtureFiles` to the fixture module's path). `assertE2eSessionContract`
 from `@craft-ts/playwright-sessions/architecture` checks it across files:
 unique ids over every config found by `findCraftSessionConfigs`, histories that

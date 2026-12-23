@@ -99,7 +99,7 @@ sent.
 `event.params` is the past. Feeding it to `mutate`, `call`, `method` or an
 `emit`, or letting it decide a `reload()`, replays the attempt by hand. The
 `craft-ts/no-attempt-params-replay` rule reports it (see
-[ESLint rules](/guide/routing/eslint-rules#no-attempt-params-replay)). Types
+[Oxlint rules](/guide/routing/oxlint-rules#no-attempt-params-replay)). Types
 cannot forbid it: the params must stay usable as a key or a label. To run again,
 declare what the resource depends on, or retry with a new gesture.
 :::
@@ -911,5 +911,5 @@ loader: function* () {
   after `yield*` does work. Destroying the owner still drops it while it is
   suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
 
-The [`no-dead-abort-check-in-query-loader`](/guide/routing/eslint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)
-ESLint rule reports both ❌ forms.
+The [`no-dead-abort-check-in-query-loader`](/guide/routing/oxlint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)
+Oxlint rule reports both ❌ forms.

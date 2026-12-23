@@ -7,14 +7,14 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 // The MCP servers run in this process, from source, behind real MCP clients:
 // the scripted agent calls the very tools a coding agent calls over stdio.
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import {
   GraphStore,
   createGraphMcpServer,
 } from '../../../packages/graph-mcp/src/index';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { LogReader } from '../../../packages/log-mcp/src/log-reader';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { createLogMcpServer } from '../../../packages/log-mcp/src/mcp-server';
 
 export type Json = Readonly<Record<string, unknown>>;

@@ -188,31 +188,33 @@ Perform writes from DOM events, outputs, mutations, or explicit business
 effects. Purity makes a binding safe to evaluate whenever one of its
 dependencies changes.
 
-## Enforce the model with ESLint
+## Enforce the model with Oxlint
 
-Enable both renderer rules with type-aware ESLint configuration:
+Both renderer rules are in the `recommended` preset. To enable them alone:
 
-```js
-export default [
-  {
-    files: ['**/*.ts'],
-    languageOptions: {
-      parserOptions: { projectService: true },
-    },
-    rules: {
-      'craft-ts/require-reactive-template-bindings': 'error',
-      'craft-ts/no-render-writes': 'error',
-    },
+```ts
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({
+  jsPlugins: craftRules.configs.recommended.jsPlugins,
+  rules: {
+    'craft-ts/require-reactive-template-bindings': 'error',
+    'craft-ts/no-render-writes': 'error',
   },
-];
+});
 ```
+
+They read TypeScript types from the `tsconfig.json` nearest to each file, with
+nothing to configure.
 
 - `require-reactive-template-bindings` rejects direct reads of signals,
   Craft values, and component inputs during VNode construction.
 - `no-render-writes` rejects detectable `set`, `update`, and `mutate` calls from
   templates and binding callbacks while allowing event and output handlers.
 
-See the [ESLint rules reference](/guide/routing/eslint-rules) for the complete
+See the [Oxlint rules reference](/guide/routing/oxlint-rules) for the complete
 configuration.
 
 ## What you should observe
@@ -245,7 +247,7 @@ the DOM they served.
 5. Pass changing component inputs as yieldable readers.
 6. Express structural changes with `ifNode`, `forNode`,
    `matchNode.exhaustive`, or `deferNode`.
-7. Enable the two ESLint rules and remove every direct reactive template read.
+7. Enable the two Oxlint rules and remove every direct reactive template read.
 
 Continue with [Components](/guide/components/) for the complete
 `craftComponent` model or [Observability](/guide/advanced/observability) to

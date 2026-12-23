@@ -264,7 +264,7 @@ export function ɵcraftTextSafe(text: string): string {
     text
       .replace(/\r\n|[\n\r\t\v\f\u2028\u2029]/g, ' ')
       // C0 controls, DEL and C1 controls (`\u009b` is a one-byte CSI).
-      // eslint-disable-next-line no-control-regex -- the point is to remove them
+      // oxlint-disable-next-line no-control-regex -- the point is to remove them
       .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
   );
 }
@@ -323,7 +323,7 @@ const plainLook: CraftTextLook = {
 };
 
 // Escape sequences take no room on screen.
-// eslint-disable-next-line no-control-regex -- ANSI escapes start with ESC
+// oxlint-disable-next-line no-control-regex -- ANSI escapes start with ESC
 const ESCAPES = /\x1b\[[0-9;?]*[A-Za-z]/g;
 
 /**

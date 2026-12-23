@@ -67,7 +67,7 @@ guide (`npx -y @craft-ts/mcp@beta`).
 - [`@craft-ts/component`](https://www.npmjs.com/package/@craft-ts/component)
   for selectorless functional components.
 - [`@craft-ts/dev-tools`](https://www.npmjs.com/package/@craft-ts/dev-tools)
-  for codemods, generators and ESLint rules.
+  for codemods, generators and Oxlint rules.
 - [`@craft-ts/mcp`](https://www.npmjs.com/package/@craft-ts/mcp)
   for the documentation MCP server and Agent Skills.
 

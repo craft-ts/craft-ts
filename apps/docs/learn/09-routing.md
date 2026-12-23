@@ -112,7 +112,7 @@ handler exists for a code nothing produces:
 assertExhaustiveRouteExceptions(appRoutes);
 ```
 
-The ESLint rule `craft-ts/require-assert-exhaustive-route-exceptions` adds it
+The Oxlint rule `craft-ts/require-assert-exhaustive-route-exceptions` adds it
 for you.
 
 A component can also handle its own codes with `.pipe(catchTag.exhaustive(...))`,
@@ -214,7 +214,7 @@ npx craft route add /tasks --create-component tasks/tasks
 ```
 
 It picks the right collection, creates a lazy routes file per feature, adds the
-loader, the check block and the registry entry, then runs ESLint and `tsc`. Use
+loader, the check block and the registry entry, then runs Oxlint and `tsc`. Use
 `--dry-run` first.
 
 ## What you gained

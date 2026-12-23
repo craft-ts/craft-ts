@@ -62,7 +62,7 @@ non-interactive starters, configuration options, and first checks
 
 [Setup](/guide/routing/setup) ·
 [CLI automation](/guide/routing/automation) ·
-[ESLint rules](/guide/routing/eslint-rules) ·
+[Oxlint rules](/guide/routing/oxlint-rules) ·
 [Route providers](/guide/routing/route-providers) ·
 [Guards](/guide/routing/guards) ·
 [Exception handling](/guide/routing/exception-handling) ·

@@ -11,7 +11,7 @@ import { collectCapture, type LayoutDigest } from '../src/lib/digest.ts';
  * how the page happens to be styled. Every card's frame bears the same title.
  */
 const reviewedFrame = (page: Page) =>
-  // eslint-disable-next-line craft-ts/e2e-user-facing-locators
+  // oxlint-disable-next-line craft-ts/e2e-user-facing-locators
   page.locator('#craft-replay-frame');
 
 /**

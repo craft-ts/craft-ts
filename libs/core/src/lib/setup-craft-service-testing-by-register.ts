@@ -1352,7 +1352,7 @@ async function waitForAppStartResult(result: unknown): Promise<void> {
   if (isObservableLike(result)) {
     await new Promise<void>((resolve, reject) => {
       // The completion callback may run synchronously during subscribe.
-      // eslint-disable-next-line prefer-const
+      // oxlint-disable-next-line prefer-const
       let subscription: unknown;
       const complete = () => {
         if (subscription && typeof subscription === 'object') {

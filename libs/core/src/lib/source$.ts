@@ -300,7 +300,7 @@ type ReservedGroupMember = (typeof RESERVED_GROUP_MEMBERS)[number];
  * read the group as one source and receive the payload as is, without any
  * envelope. The group has no generic `emit`.
  *
- * Pair it with the `craft-ts/no-multiple-source-emissions` ESLint rule: every
+ * Pair it with the `craft-ts/no-multiple-source-emissions` Oxlint rule: every
  * `source$` and every group member is called from a single place in the code.
  *
  * @example

@@ -13,7 +13,7 @@ cannot be inferred safely. Preserve unrelated user changes.
 1. Inspect the repository before modifying it:
    - Read `AGENTS.md`, `CONTEXT.md`, and relevant ADRs when present.
    - Check `git status --short`; do not overwrite existing changes.
-   - Locate the application `tsconfig.app.json`, source root, ESLint config,
+   - Locate the application `tsconfig.app.json`, source root, Oxlint config,
      tests, and build commands.
    - Read the installed `@craft-ts/core` version and avoid generating APIs that
      version does not expose.
@@ -64,7 +64,7 @@ cannot be inferred safely. Preserve unrelated user changes.
    whole migrated scope, including manual rewrites, before calling the migration
    complete. Load it with `get_skill` when available. In the CraftTS repository,
    the source is `packages/mcp/skills/craft-ts/SKILL.md`; otherwise use the
-   [ESLint guide](https://craft-ts.github.io/craft/guide/routing/eslint-rules.html#let-the-framework-do-the-step-declarative-preset).
+   [Oxlint guide](https://craft-ts.github.io/craft/guide/routing/oxlint-rules.html#let-the-framework-do-the-step-declarative-preset).
    Compare proposed simplifications against the original app's behavior.
 10. Format the migrated files with the project's formatter and run its format
     check separately from lint. Run targeted tests, the app's normal lint with

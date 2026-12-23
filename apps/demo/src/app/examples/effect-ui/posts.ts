@@ -63,7 +63,7 @@ export const { EffectPostsView } = craftService(
       yield* craftMethod('change', (value: string) => set(value));
     });
 
-    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: no page reads one of its results
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: no page reads one of its results
     yield* query('posts', {
       params: search,
       loader: function* ({ params }) {

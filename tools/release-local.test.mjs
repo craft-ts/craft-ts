@@ -307,12 +307,12 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     write(join(source, 'index.html'), '<craft-root></craft-root>\n');
     write(join(target, 'libs/ui/src/stale.ts'), 'obsolete\n');
     write(
-      join(source, 'eslint.config.standalone.mjs'),
+      join(source, 'oxlint.config.standalone.mts'),
       "export default ['standalone'];\n",
     );
     write(
-      join(source, 'craft-eslint-rules.mjs'),
-      'export const craftDemoRules = {};\n',
+      join(source, 'craft-lint-rules.mts'),
+      "import craftRules from '../../libs/dev-tools/src/oxlint-rules/index.cjs';\n",
     );
     write(
       join(source, 'vite.config.standalone.ts'),
@@ -340,7 +340,9 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
         devDependencies: {
           typescript: '6.0.3',
           '@typescript/native': 'npm:typescript@7.1.2',
+          eslint: '^9.8.0',
         },
+        scripts: { lint: 'eslint . --fix' },
       }),
     );
 
@@ -362,12 +364,12 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     assert.equal(existsSync(join(target, 'src/app/examples/old.ts')), false);
     assert.equal(existsSync(join(target, 'public/old.txt')), false);
     assert.equal(
-      readFileSync(join(target, 'eslint.config.mjs'), 'utf8'),
+      readFileSync(join(target, 'oxlint.config.mts'), 'utf8'),
       "export default ['standalone'];\n",
     );
     assert.equal(
-      readFileSync(join(target, 'craft-eslint-rules.mjs'), 'utf8'),
-      'export const craftDemoRules = {};\n',
+      readFileSync(join(target, 'craft-lint-rules.mts'), 'utf8'),
+      "import craftRules from '@craft-ts/dev-tools/oxlint-rules';\n",
     );
     assert.equal(
       readFileSync(join(target, 'vite.config.ts'), 'utf8'),
@@ -414,11 +416,10 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     // not run in StackBlitz.
     assert.equal(manifest.devDependencies.typescript, '6.0.3');
     assert.equal(manifest.devDependencies['@typescript/native'], undefined);
-    for (const dependency of ['@eslint/js', 'eslint', 'typescript-eslint']) {
-      assert.equal(typeof manifest.devDependencies?.[dependency], 'string');
-    }
-    assert.equal(manifest.scripts.lint, 'eslint . --fix');
-    assert.equal(manifest.scripts['lint:check'], 'eslint .');
+    assert.equal(manifest.devDependencies.eslint, undefined);
+    assert.equal(typeof manifest.devDependencies.oxlint, 'string');
+    assert.equal(manifest.scripts.lint, 'oxlint . --fix');
+    assert.equal(manifest.scripts['lint:check'], 'oxlint .');
     assert.equal(
       readFileSync(join(target, '.gitignore'), 'utf8')
         .split('\n')

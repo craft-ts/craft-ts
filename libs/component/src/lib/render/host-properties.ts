@@ -4,7 +4,7 @@
  * A key of `Component({ ... })` that this module classifies as a host property
  * goes to the root element (as an attribute, a property or an event listener),
  * never to the component's inputs. The `craft-ts/no-reserved-component-input-name`
- * ESLint rule (`libs/dev-tools/src/eslint-rules/component-host-properties.cjs`)
+ * Oxlint rule (`libs/dev-tools/src/oxlint-rules/component-host-properties.cjs`)
  * mirrors this classification so a component cannot declare an input it would
  * never receive; the rule's spec checks that both stay identical. Keep this
  * module free of imports and change both files together.

@@ -147,7 +147,7 @@ export function ɵcraftTerminalInput(chunk: string): CraftTerminalInputEvent[] {
 
 // The start of an escape sequence that more bytes may finish: `ESC`,
 // `ESC [`, `ESC [ < 0 ; 12`…
-// eslint-disable-next-line no-control-regex -- ANSI escapes start with ESC
+// oxlint-disable-next-line no-control-regex -- ANSI escapes start with ESC
 const UNFINISHED_SEQUENCE = /^\x1b(\[[0-9;<]*)?$/;
 
 function parseTerminalInput(
@@ -160,7 +160,7 @@ function parseTerminalInput(
     const rest = chunk.slice(index);
     // A sequence cut by the end of the chunk waits for the next one.
     if (!final && UNFINISHED_SEQUENCE.test(rest)) return { events, rest };
-    // eslint-disable-next-line no-control-regex -- ANSI escapes start with ESC
+    // oxlint-disable-next-line no-control-regex -- ANSI escapes start with ESC
     const mouse = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])/.exec(rest);
     if (mouse) {
       // Left button pressed, or the wheel; releases and other buttons are
@@ -179,7 +179,7 @@ function parseTerminalInput(
       continue;
     }
     // An escape sequence (`ESC [ A`), else one character.
-    // eslint-disable-next-line no-control-regex -- ANSI escapes start with ESC
+    // oxlint-disable-next-line no-control-regex -- ANSI escapes start with ESC
     const sequence = /^\x1b\[[0-9;]*[A-Za-z~]/.exec(rest);
     const raw = sequence ? sequence[0] : [...rest][0];
     events.push(

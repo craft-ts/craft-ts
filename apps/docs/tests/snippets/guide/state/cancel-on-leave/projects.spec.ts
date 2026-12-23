@@ -2,7 +2,7 @@
 import { CraftTestBed } from '@craft-ts/core/testing';
 import { craftUse } from '@craft-ts/core';
 // The snippet drives the page from outside, as an address would.
-// eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+// oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { craftSignal } from '@craft-ts/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

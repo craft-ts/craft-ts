@@ -135,9 +135,8 @@ describe('architecture migration', () => {
     expect(existsSync(join(root, 'tsconfig.architecture.json'))).toBe(true);
     expect(existsSync(join(root, 'vitest.architecture.config.ts'))).toBe(true);
     expect(
-      JSON.parse(
-        await readFile(join(root, 'tsconfig.graph.json'), 'utf8'),
-      ).files,
+      JSON.parse(await readFile(join(root, 'tsconfig.graph.json'), 'utf8'))
+        .files,
     ).toEqual([]);
 
     const packageJson = JSON.parse(
@@ -403,12 +402,12 @@ describe('architecture', () => {
     );
   });
 
-  it('ignores the generated catalog in the flat ESLint config', async () => {
+  it('ignores the generated catalog in the Oxlint config', async () => {
     const root = await fixture({
       ...cliAppFiles(),
-      'eslint.config.mjs': `export default [
-  { files: ['**/*.ts'], rules: {} },
-];
+      'oxlint.config.mts': `export default {
+  overrides: [{ files: ['**/*.ts'], rules: {} }],
+};
 `,
     });
 
@@ -419,8 +418,8 @@ describe('architecture', () => {
       log: () => undefined,
     });
 
-    const eslint = await readFile(join(root, 'eslint.config.mjs'), 'utf8');
-    expect(eslint).toContain('architecture/catalog.ts');
+    const oxlint = await readFile(join(root, 'oxlint.config.mts'), 'utf8');
+    expect(oxlint).toContain('architecture/catalog.ts');
 
     await runArchitectureMigration({
       tsConfigFilePath: join(root, 'tsconfig.app.json'),
@@ -428,7 +427,7 @@ describe('architecture', () => {
       write: true,
       log: () => undefined,
     });
-    const second = await readFile(join(root, 'eslint.config.mjs'), 'utf8');
+    const second = await readFile(join(root, 'oxlint.config.mts'), 'utf8');
     expect(second.split('architecture/catalog.ts').length).toBe(2);
   });
 
@@ -519,7 +518,7 @@ describe('architecture', () => {
       tsConfigFilePath: join(root, 'tsconfig.app.json'),
       rootDir: join(root, 'src'),
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 

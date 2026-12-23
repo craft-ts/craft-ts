@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { craftException, provideAsyncTimings, query } from '@craft-ts/core';
 // The snippet drives the search from outside, as a store would.
-// eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+// oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { craftSignal } from '@craft-ts/core';
 import { renderCraftComponent } from '@craft-ts/component/testing';
 import { ui } from './async-state-node.style';

@@ -1,7 +1,7 @@
 import { defineConfig } from 'oxlint';
 import baseConfig from '../../oxlint.config.mts';
-import craftRules from '../dev-tools/src/eslint-rules/oxlint.cjs';
-import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cjs';
+import craftRules from '../dev-tools/src/oxlint-rules/index.cjs';
+import noDomGlobals from '../dev-tools/src/oxlint-rules/no-dom-globals-config.cjs';
 
 export default defineConfig({
   extends: [baseConfig],
@@ -9,7 +9,7 @@ export default defineConfig({
     {
       // Les libs implémentent les garde-fous : elles s'y soumettent aussi, à
       // l'exception documentée près (exemptions `craft-security-ignore` et
-      // `eslint-disable` justifiés dans les fichiers concernés).
+      // `oxlint-disable` justifiés dans les fichiers concernés).
       files: ['**/src/**/*.ts'],
       excludeFiles: ['**/src/**/*.spec.ts', '**/src/**/*.test.ts'],
       rules: {

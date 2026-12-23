@@ -245,7 +245,7 @@ Use a stable item key such as `user.id` for reorderable lists. There is no
 numeric render-callback overload: replace `index + 1` with
 `(yield* index()) + 1` inside a generator binding. Interpolation of the reader
 (`String(index)` or `` `${index}` ``) is rejected by
-[`craft-ts/no-raw-for-index`](/guide/routing/eslint-rules#reactive-fornode-indexes).
+[`craft-ts/no-raw-for-index`](/guide/routing/oxlint-rules#reactive-fornode-indexes).
 
 ## Overlays outside the component DOM
 

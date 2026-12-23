@@ -123,12 +123,12 @@ export const Cart = craftComponent(
 
 A value read while the template is built — `p(craftUse(items.totalLabel()))`
 — is a dependency of the surrounding structural template instead, and the
-`require-reactive-template-bindings` ESLint rule rejects it.
+`require-reactive-template-bindings` Oxlint rule rejects it.
 
 Render callbacks must be pure: read signals and calculate a value, but do not
 call `set`, `update`, or `mutate`. Writes belong in DOM events, outputs,
 mutations, or explicit business effects. The optional
-`craft-ts/no-render-writes` ESLint rule detects the common invalid patterns.
+`craft-ts/no-render-writes` Oxlint rule detects the common invalid patterns.
 
 `Input<T>` values are yieldable reactive readers. `Output<T>` values are
 yieldable callbacks.

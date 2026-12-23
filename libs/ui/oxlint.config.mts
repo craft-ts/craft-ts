@@ -1,7 +1,7 @@
 import { defineConfig } from 'oxlint';
 import publishedConfig from '../../oxlint.published.config.mts';
-import craftRules from '../dev-tools/src/eslint-rules/oxlint.cjs';
-import noDomGlobals from '../dev-tools/src/eslint-rules/no-dom-globals-config.cjs';
+import craftRules from '../dev-tools/src/oxlint-rules/index.cjs';
+import noDomGlobals from '../dev-tools/src/oxlint-rules/no-dom-globals-config.cjs';
 
 /**
  * The preset every published package runs, plus the three that police the

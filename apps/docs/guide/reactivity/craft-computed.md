@@ -61,7 +61,7 @@ The first argument is the **name**. Outside an insertion it must match the
 variable the computed is assigned to; inside an insertion it is the name under
 which the primitive exposes the computed. The name tags the
 injector context, reactive graph and dev-tools snapshots. The
-[`craft-ts/craft-computed-name-match`](/guide/routing/setup) ESLint rule
+[`craft-ts/craft-computed-name-match`](/guide/routing/setup) Oxlint rule
 enforces the match and offers a quick fix.
 
 ## Generator Computation
@@ -108,7 +108,7 @@ can instantiate its implementation inside the computation — a `craftEffect` or
 write among its dependencies — and its type does not prove otherwise, so
 `craft-ts/no-craft-computed-side-effects` rejects it. Resolve such a service in
 the enclosing body and read it in the computed; the two rules agree on that
-form (see [Only provable reads go inside a `craftComputed`](/guide/routing/eslint-rules#only-provable-reads-go-inside-a-craftcomputed)):
+form (see [Only provable reads go inside a `craftComputed`](/guide/routing/oxlint-rules#only-provable-reads-go-inside-a-craftcomputed)):
 
 ```typescript
 import { craftComputed, craftService, craftExpose } from '@craft-ts/core';

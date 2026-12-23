@@ -12,7 +12,7 @@ export const appConfig = craftAppConfig().pipe(
   withProviders(() => [
     provideCorrelationIdTracking(),
     provideDemoStreamTrace(),
-    // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+    // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
     provideTakeAppSnapshot((reports) => console.warn('App snapshot:', reports)),
     provideCraftRootComponent(StreamDemo),
   ]),

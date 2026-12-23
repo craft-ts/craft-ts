@@ -19,14 +19,6 @@
       ],
       "cache": true
     },
-    "lint": {
-      "executor": "nx:run-commands",
-      "options": {
-        "cwd": "libs/style-testing/attestation-app",
-        "command": "eslint ."
-      },
-      "cache": true
-    },
     "style-check": {
       "executor": "nx:run-commands",
       "options": {

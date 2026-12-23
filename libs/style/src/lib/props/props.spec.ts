@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
-// eslint-disable-next-line @nx/enforce-module-boundaries -- The generated-property conformance test reads its checked-in data fixture.
+// oxlint-disable-next-line @nx/enforce-module-boundaries -- The generated-property conformance test reads its checked-in data fixture.
 import {
   EXCLUSIONS,
   EXPECTED_COVERED,

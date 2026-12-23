@@ -8,10 +8,13 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { Node, Project, ScriptTarget, SyntaxKind, ts } from 'ts-morph';
+import craftRules from '../../oxlint-rules/index.cjs';
 import { findLocalBinary, findTypeChecker } from '../local-binary.js';
+import { parseOxlintReport } from '../oxlint-report.js';
 import { listAngularProjects } from './route-command.js';
 
 const execFileAsync = promisify(execFile);
@@ -50,7 +53,7 @@ export type RouteVerificationResult = {
     diagnostics?: string[];
     output?: string;
   };
-  eslint: {
+  oxlint: {
     status: 'passed' | 'failed' | 'skipped';
     output?: string;
   };
@@ -115,7 +118,7 @@ export async function runRouteVerification(
       baseline,
       routeChecks: { status: 'skipped' },
       projectLint: { status: 'skipped' },
-      eslint: { status: 'skipped' },
+      oxlint: { status: 'skipped' },
       cases: [],
       diagnostics: [
         'The project already has type-check errors. Fix the baseline before running route verification.',
@@ -140,7 +143,7 @@ export async function runRouteVerification(
   }
 
   let fixtureDirectory: string | undefined;
-  let eslint: RouteVerificationResult['eslint'] = { status: 'skipped' };
+  let oxlint: RouteVerificationResult['oxlint'] = { status: 'skipped' };
   const cases: RouteVerificationCaseResult[] = [];
 
   try {
@@ -155,17 +158,17 @@ export async function runRouteVerification(
     await writeFixtures(fixtureDirectory, positive);
 
     log(
-      `[route verify] 5/7 Running ESLint on ${positive.length} positive fixtures...`,
+      `[route verify] 5/7 Running Oxlint on ${positive.length} positive fixtures...`,
     );
-    eslint = await runFixtureLint(
+    oxlint = await runFixtureLint(
       rootDir,
       context.sourceRoot,
       fixtureDirectory,
       log,
     );
-    if (eslint.status === 'failed') {
+    if (oxlint.status === 'failed') {
       diagnostics.push(
-        'The temporary route fixtures failed the ESLint bookkeeping pass.',
+        'The temporary route fixtures failed the Oxlint bookkeeping pass.',
       );
     }
 
@@ -235,7 +238,7 @@ export async function runRouteVerification(
       baseline,
       routeChecks,
       projectLint,
-      eslint,
+      oxlint,
       cases,
       diagnostics,
     };
@@ -246,7 +249,7 @@ export async function runRouteVerification(
         (routeChecks.diagnostics?.length ?? 0) +
         (projectLint.diagnostics?.length ?? 0);
       const fixtureIssueCount =
-        failedCases.length + (eslint.status === 'failed' ? 1 : 0);
+        failedCases.length + (oxlint.status === 'failed' ? 1 : 0);
       const issues = [
         projectIssueCount > 0
           ? `${projectIssueCount} project issue${projectIssueCount === 1 ? '' : 's'}`
@@ -268,7 +271,7 @@ export async function runRouteVerification(
       baseline,
       routeChecks,
       projectLint,
-      eslint,
+      oxlint,
       cases,
       diagnostics,
     };
@@ -356,10 +359,10 @@ async function runFixtureLint(
   sourceRoot: string,
   directory: string,
   log: (message: string) => void,
-): Promise<RouteVerificationResult['eslint']> {
-  const eslint = findLocalBinary(rootDir, 'eslint');
-  if (!eslint) {
-    log('[route verify] ESLint not found; bookkeeping pass skipped.');
+): Promise<RouteVerificationResult['oxlint']> {
+  const oxlint = findLocalBinary(rootDir, 'oxlint');
+  if (!oxlint) {
+    log('[route verify] Oxlint not found; bookkeeping pass skipped.');
     return { status: 'skipped' };
   }
   const files = await listFiles(
@@ -369,19 +372,25 @@ async function runFixtureLint(
   if (files.length === 0) return { status: 'skipped' };
   try {
     const { stdout, stderr } = await execFileAsync(
-      eslint,
-      ['--fix', '--format', 'json', ...files],
+      oxlint,
+      [
+        '--fix',
+        '--format',
+        'json',
+        '--no-error-on-unmatched-pattern',
+        ...files,
+      ],
       { cwd: sourceRoot, maxBuffer: 20 * 1024 * 1024 },
     );
-    log('[route verify] ESLint bookkeeping passed.');
+    log('[route verify] Oxlint bookkeeping passed.');
     return {
       status: 'passed',
       output: `${stdout}${stderr}`.trim() || undefined,
     };
   } catch (error) {
-    log('[route verify] ESLint bookkeeping reported errors.');
+    log('[route verify] Oxlint bookkeeping reported errors.');
     for (const line of commandOutput(error).split(/\r?\n/)) {
-      if (line.trim()) log(`[route verify] eslint: ${line}`);
+      if (line.trim()) log(`[route verify] oxlint: ${line}`);
     }
     return {
       status: 'failed',
@@ -404,9 +413,9 @@ async function runProjectRouteLint(
   sourceRoot: string,
   log: (message: string) => void,
 ): Promise<RouteVerificationResult['projectLint']> {
-  const eslint = findLocalBinary(rootDir, 'eslint');
-  if (!eslint) {
-    log('[route verify] ESLint not found; existing route checks skipped.');
+  const oxlint = findLocalBinary(rootDir, 'oxlint');
+  if (!oxlint) {
+    log('[route verify] Oxlint not found; existing route checks skipped.');
     return { status: 'skipped' };
   }
 
@@ -418,20 +427,35 @@ async function runProjectRouteLint(
     return { status: 'skipped' };
   }
 
+  // The project may turn these rules off: a config of our own does not ask.
+  const configDirectory = await mkdtemp(join(tmpdir(), 'craft-route-lint-'));
+  const configPath = join(configDirectory, 'oxlint.json');
+  await writeFile(
+    configPath,
+    JSON.stringify({
+      categories: { correctness: 'off' },
+      jsPlugins: craftRules.configs.recommended.jsPlugins,
+      rules: Object.fromEntries(
+        projectRouteLintRules.map((rule) => [rule, 'error']),
+      ),
+    }),
+    'utf8',
+  );
   const args = [
+    '--config',
+    configPath,
     '--format',
     'json',
-    '--no-warn-ignored',
-    ...projectRouteLintRules.flatMap((rule) => ['--rule', `${rule}:error`]),
+    '--no-error-on-unmatched-pattern',
     ...files,
   ];
 
   try {
-    const { stdout, stderr } = await execFileAsync(eslint, args, {
+    const { stdout, stderr } = await execFileAsync(oxlint, args, {
       cwd: sourceRoot,
       maxBuffer: 20 * 1024 * 1024,
     });
-    const diagnostics = readProjectLintDiagnostics(stdout);
+    const diagnostics = readProjectLintDiagnostics(stdout, sourceRoot);
     if (diagnostics.length === 0) {
       log('[route verify] Existing route exception bookkeeping passed.');
       return {
@@ -447,10 +471,10 @@ async function runProjectRouteLint(
     };
   } catch (error) {
     const stdout = commandStdout(error);
-    const diagnostics = readProjectLintDiagnostics(stdout);
+    const diagnostics = readProjectLintDiagnostics(stdout, sourceRoot);
     if (diagnostics.length === 0) {
       diagnostics.push(
-        `Existing route ESLint pass failed: ${commandOutput(error)}`,
+        `Existing route Oxlint pass failed: ${commandOutput(error)}`,
       );
     }
     reportProjectLintDiagnostics(log, diagnostics);
@@ -459,45 +483,17 @@ async function runProjectRouteLint(
       diagnostics,
       output: commandOutput(error),
     };
+  } finally {
+    await rm(configDirectory, { recursive: true, force: true });
   }
 }
 
-function readProjectLintDiagnostics(output: string): string[] {
-  if (!output.trim()) return [];
-  let reports: unknown;
-  try {
-    reports = JSON.parse(output);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(reports)) return [];
-
-  const diagnostics: string[] = [];
-  for (const report of reports) {
-    if (!isRecord(report) || typeof report['filePath'] !== 'string') continue;
-    const messages = Array.isArray(report['messages'])
-      ? report['messages']
-      : [];
-    for (const message of messages) {
-      if (
-        !isRecord(message) ||
-        message['severity'] !== 2 ||
-        typeof message['ruleId'] !== 'string' ||
-        !projectRouteLintRules.includes(
-          message['ruleId'] as (typeof projectRouteLintRules)[number],
-        ) ||
-        typeof message['message'] !== 'string'
-      ) {
-        continue;
-      }
-      const line =
-        typeof message['line'] === 'number' ? `:${message['line']}` : '';
-      diagnostics.push(
-        `${relative(process.cwd(), report['filePath'])}${line}: ${message['message']}`,
-      );
-    }
-  }
-  return diagnostics;
+/** Oxlint names a file from `cwd`, the directory it ran in. */
+function readProjectLintDiagnostics(output: string, cwd: string): string[] {
+  return (parseOxlintReport(output) ?? []).map(
+    ({ filePath, line, message }) =>
+      `${relative(process.cwd(), resolve(cwd, filePath))}${line ? `:${line}` : ''}: ${message}`,
+  );
 }
 
 function reportProjectLintDiagnostics(
@@ -897,7 +893,7 @@ function failedResult(
     baseline: { status: 'failed' },
     routeChecks: { status: 'skipped' },
     projectLint: { status: 'skipped' },
-    eslint: { status: 'skipped' },
+    oxlint: { status: 'skipped' },
     cases: [],
     diagnostics: [message],
   };

@@ -29,13 +29,13 @@ import {
   isAccepted,
   isVisualRunReport,
   loadArchitectureWaiverEvidence,
-  loadEslintDisableEvidence,
+  loadOxlintDisableEvidence,
   observeArchitectureWaivers,
-  observeEslintDisables,
+  observeOxlintDisables,
   storeArchitectureWaiverEvidence,
-  storeEslintDisableEvidence,
-  eslintDisableExcerpt,
-  eslintDisableExcerptRange,
+  storeOxlintDisableEvidence,
+  oxlintDisableExcerpt,
+  oxlintDisableExcerptRange,
   architectureWaiverSubjectId,
   observeVisualRun,
   observeTests,
@@ -51,7 +51,7 @@ import {
   withAttestations,
   type Attestation,
   type ArchitectureWaiverInput,
-  type EslintDisableInput,
+  type OxlintDisableInput,
   type Ledger,
   type Retirement,
   type SubjectKind,
@@ -63,7 +63,7 @@ import {
 import type {
   ArchitectureWaiverReviewCard,
   BypassInventoryItem,
-  EslintDisableReviewCard,
+  OxlintDisableReviewCard,
   FolderLayoutReviewCard,
   PreviousDecision,
   StyleAdoption,
@@ -180,7 +180,7 @@ Options:
   --ledger <path>      Ledger file (default: .craft/attestations.jsonl)
   --evidence <dir>     Evidence store (default: .craft/evidence)
   --report <path>      Vitest JSON or craft-ts visual report
-  --kind <kind>        test | visual | template | eslint-disable |
+  --kind <kind>        test | visual | template | oxlint-disable |
                        architecture-waiver | all; only test and visual need a report
   --port <number>      Local review application port (default: 4320)
   --regenerate-script <name>
@@ -232,7 +232,7 @@ type RequestedKind =
       | 'visual'
       | 'template'
       | 'folder-layout'
-      | 'eslint-disable'
+      | 'oxlint-disable'
       | 'architecture-waiver'
     >
   | 'all';
@@ -241,7 +241,7 @@ const SUBJECT_KINDS: readonly RequestedKind[] = [
   'visual',
   'template',
   'folder-layout',
-  'eslint-disable',
+  'oxlint-disable',
   'architecture-waiver',
   'all',
 ];
@@ -430,9 +430,9 @@ interface ObservedRun {
     readonly analysis: FolderLayoutAnalysis;
     readonly proposal: FolderLayoutProposal;
   };
-  /** Deliberate bypasses: `eslint-disable` directives and architecture waivers. */
+  /** Deliberate bypasses: `oxlint-disable` directives and architecture waivers. */
   readonly bypasses?: {
-    readonly disables: ReadonlyMap<string, EslintDisableInput>;
+    readonly disables: ReadonlyMap<string, OxlintDisableInput>;
     readonly waivers: ReadonlyMap<string, ArchitectureWaiverInput>;
     readonly adoption?: StyleAdoption;
   };
@@ -555,20 +555,20 @@ export async function runAttestCommand(
     const bypassRun = async (): Promise<ObservedRun | undefined> => {
       const configured = reviewConfig?.bypasses;
       if (configured === false) return undefined;
-      const { scanEslintDisables, sourceFilesUnder } = await import(
-        '@craft-ts/dev-tools/scripts/eslint-disables.js'
+      const { scanOxlintDisables, sourceFilesUnder } = await import(
+        '@craft-ts/dev-tools/scripts/oxlint-disables.js'
       );
       const { architectureWaivers } = await import(
         '@craft-ts/dev-tools/scripts/architecture-waivers.js'
       );
       // The two shapes are declared separately (dev-tools depends on no
       // library); this assignment is where the compiler checks they agree.
-      const scanned: readonly EslintDisableInput[] = scanEslintDisables({
+      const scanned: readonly OxlintDisableInput[] = scanOxlintDisables({
         rootDir,
       });
       const disables = requestedKind === 'architecture-waiver' ? [] : scanned;
       const waivers: ArchitectureWaiverInput[] =
-        requestedKind === 'eslint-disable'
+        requestedKind === 'oxlint-disable'
           ? []
           : sourceFilesUnder(rootDir)
               .filter((file) => file.endsWith('architecture/waivers.ts'))
@@ -586,7 +586,7 @@ export async function runAttestCommand(
                 );
               });
       await Promise.all([
-        ...disables.map((input) => storeEslintDisableEvidence(store, input)),
+        ...disables.map((input) => storeOxlintDisableEvidence(store, input)),
         ...waivers.map((input) =>
           storeArchitectureWaiverEvidence(store, input),
         ),
@@ -600,7 +600,7 @@ export async function runAttestCommand(
       });
       return {
         list: [
-          ...observeEslintDisables(disables),
+          ...observeOxlintDisables(disables),
           ...observeArchitectureWaivers(waivers),
         ],
         workspace,
@@ -616,14 +616,14 @@ export async function runAttestCommand(
           ...(adoption ? { adoption } : {}),
         },
         kind:
-          requestedKind === 'eslint-disable' ||
+          requestedKind === 'oxlint-disable' ||
           requestedKind === 'architecture-waiver'
             ? requestedKind
             : 'all',
       };
     };
     if (
-      requestedKind === 'eslint-disable' ||
+      requestedKind === 'oxlint-disable' ||
       requestedKind === 'architecture-waiver'
     ) {
       const bypass = await bypassRun();
@@ -1644,7 +1644,7 @@ async function review(
     | {
         readonly run: () => Promise<void>;
         readonly reloadObserved: () => Promise<ObservedRun>;
-    }
+      }
     | undefined,
   folderLayoutApply:
     | {
@@ -1659,7 +1659,7 @@ async function review(
 ): Promise<number> {
   const {
     buildArchitectureWaiverReviewCard,
-    buildEslintDisableReviewCard,
+    buildOxlintDisableReviewCard,
     buildFolderLayoutReviewCard,
     buildRemovalReviewCard,
     buildTemplateReviewCard,
@@ -1741,7 +1741,7 @@ async function review(
     const templateCards: TemplateReviewCard[] = [];
     const folderLayoutCards: FolderLayoutReviewCard[] = [];
     const bypassCards: (
-      | EslintDisableReviewCard
+      | OxlintDisableReviewCard
       | ArchitectureWaiverReviewCard
     )[] = [];
 
@@ -1803,12 +1803,12 @@ async function review(
       if (disable) {
         const acceptedReference = acceptedReferenceOf(status.attestation);
         const previous = acceptedReference
-          ? await loadEslintDisableEvidence(store, acceptedReference.evidence)
+          ? await loadOxlintDisableEvidence(store, acceptedReference.evidence)
           : undefined;
         const previousDecision = previousDecisionOf(status.attestation);
-        const range = eslintDisableExcerptRange(disable);
+        const range = oxlintDisableExcerptRange(disable);
         bypassCards.push(
-          buildEslintDisableReviewCard({
+          buildOxlintDisableReviewCard({
             subject: status.subject,
             state: status.state,
             rule: disable.rule,
@@ -1817,7 +1817,7 @@ async function review(
             filePath: disable.filePath,
             excerpt: {
               startLine: range.start,
-              lines: eslintDisableExcerpt(disable),
+              lines: oxlintDisableExcerpt(disable),
               highlightLine: disable.highlightLine,
             },
             ...(previous ? { previousReason: previous.reason } : {}),
@@ -1952,19 +1952,19 @@ async function review(
     [
       ...[
         ...(observed.bypasses?.disables ??
-          new Map<string, EslintDisableInput>()),
+          new Map<string, OxlintDisableInput>()),
       ].map(([subject, input]): BypassInventoryItem => {
-        const range = eslintDisableExcerptRange(input);
+        const range = oxlintDisableExcerptRange(input);
         return {
           subject,
-          kind: 'eslint-disable',
+          kind: 'oxlint-disable',
           rule: input.rule,
           reason: input.reason ?? null,
           filePath: input.filePath,
           line: input.line,
           excerpt: {
             startLine: range.start,
-            lines: eslintDisableExcerpt(input),
+            lines: oxlintDisableExcerpt(input),
             highlightLine: input.highlightLine,
           },
           state: statuses.get(subject)?.state ?? 'missing',

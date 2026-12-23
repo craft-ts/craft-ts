@@ -130,23 +130,21 @@ type _CanRun = CanRun<RouteCheckedDI<ComponentDepsOf<(typeof import('./page'))['
       "import { craftComponent, p } from '@craft-ts/component';\nexport default craftComponent('Page', () => p('page'));\n",
       'utf8',
     );
-    const lintPayload = JSON.stringify([
-      {
-        filePath: routeFile,
-        messages: [
-          {
-            ruleId: 'craft-ts/require-assert-exhaustive-route-exceptions',
-            severity: 2,
-            line: 1,
-            message:
-              'craftRoutes collection(s) missing assertExhaustiveRouteExceptions()',
-          },
-        ],
-      },
-    ]);
-    const eslint = join(root, 'node_modules', '.bin', 'eslint');
+    const lintPayload = JSON.stringify({
+      diagnostics: [
+        {
+          message:
+            'craftRoutes collection(s) missing assertExhaustiveRouteExceptions()',
+          code: 'craft-ts(require-assert-exhaustive-route-exceptions)',
+          severity: 'error',
+          filename: routeFile,
+          labels: [{ span: { line: 1, column: 1 } }],
+        },
+      ],
+    });
+    const oxlint = join(root, 'node_modules', '.bin', 'oxlint');
     await writeFile(
-      eslint,
+      oxlint,
       `#!/bin/sh
 case "$*" in
   *--fix*) exit 0 ;;
@@ -156,7 +154,7 @@ exit 1
 `,
       'utf8',
     );
-    await chmod(eslint, 0o755);
+    await chmod(oxlint, 0o755);
 
     const result = await runRouteVerification({
       rootDir: root,
@@ -200,11 +198,11 @@ exit 1
     const binDirectory = join(root, 'node_modules', '.bin');
     await mkdir(binDirectory, { recursive: true });
     await writeFile(
-      join(binDirectory, 'eslint'),
+      join(binDirectory, 'oxlint'),
       '#!/bin/sh\nexit 0\n',
       'utf8',
     );
-    await chmod(join(binDirectory, 'eslint'), 0o755);
+    await chmod(join(binDirectory, 'oxlint'), 0o755);
     await writeFile(
       join(root, 'tsconfig.json'),
       JSON.stringify({

@@ -6,15 +6,16 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
-import { ESLint } from 'eslint';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { OxlintConfig } from 'oxlint';
 import ts from 'typescript';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, matchesGlob } from 'node:path';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseOxlintReport, type OxlintMessage } from '../oxlint-report.js';
 import {
   createCraftProject,
   normalizeCreateOptions,
@@ -75,25 +76,68 @@ async function createFixture(
   });
 }
 
-// Resolves a generated app's eslint.config.mjs against this checkout's
+// Resolves a generated app's oxlint.config.mts against this checkout's
 // packages, without installing another copy of the starter dependencies in
 // the fixture.
-async function localEslint(directory: string): Promise<ESLint> {
-  const config = await readFile(join(directory, 'eslint.config.mjs'), 'utf8');
-  const localConfig = config.replace(
-    /from '([^']+)'/g,
-    (_match, specifier: string) => {
-      const resolved = require.resolve(
-        specifier === '@craft-ts/dev-tools/eslint-rules'
-          ? '../../eslint-rules/index.cjs'
-          : specifier,
-      );
-      return `from '${pathToFileURL(resolved).href}'`;
-    },
+async function localOxlint(directory: string) {
+  const config = await readFile(join(directory, 'oxlint.config.mts'), 'utf8');
+  const resolve = (specifier: string) =>
+    specifier === '@craft-ts/dev-tools/oxlint-rules'
+      ? require.resolve('../../oxlint-rules/index.cjs')
+      : fileURLToPath(import.meta.resolve(specifier));
+  const configPath = join(directory, 'oxlint.local.config.mts');
+  await writeFile(
+    configPath,
+    config
+      .replace(
+        /from '([^']+)'/g,
+        (_match, specifier: string) =>
+          `from '${pathToFileURL(resolve(specifier)).href}'`,
+      )
+      .replace(
+        /specifier: '([^']+)'/g,
+        (_match, specifier: string) => `specifier: '${resolve(specifier)}'`,
+      ),
   );
-  const configPath = join(directory, 'eslint.local.config.mjs');
-  await writeFile(configPath, localConfig);
-  return new ESLint({ cwd: directory, overrideConfigFile: configPath });
+  const { default: loaded } = (await import(
+    /* @vite-ignore */ pathToFileURL(configPath).href
+  )) as { default: OxlintConfig };
+  return {
+    /** What the config sets for this file: later overrides win. */
+    rulesFor(file: string): Record<string, unknown> {
+      const matches = (patterns: readonly string[] = []) =>
+        patterns.some((pattern) => matchesGlob(file, pattern));
+      return Object.assign(
+        {},
+        loaded.rules,
+        ...(loaded.overrides ?? [])
+          .filter(
+            ({ files, excludeFiles }) =>
+              matches(files) && !matches(excludeFiles),
+          )
+          .map(({ rules }) => rules),
+      );
+    },
+    lint(...paths: string[]): OxlintMessage[] {
+      const run = spawnSync(
+        process.execPath,
+        [
+          join(dirname(require.resolve('oxlint/package.json')), 'bin/oxlint'),
+          '--config',
+          configPath,
+          '--format=json',
+          ...paths,
+        ],
+        { cwd: directory, encoding: 'utf8' },
+      );
+      const messages = parseOxlintReport(run.stdout);
+      // Oxlint prints its own failures (a config it rejects) as plain text.
+      if (!messages) {
+        throw new Error(`oxlint failed: ${run.stdout}${run.stderr}`);
+      }
+      return messages;
+    },
+  };
 }
 
 /** Every `createI18nRuntime(...)` call of a source file that no function encloses. */
@@ -322,7 +366,7 @@ describe('createCraftProject', () => {
     ).rejects.toThrow();
     // No catalogue, so no rule demanding one.
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).not.toContain('craftRules.configs.i18n.rules');
     expect(
       await readFile(join(result.directory, 'src/app/app.ts'), 'utf8'),
@@ -416,7 +460,7 @@ describe('createCraftProject', () => {
       '^4.0.0',
     );
     expect(packageJson.scripts).toMatchObject({
-      lint: 'eslint .',
+      lint: 'oxlint --disable-nested-config .',
       architecture: expect.stringContaining('vitest'),
       e2e: 'playwright test',
       typecheck: 'node scripts/typecheck.mjs',
@@ -517,7 +561,7 @@ describe('createCraftProject', () => {
       await readFile(join(result.directory, 'src/app/home-page.ts'), 'utf8'),
     ).toContain("I18n.translate('ui.home.title')");
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('craftRules.configs.i18n.rules');
     expect(
       await readFile(join(result.directory, 'src/i18n/typography.ts'), 'utf8'),
@@ -526,31 +570,28 @@ describe('createCraftProject', () => {
       await readFile(join(result.directory, 'e2e/i18n.spec.ts'), 'utf8'),
     ).toContain('document.fonts.ready');
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('craftRules.configs.plainFrontend.rules');
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).not.toContain('craftRules.configs.declarative');
     expect(
       await readFile(join(result.directory, 'README.md'), 'utf8'),
     ).toContain(
-      'Review new and changed reactive code with the [declarative ESLint preset]',
+      'Review new and changed reactive code with the [declarative Oxlint preset]',
     );
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('remote placement');
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('filter params');
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('source-driven template actions');
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('craftRules.configs.security.rules');
-    expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
-    ).toContain("console: 'readonly'");
     expect(
       await readFile(
         join(result.directory, 'architecture/architecture.spec.ts'),
@@ -585,22 +626,18 @@ describe('createCraftProject', () => {
 
   it('enables fixed component provider lists in a generated app', async () => {
     const result = await createFixture([]);
-    const eslint = await localEslint(result.directory);
-    const effective = await eslint.calculateConfigForFile(
-      join(result.directory, 'src/app/home-page.ts'),
+    const oxlint = await localOxlint(result.directory);
+    const effective = oxlint.rulesFor('src/app/home-page.ts');
+    expect(effective['craft-ts/require-fixed-component-provider-list']).toBe(
+      'error',
     );
-    expect(
-      effective.rules['craft-ts/require-fixed-component-provider-list'],
-    ).toEqual([2]);
-    expect(effective.rules['craft-ts/prefer-stable-dynamic-providers']).toEqual(
-      [1],
-    );
+    expect(effective['craft-ts/prefer-stable-dynamic-providers']).toBe('warn');
   });
 
   it('lets a generated app declare an unused _-prefixed input contract', async () => {
     const result = await createFixture([]);
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain(
       "'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]",
     );
@@ -617,15 +654,13 @@ describe('createCraftProject', () => {
         '',
       ].join('\n'),
     );
-    const [report] = await (
-      await localEslint(result.directory)
-    ).lintFiles([file]);
-    const unused = report.messages.filter(
-      (message) => message.ruleId === '@typescript-eslint/no-unused-vars',
-    );
+    const oxlint = await localOxlint(result.directory);
+    const unused = oxlint
+      .lint('src/app/badge.ts')
+      .filter(({ ruleId }) => ruleId?.endsWith('/no-unused-vars'));
     // `_inputs` is ignored; an unprefixed local is still reported.
     expect(
-      unused.map((message) => /^'([^']+)'/.exec(message.message)?.[1]),
+      unused.map((message) => /'([^']+)'/.exec(message.message)?.[1]),
     ).toEqual(['unread']);
   });
 
@@ -1380,7 +1415,7 @@ describe('the contrast guarantee in a generated project', () => {
   it('switches on the typedCss lint preset', async () => {
     const withTypedCss = await typedCssStarter('standalone');
     expect(
-      await readFile(join(withTypedCss.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(withTypedCss.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('craftRules.configs.typedCss.rules');
   });
 
@@ -1426,7 +1461,7 @@ describe('the contrast guarantee in a generated project', () => {
     );
     expect(packageJson.dependencies['@craft-ts/style']).toBeDefined();
     expect(
-      await readFile(join(result.directory, 'eslint.config.mjs'), 'utf8'),
+      await readFile(join(result.directory, 'oxlint.config.mts'), 'utf8'),
     ).toContain('craftRules.configs.typedCss.rules');
     expect(existsSync(join(result.directory, 'src/app/ui'))).toBe(false);
     expect(existsSync(join(result.directory, 'src/app/app.style.ts'))).toBe(
@@ -1473,19 +1508,19 @@ describe('parseCreateAgents', () => {
 it('enables reactive forNode index checks in generated apps', async () => {
   const result = await createFixture();
   const config = await readFile(
-    join(result.directory, 'eslint.config.mjs'),
+    join(result.directory, 'oxlint.config.mts'),
     'utf8',
   );
   expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
-  const rules = require('../../eslint-rules/index.cjs');
+  const rules = require('../../oxlint-rules/index.cjs');
   expect(rules.configs.plainFrontend.rules['craft-ts/no-raw-for-index']).toBe(
     'error',
   );
-  const eslint = await localEslint(result.directory);
-  const effective = await eslint.calculateConfigForFile('src/app/app.ts');
-  expect(
-    effective.rules['craft-ts/no-positional-form-binding-in-keyed-row'],
-  ).toEqual([2]);
+  const oxlint = await localOxlint(result.directory);
+  const effective = oxlint.rulesFor('src/app/app.ts');
+  expect(effective['craft-ts/no-positional-form-binding-in-keyed-row']).toBe(
+    'error',
+  );
   expect(
     await readFile(
       join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
@@ -1496,11 +1531,11 @@ it('enables reactive forNode index checks in generated apps', async () => {
 
 it('requires Craft field bindings for submitted drafts in generated apps', async () => {
   const result = await createFixture();
-  const eslint = await localEslint(result.directory);
-  const effective = await eslint.calculateConfigForFile('src/app/app.ts');
-  expect(
-    effective.rules['craft-ts/require-craft-fields-in-submitted-forms'],
-  ).toEqual([2]);
+  const oxlint = await localOxlint(result.directory);
+  const effective = oxlint.rulesFor('src/app/app.ts');
+  expect(effective['craft-ts/require-craft-fields-in-submitted-forms']).toBe(
+    'error',
+  );
   expect(
     await readFile(
       join(result.directory, '.agents/skills/craft-ts-project/SKILL.md'),
@@ -1512,11 +1547,11 @@ it('requires Craft field bindings for submitted drafts in generated apps', async
 it('requires generator insertions that never return in generated apps', async () => {
   const result = await createFixture();
   const config = await readFile(
-    join(result.directory, 'eslint.config.mjs'),
+    join(result.directory, 'oxlint.config.mts'),
     'utf8',
   );
   expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
-  const rules = require('../../eslint-rules/index.cjs');
+  const rules = require('../../oxlint-rules/index.cjs');
   expect(
     rules.configs.plainFrontend.rules['craft-ts/no-insertion-return'],
   ).toBe('error');
@@ -1525,11 +1560,11 @@ it('requires generator insertions that never return in generated apps', async ()
 it('keeps state insertion mutators private in generated apps', async () => {
   const result = await createFixture();
   const config = await readFile(
-    join(result.directory, 'eslint.config.mjs'),
+    join(result.directory, 'oxlint.config.mts'),
     'utf8',
   );
   expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
-  const rules = require('../../eslint-rules/index.cjs');
+  const rules = require('../../oxlint-rules/index.cjs');
   expect(
     rules.configs.plainFrontend.rules['craft-ts/no-external-state-mutator'],
   ).toBe('error');
@@ -1538,11 +1573,11 @@ it('keeps state insertion mutators private in generated apps', async () => {
 it('rejects component inputs named like a host property in generated apps', async () => {
   const result = await createFixture();
   const config = await readFile(
-    join(result.directory, 'eslint.config.mjs'),
+    join(result.directory, 'oxlint.config.mts'),
     'utf8',
   );
   expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
-  const rules = require('../../eslint-rules/index.cjs');
+  const rules = require('../../oxlint-rules/index.cjs');
   expect(
     rules.configs.plainFrontend.rules[
       'craft-ts/no-reserved-component-input-name'
@@ -1553,11 +1588,11 @@ it('rejects component inputs named like a host property in generated apps', asyn
 it('enables explicit Craft state checks in generated apps', async () => {
   const result = await createFixture();
   const config = await readFile(
-    join(result.directory, 'eslint.config.mjs'),
+    join(result.directory, 'oxlint.config.mts'),
     'utf8',
   );
   expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
-  const rules = require('../../eslint-rules/index.cjs');
+  const rules = require('../../oxlint-rules/index.cjs');
   expect(
     rules.configs.plainFrontend.rules['craft-ts/no-implicit-craft-state'],
   ).toBe('error');
@@ -1565,48 +1600,33 @@ it('enables explicit Craft state checks in generated apps', async () => {
 
 it('inherits the Craft reader fallback rule in generated apps', async () => {
   const result = await createFixture();
-  const eslint = await localEslint(result.directory);
-  const config = await eslint.calculateConfigForFile('src/app/app.ts');
-  expect(config.rules?.['craft-ts/no-yield-star-nullish-fallback']).toEqual([
-    2,
-  ]);
-  expect(config.rules?.['craft-ts/require-settled-template-read']).toEqual([2]);
-  expect(
-    config.rules?.['craft-ts/prefer-settled-resource-read'],
-  ).toBeUndefined();
+  const oxlint = await localOxlint(result.directory);
+  const config = oxlint.rulesFor('src/app/app.ts');
+  expect(config['craft-ts/no-yield-star-nullish-fallback']).toBe('error');
+  expect(config['craft-ts/require-settled-template-read']).toBe('error');
+  expect(config['craft-ts/prefer-settled-resource-read']).toBeUndefined();
 });
 
 it('reports nested ternaries but accepts guards and a single ternary in generated apps', async () => {
   const result = await createFixture();
   const sourcePath = 'src/app/label-example.ts';
   const fixture = join(result.directory, sourcePath);
-  // Typed linting builds its program on the first lint, and in single-run
-  // mode (CI=true) never rebuilds it: the file must exist before that.
-  await writeFile(fixture, `export const label = 'ready';\n`);
-  const lint = await localEslint(result.directory);
-  const starterReports = await lint.lintFiles(['src/**/*.ts']);
-  expect(starterReports.length).toBeGreaterThan(0);
+  const oxlint = await localOxlint(result.directory);
+  const isNested = ({ ruleId }: OxlintMessage) =>
+    ruleId?.endsWith('no-nested-ternary');
   expect(
-    starterReports.flatMap(({ messages }) =>
-      messages.filter(
-        ({ fatal, ruleId }) => fatal || ruleId === 'no-nested-ternary',
-      ),
-    ),
+    oxlint.lint('.').filter(({ severity }) => severity === 'error'),
   ).toEqual([]);
   async function diagnostics(source: string) {
     await writeFile(fixture, source);
-    const [report] = await lint.lintFiles([sourcePath]);
-    expect(report.messages.filter((message) => message.fatal)).toEqual([]);
-    return report.messages.filter(
-      ({ ruleId }) => ruleId === 'no-nested-ternary',
-    );
+    return oxlint.lint(sourcePath).filter(isNested);
   }
   expect(
     await diagnostics(`
       export const label = (loading: boolean, failed: boolean) =>
         loading ? 'loading' : failed ? 'failed' : 'ready';
     `),
-  ).toEqual([expect.objectContaining({ severity: 2 })]);
+  ).toEqual([expect.objectContaining({ severity: 'error' })]);
   expect(
     await diagnostics(`
       export function label(loading: boolean, failed: boolean) {
@@ -1615,20 +1635,19 @@ it('reports nested ternaries but accepts guards and a single ternary in generate
       }
     `),
   ).toEqual([]);
-  const effective = await lint.calculateConfigForFile(
-    'src/app/label-example.spec.ts',
-  );
-  expect(effective.rules?.['no-nested-ternary']).toBeUndefined();
+  expect(
+    oxlint.rulesFor('src/app/label-example.spec.ts')['no-nested-ternary'],
+  ).toBeUndefined();
 });
 
 it('enables lifecycle review and the right frontend boundary in generated apps', async () => {
   const result = await createFixture();
   const config = await readFile(
-    join(result.directory, 'eslint.config.mjs'),
+    join(result.directory, 'oxlint.config.mts'),
     'utf8',
   );
   expect(config).toContain(`craftRules.configs.plainFrontend.rules`);
-  const { configs } = require('../../eslint-rules/index.cjs');
+  const { configs } = require('../../oxlint-rules/index.cjs');
   expect(configs.plainFrontend.rules).toMatchObject({
     'craft-ts/server-function-client-match': 'error',
     'craft-ts/prefer-insert-state-react-on-mutation': 'error',

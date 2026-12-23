@@ -7,21 +7,24 @@ import { gunzipSync } from 'node:zlib';
 import type { TestProject } from 'vitest/node';
 // The dashboard's tests run against the real archive: the log server is the
 // boundary they prove the pages through, not code they may reach into.
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { createLogHttpServer } from '../../log-server/src/http-server';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { DebugSessionStore } from '../../log-server/src/debug-session-store';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { LogStore } from '../../log-server/src/log-store';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { ResumeCheckpointStore } from '../../log-server/src/resume-checkpoints';
-// eslint-disable-next-line @nx/enforce-module-boundaries
-import { parseResumeRecipeInput, ResumeRecipeStore } from '../../log-server/src/resume-recipes';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
+import {
+  parseResumeRecipeInput,
+  ResumeRecipeStore,
+} from '../../log-server/src/resume-recipes';
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { ThumbnailService } from '../../log-server/src/thumbnails/thumbnail-service';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { createSessionsCheckAccess } from '../../log-server/src/sessions-check';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { ThumbnailStore } from '../../log-server/src/thumbnails/thumbnail-store';
 
 export const ARCHIVED_SESSION_ID = '0b9f2f8e-6c3d-4b1a-9e47-5a0c2d8e1f01';
@@ -54,7 +57,12 @@ export default async function setup(project: TestProject) {
   const directory = await mkdtemp(join(tmpdir(), 'craft-dashboard-archive-'));
   const session = JSON.parse(
     gunzipSync(
-      readFileSync(join(workspaceRoot, 'packages/session-trace/src/__fixtures__/shop.checkout.session.json.gz')),
+      readFileSync(
+        join(
+          workspaceRoot,
+          'packages/session-trace/src/__fixtures__/shop.checkout.session.json.gz',
+        ),
+      ),
     ).toString('utf8'),
   );
   const sessionStore = new DebugSessionStore(join(directory, 'sessions'), {
@@ -63,7 +71,11 @@ export default async function setup(project: TestProject) {
   const now = new Date().toISOString();
   for (const [id, recorded, createdAt] of [
     [ARCHIVED_SESSION_ID, session, now],
-    [DISPOSABLE_SESSION_ID, { ...session, startUrl: 'http://localhost:4205/panier' }, now],
+    [
+      DISPOSABLE_SESSION_ID,
+      { ...session, startUrl: 'http://localhost:4205/panier' },
+      now,
+    ],
     [
       AGING_SESSION_ID,
       { ...session, startUrl: 'http://localhost:4205/connexion' },
@@ -71,13 +83,25 @@ export default async function setup(project: TestProject) {
     ],
     [
       INCOMPATIBLE_SESSION_ID,
-      { ...session, startUrl: 'http://localhost:4205/admin', replayVersion: 99 },
+      {
+        ...session,
+        startUrl: 'http://localhost:4205/admin',
+        replayVersion: 99,
+      },
       now,
     ],
     // At the shop's home: the list's tests look for the others by address.
     // Recorded with the app's exchanges (version 8): the suite leaves older
     // recordings out, they cannot be replayed past their first call.
-    [HAND_RECORDED_SESSION_ID, { ...withoutTestMetadata(session), version: 8, startUrl: 'http://localhost:4205/' }, now],
+    [
+      HAND_RECORDED_SESSION_ID,
+      {
+        ...withoutTestMetadata(session),
+        version: 8,
+        startUrl: 'http://localhost:4205/',
+      },
+      now,
+    ],
   ] as const) {
     sessionStore.begin(id, recorded, createdAt);
     sessionStore.finish(id, 'completed');
@@ -88,23 +112,39 @@ export default async function setup(project: TestProject) {
     sessionId: ARCHIVED_SESSION_ID,
     beforeSequence: 12,
     origin: 'http://localhost:4205',
-    objective: { goal: 'Reprendre le panier avant la commande', exact: ['panier'], approximate: [], mayWrite: false },
+    objective: {
+      goal: 'Reprendre le panier avant la commande',
+      exact: ['panier'],
+      approximate: [],
+      mayWrite: false,
+    },
     strategy: 'autonomous',
     steps: [{ type: 'checkpoint' }],
     cleanup: [],
-    revisions: [{ at: '2026-11-03T08:00:00.000Z', by: 'ai', reason: 'Recette de test.' }],
+    revisions: [
+      { at: '2026-11-03T08:00:00.000Z', by: 'ai', reason: 'Recette de test.' },
+    ],
   });
   if (typeof recipe === 'string') throw new Error(recipe);
   const savedRecipe = recipes.save(recipe);
 
-  const checkpoints = new ResumeCheckpointStore(join(directory, 'sessions', 'checkpoints'));
+  const checkpoints = new ResumeCheckpointStore(
+    join(directory, 'sessions', 'checkpoints'),
+  );
   checkpoints.save({
     sessionId: ARCHIVED_SESSION_ID,
     beforeSequence: 20,
     origin: 'http://localhost:4205',
     expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
     ttlReason: 'le panier serveur vit une heure',
-    snapshot: { format: 'craft-debug-app-snapshot', version: 1, route: '/panier', primitives: {}, storage: [], warnings: [] },
+    snapshot: {
+      format: 'craft-debug-app-snapshot',
+      version: 1,
+      route: '/panier',
+      primitives: {},
+      storage: [],
+      warnings: [],
+    },
     probes: [],
     created: [],
     deviations: [],
@@ -120,8 +160,20 @@ export default async function setup(project: TestProject) {
       version: 1,
       app: 'demo-shop',
       behaviors: [
-        { id: 'mutation:cart.addLine#success', kind: 'mutation', file: 'src/cart.ts', status: 'proven', provenBy: ['src/cart.spec.ts > adds a line'] },
-        { id: 'route:shop:checkout', kind: 'route', file: 'src/app.routes.ts', status: 'unproven', provenBy: [] },
+        {
+          id: 'mutation:cart.addLine#success',
+          kind: 'mutation',
+          file: 'src/cart.ts',
+          status: 'proven',
+          provenBy: ['src/cart.spec.ts > adds a line'],
+        },
+        {
+          id: 'route:shop:checkout',
+          kind: 'route',
+          file: 'src/app.routes.ts',
+          status: 'unproven',
+          provenBy: [],
+        },
       ],
     }),
   );
@@ -129,7 +181,13 @@ export default async function setup(project: TestProject) {
   // What `npm run sessions:check` leaves for the suite page: the shop's last
   // check, a change to approve and a regression.
   const checkRepository = join(directory, 'repository');
-  const checkReport = join(checkRepository, 'tmp', 'sessions-check', 'demo-shop', 'report.json');
+  const checkReport = join(
+    checkRepository,
+    'tmp',
+    'sessions-check',
+    'demo-shop',
+    'report.json',
+  );
   const writeCheck = (approved: boolean) => {
     mkdirSync(join(checkReport, '..'), { recursive: true });
     writeFileSync(
@@ -142,26 +200,52 @@ export default async function setup(project: TestProject) {
         base: 'main (abc1234)',
         head: 'arbre de travail',
         sessions: [
-          { sessionId: ARCHIVED_SESSION_ID, verdict: 'regression', reason: 'la tête s’écarte de l’enregistrement à l’action 4' },
+          {
+            sessionId: ARCHIVED_SESSION_ID,
+            verdict: 'regression',
+            reason: 'la tête s’écarte de l’enregistrement à l’action 4',
+          },
           {
             sessionId: HAND_RECORDED_SESSION_ID,
             verdict: 'changed',
             reason: '2 moment(s) sur 8 diffèrent',
             change: { moments: [3, 5], fingerprint: 'f1' },
             moments: [
-              { replayIndex: 0, status: 'same', measureChanges: [], measureChangeCount: 0, pixelRatio: 0 },
+              {
+                replayIndex: 0,
+                status: 'same',
+                measureChanges: [],
+                measureChangeCount: 0,
+                pixelRatio: 0,
+              },
               {
                 replayIndex: 3,
                 status: 'changed',
-                measureChanges: [{ path: 'digest.nodes[html/body/a.brand].styles.color', base: '"rgb(35, 64, 52)"', head: '"rgb(180, 35, 90)"' }],
+                measureChanges: [
+                  {
+                    path: 'digest.nodes[html/body/a.brand].styles.color',
+                    base: '"rgb(35, 64, 52)"',
+                    head: '"rgb(180, 35, 90)"',
+                  },
+                ],
                 measureChangeCount: 1,
                 pixelRatio: 0.004,
               },
-              { replayIndex: 5, status: 'missing-in-head', measureChanges: [], measureChangeCount: 0, pixelRatio: 1 },
+              {
+                replayIndex: 5,
+                status: 'missing-in-head',
+                measureChanges: [],
+                measureChangeCount: 0,
+                pixelRatio: 1,
+              },
             ],
             ...(approved ? { approved: true } : {}),
           },
-          { sessionId: DISPOSABLE_SESSION_ID, verdict: 'unchanged', reason: 'aucune différence hors du bruit' },
+          {
+            sessionId: DISPOSABLE_SESSION_ID,
+            verdict: 'unchanged',
+            reason: 'aucune différence hors du bruit',
+          },
         ],
         counts: { regression: 1, changed: 1, flaky: 0, stale: 0, unchanged: 1 },
         approved: approved ? 1 : 0,
@@ -170,13 +254,25 @@ export default async function setup(project: TestProject) {
     );
   };
   writeCheck(false);
-  const checkPictures = join(checkReport, '..', 'images', HAND_RECORDED_SESSION_ID);
+  const checkPictures = join(
+    checkReport,
+    '..',
+    'images',
+    HAND_RECORDED_SESSION_ID,
+  );
   mkdirSync(checkPictures, { recursive: true });
-  for (const name of ['003-base', '003-head', '003-diff', '005-base']) writeFileSync(join(checkPictures, `${name}.png`), 'png');
+  for (const name of ['003-base', '003-head', '003-diff', '005-base'])
+    writeFileSync(join(checkPictures, `${name}.png`), 'png');
 
-  const e2eSessions = join(workspaceRoot, 'apps/demo-ecommerce/e2e/__sessions__');
+  const e2eSessions = join(
+    workspaceRoot,
+    'apps/demo-ecommerce/e2e/__sessions__',
+  );
   const history = JSON.parse(
-    readFileSync(join(e2eSessions, 'shop.checkout', 'chromium', 'history.json'), 'utf8'),
+    readFileSync(
+      join(e2eSessions, 'shop.checkout', 'chromium', 'history.json'),
+      'utf8',
+    ),
   ) as { runs: { file: string }[] };
   const [reference] = history.runs;
   if (!reference) throw new Error('shop.checkout has no e2e reference.');
@@ -207,7 +303,11 @@ export default async function setup(project: TestProject) {
       repository: checkRepository,
       run: async ([, sessionId]) => {
         if (sessionId !== HAND_RECORDED_SESSION_ID)
-          return { code: 1, stdout: '', stderr: 'une régression ne s’approuve pas' };
+          return {
+            code: 1,
+            stdout: '',
+            stderr: 'une régression ne s’approuve pas',
+          };
         writeCheck(true);
         return { code: 0, stdout: 'approuvé', stderr: '' };
       },
@@ -251,8 +351,9 @@ declare module 'vitest' {
   }
 }
 
-function withoutTestMetadata<Session extends Record<string, unknown>>(recorded: Session): Omit<Session, 'test'> {
+function withoutTestMetadata<Session extends Record<string, unknown>>(
+  recorded: Session,
+): Omit<Session, 'test'> {
   const { test: _test, ...rest } = recorded;
   return rest;
 }
-

@@ -43,6 +43,6 @@ export const provideDemoStreamTrace = () =>
   provideStreamTrace((event: StreamTraceEvent, context: StreamTraceContext) => {
     const label = `${context.name ?? context.streamId} [${context.startCorrelationId ?? 'no gesture'}]`;
     // The observer is a synchronous integration callback outside a Craft generator.
-    // eslint-disable-next-line craft-ts/no-craft-use
+    // oxlint-disable-next-line craft-ts/no-craft-use
     craftUse(TraceLog.lines.append(`${label} ${describe(event)}`));
   });

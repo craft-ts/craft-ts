@@ -21,7 +21,7 @@ export const Save = craftComponent('Save', () =>
 );
 // #endregion after
 
-describe('guide/routing/eslint-rules.md — external /style entries', () => {
+describe('guide/routing/oxlint-rules.md — external /style entries', () => {
   it('binds the class of the local adapter, and drives its axis by attribute', () => {
     const host = document.createElement('div');
     document.body.append(host);

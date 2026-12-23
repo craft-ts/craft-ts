@@ -447,7 +447,7 @@ export const RecipeDetailPage = craftComponent(
               },
               span({ class: ui.eventName }, function* () {
                 const runItem = yield* run();
-                // eslint-disable-next-line craft-ts/require-i18n-text -- recipeRunText translates each status and detail internally
+                // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeRunText translates each status and detail internally
                 return recipeRunText(runItem);
               }),
             ),

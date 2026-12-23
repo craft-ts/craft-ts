@@ -3,7 +3,7 @@
  *
  * The generation never goes through the typechecker API. The plugin imports the
  * modules and reads the values they registered — which is why a `*.style.ts` is
- * only allowed to import vocabulary (the `style-file-boundary` ESLint rule),
+ * only allowed to import vocabulary (the `style-file-boundary` Oxlint rule),
  * and why importing one in Node is safe: there is no application code in it to
  * run.
  *

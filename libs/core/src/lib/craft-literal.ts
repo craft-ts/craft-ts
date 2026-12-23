@@ -16,7 +16,7 @@
  * ```
  *
  * Declare one value per call and reuse it wherever the token is compared or
- * bound. The `craft-ts/require-i18n-text` ESLint rule accepts the literal
+ * bound. The `craft-ts/require-i18n-text` Oxlint rule accepts the literal
  * passed to `craftLiteral(...)` as a technical value, but still asks for
  * `i18n.t(...)` when a marked value reaches a visible text position (a text
  * child, `placeholder`, `aria-label`, `title`…): user-facing copy always comes

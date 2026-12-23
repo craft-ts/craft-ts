@@ -39,7 +39,7 @@ export const { LoadingOrdersView, provideLoadingOrdersView } = craftService(
         return { id, label: 'Expédiée' };
       }),
     });
-    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- Only this panel reads the simulated orders.
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- Only this panel reads the simulated orders.
     yield* query(
       'recentOrders',
       {
