@@ -357,8 +357,13 @@ describe('createCraftProject', () => {
     expect(api).not.toContain('CraftHttpClient');
     expect(api).toContain('craftSleep');
     expect(api).toContain('title:');
-    expect(homePage).toContain('String((yield* welcomeQuery.value())?.title)');
-    expect(homePage).toContain('String((yield* welcomeQuery.value())?.body)');
+    // Rendering a query without answering its loading state does not compile.
+    expect(homePage).toContain('asyncStateNode(HomePageViewModel.welcomeQuery');
+    expect(homePage).toContain('busy: () =>');
+    expect(homePage).toContain('p(HomePageViewModel.welcomeQuery.title)');
+    expect(homePage).toContain('p(HomePageViewModel.welcomeQuery.body)');
+    // The local API declares no exception, so a handler would not compile.
+    expect(homePage).not.toContain('catchNode');
   });
 
   it('initializes Git and ignores generated local artifacts', async () => {
@@ -677,14 +682,12 @@ describe('createCraftProject', () => {
       "button('continue', { class: surface.card, type: 'button', 'aria-label': I18n.translate('ui.components.continue') }, I18n.translate('ui.components.continue'))",
     );
 
-    // The variant travels as an attribute; the class stays constant. A starter
-    // that shipped `class: 'error'` would teach the opposite on day one.
     const homePage = await readFile(
       join(result.directory, 'src/app/home-page.ts'),
       'utf8',
     );
     expect(homePage).toContain('class: surface.card');
-    expect(homePage).toContain("'data-tone': 'danger'");
+    expect(homePage).toContain('class: surface.note');
     expect(homePage).not.toContain("class: '");
 
     // No global stylesheet at all: the element defaults and the shell are a
@@ -713,6 +716,28 @@ describe('createCraftProject', () => {
     expect(agentSkill).toContain('npm run style:check');
     expect(agentSkill).toContain('when(interaction.hover');
     expect(agentSkill).toContain('Do not leave --allow-indeterminate in CI');
+  });
+
+  it('answers a failed server call with a tone, not a class', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-tone-'));
+    temporaryDirectories.push(root);
+    const result = await createCraftProject({
+      directory: 'starter',
+      rootDir: root,
+      agents: [],
+      backendRuntime: 'promise',
+      designSystem: 'basic',
+    });
+    const homePage = await readFile(
+      join(result.directory, 'src/app/home-page.ts'),
+      'utf8',
+    );
+    // The variant travels as an attribute; the class stays constant. A starter
+    // that shipped `class: 'error'` would teach the opposite on day one.
+    expect(homePage).toContain(
+      "p({ class: surface.message, 'data-tone': 'danger' }",
+    );
+    expect(homePage).not.toContain("class: '");
   });
 
   it('generates Claude Code instructions and skills', async () => {
@@ -961,7 +986,10 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'src/server/server.ts'), 'utf8'),
     ).not.toContain('IncomingMessage');
-    expect(homePage).toContain('yield* welcomeQuery.value()');
+    expect(homePage).toContain('asyncStateNode(HomePageViewModel.welcomeQuery');
+    expect(homePage).toContain(
+      'catchNode.exhaustive({ HttpError: welcomeError })',
+    );
   });
 
   it.each([{ backendRuntime: 'none' }, { backendRuntime: 'promise' }] as const)(
