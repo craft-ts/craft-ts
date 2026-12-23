@@ -353,12 +353,22 @@ module.exports = {
         );
       }
       if (name === 'exhaustive') {
-        return argumentIndex !== 0;
+        // `matchNode.exhaustive` reads its source from its first argument;
+        // `catchNode.exhaustive` takes only the handlers, which build nodes.
+        return isCatchNodeExhaustive(call) || argumentIndex !== 0;
       }
       // A heading's content function is its text binding, exactly like a
       // paragraph's: the helper only picks the rank.
       if (name === 'heading') return false;
       return Boolean(name && STRUCTURAL_HELPERS.has(name));
+    }
+
+    function isCatchNodeExhaustive(call) {
+      return (
+        call.callee.type === 'MemberExpression' &&
+        call.callee.object.type === 'Identifier' &&
+        call.callee.object.name === 'catchNode'
+      );
     }
 
     function directArgumentContaining(node, call) {

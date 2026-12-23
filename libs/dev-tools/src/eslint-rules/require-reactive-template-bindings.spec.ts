@@ -277,6 +277,34 @@ describe('require-reactive-template-bindings', () => {
       'Do not read a reactive value directly while building a Craft template. Wrap the rendered expression in a binding callback, for example `() => value()`.',
     ]);
   });
+
+  it('treats the handlers of catchNode.exhaustive as templates, not bindings', async () => {
+    const messages = await lintFixture(`
+      declare const SIGNAL: unique symbol;
+      type Signal<T> = (() => T) & { readonly [SIGNAL]: true };
+      declare const value: Signal<string>;
+      declare const I18n: { translate(key: string): string };
+      declare function craftComponent(...args: unknown[]): unknown;
+
+      craftComponent('Demo', () => [
+        p('Data').pipe(
+          catchNode.exhaustive({
+            HttpError: () => p(I18n.translate('home.error')),
+          }),
+        ),
+        p('Data').pipe(
+          catchNode.exhaustive({
+            HttpError: () => p(value()),
+          }),
+        ),
+      ]);
+    `);
+
+    // A translated text is fine; an eager read in the same place is not.
+    expect(messages).toEqual([
+      'Do not read a reactive value directly while building a Craft template. Wrap the rendered expression in a binding callback, for example `() => value()`.',
+    ]);
+  });
 });
 
 async function lintFixture(source: string): Promise<string[]> {
