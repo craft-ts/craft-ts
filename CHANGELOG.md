@@ -7,7 +7,7 @@
 
 - **tools:** passer à Nx 24.1.1 ; les targets `typecheck` inférées par `@nx/js/typescript` appellent `tsgo` (`compiler: "tsgo"` dans nx.json), fourni par le paquet local `craft-tsgo` (`tools/tsgo`) qui exécute TypeScript 7 (`@typescript/native`) plutôt que le nightly `@typescript/native-preview` ; les 19 surcharges `typecheck` par projet deviennent une seule commande dans `targetDefaults.typecheck` (le mode `noEmit` inféré par Nx 24 ne gère pas les références de projet, `--build --emitDeclarationOnly` reste nécessaire) ; `npm run typescript:check` vérifie aussi que `tsgo` est en 7.x
 - **tools:** le dépôt et sa CI passent à Oxlint, ESLint est retiré. Les targets `lint` viennent du plugin `@nx/oxlint`. `npx oxlint <chemin>` analyse un fichier avec la configuration de son projet, et `npm run dependencies:check` contrôle les dépendances des `package.json`
-- **dev-tools:** les projets créés par `craft create` utilisent Oxlint (`oxlint.config.mts`, `npm run lint` lance `oxlint .`)
+- **dev-tools:** les projets créés par `craft create` utilisent Oxlint (`oxlint.config.mts`, `npm run lint` lance `oxlint`)
 - **dev-tools:** un preset Craft s'utilise directement dans `extends` : `extends: [craftRules.configs.recommended]`
 - **tools:** migrations Nx 24 : `affected.legacy` reste à `true` (sélection par projet comme avant), `nxReadySignal()` ajouté aux configs Vite des apps servies
 

@@ -460,7 +460,7 @@ describe('createCraftProject', () => {
       '^4.0.0',
     );
     expect(packageJson.scripts).toMatchObject({
-      lint: 'oxlint .',
+      lint: 'oxlint --disable-nested-config .',
       architecture: expect.stringContaining('vitest'),
       e2e: 'playwright test',
       typecheck: 'node scripts/typecheck.mjs',

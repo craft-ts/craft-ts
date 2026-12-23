@@ -518,7 +518,7 @@ bootstrapCraft.
 Review new and changed reactive code with the general craft-ts skill's
 Declarative review (get_skill). Use craftRules.configs.declarative alongside
 this project's normal Oxlint config, without --fix. If it is not enabled,
-append the preset in a temporary flat-config overlay and lint the changed
+append the preset in a temporary overlay config and lint the changed
 source. Fix safe simplifications or record why the current behavior is needed.
 These are advisory warnings; keep the normal lint and CI gates separate.
 
@@ -738,7 +738,9 @@ function packageJson(context: TemplateContext): string {
       dev: 'node scripts/dev.mjs',
       'reset:starter': 'node scripts/reset-starter.mjs',
       build: 'vite build',
-      lint: 'oxlint .',
+      // The vendored `.references` carry their own configs, which Oxlint would
+      // load, ignored folder or not.
+      lint: 'oxlint --disable-nested-config .',
       typecheck: 'node scripts/typecheck.mjs',
       'typecheck-spec': 'tsrs -p tsconfig.spec.json --noEmit',
       ...(hasI18n
@@ -2524,7 +2526,12 @@ function referenceFiles(context: TemplateContext): Record<string, string> {
   "javascript.preferences.autoImportFileExcludePatterns": [".references/**"],
   "files.exclude": { ".references/**": true },
   "files.watcherExclude": { ".references/**": true },
-  "search.exclude": { ".references/**": true }
+  "search.exclude": { ".references/**": true }${
+    // In an Nx workspace the project's own config is a nested one.
+    context.config.workspace.kind === 'nx'
+      ? ''
+      : ',\n  "oxc.disableNestedConfig": true'
+  }
 }
 `;
   const updater = `import { execFileSync } from 'node:child_process'; import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'; import { join, relative, resolve } from 'node:path';
