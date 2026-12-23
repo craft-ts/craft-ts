@@ -11,11 +11,6 @@ export const architectureWaiverList = defineArchitectureWaivers(
   architectureCatalog,
   [
     {
-      rule: 'runtime-entity-names-unique',
-      target: '*',
-      reason: 'known-findings.ts lists each finding, so a new one still fails.',
-    },
-    {
       rule: 'primitive-methods-used-once',
       target: '*',
       reason: 'known-findings.ts lists each finding, so a new one still fails.',

@@ -87,7 +87,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
         div(
           { class: 'cart-logs-lines' },
           forNode(
-            cart.displayLines,
+            cart.observedLines,
             {
               track: (line) => line.productId,
               empty: () =>
@@ -174,7 +174,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
         ),
         div({ class: 'cart-logs-total' }, [
           span('Total estimé'),
-          strong(cart.totalLabel),
+          strong(cart.observedTotalLabel),
         ]),
         button(
           'empty-observed-cart',

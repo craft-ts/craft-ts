@@ -12,7 +12,10 @@ const products = initialStore.products.filter(
   (product): product is Extract<Product, { kind: 'simple' }> =>
     product.kind === 'simple',
 );
-const currency = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const currency = new Intl.NumberFormat('fr-FR', {
+  style: 'currency',
+  currency: 'EUR',
+});
 
 function* logAction(
   name: string,
@@ -32,7 +35,9 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
         yield* craftMethod('add', function* (productId: string) {
           yield* logAction('cart.lines.add', { productId });
           yield* update((current) => {
-            const existing = current.find((line) => line.productId === productId);
+            const existing = current.find(
+              (line) => line.productId === productId,
+            );
             return existing
               ? current.map((line) =>
                   line.productId === productId
@@ -42,16 +47,19 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
               : [...current, { productId, quantity: 1 }];
           });
         });
-        yield* craftMethod('adjust', function* (productId: string, delta: number) {
-          yield* logAction('cart.lines.adjust', { productId, delta });
-          yield* update((current) =>
-            current.flatMap((line) => {
-              if (line.productId !== productId) return [line];
-              const quantity = line.quantity + delta;
-              return quantity > 0 ? [{ ...line, quantity }] : [];
-            }),
-          );
-        });
+        yield* craftMethod(
+          'adjust',
+          function* (productId: string, delta: number) {
+            yield* logAction('cart.lines.adjust', { productId, delta });
+            yield* update((current) =>
+              current.flatMap((line) => {
+                if (line.productId !== productId) return [line];
+                const quantity = line.quantity + delta;
+                return quantity > 0 ? [{ ...line, quantity }] : [];
+              }),
+            );
+          },
+        );
         yield* craftMethod('remove', function* (productId: string) {
           yield* logAction('cart.lines.remove', { productId });
           yield* update((current) =>
@@ -59,7 +67,9 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
           );
         });
         yield* craftMethod('clear', function* () {
-          yield* logAction('cart.lines.clear', { previousLineCount: (yield* currentLines()).length });
+          yield* logAction('cart.lines.clear', {
+            previousLineCount: (yield* currentLines()).length,
+          });
           yield* set([]);
         });
       },
@@ -87,7 +97,10 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
     });
 
     yield* craftComputed('products', () =>
-      products.map((product) => ({ ...product, priceLabel: currency.format(product.price) })),
+      products.map((product) => ({
+        ...product,
+        priceLabel: currency.format(product.price),
+      })),
     );
     const total = yield* craftComputed('total', function* () {
       const current = yield* lines();
@@ -99,7 +112,7 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
     yield* craftComputed('itemCount', function* () {
       return (yield* lines()).reduce((count, line) => count + line.quantity, 0);
     });
-    yield* craftComputed('displayLines', function* () {
+    yield* craftComputed('observedLines', function* () {
       const current = yield* lines();
       return current.map((line) => {
         const product = products.find((item) => item.id === line.productId);
@@ -110,7 +123,7 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
         };
       });
     });
-    yield* craftComputed('totalLabel', function* () {
+    yield* craftComputed('observedTotalLabel', function* () {
       return currency.format(yield* total());
     });
   },

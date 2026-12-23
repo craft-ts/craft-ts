@@ -2650,6 +2650,62 @@ describe('route DI proofs', () => {
     );
   });
 
+  it('accepts a cascade armed in the app config that imports the routes', async () => {
+    const files = (proof: string) => ({
+      'app.routes.ts': `
+        ${ROUTE_STUBS}
+        export const { appRoutes } = craftRoutes('app', [
+          {
+            path: 'users',
+            ...loadCraftComponent(() => import('./users')),
+          },
+        ]);
+        assertExhaustiveRouteExceptions(appRoutes);
+      `,
+      'app.config.ts': `
+        import { appRoutes } from './app.routes';
+        declare function craftAppConfig(value: unknown): unknown;
+        declare function provideCraftRouter(value: unknown): unknown;
+        type CanRun<T> = T;
+        type ValidateCascadeRoutesFile<Names, Values, Routes> = true;
+        export const appConfig = craftAppConfig({ providers: [provideCraftRouter(appRoutes)] });
+        ${proof}
+      `,
+      'users.ts': `
+        ${STUBS}
+        export const users = craftComponent('Users', function* () {
+          return div();
+        });
+      `,
+    });
+
+    const armed = await graphOf(
+      files(
+        'type _CanRunApp = CanRun<ValidateCascadeRoutesFile<never, unknown, typeof appRoutes>>;',
+      ),
+    );
+    expect(routeDiProofViolations(armed.graph)).toEqual([]);
+    expect(appConfigRouteCycleViolations(armed.graph)).toEqual([]);
+
+    const unarmed = await graphOf(
+      files(
+        'type _Check = ValidateCascadeRoutesFile<never, unknown, typeof appRoutes>;',
+      ),
+    );
+    expect(
+      routeDiProofViolations(unarmed.graph).map(({ kind }) => kind),
+    ).toEqual(['unarmed-mapper']);
+
+    const other = await graphOf(
+      files(
+        'declare const otherRoutes: unknown; type _CanRunApp = CanRun<ValidateCascadeRoutesFile<never, unknown, typeof otherRoutes>>;',
+      ),
+    );
+    expect(routeDiProofViolations(other.graph).map(({ kind }) => kind)).toEqual(
+      ['missing-di-proof'],
+    );
+  });
+
   it('rejects a cascade mapper that is not armed with CanRun', async () => {
     const graph = await graphOf({
       'app.ts': `

@@ -28,6 +28,7 @@
 
 ### 🩹 Fixes
 
+- **dev-tools:** `assertRouteDiProofs` reconnaît une preuve `ValidateCascadeRoutesFile` écrite dans le fichier `craftAppConfig` qui importe les routes. Elle ne force plus le cycle d'import que `assertNoAppConfigRouteCycles` refuse
 - **dev-tools:** `no-throw` ne prend plus un import de type de `craftException` pour un import utilisable, et la correction de `require-exception-component-di-check` n'ajoute plus de virgule en trop
 
 - **dev-tools, cli, style-testing:** borner le peer `typescript` à `<7` : ces paquets appellent l'API JavaScript du compilateur, que TypeScript 7 ne fournit plus
