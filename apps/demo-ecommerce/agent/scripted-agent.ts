@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DEMO_ECOMMERCE_ROOT, type AgentTools, type Json } from './agent-tools';
 
 /**
@@ -348,7 +348,8 @@ export async function investigateLatestReport(
     `${symptom.helper}() alimente ${sameHelper.map((item) => `${item.owner} / ${item.label}`).join(' et ')}.`,
   );
 
-  // 6. The helper is a plain function, not a graph node: read it where the primitive lives.
+  // 6. The helper is a plain function, not a graph node: read it from the file
+  // of the primitive, which holds it or imports it.
   const cause = locateHelper(appRoot, symptom.location, symptom.helper);
   note(
     'Lire la cause',
@@ -461,24 +462,33 @@ function ownerOf(detail: GraphNodeDetail): string {
 
 /**
  * Where `pricing.total` comes from: the variable is bound by a call
- * (`const pricing = pricingOf(…)`) whose function holds the `total` member.
+ * (`const pricing = pricingOf(…)`) whose function holds the `total` member. The
+ * function is in the same file, or in the one that file imports it from.
  */
 function locateHelper(
   appRoot: string,
   location: string,
   helper: string,
 ): Diagnosis['cause'] {
-  const file = location.replace(/:\d+(?:-\d+)?$/, '');
-  const lines = readFileSync(join(appRoot, file), 'utf8').split('\n');
+  const usedIn = location.replace(/:\d+(?:-\d+)?$/, '');
+  const source = readFileSync(join(appRoot, usedIn), 'utf8');
   const [variable, member] = helper.split('.') as [string, string];
-  const binding = lines
+  const binding = source
+    .split('\n')
     .map(
       (line) =>
         new RegExp(`\\b${variable}\\s*=\\s*([\\w$]+)\\(`).exec(line)?.[1],
     )
     .find(Boolean);
   if (!binding)
-    throw new Error(`Cannot find how ${variable} is made in ${file}.`);
+    throw new Error(`Cannot find how ${variable} is made in ${usedIn}.`);
+  const importedFrom = new RegExp(
+    `import\\s*\\{[^}]*\\b${binding}\\b[^}]*\\}\\s*from\\s*'(\\.[^']+)'`,
+  ).exec(source)?.[1];
+  const file = importedFrom
+    ? join(dirname(usedIn), `${importedFrom}.ts`)
+    : usedIn;
+  const lines = readFileSync(join(appRoot, file), 'utf8').split('\n');
   const start = lines.findIndex((line) =>
     new RegExp(`function\\s+${binding}\\b`).test(line),
   );
