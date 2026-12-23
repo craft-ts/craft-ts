@@ -66,15 +66,15 @@ const SESSION_READY_BINDING = '__craftE2eSessionReady';
 export const test = base.extend<Fixtures, WorkerFixtures>({
   craftSessionsOptions: [{}, { scope: 'worker', option: true }],
   // Playwright reads a fixture's dependencies from its destructuring: none for these two.
-  // oxlint-disable-next-line no-empty-pattern
   craftSessionGit: [
+    // oxlint-disable-next-line no-empty-pattern
     async ({}, use) => {
       await use(readGitState());
     },
     { scope: 'worker' },
   ],
-  // oxlint-disable-next-line no-empty-pattern
   craftSessionContract: [
+    // oxlint-disable-next-line no-empty-pattern
     async ({}, use, testInfo) => {
       await use(parseTestCraftSession(testInfo));
     },
