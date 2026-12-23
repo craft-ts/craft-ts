@@ -3,60 +3,51 @@ import { test } from 'node:test';
 import {
   compareWithBaseline,
   countWarnings,
-  eslintInvocation,
   lowerBaseline,
+  owningProject,
   toBaseline,
   topFiles,
 } from './check-lint-warnings.mjs';
 
-const root = '/repo';
-const warning = (ruleId) => ({ ruleId, severity: 1, message: 'm' });
-const error = (ruleId) => ({ ruleId, severity: 2, message: 'm' });
+const roots = ['libs/a', 'libs/a/example', 'libs/b'];
+const warning = (code, filename) => ({ code, filename, severity: 'warning' });
 
-test('counts the warnings of each family, by file, and nothing else', () => {
+test('counts the warnings of each family, by project and file, and nothing else', () => {
+  const x = 'libs/a/src/x.ts';
   const report = countWarnings(
     [
-      {
-        filePath: '/repo/libs/a/src/x.ts',
-        messages: [
-          warning('@typescript-eslint/no-unused-vars'),
-          warning('@typescript-eslint/no-unused-vars'),
-          warning('@typescript-eslint/no-non-null-assertion'),
-          warning('craft-ts/no-craft-use'),
-          // An error already fails the lint target: not this ceiling's business.
-          error('@typescript-eslint/no-unused-vars'),
-          // `any` has its own ceiling, in check-unsafe-casts.
-          warning('@typescript-eslint/no-explicit-any'),
-          // A warning with no rule is a parse or directive message.
-          {
-            ruleId: null,
-            severity: 1,
-            message: 'Unused eslint-disable directive',
-          },
-        ],
-      },
-      {
-        filePath: '/repo/libs/a/src/y.ts',
-        messages: [warning('craft-ts/no-craft-use')],
-      },
-      { filePath: '/repo/libs/a/src/clean.ts', messages: [] },
+      warning('eslint(no-unused-vars)', x),
+      warning('typescript-eslint(no-unused-vars)', x),
+      warning('typescript-eslint(no-non-null-assertion)', x),
+      warning('craft-ts(no-craft-use)', x),
+      // An error already fails the lint target: not this ceiling's business.
+      { code: 'eslint(no-unused-vars)', filename: x, severity: 'error' },
+      // `any` has its own ceiling, in check-unsafe-casts.
+      warning('typescript-eslint(no-explicit-any)', x),
+      // A warning with no rule is a parse or directive message.
+      warning(undefined, x),
+      warning('craft-ts(no-craft-use)', 'libs/a/src/y.ts'),
+      warning('craft-ts(no-craft-use)', 'libs/a/example/z.ts'),
+      warning('craft-ts(no-craft-use)', 'tools/outside.ts'),
     ],
-    root,
+    roots,
   );
 
-  assert.deepEqual(report.totals, {
-    'no-unused-vars': 2,
-    'no-non-null-assertion': 1,
-    'craft-ts': 2,
-  });
-  assert.deepEqual(report.files, {
-    'libs/a/src/x.ts': {
-      'no-unused-vars': 2,
-      'no-non-null-assertion': 1,
-      'craft-ts': 1,
+  assert.deepEqual(report['libs/a'], {
+    totals: { 'no-unused-vars': 2, 'no-non-null-assertion': 1, 'craft-ts': 2 },
+    files: {
+      [x]: { 'no-unused-vars': 2, 'no-non-null-assertion': 1, 'craft-ts': 1 },
+      'libs/a/src/y.ts': { 'craft-ts': 1 },
     },
-    'libs/a/src/y.ts': { 'craft-ts': 1 },
   });
+  assert.equal(report['libs/a/example'].totals['craft-ts'], 1);
+  assert.deepEqual(report['libs/b'].files, {});
+});
+
+test('a file belongs to the deepest project that holds it', () => {
+  assert.equal(owningProject('libs/a/example/z.ts', roots), 'libs/a/example');
+  assert.equal(owningProject('libs/a/src/x.ts', roots), 'libs/a');
+  assert.equal(owningProject('libs/about/x.ts', roots), undefined);
 });
 
 test('the baseline keeps the non-zero totals of each project, sorted', () => {
@@ -157,46 +148,4 @@ test('names the heaviest files of a family first, and only that family', () => {
   assert.deepEqual(topFiles(report, 'libs/a', 'craft-ts', 1), [
     '4\tlibs/a/big.ts',
   ]);
-});
-
-test('runs ESLint as the lint target of the project does', () => {
-  assert.deepEqual(
-    eslintInvocation('libs/a', {
-      executor: 'nx:run-commands',
-      options: {
-        cwd: '.',
-        command: 'eslint libs/a --config libs/a/eslint.config.mjs',
-        'max-warnings': -1,
-      },
-    }),
-    { cwd: '.', args: ['--config', 'libs/a/eslint.config.mjs', 'libs/a'] },
-  );
-  assert.deepEqual(
-    eslintInvocation('libs/a', {
-      executor: 'nx:run-commands',
-      options: {
-        cwd: '.',
-        command:
-          'eslint "libs/a/e2e/**/*.ts" --config libs/a/eslint.config.mjs',
-      },
-    }),
-    {
-      cwd: '.',
-      args: ['--config', 'libs/a/eslint.config.mjs', 'libs/a/e2e/**/*.ts'],
-    },
-  );
-  assert.deepEqual(
-    eslintInvocation('libs/a', {
-      executor: 'nx:run-commands',
-      options: { command: 'eslint .', cwd: 'libs/a' },
-    }),
-    { cwd: 'libs/a', args: ['.'] },
-  );
-  assert.deepEqual(
-    eslintInvocation('libs/a', {
-      executor: 'nx:run-commands',
-      options: { command: 'eslint . --max-warnings 0' },
-    }),
-    undefined,
-  );
 });

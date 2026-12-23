@@ -39,7 +39,7 @@ export type MigrateOptions = {
   json?: boolean;
   jsonFilePath?: string;
   failOnManual?: boolean;
-  eslint?: boolean;
+  oxlint?: boolean;
   collectionName?: string;
   parentMount?: string;
   parentNames?: readonly string[];
@@ -84,14 +84,14 @@ export async function runMigration(
   if (!options.json) log('1/7 Migrating primitives and Signal Forms...');
   const primitives = await runPrimitivesMigration({
     ...shared,
-    eslint: options.eslint,
+    oxlint: options.oxlint,
   });
 
   if (!options.json) log('2/7 Migrating Angular services...');
   const services = await runServicesMigration({
     ...shared,
     configFilePath: options.configFilePath,
-    eslint: options.eslint,
+    oxlint: options.oxlint,
   });
 
   // craftService exposes the named primitives it yields: its `return` goes.
@@ -116,7 +116,7 @@ export async function runMigration(
   if (!options.json) log('4/7 Migrating primitive insertions...');
   const insertions = await runInsertionsMigration({
     ...shared,
-    eslint: options.eslint,
+    oxlint: options.oxlint,
   });
 
   if (!options.json) log('5/7 Migrating Angular routes...');
@@ -130,7 +130,7 @@ export async function runMigration(
   if (!options.json) log('6/7 Migrating Craft components and directives...');
   const components = await runComponentsMigration({
     ...shared,
-    eslint: options.eslint,
+    oxlint: options.oxlint,
   });
 
   if (!options.json) log('7/7 Scaffolding architecture tests...');

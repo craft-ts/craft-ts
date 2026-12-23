@@ -333,7 +333,7 @@ describe('withProviders', () => {
       (inputs: { profileId: Input<string> }) => p(inputs.profileId),
     );
     const handler = catchTag.exhaustive({
-      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      // oxlint-disable-next-line @typescript-eslint/no-empty-function
       BOUND_DENIED: function* () {},
     });
     const _First = Base.pipe(
@@ -363,7 +363,7 @@ describe('withProviders', () => {
     if (false) {
       const providers = withProviders(() => [providePairAccess(() => denied)]);
       const wrongHandler = catchTag.exhaustive({
-        // eslint-disable-next-line @typescript-eslint/no-empty-function
+        // oxlint-disable-next-line @typescript-eslint/no-empty-function
         OTHER: function* () {},
       });
       Base.pipe<

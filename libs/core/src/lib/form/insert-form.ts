@@ -895,7 +895,7 @@ export function insertForm<
 //  Implementation
 // =====================================================================
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line @typescript-eslint/no-explicit-any
 export function insertForm(...args: any[]): any {
   const hasParallelConfig = isParallelInsertFormConfig(args[0]);
   const parallelConfig = hasParallelConfig ? args[0] : undefined;

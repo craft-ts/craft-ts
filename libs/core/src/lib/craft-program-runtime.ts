@@ -242,7 +242,7 @@ function awaitPromiseRequest(
   return new Promise<unknown>((resolve, reject) => {
     let settled = false;
     // Assigned after `cleanup`/`onCancel`, which both release it.
-    // eslint-disable-next-line prefer-const
+    // oxlint-disable-next-line prefer-const
     let releaseDestroy: (() => void) | undefined;
 
     const cleanup = () => {

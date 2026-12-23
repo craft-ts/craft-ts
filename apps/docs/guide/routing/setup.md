@@ -75,7 +75,7 @@ npx craft route add /users/:userId --component src/app/users/user-detail.ts#User
 
 By default it detects the project and `craftRoutes` collections, creates one lazy routes file
 per feature, adds the lazy loader, `.withParent`, the parent mount assertion and the same-file DI
-check, then runs ESLint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
+check, then runs Oxlint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
 `--yes` for non-interactive scripts and `--json` for machine-readable output. Route targets must
 already be Craft components.
 
@@ -137,13 +137,13 @@ the number of sibling routes. Split routes with `loadChildren` when code
 splitting or ownership boundaries make that useful — each child still needs
 its own per-route checks. See **[Scaling routes](/guide/routing/scaling)**.
 
-## 3. Install the ESLint rules
+## 3. Install the Oxlint rules
 
 Several checks in this guide enforce the same-file DI proof, the exhaustiveness
 assert and the architecture itself.
 
 Installing the plugin and the rule list is its own page:
-**[ESLint rules](/guide/routing/eslint-rules)**.
+**[Oxlint rules](/guide/routing/oxlint-rules)**.
 
 ## 4. Make the DI contract enforceable
 

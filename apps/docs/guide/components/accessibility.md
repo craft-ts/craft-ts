@@ -2,7 +2,7 @@
 
 Craft already enforces exhaustive exceptions, `asyncStateNode`, and reactive
 templates. Accessibility follows the same DNA: **an illegal state doesn't
-compile, an omission is an ESLint error, the block runtime doesn't wait for
+compile, an omission is an Oxlint error, the block runtime doesn't wait for
 the author to remember.**
 
 Target: **WCAG 2.2 level AA**.
@@ -12,7 +12,7 @@ Target: **WCAG 2.2 level AA**.
 1. **Types** — `img` and `area` require `alt` (including a decorative `''`).
    Semantic helpers (`dialog`, `fieldset`, `table`, `iframe`, `h4`–`h6`,
    `svg`…) exist so the lint applies without going through `h()`.
-2. **ESLint `craft-ts/a11y`** — accessible name, labels, ARIA, no click on a
+2. **Oxlint `craft-ts/a11y`** — accessible name, labels, ARIA, no click on a
    `div`, `button` with `type`, `h()` forbidden when a named helper exists.
 3. **Block runtime** — `asyncStateNode` announces its indicators (`aria-live`,
    `aria-busy`), `catchNode` sets `role="alert"`, `deferNode` renders a keyboard
@@ -24,17 +24,13 @@ Target: **WCAG 2.2 level AA**.
 5. **Tests** — `toBeAccessible()` on the template helper.
 
 ```ts
-import craftRules from '@craft-ts/dev-tools/eslint-rules';
+// oxlint.config.mts
+import craftRules from '@craft-ts/dev-tools/oxlint-rules';
+import { defineConfig } from 'oxlint';
 
-export default [
-  {
-    files: ['**/*.ts'],
-    plugins: { 'craft-ts': craftRules },
-    rules: {
-      ...craftRules.configs.a11y.rules,
-    },
-  },
-];
+export default defineConfig({
+  extends: [craftRules.configs.a11y],
+});
 ```
 
 The rules are `error` in the preset. A disable is a documented deviation,
@@ -96,7 +92,7 @@ button({
 });
 ```
 
-The fix is manual (no `eslint --fix`): replace the role-only element with the
+The fix is manual (no `oxlint --fix`): replace the role-only element with the
 native labelable element, or give the label text. Following HTML, a label
 without `htmlFor` labels only its **first** labelable descendant, and a
 hidden input is never labelled. An `htmlFor` whose id is not declared

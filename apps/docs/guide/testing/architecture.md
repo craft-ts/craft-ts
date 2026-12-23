@@ -57,7 +57,7 @@ The `serverFunctionScenarioCatalogViolations` graph check joins client-exposed
 server-function ids to an application-owned operation list. It reports a
 boundary without an operation, a catalog operation without a boundary, repeated
 operation or scenario ids, unknown codecs, orphan scenarios, and a scenario
-whose codec differs from its operation. ESLint checks the local input/output
+whose codec differs from its operation. Oxlint checks the local input/output
 schema declaration; the graph checks that the separate catalog describes the
 same boundary across files.
 
@@ -268,11 +268,11 @@ A rule is then a Vitest assertion on those lookups. The suite lives next to
 `e2e/`, in an `architecture/` folder, and runs in Node — no `TestBed`, no
 browser.
 
-ESLint already forbids local slips (`inject`, raw `HttpClient`) and can generate
+Oxlint already forbids local slips (`inject`, raw `HttpClient`) and can generate
 the route proof blocks. Architecture tests catch **graph-wide** slips those
 rules cannot see: a feature leaking into another, an endpoint called from two
 APIs, a duplicate storage key, a route or `app.config` error screen whose DI
-proof was never armed. See [ESLint rules](/guide/routing/eslint-rules).
+proof was never armed. See [Oxlint rules](/guide/routing/oxlint-rules).
 
 ## The graph vocabulary
 
@@ -382,7 +382,7 @@ That writes `tsconfig.graph.json`, `tsconfig.architecture.json`,
 `vitest.architecture.config.ts`, the `architecture/` suite (loader, catalog,
 baseline rules, and an `architecture.spec.ts`), an
 Nx `architecture` target or a `package.json` script, and ignores the generated
-catalog in the nearest flat ESLint config. `--write` overwrites the scaffold.
+catalog in the nearest Oxlint config. `--write` overwrites the scaffold.
 `--check` fails when the suite is missing or the generated tooling files
 drifted. `craft-migrate --write` runs this as its last step.
 
@@ -503,7 +503,7 @@ The imported catalog is what TypeScript autocompletes against. The rewrite
 keeps it in sync with the sources: after a rename, the next typecheck of the
 suite fails until the lookups are updated.
 
-Ignore the generated catalog in ESLint. Commit it so the first clone
+Ignore the generated catalog in Oxlint. Commit it so the first clone
 typechecks.
 
 Bootstrap with `npx craft-graph --project apps/your-app/tsconfig.graph.json --root . --out apps/your-app/architecture/catalog --format json`.
@@ -646,7 +646,7 @@ The same helper works on routes: `noExclusiveLink(graph.route('/admin'), graph.r
 
 Nx `depConstraints` tag **projects** and forbid TypeScript imports. This helper
 tags **folders** on the Craft graph and forbids `depends-on` (optionally
-`calls`) between them — including inside one app, where module-boundary ESLint
+`calls`) between them — including inside one app, where module-boundary Oxlint
 does not run. Same intention, different altitude: [Craft graph vs
 Nx](/guide/testing/craft-graph-vs-nx).
 
@@ -745,7 +745,7 @@ needs the application's visual config. Dynamic URL segments are represented by
 A `craftComputed` may only **read**. Outgoing `calls` (a `craftMethod`,
 `increment`, `mutate`, …) and `writes` (`source$.emit` / `.set`) fail.
 
-Local slips are also caught by ESLint
+Local slips are also caught by Oxlint
 `craft-ts/no-craft-computed-side-effects`. The graph catches a computed that
 calls a method declared in another binding.
 
@@ -1215,7 +1215,7 @@ it('keeps craftEffect off HTTP and mutations', () => {
 A `craftEffect` that writes another `state` or `source$`, or that calls
 `query.call` / `mutation.mutate` / `asyncProcess.method`, is glue that should
 be a sourced `state` or reactive `params` instead. Logging, focus, and other
-I/O that does not push into a Craft primitive stay valid. ESLint
+I/O that does not push into a Craft primitive stay valid. Oxlint
 `craft-ts/no-imperative-craft-resource-trigger` catches the resource-trigger
 half in the editor; this helper is the graph-wide counterpart, including
 state writes.
@@ -1232,7 +1232,7 @@ it('keeps craftEffect from pushing into other primitives', () => {
 proofs and DOM tests already key off that name. This helper makes the first
 string **mandatory** on clickable and fillable elements, and **unique in the
 app**: two `button('save')` in two components fail, and so does
-`button({ click() {} }, 'Save')`. ESLint `craft-ts/require-interactive-local-name`
+`button({ click() {} }, 'Save')`. Oxlint `craft-ts/require-interactive-local-name`
 is the editor counterpart for the missing / non-static cases.
 
 ```typescript
@@ -1420,7 +1420,7 @@ helper.
 
 **These tests are not e2e.** They never boot the app. Pair them with
 [service](/guide/testing/services) and [component](/guide/testing/components)
-tests for behaviour, and with ESLint for local architecture.
+tests for behaviour, and with Oxlint for local architecture.
 
 ## See Also
 
@@ -1431,6 +1431,6 @@ tests for behaviour, and with ESLint for local architecture.
   `browserBoundary: true` refers to
 - [Persistence](/guide/state/persistence) — why `craftUnique` identities must be
   unique
-- [ESLint rules](/guide/routing/eslint-rules) — local architecture, autofixed
+- [Oxlint rules](/guide/routing/oxlint-rules) — local architecture, autofixed
 - [Routing setup](/guide/routing/setup) — the proofs this helper keeps armed
 - [Learn: test what you wrote](/learn/10-testing)

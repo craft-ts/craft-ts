@@ -452,7 +452,7 @@ that is incompatible with `when`.
 
 `forNode` adds `<listName>: 'nonEmpty'` for its item template and
 `<listName>: 'empty'` for its empty template. Interactive helpers must use the
-named form (`button('increment', {}, '+')`): ESLint
+named form (`button('increment', {}, '+')`): Oxlint
 `craft-ts/require-interactive-local-name` requires the literal first argument,
 and `assertInteractiveElementNamed` requires that `data-craft-name` to be unique
 in the app. `craft-ts/template-element-name-unique` still forbids two

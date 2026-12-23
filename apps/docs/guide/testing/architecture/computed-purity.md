@@ -81,7 +81,7 @@ const count = craftUse(craftComputed('count', function* () {
 ```
 
 The rule sees the `calls` edge from `count` to `refresh`. This is why the check
-belongs on the graph in addition to a local ESLint rule: it protects the
+belongs on the graph in addition to a local Oxlint rule: it protects the
 invariant even when the side effect is hidden behind a binding.
 
 The fix is to keep the computed read-only and move the write to an explicit

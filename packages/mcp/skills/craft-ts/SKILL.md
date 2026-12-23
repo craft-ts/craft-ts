@@ -116,11 +116,11 @@ Use this pass when writing or reviewing reactive CraftTS code, including in a
 new project. Check the changed application source; on a migration, cover the
 whole migrated scope. A clean normal lint run is not a substitute.
 
-- Run the app's normal ESLint config (`recommended` or `effect`) for invariants.
+- Run the app's normal Oxlint config (`recommended` or `effect`) for invariants.
   Run `craftRules.configs.declarative` alongside it as a separate review when it
   is not already enabled. Use the actual app config as the base of a temporary
-  flat-config overlay, run ESLint without `--fix`, then remove the overlay. See
-  [the ESLint guide](https://craft-ts.github.io/craft/guide/routing/eslint-rules.html#let-the-framework-do-the-step-declarative-preset)
+  overlay config, run Oxlint without `--fix`, then remove the overlay. See
+  [the Oxlint guide](https://craft-ts.github.io/craft/guide/routing/oxlint-rules.html#let-the-framework-do-the-step-declarative-preset)
   for the overlay example. If the installed version lacks the preset, review
   these patterns manually and say so.
 - Fix each advisory finding whose replacement preserves behavior, or record
@@ -159,7 +159,7 @@ whole migrated scope. A clean normal lint run is not a substitute.
   target in `fromEventToSource$` at the listener when DI, teardown and SSR remain
   the same; keep a named binding when it explains shared ownership or setup.
 
-Use ESLint errors for provable local invariants, architecture assertions for
+Use Oxlint errors for provable local invariants, architecture assertions for
 cross-file relationships, and advisory review for choices that depend on intent.
 Check mechanical formatting separately with the project's formatter.
 

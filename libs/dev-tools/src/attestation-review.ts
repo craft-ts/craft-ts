@@ -36,7 +36,7 @@ export type ReviewCardKind =
   | 'template'
   | 'removal'
   | 'folder-layout'
-  | 'eslint-disable'
+  | 'oxlint-disable'
   | 'architecture-waiver';
 export type ReviewableState = 'missing' | 'review';
 export type ReviewVerdict =
@@ -246,7 +246,7 @@ export interface FolderLayoutReviewCard extends ReviewCardBase {
 }
 
 // ─── bypasses ───────────────────────────────────────────────────────────────
-// A deliberate bypass of a rule — an `eslint-disable` directive or an
+// A deliberate bypass of a rule — an `oxlint-disable` directive or an
 // architecture waiver — is a card like any other: the reviewer reads the
 // reason next to what it excuses and accepts it or rejects it. Bypasses are
 // possible on purpose; they are never silent.
@@ -259,8 +259,8 @@ export interface BypassExcerpt {
   readonly highlightLine: number;
 }
 
-export interface EslintDisableReviewCard extends ReviewCardBase {
-  readonly kind: 'eslint-disable';
+export interface OxlintDisableReviewCard extends ReviewCardBase {
+  readonly kind: 'oxlint-disable';
   readonly presenter: 'bypass';
   readonly rule: string;
   readonly directive: 'disable' | 'disable-line' | 'disable-next-line';
@@ -283,11 +283,11 @@ export interface ArchitectureWaiverReviewCard extends ReviewCardBase {
   readonly previousReason?: string;
 }
 
-export interface EslintDisableReviewInput {
+export interface OxlintDisableReviewInput {
   readonly subject: string;
   readonly state: ReviewableState;
   readonly rule: string;
-  readonly directive: EslintDisableReviewCard['directive'];
+  readonly directive: OxlintDisableReviewCard['directive'];
   readonly reason: string | null;
   readonly filePath: string;
   readonly excerpt: BypassExcerpt;
@@ -295,9 +295,9 @@ export interface EslintDisableReviewInput {
   readonly previousDecision?: PreviousDecision;
 }
 
-export function buildEslintDisableReviewCard(
-  input: EslintDisableReviewInput,
-): EslintDisableReviewCard {
+export function buildOxlintDisableReviewCard(
+  input: OxlintDisableReviewInput,
+): OxlintDisableReviewCard {
   const evidence = {
     rule: input.rule,
     directive: input.directive,
@@ -307,7 +307,7 @@ export function buildEslintDisableReviewCard(
   const reasonChanged =
     input.previousReason !== undefined && input.previousReason !== input.reason;
   return {
-    kind: 'eslint-disable',
+    kind: 'oxlint-disable',
     presenter: 'bypass',
     id: input.subject,
     shape: input.subject,
@@ -320,7 +320,7 @@ export function buildEslintDisableReviewCard(
     subject: input.subject,
     reason:
       input.state === 'missing'
-        ? 'a new eslint-disable directive'
+        ? 'a new oxlint-disable directive'
         : reasonChanged
           ? 'the reason changed'
           : 'the silenced code changed',
@@ -404,15 +404,15 @@ export type ReviewCard =
   | TemplateReviewCard
   | RemovalReviewCard
   | FolderLayoutReviewCard
-  | EslintDisableReviewCard
+  | OxlintDisableReviewCard
   | ArchitectureWaiverReviewCard;
 
 /** One bypass in the inventory, whatever its review state. */
 export interface BypassInventoryItem {
   readonly subject: string;
-  readonly kind: 'eslint-disable' | 'architecture-waiver';
+  readonly kind: 'oxlint-disable' | 'architecture-waiver';
   readonly rule: string;
-  /** `'*'` for an `eslint-disable` that names no rule. */
+  /** `'*'` for an `oxlint-disable` that names no rule. */
   readonly target?: string;
   readonly project?: string;
   readonly reason: string | null;

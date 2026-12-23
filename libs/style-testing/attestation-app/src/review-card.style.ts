@@ -105,7 +105,7 @@ export const reviewKind = defineStateAxis('reviewKind', [
   'template',
   'removal',
   'folder-layout',
-  'eslint-disable',
+  'oxlint-disable',
   'architecture-waiver',
 ]);
 
@@ -389,7 +389,7 @@ export const templateEvidence = craftStyles('reviewTemplateEvidence', {
     ...hideOn(
       reviewKind.visual,
       reviewKind['folder-layout'],
-      reviewKind['eslint-disable'],
+      reviewKind['oxlint-disable'],
       reviewKind['architecture-waiver'],
     ),
   ],
@@ -514,7 +514,7 @@ export const imageEvidence = craftStyles('reviewVisualEvidence', {
       reviewKind.template,
       reviewKind.removal,
       reviewKind['folder-layout'],
-      reviewKind['eslint-disable'],
+      reviewKind['oxlint-disable'],
       reviewKind['architecture-waiver'],
     ),
     when(bp.wide, [
@@ -694,7 +694,7 @@ export const imageEvidence = craftStyles('reviewVisualEvidence', {
       reviewKind.template,
       reviewKind.removal,
       reviewKind['folder-layout'],
-      reviewKind['eslint-disable'],
+      reviewKind['oxlint-disable'],
       reviewKind['architecture-waiver'],
     ),
   ],

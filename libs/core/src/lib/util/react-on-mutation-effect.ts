@@ -19,11 +19,11 @@ import {
 // The public insertion has already matched each producer/consumer type. The
 // heterogeneous indexed map and dotted patches are erased at this boundary.
 // A reload asked for by a mutation says so on the `started` event it causes.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line @typescript-eslint/no-explicit-any
 type Resource = CraftResourceRef<any, any> & {
   reload(cause: ResourceAttemptStartCause): boolean;
 };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line @typescript-eslint/no-explicit-any
 type ResourceMap = ResourceByIdRef<string, any, any>;
 type Mutation = { events$: ResourceAttemptEvents } & (
   | ({ type: 'resourceLike' } & Resource)

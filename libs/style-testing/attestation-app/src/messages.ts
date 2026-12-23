@@ -28,7 +28,7 @@ const en = {
     'Disabled rules and architecture waivers, with their reasons',
   bypassAllRules: 'All rules',
   bypassNoReason: 'No reason given',
-  bypassEslintDisable: 'eslint-disable',
+  bypassOxlintDisable: 'oxlint-disable',
   bypassWaiver: 'Architecture waiver',
   bypassWaivedTarget: (target: string) => `Waives ${target}`,
   bypassPreviousReason: (reason: string) =>
@@ -430,7 +430,7 @@ const fr: Messages = {
     'Règles désactivées et dérogations d’architecture, avec leurs raisons',
   bypassAllRules: 'Toutes les règles',
   bypassNoReason: 'Aucune raison donnée',
-  bypassEslintDisable: 'eslint-disable',
+  bypassOxlintDisable: 'oxlint-disable',
   bypassWaiver: 'Dérogation d’architecture',
   bypassWaivedTarget: (target: string) => `Déroge pour ${target}`,
   bypassPreviousReason: (reason: string) =>

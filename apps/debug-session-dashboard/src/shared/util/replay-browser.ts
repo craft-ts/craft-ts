@@ -63,7 +63,7 @@ export function installReplayPlatform(next: ReplayPlatform): void {
 }
 
 export function after(delayMs: number, run: () => void): ReplayTimer {
-  // eslint-disable-next-line craft-ts/no-recursive-craft-schedule -- delegates a one-shot callback to the browser boundary
+  // oxlint-disable-next-line craft-ts/no-recursive-craft-schedule -- delegates a one-shot callback to the browser boundary
   return platform.schedule(run, delayMs);
 }
 
@@ -78,7 +78,7 @@ export function every(periodMs: number, run: () => void): ReplayTimer {
   const tick = () => {
     if (stopped) return;
     run();
-    // eslint-disable-next-line craft-ts/no-recursive-craft-schedule -- this low-level adapter exposes a cancellable browser timer, not a Craft resource method
+    // oxlint-disable-next-line craft-ts/no-recursive-craft-schedule -- this low-level adapter exposes a cancellable browser timer, not a Craft resource method
     if (!stopped) pending = platform.schedule(tick, periodMs);
   };
   pending = platform.schedule(tick, periodMs);
@@ -122,7 +122,9 @@ export function isReplayWorkerMode(): boolean {
  * e2e baseline replay uses it to tell when the front no longer produces them.
  */
 export function isReplayStateVerification(): boolean {
-  return new URLSearchParams(platform.search()).get('replay-verify-state') === '1';
+  return (
+    new URLSearchParams(platform.search()).get('replay-verify-state') === '1'
+  );
 }
 
 /**
@@ -130,7 +132,9 @@ export function isReplayStateVerification(): boolean {
  * restoring it (`?replay-state=recomputed`): what the regression suite runs.
  */
 export function isReplayStateRecomputed(): boolean {
-  return new URLSearchParams(platform.search()).get('replay-state') === 'recomputed';
+  return (
+    new URLSearchParams(platform.search()).get('replay-state') === 'recomputed'
+  );
 }
 
 /**
@@ -139,7 +143,9 @@ export function isReplayStateRecomputed(): boolean {
  * handlers run, and must make the recorded calls.
  */
 export function isReplayInteractionMode(): boolean {
-  return new URLSearchParams(platform.search()).get('replay-mode') === 'interaction';
+  return (
+    new URLSearchParams(platform.search()).get('replay-mode') === 'interaction'
+  );
 }
 
 /** Hands the worker's browser the control surface, on the page's global. */
@@ -358,7 +364,9 @@ export function frameHasWindow(participantId: string): boolean {
  */
 export function frameShowsBlankPage(participantId: string): boolean {
   try {
-    return frameFor(participantId)?.contentWindow?.location.href === 'about:blank';
+    return (
+      frameFor(participantId)?.contentWindow?.location.href === 'about:blank'
+    );
   } catch {
     return false;
   }
@@ -626,9 +634,14 @@ export function setFrameAddress(participantId: string, address: string): void {
 export function showReplayTileAlone(participantId: string | undefined): void {
   const grid = byId(GRID);
   aloneParticipantId =
-    participantId !== undefined && byId(cardId(participantId)) ? participantId : undefined;
+    participantId !== undefined && byId(cardId(participantId))
+      ? participantId
+      : undefined;
   for (const card of Array.from(grid?.children ?? [])) {
-    if (aloneParticipantId !== undefined && card.id !== cardId(aloneParticipantId))
+    if (
+      aloneParticipantId !== undefined &&
+      card.id !== cardId(aloneParticipantId)
+    )
       card.setAttribute('data-tile-aside', 'true');
     else card.removeAttribute('data-tile-aside');
   }
@@ -685,10 +698,15 @@ export function paintTiles(tiles: readonly TilePaint[]): void {
         if (label) label.textContent = tile.veil.message;
         veil.setAttribute('aria-label', tile.veil.message);
       }
-      const toggle = veil.querySelector('[data-lab="replay-visibility-toggle"]');
+      const toggle = veil.querySelector(
+        '[data-lab="replay-visibility-toggle"]',
+      );
       if (toggle instanceof HTMLElement)
         toggle.hidden = tile.veil?.collapsible !== true;
-      syncVisibilityToggle(toggle, veil.getAttribute('data-veil') === 'compact');
+      syncVisibilityToggle(
+        toggle,
+        veil.getAttribute('data-veil') === 'compact',
+      );
     }
   }
 }

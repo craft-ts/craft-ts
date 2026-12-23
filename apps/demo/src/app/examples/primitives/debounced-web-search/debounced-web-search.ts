@@ -33,7 +33,7 @@ import {
   craftMethod,
 } from '@craft-ts/core';
 // Insertion helpers must return a computed signal.
-// eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+// oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { ɵcomputed as computed } from '@craft-ts/core/internal';
 import { toStream } from '@craft-ts/stream';
 import { StatusComponent } from '../../../ui/status.component';

@@ -36,7 +36,7 @@ export type ReviewAttestConfigInput = {
     readonly matrices?: readonly ReviewAttestMatrixInput[];
   };
   /**
-   * Deliberate bypasses — `eslint-disable` directives and architecture waivers
+   * Deliberate bypasses — `oxlint-disable` directives and architecture waivers
    * — listed for a decision. On by default: a bypass is allowed, never silent.
    * `styleDump` points at the dump the build writes (`craftStyle({ dumpPath })`)
    * so the design-system adoption indicator sees what the sheets emit.
@@ -55,7 +55,7 @@ export type ReviewAttestConfigInput = {
 export type ReviewAttestConfig = {
   readonly visual?: ReviewAttestVisualConfig;
   /**
-   * Deliberate bypasses — `eslint-disable` directives and architecture waivers
+   * Deliberate bypasses — `oxlint-disable` directives and architecture waivers
    * — listed for a decision. On by default: a bypass is allowed, never silent.
    * `styleDump` points at the dump the build writes (`craftStyle({ dumpPath })`)
    * so the design-system adoption indicator sees what the sheets emit.

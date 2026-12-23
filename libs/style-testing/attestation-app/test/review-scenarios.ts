@@ -216,8 +216,8 @@ export const reviewScenarios = {
       ),
       bypasses: [
         {
-          subject: 'bypass:eslint-disable:src/main.ts:3',
-          kind: 'eslint-disable' as const,
+          subject: 'bypass:oxlint-disable:src/main.ts:3',
+          kind: 'oxlint-disable' as const,
           rule: 'no-console',
           reason: 'The boot banner.',
           filePath: 'src/main.ts',
@@ -225,8 +225,8 @@ export const reviewScenarios = {
           state: 'current' as const,
         },
         {
-          subject: 'bypass:eslint-disable:src/legacy.ts:9',
-          kind: 'eslint-disable' as const,
+          subject: 'bypass:oxlint-disable:src/legacy.ts:9',
+          kind: 'oxlint-disable' as const,
           rule: 'no-alert',
           reason: 'Kept until the dialog lands.',
           filePath: 'src/legacy.ts',

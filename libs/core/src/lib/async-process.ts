@@ -1390,11 +1390,11 @@ export function asyncProcess<
 
 export function asyncProcess(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   AsyncProcessConfig: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: any[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   return createLazyNamedPrimitiveGen(name, (scopeProviders) =>
     createAsyncProcessRef(

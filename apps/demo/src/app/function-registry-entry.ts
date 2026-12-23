@@ -113,7 +113,7 @@ export const provideMcpExperimentation = () => [
   provideFunctionRegistryClientId(() =>
     createFunctionRegistryClientId(
       // This value is resolved while the root injector is bootstrapping.
-      // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+      // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
       globalThis.sessionStorage,
 
       () => ɵinjectCraftRandomRuntime().uuid(),

@@ -38,7 +38,7 @@
     "skipValidation": {
       "type": "boolean",
       "default": false,
-      "description": "Skip post-write ESLint and Angular diagnostics."
+      "description": "Skip post-write Oxlint and Angular diagnostics."
     },
     "yes": {
       "type": "boolean",

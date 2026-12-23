@@ -670,17 +670,17 @@ export function craftStateMachine<
   >
 >;
 export function craftStateMachine(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   nameOrContextFactory: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   contextFactoryOrTransitions?: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   transitionsOrCurrentStepWithContextFactory?: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   currentStepWithContextFactoryOrInsertion?: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   maybeInsertion?: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   const isNamed = typeof nameOrContextFactory === 'string';
   const name = isNamed ? nameOrContextFactory : 'stateMachine';

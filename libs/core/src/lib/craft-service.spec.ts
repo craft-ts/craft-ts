@@ -351,7 +351,7 @@ describe('craftService', () => {
     });
   });
 
-  // todo later eslint rule to block inject inside craftService
+  // todo later oxlint rule to block inject inside craftService
 });
 describe('scope', () => {
   it('should enable to create a global craftService by passing a name/scope', () => {
@@ -2643,7 +2643,7 @@ describe.todo('enable inject options'); // handle optional params to expose....
 
 // todo later queryparams, penser à des Symbol qui force à faire des merges, et pas à spread pour qu'on puisse les garder et les concaténer ?
 
-// todo later injectService.explicit + eslint pour connaître toutes les deps d'une injection déclarative ?
+// todo later injectService.explicit + oxlint pour connaître toutes les deps d'une injection déclarative ?
 // readonly counter = Counter.explicit({initialValueRef: this.initialValue}, ({initialValueRef}) => ({ inputs:  {initialValue: initialValueRef}}})); // with a type that force to handle all the deps, and if a new dep is added in the craftService, it will throw an error until it's handled in the explicit call
 
 // todo later with option like skipHost/optional

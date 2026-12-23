@@ -54,11 +54,6 @@
         "command": "node tools/tsc.mjs -p libs/style-testing/tsconfig.spec.json --noEmit --pretty false"
       }
     },
-    "lint": {
-      "options": {
-        "max-warnings": -1
-      }
-    },
     "e2e": {
       "executor": "nx:run-commands",
       "options": {

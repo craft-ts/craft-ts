@@ -34,8 +34,8 @@ function parseArgs(argv: string[]): CliOptions {
       case '--fail-on-manual':
         options.failOnManual = true;
         break;
-      case '--no-eslint':
-        options.eslint = false;
+      case '--no-oxlint':
+        options.oxlint = false;
         break;
       case '--markdown':
         options.markdown = true;
@@ -71,7 +71,7 @@ Options:
   --check                Fail while old-style insertions remain.
   --json [path]          Print JSON, or write it to path.
   --fail-on-manual       Fail when manual diagnostics are emitted.
-  --no-eslint            Do not run ESLint --fix after --write.
+  --no-oxlint            Do not run Oxlint --fix after --write.
   --markdown             Also rewrite \`\`\`ts / \`\`\`typescript fences of every
                          *.md under the root (*.md files named on the command
                          line are always processed).

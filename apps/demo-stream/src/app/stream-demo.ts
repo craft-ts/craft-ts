@@ -82,7 +82,7 @@ export const { StreamDemoView, provideStreamDemoView } = craftService(
         map(() => {
           // A technical throw on purpose: this demo shows what a DEFECT looks like
           // in the trace, as opposed to a typed exception.
-          // eslint-disable-next-line craft-ts/no-throw
+          // oxlint-disable-next-line craft-ts/no-throw
           throw new Error('demo defect: unexpected throw in a handler');
         }),
       ),

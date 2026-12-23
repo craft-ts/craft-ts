@@ -66,7 +66,7 @@ const developmentProviders = import.meta.env.DEV
       provideLogServerUrl(() => `${localLogServerUrl}/logs`),
       provideLogForwarding(),
       // provideDemoTracing(), // Used to track everything
-      // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+      // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
       provideTakeAppSnapshot((data) => console.warn('App snapshot:', data)),
       provideSendContextEventEnricher((event) => ({
         ...event,

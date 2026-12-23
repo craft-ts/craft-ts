@@ -81,13 +81,13 @@ export function makeFormTreeInsert<
 export function makeFormTreeInsert(
   hostName: string,
   _needShape: FormTreeNeed<unknown>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   insertion1: InsertionsFormFactory<any, any, any, any, any>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   const factory = () => {
     return function* formTreeInsertion(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // oxlint-disable-next-line @typescript-eslint/no-explicit-any
       parentContext: InsertionFormFactoryContext<any, any, any>,
     ) {
       const taggedInjector = ɵcreateHostTaggedInjector(

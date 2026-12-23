@@ -24,7 +24,7 @@ suite that already exists.
 
 Prefer `craft create`, which asks for the application type first and then asks
 for agent integrations. It
-generates the application, API/page example, routes, ESLint, unit tests,
+generates the application, API/page example, routes, Oxlint, unit tests,
 architecture suite and Playwright commands together:
 
 ```shell
@@ -107,5 +107,5 @@ invariants the helpers do not cover.
 | "I'll add a rule for this feature first"    | Rules are baseline or anti-regression, not TDD-before-feature.     |
 | "Too small to encode"                       | If it must not recur, it is a rule.                                |
 | "We'll add architecture tests after the PR" | The smell will ship. Encode it now or say you are not encoding it. |
-| "ESLint already covers this"                | ESLint is local. The suite is graph-wide.                          |
+| "Oxlint already covers this"                | Oxlint is local. The suite is graph-wide.                          |
 | "The suite is missing, I'll skip it"        | Offer the scaffold. Do not pretend the contract exists.            |

@@ -27,7 +27,7 @@ import {
   RouteMigrationDiagnostic,
   RouteMigrationDiagnosticCode,
 } from './migration-diagnostic.js';
-import { migrateEslintConfig } from '../migration-workspace.js';
+import { migrateOxlintConfig } from '../migration-workspace.js';
 
 export type MigrateRoutesOptions = {
   rootDir?: string;
@@ -155,7 +155,7 @@ export async function runRoutesMigration(
     if (report) report.changed = true;
   }
 
-  const eslintConfig = migrateEslintConfig(
+  const oxlintConfig = migrateOxlintConfig(
     project,
     tsConfigFilePath ? dirname(tsConfigFilePath) : rootDir,
   );
@@ -165,7 +165,7 @@ export async function runRoutesMigration(
       .filter((file) => file.changed)
       .map((file) => project.getSourceFileOrThrow(file.filePath)),
   );
-  if (eslintConfig) changedSourceFiles.add(eslintConfig);
+  if (oxlintConfig) changedSourceFiles.add(oxlintConfig);
 
   if (options.write) {
     await Promise.all([...changedSourceFiles].map((file) => file.save()));

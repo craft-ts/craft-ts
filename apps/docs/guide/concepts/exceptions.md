@@ -238,7 +238,7 @@ catchTag.exhaustive({
 
 Every handler must do that work. An empty generator or a bare `return;` only
 removes the exception from the component/route contract; it does not show the
-user what failed. The `craft-ts/require-catch-tag-exhaustive-reaction` ESLint
+user what failed. The `craft-ts/require-catch-tag-exhaustive-reaction` Oxlint
 rule rejects both patterns. If a primitive exposes the error through
 `exceptions()`, `matchNode.exhaustive` can render each case directly. If the
 component must handle its initialization exception with `catchTag`, make the

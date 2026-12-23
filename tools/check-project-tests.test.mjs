@@ -63,9 +63,16 @@ test('keeps the waivers honest', () => {
     'libs/tested/src/index.spec.ts': '',
   });
   try {
-    assert.deepEqual(checkProjectTests(root, { 'libs/waived': 'generated' }), []);
     assert.deepEqual(
-      checkProjectTests(root, { 'libs/waived': ' ', 'libs/tested': 'old', 'libs/gone': 'old' }),
+      checkProjectTests(root, { 'libs/waived': 'generated' }),
+      [],
+    );
+    assert.deepEqual(
+      checkProjectTests(root, {
+        'libs/waived': ' ',
+        'libs/tested': 'old',
+        'libs/gone': 'old',
+      }),
       [
         'libs/tested: the waiver is stale, the project has tests now. Remove it from tools/check-project-tests.mjs.',
         'libs/waived: the waiver has no reason.',

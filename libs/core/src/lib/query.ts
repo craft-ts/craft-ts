@@ -2649,7 +2649,7 @@ export function query<
     [key: string]: unknown;
   },
   insertion: ((
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     context: any,
   ) => Generator<InsertionYielded, void, unknown>) &
     NoInfer<RequireIdentifierQueryInsertion<InsertionYielded>>,
@@ -2672,11 +2672,11 @@ export function query<
 
 export function query(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   queryConfig: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: any[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   return createLazyNamedPrimitiveGen(name, (scopeProviders) =>
     createQueryRef(name, queryConfig, scopeProviders, ...insertions),

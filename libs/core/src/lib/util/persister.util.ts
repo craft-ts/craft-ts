@@ -55,7 +55,7 @@ function isPlainArray(value: unknown) {
 }
 
 // Copied from: https://github.com/jonschlinkert/is-plain-object
-// eslint-disable-next-line @typescript-eslint/no-wrapper-object-types
+// oxlint-disable-next-line @typescript-eslint/no-wrapper-object-types
 function isPlainObject(o: any): o is Object {
   if (!hasObjectPrototype(o)) {
     return false;
@@ -75,7 +75,7 @@ function isPlainObject(o: any): o is Object {
 
   // If constructor does not have an Object-specific method
 
-  // eslint-disable-next-line no-prototype-builtins
+  // oxlint-disable-next-line no-prototype-builtins
   if (!prot.hasOwnProperty('isPrototypeOf')) {
     return false;
   }

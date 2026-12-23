@@ -53,7 +53,7 @@ describe('services migration', () => {
     const first = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     const service = await readFile(join(root, 'counter.service.ts'), 'utf8');
@@ -69,7 +69,7 @@ describe('services migration', () => {
     const second = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     expect(second.changedFiles).toEqual([]);
@@ -87,7 +87,7 @@ describe('services migration', () => {
     const result = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     expect(result.diagnostics[0]?.code).toBe('NON_CONVERTIBLE_CLASS');
@@ -99,7 +99,7 @@ describe('services migration', () => {
     const second = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     expect(second.changedFiles).toEqual([]);
@@ -128,7 +128,7 @@ describe('services migration', () => {
     const result = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -169,7 +169,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -197,7 +197,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -236,7 +236,7 @@ describe('services migration', () => {
     const result = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -278,7 +278,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -326,7 +326,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -361,7 +361,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -396,7 +396,7 @@ describe('services migration', () => {
     const result = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -428,7 +428,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     const output = await readFile(join(root, 'api.ts'), 'utf8');
@@ -437,7 +437,11 @@ describe('services migration', () => {
     );
     expect(output).toContain('provideBackend');
     expect(loadCraftDevToolsConfig(root).serviceMigration?.overrides).toEqual([
-      { symbol: 'ApiService', name: 'Backend', providedIn: 'manuallyProvidedAtRoot' },
+      {
+        symbol: 'ApiService',
+        name: 'Backend',
+        providedIn: 'manuallyProvidedAtRoot',
+      },
     ]);
   });
 
@@ -465,7 +469,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -500,7 +504,7 @@ describe('services migration', () => {
     const result = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -530,7 +534,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -562,7 +566,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -599,7 +603,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -648,7 +652,7 @@ describe('services migration', () => {
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -695,7 +699,7 @@ describe('services migration', () => {
     const result = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 
@@ -729,13 +733,13 @@ describe('services migration', () => {
     const first = await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     await runServicesMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
 

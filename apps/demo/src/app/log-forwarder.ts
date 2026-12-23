@@ -81,7 +81,7 @@ const DEFAULT_MAX_BUFFER_SIZE = 1000;
 export function createLogForwarder(options: LogForwarderOptions): LogForwarder {
   // This IS the Console boundary implementation: reaching for the craft
   // Console here would recurse into the sink we are building.
-  // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+  // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
   const target = options.target ?? globalThis.console;
   const flushIntervalMs = options.flushIntervalMs ?? DEFAULT_FLUSH_INTERVAL_MS;
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
@@ -194,9 +194,9 @@ function sendToLogServer(
 
   // Transport boundary: the unload path must be synchronous, so it cannot go
   // through the generator-based BrowserNavigator service.
-  // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+  // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
   if (beacon && typeof globalThis.navigator?.sendBeacon === 'function') {
-    // eslint-disable-next-line craft-ts/prefer-browser-boundaries
+    // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
     globalThis.navigator.sendBeacon(
       endpoint,
       new Blob([body], { type: 'application/json' }),

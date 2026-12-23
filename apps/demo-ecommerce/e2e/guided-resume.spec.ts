@@ -8,13 +8,13 @@ import type { Page } from '@playwright/test';
 // The two MCP servers run in this process, from source: the test plays the AI
 // through real MCP clients, without a model.
 // This e2e hosts the two MCP servers in-process to exercise the real protocol.
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { LogReader } from '../../../packages/log-mcp/src/log-reader';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { createLogMcpServer } from '../../../packages/log-mcp/src/mcp-server';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { RegistryBridgeBroker } from '../../../packages/function-registry-mcp/src/bridge-broker';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+// oxlint-disable-next-line @nx/enforce-module-boundaries
 import { createRegistryMcpServer } from '../../../packages/function-registry-mcp/src/mcp-server';
 import { craftSession, expect, test } from './fixtures';
 

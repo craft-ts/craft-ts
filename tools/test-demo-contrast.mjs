@@ -25,23 +25,27 @@ function assertSuccess(result, label) {
 const build = run('npx', ['nx', 'run', 'demo:build:development', '--skipSync']);
 assertSuccess(build, 'Demo style dump build');
 
-const check = run('npx', [
-  'tsx',
-  'libs/dev-tools/src/bin/craft-graph.ts',
-  '--style-contrast',
-  '--style-dump',
-  'tmp/craft-style-graph.json',
-  '--project',
-  'apps/demo/tsconfig.graph.json',
-  '--allow-indeterminate',
-  '--json',
-], {
-  ...process.env,
-  // The demo style graph needs about 4 GB of heap, the default limit.
-  NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=8192']
-    .filter(Boolean)
-    .join(' '),
-});
+const check = run(
+  'npx',
+  [
+    'tsx',
+    'libs/dev-tools/src/bin/craft-graph.ts',
+    '--style-contrast',
+    '--style-dump',
+    'tmp/craft-style-graph.json',
+    '--project',
+    'apps/demo/tsconfig.graph.json',
+    '--allow-indeterminate',
+    '--json',
+  ],
+  {
+    ...process.env,
+    // The demo style graph needs about 4 GB of heap, the default limit.
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=8192']
+      .filter(Boolean)
+      .join(' '),
+  },
+);
 
 let report;
 try {

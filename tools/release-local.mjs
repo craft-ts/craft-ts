@@ -19,7 +19,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   extractChangelogEntry,
-  parseReleaseVersion,
   releaseDependencyRange,
   releaseGeneratedPaths,
   releasePackages,
@@ -130,32 +129,47 @@ function syncWorkspacePackageLock() {
   if (changed) writeJson(lockPath, lock);
 }
 
-function syncDemoEslint(sourceDemoRoot, targetDemoRoot, targetManifest) {
-  const sourceConfig = join(sourceDemoRoot, 'eslint.config.standalone.mjs');
+function syncDemoOxlint(sourceDemoRoot, targetDemoRoot, targetManifest) {
+  const sourceConfig = join(sourceDemoRoot, 'oxlint.config.standalone.mts');
   if (!existsSync(sourceConfig)) {
-    throw new Error(`Missing standalone demo ESLint config: ${sourceConfig}`);
+    throw new Error(`Missing standalone demo Oxlint config: ${sourceConfig}`);
   }
 
-  cpSync(sourceConfig, join(targetDemoRoot, 'eslint.config.mjs'));
-  cpSync(
-    join(sourceDemoRoot, 'craft-eslint-rules.mjs'),
-    join(targetDemoRoot, 'craft-eslint-rules.mjs'),
+  cpSync(sourceConfig, join(targetDemoRoot, 'oxlint.config.mts'));
+  // The rules come from the workspace sources here, from npm once exported.
+  const workspaceRules = '../../libs/dev-tools/src/oxlint-rules/index.cjs';
+  const rules = readFileSync(
+    join(sourceDemoRoot, 'craft-lint-rules.mts'),
+    'utf8',
   );
-  rmSync(join(targetDemoRoot, 'eslint.config.js'), { force: true });
+  if (!rules.includes(workspaceRules)) {
+    throw new Error(`craft-lint-rules.mts no longer imports ${workspaceRules}`);
+  }
+  writeFileSync(
+    join(targetDemoRoot, 'craft-lint-rules.mts'),
+    rules.replace(workspaceRules, '@craft-ts/dev-tools/oxlint-rules'),
+  );
+  // What an earlier export left.
+  for (const file of [
+    'eslint.config.js',
+    'eslint.config.mjs',
+    'craft-eslint-rules.mjs',
+  ]) {
+    rmSync(join(targetDemoRoot, file), { force: true });
+  }
 
   const workspaceManifest = readJson(join(workspaceRoot, 'package.json'));
   targetManifest.devDependencies ??= {};
   for (const dependency of ['@eslint/js', 'eslint', 'typescript-eslint']) {
-    const version = workspaceManifest.devDependencies?.[dependency];
-    if (!version) {
-      throw new Error(`Missing workspace ESLint dependency: ${dependency}`);
-    }
-    targetManifest.devDependencies[dependency] = version;
+    delete targetManifest.devDependencies[dependency];
   }
+  const version = workspaceManifest.devDependencies?.oxlint;
+  if (!version) throw new Error('Missing workspace dependency: oxlint');
+  targetManifest.devDependencies.oxlint = version;
 
   targetManifest.scripts ??= {};
-  targetManifest.scripts.lint ??= 'eslint . --fix';
-  targetManifest.scripts['lint:check'] ??= 'eslint .';
+  targetManifest.scripts.lint = 'oxlint . --fix';
+  targetManifest.scripts['lint:check'] = 'oxlint .';
 }
 
 /**
@@ -234,7 +248,7 @@ export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   // The design system the examples are written with is installed from npm
   // (`@craft-ts/ui`, below); earlier exports copied its sources here.
   rmSync(join(targetDemoRoot, 'libs/ui'), { recursive: true, force: true });
-  syncDemoEslint(sourceDemoRoot, targetDemoRoot, targetManifest);
+  syncDemoOxlint(sourceDemoRoot, targetDemoRoot, targetManifest);
   disableTargetLogForwarding(targetDemoRoot);
 
   const standaloneViteConfig = join(

@@ -7,28 +7,26 @@
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
       "default",
-      "!{projectRoot}/.eslintrc.json",
-      "!{projectRoot}/eslint.config.mjs",
+      "!{projectRoot}/oxlint.config.mts",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
       "!{projectRoot}/tsconfig.spec.json"
     ],
     "lintRules": [
-      "{workspaceRoot}/eslint.config.mjs",
-      "{workspaceRoot}/eslint.published.config.mjs",
-      "{workspaceRoot}/libs/dev-tools/src/eslint-rules/**/*.cjs",
-      "{workspaceRoot}/apps/demo/craft-eslint-rules.mjs",
-      "{workspaceRoot}/libs/style/eslint.config.mjs",
-      "{workspaceRoot}/.craft/eslint-disable-policy.json",
+      "{workspaceRoot}/oxlint.config.mts",
+      "{workspaceRoot}/oxlint.published.config.mts",
+      "{workspaceRoot}/libs/dev-tools/src/oxlint-rules/**/*.cjs",
+      "{workspaceRoot}/apps/demo/craft-lint-rules.mts",
+      "{workspaceRoot}/libs/style/oxlint.config.mts",
+      "{workspaceRoot}/.craft/oxlint-disable-policy.json",
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/{apps,libs,packages,tools}/*/{project,package}.json",
       {
         "externalDependencies": [
-          "eslint",
+          "oxlint",
+          "@nx/oxlint",
           "typescript",
-          "typescript-eslint",
-          "@nx/eslint-plugin",
+          "tsrs",
           "eslint-plugin-playwright",
-          "jsonc-eslint-parser",
           "ts-morph",
           "aria-query"
         ]
@@ -58,7 +56,7 @@
       }
     },
     {
-      "plugin": "@nx/eslint/plugin",
+      "plugin": "@nx/oxlint",
       "exclude": [".references/**"],
       "options": {
         "targetName": "lint"
@@ -79,42 +77,6 @@
       "options": {
         "targetName": "e2e"
       }
-    },
-    {
-      "plugin": "@nx/eslint/plugin",
-      "options": {
-        "cwd": "workspaceRoot",
-        "targetName": "lint"
-      },
-      "include": [
-        "apps/debug-session-dashboard/**/*",
-        "apps/demo/**/*",
-        "apps/demo-ecommerce/**/*",
-        "apps/demo-ssr/**/*",
-        "apps/demo-stream/**/*",
-        "apps/demo-terminal/**/*",
-        "apps/docs/**/*",
-        "apps/docs-herbier/**/*",
-        "apps/edge-cases/**/*",
-        "apps/style-vanilla/**/*",
-        "libs/ai/**/*",
-        "libs/attest/**/*",
-        "libs/cli/**/*",
-        "libs/component/**/*",
-        "libs/core/**/*",
-        "libs/deploy/**/*",
-        "libs/deploy-alchemy/**/*",
-        "libs/docs-ui/**/*",
-        "libs/i18n/**/*",
-        "libs/playwright-sessions/**/*",
-        "libs/stream/**/*",
-        "libs/style/**/*",
-        "libs/style-testing/**/*",
-        "libs/ui/**/*",
-        "packages/devtools-extension/**/*",
-        "packages/graph-mcp/**/*"
-      ],
-      "exclude": ["libs/style/example/**/*"]
     }
   ],
   "targetDefaults": {

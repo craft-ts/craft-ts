@@ -11,7 +11,7 @@ That is not a preference. A class built in the browser, or a rule shipped as a
 string, is a visual state nothing recorded: the [visual matrix](/guide/style/testing)
 enumerates what the sheets declare, the [static contrast check](/guide/style/contrast)
 measures what the sheets write, and anything outside them is invisible to both.
-ESLint and the architecture suite therefore refuse every other route, and the
+Oxlint and the architecture suite therefore refuse every other route, and the
 one real exception is written down, with its reason, for someone to decide on.
 
 ## The shape
@@ -53,12 +53,12 @@ come from `@craft-ts/style` itself. An app has no `styles.css` to write.
 ## What refuses the other routes
 
 Per file, in `craftRules.configs.recommended`
-([details](/guide/routing/eslint-rules)):
+([details](/guide/routing/oxlint-rules)):
 
 - `no-raw-class` — a `class` that does not trace back to a sheet imported from a
   `*.style` module. A class from another package's `/style` entry is refused
   too: re-express what you need in a
-  [local CraftTS adapter](/guide/routing/eslint-rules#external-style-entries)
+  [local CraftTS adapter](/guide/routing/oxlint-rules#external-style-entries)
   built on your tokens and axes;
 - `no-inline-style` — a `style` that is not `assign(...)`;
 - `no-component-css` — any `.css` import other than `virtual:craft-style.css`;
@@ -92,11 +92,11 @@ that ships its own stylesheet — cannot be styled through a sheet. It is the on
 case, and it takes an explicit, reasoned bypass:
 
 ```ts
-// eslint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet
+// oxlint-disable-next-line craft-ts/no-component-css -- vendor date picker ships its stylesheet
 import 'vendor-date-picker/dist/picker.css';
 ```
 
-`no-forbidden-eslint-disable` refuses the directive without its reason. On the
+`no-forbidden-oxlint-disable` refuses the directive without its reason. On the
 architecture side, the bypass is a waiver in `architecture/waivers.ts`:
 
 ```ts

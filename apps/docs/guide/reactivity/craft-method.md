@@ -55,7 +55,7 @@ function craftMethod<Name extends string, This, Args extends unknown[], Result>(
 The first argument is the **name**: it is required and must match the
 property (or variable) the method is assigned to. It is the value used to tag
 the injector context — same role as `provideHostName(...)`. The
-[`craft-ts/craft-method-name-match`](/guide/routing/eslint-rules) ESLint rule
+[`craft-ts/craft-method-name-match`](/guide/routing/oxlint-rules) Oxlint rule
 enforces the match and offers a quick fix.
 
 ## The common case — inside a Craft component
@@ -166,7 +166,7 @@ export class Counter {
 ## Caveats
 
 - `craftMethod(...)` must be created inside an injection context, typically during component instantiation.
-- The first argument is a required name; it must match the property or variable name. The `craft-ts/craft-method-name-match` ESLint rule enforces this and provides a quick fix.
+- The first argument is a required name; it must match the property or variable name. The `craft-ts/craft-method-name-match` Oxlint rule enforces this and provides a quick fix.
 - `craftMethod(name, fn)` depends on the receiver used at call time. If you extract the callback, `this` is no longer guaranteed unless you bind it yourself.
 - `craftMethod(name, this, fn)` is the recommended form whenever the generator reads or writes `this`.
 - `onAppStart(...)` is not supported inside `craftMethod`.

@@ -72,7 +72,7 @@ export const { EffectPeopleView, provideEffectPeopleView } = craftService(
       },
     );
 
-    // eslint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: the person page reads the fixture directly, not a query
+    // oxlint-disable-next-line craft-ts/prefer-insert-entity-cache -- a search: the person page reads the fixture directly, not a query
     yield* query(
       'people',
       {

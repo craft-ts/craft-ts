@@ -68,4 +68,4 @@ Keep the allowlist narrow and document the reason beside the architecture test.
 
 - [Query params](/guide/state/url-state)
 - [Architecture rules](/guide/testing/architecture)
-- [ESLint rules](/guide/routing/eslint-rules)
+- [Oxlint rules](/guide/routing/oxlint-rules)

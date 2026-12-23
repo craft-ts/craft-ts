@@ -39,7 +39,7 @@ async function migrate(files: Record<string, string>, write = true) {
   const result = await runStreamsMigration({
     rootDir: root,
     write,
-    eslint: false,
+    oxlint: false,
     log: () => undefined,
   });
   const read = (name: string) => readFile(join(root, name), 'utf8');
@@ -359,7 +359,7 @@ describe('streams migration', () => {
     const second = await runStreamsMigration({
       rootDir: first.root,
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     expect(second.changedFiles).toEqual([]);

@@ -35,11 +35,6 @@
       "options": {
         "command": "node tools/tsc.mjs -p libs/cli/tsconfig.spec.json --noEmit --pretty false"
       }
-    },
-    "lint": {
-      "options": {
-        "max-warnings": -1
-      }
     }
   }
 }

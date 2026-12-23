@@ -59,7 +59,7 @@ required: 4.5:1
 Every line is there because a report missing it sends you to the wrong file:
 
 - **scenario** — the exact combination. Not "the warning button": the warning
-  button *under the pointer*, which is often the only failing one.
+  button _under the pointer_, which is often the only failing one.
 - **foreground / background** — the token name first, then the value, then the
   chain that produced it. `ui.accent.warning.dark` tells you which token to
   change; `dsButton-root → --dsButton-bg` tells you which rule put it there.
@@ -72,11 +72,11 @@ print five identical lines.
 
 ## The two halves, and why only one of them fails a build
 
-| | `--palette-contrast` | `--style-contrast` |
-|---|---|---|
-| reads | the dump alone | the dump **and** the templates |
+|         | `--palette-contrast`                | `--style-contrast`                           |
+| ------- | ----------------------------------- | -------------------------------------------- |
+| reads   | the dump alone                      | the dump **and** the templates               |
 | answers | every pair your palette can express | every pair an element is actually painted in |
-| verdict | informative | **blocking** |
+| verdict | informative                         | **blocking**                                 |
 
 A palette of twenty tokens has hundreds of pairs and an application renders a
 few dozen of them. Failing a build on `ui.text.onAccent` over
@@ -97,7 +97,7 @@ analysis looked and found nowhere" are different answers.
 
 Two consequences worth knowing before you argue with a report:
 
-- `text.lg` is `1.125rem` — **18px** — so a bold title at that size is *normal*
+- `text.lg` is `1.125rem` — **18px** — so a bold title at that size is _normal_
   text and needs `4.5:1`. It misses the large threshold by half a pixel.
 - `600` is not bold. WCAG says "bold" without a number and CSS says bold is
   700; reading `600` as bold would lower a threshold on an ambiguity, which is
@@ -235,7 +235,7 @@ with its reason — never a pass:
 External stylesheets, inline styles outside CraftTS, `canvas`, text inside SVG,
 generated pseudo-element content, filters and blend modes do not necessarily
 enter the typed style dump. The analyser cannot emit an `indeterminate` for a
-declaration it never receives. The `typedCss` ESLint preset refuses hand-written
+declaration it never receives. The `typedCss` Oxlint preset refuses hand-written
 `:hover`, but this is not a general CSS crawler.
 
 The large-text threshold is calculated from CSS pixels and weight. The analyser
@@ -246,14 +246,14 @@ been validated separately.
 
 ### What `indeterminate` means, and why it fails by default
 
-| reason | what happened |
-|---|---|
-| `unknown-foreground` | nothing readable sets the text colour |
-| `unknown-background` | nothing in the chain paints an opaque surface |
-| `unknown-font-size` | the size is not a length this can turn into pixels |
-| `unsupported-background` | an image, a gradient, a blend, or an alpha |
-| `dynamic-style` | the class is assembled at runtime |
-| `incomplete-render-context` | the component is rendered somewhere unanalysed |
+| reason                      | what happened                                      |
+| --------------------------- | -------------------------------------------------- |
+| `unknown-foreground`        | nothing readable sets the text colour              |
+| `unknown-background`        | nothing in the chain paints an opaque surface      |
+| `unknown-font-size`         | the size is not a length this can turn into pixels |
+| `unsupported-background`    | an image, a gradient, a blend, or an alpha         |
+| `dynamic-style`             | the class is assembled at runtime                  |
+| `incomplete-render-context` | the component is rendered somewhere unanalysed     |
 
 **Indeterminate results fail the run.** `--allow-indeterminate` downgrades them
 to warnings, and you have to type it. A check whose default treats "I could not
@@ -309,7 +309,7 @@ needed for visual scenarios and attestation.
 1. Name each palette: `definePalette('ui', spec)`. Nothing else changes.
 2. Turn hand-written `:hover` rules into `when(interaction.hover, …)` and add
    `interaction` to those sheets' budgets. `prefer-hover-axis` finds them.
-3. Enable `craftRules.configs.typedCss.rules` in ESLint. It refuses the raw hover
+3. Add `craftRules.configs.typedCss` to the `extends` of your Oxlint config. It refuses the raw hover
    that the analysis would otherwise not see.
 4. Add `dumpPath: '.craft/style-graph.json'` to `craftStyle()` in
    `vite.config.ts` and keep `virtual:craft-style.css` imported at app entry.

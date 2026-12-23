@@ -352,7 +352,7 @@ function createStateWriter<Key extends keyof ReplayStateValues>(
       yield* craftMethod('set', set);
       yield* craftMethod('update', update);
       // This generator is the state's insertion, built here once for every key.
-      // eslint-disable-next-line craft-ts/on-only-in-insertions
+      // oxlint-disable-next-line craft-ts/on-only-in-insertions
       yield* on$(batch$, (updates) => {
         if (hasStateUpdate(updates, name)) {
           const written: Record<Key, ReplayStateValues[Key]> = updates;
@@ -377,7 +377,7 @@ export const { ReplayDashboardState: ReplayState } = craftService(
       'replayStateBatch$',
     );
     // The bridge described at its declaration: module-level writers emit here.
-    // eslint-disable-next-line craft-ts/no-implicit-craft-state
+    // oxlint-disable-next-line craft-ts/no-implicit-craft-state
     boundReplayStateBatch$ = replayStateBatch$;
     const localStorage = LocalStorage;
     const browserDocument = yield* BrowserDocumentService();

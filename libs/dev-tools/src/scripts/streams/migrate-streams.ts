@@ -54,7 +54,7 @@ export type MigrateStreamsOptions = {
   json?: boolean;
   jsonFilePath?: string;
   failOnManual?: boolean;
-  eslint?: boolean;
+  oxlint?: boolean;
   log?: (message: string) => void;
 };
 
@@ -63,7 +63,7 @@ export type MigrateStreamsResult = {
   files: Array<{ filePath: string; changed: boolean }>;
   diagnostics: StreamMigrationDiagnostic[];
   remainingRxjsImports: number;
-  eslintRan: boolean;
+  oxlintRan: boolean;
   exitCode: number;
 };
 
@@ -397,13 +397,13 @@ export async function runStreamsMigration(
     await Promise.all(touched.map((file) => file.save()));
   }
 
-  let eslintRan = false;
-  if (options.write && options.eslint !== false && touched.length > 0) {
-    await runEslint(
+  let oxlintRan = false;
+  if (options.write && options.oxlint !== false && touched.length > 0) {
+    await runOxlint(
       touched.map((file) => file.getFilePath()),
       rootDir,
     );
-    eslintRan = true;
+    oxlintRan = true;
   }
 
   const remainingRxjsImports = sourceFiles.filter(
@@ -414,7 +414,7 @@ export async function runStreamsMigration(
     files: [...files.values()],
     diagnostics,
     remainingRxjsImports,
-    eslintRan,
+    oxlintRan,
     exitCode:
       (options.check && remainingRxjsImports > 0) ||
       (options.failOnManual && diagnostics.some((item) => item.manual))
@@ -2030,9 +2030,9 @@ function defaultTsConfig(rootDir: string): string {
   return join(rootDir, 'tsconfig.json');
 }
 
-async function runEslint(files: readonly string[], rootDir: string) {
+async function runOxlint(files: readonly string[], rootDir: string) {
   try {
-    await execFileAsync('npx', ['eslint', '--fix', ...files], { cwd: rootDir });
+    await execFileAsync('npx', ['oxlint', '--fix', ...files], { cwd: rootDir });
   } catch {
     // Lint findings are not migration failures.
   }

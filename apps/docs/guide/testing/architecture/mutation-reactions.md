@@ -57,9 +57,9 @@ boundary:
 
 The architecture check only proves that the write is read somewhere; it cannot
 tell which kind of data a state holds. The
-[`no-mirrored-resource-value`](/guide/routing/eslint-rules#let-the-framework-do-the-step-declarative-preset)
+[`no-mirrored-resource-value`](/guide/routing/oxlint-rules#let-the-framework-do-the-step-declarative-preset)
 rule keeps the pressure on the remote half, and
-[`prefer-insert-state-react-on-mutation`](/guide/routing/eslint-rules#let-the-framework-do-the-step-declarative-preset)
+[`prefer-insert-state-react-on-mutation`](/guide/routing/oxlint-rules#let-the-framework-do-the-step-declarative-preset)
 recommends the declarative form for the local half.
 
 ```typescript

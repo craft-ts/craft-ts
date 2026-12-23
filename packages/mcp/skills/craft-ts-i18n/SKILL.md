@@ -127,7 +127,7 @@ be a `function*`.
 
 ### No visible literal in a template
 
-A project generated with i18n ships `craft-ts/require-i18n-text` in its ESLint
+A project generated with i18n ships `craft-ts/require-i18n-text` in its Oxlint
 configuration: a static string in `heading`/`p`/`label`/`button`/`a`/`option`/…
 or in a `placeholder`, `aria-label` or `title` attribute is an error. Put the
 copy in `src/i18n/catalog.ts` (and in every locale) and read it with

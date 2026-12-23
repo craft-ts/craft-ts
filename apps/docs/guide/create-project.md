@@ -247,7 +247,7 @@ proven, what comes back as `indeterminate`, and how to close a gap honestly.
 
 ### Generated architecture rules
 
-The generated `eslint.config.mjs` imports `@craft-ts/dev-tools/eslint-rules`
+The generated `oxlint.config.mts` imports `@craft-ts/dev-tools/oxlint-rules`
 and activates the `plainFrontend` preset. This preset
 enforces the same architecture as the generated project guide:
 

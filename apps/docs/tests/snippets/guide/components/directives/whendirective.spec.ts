@@ -14,7 +14,7 @@ import {
 } from '@craft-ts/component';
 import {
   // This snippet deliberately demonstrates a low-level imperative directive input.
-  // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+  // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
   craftSignal,
   craftUse,
 } from '@craft-ts/core';

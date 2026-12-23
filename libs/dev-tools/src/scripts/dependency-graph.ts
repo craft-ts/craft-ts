@@ -22,7 +22,7 @@ import {
   buildArchitectureCatalog,
 } from './architecture-graph.js';
 
-import providerOperators from '../eslint-rules/component-provider-operators.cjs';
+import providerOperators from '../oxlint-rules/component-provider-operators.cjs';
 import { descendantsOfKind } from './descendants-of-kind.js';
 import { collectDataFlowGraph } from './data-flow-graph.js';
 import { collectClientStorageGraph } from './client-storage-graph.js';

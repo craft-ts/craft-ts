@@ -31,7 +31,7 @@ Because those names belong to the root element, a component cannot use them as
 input names: an input called `title`, `id`, `slot`, `data-*`, `aria-*`, `error`
 or `onClick` would never reach the component. Give the input a
 component-specific name such as `titleText`; the
-[`craft-ts/no-reserved-component-input-name`](/guide/routing/eslint-rules#component-inputs-with-reserved-names)
+[`craft-ts/no-reserved-component-input-name`](/guide/routing/oxlint-rules#component-inputs-with-reserved-names)
 rule reports the declaration.
 
 Values can be reactive. The class stays constant; what moves is an attribute the
@@ -208,8 +208,8 @@ passed in the service's `$provided` and consumed by a `craftComputed` or a
 query's `params`, or through [`withDynamicProviders`](#providers-that-depend-on-a-condition).
 A provider that reads a signal directly in its factory does not make the scope
 reactive. Do not conditionally add, remove, or reorder providers. The recommended
-ESLint preset enforces this with
-[`craft-ts/require-fixed-component-provider-list`](/guide/routing/eslint-rules#fixed-component-provider-lists).
+Oxlint preset enforces this with
+[`craft-ts/require-fixed-component-provider-list`](/guide/routing/oxlint-rules#fixed-component-provider-lists).
 The callback must be a concise arrow returning an array literal, without spreads
 or provider-selection branches. Helpers may contain their own implementation
 logic; the rule checks the declared list only.
@@ -384,7 +384,7 @@ a separate component, reads it. Nothing in the card knows how the title is
 built.
 
 Names passed to `craftComponent` and `craftDirective` must be unique and match
-their declaration names. The dedicated ESLint rules detect missing or
+their declaration names. The dedicated Oxlint rules detect missing or
 inconsistent names.
 
 ## See Also

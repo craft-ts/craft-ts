@@ -34,11 +34,6 @@
         "command": "node tools/tsc.mjs -p apps/docs-herbier/tsconfig.json --noEmit --pretty false"
       }
     },
-    "lint": {
-      "options": {
-        "max-warnings": -1
-      }
-    },
     "preview": {
       "continuous": true,
       "executor": "nx:run-commands",

@@ -8,7 +8,7 @@
  *
  * **Why it lives in `@craft-ts/dev-tools` and not in `@craft-ts/style`**, where
  * the vocabulary it serves lives. Every library in this workspace reaches
- * `dev-tools` — through its ESLint configuration if nothing else — so
+ * `dev-tools` — through its Oxlint configuration if nothing else — so
  * `dev-tools` is the root of the project graph and may depend on nothing.
  * Putting the arithmetic in `@craft-ts/style` therefore leaves two options:
  * a cycle, or a second copy of the formula. The second copy is the one that
@@ -114,13 +114,20 @@ export function parseColorChannels(
         ? (Number.parseFloat(part) / 100) * 255
         : Number.parseFloat(part);
     const toAlpha = (part: string): number =>
-      part.endsWith('%') ? Number.parseFloat(part) / 100 : Number.parseFloat(part);
+      part.endsWith('%')
+        ? Number.parseFloat(part) / 100
+        : Number.parseFloat(part);
     const channels = [toChannel(red), toChannel(green), toChannel(blue)];
     const alpha = opacity === undefined ? 1 : toAlpha(opacity);
     if ([...channels, alpha].some((value) => Number.isNaN(value))) {
       return undefined;
     }
-    return [channels[0] as number, channels[1] as number, channels[2] as number, alpha];
+    return [
+      channels[0] as number,
+      channels[1] as number,
+      channels[2] as number,
+      alpha,
+    ];
   }
   const hex = HEX.exec(text);
   if (!hex) return undefined;

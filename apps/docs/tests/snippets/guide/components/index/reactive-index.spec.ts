@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 // The snippet drives the list from outside, as a store would.
-// eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+// oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { craftSignal } from '@craft-ts/core';
 import { setupCraftComponentTemplateTest } from '@craft-ts/component';
 

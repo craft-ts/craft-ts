@@ -10,7 +10,7 @@
 //   @typescript/native-preview nightly; the `craft-tsgo` package (tools/tsgo)
 //   provides the command and runs the same TypeScript 7 as tools/tsc.mjs.
 // - `typescript` stays on 6.x. TypeScript 7 no longer ships the JavaScript
-//   compiler API, and typescript-eslint, Nx, ts-morph's host and libs/dev-tools
+//   compiler API, and Nx, ts-morph's host and libs/dev-tools
 //   still call it.
 //
 // `node_modules/.bin/tsc` belongs to whichever of `typescript` and
@@ -60,7 +60,7 @@ export function versionProblems({
   if (majorOf(typescriptVersion) !== 6) {
     problems.push(
       `The "typescript" package is ${typescriptVersion}, not 6.x. ` +
-        'TypeScript 7 has no JavaScript compiler API, so typescript-eslint, ' +
+        'TypeScript 7 has no JavaScript compiler API, so ' +
         'Nx (@nx/js/typescript) and libs/dev-tools would crash. ' +
         'Keep "typescript" on 6.x until they support 7: ' +
         'the TypeScript 7 compiler is "tsrs".',

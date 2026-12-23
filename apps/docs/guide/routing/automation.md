@@ -59,8 +59,8 @@ npx craft-migrate \
 4. `craft-migrate-components`
 5. `craft-migrate-architecture`
 
-The `--write` command also runs ESLint fixes on the touched files. Use
-`--no-eslint` only when your project runs this step separately.
+The `--write` command also runs Oxlint fixes on the touched files. Use
+`--no-oxlint` only when your project runs this step separately.
 
 ## Run a targeted migration
 
@@ -161,7 +161,7 @@ expected to fail, and their diagnostics are matched with the expected `path`,
 `pending component` or `exception component` context.
 
 Use it when you need to regression-test the type machinery itself — not as the
-app's proof that *your* routes still carry `CanRun`. Architecture tests cover
+app's proof that _your_ routes still carry `CanRun`. Architecture tests cover
 that.
 
 ```json
@@ -182,7 +182,7 @@ automatically, and `--keep-fixtures` only while diagnosing a failed
 verification. `--project` and `--tsconfig` are aliases for selecting the app
 tsconfig.
 
-This validates compile-time and ESLint bookkeeping guarantees. Runtime
+This validates compile-time and Oxlint bookkeeping guarantees. Runtime
 chunk-loading scenarios remain covered by the browser tests.
 
 ## See Also

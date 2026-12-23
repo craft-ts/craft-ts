@@ -643,7 +643,7 @@ function compile(
   let candidate: unknown;
   try {
     // Development-only dynamic code path: the agent on the bridge wrote it.
-    // eslint-disable-next-line craft-ts/no-unsafe-html -- Runtime registry overrides and updates are intentionally evaluated in this development-only tool. craft-security-ignore CRAFT_SECURITY_DYNAMIC_CODE
+    // oxlint-disable-next-line craft-ts/no-unsafe-html -- Runtime registry overrides and updates are intentionally evaluated in this development-only tool. craft-security-ignore CRAFT_SECURITY_DYNAMIC_CODE
     candidate = new Function(`"use strict"; return (${source});`)();
   } catch (error) {
     throw new Error(`${invalid}: ${messageOf(error)}`);

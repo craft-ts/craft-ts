@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-// eslint-disable-next-line @nx/enforce-module-boundaries -- The entry-point check reads the shared import-graph walker from workspace tooling.
+// oxlint-disable-next-line @nx/enforce-module-boundaries -- The entry-point check reads the shared import-graph walker from workspace tooling.
 import { packagesOfEntry } from '../../../tools/entry-imports.mjs';
 
 /**

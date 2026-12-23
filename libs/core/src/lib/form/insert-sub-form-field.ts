@@ -115,13 +115,13 @@ export function insertSubFormField<
 export function insertSubFormField(
   name: string,
   lens: FieldLens<unknown, unknown>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   insertion1?: InsertionsFormFactory<any, any, any, any, any>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): InsertionsFormFactory<any, any, any, any, any> {
   const insertions = insertion1 ? [insertion1] : [];
   return function* insertSubFormFieldInsertion(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     context: InsertionFormFactoryContext<any, any, any>,
   ) {
     const injector = ɵcreateHostTaggedInjector(

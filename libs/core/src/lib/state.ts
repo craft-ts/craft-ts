@@ -510,11 +510,11 @@ export function state<
 >;
 export function state(
   nameOrStateConfig: string | unknown,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   stateConfig?: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: any[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   const isNamed =
     typeof nameOrStateConfig === 'string' && arguments.length >= 2;
@@ -531,12 +531,12 @@ export function state(
 
 function createStateRef<StateType>(
   name: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   stateConfig: any,
   scopeProviders: readonly Provider[],
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   ...insertions: any[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
   const hasSelfConfig =

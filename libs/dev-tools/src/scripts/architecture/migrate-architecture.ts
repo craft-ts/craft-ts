@@ -9,6 +9,7 @@ import {
   analyzeDependencyGraph,
   type DependencyGraph,
 } from '../dependency-graph.js';
+import { OXLINT_CONFIG_NAMES } from '../migration-workspace.js';
 
 export type MigrateArchitectureOptions = {
   rootDir?: string;
@@ -186,8 +187,8 @@ export async function runArchitectureMigration(
   }
   const tsconfigPath = join(context.appRoot, 'tsconfig.json');
   if (existsSync(tsconfigPath)) changedFiles.push(tsconfigPath);
-  const eslintPath = findEslintConfig(context.appRoot, context.workspaceRoot);
-  if (eslintPath) changedFiles.push(eslintPath);
+  const oxlintPath = findOxlintConfig(context.appRoot, context.workspaceRoot);
+  if (oxlintPath) changedFiles.push(oxlintPath);
 
   if (options.write) {
     const graphConfig = files['tsconfig.graph.json'];
@@ -217,7 +218,7 @@ export async function runArchitectureMigration(
       await patchNxProject(context);
     }
     await patchTsconfigReferences(context.appRoot);
-    await patchEslintIgnore(context.appRoot, context.workspaceRoot);
+    await patchOxlintIgnore(context.appRoot, context.workspaceRoot);
   }
 
   const exitCode =
@@ -730,15 +731,6 @@ function normalize(value: string): string {
   return value.replace(/\r\n/g, '\n');
 }
 
-const ESLINT_CONFIG_NAMES = [
-  'eslint.config.js',
-  'eslint.config.mjs',
-  'eslint.config.cjs',
-  'eslint.config.ts',
-  'eslint.config.mts',
-  'eslint.config.cts',
-];
-
 async function patchTsconfigReferences(appRoot: string): Promise<void> {
   const tsconfigPath = join(appRoot, 'tsconfig.json');
   if (!existsSync(tsconfigPath)) return;
@@ -757,36 +749,33 @@ async function patchTsconfigReferences(appRoot: string): Promise<void> {
   await writeFile(tsconfigPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
 }
 
-async function patchEslintIgnore(
+async function patchOxlintIgnore(
   appRoot: string,
   workspaceRoot: string,
 ): Promise<void> {
-  const eslintPath = findEslintConfig(appRoot, workspaceRoot);
-  if (!eslintPath) return;
-  const text = await readFile(eslintPath, 'utf8');
+  const oxlintPath = findOxlintConfig(appRoot, workspaceRoot);
+  if (!oxlintPath) return;
+  const text = await readFile(oxlintPath, 'utf8');
   if (text.includes('architecture/catalog.ts')) return;
-  let next = text;
-  if (/ignores:\s*\[/.test(next)) {
-    next = next.replace(
-      /ignores:\s*\[/,
-      "ignores: ['**/architecture/catalog.ts', ",
-    );
-  } else if (/export default\s*(?:defineConfig\s*\()?\[/.test(next)) {
-    next = next.replace(
-      /export default\s*(?:defineConfig\s*\()?\[/,
-      (match) => `${match}\n  { ignores: ['**/architecture/catalog.ts'] },`,
-    );
-  } else {
-    return;
-  }
-  await writeFile(eslintPath, next, 'utf8');
+  const next = /ignorePatterns:\s*\[/.test(text)
+    ? text.replace(
+        /ignorePatterns:\s*\[/,
+        "ignorePatterns: ['**/architecture/catalog.ts', ",
+      )
+    : text.replace(
+        /export default\s*(?:defineConfig\s*\(\s*)?\{/,
+        (match) =>
+          `${match}\n  ignorePatterns: ['**/architecture/catalog.ts'],`,
+      );
+  if (next === text) return;
+  await writeFile(oxlintPath, next, 'utf8');
 }
 
-function findEslintConfig(
+function findOxlintConfig(
   startDir: string,
   stopDir: string,
 ): string | undefined {
-  return findUpFile(startDir, ESLINT_CONFIG_NAMES, stopDir);
+  return findUpFile(startDir, OXLINT_CONFIG_NAMES, stopDir);
 }
 
 function findPackageJson(

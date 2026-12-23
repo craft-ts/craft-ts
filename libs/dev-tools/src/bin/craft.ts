@@ -322,7 +322,7 @@ async function readE2eReferences(
 ): Promise<Record<string, BehaviorTraceLike>> {
   const require = createRequire(join(rootDir, 'package.json'));
   const history = (await import(
-    // eslint-disable-next-line @nx/enforce-module-boundaries -- Resolved from the app's own install at run time, never bundled into dev-tools.
+    // oxlint-disable-next-line @nx/enforce-module-boundaries -- Resolved from the app's own install at run time, never bundled into dev-tools.
     pathToFileURL(require.resolve('@craft-ts/playwright-sessions/history')).href
   )) as {
     readReferenceTraces(dir: string): Record<string, BehaviorTraceLike>;

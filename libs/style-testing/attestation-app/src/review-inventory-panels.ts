@@ -176,12 +176,12 @@ export const { ReviewInventoryPanelsView, provideReviewInventoryPanelsView } =
       // writes nothing, which the computed rule cannot see from an output.
       yield* craftComputed('selectedSourceHref', function* () {
         const subject = (yield* inputs.selectedVisualTest())?.subject ?? '';
-        // eslint-disable-next-line craft-ts/no-craft-computed-side-effects -- a reader passed as an output
+        // oxlint-disable-next-line craft-ts/no-craft-computed-side-effects -- a reader passed as an output
         return (yield* sourceUrl(subject)) ?? '';
       });
       yield* craftComputed('selectedSourceHidden', function* () {
         const subject = (yield* inputs.selectedVisualTest())?.subject ?? '';
-        // eslint-disable-next-line craft-ts/no-craft-computed-side-effects -- a reader passed as an output
+        // oxlint-disable-next-line craft-ts/no-craft-computed-side-effects -- a reader passed as an output
         return !(yield* sourceUrl(subject));
       });
       yield* craftComputed('selectedVisualState', function* () {

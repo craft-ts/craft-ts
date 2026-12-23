@@ -188,7 +188,7 @@ is not stored directly. The Mega Form example keeps one array state, renders
 with `forms()` and `items()`, and uses `CraftFieldDirective` on each text input.
 Add and remove remain separate collection actions.
 
-The `no-positional-form-binding-in-keyed-row` ESLint rule is an error without
+The `no-positional-form-binding-in-keyed-row` Oxlint rule is an error without
 autofix. It diagnoses only a directly property-keyed `forNode` track (for
 example `item.id`) with an inline renderer whose second argument is the index,
 when the row's index feeds `.item(...)` in a `CraftFieldDirective` argument,

@@ -52,7 +52,7 @@ export function selfStoppingNestedEffect(
   parentInjector: CraftInjector,
   effectFn: (stop: () => void, onCleanup: EffectCleanupRegisterFn) => void,
 ): EffectRef {
-  // eslint-disable-next-line prefer-const -- the callback may stop before the effect ref exists.
+  // oxlint-disable-next-line prefer-const -- the callback may stop before the effect ref exists.
   let ref: EffectRef | undefined;
   let stopped = false;
   const stop = () => {

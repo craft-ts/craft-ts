@@ -12,7 +12,7 @@ route's handler is more precise. See
 When a route exception handler delegates to `globalError()`, the outlet renders one
 application-wide error component and feeds it the exception. That component can read **all** of its
 possible exceptions — typed and exhaustive — because the codes routed to it are mirrored in a global
-registry maintained automatically by ESLint.
+registry maintained automatically by Oxlint.
 
 ## Register the component
 
@@ -82,7 +82,7 @@ declare module '@craft-ts/core' {
 }
 ```
 
-**Do not edit this block by hand.** The `craft-ts/global-exception-registry-match` ESLint rule
+**Do not edit this block by hand.** The `craft-ts/global-exception-registry-match` Oxlint rule
 detects every `handleExceptions` handler that calls `globalError()` and keeps the registry in sync:
 
 ```bash

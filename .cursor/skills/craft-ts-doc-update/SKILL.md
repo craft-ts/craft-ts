@@ -132,7 +132,7 @@ Full template: [snippet-spec.md](snippet-spec.md).
 | ------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Vitest import             | `npx nx test docs`                      | Parse / missing import / throw at module load                                                   |
 | Real `it()`               | same                                    | Factory actually runs (`setupCraftComponentTemplateTest`, `setupCraftServiceTestingByRegister`) |
-| ESLint Craft              | `npx nx lint docs`                      | `signal()` vs `state()`, `inject()`, ternary template, HTTP, a11y, `button` type                |
+| Oxlint Craft              | `npx nx lint docs`                      | `signal()` vs `state()`, `inject()`, ternary template, HTTP, a11y, `button` type                |
 | `snippet-imports.spec.ts` | included in test docs                   | every `<<<` resolves; no orphan region                                                          |
 | Content tests             | `tests/browser-boundaries-docs.spec.ts` | headings / quotes; use `readDoc()` so `<<<` inlines the region                                  |
 
@@ -169,4 +169,4 @@ When a docs-content `toContain('yield* …')` would break after extraction, the 
 - Snippet file template: [snippet-spec.md](snippet-spec.md)
 - Existing Learn specs: `apps/docs/tests/snippets/learn/`
 - Existing Guide specs: `apps/docs/tests/snippets/guide/`
-- Craft ESLint set applied to snippets: `apps/demo/craft-eslint-rules.mjs`
+- Craft Oxlint set applied to snippets: `apps/demo/craft-lint-rules.mts`

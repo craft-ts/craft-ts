@@ -868,7 +868,7 @@ describe('runInsertionsMigration', () => {
     const result = await runInsertionsMigration({
       rootDir: root,
       write: true,
-      eslint: false,
+      oxlint: false,
       check: true,
       log: () => undefined,
     });
@@ -913,7 +913,7 @@ describe('runInsertionsMigration', () => {
       rootDir: root,
       files: ['src/copy.ts'],
       write: true,
-      eslint: false,
+      oxlint: false,
       log: () => undefined,
     });
     expect(result.changedFiles).toEqual([join(root, 'src/copy.ts')]);

@@ -8,17 +8,14 @@ const TEXT_LOADER_FROM =
   /\bfrom\s*(['"])([^'"]+)\1\s+with\s*\{\s*loader\s*:\s*(['"])text\3\s*\}/g;
 
 export function rewriteTextLoaderImports(source) {
-  return source.replace(
-    TEXT_LOADER_FROM,
-    (_match, quote, specifier) => {
-      const withRaw = specifier.includes('?')
-        ? /(?:^|[?&])raw(?:&|$)/.test(specifier.split('?')[1] ?? '')
-          ? specifier
-          : `${specifier}&raw`
-        : `${specifier}?raw`;
-      return `from ${quote}${withRaw}${quote}`;
-    },
-  );
+  return source.replace(TEXT_LOADER_FROM, (_match, quote, specifier) => {
+    const withRaw = specifier.includes('?')
+      ? /(?:^|[?&])raw(?:&|$)/.test(specifier.split('?')[1] ?? '')
+        ? specifier
+        : `${specifier}&raw`
+      : `${specifier}?raw`;
+    return `from ${quote}${withRaw}${quote}`;
+  });
 }
 
 export function craftTextLoaderPlugin() {

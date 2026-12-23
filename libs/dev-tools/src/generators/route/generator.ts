@@ -13,7 +13,7 @@ import {
   type Tree,
 } from '@nx/devkit';
 import {
-  captureRouteEslintBaseline,
+  captureRouteOxlintBaseline,
   listRouteCollections,
   runRouteAdd,
   runRouteSplit,
@@ -96,9 +96,9 @@ export async function routeGenerator(
   });
   assertSuccessful(result);
 
-  const eslintBaseline = options.skipValidation
+  const oxlintBaseline = options.skipValidation
     ? new Set<string>()
-    : await captureRouteEslintBaseline(
+    : await captureRouteOxlintBaseline(
         tree.root,
         resolve(tree.root, selected.configuration.root),
         result.changedFiles,
@@ -110,7 +110,7 @@ export async function routeGenerator(
         tree,
         selected,
         result.changedFiles,
-        eslintBaseline,
+        oxlintBaseline,
       );
 }
 
@@ -330,9 +330,9 @@ export async function routeSplitGenerator(
   });
   assertSuccessful(result);
 
-  const eslintBaseline = options.skipValidation
+  const oxlintBaseline = options.skipValidation
     ? new Set<string>()
-    : await captureRouteEslintBaseline(
+    : await captureRouteOxlintBaseline(
         tree.root,
         resolve(tree.root, selected.configuration.root),
         result.changedFiles,
@@ -344,7 +344,7 @@ export async function routeSplitGenerator(
         tree,
         selected,
         result.changedFiles,
-        eslintBaseline,
+        oxlintBaseline,
       );
 }
 
@@ -561,7 +561,7 @@ function createValidationCallback(
   tree: Tree,
   project: SelectedProject,
   changedFiles: string[],
-  eslintBaseline: Set<string>,
+  oxlintBaseline: Set<string>,
 ): GeneratorCallback {
   const root = tree.root;
   const hasNx = tree.exists('nx.json');
@@ -575,7 +575,7 @@ function createValidationCallback(
       resolve(root, project.configuration.root),
       resolve(root, project.tsConfig),
       changedFiles,
-      eslintBaseline,
+      oxlintBaseline,
       { skipTypeCheck: true },
     );
     if (validationDiagnostics.length > 0) {

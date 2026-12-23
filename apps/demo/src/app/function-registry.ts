@@ -1,7 +1,7 @@
 import {
   // This dev-only registry is a process-wide imperative bridge, not a component
   // service; its signals are intentionally independent of the Craft service tree.
-  // eslint-disable-next-line craft-ts/no-direct-craft-reactivity
+  // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
   craftSignal as signal,
   craftUntracked as untracked,
   type Signal,
@@ -558,7 +558,7 @@ function compileOverride(source: string): RuntimeOverride {
   let candidate: unknown;
   try {
     // Development-only dynamic code path. The caller explicitly controls source.
-    // eslint-disable-next-line craft-ts/no-unsafe-html -- Runtime registry overrides are intentionally evaluated in this development-only tool. craft-security-ignore CRAFT_SECURITY_DYNAMIC_CODE
+    // oxlint-disable-next-line craft-ts/no-unsafe-html -- Runtime registry overrides are intentionally evaluated in this development-only tool. craft-security-ignore CRAFT_SECURITY_DYNAMIC_CODE
     candidate = new Function(`"use strict"; return (${source});`)();
   } catch (error) {
     throw new Error(
@@ -581,7 +581,7 @@ function compileResourceUpdater(
   let candidate: unknown;
   try {
     // Development-only dynamic code path. The caller explicitly controls source.
-    // eslint-disable-next-line craft-ts/no-unsafe-html -- Runtime registry updates are intentionally evaluated in this development-only tool. craft-security-ignore CRAFT_SECURITY_DYNAMIC_CODE
+    // oxlint-disable-next-line craft-ts/no-unsafe-html -- Runtime registry updates are intentionally evaluated in this development-only tool. craft-security-ignore CRAFT_SECURITY_DYNAMIC_CODE
     candidate = new Function(`"use strict"; return (${source});`)();
   } catch (error) {
     throw new Error(

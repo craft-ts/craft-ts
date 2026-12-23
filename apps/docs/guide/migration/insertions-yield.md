@@ -85,7 +85,7 @@ table above.
 - An insertion that is not a generator throws
   `an insertion must be a generator function` when the primitive is created.
 - An insertion that returns a value throws `an insertion returned a value`.
-- Both are type errors too, and the `craft-ts/no-insertion-return` ESLint rule
+- Both are type errors too, and the `craft-ts/no-insertion-return` Oxlint rule
   reports them in the editor.
 - Exposing the same name twice in one insertion throws
   `exposes "name" twice`.

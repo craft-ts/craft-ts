@@ -187,7 +187,7 @@ export function on$<State, SourceType>(
   callback: (source: SourceType) => State,
   // The machine overload resolves to a registration generator instead of a
   // branded source, so the implementation signature stays deliberately loose.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   if (ɵactiveMachineScope()) {
     if (isCraftStreamLike(source)) {

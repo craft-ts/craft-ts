@@ -94,15 +94,15 @@ export const { ReviewLiveEvidenceView, provideReviewLiveEvidenceView } =
       });
       yield* craftComputed('bypassLabel', function* () {
         const card = yield* inputs.card();
-        if (card.kind === 'eslint-disable')
-          return `eslint-disable · ${card.rule}`;
+        if (card.kind === 'oxlint-disable')
+          return `oxlint-disable · ${card.rule}`;
         return card.kind === 'architecture-waiver'
           ? `${card.rule} → ${card.target}`
           : '';
       });
       yield* craftComputed('bypassLocation', function* () {
         const card = yield* inputs.card();
-        if (card.kind === 'eslint-disable')
+        if (card.kind === 'oxlint-disable')
           return `${card.filePath}:${card.excerpt.highlightLine}`;
         return card.kind === 'architecture-waiver'
           ? `${card.filePath}:${card.line}`
@@ -110,14 +110,14 @@ export const { ReviewLiveEvidenceView, provideReviewLiveEvidenceView } =
       });
       yield* craftComputed('bypassReason', function* () {
         const card = yield* inputs.card();
-        return card.kind === 'eslint-disable' ||
+        return card.kind === 'oxlint-disable' ||
           card.kind === 'architecture-waiver'
           ? card.bypassReason
           : null;
       });
       yield* craftComputed('bypassCode', function* () {
         const card = yield* inputs.card();
-        if (card.kind === 'eslint-disable') {
+        if (card.kind === 'oxlint-disable') {
           return card.excerpt.lines
             .map(
               (line, index) =>
@@ -131,7 +131,7 @@ export const { ReviewLiveEvidenceView, provideReviewLiveEvidenceView } =
       });
       yield* craftComputed('bypassPreviousReason', function* () {
         const card = yield* inputs.card();
-        return card.kind === 'eslint-disable' ||
+        return card.kind === 'oxlint-disable' ||
           card.kind === 'architecture-waiver'
           ? (card.previousReason ?? null)
           : null;

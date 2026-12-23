@@ -1,5 +1,5 @@
 /**
- * The two bypass subjects: an `eslint-disable` directive and an architecture
+ * The two bypass subjects: an `oxlint-disable` directive and an architecture
  * waiver. What matters is which edits send them back to a person and which
  * do not.
  */
@@ -9,12 +9,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createEvidenceStore } from '../evidence-store.js';
 import {
-  eslintDisableExcerpt,
-  loadEslintDisableEvidence,
-  observeEslintDisables,
-  storeEslintDisableEvidence,
-  type EslintDisableInput,
-} from './eslint-disable.js';
+  oxlintDisableExcerpt,
+  loadOxlintDisableEvidence,
+  observeOxlintDisables,
+  storeOxlintDisableEvidence,
+  type OxlintDisableInput,
+} from './oxlint-disable.js';
 import {
   architectureWaiverSubjectId,
   loadArchitectureWaiverEvidence,
@@ -25,12 +25,12 @@ import {
 
 const directive = (
   source: string,
-  overrides: Partial<EslintDisableInput> = {},
-): EslintDisableInput => {
+  overrides: Partial<OxlintDisableInput> = {},
+): OxlintDisableInput => {
   const line =
-    source.split('\n').findIndex((text) => text.includes('eslint-disable')) + 1;
+    source.split('\n').findIndex((text) => text.includes('oxlint-disable')) + 1;
   return {
-    subject: 'eslint-disable:src/card.ts:craft-ts/no-raw-class:1',
+    subject: 'oxlint-disable:src/card.ts:craft-ts/no-raw-class:1',
     filePath: 'src/card.ts',
     line,
     highlightLine: line + 1,
@@ -43,14 +43,14 @@ const directive = (
 };
 
 const BODY = [
-  '// eslint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes',
+  '// oxlint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes',
   "div({ class: 'prose' }, html);",
 ].join('\n');
 
-describe('eslint-disable subjects', () => {
+describe('oxlint-disable subjects', () => {
   it('keeps the same evidence when unrelated code moves the directive', () => {
-    const before = observeEslintDisables([directive(`import a;\n${BODY}`)]);
-    const after = observeEslintDisables([
+    const before = observeOxlintDisables([directive(`import a;\n${BODY}`)]);
+    const after = observeOxlintDisables([
       directive(`import a;\nimport b;\n\nfunction other() {}\n${BODY}`),
     ]);
     expect(after[0]?.evidence).toBe(before[0]?.evidence);
@@ -58,24 +58,24 @@ describe('eslint-disable subjects', () => {
   });
 
   it('changes the evidence when the reason or the silenced line changes', () => {
-    const base = observeEslintDisables([directive(BODY)])[0]?.evidence;
+    const base = observeOxlintDisables([directive(BODY)])[0]?.evidence;
     expect(
-      observeEslintDisables([directive(BODY, { reason: 'another reason' })])[0]
+      observeOxlintDisables([directive(BODY, { reason: 'another reason' })])[0]
         ?.evidence,
     ).not.toBe(base);
     expect(
-      observeEslintDisables([
+      observeOxlintDisables([
         directive(BODY.replace("'prose'", "'prose wide'")),
       ])[0]?.evidence,
     ).not.toBe(base);
   });
 
   it('excerpts exactly what the directive silences', () => {
-    expect(eslintDisableExcerpt(directive(BODY))).toEqual(BODY.split('\n'));
+    expect(oxlintDisableExcerpt(directive(BODY))).toEqual(BODY.split('\n'));
     const inline =
-      "div({ class: 'x' }); // eslint-disable-line craft-ts/no-raw-class";
+      "div({ class: 'x' }); // oxlint-disable-line craft-ts/no-raw-class";
     expect(
-      eslintDisableExcerpt(
+      oxlintDisableExcerpt(
         directive(`a;\n${inline}\nb;`, { directive: 'disable-line' }),
       ),
     ).toEqual([inline]);
@@ -86,9 +86,9 @@ describe('eslint-disable subjects', () => {
     try {
       const store = createEvidenceStore(root);
       const input = directive(BODY);
-      const hash = await storeEslintDisableEvidence(store, input);
-      expect(hash).toBe(observeEslintDisables([input])[0]?.evidence);
-      expect(await loadEslintDisableEvidence(store, hash)).toMatchObject({
+      const hash = await storeOxlintDisableEvidence(store, input);
+      expect(hash).toBe(observeOxlintDisables([input])[0]?.evidence);
+      expect(await loadOxlintDisableEvidence(store, hash)).toMatchObject({
         rule: 'craft-ts/no-raw-class',
         reason: 'markdown output carries its own classes',
         excerpt: BODY.split('\n'),

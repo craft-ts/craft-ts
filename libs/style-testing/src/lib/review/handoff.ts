@@ -107,7 +107,7 @@ const sourcePathsOf = (card: AttestationReviewCard): readonly string[] => {
         ? card.entries.flatMap((entry) => [entry.sourcePath ?? undefined])
         : card.kind === 'template' || card.kind === 'removal'
           ? [componentSourcePath(card.component)]
-          : card.kind === 'eslint-disable' ||
+          : card.kind === 'oxlint-disable' ||
               card.kind === 'architecture-waiver'
             ? // The file to edit is the one holding the bypass: drop the
               // directive or the waiver, or rewrite its reason.
@@ -212,7 +212,7 @@ const itemOf = (
     ...(previous.degraded ? { degraded: true as const } : {}),
     ...(evidence ? { evidence } : {}),
     ...(card.kind === 'template' ? { statement: card.statement } : {}),
-    ...(card.kind === 'eslint-disable' || card.kind === 'architecture-waiver'
+    ...(card.kind === 'oxlint-disable' || card.kind === 'architecture-waiver'
       ? { bypass: { rule: card.rule, reason: card.bypassReason } }
       : {}),
   };

@@ -12,7 +12,7 @@ Three tools make that visible, from development to CI:
 | ----------------------------------------------------------------- | ------------------------------------- |
 | [the loop guard](#the-loop-guard-in-development)                  | while you use the app                 |
 | [`expectRouteToSettle`](#testing-that-a-page-settles)             | in a unit or end-to-end test          |
-| [the rules](#rules-that-require-the-tests) (architecture, ESLint) | when the test or the sleep is missing |
+| [the rules](#rules-that-require-the-tests) (architecture, Oxlint) | when the test or the sleep is missing |
 
 ## The loop guard, in development
 
@@ -177,7 +177,7 @@ searched in the project's directory.
 
 ### `craft-ts/require-loop-sleep-or-stop`
 
-ESLint. A `while` / `do` / `for` driven by `yield*` or `true` must suspend on
+Oxlint. A `while` / `do` / `for` driven by `yield*` or `true` must suspend on
 `craftSleep` — the suspension the temporal runtime cancels when the owner is
 destroyed, so the loop ends with it — or have a `break`, `return` or `throw`.
 

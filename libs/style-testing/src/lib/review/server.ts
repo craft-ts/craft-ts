@@ -13,7 +13,7 @@ import { buildReviewQueue, type ReviewCard, type ReviewItem } from './queue.js';
 import type {
   ArchitectureWaiverReviewCard,
   AttestationDevtoolModel,
-  EslintDisableReviewCard,
+  OxlintDisableReviewCard,
   FolderLayoutReviewCard,
   RemovalReviewCard,
   TemplateReviewCard,
@@ -31,7 +31,7 @@ export type AttestationReviewCard =
   | TemplateReviewCard
   | RemovalReviewCard
   | FolderLayoutReviewCard
-  | EslintDisableReviewCard
+  | OxlintDisableReviewCard
   | ArchitectureWaiverReviewCard;
 
 export interface ReviewFinding {

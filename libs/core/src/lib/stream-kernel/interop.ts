@@ -46,7 +46,7 @@ export function firstValueFrom<T>(
   return new Promise<unknown>((resolve, reject) => {
     let settled = false;
     // Assigned after `settle`, which unsubscribes it once the source answered.
-    // eslint-disable-next-line prefer-const
+    // oxlint-disable-next-line prefer-const
     let subscription: Unsubscribable | undefined;
 
     const settle = (action: () => void) => {

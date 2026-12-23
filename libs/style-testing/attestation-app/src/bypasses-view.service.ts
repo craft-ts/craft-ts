@@ -98,7 +98,7 @@ export const { BypassesViewModel, provideBypassesViewModel } = craftService(
             .filter((item) => rule === ALL_BYPASS_RULES || item.rule === rule)
             .map((item) => ({
               subject: item.subject,
-              heading: `${item.kind === 'eslint-disable' ? say.bypassEslintDisable : say.bypassWaiver} · ${item.rule}`,
+              heading: `${item.kind === 'oxlint-disable' ? say.bypassOxlintDisable : say.bypassWaiver} · ${item.rule}`,
               meta: `${locationOf(item)} · ${item.state}${item.target ? ` · ${say.bypassWaivedTarget(item.target)}` : ''}`,
               reasonState: item.reason ? null : 'missing',
               reasonText: item.reason ?? say.bypassNoReason,

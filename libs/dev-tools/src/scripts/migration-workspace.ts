@@ -2,20 +2,14 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { Node, Project, SourceFile, SyntaxKind } from 'ts-morph';
 
-const ESLINT_CONFIG_NAMES = [
-  'eslint.config.js',
-  'eslint.config.mjs',
-  'eslint.config.cjs',
-  'eslint.config.ts',
-  'eslint.config.mts',
-  'eslint.config.cts',
-];
+/** The configs Oxlint finds by itself and that a codemod can edit. */
+export const OXLINT_CONFIG_NAMES = ['oxlint.config.ts', 'oxlint.config.mts'];
 
-export function migrateEslintConfig(
+export function migrateOxlintConfig(
   project: Project,
   searchFromDir: string,
 ): SourceFile | undefined {
-  const filePath = findUp(searchFromDir, ESLINT_CONFIG_NAMES);
+  const filePath = findUp(searchFromDir, OXLINT_CONFIG_NAMES);
   if (!filePath) return undefined;
   const sourceFile =
     project.getSourceFile(filePath) ?? project.addSourceFileAtPath(filePath);
@@ -23,12 +17,18 @@ export function migrateEslintConfig(
     .getDescendantsOfKind(SyntaxKind.PropertyAssignment)
     .filter((property) => property.getName() === 'rules')
     .map((property) => ({
-      config: property.getFirstAncestorByKind(SyntaxKind.ObjectLiteralExpression),
+      config: property.getFirstAncestorByKind(
+        SyntaxKind.ObjectLiteralExpression,
+      ),
       rules: property.getInitializer(),
     }))
     .filter(
-      (entry): entry is { config: NonNullable<typeof entry.config>; rules: NonNullable<typeof entry.rules> } =>
-        Boolean(entry.config && Node.isObjectLiteralExpression(entry.rules)),
+      (
+        entry,
+      ): entry is {
+        config: NonNullable<typeof entry.config>;
+        rules: NonNullable<typeof entry.rules>;
+      } => Boolean(entry.config && Node.isObjectLiteralExpression(entry.rules)),
     );
   const rulesEntry =
     rulesObjects.find((entry) =>
@@ -51,7 +51,9 @@ export function migrateEslintConfig(
     '@typescript-eslint/no-empty-object-type',
     "['error', { allowObjectTypes: 'always' }]",
   );
-  return changedReturnTypeRule || changedEmptyObjectRule ? sourceFile : undefined;
+  return changedReturnTypeRule || changedEmptyObjectRule
+    ? sourceFile
+    : undefined;
 }
 
 function setRule(
@@ -74,12 +76,16 @@ function setRule(
 }
 
 function getPropertyName(node: Node): string {
-  return Node.isStringLiteral(node) || Node.isNoSubstitutionTemplateLiteral(node)
+  return Node.isStringLiteral(node) ||
+    Node.isNoSubstitutionTemplateLiteral(node)
     ? node.getLiteralValue()
     : node.getText();
 }
 
-function findUp(startDir: string, names: readonly string[]): string | undefined {
+function findUp(
+  startDir: string,
+  names: readonly string[],
+): string | undefined {
   let current = resolve(startDir);
   while (true) {
     for (const name of names) {

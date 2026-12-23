@@ -58,7 +58,7 @@ function fakeTerminal() {
       const draws = writes.filter((chunk) => chunk.startsWith('\x1b[H'));
       return (
         (draws.at(-1) ?? '')
-          // eslint-disable-next-line no-control-regex -- ANSI escapes start with ESC
+          // oxlint-disable-next-line no-control-regex -- ANSI escapes start with ESC
           .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
           .split('\r\n')
       );

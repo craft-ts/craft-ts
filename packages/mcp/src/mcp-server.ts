@@ -14,7 +14,7 @@ export function createCraftMcpServer(resources: CraftMcpResources): McpServer {
     'get_best_practices',
     {
       description:
-        'Return the CraftTS coding-agent guide: which primitive to use, yield* rules, the architecture/ graph contract, services, routes, ESLint, and the AGENTS.md snippet to drop into an app that imports @craft-ts/core. Call this before writing or reviewing Craft code.',
+        'Return the CraftTS coding-agent guide: which primitive to use, yield* rules, the architecture/ graph contract, services, routes, Oxlint, and the AGENTS.md snippet to drop into an app that imports @craft-ts/core. Call this before writing or reviewing Craft code.',
       annotations: { readOnlyHint: true, destructiveHint: false },
     },
     async () =>

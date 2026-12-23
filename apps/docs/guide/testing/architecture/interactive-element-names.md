@@ -34,7 +34,7 @@ literal string and the resulting name must be unique in the application.
 button('save-profile', { type: 'button', *click() { yield* save(); } }, 'Save');
 ```
 
-Use a feature-qualified name when the control is likely to recur. ESLint catches
+Use a feature-qualified name when the control is likely to recur. Oxlint catches
 local omissions; the architecture rule catches duplicates across components.
 
 ## See also

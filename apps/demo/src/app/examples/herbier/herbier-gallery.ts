@@ -1,4 +1,4 @@
-/* eslint-disable craft-ts/no-type-assertions-in-craft-code, craft-ts/no-type-assertions-in-template --
+/* oxlint-disable craft-ts/no-type-assertions-in-craft-code, craft-ts/no-type-assertions-in-template --
    The design system's Output inputs (`press`, `toggle`, `edit`) take a handler
    branded as an output; a gallery that only shows the states passes a no-op,
    which TypeScript cannot brand without a cast. */

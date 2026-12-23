@@ -708,7 +708,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
     const showBand = yield* craftPrivate(
       // Kept as a craftMethod: like selectNodes, it must be a plain function
       // the frozen frame's listener can call from another document.
-      // eslint-disable-next-line craft-ts/require-primitive-derived-property
+      // oxlint-disable-next-line craft-ts/require-primitive-derived-property
       craftMethod(
         'showBand',
         function* (
@@ -1485,7 +1485,7 @@ export const { ReviewAppModel, provideReviewAppModel } = craftService(
     });
     yield* craftComputed('bypassEvidence', function* () {
       const kind = (yield* current())?.kind;
-      return kind === 'eslint-disable' || kind === 'architecture-waiver';
+      return kind === 'oxlint-disable' || kind === 'architecture-waiver';
     });
     /** Every sentence, in the language on screen. */
     const t = yield* craftComputed('reviewAppMessages', function* () {

@@ -2,7 +2,7 @@
  * The architecture rules that make `@craft-ts/style` the only way to style a
  * component.
  *
- * ESLint sees one file; these see the application. They answer the questions
+ * Oxlint sees one file; these see the application. They answer the questions
  * a file cannot: does this class reach a sheet the build emits, is every
  * obligation discharged somewhere in the tree, does a variable read anywhere
  * exist, is a stylesheet loaded behind the design system's back.

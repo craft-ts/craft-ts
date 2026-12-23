@@ -23,7 +23,7 @@ replace Nx; it adds a graph Nx cannot see.
 | Node          | an app or a lib                                         | a route, a service, a `GET users`, a `craftUnique` identity                |
 | Edge          | a TypeScript import (`static` / `dynamic` / `implicit`) | `depends-on`, `provides`, `calls`, `writes`, `checks`, …                   |
 | Question      | who may import whom, and what should rerun?             | who may yield whom, and who owns this endpoint?                            |
-| Enforcement   | ESLint `@nx/enforce-module-boundaries`                  | Vitest on the graph (`assert*`, `noExclusiveLink`)                         |
+| Enforcement   | Oxlint `@nx/enforce-module-boundaries`                  | Vitest on the graph (`assert*`, `noExclusiveLink`)                         |
 | Visualisation | `nx graph` — projects and tasks, `--affected`           | `npx craft-graph --format html` — a route expanding into services and HTTP |
 
 Nx orchestrates. Craft asserts.
@@ -48,14 +48,14 @@ judge an **app**, not a workspace.
 Three consequences follow.
 
 **An edge is an import, not DI.** `yield* CheckoutApi` does not cross a project
-boundary. Module-boundary ESLint never fires. The Craft graph records it as
+boundary. Module-boundary Oxlint never fires. The Craft graph records it as
 `depends-on`.
 
 **Isolation costs a library.** For `depConstraints` to protect a feature, that
 feature must be its own project — barrel, tags, often a build. Craft states
 the same intention on **folders** and on yield, without extracting forty libs.
 
-**ESLint judges a file.** `@nx/enforce-module-boundaries` sees one import.
+**Oxlint judges a file.** `@nx/enforce-module-boundaries` sees one import.
 `assertHttpEndpointUnique` and `assertRouteDiProofs` see the whole graph,
 including lazy `loadChildren` collections a parent proof never covers.
 
@@ -103,7 +103,7 @@ Same intention, different edge.
 The `assertPathBoundaries` helper is the closest cousin of `depConstraints`.
 Nx tags **projects** and forbids TypeScript imports. Craft tags **folders** on
 the Craft graph and forbids `depends-on` (optionally `calls`) — including
-inside one app, where module-boundary ESLint does not run. Setup and examples:
+inside one app, where module-boundary Oxlint does not run. Setup and examples:
 [Architecture rules](/guide/testing/architecture#assertpathboundaries).
 
 ## How they complement
@@ -133,6 +133,6 @@ Vitest on the Craft graph. Copy that layout from
 
 - [Architecture rules](/guide/testing/architecture) — helpers, catalog, Nx
   target
-- [ESLint rules](/guide/routing/eslint-rules) — local slips the graph cannot
+- [Oxlint rules](/guide/routing/oxlint-rules) — local slips the graph cannot
   autofix
 - [Learn: test what you wrote](/learn/10-testing)

@@ -69,8 +69,8 @@ npx craft-migrate \
   --write
 ```
 
-`--write` runs ESLint fixes on files touched by the primitive and service
-migrations. Use `--no-eslint` only when linting is managed separately.
+`--write` runs Oxlint fixes on files touched by the primitive and service
+migrations. Use `--no-oxlint` only when linting is managed separately.
 
 The specialized commands remain available when a migration must be applied or
 debugged one stage at a time:
@@ -136,7 +136,7 @@ npx craft-migrate \
   --fail-on-manual
 ```
 
-Apply the [shared declarative review](/guide/routing/eslint-rules#let-the-framework-do-the-step-declarative-preset)
+Apply the [shared declarative review](/guide/routing/oxlint-rules#let-the-framework-do-the-step-declarative-preset)
 to the full migrated scope. Check each proposed simplification against the
 original app's behavior. For example, moving a debounce can change when a
 query enters pending state. Check formatting separately from lint.
@@ -144,7 +144,7 @@ query enters pending state. Check formatting separately from lint.
 Then run the normal project verification:
 
 ```shell
-npx eslint --max-warnings 0 "src/**/*.ts"
+npx oxlint --max-warnings 0 src
 npx tsc --noEmit -p tsconfig.app.json
 npx vitest run --config vitest.architecture.config.ts
 ```
@@ -436,7 +436,7 @@ craftRoute(
 ```
 
 The services that piped providers satisfy are removed from the host service's
-dependencies. The ESLint rule `craft-ts/prefer-inline-route-providers` is
+dependencies. The Oxlint rule `craft-ts/prefer-inline-route-providers` is
 removed. Run the codemod to rewrite all three forms:
 
 ```shell
@@ -490,7 +490,7 @@ On a component, what `withProviders` builds changes too:
 - An abstract service implemented with an exception raises it as soon as the
   scope is built; the template no longer has to read the service for the
   handlers to run.
-- The ESLint rule `craft-ts/require-fixed-component-provider-list` now targets
+- The Oxlint rule `craft-ts/require-fixed-component-provider-list` now targets
   `withProviders`.
 
 ### Route `resolve` is replaced by `holdUntil`
@@ -648,7 +648,7 @@ A project that upgrades can fail a check that passed.
   `craft-ts/no-component-primitive-read`: the read runs the factory again, which
   declares a new primitive. Pass the reader to a binding, or declare the
   primitive in the component's `craftService`. See
-  [Read a component's primitive where it is used](/guide/routing/eslint-rules#no-component-primitive-read).
+  [Read a component's primitive where it is used](/guide/routing/oxlint-rules#no-component-primitive-read).
 - **Abort checks in `query` loaders** are refused by
   `craft-ts/no-dead-abort-check-in-query-loader`: `abortSignal.aborted`,
   `reason`, `throwIfAborted()`, and a `finally` around a `yield`, never run once

@@ -21,14 +21,11 @@ export default defineConfig({
   // Every rule is named below: an Oxlint upgrade must not turn one on.
   categories: { correctness: 'off' },
   jsPlugins: [
-    { name: '@nx', specifier: '@nx/eslint-plugin' },
+    { name: '@nx', specifier: '@nx/oxlint/boundaries-plugin' },
     {
       name: 'craft-ts',
       specifier: fileURLToPath(
-        new URL(
-          './libs/dev-tools/src/eslint-rules/oxlint.cjs',
-          import.meta.url,
-        ),
+        new URL('./libs/dev-tools/src/oxlint-rules/index.cjs', import.meta.url),
       ),
     },
   ],

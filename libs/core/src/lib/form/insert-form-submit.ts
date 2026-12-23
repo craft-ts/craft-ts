@@ -539,7 +539,7 @@ export function insertFormSubmit(
     injector,
     validatedFormValue: validatedFormValueSignal,
   }: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
     field: any;
     setAttemptedSubmit: () => void;
     setSubmitting: (submitting: boolean) => void;

@@ -38,7 +38,7 @@ import { ReplaySidePanelViewModel } from './replay-side-panel-view-model.service
 export const ReplayJournal = craftComponent('ReplayJournal', function* () {
   // DocSwitch calls `toggle` as a plain function: a generator handler would
   // never run, and « Tout afficher » would stay off.
-  // eslint-disable-next-line craft-ts/no-component-service-binding
+  // oxlint-disable-next-line craft-ts/no-component-service-binding
   const replaySession = yield* ReplaySession();
   const filter = div({ class: ui.pager }, [
     p(function* () {
