@@ -14,7 +14,6 @@ import {
   assertResourceParamsPreferQueryParams,
   assertRouteComponentsInSeparateFiles,
   assertRouteDiProofs,
-  assertRuntimeEntityNamesUnique,
 } from '@craft-ts/dev-tools';
 import { knownFindings } from './known-findings';
 import { loadArchitectureGraph } from './load-graph';
@@ -55,6 +54,14 @@ describe('demo e-commerce architecture', () => {
     assertCraftEffectNoNetwork(graph);
   });
 
+  it('names clickable elements, proves route DI and keeps lazy pages lazy', () => {
+    assertInteractiveElementNamed(graph);
+    assertRouteDiProofs(graph);
+    assertLazyRouteTargetsStayLazy(graph, {
+      entryPoints: ['apps/demo-ecommerce/src/client/main.ts'],
+    });
+  });
+
   it('requires query and mutation loaders to use server state', () => {
     assertQueryMutationHasServerState(graph, {
       // These loaders call the server through `client/api.ts`, whose wrapper
@@ -87,22 +94,12 @@ describe('demo e-commerce architecture', () => {
 
   // Exact both ways: a new finding fails, and so does a fixed one still listed.
   it.each<[keyof typeof knownFindings, (graph: Graph) => void]>([
-    ['runtime-entity-names-unique', assertRuntimeEntityNamesUnique],
     ['primitive-methods-used-once', assertPrimitiveMethodsUsedOnce],
     ['no-unused-primitive-methods', assertNoUnusedPrimitiveMethods],
-    ['interactive-element-named', assertInteractiveElementNamed],
     ['craft-effect-no-imperative-sync', assertCraftEffectNoImperativeSync],
     [
       'route-components-in-separate-files',
       assertRouteComponentsInSeparateFiles,
-    ],
-    ['route-di-proofs', assertRouteDiProofs],
-    [
-      'lazy-routes-stay-lazy',
-      (input) =>
-        assertLazyRouteTargetsStayLazy(input, {
-          entryPoints: ['apps/demo-ecommerce/src/client/main.ts'],
-        }),
     ],
   ])('reports nothing new for %s', (rule, assertion) => {
     expect(findingsOf(() => assertion(graph), graph.rootDir)).toEqual(

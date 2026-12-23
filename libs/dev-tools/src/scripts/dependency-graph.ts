@@ -2977,7 +2977,10 @@ function collectRouteChecks(builder: GraphBuilder): void {
           aliases.get(mapperName),
         );
         addEdge(builder, canRun.id, mapper.id, 'contains', 'ast');
-        linkMapperToRoutes(builder, mapper.id, inner, routes);
+        linkMapperToRoutes(builder, mapper.id, inner, [
+          ...routes,
+          ...routesProvedByAppConfig(builder, appConfig, inner),
+        ]);
         linkMapperToAppConfig(builder, mapper.id, inner, appConfig);
         continue;
       }
@@ -2992,7 +2995,10 @@ function collectRouteChecks(builder: GraphBuilder): void {
         alias.getStartLineNumber(),
         alias,
       );
-      linkMapperToRoutes(builder, mapper.id, resolved, routes);
+      linkMapperToRoutes(builder, mapper.id, resolved, [
+        ...routes,
+        ...routesProvedByAppConfig(builder, appConfig, resolved),
+      ]);
       linkMapperToAppConfig(builder, mapper.id, resolved, appConfig);
     }
 
@@ -3140,6 +3146,41 @@ function linkMapperToRoutes(
       });
     }
   }
+}
+
+/**
+ * The app config may prove the collection it imports: the routes file cannot
+ * read the provided names back from it without an import cycle. Only a cascade
+ * naming the imported collection (`typeof appRoutes`) counts.
+ */
+function routesProvedByAppConfig(
+  builder: GraphBuilder,
+  appConfig: AppConfigInfo | undefined,
+  resolved: ResolvedRouteCheck,
+): RouteInfo[] {
+  if (!appConfig || resolved.mechanism !== 'ValidateCascadeRoutesFile') {
+    return [];
+  }
+  const { typeofNames } = mergeTypeCheckHints(resolved.hintNodes);
+  const proved: RouteInfo[] = [];
+  for (const declaration of appConfig.sourceFile.getImportDeclarations()) {
+    const target = declaration.getModuleSpecifierSourceFile()?.getFilePath();
+    if (!target || target === appConfig.sourceFile.getFilePath()) continue;
+    const imported = new Set(
+      declaration.getNamedImports().map((named) => named.getName()),
+    );
+    for (const routes of builder.routeFiles.values()) {
+      proved.push(
+        ...routes.filter(
+          (route) =>
+            route.sourceFile.getFilePath() === target &&
+            imported.has(route.routesName) &&
+            typeofNames.includes(route.routesName),
+        ),
+      );
+    }
+  }
+  return proved;
 }
 
 function linkMapperToAppConfig(

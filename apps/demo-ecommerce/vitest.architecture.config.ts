@@ -28,6 +28,9 @@ export default defineConfig({
       '@craft-ts/dev-tools/behavior-catalog': workspace(
         'libs/dev-tools/src/scripts/behavior-catalog.ts',
       ),
+      // Après ses sous-chemins : sans cet alias, npm fournit la version publiée
+      // et les règles modifiées dans le dépôt ne seraient pas appliquées.
+      '@craft-ts/dev-tools': workspace('libs/dev-tools/src/index.ts'),
     },
   },
   test: { environment: 'node', include: ['architecture/**/*.spec.ts'] },

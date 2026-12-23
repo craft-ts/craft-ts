@@ -39,7 +39,7 @@ import {
   productFromDraft,
   type AdminTab,
 } from './admin-desk';
-import { LoginPanel } from './account-pages';
+import { LoginPanel } from './login-panel';
 import {
   adminOverview,
   categoryDelete,
@@ -714,7 +714,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
   ]);
 
   const productEditor = div({ class: 'drawer-layer' }, [
-    div({
+    div('product-editor-backdrop', {
       class: 'drawer-backdrop',
       *click() {
         yield* draft.close();

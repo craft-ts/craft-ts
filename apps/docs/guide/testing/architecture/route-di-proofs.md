@@ -19,6 +19,23 @@ If somebody comments out `CanRunCheck`, TypeScript still compiles. The proof no
 longer runs, and a later missing provider can become a runtime navigation
 failure. `assertRouteDiProofs` spots the unarmed mapper by inspecting the graph.
 
+The proof may live in the routes file, or in the `craftAppConfig` file that
+imports the collection. The second form lets the proof read the provided names
+from the config without an import cycle:
+
+```typescript
+// app.config.ts
+type _CanRunAppRoutes = CanRun<
+  ValidateCascadeRoutesFile<
+    | AppProvidedServiceNamesOf<typeof appConfig>
+    | 'CraftRouter'
+    | 'CraftActivatedRoute',
+    AppProvidedDependencyValuesOf<typeof appConfig>,
+    typeof appRoutes
+  >
+>;
+```
+
 The same applies to a child route file: a parent cascade proof cannot cover a
 lazy `loadChildren` collection that was added later.
 
