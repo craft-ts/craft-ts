@@ -25,6 +25,7 @@
 - **core, component:** exposer `ConcreteServiceApi` et `HeadingNode` dans les entrées `/internal` : avec TypeScript 7.1, les fichiers `.d.ts` d'une bibliothèque construite sur Craft pouvaient pointer vers un chemin interne du paquet
 - **core:** une valeur calculée dans l'insertion d'une requête et lue par un raccourci (`Vue.requete.valeur`) garde la bonne origine de ses exceptions : `asyncStateNode` peut les traiter, au lieu d'être refusé avec `ERROR_async_state_handles_exceptions_not_raised_here`
 - **dev-tools:** `require-reactive-template-bindings` accepte un appel comme `I18n.translate(...)` dans les réponses de `catchNode.exhaustive`
+- **dev-tools:** un projet créé par `craft create` compile et passe le lint dès le départ : sa page d'accueil répond maintenant au chargement de sa requête, et à l'erreur `HttpError` quand il a un serveur
 - **debug-session-dashboard:** lire la dernière valeur d'un paramètre d'URL répété, qui est maintenant un `string[]`
 
 ### 🔥 Performance

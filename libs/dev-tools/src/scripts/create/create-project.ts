@@ -1185,6 +1185,7 @@ function indexHtml(locale: string): string {
  */
 const appStyleTs = `import {
   alignItems,
+  asyncSlot,
   bg,
   borderBlockEndColor,
   borderBlockEndStyle,
@@ -1289,6 +1290,11 @@ export const shell = craftStyles('appShell', {
       color(darkOf(page.text.strong)),
     ]),
   ],
+  /**
+   * The room kept for a loading message. It is reserved up front, so
+   * the message moves nothing when it appears or disappears.
+   */
+  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
   nav: [
     display.flex,
     alignItems.center,
@@ -1968,7 +1974,7 @@ ${styleImport}${i18nImport}
 export const Button = craftComponent('Button', () => button('continue', { class: surface.card, type: 'button', 'aria-label': ${continueLabel} }, ${continueLabel}));
 // The hovered state is a variant of one class, not a second component. Its
 // colours are checked by \`npm run style:check\` without a browser.
-export const Link = craftComponent('Link', () => a('more', { class: link.root, href: '#', 'aria-label': ${continueLabel} }, ${continueLabel}));
+export const Link = craftComponent('Link', () => a('more', { class: link.root, 'data-tone': 'neutral', href: '#', 'aria-label': ${continueLabel} }, ${continueLabel}));
 `;
 }
 
@@ -2908,7 +2914,7 @@ export default ServicesPage;
 function plainHomePageTs(context: TemplateContext): string {
   const designSystem = context.config.designSystem !== 'none';
   const surfaceImport = designSystem
-    ? "import { surface } from './ui/ui.style';\n"
+    ? "import { shell } from './app.style';\nimport { surface } from './ui/ui.style';\n"
     : "import { shell } from './app.style';\n";
   const card = designSystem
     ? '{ class: surface.card }, '
@@ -2937,37 +2943,45 @@ function plainHomePageTs(context: TemplateContext): string {
   const apiError = hasI18n
     ? "I18n.translate('ui.home.apiError')"
     : "'The API request failed. Check the network tab.'";
+  // Only the server function can fail: the local API declares no exception.
+  const canFail = context.config.backendRuntime !== 'none';
+  const catchImport = canFail ? '  catchNode,\n' : '';
+  const boundary = canFail
+    ? `
+      .pipe(pendingNode())
+      .pipe(catchNode.exhaustive({ HttpError: welcomeError }))`
+    : '.pipe(pendingNode())';
+  const welcomeError = canFail
+    ? `const welcomeError = () =>
+  p(${message}${apiError});
+
+`
+    : '';
   return `import {
-  craftComponent,
+  asyncStateNode,
+${catchImport}  craftComponent,
   div,
   heading,
-  ifNode,
   p,
+  pendingNode,
 } from '@craft-ts/component';
-${i18n}${surfaceImport}
-import { HomePageViewModel } from './home-page.service';
-export const HomePage = craftComponent('HomePage', () =>
+${i18n}${surfaceImport}import { HomePageViewModel } from './home-page.service';
+
+${welcomeError}export const HomePage = craftComponent('HomePage', () =>
   div(${card}[
     heading({ 'aria-label': ${title} }, ${title}),
     ${summary}
-    ifNode('welcomeLoading', function* () {
-      const { welcomeQuery } = yield* HomePageViewModel();
-      return yield* welcomeQuery.isLoading();
-    }, () => p(${note}${loading})),
-    p(${apiTitle}),
-    p(function* () {
-      const { welcomeQuery } = yield* HomePageViewModel();
-      return String((yield* welcomeQuery.value())?.title);
-    }),
-    p(${apiBody}),
-    p(function* () {
-      const { welcomeQuery } = yield* HomePageViewModel();
-      return String((yield* welcomeQuery.value())?.body);
-    }),
-    ifNode('welcomeException', function* () {
-      const { welcomeQuery } = yield* HomePageViewModel();
-      return yield* welcomeQuery.hasException();
-    }, () => p(${message}${apiError})),
+    div({ class: shell.status }, [
+      asyncStateNode(HomePageViewModel.welcomeQuery, {
+        busy: () => p(${note}${loading}),
+      }),
+    ]),
+    div([
+      p(${apiTitle}),
+      p(HomePageViewModel.welcomeQuery.title),
+      p(${apiBody}),
+      p(HomePageViewModel.welcomeQuery.body),
+    ])${boundary},
   ]),
 );
 
@@ -2984,16 +2998,27 @@ function plainHomePageServiceTs(context: TemplateContext): string {
     context.config.backendRuntime === 'none'
       ? 'function* () { return yield* loadWelcome(); }'
       : "function* () { return yield* getStarterMessage({ filter: 'starter' }); }";
-  return `import { craftService, query } from '@craft-ts/core';
+  return `import { craftComputed, craftService, query } from '@craft-ts/core';
 ${apiImport}
 
 export const { HomePageViewModel } = craftService(
   { name: 'HomePageViewModel', providedIn: 'global' },
   function* () {
-    yield* query('welcomeQuery', {
-      params: () => true,
-      loader: ${loader},
-    });
+    yield* query(
+      'welcomeQuery',
+      {
+        params: () => true,
+        loader: ${loader},
+      },
+      function* ({ settledState }) {
+        yield* craftComputed('title', function* () {
+          return (yield* settledState()).title;
+        });
+        yield* craftComputed('body', function* () {
+          return (yield* settledState()).body;
+        });
+      },
+    );
   },
 );
 `;
