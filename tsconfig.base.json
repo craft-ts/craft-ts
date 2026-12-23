@@ -89,6 +89,9 @@
       "@craft-ts/dev-tools/dependency-graph": [
         "./libs/dev-tools/src/scripts/dependency-graph.ts"
       ],
+      "@craft-ts/dev-tools/graph-ast": [
+        "./libs/dev-tools/src/scripts/graph-ast.ts"
+      ],
       "@craft-ts/dev-tools/architecture-graph": [
         "./libs/dev-tools/src/scripts/architecture-graph.ts"
       ],

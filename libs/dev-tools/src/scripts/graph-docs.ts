@@ -9,7 +9,12 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
-import { Node, SyntaxKind, ts, type SourceFile } from 'ts-morph';
+import {
+  getLeadingCommentRanges,
+  Node,
+  SyntaxKind,
+  type SourceFile,
+} from './graph-ast.js';
 import { matchPathGlob } from './architecture-graph.js';
 import type {
   DependencyGraph,
@@ -78,7 +83,7 @@ function declarationChain(source: Node): Node[] {
 /** Where a declaration begins once the comments on the lines above it count. */
 function leadingStart(node: Node): number {
   const text = node.getSourceFile().getFullText();
-  for (const range of ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []) {
+  for (const range of getLeadingCommentRanges(text, node.getFullStart()) ?? []) {
     const lineStart = text.lastIndexOf('\n', range.pos - 1) + 1;
     if (/^[ \t]*$/.test(text.slice(lineStart, range.pos))) return range.pos;
   }
@@ -155,18 +160,18 @@ export function rationaleComments(
   const text = sourceFile.getFullText();
   const found = new Map<number, string | undefined>();
   const collect = (position: number): void => {
-    for (const range of ts.getLeadingCommentRanges(text, position) ?? []) {
+    for (const range of getLeadingCommentRanges(text, position) ?? []) {
       if (!found.has(range.pos)) {
         found.set(range.pos, rationaleText(text.slice(range.pos, range.end)));
       }
     }
   };
-  const visit = (node: ts.Node): void => {
-    collect(node.pos);
-    collect(node.end);
-    ts.forEachChild(node, visit);
+  const visit = (node: Node): void => {
+    collect(node.getPos());
+    collect(node.getEnd());
+    node.forEachChildAsArray().forEach(visit);
   };
-  visit(sourceFile.compilerNode);
+  visit(sourceFile);
   return [...found]
     .flatMap(([position, value]) => (value ? [{ position, text: value }] : []))
     .sort((left, right) => left.position - right.position);

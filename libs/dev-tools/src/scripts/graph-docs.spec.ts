@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Project } from 'ts-morph';
 import { afterEach, describe, expect, it } from 'vitest';
+import { Project } from './graph-ast';
 import {
   assertNodesDocumented,
   graphHash,
@@ -127,17 +127,18 @@ describe('node documentation', () => {
   });
 
   it('ignores ordinary comments and comment-like strings', () => {
-    const file = new Project({ useInMemoryFileSystem: true }).createSourceFile(
-      'notes.ts',
-      [
-        '// plain comment',
-        "const text = '// WHY: not a comment';",
-        '/* HACK: block',
-        ' * continues here */',
-        'export const value = text;',
-        '// NOTE: at the end of the file',
-      ].join('\n'),
-    );
+    const file = new Project({
+      files: {
+        '/notes.ts': [
+          '// plain comment',
+          "const text = '// WHY: not a comment';",
+          '/* HACK: block',
+          ' * continues here */',
+          'export const value = text;',
+          '// NOTE: at the end of the file',
+        ].join('\n'),
+      },
+    }).getSourceFileOrThrow('/notes.ts');
 
     expect(rationaleComments(file).map((comment) => comment.text)).toEqual([
       'HACK: block continues here',

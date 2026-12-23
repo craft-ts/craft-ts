@@ -1,4 +1,4 @@
-import { Node, SyntaxKind, type CallExpression } from 'ts-morph';
+import { Node, SyntaxKind, type CallExpression } from './graph-ast.js';
 
 export type ClientStorageAccess = {
   readonly backend: string;

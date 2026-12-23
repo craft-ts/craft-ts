@@ -1,5 +1,5 @@
 import { relative } from 'node:path';
-import { Node, SyntaxKind } from 'ts-morph';
+import { Node, SyntaxKind } from './graph-ast.js';
 import type {
   DependencyGraph,
   DependencyGraphCollector,
@@ -9,7 +9,7 @@ import type {
   CallExpression,
   ObjectLiteralExpression,
   SourceFile,
-} from 'ts-morph';
+} from './graph-ast.js';
 
 declare module './dependency-graph.js' {
   interface DependencyGraphNodeRegistry {
@@ -209,7 +209,7 @@ function expressionReadsPathParam(
     }
   }
   return expression
-    .getChildren()
+    .forEachChildAsArray()
     .some((child) => expressionReadsPathParam(child, name, visited));
 }
 
@@ -262,12 +262,12 @@ function staticStringProperty(
 function objectProperty(
   object: ObjectLiteralExpression,
   name: string,
-): import('ts-morph').PropertyAssignment | undefined {
+): import('./graph-ast.js').PropertyAssignment | undefined {
   return object.getProperties().find((property) => {
     return (
       Node.isPropertyAssignment(property) && propertyName(property) === name
     );
-  }) as import('ts-morph').PropertyAssignment | undefined;
+  }) as import('./graph-ast.js').PropertyAssignment | undefined;
 }
 
 function propertyName(property: Node): string | undefined {
@@ -281,7 +281,7 @@ function propertyName(property: Node): string | undefined {
 
 function parameterProperties(
   object: ObjectLiteralExpression,
-): { name: string; property: import('ts-morph').PropertyAssignment }[] {
+): { name: string; property: import('./graph-ast.js').PropertyAssignment }[] {
   return object.getProperties().flatMap((property) => {
     if (!Node.isPropertyAssignment(property)) return [];
     const name = propertyName(property);

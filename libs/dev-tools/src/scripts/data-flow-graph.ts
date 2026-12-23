@@ -4,7 +4,7 @@ import {
   type CallExpression,
   type SourceFile,
   type VariableDeclaration,
-} from 'ts-morph';
+} from './graph-ast.js';
 import { descendantsOfKind } from './descendants-of-kind.js';
 import type {
   DependencyGraphEdge,

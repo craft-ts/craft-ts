@@ -1,6 +1,6 @@
-import { Project } from 'ts-morph';
 import { describe, expect, it } from 'vitest';
 import type { DependencyGraph } from './dependency-graph.js';
+import { Project } from './graph-ast.js';
 import {
   collectRouteNavigations,
   routePathParamNavigationFindings,
@@ -50,10 +50,9 @@ function graphFor(options: {
   provideServiceOnComponent?: boolean;
   secondOwnerRoute?: boolean;
 } = {}): { graph: DependencyGraph; project: Project } {
-  const project = new Project({ useInMemoryFileSystem: true });
-  project.createSourceFile(
-    '/demo/users.ts',
-    `import { CraftRouter } from '@craft-ts/core';
+  const project = new Project({
+    files: {
+      '/demo/users.ts': `import { CraftRouter } from '@craft-ts/core';
 const router = yield* CraftRouter();
 craftMethod('nextUser', function* () {
   router.navigate({
@@ -62,7 +61,8 @@ craftMethod('nextUser', function* () {
   });
 });
 `,
-  );
+    },
+  });
   const serviceId = 'service:/demo/users.ts:usersView';
   const componentId = 'component:/demo/users.ts:UsersPage';
   const routeId = 'route:/demo/routes.ts:demo:users/:userId';

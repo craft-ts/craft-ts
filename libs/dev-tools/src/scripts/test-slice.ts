@@ -16,9 +16,9 @@
  * missing a file it does use costs a regression nobody is ever asked about.
  */
 import { createHash } from 'node:crypto';
-import { realpathSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
-import { Node, Project, type SourceFile } from 'ts-morph';
+import { readdirSync, realpathSync } from 'node:fs';
+import { join, matchesGlob, relative, resolve } from 'node:path';
+import { Node, Project, type SourceFile } from './graph-ast.js';
 import {
   createSliceIndex,
   fingerprintOf,
@@ -51,12 +51,12 @@ export function testBodyHashes(
 ): ReadonlyMap<string, string> {
   const hashes = new Map<string, string>();
 
-  const nameOf = (call: import('ts-morph').CallExpression): string | undefined => {
+  const nameOf = (call: import('./graph-ast.js').CallExpression): string | undefined => {
     const first = call.getArguments()[0];
     return first && Node.isStringLiteral(first) ? first.getLiteralValue() : undefined;
   };
 
-  const calleeOf = (call: import('ts-morph').CallExpression): string => {
+  const calleeOf = (call: import('./graph-ast.js').CallExpression): string => {
     const expression = call.getExpression();
     // `it.each`, `describe.skip`: the block is still the leading identifier.
     return Node.isPropertyAccessExpression(expression)
@@ -133,6 +133,21 @@ export interface TestSliceOptions {
 
 export const DEFAULT_SPEC_GLOBS = ['**/*.spec.ts', '**/*.test.ts'];
 
+/** Every file of the repository, without its dependencies nor its build. */
+function filesUnder(rootDir: string, directory = ''): string[] {
+  return readdirSync(join(rootDir, directory), { withFileTypes: true }).flatMap(
+    (entry) => {
+      const path = join(directory, entry.name);
+      if (!entry.isDirectory()) return [path];
+      return entry.name.startsWith('.') ||
+        entry.name === 'node_modules' ||
+        path === 'dist'
+        ? []
+        : filesUnder(rootDir, path);
+    },
+  );
+}
+
 export function createTestSliceIndex(
   options: TestSliceOptions = {},
 ): TestSliceIndex {
@@ -150,13 +165,12 @@ export function createTestSliceIndex(
   const slices = createSliceIndex(graph);
 
   const project = new Project({ tsConfigFilePath });
-  for (const glob of options.specGlobs ?? DEFAULT_SPEC_GLOBS) {
-    project.addSourceFilesAtPaths([
-      `${rootDir}/${glob}`,
-      `!${rootDir}/node_modules/**`,
-      `!${rootDir}/dist/**`,
-    ]);
-  }
+  const specGlobs = options.specGlobs ?? DEFAULT_SPEC_GLOBS;
+  project.addSourceFiles(
+    filesUnder(rootDir)
+      .filter((path) => specGlobs.some((glob) => matchesGlob(path, glob)))
+      .map((path) => join(rootDir, path)),
+  );
 
   const nodesByFile = new Map<string, string[]>();
   for (const node of graph.nodes) {

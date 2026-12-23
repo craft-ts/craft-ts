@@ -31,7 +31,7 @@ import {
   type SourceFile,
   type Symbol as MorphSymbol,
   type Type,
-} from 'ts-morph';
+} from './graph-ast.js';
 import { descendantsOfKind } from './descendants-of-kind.ts';
 import type {
   DependencyGraph,
@@ -497,15 +497,14 @@ export const collectSchemaAxisBindings: DependencyGraphCollector = {
       return local !== '..' && !local.startsWith(`..${sep}`);
     });
     const axes = collectAxes(own);
-    const added: SourceFile[] = [];
-    const specFiles = specFilesUnder(projectDirectory).map((path) => {
-      const known = project.getSourceFile(path);
-      if (known) return known;
-      const file = project.addSourceFileAtPath(path);
-      added.push(file);
-      return file;
-    });
+    const specPaths = specFilesUnder(projectDirectory);
     try {
+      project.addSourceFiles(
+        specPaths.filter((path) => !project.getSourceFile(path)),
+      );
+      const specFiles = specPaths.map((path) =>
+        project.getSourceFileOrThrow(path),
+      );
       bindAxes(
         specFiles,
         new Map(axes.map((axis) => [callKey(axis.node), axis])),
@@ -537,7 +536,7 @@ export const collectSchemaAxisBindings: DependencyGraphCollector = {
       });
       return { nodes };
     } finally {
-      for (const file of added) project.removeSourceFile(file);
+      project.removeAddedSourceFiles();
     }
   },
 };

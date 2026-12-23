@@ -76,7 +76,7 @@ tsconfig). It does not become a build system.
 | A service cycle in `apps/shop` | `orders` ↔ `customers` as libs | circular project dependencies |
 | Craft TypeScript | Python, Nest, assets, configs | polyglot project graph, implicit deps |
 | A failing Vitest assertion | A generator that rewrites the file | Conformance fix generators |
-| Seconds of ts-morph analysis | Millisecond cache hits on unchanged libs | local / remote computation cache |
+| Seconds of type-aware analysis | Millisecond cache hits on unchanged libs | local / remote computation cache |
 
 The Craft graph **asserts**. The Nx graph **executes**: what to build, test,
 cache, parallelise. Without Nx (or an equivalent), a green architecture suite
