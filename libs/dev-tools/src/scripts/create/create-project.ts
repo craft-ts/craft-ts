@@ -1974,7 +1974,7 @@ ${styleImport}${i18nImport}
 export const Button = craftComponent('Button', () => button('continue', { class: surface.card, type: 'button', 'aria-label': ${continueLabel} }, ${continueLabel}));
 // The hovered state is a variant of one class, not a second component. Its
 // colours are checked by \`npm run style:check\` without a browser.
-export const Link = craftComponent('Link', () => a('more', { class: link.root, href: '#', 'aria-label': ${continueLabel} }, ${continueLabel}));
+export const Link = craftComponent('Link', () => a('more', { class: link.root, 'data-tone': 'neutral', href: '#', 'aria-label': ${continueLabel} }, ${continueLabel}));
 `;
 }
 
