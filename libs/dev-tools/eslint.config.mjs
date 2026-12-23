@@ -12,8 +12,7 @@ export default [
       '@nx/dependency-checks': [
         'error',
         {
-          // The rule does not read `npm:` aliases (`npm:typescript@7.1.2`).
-          ignoredDependencies: ['tslib', '@typescript/native'],
+          ignoredDependencies: ['tslib'],
           ignoredFiles: [
             '{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}',
             '{projectRoot}/vite.config.{js,ts,mjs,mts}',

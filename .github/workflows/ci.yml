@@ -40,7 +40,7 @@ jobs:
 
       # tsc must be TypeScript 7 and the `typescript` package 6.x: `.bin/tsc`
       # flips between the two when the lockfile changes.
-      - run: node --test tools/check-typescript-versions.test.mjs
+      - run: node --test tools/check-typescript-versions.test.mjs tools/tsc.test.mjs
       - run: npm run typescript:check
 
       # NX_BASE / NX_HEAD: the last green run on main, or the PR's merge base.

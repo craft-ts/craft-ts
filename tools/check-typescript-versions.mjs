@@ -3,6 +3,8 @@
 //
 // - `@typescript/native` is TypeScript 7 (Go). It type-checks and compiles, and
 //   every call goes through tools/tsc.mjs.
+// - `tsrs` is the port of TypeScript 7 to Rust. It answers the dependency graph
+//   and, outside CI, the checks that write nothing (see tools/tsc.mjs).
 // - `tsgo` is the command the @nx/js/typescript plugin runs for the inferred
 //   `typecheck` targets (`compiler: "tsgo"` in nx.json). The plugin expects the
 //   @typescript/native-preview nightly; the `craft-tsgo` package (tools/tsgo)
