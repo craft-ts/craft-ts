@@ -126,13 +126,12 @@ function textLine(
   propsOrChildren: CraftTextLineProps | CraftNodeChildren,
   children?: CraftNodeChildren,
 ): ElementNode {
-  return children === undefined
-    ? customElement('text', {}, propsOrChildren as CraftNodeChildren)
-    : customElement(
-        'text',
-        propsOrChildren as Record<string, unknown>,
-        children,
-      );
+  // The overloads above type the node; here its children are not known yet.
+  return customElement(
+    'text',
+    children === undefined ? {} : (propsOrChildren as Record<string, unknown>),
+    children === undefined ? (propsOrChildren as CraftNodeChildren) : children,
+  ) as unknown as ElementNode;
 }
 
 /**

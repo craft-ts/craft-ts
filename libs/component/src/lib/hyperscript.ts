@@ -270,17 +270,39 @@ export function h<
   >;
 }
 
-/** Creates a typed Craft node for a custom element or Web Component tag. */
-export function customElement(
+/**
+ * Creates a typed Craft node for a custom element or Web Component tag. The
+ * node carries the dependencies and async sources of its children, like `h`.
+ */
+export function customElement<
+  const PropsOrChildren extends
+    | Readonly<Record<string, unknown>>
+    | CraftNodeChildren = CraftNodeChildren,
+  const MaybeChildren extends CraftNodeChildren = CraftNodeChildren,
+>(
   tag: string,
-  propsOrChildren?: Record<string, unknown> | CraftNodeChildren | null,
-  maybeChildren?: CraftNodeChildren,
-): ElementNode {
+  propsOrChildren?: PropsOrChildren | null,
+  maybeChildren?: MaybeChildren,
+): ElementNode<
+  CraftNodeDependencies<
+    HProps<PropsOrChildren>,
+    HChildren<'div', PropsOrChildren, MaybeChildren>
+  >,
+  string,
+  HProps<PropsOrChildren>,
+  HChildren<'div', PropsOrChildren, MaybeChildren>,
+  undefined,
+  string,
+  CraftNodeChildrenHandledExceptionCodes<
+    HChildren<'div', PropsOrChildren, MaybeChildren>
+  >,
+  never
+> {
   return h(
     tag as keyof HTMLElementTagNameMap,
     propsOrChildren as never,
     maybeChildren as never,
-  ) as unknown as ElementNode;
+  ) as never;
 }
 
 function hNamed<
