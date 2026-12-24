@@ -674,8 +674,10 @@ policy is a type error. See
 
 ### `equalParams` needs `identifier`
 
-`query` silently ignored `equalParams` without `identifier`. It is now a type
-error and throws at creation. Use `equal` instead.
+`query` silently ignored `equalParams` without `identifier`, and 0.14 refused
+it. Since the release after 0.17, a comparison function on a query driven by
+`params` is applied there: equal params do not reload. A `method` query and the
+text modes still throw at creation without `identifier`.
 
 ### Call-driven loaders declare no initialization exceptions
 

@@ -467,14 +467,17 @@ type QueryConfigBase<
     schemaValidationPolicy?: SchemaValidationPolicy;
   } & (
     | {
-        /**
-         * Without `identifier` the query owns a single resource: there is no
-         * group to compare against, so `equalParams` is refused (type error,
-         * and an explicit error at construction). Use the resource `equal`
-         * option to customise the comparison of a non-grouped query.
-         */
         identifier?: undefined;
-        equalParams?: never;
+        /**
+         * Without `identifier`, only a comparison function on a query driven by
+         * `params` is accepted: equal params do not reload. A `method` query
+         * reloads on each call, and the text modes need an `identifier`; both
+         * are refused at construction.
+         */
+        equalParams?: (
+          a: NoInfer<NonNullable<StripCraftException<Params>>>,
+          b: NoInfer<NonNullable<StripCraftException<Params>>>,
+        ) => boolean;
       }
     | {
         /**
@@ -498,9 +501,8 @@ type QueryConfigBase<
          *
          * Note: if your params is a primitive (string, number, boolean, etc.), you don't need to use this option since the strict equality check will work as expected.
          *
-         * **Only valid together with `identifier`**: a query without `identifier`
-         * refuses it (type error, and an explicit error at construction). For a
-         * non-grouped query, customise the comparison with the resource `equal` option.
+         * Without `identifier`, only the function form is accepted, on a query
+         * driven by `params`.
          */
         equalParams?: Params extends object
           ?
@@ -2252,7 +2254,7 @@ export function query<
  *
  * **Caching & Performance:**
  * - Use `preservePreviousValue: () => true` to prevent flickering by keeping previous data while loading
- * - Use `equalParams` (only together with `identifier`; refused otherwise) to control when a grouped query re-executes based on params comparison
+ * - Use `equalParams` to control when a query re-executes based on params comparison (without `identifier`: a function, on a query driven by `params`)
  *
  * @param name - The query name. Used for host tagging and reactive branding
  *   (`const userQuery = yield* query('userQuery', config)`) and as the
@@ -2266,7 +2268,7 @@ export function query<
  *   - `identifier` (optional): Function to derive a unique ID from params for grouping queries
  *   - `fromResourceById` (optional): Bind to another ResourceByIdRef for derived queries
  *   - `preservePreviousValue` (optional): Function returning boolean to keep previous value while reloading
- *   - `equalParams` (optional, requires `identifier`): Controls params comparison ('useIdentifier' (default) | 'default' | custom function). Refused without `identifier`; use `equal` for a non-grouped query
+ *   - `equalParams` (optional): Controls params comparison ('useIdentifier' (default) | 'default' | custom function). Without `identifier`, only a custom function is accepted, on a query driven by `params`
  *   - Additional ResourceOptions like `equal`, `injector`, etc.
  * @param insertion1 - Optional single insertion factory to add custom methods, computed values or side effects to the query.
  *   The insertion receives a context with resource signals (`state`, `exceptions`, `hasException`, `resource`) and mutators (`set`, `update`, `patch`, `reload`, `cancelLoading`). These methods stay private to insertions unless an insertion publishes them.
@@ -2805,9 +2807,16 @@ function createQueryRef<
 
   const isConnectedToSource = isSignal(queryConfig.method);
   const isUsingIdentifier = 'identifier' in queryConfig;
-  if (!isUsingIdentifier && 'equalParams' in queryConfig) {
+  const groupless = queryConfig as { equalParams?: unknown };
+  const grouplessEqualParams = isUsingIdentifier
+    ? undefined
+    : groupless.equalParams;
+  if (
+    grouplessEqualParams !== undefined &&
+    (hasMethodTrigger || typeof grouplessEqualParams !== 'function')
+  ) {
     throw new Error(
-      `query('${name}'): equalParams requires an identifier. Without identifier the query owns a single resource, so there is no group to compare; use the resource \`equal\` option instead.`,
+      `query('${name}'): this equalParams requires an identifier. A method query reloads on each call, and the text modes compare groups: without identifier, only a function on a query driven by \`params\` is accepted.`,
     );
   }
   // Filled while the root insertions run: an `insertByIdentifierQuery(...)`
@@ -3254,9 +3263,17 @@ function createQueryRef<
       seq,
     );
   });
+  const equalParams = grouplessEqualParams as
+    | ((a: unknown, b: unknown) => boolean)
+    | undefined;
   const nonGroupedParams = hasMethodTrigger
     ? (methodTaggedParams as unknown as typeof resourceParamsSrc)
-    : resourceParamsSrc;
+    : equalParams
+      ? (computed(() => (resourceParamsSrc as Signal<unknown>)(), {
+          equal: (a, b) =>
+            a === undefined || b === undefined ? a === b : equalParams(a, b),
+        }) as typeof resourceParamsSrc)
+      : resourceParamsSrc;
   const nonGroupedEqual = hasMethodTrigger
     ? methodParamsWrapperEqual(
         (queryConfig as { equal?: (a: any, b: any) => boolean }).equal,

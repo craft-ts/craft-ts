@@ -119,7 +119,22 @@ restored or previously available value is suitable for the child. Do not treat
 `hasValue()` as proof of a new network result. A fresh persisted
 entry can feed the child without producing a parent `events$` notification. If
 inputs can change under the same ID, compare the effective child parameters
-with `equalParams` (only valid on a query that declares an `identifier`; without one it is refused) so only the changed branch reloads.
+with `equalParams` so only the changed branch reloads.
+
+`equalParams` also works on a query without `identifier`, as a comparison
+function on a query driven by `params`: equal params do not reload. Annotate its
+two arguments when the `loader` is typed:
+
+```typescript
+query('user', {
+  params: () => ({ id: userId() }),
+  equalParams: (a: { id: string }, b: { id: string }) => a.id === b.id,
+  loader: async ({ params }: { params: { id: string } }) => fetchUser(params.id),
+});
+```
+
+A `method` query reloads on each call and refuses it, and the text modes
+(`'default'`, `'useIdentifier'`) need an `identifier`.
 
 ## The common case
 
