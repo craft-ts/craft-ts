@@ -414,6 +414,137 @@ import './src/source.style.ts';
   }, 60_000);
 });
 
+describe('a sheet that changes what it imports, by a detour', () => {
+  /** What the page would show: the classes of each entry, in order. */
+  const shown = async (
+    files: Readonly<Record<string, string>>,
+  ): Promise<{ built: unknown; source: unknown; report: string }> => {
+    const root = await fixture(
+      files,
+      `import 'virtual:craft-style.css';
+${Object.keys(files)
+  .map((file, index) => `import * as sheet${index} from './${file}';`)
+  .join('\n')}
+import { shown } from './src/list.style.ts';
+globalThis.__craftSheets = [${Object.keys(files).map((_, index) => `sheet${index}`)}];
+globalThis.__craftShown = JSON.stringify(shown);
+`,
+    );
+    const { built, source } = await both(root);
+    const run = (bundled: Built): unknown => {
+      createRequire(import.meta.url)(bundled.file);
+      const value: unknown = Reflect.get(globalThis, '__craftShown');
+      Reflect.deleteProperty(globalThis, '__craftShown');
+      return value;
+    };
+    return {
+      built: run(built),
+      source: run(source),
+      report: built.logs.join(),
+    };
+  };
+  const list = (more = '') => `
+import { craftStyles, display } from '@craft-ts/style';
+export const list = craftStyles('list', { root: [display.block] });
+export const shown = ['first'];
+${more}`;
+  const extra = (more = '') => `
+import { shown } from './list.style.ts';
+shown.push('second');
+export const extra = 1;
+${more}`;
+
+  it.each([
+    [
+      'the changed module stays, the other would be replaced: a lost change',
+      list('export const kept = () => 1;'),
+      extra(),
+    ],
+    [
+      'the changed module would be replaced, the other stays: a double change',
+      list(),
+      extra('export const kept = () => 1;'),
+    ],
+  ])(
+    '%s',
+    async (_name, changed, changer) => {
+      const { built, source, report } = await shown({
+        'src/list.style.ts': changed,
+        'src/extra.style.ts': changer,
+      });
+
+      expect(source).toBe('["first","second"]');
+      expect(built).toBe(source);
+      expect(report).toContain('replaced 0 style module(s), kept 2');
+      expect(report).toContain('its exports are changed by another module');
+      expect(report).toContain('list.style.ts, whose exports are changed');
+    },
+    60_000,
+  );
+
+  it('through a third module: every sheet on the way stays', async () => {
+    const { built, source, report } = await shown({
+      'src/list.style.ts': list(),
+      'src/b.style.ts': `export { shown as viaB } from './list.style.ts';`,
+      'src/extra.style.ts': `
+import { viaB } from './b.style.ts';
+viaB.push('second');
+export const extra = 1;
+export const kept = () => 1;
+`,
+      'src/apart.style.ts': `export const apart = 1;`,
+    });
+
+    expect(source).toBe('["first","second"]');
+    expect(built).toBe(source);
+    expect(report).toContain('replaced 1 style module(s), kept 3');
+    expect(report).toContain('replaced src/apart.style.ts');
+    expect(report).toMatch(
+      /kept src\/extra\.style\.ts: .*imports src\/list\.style\.ts, whose exports are changed/,
+    );
+  }, 60_000);
+
+  // The documented limit: when this fails, update "Known limits" in setup.md.
+  it('does not see state a module hides behind a function', async () => {
+    const { built, source, report } = await shown({
+      'src/list.style.ts': `
+const names: string[] = [];
+export const add = (name: string) => names.push(name);
+export const shown = { toJSON: () => names };
+`,
+      'src/extra.style.ts': `
+import { add } from './list.style.ts';
+add('x');
+export const extra = 'extra';
+`,
+    });
+
+    expect(source).toBe('["x"]');
+    expect(built).toBe('[]');
+    expect(report).toContain('replaced src/extra.style.ts');
+  }, 60_000);
+
+  it('and the engine itself: no sheet is replaced', async () => {
+    const { built, source, report } = await shown({
+      'src/changer.style.ts': `
+import { display } from '@craft-ts/style';
+const alias: any = display;
+alias.block.value = 'grid';
+export const changer = 1;
+`,
+      'src/list.style.ts': `
+import { display } from '@craft-ts/style';
+export const shown = [1].map(() => display.block.value);
+export const kept = () => 1;
+`,
+    });
+
+    expect(built).toBe(source);
+    expect(report).toContain('replaced 0 style module(s), kept 2');
+    expect(report).toContain('the engine is not as it was');
+  }, 60_000);
+});
+
 describe('where the sources are served as they are', () => {
   const unchanged = async (setup: Setup, root?: string): Promise<void> => {
     const { built, source } = await both(root ?? (await fixture()), setup);

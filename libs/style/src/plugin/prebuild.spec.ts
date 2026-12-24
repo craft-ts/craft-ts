@@ -12,6 +12,7 @@ import {
   checkSheetSources,
   prebuildSheets,
   prebuildValues,
+  watchExports,
   type SheetModuleHost,
   type ValueResult,
 } from './prebuild.ts';
@@ -179,6 +180,83 @@ const check = async (
   const result = await checkSheetSources(['/app/a.style.ts'], host(files));
   return result.get('/app/a.style.ts') ?? [];
 };
+
+describe('watchExports', () => {
+  const CHANGED = 'are changed by another module';
+  const cycle: { self?: unknown; list: number[] } = { list: [1] };
+  cycle.self = cycle;
+  const key = { id: 1 };
+
+  it.each<[string, Record<string, unknown>, (exports: any) => void]>([
+    ['a longer array', { a: [1] }, ({ a }) => a.push(2)],
+    ['a value of the same array', { a: [1, 2] }, ({ a }) => (a[1] = 3)],
+    ['the order of an array', { a: [1, 2] }, ({ a }) => a.reverse()],
+    ['a nested object', { a: { b: { c: 1 } } }, ({ a }) => (a.b.c = 2)],
+    ['an equal copy', { a: { b: {} } }, ({ a }) => (a.b = {})],
+    ['a renamed key', { a: { b: 1 } }, ({ a }) => (delete a.b, (a.c = 1))],
+    ['a Map value', { a: new Map([['k', 1]]) }, ({ a }) => a.set('k', 2)],
+    ['a Map key', { a: new Map([[key, 1]]) }, () => (key.id = 2)],
+    [
+      'inside a Map',
+      { a: new Map([['k', [1]]]) },
+      ({ a }) => (a.get('k')[0] = 2),
+    ],
+    [
+      'a Set of the same size',
+      { a: new Set([1, 2]) },
+      ({ a }) => (a.delete(1), a.add(3)),
+    ],
+    ['inside a Set', { a: new Set([cycle.list]) }, () => (cycle.list[0] = 5)],
+    ['inside a cycle', { a: cycle }, () => (cycle.list[0] = 6)],
+    ['a property of a function', { a: () => 1 }, ({ a }) => (a.x = 1)],
+    ['the export itself', { a: 1 }, (exports) => (exports.a = 2)],
+  ])('sees %s', (_name, exports, change) => {
+    const doubt = watchExports(exports);
+    expect(doubt()).toBeUndefined();
+    change(exports);
+    expect(doubt()).toBe(CHANGED);
+  });
+
+  it('never calls an accessor, and trusts nothing that has one', () => {
+    let calls = 0;
+    const deep = {
+      b: [
+        {
+          get c() {
+            return (calls += 1);
+          },
+        },
+      ],
+    };
+    expect(watchExports({ a: deep })()).toContain('accessor');
+
+    const later: Record<string, unknown> = {};
+    const doubt = watchExports({ later });
+    Object.defineProperty(later, 'c', { get: () => (calls += 1) });
+    expect(doubt()).toBe(CHANGED);
+    expect(calls).toBe(0);
+  });
+
+  it('refuses every sheet that reaches an untrusted module', async () => {
+    const files = {
+      '/app/a.style.ts': "import './b.style.ts';",
+      '/app/b.style.ts': "import './c.style.ts';",
+      '/app/c.style.ts': '',
+      '/app/d.style.ts': '',
+    };
+    const result = await checkSheetSources(Object.keys(files), host(files), {
+      unstable: new Map([['/app/c.style.ts', 'hold an accessor']]),
+    });
+    expect(result.get('/app/a.style.ts')).toEqual([
+      'imports /app/c.style.ts, whose exports hold an accessor',
+    ]);
+    expect(result.get('/app/b.style.ts')).toHaveLength(1);
+    expect(result.get('/app/c.style.ts')).toEqual([
+      'its exports hold an accessor',
+    ]);
+    expect(result.get('/app/d.style.ts')).toEqual([]);
+  });
+});
 
 describe('what a sheet may read', () => {
   it.each([

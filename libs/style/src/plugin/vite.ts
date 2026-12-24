@@ -53,6 +53,7 @@ import {
   prebuildSheets,
   type SheetExports,
   type SheetModuleHost,
+  watchExports,
 } from './prebuild.ts';
 import {
   fontHeadTags,
@@ -297,6 +298,15 @@ function styleEvaluationAliases(
  */
 const EVALUATING = '__craftStyleEvaluating';
 
+/** Called at the end of every evaluated module, with its own exports. */
+const EVALUATED = '__craftStyleEvaluated';
+
+interface Evaluated {
+  readonly sheets: readonly SheetExports[];
+  /** Why the exports of a module cannot be trusted, by module. */
+  readonly unstable: ReadonlyMap<string, string>;
+}
+
 /**
  * Bundles the given style modules and reads the registry they filled, and the
  * exports of each.
@@ -304,9 +314,10 @@ const EVALUATING = '__craftStyleEvaluating';
 export async function evaluateStyleModules(
   files: readonly string[],
   alias: Readonly<Record<string, string>> = {},
-): Promise<Registry & { readonly sheets: readonly SheetExports[] }> {
+): Promise<Registry & Evaluated> {
   const { build } = await import('vite');
-  const directory = await mkdtemp(join(tmpdir(), 'craft-style-'));
+  // The real path, as Vite names it: the entry has to be recognised below.
+  const directory = realpathSync(await mkdtemp(join(tmpdir(), 'craft-style-')));
   try {
     const entry = join(directory, 'entry.mjs');
     // Each module is imported as a **namespace** and re-exported, not imported
@@ -337,7 +348,15 @@ export async function evaluateStyleModules(
             id === entry || id.startsWith('\0')
               ? undefined
               : {
-                  code: `globalThis.${EVALUATING} = ${JSON.stringify(id)};\n${code}`,
+                  code: [
+                    `globalThis.${EVALUATING} = ${JSON.stringify(id)};\n${code}`,
+                    ...(/^export\b/m.test(code)
+                      ? [
+                          `import * as __craftStyleSelf from ${JSON.stringify(id)};`,
+                          `globalThis.${EVALUATED}(${JSON.stringify(id)}, __craftStyleSelf);`,
+                        ]
+                      : []),
+                  ].join('\n'),
                   map: null,
                 },
         },
@@ -370,6 +389,19 @@ export async function evaluateStyleModules(
       registeredKeyframes(): readonly RegisteredKeyframes[];
       registeredFonts(): readonly RegisteredFont[];
     };
+    const watched = new Map<string, () => string | undefined>();
+    Reflect.set(
+      globalThis,
+      EVALUATED,
+      (id: string, exports: Readonly<Record<string, unknown>>) => {
+        try {
+          watched.set(id, watchExports(exports));
+        } catch {
+          // A cycle: some of its exports do not exist yet.
+          watched.set(id, () => 'are part of an import cycle');
+        }
+      },
+    );
     try {
       module = createRequire(import.meta.url)(join(directory, 'bundle.cjs'));
     } catch (error) {
@@ -381,6 +413,7 @@ export async function evaluateStyleModules(
       );
     } finally {
       Reflect.deleteProperty(globalThis, EVALUATING);
+      Reflect.deleteProperty(globalThis, EVALUATED);
     }
     return {
       classes: module.registeredClasses(),
@@ -389,6 +422,12 @@ export async function evaluateStyleModules(
       globals: module.registeredGlobalRules(),
       keyframes: module.registeredKeyframes(),
       fonts: module.registeredFonts(),
+      unstable: new Map(
+        [...watched].flatMap(([id, doubtOf]) => {
+          const doubt = doubtOf();
+          return doubt ? [[id, doubt] as const] : [];
+        }),
+      ),
       sheets: module.evaluated.map((namespace, index) => ({
         file: sorted[index] ?? '',
         exports: { ...namespace },
@@ -429,7 +468,7 @@ async function evaluateAndEmit(
 ): Promise<{
   readonly result: EmitResult;
   readonly atoms: readonly AtomicRule[];
-  readonly sheets: readonly SheetExports[];
+  readonly evaluated: Evaluated;
 }> {
   const registry = await evaluateStyleModules(files, alias);
   const source = files.join(', ');
@@ -461,7 +500,7 @@ async function evaluateAndEmit(
       head: fontHeadTags(registry.fonts),
     },
     atoms: registry.atoms,
-    sheets: registry.sheets,
+    evaluated: registry,
   };
 }
 
@@ -710,7 +749,7 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
   const decide = async (
     context: HookContext,
   ): Promise<ReadonlyMap<string, Decision>> => {
-    const { sheets } = await evaluated();
+    const { sheets, unstable } = (await evaluated()).evaluated;
     const host: SheetModuleHost = {
       resolve: async (specifier, importer) =>
         (await context.resolve(specifier, importer))?.id,
@@ -719,6 +758,7 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     const suffixes = [options.suffix ?? '.style.ts', '.style.ts', '.style.js'];
     const results = await prebuildSheets(sheets, host, {
       suffixes: [...new Set(suffixes)],
+      unstable,
     });
     const decisions = new Map<string, Decision>();
     for (const [file, result] of results) {
@@ -787,12 +827,16 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     const base = existsSync(root) ? realpathSync(root) : root;
     const name = (file: string) => relative(base, file).split(sep).join('/');
     // A sheet of variables has one reason for each of them.
+    const known = [...replaced, ...kept.keys()];
     const why = (reasons: readonly string[]) =>
-      [
-        ...reasons.slice(0, 3),
-        ...(reasons.length > 3 ? [`and ${reasons.length - 3} more`] : []),
-      ]
-        .join('; ')
+      known
+        .reduce(
+          (text, file) => text.replaceAll(file, name(file)),
+          [
+            ...reasons.slice(0, 3),
+            ...(reasons.length > 3 ? [`and ${reasons.length - 3} more`] : []),
+          ].join('; '),
+        )
         .replaceAll(`${base}${sep}`, '');
     return [
       summary,

@@ -140,6 +140,7 @@ A kept sheet runs in the browser as it did before: nothing is wrong with it.
 | reads a name outside the allowed list, such as `Date`, `window` or `process`, or uses `Math.random`, `import.meta` or `toLocale*`… | the value computed in Node has to be the one the browser would have computed |
 | imports a value from something that is neither a sheet nor a `*/style` entry                                                       | that code is not checked                                                     |
 | writes to a value it did not declare                                                                                               | the effect would be lost                                                     |
+| modifies what another sheet exports, or imports the modified sheet                                                                 | the change would be lost, or made twice                                      |
 | reads or resets the style registry (`registered*`, `reset*`, `classKeyOf`, `ɵ*`, `import *`)                                       | the answer depends on which sheets ran before                                |
 | resolves `@craft-ts/style` to a copy that cannot read prebuilt modules, or that is external to the build                           | that copy has to see the sheet register its classes                          |
 
@@ -165,10 +166,25 @@ The values and the source checks come from the files on disk. If another plugin
 rewrites a sheet while loading it, what it changes is not in the served values.
 Turn the prebuild off in that case.
 
-A sheet that modifies an object imported from another sheet in a roundabout way
-— through a local alias, or with a method such as `push` — is not detected. The
-change is lost once the sheets are served as values. Do not mutate what a sheet
-imports.
+A sheet that modifies what another one exports is detected, even through a local
+alias or a method such as `push`: the modified sheet and every sheet that imports
+it keep their sources, and the report says so. State a module does not export
+cannot be seen. Here, `add` changes a list the build cannot compare:
+
+```ts
+// list.style.ts
+const names: string[] = [];
+export const add = (name: string) => names.push(name);
+export const all = () => names;
+
+// extra.style.ts — may be replaced by its values, and `add` is then never called
+import { add } from './list.style.ts';
+add('x');
+export const extra = 'extra';
+```
+
+Export values rather than functions that change hidden state, or set
+`prebuild: false`.
 
 ## What breaks without it
 

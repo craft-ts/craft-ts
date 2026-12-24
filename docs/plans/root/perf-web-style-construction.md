@@ -225,7 +225,8 @@ Rien de plus qu'aujourd'hui n'est exécuté dans Node : la même évaluation uni
 - refus de `import.meta`, `import()`, `await` hors fonction, `toLocale*`, `localeCompare`, `Function`, `constructor` ;
 - imports de valeurs permis : `@craft-ts/style`, une autre feuille, une entrée `*/style`. Chaque module atteint passe le même contrôle ; on s'arrête à `@craft-ts/style`, dont on ne peut prendre ni `*`, ni ce qui lit ou vide le registre (`registered*`, `reset*`, `classKeyOf`, `ɵ*`). Import non résolu : refus avec raison ;
 - les imports et annotations de types sont ignorés ;
-- limite connue : une feuille qui modifie un objet importé par un détour (alias local, méthode comme `push`) n'est pas détectée.
+- une feuille qui modifie un objet exporté par une autre est détectée : contenu relevé à la fin de chaque module, comparé après l'évaluation. Le module modifié et tout ce qui l'atteint restent tels quels. Moteur modifié : rien n'est remplacé ;
+- limite connue : un état caché, non exporté, modifié par une fonction importée (`add('x')`) n'est pas vu. Remède : `prebuild: false`.
 
 ### 9.4 Les tables
 

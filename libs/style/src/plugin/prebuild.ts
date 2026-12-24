@@ -185,6 +185,61 @@ export const prebuildValues = (
   );
 };
 
+// ─── Changes from outside ─────────────────────────────────────────────────────
+
+type Content = readonly unknown[];
+
+/**
+ * What an object holds: its own properties, and the content of a Map or Set.
+ * Undefined with an accessor: it is never called, so nothing is known of it.
+ */
+const contentOf = (value: object): Content | undefined => {
+  const content: unknown[] = [];
+  for (const key of Reflect.ownKeys(value)) {
+    const property = Object.getOwnPropertyDescriptor(value, key);
+    if (!property || !('value' in property)) return undefined;
+    content.push(key, property.value);
+  }
+  if (value instanceof Map) for (const pair of value) content.push(...pair);
+  if (value instanceof Set) content.push(...value);
+  return content;
+};
+
+const sameContent = (before: Content, after: Content | undefined): boolean =>
+  after?.length === before.length &&
+  before.every((value, index) => Object.is(value, after[index]));
+
+/**
+ * Remembers everything the exports of a module reach, by identity, and tells
+ * later why they cannot be trusted, if so. Nothing is frozen: a module that
+ * changes another keeps working, and is only refused.
+ */
+export const watchExports = (
+  exports: Readonly<Record<string, unknown>>,
+): (() => string | undefined) => {
+  const entries = (): Content =>
+    Object.keys(exports).flatMap((name) => [name, exports[name]]);
+  const first = entries();
+  const before = new Map<object, Content>();
+  const pending = [...first];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (typeof value !== 'object' && typeof value !== 'function') continue;
+    if (value === null || before.has(value)) continue;
+    const content = contentOf(value);
+    if (!content) return () => 'hold an accessor, which is not compared';
+    before.set(value, content);
+    for (const inner of content) pending.push(inner);
+  }
+  return () =>
+    sameContent(first, entries()) &&
+    [...before].every(([value, content]) =>
+      sameContent(content, contentOf(value)),
+    )
+      ? undefined
+      : 'are changed by another module';
+};
+
 // ─── Source ──────────────────────────────────────────────────────────────────
 
 export interface ModuleImport {
@@ -880,6 +935,8 @@ export interface SheetModuleHost {
 export interface SheetSourceOptions {
   /** File suffixes of a style module. */
   readonly suffixes?: readonly string[];
+  /** Why the exports of a module cannot be trusted, see `watchExports`. */
+  readonly unstable?: ReadonlyMap<string, string>;
 }
 
 /** The engine itself: its registration is the one effect a sheet may have. */
@@ -904,7 +961,10 @@ interface CheckedModule {
 export const checkSheetSources = async (
   files: readonly string[],
   host: SheetModuleHost,
-  { suffixes = ['.style.ts', '.style.js'] }: SheetSourceOptions = {},
+  {
+    suffixes = ['.style.ts', '.style.js'],
+    unstable = new Map<string, string>(),
+  }: SheetSourceOptions = {},
 ): Promise<ReadonlyMap<string, readonly string[]>> => {
   const { parseSync } = await import('vite');
   const checked = new Map<string, CheckedModule>();
@@ -964,6 +1024,14 @@ export const checkSheetSources = async (
         module = await analyze(id);
         checked.set(id, module);
       }
+      // Whoever reaches it may be the one that changed it: none can be served
+      // as values, or the change would be lost, or made twice.
+      const doubt = unstable.get(id);
+      if (doubt) {
+        refusals.push(
+          `${id === file ? 'its exports' : `imports ${id}, whose exports`} ${doubt}`,
+        );
+      }
       for (const reason of module.refusals) {
         refusals.push(
           id === file ? reason : `imports refused module ${id}: ${reason}`,
@@ -973,7 +1041,13 @@ export const checkSheetSources = async (
     }
     result.set(file, refusals);
   }
-  return result;
+  // Only the engine is left: every sheet reaches it.
+  const engine = [...unstable].filter(([id]) => !checked.has(id));
+  if (engine.length === 0) return result;
+  const reason = `the engine is not as it was: ${engine
+    .map(([id, doubt]) => `the exports of ${id} ${doubt}`)
+    .join('; ')}`;
+  return new Map([...result].map(([file, all]) => [file, [...all, reason]]));
 };
 
 /** The three parts together: what to serve for each sheet, or why not. */
