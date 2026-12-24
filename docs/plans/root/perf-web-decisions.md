@@ -131,3 +131,24 @@ Tas de la page après montage, échelle 1 : craft-ts 11,71 Mio, `main` 11,21, So
 2. **Balises de `craft-page`** : 66 compilées, 4 refusées. La liste (`src/craft/main.ts`) en ajoute 3, sans refus.
 3. **Liste** (`CPU_CHECK=only`, 5 000 lignes) : 3 variantes identiques sur 9 instantanés.
 4. **Le moteur compilé est livré même sans le plugin** : `mount-node.ts` importe `compiled-tag.ts`, donc le bundle d'une application non compilée contient `mountElement` et `adopt`. Le comportement ne change pas ; le poids ajouté n'a pas été mesuré.
+
+## W3, étape 4 : instructions CPU (24 décembre 2026, 7 passes)
+
+Vérifié avant : suites relancées par le coordinateur (14, 1 315 et 1 315 tests), types, DOM identiques sur la page (échelles 1 et 2) et la liste. Les variantes sont prises dans la même série ; `base` est `870d7d375`, avant le compilateur.
+
+| M d'instructions  |   craft | témoin A/A | craft compilé |    base |   Solid |
+| ----------------- | ------: | ---------: | ------------: | ------: | ------: |
+| Page, chargement  | 1 404,1 |    1 408,5 |       1 392,8 | 1 399,9 |   809,3 |
+| Page, remontage   |   416,9 |      416,7 |         416,9 |   418,2 |   101,8 |
+| Liste, chargement | 1 923,0 |    1 924,4 |       1 917,0 | 1 919,4 | 1 103,3 |
+
+| Craft compilé face à craft | Baisse | Intervalle à 95 % | Part de l'écart avec Solid comblée |
+| -------------------------- | -----: | ----------------- | ---------------------------------: |
+| Page, chargement           |  0,8 % | −1,0 à −0,5 %     |                              1,9 % |
+| Page, remontage            |  0,0 % | −0,3 à +0,3 %     |                              0,0 % |
+
+- **Aucun gain retenu au montage** (règle : plus de 1 %). Les deux chiffres vont dans le même sens : moins de 10 %.
+- **Interactions** : onglets −2,9 %, `toggle-one` +3,5 % (sous les 5 % de régression), le reste sous 1 %.
+- **Ce n'est pas un défaut de couverture** : sur une copie instrumentée, 2 521 des 2 579 éléments sont montés par un plan, au chargement comme au remontage.
+- **Coût sans le plugin** : le morceau commun de la page passe de 63 078 à 64 705 octets gzip (+1,6 ko, +2,6 %).
+- **Millisecondes** : série encore à faire, la règle les fait passer avant les instructions si elles sont retenues.
