@@ -252,12 +252,19 @@ async function resolveContext(
   const tsConfigFilePath = options.tsConfigFilePath
     ? resolve(options.tsConfigFilePath)
     : defaultTsConfig(rootDir);
+  if (options.tsConfigFilePath && !existsSync(tsConfigFilePath)) {
+    throw new Error(
+      `No tsconfig at ${tsConfigFilePath}: --project is resolved from the current directory.`,
+    );
+  }
   const appRoot = dirname(tsConfigFilePath);
   const workspaceRoot = findWorkspaceRoot(appRoot);
   const nx = existsSync(join(appRoot, 'project.json'));
   const sourceRel = posixRelative(appRoot, rootDir);
-  const sourceGlob =
-    !sourceRel || sourceRel === '.' ? 'src' : sourceRel.replace(/\\/g, '/');
+  // The workspace root, say, holds the app rather than the app's sources.
+  const holdsApp = sourceRel.startsWith('..');
+  const sourceGlob = sourceRel === '.' || holdsApp ? 'src' : sourceRel;
+  const sourceDir = holdsApp ? join(appRoot, 'src') : rootDir;
   const projectName = await readProjectName(appRoot, nx);
   const style = await dependsOnStyle(appRoot, workspaceRoot);
   return {
@@ -276,7 +283,7 @@ async function resolveContext(
     ),
     sourceFromArchitecture: posixRelative(
       join(appRoot, 'architecture'),
-      rootDir,
+      sourceDir,
     ),
     style,
   };
@@ -499,7 +506,7 @@ function ruleSpecSource(
 ): string {
   const call =
     rule.file === 'lazy-route-imports.spec.ts'
-      ? `assertLazyRouteTargetsStayLazy(graph.graph, { entryPoints: ['${context.sourceGlob}/main.ts'] })`
+      ? `assertLazyRouteTargetsStayLazy(graph.graph, { entryPoints: ['${posixRelative(context.workspaceRoot, join(context.appRoot, context.sourceGlob, 'main.ts'))}'] })`
       : rule.call;
   return `import { beforeAll, describe, it } from 'vitest';
 import { ${rule.helper} } from '@craft-ts/dev-tools';

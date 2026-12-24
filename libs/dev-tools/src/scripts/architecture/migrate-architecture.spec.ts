@@ -431,6 +431,50 @@ describe('architecture', () => {
     expect(second.split('architecture/catalog.ts').length).toBe(2);
   });
 
+  it.each([
+    ['its source directory', 'apps/x/src'],
+    ['the workspace root', '.'],
+  ])(
+    'writes workspace-relative paths for a nested app, given %s',
+    async (_name, rootDir) => {
+      const root = await fixture({
+        'nx.json': '{}',
+        'apps/x/project.json': JSON.stringify({ name: 'x', targets: {} }),
+        'apps/x/tsconfig.app.json': JSON.stringify({ files: ['src/main.ts'] }),
+        'apps/x/src/main.ts': 'export const app = true;\n',
+      });
+
+      await runArchitectureMigration({
+        tsConfigFilePath: join(root, 'apps/x/tsconfig.app.json'),
+        rootDir: join(root, rootDir),
+        write: true,
+        log: () => undefined,
+      });
+
+      const spec = await readFile(
+        join(root, 'apps/x/architecture/rules/lazy-route-imports.spec.ts'),
+        'utf8',
+      );
+      expect(spec).toContain("entryPoints: ['apps/x/src/main.ts']");
+      const graph = await readFile(
+        join(root, 'apps/x/tsconfig.graph.json'),
+        'utf8',
+      );
+      expect(JSON.parse(graph).include).toEqual(['src/**/*.ts']);
+    },
+  );
+
+  it('says how --project is resolved when the tsconfig is missing', async () => {
+    const root = await fixture(cliAppFiles());
+
+    await expect(
+      runArchitectureMigration({
+        tsConfigFilePath: join(root, 'apps/x/tsconfig.app.json'),
+        log: () => undefined,
+      }),
+    ).rejects.toThrow('--project is resolved from the current directory');
+  });
+
   it('points the Nx suite at the workspace root from a nested app', async () => {
     const root = await fixture({
       'nx.json': '{}',
