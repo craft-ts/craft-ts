@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   extractChangelogEntry,
+  parseReleaseVersion,
   releaseDependencyRange,
   releaseGeneratedPaths,
   releasePackages,
@@ -383,7 +384,12 @@ export function gitSynchronizationError({
   );
 }
 
-function assertGitWorkspace(path, expectedBranch, label) {
+function assertGitWorkspace(
+  path,
+  expectedBranch,
+  label,
+  { tolerateAhead = () => false } = {},
+) {
   if (!existsSync(path)) {
     throw new Error(`${label} workspace does not exist: ${path}`);
   }
@@ -415,6 +421,8 @@ function assertGitWorkspace(path, expectedBranch, label) {
     { capture: true },
   ).trim();
   const [ahead, behind] = divergence.split(/\s+/).map(Number);
+  if (behind === 0 && ahead !== 0 && tolerateAhead(path, expectedBranch))
+    return;
   if (ahead !== 0 || behind !== 0) {
     throw gitSynchronizationError({
       path,
@@ -440,7 +448,23 @@ function parseMetadata(output) {
 }
 
 function resolveRelease(argument) {
-  const request = parseReleaseArgument(argument);
+  let request = parseReleaseArgument(argument);
+  if (request.bump) {
+    const current = readJson(
+      join(workspaceRoot, releasePackages[0].sourceManifest),
+    ).version;
+    const unfinished = unfinishedReleaseVersion(
+      workspaceRoot,
+      current,
+      releaseIsAlreadyPrepared(current),
+    );
+    if (unfinished) {
+      process.stdout.write(
+        `\n${unfinished} is committed but not tagged: finishing it instead of a ${request.bump} bump.\n`,
+      );
+      request = { bump: '', version: unfinished };
+    }
+  }
   const output = run(
     'node',
     ['tools/release.mjs', 'resolve', request.version, request.bump],
@@ -544,6 +568,203 @@ function commitAll(path, message) {
 
 function gitTagExists(path, tag) {
   return Boolean(git(path, ['tag', '--list', tag], { capture: true }).trim());
+}
+
+const lockfileCommitPrefix = 'chore(release): refresh lockfile for ';
+
+// Not a workspace: npm resolves it from the registry, so the lockfile can only
+// name the released version once that version is published.
+const registryPackage = '@craft-ts/dev-tools';
+
+const LOCKFILE_ATTEMPTS = 10;
+const LOCKFILE_INTERVAL_MS = 30 * 1000;
+
+function changedPaths(path) {
+  return git(path, ['status', '--porcelain'], { capture: true })
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.slice(3));
+}
+
+function hasReleaseCommit(path, version) {
+  const subject = `chore(release): publish ${version}`;
+  return git(
+    path,
+    ['log', '--fixed-strings', `--grep=${subject}`, '--format=%s'],
+    { capture: true },
+  )
+    .split('\n')
+    .includes(subject);
+}
+
+function tagIsOnOrigin(path, tag) {
+  return Boolean(
+    git(path, ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`], {
+      capture: true,
+    }).trim(),
+  );
+}
+
+/**
+ * After publication, a bump would resolve to the version after the one that
+ * still misses its lockfile commit or its tag.
+ */
+export function unfinishedReleaseVersion(path, currentVersion, prepared) {
+  return prepared &&
+    hasReleaseCommit(path, currentVersion) &&
+    !tagIsOnOrigin(path, `v${currentVersion}`)
+    ? currentVersion
+    : '';
+}
+
+/**
+ * On a rerun, the refreshed lockfile is the only change left. It belongs to the
+ * commit that follows publication, not to a second publish commit.
+ */
+export function releaseIsAlreadyCommitted(path, version, prepared) {
+  return (
+    prepared &&
+    hasReleaseCommit(path, version) &&
+    changedPaths(path).every((file) => file === 'package-lock.json')
+  );
+}
+
+/** True when the only unpushed work is what a failed push of this script left. */
+export function holdsOnlyLockfileRefresh(path, branch) {
+  const commits = git(path, ['rev-list', `origin/${branch}..HEAD`], {
+    capture: true,
+  })
+    .split('\n')
+    .filter(Boolean);
+
+  return (
+    commits.length > 0 &&
+    commits.every((commit) => {
+      const [subject, ...files] = git(
+        path,
+        ['show', '--name-only', '--format=%s', commit],
+        { capture: true },
+      )
+        .split('\n')
+        .filter(Boolean);
+      return (
+        subject.startsWith(lockfileCommitPrefix) &&
+        files.join() === 'package-lock.json'
+      );
+    })
+  );
+}
+
+// npm keeps a locked prerelease that still satisfies `^x.y.z-beta.0`.
+function lockSatisfiesRelease(entry, version) {
+  if (!entry?.integrity) return false;
+  if (entry.version === version) return true;
+
+  const release = parseReleaseVersion(version);
+  if (!release.prerelease) return false;
+  const [base, suffix = ''] = entry.version.split('-');
+  const [preid, number] = suffix.split('.');
+  return (
+    base === `${release.major}.${release.minor}.${release.patch}` &&
+    preid === release.preid &&
+    Number(number) <= release.prereleaseNumber
+  );
+}
+
+function commitPublishedLockfile({ root, version, runNpm, sleep, attempts }) {
+  for (let attempt = 1; ; attempt += 1) {
+    let failure;
+    try {
+      // `--prefer-online`: npm's cached metadata predates the publication.
+      runNpm([...lockfileRefreshArguments(), '--prefer-online']);
+      const entry = readJson(join(root, 'package-lock.json')).packages?.[
+        `node_modules/${registryPackage}`
+      ];
+      if (lockSatisfiesRelease(entry, version)) break;
+      failure = `package-lock.json still holds ${registryPackage}@${entry?.version ?? 'none'}.`;
+    } catch (error) {
+      failure = error.message;
+    }
+    if (attempt >= attempts) {
+      throw new Error(`Could not refresh package-lock.json: ${failure}`);
+    }
+    process.stdout.write(
+      `The registry may still be propagating ${version}; retrying the lockfile (attempt ${attempt} of ${attempts})...\n`,
+    );
+    sleep(LOCKFILE_INTERVAL_MS);
+  }
+
+  runNpm(['ci', '--dry-run', '--ignore-scripts']);
+
+  const changed = changedPaths(root);
+  const unexpected = changed.filter((file) => file !== 'package-lock.json');
+  if (unexpected.length > 0) {
+    throw new Error(
+      `The lockfile refresh must only change package-lock.json; also changed: ${unexpected.join(', ')}.`,
+    );
+  }
+  if (changed.length === 0) return;
+  git(root, ['add', '--', 'package-lock.json']);
+  git(root, ['commit', '--message', `${lockfileCommitPrefix}${version}`]);
+}
+
+/**
+ * Everything that follows publication: the lockfile commit, then the tag on it.
+ * Safe to run again after a failure at any point.
+ */
+export function finishRelease({
+  root,
+  version,
+  tag,
+  runNpm = (args) => run('npm', args, { cwd: root }),
+  sleep = (ms) => run('sleep', [String(ms / 1000)]),
+  attempts = LOCKFILE_ATTEMPTS,
+}) {
+  try {
+    commitPublishedLockfile({ root, version, runNpm, sleep, attempts });
+
+    if (tagIsOnOrigin(root, tag)) {
+      process.stdout.write(`\nReusing existing Git tag ${tag}.\n`);
+      git(root, ['push', 'origin', 'main']);
+      return { alreadyReleased: true };
+    }
+
+    if (!gitTagExists(root, tag)) {
+      git(root, ['tag', '--annotate', tag, '--message', tag]);
+    } else {
+      const [tagged, head] = git(
+        root,
+        ['rev-parse', `${tag}^{commit}`, 'HEAD'],
+        {
+          capture: true,
+        },
+      )
+        .trim()
+        .split('\n');
+      if (tagged !== head) {
+        throw new Error(
+          `The local tag ${tag} does not point at HEAD. Check it, then delete it: git tag -d ${tag}`,
+        );
+      }
+    }
+    git(root, ['push', '--atomic', 'origin', 'main', tag]);
+    return { alreadyReleased: false };
+  } catch (error) {
+    // A half-refreshed lockfile would stop the rerun at the clean-tree check.
+    git(root, ['restore', '--staged', '--worktree', '--', 'package-lock.json']);
+    throw new Error(
+      `${error.message}\n\n` +
+        `The ${version} packages are already published on npm, but ${tag} is not released yet.\n` +
+        `Fix the cause, then rerun with the exact version:\n` +
+        `  npm run release:local -- ${version}`,
+    );
+  }
+}
+
+export function publishPendingPackages(plan, packages, publish) {
+  for (const pkg of packages) {
+    if (plan[pkg.key] === 'publish') publish(pkg);
+  }
 }
 
 async function askForConfirmation(version, docsRepo, demoRepo) {
@@ -737,7 +958,9 @@ async function main(args) {
     process.env.CRAFT_DEMO_REPO ?? join(workspaceRoot, '../craft-ts-demo'),
   );
 
-  assertGitWorkspace(workspaceRoot, 'main', 'craft-ts');
+  assertGitWorkspace(workspaceRoot, 'main', 'craft-ts', {
+    tolerateAhead: holdsOnlyLockfileRefresh,
+  });
   assertGitWorkspace(docsRepo, 'main', 'documentation');
   assertGitWorkspace(demoRepo, 'main', 'StackBlitz demo');
 
@@ -828,10 +1051,12 @@ async function main(args) {
     artifactsDirectory,
   ]);
 
-  const workspaceChanged = commitAll(
-    workspaceRoot,
-    `chore(release): publish ${release.version}`,
-  );
+  const workspaceChanged =
+    !releaseIsAlreadyCommitted(
+      workspaceRoot,
+      release.version,
+      releaseIsPrepared,
+    ) && commitAll(workspaceRoot, `chore(release): publish ${release.version}`);
   const docsChanged = commitAll(
     docsRepo,
     `docs: deploy craft-ts ${release.version}`,
@@ -858,15 +1083,9 @@ async function main(args) {
       { capture: true },
     ),
   );
-  for (const pkg of releasePackages) {
-    if (plan[pkg.key] === 'publish') {
-      publishPackage(
-        resolve(workspaceRoot, pkg.distRoot),
-        release.channel,
-        otp,
-      );
-    }
-  }
+  publishPendingPackages(plan, releasePackages, (pkg) =>
+    publishPackage(resolve(workspaceRoot, pkg.distRoot), release.channel, otp),
+  );
 
   verifyPublishedArtifacts(
     release.version,
@@ -878,22 +1097,11 @@ async function main(args) {
     }
   }
 
-  const existingReleaseTag = gitTagExists(workspaceRoot, release.tag);
-  if (existingReleaseTag) {
-    process.stdout.write(
-      `\nReusing existing Git tag ${release.tag}; it already belongs to the previous-scope release.\n`,
-    );
-    git(workspaceRoot, ['push', 'origin', 'main']);
-  } else {
-    git(workspaceRoot, [
-      'tag',
-      '--annotate',
-      release.tag,
-      '--message',
-      release.tag,
-    ]);
-    git(workspaceRoot, ['push', '--atomic', 'origin', 'main', release.tag]);
-  }
+  const { alreadyReleased } = finishRelease({
+    root: workspaceRoot,
+    version: release.version,
+    tag: release.tag,
+  });
 
   const notesPath = join(artifactsDirectory, 'release-notes.md');
   run('node', [
@@ -902,7 +1110,7 @@ async function main(args) {
     release.version,
     notesPath,
   ]);
-  if (!existingReleaseTag) {
+  if (!alreadyReleased) {
     const releaseArguments = [
       'release',
       'create',
