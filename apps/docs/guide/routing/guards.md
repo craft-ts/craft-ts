@@ -27,6 +27,7 @@ generator and hand-roll each rejection by returning a `createUrlTree(...)`:
 
 ```ts
 canActivate: function* () {
+  const { createUrlTree } = yield* CraftRouter();
   const { user } = yield* CraftAuth(undefined, ({ user }) => ({ user }));
   if (!user()) {
     return createUrlTree(['/auth/login']); // not authenticated
@@ -43,7 +44,30 @@ canActivate: function* () {
 ```
 
 The rules are not reusable, the redirect logic is tangled with the checks, and nothing forces you to
-handle every rejection — forget a branch and it silently falls through.
+handle every rejection.
+
+## What lets a visitor in {#what-lets-in}
+
+Craft lists the answers that let a visitor in. Any other answer keeps the page
+closed.
+
+| Step          | Lets in                     |
+| ------------- | --------------------------- |
+| `canMatch`    | `true`                      |
+| `canActivate` | `true`, or an object (data) |
+| `holdUntil`   | its queries have a value    |
+
+The other answers of a guard:
+
+| Answer                                                         | Effect                                                       |
+| -------------------------------------------------------------- | ------------------------------------------------------------ |
+| a `craftException`                                             | its handler in `handleExceptions` decides                    |
+| `false`                                                        | goes back to the address left, or shows nothing without one  |
+| the result of `createUrlTree(...)`                             | redirects there                                              |
+| `undefined`, `null`, a string, a number, a function, a promise | shows the global error component, with an error naming the step |
+
+A guard that forgets a `return` on one branch therefore closes the page instead
+of opening it.
 
 ## The solution: `craftGen` + a composing generator guard
 
@@ -250,6 +274,11 @@ the guard re-evaluates synchronously and applies [`handleExceptions`](/guide/con
 `phase: 'active'`, so the target is never left rendered in an incoherent state. The reactive phase
 never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuards: false`.
 
+[The same answers](#what-lets-in) let the visitor stay. `false`, the result of `createUrlTree(...)`
+and an error close the page too. A guard that has to **wait** when it runs again, with
+`craftUntilSettled` or `craftUntilDefined`, keeps the page meanwhile. A guard that waits for a
+request of its own is therefore checked on entry only: read a query of a service instead.
+
 ## How composition works
 
 `craftGen(factory)` returns a factory you invoke and delegate to with `yield*`:
@@ -341,9 +370,10 @@ added. A typo'd code is caught the same way because the correctly-spelled key is
 
 ## Guarded data still flows through
 
-A `canActivate` guard's **success value** (anything other than `true`/`UrlTree`/…) becomes the
-route's [guarded data](/guide/routing/route-providers) — `craftException` returns are never
-treated as data:
+When a `canActivate` guard returns an **object**, it becomes the route's
+[guarded data](/guide/routing/route-providers). A `craftException` or the result of
+`createUrlTree(...)` is never treated as data, and a string or a number is
+[not an answer](#what-lets-in): put it in an object.
 
 ```ts
 const authGuard = craftGen(

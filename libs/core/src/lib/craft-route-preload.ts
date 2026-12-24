@@ -4,8 +4,13 @@ import {
   sliceCraftMatchForOutlet,
   type CraftMatch,
 } from './host/craft-router-runtime';
+import { isCraftException } from './craft-exception';
 import type { RouteChainOutcome } from './craft-guard-runtime';
-import { runCraftRouteChainAsync } from './craft-guard-runtime';
+import {
+  refusalOf,
+  runCraftRouteChainAsync,
+  type CraftRouteStage,
+} from './craft-guard-runtime';
 import {
   getCraftRouteMeta,
   type CraftRouteMeta,
@@ -69,39 +74,35 @@ function composeRouteMetas(
     return leaf;
   }
   const guard: CraftRouteStepFactory = function* (route, state) {
-    for (const ancestor of ancestors) {
-      if (ancestor.match) {
-        const matchResult = yield* ancestor.match(route, state);
-        if (matchResult === false) {
-          return false;
-        }
-      }
-      if (ancestor.guard) {
-        const guardResult = yield* ancestor.guard(route, state);
-        if (guardResult === false) {
-          return false;
-        }
-      }
+    const stages: [CraftRouteStage, CraftRouteStepFactory | undefined][] = [
+      ...ancestors.flatMap((ancestor): typeof stages => [
+        ['match', ancestor.match],
+        ['guard', ancestor.guard],
+      ]),
+      ['match', leaf?.match],
+    ];
+    for (const [stage, step] of stages) {
+      if (!step) continue;
+      const answer = yield* step(route, state);
+      if (isCraftException(answer)) return answer;
+      const refusal = refusalOf(stage, answer);
+      // Judged here: what is not an answer for a `canMatch` could be one for
+      // the `canActivate` these stages are merged into.
+      if (refusal?.kind === 'thrownError') throw refusal.error;
+      if (refusal) return answer;
     }
-    if (leaf?.match) {
-      const matchResult = yield* leaf.match(route, state);
-      if (matchResult === false) {
-        return false;
-      }
-    }
-    if (leaf?.guard) {
-      return yield* leaf.guard(route, state);
-    }
-    return true;
+    return leaf?.guard ? yield* leaf.guard(route, state) : true;
   };
+  const handleExceptions = Object.assign(
+    {},
+    ...ancestors.map((ancestor) => ancestor.handleExceptions),
+    leaf?.handleExceptions,
+  );
   if (!leaf) {
     return {
       match: undefined,
       guard,
-      handleExceptions: Object.assign(
-        {},
-        ...ancestors.map((ancestor) => ancestor.handleExceptions),
-      ),
+      handleExceptions,
       guardDataSink: null,
       exceptionSinks: {},
       reactiveGuards: false,
@@ -111,6 +112,7 @@ function composeRouteMetas(
     ...leaf,
     match: undefined,
     guard,
+    handleExceptions,
   };
 }
 

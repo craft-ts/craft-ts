@@ -29,6 +29,7 @@
 
 ### 🩹 Fixes
 
+- **Security, routing:** only a recognised answer opens a page: `true` for `canMatch`, `true` or an object for `canActivate`. Before, a guard that returned the result of `createUrlTree(...)`, `undefined` or a string opened the page, a generator `canMatch` beside `pathParams` never ran, a page stayed open when its live guard turned to `false`, and `noop()` on `canMatch` skipped `canActivate`. Affected: `0.7.0-beta.15` to `0.17.0`. To check your application, look for guards that return `createUrlTree(...)` or do not return `true` or an object on every branch, and for `canMatch` beside `pathParams`. A string or a number returned as guarded data must now be put in an object.
 - **Security, server rendering:** two requests rendered at the same time no longer share guard data, guard exceptions, prepared guards or the active route. A page could contain the data of another visitor. Applications that render on a server should upgrade; no code change is needed.
 - **Server rendering:** `renderCraft` waits for `loadChildren`, so the first request no longer gets an empty page, and it rejects when the children cannot be loaded. What `loadChildren` and `loadComponent` give is kept per request. Hydration keeps the server DOM of a page under a lazy route.
 - **Server rendering:** a route that waits for a query, with `holdUntil` or with `craftUntilSettled` in a guard, now starts it. `renderCraft` used to wait until its timeout and reject.

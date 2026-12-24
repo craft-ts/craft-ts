@@ -2526,6 +2526,7 @@ function createPathParamsParseStep(
   definitions: Record<string, AnyPathParamsDefinition>,
   canMatch?: CraftRouteCanMatchGuard,
 ): CraftRouteStepFactory {
+  const matchStep = toCraftRouteStepFactory(routePath, 'canMatch', canMatch);
   return function* (route, state) {
     for (const [paramName, definition] of Object.entries(definitions)) {
       const codec = definition.config.codec;
@@ -2555,17 +2556,7 @@ function createPathParamsParseStep(
         );
       }
     }
-    if (!canMatch) return true;
-    return yield* settlePublicGuardValue(
-      routePath,
-      'canMatch',
-      (
-        canMatch as unknown as (
-          route: CraftRouteSnapshot,
-          state: CraftRouterState,
-        ) => unknown
-      )(route, state),
-    );
+    return matchStep ? yield* matchStep(route, state) : true;
   };
 }
 

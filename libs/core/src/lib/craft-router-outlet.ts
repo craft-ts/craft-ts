@@ -635,7 +635,7 @@ export class CraftRouterOutletController {
     outcome: RouteChainOutcome,
     meta: CraftRouteMeta,
     component: Type<unknown> | null,
-    _phase: 'enter' | 'active',
+    phase: 'enter' | 'active',
   ): void {
     this.clearTimers();
 
@@ -648,6 +648,8 @@ export class CraftRouterOutletController {
         this.installReactiveGuard(meta, component);
         return;
       case 'noop':
+        // A live guard whose exception is ignored: the page is already there.
+        if (phase === 'active') return;
         this.showTarget(component, meta);
         this.installReactiveGuard(meta, component);
         return;
@@ -915,13 +917,35 @@ export class CraftRouterOutletController {
           injector,
         );
 
-        if (this._frozen || result.kind !== 'exception') {
+        if (this._frozen) return;
+        if (result.kind === 'refused') {
+          const { outcome } = result;
+          untracked(() => {
+            this.applyOutcome(outcome, meta, component, 'active');
+            // Nowhere to go back to: the page the guard refuses is not kept.
+            if (
+              outcome.kind === 'stay' &&
+              this._previousUrl === this.router.url
+            ) {
+              this.clearTarget();
+            }
+          });
           return;
         }
+        if (result.kind !== 'exception') return;
 
         void this.handleReactiveException(result.exception, meta, component);
       }),
     );
+  }
+
+  private clearTarget(): void {
+    craftBatch(() => {
+      this.state.set('idle');
+      this.displayedComponent.set(null);
+      this.displayedTarget.set(null);
+      this.targetComponent.set(null);
+    });
   }
 
   private async handleReactiveException(
