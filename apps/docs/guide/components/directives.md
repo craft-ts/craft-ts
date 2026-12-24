@@ -315,6 +315,25 @@ input({ type: 'email' }).pipe(
 );
 ```
 
+## Reach the element: a node directive
+
+When a component needs the DOM element itself (focus, measure, a third-party
+widget), write a node directive with `craftNodeDirective`. Its function receives
+the element, already attached to the document, and may return a cleanup:
+
+```ts
+const autofocus = craftNodeDirective('autofocus', [], ({ element }) => {
+  const field = element as HTMLInputElement;
+  field.focus();
+  return () => field.blur();
+});
+
+input('query', { type: 'search' }).pipe(autofocus);
+```
+
+The cleanup runs when the element is removed. A node directive is piped onto an
+element, not onto a component call: `Search({}).pipe(autofocus)` throws.
+
 ## Composition rules
 
 - Create a configurable directive with `craftDirective(...)`, then pass it to

@@ -155,6 +155,90 @@ architecture suite as well. Finally, exercise forms, navigation, pending/error U
 the browser: those lifecycle behaviours cannot be fully established by a
 structural codemod.
 
+## Coming from Angular
+
+### Prerequisites
+
+- Node `>= 24.11.0`.
+- Vite `^8.2.2`, for `@craft-ts/style`.
+- `@craft-ts/style` is a peer dependency of `@craft-ts/component`: install it
+  even if the application does not style with it.
+- TypeScript `>= 6.0.0 < 7` for `@craft-ts/dev-tools`.
+
+An application on an older Node or Vite needs its own dependencies, or an
+upgrade first.
+
+### Conditional and repeated content
+
+A conditional child written as a plain expression is often refused by the type
+checker. Use `ifNode` and `forNode`, which also update only what changed:
+
+```typescript
+ifNode(
+  'emptyTodos',
+  function* () {
+    return (yield* todos()).length === 0;
+  },
+  () => p('Nothing to do'),
+);
+
+ul([
+  forNode(todos, { track: (todo) => todo.id }, (todo) =>
+    li(function* () {
+      return (yield* todo()).title;
+    }),
+  ),
+]);
+```
+
+If a query over a large model declared inside a component reports TS2590
+(union too complex), move the query into a service.
+
+### Events of custom elements
+
+On an element, a key is a listener only when it is a known DOM event name, or
+when it is written `on` followed by a capital letter. `onAdvance` listens to the
+`advance` event, and `onStepChange` to `stepChange`:
+
+```typescript
+customElement('wizard-steps', {
+  onAdvance: () => step.advance(),
+});
+```
+
+A bare unknown key (`advance: ...`) is not a listener: it is read as a reactive
+property, so the function runs during rendering, with no event.
+
+### Routes known only at run time
+
+`provideCraftRouter` copies the routes it receives, and none can be added
+afterwards. Load them before `bootstrapCraft`, then build the app config with
+them:
+
+```typescript
+const pages = (await (await fetch('/api/pages')).json()) as { slug: string }[];
+
+const pageRoutes = pages.map((page) =>
+  craftRoute(
+    page.slug,
+    loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./cms-page')).then(({ default: component }) => component),
+    ),
+  ),
+);
+
+provideCraftRouter([...appRoutes.toRoutes(), ...pageRoutes]);
+```
+
+The routes built this way have no typed links or parameters.
+
+### Names are unique across the application
+
+Services and primitives are identified by their runtime name, so two views cannot
+both declare a state called `filters`: prefix the name with its feature
+(`ordersFilters`). The architecture suite checks it with
+[`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+
 ## Upgrading to 0.18
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,

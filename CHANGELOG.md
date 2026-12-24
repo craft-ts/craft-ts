@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- **docs:** réponses aux accroches d'une migration depuis Angular (prérequis, `ifNode`/`forNode`, événements des éléments personnalisés, routes chargées au démarrage, noms uniques, directive de nœud, service typé `never`)
 - **dev-tools:** les messages de `no-remote-work-in-craft-method` et `require-yieldable-reactive-read` donnent la solution (`craftExpose`, `rawReactiveFacade` dans la fonction renvoyée par `craftEffect`)
 - **component:** fonction `i` pour l'élément `<i>` ; `prefer-named-html-helpers` signale désormais `h('i', ...)`
 - **core, component:** `allowedResourceOrigins` accepte un motif de sous-domaines `https://*.domaine[:port]`, pour les ressources passives seulement ; toute autre entrée contenant `*` est refusée à la création de la politique. Un motif fait confiance à tous les sous-domaines, y compris ceux loués à des tiers, et Craft ne connaît pas la liste des suffixes publics : ne pas utiliser `https://*.co.uk` ou `https://*.github.io`
