@@ -52,8 +52,8 @@ export const CRAFT_DI_DIAGNOSTICS: Readonly<
     code: 'CRAFT_DI_NO_INJECTION_CONTEXT',
     title: 'The current injector was requested outside an injection context',
     cause:
-      '`getCurrentCraftInjector()` ran while no injector was active, so there was no injector to return.',
-    fix: 'Run the synchronous lookup inside the owning injector, with `injector.run()`.',
+      '`getCurrentCraftInjector()` ran, or `craftUse(...)` reached a global service, while no injector was active: there was no application to answer from.',
+    fix: 'Run the synchronous call inside the owning injector, with `injector.run()` or `runInCraftContext(injector, ...)`. For a service, prefer resolving it once with `yield*` in the owning generator.',
     example: 'injector.run(() => getCurrentCraftInjector())',
   },
   CRAFT_DI_PARENT_INJECTOR_DESTROYED: {

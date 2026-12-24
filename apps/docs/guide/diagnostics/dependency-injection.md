@@ -54,8 +54,8 @@ A dependency has no provider.
 
 The current injector was requested outside an injection context.
 
-- **Cause** — `getCurrentCraftInjector()` ran while no injector was active, so there was no injector to return.
-- **Fix** — Run the synchronous lookup inside the owning injector, with `injector.run()`.
+- **Cause** — `getCurrentCraftInjector()` ran, or `craftUse(...)` reached a global service, while no injector was active: there was no application to answer from.
+- **Fix** — Run the synchronous call inside the owning injector, with `injector.run()` or `runInCraftContext(injector, ...)`. For a service, prefer resolving it once with `yield*` in the owning generator.
 - **Example** — `injector.run(() => getCurrentCraftInjector())`
 
 ### `CRAFT_DI_PARENT_INJECTOR_DESTROYED`

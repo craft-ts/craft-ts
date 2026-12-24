@@ -60,3 +60,22 @@ describe('injection context of a craftEffect that re-runs', () => {
     },
   );
 });
+
+describe('craftUse outside an injection context', () => {
+  it('refuses to build a second instance of a global service', () => {
+    builds = 0;
+    expect(() => craftUse(EffectContextCart())).toThrow(
+      expect.objectContaining({
+        code: 'CRAFT_DI_NO_INJECTION_CONTEXT',
+        message: expect.stringContaining('"EffectContextCart"'),
+      }),
+    );
+    expect(builds).toBe(0);
+  });
+
+  it('still drives a reader handed out by a service', () => {
+    const app = createApp();
+    const cart = app.run(() => craftUse(EffectContextCart()));
+    expect(craftUse(cart.id)).toBeDefined();
+  });
+});
