@@ -770,18 +770,35 @@ function bindWatchToDestroyRef(
   destroyRef?.onDestroy(() => watch.destroy());
 }
 
+function ambientInjector(): CraftInjector | undefined {
+  try {
+    return inject(CraftInjector);
+  } catch {
+    return undefined;
+  }
+}
+
 export function effect(
   fn: (onCleanup: EffectCleanupRegisterFn) => void,
   options?: CreateEffectOptions,
 ): EffectRef {
+  const owner =
+    (options?.injector as CraftInjector | undefined) ?? ambientInjector();
   const run = () => {
+    // The kernel re-runs the body from the write that invalidated it, in the
+    // writer's injection context or in none: each run opens the owner's.
     const watch = craftWatch(() => {
       const cleanups: Array<() => void> = [];
-      fn((cleanup) => {
-        cleanups.push(cleanup);
-      });
+      const pass = () =>
+        fn((cleanup) => {
+          cleanups.push(cleanup);
+        });
+      if (owner) owner.run(pass);
+      else pass();
       return () => {
-        runCraftCleanups(cleanups.splice(0));
+        const clean = () => runCraftCleanups(cleanups.splice(0));
+        if (owner && cleanups.length) owner.run(clean);
+        else clean();
       };
     }, options);
     bindWatchToDestroyRef(watch, options);
