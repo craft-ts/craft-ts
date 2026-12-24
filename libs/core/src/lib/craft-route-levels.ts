@@ -93,9 +93,12 @@ export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
   let meta = own(activated.route);
   if (!activated.route.data) {
     // A route without `data` answers for what the match merged, unless the
-    // route it comes from already is a level.
+    // route it comes from already is a level, here or in the nested outlet.
     const merged = getCraftRouteMeta(activated.data) ?? null;
-    if (![...above, ...below].some((level) => level.meta === merged)) {
+    if (
+      ![...above, ...below].some((level) => level.meta === merged) &&
+      !child?.routes.some((route) => own(route) === merged)
+    ) {
       meta = merged;
     }
   }
