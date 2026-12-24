@@ -868,10 +868,12 @@ export class CraftRouterOutletController {
      */
     renderedException?: string,
   ): Promise<void> {
+    const navId = this._navId;
     let resolved: CraftRouteTargetInput | null;
     try {
       resolved = await resolveComponentInput(input);
     } catch (error) {
+      if (this._navId !== navId) return;
       this.state.set('error');
       this._frozen = true;
       this.publishRouteActivation(
@@ -880,6 +882,8 @@ export class CraftRouterOutletController {
       );
       return;
     }
+    // Left while the component was loading.
+    if (this._navId !== navId) return;
     const target = resolved ? normalizeCraftRouteTarget(resolved) : null;
     // Keeping this pinned at `null` would silently
     // emptied the error surface: nothing was reported through

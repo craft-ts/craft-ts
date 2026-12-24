@@ -55,7 +55,8 @@ export async function prepareRouteChains(
   parent: CraftInjector,
   honorResolveAfterParent = true,
 ): Promise<void> {
-  if (!incoming) return;
+  // The route above may have been left, and released, while its steps ran.
+  if (!incoming || parent.destroyed) return;
   const plan = planRouteLevels(incoming);
   if (
     honorResolveAfterParent &&

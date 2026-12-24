@@ -292,6 +292,14 @@ describe('prepared route chains', () => {
     expect(held.injector.destroyed).toBe(false);
   });
 
+  it('prepares nothing under a route released while its steps ran', async () => {
+    const chains: CraftPreparedRouteChains = new Map();
+    const parent = CraftInjector.create({ providers: [] });
+    parent.destroy();
+    await prepare(chains, parent, matchOf(route('admin')));
+    expect(chains.size).toBe(0);
+  });
+
   it('destroys a chain nobody adopted once it is too old', async () => {
     const chains: CraftPreparedRouteChains = new Map();
     const parent = CraftInjector.create({ providers: [] });
