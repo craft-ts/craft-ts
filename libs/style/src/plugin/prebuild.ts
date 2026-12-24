@@ -190,6 +190,8 @@ export const prebuildValues = (
 export interface ModuleImport {
   readonly specifier: string;
   readonly line: number;
+  /** What it takes from there, by its name there; `*` for all of it. */
+  readonly names: readonly string[];
 }
 
 export interface SourceAnalysis {
@@ -216,6 +218,7 @@ const ALLOWED_GLOBALS = new Set([
   'parseFloat',
   'isNaN',
   'isFinite',
+  'encodeURIComponent',
 ]);
 
 const OBJECT_MUTATORS = new Set([
@@ -329,6 +332,19 @@ const isTypeOnly = (node: Node, kind: 'importKind' | 'exportKind'): boolean => {
     specifiers.every((specifier) => specifier[kind] === 'type')
   );
 };
+
+const namesTaken = (
+  node: Node,
+  kind: 'importKind' | 'exportKind',
+): readonly string[] =>
+  childrenOf(node, 'specifiers')
+    .filter((specifier) => specifier[kind] !== 'type')
+    .map((specifier) => {
+      if (specifier.type === 'ImportNamespaceSpecifier') return '*';
+      if (specifier.type === 'ImportDefaultSpecifier') return 'default';
+      const name = kind === 'importKind' ? 'imported' : 'local';
+      return textOf(childOf(specifier, name)) ?? '*';
+    });
 
 /** `let`, `const`, classes, functions, enums and imports of a statement list. */
 const declareLexical = (scope: Scope, statements: readonly Node[]): void => {
@@ -613,7 +629,14 @@ export const analyzeSheetSource = (
     const source = childOf(node, 'source');
     if (!source) return false;
     if (!isTypeOnly(node, 'exportKind')) {
-      imports.push({ specifier: textOf(source) ?? '', line: lineOf(node) });
+      imports.push({
+        specifier: textOf(source) ?? '',
+        line: lineOf(node),
+        names:
+          node.type === 'ExportAllDeclaration'
+            ? ['*']
+            : namesTaken(node, 'exportKind'),
+      });
     }
     return true;
   };
@@ -648,7 +671,8 @@ export const analyzeSheetSource = (
         if (isTypeOnly(node, 'importKind')) return;
         if (node['phase']) refuse(node, 'uses a phased import');
         const specifier = textOf(childOf(node, 'source')) ?? '';
-        imports.push({ specifier, line: lineOf(node) });
+        const names = namesTaken(node, 'importKind');
+        imports.push({ specifier, line: lineOf(node), names });
         return;
       }
       case 'ExportAllDeclaration':
@@ -861,6 +885,13 @@ export interface SheetSourceOptions {
 /** The engine itself: its registration is the one effect a sheet may have. */
 const STYLE_PACKAGE = '@craft-ts/style';
 
+/**
+ * What reads or empties the engine's registry: its answer depends on which
+ * sheets were evaluated before, and the build evaluates all of them. `*` would
+ * hand these out unseen.
+ */
+const REGISTRY_ACCESS = /^(?:\*|classKeyOf|ɵ.*|(?:registered|reset)[A-Z].*)$/;
+
 interface CheckedModule {
   readonly refusals: readonly string[];
   readonly dependencies: readonly string[];
@@ -892,8 +923,16 @@ export const checkSheetSources = async (
     const { refusals, imports } = analyzeSheetSource(code, parsed.program);
     const found = [...refusals];
     const dependencies: string[] = [];
-    for (const { specifier, line } of imports) {
-      if (specifier === STYLE_PACKAGE) continue;
+    for (const { specifier, line, names } of imports) {
+      if (specifier === STYLE_PACKAGE) {
+        for (const name of names) {
+          if (!REGISTRY_ACCESS.test(name)) continue;
+          found.push(
+            `takes '${name}' from '${specifier}', which gives access to the style registry (line ${line})`,
+          );
+        }
+        continue;
+      }
       const target = await host.resolve(specifier, id);
       if (target === undefined) {
         found.push(`cannot resolve '${specifier}' (line ${line})`);

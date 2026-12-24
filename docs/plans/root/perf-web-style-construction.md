@@ -220,11 +220,12 @@ Toutes ces conditions, sinon chemin actuel :
 
 Rien de plus qu'aujourd'hui n'est exécuté dans Node : la même évaluation unique rend aussi les exports. Ce qui change : la valeur calculée là est livrée. D'où un contrôle de la source, **par liste d'autorisés** et non par liste d'interdits, avec `parseSync` de Vite :
 
-- un identifiant libre (ni déclaré ni importé dans le module) doit être dans : `undefined`, `NaN`, `Infinity`, `Object`, `Array`, `String`, `Number`, `Boolean`, `JSON`, `Math`, `Set`, `Map`, `parseInt`, `parseFloat`, `isNaN`, `isFinite`. Tout autre est refusé : `Date`, `performance`, `crypto`, `navigator`, `matchMedia`, `process`, constantes de `define`, etc. ;
+- un identifiant libre (ni déclaré ni importé dans le module) doit être dans : `undefined`, `NaN`, `Infinity`, `Object`, `Array`, `String`, `Number`, `Boolean`, `JSON`, `Math`, `Set`, `Map`, `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `encodeURIComponent` (fonction pure, utilisée par les images SVG de 29 feuilles de la démo). Tout autre est refusé : `Date`, `performance`, `crypto`, `navigator`, `matchMedia`, `process`, constantes de `define`, etc. ;
 - `Math` : seulement `Math.nom` écrit en clair, et jamais `random` ;
 - refus de `import.meta`, `import()`, `await` hors fonction, `toLocale*`, `localeCompare`, `Function`, `constructor` ;
-- imports de valeurs permis : `@craft-ts/style`, une autre feuille, une entrée `*/style`. Chaque module atteint passe le même contrôle ; on s'arrête à `@craft-ts/style`. Import non résolu : refus avec raison ;
-- les imports et annotations de types sont ignorés.
+- imports de valeurs permis : `@craft-ts/style`, une autre feuille, une entrée `*/style`. Chaque module atteint passe le même contrôle ; on s'arrête à `@craft-ts/style`, dont on ne peut prendre ni `*`, ni ce qui lit ou vide le registre (`registered*`, `reset*`, `classKeyOf`, `ɵ*`). Import non résolu : refus avec raison ;
+- les imports et annotations de types sont ignorés ;
+- limite connue : une feuille qui modifie un objet importé par un détour (alias local, méthode comme `push`) n'est pas détectée.
 
 ### 9.4 Les tables
 

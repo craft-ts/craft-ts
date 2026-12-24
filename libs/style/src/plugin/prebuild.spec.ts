@@ -274,6 +274,7 @@ describe('what a sheet may read', () => {
     'interface W { w: Window } export const a = {} as W satisfies W;',
     'interface W {} export { W }; export default 1;',
     'export const a = Math.round(1.4) + Math.PI;',
+    'export const a = `url("data:image/svg+xml,${encodeURIComponent("<svg/>")}")`;',
     'export const a = async () => { await 1; };',
     'export const a = Object.keys({}).map((k) => `${k}`);',
     'export const a = Object.assign({}, { x: 1 });',
@@ -341,6 +342,29 @@ describe('what a sheet may import', () => {
   ])('refuses %s', async (source, reason) => {
     const refusals = await check(source, { '/app/b.ts': sheet });
     expect(refusals.join('\n')).toContain(reason);
+  });
+
+  it.each([
+    ["import { registeredAtoms } from '@craft-ts/style';", 'registeredAtoms'],
+    [
+      "import { registeredVars as v } from '@craft-ts/style';",
+      'registeredVars',
+    ],
+    ["import { classKeyOf } from '@craft-ts/style';", 'classKeyOf'],
+    ["import { resetStyleRegistry } from '@craft-ts/style';", 'resetStyleReg'],
+    ["import { ɵx } from '@craft-ts/style';", 'ɵx'],
+    ["import * as style from '@craft-ts/style';", '*'],
+    ["export { registeredFonts as f } from '@craft-ts/style';", 'registeredF'],
+    ["export * from '@craft-ts/style';", '*'],
+  ])('refuses the registry of the engine: %s', async (source, name) => {
+    const refusals = await check(source);
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]).toContain(`takes '${name}`);
+  });
+
+  it('ignores a type that has the name of a registry reader', async () => {
+    const source = "import { type registeredAtoms } from '@craft-ts/style';";
+    expect(await check(source)).toEqual([]);
   });
 
   it.each([
