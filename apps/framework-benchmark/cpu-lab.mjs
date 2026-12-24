@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { build, preview } from 'vite';
 import { compare, median } from './lab-stats.mjs';
+import { productionOnly, requireProduction } from './production-only.mjs';
+
+requireProduction();
 
 const app = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(app, '../..');
@@ -64,6 +67,7 @@ async function serve(suite, variant) {
   const outDir = join(output, 'dist', suite.name, variant.label);
   await build({
     configFile,
+    plugins: [productionOnly()],
     logLevel: 'error',
     resolve: {
       alias: {

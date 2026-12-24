@@ -1,0 +1,98 @@
+[
+  {
+    "name": "AiContextMenu",
+    "file": "lib/ai-context-menu.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : AiContextMenuDismissal"
+      },
+      {
+        "rule": 4,
+        "text": "instruction à effet dans son corps"
+      }
+    ]
+  },
+  {
+    "name": "AiSendDialog",
+    "file": "lib/ai-send-dialog.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : AiSendDialogState"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      }
+    ]
+  },
+  {
+    "name": "AiSendContextChat",
+    "file": "lib/ai-send-context-chat.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : AiSendContextChatState"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(craftDrag) sur un nœud"
+      },
+      {
+        "rule": 5,
+        "text": "enfant fourni par un appel inconnu : promptOption()"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "AiSendContextLauncher",
+    "file": "lib/ai-send-context-launcher.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(drag) sur un nœud"
+      }
+    ]
+  }
+]

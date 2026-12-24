@@ -1,0 +1,826 @@
+// Petit moteur sur lequel s'appuierait la sortie du compilateur : composants fondus, DOM écrit en direct,
+// mais mêmes adresses de rejeu, mêmes noms au registre, mêmes règles d'erreur et mêmes événements que craft.
+import {
+  ɵcraftBatch,
+  ɵcraftPrivateCell,
+  ɵcreateCraftReplayTargetTree,
+  ɵinjectCraftDomEventHooks,
+  ɵlinkCraftReplayTarget,
+  ɵunlinkCraftReplayTarget,
+  ɵinjectComponentRegister,
+  ɵfallbackComponentRegister,
+  ɵinjectCraftSsrPolicy,
+  ɵinject,
+} from '@craft-ts/core/internal';
+import {
+  CraftInjector,
+  isCraftGenShortCircuit,
+  isCraftNotSettled,
+  runInCraftContext,
+  DestroyRef,
+  createCraftRenderIdentity,
+} from '@craft-ts/core';
+import { ɵcraftDetachedEffect } from '../../../libs/core/src/lib/host/craft-signal';
+import { currentCraftRenderContext } from '../../../libs/component/src/lib/render/vnode';
+import {
+  ambientOf,
+  activeSsrRoute,
+  isHydrating,
+  type RenderContext,
+} from '../../../libs/component/src/lib/render/interpreter/render-context';
+import {
+  executeTemplateCallback,
+  runResolvedAction,
+} from '../../../libs/component/src/lib/render/interpreter/template-bindings';
+import {
+  applyAttribute,
+  executeDomEventHooks,
+  interactionName,
+} from '../../../libs/component/src/lib/render/interpreter/element-attributes';
+import { setCraftLocatorContentNames } from '../../../libs/component/src/lib/locator';
+import { CraftUnhandledPendingError } from '../../../libs/component/src/lib/pending-node';
+import { CraftUnhandledExceptionError } from '../../../libs/component/src/lib/catch-node';
+declare const __PRUDENT__: boolean;
+
+type Seg = string | number;
+type Get<T = any> = () => T;
+type Gen<T = any> = () => Generator<any, T, any>;
+
+/** Ce que le composant hôte (resté interprété) prête à tout ce qui est fondu dedans. */
+export class Host {
+  readonly ctx: RenderContext;
+  readonly injector: any;
+  readonly ambient: any;
+  readonly register: { next(): number };
+  readonly tree: any;
+  readonly hydrating: boolean;
+  constructor() {
+    this.ctx = currentCraftRenderContext() as RenderContext;
+    this.injector = this.ctx.injector;
+    this.ambient = ambientOf(this.ctx);
+    this.register = (ɵinjectComponentRegister() ??
+      ɵfallbackComponentRegister) as any;
+    this.tree = this.ctx.replayTargets ?? ɵcreateCraftReplayTargetTree();
+    this.hydrating = isHydrating(this.ctx);
+  }
+}
+let H: Host;
+let hydrating = false;
+/** Vrai pendant l'évaluation d'une liaison réactive : une lecture de l'item s'abonne alors à sa cellule. */
+let tracking = false;
+
+/** Un composant fondu, ou une position (liste, condition) dans l'un d'eux. */
+export class Scope {
+  readonly parent: Scope | null;
+  readonly segs: readonly Seg[];
+  readonly name: string;
+  readonly own: Scope;
+  readonly n: number;
+  readonly row: Row | null;
+  constructor(
+    parent: Scope | null,
+    segs: readonly Seg[],
+    name: string,
+    ordinal: number,
+    row: Row | null,
+  ) {
+    this.parent = parent;
+    this.segs = segs;
+    this.name = name;
+    this.n = ordinal;
+    this.row = row;
+    this.own = ordinal >= 0 ? this : parent!.own;
+  }
+  get path(): string[] {
+    return this.parent
+      ? [...this.parent.path, ...this.segs.map(String)]
+      : [...H.ctx.identity.path, ...this.segs.map(String)];
+  }
+  get tags(): string[] {
+    const own = this.own;
+    const up: readonly string[] = own.parent
+      ? own.parent.tags
+      : H.ambient.ownerTags;
+    return own.n > 0 ? [...up, `component:${own.name}#${own.n}`] : [...up];
+  }
+}
+class Adr {
+  readonly s: Scope;
+  readonly segs: readonly Seg[];
+  constructor(s: Scope, segs: readonly Seg[]) {
+    this.s = s;
+    this.segs = segs;
+  }
+  get path(): string[] {
+    return [...this.s.path, ...this.segs.map(String)];
+  }
+}
+/** Un composant fondu : l'ordinal est tiré au même moment que dans l'interprète. */
+export const comp = (s: Scope, segs: readonly Seg[], name: string) =>
+  new Scope(s, segs, name, H.register.next(), s.row);
+const sub = (s: Scope, segs: readonly Seg[], row = s.row) =>
+  new Scope(s, segs, s.name, -1, row);
+
+interface Kid {
+  destroy(): void;
+  patch(): void;
+}
+/** Une zone créée et libérée d'un bloc : la page, une ligne, une branche. */
+export class Block {
+  stable: boolean;
+  dead = false;
+  links: any[] = [];
+  binds: Bind[] | null = null;
+  fixed: Fixed[] | null = null;
+  kids: Kid[] | null = null;
+  constructor(stable: boolean) {
+    this.stable = stable;
+  }
+  patch(): void {
+    const fixed = this.fixed,
+      kids = this.kids;
+    if (fixed) for (const f of fixed) f.patch();
+    if (kids) for (const k of kids) k.patch();
+  }
+  destroy(): void {
+    if (this.dead) return;
+    this.dead = true;
+    let errors: unknown[] | undefined;
+    const { binds, kids, links } = this;
+    if (binds)
+      for (const x of binds)
+        try {
+          x.destroy();
+        } catch (e) {
+          (errors ??= []).push(e);
+        }
+    if (kids)
+      for (const x of kids)
+        try {
+          x.destroy();
+        } catch (e) {
+          (errors ??= []).push(e);
+        }
+    for (const x of links) ɵunlinkCraftReplayTarget(x);
+    if (errors)
+      throw errors.length === 1 ? errors[0] : new AggregateError(errors);
+  }
+}
+export class Row<T = any> extends Block {
+  item: T;
+  index: number;
+  readonly key: unknown;
+  node!: Element;
+  private cell: any = undefined;
+  constructor(stable: boolean, item: T, index: number, key: unknown) {
+    super(stable);
+    this.item = item;
+    this.index = index;
+    this.key = key;
+  }
+  read(): T {
+    return tracking
+      ? (this.cell ??= ɵcraftPrivateCell(this.item))()
+      : this.item;
+  }
+  set(item: T): void {
+    this.item = item;
+    this.cell?.set(item);
+    this.patch();
+  }
+}
+
+/** Une valeur sans dépendance réactive : écrite au montage, puis quand la ligne change d'item. */
+class Fixed {
+  readonly get: Get;
+  readonly write: (v: any) => void;
+  prev: unknown;
+  constructor(get: Get, write: (v: any) => void) {
+    this.get = get;
+    this.write = write;
+    this.prev = get();
+    write(this.prev);
+  }
+  patch(): void {
+    const v = this.get();
+    if (!Object.is(v, this.prev)) {
+      this.prev = v;
+      this.write(v);
+    }
+  }
+}
+export function fix(
+  b: Block,
+  s: Scope,
+  name: string,
+  get: Get,
+  write: (v: any) => void,
+): void {
+  if (__PRUDENT__) {
+    bind(
+      b,
+      s,
+      name,
+      function* () {
+        return get();
+      },
+      write,
+    );
+    return;
+  }
+  const f = new Fixed(get, write);
+  if (s.row) (b.fixed ??= []).push(f);
+}
+
+/** RenderBindingEffect et ɵCraftRenderEffect en un seul objet ; étiquettes calculées à la lecture. */
+export class Bind {
+  ɵtracked = false;
+  ɵpreviousSource: any = undefined;
+  ɵnextSource: any = undefined;
+  private short = false;
+  private dead = false;
+  private init = true;
+  private failure: { error: unknown } | undefined = undefined;
+  private stop: (() => void) | undefined = undefined;
+  private readonly s: Scope;
+  private readonly name: string;
+  private readonly body: () => void;
+  private readonly clear: (() => void) | undefined;
+  private readonly h: Host;
+  constructor(s: Scope, name: string, body: () => void, clear?: () => void) {
+    this.s = s;
+    this.name = name;
+    this.body = body;
+    this.clear = clear;
+    this.h = H;
+    this.stop = ɵcraftDetachedEffect(() => this.run(), this);
+    this.init = false;
+    this.h.ambient.registry?.ɵtrackActiveEffect(this);
+    if (this.failure) {
+      const { error } = this.failure;
+      this.failure = undefined;
+      this.destroy();
+      throw error;
+    }
+  }
+  ɵeffectName(): string {
+    return this.report().from.join(' > ');
+  }
+  report() {
+    const source = `effect:${this.name}`;
+    return { source, from: [...this.s.tags, source] };
+  }
+  private run(): void {
+    const was = tracking,
+      host = H;
+    tracking = true;
+    H = this.h;
+    try {
+      this.evaluate();
+    } catch (error) {
+      if (!this.init) throw error;
+      this.failure = { error };
+    } finally {
+      tracking = was;
+      H = host;
+    }
+  }
+  private evaluate(): void {
+    const c = this.h.ctx;
+    try {
+      this.body();
+    } catch (error) {
+      c.ssr?.resume(this);
+      if (isCraftNotSettled(error)) {
+        const { source, reason, settledNotice } = error as any;
+        if (c.pendingBoundary?.suspend(this, source, reason)) return;
+        const answered = c.asyncStates?.answers(settledNotice, reason);
+        if (c.ssr && reason === 'loading') {
+          const p = ɵinjectCraftSsrPolicy();
+          c.ssr.suspend(this, source, p?.mode, {
+            route: activeSsrRoute(c),
+            timeoutMs: p?.timeoutMs,
+          });
+          if (!answered) return;
+        }
+        if (!answered) throw new CraftUnhandledPendingError(source);
+        this.clear?.();
+        return;
+      }
+      c.pendingBoundary?.resume(this);
+      if (!isCraftGenShortCircuit(error)) throw error;
+      const { exception, settledNotice } = error as any;
+      if (!c.exceptionBoundary?.(exception, this)) {
+        if (c.asyncStates?.answersException(settledNotice, exception._tag)) {
+          if (settledNotice && !c.asyncStates.hasValue(settledNotice))
+            this.clear?.();
+          return;
+        }
+        throw new CraftUnhandledExceptionError(exception);
+      }
+      this.short = true;
+      return;
+    }
+    if (c.ssr !== undefined) c.ssr.resume(this);
+    if (c.pendingBoundary !== undefined) c.pendingBoundary.resume(this);
+    if (this.short) {
+      this.short = false;
+      c.exceptionBoundaryResolved?.(this);
+    }
+  }
+  destroy(): void {
+    if (this.dead) return;
+    this.dead = true;
+    const c = this.h.ctx;
+    c.ssr?.resume(this);
+    c.pendingBoundary?.resume(this);
+    if (this.short) c.exceptionBoundaryResolved?.(this);
+    this.h.ambient.registry?.ɵuntrackActiveEffect(this);
+    const stop = this.stop;
+    this.stop = undefined;
+    stop?.();
+  }
+}
+const NONE = Symbol();
+export function bind(
+  b: Block,
+  s: Scope,
+  name: string,
+  gen: Gen,
+  write: (v: any) => void,
+): void {
+  let prev: unknown = NONE;
+  const x = new Bind(
+    s,
+    name,
+    () => {
+      const v = executeTemplateCallback(gen, [], H.ctx);
+      if (!Object.is(prev, v)) {
+        prev = v;
+        write(v);
+      }
+    },
+    () => {
+      if (prev !== NONE) {
+        prev = NONE;
+        write(undefined);
+      }
+    },
+  );
+  (b.binds ??= []).push(x);
+}
+
+// -- Éléments ---------------------------------------------------------------
+const keyOf = (path: string[]) => createCraftRenderIdentity(path).hydrationKey;
+export function el(
+  b: Block,
+  s: Scope,
+  tag: string,
+  segs: readonly Seg[],
+  cls?: string,
+  root?: string,
+  name?: string,
+): any {
+  const adr = new Adr(s, segs);
+  const e: any = hydrating
+    ? H.ctx.hydration!.claimElement(keyOf(adr.path), tag)
+    : document.createElement(tag);
+  if (cls !== undefined) e.className = cls;
+  if (root !== undefined) e.setAttribute('data-craft-root', root);
+  if (name !== undefined) e.setAttribute('data-craft-name', name);
+  b.links.push(ɵlinkCraftReplayTarget(e, adr, b.stable, H.tree));
+  return e;
+}
+/** Ajoute à la fin ; un nœud repris du HTML du serveur est déjà en place. */
+export const add = (p: Node, ...kids: Node[]) => {
+  if (!hydrating) for (const k of kids) p.appendChild(k);
+};
+export const names = (e: Element, n: readonly string[]) =>
+  setCraftLocatorContentNames(e, n);
+const str = (v: unknown) =>
+  v === null || v === undefined || v === false ? '' : String(v);
+export function stext(
+  s: Scope,
+  p: Node,
+  v: string,
+  segs: readonly Seg[],
+): void {
+  if (hydrating)
+    H.ctx.hydration!.claimText(keyOf([...s.path, ...segs.map(String)]), v);
+  else p.appendChild(document.createTextNode(v));
+}
+function tnode(s: Scope, p: Node, segs: readonly Seg[]): Text {
+  if (hydrating)
+    return H.ctx.hydration!.claimText(keyOf([...s.path, ...segs.map(String)]));
+  return p.appendChild(document.createTextNode(''));
+}
+export function ftext(
+  b: Block,
+  s: Scope,
+  p: Node,
+  get: Get,
+  segs: readonly Seg[],
+): void {
+  const t = tnode(s, p, segs);
+  fix(b, s, 'text-binding', get, (v) => {
+    v = str(v);
+    if (t.data !== v) t.data = v;
+  });
+}
+export function rtext(
+  b: Block,
+  s: Scope,
+  p: Node,
+  gen: Gen,
+  segs: readonly Seg[],
+): void {
+  const t = tnode(s, p, segs);
+  bind(b, s, 'text-binding', gen, (v) => {
+    v = str(v);
+    if (t.data !== v) t.data = v;
+  });
+}
+const wClass = (e: Element) => (v: any) => {
+  if (v) e.setAttribute('class', String(v));
+  else e.removeAttribute('class');
+};
+export const fclass = (b: Block, s: Scope, e: Element, get: Get) =>
+  fix(b, s, 'element-class-binding', get, wClass(e));
+export const rclass = (b: Block, s: Scope, e: Element, gen: Gen) =>
+  bind(b, s, 'element-class-binding', gen, wClass(e));
+// Une clé connue et sans risque (ni URL, ni `on…`, ni HTML) s'écrit sans repasser par les contrôles.
+const wAttr = (e: Element, k: string) => (v: any) => {
+  if (v === null || v === undefined || (v === false && !k.startsWith('aria-')))
+    e.removeAttribute(k);
+  else
+    e.setAttribute(
+      k,
+      v === true ? (k.startsWith('aria-') ? 'true' : '') : String(v),
+    );
+};
+export const fattr = (b: Block, s: Scope, e: Element, k: string, get: Get) =>
+  fix(b, s, `element-attribute:${k}-binding`, get, wAttr(e, k));
+export const rattr = (b: Block, s: Scope, e: Element, k: string, gen: Gen) =>
+  bind(b, s, `element-attribute:${k}-binding`, gen, wAttr(e, k));
+
+/** `value`, `checked`, `selected` : la propriété, avec retour à l'état après un événement refusé. */
+export class Prop {
+  private prev: unknown = undefined;
+  private composing = false;
+  readonly e: any;
+  readonly k: string;
+  constructor(e: any, k: string, text: boolean) {
+    this.e = e;
+    this.k = k;
+    if (text) {
+      e.addEventListener('compositionstart', () => {
+        this.composing = true;
+      });
+      e.addEventListener('compositionend', () => {
+        this.composing = false;
+        this.apply();
+      });
+    }
+  }
+  readonly set = (v: unknown) => {
+    this.prev = v;
+    if (!this.composing) this.apply();
+  };
+  apply(): void {
+    const v = this.prev;
+    this.e[this.k] = v ?? false;
+    if (v === null || v === undefined || v === false)
+      this.e.removeAttribute(this.k);
+  }
+  resync(): void {
+    if (!this.composing) this.apply();
+  }
+}
+export function prop(
+  b: Block,
+  s: Scope,
+  e: any,
+  k: string,
+  live: boolean,
+  get: Get | Gen,
+  text = false,
+): Prop {
+  const p = new Prop(e, k, text);
+  (live ? bind : fix)(
+    b,
+    s,
+    `element-attribute:${k}-binding`,
+    get as any,
+    p.set,
+  );
+  return p;
+}
+export function on(
+  b: Block,
+  s: Scope,
+  e: Element,
+  event: string,
+  tag: string,
+  local: string,
+  fn: (ev: any) => Generator<any, any, any>,
+  ctl?: Prop,
+): void {
+  const h = H;
+  e.addEventListener(event, (ev) => {
+    if (b.dead) return;
+    const row = s.row;
+    const interaction: any = {
+      event: ev,
+      eventName: event,
+      element: e,
+      elementTag: tag,
+      elementName: local,
+      componentName: s.own.name,
+      interactionName: interactionName(event, tag, local, s.own.name),
+      repeatedItem: row
+        ? typeof row.key === 'string' || typeof row.key === 'number'
+          ? { track: row.key, index: row.index }
+          : { index: row.index }
+        : undefined,
+    };
+    const hooks = ɵinjectCraftDomEventHooks(h.injector);
+    ɵcraftBatch(() =>
+      runInCraftContext(h.injector, () =>
+        executeDomEventHooks(hooks, interaction, () =>
+          runResolvedAction(
+            executeTemplateCallback(fn, [ev], h.ctx),
+            [ev],
+            h.ctx,
+          ),
+        ),
+      ),
+    );
+    if (ctl && (event === 'input' || event === 'change')) ctl.resync();
+  });
+}
+
+// -- Blocs ------------------------------------------------------------------
+/** Crée une zone ; un échec libère ce qui a déjà été monté, puis remonte. */
+function make<B extends Block>(b: B, work: (b: B) => Element): Element {
+  const was = tracking;
+  tracking = false;
+  try {
+    return work(b);
+  } catch (error) {
+    b.destroy();
+    throw error;
+  } finally {
+    tracking = was;
+  }
+}
+const anchor = (s: Scope, p: Node, label: string): Comment =>
+  hydrating
+    ? H.ctx.hydration!.claimBoundary(keyOf(s.path), label)
+    : p.appendChild(document.createComment(''));
+
+/** `ifNode` et `matchNode` : une branche à la fois, reconnue par sa clé. */
+export function pick(
+  b: Block,
+  s0: Scope,
+  p: Element,
+  segs: readonly Seg[],
+  kind: 'if-node' | 'match-node',
+  live: boolean,
+  key: Get | Gen,
+  branches: Record<string, (b: Block, s: Scope) => Element>,
+  last = false,
+): void {
+  const s = sub(s0, segs);
+  // Pas de repère quand rien ne suit : la branche s'ajoute à la fin.
+  const end = last
+    ? null
+    : anchor(
+        s,
+        p,
+        kind === 'if-node'
+          ? `craft-${segs[segs.length - 1]}:end`
+          : 'craft-match-node:end',
+      );
+  let now: string | undefined,
+    zone: Block | undefined,
+    node: Element | undefined;
+  const drop = () => {
+    const z = zone,
+      n = node;
+    zone = undefined;
+    node = undefined;
+    now = undefined;
+    n?.remove();
+    z?.destroy();
+  };
+  const show = (k: string | undefined) => {
+    if (k === now) return;
+    drop();
+    const branch = k === undefined ? undefined : branches[k];
+    if (!branch) return;
+    const z = new Block(b.stable);
+    node = make(z, (z) => branch(z, s));
+    zone = z;
+    now = k;
+    if (!hydrating) p.insertBefore(node, end);
+  };
+  const kid: Kid = {
+    destroy: () => zone?.destroy(),
+    patch: () => zone?.patch(),
+  };
+  if (live || __PRUDENT__) {
+    const gen = live
+      ? (key as Gen)
+      : function* () {
+          return (key as Get)();
+        };
+    (b.binds ??= []).push(
+      new Bind(
+        s,
+        kind,
+        () => show(executeTemplateCallback(gen, [], H.ctx) as any),
+        drop,
+      ),
+    );
+  } else {
+    show((key as Get)());
+    if (s.row)
+      kid.patch = () => {
+        show((key as Get)());
+        zone?.patch();
+      };
+  }
+  (b.kids ??= []).push(kid);
+}
+
+/** `forNode` : lignes à clés, un élément par ligne. */
+class List implements Kid {
+  private rows = new Map<unknown, Row>();
+  private order: Row[] = [];
+  private source: unknown = NONE;
+  constructor(
+    private b: Block,
+    private s: Scope,
+    private p: Element,
+    private end: Node | null,
+    private track: (item: any, index: number) => unknown,
+    private draw: (b: Row, s: Scope) => Element,
+  ) {}
+  repatch: (() => void) | undefined;
+  patch(): void {
+    this.repatch?.();
+    for (const r of this.order) r.patch();
+  }
+  update(items: readonly any[] | null | undefined): void {
+    if (items === this.source) return;
+    this.source = items;
+    ɵcraftBatch(() => this.reconcile(items ?? []));
+  }
+  private reconcile(items: readonly any[]): void {
+    const old = this.rows,
+      next = new Map<unknown, Row>(),
+      order: Row[] = new Array(items.length),
+      first = old.size === 0;
+    const keys: unknown[] = new Array(items.length),
+      seen = new Set<unknown>();
+    for (let i = 0; i < items.length; i++) {
+      const key = (keys[i] = this.track(items[i], i));
+      if (seen.has(key))
+        throw new Error(
+          `forNode() received the duplicate key "${String(key)}".`,
+        );
+      seen.add(key);
+    }
+    const added: Row[] = [];
+    let changed: [Row, any][] | undefined;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i],
+        key = keys[i];
+      let row = old.get(key);
+      if (row) {
+        row.index = i;
+        if (!Object.is(row.item, item)) (changed ??= []).push([row, item]);
+      } else {
+        row = new Row(this.b.stable && String(key) !== String(i), item, i, key);
+        added.push(row);
+      }
+      next.set(key, row);
+      order[i] = row;
+    }
+    if (!first)
+      for (const [key, row] of old)
+        if (!next.has(key)) {
+          row.node.remove();
+          row.destroy();
+        }
+    this.rows = next;
+    this.order = order;
+    for (const row of added) {
+      const s = sub(this.s, [`item:${String(row.key)}`], row);
+      row.node = make(row, (row) => this.draw(row, s));
+      if (first && !hydrating) this.p.insertBefore(row.node, this.end);
+    }
+    if (!first)
+      for (let i = order.length - 1, before = this.end; i >= 0; i--) {
+        const node = order[i].node;
+        if (node.nextSibling !== before || node.parentNode !== this.p)
+          this.p.insertBefore(node, before);
+        before = node;
+      }
+    if (changed) for (const [row, item] of changed) row.set(item);
+  }
+  clear(): void {
+    this.source = NONE;
+    this.reconcile([]);
+  }
+  destroy(): void {
+    for (const r of this.order) r.destroy();
+  }
+}
+export function list(
+  b: Block,
+  s0: Scope,
+  p: Element,
+  segs: readonly Seg[],
+  live: boolean,
+  source: Get | Gen,
+  track: (item: any, index: number) => unknown,
+  draw: (b: Row<any>, s: Scope) => Element,
+  last = true,
+): void {
+  const s = sub(s0, segs);
+  const l = new List(
+    b,
+    s,
+    p,
+    last ? null : anchor(s, p, 'craft-for:end'),
+    track,
+    draw,
+  );
+  // Avant tout effet : un échec au premier passage doit libérer les lignes déjà montées.
+  (b.kids ??= []).push(l);
+  if (live || __PRUDENT__) {
+    const gen = live
+      ? (source as Gen)
+      : function* () {
+          return (source as Get)();
+        };
+    (b.binds ??= []).push(
+      new Bind(
+        s,
+        'for-node',
+        () => {
+          for (let pass = 0; pass < 8; pass++) {
+            const items = executeTemplateCallback(gen, [], H.ctx) as any;
+            const was = tracking;
+            tracking = false;
+            try {
+              l.update(items);
+            } finally {
+              tracking = was;
+            }
+            if (executeTemplateCallback(gen, [], H.ctx) === items) break;
+          }
+        },
+        () => l.clear(),
+      ),
+    );
+  } else {
+    l.update((source as Get)());
+    if (s.row) l.repatch = () => l.update((source as Get)());
+  }
+}
+
+/** Monte ce qui est fondu sous l'élément du composant hôte, et le libère avec lui. */
+export function mount(
+  host: Host,
+  target: Element,
+  name: string,
+  segs: readonly Seg[],
+  work: (b: Block, s: Scope, p: Element) => void,
+): Block {
+  H = host;
+  hydrating = host.hydrating;
+  const b = new Block(true);
+  try {
+    host.injector.run(() => {
+      make(b, () => {
+        // L'hôte tire déjà son nom et son ordinal : la portée de départ ne les redouble pas.
+        const s = new Scope(null, segs, name, 0, null);
+        if (hydrating) work(b, s, target);
+        else {
+          const all = document.createDocumentFragment();
+          work(b, s, all as any);
+          target.appendChild(all);
+        }
+        return target;
+      });
+      ɵinject(DestroyRef as any as typeof CraftInjector as any).onDestroy(() =>
+        b.destroy(),
+      );
+    });
+  } finally {
+    hydrating = false;
+  }
+  return b;
+}

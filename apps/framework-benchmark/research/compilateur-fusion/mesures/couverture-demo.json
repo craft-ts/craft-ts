@@ -1,0 +1,2091 @@
+[
+  {
+    "name": "StatusComponent",
+    "file": "app/ui/status.component.ts",
+    "calls": 12,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "GlobalQuery",
+    "file": "app/examples/primitives/query/query.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "MutationDemoComponent",
+    "file": "app/examples/primitives/mutation/mutation.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "DebouncedWebSearch",
+    "file": "app/examples/primitives/debounced-web-search/debounced-web-search.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      }
+    ]
+  },
+  {
+    "name": "SlowPageComponent",
+    "file": "app/examples/routes/slow-page/slow-page.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "EmptyReportComponent",
+    "file": "app/examples/routes/slow-page/empty-report.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "ViewTransitionsSkeletonComponent",
+    "file": "app/examples/routes/view-transitions/photo-skeleton.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      }
+    ]
+  },
+  {
+    "name": "ViewTransitionsGalleryComponent",
+    "file": "app/examples/routes/view-transitions/gallery.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "ViewTransitionsDetailComponent",
+    "file": "app/examples/routes/view-transitions/photo-detail.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectUiIndex",
+    "file": "app/examples/effect-ui/effect-ui-index.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "EffectCounter",
+    "file": "app/examples/effect-ui/counter.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectCounterRow",
+    "file": "app/examples/effect-ui/counters.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "EffectCounters",
+    "file": "app/examples/effect-ui/counters.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectLabelledCounter",
+    "file": "app/examples/effect-ui/composition.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "EffectComposition",
+    "file": "app/examples/effect-ui/composition.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectPosts",
+    "file": "app/examples/effect-ui/posts.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectUploadRow",
+    "file": "app/examples/effect-ui/uploads.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      }
+    ]
+  },
+  {
+    "name": "EffectUploads",
+    "file": "app/examples/effect-ui/uploads.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectCartProduct",
+    "file": "app/examples/effect-ui/cart-product.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "EffectCartBadge",
+    "file": "app/examples/effect-ui/cart.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "EffectCart",
+    "file": "app/examples/effect-ui/cart.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectFilePreview",
+    "file": "app/examples/effect-ui/file-preview.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectSnake",
+    "file": "app/examples/effect-ui/snake.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectCanvasArt",
+    "file": "app/examples/effect-ui/canvas-art.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectAuthHome",
+    "file": "app/examples/effect-ui/auth-home.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "EffectAuthLogin",
+    "file": "app/examples/effect-ui/auth-login.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(fieldErrorNode.exhaustive) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "EffectAuthDashboard",
+    "file": "app/examples/effect-ui/auth-dashboard.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "EffectAuthSettings",
+    "file": "app/examples/effect-ui/auth-settings.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EffectPeople",
+    "file": "app/examples/effect-ui/routing-people.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftFieldDirective) sur un nœud"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(pendingNode) sur un nœud"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      }
+    ]
+  },
+  {
+    "name": "EffectPerson",
+    "file": "app/examples/effect-ui/routing-person.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "TypeSafeI18nDemo",
+    "file": "app/examples/i18n/type-safe-i18n-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "appel de méthode non prouvé : .translate()"
+      },
+      {
+        "rule": 5,
+        "text": "appel de méthode comme enfant : .translate()"
+      }
+    ]
+  },
+  {
+    "name": "DsAlert",
+    "file": "app/examples/design-system/ds-components.alert-meter.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "DsMeter",
+    "file": "app/examples/design-system/ds-components.alert-meter.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "DsButton",
+    "file": "app/examples/design-system/ds-components.ts",
+    "calls": 2,
+    "why": []
+  },
+  {
+    "name": "DsGhostButton",
+    "file": "app/examples/design-system/ds-components.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "designSystemDemo",
+    "file": "app/examples/design-system/design-system-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "BackToTop",
+    "file": "app/examples/design-system/scroll.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "ScrollDemo",
+    "file": "app/examples/design-system/scroll.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "appel de méthode comme enfant : .from()"
+      }
+    ]
+  },
+  {
+    "name": "HerbierGallery",
+    "file": "app/examples/herbier/herbier-gallery.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocButton()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocIconButton()"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocBadge()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocCallout()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : content()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : p()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocField()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocSwitch()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocTabs()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocCode()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocMenu()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocTooltip()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : button()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : span()"
+      },
+      {
+        "rule": 5,
+        "text": "appel dont l'effet n'est pas prouvé : DocIcon()"
+      }
+    ]
+  },
+  {
+    "name": "lazyMessage",
+    "file": "app/examples/component/lazy-message.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      }
+    ]
+  },
+  {
+    "name": "userCard",
+    "file": "app/examples/component/component-demo.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "componentDemo",
+    "file": "app/examples/component/component-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "appel de méthode comme enfant : .pick()"
+      }
+    ]
+  },
+  {
+    "name": "profileWithComponentProviders",
+    "file": "app/examples/component/component-providers-demo.ts",
+    "calls": 2,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "componentProvidersDemo",
+    "file": "app/examples/component/component-providers-demo.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "restrictedContent",
+    "file": "app/examples/component/component-composition-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      }
+    ]
+  },
+  {
+    "name": "componentCompositionDemo",
+    "file": "app/examples/component/component-composition-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "appel calculé"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "card",
+    "file": "app/examples/component/content-projection-card.ts",
+    "calls": 2,
+    "why": [
+      {
+        "rule": 5,
+        "text": "renderContent"
+      }
+    ]
+  },
+  {
+    "name": "userBadge",
+    "file": "app/examples/component/content-projection-actions.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "toolbarAction",
+    "file": "app/examples/component/content-projection-actions.ts",
+    "calls": 5,
+    "why": [
+      {
+        "rule": 5,
+        "text": "renderContent"
+      }
+    ]
+  },
+  {
+    "name": "toolbar",
+    "file": "app/examples/component/content-projection-overlays.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 5,
+        "text": "branche de forNode non visible"
+      }
+    ]
+  },
+  {
+    "name": "dialog",
+    "file": "app/examples/component/content-projection-overlays.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 5,
+        "text": "renderContent"
+      },
+      {
+        "rule": 5,
+        "text": "branche de forNode non visible"
+      }
+    ]
+  },
+  {
+    "name": "contentProjectionDemo",
+    "file": "app/examples/component/content-projection-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "loadingExport",
+    "file": "app/examples/component/loading-export.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      }
+    ]
+  },
+  {
+    "name": "loadingFeed",
+    "file": "app/examples/component/loading-feed.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      }
+    ]
+  },
+  {
+    "name": "dispatchRecentOrderButton",
+    "file": "app/examples/component/loading-orders-dispatch.ts",
+    "calls": 3,
+    "why": []
+  },
+  {
+    "name": "dispatchReceipt",
+    "file": "app/examples/component/loading-orders-dispatch.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 4,
+        "text": "lit un service dans son corps (yield*)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(pendingNode) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "loadingOrders",
+    "file": "app/examples/component/loading-orders.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(pendingNode) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "loadingTiming",
+    "file": "app/examples/component/loading-timing.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      },
+      {
+        "rule": 5,
+        "text": "appel de méthode comme enfant : .observe()"
+      },
+      {
+        "rule": 5,
+        "text": "propriété observePhase"
+      }
+    ]
+  },
+  {
+    "name": "loadingReport",
+    "file": "app/examples/component/loading-report.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      }
+    ]
+  },
+  {
+    "name": "loadingLab",
+    "file": "app/examples/component/loading-lab.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "pendingNodeDemo",
+    "file": "app/examples/component/pending-node-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(pendingNode) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "pendingNodeExceptionDemo",
+    "file": "app/examples/component/pending-node-exception-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(catchNode.exhaustive) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "CssVarsPageNav",
+    "file": "app/examples/component/css-vars-demo.shared.ts",
+    "calls": 5,
+    "why": [
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "CssVarsDemo",
+    "file": "app/examples/component/css-vars-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "TokenCard",
+    "file": "app/examples/component/css-vars-token-card.ts",
+    "calls": 5,
+    "why": []
+  },
+  {
+    "name": "CssVarsRequiredDemo",
+    "file": "app/examples/component/css-vars-required-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "InheritedBadge",
+    "file": "app/examples/component/css-vars-inheritance.shared.ts",
+    "calls": 2,
+    "why": []
+  },
+  {
+    "name": "InheritanceExample",
+    "file": "app/examples/component/css-vars-inheritance.shared.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "CssVarsInheritanceDemo",
+    "file": "app/examples/component/css-vars-inheritance-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "ForwardingExample",
+    "file": "app/examples/component/css-vars-forwarding-demo.ts",
+    "calls": 2,
+    "why": []
+  },
+  {
+    "name": "CssVarsForwardingDemo",
+    "file": "app/examples/component/css-vars-forwarding-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "RegisteredMeter",
+    "file": "app/examples/component/css-vars-property.shared.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "AssignedMeter",
+    "file": "app/examples/component/css-vars-property.shared.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "CssVarsPropertyDemo",
+    "file": "app/examples/component/css-vars-property-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "ListWithPagination",
+    "file": "app/examples/primitives/list-with-pagination/list-with-pagination.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "GranularMutation",
+    "file": "app/examples/primitives/granular-mutation/granular-mutation.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "EntityCacheUserDetailPage",
+    "file": "app/examples/primitives/entity-cache/user-detail.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "EntityCache",
+    "file": "app/examples/primitives/entity-cache/entity-cache.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "FullDemo",
+    "file": "app/examples/primitives/full-demo/full-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(fieldErrorNode.exhaustive) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "PixelArt",
+    "file": "app/examples/primitives/pixel-art/pixel-art.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(scheduleFor) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "PixelArtMatrix",
+    "file": "app/examples/primitives/pixel-art-matrix/pixel-art-matrix.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(longPress) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "Gauge",
+    "file": "app/examples/primitives/control-room/control-room-gauge.ts",
+    "calls": 2,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "Switch",
+    "file": "app/examples/primitives/control-room/control-room-switch-slider.ts",
+    "calls": 3,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "Slider",
+    "file": "app/examples/primitives/control-room/control-room-switch-slider.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "TextField",
+    "file": "app/examples/primitives/control-room/control-room-text-rating.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "Rating",
+    "file": "app/examples/primitives/control-room/control-room-text-rating.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "Disclosure",
+    "file": "app/examples/primitives/control-room/control-room-disclosure-tabs.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "Tabs",
+    "file": "app/examples/primitives/control-room/control-room-disclosure-tabs.ts",
+    "calls": 2,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      }
+    ]
+  },
+  {
+    "name": "Stepper",
+    "file": "app/examples/primitives/control-room/control-room-stepper-color.ts",
+    "calls": 2,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "ColorChooser",
+    "file": "app/examples/primitives/control-room/control-room-stepper-color.ts",
+    "calls": 3,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "Checklist",
+    "file": "app/examples/primitives/control-room/control-room-checklist.ts",
+    "calls": 3,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "Room",
+    "file": "app/examples/primitives/control-room/control-room-room.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "ControlRoom",
+    "file": "app/examples/primitives/control-room/control-room.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "ExceptionsComponent",
+    "file": "app/examples/primitives/exceptions/exceptions.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "ExceptionQueryParamsComponent",
+    "file": "app/examples/primitives/exceptions/exception-query-params.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "LazyLayoutComponent",
+    "file": "app/examples/craft/lazy-layout/lazy-layout.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "OtherComponent",
+    "file": "app/examples/craft/lazy-layout/other.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "LazyLayoutChildComponent",
+    "file": "app/examples/craft/lazy-layout/lazy-layout-child.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "TaskRow",
+    "file": "app/examples/primitives/state-machine-list/task-board.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "TaskBoardStateMachineList",
+    "file": "app/examples/primitives/state-machine-list/task-board.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "ReplayMethods",
+    "file": "app/examples/primitives/replay-methods/replay-methods.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "TemporalStreamReplay",
+    "file": "app/examples/primitives/temporal-stream-replay/temporal-stream-replay.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "Counter",
+    "file": "app/examples/primitives/counter/counter.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "ProfileEditorStateMachine",
+    "file": "app/examples/primitives/state-machine/profile-editor.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "TextEditorStateMachine",
+    "file": "app/examples/primitives/state-machine/text-editor.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      }
+    ]
+  },
+  {
+    "name": "LoginFormComponent",
+    "file": "app/examples/primitives/forms/login-form.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(fieldErrorNode.exhaustive) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "CraftServiceCounterComponent",
+    "file": "app/examples/craft-service/craft-service-counter.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "CounterChild",
+    "file": "app/examples/craft-service/register-for.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      }
+    ]
+  },
+  {
+    "name": "RegisterForDemo",
+    "file": "app/examples/craft-service/register-for.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "CraftServiceUserDetailComponent",
+    "file": "app/examples/craft-service/craft-service-user-detail.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "SendContextCounterComponent",
+    "file": "app/examples/ia/demo-send-context/counter.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "DemoSendContextComponent",
+    "file": "app/examples/ia/demo-send-context/demo-send-context.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "headingSection"
+      }
+    ]
+  },
+  {
+    "name": "PlaygroundComponent",
+    "file": "app/examples/playground/playground.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "asyncStateNode"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "InteractionReplayDemo",
+    "file": "app/examples/interaction-replay/interaction-replay-demo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "QpListWithPagination",
+    "file": "app/examples/routes/list-with-pagination/qp-list-with-pagination.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "GuardDemo",
+    "file": "app/examples/routes/guard-demo/GuardDemo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "plusieurs racines"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "App",
+    "file": "app/app.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(eventAction) sur un nœud"
+      },
+      {
+        "rule": 5,
+        "text": ".pipe(CraftRouterLink) sur un nœud"
+      }
+    ]
+  },
+  {
+    "name": "MyGlobalErrorScreen",
+    "file": "app/my-global-error-screen.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  },
+  {
+    "name": "MyRouteLoadErrorScreen",
+    "file": "app/my-route-load-error-screen.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "heading (niveau de titre hérité)"
+      }
+    ]
+  }
+]

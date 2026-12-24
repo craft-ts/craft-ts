@@ -1,0 +1,456 @@
+[
+  {
+    "name": "DocIcon",
+    "file": "icon/icon.ts",
+    "calls": 9,
+    "why": []
+  },
+  {
+    "name": "DocCallout",
+    "file": "callout/callout.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "renderContent"
+      }
+    ]
+  },
+  {
+    "name": "DocCopyButton",
+    "file": "code/copy-button.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : DocCopyView"
+      }
+    ]
+  },
+  {
+    "name": "DocCode",
+    "file": "code/code.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : codeText()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : div()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : span()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : DocCopyButton()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : pre()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : h()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : renderLine()"
+      },
+      {
+        "rule": 4,
+        "text": "instruction à effet dans son corps"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      }
+    ]
+  },
+  {
+    "name": "DocTabs",
+    "file": "tabs/tabs.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : DocTabsView"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : button()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : div()"
+      },
+      {
+        "rule": 4,
+        "text": "appel de méthode non prouvé : .render()"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "DocCodeGroup",
+    "file": "code/code-group.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : slug()"
+      }
+    ]
+  },
+  {
+    "name": "DocButton",
+    "file": "button/button.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      }
+    ]
+  },
+  {
+    "name": "DocIconButton",
+    "file": "button/button.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "DocLinkButton",
+    "file": "button/button.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      }
+    ]
+  },
+  {
+    "name": "DocBadge",
+    "file": "badge/badge.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      }
+    ]
+  },
+  {
+    "name": "DocField",
+    "file": "field/field.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 5,
+        "text": "fieldControl"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : label()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : input()"
+      },
+      {
+        "rule": 4,
+        "text": "corps avec branchement ou boucle"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": "propriétés étalées (...x)"
+      }
+    ]
+  },
+  {
+    "name": "DocSwitch",
+    "file": "switch/switch.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      }
+    ]
+  },
+  {
+    "name": "DocToast",
+    "file": "toast/toast.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "DocToastRegion",
+    "file": "toast/toast.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": ".pipe(sealComponent) sur la définition"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : DocToastQueue"
+      }
+    ]
+  },
+  {
+    "name": "DocDialog",
+    "file": "dialog/dialog.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": ".pipe(sealComponent) sur la définition"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": "renderContent"
+      }
+    ]
+  },
+  {
+    "name": "DocMenu",
+    "file": "menu/menu.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : DocMenuView"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : a()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : span()"
+      },
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "DocTooltip",
+    "file": "menu/tooltip.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "renderContent"
+      }
+    ]
+  },
+  {
+    "name": "DocForest",
+    "file": "decor/decor.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "appel de méthode comme enfant : .flatMap()"
+      }
+    ]
+  },
+  {
+    "name": "DocContours",
+    "file": "decor/decor.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      }
+    ]
+  },
+  {
+    "name": "DocPlate",
+    "file": "decor/decor.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      }
+    ]
+  },
+  {
+    "name": "DocLogo",
+    "file": "logo/logo.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  },
+  {
+    "name": "DocModeToggle",
+    "file": "appearance/mode.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : DocModeView"
+      }
+    ]
+  },
+  {
+    "name": "DocSeasonPicker",
+    "file": "appearance/season-picker.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : DocSeasonView"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : DocMenuView"
+      },
+      {
+        "rule": 4,
+        "text": "lit une entrée dans son corps (yield*)"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : button()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : glyph()"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : span()"
+      },
+      {
+        "rule": 5,
+        "text": "enfants calculés"
+      }
+    ]
+  }
+]

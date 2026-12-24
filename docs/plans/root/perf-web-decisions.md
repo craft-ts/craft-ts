@@ -3,6 +3,8 @@
 Branche `feat/perf-web`, base `453714898` (`fix/accroches-poc`). But : rapprocher craft-ts des performances de Solid sur le web, avec un compilateur optionnel.
 Ordre : W0 → W3 étapes 1 à 4 → W1 → W2 → mesure cumulée → suite de W3 → W5 → W4 → W6.
 
+> **Correction du 24 décembre 2026, 20 h 40 : Solid était mesuré avec sa version de développement.** `NODE_ENV=development` était posé dans le terminal, et Vite prenait `solid-js/dist/dev.js`. Les constructions craft-ts sont identiques octet pour octet dans les deux modes : tous les écarts craft contre craft restent valables. Les rapports à Solid ci-dessous sont corrigés ; les valeurs brutes « solid » des tableaux d'origine, en instructions comme en ms, sont celles de sa version de développement. Valeurs de production : voir « Solid en production ».
+
 ## Protocole de mesure, écrit le 24 décembre 2026 avant la première série
 
 ### Deux relevés
@@ -70,7 +72,7 @@ DOM identiques : page aux échelles 1 et 2 (47 états ; 1 735 et 3 259 instances
 | solid                          | 1 103,8 |       91,9 |        109,7 |   204,3 |  227,7 |
 | vanilla                        |   565,5 |       15,4 |         16,7 |    75,2 |   47,4 |
 
-- Remontage de la page : craft-ts demande 4,1 fois les instructions de Solid.
+- Remontage de la page : craft-ts demande **5,3 fois** les instructions de Solid en production (4,1 fois sa version de développement).
 - Coût des corrections de la base face à `origin/main` : +4,4 % au remontage, +3 % sur `filter` et `tab`, sous le seuil de 1 % au chargement.
 - Le retard de craft-ts est au montage. Sur cette liste, modifier une ligne lui coûte moins qu'à Solid, dont la version compare toute la liste dans un store : ce banc ne reproduit donc pas l'écart « une ligne » 5,0 contre 0,22 ms vu face à Blood. À reprendre dans W5 avec le banc d'origine.
 
@@ -90,7 +92,7 @@ Autres agents en pause. Restaient actifs, sans y toucher : `jj` (un cœur entier
 | 1 refaite, échelle 2 |              5,0 |             76,65 |  68,1 (−11,2 %) |      16,4 | non : témoin |
 
 - **Critère de référence reproductible : raté en ms.** Les deux séries lancées à une charge admise donnent 44,85 et 55,65 ms, soit 24 % d'écart pour 5 % permis. La règle n'autorise pas de troisième essai.
-- **La référence qui sert de base est donc en instructions**, reproduite à 0,1 % près. Les ms de la série 2 à l'échelle 1 restent la seule valeur retenue : craft-ts vaut 4,0 fois Solid au montage et 3,9 fois au remontage (21,45 contre 5,45).
+- **La référence qui sert de base est donc en instructions**, reproduite à 0,1 % près. Les ms de la série 2 à l'échelle 1 restent la seule valeur retenue : craft-ts vaut 4,0 fois Solid au montage et 3,9 fois au remontage (21,45 contre 5,45), Solid étant en version de développement : rapports sous-estimés, non remesurés en ms.
 - `main` en ms sur la page : aucune série retenue. Son écart se lit en instructions.
 - Une charge faible ne suffit pas à garantir des ms stables sur cette machine : le témoin décide.
 
@@ -102,7 +104,7 @@ Autres agents en pause. Restaient actifs, sans y toucher : `jj` (un cœur entier
 | solid                                  |  23,4 |        4,5 |          5,6 |   11,55 |    7,2 |    17,4 |    12,91 |
 | vanilla                                |  6,85 |        1,1 |          1,4 |    6,55 |   2,85 |     3,4 |     1,88 |
 
-Écarts retenus : montage 2,8 fois Solid (témoin +1,8 %) ; tas 2,4 fois. `update-one` n'est pas retenu (témoin −4,3 %). `restore` : `main` −21,4 % [−26,9 ; −0,9], alors que les instructions de `filter` + retour ne montrent pas cet écart (+1,3 %) : à regarder du côté du nettoyage du tas, sans conclure ici.
+Écarts retenus : montage 2,8 fois Solid en version de développement (témoin +1,8 %) ; tas 2,4 fois. Non remesurés en production. `update-one` n'est pas retenu (témoin −4,3 %). `restore` : `main` −21,4 % [−26,9 ; −0,9], alors que les instructions de `filter` + retour ne montrent pas cet écart (+1,3 %) : à regarder du côté du nettoyage du tas, sans conclure ici.
 
 Tas de la page après montage, échelle 1 : craft-ts 11,71 Mio, `main` 11,21, Solid 3,40.
 
@@ -218,7 +220,7 @@ Le reste n'a pas été séparé par neutralisation. Le temps propre du profil, r
 
 - Le registre, les adresses de rejeu et le contexte par effet pèsent peu : les garder coûte environ 4 %.
 - Le gain de W1 est dans les entrées, l'injecteur et les effets sans dépendance, **ensemble**.
-- W1 seul ne peut pas atteindre Solid : tout retirer laisse 276 M, soit 2,7 fois Solid.
+- W1 seul ne peut pas atteindre Solid : tout retirer laisse 276 M, soit 3,2 fois Solid en production.
 
 ### Critères de W1 (fixés par le chef du chantier avant le code)
 
@@ -230,19 +232,19 @@ Le reste n'a pas été séparé par neutralisation. Le temps propre du profil, r
 
 ## Plancher atteignable (24 décembre 2026, 5 passes, instructions)
 
-**Méthode.** La même page, dans des versions de plus en plus proches de la vraie. DOM final identique pour toutes (instantané comparé). Les témoins sans mise à jour ne reproduisent que le montage et le démontage. Référence 430,2 M, témoin A/A à 0,0 % au remontage, Solid 103,0 M. Les Mo alloués sont lus sans aucune collecte.
+**Méthode.** La même page, dans des versions de plus en plus proches de la vraie. DOM final identique pour toutes (instantané comparé). Les témoins sans mise à jour ne reproduisent que le montage et le démontage. Référence 430,2 M, témoin A/A à 0,0 % au remontage, Solid 103,0 M en version de développement, 86,5 M en production (colonne « Face à Solid »). Les Mo alloués sont lus sans aucune collecte.
 
 | Version de la page                                                     | Remontage, M | Face à Solid | Mo alloués |
 | ---------------------------------------------------------------------- | -----------: | -----------: | ---------: |
-| DOM écrit à la main                                                    |         42,6 |          0,4 |        0,1 |
-| Solid                                                                  |        103,0 |          1,0 |        3,1 |
-| Balises craft, valeurs fixes, un seul composant                        |        117,2 |          1,1 |        3,1 |
-| Les mêmes, 4 020 liaisons par fonction simple                          |        146,2 |          1,4 |        5,8 |
-| Les mêmes, 4 020 liaisons par générateur                               |        177,2 |          1,7 |        7,5 |
-| Vraie page sans composants (corps recopiés), services résolus une fois |        223,5 |          2,2 |        8,6 |
-| Vraie page sans composants                                             |        245,3 |          2,4 |        9,6 |
-| Vraie page, services résolus une fois                                  |        410,2 |          4,0 |       16,4 |
-| Vraie page                                                             |        430,2 |          4,2 |       17,3 |
+| DOM écrit à la main                                                    |         42,6 |          0,5 |        0,1 |
+| Solid en production (série du 24 décembre, 20 h 31)                    |         86,5 |          1,0 |        3,1 |
+| Balises craft, valeurs fixes, un seul composant                        |        117,2 |          1,4 |        3,1 |
+| Les mêmes, 4 020 liaisons par fonction simple                          |        146,2 |          1,7 |        5,8 |
+| Les mêmes, 4 020 liaisons par générateur                               |        177,2 |          2,0 |        7,5 |
+| Vraie page sans composants (corps recopiés), services résolus une fois |        223,5 |          2,6 |        8,6 |
+| Vraie page sans composants                                             |        245,3 |          2,8 |        9,6 |
+| Vraie page, services résolus une fois                                  |        410,2 |          4,7 |       16,4 |
+| Vraie page                                                             |        430,2 |          5,0 |       17,3 |
 
 ### Où va l'écart
 
@@ -267,11 +269,11 @@ DOM écrit en direct, composants fondus, vraies liaisons craft (effet suivi par 
 | 700 (celles qui peuvent vraiment changer) |                    69,8 |                   104,9 |
 | 2 950 (toutes)                            |                   113,3 |                   254,9 |
 
-Ce témoin n'a ni listes, ni conditions, ni code de page : c'est un plancher, pas une prévision. En y ajoutant les 62 M de ce poste, on arrive vers 130 M, soit environ 1,3 fois Solid (estimation par addition, non mesurée).
+Ce témoin n'a ni listes, ni conditions, ni code de page : c'est un plancher, pas une prévision. En y ajoutant les 62 M de ce poste, on arrive vers 130 M, soit environ 1,5 fois Solid (estimation par addition, non mesurée).
 
-### Verdict sur l'objectif de 1,8 fois Solid (185 M au remontage)
+### Verdict sur l'objectif de 1,8 fois Solid (alors 185 M au remontage, 156 M face à Solid en production)
 
-- **Impossible avec le moteur seul tel que ses balises fonctionnent** : même sans aucun composant, il reste 223 à 245 M, soit 2,2 à 2,4 fois Solid.
+- **Impossible avec le moteur seul tel que ses balises fonctionnent** : même sans aucun composant, il reste 223 à 245 M, soit 2,6 à 2,8 fois Solid.
 - **Les générateurs ne l'empêchent pas** : environ 23 M.
 - **Réaliste seulement avec un compilateur qui fond les petits composants dans leur parent et écrit le DOM en direct.** La compilation balise par balise ne pouvait pas le montrer : 1,4 élément par plan, avec toutes les instances conservées.
 - L'objectif n'est pas modifié.
@@ -286,3 +288,98 @@ Ce témoin n'a ni listes, ni conditions, ni code de page : c'est un plancher, pa
 2. W3 devient un compilateur qui fond les petits composants dans leur parent et écrit le DOM en direct, après W1 et W2.
 3. **Preuve avant l'outil** : la sortie qu'il produirait pour la vraie page est d'abord écrite à la main, hors Git, listes, conditions et code de page compris. **Seuil : 185 M ou moins au remontage.** Au-dessus, le compilateur n'est pas construit. Mesure refaite ensuite sur la base allégée par W1.
 4. Cette sortie garde registre, rejeu, sessions enregistrées, `onDestroy`, erreurs, services fournis par un composant et hydratation SSR. Ce qui n'est pas conservable est listé, avec la règle qui fait renoncer à fondre le composant. La part de composants fondables est donnée pour la page et pour `apps/demo`.
+
+## Solid en production (24 décembre 2026, 5 passes, instructions)
+
+| Page, M |    load | toggle-one | counter | filter | sort |   tab | theme | remount |
+| ------- | ------: | ---------: | ------: | -----: | ---: | ----: | ----: | ------: |
+| craft   | 1 400,7 |        8,1 |     4,2 |   66,0 | 12,9 | 142,2 |  28,5 |   417,6 |
+| solid   |   795,0 |        7,7 |     7,5 |   19,0 | 15,6 |  25,9 |  17,5 |    78,9 |
+
+| Liste de 5 000, M |    load | update-one | update-tenth | reverse | filter |
+| ----------------- | ------: | ---------: | -----------: | ------: | -----: |
+| craft             | 1 916,6 |       19,5 |         45,4 |   178,1 |  310,4 |
+| solid             |   981,3 |       91,6 |        109,3 |   205,2 |  208,3 |
+
+- Rapports : 1,76 au chargement et **5,3 au remontage** de la page ; 1,95 au chargement de la liste.
+- **L'objectif de 1,8 fois se lit désormais face à Solid en production.**
+- `cpu-lab.mjs`, `page-lab.mjs` et `lab.mjs` refusent maintenant de démarrer sans `NODE_ENV=production`, puis relisent le mode et les modules du résultat construit.
+
+## Prototype : composants fondus à la main (24 décembre 2026)
+
+Sources, règle et mesures : `apps/framework-benchmark/research/compilateur-fusion`.
+
+| Remontage de la page                     |     M | Face à Solid (production) | Mo alloués |
+| ---------------------------------------- | ----: | ------------------------: | ---------: |
+| moteur de départ                         | 429,9 |                       5,0 |      17,34 |
+| fusion prudente, retenue comme référence | 132,3 |                  **1,53** |       4,71 |
+| Solid                                    |  86,5 |                       1,0 |       3,07 |
+
+- Mesures prises par le relevé avec Mo alloués, dont les valeurs diffèrent un peu de `cpu-lab.mjs`.
+- La fusion la plus poussée demandait 117,3 M, 2,85 Mo. La version prudente rend le même DOM, les mêmes adresses de rejeu et les mêmes effets de registre sur 32 étapes.
+- Poids JS de la page compressé : 74,1 ko pour craft-ts, 78,4 ko avec la fusion prudente (+6 %).
+
+### Couverture, avec une règle écrite avant le comptage
+
+| Composants                                     |             Fondables |                                                                  Hôtes compilables, levées prévues comprises |
+| ---------------------------------------------- | --------------------: | -----------------------------------------------------------------------------------------------------------: |
+| page de mesure                                 |      56 sur 60 (93 %) |                                                                                                   non compté |
+| `apps/demo`                                    | 16 sur 119 (**13 %**) |                         27 % ; 58 % avec `heading` ; 72 % avec liens du routeur, racines et enfants calculés |
+| une application réelle, lue sans rien y écrire |  11 sur 60 (**18 %**) | 42 % ; 47 % avec `heading` et `headingSection` ; 57 % avec les appels externes ; 65 % avec plusieurs racines |
+
+Raisons de refus dans l'application réelle : services fournis (33), composants sans parent (29), appel externe non prouvé (12), plusieurs racines (9), `headingSection` (7), contenu projeté (6).
+
+### Décisions du chef du chantier
+
+1. Le compilateur qui fond les composants **n'est pas construit** : la règle demandait au moins 30 % de couverture, elle n'est pas assouplie.
+2. W1, puis W2. Les hôtes compilés viennent ensuite, écrits à la main avant tout outil. Il faut **les deux** : au moins −30 % d'instructions au remontage face au moteur allégé, et au moins 50 % des composants d'`apps/demo` couverts, coût de `heading` compris.
+3. Ils passent derrière tout poste qui rapporte plus sur les routes réelles.
+4. 550 effets de plus au registre sont acceptables, avec un rejeu croisé entre les deux versions.
+
+## W1, étape 1 : injecteurs créés à la demande (`c09c63d55`)
+
+| Page                     | témoin A/A |                  étape 1 |
+| ------------------------ | ---------: | -----------------------: |
+| load                     |      0,0 % |                   −0,4 % |
+| toggle-one               |     +0,4 % |                   +0,9 % |
+| counter                  |     −0,2 % |                   −0,1 % |
+| filter                   |      0,0 % |              **−16,2 %** |
+| sort                     |     +0,1 % |                   −0,1 % |
+| tab                      |     +0,2 % |              **−14,9 %** |
+| theme                    |      0,0 % |                   +1,1 % |
+| remount                  |     −0,1 % | **−4,7 %** [−5,2 ; −4,5] |
+| Mo alloués par remontage |      17,34 |                    16,12 |
+
+- 7 passes ; deux autres séries donnent −5,2 % au remontage. Liste : de −0,9 à +0,4 %.
+- Objectif de −4,5 % atteint, aucune perte de plus de 2 % : **étape gardée**.
+- Contrôles du coordinateur : diff relu, core 2 643 tests verts, component 1 329, DOM, adresses, numéros et 5 107 effets de registre identiques sur 32 étapes. Budget de types passé par l'agent, non relancé par le coordinateur.
+- Réserve : l'effet de rendu s'arrête maintenant après tous les rappels de l'injecteur. Aucun test ne couvre cet ordre.
+
+## Routes réelles d'`apps/demo` (24 décembre 2026, production, 5 passes)
+
+`/counter` (petite) et `/herbier` (la plus chargée des 42) ont été choisies avant toute mesure.
+
+| M d'instructions      | `/counter` | étape 1 | `/herbier` | étape 1 |
+| --------------------- | ---------: | ------: | ---------: | ------: |
+| chargement à froid    |      903,4 |  +0,1 % |    1 274,3 |   0,0 % |
+| aller-retour de route |      148,3 |  +0,4 % |      245,2 |  +0,3 % |
+| interaction           |        7,4 |  −0,1 % |        9,1 |  +0,9 % |
+
+- Témoin A/A : ±0,1 %, ±1,3 % sur l'interaction. **L'étape 1 n'apporte aucun gain visible sur ces routes.**
+- Bases : page vide 22 M ; HTML et CSS sans JavaScript 100 M.
+- Poids compressé : 48 et 49 fichiers JS pour 191 et 195 ko ; un fichier CSS de 113 ko (648 ko brut).
+
+| Temps CPU du fil principal (trace, version minifiée) | `/counter`, chargement | `/counter`, aller-retour | `/herbier`, chargement | `/herbier`, aller-retour |
+| ---------------------------------------------------- | ---------------------: | -----------------------: | ---------------------: | -----------------------: |
+| JS exécuté, appels DOM compris                       |                   34 % |                     45 % |                   24 % |                     25 % |
+| JS lu et compilé                                     |                   19 % |                      0 % |                   11 % |                      0 % |
+| style, mise en page, dessin                          |                   23 % |                     36 % |                   45 % |                     58 % |
+
+Une première répartition, faite sur une construction de développement, était fausse. Elle n'est pas reprise ici.
+
+### Décisions du chef du chantier
+
+1. Étape 1 gardée. Étapes 2 et 3 : mêmes critères. Les étapes 4 et 5 attendent son accord après leur mesure.
+2. En parallèle, chiffrer sur `/counter` le gain maximal de chaque poste en le retirant : `libs/style` au chargement, JavaScript jamais exécuté, regroupement des fichiers, CSS limité à la route, injection, état et générateurs. Séparer ce qui vient de craft-ts et de la démo.
+3. Témoin à ajouter : la même petite application écrite avec Solid, en production.
+4. Un seul processus lourd à la fois. Pas de mesure au-dessus d'une charge de 10, sauf témoin A/A stable.
