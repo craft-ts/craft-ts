@@ -457,3 +457,43 @@ Sur l'aller-retour, les options de la démo valent −15,9 %, dont −14 % pour 
 3. Évaluation des modules et JavaScript inutile dans `libs/core` et `libs/component`.
 4. Transitions de vue.
 5. W2, puis hôtes compilés, avec leurs seuils actuels.
+
+## Styles à la construction et fichiers regroupés (0.18.0, production, 5 passes)
+
+Variantes montées à la main dans la construction de la démo, sans code livré :
+
+- `st` : borne haute, `libs/style` réduit à ses valeurs ;
+- `stv` : 36 feuilles sur 48 remplacées par leurs valeurs, les 12 autres refusées car elles contiennent des fonctions ;
+- `stvd` : `stv`, avec la table des emplacements d'attente et des états. **C'est la version livrable** ;
+- `grp` : petits fichiers regroupés, seuil de fusion fixé à 20 ko avant la mesure ;
+- `+ordre` : `strictExecutionOrder`, **ajouté après la passe d'essai** pour réparer un défaut (voir plus bas).
+
+| Écart à la référence | chargement `/counter` | chargement `/herbier` | JS gzip `/counter` | JS gzip `/herbier` | requêtes |
+| -------------------- | --------------------: | --------------------: | -----------------: | -----------------: | -------: |
+| référence            |               911,1 M |             1 277,2 M |           180,0 ko |           181,0 ko |  44 / 42 |
+| témoin A/A           |                 0,0 % |                 0,0 % |                  = |                  = |  44 / 42 |
+| `st`                 |               −18,8 % |               −13,8 % |              148,1 |              150,4 |  41 / 39 |
+| `stv`                |               −18,5 % |               −13,5 % |              149,2 |              151,5 |  41 / 39 |
+| **`stvd`**           |           **−18,8 %** |           **−14,4 %** |          **147,5** |          **149,8** |  41 / 39 |
+| `grp`                |                −3,7 % |                −0,7 % |              162,4 |              175,1 |    9 / 9 |
+| `grp+ordre`          |                −3,1 % |                −0,1 % |              183,9 |              195,8 |  12 / 14 |
+| `stvd+grp+ordre`     |               −25,8 % |               −15,5 % |              138,7 |              194,6 |  10 / 15 |
+
+Aller-retour : +1,4 % au plus. Interaction : trop bruitée pour conclure (témoin à +3,2 % et +4,3 %). CSS identique à l'octet près partout.
+
+### Verdicts, critères écrits avant la mesure
+
+- **`stvd` passe** : au moins −10 % sur `/counter` et pas plus de +2 % sur `/herbier`, dans chacune des 5 passes.
+- **`grp` ne passe pas** : sur `/herbier`, −0,7 % ne se distingue pas du témoin (−0,6 à +0,4 selon la passe).
+- **`stvd+grp` n'a pas de résultat valide** : avec ce seuil, deux fichiers s'importent l'un l'autre et 41 fichiers échouent au démarrage, sans erreur en console. `grp` seul y échappe, sans garantie pour une autre application. `strictExecutionOrder` supprime le défaut mais alourdit le JS compressé de 2,2 % et 8,2 % par rapport à la référence.
+
+### Contrôles
+
+- 43 routes ouvertes à froid et par le routeur : DOM identiques, sauf une route qui varie aussi dans le témoin.
+- Placement de l'attente sur `/loading-lab` : avec les durées de la démo (850 ms), il ne change rien à l'écran, donc `stv` ne différait pas. Durée ramenée à 500 ms pour toutes les variantes : `stv` diffère de 500 à 680 ms, `stvd` jamais hors du bruit du témoin. **La table des emplacements est donc nécessaire.** Images : écarts de 2 niveaux sur 255 au plus là où ils ont été examinés, présents aussi dans le témoin.
+
+### Limites
+
+- Charge de la machine : 23 au départ, au-dessus de la limite de 10. Série gardée car le témoin est stable au chargement.
+- Instructions CPU, pas des millisecondes ; le gain réseau des requêtes en moins n'est pas mesuré.
+- Le gain dépend des feuilles écrites par l'application : une application sans feuille `craft-ts` et sans `craftStyle()` n'y gagne rien.
