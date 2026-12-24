@@ -13,6 +13,7 @@ import {
   type CraftRouteLevelsOutcome,
 } from './craft-route-levels';
 import type {
+  CraftPageRender,
   CraftPreparedRouteChain,
   CraftPreparedRouteChains,
 } from './craft-router-tokens';
@@ -33,6 +34,8 @@ export interface PrepareRouteChainsContext {
   readonly temporal: CraftTemporalRuntime;
   /** See {@link CraftPreparedRouteChain.isCurrentActivation}; `null` for a preload. */
   readonly isCurrentActivation: CraftPreparedRouteChain['isCurrentActivation'];
+  /** The page above the level being prepared; absent for a preload. */
+  readonly parentPage?: CraftPageRender;
 }
 
 /**
@@ -74,11 +77,16 @@ export async function prepareRouteChains(
   }
   const scope = createRouteScope(incoming, parent, context.chains);
   const activated = scope.activatedMatch();
+  const page: CraftPageRender = { state: 'awaited' };
   let below: Promise<void> = Promise.resolve();
   const descend = () => {
     below = last?.meta?.guardDataSink
       ? Promise.resolve()
-      : prepareRouteChains(context, scope.childMatch(), scope.injector);
+      : prepareRouteChains(
+          { ...context, parentPage: page },
+          scope.childMatch(),
+          scope.injector,
+        );
   };
   const outcome = last
     ? runRouteLevels(context.runner, context.router, scope.levels, {
@@ -91,6 +99,8 @@ export async function prepareRouteChains(
     outcome,
     at: context.now(),
     isCurrentActivation: context.isCurrentActivation,
+    parentPage: context.parentPage ?? null,
+    page,
     scope,
     injector: scope.root,
     parent,
@@ -151,6 +161,11 @@ export interface TakenPreparedChain {
   readonly adopted: CraftPreparedRouteChain | null;
   /** The levels the outcome is for. */
   readonly levels: readonly CraftRouteLevel[];
+  /**
+   * Set when the outlet was mounted in time to use the chain: the page it
+   * commits is the one the chains below were prepared to wait for.
+   */
+  readonly page?: CraftPageRender;
 }
 
 /**
@@ -163,7 +178,12 @@ export interface TakenPreparedChain {
  * was prepared for the very URL being activated (path, query, hash) and is the
  * same activation (same route, same params for that route).
  *
- * A chain of `router.preload`, or of an activation that was left, never says
+ * The chains of an activation are for the outlets its pages mount as they
+ * render. An outlet opened later (behind a button, after a lazy load) would
+ * answer with what was true when the navigation happened.
+ *
+ * A chain of `router.preload`, of an activation that was left, or taken after
+ * the render of the page above it ended, never says
  * whether a page is allowed: under `parent` the outlet adopts its injector with
  * no outcome and runs every step again, and under another injector nothing is
  * taken. A chain of the activation under way:
@@ -204,8 +224,13 @@ export function takePreparedChain(
   }
   prepared.cancelExpiry();
   const { levels } = prepared.scope;
-  // A preload, or an activation since left, prepares: it never authorizes.
-  if (!prepared.isCurrentActivation?.()) {
+  // A preload, an activation since left, or one whose page above is already
+  // shown, prepares: it never authorizes.
+  const { parentPage, page } = prepared;
+  if (
+    !prepared.isCurrentActivation?.() ||
+    (parentPage && parentPage.state !== 'rendering')
+  ) {
     if (prepared.parent !== parent) {
       discardPreparedChain(prepared);
       return null;
@@ -223,7 +248,7 @@ export function takePreparedChain(
     };
   }
   if (prepared.parent === parent) {
-    return { outcome: prepared.outcome, adopted: prepared, levels };
+    return { outcome: prepared.outcome, adopted: prepared, levels, page };
   }
   // Another parent, no providers of its own: keep the outcome, drop the injector.
   if (prepared.outcome && !levels.some(({ route }) => route.ɵownProviders)) {
