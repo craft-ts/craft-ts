@@ -30,6 +30,7 @@ import {
   type PaintProperty,
   type WritesSyntaxOf,
 } from './axes/index.ts';
+import { atomRules, registerAtom, resetAtomRegistry } from './atom-registry.ts';
 import type { VarWrite } from './css-vars.ts';
 import type { ColorProvenance } from './tokens/units.ts';
 import type { Declaration } from './props/factory.ts';
@@ -320,92 +321,23 @@ export interface RegisteredClass {
 }
 
 const classes = new Map<string, RegisteredClass>();
-const atoms = new Map<string, AtomicRule>();
 const byClassName = new Map<string, string>();
-const selfStateClassNames = new Map<string, ReadonlySet<string>>();
 
-/** Attributes used by replay to activate transient interaction styles visually. */
-export const CRAFT_REPLAY_STATE_ATTRIBUTES = {
-  hover: 'data-craft-replay-hover',
-  focus: 'data-craft-replay-focus',
-  focusVisible: 'data-craft-replay-focus-visible',
-  active: 'data-craft-replay-active',
-} as const;
+// The atoms, and what the run time reads from them, live apart so that those
+// readers do not load this engine.
+export {
+  CRAFT_REPLAY_STATE_ATTRIBUTES,
+  ɵasyncSlotPlacementOfClass,
+  ɵcraftStyleClassesForSelfState,
+  type AsyncSlotPlacement,
+} from './atom-registry.ts';
 
 export const registeredClasses = (): readonly RegisteredClass[] => [
   ...classes.values(),
 ];
 
 /** Every distinct atomic rule in the build — the unit of deduplication. */
-export const registeredAtoms = (): readonly AtomicRule[] => [...atoms.values()];
-
-/**
- * Atomic classes whose CSS is conditioned on a state of the element itself.
- * The style registry is filled as style modules load, so the cached result is
- * invalidated whenever a new atom is registered.
- */
-export function ɵcraftStyleClassesForSelfState(
-  state: 'hover' | 'focus' | 'active',
-): ReadonlySet<string> {
-  const cached = selfStateClassNames.get(state);
-  if (cached) return cached;
-  const names = new Set<string>();
-  for (const atom of atoms.values()) {
-    if (
-      atom.conditions.some(
-        (point) =>
-          point.driver.kind === 'selfState' && point.driver.state === state,
-      )
-    )
-      names.add(atom.className);
-  }
-  selfStateClassNames.set(state, names);
-  return names;
-}
-
-/** How a container's `asyncSlot` strategy seats the feedback it holds. */
-export type AsyncSlotPlacement = 'over' | 'replace';
-
-let slotAtoms: {
-  size: number;
-  byClass: ReadonlyMap<string, AsyncSlotPlacement>;
-} = { size: -1, byClass: new Map() };
-
-/**
- * What the `asyncSlot` an element wears says about its feedback: **`'over'`**
- * for `asyncSlot.overlay` (the data stays under the indicator), **`'replace'`**
- * for `stack`, `reserved` and `shift` (the indicator stands in for the data),
- * `undefined` when the class carries no slot. Read from the atoms the slot
- * wrote — the renderer needs no CSS, so it answers on the server too.
- */
-export function ɵasyncSlotPlacementOfClass(
-  className: string,
-): AsyncSlotPlacement | undefined {
-  if (slotAtoms.size !== atoms.size) {
-    const byClass = new Map<string, AsyncSlotPlacement>();
-    for (const atom of atoms.values()) {
-      if (
-        atom.property === '--craft-slot-position' &&
-        atom.value === 'absolute'
-      ) {
-        byClass.set(atom.className, 'over');
-      } else if (
-        atom.property === '--craft-slot-display' &&
-        !byClass.has(atom.className)
-      ) {
-        byClass.set(atom.className, 'replace');
-      }
-    }
-    slotAtoms = { size: atoms.size, byClass };
-  }
-  let placement: AsyncSlotPlacement | undefined;
-  for (const token of className.split(' ')) {
-    const found = slotAtoms.byClass.get(token);
-    if (found === 'over') return 'over';
-    if (found) placement = found;
-  }
-  return placement;
-}
+export const registeredAtoms = (): readonly AtomicRule[] => atomRules();
 
 /** From the rendered class string back to the sheet key, for the matrix. */
 export const classKeyOf = (className: string): string | undefined =>
@@ -414,9 +346,8 @@ export const classKeyOf = (className: string): string | undefined =>
 /** Test-only: the registry is module state, and a spec must be able to reset it. */
 export const resetStyleRegistry = (): void => {
   classes.clear();
-  atoms.clear();
+  resetAtomRegistry();
   byClassName.clear();
-  selfStateClassNames.clear();
 };
 
 // ─── atomic class names ─────────────────────────────────────────────────────
@@ -540,10 +471,7 @@ function addRule(
   };
   // Deduplication happens here, not in the emitter: two sheets writing
   // `padding: 1rem` under the same condition converge on the same atom.
-  if (!atoms.has(className)) {
-    atoms.set(className, rule);
-    selfStateClassNames.clear();
-  }
+  registerAtom(rule);
   walked.rules.push(rule);
   if (declaration.unproven) walked.unproven.push(declaration.unproven);
 }
