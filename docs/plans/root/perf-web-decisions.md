@@ -219,3 +219,63 @@ Le reste n'a pas été séparé par neutralisation. Le temps propre du profil, r
 - Le registre, les adresses de rejeu et le contexte par effet pèsent peu : les garder coûte environ 4 %.
 - Le gain de W1 est dans les entrées, l'injecteur et les effets sans dépendance, **ensemble**.
 - W1 seul ne peut pas atteindre Solid : tout retirer laisse 276 M, soit 2,7 fois Solid.
+
+### Critères de W1 (fixés par le chef du chantier avant le code)
+
+1. Moteur d'abord, sans compilateur : injecteurs d'instance et de passe créés à la première demande, nom du registre lu sans injecteur, ordre des `onDestroy` inchangé. Les entrées ensuite.
+2. Un critère par poste, plus un critère sur l'ensemble cumulé, mesuré après chaque étape, avec les Mo alloués par remontage.
+3. **Ensemble de W1 : au moins −20 % au remontage, sans régression de plus de 2 % au chargement ni sur aucune interaction.** Sous 10 % : pas retenu. Entre les deux : on garde les postes qui paient, et on le dit. Ce critère remplace « 10 % sur la page ».
+4. Le compilateur « qui choisit » n'est retenu que s'il ajoute un gain mesuré au moteur seul déjà allégé.
+5. Registre et rejeu gardés.
+
+## Plancher atteignable (24 décembre 2026, 5 passes, instructions)
+
+**Méthode.** La même page, dans des versions de plus en plus proches de la vraie. DOM final identique pour toutes (instantané comparé). Les témoins sans mise à jour ne reproduisent que le montage et le démontage. Référence 430,2 M, témoin A/A à 0,0 % au remontage, Solid 103,0 M. Les Mo alloués sont lus sans aucune collecte.
+
+| Version de la page                                                     | Remontage, M | Face à Solid | Mo alloués |
+| ---------------------------------------------------------------------- | -----------: | -----------: | ---------: |
+| DOM écrit à la main                                                    |         42,6 |          0,4 |        0,1 |
+| Solid                                                                  |        103,0 |          1,0 |        3,1 |
+| Balises craft, valeurs fixes, un seul composant                        |        117,2 |          1,1 |        3,1 |
+| Les mêmes, 4 020 liaisons par fonction simple                          |        146,2 |          1,4 |        5,8 |
+| Les mêmes, 4 020 liaisons par générateur                               |        177,2 |          1,7 |        7,5 |
+| Vraie page sans composants (corps recopiés), services résolus une fois |        223,5 |          2,2 |        8,6 |
+| Vraie page sans composants                                             |        245,3 |          2,4 |        9,6 |
+| Vraie page, services résolus une fois                                  |        410,2 |          4,0 |       16,4 |
+| Vraie page                                                             |        430,2 |          4,2 |       17,3 |
+
+### Où va l'écart
+
+| Part du remontage                                                 | M environ | Obtenu par                                   |
+| ----------------------------------------------------------------- | --------: | -------------------------------------------- |
+| Composants, tout compris (collecte incluse)                       |       185 | vraie page moins vraie page sans composants  |
+| Balises : décrire puis interpréter                                |        75 | balises fixes moins DOM à la main            |
+| Code de la page, listes, conditions, lecteurs `pluck` et `derive` |        62 | reste, non séparé                            |
+| DOM natif, données comprises                                      |        43 | mesuré                                       |
+| Effets de liaison                                                 |        21 | 7,2 k par liaison, rapporté à 2 950 liaisons |
+| Générateurs des liaisons                                          |        23 | 7,7 k par liaison, rapporté à 2 950 liaisons |
+| Lecture `yield* Service.membre()`                                 |        22 | page sans composants, avec et sans           |
+
+Ces parts sont des différences entre versions. Le ramasse-miettes suit un seuil, donc elles valent à quelques M près et dépendent de l'ordre des retraits.
+
+### Ce qu'un compilateur pourrait laisser au mieux
+
+DOM écrit en direct, composants fondus, vraies liaisons craft (effet suivi par le registre et générateur) :
+
+| Liaisons gardées                          | Service résolu une fois | Résolu à chaque lecture |
+| ----------------------------------------- | ----------------------: | ----------------------: |
+| 700 (celles qui peuvent vraiment changer) |                    69,8 |                   104,9 |
+| 2 950 (toutes)                            |                   113,3 |                   254,9 |
+
+Ce témoin n'a ni listes, ni conditions, ni code de page : c'est un plancher, pas une prévision. En y ajoutant les 62 M de ce poste, on arrive vers 130 M, soit environ 1,3 fois Solid (estimation par addition, non mesurée).
+
+### Verdict sur l'objectif de 1,8 fois Solid (185 M au remontage)
+
+- **Impossible avec le moteur seul tel que ses balises fonctionnent** : même sans aucun composant, il reste 223 à 245 M, soit 2,2 à 2,4 fois Solid.
+- **Les générateurs ne l'empêchent pas** : environ 23 M.
+- **Réaliste seulement avec un compilateur qui fond les petits composants dans leur parent et écrit le DOM en direct.** La compilation balise par balise ne pouvait pas le montrer : 1,4 élément par plan, avec toutes les instances conservées.
+- L'objectif n'est pas modifié.
+
+### Découverte : lire un service depuis une liaison
+
+`yield* Service.membre()` demande environ 50 k instructions de plus qu'un lecteur déjà résolu, contre 7 k pour un effet de liaison. Sur la vraie page, résoudre les services une seule fois donne **−4,6 % au remontage** (intervalle −5,1 à −4,2) et −2,8 % au chargement. C'est une borne haute obtenue en réécrivant la page. Le moteur doit pouvoir s'en approcher sans changement d'écriture : poste ajouté au plan de W1.
