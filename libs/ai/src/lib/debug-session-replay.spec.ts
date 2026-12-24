@@ -27,6 +27,7 @@ import {
   runReplayTest,
   runReplayTestOrThrow,
 } from './debug-session-replay';
+import { ɵreviveReplayArgument } from './debug-session-replay-bridge';
 import { compileReplayPlan } from './debug-session-orchestrator';
 import type { ReplayScenario } from './debug-session-scenario';
 
@@ -7646,5 +7647,158 @@ describe('the routes activated after the first recorded action', () => {
       expect(state.done).toBe(true);
       expect(completed()).toBe(false);
     });
+  });
+});
+
+describe('the element a replayed call receives, not rendered yet', () => {
+  /** A click whose recorded call takes the click event, then a second click. */
+  function lateTargetSession() {
+    const button = document.createElement('button');
+    document.body.append(button);
+    const unregister = ɵregisterCraftReplayTarget(button, ['Users', 'add']);
+    const replayTarget = ɵcaptureCraftReplayTarget(button)!;
+    unregister();
+    button.remove();
+    const click = (
+      id: string,
+      sequence: number,
+      time: number,
+    ): SendContextEvent => ({
+      id,
+      sequence,
+      timestamp: time,
+      elapsedMs: time,
+      kind: 'dom',
+      phase: 'emitted',
+      correlationId: id,
+      payload: { action: 'click', selector: '#add', replayTarget },
+    });
+    const session = navigationSession([
+      click('add', 1, 100),
+      {
+        id: 'add-call',
+        sequence: 2,
+        timestamp: 110,
+        elapsedMs: 110,
+        kind: 'craft',
+        phase: 'started',
+        correlationId: 'add',
+        payload: {
+          replayInvocation: {
+            address: 'add',
+            args: [{ $craftReplayEvent: { type: 'click', replayTarget } }],
+          },
+        },
+      },
+      click('next', 3, 5_000),
+    ]);
+    const cleanups: Array<() => void> = [];
+    const render = () => {
+      const element = document.createElement('button');
+      document.body.append(element);
+      cleanups.push(ɵregisterCraftReplayTarget(element, ['Users', 'add']), () =>
+        element.remove(),
+      );
+      return element;
+    };
+    const received: unknown[] = [];
+    const replay = createReplayController(session, {
+      interactionTargetTimeoutMs: 300,
+      settleTimeoutMs: 0,
+      invokeRecordedMethod: (event) => {
+        const payload = event.payload as {
+          replayInvocation: { args: unknown[] };
+        };
+        const [argument] = payload.replayInvocation.args.map(
+          ɵreviveReplayArgument,
+        );
+        received.push((argument as Event).target);
+      },
+    });
+    const dispose = () => {
+      replay.stop();
+      for (const cleanup of cleanups) cleanup();
+    };
+    return { replay, render, received, dispose };
+  }
+
+  const wait = (milliseconds: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+  /** The first click, then what remains until the pending call is reported. */
+  async function playToEnd(
+    replay: ReturnType<typeof createReplayController>,
+  ): Promise<string | undefined> {
+    try {
+      await replay.step();
+      await replay.step();
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    return undefined;
+  }
+
+  it('calls the method once the element is rendered, the clock held meanwhile', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    const step = replay.step();
+    await wait(80);
+
+    expect(received).toEqual([]);
+    expect(replay.index()).toBe(0);
+    expect(replay.clock.now()).toBeLessThanOrEqual(110);
+    const element = render();
+    await step;
+
+    expect(received).toEqual([element]);
+    await replay.step();
+    dispose();
+  });
+
+  it('calls the method at once when the element is already there', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    const element = render();
+
+    expect(await playToEnd(replay)).toBeUndefined();
+    expect(received).toEqual([element]);
+    dispose();
+  });
+
+  it('keeps the same message when the element never shows up', async () => {
+    const { replay, received, dispose } = lateTargetSession();
+    const startedAt = performance.now();
+
+    expect(await playToEnd(replay)).toBe(
+      'Recorded event target could not be resolved: missing.',
+    );
+    expect(performance.now() - startedAt).toBeGreaterThanOrEqual(300);
+    expect(received).toEqual([]);
+    dispose();
+  });
+
+  it('fails on an ambiguous element without waiting', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    render();
+    render();
+    const startedAt = performance.now();
+
+    expect(await playToEnd(replay)).toBe(
+      'Recorded event target could not be resolved: ambiguous.',
+    );
+    expect(performance.now() - startedAt).toBeLessThan(300);
+    expect(received).toEqual([]);
+    dispose();
+  });
+
+  it('gives up the call when the replay is stopped', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    const step = replay.step();
+    await wait(60);
+    replay.stop();
+    await step;
+    render();
+    await wait(60);
+
+    expect(received).toEqual([]);
+    dispose();
   });
 });

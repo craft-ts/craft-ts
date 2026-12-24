@@ -649,6 +649,24 @@ function isReplayDestinationCurrent(href: unknown): boolean {
   }
 }
 
+/** The Craft elements of the DOM events a recorded call receives. */
+function replayedEventTargets(call: SendContextEvent): CraftReplayTarget[] {
+  const targets: CraftReplayTarget[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!isRecord(value)) return;
+    const event = value['$craftReplayEvent'];
+    if (isRecord(event) && isCraftReplayTarget(event['replayTarget']))
+      targets.push(event['replayTarget']);
+    else Object.values(value).forEach(visit);
+  };
+  const invocation = isRecord(call.payload)
+    ? call.payload['replayInvocation']
+    : undefined;
+  if (isRecord(invocation)) visit(invocation['args']);
+  return targets;
+}
+
 /**
  * An argument the replay cannot pass again. A value redacted at recording (a
  * password given to a sign-in) is not one: the replayed app never reaches a
@@ -1210,7 +1228,10 @@ export function createReplayController(
      * with an `[Interaction non prouvée]` warning.
      */
     mode?: 'invocation' | 'legacy-dom' | 'diagnostic' | 'interaction';
-    /** How long `'interaction'` waits for an action's element (default 10 s). */
+    /**
+     * How long `'interaction'` waits for an action's element, and how long any
+     * replay waits for the element a recorded call receives (default 10 s).
+     */
     interactionTargetTimeoutMs?: number;
     /** Non-blocking comparison of legacy playback with the compiled plan. */
     onDiagnostic?: (report: ReplayDiagnosticReport) => void;
@@ -3065,7 +3086,7 @@ export function createReplayController(
       }
     }
     let expectedCallIndex = 0;
-    const settleDeadline =
+    let settleDeadline =
       realDateNow() +
       Math.max(0, Math.min(options.settleTimeoutMs ?? 2500, 30_000));
     const observedCalls = () =>
@@ -3342,6 +3363,22 @@ export function createReplayController(
         const recordedCall = replayInvocationsBySequence.get(
           intervalEvent.sequence,
         )!;
+        // The call is handed the element of its recorded event: a page just
+        // reloaded may not have rendered it yet. Waiting here holds the
+        // timeline, so the clock stays put until the call is made. An element
+        // still missing is reported by the call itself.
+        for (const target of replayedEventTargets(recordedCall)) {
+          if (ɵresolveCraftReplayTarget(target).status !== 'missing') continue;
+          const waitStartedAt = realDateNow();
+          await waitForCraftReplayTarget(
+            target,
+            options.interactionTargetTimeoutMs,
+            () => terminated,
+          );
+          if (terminated) return undefined;
+          // The time spent waiting is not time the calls took to settle.
+          settleDeadline += realDateNow() - waitStartedAt;
+        }
         flushHeldChanges();
         pendingInvocationTasks.push(
           Promise.resolve()
