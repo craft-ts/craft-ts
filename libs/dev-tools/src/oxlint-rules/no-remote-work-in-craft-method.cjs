@@ -1,3 +1,5 @@
+const { isHttpClientRequest } = require('./craft-http-client-utils.cjs');
+
 const CORE_PACKAGE = '@craft-ts/core';
 
 module.exports = {
@@ -61,7 +63,8 @@ module.exports = {
               node.type !== 'CallExpression' ||
               node.callee.type !== 'MemberExpression' ||
               node.callee.object.type !== 'Identifier' ||
-              !httpClientNames.has(node.callee.object.name)
+              (!httpClientNames.has(node.callee.object.name) &&
+                !isHttpClientRequest(node))
             ) {
               return;
             }

@@ -20,6 +20,25 @@ describe('no-remote-work-in-craft-method', () => {
     ]);
   });
 
+  it('reports the requests of a named client, whatever its name', async () => {
+    const messages = await lint(`
+      import { craftMethod } from '@craft-ts/core';
+      import { ShopHttp } from './shop-http';
+
+      const cache = new Map<string, string>();
+      const save = craftMethod('save', function* (id: number) {
+        cache.get('url');
+        return yield* ShopHttp.patch(() => ({ url: '/todos', payload: { id } }));
+      });
+    `);
+
+    expect(messages).toEqual([
+      expect.stringContaining(
+        'Remote work via a Craft HTTP client (patch(...))',
+      ),
+    ]);
+  });
+
   it('allows a pure craftMethod and a request in a query loader', async () => {
     const messages = await lint(`
       import { CraftHttpClient, craftMethod } from '@craft-ts/core';

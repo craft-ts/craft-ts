@@ -99,6 +99,24 @@ describe(ruleName, () => {
     expect(result.messages).toEqual([]);
   });
 
+  it('ignores the DELETE request of an imported named client', async () => {
+    const result = await lint(`
+      import { ShopHttp } from './shop-http';
+      import { cart } from './cart-store';
+      export function remove(id: string) {
+        cart.delete(id);
+        return ShopHttp.delete(({ response }) => ({
+          url: '/sessions',
+          success: response<void>(),
+        }));
+      }
+    `);
+
+    expect(result.messages.map(({ message }) => message)).toEqual([
+      expect.stringContaining('imported `cart`'),
+    ]);
+  });
+
   it('is enabled at error in the recommended preset', () => {
     expect(plugin.configs.recommended.rules[`craft-ts/${ruleName}`]).toBe(
       'error',

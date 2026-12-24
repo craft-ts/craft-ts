@@ -1,3 +1,5 @@
+const { isHttpClientRequest } = require('./craft-http-client-utils.cjs');
+
 const ACTION_METHODS = new Set([
   'set',
   'update',
@@ -44,17 +46,7 @@ module.exports = {
         if (!object) return;
         if (!isImportedBinding(object, sourceCode)) return;
         if (isDelegatedTemplateAction(node, sourceCode)) return;
-        if (
-          method === 'delete' &&
-          isImportedNamedBinding(
-            object,
-            '@craft-ts/core',
-            'CraftHttpClient',
-            sourceCode,
-          )
-        ) {
-          return;
-        }
+        if (isHttpClientRequest({ ...node, callee })) return;
 
         context.report({
           node: callee,
@@ -90,21 +82,6 @@ function isDelegatedTemplateAction(call, sourceCode) {
 
 function isImportedBinding(identifier, sourceCode) {
   return findImportedDefinition(identifier, sourceCode) !== undefined;
-}
-
-function isImportedNamedBinding(
-  identifier,
-  moduleName,
-  importedName,
-  sourceCode,
-) {
-  const definition = findImportedDefinition(identifier, sourceCode);
-  if (!definition) return false;
-  const imported =
-    definition.node.imported?.name ?? definition.node.imported?.value;
-  return (
-    definition.parent?.source?.value === moduleName && imported === importedName
-  );
 }
 
 function findImportedDefinition(identifier, sourceCode) {
