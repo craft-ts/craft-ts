@@ -128,26 +128,29 @@ that holds on a query is detailed in
 
 Every handler receives a `CraftExceptionHandlerContext` typed for its exception code:
 
-| Field             | Type / purpose                                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `exception`       | The complete typed `craftException`, including `code`, `scope`, and `payload`.                                                                                            |
-| `payload`         | The typed payload passed as the second argument of `craftException(...)`.                                                                                                 |
-| `phase`           | `'enter'` during initial activation, `'active'` during a live guard re-check.                                                                                             |
-| `router`          | The active `Router` instance.                                                                                                                                             |
-| `createUrlTree`   | Bound `Router.createUrlTree`, useful for building a redirect with query params or fragments.                                                                              |
-| `navigate`        | Bound `Router.navigate`. Imperative; prefer returning `yield* redirectTo(...)`.                                                                                           |
-| `navigateByUrl`   | Bound `Router.navigateByUrl`. Imperative; prefer a redirect outcome.                                                                                                      |
-| `redirectTo`      | Typed internal redirect checked against `META_PATHS`; yields `CraftRouter`.                                                                                               |
-| `redirectUrl`     | Explicit escape hatch for an opaque string URL or `UrlTree`.                                                                                                              |
-| `renderComponent` | Builds an outcome that renders a dedicated component.                                                                                                                     |
-| `globalError`     | Delegates rendering to the application-wide error component.                                                                                                              |
-| `stay`            | Restores the previous URL and keeps the triggering page.                                                                                                                  |
-| `noop`            | Continues to the target despite the exception. Rare: reserve it for a page that prints the error itself. On a `holdUntil` route the query stays in exception (see below). |
+| Field             | Type / purpose                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `exception`       | The complete typed `craftException`, including `code`, `scope`, and `payload`.                                                                                           |
+| `payload`         | The typed payload passed as the second argument of `craftException(...)`.                                                                                                |
+| `phase`           | `'enter'` during initial activation, `'active'` during a live guard re-check.                                                                                            |
+| `router`          | The active `Router` instance.                                                                                                                                            |
+| `createUrlTree`   | Bound `Router.createUrlTree`, useful for building a redirect with query params or fragments.                                                                             |
+| `navigate`        | Bound `Router.navigate`. Imperative; prefer returning `yield* redirectTo(...)`.                                                                                          |
+| `navigateByUrl`   | Bound `Router.navigateByUrl`. Imperative; prefer a redirect outcome.                                                                                                     |
+| `redirectTo`      | Typed internal redirect checked against `META_PATHS`; yields `CraftRouter`.                                                                                              |
+| `redirectUrl`     | Explicit escape hatch for an opaque string URL or `UrlTree`.                                                                                                             |
+| `renderComponent` | Builds an outcome that renders a dedicated component.                                                                                                                    |
+| `globalError`     | Delegates rendering to the application-wide error component.                                                                                                             |
+| `stay`            | Restores the previous URL and keeps the triggering page.                                                                                                                 |
+| `noop`            | Skips the failed step; later steps still run. Rare: reserve it for a page that prints the error itself. On a `holdUntil` route the query stays in exception (see below). |
 
 **Redirect first, `noop()` last.** A handler can send the user away, so the usual answer to a
 failed route is a redirect (to a not-found page, a login) or a dedicated component, not "nothing
 happens". `noop()` is for a page that renders the exception itself, such as a user page that prints
 "No such user." from its own query; if the page cannot show the failure, redirect.
+
+`noop()` skips the step that failed and nothing else. After a `noop()` on `canMatch`, `canActivate`
+and `holdUntil` still run and can still refuse.
 
 ::: warning `noop()` on a held query
 A `noop()` handler mounts the target **while the query behind `holdUntil` is in exception**. The
@@ -170,7 +173,7 @@ Each handler receives a context and returns an outcome constructor:
 | `renderComponent(descriptor)` | Render a DI-checked `{ component \| loadComponent }` descriptor; the component carries its dependency contract. |
 | `globalError()`               | Render the application-wide error component (see [global error component](./global-error-component.md)).        |
 | `stay()`                      | Cancel the navigation; restore the previous URL (stay on the triggering page).                                  |
-| `noop()`                      | Render the target anyway. On a `holdUntil` route the held query is still in exception.                          |
+| `noop()`                      | Skip the failed step and go on. On a `holdUntil` route the held query is still in exception.                    |
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A

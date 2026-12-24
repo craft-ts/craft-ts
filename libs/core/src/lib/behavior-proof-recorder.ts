@@ -316,8 +316,16 @@ export function ɵrecordRouteActivationProof(
     outcome: 'activated' | 'failed';
     renderedException?: string;
     guards?: readonly string[];
+    otherRoutes?: readonly Readonly<{
+      routePath: string;
+      routeCollection?: string;
+      guards: readonly string[];
+    }>[];
   }>,
 ): void {
+  for (const route of event.otherRoutes ?? []) {
+    ɵrecordRouteActivationProof({ ...route, outcome: event.outcome });
+  }
   const behavior = ɵrouteBehaviorTarget(event);
   if (behavior && event.outcome === 'activated') {
     // The route activated: each of its guards let the user through.

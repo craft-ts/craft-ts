@@ -2557,6 +2557,7 @@ function createPathParamsParseStep(
   definitions: Record<string, AnyPathParamsDefinition>,
   canMatch?: CraftRouteCanMatchGuard,
 ): CraftRouteStepFactory {
+  const matchStep = toCraftRouteStepFactory(routePath, 'canMatch', canMatch);
   return function* (route, state) {
     for (const [paramName, definition] of Object.entries(definitions)) {
       const codec = definition.config.codec;
@@ -2586,17 +2587,7 @@ function createPathParamsParseStep(
         );
       }
     }
-    if (!canMatch) return true;
-    return yield* settlePublicGuardValue(
-      routePath,
-      'canMatch',
-      (
-        canMatch as unknown as (
-          route: CraftRouteSnapshot,
-          state: CraftRouterState,
-        ) => unknown
-      )(route, state),
-    );
+    return matchStep ? yield* matchStep(route, state) : true;
   };
 }
 
@@ -2682,6 +2673,21 @@ function compileInlineChild(child: unknown): unknown {
     ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     ...(providers.length > 0 ? { providers } : {}),
   };
+}
+
+/**
+ * A redirection is resolved while the URL is matched, before any guard can run:
+ * the route is never activated, so its steps would be dropped without a word.
+ */
+function assertUnguardedRedirect(route: AnyCraftRouteDefinition): void {
+  if (route.redirectTo === undefined) return;
+  const steps = (['canMatch', 'canActivate', 'holdUntil'] as const).filter(
+    (step) => route[step] !== undefined,
+  );
+  if (steps.length === 0) return;
+  throw new Error(
+    `Route "${route.path}" declares redirectTo with ${steps.join(', ')}: the redirection is applied before a guard can run. Guard the route it leads to, or remove redirectTo and answer the redirection from canActivate.`,
+  );
 }
 
 /**
@@ -3167,6 +3173,7 @@ export function craftRoutes<
     route: AnyCraftRouteDefinition,
     routeIndex: number,
   ): CraftCompiledRoute {
+    assertUnguardedRedirect(route);
     // A local accumulator, not the route contract: it is built up here and
     // only ever handed out as a fresh readonly array below.
     const autoProviders: unknown[] = [provideHostName('route:' + route.path)];
@@ -3381,6 +3388,7 @@ export function craftRoutes<
                   canMatch,
                 )
               : toCraftRouteStepFactory(route.path, 'canMatch', canMatch),
+          parsesOnly: canMatch === undefined,
           guard: toCraftRouteStepFactory(
             route.path,
             'canActivate',

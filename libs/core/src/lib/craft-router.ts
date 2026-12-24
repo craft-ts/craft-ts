@@ -76,6 +76,7 @@ import {
 } from './craft-navigation-blocker';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
 import {
+  assertCompiledSteps,
   buildPathFromTemplate,
   createBrowserHistory,
   createUrlFromParts,
@@ -545,6 +546,9 @@ export function provideCraftRouter(
       }
     }
   }
+
+  // Here rather than at the first navigation, where the page would stay blank.
+  assertCompiledSteps(configuredRoutes);
 
   return [
     ...getCraftRootDefaultProviders(),

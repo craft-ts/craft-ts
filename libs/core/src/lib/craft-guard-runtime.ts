@@ -21,11 +21,13 @@ import {
   type CraftRoutePhase,
 } from './craft-route-exceptions';
 import { isGenerator } from './craft-generator-runtime';
+import { CraftNotSettled } from './craft-settled';
 import {
   driveCraftProgramAsync,
   pumpCraftProgramSync,
   type CraftProgramPumpOptions,
   type CraftProgramSettledStep,
+  type CraftProgramStep,
 } from './craft-program-runtime';
 import { executeCraftRouterTrace } from './craft-router-trace';
 
@@ -36,15 +38,75 @@ const GUARD_PUMP_OPTIONS: CraftProgramPumpOptions = {
   invalidYieldErrorMessage: GUARD_INVALID_YIELD_ERROR_MESSAGE,
 };
 
+/** The steps of a route that decide whether its target may be displayed. */
+export type CraftRouteStage = 'match' | 'guard' | 'holdUntil';
+
+const STAGE_ANSWERS: Record<CraftRouteStage, string> = {
+  match: 'canMatch must answer `true`',
+  guard: 'canActivate must answer `true` or an object, the guarded data',
+  holdUntil: 'holdUntil must end without a value of its own',
+};
+
+/**
+ * What a stage that ended with `value` decides: `null` when it lets the
+ * navigation go on, the outcome that stops it otherwise.
+ *
+ * It lists what allows, never what refuses: an answer nobody thought of
+ * (`undefined`, `0`, a promise left unresolved...) stops the navigation. The
+ * caller deals with a `craftException` first, since only it has the handlers.
+ */
+export function refusalOf(
+  stage: CraftRouteStage,
+  value: unknown,
+): RouteChainOutcome | null {
+  if (stage === 'holdUntil' ? value === undefined : value === true) return null;
+  if (stage === 'guard' && isGuardedData(value)) return null;
+  if (value === false) return { kind: 'stay' };
+  if (isRedirectTree(value)) return { kind: 'redirect', target: value };
+  return {
+    kind: 'thrownError',
+    error: isCraftException(value)
+      ? value
+      : new Error(
+          `A route was not activated: ${STAGE_ANSWERS[stage]}, not ${describeAnswer(value)}. Answer \`false\`, a redirection or a craftException to refuse.`,
+        ),
+  };
+}
+
+function isRedirectTree(value: unknown): value is CraftUrlTree {
+  return (
+    typeof value === 'object' && value !== null && '__craftUrlTree' in value
+  );
+}
+
+function isGuardedData(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !isCraftException(value) &&
+    !isRedirectTree(value) &&
+    !isGenerator(value) &&
+    typeof (value as { then?: unknown }).then !== 'function'
+  );
+}
+
+function describeAnswer(value: unknown): string {
+  if (value === null || value === undefined) return String(value);
+  if (isGenerator(value)) return 'a generator that was not run';
+  return typeof value === 'object' ? 'this object' : `a ${typeof value}`;
+}
+
 /**
  * The result of a synchronous guard re-evaluation (reactive "live" guards):
- * - `valid` — the guard passed without producing an exception;
+ * - `valid` — the guard answered something that allows (see {@link refusalOf});
+ * - `refused` — it answered something else, or threw;
  * - `exception` — the guard short-circuited / returned a `craftException`;
  * - `pending` — the guard suspended on a not-yet-settled `craftUntilSettled` (cannot be
  *   resolved synchronously) — the reactive check treats this as "still valid".
  */
 export type CraftGuardSyncResult =
   | { kind: 'valid'; value: unknown }
+  | { kind: 'refused'; outcome: RouteChainOutcome }
   | { kind: 'exception'; exception: AnyCraftException }
   | { kind: 'pending' };
 
@@ -58,19 +120,27 @@ export function evaluateCraftGuardSync(
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
 ): CraftGuardSyncResult {
-  const step = executeCraftRouterTrace(
-    injector,
-    {
-      kind: 'routeStage',
-      phase: 'run',
-      stage: 'guard',
-      routePhase: 'active',
-    },
-    () =>
-      runInCraftContext(injector, () =>
-        pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
-      ),
-  );
+  let step: CraftProgramStep;
+  try {
+    step = executeCraftRouterTrace(
+      injector,
+      {
+        kind: 'routeStage',
+        phase: 'run',
+        stage: 'guard',
+        routePhase: 'active',
+      },
+      () =>
+        runInCraftContext(injector, () =>
+          pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
+        ),
+    );
+  } catch (error) {
+    // A value the guard reads is not there yet: like an await, it says nothing.
+    if (error instanceof CraftNotSettled) return { kind: 'pending' };
+    if (isCraftException(error)) return { kind: 'exception', exception: error };
+    return { kind: 'refused', outcome: { kind: 'thrownError', error } };
+  }
 
   if (step.kind === 'await') {
     return { kind: 'pending' };
@@ -80,8 +150,13 @@ export function evaluateCraftGuardSync(
     return { kind: 'exception', exception: step.exception };
   }
 
-  return isCraftException(step.value)
-    ? { kind: 'exception', exception: step.value }
+  if (isCraftException(step.value)) {
+    return { kind: 'exception', exception: step.value };
+  }
+
+  const refusal = refusalOf('guard', step.value);
+  return refusal
+    ? { kind: 'refused', outcome: refusal }
     : { kind: 'valid', value: step.value };
 }
 
@@ -274,13 +349,23 @@ async function resolveExceptionOutcome(
 // short-circuit the whole chain (an exception was handled), or it produces the
 // stage's success data.
 async function driveDataStage(
+  stage: CraftRouteStage,
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase,
 ): Promise<{ outcome: RouteChainOutcome } | { data: unknown }> {
-  const settled = await driveStageToSettled(iterator, injector);
+  let settled: CraftProgramSettledStep;
+  try {
+    settled = await driveStageToSettled(iterator, injector);
+  } catch (error) {
+    // A rethrown `craftException` (e.g. the generic `HttpError`) routes through
+    // `handleExceptions` when a matching handler exists; anything else (a real
+    // error, or an unhandled code) becomes a thrown error → global by default.
+    if (!isCraftException(error) || !handleExceptions[error._tag]) throw error;
+    settled = { kind: 'shortCircuit', exception: error };
+  }
 
   // A stage may signal an exception by throwing (`CraftGenShortCircuit`) or by
   // returning a bare `craftException` — handle both (mirrors the handler path).
@@ -303,11 +388,13 @@ async function driveDataStage(
     };
   }
 
-  return { data: settled.kind === 'done' ? settled.value : undefined };
+  const data = settled.kind === 'done' ? settled.value : undefined;
+  const refusal = refusalOf(stage, data);
+  return refusal ? { outcome: refusal } : { data };
 }
 
 async function driveTracedDataStage(
-  stage: 'match' | 'guard' | 'holdUntil',
+  stage: CraftRouteStage,
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   router: CraftRouteRouterLike,
@@ -323,7 +410,15 @@ async function driveTracedDataStage(
       routePhase: phase,
       url: router.url ?? '',
     },
-    () => driveDataStage(iterator, injector, router, handleExceptions, phase),
+    () =>
+      driveDataStage(
+        stage,
+        iterator,
+        injector,
+        router,
+        handleExceptions,
+        phase,
+      ),
   );
 }
 
@@ -341,6 +436,9 @@ async function runCraftRouteChainAsyncInternal(
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase = 'enter',
 ): Promise<RouteChainOutcome> {
+  // A handler that answers `noop()` lets the navigation go on without the stage
+  // that failed, not without the ones after it.
+  let ignored = false;
   try {
     if (steps.match) {
       const result = await driveTracedDataStage(
@@ -355,14 +453,13 @@ async function runCraftRouteChainAsyncInternal(
       // `canMatch` only gates: an exception short-circuits the chain; its
       // success value is discarded (no data path).
       if ('outcome' in result) {
-        return result.outcome;
-      }
-      if (result.data === false) {
-        return { kind: 'stay' };
+        if (result.outcome.kind !== 'noop') return result.outcome;
+        ignored = true;
       }
     }
 
     let guardData: unknown;
+    let guarded = false;
 
     if (steps.guard) {
       const result = await driveTracedDataStage(
@@ -375,14 +472,12 @@ async function runCraftRouteChainAsyncInternal(
       );
 
       if ('outcome' in result) {
-        return result.outcome;
+        if (result.outcome.kind !== 'noop') return result.outcome;
+        ignored = true;
+      } else {
+        guardData = result.data;
+        guarded = true;
       }
-
-      if (result.data === false) {
-        return { kind: 'stay' };
-      }
-
-      guardData = result.data;
     }
 
     steps.afterGuards?.(guardData);
@@ -398,29 +493,13 @@ async function runCraftRouteChainAsyncInternal(
       );
 
       if ('outcome' in result) {
-        return result.outcome;
+        if (result.outcome.kind !== 'noop') return result.outcome;
+        ignored = true;
       }
     }
 
-    return { kind: 'data', guardData };
+    return ignored && !guarded ? { kind: 'noop' } : { kind: 'data', guardData };
   } catch (error) {
-    // A rethrown `craftException` (e.g. the generic `HttpError`) routes through
-    // `handleExceptions` when a matching handler exists; anything else (a real
-    // error, or an unhandled code) becomes a thrown error → global by default.
-    if (isCraftException(error) && handleExceptions[error._tag]) {
-      try {
-        return await resolveExceptionOutcome(
-          error,
-          injector,
-          router,
-          handleExceptions,
-          phase,
-        );
-      } catch (handlerError) {
-        return { kind: 'thrownError', error: handlerError };
-      }
-    }
-
     return { kind: 'thrownError', error };
   }
 }

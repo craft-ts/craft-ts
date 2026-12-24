@@ -624,7 +624,9 @@ export function sliceCraftMatchForOutlet(match: CraftMatch): {
       routes: remaining,
     },
     child:
-      childRoutes.length === 0
+      // Without a component below there is nothing for a nested outlet: these
+      // routes belong to this one, which runs their guards.
+      !childRoutes.some(routeActivatesOutlet)
         ? null
         : {
             ...match,
@@ -666,11 +668,32 @@ function normalizeLoadedChildren(loaded: unknown): CraftCompiledRoute[] {
 export function ownCraftRoutes(
   routes: readonly CraftCompiledRoute[],
 ): CraftCompiledRoute[] {
+  assertCompiledSteps(routes);
   return routes.map((route) =>
     route.children
       ? { ...route, children: ownCraftRoutes(route.children) }
       : { ...route },
   );
+}
+
+/**
+ * `craftRoutes` moves the steps of a route where the outlet reads them. Still
+ * on the route, they come from one written by hand, and nothing would run them.
+ */
+export function assertCompiledSteps(
+  routes: readonly CraftCompiledRoute[],
+): void {
+  for (const route of routes) {
+    const steps = ['canMatch', 'canActivate', 'holdUntil'].filter(
+      (step) => (route as Record<string, unknown>)[step] !== undefined,
+    );
+    if (steps.length > 0) {
+      throw new Error(
+        `Route "${route.path}" declares ${steps.join(', ')} outside a craftRoutes collection: it would never run. Declare the route in a \`craftRoutes\` and give the router its \`toRoutes()\`.`,
+      );
+    }
+    if (route.children) assertCompiledSteps(route.children);
+  }
 }
 
 const loadChildrenInflight = new WeakMap<CraftCompiledRoute, Promise<void>>();

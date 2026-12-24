@@ -45,6 +45,13 @@
 
 ### 🩹 Fixes
 
+- **Security, routing:** only a recognised answer opens a page: `true` for `canMatch`, `true` or an object for `canActivate`. Before, a guard that returned the result of `createUrlTree(...)`, `undefined` or a string opened the page, a generator `canMatch` beside `pathParams` never ran, a page stayed open when its live guard turned to `false`, and `noop()` on `canMatch` skipped `canActivate`. Affected: `0.7.0-beta.15` to `0.17.0`. To check your application, look for guards that return `createUrlTree(...)` or do not return `true` or an object on every branch, and for `canMatch` beside `pathParams`. A string or a number returned as guarded data must now be put in an object.
+- **Security, routing:** every `canMatch`, `canActivate` and `holdUntil` declared on a route of the address runs before the page appears. Before, some never ran, or refused without effect, and no message said so. Affected: `0.7.0-beta.15` to `0.17.0`. Your application is concerned if it has one of these routes:
+  - a guarded route without `component`, for example with only `data`, under a route that has one;
+  - a group (`children` or `loadChildren`, no `component`) with `canMatch`;
+  - a guarded group above a page that has its own `canMatch`, `canActivate` or `holdUntil`;
+  - a step beside `redirectTo`, or on a route written without `craftRoute(...)`: both now throw an error.
+- **Security, routing:** `canMatch`, `canActivate` and `holdUntil` run again when a path param of their route, or of a route above it, changes, and when a query param they read changes. Before, going from `/shops/1` to `/shops/2` kept the answer and the guarded data of the first shop. Affected: `0.7.0-beta.15` to `0.17.0`, for any guarded route whose path, or a path above it, has a param. The page is created again after the check, so its local state is lost and its guards may send more requests.
 - **core:** une requête `method` ne démarre plus deux chargements par appel, dont un aussitôt abandonné, à partir du deuxième appel
 - **core:** après une hydratation SSR, une requête dont les `params` renvoient un objet ne recharge plus la valeur déjà transférée
 - **core:** `provideCraftLoopGuard` compte les vrais démarrages de loader : une boucle où chaque chargement remplace le précédent est maintenant signalée
