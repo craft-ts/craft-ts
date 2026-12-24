@@ -224,10 +224,11 @@ const craftChildMatchService = ɵcraftValueService(
 
 /**
  * A route level started ahead of its outlet: the injector it runs in, its
- * signals and, for a level with guards or resolves, the chain's outcome. The
+ * signals and, for a level with guards or holds, the chain's outcome. The
  * outlet that activates the same route for the same URL under the same parent
- * adopts the whole level; one that is never adopted is discarded, and its
- * injector destroyed, once it is too old (see `takePreparedChain`).
+ * adopts the level; its outcome is used only while the activation that started
+ * it is under way, never for a preload. A level never adopted is discarded, and
+ * its injector destroyed, once it is too old (see `takePreparedChain`).
  */
 export interface CraftPreparedRouteChain {
   readonly url: string;
@@ -236,6 +237,12 @@ export interface CraftPreparedRouteChain {
   readonly outcome: Promise<CraftRouteLevelsOutcome> | null;
   /** When the chain was started (`Date.now()`). */
   readonly at: number;
+  /**
+   * `null` for a chain of `router.preload`, started before the navigation.
+   * Otherwise, whether the activation that started the chain is still under
+   * way: only then may `outcome` let a page in.
+   */
+  readonly isCurrentActivation: (() => boolean) | null;
   /** Every level of the activation: what an adopting outlet takes. */
   readonly scope: CraftRouteScope;
   /** The outermost injector of `scope`: destroying it destroys every level. */

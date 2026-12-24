@@ -314,8 +314,26 @@ craftRoute(
   the routes are created. Guard the route it leads to.
 - A route written without `craftRoute(...)` cannot have them either: the router throws when it
   receives it.
-- A preload runs these steps ahead. When a group gives guarded data and the page below has steps
-  of its own, they wait for the navigation.
+- A [preload](#preloading) runs these steps ahead. When a group gives guarded data and the page
+  below has steps of its own, they wait for the navigation.
+
+## A preload never lets a visitor in {#preloading}
+
+`router.preload(url)`, and a link with `preload: 'intent'` or `'render'`, prepare a route: they
+load the code of the page, create the injector and the services of the route, and run its steps so
+that the queries they read are loaded.
+
+Their answers are thrown away. At the navigation, `canMatch`, `canActivate` and `holdUntil` run
+again, so a visitor who signed out after hovering a link does not see the page, and one who signed
+in meanwhile does.
+
+- A guard runs at the preload **and** at the navigation: keep it free of side effects. The same is
+  true of an exception handler, which also runs at the preload when its step refuses.
+- A query already loaded answers at once, so `holdUntil` costs nothing more. A `holdUntil` that
+  calls the network itself, without a query, calls it twice.
+- A preload does not reload what it loaded. A query that says who is signed in must reload when
+  that changes (put it in its `params`), or the guard reads the old answer, with or without a
+  preload.
 
 ## When the address changes {#when-the-address-changes}
 

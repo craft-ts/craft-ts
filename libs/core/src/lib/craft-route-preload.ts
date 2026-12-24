@@ -1,5 +1,8 @@
 import type { CraftInjector } from './host/craft-compat';
-import type { CraftMatch } from './host/craft-router-runtime';
+import {
+  sliceCraftMatchForOutlet,
+  type CraftMatch,
+} from './host/craft-router-runtime';
 import type { runCraftRouteChainAsync } from './craft-guard-runtime';
 import {
   createRouteScope,
@@ -28,6 +31,8 @@ export interface PrepareRouteChainsContext {
   readonly now: () => number;
   /** Times the age limit of the levels that are never adopted. */
   readonly temporal: CraftTemporalRuntime;
+  /** See {@link CraftPreparedRouteChain.isCurrentActivation}; `null` for a preload. */
+  readonly isCurrentActivation: CraftPreparedRouteChain['isCurrentActivation'];
 }
 
 /**
@@ -35,9 +40,10 @@ export interface PrepareRouteChainsContext {
  * soon as the guards of the level above have passed (the guards stay top-down;
  * the holds overlap). A level runs in an injector built like the one its
  * outlet will create, and the outlet that activates it adopts that injector
- * with the outcome (see {@link takePreparedChain}), so the route providers
- * have one instance and one lifetime; a level never adopted is discarded with
- * its injector. A level marked `resolveAfterParent`, and everything under it,
+ * (see {@link takePreparedChain}), so the route providers have one instance and
+ * one lifetime; a level never adopted is discarded with its injector. The
+ * outcome is adopted too, except from a preload: there the outlet runs the
+ * steps again, on what the preload already loaded. A level marked `resolveAfterParent`, and everything under it,
  * is left to its outlet. Resolves once every chain it started has settled.
  */
 export async function prepareRouteChains(
@@ -59,6 +65,13 @@ export async function prepareRouteChains(
   // what is under it is left to the outlets.
   const last = levelsToRun(plan).at(-1);
   if (plan.some((level) => level.meta?.guardDataSink && level !== last)) return;
+  // A preload that arrives late leaves the chain of the activation in place.
+  if (!context.isCurrentActivation) {
+    const held = context.chains.get(
+      sliceCraftMatchForOutlet(incoming).activated.route,
+    );
+    if (held?.url === context.url && held.isCurrentActivation?.()) return;
+  }
   const scope = createRouteScope(incoming, parent, context.chains);
   const activated = scope.activatedMatch();
   let below: Promise<void> = Promise.resolve();
@@ -77,6 +90,7 @@ export async function prepareRouteChains(
     match: activated,
     outcome,
     at: context.now(),
+    isCurrentActivation: context.isCurrentActivation,
     scope,
     injector: scope.root,
     parent,
@@ -128,7 +142,10 @@ export function discardPreparedChain(prepared: CraftPreparedRouteChain): void {
 
 /** What an outlet takes from {@link takePreparedChain}. */
 export interface TakenPreparedChain {
-  /** The chain's outcome, or `null` for a level without guard or holdUntil. */
+  /**
+   * The chain's outcome. `null` when the outlet has to run the steps: the level
+   * has none, or the chain does not come from the activation under way.
+   */
   readonly outcome: Promise<CraftRouteLevelsOutcome> | null;
   /** Set when the outlet also adopts the injector, with its signals: one instance, one lifetime. */
   readonly adopted: CraftPreparedRouteChain | null;
@@ -144,7 +161,12 @@ export interface TakenPreparedChain {
  *
  * It is taken only if it is younger than {@link PREPARED_CHAIN_MAX_AGE_MS},
  * was prepared for the very URL being activated (path, query, hash) and is the
- * same activation (same route, same params for that route). Then:
+ * same activation (same route, same params for that route).
+ *
+ * A chain of `router.preload`, or of an activation that was left, never says
+ * whether a page is allowed: under `parent` the outlet adopts its injector with
+ * no outcome and runs every step again, and under another injector nothing is
+ * taken. A chain of the activation under way:
  * - prepared under `parent`, the injector the outlet creates its own under:
  *   the outlet adopts the injector, the signals and the outcome;
  * - prepared under another injector (a nested level is prepared before its
@@ -182,6 +204,24 @@ export function takePreparedChain(
   }
   prepared.cancelExpiry();
   const { levels } = prepared.scope;
+  // A preload, or an activation since left, prepares: it never authorizes.
+  if (!prepared.isCurrentActivation?.()) {
+    if (prepared.parent !== parent) {
+      discardPreparedChain(prepared);
+      return null;
+    }
+    // The steps run again and note what they read themselves: the earlier run,
+    // which may not be over, keeps its own notes.
+    const scope = {
+      ...prepared.scope,
+      levels: levels.map((level) => ({ ...level, reads: new Set<string>() })),
+    };
+    return {
+      outcome: null,
+      adopted: { ...prepared, outcome: null, scope },
+      levels: scope.levels,
+    };
+  }
   if (prepared.parent === parent) {
     return { outcome: prepared.outcome, adopted: prepared, levels };
   }

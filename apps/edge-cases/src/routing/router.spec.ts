@@ -506,7 +506,21 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
   });
   it('[PRELOAD-01] précharger les données d’une route à l’intention (hover/focus) puis réutiliser à la navigation — TanStack Link preload="intent"', async () => {
     vi.useFakeTimers();
+    let runs = 0;
     let loads = 0;
+    const { EdgePreloadData } = craftService(
+      { name: 'EdgePreloadData', providedIn: 'global' },
+      function* () {
+        yield* query('edgePreloadData', {
+          params: () => true,
+          loader: async () => {
+            loads += 1;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            return 'ready';
+          },
+        });
+      },
+    );
     const Home = craftComponent('EdgePreloadHome', () =>
       a({ 'data-link': 'detail' }, 'detail').pipe(
         CraftRouterLink({ to: 'detail', preload: 'intent' } as never),
@@ -517,9 +531,8 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
       craftRoute('detail', {
         ...lazy('PreloadDetail'),
         holdUntil: function* () {
-          loads += 1;
-          yield* craftSleep(500);
-          return (yield* EdgeReady()).edgeReady;
+          runs += 1;
+          return (yield* EdgePreloadData()).edgePreloadData;
         },
       }),
     ]);
@@ -531,14 +544,17 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     // L’intention (le pointeur se pose) lance le holdUntil, sans naviguer.
     link.dispatchEvent(new MouseEvent('mouseenter'));
     await vi.advanceTimersByTimeAsync(60);
+    expect(runs).toBe(1);
     expect(loads).toBe(1);
     expect(r.location()).toBe('/home');
 
-    // Le clic arrive une fois le holdUntil fini : la page s’affiche sans le relancer.
+    // Le clic arrive une fois la donnée chargée : le holdUntil est relancé (un
+    // préchargement n’autorise jamais), la query, elle, n’est pas rechargée.
     await vi.advanceTimersByTimeAsync(600);
     link.click();
     await vi.advanceTimersByTimeAsync(50);
     await r.rendered.flush();
+    expect(runs).toBe(2);
     expect(loads).toBe(1);
     expect(r.text()).toBe('PreloadDetail');
     r.rendered.destroy();

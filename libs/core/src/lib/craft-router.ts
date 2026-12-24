@@ -360,11 +360,15 @@ export type CraftRouter = {
   };
   getCurrentNavigation(): CraftNavigation | null;
   /**
-   * Starts the `canActivate` / `resolve` chains of the routes a URL leads to
-   * without navigating, so the navigation that follows finds them done (or in
-   * flight) instead of starting them: `CraftRouterLink({ preload: 'intent' })`
-   * calls it on hover or focus. A prepared chain is used once, for that URL,
-   * for up to 30 seconds. Resolves when the chains have settled; never rejects.
+   * Prepares the routes a URL leads to without navigating: it runs their
+   * `canMatch`, `canActivate` and `holdUntil`, so what they load is there when
+   * the navigation comes. `CraftRouterLink({ preload: 'intent' })` calls it on
+   * hover or focus.
+   *
+   * A preload never lets a page in: the navigation runs every step again, so
+   * the steps must have no side effect. What was prepared is used once, for
+   * that URL, for up to 30 seconds. Resolves when the chains have settled; never
+   * rejects.
    */
   preload(
     input: string | CraftUrlTree | CraftRouterNavigationInput,
@@ -1333,6 +1337,7 @@ function createNativeCraftRouter(
           url: serializeLocation(next),
           now: Date.now,
           temporal,
+          isCurrentActivation: null,
         },
         match,
         preparedChains.outletParent ?? rootInjector,

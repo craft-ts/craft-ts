@@ -478,7 +478,8 @@ describe('a preload', () => {
     expect(urls).toEqual(['/page/1?from=menu']);
     expect(attempted).toEqual(['/page/1?from=menu']);
     expect(await go('/page/1?from=menu')).toBe('LOGIN');
-    expect(urls).toHaveLength(1);
+    // Asked again at the navigation, about the same address.
+    expect(urls).toEqual(['/page/1?from=menu', '/page/1?from=menu']);
   });
 
   it('remembers what the guard read', async () => {
