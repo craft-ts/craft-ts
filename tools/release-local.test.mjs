@@ -14,6 +14,8 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { extractChangelogEntry } from './release.mjs';
+
 import {
   gitSynchronizationError,
   lockfileRefreshArguments,
@@ -911,4 +913,144 @@ test('release-local finishes the release after publication, never on a dry run',
     order,
     [...order].sort((a, b) => a - b),
   );
+});
+
+// Trimmed from `f92978120:CHANGELOG.md`: what `nx release changelog` wrote above
+// the hand-written notes.
+const changelogAfterNx = `## 0.18.0 (2026-12-24)
+
+### 🚀 Features
+
+- **ai:** ne pas enregistrer les en-têtes HTTP communs
+- **component:** ajouter la fonction i
+
+### ⚠️  Breaking Changes
+
+- **router:** libérer les services d'une route quand sa page est quittée
+  les services fournis par une route s'arrêtent quand sa page
+  quitte l'écran.
+
+### ❤️ Thank You
+
+- Romain
+
+## Unreleased
+
+### 🚀 Features
+
+- **core:** \`loadChildren\` accepte un générateur
+- **component:** fonction \`i\` pour l'élément \`<i>\`
+
+### 🩹 Fixes
+
+- **router:** les gardes sont relancées
+
+## 0.17.0 (2026-12-20)
+
+### 🚀 Features
+
+- **component:** slots typés
+
+### ❤️ Thank You
+
+- Romain
+
+## Unreleased
+
+### ⚠️ Breaking changes
+
+- **all packages:** Node.js 24.11+
+`;
+
+const merge = (contents, version = '0.18.0') =>
+  releaseLocal.mergeUnreleasedNotes(contents, version);
+
+test('merges the hand-written notes into the new version, commit list after them', () => {
+  assert.equal(
+    merge(changelogAfterNx),
+    `## 0.18.0 (2026-12-24)
+
+### 🚀 Features
+
+- **core:** \`loadChildren\` accepte un générateur
+- **component:** fonction \`i\` pour l'élément \`<i>\`
+
+### 🩹 Fixes
+
+- **router:** les gardes sont relancées
+
+### Liste des commits
+
+#### 🚀 Features
+
+- **ai:** ne pas enregistrer les en-têtes HTTP communs
+- **component:** ajouter la fonction i
+
+#### ⚠️  Breaking Changes
+
+- **router:** libérer les services d'une route quand sa page est quittée
+  les services fournis par une route s'arrêtent quand sa page
+  quitte l'écran.
+
+### ❤️ Thank You
+
+- Romain
+
+${changelogAfterNx.slice(changelogAfterNx.indexOf('## 0.17.0'))}`,
+  );
+});
+
+test('neither loses nor duplicates a changelog line', () => {
+  const lines = (contents) =>
+    contents
+      .split('\n')
+      .map((line) => line.replace(/^####/, '###'))
+      .filter((line) => line && line !== '### Liste des commits')
+      .sort();
+  const expected = lines(changelogAfterNx);
+  // The merged `## Unreleased` heading is the only line that goes.
+  expected.splice(expected.indexOf('## Unreleased'), 1);
+
+  assert.deepEqual(lines(merge(changelogAfterNx)), expected);
+});
+
+test('merging twice changes nothing more, and leaves the older Unreleased section', () => {
+  const once = merge(changelogAfterNx);
+  assert.equal(merge(once), once);
+  assert.equal(once.match(/^## Unreleased$/gm).length, 1);
+});
+
+test('leaves a changelog without notes right after the version untouched', () => {
+  const merged = merge(changelogAfterNx);
+  assert.equal(merge(merged, '0.18.0'), merged);
+  assert.equal(merge(changelogAfterNx, '0.19.0'), changelogAfterNx);
+  const noNotes = '## 0.18.0 (2026-12-24)\n\n- one\n';
+  assert.equal(merge(noNotes), noNotes);
+});
+
+test('puts the hand-written notes in the GitHub release notes', () => {
+  const notes = extractChangelogEntry(merge(changelogAfterNx), '0.18.0');
+  assert.match(notes, /`loadChildren` accepte un générateur/);
+  assert.match(notes, /les gardes sont relancées/);
+  assert.match(notes, /### Liste des commits/);
+  assert.doesNotMatch(notes, /slots typés|Node\.js 24/);
+});
+
+test('merges notes at the end of the file, without commits or authors', () => {
+  assert.equal(
+    merge('## 0.18.0 (2026-12-24)\n\n## Unreleased\n\n- written\n'),
+    '## 0.18.0 (2026-12-24)\n\n- written\n',
+  );
+});
+
+test('release-local merges the notes right after nx writes the changelog', () => {
+  const source = readFileSync(
+    new URL('./release-local.mjs', import.meta.url),
+    'utf8',
+  );
+  const main = source.slice(source.indexOf('async function main'));
+  const written = main.indexOf("'changelog', release.version]");
+  const merged = main.indexOf('mergeUnreleasedChangelog(release.version)');
+  assert.ok(written >= 0 && written < merged);
+  assert.ok(merged < main.indexOf("'run-many'"));
 });

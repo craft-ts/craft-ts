@@ -121,7 +121,10 @@ change; only affected projects and invalidated tasks run again. Do not use
 
 After showing the resolved version, it asks for confirmation and:
 
-1. updates the nineteen package manifests and `CHANGELOG.md`;
+1. updates the nineteen package manifests and `CHANGELOG.md`: the hand-written
+   `## Unreleased` section found right under the new version is merged into it,
+   above the generated commits (`### Liste des commits`), so the GitHub release
+   notes include it;
 2. rebuilds the nineteen npm packages and the documentation (`docs-herbier`, the
    site drawn with `@craft-ts/docs-ui`);
 3. mirrors `apps/demo/src` and `apps/demo/public` into `craft-ts-demo`; the

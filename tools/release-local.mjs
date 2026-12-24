@@ -488,6 +488,54 @@ export function changelogIsAlreadyWritten(contents, version) {
   }
 }
 
+/**
+ * `nx release changelog` writes its section above the hand-written
+ * `## Unreleased` one, which would then be missing from the GitHub release
+ * notes: they stop at the next `## `. Move those notes into the new version,
+ * above the commit list. Only the section right after the version is merged.
+ */
+export function mergeUnreleasedNotes(contents, version) {
+  const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sections = contents.split(/^(?=## )/m);
+  const heading = new RegExp(
+    `^## ${escapedVersion}(?: \\([^\\n]+\\))?\\s*$`,
+    'm',
+  );
+  const index = sections.findIndex((section) => heading.test(section));
+  const unreleased = sections[index + 1];
+  if (index < 0 || !/^## Unreleased[ \t]*$/m.test(unreleased ?? '')) {
+    return contents;
+  }
+
+  const [title, ...body] = sections[index].split('\n');
+  const [commits, thanks = ''] = body
+    .join('\n')
+    .split(/^(?=###[ \t]+❤️[ \t]+Thank You)/m);
+  const commitList = commits.trim().replace(/^### /gm, '#### ');
+  const merged = [
+    title,
+    unreleased.slice(unreleased.indexOf('\n') + 1).trim(),
+    commitList && `### Liste des commits\n\n${commitList}`,
+    thanks.trim(),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const after = sections.slice(index + 2).join('');
+
+  return [
+    ...sections.slice(0, index),
+    `${merged}\n${after ? '\n' : ''}`,
+    after,
+  ].join('');
+}
+
+function mergeUnreleasedChangelog(version) {
+  const path = join(workspaceRoot, 'CHANGELOG.md');
+  const contents = readFileSync(path, 'utf8');
+  const merged = mergeUnreleasedNotes(contents, version);
+  if (merged !== contents) writeFileSync(path, merged);
+}
+
 function releaseChangelogIsAlreadyWritten(version) {
   return changelogIsAlreadyWritten(
     readFileSync(join(workspaceRoot, 'CHANGELOG.md'), 'utf8'),
@@ -1011,6 +1059,7 @@ async function main(args) {
     run('npx', ['nx', 'release', 'version', release.version]);
     syncWorkspacePackageLock();
     run('npx', ['nx', 'release', 'changelog', release.version]);
+    mergeUnreleasedChangelog(release.version);
   }
   run('npx', [
     'nx',
