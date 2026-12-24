@@ -35,6 +35,14 @@ Ordre : W0 → W3 étapes 1 à 4 → W1 → W2 → mesure cumulée → suite de 
 - Liste de 5 000 lignes : 1 série de 8 passes, 3 boucles.
 - Instructions : 7 passes, page à l'échelle 1 et liste de 5 000 lignes.
 
+### Lecture de l'étape 4 de W3, écrite avant toute mesure du compilateur
+
+La règle et le seuil de −30 % ne changent pas : si le chargement les fait échouer, le critère est raté.
+
+Le chargement contient une part que le compilateur ne peut pas réduire : Solid en demande lui-même environ 805 M d'instructions, contre 1 399 M pour craft-ts. À −30 %, il faudrait combler environ 70 % de l'écart avec Solid au chargement, contre 40 % au remontage (418 M contre 102 M).
+
+Le rapport publie donc séparément, pour le chargement et pour le remontage : la baisse en %, et la part de l'écart avec Solid comblée, soit (craft − craft compilé) / (craft − Solid), avec les trois variantes prises dans la même série. Si les deux chiffres mènent à des décisions différentes, le coordinateur écrit au chef du chantier avant d'arrêter le compilateur.
+
 ## Décisions
 
 1. **Pas de profil ni de tri des colonnes après coup** : toutes les colonnes sont publiées.
