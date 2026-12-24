@@ -116,3 +116,11 @@ Tas de la page après montage, échelle 1 : craft-ts 11,71 Mio, `main` 11,21, So
 4. **Quatre tests ajoutés au lieu de trois** : l'emplacement `asyncSlot` en a deux (celui du plan et celui de l'écart ci-dessus), soit 14 tests dédiés.
 5. **Erreur pendant le montage** : une exception métier prise par un `catch` n'interrompt pas le montage, la frontière est rappelée. Le test masque la source (`showSource: false`) : en la montrant, les adresses de rejeu sont « ambiguës » dès le moteur usuel, entre la source et le repli. Ce point du moteur usuel n'est pas traité ici.
 6. **Lockfile** : seule la ligne de `magic-string` est ajoutée. `npm install` élaguait aussi des paquets `@emnapi` sans rapport.
+
+### Étape 2 : toute la suite des composants, compilée
+
+1. **Même total qu'à l'étape 1** : 105 fichiers, 1 315 tests verts. 94 fichiers transformés, 1 346 balises compilées, 210 refusées (187 pour « argument unique ambigu »).
+2. **La suite passe bien par le montage compilé** : en faisant lever `mountElement`, 580 tests échouent.
+3. **Contrôle par décalage d'index** (puis annulé) : 8 des 14 tests dédiés échouent, mais **aucun** des 1 315 tests de la suite compilée. Les adresses de rejeu des balises compilées ne sont donc protégées que par `compile-tags.spec.ts`.
+4. **Oxlint** : la règle de frontières Nx est coupée pour `vitest.compiled.config.ts` et `compile-tags.spec.ts`, qui importent le moteur par chemin relatif.
+5. **CI** : `test-compiled` est ajoutée à la commande `nx affected` existante.

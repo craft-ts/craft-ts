@@ -62,4 +62,4 @@ jobs:
       - run: node --test tools/check-lint-warnings.test.mjs tools/build-local-types.test.mjs
       - run: npm run lint:warnings
       - run: npx nx format:check --base="$NX_BASE" --head="$NX_HEAD"
-      - run: npx nx affected -t lint typecheck typecheck-spec test build --parallel=2 --outputStyle=stream
+      - run: npx nx affected -t lint typecheck typecheck-spec test test-compiled build --parallel=2 --outputStyle=stream
