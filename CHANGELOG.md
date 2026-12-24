@@ -37,6 +37,7 @@
 - **dev-tools:** la migration d'architecture écrit le chemin de `main.ts` depuis la racine du workspace dans un monorepo, et signale un `--project` introuvable
 - **dev-tools:** la migration d'architecture n'ajoute sa référence qu'à un `tsconfig.json` qui a déjà `references`, sans le reformater, et rend alors `tsconfig.architecture.json` `composite`, ce qui évite TS6306 et TS6310. Relancer la migration sur un projet déjà migré
 - **dev-tools:** `craft-graph` ajoute l'extension au fichier écrit quand un seul format est demandé
+- **dev-tools:** `craft organize apply` refuse deux destinations identiques avant de déplacer quoi que ce soit, retire les dossiers qu'il a vidés, et accepte un dépôt atteint par un lien symbolique
 - **core:** un effet, et les `params`, `loader` et `craftComputed` écrits en fonctions simples, gardent l'injecteur de leur création quand une écriture hors contexte les relance.
 - **component:** une ressource passive (image, source, vidéo, son, piste, input, fond, `url()` d'un style) d'une origine refusée perd son attribut avec un `console.warn` au lieu de faire tomber la page. Les éléments actifs, les schémas interdits et `//hôte` lèvent toujours. Un test qui attendait l'erreur sur une image doit maintenant vérifier que l'attribut est absent
 - **component:** `renderCraft` attend aussi les flux renvoyés au démarrage, et `timeoutMs` comme `signal` interrompent cette attente

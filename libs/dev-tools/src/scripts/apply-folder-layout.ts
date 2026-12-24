@@ -3,10 +3,20 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
+  rmdirSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import {
+  dirname,
+  extname,
+  isAbsolute,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import ts from 'typescript';
 import type { FolderLayoutProposal } from './folder-layout.js';
 
@@ -25,8 +35,15 @@ const shellQuote = (value: string): string =>
 const gitPath = (rootDir: string, file: string): string => {
   const absolute = resolve(rootDir, file);
   const value = relative(rootDir, absolute);
-  if (!value || value === '..' || value.startsWith(`..${sep}`) || isAbsolute(value))
-    throw new Error(`craft organize apply: path is outside the Git root: ${file}`);
+  if (
+    !value ||
+    value === '..' ||
+    value.startsWith(`..${sep}`) ||
+    isAbsolute(value)
+  )
+    throw new Error(
+      `craft organize apply: path is outside the Git root: ${file}`,
+    );
   return value.split(sep).join('/');
 };
 
@@ -54,7 +71,12 @@ export function folderLayoutGitPlan(
       (placement) => `git rm -- ${shellQuote(placement.sourcePath)}`,
     ),
   ].join('\n');
-  return { commands, moves: moves.length, deletions: deletions.length, manualReviews };
+  return {
+    commands,
+    moves: moves.length,
+    deletions: deletions.length,
+    manualReviews,
+  };
 }
 
 interface ImportEdit {
@@ -109,7 +131,9 @@ function rewrittenModuleSpecifier(
   const targetAfter = movedFiles.get(targetBefore);
   if (!targetAfter) return undefined;
 
-  let relativeTarget = relative(dirname(importerAfter), targetAfter).split(sep).join('/');
+  let relativeTarget = relative(dirname(importerAfter), targetAfter)
+    .split(sep)
+    .join('/');
   if (!relativeTarget.startsWith('.')) relativeTarget = `./${relativeTarget}`;
   // `./app.config` has no extension: `.config` is part of the file name.
   const sourceExtension = SOURCE_EXTENSION.test(extname(specifier))
@@ -117,11 +141,27 @@ function rewrittenModuleSpecifier(
     : '';
   const targetExtension = extname(targetAfter);
   if (sourceExtension) {
-    relativeTarget = relativeTarget.slice(0, -targetExtension.length) + sourceExtension;
+    relativeTarget =
+      relativeTarget.slice(0, -targetExtension.length) + sourceExtension;
   } else if (targetExtension) {
     relativeTarget = relativeTarget.slice(0, -targetExtension.length);
   }
   return relativeTarget;
+}
+
+/** Removes the folders left empty above `file`, up to but never `rootDir`. */
+function removeEmptiedFolders(rootDir: string, file: string): void {
+  for (
+    let folder = dirname(file);
+    folder.startsWith(`${rootDir}${sep}`);
+    folder = dirname(folder)
+  ) {
+    // Gone already (`git rm` prunes), or still holding something: keep going up
+    // only past the former.
+    if (!existsSync(folder)) continue;
+    if (readdirSync(folder).length > 0) return;
+    rmdirSync(folder);
+  }
 }
 
 export function applyFolderLayoutProposal(options: {
@@ -135,7 +175,7 @@ export function applyFolderLayoutProposal(options: {
     cwd: rootDir,
     encoding: 'utf8',
   }).trim();
-  if (resolve(gitRoot) !== rootDir)
+  if (realpathSync(gitRoot) !== realpathSync(rootDir))
     throw new Error('craft organize apply: run from the Git repository root.');
 
   const projectPath = resolve(rootDir, options.project);
@@ -172,7 +212,8 @@ export function applyFolderLayoutProposal(options: {
   const textUpdates = new Map<string, string>();
   for (const sourcePath of parsed.fileNames) {
     const importerBefore = resolve(sourcePath);
-    if (!existsSync(importerBefore) || deletedFiles.has(importerBefore)) continue;
+    if (!existsSync(importerBefore) || deletedFiles.has(importerBefore))
+      continue;
     const importerAfter = movedFiles.get(importerBefore) ?? importerBefore;
     const text = readFileSync(importerBefore, 'utf8');
     const source = ts.createSourceFile(
@@ -228,23 +269,45 @@ export function applyFolderLayoutProposal(options: {
   for (const updatedPath of textUpdates.keys())
     affected.add(gitPath(rootDir, relative(rootDir, updatedPath)));
 
+  const destinations = new Map<string, string>();
   for (const placement of options.proposal.placements) {
     if (placement.action !== 'move' && placement.action !== 'delete') continue;
     const source = resolve(rootDir, placement.sourcePath);
     if (!existsSync(source) || !lstatSync(source).isFile())
-      throw new Error(`craft organize apply: source file is missing: ${placement.sourcePath}`);
+      throw new Error(
+        `craft organize apply: source file is missing: ${placement.sourcePath}`,
+      );
     try {
-      execFileSync('git', ['ls-files', '--error-unmatch', '--', gitPath(rootDir, placement.sourcePath)], {
-        cwd: rootDir,
-        stdio: 'ignore',
-      });
+      execFileSync(
+        'git',
+        [
+          'ls-files',
+          '--error-unmatch',
+          '--',
+          gitPath(rootDir, placement.sourcePath),
+        ],
+        {
+          cwd: rootDir,
+          stdio: 'ignore',
+        },
+      );
     } catch {
-      throw new Error(`craft organize apply: source is not tracked by Git: ${placement.sourcePath}`);
+      throw new Error(
+        `craft organize apply: source is not tracked by Git: ${placement.sourcePath}`,
+      );
     }
     if (placement.action === 'move' && placement.proposedPath) {
       const destination = resolve(rootDir, placement.proposedPath);
       if (existsSync(destination))
-        throw new Error(`craft organize apply: destination already exists: ${placement.proposedPath}`);
+        throw new Error(
+          `craft organize apply: destination already exists: ${placement.proposedPath}`,
+        );
+      const other = destinations.get(destination);
+      if (other !== undefined)
+        throw new Error(
+          `craft organize apply: ${other} and ${placement.sourcePath} would both move to ${placement.proposedPath}.`,
+        );
+      destinations.set(destination, placement.sourcePath);
     }
   }
 
@@ -268,9 +331,17 @@ export function applyFolderLayoutProposal(options: {
   }
   for (const placement of options.proposal.placements) {
     if (placement.action === 'delete')
-      execFileSync('git', ['rm', '--', gitPath(rootDir, placement.sourcePath)], {
-        cwd: rootDir,
-      });
+      execFileSync(
+        'git',
+        ['rm', '--', gitPath(rootDir, placement.sourcePath)],
+        {
+          cwd: rootDir,
+        },
+      );
+  }
+  for (const placement of options.proposal.placements) {
+    if (placement.action === 'move' || placement.action === 'delete')
+      removeEmptiedFolders(rootDir, resolve(rootDir, placement.sourcePath));
   }
   for (const [absolutePath, text] of textUpdates) {
     mkdirSync(dirname(absolutePath), { recursive: true });
@@ -279,7 +350,13 @@ export function applyFolderLayoutProposal(options: {
   if (textUpdates.size) {
     execFileSync(
       'git',
-      ['add', '--', ...[...textUpdates.keys()].map((path) => gitPath(rootDir, relative(rootDir, path)))],
+      [
+        'add',
+        '--',
+        ...[...textUpdates.keys()].map((path) =>
+          gitPath(rootDir, relative(rootDir, path)),
+        ),
+      ],
       { cwd: rootDir },
     );
   }
