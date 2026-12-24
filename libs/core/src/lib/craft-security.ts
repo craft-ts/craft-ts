@@ -4,6 +4,7 @@ import {
   ɵresolveOptionalService,
   ɵSERVICE_NOT_FOUND,
 } from './craft-service';
+import { parseResourceOriginPattern } from './craft-resource-origin';
 import { getCurrentCraftInjector } from './host/craft-injector';
 
 /**
@@ -48,7 +49,12 @@ export type CraftSecurityPolicy = Readonly<{
   dom: Readonly<{
     allowUnsafeHtml: boolean;
     allowStyleValues: boolean;
-    /** Origins a resource URL (src, poster, srcset…) may point to. */
+    /**
+     * Origins a resource URL (src, poster, srcset…) may point to, compared
+     * exactly. `https://*.example.com[:port]` covers every subdomain, not
+     * `example.com` itself, and only for passive resources (images, media,
+     * `url()` of a style): a script or a frame needs its exact origin.
+     */
     allowedResourceOrigins: readonly string[];
     /** Schemes accepted for navigation URLs, beyond relative ones. */
     allowedUrlSchemes: readonly string[];
@@ -133,6 +139,14 @@ export function validateCraftSecurityPolicy(policy: CraftSecurityPolicy): void {
     );
   }
   ɵassertCraftTransferRedact(policy.transfer.redact);
+  for (const entry of policy.dom.allowedResourceOrigins ?? []) {
+    if (entry.includes('*') && !parseResourceOriginPattern(entry)) {
+      throw new CraftSecurityError(
+        'CRAFT_SECURITY_POLICY_INVALID',
+        `dom.allowedResourceOrigins: "${entry}" is not a valid pattern. Use https://*.example.com or https://*.example.com:8443, in lowercase.`,
+      );
+    }
+  }
   const positive = (value: number, name: string) => {
     if (!Number.isFinite(value) || value <= 0) {
       throw new CraftSecurityError(

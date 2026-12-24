@@ -300,7 +300,9 @@ helper is called. A passive resource (image, source, video, audio, track,
 input, background, `url()` of a style) loses its attribute and a `console.warn`
 names the origin; an active element (`script`, `iframe`, `embed`, `object`, an
 unknown tag) fails at render time with `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`.
-`safeUrl`
+An entry may be a subdomain pattern, `https://*.example.com[:port]`, for
+passive resources only; it trusts every subdomain, including those rented to
+third parties. `safeUrl`
 and its `allowedSchemes` are unchanged, and so is `sanitizedHtml`, whose output
 the renderer does not read back.
 

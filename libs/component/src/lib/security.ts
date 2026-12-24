@@ -1,3 +1,5 @@
+import { ɵmatchesResourceOriginPattern } from '@craft-ts/core/internal';
+
 const CRAFT_SAFE_HTML = Symbol('craft-safe-html');
 const CRAFT_UNSAFE_HTML = Symbol('craft-unsafe-html');
 
@@ -98,6 +100,13 @@ export type CraftUrlOptions = Readonly<{
   readonly allowedSchemes?: readonly string[];
 }>;
 
+/** What the renderer adds to the options; no public helper takes it. */
+type ResourceUrlOptions = CraftUrlOptions &
+  Readonly<{
+    /** Reads `https://*.…` entries: for passive resources only. */
+    readonly originPatterns?: boolean;
+  }>;
+
 const DEFAULT_NAVIGATION_SCHEMES = ['http:', 'https:', 'mailto:', 'tel:'];
 const PLACEHOLDER_ORIGIN = 'https://craft.invalid';
 
@@ -126,7 +135,7 @@ export function safeResourceUrl(value: unknown): string {
 export function ɵsafeResourceUrlWithin(
   value: unknown,
   allowedOrigins: readonly string[],
-  options: CraftUrlOptions = {},
+  options: ResourceUrlOptions = {},
 ): string {
   return sanitizeUrl(value, true, options, allowedOrigins);
 }
@@ -134,7 +143,7 @@ export function ɵsafeResourceUrlWithin(
 function sanitizeUrl(
   value: unknown,
   resource: boolean,
-  options: CraftUrlOptions,
+  options: ResourceUrlOptions,
   allowedOrigins: readonly string[] | undefined,
 ): string {
   if (value === null || value === undefined || value === '') return '';
@@ -184,7 +193,15 @@ function sanitizeUrl(
     );
   }
   if (resource && !relative && allowedOrigins !== undefined) {
-    if (!allowedOrigins.includes(parsed.origin)) {
+    // `URL` accepts `*` in a host: a pattern must not be read as an origin.
+    const allowed =
+      (!parsed.hostname.includes('*') &&
+        allowedOrigins.includes(parsed.origin)) ||
+      (options.originPatterns === true &&
+        allowedOrigins.some((entry) =>
+          ɵmatchesResourceOriginPattern(entry, parsed),
+        ));
+    if (!allowed) {
       throw new CraftDomSecurityError(
         'CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED',
         `Resource origin ${parsed.origin} is not in the allowed origins.`,
@@ -211,7 +228,7 @@ export function safeUrlList(
 export function ɵsafeUrlListWithin(
   value: unknown,
   allowedOrigins: readonly string[],
-  options: CraftUrlOptions = {},
+  options: ResourceUrlOptions = {},
 ): string {
   return sanitizeUrlList(value, true, options, allowedOrigins);
 }
@@ -219,7 +236,7 @@ export function ɵsafeUrlListWithin(
 function sanitizeUrlList(
   value: unknown,
   resource: boolean,
-  options: CraftUrlOptions,
+  options: ResourceUrlOptions,
   allowedOrigins: readonly string[] | undefined,
 ): string {
   if (typeof value !== 'string') {
@@ -539,11 +556,11 @@ function renderAttributes(
           ? sanitizeUrlList(
               value,
               resource,
-              options,
+              resource ? {} : options,
               resource ? allowedOrigins : undefined,
             )
           : resource
-            ? ɵsafeResourceUrlWithin(value, allowedOrigins, options)
+            ? ɵsafeResourceUrlWithin(value, allowedOrigins)
             : safeUrl(value, options);
         if (safe === '') continue;
         rendered.push(` ${name}="${escapeHtmlAttribute(safe)}"`);

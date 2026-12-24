@@ -220,6 +220,25 @@ secrets : la mise à jour ne réécrit rien.
   interdits et les URLs `//host` lèvent une erreur partout.
   L'avertissement ne cite que l'origine.
 
+  Une entrée de `allowedResourceOrigins` est une origine exacte, ou un motif de
+  sous-domaines `https://*.domaine[:port]` :
+
+  | Règle         | Définition                                                                                                                                    |
+  | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Schéma        | `https` seulement, dans le motif comme dans l'URL                                                                                             |
+  | Sous-domaines | un ou plusieurs niveaux : `cdn.dood.com`, `a.b.dood.com`                                                                                      |
+  | Domaine nu    | `dood.com` n'est pas couvert : l'ajouter à part                                                                                               |
+  | Port          | absent : 443 seulement ; présent : ce port exact                                                                                              |
+  | Écriture      | minuscules ASCII, au moins deux parties ; punycode (`xn--…`) pour un domaine accentué                                                         |
+  | Portée        | ressources passives du tableau ci-dessus ; `script`, `iframe` et les autres éléments actifs exigent une origine exacte, comme `sanitizedHtml` |
+
+  Toute autre entrée contenant `*` est refusée à la création de la politique
+  (`CRAFT_SECURITY_POLICY_INVALID`).
+
+  **Un motif fait confiance à tous les sous-domaines, y compris ceux loués à
+  des tiers.** Craft ne connaît pas la liste des suffixes publics : il accepte
+  donc `https://*.co.uk` ou `https://*.github.io`, à ne pas utiliser.
+
 - `safeUrlList(value, resource, options?)` — `srcset`, `ping`. Comme
   `safeResourceUrl`, une liste de ressources laisse la politique juger l'origine.
 - `sanitizedHtml(value, options?)` — fragment de présentation, allowlist fixe

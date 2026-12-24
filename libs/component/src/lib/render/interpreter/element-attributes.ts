@@ -414,18 +414,20 @@ export function applyAttribute(
     };
     const resourceOrigins = policy?.dom.allowedResourceOrigins ?? [];
     const resource = isCraftResourceUrlAttribute(normalizedKey);
+    // The tag is read for resource attributes only.
+    const tag = resource ? renderer.tagOf(element) : '';
+    const passive = resource && isPassiveResource(tag, normalizedKey);
+    const resourceOptions = { ...urlOptions, originPatterns: passive };
     try {
       value = isCraftMultiUrlAttribute(normalizedKey)
         ? resource
-          ? ɵsafeUrlListWithin(value, resourceOrigins, urlOptions)
+          ? ɵsafeUrlListWithin(value, resourceOrigins, resourceOptions)
           : safeUrlList(value, false, urlOptions)
         : resource
-          ? ɵsafeResourceUrlWithin(value, resourceOrigins, urlOptions)
+          ? ɵsafeResourceUrlWithin(value, resourceOrigins, resourceOptions)
           : safeUrl(value, urlOptions);
     } catch (error) {
-      if (!resource || !ɵisRefusedResourceOrigin(error)) throw error;
-      const tag = renderer.tagOf(element);
-      if (!isPassiveResource(tag, normalizedKey)) throw error;
+      if (!passive || !ɵisRefusedResourceOrigin(error)) throw error;
       reportRefusedResource(context, tag, normalizedKey, error);
       // Removed, not left as it was: an update must not keep the former one.
       renderer.removeAttribute(element, key);
@@ -510,7 +512,8 @@ export function ɵassertSafeStyleValue(
     [...text.matchAll(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\)/gi)],
     (match) => {
       const url = (match[1] ?? match[2] ?? match[3] ?? '').trim();
-      if (url !== '') ɵsafeResourceUrlWithin(url, resourceOrigins);
+      if (url === '') return;
+      ɵsafeResourceUrlWithin(url, resourceOrigins, { originPatterns: true });
     },
   );
 }

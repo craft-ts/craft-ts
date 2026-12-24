@@ -317,4 +317,43 @@ describe('resource origins: the injected policy is the single source of truth', 
     expect(printed).not.toContain('secret');
     destroy();
   });
+
+  describe('under a subdomain pattern', () => {
+    const covered = 'https://cdn.dood.com/a.png';
+    const renderUnderPattern = (node: () => unknown) =>
+      renderCraftComponent(
+        craftComponent(`PatternResource${++components}`, () =>
+          div([node() as ReturnType<typeof img>]),
+        ),
+        { providers: [policy(['https://*.dood.com'])] },
+      );
+
+    it('renders an image, a srcset and a style url', async () => {
+      const { nativeElement, destroy } = await renderUnderPattern(() =>
+        div([
+          element('img', { src: covered, srcset: `${covered} 2x` }),
+          element('p', { style: { backgroundImage: `url("${covered}")` } }),
+          element('span', { style: `background-image: url(${covered})` }),
+        ]),
+      );
+
+      const image = nativeElement.querySelector('img')!;
+      expect(image.getAttribute('src')).toBe(covered);
+      expect(image.getAttribute('srcset')).toBe(`${covered} 2x`);
+      expect(nativeElement.querySelector('p')!.style.backgroundImage).toContain(
+        covered,
+      );
+      expect(
+        nativeElement.querySelector('span')!.getAttribute('style'),
+      ).toContain(covered);
+      expect(warn).not.toHaveBeenCalled();
+      destroy();
+    });
+
+    it.each(['iframe', 'script'])('still throws for a %s', async (tag) => {
+      await expect(
+        renderUnderPattern(() => element(tag, { src: covered })),
+      ).rejects.toThrow('CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED');
+    });
+  });
 });
