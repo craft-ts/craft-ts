@@ -24,6 +24,10 @@ The rule forces a single boundary service to own `GET users`. Other services
 depend on that service and can derive feature-specific views without creating a
 second transport contract.
 
+The URL of a [named client](/guide/state/server-state#one-client-per-api) counts
+with its `baseUrl`: `ShopHttp.get` of `/users` and `CraftHttpClient.get` of the
+same complete URL are one endpoint.
+
 ## What counts as distinct
 
 These are separate endpoints and are allowed:

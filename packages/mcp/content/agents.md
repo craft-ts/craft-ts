@@ -5,6 +5,9 @@ Craft APIs as the default. Use Craft primitives, services, components,
 `CraftHttpClient`, `startCraft` (or explicit `bootstrapCraft` / `hydrateCraft`),
 and `provideCraftRouter` in authored code.
 
+Requests to an API that shares headers (token, locale, tenant) go through a named
+client: `craftHttpClient({ name, baseUrl }, function* () { return { … } })`.
+
 For SSR, use `renderCraft` to render one isolated request. On the browser,
 `startCraft` automatically hydrates Craft SSR HTML or mounts a fresh client tree.
 
