@@ -370,4 +370,58 @@ describe('waiting for the start work before the first render', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
   });
+
+  describe('server render', () => {
+    it('renders what a stream that completes later has seeded', async () => {
+      const stream = subject<number>();
+      let value = 'not seeded';
+
+      const rendering = renderCraft({
+        config: appShowing(
+          () => value,
+          () => stream,
+        ),
+      });
+      setTimeout(() => {
+        value = 'seeded';
+        stream.complete();
+      }, 0);
+
+      expect((await rendering).rootHtml).toContain('>seeded<');
+    });
+
+    it('counts the start work in the SSR timeout', async () => {
+      const cleaned = vi.fn();
+
+      await expect(
+        renderCraft({
+          config: appShowing(
+            () => 'ready',
+            () => {
+              inject(DestroyRef).onDestroy(cleaned);
+              return new Promise<void>(() => undefined);
+            },
+          ),
+          timeoutMs: 20,
+        }),
+      ).rejects.toThrow('Craft SSR timed out after 20ms.');
+      expect(cleaned).toHaveBeenCalledOnce();
+    });
+
+    it('stops waiting for the start work when the caller aborts', async () => {
+      const caller = new AbortController();
+      const reason = new Error('request closed');
+
+      const rendering = renderCraft({
+        config: appShowing(
+          () => 'ready',
+          () => new Promise<void>(() => undefined),
+        ),
+        signal: caller.signal,
+      });
+      caller.abort(reason);
+
+      await expect(rendering).rejects.toBe(reason);
+    });
+  });
 });

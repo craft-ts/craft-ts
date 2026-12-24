@@ -30,6 +30,7 @@
 
 ### 🩹 Fixes
 
+- **component:** `renderCraft` attend aussi les flux renvoyés au démarrage, et `timeoutMs` comme `signal` interrompent cette attente
 - **component, core:** `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft` attendent le travail de démarrage avant le premier rendu. `CraftAppRef.ready` se résout au montage et rejette si le démarrage échoue
 - **ai:** l'enregistrement d'une session et le pont de replay ne retiennent plus le démarrage de l'application, et la reprise guidée ne le retient qu'avec un lien de reprise, 10 s au plus
 - **dev-tools:** `assertRouteDiProofs` reconnaît une preuve `ValidateCascadeRoutesFile` écrite dans le fichier `craftAppConfig` qui importe les routes. Elle ne force plus le cycle d'import que `assertNoAppConfigRouteCycles` refuse

@@ -15,6 +15,7 @@ import {
   type CraftTransferSnapshot,
 } from '@craft-ts/core';
 import {
+  ɵappStartCompletion,
   ɵrunCraftCleanups,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftSecurityPolicy,
@@ -100,7 +101,9 @@ export async function renderCraft(
     const securityPolicy = runInCraftContext(injector, () =>
       ɵinjectCraftSecurityPolicy(),
     );
-    await Promise.all(ɵrunCraftAppInitializers(injector));
+    const startWork = ɵappStartCompletion(ɵrunCraftAppInitializers(injector));
+    // Bounded by the request: a stream that never completes must not hold it.
+    if (startWork) await untilAborted(startWork, controller.signal);
     const root = runInCraftContext(
       injector,
       () => ɵinjectCraftRootComponent() as CraftComponent<object>,
@@ -206,6 +209,18 @@ export async function renderToString<Component extends CraftComponent<any>>(
 
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).byteLength;
+}
+
+/** `work`, or the abort reason when `signal` aborts first. */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+    void work
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', abort));
+  });
 }
 
 function forwardAbort(

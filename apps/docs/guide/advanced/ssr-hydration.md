@@ -95,6 +95,9 @@ When a start function returns a promise or a stream, hydration waits for it: the
 server HTML stays visible but inert until `app.ready` resolves. See
 [Waiting for the first render](/guide/app/app-start#waiting-for-the-first-render).
 
+On the server, `renderCraft` waits for that start work too. It counts in the SSR
+timeout: `timeoutMs` and the caller's `signal` interrupt the wait.
+
 Call `app.destroy()` when the application host is removed. Pass `host`,
 `snapshot`, or `onMismatch` when the defaults are not appropriate.
 
