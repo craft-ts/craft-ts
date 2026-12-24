@@ -29,6 +29,7 @@ import {
   syncDemoWorkspace,
   trackedArtifacts,
   untrackGeneratedReleaseFiles,
+  releaseEnvironment,
 } from './release-local.mjs';
 import * as releaseLocal from './release-local.mjs';
 
@@ -1053,4 +1054,15 @@ test('release-local merges the notes right after nx writes the changelog', () =>
   const merged = main.indexOf('mergeUnreleasedChangelog(release.version)');
   assert.ok(written >= 0 && written < merged);
   assert.ok(merged < main.indexOf("'run-many'"));
+});
+
+test('release commands never inherit NODE_ENV from the shell', () => {
+  const shell = { NODE_ENV: 'development', PATH: '/bin' };
+
+  assert.deepEqual(releaseEnvironment(shell, { CI: 'true' }), {
+    PATH: '/bin',
+    NX_DAEMON: 'false',
+    CI: 'true',
+  });
+  assert.equal(shell.NODE_ENV, 'development');
 });

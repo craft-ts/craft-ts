@@ -41,11 +41,21 @@ const releaseCheckArtifacts = [
   'packages/session-trace/tsconfig.tsbuildinfo',
 ];
 
+/**
+ * A shell with `NODE_ENV=development` would publish development builds of the
+ * packages, documentation and demo: each tool must choose its own mode.
+ */
+export function releaseEnvironment(environment, overrides = {}) {
+  const inherited = { ...environment };
+  delete inherited.NODE_ENV;
+  return { ...inherited, NX_DAEMON: 'false', ...overrides };
+}
+
 function run(command, args, options = {}) {
   return execFileSync(command, args, {
     cwd: options.cwd ?? workspaceRoot,
     encoding: 'utf8',
-    env: { ...process.env, NX_DAEMON: 'false', ...options.env },
+    env: releaseEnvironment(process.env, options.env),
     stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
   });
 }
