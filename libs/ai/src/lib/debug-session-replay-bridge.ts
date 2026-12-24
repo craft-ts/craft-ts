@@ -1,4 +1,5 @@
 import {
+  activateCraftTemporalRuntime,
   provideAppStart,
   installCraftReplayTransports,
   injectCraftReplayTransports,
@@ -22,6 +23,7 @@ import {
   ɵsetCraftReplayMode,
   ɵresolveCraftReplayTarget,
   ɵresolveCraftDeferReplayTarget,
+  ɵCraftReplayTemporalRuntime,
 } from '@craft-ts/core/internal';
 import { ɵinjectSendContextSession } from './send-context-session';
 import type { Provider } from './host-runtime';
@@ -127,12 +129,21 @@ export function provideCraftDebugReplayBridge(
           methods: ɵinjectCraftMethodReplayRegistry(),
           reviveArgument: reviveReplayArgument,
         });
+      // The delays armed while the page mounts wait on a stopped clock until
+      // the session says when they started.
+      let launchClock: ɵCraftReplayTemporalRuntime | undefined;
+      let restoreLaunchClock: () => void = () => undefined;
+      let launchPageActivated = false;
       // URL-mode replay is enabled before the root component creates query,
       // mutation, and asyncProcess resources. Transport guards prevent startup
       // requests from reaching a live server before the session is delivered.
       if (isCraftDebugReplayLaunch()) {
         ɵclearCraftPrimitiveReplaySnapshots(ɵinjectCraftPrimitiveRegistry());
         ɵsetCraftReplayMode(true);
+        launchClock = new ɵCraftReplayTemporalRuntime(0, {
+          dateOrigin: Date.now(),
+        });
+        restoreLaunchClock = activateCraftTemporalRuntime(launchClock);
       }
       let restoreReplayLaunchFetch: (() => void) | undefined;
       // Sends the requests held before the session arrived through the
@@ -150,6 +161,21 @@ export function provideCraftDebugReplayBridge(
       const craftRouter = ɵinjectCraftRouterRuntime();
       const routeActivationTracker = ɵinjectCraftRouteActivationTracker();
       let replay: ReturnType<typeof createReplayController> | undefined;
+      const stopWatchingActivation = launchClock
+        ? routeActivationTracker.subscribe((activation) => {
+            if (activation.outcome === 'activated') launchPageActivated = true;
+          })
+        : () => undefined;
+      // Back to real time, or the page would stay frozen.
+      const releaseLaunchClock = (): void => {
+        if (!launchClock) return;
+        launchClock.release();
+        launchClock = undefined;
+        restoreLaunchClock();
+        stopWatchingActivation();
+      };
+      // It serves one replay: the next start of the page creates its own.
+      let launchClockUsed = false;
       // Set once the replay reports an error: it has stopped, and a step that
       // resolves afterwards must not tell the dashboard it is merely paused.
       let replayFailed = false;
@@ -264,12 +290,16 @@ export function provideCraftDebugReplayBridge(
               error: 'The replay session could not be serialized.',
             };
           }
-          if (!validation.ok)
+          if (!validation.ok) {
+            releaseLaunchClock();
             return send(event.origin, 'error', { message: validation.error });
-          if (!session)
+          }
+          if (!session) {
+            releaseLaunchClock();
             return send(event.origin, 'error', {
               message: 'Session capture is not enabled in this app.',
             });
+          }
           const adaptersById = new Map(
             replayTransportDefinitions.map((definition) => [
               definition.id,
@@ -295,6 +325,7 @@ export function provideCraftDebugReplayBridge(
             const transportId = isRecord(missingTransport.payload)
               ? missingTransport.payload['transportId']
               : undefined;
+            releaseLaunchClock();
             return send(event.origin, 'error', {
               message: `Replay transport adapter is not registered: ${String(transportId)}.`,
             });
@@ -319,6 +350,7 @@ export function provideCraftDebugReplayBridge(
               markReplayStorageRestored(replayRunId);
               window.location.reload();
             } catch (error) {
+              releaseLaunchClock();
               send(event.origin, 'error', {
                 message: error instanceof Error ? error.message : String(error),
               });
@@ -344,6 +376,8 @@ export function provideCraftDebugReplayBridge(
               ] as PersistedStorageSnapshotEntry[],
             );
           replay?.stop();
+          if (launchClockUsed) releaseLaunchClock();
+          launchClockUsed = true;
           ɵclearCraftPrimitiveReplaySnapshots(registry);
           ɵsetCraftReplayMode(true);
           restoreCraftHttpReplay?.();
@@ -411,6 +445,26 @@ export function provideCraftDebugReplayBridge(
           const activationWaiters = new Set<
             ReturnType<typeof routeActivationTracker.waitForNext>
           >();
+          const failReplay = (error: string): void => {
+            replayFailed = true;
+            if (replayRunId) clearReplayStorageRestoreMarker(replayRunId);
+            restoreDialogs();
+            restoreDialogs = () => undefined;
+            setCraftDebugReplayPersistencePaused(false);
+            ɵsetCraftReplayMode(false);
+            restoreReplayLaunchFetch?.();
+            ɵclearCraftPrimitiveReplaySnapshots(registry);
+            restoreCraftHttpReplay?.();
+            restoreCraftHttpReplay = undefined;
+            restoreReplayFetch?.();
+            restoreReplayFetch = undefined;
+            replayFetchResolver?.dispose();
+            replayFetchResolver = undefined;
+            replayTransports?.restore();
+            replayTransports = undefined;
+            releaseLaunchClock();
+            send(event.origin, 'error', { message: error });
+          };
           replay = createReplayController(validation.session, {
             mode:
               message['mode'] === 'diagnostic' ||
@@ -432,6 +486,15 @@ export function provideCraftDebugReplayBridge(
             ...(typeof message['timelineOriginMs'] === 'number' &&
             Number.isFinite(message['timelineOriginMs'])
               ? { timelineOriginMs: message['timelineOriginMs'] }
+              : {}),
+            ...(launchClock
+              ? {
+                  launch: {
+                    clock: launchClock,
+                    pageActivated: launchPageActivated,
+                    release: releaseLaunchClock,
+                  },
+                }
               : {}),
             observedEvents: () => session.events,
             readState: () => registry.capture(),
@@ -572,25 +635,7 @@ export function provideCraftDebugReplayBridge(
               )
                 registry.restore(validation.session.initialSnapshot);
             },
-            onError: (error) => {
-              replayFailed = true;
-              if (replayRunId) clearReplayStorageRestoreMarker(replayRunId);
-              restoreDialogs();
-              restoreDialogs = () => undefined;
-              setCraftDebugReplayPersistencePaused(false);
-              ɵsetCraftReplayMode(false);
-              restoreReplayLaunchFetch?.();
-              ɵclearCraftPrimitiveReplaySnapshots(registry);
-              restoreCraftHttpReplay?.();
-              restoreCraftHttpReplay = undefined;
-              restoreReplayFetch?.();
-              restoreReplayFetch = undefined;
-              replayFetchResolver?.dispose();
-              replayFetchResolver = undefined;
-              replayTransports?.restore();
-              replayTransports = undefined;
-              send(event.origin, 'error', { message: error });
-            },
+            onError: failReplay,
             onWarning: (warning) => {
               send(event.origin, 'warning', { message: warning });
             },
@@ -710,9 +755,25 @@ export function provideCraftDebugReplayBridge(
                 ɵsetCraftReplayMode(false);
                 restoreReplayLaunchFetch?.();
                 ɵclearCraftPrimitiveReplaySnapshots(registry);
+                releaseLaunchClock();
               }
             },
           });
+          // Only a launch has delays to bring to the first action.
+          if (launchClock) {
+            const starting = replay;
+            try {
+              await starting.advanceStartup();
+            } catch (error) {
+              starting.stop();
+              failReplay(
+                error instanceof Error ? error.message : String(error),
+              );
+              return;
+            }
+            // Stopped, failed or replaced while it was catching up.
+            if (replay !== starting || replayFailed) return;
+          }
           send(event.origin, 'status', {
             status: 'ready',
             eventCount: validation.session.events.length,
@@ -736,6 +797,7 @@ export function provideCraftDebugReplayBridge(
               });
             })
             .catch((error: unknown) => {
+              releaseLaunchClock();
               send(event.origin, 'error', {
                 message: error instanceof Error ? error.message : String(error),
               });
@@ -820,6 +882,7 @@ export function provideCraftDebugReplayBridge(
           restoreCraftHttpReplay = undefined;
           replayTransports?.restore();
           replayTransports = undefined;
+          releaseLaunchClock();
           if (activeReplayRunId)
             clearReplayStorageRestoreMarker(activeReplayRunId);
           activeReplayRunId = undefined;
@@ -829,10 +892,19 @@ export function provideCraftDebugReplayBridge(
           send(event.origin, 'status', { status: 'stopped', index: 0 });
         }
       };
-      window.addEventListener('message', onMessage);
+      // A start that throws must not leave the page on a stopped clock.
+      const listener = (event: MessageEvent<unknown>): void => {
+        void onMessage(event).catch((error: unknown) => {
+          releaseLaunchClock();
+          throw error;
+        });
+      };
+      window.addEventListener('message', listener);
       const cleanup = () => {
-        window.removeEventListener('message', onMessage);
+        window.removeEventListener('message', listener);
         replay?.stop();
+        replay = undefined;
+        releaseLaunchClock();
         ɵsetCraftReplayMode(false);
         restoreReplayLaunchFetch?.();
         ɵclearCraftPrimitiveReplaySnapshots(registry);

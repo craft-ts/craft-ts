@@ -10,7 +10,10 @@ import {
   type SendContextEvent,
   type SendContextReplayExport,
 } from './send-context-session';
-import { ɵresolveCraftReplayTarget } from '@craft-ts/core/internal';
+import {
+  ɵresolveCraftReplayTarget,
+  type ɵCraftReplayTemporalRuntime,
+} from '@craft-ts/core/internal';
 import { CRAFT_REPLAY_STATE_ATTRIBUTES } from '@craft-ts/style';
 import {
   compareReplayScenarioValue,
@@ -865,6 +868,74 @@ export function recordedDateOrigin(
     : {};
 }
 
+/**
+ * The recorded instant at which the delays armed while the page mounted
+ * started, to rebase the clock of a replay launch on. `undefined` when the
+ * archive does not say when the page was mounted: no instant is guessed.
+ */
+function recordedMountInstant(
+  events: readonly SendContextEvent[],
+  first: SendContextEvent,
+  timeOf: (event: SendContextEvent) => number,
+  pageActivated: boolean,
+): number | undefined {
+  const before = events
+    .filter(
+      (event) =>
+        event.sequence < first.sequence &&
+        (first.participantId === undefined ||
+          event.participantId === first.participantId) &&
+        timeOf(event) <= timeOf(first),
+    )
+    .sort((left, right) => left.sequence - right.sequence);
+  const activation = before.find((event) => event.kind === 'route-activation');
+  const precedesActivation = (event: SendContextEvent): boolean =>
+    activation === undefined || event.sequence < activation.sequence;
+  const routeTrace = (event: SendContextEvent) =>
+    event.kind === 'navigation' &&
+    event.phase === 'started' &&
+    isRecord(event.payload)
+      ? event.payload
+      : undefined;
+  // A startup guard the live page is still waiting on was armed when the
+  // route chain left, long before the page it holds back was created.
+  if (!pageActivated) {
+    const guard = before.find((event) => {
+      const trace = routeTrace(event);
+      return (
+        trace?.['kind'] === 'routeStage' &&
+        (trace['stage'] === 'guard' || trace['stage'] === 'holdUntil') &&
+        precedesActivation(event)
+      );
+    });
+    if (guard) {
+      const chain = before.find(
+        (event) =>
+          routeTrace(event)?.['kind'] === 'routeChain' &&
+          event.sequence < guard.sequence,
+      );
+      return timeOf(chain ?? guard);
+    }
+  }
+  const load = before
+    .filter(
+      (event) =>
+        event.kind === 'route-load' &&
+        event.phase === 'succeeded' &&
+        precedesActivation(event),
+    )
+    .at(-1);
+  const creation = before.find(
+    (event) =>
+      event.kind === 'component-lifecycle' &&
+      event.name?.startsWith('create:') === true &&
+      (load === undefined || event.sequence > load.sequence) &&
+      precedesActivation(event),
+  );
+  const mount = creation ?? activation;
+  return mount && timeOf(mount);
+}
+
 /** Milliseconds since 1970 between 2000 and 2100: a date the code read from its clock. */
 const EPOCH_MS_RANGE = [946_684_800_000, 4_102_444_800_000] as const;
 /**
@@ -962,6 +1033,12 @@ export type ReplaySkip = Readonly<{
 export type ReplayController = Readonly<{
   /** The explicit command/observation plan compiled before the first action. */
   plan(): ReplayPlan;
+  /**
+   * With a launch clock, bring the page from its mount to the first recorded
+   * action, one recorded moment at a time: the clock first, then what the
+   * recording delivered at that moment. Does nothing otherwise.
+   */
+  advanceStartup(): Promise<void>;
   clock: VirtualCraftTemporalRuntime;
   index(): number;
   playing(): boolean;
@@ -1006,6 +1083,17 @@ export function createReplayController(
     timelineOriginMs?: number;
     /** Resume after a target page reload without replaying completed actions. */
     startIndex?: number;
+    /**
+     * The clock installed before the page mounted. The controller rebases it on
+     * the recorded mount instant and runs on it instead of creating its own.
+     */
+    launch?: Readonly<{
+      clock: ɵCraftReplayTemporalRuntime;
+      /** Whether the page already activated its route. */
+      pageActivated: boolean;
+      /** Give the clock up: the archive does not say when the page mounted. */
+      release(): void;
+    }>;
     onDifference?: (event: SendContextEvent) => ReplayDifference | undefined;
     onError?: (message: string) => void;
     onWarning?: (message: string) => void;
@@ -1152,11 +1240,46 @@ export function createReplayController(
         session.events[0] ??
         ({ timestamp: 0 } as SendContextEvent),
     );
-  // The recording's civil time at `firstTime`: the code under replay reads
-  // the hour of the recording (`dateNow()`), not the elapsed time since 1970.
-  const dateOrigin = recordedDateOrigin(session.events, timeOf, firstTime);
-  const clock = new VirtualCraftTemporalRuntime(firstTime, dateOrigin);
-  const restoreTemporalRuntime = activateCraftTemporalRuntime(clock);
+  const startingCursor = Math.min(
+    interactions.length,
+    Math.max(0, Math.floor(options.startIndex ?? 0)),
+  );
+  // Resumed further on, the page is placed on the previous action.
+  const resumedFrom = interactions[startingCursor - 1];
+  const launchInstant =
+    options.launch && interactions[0]
+      ? resumedFrom
+        ? timeOf(resumedFrom)
+        : recordedMountInstant(
+            session.events,
+            interactions[0],
+            timeOf,
+            options.launch.pageActivated,
+          )
+      : undefined;
+  const launchClock =
+    launchInstant === undefined ? undefined : options.launch?.clock;
+  if (options.launch && !launchClock) {
+    if (options.launch.clock.pendingTasks().length > 0)
+      options.onWarning?.(
+        "L'archive ne dit pas quand la page a été montée : les délais armés au chargement peuvent différer.",
+      );
+    options.launch.release();
+  }
+  // The recording's civil time where the clock starts: the code under replay
+  // reads the hour of the recording (`dateNow()`), not the time since 1970.
+  const dateOrigin = recordedDateOrigin(
+    session.events,
+    timeOf,
+    launchInstant ?? firstTime,
+  );
+  launchClock?.rebase(launchInstant!, dateOrigin.dateOrigin);
+  const clock =
+    launchClock ?? new VirtualCraftTemporalRuntime(firstTime, dateOrigin);
+  // The launch clock is already active, and stays its installer's to restore.
+  const restoreTemporalRuntime = launchClock
+    ? () => undefined
+    : activateCraftTemporalRuntime(clock);
   // Code that reads `Date` itself reads the hour of the recording too.
   const restoreDate =
     dateOrigin.dateOrigin !== undefined && options.followRecordedDate !== false
@@ -1177,10 +1300,6 @@ export function createReplayController(
   const usedObservedRouteOperationIds = new Set<string>();
   const ambiguousRouteOperationIds = new Set<string>();
   let prepared = false;
-  const startingCursor = Math.min(
-    interactions.length,
-    Math.max(0, Math.floor(options.startIndex ?? 0)),
-  );
   let cursor = startingCursor;
   let running = false;
   let terminated = false;
@@ -1658,7 +1777,8 @@ export function createReplayController(
       if (resetClock) clearReplayVisualState();
       restoreClock();
       restoreRandom();
-      if (resetClock) clock.reset(firstTime);
+      // Resetting cancels the tasks: those of the launch clock are the page's.
+      if (resetClock && !launchClock) clock.reset(firstTime);
       playbackEpoch = undefined;
       playbackPaused = false;
       terminated = true;
@@ -3456,8 +3576,37 @@ export function createReplayController(
       void advance();
     }, delay);
   };
+  const advanceStartup = async (): Promise<void> => {
+    const first = interactions[0];
+    if (!launchClock || !first) return;
+    // The beats before a resumed action are not replayed.
+    if (startingCursor === 0) {
+      const until = timeOf(first);
+      const moments = new Set(
+        session.events
+          .filter((event) => event.sequence < first.sequence)
+          .map(timeOf)
+          .filter((time) => time > launchInstant! && time < until)
+          .sort((left, right) => left - right),
+      );
+      for (const time of [launchInstant!, ...moments, until]) {
+        // What the previous moment delivered reaches the page before more
+        // delays expire.
+        await nextReplayTask();
+        if (terminated) return;
+        await clock.advanceTo(Math.max(clock.now(), time));
+        await options.onTimelineAdvance?.(time);
+      }
+    }
+    await nextReplayTask();
+    if (terminated) return;
+    // A list still waiting for its next frame would be partial at `ready`.
+    const frame = clock.pendingTasks('scheduleFor')[0];
+    if (frame) await clock.advanceTo(frame.dueAt);
+  };
   return {
     plan: () => orchestrationPlan,
+    advanceStartup,
     clock,
     index: () => cursor,
     playing: () => running,
