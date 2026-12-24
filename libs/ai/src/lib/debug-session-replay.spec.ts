@@ -2907,6 +2907,262 @@ describe('debug session replay format', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  describe('a navigation still in flight', () => {
+    const controlled = () => {
+      let resolve!: () => void;
+      let reject!: (error: Error) => void;
+      const promise = new Promise<void>((done, fail) => {
+        resolve = done;
+        reject = fail;
+      });
+      return { promise, resolve, reject };
+    };
+
+    it('replays a hover recorded during a virtual guard, then completes after the activation', async () => {
+      const onError = vi.fn();
+      const onProgress = vi.fn();
+      const ref: { replay?: ReturnType<typeof createReplayController> } = {};
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          hoverAt(4),
+          activationAt(1500, '/slow-page', 1),
+        ]),
+        {
+          navigateToRecordedRoute: () => ref.replay!.clock.sleep(1500),
+          onError,
+          onProgress,
+        },
+      );
+      ref.replay = replay;
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        expect(replay.clock.now()).toBeLessThan(1500);
+
+        await first;
+        await replay.step();
+
+        expect(replay.clock.now()).toBe(1500);
+        expect(onError).not.toHaveBeenCalled();
+        expect(onProgress).toHaveBeenLastCalledWith(2, 2, 'completed');
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('replays a click while loading, on the state recorded before it', async () => {
+      document.body.innerHTML = '<button id="other">Other</button>';
+      const calls: string[] = [];
+      document
+        .querySelector('#other')!
+        .addEventListener('click', () => calls.push('click'));
+      const navigation = controlled();
+      const onError = vi.fn();
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          changeAt(2, { draft: 'typed' }),
+          {
+            id: 'click',
+            sequence: 0,
+            timestamp: 4,
+            elapsedMs: 4,
+            kind: 'dom',
+            phase: 'emitted',
+            payload: { selector: '#other', action: 'click' },
+          },
+          activationAt(100, '/slow-page', 1),
+        ]),
+        {
+          navigateToRecordedRoute: () => navigation.promise,
+          restoreState: () => calls.push('restore'),
+          // The click runs its own handler, which may read the state.
+          mode: 'legacy-dom',
+          onError,
+        },
+      );
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await first;
+        expect(calls).toEqual([]);
+
+        const second = replay.step();
+        await vi.waitFor(() => expect(calls).toEqual(['restore', 'click']));
+        expect(replay.index()).toBe(1);
+
+        navigation.resolve();
+        await second;
+        expect(replay.index()).toBe(2);
+        expect(onError).not.toHaveBeenCalled();
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('accepts the supersession the archive shows when a second navigation starts', async () => {
+      const first = controlled();
+      const onError = vi.fn();
+      const navigateToRecordedRoute = vi.fn((url: string) => {
+        if (url === '/first') return first.promise;
+        first.reject(
+          new Error(
+            'Route activation was superseded by navigation to /second.',
+          ),
+        );
+        return Promise.resolve();
+      });
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/first', 1),
+          navigationStart(4, '/second', 2),
+          activationAt(100, '/second', 2),
+        ]),
+        { navigateToRecordedRoute, onError },
+      );
+
+      const step = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await step;
+        await replay.step();
+
+        expect(navigateToRecordedRoute).toHaveBeenCalledTimes(2);
+        expect(replay.index()).toBe(2);
+        expect(onError).not.toHaveBeenCalled();
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('accepts a navigation that fails as it did during the recording', async () => {
+      const onError = vi.fn();
+      const onWarning = vi.fn();
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          activationAt(100, '/slow-page', 1, 'failed'),
+        ]),
+        {
+          navigateToRecordedRoute: () => Promise.reject(new Error('Refused.')),
+          onError,
+          onWarning,
+        },
+      );
+
+      await replay.step();
+
+      expect(onError).not.toHaveBeenCalled();
+      expect(onWarning).toHaveBeenCalledWith(
+        "La navigation vers /slow-page a échoué, comme pendant l'enregistrement : Refused.",
+      );
+      expect(replay.index()).toBe(1);
+      replay.stop();
+    });
+
+    it.each([
+      [
+        'activated',
+        () => Promise.reject(new Error('Refused.')),
+        'enregistrée : activation ; au replay : échec (Refused.)',
+      ],
+      [
+        'failed',
+        () => Promise.resolve(),
+        'enregistrée : échec ; au replay : activation',
+      ],
+    ] as const)(
+      'rejects an outcome other than the recorded one (%s)',
+      async (recorded, navigate, detail) => {
+        const onError = vi.fn();
+        const replay = createReplayController(
+          navigationSession([
+            navigationStart(0, '/slow-page', 1),
+            activationAt(100, '/slow-page', 1, recorded),
+          ]),
+          { navigateToRecordedRoute: navigate, onError },
+        );
+
+        await replay.step();
+
+        expect(onError).toHaveBeenCalledWith(
+          `La navigation vers /slow-page n'a pas la même issue que pendant l'enregistrement. Issue ${detail}.`,
+        );
+      },
+    );
+
+    it('keeps a navigation without recorded activation in flight until the end', async () => {
+      const navigation = controlled();
+      const onError = vi.fn();
+      const onProgress = vi.fn();
+      const replay = createReplayController(
+        navigationSession([navigationStart(0, '/slow-page', 1), hoverAt(4)]),
+        {
+          navigateToRecordedRoute: () => navigation.promise,
+          onError,
+          onProgress,
+        },
+      );
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await first;
+
+        const second = replay.step();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(onProgress).not.toHaveBeenCalledWith(2, 2, 'completed');
+
+        navigation.resolve();
+        await second;
+        expect(onProgress).toHaveBeenLastCalledWith(2, 2, 'completed');
+        expect(onError).not.toHaveBeenCalled();
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('restores the state recorded while loading only after the activation', async () => {
+      const navigation = controlled();
+      const restoreState = vi.fn();
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          changeAt(2, { page: 'loading' }),
+          hoverAt(4),
+          activationAt(10, '/slow-page', 1),
+        ]),
+        {
+          navigateToRecordedRoute: () => navigation.promise,
+          restoreState,
+        },
+      );
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await first;
+        expect(restoreState).not.toHaveBeenCalled();
+
+        const second = replay.step();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(restoreState).not.toHaveBeenCalled();
+
+        navigation.resolve();
+        await second;
+        expect(restoreState).toHaveBeenCalledWith(
+          { page: 'loading' },
+          expect.objectContaining({ name: 'primitive-change' }),
+        );
+      } finally {
+        replay.stop();
+      }
+    });
+  });
+
   it('rejects unknown live requests during replay', async () => {
     let unmatched = false;
     const restore = installReplayNetworkGuard(
@@ -6972,5 +7228,78 @@ function slowNavigationSession(): SendContextReplayExport {
         },
       },
     ],
+  };
+}
+
+function navigationSession(
+  events: SendContextEvent[],
+): SendContextReplayExport {
+  return {
+    format: 'craft-debug-session',
+    version: 8,
+    startUrl: 'http://localhost/',
+    exportedAt: 2_000,
+    truncated: false,
+    clips: [],
+    events: events.map((event, index) => ({ ...event, sequence: index + 1 })),
+  };
+}
+
+function navigationStart(
+  time: number,
+  url: string,
+  navigationId: number,
+): SendContextEvent {
+  return {
+    id: `start-${navigationId}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'navigation',
+    phase: 'started',
+    name: 'NavigationStart',
+    payload: { url, event: { trigger: 'history', navigationId } },
+  };
+}
+
+function activationAt(
+  time: number,
+  url: string,
+  navigationId: number,
+  outcome: 'activated' | 'failed' = 'activated',
+): SendContextEvent {
+  return {
+    id: `activation-${navigationId}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'route-activation',
+    phase: outcome === 'failed' ? 'failed' : 'succeeded',
+    payload: { navigationId, url, outcome },
+  };
+}
+
+function hoverAt(time: number): SendContextEvent {
+  return {
+    id: `hover-${time}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'hover',
+    phase: 'emitted',
+    payload: { action: 'enter', selector: 'body' },
+  };
+}
+
+function changeAt(time: number, state: unknown): SendContextEvent {
+  return {
+    id: `change-${time}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'primitive',
+    phase: 'emitted',
+    name: 'primitive-change',
+    state,
   };
 }

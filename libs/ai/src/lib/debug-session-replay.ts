@@ -1378,13 +1378,29 @@ export function createReplayController(
     if (kind === 'state' && lastActionDispatched) return true;
     return kind === 'state' && replayedOwners.has(stateOwner(change));
   };
+  /** Navigations replayed and not yet checked against the archive. */
+  let navigationsInFlight: ReplayedNavigation[] = [];
+  /** Changes recorded while a page was loading, restored once it is there. */
+  let heldChanges: SendContextEvent[] = [];
+  const flushHeldChanges = (): void => {
+    for (const change of heldChanges.splice(0))
+      options.restoreState?.(change.state, change);
+  };
+  const restoreRecordedState = (change: SendContextEvent): void => {
+    if (navigationsInFlight.some((navigation) => !navigation.settled)) {
+      heldChanges.push(change);
+      return;
+    }
+    flushHeldChanges();
+    options.restoreState?.(change.state, change);
+  };
   /** Restore a recorded change, or expect it from the code under `'recomputed'`. */
   const applyRecordedChange = (
     change: SendContextEvent,
     replayedOwners: ReadonlySet<string> = lastReplayedOwners,
   ): void => {
     if (!isRecomputedChange(change, replayedOwners)) {
-      options.restoreState?.(change.state, change);
+      restoreRecordedState(change);
       return;
     }
     recomputedExpectation = {
@@ -1485,6 +1501,137 @@ export function createReplayController(
         (error: unknown) => finish(() => reject(error)),
       );
     });
+  const trackNavigation = (
+    navigation: Promise<void>,
+    url: string,
+    start: SendContextEvent | undefined,
+  ): void => {
+    const tracked: ReplayedNavigation = {
+      url,
+      end: start ? recordedNavigationEnd(session.events, start) : {},
+      done: navigation.then(
+        () => {
+          tracked.settled = { outcome: 'activated' };
+        },
+        (error: unknown) => {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          tracked.settled = {
+            outcome: /superseded/i.test(message) ? 'superseded' : 'failed',
+            message,
+          };
+        },
+      ),
+    };
+    navigationsInFlight.push(tracked);
+  };
+  /**
+   * Run the Craft tasks a loading page is waiting on (a guard's delay), one at
+   * a time and never past the next recorded action.
+   */
+  const runPendingCraftTasks = async (
+    navigation: ReplayedNavigation,
+    following: SendContextEvent | undefined,
+    waiting: () => boolean,
+  ): Promise<void> => {
+    while (waiting() && !navigation.settled) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (!waiting() || navigation.settled) return;
+      if (playbackStepInFlight && playbackPaused) continue;
+      const task = clock.pendingTasks()[0];
+      if (task && (!following || task.dueAt <= timeOf(following)))
+        await clock.advanceTo(Math.max(clock.now(), task.dueAt));
+    }
+  };
+  /** Why the replayed outcome is not the recorded one, if it is not. */
+  const navigationMismatch = (
+    navigation: ReplayedNavigation,
+  ): string | undefined => {
+    const { url, end, settled } = navigation;
+    if (!settled) return undefined;
+    const { outcome, message } = settled;
+    if (end.outcome === undefined)
+      return outcome === 'activated' ? undefined : message;
+    if (outcome === end.outcome) {
+      if (outcome === 'failed')
+        options.onWarning?.(
+          `La navigation vers ${url} a échoué, comme pendant l'enregistrement : ${message}`,
+        );
+      return undefined;
+    }
+    // Replaced by a navigation to the same page: that page is there.
+    if (
+      end.outcome === 'superseded' &&
+      outcome === 'activated' &&
+      end.successorUrl === url
+    )
+      return undefined;
+    return `La navigation vers ${url} n'a pas la même issue que pendant l'enregistrement. Issue enregistrée : ${
+      NAVIGATION_OUTCOME_LABELS[end.outcome]
+    } ; au replay : ${NAVIGATION_OUTCOME_LABELS[outcome]}${
+      message ? ` (${message})` : ''
+    }.`;
+  };
+  /**
+   * End a step: check the navigations that settled, and wait for those whose
+   * recorded end comes before `following`, the next recorded action (all of
+   * them when the replay is about to complete). `false` when the replay stopped.
+   */
+  const settleNavigations = async (
+    following: SendContextEvent | undefined,
+  ): Promise<boolean> => {
+    const fail = (message: string): false => {
+      stop(true);
+      options.onError?.(message);
+      return false;
+    };
+    for (const navigation of [...navigationsInFlight]) {
+      const { end } = navigation;
+      if (!navigation.settled) {
+        if (
+          following &&
+          // Its successor settles it, when that one is replayed.
+          (end.outcome === 'superseded' ||
+            (end.event && end.event.sequence >= following.sequence))
+        )
+          continue;
+        if (end.event) {
+          const reached = timeOf(end.event);
+          if (!(await waitForPlaybackTime(reached))) return false;
+          await clock.advanceTo(Math.max(clock.now(), reached));
+          recordedResponseResolver?.advanceTo(reached);
+          await options.onTimelineAdvance?.(reached);
+        }
+        let waiting = true;
+        const tasks = runPendingCraftTasks(
+          navigation,
+          following,
+          () => waiting,
+        );
+        try {
+          const settled = await awaitRecordedNavigation(
+            navigation.done,
+            navigation.url,
+            end.event?.kind === 'route-activation' ? end.event : undefined,
+          );
+          if (!settled) return false;
+        } catch (error) {
+          return fail(error instanceof Error ? error.message : String(error));
+        } finally {
+          waiting = false;
+        }
+        await tasks;
+      }
+      const mismatch = navigationMismatch(navigation);
+      if (mismatch !== undefined) return fail(mismatch);
+      navigationsInFlight = navigationsInFlight.filter(
+        (candidate) => candidate !== navigation,
+      );
+    }
+    if (navigationsInFlight.every((navigation) => navigation.settled))
+      flushHeldChanges();
+    return true;
+  };
   const stop = (reset = false, resetClock = true): void => {
     if (running) playbackPaused = true;
     running = false;
@@ -1498,6 +1645,8 @@ export function createReplayController(
     for (const onPlayback of [...navigationWaits])
       onPlayback(reset ? 'stopped' : 'paused');
     if (reset) {
+      navigationsInFlight = [];
+      heldChanges = [];
       options.cancelRecordedNavigations?.();
       recordedResponseResolver?.dispose();
       recordedResponseResolver = undefined;
@@ -1717,6 +1866,8 @@ export function createReplayController(
       const recordedOptions = isRecord(payload['navigationOptions'])
         ? payload['navigationOptions']
         : {};
+      // A new navigation runs guards, which may read the state.
+      flushHeldChanges();
       try {
         const navigation = Promise.resolve(
           options.navigateToRecordedRoute(url, {
@@ -1728,25 +1879,9 @@ export function createReplayController(
               : {}),
           }),
         );
-        // The navigation can fail while the timeline is still advancing.
-        navigation.catch(() => undefined);
+        // Kept in flight: the actions recorded while it loads replay meanwhile.
+        trackNavigation(navigation, url, navigationEvent);
         if (!(await advanceRouteLoadTimeline(event))) return undefined;
-        const activation =
-          navigationEvent &&
-          recordedActivation(session.events, navigationEvent);
-        const following = interactions[cursor + 1];
-        if (
-          activation &&
-          (!following || activation.sequence < following.sequence)
-        ) {
-          const reached = timeOf(activation);
-          if (!(await waitForPlaybackTime(reached))) return undefined;
-          await clock.advanceTo(Math.max(clock.now(), reached));
-          recordedResponseResolver?.advanceTo(reached);
-          await options.onTimelineAdvance?.(reached);
-        }
-        if (!(await awaitRecordedNavigation(navigation, url, activation)))
-          return undefined;
       } catch (error) {
         stop(true);
         options.onError?.(
@@ -1755,6 +1890,8 @@ export function createReplayController(
         return undefined;
       }
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
+        return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
         return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
@@ -1773,6 +1910,7 @@ export function createReplayController(
     if (event.kind === 'defer' && event.phase === 'started') {
       const payload = isRecord(event.payload) ? event.payload : {};
       const targetId = payload['targetId'];
+      flushHeldChanges();
       if (typeof targetId !== 'string' || !options.onDeferActivation) {
         stop(true);
         options.onError?.(
@@ -1850,6 +1988,8 @@ export function createReplayController(
       }
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
         return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
+        return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
         stop(true, false);
@@ -1893,6 +2033,8 @@ export function createReplayController(
         return undefined;
       }
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
+        return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
         return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
@@ -1967,6 +2109,8 @@ export function createReplayController(
         playbackEpoch = performance.now();
       options.onScroll?.(event);
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
+        return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
         return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
@@ -2137,6 +2281,8 @@ export function createReplayController(
       options.onInteraction?.(event, document.body);
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
         return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
+        return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
         stop(true, false);
@@ -2175,6 +2321,8 @@ export function createReplayController(
     ) {
       await clock.advanceTo(Math.max(clock.now(), timeOf(event)));
       if (!(await restorePrimitiveChangesBetweenSteps(event))) return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
+        return undefined;
       cursor += 1;
       options.onProgress?.(
         cursor,
@@ -2339,6 +2487,11 @@ export function createReplayController(
       syncReplayVisualState(event);
       options.onInteraction?.(event, target ?? document.body);
       if (!(await restorePrimitiveChangesBetweenSteps(event))) return undefined;
+      if (
+        interactions[cursor + 1] &&
+        !(await settleNavigations(interactions[cursor + 1]))
+      )
+        return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
         // A visual-only hover can be the final replay step even when the
@@ -2364,6 +2517,7 @@ export function createReplayController(
             applyRecordedChange(trailingEvent);
           await Promise.resolve();
         }
+        if (!(await settleNavigations(undefined))) return undefined;
         await Promise.all(pendingInvocationTasks);
         if (pendingInvocationError !== undefined) throw pendingInvocationError;
         const trailingDifference = await checkRecomputedState();
@@ -2517,9 +2671,9 @@ export function createReplayController(
               detail: action === 'dblclick' ? 2 : action === 'click' ? 1 : 0,
             })
           : new Event(action, init);
+    // What runs now must not read a state still held back by a loading page.
+    flushHeldChanges();
     let navigationTask: Promise<void> | undefined;
-    let navigationUrl = '';
-    let navigationActivation: SendContextEvent | undefined;
     let replayInvocationsBySequence: Map<number, SendContextEvent> | undefined;
     // Preparation can reload or restore the target and take much longer than
     // any recorded gap. The interaction timeline begins when the first action
@@ -2574,13 +2728,12 @@ export function createReplayController(
         // Start routing without holding the replay timeline. Guards, resolvers,
         // or loaders can wait on virtual time and recorded events that follow
         // NavigationStart; awaiting the router here would deadlock those waits.
-        navigationUrl = String(payload['url']);
-        navigationActivation = recordedActivation(session.events, navigation);
+        const navigationUrl = String(payload['url']);
         navigationTask = Promise.resolve().then(() =>
           options.navigateToRecordedRoute?.(navigationUrl, navigationOptions),
         );
-        // Awaited once the interval is over.
-        navigationTask.catch(() => undefined);
+        // Checked once the interval is over, or later if it is still loading.
+        trackNavigation(navigationTask, navigationUrl, navigation);
       } else {
         const replayCalls =
           plannedCommand?.kind === 'invoke'
@@ -2748,7 +2901,7 @@ export function createReplayController(
           commandCandidates.length > 0 ? commandCandidates : routeCandidates;
         if (
           candidates.length === 0 &&
-          navigationTask &&
+          (navigationTask || navigationsInFlight.length > 0) &&
           options.navigateToRecordedRoute
         )
           return undefined;
@@ -2904,7 +3057,7 @@ export function createReplayController(
         } else if (
           !observed &&
           intervalEvent.phase === 'succeeded' &&
-          navigationTask &&
+          (navigationTask || navigationsInFlight.length > 0) &&
           options.navigateToRecordedRoute
         ) {
           // The router promise is the authoritative terminal result when this
@@ -2959,6 +3112,7 @@ export function createReplayController(
         const recordedCall = replayInvocationsBySequence.get(
           intervalEvent.sequence,
         )!;
+        flushHeldChanges();
         pendingInvocationTasks.push(
           Promise.resolve()
             .then(() => options.invokeRecordedMethod!(recordedCall))
@@ -2996,7 +3150,7 @@ export function createReplayController(
           Object.assign(verifiedState, intervalEvent.state);
         verifiedEvent = intervalEvent;
       } else if (isRecordedPrimitiveChange && options.restoreState) {
-        options.restoreState(intervalEvent.state, intervalEvent);
+        restoreRecordedState(intervalEvent);
       } else if (
         intervalEvent.state !== undefined &&
         options.readState &&
@@ -3034,15 +3188,7 @@ export function createReplayController(
         expectedCallIndex += 1;
       }
     }
-    if (
-      navigationTask &&
-      !(await awaitRecordedNavigation(
-        navigationTask,
-        navigationUrl,
-        navigationActivation,
-      ))
-    )
-      return undefined;
+    if (!(await settleNavigations(followingInteraction))) return undefined;
     if (dispatchNatively && options.observedEvents) {
       // The handlers ran: the root calls recorded after this action must be
       // among the calls they made — checked before the state they produce,
@@ -3104,7 +3250,10 @@ export function createReplayController(
         : {};
       const operationId = missingStart.operationId;
       const operationObserved =
-        Boolean(navigationTask && options.navigateToRecordedRoute) ||
+        Boolean(
+          (navigationTask || navigationsInFlight.length > 0) &&
+            options.navigateToRecordedRoute,
+        ) ||
         options
           .observedEvents?.()
           .slice(observedBefore)
@@ -3392,14 +3541,38 @@ export function createReplayController(
   };
 }
 
+type NavigationOutcome = 'activated' | 'failed' | 'superseded';
+
+const NAVIGATION_OUTCOME_LABELS: Readonly<Record<NavigationOutcome, string>> = {
+  activated: 'activation',
+  failed: 'échec',
+  superseded: 'remplacement',
+};
+
+/** Where the recording shows a navigation ending, and how. */
+type RecordedNavigationEnd = Readonly<{
+  event?: SendContextEvent;
+  outcome?: NavigationOutcome;
+  successorUrl?: string;
+}>;
+
+type ReplayedNavigation = {
+  readonly url: string;
+  readonly end: RecordedNavigationEnd;
+  /** Resolves once the replayed navigation settled, whatever the outcome. */
+  readonly done: Promise<void>;
+  settled?: Readonly<{ outcome: NavigationOutcome; message?: string }>;
+};
+
 /**
- * The activation recorded for a navigation: the one with its `navigationId`,
- * otherwise the first one at its URL before the next navigation leaves.
+ * In order: the activation with its `navigationId` (without one, the first at
+ * its URL before the next navigation leaves); else the navigation that
+ * replaced it; else the last event of its participant.
  */
-function recordedActivation(
+function recordedNavigationEnd(
   events: readonly SendContextEvent[],
   start: SendContextEvent,
-): SendContextEvent | undefined {
+): RecordedNavigationEnd {
   const navigationId = recordedNavigationId(start);
   const url = isRecord(start.payload) ? start.payload['url'] : undefined;
   const following = events
@@ -3409,18 +3582,35 @@ function recordedActivation(
         event.participantId === start.participantId,
     )
     .sort((left, right) => left.sequence - right.sequence);
-  for (const event of following) {
-    if (navigationId === undefined && isRecordedNavigationStart(event))
-      return undefined;
-    if (event.kind !== 'route-activation' || !isRecord(event.payload)) continue;
-    if (
-      navigationId === undefined
-        ? event.payload['url'] === url
-        : event.payload['navigationId'] === navigationId
-    )
-      return event;
-  }
-  return undefined;
+  const successor = following.find(
+    (event) =>
+      isRecordedNavigationStart(event) &&
+      (navigationId === undefined ||
+        recordedNavigationId(event) !== navigationId),
+  );
+  const activation = following.find((event) => {
+    if (event.kind !== 'route-activation' || !isRecord(event.payload))
+      return false;
+    if (navigationId !== undefined)
+      return event.payload['navigationId'] === navigationId;
+    return (
+      event.payload['url'] === url &&
+      (!successor || event.sequence < successor.sequence)
+    );
+  });
+  if (activation && isRecord(activation.payload))
+    return {
+      event: activation,
+      outcome:
+        activation.payload['outcome'] === 'failed' ? 'failed' : 'activated',
+    };
+  if (successor && isRecord(successor.payload))
+    return {
+      event: successor,
+      outcome: 'superseded',
+      successorUrl: String(successor.payload['url']),
+    };
+  return { event: following.at(-1) };
 }
 
 function recordedNavigationId(start: SendContextEvent): number | undefined {
