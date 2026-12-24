@@ -35,6 +35,7 @@
   - a group (`children` or `loadChildren`, no `component`) with `canMatch`;
   - a guarded group above a page that has its own `canMatch`, `canActivate` or `holdUntil`;
   - a step beside `redirectTo`, or on a route written without `craftRoute(...)`: both now throw an error.
+- **Security, routing:** `canMatch`, `canActivate` and `holdUntil` run again when a path param of their route, or of a route above it, changes, and when a query param they read changes. Before, going from `/shops/1` to `/shops/2` kept the answer and the guarded data of the first shop. Affected: `0.7.0-beta.15` to `0.17.0`, for any guarded route whose path, or a path above it, has a param. The page is created again after the check, so its local state is lost and its guards may send more requests.
 - **Security, server rendering:** two requests rendered at the same time no longer share guard data, guard exceptions, prepared guards or the active route. A page could contain the data of another visitor. Applications that render on a server should upgrade; no code change is needed.
 - **Server rendering:** `renderCraft` waits for `loadChildren`, so the first request no longer gets an empty page, and it rejects when the children cannot be loaded. What `loadChildren` and `loadComponent` give is kept per request. Hydration keeps the server DOM of a page under a lazy route.
 - **Server rendering:** a route that waits for a query, with `holdUntil` or with `craftUntilSettled` in a guard, now starts it. `renderCraft` used to wait until its timeout and reject.

@@ -9,9 +9,16 @@ import {
   provideCraftPreparedRouteChains,
   type CraftPreparedRouteChains,
 } from './craft-router-tokens';
+import {
+  mustReplay,
+  trackReads,
+  trackUrlRead,
+  type CraftRouteReads,
+} from './craft-route-replay';
 import type { CraftRouter } from './craft-router';
 import { CraftInjector } from './host/craft-compat';
 import {
+  serializeLocation,
   sliceCraftMatchForOutlet,
   type CraftCompiledRoute,
   type CraftMatch,
@@ -37,6 +44,8 @@ export interface CraftRouteLevel {
   /** The match as this route sees it: it starts at this route. */
   readonly match: CraftSignal<CraftMatch>;
   readonly injector: CraftInjector;
+  /** What its steps read of the address so far. */
+  readonly reads: CraftRouteReads;
 }
 
 /** What one activation of an outlet lives in. */
@@ -102,6 +111,8 @@ export function createRouteScope(
   match: CraftMatch,
   parent: CraftInjector,
   chains: CraftPreparedRouteChains,
+  /** The levels whose outcome is used here, and what their steps read with it. */
+  prepared: readonly CraftRouteLevel[] = [],
 ): CraftRouteScope {
   const incoming = craftSignal(match);
   const sliced = craftComputed(() => sliceCraftMatchForOutlet(incoming()));
@@ -130,7 +141,9 @@ export function createRouteScope(
       name: 'CraftRouterOutlet',
     });
     if (position === 'activated') activated = injector;
-    levels.push({ route, meta, match: levelMatch, injector });
+    const reads =
+      prepared.find((level) => level.route === route)?.reads ?? new Set();
+    levels.push({ route, meta, match: levelMatch, injector, reads });
   }
   return {
     incoming,
@@ -171,8 +184,46 @@ export interface CraftRouteLevelsOutcome {
   readonly guardData: ReadonlyMap<CraftRouteMeta, unknown>;
 }
 
-/** The snapshots a route's guards and holdUntil receive. */
-export function matchToSnapshot(match: CraftMatch): {
+/**
+ * Whether the page displayed in `scope` can stay for `next`: the same levels,
+ * and nothing their steps answered for has changed. Otherwise the route is
+ * activated afresh, and the page left stays until its steps have passed.
+ */
+export function canReuseScope(scope: CraftRouteScope, next: CraftMatch) {
+  const current = untracked(scope.incoming);
+  const plan = planRouteLevels(next);
+  return (
+    scope.levels.length === plan.length &&
+    scope.levels.every(
+      (level, index) =>
+        level.route === plan[index]?.route &&
+        !mustReplay(level, level.reads, current, next) &&
+        parses(level.meta, next),
+    )
+  );
+}
+
+/** Whether the params still decode: the page never sees ones that do not. */
+function parses(meta: CraftRouteMeta | null, next: CraftMatch): boolean {
+  if (!meta?.match || !meta.parsesOnly) return true;
+  const { route, state } = stepSnapshots(next, new Set());
+  return meta.match(route as never, state as never).next().value === true;
+}
+
+/** What a step receives: the route and the address it is asked about, which a preload is not at yet. */
+export function stepSnapshots(match: CraftMatch, reads: CraftRouteReads) {
+  const route = matchToSnapshot({ ...match, ...trackReads(match, reads) });
+  const state = {
+    get url() {
+      trackUrlRead(reads);
+      return serializeLocation(match);
+    },
+    root: route,
+  };
+  return { route, state };
+}
+
+function matchToSnapshot(match: CraftMatch): {
   params: Record<string, string>;
   queryParams: Record<string, string | string[]>;
   data: Record<string | symbol, unknown>;
@@ -259,24 +310,29 @@ function startLevel(
     meta,
     match,
     injector,
+    reads,
   }: CraftRouteLevel & { readonly meta: CraftRouteMeta },
   afterGuards: (guardData: unknown) => void,
 ): Promise<RouteChainOutcome> {
   try {
-    const routeSnapshot = matchToSnapshot(untracked(match));
-    const stateSnapshot = { url: router.url, root: routeSnapshot };
+    const target = untracked(match);
+    const { route, state } = stepSnapshots(target, reads);
+    const parsed = meta.parsesOnly ? stepSnapshots(target, new Set()) : null;
     return runner(
       {
-        match: meta.match?.(routeSnapshot as never, stateSnapshot as never),
-        guard: meta.guard?.(routeSnapshot as never, stateSnapshot as never),
-        holdUntil: meta.holdUntil?.(
-          routeSnapshot as never,
-          stateSnapshot as never,
+        match: meta.match?.(
+          (parsed?.route ?? route) as never,
+          (parsed?.state ?? state) as never,
         ),
+        guard: meta.guard?.(route as never, state as never),
+        holdUntil: meta.holdUntil?.(route as never, state as never),
         afterGuards,
       },
       injector,
-      router,
+      // `attemptedUrl` is the address asked for, also during a preload.
+      Object.create(router, {
+        url: { value: serializeLocation(target) },
+      }) as CraftRouter,
       meta.handleExceptions,
       'enter',
     );

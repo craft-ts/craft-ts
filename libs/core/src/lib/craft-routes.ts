@@ -3321,6 +3321,7 @@ export function craftRoutes<
                   canMatch,
                 )
               : toCraftRouteStepFactory(route.path, 'canMatch', canMatch),
+          parsesOnly: canMatch === undefined,
           guard: toCraftRouteStepFactory(
             route.path,
             'canActivate',

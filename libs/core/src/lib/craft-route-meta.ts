@@ -68,6 +68,8 @@ export interface CraftRouteMeta {
   readonly pathParams?: Readonly<Record<string, AnyPathParamsDefinition>>;
   /** `canMatch` composing generator (run first; success discarded). */
   readonly match?: CraftRouteStepFactory;
+  /** `match` only decodes the `pathParams`: it decides nothing about access. */
+  readonly parsesOnly?: boolean;
   /** `canActivate` composing generator (success = guarded data). */
   readonly guard?: CraftRouteStepFactory;
   /** `holdUntil` composing generator: settles the named queries, no data. */

@@ -6,6 +6,7 @@ import {
   levelsToRun,
   planRouteLevels,
   runRouteLevels,
+  type CraftRouteLevel,
   type CraftRouteLevelsOutcome,
 } from './craft-route-levels';
 import type {
@@ -131,6 +132,8 @@ export interface TakenPreparedChain {
   readonly outcome: Promise<CraftRouteLevelsOutcome> | null;
   /** Set when the outlet also adopts the injector, with its signals: one instance, one lifetime. */
   readonly adopted: CraftPreparedRouteChain | null;
+  /** The levels the outcome is for. */
+  readonly levels: readonly CraftRouteLevel[];
 }
 
 /**
@@ -178,17 +181,15 @@ export function takePreparedChain(
     return null;
   }
   prepared.cancelExpiry();
+  const { levels } = prepared.scope;
   if (prepared.parent === parent) {
-    return { outcome: prepared.outcome, adopted: prepared };
+    return { outcome: prepared.outcome, adopted: prepared, levels };
   }
   // Another parent, no providers of its own: keep the outcome, drop the injector.
-  if (
-    prepared.outcome &&
-    !prepared.scope.levels.some(({ route }) => route.ɵownProviders)
-  ) {
+  if (prepared.outcome && !levels.some(({ route }) => route.ɵownProviders)) {
     const release = () => prepared.injector.destroy();
     void prepared.outcome.then(release, release);
-    return { outcome: prepared.outcome, adopted: null };
+    return { outcome: prepared.outcome, adopted: null, levels };
   }
   discardPreparedChain(prepared);
   return null;

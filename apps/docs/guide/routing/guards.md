@@ -243,7 +243,7 @@ What this changes:
 - **No data helper is generated.** The route used to publish its result in a generated
   `injectXxxResolvedData()`; now the component reads the query it already has.
 - **`holdUntil` runs once**, when the route is entered. It is not re-run while the route stays
-  active, exactly like the old `resolve`.
+  active, exactly like the old `resolve`, unless [the address changes](#when-the-address-changes).
 
 ### Migration note — no backward compatibility
 
@@ -316,6 +316,36 @@ craftRoute(
   receives it.
 - A preload runs these steps ahead. When a group gives guarded data and the page below has steps
   of its own, they wait for the navigation.
+
+## When the address changes {#when-the-address-changes}
+
+An answer is about one address. When the address changes, the steps of a route run again if:
+
+- a **path param** of this route, or of a route above it, has changed;
+- or a step has **read** something that has changed: `route.params`, `route.queryParams`, or
+  `state.url`.
+
+```ts
+canActivate: function* (route) {
+  yield* shopAccess(route.params['shopId'], route.queryParams['preview']);
+  return true;
+},
+```
+
+Here `?preview=1` checks the access again, and `?page=2` does not.
+
+- While the check runs, the page left stays in place with its own params and guarded data. The new
+  page is then created with its own.
+- An answer about an address that has been left is ignored.
+- A change of fragment (`#part`) never checks again. A route that only decodes its params with
+  `pathParams` keeps its page.
+- A guard that redirects to the address it refuses stops there, and shows nothing.
+
+::: warning Read the query params from the arguments of the guard
+Craft follows what a step reads from `route` and `state`. It does not follow a query param read
+through `CraftRouter` or another service in `canMatch`, in `holdUntil`, in a guard that waits, or
+with `reactiveGuards: false`.
+:::
 
 ## Reactive guards
 

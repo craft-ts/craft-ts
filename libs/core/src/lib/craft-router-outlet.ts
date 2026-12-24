@@ -36,16 +36,17 @@ import {
 import { type CraftRouteMeta } from './craft-route-meta';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
+  canReuseScope,
   createRouteScope,
   levelsToRun,
-  matchToSnapshot,
-  planRouteLevels,
   runRouteLevels,
+  stepSnapshots,
   type CraftRouteLevel,
   type CraftRouteLevelsOutcome,
   type CraftRouteScope,
 } from './craft-route-levels';
 import { prepareRouteChains, takePreparedChain } from './craft-route-preload';
+import { addressOf, paramNamesForPath } from './craft-route-replay';
 import {
   CRAFT_VIEW_TRANSITION_STATE_KEY,
   ɵinjectCraftStartViewTransition,
@@ -266,7 +267,14 @@ export class CraftRouterOutletController {
   private _blankTimer: TemporalTaskHandle | null = null;
   private _pendingCommitTimer: TemporalTaskHandle | null = null;
   private _pendingShownAt = 0;
+  /** Where a refusal goes back to: the last address this outlet let in before the one under way. */
   private _previousUrl = this.router.url;
+  /** Whether the steps of the activation under way have answered. */
+  private _admission: 'checking' | 'admitted' | 'refused' = 'checking';
+  /** The address refused with a redirection that has not reached another route yet. */
+  private _redirectedFrom: string | null = null;
+  /** The next navigation to start is that redirection. */
+  private _redirecting = false;
   private _pendingDeactivation = false;
   private _reactiveWatches: { destroy(): void }[] = [];
   private _matchWatch: { destroy(): void } | null = null;
@@ -288,8 +296,11 @@ export class CraftRouterOutletController {
   constructor() {
     const routerEvents = this.router.events;
     const routerEventsSubscription = routerEvents?.subscribe((event) => {
-      if (event.type === 'NavigationStart')
-        this._routeNavigationId = event.navigationId;
+      if (event.type !== 'NavigationStart') return;
+      this._routeNavigationId = event.navigationId;
+      // Someone else navigates: what this outlet refused may be asked for again.
+      if (!this._redirecting) this._redirectedFrom = null;
+      this._redirecting = false;
     });
     const childMatchSignal = ɵinjectCraftChildMatch();
     const matchSignal = childMatchSignal ?? ɵinjectCraftMatch();
@@ -359,19 +370,27 @@ export class CraftRouterOutletController {
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
     this.routeActivationTracker.begin(this.router.url);
     this._pendingDeactivation = false;
-    const previousMatchUrl = this._match
-      ? serializeLocation(this._match)
-      : this._previousUrl;
     const { activated } = sliceCraftMatchForOutlet(match);
 
-    if (
-      this._match &&
-      this._scope &&
-      this.state() !== 'error' &&
-      canReuseActivation(this._scope, match)
-    ) {
-      // The page reads its inputs and the live match in one template: they move together.
+    if (this._redirectedFrom === serializeLocation(match)) {
+      // The redirection of a refusal leads back to the address refused.
+      this.clearTarget();
+      this.publishRouteActivation(
+        'failed',
+        'Route redirected to the address its guard refuses.',
+      );
+      return;
+    }
+
+    if (this._match && this._scope && this.canStay(this._scope, match)) {
       const { incoming } = this._scope;
+      this._match = activated;
+      if (this._admission === 'checking') {
+        // Its steps are still running: the page on screen is the one being left.
+        incoming.set(match);
+        return;
+      }
+      // The page reads its inputs and the live match in one template: they move together.
       craftBatch(() => {
         incoming.set(match);
         this.displayedProps.set(collectMatchProps(activated));
@@ -382,7 +401,9 @@ export class CraftRouterOutletController {
       return;
     }
 
-    this._previousUrl = previousMatchUrl;
+    if (this._match && this._admission === 'admitted') {
+      this._previousUrl = serializeLocation(this._match);
+    }
     this.teardown();
     this._match = activated;
     const parent = environmentInjector ?? this.rootInjector;
@@ -402,7 +423,12 @@ export class CraftRouterOutletController {
       this._scope = scope;
       scope.incoming.set(match);
     } else {
-      this._scope = createRouteScope(match, parent, this.preparedChains);
+      this._scope = createRouteScope(
+        match,
+        parent,
+        this.preparedChains,
+        prepared?.levels,
+      );
     }
 
     this.publishViewTransitionPayload();
@@ -416,6 +442,20 @@ export class CraftRouterOutletController {
     } else {
       void activation;
     }
+  }
+
+  /**
+   * Whether the activation under way also answers for `match`. While its steps
+   * run, they may still read any part of the address they started with.
+   */
+  private canStay(scope: CraftRouteScope, match: CraftMatch): boolean {
+    return (
+      this._admission !== 'refused' &&
+      (this._admission === 'admitted' ||
+        levelsToRun(scope.levels).length === 0 ||
+        addressOf(untracked(scope.incoming)) === addressOf(match)) &&
+      canReuseScope(scope, match)
+    );
   }
 
   /** Once this route's guards have passed, starts the chains of the routes below it. */
@@ -436,9 +476,7 @@ export class CraftRouterOutletController {
   }
 
   private async finishActivation(match: CraftMatch): Promise<void> {
-    if (!this.isCurrentActivation(match)) {
-      return;
-    }
+    const navId = this._navId;
     if (
       typeof match.route.loadComponent === 'function' &&
       !match.route.component
@@ -448,7 +486,7 @@ export class CraftRouterOutletController {
           this._scope?.injector ?? this.rootInjector,
           () => Promise.resolve(match.route.loadComponent!()),
         );
-        if (!this.isCurrentActivation(match)) {
+        if (this._navId !== navId) {
           return;
         }
         const component =
@@ -457,7 +495,7 @@ export class CraftRouterOutletController {
             : loaded;
         match.route.component = component;
       } catch (error) {
-        if (!this.isCurrentActivation(match)) {
+        if (this._navId !== navId) {
           return;
         }
         const exception = isCraftRouteLoadError(error)
@@ -487,6 +525,7 @@ export class CraftRouterOutletController {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
+          this._admission = 'admitted';
           this.publishRouteActivation('activated');
         },
       );
@@ -500,7 +539,7 @@ export class CraftRouterOutletController {
     scope: CraftRouteScope,
     component: Type<unknown> | null,
   ): Promise<void> {
-    const navId = ++this._navId;
+    const navId = this._navId;
     const { injector } = scope;
     const meta = displaySettings(scope.levels);
 
@@ -604,21 +643,22 @@ export class CraftRouterOutletController {
   private applyOutcome(
     outcome: RouteChainOutcome,
     level: CraftRouteLevel & { readonly meta: CraftRouteMeta },
+    /** The handler of a live guard answered `stay()`: the page may remain where it is. */
+    keepsPage = false,
   ): void {
     const { meta, injector } = level;
     this.clearTimers();
+    // A live guard whose exception is ignored: the page is already there.
+    if (outcome.kind === 'data' || outcome.kind === 'noop') return;
+    this._admission = 'refused';
 
     switch (outcome.kind) {
-      case 'data':
-      case 'noop':
-        // A live guard whose exception is ignored: the page is already there.
-        return;
       case 'redirect':
         this.publishRouteActivation(
           'failed',
           `Route redirected to ${String(outcome.target)}.`,
         );
-        void this.router.navigateByUrl(String(outcome.target));
+        void this.redirect(String(outcome.target));
         return;
       case 'stay':
         this.publishRouteActivation(
@@ -627,6 +667,9 @@ export class CraftRouterOutletController {
         );
         if (this._previousUrl !== this.router.url) {
           void this.router.navigateByUrl(this._previousUrl);
+        } else if (!keepsPage) {
+          // Nowhere to go back to: the page refused is not kept.
+          this.clearTarget();
         }
         return;
       case 'render': {
@@ -663,6 +706,22 @@ export class CraftRouterOutletController {
     }
   }
 
+  /** Follows the redirection of a refusal; one that leads nowhere else leaves the outlet empty. */
+  private async redirect(target: string): Promise<void> {
+    const navId = this._navId;
+    const refused = this._match ? serializeLocation(this._match) : null;
+    this._redirectedFrom = refused;
+    this._redirecting = true;
+    try {
+      await this.router.navigateByUrl(target);
+    } finally {
+      this._redirecting = false;
+      if (this._navId === navId && this.router.url === refused) {
+        this.clearTarget();
+      }
+    }
+  }
+
   private showComponent(
     component: Type<unknown> | null,
     injector: CraftInjector | null,
@@ -673,12 +732,11 @@ export class CraftRouterOutletController {
   ): void {
     const activationId = this._navId;
     const displayVersion = ++this._displayVersion;
-    const props = this.routeProps();
     const commit = () => {
       // The browser may invoke a View Transition callback after a newer
       // activation or swap has already been requested. Such a callback must
-      // not resurrect its old component, and its props must belong to the
-      // component captured at request time rather than the current route.
+      // not resurrect its old component. Within one activation the props are
+      // read now: the address may have moved without a new activation.
       if (
         this._navId !== activationId ||
         this._displayVersion !== displayVersion
@@ -691,7 +749,7 @@ export class CraftRouterOutletController {
       // next page's injector (which remounts it) before the next page appears.
       craftBatch(() => {
         this.displayedInjector.set(injector ?? undefined);
-        this.displayedProps.set(props);
+        this.displayedProps.set(this.routeProps());
         this.displayedTarget.set(target);
         this.displayedComponent.set(component);
       });
@@ -762,6 +820,7 @@ export class CraftRouterOutletController {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
+          this._admission = 'admitted';
           this.publishRouteActivation('activated');
         },
       );
@@ -873,28 +932,21 @@ export class CraftRouterOutletController {
     for (const level of levelsToRun(scope.levels)) {
       const { guard, reactiveGuards } = level.meta;
       if (reactiveGuards === false || !guard) continue;
-      const routeSnapshot = matchToSnapshot(untracked(level.match));
-      const stateSnapshot = { url: this.router.url, root: routeSnapshot };
       const watch = runInCraftContext(level.injector, () =>
         craftWatch(() => {
+          const { route, state } = stepSnapshots(
+            untracked(level.match),
+            level.reads,
+          );
           const result = evaluateCraftGuardSync(
-            guard(routeSnapshot as never, stateSnapshot as never),
+            guard(route as never, state as never),
             level.injector,
           );
 
           if (this._frozen) return;
           if (result.kind === 'refused') {
             const { outcome } = result;
-            untracked(() => {
-              this.applyOutcome(outcome, level);
-              // Nowhere to go back to: the page the guard refuses is not kept.
-              if (
-                outcome.kind === 'stay' &&
-                this._previousUrl === this.router.url
-              ) {
-                this.clearTarget();
-              }
-            });
+            untracked(() => this.applyOutcome(outcome, level));
             return;
           }
           if (result.kind !== 'exception') return;
@@ -919,6 +971,7 @@ export class CraftRouterOutletController {
     exception: AnyCraftException,
     level: CraftRouteLevel & { readonly meta: CraftRouteMeta },
   ): Promise<void> {
+    const navId = this._navId;
     const outcome = await this.chainRunner(
       {
         guard: (function* () {
@@ -930,7 +983,8 @@ export class CraftRouterOutletController {
       level.meta.handleExceptions,
       'active',
     );
-    this.applyOutcome(outcome, level);
+    // Left meanwhile: the answer is about a page that is gone.
+    if (this._navId === navId) this.applyOutcome(outcome, level, true);
   }
 
   private shouldSkipBlank(meta: DisplaySettings): boolean {
@@ -1014,6 +1068,8 @@ export class CraftRouterOutletController {
 
   private teardown(): void {
     this._navId++;
+    this._admission = 'checking';
+    this._redirectedFrom = null;
     const watches = this._reactiveWatches;
     this._reactiveWatches = [];
     this._frozen = false;
@@ -1033,10 +1089,6 @@ export class CraftRouterOutletController {
         }
       }
     });
-  }
-
-  private isCurrentActivation(match: CraftMatch): boolean {
-    return this._match !== null && isSameActivation(this._match, match);
   }
 }
 
@@ -1099,16 +1151,6 @@ function silentRouter(): CraftRouterNavigationApi {
   };
 }
 
-function paramNamesForPath(path: string): string[] {
-  if (!path || path === '**') {
-    return [];
-  }
-  return path
-    .split('/')
-    .filter((segment) => segment.startsWith(':'))
-    .map((segment) => segment.slice(1).replace(/\?$/, ''));
-}
-
 function paramsForActivatedRoute(
   route: CraftCompiledRoute,
   params: Record<string, string>,
@@ -1121,35 +1163,6 @@ function paramsForActivatedRoute(
     }
   }
   return owned;
-}
-
-/**
- * Whether the live component survives this navigation.
- *
- * Craft reuses a component while its route configuration is the same. A
- * parameter change can rerun guards and holds without tearing down the
- * component or its local state.
- *
- * Craft keeps the component and lets reactivity carry the new params: the
- * fast-path publishes them on the live match signal, `injectRouteParamsSignal`
- * derives from it, and reactive guards re-evaluate off their own watch.
- *
- * `meta.holdUntil` has no such reactivity yet — it runs once, in the
- * `'enter'` phase — so a route carrying one still gets a full activation
- * instead of a silently stale hold.
- */
-function canReuseActivation(scope: CraftRouteScope, next: CraftMatch): boolean {
-  const current = scope.incoming();
-  const { levels } = scope;
-  const nextRoutes = planRouteLevels(next);
-  return (
-    levels.length === nextRoutes.length &&
-    levels.every(
-      ({ route, meta }, index) =>
-        route === nextRoutes[index]?.route &&
-        (!meta?.holdUntil || sameRouteParams(route, current, next)),
-    )
-  );
 }
 
 function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {
