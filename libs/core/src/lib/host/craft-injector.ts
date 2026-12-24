@@ -229,38 +229,56 @@ export function ɵcreateChildFromProviderSet(
     : parent.createChild(set.providers);
 }
 
+/** Linked into the children of its parent. */
+const ATTACHED = 1;
+const DESTROYED = 2;
+/**
+ * Created without providers or parent. The app, test and component roots
+ * are environment injectors placed right under one of these: that
+ * environment, not the empty root, owns `providedIn: 'root'` defaults.
+ */
+const BARE = 4;
+/**
+ * A default built in the empty root would not see the app's providers (its
+ * registry, its router): the environment right below it owns them instead.
+ */
+const OWNS_DEFAULTS = 8;
+/** The `DestroyRef` of this injector is created when first asked for. */
+const LAZY_DESTROY_REF = 16;
+/** Its children are gone and its own callbacks started to run. */
+const RELEASING = 32;
+
+/**
+ * What an injector keeps for itself. Most component injectors and body runs
+ * never need any of it, so it is created on first need.
+ */
+class InjectorExtra {
+  // What this injector's factories built: the first one inline, since most
+  // injectors resolve a single factory, the following ones in a map.
+  firstResolved: Declaration | undefined = undefined;
+  firstValue: unknown = undefined;
+  values: Map<Declaration, unknown> | undefined = undefined;
+  // Allocated on first need: most injectors never build a default.
+  defaultValues: Map<object, unknown> | undefined = undefined;
+  destroyCallbacks: Array<() => void> | undefined = undefined;
+  destroyRef: unknown = undefined;
+}
+
 class NativeCraftInjector implements CraftInjector {
   private readonly parent: CraftInjector | null;
   private declarations: Declarations;
-  // What this injector's factories built: the first one inline, since most
-  // injectors resolve a single factory, the following ones in a map.
-  private firstResolved: Declaration | undefined = undefined;
-  private firstValue: unknown = undefined;
-  private values: Map<Declaration, unknown> | undefined = undefined;
-  // Allocated on first need: most injectors never build a default.
-  private defaultValues: Map<object, unknown> | undefined = undefined;
   // Children in creation order, as a list: creating and destroying a child
   // write a few pointers, whatever the number of siblings.
   private firstChild: NativeCraftInjector | undefined = undefined;
   private lastChild: NativeCraftInjector | undefined = undefined;
   private previousSibling: NativeCraftInjector | undefined = undefined;
   private nextSibling: NativeCraftInjector | undefined = undefined;
-  private attached: boolean;
-  private isDestroyed = false;
-  private destroyCallbacks: Array<() => void> | undefined = undefined;
+  private flags: number;
+  private extra: InjectorExtra | undefined = undefined;
   /**
-   * Created without providers or parent. The app, test and component roots
-   * are environment injectors placed right under one of these: that
-   * environment, not the empty root, owns `providedIn: 'root'` defaults.
+   * @internal What the creator of this injector attached to it. Told when the
+   * injector is destroyed, after every callback, then dropped.
    */
-  // oxlint-disable-next-line no-unused-private-class-members -- read on the parent, below
-  private readonly bare: boolean;
-  // A default built in the empty root would not see the app's providers (its
-  // registry, its router): the environment right below it owns them instead.
-  private readonly ownsDefaults: boolean;
-  /** @internal The DestroyRef an environment injector answers with. */
-  ɵdestroyRef: unknown = undefined;
-  /** @internal What the creator of this injector attached to it. */
   ɵinstance: unknown = undefined;
 
   constructor(
@@ -270,9 +288,36 @@ class NativeCraftInjector implements CraftInjector {
   ) {
     this.declarations = declarations;
     this.parent = parent;
-    this.attached = attached;
-    this.bare = parent === null && declarations.size === 0;
-    this.ownsDefaults = parent instanceof NativeCraftInjector && parent.bare;
+    let flags = attached ? ATTACHED : 0;
+    if (parent === null && declarations.size === 0) flags |= BARE;
+    if (parent instanceof NativeCraftInjector && parent.flags & BARE) {
+      flags |= OWNS_DEFAULTS;
+    }
+    this.flags = flags;
+  }
+
+  /** @internal The DestroyRef an environment injector answers with. */
+  get ɵdestroyRef(): unknown {
+    return this.extra?.destroyRef;
+  }
+
+  set ɵdestroyRef(destroyRef: unknown) {
+    (this.extra ??= new InjectorExtra()).destroyRef = destroyRef;
+  }
+
+  /** @internal Asks for {@link ɵdestroyRef} to be created on first need. */
+  ɵdeferDestroyRef(): void {
+    this.flags |= LAZY_DESTROY_REF;
+  }
+
+  /** @internal */
+  get ɵdefersDestroyRef(): boolean {
+    return (this.flags & LAZY_DESTROY_REF) !== 0;
+  }
+
+  /** @internal Whether it is too late to add a callback. */
+  get ɵreleasing(): boolean {
+    return (this.flags & RELEASING) !== 0;
   }
 
   get<T>(token: object, notFoundValue?: T): T {
@@ -293,7 +338,7 @@ class NativeCraftInjector implements CraftInjector {
     if (local !== undefined) {
       return this.resolveLocal(local, token);
     }
-    if (this.ownsDefaults) {
+    if (this.flags & OWNS_DEFAULTS) {
       const own = this.resolveDefault(token);
       if (own !== ɵNOT_FOUND) return own;
     }
@@ -344,7 +389,7 @@ class NativeCraftInjector implements CraftInjector {
     if (local !== undefined) {
       return this.resolveLocal(local, token) as T;
     }
-    if (this.ownsDefaults) {
+    if (this.flags & OWNS_DEFAULTS) {
       const own = this.resolveDefault(token);
       if (own !== ɵNOT_FOUND) return own as T;
     }
@@ -376,7 +421,7 @@ class NativeCraftInjector implements CraftInjector {
 
   /** @internal */
   createChildFrom(declarations: Declarations): CraftInjector {
-    if (this.isDestroyed) {
+    if (this.flags & DESTROYED) {
       throw craftDiError(
         'CRAFT_DI_PARENT_INJECTOR_DESTROYED',
         'Cannot create a child of a destroyed Craft injector.',
@@ -395,10 +440,10 @@ class NativeCraftInjector implements CraftInjector {
   }
 
   destroy(): void {
-    if (this.isDestroyed) {
+    if (this.flags & DESTROYED) {
       return;
     }
-    this.isDestroyed = true;
+    this.flags |= DESTROYED;
     // Every child, then every callback, runs before any failure surfaces.
     let errors: unknown[] | undefined;
     if (this.firstChild) {
@@ -418,9 +463,10 @@ class NativeCraftInjector implements CraftInjector {
         }
       }
     }
-    const callbacks = this.destroyCallbacks;
+    this.flags |= RELEASING;
+    const callbacks = this.extra?.destroyCallbacks;
     if (callbacks) {
-      this.destroyCallbacks = undefined;
+      this.extra!.destroyCallbacks = undefined;
       for (const callback of callbacks) {
         try {
           callback();
@@ -429,13 +475,29 @@ class NativeCraftInjector implements CraftInjector {
         }
       }
     }
+    const instance = this.ɵinstance as
+      | { ɵinjectorDestroyed?(): void }
+      | undefined;
+    if (instance !== undefined) {
+      try {
+        instance.ɵinjectorDestroyed?.();
+      } catch (error) {
+        (errors ??= []).push(error);
+      }
+      // An injector kept by application code must not retain what it was
+      // attached to.
+      this.ɵinstance = undefined;
+    }
     // A long-lived application must not retain every view it once owned.
     this.detach();
     this.firstChild = this.lastChild = undefined;
     this.declarations = NO_DECLARATIONS;
-    this.firstResolved = this.firstValue = undefined;
-    this.values = undefined;
-    this.defaultValues = undefined;
+    const extra = this.extra;
+    if (extra) {
+      extra.firstResolved = extra.firstValue = undefined;
+      extra.values = undefined;
+      extra.defaultValues = undefined;
+    }
     if (errors) {
       if (errors.length === 1) throw errors[0];
       throw new AggregateError(errors, 'Craft cleanup failed.');
@@ -443,7 +505,7 @@ class NativeCraftInjector implements CraftInjector {
   }
 
   get destroyed(): boolean {
-    return this.isDestroyed;
+    return (this.flags & DESTROYED) !== 0;
   }
 
   get ɵparent(): CraftInjector | null {
@@ -451,12 +513,21 @@ class NativeCraftInjector implements CraftInjector {
   }
 
   ɵonDestroy(callback: () => void): void {
-    (this.destroyCallbacks ??= []).push(callback);
+    ((this.extra ??= new InjectorExtra()).destroyCallbacks ??= []).push(
+      callback,
+    );
+  }
+
+  /** @internal A callback that runs before those already registered. */
+  ɵonDestroyFirst(callback: () => void): void {
+    ((this.extra ??= new InjectorExtra()).destroyCallbacks ??= []).unshift(
+      callback,
+    );
   }
 
   private detach(): void {
-    if (!this.attached) return;
-    this.attached = false;
+    if (!(this.flags & ATTACHED)) return;
+    this.flags &= ~ATTACHED;
     const parent = this.parent as NativeCraftInjector;
     const previous = this.previousSibling;
     const next = this.nextSibling;
@@ -500,8 +571,9 @@ class NativeCraftInjector implements CraftInjector {
     if ('useValue' in provider) return provider.useValue;
     if (provider.ɵtransient) return provider.useFactory(this);
 
-    if (this.firstResolved === declaration) return this.firstValue;
-    const values = this.values;
+    const extra = this.extra;
+    if (extra?.firstResolved === declaration) return extra.firstValue;
+    const values = extra?.values;
     if (values !== undefined) {
       const known = values.get(declaration);
       if (known !== undefined || values.has(declaration)) return known;
@@ -537,17 +609,19 @@ class NativeCraftInjector implements CraftInjector {
     } finally {
       activeProviderResolutions.pop();
     }
-    if (this.firstResolved === undefined) {
-      this.firstResolved = declaration;
-      this.firstValue = value;
+    // Read again: the factory may have given this injector its first extras.
+    const kept = (this.extra ??= new InjectorExtra());
+    if (kept.firstResolved === undefined) {
+      kept.firstResolved = declaration;
+      kept.firstValue = value;
     } else {
-      (this.values ??= new Map()).set(declaration, value);
+      (kept.values ??= new Map()).set(declaration, value);
     }
     return value;
   }
 
   private resolveDefault(token: object): unknown | typeof ɵNOT_FOUND {
-    const defaults = this.defaultValues;
+    const defaults = this.extra?.defaultValues;
     if (defaults?.has(token)) return defaults.get(token);
     // Most misses are tokens without a default: nothing to build, so no
     // injection context to open at every level of the chain.
@@ -558,8 +632,10 @@ class NativeCraftInjector implements CraftInjector {
     // after this injector, in a lazy route) must not take the child's host,
     // providers or lifetime.
     const value = this.run(() => readDefaultFactory(token));
-    if (value !== ɵNOT_FOUND)
-      (this.defaultValues ??= new Map()).set(token, value);
+    if (value !== ɵNOT_FOUND) {
+      const extra = (this.extra ??= new InjectorExtra());
+      (extra.defaultValues ??= new Map()).set(token, value);
+    }
     return value;
   }
 }

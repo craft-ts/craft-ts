@@ -24,6 +24,7 @@ import {
   type CraftRenderIdentity,
   craftUse,
 } from '@craft-ts/core';
+import type { EffectRef } from '../../host-runtime';
 import {
   HostElementRef,
   CraftInjector,
@@ -31,6 +32,7 @@ import {
   type Provider,
 } from '../../host-runtime';
 import type { NativeElement } from './host-nodes';
+import type { RenderAmbient } from './render-context';
 
 export function traceComponentLifecycle(
   injector: CraftInjector,
@@ -213,10 +215,23 @@ export function componentHostProviders(definition: {
 }
 
 /** What differs between two injectors of the same component definition. */
-export type ComponentScope = {
+export class ComponentScope {
   readonly identity: CraftRenderIdentity;
   readonly element: NativeElement | null;
-};
+  /** Names the instance, when the definition declares no provider. */
+  ambient: RenderAmbient | undefined = undefined;
+  /** The render effect, which stops with the injector. */
+  effect: EffectRef | undefined = undefined;
+
+  constructor(identity: CraftRenderIdentity, element: NativeElement | null) {
+    this.identity = identity;
+    this.element = element;
+  }
+
+  ɵinjectorDestroyed(): void {
+    this.effect?.destroy();
+  }
+}
 
 const componentScope = (injector: CraftInjector): ComponentScope =>
   ɵinjectorInstance(injector) as ComponentScope;
@@ -229,6 +244,14 @@ const SCOPE_ELEMENT_REF: Provider = {
   provide: HostElementRef,
   useFactory: () =>
     new HostElementRef(componentScope(inject(CraftInjector)).element),
+};
+
+// The tags of an instance its ambient names: the ambient keeps the value.
+const SCOPE_HOST_TAGS = {
+  token: HOST_TAG_LIST,
+  useFactory: (injector: CraftInjector) =>
+    componentScope(injector).ambient?.ownerTags ?? NO_HOST_TAGS,
+  ɵtransient: true,
 };
 
 // The providers of a component's own injector, prepared once for a
@@ -245,15 +268,31 @@ const componentScopeProviders = new WeakMap<
 export function preparedComponentProviders(definition: {
   readonly name: string;
   readonly meta: { readonly providers?: readonly unknown[] };
+  readonly service: readonly unknown[];
 }): ReturnType<typeof ɵprepareChildInjectorProviders> {
   const cached = componentScopeProviders.get(definition);
   if (cached?.name === definition.name) return cached.prepared;
-  const prepared = ɵprepareChildInjectorProviders([
-    ...componentHostProviders(definition),
-    SCOPE_RENDER_IDENTITY,
-    ...(definition.meta.providers ?? []),
-    SCOPE_ELEMENT_REF,
-  ]);
+  const namedByAmbient =
+    (definition.meta.providers?.length ?? 0) === 0 &&
+    definition.service.length === 0;
+  const hostProviders = componentHostProviders(definition);
+  const prepared = namedByAmbient
+    ? ɵprepareChildInjectorProviders(
+        [
+          ...hostProviders.filter(
+            (provider) => Reflect.get(provider, 'provide') !== HOST_TAG_LIST,
+          ),
+          SCOPE_RENDER_IDENTITY,
+          SCOPE_ELEMENT_REF,
+        ],
+        [SCOPE_HOST_TAGS],
+      )
+    : ɵprepareChildInjectorProviders([
+        ...hostProviders,
+        SCOPE_RENDER_IDENTITY,
+        ...(definition.meta.providers ?? []),
+        SCOPE_ELEMENT_REF,
+      ]);
   componentScopeProviders.set(definition, { name: definition.name, prepared });
   return prepared;
 }
