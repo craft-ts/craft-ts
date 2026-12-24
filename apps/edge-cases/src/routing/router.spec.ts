@@ -43,7 +43,10 @@ import { mountRouter, page, lazy, settleRouter } from '../support/router';
 const { EdgeReady } = craftService(
   { name: 'EdgeReady', providedIn: 'global' },
   function* () {
-    yield* query('edgeReady', { params: () => true, loader: async () => 'ready' });
+    yield* query('edgeReady', {
+      params: () => true,
+      loader: async () => 'ready',
+    });
   },
 );
 
@@ -55,13 +58,19 @@ afterEach(() => {
 describe('[ROUTE] paramètres de chemin et de recherche', () => {
   it('[ROUTE-01] un changement de paramètre seul garde le composant vivant et met à jour son input — TanStack router-core « same route, new params » / craft router-outlet.spec « keeps the live component when only a path param changes »', async () => {
     let instances = 0;
-    const User = craftComponent('User', function* (props: { userId: Input<string> }) {
-      instances += 1;
-      return p({ 'data-page': 'user' }, function* () {
-        return `user ${yield* props.userId()}`;
-      });
-    });
-    const r = await mountRouter([{ path: 'users/:userId', component: User as never }], '/users/1');
+    const User = craftComponent(
+      'User',
+      function* (props: { userId: Input<string> }) {
+        instances += 1;
+        return p({ 'data-page': 'user' }, function* () {
+          return `user ${yield* props.userId()}`;
+        });
+      },
+    );
+    const r = await mountRouter(
+      [{ path: 'users/:userId', component: User as never }],
+      '/users/1',
+    );
     await r.go('/users/1');
     expect(r.text()).toBe('user 1');
     const node = r.rendered.element.querySelector('[data-page=user]');
@@ -113,7 +122,10 @@ describe('[ROUTE] paramètres de chemin et de recherche', () => {
         return `page=${yield* page()}`;
       });
     }).pipe(withProviders(() => [providePageService()]));
-    const r = await mountRouter([{ path: 'list', component: List as never }], '/list?page=3');
+    const r = await mountRouter(
+      [{ path: 'list', component: List as never }],
+      '/list?page=3',
+    );
     await r.go('/list?page=3');
     expect(r.text()).toBe('page=3');
     await r.go('/list?page=abc');
@@ -125,7 +137,10 @@ describe('[ROUTE] paramètres de chemin et de recherche', () => {
     const Items = craftComponent('EdgeSearchItems', () =>
       div([
         a({ 'data-link': 'items' }, 'items').pipe(
-          CraftRouterLink({ to: 'items', queryParams: { page: '1', q: 'a' } } as never),
+          CraftRouterLink({
+            to: 'items',
+            queryParams: { page: '1', q: 'a' },
+          } as never),
         ),
         a({ 'data-link': 'plain' }, 'plain').pipe(
           CraftRouterLink({ to: 'plain', queryParams: { q: 'a' } } as never),
@@ -140,9 +155,15 @@ describe('[ROUTE] paramètres de chemin et de recherche', () => {
         stripSearchParams: { page: 1 },
       } as never),
     ]);
-    const r = await mountRouter(edgeSearchRoutes.toRoutes(), '/items?theme=dark&debug=1');
+    const r = await mountRouter(
+      edgeSearchRoutes.toRoutes(),
+      '/items?theme=dark&debug=1',
+    );
     await r.go('/items?theme=dark&debug=1');
-    const href = (name: string) => r.rendered.element.querySelector(`[data-link=${name}]`)!.getAttribute('href');
+    const href = (name: string) =>
+      r.rendered.element
+        .querySelector(`[data-link=${name}]`)!
+        .getAttribute('href');
     // la route `items` reprend `theme` de l'URL courante et retire `page` quand il vaut son défaut…
     expect(href('items')).toBe('/items?q=a&theme=dark');
     // … une route sans middleware ne touche à rien.
@@ -162,7 +183,9 @@ describe('[GUARD] guards, redirections, routes authentifiées', () => {
         {
           ...lazy('Secret'),
           canActivate: function* () {
-            return loggedIn() ? true : craftException({ _tag: 'NOT_AUTHENTICATED' });
+            return loggedIn()
+              ? true
+              : craftException({ _tag: 'NOT_AUTHENTICATED' });
           },
         },
         {
@@ -235,7 +258,15 @@ describe('[NAV] navigation : historique, redirections, liens, navigations concur
   it('[NAV-03] clic modifié (ctrl/meta/shift/alt, bouton milieu, target=_blank) non intercepté par le lien — TanStack Link « modified click »', () => {
     const anchor = document.createElement('a');
     const click = (init: MouseEventInit) =>
-      shouldHandleCraftRouterLinkClick(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }), anchor);
+      shouldHandleCraftRouterLinkClick(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          ...init,
+        }),
+        anchor,
+      );
     expect(click({})).toBe(true);
     expect(click({ ctrlKey: true })).toBe(false);
     expect(click({ metaKey: true })).toBe(false);
@@ -274,7 +305,9 @@ describe('[NAV] navigation : historique, redirections, liens, navigations concur
   });
 });
 
-const parentShell = craftComponent('EdgeParentShell', () => div([p('ParentPage'), CraftRouterOutlet({})]));
+const parentShell = craftComponent('EdgeParentShell', () =>
+  div([p('ParentPage'), CraftRouterOutlet({})]),
+);
 
 describe('[LOAD] loaders, pending UI, données différées', () => {
   const holdFor = (ms: number) =>
@@ -350,7 +383,10 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     // Un niveau de route est une collection : l'enfant a son propre `craftRoutes`
     // (écrit en ligne dans `children`, il est refusé : F-25).
     const { edgeParallelChildRoutes } = craftRoutes('edgeParallelChild', [
-      craftRoute('child', { ...lazy('ChildPage'), holdUntil: tracked('child', 400) }),
+      craftRoute('child', {
+        ...lazy('ChildPage'),
+        holdUntil: tracked('child', 400),
+      }),
     ]);
     const { edgeParallelRoutes } = craftRoutes('edgeParallel', [
       craftRoute('home', { ...lazy('Home') }),
@@ -385,11 +421,18 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
         resolve: (value: string) => p({ class: 'activity' }, value),
       }),
     );
-    const r = await mountRouter([{ path: 'invoice', component: Invoice as never }], '/invoice');
+    const r = await mountRouter(
+      [{ path: 'invoice', component: Invoice as never }],
+      '/invoice',
+    );
     await r.go('/invoice');
     expect(r.rendered.element.querySelector('.skeleton')).not.toBeNull();
     resolveActivity('3 events');
-    await vi.waitFor(() => expect(r.rendered.element.querySelector('.activity')?.textContent).toBe('3 events'));
+    await vi.waitFor(() =>
+      expect(r.rendered.element.querySelector('.activity')?.textContent).toBe(
+        '3 events',
+      ),
+    );
     r.rendered.destroy();
   });
 
@@ -400,11 +443,22 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
       const leave = router.block({ when: () => dirty() });
       return div([
         input({ 'data-field': 'name', input: () => dirty.set(true) }),
-        ifNode('blocked', function* () { return leave.status() === 'blocked'; }, () =>
-          div({ 'data-dialog': 'leave' }, [
-            button({ 'data-action': 'stay', click: () => leave.reset() }, 'Stay'),
-            button({ 'data-action': 'leave', click: () => void leave.proceed() }, 'Leave'),
-          ]),
+        ifNode(
+          'blocked',
+          function* () {
+            return leave.status() === 'blocked';
+          },
+          () =>
+            div({ 'data-dialog': 'leave' }, [
+              button(
+                { 'data-action': 'stay', click: () => leave.reset() },
+                'Stay',
+              ),
+              button(
+                { 'data-action': 'leave', click: () => void leave.proceed() },
+                'Leave',
+              ),
+            ]),
         ),
       ]);
     });
@@ -416,9 +470,14 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
       ],
       '/home',
     );
-    const dialog = () => r.rendered.element.querySelector('[data-dialog=leave]');
+    const dialog = () =>
+      r.rendered.element.querySelector('[data-dialog=leave]');
     const click = async (action: string) => {
-      (r.rendered.element.querySelector(`[data-action=${action}]`) as HTMLElement).click();
+      (
+        r.rendered.element.querySelector(
+          `[data-action=${action}]`,
+        ) as HTMLElement
+      ).click();
       await settleRouter(r.rendered.flush);
     };
     await r.go('/home');
@@ -429,7 +488,9 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     await r.go('/edit');
 
     // Formulaire modifié : le lien est retenu, le dialogue apparaît ; Stay reste sur la page.
-    const field = r.rendered.element.querySelector('[data-field=name]') as HTMLInputElement;
+    const field = r.rendered.element.querySelector(
+      '[data-field=name]',
+    ) as HTMLInputElement;
     field.dispatchEvent(new Event('input', { bubbles: true }));
     await r.go('/help');
     expect(r.location()).toBe('/edit');
@@ -461,8 +522,14 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     const scrollTo = vi.fn((_x: number, y: number) => {
       windowY = y;
     });
-    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => windowY });
-    Object.defineProperty(window, 'scrollTo', { configurable: true, value: scrollTo });
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => windowY,
+    });
+    Object.defineProperty(window, 'scrollTo', {
+      configurable: true,
+      value: scrollTo,
+    });
     const List = craftComponent('EdgeScrollList', () =>
       div({ 'data-scroll-restoration-id': 'panel' }, [p('list')]),
     );
@@ -475,13 +542,23 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
       { features: [withScrollRestoration()] },
     );
     await r.go('/list');
-    const panel = () => r.rendered.element.querySelector('[data-scroll-restoration-id=panel]') as HTMLElement;
+    const panel = () =>
+      r.rendered.element.querySelector(
+        '[data-scroll-restoration-id=panel]',
+      ) as HTMLElement;
     // jsdom ne retient pas `scrollTop` : un stockage simple sur l'élément.
-    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    const original = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'scrollTop',
+    )!;
     Object.defineProperty(Element.prototype, 'scrollTop', {
       configurable: true,
-      get(this: { __top?: number }) { return this.__top ?? 0; },
-      set(this: { __top?: number }, value: number) { this.__top = value; },
+      get(this: { __top?: number }) {
+        return this.__top ?? 0;
+      },
+      set(this: { __top?: number }, value: number) {
+        this.__top = value;
+      },
     });
 
     // L’utilisateur scrolle la fenêtre (480) et le conteneur (120) sur /list.
@@ -539,7 +616,9 @@ describe('[LOAD] loaders, pending UI, données différées', () => {
     const r = await mountRouter(edgePreloadRoutes.toRoutes(), '/home');
     await vi.advanceTimersByTimeAsync(10);
     await r.rendered.flush();
-    const link = r.rendered.element.querySelector('[data-link=detail]') as HTMLElement;
+    const link = r.rendered.element.querySelector(
+      '[data-link=detail]',
+    ) as HTMLElement;
 
     // L’intention (le pointeur se pose) lance le holdUntil, sans naviguer.
     link.dispatchEvent(new MouseEvent('mouseenter'));

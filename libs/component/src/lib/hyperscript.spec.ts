@@ -208,7 +208,9 @@ describe('hyperscript DOM event types', () => {
       type: kind,
       change: (event) => {
         expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        expectTypeOf(
+          event.currentTarget.files,
+        ).toEqualTypeOf<FileList | null>();
         return event.currentTarget;
       },
     });
@@ -256,9 +258,9 @@ describe('hyperscript DOM event types', () => {
     const multiple = select({
       multiple: true,
       change: (event) => {
-        expectTypeOf(
-          event.currentTarget.selectedOptions,
-        ).toEqualTypeOf<HTMLCollectionOf<HTMLOptionElement>>();
+        expectTypeOf(event.currentTarget.selectedOptions).toEqualTypeOf<
+          HTMLCollectionOf<HTMLOptionElement>
+        >();
       },
     });
 
@@ -307,7 +309,9 @@ describe('hyperscript DOM event types', () => {
       keydown: (event) => {
         expectTypeOf(event.key).toEqualTypeOf<string>();
         expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        expectTypeOf(
+          event.currentTarget.files,
+        ).toEqualTypeOf<FileList | null>();
         return event.currentTarget;
       },
     };
@@ -321,7 +325,9 @@ describe('hyperscript DOM event types', () => {
       type: () => 'checkbox',
       change: (event) => {
         expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        expectTypeOf(
+          event.currentTarget.files,
+        ).toEqualTypeOf<FileList | null>();
         return event.currentTarget;
       },
     });
