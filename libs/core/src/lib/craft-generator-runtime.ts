@@ -570,18 +570,22 @@ export function executeGeneratorCompatibleFactory<
   fnAdapter?: FnFactoryAdapter;
 }): ResolveGeneratorResult<Result> {
   const injector = getInjector();
-  return ɵexecuteFactoryIn(
-    factory,
-    thisArg,
-    args,
-    injector,
-    {
-      invalidYieldErrorMessage,
-      multipleAppStartErrorMessage,
-      onAppStartNotSupportedErrorMessage,
-      onServiceResolved,
-    },
-    fnAdapter,
+  // The whole call, plain factories included: `params` is read again from
+  // whatever write changed it.
+  return injector.run(() =>
+    ɵexecuteFactoryIn(
+      factory,
+      thisArg,
+      args,
+      injector,
+      {
+        invalidYieldErrorMessage,
+        multipleAppStartErrorMessage,
+        onAppStartNotSupportedErrorMessage,
+        onServiceResolved,
+      },
+      fnAdapter,
+    ),
   );
 }
 

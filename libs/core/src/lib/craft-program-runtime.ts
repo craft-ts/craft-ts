@@ -393,7 +393,11 @@ export async function executeGeneratorCompatibleFactoryAsync<
   const wrappedFactory = runInCraftContext(injector, () =>
     injectFnWrapper()(factory),
   );
-  const result = wrappedFactory.apply(thisArg, args);
+  // A plain factory does its work right here: a reload comes from any writer,
+  // so it needs its owner's injector as much as a generator does.
+  const result = runInCraftContext(injector, () =>
+    wrappedFactory.apply(thisArg, args),
+  );
 
   if (!isGenerator(result)) {
     return { kind: 'done', value: await result };
