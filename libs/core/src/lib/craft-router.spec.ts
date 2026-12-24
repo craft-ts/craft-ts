@@ -392,6 +392,68 @@ describe('CraftRouter', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it.each(['navigate', 'navigateByUrl'] as const)(
+    'does not subscribe the effect calling %s to the URL',
+    async (method) => {
+      window.history.replaceState(null, '', '/');
+      CraftTestBed.configureTestingModule({
+        providers: [provideCraftRouter(craftRouterTestRoutes.toRoutes())],
+      });
+      const router = CraftTestBed.runInCraftContext(() =>
+        craftUse(CraftRouter()),
+      );
+
+      let runs = 0;
+      const watch = craftWatch(() => {
+        // Capped so that a regression fails the test instead of looping.
+        if (++runs > 10) return;
+        if (method === 'navigate') {
+          void router.navigate({ to: 'list' });
+        } else {
+          void router.navigateByUrl({ to: 'list' });
+        }
+      });
+      await router.navigate({ to: 'auth/login' });
+
+      expect(runs).toBe(1);
+      expect(router.url).toBe('/auth/login');
+
+      watch.destroy();
+      window.history.replaceState(null, '', '/');
+    },
+  );
+
+  it.each(['navigate', 'navigateByUrl'] as const)(
+    'still wakes the readers of the URL when an effect calls %s',
+    (method) => {
+      window.history.replaceState(null, '', '/');
+      CraftTestBed.configureTestingModule({
+        providers: [provideCraftRouter(craftRouterTestRoutes.toRoutes())],
+      });
+      const router = CraftTestBed.runInCraftContext(() =>
+        craftUse(CraftRouter()),
+      );
+      const seen: string[] = [];
+      const reader = craftWatch(() => {
+        seen.push(router.url);
+      });
+
+      const writer = craftWatch(() => {
+        if (method === 'navigate') {
+          void router.navigate({ to: 'list' });
+        } else {
+          void router.navigateByUrl({ to: 'list' });
+        }
+      });
+
+      expect(seen).toEqual(['/', '/list']);
+
+      reader.destroy();
+      writer.destroy();
+      window.history.replaceState(null, '', '/');
+    },
+  );
+
   it('skipLocationChange updates url without changing the address bar', async () => {
     window.history.replaceState(null, '', '/');
     await CraftTestBed.configureTestingModule({

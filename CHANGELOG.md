@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- **core:** `navigate` et `navigateByUrl` n'abonnent plus l'effet appelant à l'URL (il ne ramène plus l'utilisateur en arrière)
 - **core:** `equalParams` s’applique à une requête sans `identifier` pilotée par `params` : des paramètres égaux ne relancent plus le loader. Une requête `method` et les modes texte le refusent toujours à la création
 - **core:** dans le `loader` d’une requête, `params` n’est plus typé `undefined`
 - **docs:** réponses aux accroches d'une migration depuis Angular (prérequis, `ifNode`/`forNode`, événements des éléments personnalisés, routes chargées au démarrage, noms uniques, directive de nœud, service typé `never`)

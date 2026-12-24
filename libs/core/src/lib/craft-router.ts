@@ -90,6 +90,7 @@ import {
 import {
   craftSignal,
   craftWatch,
+  untracked,
   type CraftSignal,
   type CraftWritableSignal,
 } from './host/craft-signal';
@@ -1290,25 +1291,29 @@ function createNativeCraftRouter(
       );
     },
     block: (options) => gate.block(options),
-    navigate: (input) => commit(toUrl(input), input as CraftNavigationExtras),
-    navigateByUrl: ((input: unknown, extras?: CraftNavigationExtras) => {
-      if (typeof input === 'string') {
-        return commit(input, extras);
-      }
-      if (
-        input &&
-        typeof input === 'object' &&
-        'to' in input &&
-        typeof (input as { to?: unknown }).to === 'string'
-      ) {
-        const navigationInput = input as CraftRouterNavigationInput;
-        return commit(toUrl(navigationInput), {
-          ...extras,
-          ...(navigationInput as CraftNavigationExtras),
-        });
-      }
-      return commit(String(input), extras);
-    }) as CraftRouter['navigateByUrl'],
+    // Navigating is a write: what it reads on the way (current URL, route
+    // table) must not subscribe the effect that asked for it.
+    navigate: (input) =>
+      untracked(() => commit(toUrl(input), input as CraftNavigationExtras)),
+    navigateByUrl: ((input: unknown, extras?: CraftNavigationExtras) =>
+      untracked(() => {
+        if (typeof input === 'string') {
+          return commit(input, extras);
+        }
+        if (
+          input &&
+          typeof input === 'object' &&
+          'to' in input &&
+          typeof (input as { to?: unknown }).to === 'string'
+        ) {
+          const navigationInput = input as CraftRouterNavigationInput;
+          return commit(toUrl(navigationInput), {
+            ...extras,
+            ...(navigationInput as CraftNavigationExtras),
+          });
+        }
+        return commit(String(input), extras);
+      })) as CraftRouter['navigateByUrl'],
     serializeUrl: (tree) =>
       toExternalCraftRouterUrl(tree.toString(), useHashLocation),
     isActive: (tree, extras) => {
