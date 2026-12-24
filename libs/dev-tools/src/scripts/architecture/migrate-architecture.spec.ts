@@ -1,7 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runArchitectureMigration } from './migrate-architecture';
 import { runMigration } from '../migrate';
@@ -401,6 +402,97 @@ describe('architecture', () => {
       expect.arrayContaining([{ path: './tsconfig.architecture.json' }]),
     );
   });
+
+  it('leaves a tsconfig.json without references byte for byte', async () => {
+    const original = '{ "compilerOptions": {"strict": true} }';
+    const root = await fixture({ ...cliAppFiles(), 'tsconfig.json': original });
+
+    await runArchitectureMigration({
+      tsConfigFilePath: join(root, 'tsconfig.app.json'),
+      rootDir: join(root, 'src'),
+      write: true,
+      log: () => undefined,
+    });
+
+    expect(await readFile(join(root, 'tsconfig.json'), 'utf8')).toBe(original);
+    const architecture = JSON.parse(
+      await readFile(join(root, 'tsconfig.architecture.json'), 'utf8'),
+    ) as { compilerOptions: { composite?: boolean } };
+    expect(architecture.compilerOptions.composite).toBeUndefined();
+  });
+
+  it.each([
+    [
+      '{\n    "files": [],\n    "references": [\n        { "path": "./tsconfig.app.json" }\n    ]\n}',
+      '{\n    "files": [],\n    "references": [\n        { "path": "./tsconfig.app.json" },\n        { "path": "./tsconfig.architecture.json" }\n    ]\n}',
+    ],
+    [
+      '{"files":[],"references":[]}\n',
+      '{"files":[],"references":[{ "path": "./tsconfig.architecture.json" }]}\n',
+    ],
+  ])(
+    'adds the reference without reformatting the tsconfig (%#)',
+    async (original, expected) => {
+      const root = await fixture({
+        ...cliAppFiles(),
+        'tsconfig.json': original,
+      });
+
+      await runArchitectureMigration({
+        tsConfigFilePath: join(root, 'tsconfig.app.json'),
+        rootDir: join(root, 'src'),
+        write: true,
+        log: () => undefined,
+      });
+
+      expect(await readFile(join(root, 'tsconfig.json'), 'utf8')).toBe(
+        expected,
+      );
+    },
+  );
+
+  it('keeps tsc -b free of project reference errors', async () => {
+    const root = await fixture({
+      ...cliAppFiles(),
+      // A root that compiles files of its own: tsc then checks its references.
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: { strict: true, noEmit: true },
+        include: ['src'],
+        references: [],
+      }),
+      'tsconfig.app.json': JSON.stringify({
+        extends: './tsconfig.json',
+        files: ['src/main.ts'],
+      }),
+      // tsc checks the references only once every project compiles, and the
+      // fixture installs no package: stand in for all of them.
+      'node_modules/@types/node/index.d.ts':
+        "declare module '*';\ninterface ImportMeta { dirname: string }\n",
+      'node_modules/vitest/globals.d.ts': '',
+    });
+    await runArchitectureMigration({
+      tsConfigFilePath: join(root, 'tsconfig.app.json'),
+      rootDir: join(root, 'src'),
+      write: true,
+      log: () => undefined,
+    });
+
+    // The fixture installs no package: only the reference errors matter here.
+    const { stdout } = spawnSync(
+      process.execPath,
+      [
+        resolve(import.meta.dirname, '../../../../../tools/tsc.mjs'),
+        '-b',
+        '--pretty',
+        'false',
+      ],
+      { cwd: root, encoding: 'utf8' },
+    );
+
+    expect(stdout).toBe('');
+    expect(existsSync(join(root, 'architecture/catalog.js'))).toBe(false);
+    expect(existsSync(join(root, 'architecture/catalog.d.ts'))).toBe(false);
+  }, 60_000);
 
   it('ignores the generated catalog in the Oxlint config', async () => {
     const root = await fixture({
