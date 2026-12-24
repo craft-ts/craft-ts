@@ -15,18 +15,45 @@
  * The bundler is Vite's own `build()` in SSR mode rather than esbuild called
  * directly: Vite 8 no longer ships esbuild, and a plugin that reaches for a
  * bundler its host does not have is a plugin that breaks on the next upgrade.
+ *
+ * In a client production build the same evaluation also decides which sheets
+ * are plain data, and serves those as their values (see `prebuild.ts`).
  */
 import { existsSync, realpathSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, extname, isAbsolute, join, resolve } from 'node:path';
+import {
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { AtomicRule, RegisteredClass } from '../lib/styles.ts';
 import type { CssVarDeclaration } from '../lib/css-vars.ts';
 import type { RegisteredKeyframes } from '../lib/animation.ts';
 import type { RegisteredFont } from '../lib/font.ts';
 import { CRAFT_BASE_VARS, type GlobalRule } from '../lib/global/index.ts';
+import {
+  asyncSlotPlacementsOfAtoms,
+  selfStateClassesOfAtoms,
+} from '../lib/atom-registry.ts';
+import {
+  prebuildSheets,
+  type SheetExports,
+  type SheetModuleHost,
+} from './prebuild.ts';
 import {
   fontHeadTags,
   globalVarReads,
@@ -120,6 +147,13 @@ export interface CraftStyleOptions {
    * whenever it resolves; list it by path inside a monorepo, where it does not.
    */
   readonly include?: readonly string[];
+  /**
+   * In a client production build, serve the style modules that are plain data
+   * as the values computed here, so that the browser does not compute them
+   * again. On by default; `{ report: true }` also lists what was decided for
+   * each module, and why.
+   */
+  readonly prebuild?: boolean | { readonly report?: boolean };
 }
 
 /** Always looked for; a project that does not use it simply does not resolve it. */
@@ -257,11 +291,20 @@ function styleEvaluationAliases(
       ];
 }
 
-/** Bundles the given style modules and reads the registry they filled. */
+/**
+ * Written at the top of every evaluated module: the bundle is one file, so this
+ * is what tells which module was running when it threw.
+ */
+const EVALUATING = '__craftStyleEvaluating';
+
+/**
+ * Bundles the given style modules and reads the registry they filled, and the
+ * exports of each.
+ */
 export async function evaluateStyleModules(
   files: readonly string[],
   alias: Readonly<Record<string, string>> = {},
-): Promise<Registry> {
+): Promise<Registry & { readonly sheets: readonly SheetExports[] }> {
   const { build } = await import('vite');
   const directory = await mkdtemp(join(tmpdir(), 'craft-style-'));
   try {
@@ -287,6 +330,18 @@ export async function evaluateStyleModules(
       configFile: false,
       logLevel: 'silent',
       resolve: { alias: [...styleEvaluationAliases(alias)] },
+      plugins: [
+        {
+          name: 'craft-style-evaluating',
+          transform: (code, id) =>
+            id === entry || id.startsWith('\0')
+              ? undefined
+              : {
+                  code: `globalThis.${EVALUATING} = ${JSON.stringify(id)};\n${code}`,
+                  map: null,
+                },
+        },
+      ],
       // Nothing may stay external: an externalised `@craft-ts/style` would be
       // resolved again at import time and hand back a second, empty registry.
       ssr: { noExternal: true },
@@ -306,9 +361,8 @@ export async function evaluateStyleModules(
     // top of this module intercepts dynamic imports and resolves them against
     // its own module graph, where a file in a temp directory does not exist.
     // `require` goes to the filesystem, in the runner and in a real build alike.
-    const module = createRequire(import.meta.url)(
-      join(directory, 'bundle.cjs'),
-    ) as {
+    let module: {
+      readonly evaluated: readonly Readonly<Record<string, unknown>>[];
       registeredClasses(): readonly RegisteredClass[];
       registeredAtoms(): readonly AtomicRule[];
       registeredVars(): readonly CssVarDeclaration[];
@@ -316,6 +370,18 @@ export async function evaluateStyleModules(
       registeredKeyframes(): readonly RegisteredKeyframes[];
       registeredFonts(): readonly RegisteredFont[];
     };
+    try {
+      module = createRequire(import.meta.url)(join(directory, 'bundle.cjs'));
+    } catch (error) {
+      const faulty: unknown = Reflect.get(globalThis, EVALUATING);
+      if (typeof faulty !== 'string') throw error;
+      throw new Error(
+        `craft-style: the style module '${faulty}' failed to evaluate: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    } finally {
+      Reflect.deleteProperty(globalThis, EVALUATING);
+    }
     return {
       classes: module.registeredClasses(),
       atoms: module.registeredAtoms(),
@@ -323,6 +389,10 @@ export async function evaluateStyleModules(
       globals: module.registeredGlobalRules(),
       keyframes: module.registeredKeyframes(),
       fonts: module.registeredFonts(),
+      sheets: module.evaluated.map((namespace, index) => ({
+        file: sorted[index] ?? '',
+        exports: { ...namespace },
+      })),
     };
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -348,6 +418,19 @@ export async function emitStyles(
   alias?: Readonly<Record<string, string>>,
   options: EmitOptions = {},
 ): Promise<EmitResult> {
+  return (await evaluateAndEmit(files, alias, options)).result;
+}
+
+/** One evaluation, for the stylesheet and for the values the sheets exported. */
+async function evaluateAndEmit(
+  files: readonly string[],
+  alias: Readonly<Record<string, string>> | undefined,
+  options: EmitOptions,
+): Promise<{
+  readonly result: EmitResult;
+  readonly atoms: readonly AtomicRule[];
+  readonly sheets: readonly SheetExports[];
+}> {
   const registry = await evaluateStyleModules(files, alias);
   const source = files.join(', ');
   const foundation = {
@@ -366,15 +449,19 @@ export async function emitStyles(
     ? [...registry.vars, ...CRAFT_BASE_VARS]
     : registry.vars;
   return {
-    css: renderCss(registry.atoms, registry.vars, foundation, {
-      replayHover: options.replayHover,
-      replayFocusActive: options.replayFocusActive,
-    }),
-    dump: {
-      ...styleDump(registry.classes, registry.atoms, vars),
-      globalReads: globalVarReads(foundation),
+    result: {
+      css: renderCss(registry.atoms, registry.vars, foundation, {
+        replayHover: options.replayHover,
+        replayFocusActive: options.replayFocusActive,
+      }),
+      dump: {
+        ...styleDump(registry.classes, registry.atoms, vars),
+        globalReads: globalVarReads(foundation),
+      },
+      head: fontHeadTags(registry.fonts),
     },
-    head: fontHeadTags(registry.fonts),
+    atoms: registry.atoms,
+    sheets: registry.sheets,
   };
 }
 
@@ -437,6 +524,97 @@ export interface CraftStylePlugin {
   }): void;
 }
 
+/** The two modules of the engine whose content the build writes. */
+const TABLE_MODULE = /[\\/]prebuilt-(async-slots|self-states)\.[cm]?[jt]s$/;
+
+/**
+ * Recognised by the package it belongs to, not by a path next to this plugin:
+ * an application may hold a second copy of the engine.
+ */
+const tableOf = async (
+  id: string,
+): Promise<'async-slots' | 'self-states' | undefined> => {
+  const match = TABLE_MODULE.exec(id);
+  if (!match || !existsSync(id)) return undefined;
+  let directory = dirname(realpathSync(id));
+  while (!existsSync(join(directory, 'package.json'))) {
+    if (dirname(directory) === directory) return undefined;
+    directory = dirname(directory);
+  }
+  const manifest: unknown = JSON.parse(
+    await readFile(join(directory, 'package.json'), 'utf8'),
+  );
+  return typeof manifest === 'object' &&
+    manifest !== null &&
+    'name' in manifest &&
+    manifest.name === '@craft-ts/style'
+    ? (match[1] as 'async-slots' | 'self-states')
+    : undefined;
+};
+
+/** The same pure functions the readers use at run time, over every atom. */
+const renderTable = (
+  table: 'async-slots' | 'self-states',
+  atoms: readonly AtomicRule[],
+): string => {
+  if (table === 'async-slots') {
+    const placements = [...asyncSlotPlacementsOfAtoms(atoms)];
+    return `export const prebuiltAsyncSlots = ${JSON.stringify(placements)};\n`;
+  }
+  const states = Object.fromEntries(
+    (['hover', 'focus', 'active'] as const).map((state) => [
+      state,
+      [...selfStateClassesOfAtoms(atoms, state)],
+    ]),
+  );
+  return `export const prebuiltSelfStates = ${JSON.stringify(states)};\n`;
+};
+
+/** What to serve for one evaluated sheet, or why its source stays. */
+type Decision =
+  | { readonly code: string }
+  | {
+      readonly reasons: readonly string[];
+      readonly sideEffectFree: boolean;
+    };
+
+/** One client build: its decisions, and what it actually loaded. */
+interface Prebuild {
+  decisions?: Promise<ReadonlyMap<string, Decision>>;
+  readonly replaced: Set<string>;
+  readonly kept: Map<string, readonly string[]>;
+}
+
+/** What the prebuild hooks take from Rollup's plugin context. */
+interface HookContext {
+  readonly environment?: {
+    readonly name?: string;
+    readonly config: { readonly consumer?: string };
+  };
+  resolve(
+    source: string,
+    importer: string,
+  ): Promise<{
+    readonly id: string;
+    readonly external?: boolean | string;
+  } | null>;
+}
+
+/**
+ * The hooks only the prebuild needs, kept out of {@link CraftStylePlugin}: that
+ * type is what a consumer sees.
+ */
+interface PrebuildHooks {
+  buildStart(this: HookContext): void;
+  transform(
+    this: HookContext,
+    code: string,
+    id: string,
+    options?: { readonly ssr?: boolean },
+  ): Promise<{ readonly moduleSideEffects: false } | undefined>;
+  buildEnd(this: HookContext, error?: Error): void;
+}
+
 /**
  * `import 'virtual:craft-style.css'` once, at the app entry, and the whole
  * stylesheet arrives — built, not computed. No class is ever assembled at
@@ -445,34 +623,181 @@ export interface CraftStylePlugin {
 export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
   let root = process.cwd();
   let mode = 'development';
-  let cached: EmitResult | undefined;
+  // A build whose output is final: not the dev server, not a watched build,
+  // which would stop watching what a replaced module no longer imports.
+  let productionBuild = false;
+  let log: (message: string) => void = () => undefined;
+  // Promises, not results: `load` is called concurrently.
+  let listed: Promise<readonly string[]> | undefined;
+  let cached: ReturnType<typeof evaluateAndEmit> | undefined;
+  const builds = new Map<string, Prebuild>();
 
-  const emitted = async (): Promise<EmitResult> => {
-    if (cached) return cached;
-    const files = await findProjectStyleModules(root, options);
-    cached = await emitStyles(files, options.alias, {
-      reset: options.reset,
-      base: options.base,
-      replayHover: options.replayHover ?? mode !== 'production',
-      replayFocusActive: options.replayFocusActive ?? mode !== 'production',
-    });
+  const styleFiles = (): Promise<readonly string[]> =>
+    (listed ??= findProjectStyleModules(root, options));
+
+  const evaluate = async (): ReturnType<typeof evaluateAndEmit> => {
+    const evaluation = await evaluateAndEmit(
+      await styleFiles(),
+      options.alias,
+      {
+        reset: options.reset,
+        base: options.base,
+        replayHover: options.replayHover ?? mode !== 'production',
+        replayFocusActive: options.replayFocusActive ?? mode !== 'production',
+      },
+    );
     if (options.dumpPath) {
       // The folder is the plugin's to create: a fresh checkout has no `tmp/`.
       await mkdir(dirname(options.dumpPath), { recursive: true });
       await writeFile(
         options.dumpPath,
-        JSON.stringify(cached.dump, null, 2) + '\n',
+        JSON.stringify(evaluation.result.dump, null, 2) + '\n',
       );
     }
-    return cached;
+    return evaluation;
   };
 
-  return {
+  const evaluated = (): ReturnType<typeof evaluateAndEmit> =>
+    (cached ??= evaluate().catch((error: unknown) => {
+      cached = undefined;
+      listed = undefined;
+      throw error;
+    }));
+
+  const emitted = async (): Promise<EmitResult> => (await evaluated()).result;
+
+  /** Undefined wherever the sources are served as they are. */
+  const prebuildOf = (
+    context: HookContext,
+    hook?: { readonly ssr?: boolean },
+  ): Prebuild | undefined => {
+    if (!productionBuild || options.prebuild === false) return undefined;
+    const consumer =
+      context.environment?.config.consumer ?? (hook?.ssr ? 'server' : 'client');
+    if (consumer !== 'client') return undefined;
+    const name = context.environment?.name ?? consumer;
+    let build = builds.get(name);
+    if (!build) {
+      build = { replaced: new Set(), kept: new Map() };
+      builds.set(name, build);
+    }
+    return build;
+  };
+
+  const decide = async (
+    context: HookContext,
+  ): Promise<ReadonlyMap<string, Decision>> => {
+    const { sheets } = await evaluated();
+    const host: SheetModuleHost = {
+      resolve: async (specifier, importer) =>
+        (await context.resolve(specifier, importer))?.id,
+      read: (id) => readFile(id, 'utf8'),
+    };
+    const suffixes = [options.suffix ?? '.style.ts', '.style.ts', '.style.js'];
+    const results = await prebuildSheets(sheets, host, {
+      suffixes: [...new Set(suffixes)],
+    });
+    const decisions = new Map<string, Decision>();
+    for (const [file, result] of results) {
+      // An engine outside the bundle keeps its empty tables: it has to see
+      // every registration, so nothing is replaced nor dropped.
+      const engine = await context.resolve('@craft-ts/style', file);
+      decisions.set(
+        file,
+        engine?.external
+          ? {
+              reasons: [`'@craft-ts/style' is external to this build`],
+              sideEffectFree: false,
+            }
+          : 'code' in result
+            ? result
+            : {
+                reasons: result.refusals,
+                sideEffectFree: result.cause === 'values',
+              },
+      );
+    }
+    return decisions;
+  };
+
+  /** The sheet behind an id; a query such as `?raw` asks for something else. */
+  const sheetOf = async (id: string): Promise<string | undefined> => {
+    if (id.includes('?') || !isAbsolute(id) || !existsSync(id)) {
+      return undefined;
+    }
+    const file = realpathSync(id);
+    return (await styleFiles()).includes(file) ? file : undefined;
+  };
+
+  const prebuiltModule = async (
+    context: HookContext,
+    build: Prebuild,
+    id: string,
+  ): Promise<string | undefined> => {
+    if (id.includes('?')) return undefined;
+    const table = await tableOf(id);
+    if (table) return renderTable(table, (await evaluated()).atoms);
+    const file = await sheetOf(id);
+    if (!file) {
+      const suffixes = [options.suffix ?? '.style.ts', '.style.js'];
+      if (suffixes.some((suffix) => id.endsWith(suffix)) && existsSync(id)) {
+        build.kept.set(realpathSync(id), [
+          'is not among the evaluated style modules',
+        ]);
+      }
+      return undefined;
+    }
+    const decision = (await (build.decisions ??= decide(context))).get(file);
+    if (!decision) return undefined;
+    if ('code' in decision) {
+      build.replaced.add(file);
+      return decision.code;
+    }
+    build.kept.set(file, decision.reasons);
+    return undefined;
+  };
+
+  const report = ({ replaced, kept }: Prebuild): string => {
+    const summary = `craft-style: prebuild replaced ${replaced.size} style module(s), kept ${kept.size}`;
+    if (typeof options.prebuild !== 'object' || !options.prebuild.report) {
+      return summary;
+    }
+    const base = existsSync(root) ? realpathSync(root) : root;
+    const name = (file: string) => relative(base, file).split(sep).join('/');
+    return [
+      summary,
+      ...[...replaced].sort().map((file) => `  replaced ${name(file)}`),
+      ...[...kept]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(
+          ([file, reasons]) => `  kept ${name(file)}: ${reasons.join('; ')}`,
+        ),
+    ].join('\n');
+  };
+
+  const plugin: CraftStylePlugin & PrebuildHooks = {
     name: 'craft-style',
     enforce: 'pre',
-    configResolved(config) {
+    configResolved(config: {
+      readonly root: string;
+      readonly mode?: string;
+      readonly command?: string;
+      readonly isProduction?: boolean;
+      readonly build?: { readonly watch?: object | null };
+      readonly logger?: { info(message: string): void };
+    }) {
       root = config.root;
       mode = config.mode ?? mode;
+      productionBuild =
+        config.command === 'build' &&
+        config.isProduction === true &&
+        !config.build?.watch;
+      const { logger } = config;
+      if (logger) log = (message) => logger.info(message);
+    },
+    buildStart() {
+      builds.delete(this.environment?.name ?? 'client');
+      prebuildOf(this);
     },
     resolveId(id) {
       // The query is kept: `virtual:craft-style.css?direct` is how a server
@@ -483,12 +808,32 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
       if (bare === VIRTUAL_HEAD_ID) return RESOLVED_HEAD_ID;
       return undefined;
     },
-    async load(id) {
+    async load(
+      this: HookContext,
+      id: string,
+      hook?: { readonly ssr?: boolean },
+    ) {
       if (splitQuery(id)[0] === RESOLVED_CSS_ID) return (await emitted()).css;
       if (id === RESOLVED_HEAD_ID) {
         return `export default ${JSON.stringify(renderHeadTags((await emitted()).head))};\n`;
       }
-      return undefined;
+      const build = prebuildOf(this, hook);
+      return build ? prebuiltModule(this, build, id) : undefined;
+    },
+    // A module kept only for what JSON cannot carry does nothing but register:
+    // unused, it must not stay in the bundle, or the engine would stay with it.
+    async transform(_code, id, hook) {
+      const build = prebuildOf(this, hook);
+      const file = build && (await sheetOf(id));
+      if (!build || !file) return undefined;
+      const decision = (await (build.decisions ??= decide(this))).get(file);
+      return decision && 'sideEffectFree' in decision && decision.sideEffectFree
+        ? { moduleSideEffects: false }
+        : undefined;
+    },
+    buildEnd(error) {
+      const build = prebuildOf(this);
+      if (build && !error) log(report(build));
     },
     async transformIndexHtml() {
       return [...(await emitted()).head];
@@ -501,6 +846,7 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
       // invalidating the cache alone would leave the browser on old CSS.
       if (context.file.endsWith(options.suffix ?? '.style.ts')) {
         cached = undefined;
+        listed = undefined;
         // Vite keeps the transformed sheet in its module graph: without this
         // the page reloads onto the old CSS and new atoms never reach it.
         const graph = context.server.moduleGraph;
@@ -510,4 +856,5 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
       }
     },
   };
+  return plugin;
 }
