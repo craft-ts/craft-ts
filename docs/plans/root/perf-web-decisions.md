@@ -383,3 +383,74 @@ Une première répartition, faite sur une construction de développement, était
 2. En parallèle, chiffrer sur `/counter` le gain maximal de chaque poste en le retirant : `libs/style` au chargement, JavaScript jamais exécuté, regroupement des fichiers, CSS limité à la route, injection, état et générateurs. Séparer ce qui vient de craft-ts et de la démo.
 3. Témoin à ajouter : la même petite application écrite avec Solid, en production.
 4. Un seul processus lourd à la fois. Pas de mesure au-dessus d'une charge de 10, sauf témoin A/A stable.
+
+## W1, étapes 2 et 3 : essayées, puis retirées
+
+Étape 2 (`d9afacb18`) : un effet de rendu sans dépendance rend son nœud au noyau. Étape 3 (`7ae060bca`) : les entrées sont lues dans des cases, sans signal. Écart avec le moteur d'avant W1, en instructions CPU, 7 passes :
+
+| Page                     | témoin A/A |    étape 1 | étapes 1+2 | étapes 1+2+3 |
+| ------------------------ | ---------: | ---------: | ---------: | -----------: |
+| load                     |     −0,2 % |     −0,5 % |     +0,2 % |       +0,9 % |
+| toggle-one               |     −0,1 % |     +0,5 % |     +0,8 % |   **+6,8 %** |
+| counter                  |     −0,2 % |      0,0 % |      0,0 % |       +0,7 % |
+| filter                   |      0,0 % |    −16,2 % |     −0,8 % |       +3,0 % |
+| sort                     |     −0,2 % |      0,0 % |     +0,6 % |       +0,6 % |
+| tab                      |      0,0 % |    −15,3 % |     −2,1 % |       +0,6 % |
+| theme                    |     +0,3 % |     +1,1 % |     +1,0 % |       +2,5 % |
+| remount                  |     −0,1 % | **−5,3 %** |     −4,2 % |   **+2,1 %** |
+| Mo alloués par remontage |      17,34 |      16,12 |      16,32 |        16,98 |
+
+- Liste de 5 000 lignes, étapes 1+2+3 : `update-tenth` +4,7 %, `filter` +3,4 %, `reverse` +1,1 %.
+- Charge de la machine : 23 au départ, au-dessus de la limite de 10. Série gardée car le témoin A/A est stable (remontage −0,1 % [−0,6 ; +0,4]). Une seconde série de 3 passes va dans le même sens.
+- DOM, effets et registre identiques sur 32 étapes : le comportement était bon, seul le coût ne l'était pas. Les deux routes réelles n'ont pas été mesurées pour ces étapes.
+- **Cause probable, non prouvée** : chaque lecture d'entrée crée un lien et un ensemble de lecteurs, alors que le plan prévoyait une première lecture gratuite. Ces objets coûteraient plus que les effets économisés.
+
+### Verdict de W1
+
+Objectif de −20 % au remontage **manqué** ; cumul sous le seuil d'abandon de 10 %. Étapes 2 et 3 annulées par `9eab99e22` et `a612ef965`, sans correction tentée. Étapes 4 et 5 abandonnées. L'étape 1 reste, acceptée séparément, bien qu'elle soit elle aussi sous 10 % et invisible sur les deux routes réelles.
+
+### Ce que W1 apprend
+
+1. Retirer des objets ne suffit pas : le mécanisme qui les remplace a son propre coût, et il peut le dépasser.
+2. Les −18 % visés en cumul étaient une estimation du plan, pas la mesure d'un code complet.
+3. Un gain sur la page de mesure ne se voit pas forcément sur une route réelle : l'étape 1 en est l'exemple.
+4. **W2 part de la même idée** (moins d'objets par instance). Avant tout code, il lui faudra une sortie écrite à la main et mesurée.
+
+## Postes de `/counter` et témoin Solid (production, 5 passes)
+
+| M d'instructions      | craft-ts | Solid | rapport |
+| --------------------- | -------: | ----: | ------: |
+| chargement à froid    |      908 |   350 |   2,6 × |
+| aller-retour de route |      149 |    73 |   2,0 × |
+| interaction           |      7,6 |   7,1 |   1,1 × |
+
+| Chargement à froid, en M         |  craft-ts | Solid |
+| -------------------------------- | --------: | ----: |
+| page statique (HTML, CSS, rendu) |       324 |   324 |
+| JS lu et compilé                 |       190 |    19 |
+| modules évalués, puis démarrage  | 205 + 188 |     7 |
+
+| Poste retiré                      | gain maximal au chargement |
+| --------------------------------- | -------------------------: |
+| `libs/style` réduit à ses valeurs |                    −19,0 % |
+| fichiers regroupés (47 vers 10)   |                     −4,7 % |
+| JavaScript jamais exécuté         |                     −4,4 % |
+| options de la démo                |                     −2,7 % |
+| CSS limité à la route             |                     −2,4 % |
+| les cinq ensemble                 |                    −35,1 % |
+
+Sur l'aller-retour, les options de la démo valent −15,9 %, dont −14 % pour les transitions de vue. Poids compressé : JS 192 ko contre 24 pour Solid ; CSS 113 ko, dont 14 utiles à la route.
+
+**À lire comme des bornes hautes, sur une seule route.** −35 % et 1,8 × Solid (589 M contre 331, CSS réduit des deux côtés) sont obtenus en retirant les postes à la main. Limites :
+
+- `/herbier` n'est pas ventilée ;
+- le témoin Solid n'a qu'un petit routeur et deux vraies pages, sans rejeu, registre ni transitions de vue ;
+- ce sont des instructions CPU, pas des millisecondes, et le réseau n'est pas vu.
+
+### Ordre retenu par le chef du chantier
+
+1. `libs/style` à la construction, après un plan court. Seuil : au moins −10 % au chargement de `/counter` avec les seuls modules vraiment traitables, sinon on ne construit pas.
+2. Fichiers regroupés et CSS limité à la route, avec octets compressés et nombre de requêtes.
+3. Évaluation des modules et JavaScript inutile dans `libs/core` et `libs/component`.
+4. Transitions de vue.
+5. W2, puis hôtes compilés, avec leurs seuils actuels.
