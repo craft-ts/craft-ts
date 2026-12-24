@@ -602,6 +602,7 @@ export const h4 = tagHelper('h4');
 export const h5 = tagHelper('h5');
 export const h6 = tagHelper('h6');
 export const header = tagHelper('header');
+export const i = tagHelper('i');
 export const img = tagHelper('img') as RequiredAltTagHelper<'img'>;
 export const input = tagHelper('input') as unknown as InputTagHelper;
 export const label = tagHelper('label');

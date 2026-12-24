@@ -13,6 +13,7 @@ import {
   h4,
   h5,
   h6,
+  i,
   section,
   span,
   iframe,
@@ -69,6 +70,10 @@ describe('hyperscript a11y types', () => {
     expect(h6('Six').tag).toBe('h6');
     expect(iframe({ title: 'Preview', src: 'about:blank' }).tag).toBe('iframe');
     expect(svg({}).tag).toBe('svg');
+  });
+
+  it('exposes i', () => {
+    expect(i('x').tag).toBe('i');
   });
 });
 

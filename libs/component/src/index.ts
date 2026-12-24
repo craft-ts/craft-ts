@@ -161,6 +161,7 @@ export {
   h6,
   header,
   type HostProps,
+  i,
   iframe,
   img,
   input,

@@ -22,6 +22,7 @@ const NAMED_HTML_HELPERS = [
   'h5',
   'h6',
   'header',
+  'i',
   'iframe',
   'img',
   'input',
