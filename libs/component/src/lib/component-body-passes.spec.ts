@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   craftEffect,
+  abstract,
   craftException,
   craftExpose,
   craftService,
@@ -69,12 +70,19 @@ describe('what a component body creates belongs to one run of it', () => {
   it('does the same for a component composed with catchNode', async () => {
     const tick = craftSignal(0);
     const released: number[] = [];
+    // A provider that may fail is what gives the component a code to catch.
+    const negative = craftException({ _tag: 'NEGATIVE' });
+    const { provideBodySign } = craftService(
+      { name: 'bodySign', providedIn: 'abstract' },
+      abstract<string | typeof negative>(),
+    );
     const Probe = craftComponent('BodyComposed', function* () {
       const run = tick();
       inject(DestroyRef).onDestroy(() => released.push(run));
-      if (run < 0) yield* craftException({ _tag: 'NEGATIVE' });
       return p(String(run));
-    }).pipe(catchNode.exhaustive({ NEGATIVE: () => p('negative') }));
+    })
+      .pipe(withProviders(() => [provideBodySign(() => 'positive')]))
+      .pipe(catchNode.exhaustive({ NEGATIVE: () => p('negative') }));
     const view = await renderCraftComponent(Probe);
     tick.set(1);
     expect(view.nativeElement.textContent).toBe('1');

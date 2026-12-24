@@ -194,6 +194,12 @@ describe('Craft SSR and hydration', () => {
         return (yield* settled(users)).shop;
       });
       return div([
+        slotted(
+          asyncStateNode(users, {
+            loading: () => p('loading'),
+            reloading: () => p('reloading'),
+          }),
+        ),
         span({ class: 'shop' }, shop).pipe(pendingNode({ ssr: 'block' })),
       ]);
     });
