@@ -588,3 +588,21 @@ Pages : `/css-vars`, `/pixel-art`, `/herbier` et l'accueil d'un projet CLI. `/co
 - Une page est jetée si son témoin dépasse 1 % dans une passe.
 - Critère de `prebuild` sur `/css-vars` et `/pixel-art` : +2 % au plus au chargement, dans chaque passe.
 - **Cette fenêtre est la dernière pour ces pages avec cette méthode.** Une page encore jetée est notée « non mesurable sur cette machine », sans troisième essai. Pour `/css-vars` et `/pixel-art`, les feuilles aux valeurs bien plus lourdes que leur code seraient alors gardées telles quelles, par prudence.
+
+### Versions d'essai du démarrage : règles écrites avant la mesure
+
+Copies jetables construites sur `2cf65ce5a`, avec `prebuild` ; aucun code produit n'est modifié.
+
+| Version | Contenu                                                                                                                                |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `2s`    | corrections simples seules : routes contrôlées une fois, configuration de départ construite seulement si elle est lue                  |
+| `2`     | `2s`, plus : liste des fournisseurs parcourue une fois, défauts racine non répétés, barrière de navigation créée au premier `block()`  |
+| `3`     | fournisseurs automatiques des routes et métadonnées des services créés au premier usage ; noms et ordre du registre toujours immédiats |
+| `2+3`   | les deux                                                                                                                               |
+
+- Même méthode que la seconde fenêtre : chauffe non comptée, 5 passes, médiane de trois chargements, témoin A/A à 1 %.
+- Une version est abandonnée si elle gagne moins de 5 % dans une seule passe sur `/counter`, ou si `/herbier` monte de plus de 2 %.
+- Si `/herbier` est jeté, la version est notée « en attente », pas retenue.
+- `2+3` peut compter même si `2` échoue seule, à condition que `3` apporte au moins 1 point mesuré.
+- `2s` ne sert qu'à isoler le gain des corrections simples ; elle n'est pas soumise au seuil de 5 %.
+- Les quatre pages de la seconde fenêtre passent d'abord. Si la charge dérive, les séries finies sont gardées et la mesure s'arrête là.
