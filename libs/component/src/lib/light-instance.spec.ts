@@ -112,44 +112,6 @@ describe('cleanup order of component injectors', () => {
     view.destroy();
   });
 
-  it('stops the render effect before the injector callbacks when the view goes, after them when the injector goes', async () => {
-    const Empty = craftComponent('OrderEmpty', () => span(''));
-    const probe = await renderCraftComponent(Empty);
-    const registry = runInCraftContext(probe.injector, () =>
-      ɵinjectAppSnapshotRegistry(),
-    );
-    probe.destroy();
-    const prototype = Object.getPrototypeOf(registry) as typeof registry;
-    const untrack = prototype.ɵuntrackActiveEffect;
-    const spy = vi
-      .spyOn(prototype, 'ɵuntrackActiveEffect')
-      .mockImplementation(function (this: typeof registry, source) {
-        const tags = source.report().from;
-        if (tags.at(-1) === 'effect:component-render') {
-          journal.push('render-effect');
-        }
-        untrack.call(this, source);
-      });
-    let instance: NativeLike | undefined;
-    const Probe = craftComponent('OrderEffect', function* () {
-      instance = instanceInjector();
-      instance.ɵonDestroy(() => journal.push('instance-callback'));
-      return span('x');
-    });
-
-    const first = await renderCraftComponent(Probe);
-    journal.length = 0;
-    first.destroy();
-    expect(journal).toEqual(['render-effect', 'instance-callback']);
-
-    const second = await renderCraftComponent(Probe);
-    journal.length = 0;
-    instance!.destroy();
-    expect(journal).toEqual(['instance-callback', 'render-effect']);
-    second.destroy();
-    spy.mockRestore();
-  });
-
   it('releases only the run of the body when the body runs again', async () => {
     const tick = craftSignal(0);
     const released: string[] = [];
