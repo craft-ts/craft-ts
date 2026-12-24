@@ -263,3 +263,9 @@ Rien de plus qu'aujourd'hui n'est exécuté dans Node : la même évaluation uni
 ### 9.6 Arrêts
 
 S'arrêter et le dire, sans contourner, si : un export public doit bouger, le CSS change d'un octet, un contrôle existant doit être affaibli, ou le budget de types augmente.
+
+### 9.7 Ajouts du chef (à reporter dans la copie du dépôt au début de l'étape B)
+
+- C : quand l'évaluation d'une feuille échoue, le message d'erreur **nomme la feuille fautive** (test à l'appui, y compris si l'erreur vient d'une feuille importée).
+- B : un test prouve que la liste d'autorisés s'applique aussi aux modules importés, directement et à deux niveaux.
+- Étapes A à D enchaînées sans accord intermédiaire ; retour au chef à la fin de D, ou plus tôt si un critère tombe.
