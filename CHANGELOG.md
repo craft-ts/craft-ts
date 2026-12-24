@@ -15,6 +15,8 @@
 
 ### ⚠️ Breaking Changes
 
+- **core:** `craftUse(...)` lève `CRAFT_DI_NO_INJECTION_CONTEXT` quand il doit construire un service `global` hors d'un contexte d'injection, par exemple après un `await` dans le navigateur. Il créait jusqu'ici une seconde instance, invisible de l'application. Résoudre le service avec `yield*` dans le générateur propriétaire, ou appeler `runInCraftContext(injector, ...)`.
+- **core:** un effet ou un corps de composant qui écrit un état et se relance plus de 100 fois pour une même mise à jour est arrêté, et une `CraftReactiveCycleError` (code `CRAFT_REACTIVE_CYCLE`) le nomme, en production aussi.
 - **component:** une fonction de démarrage (`provideAppStart`, `onAppStart`) qui renvoie une promesse ou un flux retarde maintenant le premier rendu de `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft`, et une promesse sans fin l'empêche. Pour un travail de fond, ne pas renvoyer la promesse. Pour la même raison, l'enregistrement d'une session et le pont de replay de `@craft-ts/ai` ne retiennent plus le démarrage, et la reprise guidée ne le retient qu'avec un lien de reprise, 10 s au plus
 - **core:** `queryParams` remplace désormais l’entrée d’historique par défaut. Utiliser `history: 'push'` ou `replaceUrl: false` pour conserver une entrée par écriture. Les clés répétées dans `CraftQueryParams` sont des `string[]`. Les codecs personnalisés doivent gérer `string | string[]` si une clé peut être répétée.
 
@@ -31,6 +33,7 @@
 
 ### 🩹 Fixes
 
+- **core:** un effet, et les `params`, `loader` et `craftComputed` écrits en fonctions simples, gardent l'injecteur de leur création quand une écriture hors contexte les relance.
 - **component:** une ressource passive (image, source, vidéo, son, piste, input, fond, `url()` d'un style) d'une origine refusée perd son attribut avec un `console.warn` au lieu de faire tomber la page. Les éléments actifs, les schémas interdits et `//hôte` lèvent toujours. Un test qui attendait l'erreur sur une image doit maintenant vérifier que l'attribut est absent
 - **component:** `renderCraft` attend aussi les flux renvoyés au démarrage, et `timeoutMs` comme `signal` interrompent cette attente
 - **component, core:** `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft` attendent le travail de démarrage avant le premier rendu. `CraftAppRef.ready` se résout au montage et rejette si le démarrage échoue
