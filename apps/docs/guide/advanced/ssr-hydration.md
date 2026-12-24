@@ -91,6 +91,10 @@ text markers, and block boundaries by their structural keys, and attaches
 bindings and listeners. A resolved transferred query therefore does not issue
 the same initial request again. The transfer script is removed after a successful first pass.
 
+When a start function returns a promise or a stream, hydration waits for it: the
+server HTML stays visible but inert until `app.ready` resolves. See
+[Waiting for the first render](/guide/app/app-start#waiting-for-the-first-render).
+
 Call `app.destroy()` when the application host is removed. Pass `host`,
 `snapshot`, or `onMismatch` when the defaults are not appropriate.
 

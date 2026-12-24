@@ -9,7 +9,6 @@ import {
   type CraftTransferSnapshot,
 } from '@craft-ts/core';
 import {
-  ɵcreateCraftCleanup,
   ɵrunCraftCleanups,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftSecurityPolicy,
@@ -18,7 +17,7 @@ import {
   type CraftAppRef,
   type BootstrapCraftOptions,
   ɵcreateCraftApplicationInjector,
-  ɵrunCraftAppInitializers,
+  ɵstartCraftApp,
 } from './bootstrap';
 import { ɵinjectCraftRootComponent } from './craft-host-tokens';
 import {
@@ -45,7 +44,12 @@ export type HydratedCraftAppRef = CraftAppRef &
     mismatches: readonly HydrationMismatchError[];
   }>;
 
-/** Claims server DOM, restores state, then attaches bindings and listeners. */
+/**
+ * Claims server DOM, restores state, then attaches bindings and listeners.
+ *
+ * A promise or a stream returned by a start function delays the claim: the
+ * server HTML stays visible but inert until `ready` resolves.
+ */
 export function hydrateCraft(
   options: HydrateCraftOptions,
 ): HydratedCraftAppRef {
@@ -63,7 +67,11 @@ export function hydrateCraft(
     options.mode,
   );
   const mismatches: HydrationMismatchError[] = [];
-  let mounted: MountedCraftComponent<object>;
+  const release = [
+    () => platform.history.dispose(),
+    () => (injector as { destroy?(): void }).destroy?.(),
+  ];
+  // Primed before the start functions: they read the restored state.
   try {
     const snapshot =
       options.snapshot ?? readTransferSnapshot(host.ownerDocument);
@@ -75,8 +83,17 @@ export function hydrateCraft(
           .transfer,
       );
     }
-    ɵrunCraftAppInitializers(injector);
+  } catch (error) {
+    ɵrunCraftCleanups([
+      () => {
+        throw error;
+      },
+      ...release,
+    ]);
+    throw error;
+  }
 
+  const mount = () => {
     const root = runInCraftContext(
       injector,
       () => ɵinjectCraftRootComponent() as CraftComponent<object> | null,
@@ -95,19 +112,20 @@ export function hydrateCraft(
       },
       identity.hydrationKey,
     );
-    mounted = mountInterpretedComponentWithOptions(
-      root,
-      host,
-      injector,
-      (options.props ?? {}) as object,
-      {
-        renderer: createBrowserDomAdapter(host.ownerDocument),
-        mode: 'hydrate',
-        identity,
-        hydration: cursor,
-        emitHydrationKeys: true,
-      },
-    );
+    const mounted: MountedCraftComponent<object> =
+      mountInterpretedComponentWithOptions(
+        root,
+        host,
+        injector,
+        (options.props ?? {}) as object,
+        {
+          renderer: createBrowserDomAdapter(host.ownerDocument),
+          mode: 'hydrate',
+          identity,
+          hydration: cursor,
+          emitHydrationKeys: true,
+        },
+      );
     const finishHydration = () => {
       cursor.finish();
       (platform as { hydrating: boolean }).hydrating = false;
@@ -122,26 +140,10 @@ export function hydrateCraft(
     } else {
       finishHydration();
     }
-  } catch (error) {
-    ɵrunCraftCleanups([
-      () => {
-        throw error;
-      },
-      () => platform.history.dispose(),
-      () => (injector as { destroy?(): void }).destroy?.(),
-    ]);
-    throw error;
-  }
-
-  return {
-    injector,
-    mismatches,
-    destroy: ɵcreateCraftCleanup([
-      () => mounted.destroy(),
-      () => platform.history.dispose(),
-      () => (injector as { destroy?(): void }).destroy?.(),
-    ]),
+    return () => mounted.destroy();
   };
+
+  return { ...ɵstartCraftApp({ injector, mount, release }), mismatches };
 }
 
 function createHydrationRuntime() {

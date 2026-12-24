@@ -14,6 +14,7 @@
 
 ### ⚠️ Breaking Changes
 
+- **component:** une fonction de démarrage (`provideAppStart`, `onAppStart`) qui renvoie une promesse ou un flux retarde maintenant le premier rendu de `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft`, et une promesse sans fin l'empêche. Pour un travail de fond, ne pas renvoyer la promesse. Pour la même raison, l'enregistrement d'une session et le pont de replay de `@craft-ts/ai` ne retiennent plus le démarrage, et la reprise guidée ne le retient qu'avec un lien de reprise, 10 s au plus
 - **core:** `queryParams` remplace désormais l’entrée d’historique par défaut. Utiliser `history: 'push'` ou `replaceUrl: false` pour conserver une entrée par écriture. Les clés répétées dans `CraftQueryParams` sont des `string[]`. Les codecs personnalisés doivent gérer `string | string[]` si une clé peut être répétée.
 
 - **dev-tools:** `@nx/devkit` passe en `^24.1.1` : les projets qui utilisent les générateurs ou exécuteurs de `@craft-ts/dev-tools` doivent être sur Nx 24 (pas de support de Nx 23)
@@ -29,6 +30,7 @@
 
 ### 🩹 Fixes
 
+- **component, core:** `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft` attendent le travail de démarrage avant le premier rendu. `CraftAppRef.ready` se résout au montage et rejette si le démarrage échoue
 - **ai:** l'enregistrement d'une session et le pont de replay ne retiennent plus le démarrage de l'application, et la reprise guidée ne le retient qu'avec un lien de reprise, 10 s au plus
 - **dev-tools:** `assertRouteDiProofs` reconnaît une preuve `ValidateCascadeRoutesFile` écrite dans le fichier `craftAppConfig` qui importe les routes. Elle ne force plus le cycle d'import que `assertNoAppConfigRouteCycles` refuse
 - **dev-tools:** `no-throw` ne prend plus un import de type de `craftException` pour un import utilisable, et la correction de `require-exception-component-di-check` n'ajoute plus de virgule en trop

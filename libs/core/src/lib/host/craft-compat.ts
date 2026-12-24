@@ -297,6 +297,32 @@ export class AppStartStatus {
   }
 }
 
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof (value as PromiseLike<unknown> | null | undefined)?.then ===
+    'function'
+  );
+}
+
+/**
+ * Completion of what the start functions returned, `undefined` when none of
+ * them returned a promise or a stream: the caller can then go on synchronously.
+ */
+export function appStartCompletion(
+  results: readonly unknown[],
+): Promise<void> | undefined {
+  const pending = results.flatMap((result): PromiseLike<unknown>[] =>
+    isObservableLike(result)
+      ? [completionOf(result)]
+      : isPromiseLike(result)
+        ? [result]
+        : [],
+  );
+  return pending.length === 0
+    ? undefined
+    : Promise.all(pending).then(() => undefined);
+}
+
 export class CraftErrorHandler {
   handleError(error: unknown): void {
     console.error(error);

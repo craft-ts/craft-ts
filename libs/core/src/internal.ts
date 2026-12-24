@@ -75,6 +75,7 @@ export { ɵmarkCraftDevToolingSocket } from './lib/craft-dev-tooling-sockets';
 export { ɵsetCraftTestMounter } from './lib/host/craft-test-bed';
 export {
   CRAFT_APP_START as ɵCRAFT_APP_START,
+  appStartCompletion as ɵappStartCompletion,
   getCraftRootDefaultProviders as ɵgetCraftRootDefaultProviders,
   inject as ɵinject,
   createCraftChildInjector as ɵcreateCraftChildInjector,

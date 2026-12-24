@@ -18,7 +18,8 @@ export type StartedCraftAppRef = CraftAppRef | HydratedCraftAppRef;
  * Starts a Craft application in the browser.
  *
  * If the host contains Craft's SSR hydration marker, the existing DOM is
- * hydrated; otherwise a fresh client render is mounted.
+ * hydrated; otherwise a fresh client render is mounted. In both cases a promise
+ * or a stream returned by a start function delays it: see `CraftAppRef.ready`.
  */
 export function startCraft(options: StartCraftOptions): StartedCraftAppRef {
   const host =

@@ -5,6 +5,7 @@ import {
   createBrowserPlatform,
   createComponentRegister,
   createCraftInjector,
+  isCraftDevMode,
   runInCraftContext,
   type CraftHost,
   type CraftHostNodeOf,
@@ -13,7 +14,9 @@ import {
   type CraftRuntimeMode,
 } from '@craft-ts/core';
 import {
+  ɵappStartCompletion,
   ɵcreateCraftCleanup,
+  ɵrunCraftCleanups,
   ɵcreateCraftChildInjector as createCraftChildInjector,
   ɵgetCraftRootDefaultProviders as getCraftRootDefaultProviders,
   ɵinject as inject,
@@ -41,8 +44,17 @@ export type BootstrapCraftOptions = {
 
 export type CraftAppRef = {
   readonly injector: CraftInjector;
+  /**
+   * Resolves once the root component is mounted: at once, unless a start
+   * function returned a promise or a stream. Rejects when the start work or
+   * the mount that follows it fails; the app is then already cleaned up.
+   * Resolves without mounting when `destroy()` is called first.
+   */
+  readonly ready: Promise<void>;
   destroy(): void;
 };
+
+const START_WARNING_MS = 10_000;
 
 function resolveHost(host: Element | undefined): Element {
   if (host) return host;
@@ -77,11 +89,93 @@ export function ɵrunCraftAppInitializers(
     );
 }
 
+/** Runs the start functions, then mounts: at once when nothing is pending. */
+export function ɵstartCraftApp(options: {
+  readonly injector: CraftInjector;
+  /** Mounts the root component and returns what unmounts it. */
+  readonly mount: () => () => void;
+  /** Released after the unmount, in order. */
+  readonly release: readonly (() => void)[];
+}): CraftAppRef {
+  const { injector, mount, release } = options;
+  let unmount: (() => void) | undefined;
+  let closed = false;
+  let warning: ReturnType<typeof setTimeout> | undefined;
+  /** Settles `ready` when the app is destroyed during the wait. */
+  let cancelWait: (() => void) | undefined;
+  const cleanup = ɵcreateCraftCleanup([
+    () => {
+      closed = true;
+      clearTimeout(warning);
+    },
+    () => unmount?.(),
+    ...release,
+  ]);
+  const destroy = () => {
+    cancelWait?.();
+    cleanup();
+  };
+  const fail = (error: unknown): never => {
+    // The caller gets no app to destroy: what started is cleaned up now.
+    ɵrunCraftCleanups([
+      () => {
+        throw error;
+      },
+      cleanup,
+    ]);
+    throw error;
+  };
+
+  let completion: Promise<void> | undefined;
+  try {
+    completion = ɵappStartCompletion(ɵrunCraftAppInitializers(injector));
+    if (completion === undefined) unmount = mount();
+  } catch (error) {
+    return fail(error);
+  }
+  if (completion === undefined) {
+    return { injector, ready: Promise.resolve(), destroy };
+  }
+
+  if (isCraftDevMode()) {
+    warning = setTimeout(() => {
+      console.warn(
+        'Craft: the app is still waiting for its start work after 10 s, so nothing is rendered yet. Check the promises and streams returned by provideAppStart / onAppStart; a stream must complete.',
+      );
+    }, START_WARNING_MS);
+  }
+  const started = completion.then(
+    () => {
+      clearTimeout(warning);
+      if (closed) return;
+      try {
+        const mounted = mount();
+        // A component may have destroyed the app while it was mounting.
+        if (closed) mounted();
+        else unmount = mounted;
+      } catch (error) {
+        fail(error);
+      }
+    },
+    (error: unknown) => {
+      clearTimeout(warning);
+      if (!closed) fail(error);
+    },
+  );
+  const ready = new Promise<void>((resolve, reject) => {
+    cancelWait = resolve;
+    started.then(resolve, reject);
+  });
+  return { injector, ready, destroy };
+}
+
 /**
  * Boots a Craft application: builds the root injector, runs the app-start
- * hooks, then mounts the root component.
+ * hooks, waits for them, then mounts the root component.
  *
- * Creates the app injector, runs app-start hooks, and mounts the root component.
+ * When a start function returns a promise or a stream, the call returns at
+ * once and the root component mounts when all of them are done: see
+ * `CraftAppRef.ready`. Otherwise the mount is synchronous.
  */
 export function bootstrapCraft(options: BootstrapCraftOptions): CraftAppRef {
   const platform = createBrowserPlatform(window);
@@ -93,32 +187,30 @@ export function bootstrapCraft(options: BootstrapCraftOptions): CraftAppRef {
 
   // appStart hooks run before the first render, so a service that seeds state
   // has done so by the time the root component reads it.
-  ɵrunCraftAppInitializers(injector);
-
-  const root = runInCraftContext(
+  return ɵstartCraftApp({
     injector,
-    () => ɵinjectCraftRootComponent() as CraftComponent<any>,
-  );
-  if (!root) {
-    throw new Error(
-      'bootstrapCraft found no root component. Add provideCraftRootComponent(App) to your app config.',
-    );
-  }
-
-  const mounted = mountCraftComponent(
-    root,
-    resolveHost(options.host),
-    injector,
-  );
-
-  return {
-    injector,
-    destroy: ɵcreateCraftCleanup([
-      () => mounted.destroy(),
+    mount: () => {
+      const root = runInCraftContext(
+        injector,
+        () => ɵinjectCraftRootComponent() as CraftComponent<any>,
+      );
+      if (!root) {
+        throw new Error(
+          'bootstrapCraft found no root component. Add provideCraftRootComponent(App) to your app config.',
+        );
+      }
+      const mounted = mountCraftComponent(
+        root,
+        resolveHost(options.host),
+        injector,
+      );
+      return () => mounted.destroy();
+    },
+    release: [
       () => platform.history.dispose(),
       () => (injector as { destroy?(): void }).destroy?.(),
-    ]),
-  };
+    ],
+  });
 }
 
 export type BootstrapCraftOnHostOptions<Host, Props> = {
@@ -134,7 +226,11 @@ export type BootstrapCraftOnHostOptions<Host, Props> = {
 
 /**
  * Boots a Craft application on a host other than the DOM: builds the root
- * injector, runs the app-start hooks, then mounts `component` on `host`.
+ * injector, runs the app-start hooks, waits for them, then mounts `component`
+ * on `host`.
+ *
+ * A promise or a stream returned by a start function delays the mount: see
+ * `CraftAppRef.ready`.
  *
  * The component is passed here rather than through the config so its tags
  * stay in its type: when the host types its vocabulary, a component that
@@ -157,27 +253,21 @@ export function bootstrapCraftOnHost<
     [],
     options.mode,
   );
-  const destroyInjector = () => (injector as { destroy?(): void }).destroy?.();
-  let mounted: ReturnType<typeof mountCraftComponentOnHost>;
-  try {
-    ɵrunCraftAppInitializers(injector);
-    // Takes back its own nodes and injector when it throws.
-    mounted = mountCraftComponentOnHost(
-      component as never,
-      options.host,
-      options.root,
-      injector,
-      options.props ?? ({} as PropsOf<Component>),
-    );
-  } catch (error) {
-    // The caller gets no app to destroy: what started runs its cleanup now.
-    destroyInjector();
-    throw error;
-  }
-  return {
+  return ɵstartCraftApp({
     injector,
-    destroy: ɵcreateCraftCleanup([() => mounted.destroy(), destroyInjector]),
-  };
+    mount: () => {
+      // Takes back its own nodes and injector when it throws.
+      const mounted = mountCraftComponentOnHost(
+        component as never,
+        options.host,
+        options.root,
+        injector,
+        options.props ?? ({} as PropsOf<Component>),
+      );
+      return () => mounted.destroy();
+    },
+    release: [() => (injector as { destroy?(): void }).destroy?.()],
+  });
 }
 
 /** Re-exported so apps can reach the boot injector without importing core. */

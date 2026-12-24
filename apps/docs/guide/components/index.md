@@ -194,8 +194,8 @@ import { appConfig } from './app.config';
 bootstrapCraft({ config: appConfig });
 ```
 
-`bootstrapCraft` builds the root injector, runs the app-start hooks, then
-mounts the root component into `<craft-root>` (or the element you pass as
+`bootstrapCraft` builds the root injector, runs the app-start hooks, waits
+for them, then mounts the root component into `<craft-root>` (or the element you pass as
 `host`).
 
 ## Pitfalls
