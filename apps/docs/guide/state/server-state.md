@@ -121,17 +121,28 @@ entry can feed the child without producing a parent `events$` notification. If
 inputs can change under the same ID, compare the effective child parameters
 with `equalParams` so only the changed branch reloads.
 
-`equalParams` also works on a query without `identifier`, as a comparison
-function on a query driven by `params`: equal params do not reload. Annotate its
-two arguments when the `loader` is typed:
+Without `identifier`, a query driven by `params` compares them by content: an
+object rebuilt with the same fields does not reload. Arrays, plain objects and
+dates are compared in depth; class instances, `Map`, `Set` and functions by
+reference. `equalParams` replaces this comparison with your own function, whose
+arguments are typed from `params`:
 
 ```typescript
 query('user', {
-  params: () => ({ id: userId() }),
-  equalParams: (a: { id: string }, b: { id: string }) => a.id === b.id,
-  loader: async ({ params }: { params: { id: string } }) => fetchUser(params.id),
+  params: () => ({ id: userId(), openedFrom: page() }),
+  equalParams: (a, b) => a.id === b.id,
+  loader: async ({ params }) => fetchUser(params.id),
 });
 ```
+
+Three cases need a word:
+
+- to load again with the same params, call `reload()` or use
+  `insertReloadInterval`. Reading a counter in `params` without returning it
+  does nothing; return it, or pass `equalParams: Object.is` to load at each
+  recomputation;
+- an object changed in place is the same object: write a new one;
+- equal params do not retry a failed load: call `reload()`.
 
 A `method` query reloads on each call and refuses it, and the text modes
 (`'default'`, `'useIdentifier'`) need an `identifier`.
@@ -242,7 +253,7 @@ same way as with `CraftHttpClient`. `CraftBinaryHttpClient` currently exposes
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.
 
-`params` is reactive: when what it returns changes, the loader runs again. The
+`params` is reactive: when the content it returns changes, the loader runs again. The
 result carries the full async state:
 
 ```typescript

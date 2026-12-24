@@ -747,6 +747,23 @@ it. Since the release after 0.17, a comparison function on a query driven by
 `params` is applied there: equal params do not reload. A `method` query and the
 text modes still throw at creation without `identifier`.
 
+### Equal `params` do not reload a query
+
+Since the release after 0.17, a `query` without `identifier` driven by `params`
+compares them by content. It used to compare the reference, so an object literal
+rebuilt by any state it read loaded again, and a loader writing one of these
+states never stopped. Look for `params` that read a counter only to force a
+reload: call `reload()`, return the counter, or restore the former comparison
+with `equalParams: Object.is`. Queries driven by `method` or a source,
+`mutation` and `asyncProcess` still run at each call, emission or new params.
+
+### A component body releases what its previous run created
+
+When a component body runs again, the effects, queries and `onDestroy`
+callbacks of its previous run are released. They used to stay alive until the
+component was removed. State that must outlive a run belongs to a service
+provided with `withProviders`.
+
 ### Call-driven loaders declare no initialization exceptions
 
 A `mutation`, a `query` or `asyncProcess` driven by `method`, and an

@@ -23,6 +23,8 @@
 
 ### ⚠️ Breaking Changes
 
+- **core:** une `query` sans `identifier` pilotée par `params` compare leur contenu, et non plus leur référence : un objet reconstruit à l'identique ne relance plus le loader, et un loader qui écrit un état lu par ses `params` ne tourne plus en boucle. Des `params` qui lisent un compteur sans le renvoyer ne rechargent donc plus : appeler `reload()`, renvoyer le compteur, ou garder l'ancienne comparaison avec `equalParams: Object.is`. Un objet modifié sur place n'est pas vu comme un changement, et des `params` égaux ne relancent pas un chargement en échec. Une requête `method` ou branchée sur une source, `mutation` et `asyncProcess` ne changent pas
+- **component:** quand le corps d'un composant se relance, les effets, les requêtes et les `onDestroy` du passage précédent sont libérés aussitôt. Ils restaient actifs jusqu'au démontage et s'accumulaient. Pour retrouver une durée de vie égale à celle du composant, comme avant, créer l’état, la requête ou l’effet dans un service fourni au composant par `withProviders`, et le résoudre depuis le corps
 - **core:** `craftUse(...)` lève `CRAFT_DI_NO_INJECTION_CONTEXT` quand il doit construire un service `global` hors d'un contexte d'injection, par exemple après un `await` dans le navigateur. Il créait jusqu'ici une seconde instance, invisible de l'application. Résoudre le service avec `yield*` dans le générateur propriétaire, ou appeler `runInCraftContext(injector, ...)`.
 - **core:** un effet ou un corps de composant qui écrit un état et se relance plus de 100 fois pour une même mise à jour est arrêté, et une `CraftReactiveCycleError` (code `CRAFT_REACTIVE_CYCLE`) le nomme, en production aussi. Écrire depuis un gestionnaire d'événement, une méthode ou une mutation, ou dériver la valeur avec `craftComputed`.
 - **component:** une fonction de démarrage (`provideAppStart`, `onAppStart`) qui renvoie une promesse ou un flux retarde maintenant le premier rendu de `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft`, et une promesse sans fin l'empêche. Pour un travail de fond, ne pas renvoyer la promesse. Pour la même raison, l'enregistrement d'une session et le pont de replay de `@craft-ts/ai` ne retiennent plus le démarrage, et la reprise guidée ne le retient qu'avec un lien de reprise, 10 s au plus
@@ -41,6 +43,11 @@
 
 ### 🩹 Fixes
 
+- **core:** une requête `method` ne démarre plus deux chargements par appel, dont un aussitôt abandonné, à partir du deuxième appel
+- **core:** après une hydratation SSR, une requête dont les `params` renvoient un objet ne recharge plus la valeur déjà transférée
+- **core:** `provideCraftLoopGuard` compte les vrais démarrages de loader : une boucle où chaque chargement remplace le précédent est maintenant signalée
+- **core:** une erreur levée par un fournisseur garde son message quand elle traverse plusieurs injecteurs, au lieu de devenir « No provider for Craft token »
+- **core:** les arguments d'`equalParams` sont typés à partir de `params`, sans annotation
 - **dev-tools:** `craft` lancé par le lien de `node_modules/.bin` s'exécute, au lieu de sortir avec le code 0 sans rien afficher
 - **dev-tools:** la migration d'architecture écrit le chemin de `main.ts` depuis la racine du workspace dans un monorepo, et signale un `--project` introuvable
 - **dev-tools:** la migration d'architecture n'ajoute sa référence qu'à un `tsconfig.json` qui a déjà `references`, sans le reformater, et rend alors `tsconfig.architecture.json` `composite`, ce qui évite TS6306 et TS6310. Relancer la migration sur un projet déjà migré
