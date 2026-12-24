@@ -188,6 +188,10 @@ receive a `string[]` when its key appears more than once; handle it, or use
 
 `craftUse(MyService.method())` called with no injection context, typically after an `await` or in a timer in the browser, used to build a second instance of a global service. It now throws `CRAFT_DI_NO_INJECTION_CONTEXT` and names the service. Resolve the service once with `yield*` in the owning generator, or wrap the call in `runInCraftContext(injector, ...)`. Readers and methods already handed out by a service still work.
 
+### A write that keeps re-running its own effect is stopped
+
+An effect or a component body that writes a state and re-runs more than 100 times for one update is now stopped, in production too, with a `CraftReactiveCycleError` (`CRAFT_REACTIVE_CYCLE`) that names it. Write from an event handler, a method or a mutation instead, or derive the value with `craftComputed`.
+
 ## Upgrading to 0.14
 
 Upgrade every `@craft-ts/*` package together, then work through the entries
