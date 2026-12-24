@@ -578,3 +578,13 @@ Retraits directs, qui recoupent les postes ci-dessus : fichiers JS de la route r
 - Une seule page retenue sur trois.
 - L'injection et le routeur ne sont pas séparés : la variante sans routeur charge 30 fichiers JS au lieu de 36 pour son point de comparaison.
 - Un profil d'échantillonnage, machine chargée, ne montre aucune fonction dominante : à titre indicatif, chacune reste sous 3 % du temps.
+
+### Seconde fenêtre : règles écrites avant la mesure
+
+Pages : `/css-vars`, `/pixel-art`, `/herbier` et l'accueil d'un projet CLI. `/counter` est retenue et n'est pas refaite.
+
+- Une passe de chauffe, non comptée, puis 5 passes.
+- Trois chargements par version et par passe ; seule leur médiane compte. **Cela vaut aussi pour le témoin A/A, avec la même alternance que les versions comparées.**
+- Une page est jetée si son témoin dépasse 1 % dans une passe.
+- Critère de `prebuild` sur `/css-vars` et `/pixel-art` : +2 % au plus au chargement, dans chaque passe.
+- **Cette fenêtre est la dernière pour ces pages avec cette méthode.** Une page encore jetée est notée « non mesurable sur cette machine », sans troisième essai. Pour `/css-vars` et `/pixel-art`, les feuilles aux valeurs bien plus lourdes que leur code seraient alors gardées telles quelles, par prudence.
