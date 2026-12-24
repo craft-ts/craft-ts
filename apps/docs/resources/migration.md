@@ -279,26 +279,44 @@ the components rendered inside the tag, so keep class names distinct.
 
 ### Routes known only at run time
 
-`provideCraftRouter` copies the routes it receives, and none can be added
-afterwards. Load them before `bootstrapCraft`, then build the app config with
-them:
+`loadChildren` accepts a generator. It reads the services of the application,
+and `craftUntilSettled` waits for a query. This is how to build the routes from
+an answer of the server, such as the pages of a site:
 
 ```typescript
-const pages = (await (await fetch('/api/pages')).json()) as { slug: string }[];
-
-const pageRoutes = pages.map((page) =>
-  craftRoute(
-    page.slug,
-    loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./cms-page')).then(({ default: component }) => component),
-    ),
-  ),
-);
-
-provideCraftRouter([...appRoutes.toRoutes(), ...pageRoutes]);
+export const { appRoutes } = craftRoutes('app', [
+  {
+    path: ':locale',
+    loadChildren: function* () {
+      const { site } = yield* Boot();
+      const { pages } = yield* craftUntilSettled(site);
+      const { pageRoutes } = craftRoutes(
+        'page',
+        pages.map(({ path, blocks }) => craftRoute(path, { data: { blocks } })),
+      );
+      return craftRoutes('site', [
+        craftRoute('', { component: SitePage, children: pageRoutes.toRoutes() }),
+      ]).siteRoutes.toRoutes();
+    },
+  },
+  { path: '**', component: NotFound },
+]);
 ```
 
-The routes built this way have no typed links or parameters.
+- The router waits for these routes before it matches the address, and builds
+  them once per application. On a server, each request builds its own.
+- The first route that matches wins: put `shops/new` before `shops/:slug`.
+- `SitePage` stays in place from one page to the next. It reads the current page
+  with `(yield* CraftMatch())()?.data['blocks']`.
+- A guard belongs on a route that has a `component`. On a child that only has
+  `data`, it does not run.
+- Return `.toRoutes()`, not the collection. Its paths have the type `string`,
+  and typed links would then accept any address. Reach these pages with
+  `navigateByUrl('/fr/shops/12')`.
+- When the query fails, the browser keeps the outlet as it was: show the failure
+  from the query. On a server, `renderCraft` rejects with its exception.
+- `CanRun` does not check the services read here: provide them in the
+  application config.
 
 ### Names are unique across the application
 

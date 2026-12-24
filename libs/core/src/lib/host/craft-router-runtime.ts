@@ -675,7 +675,10 @@ export function ownCraftRoutes(
 
 const loadChildrenInflight = new WeakMap<CraftCompiledRoute, Promise<void>>();
 
-async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
+async function ensureChildrenLoaded(
+  route: CraftCompiledRoute,
+  runInContext: <T>(load: () => T) => T,
+): Promise<void> {
   if (!hasUnresolvedLoadChildren(route)) {
     return;
   }
@@ -684,7 +687,9 @@ async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
     await existing;
     return;
   }
-  const pending = Promise.resolve(route.loadChildren!()).then(
+  const pending = Promise.resolve(
+    runInContext(() => route.loadChildren!()),
+  ).then(
     (loaded) => {
       route.children = ownCraftRoutes(normalizeLoadedChildren(loaded));
       route.loadChildren = undefined;
@@ -699,9 +704,11 @@ async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
   await pending;
 }
 
+/** `runInContext` gives `loadChildren` the injector of the application. */
 export async function matchCraftRoutesAsync(
   routes: unknown,
   location: CraftLocation,
+  runInContext: <T>(load: () => T) => T = (load) => load(),
 ): Promise<CraftMatch | null> {
   if (!Array.isArray(routes)) {
     return null;
@@ -721,7 +728,7 @@ export async function matchCraftRoutesAsync(
     if (!pending) {
       return match;
     }
-    await ensureChildrenLoaded(pending);
+    await ensureChildrenLoaded(pending, runInContext);
     if (match) {
       current = {
         pathname: match.pathname,

@@ -6,6 +6,7 @@ import {
   CraftInjector,
   CraftToken,
   inject,
+  runInCraftContext,
   getCraftRootDefaultProviders,
   type CraftProviders,
   type Provider,
@@ -1021,10 +1022,14 @@ function provideCraftRouterRuntime(
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
         );
         if (pending) {
-          const loading = matchCraftRoutesAsync(compiled, {
-            ...nextLocation,
-            pathname: nextLocation.pathname || '/',
-          }).then(
+          // `loadChildren` may read a query: that must not make this watch depend on it.
+          const loading = untracked(() =>
+            matchCraftRoutesAsync(
+              compiled,
+              { ...nextLocation, pathname: nextLocation.pathname || '/' },
+              (load) => runInCraftContext(environmentInjector, load),
+            ),
+          ).then(
             (resolved) => {
               if (current !== generation) return;
               commitCraftMatch(
@@ -1312,7 +1317,9 @@ function createNativeCraftRouter(
           ? toUrl(input as CraftRouterInputWithOptionalQueryParams)
           : String(input);
       const next = parseUrl(toCraftRouterUrl(target, useHashLocation));
-      const match = await matchCraftRoutesAsync(compiledRoutes, next);
+      const match = await matchCraftRoutesAsync(compiledRoutes, next, (load) =>
+        runInCraftContext(rootInjector, load),
+      );
       if (!match) return;
       await prepareRouteChains(
         {

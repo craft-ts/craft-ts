@@ -100,7 +100,7 @@ const craftCompiledRoutesService = ɵcraftValueService(
     ownCraftRoutes(inputs.$provided),
 ) as unknown as {
   CraftCompiledRoutes: () => Generator<
-    unknown,
+    never,
     readonly CraftCompiledRoute[],
     unknown
   >;

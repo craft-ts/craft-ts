@@ -38,6 +38,7 @@ import {
   isGenerator,
   runCraftGenerator,
 } from './craft-generator-runtime';
+import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
 import type { CraftHttpRequest } from './craft-http-client';
 import {
@@ -1436,6 +1437,11 @@ type CraftRouteLoaderHelperConstraint = {
   stripSearchParams?: CraftSearchMiddleware['strip'];
   loadComponent?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
   loadChildren?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
+  // Without these, a route that has none of the other keys shares nothing with
+  // this type, and TypeScript refuses it.
+  children?: unknown;
+  data?: Data;
+  redirectTo?: unknown;
   pathParams?: Record<string, AnyPathParamsDefinition>;
   queryParams?: readonly AnyQueryParamsDefinition[];
   canActivate?: CraftRouteCanActivateGuard;
@@ -1563,7 +1569,18 @@ type CraftRouteLoadChildrenCallback<
   | CraftRoutesApp<Routes, Name>
   | Promise<CraftRoutesApp<Routes, Name>>
   | CraftRouteConfig[]
-  | Promise<CraftRouteConfig[]>;
+  | Promise<CraftRouteConfig[]>
+  | Generator<
+      unknown,
+      CraftRoutesApp<Routes, Name> | CraftRouteConfig[],
+      never
+    >;
+
+/** What `loadChildren` gives, whether it is a function or a generator. */
+type LoadedChildren<Output> =
+  Output extends Generator<unknown, infer Result, never>
+    ? Awaited<Result>
+    : Awaited<Output>;
 
 type CraftRouteOptionalLoadChildrenTarget<
   ChildRoutes extends
@@ -1643,8 +1660,20 @@ type AnyCraftRedirectRouteDefinition = Simplify<
   }
 >;
 
+// A child that only carries `data`: the component of its parent shows it.
+type AnyCraftDataRouteDefinition = Simplify<
+  AnyCraftRouteSharedFields & {
+    component?: never;
+    data: Data;
+    loadChildren?: never;
+    loadComponent?: never;
+    redirectTo?: never;
+  }
+>;
+
 export type AnyCraftRouteDefinition =
   | AnyCraftComponentRouteDefinition
+  | AnyCraftDataRouteDefinition
   | AnyCraftLazyRouteDefinition
   | AnyCraftRedirectRouteDefinition;
 
@@ -1656,7 +1685,7 @@ export type CraftCollectionRoute = CraftCompiledRoute & {
 type LoadChildrenRoutes<RouteDefinition> = RouteDefinition extends {
   loadChildren: (...args: any[]) => infer Output;
 }
-  ? Awaited<Output> extends {
+  ? LoadedChildren<Output> extends {
       readonly _routes: infer Routes extends readonly AnyCraftRouteDefinition[];
     }
     ? Routes
@@ -1667,7 +1696,9 @@ type LoadChildrenRouteCollectionName<RouteDefinition> =
   RouteDefinition extends {
     loadChildren: (...args: any[]) => infer Output;
   }
-    ? Awaited<Output> extends { readonly name: infer Name extends string }
+    ? LoadedChildren<Output> extends {
+        readonly name: infer Name extends string;
+      }
       ? Name
       : never
     : never;
@@ -1699,7 +1730,7 @@ type ChildRouteMountError<RouteDefinition> =
         loadChildren: (...args: any[]) => infer Output;
         path: infer Path extends string;
       }
-      ? Awaited<Output> extends CraftRoutesApp<
+      ? LoadedChildren<Output> extends CraftRoutesApp<
           readonly AnyCraftRouteDefinition[],
           string,
           infer Mount
@@ -2817,13 +2848,48 @@ function isCraftRoutesApp(value: unknown): value is CraftRoutesApp {
  */
 const compiledLazyCollections = new WeakMap<object, CraftCompiledRoute[]>();
 
+/** Compiled routes can also be loaded by hand, outside an application. */
+function currentInjector(): CraftInjector | null {
+  try {
+    return inject(CraftInjector);
+  } catch {
+    return null;
+  }
+}
+
+/** A generator reads services and waits for a query before it gives the routes. */
+async function runLoadChildren(
+  loadChildren: AnyCraftLazyRouteDefinition['loadChildren'],
+  helpers: CraftRouteLazyLoadHelpers,
+  injector: CraftInjector | null,
+): Promise<unknown> {
+  if (!injector) {
+    const loaded = loadChildren(helpers);
+    if (!isGenerator(loaded)) return loaded;
+    throw new Error(
+      'A loadChildren generator needs the injector of an application: let the router load these routes.',
+    );
+  }
+  const settled = await executeGeneratorCompatibleFactoryAsync({
+    factory: loadChildren,
+    thisArg: undefined,
+    getInjector: () => injector,
+    args: [helpers],
+    invalidYieldErrorMessage:
+      'loadChildren can only yield craftService dependencies, exposed dependency helpers, or a craftUntilSettled/craftUntilDefined await request.',
+  });
+  if (settled.kind !== 'done') throw settled.exception;
+  return settled.value;
+}
+
 function createLoadChildren(
   routePath: string,
   loadChildren: AnyCraftLazyRouteDefinition['loadChildren'],
 ): NonNullable<CraftCompiledRoute['loadChildren']> {
-  return () =>
-    loadRouteWithRetry(
-      (helpers) => Promise.resolve(loadChildren(helpers)),
+  return () => {
+    const injector = currentInjector();
+    return loadRouteWithRetry(
+      (helpers) => runLoadChildren(loadChildren, helpers, injector),
       'children',
       routePath,
     ).then((childRoutes) => {
@@ -2844,6 +2910,7 @@ function createLoadChildren(
         `Route "${routePath}" loadChildren must return a craftRoutes routes object or a Craft compiled route array.`,
       );
     });
+  };
 }
 
 function createLoadComponent(
