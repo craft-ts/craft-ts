@@ -416,6 +416,9 @@ Objectif de −20 % au remontage **manqué** ; cumul sous le seuil d'abandon de 
 3. Un gain sur la page de mesure ne se voit pas forcément sur une route réelle : l'étape 1 en est l'exemple.
 4. **W2 part de la même idée** (moins d'objets par instance). Avant tout code, il lui faudra une sortie écrite à la main et mesurée.
 
+5. Le budget de types est fragile, d'après l'agent qui a codé ces étapes : une simple méthode ajoutée au cœur faisait passer `app-providers` de 1 864 à 3 228 instanciations par niveau. À contrôler à chaque étape de W2.
+6. Le même agent désigne l'ensemble de lecteurs gardé par chaque case comme premier point à alléger. Cela appuie la cause probable, sans la prouver.
+
 ## Postes de `/counter` et témoin Solid (production, 5 passes)
 
 | M d'instructions      | craft-ts | Solid | rapport |
