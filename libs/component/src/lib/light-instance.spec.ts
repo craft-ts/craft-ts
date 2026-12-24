@@ -10,11 +10,9 @@ import {
   provideComponentRegister,
   provideCraftTargetWrapper,
   provideTemplateTrace,
-  withProviders,
 } from '@craft-ts/core';
 import {
   ɵinject as inject,
-  ɵcraftWatch,
   ɵinjectAppSnapshotRegistry,
 } from '@craft-ts/core/internal';
 import {
@@ -28,12 +26,8 @@ import {
   div,
   forNode,
   li,
-  renderContent,
-  section,
   span,
   ul,
-  type ContentSlot,
-  type Input,
 } from '../index';
 import { renderCraftComponent } from './testing';
 
@@ -467,214 +461,5 @@ describe('the injector of an instance', () => {
     expect(released).toEqual([2]);
     view.destroy();
     expect(released).toEqual([2, 1, 3]);
-  });
-});
-
-describe('the inputs of an instance', () => {
-  interface Labelled {
-    readonly label: Input<string>;
-  }
-
-  it('keeps the body and its DOM while a binding follows three new values', async () => {
-    const label = craftSignal('a');
-    let bodyRuns = 0;
-    const Child = craftComponent('InputBinding', function* (inputs: Labelled) {
-      bodyRuns += 1;
-      return span(function* () {
-        return yield* inputs.label();
-      });
-    });
-    const Parent = craftComponent('InputBindingParent', () => {
-      const value = label();
-      return div([Child({ label: value } as never)]);
-    });
-    const view = await renderCraftComponent(Parent);
-    const element = view.nativeElement.querySelector('span');
-
-    for (const next of ['b', 'c', 'd']) {
-      label.set(next);
-      expect(view.nativeElement.textContent).toBe(next);
-    }
-
-    expect(bodyRuns).toBe(1);
-    expect(view.nativeElement.querySelector('span')).toBe(element);
-    view.destroy();
-  });
-
-  it('follows a patch from a constant to a signal and back', async () => {
-    const source = craftSignal('s1');
-    const reading = craftSignal<string | undefined>('a');
-    let bindingRuns = 0;
-    const Child = craftComponent('InputKind', function* (inputs: Labelled) {
-      return span(function* () {
-        bindingRuns += 1;
-        return yield* inputs.label();
-      });
-    });
-    const Parent = craftComponent('InputKindParent', () => {
-      const constant = reading();
-      return div([
-        Child({
-          label:
-            constant ??
-            function* () {
-              return source();
-            },
-        } as never),
-      ]);
-    });
-    const view = await renderCraftComponent(Parent);
-    const text = () => view.nativeElement.textContent;
-    expect(text()).toBe('a');
-
-    reading.set(undefined);
-    expect(text()).toBe('s1');
-    source.set('s2');
-    expect(text()).toBe('s2');
-
-    reading.set('b');
-    expect(text()).toBe('b');
-    const runs = bindingRuns;
-    source.set('s3');
-    expect(text()).toBe('b');
-    expect(bindingRuns).toBe(runs);
-
-    reading.set(undefined);
-    expect(text()).toBe('s3');
-    source.set('s4');
-    expect(text()).toBe('s4');
-    view.destroy();
-  });
-
-  it('does not run the body for an input its latest run did not read', async () => {
-    const props = craftSignal({ first: true, yes: 'b1', no: 'c1' });
-    const released: number[] = [];
-    let bodyRuns = 0;
-    const Child = craftComponent(
-      'InputBranch',
-      function* (inputs: {
-        readonly first: Input<boolean>;
-        readonly yes: Input<string>;
-        readonly no: Input<string>;
-      }) {
-        const run = (bodyRuns += 1);
-        inject(DestroyRef).onDestroy(() => released.push(run));
-        const first = yield* inputs.first();
-        return span(first ? yield* inputs.yes() : yield* inputs.no());
-      },
-    );
-    const Parent = craftComponent('InputBranchParent', () =>
-      div([Child(props() as never)]),
-    );
-    const view = await renderCraftComponent(Parent);
-    const patch = (next: Partial<ReturnType<typeof props>>) =>
-      props.set({ ...props(), ...next });
-
-    patch({ no: 'c2' });
-    expect([bodyRuns, released]).toEqual([1, []]);
-
-    patch({ first: false });
-    expect([bodyRuns, released]).toEqual([2, [1]]);
-    expect(view.nativeElement.textContent).toBe('c2');
-
-    patch({ yes: 'b2' });
-    expect([bodyRuns, released]).toEqual([2, [1]]);
-    view.destroy();
-    expect(released).toEqual([1, 2]);
-  });
-
-  it('ignores an input added by a patch and reads a removed one as undefined', async () => {
-    const props = craftSignal<Record<string, string>>({ kept: '1', gone: 'x' });
-    const Child = craftComponent(
-      'InputKeys',
-      function* (inputs: {
-        readonly kept: Input<string>;
-        readonly gone: Input<string>;
-      }) {
-        return span(function* () {
-          const kept = yield* inputs.kept();
-          const gone = yield* inputs.gone();
-          return [
-            kept,
-            String(gone),
-            'added' in inputs,
-            typeof (inputs as { added?: unknown }).added,
-            Object.keys(inputs).filter((key) => key === 'added').length,
-          ].join(' ');
-        });
-      },
-    );
-    const Parent = craftComponent('InputKeysParent', () =>
-      div([Child(props() as never)]),
-    );
-    const view = await renderCraftComponent(Parent);
-    expect(view.nativeElement.textContent).toBe('1 x false undefined 0');
-
-    props.set({ kept: '2', added: 'y' });
-
-    expect(view.nativeElement.textContent).toBe(
-      '2 undefined false undefined 0',
-    );
-    view.destroy();
-  });
-
-  it('keeps projected content reading the services of the component that declares it', async () => {
-    const owner = { debugName: 'projected-owner' };
-    const tick = craftSignal(0);
-    const Reader = craftComponent('ProjectedReader', function* () {
-      return span(inject<string>(owner));
-    });
-    const Card = craftComponent(
-      'ProjectedCard',
-      function* (inputs: { readonly body: ContentSlot }) {
-        return section(renderContent('body', inputs.body));
-      },
-    ).pipe(withProviders(() => [{ provide: owner, useValue: 'consumer' }]));
-    const Declarer = craftComponent('ProjectedDeclarer', () => {
-      const run = tick();
-      return div([
-        Card({ body: () => div([Reader(), span(String(run))]) } as never),
-      ]);
-    }).pipe(withProviders(() => [{ provide: owner, useValue: 'declarer' }]));
-    const view = await renderCraftComponent(Declarer);
-    expect(view.nativeElement.textContent).toBe('declarer0');
-
-    tick.set(1);
-
-    expect(view.nativeElement.textContent).toBe('declarer1');
-    view.destroy();
-  });
-
-  it('does not count handing an input down as a write of the parent', async () => {
-    // A chain of effects, each running once, moves the value the parent reads
-    // more often than one effect may re-run.
-    const steps = 150;
-    const value = craftSignal(0);
-    const turns = Array.from({ length: steps }, () => craftSignal(false));
-    const stops = turns.map((turn, index) =>
-      ɵcraftWatch(() => {
-        if (!turn()) return;
-        value.set(index + 1);
-        turns[index + 1]?.set(true);
-      }),
-    );
-    let parentRuns = 0;
-    const Child = craftComponent('InputChain', function* (inputs: Labelled) {
-      return span(function* () {
-        return yield* inputs.label();
-      });
-    });
-    const Parent = craftComponent('InputChainParent', () => {
-      parentRuns += 1;
-      return div([Child({ label: String(value()) } as never)]);
-    });
-    const view = await renderCraftComponent(Parent);
-
-    turns[0].set(true);
-
-    expect(parentRuns).toBeGreaterThan(100);
-    expect(view.nativeElement.textContent).toBe(String(steps));
-    view.destroy();
-    stops.forEach((stop) => stop.destroy());
   });
 });

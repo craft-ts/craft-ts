@@ -11,6 +11,8 @@ import {
   ɵregisterCraftTarget,
   ɵcreatePreparedChildInjector,
   ɵcraftBatch,
+  ɵcraftPrivateCell,
+  type ɵCraftPrivateCell,
 } from '@craft-ts/core/internal';
 import {
   registerCraftSyncTemplateFlush,
@@ -88,7 +90,7 @@ import {
   ComponentScope,
   preparedComponentProviders,
 } from './component-host';
-import { ComponentInputs } from './component-inputs';
+import { createInputShell, ComponentInputsHandler } from './component-inputs';
 import {
   type FragmentRenderedNode,
   createFragment,
@@ -99,9 +101,13 @@ export class ComponentRenderedNode implements RenderedNode {
   readonly kind = 'component';
   private destroyed = false;
   private environmentInjector: CraftInjector | undefined;
-  // Renderer-private slots: application code receives the values they hold
-  // through the input shells, never the slots themselves.
-  private readonly inputs: ComponentInputs;
+  private readonly propKeys: string[];
+  // Renderer-private cells: application code receives the values they hold
+  // through the input shells, never the cells themselves.
+  private readonly propSources: ɵCraftPrivateCell<unknown>[];
+  private readonly hostPropsSource: ɵCraftPrivateCell<
+    ReturnType<typeof hostPropsFromComponentProps>
+  >;
   private readonly view: FragmentRenderedNode;
   private readonly effectRef: EffectRef;
   private composedTemplateEffect: EffectRef | undefined;
@@ -178,13 +184,19 @@ export class ComponentRenderedNode implements RenderedNode {
     // `get(CraftInjector)` would skip route-scoped providers such as
     // CraftRouteContext and ChildrenOutletContexts.
     const parentInjector = context.injector as CraftInjector;
-    const inputs = new ComponentInputs(
-      this.templateOnly ? [] : inputKeys(props),
-      props as Readonly<Record<string, unknown>>,
-      hostPropsFromComponentProps(props as Readonly<Record<string, unknown>>),
-      declarationContext ?? context,
+    this.propKeys = this.templateOnly ? [] : inputKeys(props);
+    this.propSources = this.propKeys.map((key) =>
+      ɵcraftPrivateCell((props as Record<string, unknown>)[key]),
     );
-    this.inputs = inputs;
+    this.hostPropsSource = ɵcraftPrivateCell(
+      hostPropsFromComponentProps(props as Readonly<Record<string, unknown>>),
+    );
+
+    // A shell is created when the template first reads its input: an input
+    // the template never reads costs nothing.
+    const inputShells: unknown[] = [];
+    const inputShell = (index: number): unknown =>
+      (inputShells[index] ??= createInputShell(this.propSources[index]));
 
     // A component takes its inputs as one object. The callable shell keeps the
     // historical Input<T> invocation while exposing the object's properties.
@@ -193,10 +205,15 @@ export class ComponentRenderedNode implements RenderedNode {
       : [
           new Proxy(
             ((...callbackArgs: unknown[]) =>
-              (inputs.shell(0) as (...args: unknown[]) => unknown)(
+              (inputShell(0) as (...args: unknown[]) => unknown)(
                 ...callbackArgs,
               )) as (...args: unknown[]) => unknown,
-            inputs,
+            new ComponentInputsHandler(
+              this.propKeys,
+              this.propSources,
+              inputShell,
+              declarationContext ?? context,
+            ),
           ),
         ];
 
@@ -364,7 +381,7 @@ export class ComponentRenderedNode implements RenderedNode {
             }
             providersChecked = true;
           }
-          const callSiteHostProps = this.readHostProps();
+          const callSiteHostProps = this.hostPropsSource();
           // A context of its own for each render: content declared by this
           // render is told apart from the previous one by it.
           const renderContext = childContext(componentRenderContext);
@@ -454,12 +471,6 @@ export class ComponentRenderedNode implements RenderedNode {
 
   firstNode(): NativeNode {
     return this.view.firstNode();
-  }
-
-  private readHostProps(): ReturnType<typeof hostPropsFromComponentProps> {
-    return this.inputs.readSlot(this.inputs.hostSlot) as ReturnType<
-      typeof hostPropsFromComponentProps
-    >;
   }
 
   private refreshComposedComponent(
@@ -880,7 +891,7 @@ export class ComponentRenderedNode implements RenderedNode {
         componentContext: this.resolvedServices,
       }),
     );
-    const callSiteHostProps = this.readHostProps();
+    const callSiteHostProps = this.hostPropsSource();
     const hostProps = callSiteHostProps;
     return {
       children: executeTemplateTrace(
@@ -944,7 +955,7 @@ export class ComponentRenderedNode implements RenderedNode {
     }
 
     this.view.updateContext(renderContext);
-    const hostProps = this.readHostProps();
+    const hostProps = this.hostPropsSource();
     if (tagHandler) {
       try {
         executeCraftComponentFactory(
@@ -1025,9 +1036,8 @@ export class ComponentRenderedNode implements RenderedNode {
     // a component with twelve inputs would be drawn thirteen times for one change —
     // each of them patching its own children the same way.
     ɵcraftBatch(() => {
-      const inputs = this.inputs;
-      inputs.keys.forEach((key, index) => {
-        inputs.writeSlot(index, props[key], true);
+      this.propKeys.forEach((key, index) => {
+        this.propSources[index].set(props[key]);
       });
       // The host properties are a new object at every patch. Publishing it as
       // it is would run the component's template again each time its parent
@@ -1035,9 +1045,8 @@ export class ComponentRenderedNode implements RenderedNode {
       const hostProps = hostPropsFromComponentProps(
         props as Readonly<Record<string, unknown>>,
       );
-      const previous = inputs.peekSlot(inputs.hostSlot) as typeof hostProps;
-      if (!sameHostProps(previous, hostProps)) {
-        inputs.writeSlot(inputs.hostSlot, hostProps, true);
+      if (!sameHostProps(untracked(this.hostPropsSource), hostProps)) {
+        this.hostPropsSource.set(hostProps);
       }
     });
     return true;
@@ -1062,7 +1071,7 @@ export class ComponentRenderedNode implements RenderedNode {
 
     this.templateArgs = [context];
     const definition = this.component[CRAFT_COMPONENT];
-    const callSiteHostProps = this.readHostProps();
+    const callSiteHostProps = this.hostPropsSource();
     const hostProps = callSiteHostProps;
     this.traceState.renderCount += 1;
     const owner = this.environmentInjector ?? this.context.injector;
