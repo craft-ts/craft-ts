@@ -279,3 +279,10 @@ Ce témoin n'a ni listes, ni conditions, ni code de page : c'est un plancher, pa
 ### Découverte : lire un service depuis une liaison
 
 `yield* Service.membre()` demande environ 50 k instructions de plus qu'un lecteur déjà résolu, contre 7 k pour un effet de liaison. Sur la vraie page, résoudre les services une seule fois donne **−4,6 % au remontage** (intervalle −5,1 à −4,2) et −2,8 % au chargement. C'est une borne haute obtenue en réécrivant la page. Le moteur doit pouvoir s'en approcher sans changement d'écriture : poste ajouté au plan de W1.
+
+## Cible de W3 révisée (décision du chef du chantier)
+
+1. W1 garde son critère. Le poste « service résolu une seule fois » est accepté, avec des tests : un service fourni plus bas dans l'arbre, remplacé par le registre ou libéré avec sa route n'est jamais lu depuis une résolution périmée.
+2. W3 devient un compilateur qui fond les petits composants dans leur parent et écrit le DOM en direct, après W1 et W2.
+3. **Preuve avant l'outil** : la sortie qu'il produirait pour la vraie page est d'abord écrite à la main, hors Git, listes, conditions et code de page compris. **Seuil : 185 M ou moins au remontage.** Au-dessus, le compilateur n'est pas construit. Mesure refaite ensuite sur la base allégée par W1.
+4. Cette sortie garde registre, rejeu, sessions enregistrées, `onDestroy`, erreurs, services fournis par un composant et hydratation SSR. Ce qui n'est pas conservable est listé, avec la règle qui fait renoncer à fondre le composant. La part de composants fondables est donnée pour la page et pour `apps/demo`.
