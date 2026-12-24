@@ -58,6 +58,11 @@ while it answers a request (guard data, guard exceptions, the activated route,
 chains started ahead of their outlet, the view-transition payload) is kept per
 application, never on the compiled route.
 
+What `loadChildren` and `loadComponent` give is kept per application too, so
+they may depend on the request. The server waits for them before it answers, and
+`renderCraft` rejects when `loadChildren` fails. A module loaded with `import()`
+is still loaded once for the process.
+
 An object your own module creates is shared the same way by every request. An
 `I18nRuntime` keeps one active locale: create it inside a `providedIn: 'global'`
 service, not at module level, when requests render different locales.

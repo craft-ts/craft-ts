@@ -223,7 +223,7 @@ describe('matchCraftRoutes', () => {
 
     const match = await matchCraftRoutesAsync(routes, locationOf('/slow-page'));
 
-    expect(match?.route).toBe(child);
+    expect(match?.route).toStrictEqual(child);
     expect(routes[0].children).toEqual([child]);
   });
 
@@ -241,7 +241,7 @@ describe('matchCraftRoutes', () => {
 
     const match = await matchCraftRoutesAsync(routes, locationOf('/layout'));
 
-    expect(match?.route).toBe(child);
+    expect(match?.route).toStrictEqual(child);
     expect(match?.routes.map((route) => route.path)).toEqual(['layout', '']);
     expect(parent.children).toEqual([child]);
   });
@@ -272,7 +272,7 @@ describe('matchCraftRoutes', () => {
     const match = await matchCraftRoutesAsync(routes, locationOf('/lazy'));
 
     expect(attempts).toBe(2);
-    expect(match?.route).toBe(child);
+    expect(match?.route).toStrictEqual(child);
   });
 
   it('slices a parent+child match so the outlet activates the parent and the suffix is the child', () => {
@@ -378,7 +378,7 @@ describe('matchCraftRoutes', () => {
 
     const match = await matchCraftRoutesAsync(routes, locationOf('/'));
 
-    expect(match?.route).toBe(child);
+    expect(match?.route).toStrictEqual(child);
     expect(match?.pathname).toBe('/home');
     expect(routes[1].children).toEqual([child]);
   });

@@ -2810,6 +2810,13 @@ function isCraftRoutesApp(value: unknown): value is CraftRoutesApp {
   );
 }
 
+/**
+ * `import()` gives the same collection to every application of the process:
+ * it is compiled once. A collection built inside `loadChildren` is a new
+ * object each time: it is compiled for the application that asked.
+ */
+const compiledLazyCollections = new WeakMap<object, CraftCompiledRoute[]>();
+
 function createLoadChildren(
   routePath: string,
   loadChildren: AnyCraftLazyRouteDefinition['loadChildren'],
@@ -2821,7 +2828,12 @@ function createLoadChildren(
       routePath,
     ).then((childRoutes) => {
       if (isCraftRoutesApp(childRoutes)) {
-        return childRoutes.toRoutes();
+        let compiled = compiledLazyCollections.get(childRoutes);
+        if (!compiled) {
+          compiled = childRoutes.toRoutes();
+          compiledLazyCollections.set(childRoutes, compiled);
+        }
+        return compiled;
       }
 
       if (Array.isArray(childRoutes)) {

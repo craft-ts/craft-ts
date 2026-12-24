@@ -12,6 +12,7 @@ import {
   findUnresolvedLoadChildrenRoute,
   matchCraftRoutes,
   matchCraftRoutesAsync,
+  ownCraftRoutes,
   serializeLocation,
   splitPath,
 } from './host/craft-router-runtime';
@@ -95,7 +96,8 @@ const craftHistoryService = ɵcraftValueService(
 
 const craftCompiledRoutesService = ɵcraftValueService(
   { name: 'CraftCompiledRoutes', providedIn: 'toProvide' },
-  (inputs: { $provided: readonly CraftCompiledRoute[] }) => inputs.$provided,
+  (inputs: { $provided: readonly CraftCompiledRoute[] }) =>
+    ownCraftRoutes(inputs.$provided),
 ) as unknown as {
   CraftCompiledRoutes: () => Generator<
     unknown,

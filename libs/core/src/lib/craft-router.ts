@@ -1,3 +1,5 @@
+import { ɵinjectCraftHydrationRuntime } from './craft-hydration';
+import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
 import {
   DestroyRef,
@@ -991,6 +993,8 @@ function provideCraftRouterRuntime(
       const history = injectCraftHistory();
       const environmentInjector = inject(CraftInjector);
       const titleStrategy = createCraftTitleStrategy();
+      const ssrRuntime = ɵinjectCraftSsrRuntime();
+      const hydrationRuntime = ɵinjectCraftHydrationRuntime();
       const match = craftSignal<CraftMatch | null>(null);
       const state = inject(CRAFT_ROUTER_MEMORY);
       state.match.set(match);
@@ -1016,11 +1020,11 @@ function provideCraftRouterRuntime(
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
         );
         if (pending) {
-          void matchCraftRoutesAsync(compiled, {
+          const loading = matchCraftRoutesAsync(compiled, {
             ...nextLocation,
             pathname: nextLocation.pathname || '/',
-          })
-            .then((resolved) => {
+          }).then(
+            (resolved) => {
               if (current !== generation) return;
               commitCraftMatch(
                 match,
@@ -1029,13 +1033,23 @@ function provideCraftRouterRuntime(
                 resolved,
                 titleStrategy,
               );
-            })
-            .catch(() => {
-              // Keep the last committed match if a lazy route chunk fails. The
-              // navigation has already been recorded in history, but the outlet
-              // can still render the page it successfully mounted before this
-              // failed rematch.
-            });
+            },
+            (error: unknown) => {
+              // A newer navigation replaced this one: the page does not need
+              // these routes any more, so their failure is not its failure.
+              if (current === generation) throw error;
+            },
+          );
+          // The page needs these routes: a server answers once they are there,
+          // or fails with their error; hydration keeps the server's DOM.
+          ssrRuntime?.track('route children', loading);
+          hydrationRuntime?.track('route children', loading);
+          loading.catch(() => {
+            // Keep the last committed match if a lazy route chunk fails. The
+            // navigation has already been recorded in history, but the outlet
+            // can still render the page it successfully mounted before this
+            // failed rematch.
+          });
           return;
         }
         commitCraftMatch(
