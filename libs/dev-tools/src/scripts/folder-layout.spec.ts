@@ -356,7 +356,7 @@ describe('craft organize', () => {
         ([sourcePath, proposedPath]): FilePlacement => ({
           sourcePath,
           proposedPath,
-          scope: { kind: 'shared', path: [] },
+          scope: 'global-shared',
           layer: 'data-access',
           communityId: null,
           routeAnchors: [],
