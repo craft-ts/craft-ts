@@ -497,3 +497,50 @@ Aller-retour : +1,4 % au plus. Interaction : trop bruitée pour conclure (témoi
 - Charge de la machine : 23 au départ, au-dessus de la limite de 10. Série gardée car le témoin est stable au chargement.
 - Instructions CPU, pas des millisecondes ; le gain réseau des requêtes en moins n'est pas mesuré.
 - Le gain dépend des feuilles écrites par l'application : une application sans feuille `craft-ts` et sans `craftStyle()` n'y gagne rien.
+
+## `craftStyle({ prebuild })` : mesure de la vraie sortie (production, 5 passes)
+
+Construction de `a5ae42ce2` avec et sans l'option, et une seconde construction sans l'option comme témoin A/A. Sur 47 feuilles, 35 sont remplacées et 12 gardées.
+
+| Chargement, écart à la référence | `/counter` (911,8 M) | `/herbier` (1 272,4 M) |
+| -------------------------------- | -------------------: | ---------------------: |
+| témoin A/A                       |               +0,1 % |                 +0,5 % |
+| **`prebuild`**                   |          **−19,2 %** |            **−14,0 %** |
+| `prebuild`, selon la passe       |      −18,8 à −20,3 % |        −13,3 à −14,6 % |
+| écrit à la main, même série      |              −19,1 % |                −14,1 % |
+
+**Critères tenus dans chaque passe** : au moins −10 % sur `/counter`, pas plus de +2 % sur `/herbier`. L'écart avec la version écrite à la main reste sous un point.
+
+- Aller-retour : **+1,2 % sur `/counter`**, visible dans chaque passe (+0,9 à +1,3) ; −0,4 % sur `/herbier`.
+- Interaction : dans le bruit (témoin à +1,5 %).
+- Requêtes : 44 → 41 et 42 → 39.
+- Charge de la machine : 7,38 au départ, 3,83 à la fin.
+- Validité : témoin et référence identiques à l'octet, CSS identique dans les trois versions, 43 routes ouvertes à froid et par le routeur sans texte différent ni erreur nouvelle.
+
+### JavaScript : moins sur 28 routes, plus sur 15
+
+| Premier affichage | brut, ko      | gzip, ko      | brotli, ko    |
+| ----------------- | ------------- | ------------- | ------------- |
+| `/`               | 610,6 → 443,7 | 177,2 → 144,7 | 151,9 → 126,7 |
+| `/counter`        | 616,1 → 447,5 | 180,0 → 147,5 | 154,5 → 129,2 |
+| `/herbier`        | 621,4 → 461,8 | 181,0 → 149,8 | 155,3 → 131,3 |
+
+- **28 routes baissent**, de 134 à 169 ko bruts et de 21,6 à 32,6 ko gzip.
+- **15 routes chargent 27 à 29 ko bruts de plus.** Compressé, l'écart est petit : de −0,3 à +0,4 ko en gzip, de −0,3 à −0,9 ko en brotli. Neuf montent en gzip : `/pixel-art`, `/css-vars` et ses quatre sous-pages, `/view-transitions`, `/control-room`, `/pixel-art-matrix`. Six baissent légèrement : `/list-with-pagination`, `/query-params`, `/granular-mutation`, `/entity-cache`, `/full-demo`, `/debounced-web-search`. Leurs instructions CPU ne sont pas mesurées.
+- **Total de la démo : +48 ko bruts** (979 941 → 1 028 353 octets, 138 fichiers dans les deux cas).
+
+La cause principale est une feuille, `libs/ui/src/foundation/seasons.style.ts` : 11 643 → 55 267 caractères avant minification. `definePalette` y décrit quatre saisons en peu de code ; ses valeurs calculées, avec les paires clair et sombre, sont bien plus longues. Les 15 routes importent cette feuille et gardent aussi le moteur de styles, car une de leurs feuilles n'est pas remplaçable. Ni les tables (+95 caractères) ni une copie de module entre fichiers n'expliquent la hausse.
+
+### Projet créé par la CLI
+
+Trois feuilles remplacées, une gardée. 100 captures en ordre alterné, 50 de chaque : deux images apparaissent, **les mêmes avec et sans l'option**. La plus rare sort 9 fois sans et 11 fois avec ; elle diffère de l'autre sur 30 pixels, de 2 niveaux sur 255 au plus. Les styles calculés sont identiques dans les 100 captures. Une première série de 18 captures ne montrait la variante que du côté `prebuild` : elle était trop courte.
+
+### Relevé à part
+
+`demo-ssr` remonte des parties de page à l'hydratation : 1 sur `/`, 3 sur `/fallback`, 3 sur `/client-only`. Les nombres sont les mêmes sans `prebuild` ; non traité ici.
+
+### Limites
+
+- Des instructions CPU, pas des millisecondes ; deux routes mesurées sur 43.
+- Un module qui garde un état caché, jamais exporté, n'est pas détecté.
+- Une application sans feuille à elle n'y gagne rien : c'est le cas de l'application réelle examinée.
