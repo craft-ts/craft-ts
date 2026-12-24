@@ -102,6 +102,18 @@ exposes the same information on three channels:
 A runtime bridge turns a suspicion into an incident by reading
 `__CRAFT_LOOP_GUARD__.reports()` where it reads its other events.
 
+### Reactive cycles, always on
+
+A component body or an effect that writes a state it also reads can wake itself
+forever, together with another reader of that state. This does not need the loop
+guard: after 100 re-runs for one update, the effect that writes is stopped and a
+`CraftReactiveCycleError` (code `CRAFT_REACTIVE_CYCLE`) names it, with its
+component, in development and in production.
+
+Write from an event handler, a method or a mutation, or derive the value with
+`craftComputed`. The guard covers synchronous cycles only: a loop that goes
+through a request or a timer is reported by the loop guard above.
+
 ## Testing that a page settles
 
 `expectRouteToSettle` mounts the router outlet on a url, watches the page for a
