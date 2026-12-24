@@ -165,3 +165,57 @@ Charge au départ 5,86. Restaient actifs, sans y toucher : `jj` (lancé par `not
 - **Critère de −30 % : raté, et moins de 10 %.** Les ms et les instructions sont d'accord. La compilation balise par balise est arrêtée, l'étape 5 est sautée.
 - **Retrait** : le montage compilé et le plugin sont retirés de la branche par un commit de retrait. Le code reste dans `20883d4f9` (moteur, plugin, tests), `432a33313` (suite des composants compilée, CI) et `31de4f58f` (banc de page).
 - **Leçon** : créer les balises n'est pas le poste coûteux. La page a 1,4 élément par plan ; le coût est dans l'instance de composant. W1 commence par le chiffrer.
+
+## W1 : profil chiffré du remontage (24 décembre 2026, 5 passes, instructions)
+
+**Méthode.** Une copie de `libs` hors Git reçoit un interrupteur par poste, fixé à la compilation. Chaque variante retire un poste et rend le même DOM (instantané comparé après les remontages). Ces copies cassent des fonctions (mises à jour, rejeu, nettoyage) : elles donnent une **borne haute**, pas un gain promis. Page à l'échelle 1. Référence 430,8 M, témoin A/A à +0,1 %, Solid 102,8 M : **328 M d'écart**.
+
+### Un poste retiré à la fois
+
+| Poste retiré                                     |   Remontage | Intervalle à 95 % | Chargement |
+| ------------------------------------------------ | ----------: | ----------------- | ---------: |
+| Entrées : cellule par entrée, `Proxy`, coquilles | **−10,1 %** | −10,6 à −9,7      |     −3,8 % |
+| Effets de liaison (l'évaluation reste)           |  **−6,6 %** | −7,0 à −6,4       |     −2,2 % |
+| Injecteur par instance                           |  **−6,2 %** | −6,5 à −5,6       |     −1,7 % |
+| Registre : effets suivis, étiquettes, cibles     |      −2,4 % | −2,7 à −2,1       |     −0,8 % |
+| Portée asynchrone et contexte par rendu          |      −1,5 % | −1,7 à −1,0       |     −0,1 % |
+| Adresses de rejeu                                |      −1,3 % | −1,8 à −1,0       |     +0,1 % |
+| Contexte et identité par nœud                    |      −1,2 % | −1,8 à −1,0       |     −0,5 % |
+| Effet du corps de composant                      |      −1,0 % | −1,3 à −0,8       |     −0,6 % |
+| Injecteur par passe du corps                     |      −0,3 % | −0,7 à 0,0        |     −0,1 % |
+| Contexte d'injection ouvert par effet            |      −0,2 % | −0,5 à +0,3       |      0,0 % |
+
+### Les postes ne s'additionnent pas
+
+| Cumul retiré                                        | Remontage, M |       Écart |
+| --------------------------------------------------- | -----------: | ----------: |
+| Entrées seules                                      |        385,5 |     −10,1 % |
+| Les deux injecteurs                                 |        400,8 |      −6,6 % |
+| Entrées et injecteurs                               |        319,6 | **−25,5 %** |
+| Les huit postes hors effets (3 passes)              |        288,0 |     −33,1 % |
+| Les mêmes, plus les deux sortes d'effets (3 passes) |        275,7 |     −36,0 % |
+| Prototype « composants légers » non commité         |        370,5 |     −13,6 % |
+
+La cause est le ramasse-miettes. Avec une jeune génération de 512 Mo, donc presque sans collecte, la référence descend à 320,4 M et Solid à 91,6 M ; entrées et injecteurs ensemble ne gagnent alors plus que 11,7 %. La collecte suit un seuil : passer sous une certaine quantité d'objets survivants rapporte plus que la somme des postes.
+
+### Répartition des 328 M
+
+| Part de l'écart                         | M d'instructions | Nature du chiffre |
+| --------------------------------------- | ---------------: | ----------------- |
+| Ramasse-miettes (110 contre 11)         |       environ 99 | mesuré            |
+| Les dix postes ci-dessus, hors collecte |       environ 58 | mesuré            |
+| Reste, hors collecte (263 contre 92)    |      environ 171 | mesuré en bloc    |
+
+Le reste n'a pas été séparé par neutralisation. Le temps propre du profil, reporté sur les 263 M encore dépensés par craft, donne un ordre de grandeur : DOM natif 55, balises (propriétés, enfants) 53, générateurs et services 29, code du composant 29, code de la page 22, listes 6, signaux 5, non attribué par le profileur 60. Le nettoyage pèse environ 33 M dans la référence, à cheval sur ces familles : sa neutralisation (−0 %) n'est pas exploitable, car ce qui n'est plus libéré coûte en collecte.
+
+### Ce dont la page se sert vraiment (comptage au chargement)
+
+- **1 735 instances, 2 536 entrées.** Aucune passe du corps n'a créé quoi que ce soit : 1 735 injecteurs de passe ne servent à rien.
+- **1 734 injecteurs d'instance sur 1 735** ne déclarent aucun fournisseur propre et n'ont résolu que `HostTagList`, donc le nom pour le registre.
+- **Environ 2 950 effets de liaison.** Avec les cellules d'entrée, presque tous dépendent d'un signal. Avec des entrées lues directement, environ 2 250 n'ont **aucune** dépendance : ils ne pourraient jamais se relancer d'eux-mêmes. Seul un nouveau passage du parent peut changer leur valeur.
+
+### Lecture
+
+- Le registre, les adresses de rejeu et le contexte par effet pèsent peu : les garder coûte environ 4 %.
+- Le gain de W1 est dans les entrées, l'injecteur et les effets sans dépendance, **ensemble**.
+- W1 seul ne peut pas atteindre Solid : tout retirer laisse 276 M, soit 2,7 fois Solid.
