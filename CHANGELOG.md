@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- **dev-tools:** les messages de `no-remote-work-in-craft-method` et `require-yieldable-reactive-read` donnent la solution (`craftExpose`, `rawReactiveFacade` dans la fonction renvoyée par `craftEffect`)
 - **component:** fonction `i` pour l'élément `<i>` ; `prefer-named-html-helpers` signale désormais `h('i', ...)`
 - **core, component:** `allowedResourceOrigins` accepte un motif de sous-domaines `https://*.domaine[:port]`, pour les ressources passives seulement ; toute autre entrée contenant `*` est refusée à la création de la politique. Un motif fait confiance à tous les sous-domaines, y compris ceux loués à des tiers, et Craft ne connaît pas la liste des suffixes publics : ne pas utiliser `https://*.co.uk` ou `https://*.github.io`
 - **core:** `queryParams` accepte un comparateur `eq`, les tableaux en clés répétées et les codecs `queryParamCodec`. Les liens typés acceptent les valeurs décodées et omettent les valeurs par défaut. Une chaîne reste brute si la valeur par défaut du codec n’est pas une chaîne.

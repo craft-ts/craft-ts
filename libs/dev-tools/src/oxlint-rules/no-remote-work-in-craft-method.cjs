@@ -10,7 +10,7 @@ module.exports = {
     schema: [],
     messages: {
       forbidden:
-        'Remote work via a Craft HTTP client ({{method}}(...)) is forbidden inside craftMethod because craftMethod is an action boundary and does not own request loading, cancellation, exceptions, or the architecture graph. Put the request directly in a query or mutation loader.',
+        'Remote work via a Craft HTTP client ({{method}}(...)) is forbidden inside craftMethod because craftMethod is an action boundary and does not own request loading, cancellation, exceptions, or the architecture graph. Put the request directly in a query or mutation loader. For an API grouped in a service, expose a generator function with craftExpose.',
     },
   },
 
