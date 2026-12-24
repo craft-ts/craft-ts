@@ -32,6 +32,8 @@ type CraftWatchOptions = {
   readonly debugName?: string;
   readonly injector?: unknown;
   readonly manualCleanup?: boolean;
+  /** Names the effect in a cycle error. */
+  readonly ɵnaming?: ɵEffectNaming;
 };
 
 export function ɵbrandAsCraftSignal<T>(value: () => T): CraftSignal<T> {
@@ -111,6 +113,7 @@ function publishBox<T>(
       }
     });
   }
+  openPublication();
   slot.ɵbox = { value: next };
   slot.ɵraw(slot.ɵbox);
   drainHeldBatchEnds();
@@ -138,7 +141,9 @@ export function craftSignal<T>(
   const read = () => slot.ɵraw().value;
   const value = (() => read()) as CraftWritableSignal<T>;
   value.set = (next) => {
-    if (!equal(slot.ɵbox.value, next)) publishBox(slot, next, equal);
+    if (equal(slot.ɵbox.value, next)) return;
+    if (activeRerun) activeRerun.wrote = true;
+    publishBox(slot, next, equal);
   };
   value.update = (update) => value.set(update(slot.ɵbox.value));
   const branded = brand(value);
@@ -285,6 +290,8 @@ export function craftLinkedSignal<T>(options: {
     }
     localValue = next;
     localOverride = true;
+    if (activeRerun) activeRerun.wrote = true;
+    openPublication();
     revision(untracked(() => revision()) + 1);
     raiseWatcherFailures();
   };
@@ -318,7 +325,7 @@ export function craftWatch(
       } finally {
         runningWatchers--;
       }
-    }),
+    }, _options?.ɵnaming),
   );
   starting = false;
   if (startFailure) {
@@ -333,10 +340,13 @@ export function craftWatch(
  * `fn` runs now and after each change, detached from the active subscriber
  * like {@link craftWatch}. Returns what stops it.
  */
-export function ɵcraftDetachedEffect(fn: () => void): () => void {
+export function ɵcraftDetachedEffect(
+  fn: () => void,
+  naming?: ɵEffectNaming,
+): () => void {
   const previous = setActiveSub();
   try {
-    return createEffect(fn);
+    return createEffect(fn, naming);
   } finally {
     setActiveSub(previous);
   }
@@ -362,15 +372,70 @@ export function ɵcraftDetachedEffect(fn: () => void): () => void {
 // with an hydration mismatch).
 let flushedRuns = 0;
 
-function createEffect(fn: () => void | (() => void)): () => void {
+/** Re-runs of ONE effect inside one publication before it is called a cycle. */
+const MAX_RERUNS_PER_PUBLICATION = 100;
+// One outermost write or batch, with every effect it wakes.
+let publication = 0;
+// Innermost effect re-running now. Only one that writes can close a cycle: a
+// mere reader is woken as often as its source is written, which is legitimate.
+type EffectReruns = { publication: number; count: number; wrote: boolean };
+let activeRerun: EffectReruns | undefined;
+
+/** A write or a batch made while nothing runs starts a count of its own. */
+function openPublication(): void {
+  if (!flushedRuns && !runningWatchers && !batchDepth && !closingBatch) {
+    publication++;
+  }
+}
+
+/** What names an effect in a cycle error, read only when one is raised. */
+export type ɵEffectNaming = { ɵeffectName(): string };
+
+export class CraftReactiveCycleError extends Error {
+  readonly code = 'CRAFT_REACTIVE_CYCLE';
+  readonly effect: string;
+  constructor(effectName: string) {
+    super(
+      `Reactive cycle: ${effectName} ran ${MAX_RERUNS_PER_PUBLICATION} times for one update and was stopped. It writes a state it also reads, directly or through another effect. Write from an event handler, a method or a mutation, or derive the value with craftComputed.`,
+    );
+    this.name = 'CraftReactiveCycleError';
+    this.effect = effectName;
+  }
+}
+
+function createEffect(
+  fn: () => void | (() => void),
+  naming?: ɵEffectNaming,
+): () => void {
   let first = true;
+  // Created at the first re-run: an effect that never re-runs pays nothing.
+  let reruns: EffectReruns | undefined;
   const stop = effect(() => {
     const rerun = !first;
     first = false;
-    if (rerun) flushedRuns++;
+    if (rerun) {
+      reruns ??= { publication, count: 0, wrote: false };
+      if (reruns.publication !== publication) {
+        reruns.publication = publication;
+        reruns.count = 0;
+        reruns.wrote = false;
+      }
+      if (++reruns.count > MAX_RERUNS_PER_PUBLICATION && reruns.wrote) {
+        // Not thrown: alien-signals would leave the queued effects asleep.
+        // Reading nothing, the effect also leaves the graph.
+        watcherFailures.push(
+          new CraftReactiveCycleError(naming?.ɵeffectName() ?? 'an effect'),
+        );
+        return;
+      }
+      flushedRuns++;
+    }
+    const outer = activeRerun;
+    if (rerun) activeRerun = reruns;
     try {
       return fn();
     } finally {
+      activeRerun = outer;
       if (rerun) flushedRuns--;
     }
   });
@@ -433,6 +498,7 @@ function drainBatchEnds(): void {
  * state and acts on it.
  */
 export function craftBatch<T>(fn: () => T): T {
+  openPublication();
   startBatch();
   batchDepth++;
   try {
