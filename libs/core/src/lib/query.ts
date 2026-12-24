@@ -4,6 +4,7 @@ import {
 } from './resource-attempt-events';
 import {
   assertInCraftContext,
+  batch as craftBatch,
   computed,
   DestroyRef,
   inject,
@@ -3659,8 +3660,10 @@ function createQueryRef<
                   >
                 ).addById(id as GroupIdentifier & string);
               }
-              queryMethodParamsSignal.set(paramsResult);
-              methodTriggerSeq.set(nextSequence);
+              craftBatch(() => {
+                queryMethodParamsSignal.set(paramsResult);
+                methodTriggerSeq.set(nextSequence);
+              });
               return yieldableInvocation<MethodYielded, QueryParams>(
                 paramsResult,
               );
@@ -3746,13 +3749,13 @@ function createQueryRef<
                 >
               ).addById(id as GroupIdentifier & string);
             }
-            //@ts-expect-error exposed method params cannot use the from-resource entity callback shape
-            queryResourceParamsFnSignal.set(paramsResult as QueryParams);
-            // Set the params while the trigger is still inactive. The trigger
-            // is intentionally bumped last: Craft watches run synchronously,
-            // so bumping it first would briefly expose the previous params
-            // (undefined on the first call) and start an extra request.
-            methodTriggerSeq.set(nextSequence);
+            // One change for the resource: written one after the other, the
+            // params and the trigger start two loads, the first one aborted.
+            craftBatch(() => {
+              //@ts-expect-error exposed method params cannot use the from-resource entity callback shape
+              queryResourceParamsFnSignal.set(paramsResult as QueryParams);
+              methodTriggerSeq.set(nextSequence);
+            });
             return yieldableInvocation<MethodYielded, QueryParams>(
               paramsResult,
             );
@@ -4175,8 +4178,10 @@ function createQueryRef<
             >
           ).addById(id as GroupIdentifier & string);
         }
-        queryMethodParamsSignal.set(paramsResult);
-        methodTriggerSeq.update((n) => n + 1);
+        craftBatch(() => {
+          queryMethodParamsSignal.set(paramsResult);
+          methodTriggerSeq.update((n) => n + 1);
+        });
       },
       exception: (exception) => {
         if (isCraftException(exception)) {
