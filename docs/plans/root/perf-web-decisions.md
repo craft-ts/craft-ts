@@ -606,3 +606,45 @@ Copies jetables construites sur `2cf65ce5a`, avec `prebuild` ; aucun code produi
 - `2+3` peut compter même si `2` échoue seule, à condition que `3` apporte au moins 1 point mesuré.
 - `2s` ne sert qu'à isoler le gain des corrections simples ; elle n'est pas soumise au seuil de 5 %.
 - Les quatre pages de la seconde fenêtre passent d'abord. Si la charge dérive, les séries finies sont gardées et la mesure s'arrête là.
+
+## Seconde fenêtre : résultats (25 décembre 2026, 0 h 41 à 0 h 51)
+
+Toutes les séries sont allées au bout, sans relance. Charge entre 5,8 et 10,4, sans dérive. Les chiffres de Solid restent des bornes basses, car son contenu est figé.
+
+| Page                    | Témoin, passe par passe (%)      | Décision                                |
+| ----------------------- | -------------------------------- | --------------------------------------- |
+| `/css-vars`             | +0,2 / +0,1 / +0,3 / −0,3 / −0,1 | **retenue**                             |
+| `/pixel-art`            | −0,4 / +0,6 / 0,0 / −1,5 / −1,1  | jetée : non mesurable sur cette machine |
+| `/herbier`              | 0,0 / −0,6 / −0,4 / +0,4 / +0,2  | **retenue**                             |
+| accueil d'un projet CLI | +0,2 / −0,3 / +0,1 / −0,3 / +0,6 | **retenue**                             |
+
+- **`prebuild` sur `/css-vars` : −8,0 / −7,8 / −7,5 / −7,8 / −7,7 %.** Critère (+2 % au plus) tenu.
+- **`/pixel-art` : critère non vérifié, définitivement.** La règle de prudence écrite avant la mesure s'y applique.
+
+### Postes, avec `prebuild`
+
+| Poste                                  | `/counter` (1re fenêtre) | `/herbier`       | Accueil CLI      |
+| -------------------------------------- | ------------------------ | ---------------- | ---------------- |
+| total                                  | 738,7 M                  | 1 097 M          | 547 M            |
+| page seule (HTML, CSS, DOM final)      | 324,4 M (43,9 %)         | 621,1 M (56,6 %) | 135,0 M (24,7 %) |
+| JS téléchargé et compilé               | 151,5 M (20,5 %)         | 145,4 M (13,3 %) | 75,5 M (13,8 %)  |
+| évaluation des modules                 | 79,2 M (10,7 %)          | 85,3 M (7,8 %)   | 68,3 M (12,5 %)  |
+| démarrage de l'injection et du routeur | 110,4 M (15,0 %)         | 108,8 M (9,9 %)  | 90,7 M (16,6 %)  |
+| premier rendu                          | 74,0 M (10,0 %)          | 134,5 M (12,2 %) | 177,5 M (32,4 %) |
+| Solid, page équivalente                | −52,5 %                  | −40,4 %          | −51,7 %          |
+
+### Versions d'essai du démarrage : abandonnées
+
+Écart à la référence, passe par passe (%) :
+
+| Version | `/counter`                       | `/herbier`                       |
+| ------- | -------------------------------- | -------------------------------- |
+| témoin  | −0,1 / 0,0 / +0,7 / −0,5 / −0,2  | +0,8 / +0,3 / −0,1 / −0,3 / +0,1 |
+| `2s`    | +0,3 / 0,0 / +0,6 / −0,4 / −0,3  | +0,8 / 0,0 / −0,2 / −0,9 / +0,2  |
+| `2`     | −0,1 / −0,1 / +0,1 / −0,2 / −0,1 | +0,2 / +0,3 / −0,1 / 0,0 / +0,4  |
+| `3`     | −0,1 / +0,1 / +0,5 / −0,3 / −0,2 | +0,4 / +0,6 / 0,0 / −0,8 / −0,3  |
+| `2+3`   | +0,2 / 0,0 / +0,6 / −0,5 / −0,1  | +0,7 / 0,0 / −0,2 / −0,9 / −0,2  |
+
+Aucune version ne se distingue du témoin, alors qu'il fallait 5 % dans chaque passe. La présence du code modifié dans les fichiers servis a été vérifiée après coup.
+
+**Leçon.** Les bornes de −15,0 % et −10,7 % retiraient tout un poste. Le travail en double repéré à la lecture du code en représente une part trop faible pour être mesurée. La lecture seule ne suffit donc pas à désigner la cause du coût de ces postes.
