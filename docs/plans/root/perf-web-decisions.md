@@ -65,3 +65,35 @@ DOM identiques : page aux échelles 1 et 2 (47 états ; 1 735 et 3 259 instances
 - Remontage de la page : craft-ts demande 4,1 fois les instructions de Solid.
 - Coût des corrections de la base face à `origin/main` : +4,4 % au remontage, +3 % sur `filter` et `tab`, sous le seuil de 1 % au chargement.
 - Le retard de craft-ts est au montage. Sur cette liste, modifier une ligne lui coûte moins qu'à Solid, dont la version compare toute la liste dans un store : ce banc ne reproduit donc pas l'écart « une ligne » 5,0 contre 0,22 ms vu face à Blood. À reprendre dans W5 avec le banc d'origine.
+
+Deuxième série d'instructions sur la page (24 décembre, 19 h 18) : `load` 1 399,4 et `remount` 417,9 pour craft-ts, 801,2 et 101,9 pour Solid. L'écart avec la première série est de 0,1 % au plus pour craft-ts, 1,3 % pour Solid.
+
+### Millisecondes (24 décembre 2026, 19 h 09 à 19 h 17, 8 passes par série)
+
+Autres agents en pause. Restaient actifs, sans y toucher : `jj` (un cœur entier), le Chrome de Romain (0,6 cœur), WindowServer et, au début, l'indexation Spotlight.
+
+| Série de la page     | Charge au départ | craft-ts, `mount` |          témoin |     Solid | Retenue ?    |
+| -------------------- | ---------------: | ----------------: | --------------: | --------: | ------------ |
+| 1, échelle 1         |             18,3 |             45,15 |  46,25 (+2,4 %) |     11,15 | non : charge |
+| 1, échelle 2         |             18,3 |              62,8 |  64,45 (+2,6 %) |     15,25 | non : charge |
+| 2, échelle 1         |              4,8 |         **44,85** |   46,0 (+2,6 %) | **11,15** | **oui**      |
+| 2, échelle 2         |              4,8 |             70,65 |   66,0 (−6,6 %) |      16,1 | non : témoin |
+| 1 refaite, échelle 1 |              5,0 |             55,65 | 48,15 (−13,5 %) |      12,7 | non : témoin |
+| 1 refaite, échelle 2 |              5,0 |             76,65 |  68,1 (−11,2 %) |      16,4 | non : témoin |
+
+- **Critère de référence reproductible : raté en ms.** Les deux séries lancées à une charge admise donnent 44,85 et 55,65 ms, soit 24 % d'écart pour 5 % permis. La règle n'autorise pas de troisième essai.
+- **La référence qui sert de base est donc en instructions**, reproduite à 0,1 % près. Les ms de la série 2 à l'échelle 1 restent la seule valeur retenue : craft-ts vaut 4,0 fois Solid au montage et 3,9 fois au remontage (21,45 contre 5,45).
+- `main` en ms sur la page : aucune série retenue. Son écart se lit en instructions.
+- Une charge faible ne suffit pas à garantir des ms stables sur cette machine : le témoin décide.
+
+| Liste de 5 000 lignes, ms (charge 5,8) | mount | update-one | update-tenth | reverse | filter | restore | tas, Mio |
+| -------------------------------------- | ----: | ---------: | -----------: | ------: | -----: | ------: | -------: |
+| craft                                  |  66,6 |       1,15 |         3,45 |   12,35 |    8,3 |    23,8 |    30,95 |
+| craft-aa                               |  67,8 |        1,1 |         3,45 |   12,45 |    8,3 |   23,85 |    30,95 |
+| main                                   |  66,6 |        1,1 |         3,45 |    12,3 |    7,8 |    18,7 |    29,48 |
+| solid                                  |  23,4 |        4,5 |          5,6 |   11,55 |    7,2 |    17,4 |    12,91 |
+| vanilla                                |  6,85 |        1,1 |          1,4 |    6,55 |   2,85 |     3,4 |     1,88 |
+
+Écarts retenus : montage 2,8 fois Solid (témoin +1,8 %) ; tas 2,4 fois. `update-one` n'est pas retenu (témoin −4,3 %). `restore` : `main` −21,4 % [−26,9 ; −0,9], alors que les instructions de `filter` + retour ne montrent pas cet écart (+1,3 %) : à regarder du côté du nettoyage du tas, sans conclure ici.
+
+Tas de la page après montage, échelle 1 : craft-ts 11,71 Mio, `main` 11,21, Solid 3,40.
