@@ -45,7 +45,6 @@ import {
 import { AsyncStateRenderedNode } from './async-state-rendered-node';
 import { FieldErrorRenderedNode } from './field-error-rendered-node';
 import { ComponentRenderedNode } from './component-rendered-node';
-import { CompiledTagRenderedNode, mountsCompiled } from './compiled-tag';
 import { DeferRenderedNode } from './defer-rendered-node';
 
 export function mountNode(
@@ -113,9 +112,6 @@ export function mountNode(
       );
     }
     case 'element': {
-      if (mountsCompiled(node, context)) {
-        return new CompiledTagRenderedNode(node, parent, before, context);
-      }
       if (!isHydrating(context)) {
         const element = createNativeElement(context.renderer, node.tag, parent);
         if (context.emitHydrationKeys) {

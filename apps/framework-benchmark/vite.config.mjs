@@ -22,10 +22,6 @@ export default defineConfig({
         'libs/core/src/internal.ts',
       ),
       '@craft-ts/core': resolve(workspace, 'libs/core/src/index.ts'),
-      '@craft-ts/component/compiler-runtime': resolve(
-        workspace,
-        'libs/component/src/compiler-runtime.ts',
-      ),
       '@craft-ts/component': resolve(workspace, 'libs/component/src/index.ts'),
       '@craft-ts/style': resolve(workspace, 'libs/style/src/index.ts'),
     },

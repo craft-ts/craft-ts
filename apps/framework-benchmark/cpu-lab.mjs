@@ -5,7 +5,7 @@
 //
 //   CPU_PAGE="craft=craft-page,craft-aa=craft-page,main=craft-page@/libs/root,solid=solid-page"
 //   CPU_LIST="craft=craft,craft-aa=craft,main=craft@/libs/root,solid=solid,vanilla=vanilla"
-//     a label ending with "+tags" is built with libs/compiler; the first label is the reference
+//     the first label is the reference
 //   CPU_SCALE=1 CPU_ROWS=5000 CPU_ROUNDS=7 CPU_CHECK=true|only|false
 //   CPU_OUTPUT=tmp/perf-lab/cpu
 import assert from 'node:assert/strict';
@@ -61,27 +61,16 @@ const warmup = 6;
 
 async function serve(suite, variant) {
   const lib = (path) => join(variant.root, 'libs', path);
-  const plugins = variant.label.endsWith('+tags')
-    ? [
-        (
-          await import(join(workspace, 'libs/compiler/src/vite.ts'))
-        ).craftCompiler(),
-      ]
-    : [];
   const outDir = join(output, 'dist', suite.name, variant.label);
   await build({
     configFile,
     logLevel: 'error',
-    plugins,
     resolve: {
       alias: {
         '@craft-ts/core/testing': lib('core/src/testing.ts'),
         '@craft-ts/core/devtools': lib('core/src/devtools.ts'),
         '@craft-ts/core/internal': lib('core/src/internal.ts'),
         '@craft-ts/core': lib('core/src/index.ts'),
-        '@craft-ts/component/compiler-runtime': lib(
-          'component/src/compiler-runtime.ts',
-        ),
         '@craft-ts/component': lib('component/src/index.ts'),
         '@craft-ts/style': lib('style/src/index.ts'),
       },

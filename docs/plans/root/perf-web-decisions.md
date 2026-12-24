@@ -151,4 +151,17 @@ Vérifié avant : suites relancées par le coordinateur (14, 1 315 et 1 315 test
 - **Interactions** : onglets −2,9 %, `toggle-one` +3,5 % (sous les 5 % de régression), le reste sous 1 %.
 - **Ce n'est pas un défaut de couverture** : sur une copie instrumentée, 2 521 des 2 579 éléments sont montés par un plan, au chargement comme au remontage.
 - **Coût sans le plugin** : le morceau commun de la page passe de 63 078 à 64 705 octets gzip (+1,6 ko, +2,6 %).
-- **Millisecondes** : série encore à faire, la règle les fait passer avant les instructions si elles sont retenues.
+
+### Millisecondes et décision (24 décembre 2026, 19 h 40 à 19 h 44, 15 passes)
+
+Charge au départ 5,86. Restaient actifs, sans y toucher : `jj` (lancé par `notre serve`), le Chrome de Romain, WindowServer et la mise à jour de Logi Options.
+
+| Page, échelle 1 | craft | témoin A/A | craft compilé | Solid | Compilé face à craft (95 %) |
+| --------------- | ----: | ---------: | ------------: | ----: | --------------------------- |
+| Montage, ms     |  45,4 |       45,0 |          43,9 |  11,0 | −3,3 % [−5,8 ; +3,3]        |
+| Remontage, ms   |  21,6 |       21,7 |          21,8 |   5,5 | +0,9 % [−2,3 ; +5,9]        |
+
+- **Série retenue à l'échelle 1** : charge sous 6, témoin à −0,9 % et +0,5 %. L'écart du montage compilé n'est pas démontré, son intervalle contient 0. À l'échelle 2, les intervalles sont trop larges pour conclure (témoin de −15,9 à +18,7 % au montage).
+- **Critère de −30 % : raté, et moins de 10 %.** Les ms et les instructions sont d'accord. La compilation balise par balise est arrêtée, l'étape 5 est sautée.
+- **Retrait** : le montage compilé et le plugin sont retirés de la branche par un commit de retrait. Le code reste dans `20883d4f9` (moteur, plugin, tests), `432a33313` (suite des composants compilée, CI) et `31de4f58f` (banc de page).
+- **Leçon** : créer les balises n'est pas le poste coûteux. La page a 1,4 élément par plan ; le coût est dans l'instance de composant. W1 commence par le chiffrer.

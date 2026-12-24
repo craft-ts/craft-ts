@@ -1869,17 +1869,6 @@ export class ɵElementVNode extends ɵPipeableNode {
   }
 }
 
-/** Set by `compiled-tag.ts`: rebuilds the usual node of a compiled element. */
-export const ɵPLAIN_NODE: unique symbol = Symbol('craft.plain-node');
-
-/** A copy by spread only sees own fields: a compiled node is rebuilt first. */
-function plainNode(node: CraftNode): CraftNode {
-  const rebuild = (node as { readonly [ɵPLAIN_NODE]?: () => CraftNode })[
-    ɵPLAIN_NODE
-  ];
-  return rebuild === undefined ? node : rebuild.call(node);
-}
-
 /** The node a component call builds. */
 export class ɵComponentVNode extends ɵPipeableNode {
   readonly kind = 'component';
@@ -1903,7 +1892,6 @@ export function pipeCraftNode(
     | ScheduleForDirective
     | CraftHostType<unknown>,
 ): CraftNode {
-  node = plainNode(node);
   if (isEventActionDirective(directive)) {
     return applyEventAction(node, directive[EVENT_ACTION]);
   }
@@ -2201,7 +2189,6 @@ function addHostPropsToNode(
   if (applied.value) {
     return node;
   }
-  node = plainNode(node);
 
   if (node.kind === 'element') {
     applied.value = true;
