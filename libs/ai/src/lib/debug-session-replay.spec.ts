@@ -7550,3 +7550,101 @@ describe('a replay launch whose page is not mounted yet', () => {
     });
   });
 });
+
+describe('the routes activated after the first recorded action', () => {
+  const childActivation = (time: number): SendContextEvent => ({
+    ...activationAt(time, '/users/1', 2),
+    payload: {
+      url: '/users/1',
+      routePath: 'users/:userId',
+      routeCollection: 'layout',
+      outcome: 'activated',
+    },
+  });
+  type Published = Readonly<{ routePath: string; routeCollection?: string }>;
+
+  async function replayToTheEnd(
+    run: (context: {
+      state: { done: boolean };
+      replay: ReturnType<typeof createReplayController>;
+      publish(activation: Published): void;
+      completed(): boolean;
+      warnings: string[];
+    }) => Promise<void>,
+  ): Promise<void> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const published: Published[] = [];
+    const warnings: string[] = [];
+    let completed = false;
+    const replay = createReplayController(
+      navigationSession([hoverAt(1_200), childActivation(1_230)]),
+      {
+        mode: 'interaction',
+        publishedActivations: () => published,
+        onWarning: (message) => warnings.push(message),
+        onProgress: (_index, _total, progress) => {
+          if (progress === 'completed') completed = true;
+        },
+      },
+    );
+    const state = { done: false };
+    void replay.step().then(() => {
+      state.done = true;
+    });
+    try {
+      await run({
+        state,
+        replay,
+        publish: (activation) => published.push(activation),
+        completed: () => completed,
+        warnings,
+      });
+    } finally {
+      replay.stop();
+      vi.useRealTimers();
+    }
+  }
+
+  const pump = async (milliseconds: number) => {
+    await vi.advanceTimersByTimeAsync(milliseconds);
+  };
+
+  it('completes once the page activated the route the recording ends on', async () => {
+    await replayToTheEnd(async ({ publish, completed, warnings }) => {
+      await pump(2_000);
+      expect(completed()).toBe(false);
+
+      publish({ routePath: 'users/:userId', routeCollection: 'layout' });
+      await pump(100);
+
+      expect(completed()).toBe(true);
+      expect(warnings).toEqual([]);
+    });
+  });
+
+  it('completes with a warning when the page never activates it', async () => {
+    await replayToTheEnd(async ({ completed, warnings }) => {
+      await pump(9_000);
+      expect(completed()).toBe(false);
+
+      await pump(2_000);
+
+      expect(completed()).toBe(true);
+      expect(warnings).toEqual([
+        "La route « users/:userId », activée pendant l'enregistrement, ne l'est toujours pas après 10000 ms : le replay se termine sans l'attendre.",
+      ]);
+    });
+  });
+
+  it('gives up without completing when the replay is stopped during the wait', async () => {
+    await replayToTheEnd(async ({ replay, state, completed }) => {
+      await pump(2_000);
+
+      replay.stop();
+      await pump(100);
+
+      expect(state.done).toBe(true);
+      expect(completed()).toBe(false);
+    });
+  });
+});

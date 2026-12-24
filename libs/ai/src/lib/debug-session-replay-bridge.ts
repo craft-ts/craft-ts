@@ -7,6 +7,7 @@ import {
   parseUrl,
   type CraftHttpReplayOutcome,
   type CraftReplayTarget,
+  type CraftRouteActivationEvent,
   type PersistedStorageSnapshotEntry,
 } from '@craft-ts/core';
 import { type SendContextEvent } from './send-context-session';
@@ -185,6 +186,7 @@ export function provideCraftDebugReplayBridge(
       let replayInteractionCount = 0;
       let activeReplayRunId: string | undefined;
       let restoreCraftHttpReplay: (() => void) | undefined;
+      let stopCollectingActivations: () => void = () => undefined;
       let restoreReplayFetch: (() => void) | undefined;
       let replayFetchResolver:
         | ReturnType<typeof createRecordedResponseResolver>
@@ -468,7 +470,15 @@ export function provideCraftDebugReplayBridge(
             releaseLaunchClock();
             send(event.origin, 'error', { message: error });
           };
+          stopCollectingActivations();
+          const publishedActivations: CraftRouteActivationEvent[] = [];
+          stopCollectingActivations = routeActivationTracker.subscribe(
+            (activation) => publishedActivations.push(activation),
+          );
           replay = createReplayController(validation.session, {
+            ...(craftRouter
+              ? { publishedActivations: () => publishedActivations }
+              : {}),
             mode:
               message['mode'] === 'diagnostic' ||
               message['mode'] === 'interaction'
@@ -918,6 +928,7 @@ export function provideCraftDebugReplayBridge(
         restoreCraftHttpReplay?.();
         replayTransports?.restore();
         restoreDialogs();
+        stopCollectingActivations();
       };
       return cleanup;
     }),

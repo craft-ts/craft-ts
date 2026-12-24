@@ -1144,6 +1144,15 @@ export function createReplayController(
       /** Give the clock up: the archive does not say when the page mounted. */
       release(): void;
     }>;
+    /**
+     * The routes the page activated since this replay started. Given when a
+     * router mounts the page: the replay then waits, before it completes, for
+     * those the recording activated after its first action.
+     */
+    publishedActivations?(): readonly Readonly<{
+      routePath: string;
+      routeCollection?: string;
+    }>[];
     onDifference?: (event: SendContextEvent) => ReplayDifference | undefined;
     onError?: (message: string) => void;
     onWarning?: (message: string) => void;
@@ -1742,6 +1751,55 @@ export function createReplayController(
     }.`;
   };
   /**
+   * Wait for the routes the recording activated after its first action, those
+   * nested in a navigation included: their page still has work to do, and
+   * completing gives it back the live services. Run the Craft tasks it waits
+   * on meanwhile. `false` when the replay stopped.
+   */
+  const awaitRecordedActivations = async (): Promise<boolean> => {
+    const published = options.publishedActivations;
+    // Where this controller started: a reloaded page only activates from there.
+    const from = interactions[startingCursor];
+    if (!published || !from) return true;
+    const routeKey = (route: unknown): string | undefined =>
+      isRecord(route) && typeof route['routePath'] === 'string'
+        ? JSON.stringify([route['routeCollection'], route['routePath']])
+        : undefined;
+    const missing = (): string | undefined => {
+      const seen = published().map(routeKey);
+      for (const event of session.events) {
+        if (
+          event.kind !== 'route-activation' ||
+          event.sequence <= from.sequence ||
+          !isRecord(event.payload)
+        )
+          continue;
+        const key = routeKey(event.payload);
+        if (key === undefined) continue;
+        const index = seen.indexOf(key);
+        if (index < 0) return String(event.payload['routePath']);
+        seen.splice(index, 1);
+      }
+      return undefined;
+    };
+    let waited = 0;
+    for (let route = missing(); route !== undefined; route = missing()) {
+      if (waited >= REPLAY_NAVIGATION_LIMIT_MS) {
+        options.onWarning?.(
+          `La route « ${route} », activée pendant l'enregistrement, ne l'est toujours pas après ${REPLAY_NAVIGATION_LIMIT_MS} ms : le replay se termine sans l'attendre.`,
+        );
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (terminated) return false;
+      if (playbackStepInFlight && playbackPaused) continue;
+      waited += 20;
+      const task = clock.pendingTasks()[0];
+      if (task) await clock.advanceTo(Math.max(clock.now(), task.dueAt));
+    }
+    return true;
+  };
+  /**
    * End a step: check the navigations that settled, and wait for those whose
    * recorded end comes before `following`, the next recorded action (all of
    * them when the replay is about to complete). `false` when the replay stopped.
@@ -1797,6 +1855,8 @@ export function createReplayController(
         (candidate) => candidate !== navigation,
       );
     }
+    if (following === undefined && !(await awaitRecordedActivations()))
+      return false;
     if (navigationsInFlight.every((navigation) => navigation.settled))
       flushHeldChanges();
     return true;
