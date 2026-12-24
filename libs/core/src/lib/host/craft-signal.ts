@@ -767,10 +767,15 @@ export class ɵCraftInputSlots {
     return this.values[index];
   }
 
-  writeSlot(index: number, value: unknown): void {
+  /**
+   * `handedDown` is for a value a renderer passes from parent to child: it is
+   * not a write of the running effect, so it does not take part in the cycle
+   * count.
+   */
+  writeSlot(index: number, value: unknown, handedDown?: boolean): void {
     if (Object.is(this.values[index], value)) return;
     this.values[index] = value;
-    if (activeRerun) activeRerun.wrote = true;
+    if (activeRerun && !handedDown) activeRerun.wrote = true;
     openPublication();
     const cell = this.cells?.[index];
     if (cell === undefined) {
