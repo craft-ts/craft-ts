@@ -20,7 +20,6 @@ import {
   type ServiceRuntimeOverride,
 } from './craft-service';
 import { createCraftChildInjector, CraftInjector } from './host/craft-compat';
-import { craftSignal } from './host/craft-signal';
 
 class TargetCmp {}
 
@@ -35,7 +34,7 @@ function makeMeta(overrides: Partial<CraftRouteMeta> = {}): CraftRouteMeta {
     match: undefined,
     guard: () => dummyGen(),
     handleExceptions: {},
-    guardDataSink: craftSignal<unknown>(undefined),
+    guardDataSink: { initial: undefined },
     exceptionSinks: {},
     pendingComponent: undefined,
     errorComponent: undefined,

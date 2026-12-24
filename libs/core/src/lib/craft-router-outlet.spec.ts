@@ -5,7 +5,6 @@ import {
   inject,
   CraftToken,
   runInCraftContext,
-  signal,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
@@ -21,6 +20,8 @@ import { craftException } from './craft-exception';
 import type { RouteChainOutcome } from './craft-guard-runtime';
 import { ɵinjectCraftGlobalError } from './craft-route-exceptions';
 import { CRAFT_ROUTE_META, type CraftRouteMeta } from './craft-route-meta';
+import { CRAFT_ROUTE_SINKS, type CraftRouteSink } from './craft-route-sinks';
+import { ɵinjectCraftAppState } from './host/craft-app-state';
 import {
   ɵinjectCraftRouteActivationTracker,
   type CraftRouteActivationEvent,
@@ -94,12 +95,16 @@ function dummyGen(): Generator<unknown, unknown, unknown> {
   })();
 }
 
+/** What the outlet published in a sink, in the application under test. */
+const readSink = (sink: CraftRouteSink): unknown =>
+  ɵinjectCraftAppState(CRAFT_ROUTE_SINKS, CraftTestBed.rootInjector)(sink)();
+
 function makeMeta(overrides: Partial<CraftRouteMeta> = {}): CraftRouteMeta {
   return {
     match: undefined,
     guard: () => dummyGen(),
     handleExceptions: {},
-    guardDataSink: signal<unknown>(undefined),
+    guardDataSink: { initial: undefined },
     exceptionSinks: {},
     pendingComponent: undefined,
     errorComponent: undefined,
@@ -1157,7 +1162,7 @@ describe('CraftRouterOutlet', () => {
 
     expect(outlet.state()).toBe('loaded');
     expect(outlet.targetComponent()).toBe(TargetCmp);
-    expect(meta.guardDataSink?.()).toEqual({ u: 1 });
+    expect(readSink(meta.guardDataSink!)).toEqual({ u: 1 });
   });
 
   it('a fast chain (within stay) never blanks nor shows the loader', async () => {
@@ -1350,7 +1355,7 @@ describe('CraftRouterOutlet', () => {
 
   it('publishes a local rendered exception and clears it on navigation', async () => {
     const { outlet } = setup();
-    const sink = signal<unknown | null>(null);
+    const sink: CraftRouteSink = { initial: null };
     const exception = craftException(
       { _tag: 'USER_DISABLED' },
       { reason: 'policy' },
@@ -1362,10 +1367,10 @@ describe('CraftRouterOutlet', () => {
       exception,
     });
     await flush();
-    expect(sink()).toBe(exception);
+    expect(readSink(sink)).toBe(exception);
 
     outlet.deactivate();
-    expect(sink()).toBeNull();
+    expect(readSink(sink)).toBeNull();
   });
 
   describe('says in the activation event which handler component it mounted', () => {
@@ -1490,7 +1495,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
     await flushChain();
 
-    expect(meta.guardDataSink?.()).toEqual({ id: 42, name: 'Alice' });
+    expect(readSink(meta.guardDataSink!)).toEqual({ id: 42, name: 'Alice' });
     expect(outlet.state()).toBe('loaded');
     expect(outlet.targetComponent()).toBe(TargetCmp);
   });
@@ -1626,7 +1631,7 @@ describe('CraftRouterOutlet (meta chain via activateMatch)', () => {
     );
     await flushChain();
 
-    expect(meta.guardDataSink?.()).toEqual({ id: 7, name: 'Bob' });
+    expect(readSink(meta.guardDataSink!)).toEqual({ id: 7, name: 'Bob' });
     expect(outlet.state()).toBe('loaded');
     expect(outlet.targetComponent()).toBe(TargetCmp);
   });
@@ -1943,7 +1948,7 @@ describe('CraftRouterOutlet publishing a change', () => {
     const outlet = setup();
     const meta = makeMeta({ stayMs: 0, blankMs: 0 });
     outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));
-    const { seen, stop } = witness(() => String(meta.guardDataSink?.()));
+    const { seen, stop } = witness(() => String(readSink(meta.guardDataSink!)));
 
     deferred.resolve({
       kind: 'data',
@@ -1957,11 +1962,11 @@ describe('CraftRouterOutlet publishing a change', () => {
 
   it('clears every exception sink of a route as one step', () => {
     const outlet = setup();
-    const first = signal<unknown | null>('first');
-    const second = signal<unknown | null>('second');
+    const first = { initial: 'first' };
+    const second = { initial: 'second' };
     const meta = makeMeta({ exceptionSinks: { FIRST: first, SECOND: second } });
     const { seen, stop } = witness(
-      () => `${String(first())}/${String(second())}`,
+      () => `${String(readSink(first))}/${String(readSink(second))}`,
     );
 
     outlet.activateMatch(makeMatch(meta), CraftTestBed.inject(CraftInjector));

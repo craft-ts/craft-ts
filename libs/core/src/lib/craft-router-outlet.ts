@@ -34,6 +34,7 @@ import {
   setActiveCraftRouteLoadError,
 } from './craft-route-load-error';
 import { type CraftRouteMeta } from './craft-route-meta';
+import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
   createRouteInjector,
   matchToSnapshot,
@@ -221,6 +222,8 @@ export class CraftRouterOutletController {
   private readonly routeActivationTracker =
     ɵinjectCraftRouteActivationTracker();
   private a11yHasCompletedInitialActivation = false;
+  /** Taken now: the exception sinks are cleared while the application is being destroyed. */
+  private readonly sinkOf = ɵinjectCraftAppState(CRAFT_ROUTE_SINKS);
   /** Shared by every outlet of a nested activation: see {@link prepareRouteChains}. */
   private readonly preparedChains: CraftPreparedRouteChains =
     ɵinjectCraftPreparedRouteChains() ?? new Map();
@@ -592,7 +595,8 @@ export class CraftRouterOutletController {
           // depends on it starts: the hold of this route and the chains of
           // the routes below, which would otherwise read what an earlier
           // activation left in the sink.
-          meta.guardDataSink?.set(guardData);
+          if (meta.guardDataSink)
+            this.sinkOf(meta.guardDataSink).set(guardData);
           if (phase === 'enter' && meta.holdUntil) {
             this.prepareDescendants(navId, url);
           }
@@ -637,9 +641,9 @@ export class CraftRouterOutletController {
 
     switch (outcome.kind) {
       case 'data':
-        craftBatch(() => {
-          meta.guardDataSink?.set(outcome.guardData);
-        });
+        if (meta.guardDataSink) {
+          this.sinkOf(meta.guardDataSink).set(outcome.guardData);
+        }
         this.showTarget(component, meta);
         this.installReactiveGuard(meta, component);
         return;
@@ -663,14 +667,16 @@ export class CraftRouterOutletController {
           void this.router.navigateByUrl(this._previousUrl);
         }
         return;
-      case 'render':
-        meta.exceptionSinks[outcome.exception._tag]?.set(outcome.exception);
+      case 'render': {
+        const sink = meta.exceptionSinks[outcome.exception._tag];
+        if (sink) this.sinkOf(sink).set(outcome.exception);
         void this.showErrorComponent(
           outcome.component,
           outcome.exception,
           outcome.exception._tag,
         );
         return;
+      }
       case 'global':
         this.publishGlobalError(outcome.exception);
         void this.showErrorComponent(
@@ -1032,7 +1038,9 @@ export class CraftRouterOutletController {
   private clearExceptionSinks(meta: CraftRouteMeta | null | undefined): void {
     if (!meta) return;
     craftBatch(() => {
-      for (const sink of Object.values(meta.exceptionSinks)) sink.set(null);
+      for (const sink of Object.values(meta.exceptionSinks)) {
+        this.sinkOf(sink).set(null);
+      }
     });
   }
 

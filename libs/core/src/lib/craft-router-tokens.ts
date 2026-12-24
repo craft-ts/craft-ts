@@ -256,16 +256,22 @@ export type CraftPreparedRouteChains = Map<
 
 const craftPreparedRouteChainsService = ɵcraftValueService(
   { name: 'CraftPreparedRouteChains', providedIn: 'toProvide' },
-  function* (inputs: { $provided: CraftPreparedRouteChains }) {
-    return inputs.$provided;
+  function* (inputs: {
+    $provided: CraftPreparedRouteChains | (() => CraftPreparedRouteChains);
+  }) {
+    return typeof inputs.$provided === 'function'
+      ? inputs.$provided()
+      : inputs.$provided;
   },
 ) as unknown as {
-  provideCraftPreparedRouteChains: (value: CraftPreparedRouteChains) => unknown;
+  provideCraftPreparedRouteChains: (
+    value: CraftPreparedRouteChains | (() => CraftPreparedRouteChains),
+  ) => unknown;
   CRAFT_PREPARED_ROUTE_CHAINS_META_DATA: { inject(): CraftPreparedRouteChains };
 };
 
 export const provideCraftPreparedRouteChains = (
-  value: CraftPreparedRouteChains,
+  value: CraftPreparedRouteChains | (() => CraftPreparedRouteChains),
 ): unknown =>
   craftPreparedRouteChainsService.provideCraftPreparedRouteChains(value);
 export const ɵinjectCraftPreparedRouteChains = () => {

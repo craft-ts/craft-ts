@@ -52,6 +52,12 @@ reach the HTML, such as `craft-field-exception-<n>` ids. Two concurrent requests
 render the same ids and never see each other's services, flows or template
 flushers.
 
+The routes are compiled once and `provideCraftRouter(...)` runs once, with the
+configuration: every request uses the same route objects. What the router learns
+while it answers a request (guard data, guard exceptions, the activated route,
+chains started ahead of their outlet, the view-transition payload) is kept per
+application, never on the compiled route.
+
 An object your own module creates is shared the same way by every request. An
 `I18nRuntime` keeps one active locale: create it inside a `providedIn: 'global'`
 service, not at module level, when requests render different locales.
