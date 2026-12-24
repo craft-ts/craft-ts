@@ -167,6 +167,9 @@ import {
   useSchemaValidationPolicy,
 } from './schema-validation';
 
+/** The loader never runs while `params` is `undefined`: the query stays idle. */
+type QueryLoaderParams<P> = ResourceLoaderParams<Exclude<P, undefined>>;
+
 type QueryConfigProviderNames<Providers> = ProvidedServiceNames<Providers>;
 
 type SatisfyDependencies<Deps, SatisfiedNames extends string> = {
@@ -332,7 +335,7 @@ type QueryConfigBase<
          */
         params: GeneratorCompatibleFactory<() => Params, ParamsYielded>;
         loader: GeneratorCompatibleLoader<
-          NoInfer<ResourceLoaderParams<StripCraftException<Params>>>,
+          NoInfer<QueryLoaderParams<StripCraftException<Params>>>,
           ResourceState,
           LoaderYielded
         >;
@@ -361,7 +364,7 @@ type QueryConfigBase<
             >
           | ReadonlySource<SourceParams>;
         loader: GeneratorCompatibleLoader<
-          ResourceLoaderParams<
+          QueryLoaderParams<
             NonNullable<
               [unknown] extends [Params]
                 ? NoInfer<StripCraftException<SourceParams>>
@@ -429,7 +432,7 @@ type QueryConfigBase<
           ParamsYielded
         >;
         loader: GeneratorCompatibleLoader<
-          NoInfer<ResourceLoaderParams<Params>>,
+          NoInfer<QueryLoaderParams<Params>>,
           ResourceState,
           LoaderYielded
         >;
@@ -940,7 +943,7 @@ type SchemaQueryConfig<
   loaderSchema: LoaderSchema;
   method: (args: SchemaOutput<MethodSchema>) => SchemaInput<ParamsSchema>;
   loader: (
-    param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+    param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
   ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
   [key: string]: unknown;
 };
@@ -989,7 +992,7 @@ export function query<
     loaderSchema: LoaderSchema;
     method: (args: SchemaOutput<MethodSchema>) => SchemaInput<ParamsSchema>;
     loader: (
-      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+      param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1062,7 +1065,7 @@ export function query<
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<Params>>,
+      param: QueryLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1100,7 +1103,7 @@ export function query<
   queryConfig: {
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
-    loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
     providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<State>>,
@@ -1138,7 +1141,7 @@ export function query<
   queryConfig: {
     params: () => QueryParams | Generator<ParamsYielded, QueryParams, unknown>;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+      param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1188,7 +1191,7 @@ export function query<
       args: QueryArgsParams,
     ) => Generator<MethodYielded, QueryParams, unknown>;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+      param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1228,7 +1231,7 @@ export function query<
   queryConfig: {
     method: (args: QueryArgsParams) => QueryParams;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+      param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1269,7 +1272,7 @@ export function query<
       | ((...args: never[]) => unknown)
       | (() => Generator<ParamsYielded, unknown, unknown>);
     loader: (
-      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+      param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1310,7 +1313,7 @@ export function query<
     paramsSchema: ParamsSchema;
     params: (...args: never[]) => unknown;
     loader: (
-      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+      param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
     providers?: never;
     [key: string]: unknown;
@@ -1347,7 +1350,7 @@ export function query<
       | LoaderParams
       | Generator<ParamsYielded, LoaderParams, unknown>;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
+      param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1387,7 +1390,7 @@ export function query<
     loaderSchema: LoaderSchema;
     params: () => LoaderParams;
     loader: (
-      param: ResourceLoaderParams<LoaderParams>,
+      param: QueryLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
     providers?: never;
     [key: string]: unknown;
@@ -1422,7 +1425,7 @@ export function query<
     loaderSchema: LoaderSchema;
     method: (args: LoaderArgs) => LoaderParams;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
+      param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1604,7 +1607,7 @@ export function query<
     loaderSchema: LoaderSchema;
     method: (args: SchemaOutput<MethodSchema>) => SchemaInput<ParamsSchema>;
     loader: (
-      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+      param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1677,7 +1680,7 @@ export function query<
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<Params>>,
+      param: QueryLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1715,7 +1718,7 @@ export function query<
   queryConfig: {
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
-    loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
     providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<State>>,
@@ -1753,7 +1756,7 @@ export function query<
   queryConfig: {
     params: () => QueryParams | Generator<ParamsYielded, QueryParams, unknown>;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+      param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1803,7 +1806,7 @@ export function query<
       args: QueryArgsParams,
     ) => Generator<MethodYielded, QueryParams, unknown>;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+      param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1843,7 +1846,7 @@ export function query<
   queryConfig: {
     method: (args: QueryArgsParams) => QueryParams;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<QueryParams>>,
+      param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1884,7 +1887,7 @@ export function query<
       | ((...args: never[]) => unknown)
       | (() => Generator<ParamsYielded, unknown, unknown>);
     loader: (
-      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+      param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -1925,7 +1928,7 @@ export function query<
     paramsSchema: ParamsSchema;
     params: (...args: never[]) => unknown;
     loader: (
-      param: ResourceLoaderParams<SchemaOutput<ParamsSchema>>,
+      param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
     providers?: never;
     [key: string]: unknown;
@@ -1962,7 +1965,7 @@ export function query<
       | LoaderParams
       | Generator<ParamsYielded, LoaderParams, unknown>;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
+      param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -2002,7 +2005,7 @@ export function query<
     loaderSchema: LoaderSchema;
     params: () => LoaderParams;
     loader: (
-      param: ResourceLoaderParams<LoaderParams>,
+      param: QueryLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
     providers?: never;
     [key: string]: unknown;
@@ -2037,7 +2040,7 @@ export function query<
     loaderSchema: LoaderSchema;
     method: (args: LoaderArgs) => LoaderParams;
     loader: (
-      param: ResourceLoaderParams<StripCraftException<LoaderParams>>,
+      param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
     providers?: never;
     [key: string]: unknown;
@@ -2487,7 +2490,7 @@ export function query<
   > & {
     method: CraftResourceMethodStream<Params, MethodStreamYielded>;
     loader: GeneratorCompatibleLoader<
-      ResourceLoaderParams<StripCraftException<Params>>,
+      QueryLoaderParams<StripCraftException<Params>>,
       State,
       LoaderYielded
     >;
@@ -2551,7 +2554,7 @@ export function query<
   > & {
     method: CraftResourceMethodStream<Params, MethodStreamYielded>;
     loader: GeneratorCompatibleLoader<
-      ResourceLoaderParams<StripCraftException<Params>>,
+      QueryLoaderParams<StripCraftException<Params>>,
       State,
       LoaderYielded
     >;
@@ -2644,7 +2647,7 @@ export function query<
   > & {
     params: () => Params;
     identifier: (params: NonNullable<Params>) => GroupIdentifier;
-    loader: (param: ResourceLoaderParams<Params>) => Promise<State> | State;
+    loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
     providers?: never;
     [key: string]: unknown;
   },
@@ -3029,7 +3032,7 @@ function createQueryRef<
   const attempts = createResourceAttemptEvents<QueryState>();
   const wrappedLoader =
     'loader' in queryConfig && queryConfig.loader
-      ? ((async (param: ResourceLoaderParams<QueryParams>) => {
+      ? ((async (param: QueryLoaderParams<QueryParams>) => {
           const injector = getInjector();
           const correlationSvc = ɵinjectCorrelationIdServiceIn(injector);
           const operationId = ɵcurrentCorrelationId(correlationSvc) ?? null;
@@ -3051,7 +3054,7 @@ function createQueryRef<
             const executeLoader = () =>
               executeGeneratorCompatibleFactoryAsync({
                 factory: queryConfig.loader as unknown as (
-                  param: ResourceLoaderParams<QueryParams>,
+                  param: QueryLoaderParams<QueryParams>,
                 ) => Promise<QueryState>,
                 thisArg: undefined,
                 getInjector,
