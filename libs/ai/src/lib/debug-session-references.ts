@@ -1,3 +1,4 @@
+import { ɵisCraftCommonHttpHeader } from '@craft-ts/core/internal';
 import {
   isJsonWebToken,
   isSensitiveRecordedKey,
@@ -240,6 +241,8 @@ export function redactDebugSessionHeaders(
   const refs: DebugSessionReference[] = [];
   const output: Record<string, string> = {};
   for (const [name, rawValue] of entries) {
+    // Not even a fingerprint: provideCraftHttpHeaders promises no trace.
+    if (direction === 'out' && ɵisCraftCommonHttpHeader(name)) continue;
     const value = String(rawValue);
     const fingerprint = fingerprintDebugSessionReference(
       normalizeHeaderReference(name, value),
