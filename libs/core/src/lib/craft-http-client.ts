@@ -16,7 +16,6 @@ import type {
 } from './craft-service/service-types';
 import type { CraftDecoder } from './craft-codec';
 import {
-  ɵresolveAmbientCraftHttpHeaders,
   ɵresolveCraftHttpHeaders,
   type CraftHttpHeaders,
   type ɵCraftHttpHeadersFactory,
@@ -940,7 +939,13 @@ function createCraftHttpRequest<
             }
             const response = await craftFetchTransport({
               ...toCraftFetchRequest(normalizedMethod, config, bodyMode),
-              commonHeaders: resolveCommonHeaders(injector, target, config.url),
+              commonHeaders:
+                target.headers &&
+                ɵresolveCraftHttpHeaders(
+                  injector,
+                  target.clientName,
+                  target.headers,
+                ),
             });
             const responseBody = response.body;
 
@@ -1055,18 +1060,6 @@ function createCraftHttpRequest<
       configurable: false,
     },
   }) as CraftHttpRequestFromConfig<Uppercase<Method>, Config>;
-}
-
-function resolveCommonHeaders(
-  injector: CraftInjector,
-  { clientName, baseUrl, headers }: CraftHttpClientTarget,
-  url: string,
-): Headers | undefined {
-  if (headers) return ɵresolveCraftHttpHeaders(injector, clientName, headers);
-  // A named client sends what it declares, nothing else.
-  return baseUrl === undefined
-    ? ɵresolveAmbientCraftHttpHeaders(injector, url)
-    : undefined;
 }
 
 function toCraftFetchRequest(
