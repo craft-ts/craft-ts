@@ -335,6 +335,10 @@ in meanwhile does.
   that changes (put it in its `params`), or the guard reads the old answer, with or without a
   preload.
 
+The same rule holds during a navigation. A page with `holdUntil` starts the steps of the route
+below before it appears. Their answers are for an outlet the page mounts as it first renders. An
+outlet it mounts later, behind a button or inside content loaded afterwards, runs every step again.
+
 ## When the address changes {#when-the-address-changes}
 
 An answer is about one address. When the address changes, the steps of a route run again if:

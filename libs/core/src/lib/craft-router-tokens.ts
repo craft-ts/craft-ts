@@ -240,9 +240,17 @@ export interface CraftPreparedRouteChain {
   /**
    * `null` for a chain of `router.preload`, started before the navigation.
    * Otherwise, whether the activation that started the chain is still under
-   * way: only then may `outcome` let a page in.
+   * way: `outcome` may let a page in only then, and only while `parentPage` is
+   * rendering.
    */
   readonly isCurrentActivation: (() => boolean) | null;
+  /**
+   * The page of the level above: only an outlet mounted by its render may use
+   * `outcome`. `null` when no page is followed (a preload).
+   */
+  readonly parentPage: CraftPageRender | null;
+  /** The page of this level, which the chains of the levels below wait for. */
+  readonly page: CraftPageRender;
   /** Every level of the activation: what an adopting outlet takes. */
   readonly scope: CraftRouteScope;
   /** The outermost injector of `scope`: destroying it destroys every level. */
@@ -251,6 +259,11 @@ export interface CraftPreparedRouteChain {
   readonly parent: CraftInjector;
   /** Drops the age limit timer (the level was adopted or is being discarded). */
   readonly cancelExpiry: () => void;
+}
+
+/** Where the page of an activation is in its first render. */
+export interface CraftPageRender {
+  state: 'awaited' | 'rendering' | 'rendered';
 }
 
 /** Chains started ahead of their outlet, keyed by the route they will activate. */

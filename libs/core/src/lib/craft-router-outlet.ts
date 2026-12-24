@@ -82,6 +82,7 @@ import {
 } from './host/craft-router-runtime';
 import {
   ɵinjectCraftPreparedRouteChains,
+  type CraftPageRender,
   type CraftPreparedRouteChains,
   ɵinjectCraftChildMatch,
   ɵinjectCraftHistory,
@@ -262,6 +263,8 @@ export class CraftRouterOutletController {
   private _scope: CraftRouteScope | null = null;
   /** The outcome of the chain the activation under way started for this outlet; consumed once by `runChain`. A preload gives none. */
   private _adoptedOutcome: Promise<CraftRouteLevelsOutcome> | null = null;
+  /** The page of the activation under way: the outlets it mounts as it renders may use its chains. */
+  private _page: CraftPageRender = { state: 'awaited' };
   private _navId = 0;
   private _stayTimer: TemporalTaskHandle | null = null;
   private _blankTimer: TemporalTaskHandle | null = null;
@@ -416,6 +419,7 @@ export class CraftRouterOutletController {
       parent,
     );
     this._adoptedOutcome = prepared?.outcome ?? null;
+    this._page = prepared?.page ?? { state: 'awaited' };
     if (prepared?.adopted) {
       // One instance of what the route provides, one lifetime: the injector the
       // chain ran in is the one the route renders in.
@@ -480,6 +484,7 @@ export class CraftRouterOutletController {
         now: Date.now,
         temporal: this.temporalRuntime,
         isCurrentActivation: this.currentActivationCheck(navId),
+        parentPage: this._page,
       },
       this._scope.childMatch(),
       this._scope.injector,
@@ -539,6 +544,7 @@ export class CraftRouterOutletController {
           this._admission = 'admitted';
           this.publishRouteActivation('activated');
         },
+        this._page,
       );
       return;
     }
@@ -740,6 +746,8 @@ export class CraftRouterOutletController {
       ? craftRouteTarget(component)
       : null,
     onCommit?: () => void,
+    /** Set when `component` is the page of the route, not a pending or error one. */
+    page?: CraftPageRender,
   ): void {
     const activationId = this._navId;
     const displayVersion = ++this._displayVersion;
@@ -758,13 +766,21 @@ export class CraftRouterOutletController {
       // injector in one template, so a reader woken between two of these writes
       // would draw the page being left with the next page's inputs, or hand it the
       // next page's injector (which remounts it) before the next page appears.
-      craftBatch(() => {
-        this.displayedInjector.set(injector ?? undefined);
-        this.displayedProps.set(this.routeProps());
-        this.displayedTarget.set(target);
-        this.displayedComponent.set(component);
-      });
-      this.syncTemplateFlush();
+      // Rendering is synchronous: the outlets the page holds from the start are
+      // mounted, and have taken their chain, between these two writes of
+      // `page.state`. One mounted any later asks again.
+      if (page?.state === 'awaited') page.state = 'rendering';
+      try {
+        craftBatch(() => {
+          this.displayedInjector.set(injector ?? undefined);
+          this.displayedProps.set(this.routeProps());
+          this.displayedTarget.set(target);
+          this.displayedComponent.set(component);
+        });
+        this.syncTemplateFlush();
+      } finally {
+        if (page) page.state = 'rendered';
+      }
       onCommit?.();
     };
 
@@ -834,6 +850,7 @@ export class CraftRouterOutletController {
           this._admission = 'admitted';
           this.publishRouteActivation('activated');
         },
+        this._page,
       );
     };
     this.commitWithAntiFlicker(commit, meta);
