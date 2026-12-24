@@ -293,6 +293,43 @@ describe('craft organize', () => {
     ).toContain("from './app.routes'");
   });
 
+  it('asks to review, not delete, a file only reached by type imports', () => {
+    const setup = layoutFixture();
+    writeFileSync(
+      join(setup.root, 'src', 'types.ts'),
+      'export type Title = string;\n',
+    );
+    writeFileSync(
+      join(setup.root, 'src', 'header.ts'),
+      "import type { Title } from './types';\nexport const Header: { title?: Title } = {};\n",
+    );
+    // The graph has to be newer than the sources it was read from.
+    const future = new Date(Date.now() + 5_000);
+    utimesSync(setup.graphFile, future, future);
+
+    const { proposal } = organizeProject({
+      rootDir: setup.root,
+      project: setup.project,
+      graph: setup.graphFile,
+      out: '.organize',
+    });
+    const placementOf = (name: string) =>
+      proposal.placements.find(
+        (placement) => placement.sourcePath === `src/${name}`,
+      );
+
+    expect(placementOf('types.ts')).toMatchObject({
+      action: 'review',
+      reasons: expect.arrayContaining(['reached only by type imports']),
+    });
+    expect(placementOf('orphan.ts')?.action).toBe('delete');
+    const finding = folderLayoutPlacementFindings(setup.graph).find(
+      ({ target }) => target === 'file:src/types.ts',
+    );
+    expect(finding?.message).toContain('only type imports reach this file');
+    expect(finding?.message).not.toContain('delete');
+  });
+
   describe('apply', () => {
     /** A throwaway Git repository holding `files`, under its real path. */
     function repository(files: readonly string[]) {
