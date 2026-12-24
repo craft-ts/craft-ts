@@ -359,6 +359,7 @@ const CRAFT_HTTP_CLIENT_METHODS = new Set([
   'put',
   'patch',
   'request',
+  'putBinary',
 ]);
 const CRAFT_TEMPORAL_FUNCTIONS = new Set([
   'craftSleep',
@@ -470,7 +471,10 @@ type SourceInfo = {
   members?: Set<string>;
 };
 
-type CraftHttpClientUsage = DependencyGraphHttpEndpoint;
+type CraftHttpClientUsage = DependencyGraphHttpEndpoint & {
+  /** The generator that computes the headers of a named client. */
+  headers?: Node;
+};
 type CraftTemporalUsage = DependencyGraphTemporalOperation;
 
 type AppConfigInfo = {
@@ -3287,6 +3291,7 @@ function analyzeServiceBodies(builder: GraphBuilder): void {
         addHttpClientUsage(builder, ownerNode.id, httpClientUsage, {
           ...(resourceLoaderFactory(call) ? { resourceRole: 'loader' } : {}),
         });
+        addHttpClientDependencies(builder, service.node.id, httpClientUsage);
       }
       addServerFunctionUsage(builder, call, service.node.id);
       const temporalUsage = findCraftTemporalUsage(call);
@@ -3431,6 +3436,11 @@ function analyzeComponents(builder: GraphBuilder): void {
                 ? { resourceRole: 'loader' }
                 : {}),
             });
+            addHttpClientDependencies(
+              builder,
+              component.node.id,
+              httpClientUsage,
+            );
           }
           addServerFunctionUsage(builder, nested, component.node.id);
           const temporalUsage = findCraftTemporalUsage(nested);
@@ -5140,7 +5150,10 @@ function collectRouteHookServiceDependencies(
     ];
     for (const call of calls) {
       const httpClientUsage = findCraftHttpClientUsage(call);
-      if (httpClientUsage) addHttpClientUsage(builder, hookId, httpClientUsage);
+      if (httpClientUsage) {
+        addHttpClientUsage(builder, hookId, httpClientUsage);
+        addHttpClientDependencies(builder, hookId, httpClientUsage);
+      }
       const temporalUsage = findCraftTemporalUsage(call);
       if (temporalUsage) addTemporalUsage(builder, hookId, temporalUsage);
       const helper = findServiceForCall(builder, call);
@@ -7231,10 +7244,23 @@ function addPrimitiveNode(
   );
 }
 
+/** The services the headers of a named client read: its caller depends on them. */
+function addHttpClientDependencies(
+  builder: GraphBuilder,
+  nodeId: string,
+  { headers }: CraftHttpClientUsage,
+): void {
+  if (!headers) return;
+  for (const call of descendantsOfKind(headers, SyntaxKind.CallExpression)) {
+    const helper = findServiceForCall(builder, call);
+    if (helper) addEdge(builder, nodeId, helper.node.id, 'depends-on', 'type');
+  }
+}
+
 function addHttpClientUsage(
   builder: GraphBuilder,
   nodeId: string,
-  usage: CraftHttpClientUsage,
+  { headers: _headers, ...usage }: CraftHttpClientUsage,
   edgeDetails: Record<string, unknown> = {},
 ): void {
   const node = builder.nodes.get(nodeId);
@@ -7796,6 +7822,37 @@ function findCraftTemporalUsage(
   };
 }
 
+/**
+ * The `craftHttpClient({ name, baseUrl }, headers)` call a client is declared
+ * with, followed through imports.
+ */
+function namedHttpClientDeclaration(
+  identifier: Node | undefined,
+): CallExpression | undefined {
+  const symbol = identifier?.getSymbol();
+  const binding = (symbol?.getAliasedSymbol() ?? symbol)
+    ?.getDeclarations()
+    .find(Node.isBindingElement);
+  const call = binding
+    ?.getFirstAncestorByKind(SyntaxKind.VariableDeclaration)
+    ?.getInitializer()
+    ?.asKind(SyntaxKind.CallExpression);
+  const factory = call && rootIdentifier(call.getExpression());
+  return factory &&
+    (factory.getText() === 'craftHttpClient' ||
+      factory.getSymbol()?.getAliasedSymbol()?.getName() === 'craftHttpClient')
+    ? call
+    : undefined;
+}
+
+/** The literal text of an expression, or of the literal type it has. */
+function getLiteralText(expression: Node | undefined): string | undefined {
+  const type = expression?.getType();
+  return type?.isStringLiteral()
+    ? (type.getLiteralValue() as string)
+    : undefined;
+}
+
 function findCraftHttpClientUsage(
   call: CallExpression,
 ): CraftHttpClientUsage | undefined {
@@ -7806,14 +7863,15 @@ function findCraftHttpClientUsage(
   const symbol = identifier?.getSymbol();
   const resolvedName =
     symbol?.getAliasedSymbol()?.getName() ?? symbol?.getName();
+  const methodName = expression.getName();
+  if (!CRAFT_HTTP_CLIENT_METHODS.has(methodName)) return undefined;
+  const namedClient = namedHttpClientDeclaration(identifier);
   if (
+    !namedClient &&
     !CRAFT_HTTP_CLIENT_ROOTS.has(root ?? '') &&
     !CRAFT_HTTP_CLIENT_ROOTS.has(resolvedName ?? '')
   )
     return undefined;
-
-  const methodName = expression.getName();
-  if (!CRAFT_HTTP_CLIENT_METHODS.has(methodName)) return undefined;
 
   const config = getHttpClientConfig(call);
   const urlExpression = config
@@ -7821,7 +7879,7 @@ function findCraftHttpClientUsage(
     ?.asKind(SyntaxKind.PropertyAssignment)
     ?.getInitializer();
   const urlType = urlExpression?.getType();
-  const url =
+  const writtenUrl =
     urlExpression &&
     (Node.isStringLiteral(urlExpression) ||
       Node.isNoSubstitutionTemplateLiteral(urlExpression) ||
@@ -7830,6 +7888,17 @@ function findCraftHttpClientUsage(
       : urlType?.isStringLiteral()
         ? (urlType.getLiteralValue() as string)
         : getStringArgument(call, 0);
+  const baseUrlExpression = namedClient
+    ?.getArguments()[0]
+    ?.asKind(SyntaxKind.ObjectLiteralExpression)
+    ?.getProperty('baseUrl')
+    ?.asKind(SyntaxKind.PropertyAssignment)
+    ?.getInitializer();
+  const url =
+    namedClient && writtenUrl?.startsWith('/')
+      ? `${getLiteralText(baseUrlExpression) ?? getStaticExpressionText(baseUrlExpression) ?? ''}${writtenUrl}`
+      : writtenUrl;
+  const headers = namedClient?.getArguments()[1];
   const exceptionConfig = config?.getProperty('exceptions');
   const exceptions = new Set<string>();
   if (exceptionConfig) {
@@ -7883,12 +7952,15 @@ function findCraftHttpClientUsage(
       ?.getInitializer(),
   );
   return {
-    method: (configuredMethod ?? methodName).toUpperCase(),
+    method: (
+      configuredMethod ?? (methodName === 'putBinary' ? 'put' : methodName)
+    ).toUpperCase(),
     url:
       url ??
       `<unresolved:${call.getSourceFile().getBaseName()}:${call.getStartLineNumber()}>`,
     ...(exceptions.size ? { exceptions: [...exceptions] } : {}),
     ...(unresolved ? { unresolved } : {}),
+    ...(headers ? { headers } : {}),
     line: call.getStartLineNumber(),
   };
 }
