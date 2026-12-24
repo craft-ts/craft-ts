@@ -209,6 +209,74 @@ customElement('wizard-steps', {
 A bare unknown key (`advance: ...`) is not a listener: it is read as a reactive
 property, so the function runs during rendering, with no event.
 
+### Host tags and `:host` styles
+
+An Angular component owns a tag that global rules, `:host` and `::ng-deep` can
+target. A Craft component renders no tag of its own: when a stylesheet needs
+one, make it the root of the template with `customElement`. It accepts its own
+properties, receives the ones the caller passes (`class`, `data-*`, events…),
+and is reused by hydration like any element:
+
+```typescript
+const ProductCard = craftComponent(
+  'ProductCard',
+  (inputs: { name: Input<string> }) =>
+    customElement('app-product-card', { class: 'block' }, [span(inputs.name)]),
+);
+```
+
+A stylesheet you own needs nothing more: import it, and nest its rules in
+`app-product-card { … }`. A stylesheet still shared with the Angular
+application cannot change, and `:host` matches nothing outside a shadow root.
+This PostCSS rule scopes the compiled CSS to the tag named by the import:
+
+```javascript
+// postcss.config.cjs
+/**
+ * `import '…/x.component.scss?app-x&host'`: scopes the compiled CSS to the
+ * `app-x` tag, the way Angular scopes it to the component's host element.
+ */
+const args = String.raw`\(((?:[^()]|\([^()]*\))*)\)`;
+
+const scopeToHost = {
+  postcssPlugin: 'scope-to-host',
+  Once(root) {
+    const from = root.source?.input.from ?? '';
+    const host = /\?([\w-]+)&host\b/.exec(from)?.[1];
+    if (!host) return;
+    root.walkRules((rule) => {
+      if (/keyframes$/i.test(rule.parent?.name ?? '')) return;
+      rule.selectors = rule.selectors.map((selector) => {
+        const scoped = selector
+          .replace(
+            new RegExp(`:host-context${args}`, 'g'),
+            `:is(${host}:is($1), :is($1) ${host})`,
+          )
+          .replace(new RegExp(`:host${args}`, 'g'), `${host}:is($1)`)
+          .replace(/:host\b/g, host);
+        const inHost = scoped !== selector || /^::ng-deep\b/.test(selector);
+        return (inHost ? scoped : `${host} ${selector}`)
+          .replace(/::ng-deep\b/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      });
+    });
+  },
+};
+module.exports = {
+  plugins: [scopeToHost /*, then Tailwind, autoprefixer… */],
+};
+```
+
+```typescript
+import './product-card.component.scss?app-product-card&host';
+```
+
+TypeScript needs one declaration, in any `.d.ts` file of the project:
+`declare module '*&host';`. As with Angular's own scoping, keyframes and
+`::ng-deep` rules without `:host` stay global. Unlike it, a rule also reaches
+the components rendered inside the tag, so keep class names distinct.
+
 ### Routes known only at run time
 
 `provideCraftRouter` copies the routes it receives, and none can be added
