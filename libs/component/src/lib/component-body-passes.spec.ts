@@ -12,7 +12,7 @@ import {
   withProviders,
 } from '@craft-ts/core';
 import { ɵinject as inject } from '@craft-ts/core/internal';
-import { catchNode, craftComponent, p } from '../index';
+import { catchNode, craftComponent, div, type Input, p } from '../index';
 import { renderCraftComponent } from './testing';
 
 describe('what a component body creates belongs to one run of it', () => {
@@ -138,5 +138,54 @@ describe('what a component body creates belongs to one run of it', () => {
     expect(view.nativeElement.textContent).toBe('2');
     expect(released).toEqual([0, 1]);
     view.destroy();
+  });
+
+  it('does not run a body again for what its own onDestroy writes', async () => {
+    const tick = craftSignal(0);
+    const left = craftSignal(0);
+    let runs = 0;
+    const Probe = craftComponent('BodyDestroyWrites', function* () {
+      runs += 1;
+      const shown = `${tick()}:${left()}`;
+      inject(DestroyRef).onDestroy(() => left.update((count) => count + 1));
+      return p(shown);
+    });
+    const view = await renderCraftComponent(Probe);
+
+    tick.set(1);
+    // Written after the run read it, and not picked up until the next one.
+    expect(left()).toBe(1);
+    expect(view.nativeElement.textContent).toBe('1:0');
+    expect(runs).toBe(2);
+    tick.set(2);
+    expect(view.nativeElement.textContent).toBe('2:1');
+    view.destroy();
+  });
+
+  it('stops the loop when a parent body reads what an onDestroy writes', async () => {
+    const tick = craftSignal(0);
+    const left = craftSignal(0);
+    const Child = craftComponent(
+      'BodyLoopChild',
+      function* (inputs: { label: Input<string> }) {
+        inject(DestroyRef).onDestroy(() => left.update((count) => count + 1));
+        return p(yield* inputs.label());
+      },
+    );
+    const Parent = craftComponent('BodyLoopParent', function* () {
+      const shown = `${tick()}:${left()}`;
+      return div([
+        p(shown),
+        Child({
+          label: function* () {
+            return 'child';
+          },
+        }),
+      ]);
+    });
+    await renderCraftComponent(Parent);
+
+    expect(() => tick.set(1)).toThrow('Reactive cycle');
+    expect(left()).toBe(100);
   });
 });

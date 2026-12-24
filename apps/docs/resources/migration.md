@@ -784,6 +784,19 @@ callbacks of its previous run are released. They used to stay alive until the
 component was removed. State that must outlive a run belongs to a service
 provided with `withProviders`.
 
+An `onDestroy` registered in a component body therefore runs at every new run of
+that body, not only when the component is removed. Check the ones that write a
+state the body reads:
+
+- If only this body reads the state, the write does not run it again: the screen
+  shows the new value at the next run only.
+- If the body of a parent component reads it too and passes inputs to this one,
+  the write runs the parent again, which runs the child again, which writes
+  again. The loop is stopped after 100 runs with a `Reactive cycle` error.
+
+Keep `onDestroy` in a body for releasing resources, and write state from an
+event handler, a method or a mutation.
+
 ### Call-driven loaders declare no initialization exceptions
 
 A `mutation`, a `query` or `asyncProcess` driven by `method`, and an
