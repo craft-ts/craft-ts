@@ -62,6 +62,7 @@ import {
   ResourceByIdRef,
   type ResourceByIdSource,
 } from './resource-by-id';
+import { sameContent } from './util/same-content';
 import { ReadonlySource } from './util/source.type';
 import {
   CraftResourceStatus,
@@ -2254,7 +2255,7 @@ export function query<
  *
  * **Caching & Performance:**
  * - Use `preservePreviousValue: () => true` to prevent flickering by keeping previous data while loading
- * - Use `equalParams` to control when a query re-executes based on params comparison (without `identifier`: a function, on a query driven by `params`)
+ * - Use `equalParams` to control when a query re-executes based on params comparison (without `identifier`: a function, on a query driven by `params`; by default those are compared by content)
  *
  * @param name - The query name. Used for host tagging and reactive branding
  *   (`const userQuery = yield* query('userQuery', config)`) and as the
@@ -2268,7 +2269,7 @@ export function query<
  *   - `identifier` (optional): Function to derive a unique ID from params for grouping queries
  *   - `fromResourceById` (optional): Bind to another ResourceByIdRef for derived queries
  *   - `preservePreviousValue` (optional): Function returning boolean to keep previous value while reloading
- *   - `equalParams` (optional): Controls params comparison ('useIdentifier' (default) | 'default' | custom function). Without `identifier`, only a custom function is accepted, on a query driven by `params`
+ *   - `equalParams` (optional): Controls params comparison ('useIdentifier' (default) | 'default' | custom function). Without `identifier`, only a custom function is accepted, on a query driven by `params`; without it, params equal by content do not reload
  *   - Additional ResourceOptions like `equal`, `injector`, etc.
  * @param insertion1 - Optional single insertion factory to add custom methods, computed values or side effects to the query.
  *   The insertion receives a context with resource signals (`state`, `exceptions`, `hasException`, `resource`) and mutators (`set`, `update`, `patch`, `reload`, `cancelLoading`). These methods stay private to insertions unless an insertion publishes them.
@@ -3263,17 +3264,15 @@ function createQueryRef<
       seq,
     );
   });
-  const equalParams = grouplessEqualParams as
-    | ((a: unknown, b: unknown) => boolean)
-    | undefined;
   const nonGroupedParams = hasMethodTrigger
     ? (methodTaggedParams as unknown as typeof resourceParamsSrc)
-    : equalParams
-      ? (computed(() => (resourceParamsSrc as Signal<unknown>)(), {
-          equal: (a, b) =>
-            a === undefined || b === undefined ? a === b : equalParams(a, b),
-        }) as typeof resourceParamsSrc)
-      : resourceParamsSrc;
+    : resourceParamsSrc;
+  // A call or a source emission is an event: it loads each time. `params`
+  // describe what to show: rebuilt with the same content, they ask for nothing
+  // new, and a loader that writes a state they read does not start itself again.
+  const sameParams =
+    grouplessEqualParams ??
+    (hasMethodTrigger || isConnectedToSource ? undefined : sameContent);
   const nonGroupedEqual = hasMethodTrigger
     ? methodParamsWrapperEqual(
         (queryConfig as { equal?: (a: any, b: any) => boolean }).equal,
@@ -3303,6 +3302,7 @@ function createQueryRef<
           ...queryConfig,
           ssrSourceName: name,
           params: nonGroupedParams,
+          sameParams,
           onParamsIdle: () => setLoaderException(undefined),
           equal: nonGroupedEqual,
           loader: wrappedLoader,
@@ -3313,6 +3313,7 @@ function createQueryRef<
           ...queryConfig,
           ssrSourceName: name,
           params: nonGroupedParams,
+          sameParams,
           onParamsIdle: () => setLoaderException(undefined),
           equal: nonGroupedEqual,
           loader: wrappedLoader,
