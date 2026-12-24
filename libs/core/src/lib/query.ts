@@ -476,10 +476,7 @@ type QueryConfigBase<
          * reloads on each call, and the text modes need an `identifier`; both
          * are refused at construction.
          */
-        equalParams?: (
-          a: NoInfer<NonNullable<StripCraftException<Params>>>,
-          b: NoInfer<NonNullable<StripCraftException<Params>>>,
-        ) => boolean;
+        equalParams?: EqualParams<Params>;
       }
     | {
         /**
@@ -506,16 +503,7 @@ type QueryConfigBase<
          * Without `identifier`, only the function form is accepted, on a query
          * driven by `params`.
          */
-        equalParams?: Params extends object
-          ?
-              | 'default'
-              | 'useIdentifier'
-              | ((
-                  a: Params,
-                  b: Params,
-                  identifierFn: (params: Params) => GroupIdentifier,
-                ) => boolean)
-          : never;
+        equalParams?: EqualParamsOrMode<Params>;
       }
   );
 
@@ -937,6 +925,29 @@ export type QueryOutput<
   Insertions
 >;
 
+/** Params an `equalParams` compares: defined, and never an exception. */
+type ComparedParams<Params> = NoInfer<NonNullable<StripCraftException<Params>>>;
+
+/**
+ * A comparison given as `equalParams`. The signature is the same with and
+ * without `identifier`, and in the overloads that take any other key: TypeScript
+ * types the arguments of an arrow function from the config only when every
+ * candidate agrees, else they are implicit `any`. `identifierFn` exists only
+ * with an `identifier`; a function that declares it without one is refused at
+ * construction.
+ */
+type EqualParams<Params> = (
+  a: ComparedParams<Params>,
+  b: ComparedParams<Params>,
+  identifierFn: (params: ComparedParams<Params>) => unknown,
+) => boolean;
+
+/** `equalParams` where an `identifier` is or may be declared. */
+type EqualParamsOrMode<Params> =
+  | 'default'
+  | 'useIdentifier'
+  | EqualParams<Params>;
+
 type SchemaQueryConfig<
   MethodSchema extends CraftSchema,
   ParamsSchema extends CraftSchema,
@@ -949,6 +960,7 @@ type SchemaQueryConfig<
   loader: (
     param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
   ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+  equalParams?: EqualParamsOrMode<SchemaOutput<ParamsSchema>>;
   [key: string]: unknown;
 };
 
@@ -995,6 +1007,7 @@ export function query<
     paramsSchema: ParamsSchema;
     loaderSchema: LoaderSchema;
     method: (args: SchemaOutput<MethodSchema>) => SchemaInput<ParamsSchema>;
+    equalParams?: EqualParamsOrMode<SchemaOutput<ParamsSchema>>;
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1068,6 +1081,7 @@ export function query<
   queryConfig: {
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
+    equalParams?: EqualParamsOrMode<StripCraftException<Params>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1107,6 +1121,7 @@ export function query<
   queryConfig: {
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
+    equalParams?: EqualParamsOrMode<Params>;
     loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
     providers?: never;
     [key: string]: unknown;
@@ -1144,6 +1159,7 @@ export function query<
   name: Name,
   queryConfig: {
     params: () => QueryParams | Generator<ParamsYielded, QueryParams, unknown>;
+    equalParams?: EqualParams<StripCraftException<QueryParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1194,6 +1210,7 @@ export function query<
     method: (
       args: QueryArgsParams,
     ) => Generator<MethodYielded, QueryParams, unknown>;
+    equalParams?: EqualParamsOrMode<StripCraftException<QueryParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1234,6 +1251,7 @@ export function query<
   name: Name,
   queryConfig: {
     method: (args: QueryArgsParams) => QueryParams;
+    equalParams?: EqualParamsOrMode<StripCraftException<QueryParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1275,6 +1293,7 @@ export function query<
     params:
       | ((...args: never[]) => unknown)
       | (() => Generator<ParamsYielded, unknown, unknown>);
+    equalParams?: EqualParamsOrMode<SchemaOutput<ParamsSchema>>;
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1316,6 +1335,7 @@ export function query<
   queryConfig: {
     paramsSchema: ParamsSchema;
     params: (...args: never[]) => unknown;
+    equalParams?: EqualParamsOrMode<SchemaOutput<ParamsSchema>>;
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
@@ -1353,6 +1373,7 @@ export function query<
     params: () =>
       | LoaderParams
       | Generator<ParamsYielded, LoaderParams, unknown>;
+    equalParams?: EqualParamsOrMode<StripCraftException<LoaderParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1393,6 +1414,7 @@ export function query<
   queryConfig: {
     loaderSchema: LoaderSchema;
     params: () => LoaderParams;
+    equalParams?: EqualParamsOrMode<LoaderParams>;
     loader: (
       param: QueryLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
@@ -1428,6 +1450,7 @@ export function query<
   queryConfig: {
     loaderSchema: LoaderSchema;
     method: (args: LoaderArgs) => LoaderParams;
+    equalParams?: EqualParamsOrMode<StripCraftException<LoaderParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1610,6 +1633,7 @@ export function query<
     paramsSchema: ParamsSchema;
     loaderSchema: LoaderSchema;
     method: (args: SchemaOutput<MethodSchema>) => SchemaInput<ParamsSchema>;
+    equalParams?: EqualParamsOrMode<SchemaOutput<ParamsSchema>>;
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1683,6 +1707,7 @@ export function query<
   queryConfig: {
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
+    equalParams?: EqualParamsOrMode<StripCraftException<Params>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1722,6 +1747,7 @@ export function query<
   queryConfig: {
     methodSchema: MethodSchema;
     method: (args: SchemaOutput<MethodSchema>) => Params;
+    equalParams?: EqualParamsOrMode<Params>;
     loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
     providers?: never;
     [key: string]: unknown;
@@ -1759,6 +1785,7 @@ export function query<
   name: Name,
   queryConfig: {
     params: () => QueryParams | Generator<ParamsYielded, QueryParams, unknown>;
+    equalParams?: EqualParams<StripCraftException<QueryParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1809,6 +1836,7 @@ export function query<
     method: (
       args: QueryArgsParams,
     ) => Generator<MethodYielded, QueryParams, unknown>;
+    equalParams?: EqualParamsOrMode<StripCraftException<QueryParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1849,6 +1877,7 @@ export function query<
   name: Name,
   queryConfig: {
     method: (args: QueryArgsParams) => QueryParams;
+    equalParams?: EqualParamsOrMode<StripCraftException<QueryParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<QueryParams>>,
     ) => Generator<LoaderYielded, QueryState, unknown>;
@@ -1890,6 +1919,7 @@ export function query<
     params:
       | ((...args: never[]) => unknown)
       | (() => Generator<ParamsYielded, unknown, unknown>);
+    equalParams?: EqualParamsOrMode<SchemaOutput<ParamsSchema>>;
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -1931,6 +1961,7 @@ export function query<
   queryConfig: {
     paramsSchema: ParamsSchema;
     params: (...args: never[]) => unknown;
+    equalParams?: EqualParamsOrMode<SchemaOutput<ParamsSchema>>;
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
@@ -1968,6 +1999,7 @@ export function query<
     params: () =>
       | LoaderParams
       | Generator<ParamsYielded, LoaderParams, unknown>;
+    equalParams?: EqualParamsOrMode<StripCraftException<LoaderParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -2008,6 +2040,7 @@ export function query<
   queryConfig: {
     loaderSchema: LoaderSchema;
     params: () => LoaderParams;
+    equalParams?: EqualParamsOrMode<LoaderParams>;
     loader: (
       param: QueryLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
@@ -2043,6 +2076,7 @@ export function query<
   queryConfig: {
     loaderSchema: LoaderSchema;
     method: (args: LoaderArgs) => LoaderParams;
+    equalParams?: EqualParamsOrMode<StripCraftException<LoaderParams>>;
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
@@ -2501,6 +2535,7 @@ export function query<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
+    equalParams?: EqualParamsOrMode<Params>;
     params?: never;
     stream?: never;
     fromResourceById?: never;
@@ -2565,6 +2600,7 @@ export function query<
     identifier?: (
       params: NoInfer<NonNullable<StripCraftException<Params>>>,
     ) => GroupIdentifier;
+    equalParams?: EqualParamsOrMode<Params>;
     params?: never;
     stream?: never;
     fromResourceById?: never;
@@ -2651,6 +2687,7 @@ export function query<
   > & {
     params: () => Params;
     identifier: (params: NonNullable<Params>) => GroupIdentifier;
+    equalParams?: EqualParamsOrMode<Params>;
     loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
     providers?: never;
     [key: string]: unknown;
@@ -2815,10 +2852,12 @@ function createQueryRef<
     : groupless.equalParams;
   if (
     grouplessEqualParams !== undefined &&
-    (hasMethodTrigger || typeof grouplessEqualParams !== 'function')
+    (hasMethodTrigger ||
+      typeof grouplessEqualParams !== 'function' ||
+      grouplessEqualParams.length > 2)
   ) {
     throw new Error(
-      `query('${name}'): this equalParams requires an identifier. A method query reloads on each call, and the text modes compare groups: without identifier, only a function on a query driven by \`params\` is accepted.`,
+      `query('${name}'): this equalParams requires an identifier. A method query reloads on each call, and the text modes compare groups: without identifier, only a function of two params on a query driven by \`params\` is accepted.`,
     );
   }
   // Filled while the root insertions run: an `insertByIdentifierQuery(...)`

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftUse } from './craft-use';
 import { CraftTestBed } from './host/craft-test-bed';
 import { signal } from './host/craft-compat';
@@ -21,8 +21,7 @@ describe('query equalParams', () => {
         craftUse(
           query('methodQuery', {
             method: (id: string) => ({ id }),
-            equalParams: (a: { id: string }, b: { id: string }) =>
-              a.id === b.id,
+            equalParams: (a, b) => a.id === b.id,
             loader: async ({ params }: { params: { id: string } }) => params,
           }),
         ),
@@ -44,6 +43,96 @@ describe('query equalParams', () => {
     ).toThrowError(/equalParams.*identifier/);
   });
 
+  it('rejects a comparison that asks for the missing identifier', () => {
+    expect(() =>
+      CraftTestBed.runInCraftContext(() =>
+        craftUse(
+          query('noIdentifier', {
+            params: () => ({ id: 'a' }),
+            equalParams: (a, b, identifierFn) =>
+              identifierFn(a) === identifierFn(b),
+            loader: async ({ params }) => ({ id: params.id }),
+          }),
+        ),
+      ),
+    ).toThrowError(/equalParams.*identifier/);
+  });
+
+  it('types both arguments from params, whatever the form of the query', () => {
+    type Row = { id: string; v: number };
+    const row = (id: string): Row => ({ id, v: 1 });
+    const maybeRow = (): Row | undefined => row('a');
+    // Never run: the assertions are the types, checked by `typecheck`.
+    const forms = () => [
+      query('arrow', {
+        params: () => row('a'),
+        equalParams: (a, b) => {
+          expectTypeOf(a).toEqualTypeOf<Row>();
+          expectTypeOf(b).toEqualTypeOf<Row>();
+          return a.v === b.v;
+        },
+        loader: async ({ params }) => ({ id: params.id }),
+      }),
+      query('maybeIdle', {
+        params: maybeRow,
+        equalParams: (a, b) => {
+          expectTypeOf(a).toEqualTypeOf<Row>();
+          expectTypeOf(b).toEqualTypeOf<Row>();
+          return a.v === b.v;
+        },
+        loader: function* ({ params }) {
+          return { id: params.id };
+        },
+      }),
+      query('generator', {
+        params: function* () {
+          return row('a');
+        },
+        equalParams: (a, b) => {
+          expectTypeOf(a).toEqualTypeOf<Row>();
+          expectTypeOf(b).toEqualTypeOf<Row>();
+          return a.v === b.v;
+        },
+        loader: async ({ params }) => ({ id: params.id }),
+      }),
+      query('text', {
+        params: () => 'a' as string,
+        equalParams: (a, b) => {
+          expectTypeOf(a).toEqualTypeOf<string>();
+          expectTypeOf(b).toEqualTypeOf<string>();
+          return a.length === b.length;
+        },
+        loader: async ({ params }) => ({ id: params }),
+      }),
+      query('paramsById', {
+        params: () => row('a'),
+        identifier: (params) => params.id,
+        equalParams: (a, b, identifierFn) => {
+          expectTypeOf(a).toEqualTypeOf<Row>();
+          expectTypeOf(b).toEqualTypeOf<Row>();
+          return identifierFn(a) === identifierFn(b) && a.v === b.v;
+        },
+        loader: async ({ params }) => ({ id: params.id }),
+      }),
+      query('methodById', {
+        method: (id: string) => row(id),
+        identifier: (params) => params.id,
+        equalParams: (a, b) => {
+          expectTypeOf(a).toEqualTypeOf<Row>();
+          expectTypeOf(b).toEqualTypeOf<Row>();
+          return a.v === b.v;
+        },
+        loader: async ({ params }) => ({ id: params.id }),
+      }),
+      query('reference', {
+        params: () => row('a'),
+        equalParams: Object.is,
+        loader: async ({ params }) => ({ id: params.id }),
+      }),
+    ];
+    expect(forms).toBeTypeOf('function');
+  });
+
   it('does not reload equal params of a query without identifier', async () => {
     const loader = vi.fn(async ({ params }: { params: { id: string } }) => ({
       id: params.id,
@@ -56,7 +145,7 @@ describe('query equalParams', () => {
             source();
             return { id: 'a' };
           },
-          equalParams: (a: { id: string }, b: { id: string }) => a.id === b.id,
+          equalParams: (a, b) => a.id === b.id,
           loader,
         }),
       ),
@@ -79,7 +168,7 @@ describe('query equalParams', () => {
             const id = source();
             return id ? { id } : undefined;
           },
-          equalParams: (a: { id: string }, b: { id: string }) => a.id === b.id,
+          equalParams: (a, b) => a.id === b.id,
           loader,
         }),
       ),
