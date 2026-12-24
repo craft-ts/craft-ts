@@ -105,3 +105,14 @@ Autres agents en pause. Restaient actifs, sans y toucher : `jj` (un cœur entier
 Écarts retenus : montage 2,8 fois Solid (témoin +1,8 %) ; tas 2,4 fois. `update-one` n'est pas retenu (témoin −4,3 %). `restore` : `main` −21,4 % [−26,9 ; −0,9], alors que les instructions de `filter` + retour ne montrent pas cet écart (+1,3 %) : à regarder du côté du nettoyage du tas, sans conclure ici.
 
 Tas de la page après montage, échelle 1 : craft-ts 11,71 Mio, `main` 11,21, Solid 3,40.
+
+## W3, étapes 1 à 3
+
+### Étape 1 : balises compilées
+
+1. **Référence avant correctif** : `libs/component`, 105 fichiers et 1 315 tests (le plan en annonçait 104 et 1 313). Même total avec le moteur modifié.
+2. **Relecture de `release` face à `destroy`** : mêmes libérations dans le même ordre. Phase asynchrone, dialogue et directives n'existent pas sur une balise compilée (formes refusées). Rien à changer.
+3. **Relecture de `adopt` face à `patch`** : un écart corrigé. `adopt` recalculait l'emplacement `asyncSlot` à partir de la classe courante, alors que le moteur usuel fige au montage le contexte des descendants. Avec une classe réactive changée avant l'adoption, un indicateur ajouté ensuite retenait les données au lieu de les recouvrir. L'emplacement est maintenant mémorisé au montage.
+4. **Quatre tests ajoutés au lieu de trois** : l'emplacement `asyncSlot` en a deux (celui du plan et celui de l'écart ci-dessus), soit 14 tests dédiés.
+5. **Erreur pendant le montage** : une exception métier prise par un `catch` n'interrompt pas le montage, la frontière est rappelée. Le test masque la source (`showSource: false`) : en la montrant, les adresses de rejeu sont « ambiguës » dès le moteur usuel, entre la source et le repli. Ce point du moteur usuel n'est pas traité ici.
+6. **Lockfile** : seule la ligne de `magic-string` est ajoutée. `npm install` élaguait aussi des paquets `@emnapi` sans rapport.

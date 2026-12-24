@@ -417,6 +417,79 @@ export class ReactiveTextRenderedNode implements RenderedNode {
   }
 }
 
+/** What a mounted compiled element hands over to be patched from now on. */
+export interface AdoptedElement {
+  readonly children: RenderedNode[];
+  readonly props: Readonly<Record<string, unknown>>;
+  readonly localName: string | undefined;
+  readonly bindings:
+    | Map<string, { readonly source: unknown; readonly effectRef: EffectRef }>
+    | undefined;
+  readonly listeners: Map<string, () => void> | undefined;
+  readonly appliedClass: string | undefined;
+  readonly replayTarget: ɵCraftReplayTargetRecord;
+}
+
+/** What a listener reads when an event fires. */
+export interface ElementEventOwner {
+  readonly node: NativeElement;
+  readonly tag: string;
+  localName: string | undefined;
+  readonly context: RenderContext;
+  props: Readonly<Record<string, unknown>>;
+  resync(): void;
+}
+
+export function listenElementEvent(
+  owner: ElementEventOwner,
+  eventName: string,
+): () => void {
+  return owner.context.renderer.listen(
+    owner.node,
+    eventName,
+    (event: Event) => {
+      const listener = Object.entries(owner.props).find(
+        ([key, value]) => eventNameFor(key, value) === eventName,
+      )?.[1] as EventListener | undefined;
+      if (!listener) {
+        return undefined;
+      }
+      const interaction: CraftDomEvent = {
+        event,
+        eventName,
+        element: domView(owner.node),
+        elementTag: owner.tag,
+        elementName: owner.localName,
+        componentName: owner.context.componentName,
+        interactionName: interactionName(
+          eventName,
+          owner.tag,
+          owner.localName,
+          owner.context.componentName,
+        ),
+        repeatedItem: repeatedItemOf(owner.context),
+      };
+      const hooks = ɵinjectCraftDomEventHooks(owner.context.injector);
+      // One handler, one publication: its writes reach the effects together.
+      ɵcraftBatch(() =>
+        runInCraftContext(owner.context.injector, () =>
+          executeDomEventHooks(hooks, interaction, () =>
+            runResolvedAction(
+              executeTemplateCallback(listener, [event], owner.context),
+              [event],
+              owner.context,
+            ),
+          ),
+        ),
+      );
+      if (eventName === 'input' || eventName === 'change') {
+        owner.resync();
+      }
+      return undefined;
+    },
+  );
+}
+
 export class ElementRenderedNode implements RenderedNode {
   readonly kind = 'element';
   private destroyed = false;
@@ -444,11 +517,27 @@ export class ElementRenderedNode implements RenderedNode {
     node: NativeElement,
     tag: string,
     context: RenderContext,
-    initial: ElementNodeBase<any, any, any, any, any, any, any, any>,
+    initial:
+      | ElementNodeBase<any, any, any, any, any, any, any, any>
+      | undefined,
+    adopted?: AdoptedElement,
   ) {
     this.node = node;
     this.tag = tag;
     this.context = context;
+    if (adopted !== undefined) {
+      this.replayTarget = adopted.replayTarget;
+      this.children = adopted.children;
+      this.props = adopted.props;
+      this.localName = adopted.localName;
+      this.bindings = adopted.bindings;
+      this.listeners = adopted.listeners;
+      this.appliedClass = adopted.appliedClass;
+      return;
+    }
+    if (initial === undefined) {
+      throw new Error('An element needs a node to mount or one to adopt.');
+    }
     this.replayTarget = ɵlinkCraftReplayTarget(
       domView(node),
       context.identity,
@@ -690,46 +779,7 @@ export class ElementRenderedNode implements RenderedNode {
       if (!this.listeners?.has(eventName)) {
         (this.listeners ??= new Map()).set(
           eventName,
-          renderer.listen(this.node, eventName, (event: Event) => {
-            const listener = Object.entries(this.props).find(
-              ([key, value]) => eventNameFor(key, value) === eventName,
-            )?.[1] as EventListener | undefined;
-            if (!listener) {
-              return undefined;
-            }
-            const interaction: CraftDomEvent = {
-              event,
-              eventName,
-              element: domView(this.node),
-              elementTag: this.tag,
-              elementName: this.localName,
-              componentName: this.context.componentName,
-              interactionName: interactionName(
-                eventName,
-                this.tag,
-                this.localName,
-                this.context.componentName,
-              ),
-              repeatedItem: repeatedItemOf(this.context),
-            };
-            const hooks = ɵinjectCraftDomEventHooks(this.context.injector);
-            // One handler, one publication: its writes reach the effects together.
-            ɵcraftBatch(() =>
-              runInCraftContext(this.context.injector, () =>
-                executeDomEventHooks(hooks, interaction, () =>
-                  runResolvedAction(
-                    executeTemplateCallback(listener, [event], this.context),
-                    [event],
-                    this.context,
-                  ),
-                ),
-              ),
-            );
-            if (eventName === 'input' || eventName === 'change') {
-              this.resyncControlledProperties();
-            }
-            return undefined;
-          }),
+          listenElementEvent(this.eventOwner(), eventName),
         );
       }
     }
@@ -770,6 +820,29 @@ export class ElementRenderedNode implements RenderedNode {
     );
 
     this.props = next;
+    if (this.ownEvents) {
+      this.ownEvents.props = next;
+      this.ownEvents.localName = this.localName;
+    }
+  }
+
+  private ownEvents: ElementEventOwner | undefined;
+
+  private eventOwner(): ElementEventOwner {
+    return (this.ownEvents ??= {
+      node: this.node,
+      tag: this.tag,
+      localName: this.localName,
+      context: this.context,
+      props: this.props,
+      resync: () => this.resyncControlledProperties(),
+    });
+  }
+
+  /** Listeners installed by a compiled mount now read this element. */
+  takeEvents(owner: ElementEventOwner): void {
+    owner.resync = () => this.resyncControlledProperties();
+    this.ownEvents = owner;
   }
 
   /**

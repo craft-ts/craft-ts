@@ -48,6 +48,10 @@
       "types": "./testing/public-api.d.ts",
       "default": "./testing/public-api.js"
     },
+    "./compiler-runtime": {
+      "types": "./src/compiler-runtime.d.ts",
+      "default": "./src/compiler-runtime.js"
+    },
     "./internal": {
       "types": "./src/internal.d.ts",
       "default": "./src/internal.js"
