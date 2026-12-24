@@ -716,7 +716,10 @@ export async function writeDependencyGraph(
   await mkdir(dirname(outputPath), { recursive: true });
 
   if (format === 'json' || format === 'both' || format === 'all') {
-    const jsonPath = format === 'json' ? outputPath : `${outputPath}.json`;
+    const jsonPath =
+      format === 'json'
+        ? withExtension(outputPath, '.json')
+        : `${outputPath}.json`;
     await writeFile(jsonPath, `${JSON.stringify(graph, null, 2)}\n`, 'utf8');
     const catalogPath = `${outputPath.replace(/\.(json|html|mmd)$/i, '')}.architecture.ts`;
     await writeFile(
@@ -726,7 +729,10 @@ export async function writeDependencyGraph(
     );
   }
   if (format === 'mermaid' || format === 'both' || format === 'all') {
-    const mermaidPath = format === 'mermaid' ? outputPath : `${outputPath}.mmd`;
+    const mermaidPath =
+      format === 'mermaid'
+        ? withExtension(outputPath, '.mmd')
+        : `${outputPath}.mmd`;
     await writeFile(
       mermaidPath,
       `${dependencyGraphToMermaid(graph)}\n`,
@@ -734,7 +740,10 @@ export async function writeDependencyGraph(
     );
   }
   if (format === 'html' || format === 'all') {
-    const htmlPath = format === 'html' ? outputPath : `${outputPath}.html`;
+    const htmlPath =
+      format === 'html'
+        ? withExtension(outputPath, '.html')
+        : `${outputPath}.html`;
     await writeFile(htmlPath, dependencyGraphToHtml(graph), 'utf8');
   }
   if (format === 'report' || format === 'all') {
@@ -752,6 +761,11 @@ export async function writeDependencyGraph(
     );
   }
   return graph;
+}
+
+/** A single format is written where asked, its extension added when missing. */
+function withExtension(path: string, extension: string): string {
+  return path.toLowerCase().endsWith(extension) ? path : `${path}${extension}`;
 }
 
 export function dependencyGraphToMermaid(graph: DependencyGraph): string {

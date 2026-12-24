@@ -1111,6 +1111,27 @@ describe('createArchitectureGraph', () => {
     expect(catalogSource).toContain('export type ArchitectureCatalog');
   });
 
+  it.each([
+    ['json', 'g', 'g.json'],
+    ['json', 'h.json', 'h.json'],
+    ['mermaid', 'g', 'g.mmd'],
+    ['html', 'g', 'g.html'],
+  ] as const)(
+    'writes a %s graph asked at %s to %s',
+    async (format, output, written) => {
+      const root = await fixture({ 'app.ts': 'export const app = true;\n' });
+
+      await writeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+        outputPath: join(root, output),
+        format,
+      });
+
+      await expect(readFile(join(root, written), 'utf8')).resolves.not.toBe('');
+    },
+  );
+
   it('indexes craftUnique values and rejects duplicates or non-static identities', async () => {
     const duplicateRoot = await fixture({
       'app.ts': `
