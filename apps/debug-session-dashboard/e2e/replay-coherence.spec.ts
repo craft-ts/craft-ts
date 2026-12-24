@@ -75,6 +75,7 @@ function isRecordedApplicationInteraction(
 
 test('captures browser environment and acknowledges page-close completion', async ({
   browser,
+  browserName,
   request,
 }) => {
   const before = (await (
@@ -97,7 +98,12 @@ test('captures browser environment and acknowledges page-close completion', asyn
       return sessionId;
     })
     .not.toBe('');
-  await page.close();
+  // Completion is sent on `pagehide`. Closing the tab through Playwright only
+  // fires it reliably in Chromium; elsewhere the session can stay
+  // `interrupted`, even with `runBeforeUnload`. So Firefox and WebKit leave by
+  // a real navigation: there, this checks leaving the page, not closing the tab.
+  if (browserName === 'chromium') await page.close();
+  else await page.goto('about:blank');
 
   // The server keeps the session open for DEFAULT_RECONNECT_GRACE_MS (15 s,
   // apps/log-server/src/debug-session-store.ts) after the last tab leaves, so
