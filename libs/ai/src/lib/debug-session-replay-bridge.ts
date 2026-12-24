@@ -408,6 +408,9 @@ export function provideCraftDebugReplayBridge(
             validation.session.events,
           ).length;
           replayFailed = false;
+          const activationWaiters = new Set<
+            ReturnType<typeof routeActivationTracker.waitForNext>
+          >();
           replay = createReplayController(validation.session, {
             mode:
               message['mode'] === 'diagnostic' ||
@@ -492,6 +495,10 @@ export function provideCraftDebugReplayBridge(
                 );
               return resolution.activate();
             },
+            cancelRecordedNavigations: () => {
+              for (const waiter of activationWaiters) waiter.cancel();
+              activationWaiters.clear();
+            },
             navigateToRecordedRoute: async (url, navigationOptions) => {
               const route = craftReplayRouteForSameOriginHref(
                 url,
@@ -502,10 +509,15 @@ export function provideCraftDebugReplayBridge(
                   'Le routeur Craft de l’application n’est pas disponible pour le replay.',
                 );
               const currentRoute = `${location.pathname}${location.search}${location.hash}`;
+              // No timer here: the controller bounds the wait, from the
+              // moment its timeline reaches the recorded activation.
               const activationWaiter =
                 currentRoute === route
-                  ? routeActivationTracker.waitFor(route)
-                  : routeActivationTracker.waitForNext(route);
+                  ? routeActivationTracker.waitFor(route, null)
+                  : routeActivationTracker.waitForNext(route, null);
+              activationWaiters.add(activationWaiter);
+              // Another navigation can supersede this one before it is awaited.
+              activationWaiter.promise.catch(() => undefined);
               try {
                 if (currentRoute !== route) {
                   const navigated = await craftRouter.navigateByUrl(
@@ -522,6 +534,8 @@ export function provideCraftDebugReplayBridge(
                 activationWaiter.cancel();
                 await activationWaiter.promise.catch(() => undefined);
                 throw error;
+              } finally {
+                activationWaiters.delete(activationWaiter);
               }
             },
             prepare: async () => {

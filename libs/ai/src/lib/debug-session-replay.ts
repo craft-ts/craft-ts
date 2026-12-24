@@ -29,6 +29,7 @@ export {
 import {
   compileReplayPlan,
   executeReplayPlan,
+  isRecordedNavigationStart,
   replayObservationSatisfied,
   type ReplayCommand,
   type ReplayPlan,
@@ -988,6 +989,9 @@ export type ReplayDiagnosticReport = Readonly<{
   unexpected: readonly string[];
 }>;
 
+/** How long a navigation may take once the timeline reached its recorded end. */
+const REPLAY_NAVIGATION_LIMIT_MS = 10_000;
+
 /**
  * Replays app DOM events only. It never relaxes the browser's network boundary:
  * fetch interception is installed separately and unmatched requests reject.
@@ -1071,6 +1075,11 @@ export function createReplayController(
         skipLocationChange?: boolean;
       }>,
     ) => void | Promise<void>;
+    /**
+     * Abandon the navigations `navigateToRecordedRoute` still waits for: the
+     * replay stopped before they ended.
+     */
+    cancelRecordedNavigations?: () => void;
     onScroll?: (event: SendContextEvent) => void;
     onViewport?: (event: SendContextEvent) => void | Promise<void>;
     forceRecovery?: (recovery: ReplayRecovery) => void | Promise<void>;
@@ -1415,6 +1424,67 @@ export function createReplayController(
       recovery,
     };
   };
+  /** The navigation waits in progress: playback holds or releases their limit. */
+  const navigationWaits = new Set<
+    (playback: 'playing' | 'paused' | 'stopped') => void
+  >();
+  /**
+   * Wait for a replayed navigation whose recorded end the timeline reached.
+   * Its limit counts from here, and not while playback is paused. `false` when
+   * the replay was stopped first.
+   */
+  const awaitRecordedNavigation = (
+    navigation: Promise<void>,
+    url: string,
+    activation: SendContextEvent | undefined,
+  ): Promise<boolean> =>
+    new Promise((resolve, reject) => {
+      let remaining = REPLAY_NAVIGATION_LIMIT_MS;
+      let armedAt = 0;
+      let limit: ReturnType<typeof setTimeout> | undefined;
+      const hold = (): void => {
+        if (limit === undefined) return;
+        clearTimeout(limit);
+        limit = undefined;
+        remaining = Math.max(0, remaining - (performance.now() - armedAt));
+      };
+      const finish = (settle: () => void): void => {
+        hold();
+        navigationWaits.delete(onPlayback);
+        settle();
+      };
+      const arm = (): void => {
+        if (limit !== undefined) return;
+        armedAt = performance.now();
+        limit = setTimeout(
+          () =>
+            finish(() =>
+              reject(
+                new Error(
+                  `La navigation vers ${url} n'est pas terminée. Horloge du replay : ${clock.now()} ms. Fin enregistrée : ${
+                    activation
+                      ? `${timeOf(activation)} ms`
+                      : "aucune activation dans l'archive"
+                  }. Délais Craft en attente : ${clock.pendingTasks().length}.`,
+                ),
+              ),
+            ),
+          remaining,
+        );
+      };
+      const onPlayback = (playback: 'playing' | 'paused' | 'stopped'): void => {
+        if (playback === 'playing') arm();
+        else if (playback === 'paused') hold();
+        else finish(() => resolve(false));
+      };
+      navigationWaits.add(onPlayback);
+      // Paused while the step in flight got here: counting waits for `play`.
+      if (!(playbackStepInFlight && playbackPaused)) arm();
+      navigation.then(
+        () => finish(() => resolve(true)),
+        (error: unknown) => finish(() => reject(error)),
+      );
+    });
   const stop = (reset = false, resetClock = true): void => {
     if (running) playbackPaused = true;
     running = false;
@@ -1425,7 +1495,10 @@ export function createReplayController(
     resolvePlaybackWait?.();
     resolvePlaybackWait = undefined;
     if (reset) playbackResumeWaiters.splice(0).forEach((resume) => resume());
+    for (const onPlayback of [...navigationWaits])
+      onPlayback(reset ? 'stopped' : 'paused');
     if (reset) {
+      options.cancelRecordedNavigations?.();
       recordedResponseResolver?.dispose();
       recordedResponseResolver = undefined;
       restoreFetch?.();
@@ -1655,15 +1728,25 @@ export function createReplayController(
               : {}),
           }),
         );
-        const timeline = advanceRouteLoadTimeline(event);
-        const [navigationResult, timelineResult] = await Promise.allSettled([
-          navigation,
-          timeline,
-        ]);
-        if (navigationResult.status === 'rejected')
-          throw navigationResult.reason;
-        if (timelineResult.status === 'rejected') throw timelineResult.reason;
-        if (!timelineResult.value) return undefined;
+        // The navigation can fail while the timeline is still advancing.
+        navigation.catch(() => undefined);
+        if (!(await advanceRouteLoadTimeline(event))) return undefined;
+        const activation =
+          navigationEvent &&
+          recordedActivation(session.events, navigationEvent);
+        const following = interactions[cursor + 1];
+        if (
+          activation &&
+          (!following || activation.sequence < following.sequence)
+        ) {
+          const reached = timeOf(activation);
+          if (!(await waitForPlaybackTime(reached))) return undefined;
+          await clock.advanceTo(Math.max(clock.now(), reached));
+          recordedResponseResolver?.advanceTo(reached);
+          await options.onTimelineAdvance?.(reached);
+        }
+        if (!(await awaitRecordedNavigation(navigation, url, activation)))
+          return undefined;
       } catch (error) {
         stop(true);
         options.onError?.(
@@ -2435,8 +2518,8 @@ export function createReplayController(
             })
           : new Event(action, init);
     let navigationTask: Promise<void> | undefined;
-    let navigationFailed = false;
-    let navigationError: unknown;
+    let navigationUrl = '';
+    let navigationActivation: SendContextEvent | undefined;
     let replayInvocationsBySequence: Map<number, SendContextEvent> | undefined;
     // Preparation can reload or restore the target and take much longer than
     // any recorded gap. The interaction timeline begins when the first action
@@ -2491,20 +2574,13 @@ export function createReplayController(
         // Start routing without holding the replay timeline. Guards, resolvers,
         // or loaders can wait on virtual time and recorded events that follow
         // NavigationStart; awaiting the router here would deadlock those waits.
-        navigationTask = Promise.resolve()
-          .then(() =>
-            options.navigateToRecordedRoute?.(
-              String(payload['url']),
-              navigationOptions,
-            ),
-          )
-          .then(
-            () => undefined,
-            (error: unknown) => {
-              navigationFailed = true;
-              navigationError = error;
-            },
-          );
+        navigationUrl = String(payload['url']);
+        navigationActivation = recordedActivation(session.events, navigation);
+        navigationTask = Promise.resolve().then(() =>
+          options.navigateToRecordedRoute?.(navigationUrl, navigationOptions),
+        );
+        // Awaited once the interval is over.
+        navigationTask.catch(() => undefined);
       } else {
         const replayCalls =
           plannedCommand?.kind === 'invoke'
@@ -2958,10 +3034,15 @@ export function createReplayController(
         expectedCallIndex += 1;
       }
     }
-    if (navigationTask) {
-      await navigationTask;
-      if (navigationFailed) throw navigationError;
-    }
+    if (
+      navigationTask &&
+      !(await awaitRecordedNavigation(
+        navigationTask,
+        navigationUrl,
+        navigationActivation,
+      ))
+    )
+      return undefined;
     if (dispatchNatively && options.observedEvents) {
       // The handlers ran: the root calls recorded after this action must be
       // among the calls they made — checked before the state they produce,
@@ -3269,6 +3350,7 @@ export function createReplayController(
         }
         playbackPaused = false;
         running = true;
+        for (const onPlayback of [...navigationWaits]) onPlayback('playing');
         playbackResumeWaiters.splice(0).forEach((resume) => resume());
         options.onProgress?.(
           cursor,
@@ -3308,6 +3390,46 @@ export function createReplayController(
       cursor = 0;
     },
   };
+}
+
+/**
+ * The activation recorded for a navigation: the one with its `navigationId`,
+ * otherwise the first one at its URL before the next navigation leaves.
+ */
+function recordedActivation(
+  events: readonly SendContextEvent[],
+  start: SendContextEvent,
+): SendContextEvent | undefined {
+  const navigationId = recordedNavigationId(start);
+  const url = isRecord(start.payload) ? start.payload['url'] : undefined;
+  const following = events
+    .filter(
+      (event) =>
+        event.sequence > start.sequence &&
+        event.participantId === start.participantId,
+    )
+    .sort((left, right) => left.sequence - right.sequence);
+  for (const event of following) {
+    if (navigationId === undefined && isRecordedNavigationStart(event))
+      return undefined;
+    if (event.kind !== 'route-activation' || !isRecord(event.payload)) continue;
+    if (
+      navigationId === undefined
+        ? event.payload['url'] === url
+        : event.payload['navigationId'] === navigationId
+    )
+      return event;
+  }
+  return undefined;
+}
+
+function recordedNavigationId(start: SendContextEvent): number | undefined {
+  if (!isRecord(start.payload)) return undefined;
+  const routerEvent = start.payload['event'];
+  const id = isRecord(routerEvent)
+    ? routerEvent['navigationId']
+    : start.payload['navigationId'];
+  return typeof id === 'number' ? id : undefined;
 }
 
 function isReplayInvocationEvent(event: SendContextEvent): boolean {

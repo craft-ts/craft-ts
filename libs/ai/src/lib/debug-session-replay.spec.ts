@@ -2858,6 +2858,55 @@ describe('debug session replay format', () => {
     replay.stop();
   });
 
+  it('counts the navigation limit from the recorded end, and not while paused', async () => {
+    vi.useFakeTimers();
+    try {
+      const onError = vi.fn();
+      const cancelRecordedNavigations = vi.fn();
+      const replay = createReplayController(slowNavigationSession(), {
+        navigateToRecordedRoute: () => new Promise<void>(() => undefined),
+        cancelRecordedNavigations,
+        onError,
+      });
+
+      replay.play();
+      await vi.advanceTimersByTimeAsync(1_000);
+      replay.pause();
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(onError).not.toHaveBeenCalled();
+
+      replay.play();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(onError).toHaveBeenCalledWith(
+        "La navigation vers /slow-page n'est pas terminée. Horloge du replay : 100 ms. Fin enregistrée : 100 ms. Délais Craft en attente : 0.",
+      );
+      expect(cancelRecordedNavigations).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('releases a navigation wait when the replay is stopped', async () => {
+    const onError = vi.fn();
+    const cancelRecordedNavigations = vi.fn();
+    const navigateToRecordedRoute = vi.fn(
+      () => new Promise<void>(() => undefined),
+    );
+    const replay = createReplayController(slowNavigationSession(), {
+      navigateToRecordedRoute,
+      cancelRecordedNavigations,
+      onError,
+    });
+
+    const step = replay.step();
+    await vi.waitFor(() => expect(navigateToRecordedRoute).toHaveBeenCalled());
+    replay.stop();
+
+    await expect(step).resolves.toBeUndefined();
+    expect(cancelRecordedNavigations).toHaveBeenCalledOnce();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('rejects unknown live requests during replay', async () => {
     let unmatched = false;
     const restore = installReplayNetworkGuard(
@@ -6885,3 +6934,43 @@ describe('splitPageReloads', () => {
     expect(splitPageReloads(anonymous)).toBe(anonymous);
   });
 });
+
+/** A navigation recorded as activated 100 ms after it left. */
+function slowNavigationSession(): SendContextReplayExport {
+  return {
+    format: 'craft-debug-session',
+    version: 8,
+    startUrl: 'http://localhost/',
+    exportedAt: 100,
+    truncated: false,
+    clips: [],
+    events: [
+      {
+        id: 'navigation-start',
+        sequence: 1,
+        timestamp: 0,
+        elapsedMs: 0,
+        kind: 'navigation',
+        phase: 'started',
+        name: 'NavigationStart',
+        payload: {
+          url: '/slow-page',
+          event: { trigger: 'history', navigationId: 1 },
+        },
+      },
+      {
+        id: 'navigation-activation',
+        sequence: 2,
+        timestamp: 100,
+        elapsedMs: 100,
+        kind: 'route-activation',
+        phase: 'succeeded',
+        payload: {
+          navigationId: 1,
+          url: '/slow-page',
+          outcome: 'activated',
+        },
+      },
+    ],
+  };
+}
