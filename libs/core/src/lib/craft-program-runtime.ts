@@ -2,6 +2,7 @@ import { computed, DestroyRef, runInCraftContext } from './host/craft-compat';
 import type { CraftInjector } from './host/craft-injector';
 import { waitUntilTrue } from './stream-kernel';
 import type { AnyCraftException } from './craft-exception';
+import { ɵinjectCraftPlatform } from './craft-platform';
 import { CraftGenShortCircuit, isCraftGenShortCircuit } from './craft-gen';
 import {
   executeGeneratorCompatibleFactory,
@@ -317,6 +318,14 @@ export function awaitCraftProgramRequest(
       injector,
       abortSignal,
     );
+  }
+
+  // A server render starts a query only when something needs it. A boundary
+  // says so for the queries it shows; a program says so by waiting.
+  if (request.source) {
+    runInCraftContext(injector, () =>
+      ɵinjectCraftPlatform(),
+    )?.serverResources?.decide(request.source, 'block');
   }
 
   return waitUntilTrue(

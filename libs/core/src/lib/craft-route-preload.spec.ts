@@ -14,7 +14,6 @@ import type {
   CraftCompiledRoute,
   CraftMatch,
 } from './host/craft-router-runtime';
-import { craftSignal } from './host/craft-signal';
 import type { CraftTemporalRuntime } from './temporal-runtime';
 
 class Page {}
@@ -296,7 +295,7 @@ describe('prepared route chains', () => {
       data: {
         [CRAFT_ROUTE_META]: {
           ...resolveMeta(),
-          guardDataSink: craftSignal<unknown>(undefined),
+          guardDataSink: { initial: undefined },
         },
       },
     };

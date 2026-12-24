@@ -52,6 +52,17 @@ reach the HTML, such as `craft-field-exception-<n>` ids. Two concurrent requests
 render the same ids and never see each other's services, flows or template
 flushers.
 
+The routes are compiled once and `provideCraftRouter(...)` runs once, with the
+configuration: every request uses the same route objects. What the router learns
+while it answers a request (guard data, guard exceptions, the activated route,
+chains started ahead of their outlet, the view-transition payload) is kept per
+application, never on the compiled route.
+
+What `loadChildren` and `loadComponent` give is kept per application too, so
+they may depend on the request. The server waits for them before it answers, and
+`renderCraft` rejects when `loadChildren` fails. A module loaded with `import()`
+is still loaded once for the process.
+
 An object your own module creates is shared the same way by every request. An
 `I18nRuntime` keeps one active locale: create it inside a `providedIn: 'global'`
 service, not at module level, when requests render different locales.
@@ -151,6 +162,10 @@ suspends without either policy fails with
 `CraftUnhandledSsrResolutionError`; Craft never silently skips the loader or
 waits forever. Reloading queries keep rendering their previous value and do
 not suspend.
+
+A route that waits for a query, with `holdUntil` or with `craftUntilSettled` in
+a guard, starts it and is awaited whatever the policy: its page cannot be chosen
+without the answer.
 
 ## Structural identity and local recovery
 

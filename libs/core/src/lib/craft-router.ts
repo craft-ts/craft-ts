@@ -1,7 +1,10 @@
+import { ɵinjectCraftHydrationRuntime } from './craft-hydration';
+import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
 import {
   DestroyRef,
   CraftInjector,
+  CraftToken,
   inject,
   getCraftRootDefaultProviders,
   type CraftProviders,
@@ -926,20 +929,40 @@ function toAbsoluteRedirectUrl(url: string): string {
   return url.startsWith('/') ? url : `/${url}`;
 }
 
+/**
+ * What the router of one application remembers. The providers below are built
+ * once with the configuration and reused by every request of a server: a
+ * variable of `provideCraftRouterRuntime` would be shared by all of them.
+ */
+interface CraftRouterMemory {
+  readonly navigation: { current: CraftNavigation | null };
+  /** Chains started ahead of their outlet (nested resolves, `router.preload`). */
+  readonly preparedChains: CraftPreparedRouteChains;
+  /**
+   * The match is built when something first asks for it (the outlet). A reader
+   * of the activated route that runs before that tracks this signal, so it
+   * runs again once the match exists rather than staying on the empty route.
+   */
+  readonly match: CraftWritableSignal<CraftSignal<CraftMatch | null> | null>;
+}
+
+const CRAFT_ROUTER_MEMORY = new CraftToken<CraftRouterMemory>(
+  'CraftRouterMemory',
+);
+
+const createCraftRouterMemory = (): CraftRouterMemory => ({
+  navigation: { current: null },
+  preparedChains: new Map(),
+  match: craftSignal<CraftSignal<CraftMatch | null> | null>(null),
+});
+
 function provideCraftRouterRuntime(
   routes: readonly CraftCompiledRoute[] = [],
   useHashLocation = false,
   scrollRestoration = false,
 ): Provider[] {
-  const navigation: { current: CraftNavigation | null } = { current: null };
-  // Chains started ahead of their outlet (nested resolves, `router.preload`).
-  const preparedChains: CraftPreparedRouteChains = new Map();
-  let currentMatch: (() => CraftMatch | null) | null = null;
-  // The match is built when something first asks for it (the outlet). A reader
-  // of the activated route that runs before that tracks this instead, so it
-  // runs again once the match exists rather than staying on the empty route.
-  const matchInstalled = craftSignal(false);
   return [
+    { provide: CRAFT_ROUTER_MEMORY, useFactory: createCraftRouterMemory },
     provideCraftCompiledRoutes(routes) as unknown as Provider,
     provideCraftHistory((() => {
       const platform = ɵinjectCraftPlatform();
@@ -971,9 +994,11 @@ function provideCraftRouterRuntime(
       const history = injectCraftHistory();
       const environmentInjector = inject(CraftInjector);
       const titleStrategy = createCraftTitleStrategy();
+      const ssrRuntime = ɵinjectCraftSsrRuntime();
+      const hydrationRuntime = ɵinjectCraftHydrationRuntime();
       const match = craftSignal<CraftMatch | null>(null);
-      currentMatch = match;
-      matchInstalled.set(true);
+      const state = inject(CRAFT_ROUTER_MEMORY);
+      state.match.set(match);
       let generation = 0;
       craftWatch(() => {
         const nextLocation = location();
@@ -996,11 +1021,11 @@ function provideCraftRouterRuntime(
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
         );
         if (pending) {
-          void matchCraftRoutesAsync(compiled, {
+          const loading = matchCraftRoutesAsync(compiled, {
             ...nextLocation,
             pathname: nextLocation.pathname || '/',
-          })
-            .then((resolved) => {
+          }).then(
+            (resolved) => {
               if (current !== generation) return;
               commitCraftMatch(
                 match,
@@ -1009,13 +1034,23 @@ function provideCraftRouterRuntime(
                 resolved,
                 titleStrategy,
               );
-            })
-            .catch(() => {
-              // Keep the last committed match if a lazy route chunk fails. The
-              // navigation has already been recorded in history, but the outlet
-              // can still render the page it successfully mounted before this
-              // failed rematch.
-            });
+            },
+            (error: unknown) => {
+              // A newer navigation replaced this one: the page does not need
+              // these routes any more, so their failure is not its failure.
+              if (current === generation) throw error;
+            },
+          );
+          // The page needs these routes: a server answers once they are there,
+          // or fails with their error; hydration keeps the server's DOM.
+          ssrRuntime?.track('route children', loading);
+          hydrationRuntime?.track('route children', loading);
+          loading.catch(() => {
+            // Keep the last committed match if a lazy route chunk fails. The
+            // navigation has already been recorded in history, but the outlet
+            // can still render the page it successfully mounted before this
+            // failed rematch.
+          });
           return;
         }
         commitCraftMatch(
@@ -1025,7 +1060,7 @@ function provideCraftRouterRuntime(
           syncMatch,
           titleStrategy,
         );
-        navigation.current = null;
+        state.navigation.current = null;
       });
       return match;
     }) as unknown as CraftSignal<CraftMatch | null>) as unknown as Provider,
@@ -1037,9 +1072,9 @@ function provideCraftRouterRuntime(
         while (node.firstChild) node = node.firstChild;
         return node;
       };
+      const installedMatch = inject(CRAFT_ROUTER_MEMORY).match;
       const snapshot = () => {
-        matchInstalled();
-        const current = currentMatch?.() ?? null;
+        const current = installedMatch()?.() ?? null;
         return current
           ? leafOf(matchToRouterStateSnapshot(current).root)
           : emptyActivatedRouteSnapshot();
@@ -1056,8 +1091,11 @@ function provideCraftRouterRuntime(
         },
       };
     }),
-    provideCraftPreparedRouteChains(preparedChains) as unknown as Provider,
+    provideCraftPreparedRouteChains(
+      () => inject(CRAFT_ROUTER_MEMORY).preparedChains,
+    ) as unknown as Provider,
     provideCraftRouterRuntimeValue((() => {
+      const { navigation, preparedChains } = inject(CRAFT_ROUTER_MEMORY);
       const router = createNativeCraftRouter(
         injectCraftHistory(),
         injectCraftLocation(),

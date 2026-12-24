@@ -12,6 +12,7 @@ import {
   findUnresolvedLoadChildrenRoute,
   matchCraftRoutes,
   matchCraftRoutesAsync,
+  ownCraftRoutes,
   serializeLocation,
   splitPath,
 } from './host/craft-router-runtime';
@@ -95,7 +96,8 @@ const craftHistoryService = ɵcraftValueService(
 
 const craftCompiledRoutesService = ɵcraftValueService(
   { name: 'CraftCompiledRoutes', providedIn: 'toProvide' },
-  (inputs: { $provided: readonly CraftCompiledRoute[] }) => inputs.$provided,
+  (inputs: { $provided: readonly CraftCompiledRoute[] }) =>
+    ownCraftRoutes(inputs.$provided),
 ) as unknown as {
   CraftCompiledRoutes: () => Generator<
     unknown,
@@ -256,16 +258,22 @@ export type CraftPreparedRouteChains = Map<
 
 const craftPreparedRouteChainsService = ɵcraftValueService(
   { name: 'CraftPreparedRouteChains', providedIn: 'toProvide' },
-  function* (inputs: { $provided: CraftPreparedRouteChains }) {
-    return inputs.$provided;
+  function* (inputs: {
+    $provided: CraftPreparedRouteChains | (() => CraftPreparedRouteChains);
+  }) {
+    return typeof inputs.$provided === 'function'
+      ? inputs.$provided()
+      : inputs.$provided;
   },
 ) as unknown as {
-  provideCraftPreparedRouteChains: (value: CraftPreparedRouteChains) => unknown;
+  provideCraftPreparedRouteChains: (
+    value: CraftPreparedRouteChains | (() => CraftPreparedRouteChains),
+  ) => unknown;
   CRAFT_PREPARED_ROUTE_CHAINS_META_DATA: { inject(): CraftPreparedRouteChains };
 };
 
 export const provideCraftPreparedRouteChains = (
-  value: CraftPreparedRouteChains,
+  value: CraftPreparedRouteChains | (() => CraftPreparedRouteChains),
 ): unknown =>
   craftPreparedRouteChainsService.provideCraftPreparedRouteChains(value);
 export const ɵinjectCraftPreparedRouteChains = () => {

@@ -656,6 +656,23 @@ function normalizeLoadedChildren(loaded: unknown): CraftCompiledRoute[] {
   );
 }
 
+/**
+ * The routes of one application. The compiled routes serve every application
+ * of the process (each request of a server is one), while the router writes on
+ * a route what its `loadChildren` and `loadComponent` gave: each application
+ * writes on its own copy, so what was computed for a visitor stays with them.
+ * A module loaded by `import()` stays shared, by the module cache.
+ */
+export function ownCraftRoutes(
+  routes: readonly CraftCompiledRoute[],
+): CraftCompiledRoute[] {
+  return routes.map((route) =>
+    route.children
+      ? { ...route, children: ownCraftRoutes(route.children) }
+      : { ...route },
+  );
+}
+
 const loadChildrenInflight = new WeakMap<CraftCompiledRoute, Promise<void>>();
 
 async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
@@ -669,7 +686,7 @@ async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
   }
   const pending = Promise.resolve(route.loadChildren!()).then(
     (loaded) => {
-      route.children = normalizeLoadedChildren(loaded);
+      route.children = ownCraftRoutes(normalizeLoadedChildren(loaded));
       route.loadChildren = undefined;
       loadChildrenInflight.delete(route);
     },

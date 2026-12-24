@@ -235,6 +235,8 @@ export type RuntimeGuardAwaitRequest =
       [GUARD_AWAIT_REQUEST_MARKER]: true;
       kind: 'settle';
       resource: GuardAwaitResourceLike;
+      /** Name of the awaited query, which a server render starts on demand. */
+      source?: string;
     }>
   | Readonly<{
       [GUARD_AWAIT_REQUEST_MARKER]: true;

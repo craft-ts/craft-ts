@@ -3,10 +3,9 @@ import {
   CraftInjector,
   isSignal,
   runInCraftContext,
-  signal,
   type Signal,
-  type WritableSignal,
 } from './host/craft-compat';
+import { ɵinjectCraftAppState } from './host/craft-app-state';
 import {
   firstValueFrom,
   isObservableLike,
@@ -47,6 +46,7 @@ import {
   type CraftSearchMiddleware,
   type CraftRouteStepFactory,
 } from './craft-route-meta';
+import { CRAFT_ROUTE_SINKS, type CraftRouteSink } from './craft-route-sinks';
 import { craftUntilSettled, type ResourceLike } from './craft-until-settled';
 import { ɵinjectCraftViewTransition } from './craft-view-transition';
 import type { ViewTransitionPayloadDef } from './craft-view-transition';
@@ -2810,6 +2810,13 @@ function isCraftRoutesApp(value: unknown): value is CraftRoutesApp {
   );
 }
 
+/**
+ * `import()` gives the same collection to every application of the process:
+ * it is compiled once. A collection built inside `loadChildren` is a new
+ * object each time: it is compiled for the application that asked.
+ */
+const compiledLazyCollections = new WeakMap<object, CraftCompiledRoute[]>();
+
 function createLoadChildren(
   routePath: string,
   loadChildren: AnyCraftLazyRouteDefinition['loadChildren'],
@@ -2821,7 +2828,12 @@ function createLoadChildren(
       routePath,
     ).then((childRoutes) => {
       if (isCraftRoutesApp(childRoutes)) {
-        return childRoutes.toRoutes();
+        let compiled = compiledLazyCollections.get(childRoutes);
+        if (!compiled) {
+          compiled = childRoutes.toRoutes();
+          compiledLazyCollections.set(childRoutes, compiled);
+        }
+        return compiled;
       }
 
       if (Array.isArray(childRoutes)) {
@@ -3190,7 +3202,7 @@ export function craftRoutes<
       }
     }
 
-    let guardDataSignal: WritableSignal<unknown> | null = null;
+    let guardDataSink: CraftRouteSink | null = null;
 
     if (route.canActivate !== undefined) {
       const guardDataServiceName = toRouteCollectionGuardedDataServiceName(
@@ -3203,27 +3215,24 @@ export function craftRoutes<
         // Until the guards have produced it the data is not a value: reading it
         // is a read that cannot settle yet, never `undefined`, nor what an
         // earlier activation left behind (the sink is overwritten by each).
-        const sink = signal<unknown>(GUARD_DATA_NOT_PRODUCED);
-        guardDataSignal = sink;
-        const produced = craftComputed(() => {
-          const data = sink();
-          if (data === GUARD_DATA_NOT_PRODUCED) {
-            throw new CraftNotSettled(guardDataServiceName);
-          }
-          return data;
-        });
-
+        const sink: CraftRouteSink = { initial: GUARD_DATA_NOT_PRODUCED };
+        guardDataSink = sink;
         autoProviders.push(
-          provideRouteValueService(
-            guardDataServiceName,
-            routeService,
-            () => produced,
-          ),
+          provideRouteValueService(guardDataServiceName, routeService, () => {
+            const produced = ɵinjectCraftAppState(CRAFT_ROUTE_SINKS)(sink);
+            return craftComputed(() => {
+              const data = produced();
+              if (data === GUARD_DATA_NOT_PRODUCED) {
+                throw new CraftNotSettled(guardDataServiceName);
+              }
+              return data;
+            });
+          }),
         );
       }
     }
 
-    const exceptionSinks: Record<string, WritableSignal<unknown | null>> = {};
+    const exceptionSinks: Record<string, CraftRouteSink> = {};
     for (const code of Object.keys(route.handleExceptions ?? {})) {
       const serviceName = toRouteCollectionExceptionServiceName(
         routeCollectionName,
@@ -3233,10 +3242,12 @@ export function craftRoutes<
       const routeService = routeValueServices.get(serviceName);
       if (!routeService) continue;
 
-      const sink = signal<unknown | null>(null);
+      const sink: CraftRouteSink = { initial: null };
       exceptionSinks[code] = sink;
       autoProviders.push(
-        provideRouteValueService(serviceName, routeService, () => sink),
+        provideRouteValueService(serviceName, routeService, () =>
+          ɵinjectCraftAppState(CRAFT_ROUTE_SINKS)(sink),
+        ),
       );
     }
 
@@ -3319,7 +3330,7 @@ export function craftRoutes<
               Object.entries(ɵqueryParamsDefinitionInternals(d).state),
             ),
           ),
-          guardDataSink: guardDataSignal,
+          guardDataSink,
           exceptionSinks,
           pendingComponent,
           errorComponent,

@@ -17,6 +17,7 @@ import {
   type RuntimeGuardAwaitRequest,
 } from './craft-generator-runtime';
 import type { CraftHttpClientError } from './craft-http-client';
+import { ɵsourceNameOf } from './craft-settled';
 import {
   isYieldableReactiveValue,
   rawReactiveValue,
@@ -88,7 +89,7 @@ type HttpCallSuccess<G> = Exclude<HttpResolved<G>, AnyCraftException>;
 
 function guardAwaitRequest(
   request:
-    | { kind: 'settle'; resource: GuardAwaitResourceLike }
+    | { kind: 'settle'; resource: GuardAwaitResourceLike; source?: string }
     | { kind: 'promise'; value: PromiseLike<unknown> },
 ): RuntimeGuardAwaitRequest {
   return {
@@ -110,6 +111,7 @@ function* craftUntilSettledResource(
   yield guardAwaitRequest({
     kind: 'settle',
     resource: adapter,
+    source: ɵsourceNameOf(resource.status),
   });
 
   if (adapter.hasException()) {

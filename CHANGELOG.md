@@ -53,6 +53,11 @@
 - **component:** `renderCraft` attend aussi les flux renvoyés au démarrage, et `timeoutMs` comme `signal` interrompent cette attente
 - **component, core:** `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft` attendent le travail de démarrage avant le premier rendu. `CraftAppRef.ready` se résout au montage et rejette si le démarrage échoue
 - **ai:** l'enregistrement d'une session et le pont de replay ne retiennent plus le démarrage de l'application, et la reprise guidée ne le retient qu'avec un lien de reprise, 10 s au plus
+- **Security, server rendering:** two requests rendered at the same time no longer share guard data, guard exceptions, prepared guards or the active route. A page could contain the data of another visitor. Applications that render on a server should upgrade; no code change is needed.
+- **Server rendering:** `renderCraft` waits for `loadChildren`, so the first request no longer gets an empty page, and it rejects when the children cannot be loaded. What `loadChildren` and `loadComponent` give is kept per request. Hydration keeps the server DOM of a page under a lazy route.
+- **Server rendering:** a route that waits for a query, with `holdUntil` or with `craftUntilSettled` in a guard, now starts it. `renderCraft` used to wait until its timeout and reject.
+- **Server rendering:** with `transfer.mode` set to `'allowlist'` or `'legacy'`, a page under a route such as `users/:id`, `tab/:id?` or `**` can transfer its state. `renderCraft` used to reject with `CRAFT_TRANSFER_SNAPSHOT_INVALID`.
+- **Hydration:** a restored query is readable as soon as it is restored. A page under a `loadComponent` route could draw the loading slot over the server content and report a hydration mismatch.
 - **dev-tools:** `assertRouteDiProofs` reconnaît une preuve `ValidateCascadeRoutesFile` écrite dans le fichier `craftAppConfig` qui importe les routes. Elle ne force plus le cycle d'import que `assertNoAppConfigRouteCycles` refuse
 - **dev-tools:** `no-throw` ne prend plus un import de type de `craftException` pour un import utilisable, et la correction de `require-exception-component-di-check` n'ajoute plus de virgule en trop
 

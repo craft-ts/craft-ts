@@ -516,6 +516,16 @@ export function ɵnoticeRawPhaseRead(read: unknown): void {
   }
 }
 
+/**
+ * Name of the resource whose `value`, `status` or `isLoading` is `read`;
+ * `undefined` for any other signal.
+ */
+export function ɵsourceNameOf(read: unknown): string | undefined {
+  if (typeof read !== 'function') return undefined;
+  const raw = Reflect.get(read, RAW_REACTIVE_VALUE) as unknown;
+  return phaseSignalOwners.get(typeof raw === 'function' ? raw : read)?.name;
+}
+
 /** A cached computation may be rendered in multiple boundaries. Record its
  * dependencies once per evaluation and notify each reader, including cache
  * hits and suspended reads. Never retain a renderer or a boundary here. */

@@ -68,7 +68,7 @@ const craftViewTransitionService = ɵcraftValueService(
 ) as unknown as {
   CraftViewTransition: () => Generator<never, Signal<CraftViewTransitionInput>, unknown>;
   provideCraftViewTransition: (
-    value: Signal<CraftViewTransitionInput>,
+    value?: Signal<CraftViewTransitionInput>,
   ) => CraftServiceProvider;
   CRAFT_VIEW_TRANSITION_META_DATA: {
     inject(): Signal<CraftViewTransitionInput>;
@@ -77,7 +77,7 @@ const craftViewTransitionService = ɵcraftValueService(
 
 export const CraftViewTransition = craftViewTransitionService.CraftViewTransition;
 export const provideCraftViewTransition = (
-  value: Signal<CraftViewTransitionInput>,
+  value?: Signal<CraftViewTransitionInput>,
 ): CraftServiceProvider => craftViewTransitionService.provideCraftViewTransition(value);
 export const ɵinjectCraftViewTransition = (): Signal<CraftViewTransitionInput> =>
   craftViewTransitionService.CRAFT_VIEW_TRANSITION_META_DATA.inject();
@@ -240,7 +240,9 @@ export function withCraftViewTransitions(options?: {
 /** Default router outlet dependencies, installed by provideCraftRouter. */
 export function ɵprovideCraftViewTransitionDefaults(): Provider[] {
   return [
-    provideCraftViewTransition(signal<CraftViewTransitionInput>(null)) as Provider,
+    // No value: the signal is created by each application, not by the
+    // configuration every request of a server shares.
+    provideCraftViewTransition() as Provider,
     provideCraftViewTransitionsEnabled(false) as Provider,
     provideCraftViewTransitionSkipBlank(false) as Provider,
     provideCraftStartViewTransition(defaultStartViewTransition) as Provider,
