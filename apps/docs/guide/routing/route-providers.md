@@ -195,6 +195,25 @@ const { User, provideUser } = craftService(
 const user = yield* User(); // User
 ```
 
+## How long a route service lives {#lifetime}
+
+The services a route provides live as long as its page is on screen:
+
+- They are kept while the next route runs its guards or waits for its data, as long as the page
+  being left is still displayed, and until a View Transition has swapped the page.
+- They are released right after the page has been removed: their `onDestroy` callbacks run, their
+  effects stop, and their pending requests are aborted, including a `mutation` that has not
+  answered yet. Going back to the route builds new ones.
+- A change of the URL that keeps the page, such as another query parameter, keeps them too.
+- With nested routes, leaving a child releases the services of the child alone. Leaving the parent
+  releases the child first, then the parent.
+- A route whose guard refuses or redirects, or that another navigation replaces, releases the
+  services its steps had built once the next route takes over. A component shown by the refusal
+  keeps them as long as it is on screen.
+
+State that must outlive the page, or a save that must finish after the user has left, belongs to a
+service provided higher: by a parent route that stays on screen, or by the app.
+
 ## Dependency tracking & route DI
 
 Everything yielded inside a `withProviders` factory is tracked at the type level and folded into the
