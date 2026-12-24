@@ -204,8 +204,22 @@ secrets : la mise à jour ne réécrit rien.
   origine** : la politique injectée est la seule source de vérité, et le
   renderer y confronte chaque attribut de ressource (`src`, `srcset`,
   `poster`, `url()` d'un style…). Une origine absente de
-  `dom.allowedResourceOrigins` est refusée au rendu avec
-  `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`.
+  `dom.allowedResourceOrigins` n'est jamais écrite dans le DOM ni dans le HTML
+  serveur. La suite dépend de l'élément :
+
+  | Élément                                                         | Attributs                  | Origine refusée                                      |
+  | --------------------------------------------------------------- | -------------------------- | ---------------------------------------------------- |
+  | `img`, `source`                                                 | `src`, `srcset`            | attribut retiré, `console.warn`                      |
+  | `video`                                                         | `src`, `poster`            | attribut retiré, `console.warn`                      |
+  | `audio`, `track`, `input`                                       | `src`                      | attribut retiré, `console.warn`                      |
+  | tout élément                                                    | `background`               | attribut retiré, `console.warn`                      |
+  | tout élément                                                    | `url()` d'un style         | propriété ou attribut `style` retiré, `console.warn` |
+  | `script`, `iframe`, `frame`, `embed`, `object`, balise inconnue | `src`, `data`, `manifest`… | erreur `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`           |
+
+  Une seule origine refusée retire toute la liste d'un `srcset`. Les schémas
+  interdits et les URLs `//host` lèvent une erreur partout.
+  L'avertissement ne cite que l'origine.
+
 - `safeUrlList(value, resource, options?)` — `srcset`, `ping`. Comme
   `safeResourceUrl`, une liste de ressources laisse la politique juger l'origine.
 - `sanitizedHtml(value, options?)` — fragment de présentation, allowlist fixe

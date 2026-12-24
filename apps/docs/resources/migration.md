@@ -295,8 +295,12 @@ img({ src: safeResourceUrl(avatar) });
 provideCraftSecurityPolicy({ dom: { allowedResourceOrigins: [AVATARS] } });
 ```
 
-An origin missing from the policy now fails at render time with
-`CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`, wherever the helper is called. `safeUrl`
+An origin missing from the policy is never written to the DOM, wherever the
+helper is called. A passive resource (image, source, video, audio, track,
+input, background, `url()` of a style) loses its attribute and a `console.warn`
+names the origin; an active element (`script`, `iframe`, `embed`, `object`, an
+unknown tag) fails at render time with `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`.
+`safeUrl`
 and its `allowedSchemes` are unchanged, and so is `sanitizedHtml`, whose output
 the renderer does not read back.
 

@@ -22,6 +22,38 @@ export class CraftDomSecurityError extends Error {
 }
 
 /**
+ * Checks each URL of a list. A refused origin only costs a passive resource
+ * its attribute, so it is raised after the others: it must not hide a
+ * forbidden URL written after it.
+ */
+export function ɵcheckEveryUrl<Item, Result>(
+  items: readonly Item[],
+  check: (item: Item) => Result,
+): Result[] {
+  let refused: CraftDomSecurityError | undefined;
+  const results: Result[] = [];
+  for (const item of items) {
+    try {
+      results.push(check(item));
+    } catch (error) {
+      if (!ɵisRefusedResourceOrigin(error)) throw error;
+      refused ??= error;
+    }
+  }
+  if (refused) throw refused;
+  return results;
+}
+
+export function ɵisRefusedResourceOrigin(
+  error: unknown,
+): error is CraftDomSecurityError {
+  return (
+    error instanceof CraftDomSecurityError &&
+    error.code === 'CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED'
+  );
+}
+
+/**
  * Attributes whose value is fetched or navigated to by the browser. `srcset`
  * and `ping` hold several URLs, `xlink:href` is the SVG spelling and still
  * accepts scriptable schemes in some engines.
@@ -196,15 +228,13 @@ function sanitizeUrlList(
       'DOM URLs must be strings.',
     );
   }
-  return value
-    .split(',')
-    .map((candidate) => {
-      const trimmed = candidate.trim();
-      if (trimmed === '') return '';
-      const [url, ...descriptors] = trimmed.split(/\s+/);
-      const safe = sanitizeUrl(url, resource, options, allowedOrigins);
-      return [safe, ...descriptors].join(' ');
-    })
+  return ɵcheckEveryUrl(value.split(','), (candidate) => {
+    const trimmed = candidate.trim();
+    if (trimmed === '') return '';
+    const [url, ...descriptors] = trimmed.split(/\s+/);
+    const safe = sanitizeUrl(url, resource, options, allowedOrigins);
+    return [safe, ...descriptors].join(' ');
+  })
     .filter((candidate) => candidate !== '')
     .join(', ');
 }

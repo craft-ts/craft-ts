@@ -30,6 +30,8 @@ import {
   ɵsafeResourceUrlWithin,
   ɵsafeUrlListWithin,
   CraftDomSecurityError,
+  ɵcheckEveryUrl,
+  ɵisRefusedResourceOrigin,
 } from '../../security';
 import {
   ELEMENT_EVENT_NAMES,
@@ -225,6 +227,43 @@ export function sameStyleValue(left: unknown, right: unknown): boolean {
   );
 }
 
+/** Attributes that show or play a resource: nothing in them can run code. */
+const PASSIVE_RESOURCES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['img', new Set(['src', 'srcset'])],
+  ['source', new Set(['src', 'srcset'])],
+  ['video', new Set(['src', 'poster'])],
+  ['audio', new Set(['src'])],
+  ['track', new Set(['src'])],
+  ['input', new Set(['src'])],
+]);
+
+function isPassiveResource(tag: string, attribute: string): boolean {
+  return (
+    attribute === 'background' ||
+    PASSIVE_RESOURCES.get(tag)?.has(attribute) === true
+  );
+}
+
+/** A server renders the same page per request: each refusal is printed once. */
+const refusalsByPolicy = new WeakMap<object, Set<string>>();
+const MAX_REFUSALS_PER_POLICY = 50;
+
+function reportRefusedResource(
+  context: RenderContext,
+  tag: string,
+  attribute: string,
+  error: CraftDomSecurityError,
+): void {
+  const policy = securityPolicyOf(context);
+  let reported = refusalsByPolicy.get(policy);
+  if (!reported) refusalsByPolicy.set(policy, (reported = new Set()));
+  // `error.message` cites the origin only: the full URL may carry a token.
+  const message = `${error.message} "${attribute}" was removed from <${tag}> and nothing was loaded. To allow it, add the origin to provideCraftSecurityPolicy({ dom: { allowedResourceOrigins: [...] } }).`;
+  if (reported.size >= MAX_REFUSALS_PER_POLICY || reported.has(message)) return;
+  reported.add(message);
+  console.warn(message);
+}
+
 function setStyleValue(
   renderer: Renderer,
   element: NativeElement,
@@ -233,10 +272,17 @@ function setStyleValue(
   context: RenderContext,
 ): void {
   value = resolveTemplateValue(value, context);
-  ɵassertSafeStyleValue(
-    value,
-    securityPolicyOf(context).dom.allowedResourceOrigins,
-  );
+  try {
+    ɵassertSafeStyleValue(
+      value,
+      securityPolicyOf(context).dom.allowedResourceOrigins,
+    );
+  } catch (error) {
+    if (!ɵisRefusedResourceOrigin(error)) throw error;
+    reportRefusedResource(context, renderer.tagOf(element), 'style', error);
+    renderer.setStyle(element, key, null);
+    return;
+  }
   renderer.setStyle(
     element,
     key,
@@ -266,10 +312,17 @@ export function applyStyles(
   }
 
   if (typeof next === 'string') {
-    ɵassertSafeStyleValue(
-      next,
-      securityPolicyOf(context).dom.allowedResourceOrigins,
-    );
+    try {
+      ɵassertSafeStyleValue(
+        next,
+        securityPolicyOf(context).dom.allowedResourceOrigins,
+      );
+    } catch (error) {
+      if (!ɵisRefusedResourceOrigin(error)) throw error;
+      reportRefusedResource(context, renderer.tagOf(element), 'style', error);
+      renderer.removeAttribute(element, 'style');
+      return;
+    }
     renderer.setAttribute(element, 'style', next);
   } else if (typeof next === 'object' && next !== null) {
     for (const [key, value] of Object.entries(next)) {
@@ -361,13 +414,23 @@ export function applyAttribute(
     };
     const resourceOrigins = policy?.dom.allowedResourceOrigins ?? [];
     const resource = isCraftResourceUrlAttribute(normalizedKey);
-    value = isCraftMultiUrlAttribute(normalizedKey)
-      ? resource
-        ? ɵsafeUrlListWithin(value, resourceOrigins, urlOptions)
-        : safeUrlList(value, false, urlOptions)
-      : resource
-        ? ɵsafeResourceUrlWithin(value, resourceOrigins, urlOptions)
-        : safeUrl(value, urlOptions);
+    try {
+      value = isCraftMultiUrlAttribute(normalizedKey)
+        ? resource
+          ? ɵsafeUrlListWithin(value, resourceOrigins, urlOptions)
+          : safeUrlList(value, false, urlOptions)
+        : resource
+          ? ɵsafeResourceUrlWithin(value, resourceOrigins, urlOptions)
+          : safeUrl(value, urlOptions);
+    } catch (error) {
+      if (!resource || !ɵisRefusedResourceOrigin(error)) throw error;
+      const tag = renderer.tagOf(element);
+      if (!isPassiveResource(tag, normalizedKey)) throw error;
+      reportRefusedResource(context, tag, normalizedKey, error);
+      // Removed, not left as it was: an update must not keep the former one.
+      renderer.removeAttribute(element, key);
+      return;
+    }
   }
   // The one reserved attribute the renderer writes through props: the box a
   // slot feedback lives in (`ASYNC_SLOT_ATTRIBUTE` of `@craft-ts/style`).
@@ -443,13 +506,13 @@ export function ɵassertSafeStyleValue(
   }
   // Chaque url() passe par le même garde-fou que les attributs d'URL, ce qui
   // écarte les schémas exécutables comme les chargements protocol-relative.
-  for (const match of text.matchAll(
-    /url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\)/gi,
-  )) {
-    const url = (match[1] ?? match[2] ?? match[3] ?? '').trim();
-    if (url === '') continue;
-    ɵsafeResourceUrlWithin(url, resourceOrigins);
-  }
+  ɵcheckEveryUrl(
+    [...text.matchAll(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\)/gi)],
+    (match) => {
+      const url = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+      if (url !== '') ɵsafeResourceUrlWithin(url, resourceOrigins);
+    },
+  );
 }
 
 export const NO_PROPS: Readonly<Record<string, unknown>> = Object.freeze({});
