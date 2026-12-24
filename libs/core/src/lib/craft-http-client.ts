@@ -11,6 +11,7 @@ import {
   type ServiceYieldRequest,
 } from './craft-service';
 import type { CraftDecoder } from './craft-codec';
+import { ɵresolveCraftHttpHeaders } from './craft-http-headers';
 import { executeCraftHttpTrace } from './craft-http-trace';
 import {
   craftFetchTransport,
@@ -782,9 +783,10 @@ function createCraftHttpRequest<
         },
         async () => {
           try {
-            const response = await craftFetchTransport(
-              toCraftFetchRequest(normalizedMethod, config, bodyMode),
-            );
+            const response = await craftFetchTransport({
+              ...toCraftFetchRequest(normalizedMethod, config, bodyMode),
+              commonHeaders: ɵresolveCraftHttpHeaders(injector, config.url),
+            });
             const responseBody = response.body;
 
             if (response.status < 200 || response.status >= 300) {

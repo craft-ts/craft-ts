@@ -95,6 +95,12 @@ export {
   parseLinkHeader,
   response,
 } from './lib/craft-http-client';
+export {
+  provideCraftHttpHeaders,
+  CraftHttpHeadersError,
+  type CraftHttpHeaders,
+  type CraftHttpHeadersConfig,
+} from './lib/craft-http-headers';
 export * from './lib/craft-codec';
 export {
   createCraftSecurityPolicy,

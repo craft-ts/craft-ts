@@ -2,6 +2,8 @@ export type CraftHttpRequest = {
   url: string;
   method: string;
   headers?: Readonly<Record<string, string>>;
+  /** Added under `headers`, which win. The request then refuses redirects. */
+  commonHeaders?: Headers;
   params?: Readonly<Record<string, string | number | boolean | undefined>>;
   body?: unknown;
   /** JSON is the default; raw preserves BodyInit values such as File/Blob. */
@@ -41,6 +43,9 @@ export async function craftFetchTransport<T = unknown>(
       ? undefined
       : setTimeout(() => controller?.abort(), request.timeout);
   const headers = new Headers(request.headers);
+  request.commonHeaders?.forEach((value, name) => {
+    if (!headers.has(name)) headers.set(name, value);
+  });
   if (
     request.body !== undefined &&
     request.bodyMode !== 'raw' &&
@@ -62,6 +67,9 @@ export async function craftFetchTransport<T = unknown>(
               ? (request.body as BodyInit)
               : JSON.stringify(request.body),
         signal: controller?.signal,
+        // The browser and Node drop `Authorization` on a redirect to another
+        // origin, but forward every other header.
+        ...(request.commonHeaders ? { redirect: 'error' as const } : {}),
       },
     );
     const text = await response.text();
