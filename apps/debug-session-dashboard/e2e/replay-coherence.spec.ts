@@ -1543,6 +1543,11 @@ test('replays every recorded user action and targets the recorded user', async (
   await expect(dashboard.locator('[data-lab="status"]').first()).toContainText(
     'Replay · ready',
   );
+  // The page may still emit a hover between the tenth `dom` event and its
+  // closing: count the steps of the session the dashboard loaded.
+  session = (await (
+    await request.get(`${SESSION_SERVER_ORIGIN}/sessions/${sessionId}`)
+  ).json()) as StoredSession;
   const diagnosticMode = dashboard.getByRole('button', {
     name: 'Mode diagnostic du replay',
   });
