@@ -221,19 +221,20 @@ route gives, fails with, needs and waits for.
 
 ## Reactivity
 
-| Symbol                           | What it does                                                  | Page                                                                               |
-| -------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `craftComputed`                  | Tracked `computed`                                            | [craftComputed](/guide/reactivity/craft-computed)                                  |
-| `craftLiteral`                   | Marks a technical string value                                | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral)    |
-| `craftEffect`                    | Tracked `effect`                                              | [craftEffect](/guide/reactivity/craft-effect)                                      |
-| `craftMethod`                    | A tracked method on a primitive                               | [craftMethod](/guide/reactivity/craft-method)                                      |
-| `source$`                        | An imperative event source                                    | [source$](/guide/reactivity/source)                                                |
-| `sourceGroup$`, `SourceGroup$`   | A source whose emissions are named by cause                   | [sourceGroup$](/guide/reactivity/source#one-emission-site-per-source-sourcegroup)  |
-| `on$`                            | Binds a method to a source                                    | [on$](/guide/reactivity/on)                                                        |
-| `fromEventToSource$`             | DOM event → source                                            | [fromEventToSource$](/guide/reactivity/from-event-to-source)                       |
-| `sourceFromEvent`                | Event-driven source helper                                    | [sourceFromEvent](/guide/reactivity/source-from-event)                             |
-| `toChanges` (`@craft-ts/stream`) | Each change of a reactive value, not the value it starts with | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
-| `toStream` (`@craft-ts/stream`)  | A reactive value's current value, then each change            | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
+| Symbol                           | What it does                                                     | Page                                                                               |
+| -------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `craftComputed`                  | Tracked `computed`                                               | [craftComputed](/guide/reactivity/craft-computed)                                  |
+| `craftLiteral`                   | Marks a technical string value                                   | [craftComputed](/guide/reactivity/craft-computed#technical-values-craftliteral)    |
+| `craftEffect`                    | Tracked `effect`                                                 | [craftEffect](/guide/reactivity/craft-effect)                                      |
+| `craftMethod`                    | A tracked method on a primitive                                  | [craftMethod](/guide/reactivity/craft-method)                                      |
+| `emitOutput`                     | Calls a component output from a generator, even if it is missing | [Components](/guide/components/)                                                   |
+| `source$`                        | An imperative event source                                       | [source$](/guide/reactivity/source)                                                |
+| `sourceGroup$`, `SourceGroup$`   | A source whose emissions are named by cause                      | [sourceGroup$](/guide/reactivity/source#one-emission-site-per-source-sourcegroup)  |
+| `on$`                            | Binds a method to a source                                       | [on$](/guide/reactivity/on)                                                        |
+| `fromEventToSource$`             | DOM event → source                                               | [fromEventToSource$](/guide/reactivity/from-event-to-source)                       |
+| `sourceFromEvent`                | Event-driven source helper                                       | [sourceFromEvent](/guide/reactivity/source-from-event)                             |
+| `toChanges` (`@craft-ts/stream`) | Each change of a reactive value, not the value it starts with    | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
+| `toStream` (`@craft-ts/stream`)  | A reactive value's current value, then each change               | [Reactive values as streams](/guide/reactivity/streams#reactive-values-as-streams) |
 
 ## HTTP and boundaries
 

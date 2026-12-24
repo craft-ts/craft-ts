@@ -49,6 +49,7 @@
 - **dev-tools:** `craft organize` et la règle de placement demandent de revoir, et non de supprimer, un fichier atteint seulement par des imports de types
 - **core:** un effet, et les `params`, `loader` et `craftComputed` écrits en fonctions simples, gardent l'injecteur de leur création quand une écriture hors contexte les relance.
 - **component:** une ressource passive (image, source, vidéo, son, piste, input, fond, `url()` d'un style) d'une origine refusée perd son attribut avec un `console.warn` au lieu de faire tomber la page. Les éléments actifs, les schémas interdits et `//hôte` lèvent toujours. Un test qui attendait l'erreur sur une image doit maintenant vérifier que l'attribut est absent
+- **component:** `customElement` transmet les types de ses enfants comme `div` : dépendances de services, sources asynchrones sans état d’attente et exceptions non traitées sont maintenant signalées à la compilation. Une sortie déclarée facultative (`pick?: Output<…>`) est acceptée
 - **component:** `renderCraft` attend aussi les flux renvoyés au démarrage, et `timeoutMs` comme `signal` interrompent cette attente
 - **component, core:** `bootstrapCraft`, `bootstrapCraftOnHost`, `hydrateCraft` et `startCraft` attendent le travail de démarrage avant le premier rendu. `CraftAppRef.ready` se résout au montage et rejette si le démarrage échoue
 - **ai:** l'enregistrement d'une session et le pont de replay ne retiennent plus le démarrage de l'application, et la reprise guidée ne le retient qu'avec un lien de reprise, 10 s au plus

@@ -152,10 +152,14 @@ export const textUi = {
     customElement(
       'box',
       props as Record<string, unknown>,
-      children,
+      children as CraftNodeChildren,
     ) as unknown as TextNode<'box', Props, Children>,
   row: <const Children extends CraftNodeChildren>(children: Children) =>
-    customElement('row', {}, children) as unknown as ElementNode<
+    customElement(
+      'row',
+      {},
+      children as CraftNodeChildren,
+    ) as unknown as ElementNode<
       CraftNodeChildrenDependencies<Children>,
       'row',
       Record<never, never>,

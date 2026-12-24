@@ -66,7 +66,9 @@ They are the **members of the single parameter**, typed with `Input<T>` and
 <<< @/tests/snippets/guide/components/index/usercard.spec.ts#usercard
 
 An `Input<T>` **is a yieldable reader** — `yield* user()` reads the current
-value. An `Output<H>` is a plain callback: call it.
+value. An `Output<H>` is a plain callback: call it. From a generator, use
+`yield* emitOutput(inputs.pick, value)` (`@craft-ts/core`): it also runs a handler
+written as a generator, and accepts an output the caller left out.
 
 Rendering a child is a function call, so there is no binding layer to get wrong:
 

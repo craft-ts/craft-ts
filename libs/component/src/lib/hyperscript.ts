@@ -270,6 +270,12 @@ export function h<
   >;
 }
 
+/** The first argument of `customElement` is checked only when it is children. */
+type RequireCaughtChildren<PropsOrChildren> =
+  PropsOrChildren extends CraftNodeChildren
+    ? RequireCaughtComponentExceptions<PropsOrChildren>
+    : unknown;
+
 /**
  * Creates a typed Craft node for a custom element or Web Component tag. The
  * node carries the dependencies and async sources of its children, like `h`.
@@ -281,8 +287,11 @@ export function customElement<
   const MaybeChildren extends CraftNodeChildren = CraftNodeChildren,
 >(
   tag: string,
-  propsOrChildren?: PropsOrChildren | null,
-  maybeChildren?: MaybeChildren,
+  propsOrChildren?:
+    | (PropsOrChildren & RequireCaughtChildren<NoInfer<PropsOrChildren>>)
+    | null,
+  maybeChildren?: MaybeChildren &
+    RequireCaughtComponentExceptions<NoInfer<MaybeChildren>>,
 ): ElementNode<
   CraftNodeDependencies<
     HProps<PropsOrChildren>,
