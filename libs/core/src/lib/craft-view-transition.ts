@@ -66,7 +66,11 @@ const craftViewTransitionService = ɵcraftValueService(
   (inputs: { $provided?: Signal<CraftViewTransitionInput> }) =>
     inputs.$provided ?? signal<CraftViewTransitionInput>(null),
 ) as unknown as {
-  CraftViewTransition: () => Generator<never, Signal<CraftViewTransitionInput>, unknown>;
+  CraftViewTransition: () => Generator<
+    never,
+    Signal<CraftViewTransitionInput>,
+    unknown
+  >;
   provideCraftViewTransition: (
     value?: Signal<CraftViewTransitionInput>,
   ) => CraftServiceProvider;
@@ -75,12 +79,15 @@ const craftViewTransitionService = ɵcraftValueService(
   };
 };
 
-export const CraftViewTransition = craftViewTransitionService.CraftViewTransition;
+export const CraftViewTransition =
+  craftViewTransitionService.CraftViewTransition;
 export const provideCraftViewTransition = (
   value?: Signal<CraftViewTransitionInput>,
-): CraftServiceProvider => craftViewTransitionService.provideCraftViewTransition(value);
-export const ɵinjectCraftViewTransition = (): Signal<CraftViewTransitionInput> =>
-  craftViewTransitionService.CRAFT_VIEW_TRANSITION_META_DATA.inject();
+): CraftServiceProvider =>
+  craftViewTransitionService.provideCraftViewTransition(value);
+export const ɵinjectCraftViewTransition =
+  (): Signal<CraftViewTransitionInput> =>
+    craftViewTransitionService.CRAFT_VIEW_TRANSITION_META_DATA.inject();
 
 /** Reads the current navigation's view-transition payload (see {@link CRAFT_VIEW_TRANSITION}). */
 export function injectCraftViewTransition(): Signal<CraftViewTransitionInput> {
@@ -98,7 +105,9 @@ const craftViewTransitionsEnabledService = ɵcraftValueService(
 };
 export const CraftViewTransitionsEnabled =
   craftViewTransitionsEnabledService.CraftViewTransitionsEnabled;
-export const provideCraftViewTransitionsEnabled = (value: boolean): CraftServiceProvider =>
+export const provideCraftViewTransitionsEnabled = (
+  value: boolean,
+): CraftServiceProvider =>
   craftViewTransitionsEnabledService.provideCraftViewTransitionsEnabled(value);
 export const ɵinjectCraftViewTransitionsEnabled = (): boolean =>
   craftViewTransitionsEnabledService.CRAFT_VIEW_TRANSITIONS_ENABLED_META_DATA.inject();
@@ -120,8 +129,12 @@ const craftViewTransitionSkipBlankService = ɵcraftValueService(
 };
 export const CraftViewTransitionSkipBlank =
   craftViewTransitionSkipBlankService.CraftViewTransitionSkipBlank;
-export const provideCraftViewTransitionSkipBlank = (value: boolean): CraftServiceProvider =>
-  craftViewTransitionSkipBlankService.provideCraftViewTransitionSkipBlank(value);
+export const provideCraftViewTransitionSkipBlank = (
+  value: boolean,
+): CraftServiceProvider =>
+  craftViewTransitionSkipBlankService.provideCraftViewTransitionSkipBlank(
+    value,
+  );
 export const ɵinjectCraftViewTransitionSkipBlank = (): boolean =>
   craftViewTransitionSkipBlankService.CRAFT_VIEW_TRANSITION_SKIP_BLANK_META_DATA.inject();
 
@@ -143,14 +156,22 @@ const craftStartViewTransitionService = ɵcraftValueService(
   (inputs: { $provided?: CraftStartViewTransition }) =>
     inputs.$provided ?? defaultStartViewTransition,
 ) as unknown as {
-  CraftStartViewTransition: () => Generator<never, CraftStartViewTransition, unknown>;
-  provideCraftStartViewTransition: (value: CraftStartViewTransition) => CraftServiceProvider;
+  CraftStartViewTransition: () => Generator<
+    never,
+    CraftStartViewTransition,
+    unknown
+  >;
+  provideCraftStartViewTransition: (
+    value: CraftStartViewTransition,
+  ) => CraftServiceProvider;
   CRAFT_START_VIEW_TRANSITION_META_DATA: { inject(): CraftStartViewTransition };
 };
-export const CraftStartViewTransition = craftStartViewTransitionService.CraftStartViewTransition;
+export const CraftStartViewTransition =
+  craftStartViewTransitionService.CraftStartViewTransition;
 export const provideCraftStartViewTransition = (
   value: CraftStartViewTransition,
-): CraftServiceProvider => craftStartViewTransitionService.provideCraftStartViewTransition(value);
+): CraftServiceProvider =>
+  craftStartViewTransitionService.provideCraftStartViewTransition(value);
 export const ɵinjectCraftStartViewTransition = (): CraftStartViewTransition =>
   craftStartViewTransitionService.CRAFT_START_VIEW_TRANSITION_META_DATA.inject();
 

@@ -682,6 +682,7 @@
     "CraftRouterNavigationApi",
     "CraftRouterNavigationInput",
     "CraftRouterOutletController",
+    "CraftRouterOutletControllerOptions",
     "CraftRouterRoutesRegistry",
     "CraftRouterRuntime",
     "CraftRouterTraceContext",

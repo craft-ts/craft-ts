@@ -319,13 +319,13 @@ describe('resource origins: the injected policy is the single source of truth', 
   });
 
   describe('under a subdomain pattern', () => {
-    const covered = 'https://cdn.dood.com/a.png';
+    const covered = 'https://cdn.example.com/a.png';
     const renderUnderPattern = (node: () => unknown) =>
       renderCraftComponent(
         craftComponent(`PatternResource${++components}`, () =>
           div([node() as ReturnType<typeof img>]),
         ),
-        { providers: [policy(['https://*.dood.com'])] },
+        { providers: [policy(['https://*.example.com'])] },
       );
 
     it('renders an image, a srcset and a style url', async () => {

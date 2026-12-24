@@ -59,11 +59,11 @@ closed.
 
 The other answers of a guard:
 
-| Answer                                                         | Effect                                                       |
-| -------------------------------------------------------------- | ------------------------------------------------------------ |
-| a `craftException`                                             | its handler in `handleExceptions` decides                    |
-| `false`                                                        | goes back to the address left, or shows nothing without one  |
-| the result of `createUrlTree(...)`                             | redirects there                                              |
+| Answer                                                         | Effect                                                          |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| a `craftException`                                             | its handler in `handleExceptions` decides                       |
+| `false`                                                        | goes back to the address left, or shows nothing without one     |
+| the result of `createUrlTree(...)`                             | redirects there                                                 |
 | `undefined`, `null`, a string, a number, a function, a promise | shows the global error component, with an error naming the step |
 
 A guard that forgets a `return` on one branch therefore closes the page instead
@@ -250,13 +250,13 @@ What this changes:
 `resolve`, `craftResolve` and the generated `injectXxxResolvedData()` helpers are **removed**: a
 route that still writes `resolve` no longer compiles. Migrate each one:
 
-| Before | After |
-| --- | --- |
-| `resolve: craftResolve(function* () { … yield* craftUntilSettled(ref) … })` | `holdUntil: function* () { return (yield* Service()).ref; }` |
-| a check on the value inside the resolver (`if (empty) return craftException(…)`) | the same check in the **loader** of the query |
-| `catchTag('X', …)` giving a fallback value to the resolver | remove it, and handle `X` in `handleExceptions` |
-| `yield* injectXxxResolvedData()` in the component | `yield* ref.settledValue()` on the query |
-| a resolver that computes something that is not a query | move it into a query (or a `craftComputed`) of a service the page reads |
+| Before                                                                           | After                                                                   |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `resolve: craftResolve(function* () { … yield* craftUntilSettled(ref) … })`      | `holdUntil: function* () { return (yield* Service()).ref; }`            |
+| a check on the value inside the resolver (`if (empty) return craftException(…)`) | the same check in the **loader** of the query                           |
+| `catchTag('X', …)` giving a fallback value to the resolver                       | remove it, and handle `X` in `handleExceptions`                         |
+| `yield* injectXxxResolvedData()` in the component                                | `yield* ref.settledValue()` on the query                                |
+| a resolver that computes something that is not a query                           | move it into a query (or a `craftComputed`) of a service the page reads |
 
 ### `noop()` and a held query
 

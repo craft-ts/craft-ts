@@ -18,6 +18,7 @@ import {
   type RouteChainOutcome,
 } from './craft-guard-runtime';
 import {
+  ɵNO_CRAFT_PENDING_COMPONENT,
   ɵinjectCraftBlankMs,
   ɵinjectCraftErrorComponent,
   ɵinjectCraftPendingComponent,
@@ -192,6 +193,11 @@ export const CraftSyncTemplateFlush =
 export const ɵinjectCraftSyncTemplateFlush = (): (() => void) =>
   craftSyncTemplateFlushService.CRAFT_SYNC_TEMPLATE_FLUSH_META_DATA.inject();
 
+export type CraftRouterOutletControllerOptions = {
+  /** Shown while a guard runs, when neither the route nor the application names a component. */
+  readonly defaultPendingComponent?: CraftRouteTargetInput;
+};
+
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
@@ -208,7 +214,7 @@ export class CraftRouterOutletController {
     inject(CraftErrorHandler, { optional: true }) ?? new CraftErrorHandler();
   private readonly temporalRuntime = ɵinjectCraftTemporalRuntime();
 
-  private readonly defaultPendingComponent = ɵinjectCraftPendingComponent();
+  private readonly defaultPendingComponent: CraftRouteTargetInput;
   private readonly defaultErrorComponent = ɵinjectCraftErrorComponent();
   private readonly defaultStayMs = ɵinjectCraftStayMs();
   private readonly defaultBlankMs = ɵinjectCraftBlankMs();
@@ -302,7 +308,12 @@ export class CraftRouterOutletController {
     return (this.targetComponent() ?? {}) as object;
   }
 
-  constructor() {
+  constructor(options: CraftRouterOutletControllerOptions = {}) {
+    const configured = ɵinjectCraftPendingComponent();
+    this.defaultPendingComponent =
+      configured === ɵNO_CRAFT_PENDING_COMPONENT
+        ? (options.defaultPendingComponent ?? configured)
+        : configured;
     const routerEvents = this.router.events;
     const routerEventsSubscription = routerEvents?.subscribe((event) => {
       if (event.type !== 'NavigationStart') return;
@@ -1193,8 +1204,10 @@ export class CraftRouterOutletController {
   }
 }
 
-export function createCraftRouterOutletController(): CraftRouterOutletController {
-  return new CraftRouterOutletController();
+export function createCraftRouterOutletController(
+  options?: CraftRouterOutletControllerOptions,
+): CraftRouterOutletController {
+  return new CraftRouterOutletController(options);
 }
 
 export async function resolveComponentInput(

@@ -226,8 +226,8 @@ secrets : la mise à jour ne réécrit rien.
   | Règle         | Définition                                                                                                                                    |
   | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
   | Schéma        | `https` seulement, dans le motif comme dans l'URL                                                                                             |
-  | Sous-domaines | un ou plusieurs niveaux : `cdn.dood.com`, `a.b.dood.com`                                                                                      |
-  | Domaine nu    | `dood.com` n'est pas couvert : l'ajouter à part                                                                                               |
+  | Sous-domaines | un ou plusieurs niveaux : `cdn.example.com`, `a.b.example.com`                                                                                |
+  | Domaine nu    | `example.com` n'est pas couvert : l'ajouter à part                                                                                            |
   | Port          | absent : 443 seulement ; présent : ce port exact                                                                                              |
   | Écriture      | minuscules ASCII, au moins deux parties ; punycode (`xn--…`) pour un domaine accentué                                                         |
   | Portée        | ressources passives du tableau ci-dessus ; `script`, `iframe` et les autres éléments actifs exigent une origine exacte, comme `sanitizedHtml` |
