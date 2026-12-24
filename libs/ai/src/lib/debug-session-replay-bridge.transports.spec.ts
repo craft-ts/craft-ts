@@ -7,6 +7,7 @@ import {
   createCraftInjector,
   provideComponentRegister,
   provideCraftReplayTransports,
+  provideCraftRouterRuntimeValue,
   provideCraftRuntimeMode,
   runInCraftContext,
   type CraftInjector,
@@ -16,6 +17,7 @@ import {
   ɵCRAFT_APP_START,
   ɵcreateCraftChildInjector,
   ɵgetCraftRootDefaultProviders,
+  ɵinjectCraftRouteActivationTracker,
   ɵinjectCraftTemporalRuntime,
   ɵsetCraftReplayMode,
 } from '@craft-ts/core/internal';
@@ -61,7 +63,10 @@ describe('debug session replay bridge with a custom transport adapter', () => {
   });
 
   /** Boots the bridge inside an iframe-like page controlled by the dashboard. */
-  function bootReplayTarget(replay: (data: unknown) => void) {
+  function bootReplayTarget(
+    replay: (data: unknown) => void,
+    providers: readonly unknown[] = [],
+  ) {
     const posted: PostedMessage[] = [];
     const dashboard = {
       postMessage: (message: PostedMessage) => posted.push(message),
@@ -79,6 +84,7 @@ describe('debug session replay bridge with a custom transport adapter', () => {
       ...provideCraftReplayTransports(adapter),
       ...provideCraftDebugSessionCapture(),
       ...provideCraftDebugReplayBridge({ parentOrigins: [DASHBOARD_ORIGIN] }),
+      ...providers,
     ]);
     cleanups.push(() => injector.destroy());
     const startResults = runAppInitializers(injector);
@@ -187,7 +193,10 @@ describe('debug session replay bridge with a custom transport adapter', () => {
       expect(reached()).toBe(true);
     }
 
-    function launchReplay(replay: (data: unknown) => void = () => undefined) {
+    function launchReplay(
+      replay: (data: unknown) => void = () => undefined,
+      providers: readonly unknown[] = [],
+    ) {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const originalUrl = location.href;
       // Restored last: the bridge cleanup puts `fetch` back first.
@@ -196,7 +205,7 @@ describe('debug session replay bridge with a custom transport adapter', () => {
         vi.useRealTimers();
       });
       history.replaceState(null, '', '/?craft-debug-replay=1');
-      const target = bootReplayTarget(replay);
+      const target = bootReplayTarget(replay, providers);
       // What a stream or a component resolves while the page mounts.
       const clock = runInCraftContext(target.injector, () =>
         ɵinjectCraftTemporalRuntime(),
@@ -258,6 +267,34 @@ describe('debug session replay bridge with a custom transport adapter', () => {
       page.hover(1200);
 
       await page.start();
+
+      expect(delay.expired).toEqual([{ at: 1039, beforeReady: true }]);
+    });
+
+    it('arms the delays of a page the router mounts after the start on the recorded mount', async () => {
+      const page = launchReplay(undefined, [
+        provideCraftRouterRuntimeValue({} as never),
+      ]);
+      page.created(339);
+      page.activated(350);
+      page.hover(1200);
+      sendFromDashboard(page.dashboard, {
+        type: 'start',
+        session: page.session.exportSessionJson(),
+      });
+      for (let turns = 0; turns < 20; turns++) await turn();
+
+      const delay = page.arm(700);
+      runInCraftContext(page.injector, () =>
+        ɵinjectCraftRouteActivationTracker(),
+      ).publish({ url: '/', routePath: '', outcome: 'activated' });
+      for (let waited = 0; waited < 5; waited++) {
+        await vi.advanceTimersByTimeAsync(20);
+        await turn();
+      }
+      await until(() =>
+        page.posted.some((message) => message['status'] === 'ready'),
+      );
 
       expect(delay.expired).toEqual([{ at: 1039, beforeReady: true }]);
     });

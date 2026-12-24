@@ -133,7 +133,9 @@ export function provideCraftDebugReplayBridge(
       // the session says when they started.
       let launchClock: ɵCraftReplayTemporalRuntime | undefined;
       let restoreLaunchClock: () => void = () => undefined;
-      let launchPageActivated = false;
+      let launchActivation:
+        | Readonly<{ outcome: 'activated' | 'failed'; error?: string }>
+        | undefined;
       // URL-mode replay is enabled before the root component creates query,
       // mutation, and asyncProcess resources. Transport guards prevent startup
       // requests from reaching a live server before the session is delivered.
@@ -163,7 +165,8 @@ export function provideCraftDebugReplayBridge(
       let replay: ReturnType<typeof createReplayController> | undefined;
       const stopWatchingActivation = launchClock
         ? routeActivationTracker.subscribe((activation) => {
-            if (activation.outcome === 'activated') launchPageActivated = true;
+            if (launchActivation?.outcome !== 'activated')
+              launchActivation = activation;
           })
         : () => undefined;
       // Back to real time, or the page would stay frozen.
@@ -491,7 +494,11 @@ export function provideCraftDebugReplayBridge(
               ? {
                   launch: {
                     clock: launchClock,
-                    pageActivated: launchPageActivated,
+                    pageActivated: launchActivation?.outcome === 'activated',
+                    // Without a router nothing publishes an activation.
+                    ...(craftRouter
+                      ? { activation: () => launchActivation }
+                      : {}),
                     release: releaseLaunchClock,
                   },
                 }

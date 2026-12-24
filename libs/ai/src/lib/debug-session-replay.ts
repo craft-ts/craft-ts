@@ -868,6 +868,68 @@ export function recordedDateOrigin(
     : {};
 }
 
+/** What the recording shows before the first action, for its participant. */
+function eventsBeforeAction(
+  events: readonly SendContextEvent[],
+  first: SendContextEvent,
+  timeOf: (event: SendContextEvent) => number,
+): SendContextEvent[] {
+  return events
+    .filter(
+      (event) =>
+        event.sequence < first.sequence &&
+        (first.participantId === undefined ||
+          event.participantId === first.participantId) &&
+        timeOf(event) <= timeOf(first),
+    )
+    .sort((left, right) => left.sequence - right.sequence);
+}
+
+function routeTrace(
+  event: SendContextEvent,
+): Record<string, unknown> | undefined {
+  return event.kind === 'navigation' &&
+    event.phase === 'started' &&
+    isRecord(event.payload)
+    ? event.payload
+    : undefined;
+}
+
+function isRecordedGuardStage(event: SendContextEvent): boolean {
+  const trace = routeTrace(event);
+  return (
+    trace?.['kind'] === 'routeStage' &&
+    (trace['stage'] === 'guard' || trace['stage'] === 'holdUntil')
+  );
+}
+
+/**
+ * How the recording shows the page being activated before the first action:
+ * what a replay launch waits for when its page is not there yet.
+ */
+function recordedStartupActivation(
+  events: readonly SendContextEvent[],
+  first: SendContextEvent,
+  timeOf: (event: SendContextEvent) => number,
+) {
+  const before = eventsBeforeAction(events, first, timeOf);
+  const activations = before.filter(
+    (event) => event.kind === 'route-activation',
+  );
+  const failed = (event: SendContextEvent): boolean =>
+    isRecord(event.payload) && event.payload['outcome'] === 'failed';
+  const activated = activations.find((event) => !failed(event));
+  const end = activated ?? activations.at(-1);
+  return (
+    end && {
+      at: timeOf(end),
+      activates: activated !== undefined,
+      fails: activations.some(failed),
+      guarded: before.some(isRecordedGuardStage),
+    }
+  );
+}
+
 /**
  * The recorded instant at which the delays armed while the page mounted
  * started, to rebase the clock of a replay launch on. `undefined` when the
@@ -879,35 +941,16 @@ function recordedMountInstant(
   timeOf: (event: SendContextEvent) => number,
   pageActivated: boolean,
 ): number | undefined {
-  const before = events
-    .filter(
-      (event) =>
-        event.sequence < first.sequence &&
-        (first.participantId === undefined ||
-          event.participantId === first.participantId) &&
-        timeOf(event) <= timeOf(first),
-    )
-    .sort((left, right) => left.sequence - right.sequence);
+  const before = eventsBeforeAction(events, first, timeOf);
   const activation = before.find((event) => event.kind === 'route-activation');
   const precedesActivation = (event: SendContextEvent): boolean =>
     activation === undefined || event.sequence < activation.sequence;
-  const routeTrace = (event: SendContextEvent) =>
-    event.kind === 'navigation' &&
-    event.phase === 'started' &&
-    isRecord(event.payload)
-      ? event.payload
-      : undefined;
   // A startup guard the live page is still waiting on was armed when the
   // route chain left, long before the page it holds back was created.
   if (!pageActivated) {
-    const guard = before.find((event) => {
-      const trace = routeTrace(event);
-      return (
-        trace?.['kind'] === 'routeStage' &&
-        (trace['stage'] === 'guard' || trace['stage'] === 'holdUntil') &&
-        precedesActivation(event)
-      );
-    });
+    const guard = before.find(
+      (event) => isRecordedGuardStage(event) && precedesActivation(event),
+    );
     if (guard) {
       const chain = before.find(
         (event) =>
@@ -1091,6 +1134,13 @@ export function createReplayController(
       clock: ɵCraftReplayTemporalRuntime;
       /** Whether the page already activated its route. */
       pageActivated: boolean;
+      /**
+       * The latest activation the page published. Given when a router mounts
+       * the page: the clock then waits for it on the recorded mount.
+       */
+      activation?():
+        | Readonly<{ outcome: 'activated' | 'failed'; error?: string }>
+        | undefined;
       /** Give the clock up: the archive does not say when the page mounted. */
       release(): void;
     }>;
@@ -3576,9 +3626,59 @@ export function createReplayController(
       void advance();
     }, delay);
   };
+  /**
+   * Wait for the router to activate the page, without moving the clock past the
+   * delays it is waiting on. `false` when the replay was stopped first.
+   */
+  const awaitStartupActivation = async (
+    recorded: NonNullable<ReturnType<typeof recordedStartupActivation>>,
+  ): Promise<boolean> => {
+    let expired = false;
+    const limit = setTimeout(() => {
+      expired = true;
+    }, REPLAY_NAVIGATION_LIMIT_MS);
+    const following = interactions[startingCursor];
+    try {
+      while (!terminated) {
+        const activation = options.launch?.activation?.();
+        if (activation?.outcome === 'activated') break;
+        if (activation) {
+          if (!recorded.activates) break;
+          // A redirection fails one activation before the recorded one.
+          if (!recorded.fails)
+            throw new Error(
+              `L'activation de la page a échoué au replay : ${activation.error ?? 'aucune erreur publiée'}`,
+            );
+        }
+        if (expired)
+          throw new Error(
+            `La page n'est toujours pas activée après ${REPLAY_NAVIGATION_LIMIT_MS} ms. Horloge du replay : ${clock.now()} ms. Activation enregistrée : ${recorded.at} ms. Délais Craft en attente : ${clock.pendingTasks().length}.`,
+          );
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        if (terminated) return false;
+        // Only a startup guard moves the clock, one delay at a time and never
+        // past the next recorded action.
+        const task = clock.pendingTasks()[0];
+        const horizon =
+          recorded.guarded && following ? timeOf(following) : clock.now();
+        if (task && task.dueAt <= horizon)
+          await clock.advanceTo(Math.max(clock.now(), task.dueAt));
+      }
+    } finally {
+      clearTimeout(limit);
+    }
+    // The activated page arms its delays before the clock moves on.
+    await nextReplayTask();
+    return !terminated;
+  };
   const advanceStartup = async (): Promise<void> => {
     const first = interactions[0];
     if (!launchClock || !first) return;
+    // The message can arrive before the router mounted the page.
+    let mount =
+      options.launch?.activation && !options.launch.pageActivated
+        ? recordedStartupActivation(session.events, first, timeOf)
+        : undefined;
     // The beats before a resumed action are not replayed.
     if (startingCursor === 0) {
       const until = timeOf(first);
@@ -3594,10 +3694,16 @@ export function createReplayController(
         // delays expire.
         await nextReplayTask();
         if (terminated) return;
-        await clock.advanceTo(Math.max(clock.now(), time));
+        if (mount && time > mount.at) {
+          if (!(await awaitStartupActivation(mount))) return;
+          mount = undefined;
+        }
+        // Until the page is there, only what it was delivered moves on.
+        if (!mount) await clock.advanceTo(Math.max(clock.now(), time));
         await options.onTimelineAdvance?.(time);
       }
-    }
+    } else if (mount) await options.onTimelineAdvance?.(mount.at);
+    if (mount && !(await awaitStartupActivation(mount))) return;
     await nextReplayTask();
     if (terminated) return;
     // A list still waiting for its next frame would be partial at `ready`.

@@ -5,9 +5,13 @@ import {
   type SendContextEvent,
   type SendContextReplayExport,
 } from './send-context-session';
-import { RealCraftTemporalRuntime } from '@craft-ts/core';
+import {
+  activateCraftTemporalRuntime,
+  RealCraftTemporalRuntime,
+} from '@craft-ts/core';
 import {
   ɵcaptureCraftReplayTarget,
+  ɵCraftReplayTemporalRuntime,
   ɵregisterCraftReplayTarget,
 } from '@craft-ts/core/internal';
 import {
@@ -7303,3 +7307,246 @@ function changeAt(time: number, state: unknown): SendContextEvent {
     state,
   };
 }
+
+describe('a replay launch whose page is not mounted yet', () => {
+  type Activation = Readonly<{
+    outcome: 'activated' | 'failed';
+    error?: string;
+  }>;
+
+  /** One turn of the task queue, which fake timers leave alone. */
+  const turn = () =>
+    new Promise<void>((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(undefined);
+    });
+  async function pump(milliseconds = 200): Promise<void> {
+    for (let elapsed = 0; elapsed < milliseconds; elapsed += 20) {
+      await turn();
+      await turn();
+      await vi.advanceTimersByTimeAsync(20);
+    }
+  }
+
+  const created = (time: number): SendContextEvent => ({
+    id: 'create-page',
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'component-lifecycle',
+    phase: 'emitted',
+    name: 'create:Page',
+    payload: { transition: 'create', componentName: 'Page' },
+  });
+  const routeTrace = (
+    time: number,
+    kind: 'routeChain' | 'routeStage',
+  ): SendContextEvent => ({
+    id: `${kind}-${time}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'navigation',
+    phase: 'started',
+    ...(kind === 'routeStage' ? { name: 'guard' } : {}),
+    payload: {
+      kind,
+      url: '/',
+      ...(kind === 'routeStage' ? { stage: 'guard' } : {}),
+    },
+  });
+
+  async function launch(
+    events: SendContextEvent[],
+    run: (context: {
+      clock: ɵCraftReplayTemporalRuntime;
+      replay: ReturnType<typeof createReplayController>;
+      publish(activation: Activation): void;
+      onTimeline(listener: (time: number) => void): void;
+    }) => Promise<void>,
+  ): Promise<void> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const clock = new ɵCraftReplayTemporalRuntime(0);
+    const restore = activateCraftTemporalRuntime(clock);
+    let activation: Activation | undefined;
+    let listener: (time: number) => void = () => undefined;
+    const replay = createReplayController(navigationSession(events), {
+      mode: 'interaction',
+      followRecordedDate: false,
+      launch: {
+        clock,
+        pageActivated: false,
+        release: () => clock.release(),
+        activation: () => activation,
+      },
+      onTimelineAdvance: (time) => listener(time),
+    });
+    try {
+      await run({
+        clock,
+        replay,
+        publish: (value) => {
+          activation = value;
+        },
+        onTimeline: (value) => {
+          listener = value;
+        },
+      });
+    } finally {
+      replay.stop();
+      restore();
+      vi.useRealTimers();
+    }
+  }
+
+  const mountedPage = () => [
+    created(339),
+    activationAt(350, '/', 1),
+    hoverAt(1_200),
+  ];
+
+  /** Follows `advanceStartup` without awaiting it. */
+  function follow(promise: Promise<void>) {
+    const state: { done: boolean; error?: string } = { done: false };
+    promise.then(
+      () => {
+        state.done = true;
+      },
+      (error: unknown) => {
+        state.done = true;
+        state.error = error instanceof Error ? error.message : String(error);
+      },
+    );
+    return state;
+  }
+
+  it('holds the clock on the recorded mount until the page is activated', async () => {
+    await launch(mountedPage(), async ({ clock, replay, publish }) => {
+      const startup = follow(replay.advanceStartup());
+      await pump();
+
+      expect(startup.done).toBe(false);
+      expect(clock.now()).toBe(339);
+
+      const expiredAt: number[] = [];
+      clock.schedule(() => expiredAt.push(clock.now()), 700);
+      publish({ outcome: 'activated' });
+      await pump();
+
+      expect(startup).toEqual({ done: true });
+      expect(expiredAt).toEqual([1_039]);
+      expect(clock.now()).toBe(1_200);
+    });
+  });
+
+  it('runs the delay of a startup guard the page starts late, one task at a time', async () => {
+    await launch(
+      [
+        routeTrace(100, 'routeChain'),
+        routeTrace(110, 'routeStage'),
+        activationAt(1_610, '/', 1),
+        hoverAt(2_000),
+      ],
+      async ({ clock, replay, publish }) => {
+        const startup = follow(replay.advanceStartup());
+        await pump();
+
+        // The guard has not started in the page: nothing moves the clock.
+        expect(startup.done).toBe(false);
+        expect(clock.now()).toBe(100);
+
+        const expiredAt: number[] = [];
+        clock.schedule(() => {
+          expiredAt.push(clock.now());
+          publish({ outcome: 'activated' });
+        }, 1_500);
+        await pump();
+
+        expect(expiredAt).toEqual([1_600]);
+        expect(startup).toEqual({ done: true });
+        expect(clock.now()).toBe(2_000);
+      },
+    );
+  });
+
+  it('delivers the recorded responses the activation waits for', async () => {
+    await launch(
+      [
+        created(339),
+        changeAt(345, {}),
+        activationAt(350, '/', 1),
+        hoverAt(1_200),
+      ],
+      async ({ clock, replay, publish, onTimeline }) => {
+        const clockAtDelivery: number[] = [];
+        onTimeline((time) => {
+          if (time !== 345) return;
+          clockAtDelivery.push(clock.now());
+          publish({ outcome: 'activated' });
+        });
+        const startup = follow(replay.advanceStartup());
+        await pump();
+
+        expect(clockAtDelivery).toEqual([339]);
+        expect(startup).toEqual({ done: true });
+        expect(clock.now()).toBe(1_200);
+      },
+    );
+  });
+
+  it('says why a page that fails to activate stops the replay', async () => {
+    await launch(mountedPage(), async ({ clock, replay, publish }) => {
+      const startup = follow(replay.advanceStartup());
+      publish({ outcome: 'failed', error: 'boom' });
+      await pump();
+
+      expect(startup.error).toBe(
+        "L'activation de la page a échoué au replay : boom",
+      );
+      expect(clock.now()).toBe(339);
+    });
+  });
+
+  it('accepts the activation failure the archive recorded', async () => {
+    await launch(
+      [created(339), activationAt(350, '/', 1, 'failed'), hoverAt(1_200)],
+      async ({ replay, publish }) => {
+        const startup = follow(replay.advanceStartup());
+        publish({ outcome: 'failed', error: 'boom' });
+        await pump();
+
+        expect(startup).toEqual({ done: true });
+      },
+    );
+  });
+
+  it('gives up on a page that never activates after 10 s', async () => {
+    await launch(mountedPage(), async ({ replay }) => {
+      const startup = follow(replay.advanceStartup());
+      await pump(9_900);
+      expect(startup.done).toBe(false);
+      await pump(200);
+
+      expect(startup.error).toBe(
+        "La page n'est toujours pas activée après 10000 ms. Horloge du replay : 339 ms. Activation enregistrée : 350 ms. Délais Craft en attente : 0.",
+      );
+    });
+  });
+
+  it('stops waiting when the replay is stopped', async () => {
+    await launch(mountedPage(), async ({ clock, replay }) => {
+      const startup = follow(replay.advanceStartup());
+      await pump();
+      replay.stop();
+      await pump();
+
+      expect(startup).toEqual({ done: true });
+      expect(clock.now()).toBe(339);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+});
