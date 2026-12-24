@@ -13,6 +13,12 @@ describe('RegistryBridgeBroker', () => {
     app = new WebSocket(`ws://127.0.0.1:${port}`);
     await new Promise<void>((resolve) => app.once('open', resolve));
     echoPage(app);
+    const welcomed = new Promise<void>((resolve) => {
+      app.on('message', (raw) => {
+        const message = JSON.parse(raw.toString()) as { type?: string };
+        if (message.type === 'hello/ok') resolve();
+      });
+    });
     app.send(
       JSON.stringify({
         type: 'hello',
@@ -21,7 +27,7 @@ describe('RegistryBridgeBroker', () => {
         pageUrl: 'http://localhost/page-a',
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await welcomed;
   });
 
   afterEach(async () => {
@@ -77,10 +83,12 @@ describe('RegistryBridgeBroker', () => {
       }),
     );
 
-    await vi.waitFor(() => expect(broker.clients).toHaveLength(2));
+    await vi.waitFor(() => {
+      expect(broker.clients).toHaveLength(2);
+      expect(broker.snapshot('app-a').entries).toEqual([{ key: 'page-a' }]);
+      expect(broker.snapshot('app-b').entries).toEqual([{ key: 'page-b' }]);
+    });
     expect(app.readyState).toBe(WebSocket.OPEN);
-    expect(broker.snapshot('app-a').entries).toEqual([{ key: 'page-a' }]);
-    expect(broker.snapshot('app-b').entries).toEqual([{ key: 'page-b' }]);
     await expect(broker.request('registry/list')).rejects.toThrow(
       'clientId is required',
     );
