@@ -266,6 +266,57 @@ query is already settled when the page mounts » is then gone, and the page's
 there. For a held query, prefer `redirectTo`, `renderComponent`, `stay()` or `globalError()`; use
 `noop()` only if the page reads the query without `settledValue()`.
 
+## Guards on several routes {#guards-on-several-routes}
+
+Every step declared on a route of the address runs, from the root to the leaf,
+before the page appears. It does not matter which of these routes has a
+`component`, `children`, `loadChildren` or only `data`:
+
+```ts
+craftRoute(
+  'admin',
+  {
+    canActivate: function* () {
+      yield* roleGuard(ROLES.ADMIN); // 1. protects every page below
+      return true;
+    },
+    loadChildren: () => import('./admin-routes').then((m) => m.adminRoutes),
+  },
+  {
+    /* handlers of the group */
+  },
+);
+
+// admin-routes.ts
+craftRoute(
+  'users/:userId',
+  {
+    component: UserPage,
+    canActivate: function* () {
+      yield* permissionGuard('users'); // 2. runs once the group let in
+      return true;
+    },
+  },
+  {
+    /* handlers of the page */
+  },
+);
+```
+
+- `canMatch` then `canActivate` of a route run before those of the route below. The first refusal
+  stops the rest.
+- `holdUntil` starts once the guards of its route have let in. The steps of the routes below do not
+  wait for its query, but the page does.
+- Each route answers its own exceptions, with its own handlers and its own providers.
+- A route without `component` has no place of its own: `renderComponent` and `globalError` draw in
+  the outlet that would have shown the page, instead of the page.
+- A route with `redirectTo` cannot have `canMatch`, `canActivate` or `holdUntil`: Craft throws when
+  the routes are created. Guard the route it leads to.
+- A route written without `craftRoute(...)` cannot have them either: the router throws when it
+  receives it.
+- A preload runs these steps ahead. When a group gives guarded data and the page below has steps
+  of its own, they wait for the navigation.
+
 ## Reactive guards
 
 While a route is active, its `canActivate` invariant stays **under observation** (live guards, on by

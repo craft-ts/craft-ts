@@ -2645,6 +2645,21 @@ function compileInlineChild(child: unknown): unknown {
 }
 
 /**
+ * A redirection is resolved while the URL is matched, before any guard can run:
+ * the route is never activated, so its steps would be dropped without a word.
+ */
+function assertUnguardedRedirect(route: AnyCraftRouteDefinition): void {
+  if (route.redirectTo === undefined) return;
+  const steps = (['canMatch', 'canActivate', 'holdUntil'] as const).filter(
+    (step) => route[step] !== undefined,
+  );
+  if (steps.length === 0) return;
+  throw new Error(
+    `Route "${route.path}" declares redirectTo with ${steps.join(', ')}: the redirection is applied before a guard can run. Guard the route it leads to, or remove redirectTo and answer the redirection from canActivate.`,
+  );
+}
+
+/**
  * A level of routes is a `craftRoutes` collection: `children` holds what
  * `childRoutes.toRoutes()` compiled (it names its collection), nothing else.
  * A route written inline has no collection, so its guard, `holdUntil`, path
@@ -3091,6 +3106,7 @@ export function craftRoutes<
     route: AnyCraftRouteDefinition,
     routeIndex: number,
   ): CraftCompiledRoute {
+    assertUnguardedRedirect(route);
     // A local accumulator, not the route contract: it is built up here and
     // only ever handed out as a fresh readonly array below.
     const autoProviders: unknown[] = [provideHostName('route:' + route.path)];

@@ -7,6 +7,10 @@ import type {
 } from './host/craft-router-runtime';
 import type { CraftSignal, CraftWritableSignal } from './host/craft-signal';
 import type { CraftInjector } from './host/craft-compat';
+import type {
+  CraftRouteLevelsOutcome,
+  CraftRouteScope,
+} from './craft-route-levels';
 import { craftSignal, craftWatch, isCraftSignal } from './host/craft-signal';
 import {
   findUnresolvedLoadChildrenRoute,
@@ -229,15 +233,15 @@ export interface CraftPreparedRouteChain {
   readonly url: string;
   readonly match: CraftMatch;
   /** `null` for a level without guard or resolve: there is nothing to adopt but its injector. */
-  readonly outcome: Promise<unknown> | null;
+  readonly outcome: Promise<CraftRouteLevelsOutcome> | null;
   /** When the chain was started (`Date.now()`). */
   readonly at: number;
-  /** The injector the chain ran in, and the one an adopting outlet renders with. */
+  /** Every level of the activation: what an adopting outlet takes. */
+  readonly scope: CraftRouteScope;
+  /** The outermost injector of `scope`: destroying it destroys every level. */
   readonly injector: CraftInjector;
   /** The injector `injector` was created under; the adopting outlet must sit under the same one. */
   readonly parent: CraftInjector;
-  readonly liveMatch: CraftWritableSignal<CraftMatch>;
-  readonly childMatch: CraftWritableSignal<CraftMatch | null>;
   /** Drops the age limit timer (the level was adopted or is being discarded). */
   readonly cancelExpiry: () => void;
 }

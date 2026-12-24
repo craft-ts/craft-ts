@@ -20,6 +20,16 @@ export type CraftRouteActivationEvent = Readonly<{
   renderedException?: string;
   /** The guards the route passed before it activated (`canActivate`…). */
   guards?: readonly string[];
+  /**
+   * The other routes this activation went through, when they declare a step:
+   * the groups above the activated route and the routes below it that no
+   * outlet displays.
+   */
+  otherRoutes?: readonly Readonly<{
+    routePath: string;
+    routeCollection?: string;
+    guards: readonly string[];
+  }>[];
   error?: string;
 }>;
 
