@@ -568,6 +568,32 @@ describe('the engine an application holds', () => {
     expect(built.css).toBe(source.css);
   }, 60_000);
 
+  it('stops on a copy of the engine that has no tables', async () => {
+    const root = await fixture(
+      SHEETS,
+      `${entry(SHEETS)}\nimport '@craft-ts/style/old';`,
+    );
+    const old = join(root, 'node_modules/@craft-ts/style');
+    await write(old, {
+      'package.json':
+        '{ "name": "@craft-ts/style", "type": "module", "exports": { "./old": "./src/lib/styles.js" } }',
+      'src/lib/styles.js': 'globalThis.__old = 1;',
+    });
+    const setup = (prebuild: boolean): Setup => ({
+      plugin: { prebuild },
+      config: {
+        resolve: {
+          alias: [{ find: /^@craft-ts\/style$/, replacement: ENGINE }],
+        },
+      },
+    });
+
+    await expect(bundle(root, setup(true))).rejects.toThrow(
+      /cannot read prebuilt style modules.*`prebuild: false`/,
+    );
+    expect((await bundle(root, setup(false))).code).toContain('__old');
+  }, 60_000);
+
   it('replaces the .style.js of a published package', async () => {
     const published = Object.fromEntries(
       Object.entries(SHEETS).map(([file, code]) => [

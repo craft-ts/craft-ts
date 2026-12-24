@@ -527,29 +527,56 @@ export interface CraftStylePlugin {
 /** The two modules of the engine whose content the build writes. */
 const TABLE_MODULE = /[\\/]prebuilt-(async-slots|self-states)\.[cm]?[jt]s$/;
 
+/** The registry of the engine, in every version of it. */
+const REGISTRY_MODULE = /[\\/]lib[\\/]styles(\.[cm]?[jt]s)$/;
+
 /**
  * Recognised by the package it belongs to, not by a path next to this plugin:
  * an application may hold a second copy of the engine.
  */
-const tableOf = async (
-  id: string,
-): Promise<'async-slots' | 'self-states' | undefined> => {
-  const match = TABLE_MODULE.exec(id);
-  if (!match || !existsSync(id)) return undefined;
+const isEngineModule = async (id: string): Promise<boolean> => {
+  if (!existsSync(id)) return false;
   let directory = dirname(realpathSync(id));
   while (!existsSync(join(directory, 'package.json'))) {
-    if (dirname(directory) === directory) return undefined;
+    if (dirname(directory) === directory) return false;
     directory = dirname(directory);
   }
   const manifest: unknown = JSON.parse(
     await readFile(join(directory, 'package.json'), 'utf8'),
   );
-  return typeof manifest === 'object' &&
+  return (
+    typeof manifest === 'object' &&
     manifest !== null &&
     'name' in manifest &&
     manifest.name === '@craft-ts/style'
+  );
+};
+
+const tableOf = async (
+  id: string,
+): Promise<'async-slots' | 'self-states' | undefined> => {
+  const match = TABLE_MODULE.exec(id);
+  return match && (await isEngineModule(id))
     ? (match[1] as 'async-slots' | 'self-states')
     : undefined;
+};
+
+/**
+ * A copy of the engine older than the tables would not see the replaced sheets,
+ * and `asyncSlot` would change without a word: the build stops instead.
+ */
+const refuseEngineWithoutTables = async (id: string): Promise<void> => {
+  const extension = REGISTRY_MODULE.exec(id)?.[1];
+  if (
+    !extension ||
+    existsSync(join(dirname(id), `prebuilt-async-slots${extension}`)) ||
+    !(await isEngineModule(id))
+  ) {
+    return;
+  }
+  throw new Error(
+    `craft-style: '${id}' belongs to a copy of @craft-ts/style that cannot read prebuilt style modules. Keep a single, current version of the package, or set \`prebuild: false\` in craftStyle().`,
+  );
 };
 
 /** The same pure functions the readers use at run time, over every atom. */
@@ -735,6 +762,7 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     id: string,
   ): Promise<string | undefined> => {
     if (id.includes('?')) return undefined;
+    await refuseEngineWithoutTables(id);
     const table = await tableOf(id);
     if (table) return renderTable(table, (await evaluated()).atoms);
     const file = await sheetOf(id);
