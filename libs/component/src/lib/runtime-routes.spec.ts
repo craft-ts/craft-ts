@@ -241,6 +241,56 @@ describe('routes known only at run time', () => {
     page.destroy();
   });
 
+  it('runs the guard of a route that only has data', async () => {
+    const { runtimeLockedRoutes } = craftRoutes('runtimeLocked', [
+      {
+        path: ':locale',
+        loadChildren: function* () {
+          const { runtimePages } = yield* RuntimeBoot();
+          const pages = yield* craftUntilSettled(runtimePages);
+          return craftRoutes('runtimeLockedPages', [
+            craftRoute('', {
+              component: PageView,
+              data: { blocks: ['layout'] },
+              children: craftRoutes(
+                'runtimeLockedPage',
+                pages.map(({ path, blocks }) =>
+                  craftRoute(
+                    path,
+                    {
+                      data: { blocks },
+                      canActivate: function* () {
+                        return (
+                          path !== 'cart' ||
+                          signedIn ||
+                          craftException({ _tag: 'ACCOUNT_REQUIRED' })
+                        );
+                      },
+                    },
+                    {
+                      ACCOUNT_REQUIRED: craftExceptionHandler(function* ({
+                        redirectUrl,
+                      }) {
+                        return redirectUrl('/fr');
+                      }),
+                    },
+                  ),
+                ),
+              ).runtimeLockedPageRoutes.toRoutes(),
+            }),
+          ]).runtimeLockedPagesRoutes.toRoutes();
+        },
+      },
+    ]);
+    const page = await open('/fr/cart', runtimeLockedRoutes.toRoutes());
+    await untilAnswers(1);
+    answers[0]!(PAGES.filter(({ blocks }) => blocks));
+    expect(await page.text()).toBe('layout>home');
+    signedIn = true;
+    expect(await page.go('/fr/cart')).toBe('layout>cart');
+    page.destroy();
+  });
+
   it('lets the query navigate before it gives the routes', async () => {
     const page = await open('/shops/12?from=qr');
     await untilAnswers(1);

@@ -308,8 +308,8 @@ export const { appRoutes } = craftRoutes('app', [
 - The first route that matches wins: put `shops/new` before `shops/:slug`.
 - `SitePage` stays in place from one page to the next. It reads the current page
   with `(yield* CraftMatch())()?.data['blocks']`.
-- A guard belongs on a route that has a `component`. On a child that only has
-  `data`, it does not run.
+- A page can have its own guard, even if it only has `data`: see
+  [Guards on several routes](/guide/routing/guards#guards-on-several-routes).
 - Return `.toRoutes()`, not the collection. Its paths have the type `string`,
   and typed links would then accept any address. Reach these pages with
   `navigateByUrl('/fr/shops/12')`.
