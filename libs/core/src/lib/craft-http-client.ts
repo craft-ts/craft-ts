@@ -10,8 +10,18 @@ import {
   type ServiceTrackingMetadata,
   type ServiceYieldRequest,
 } from './craft-service';
+import type {
+  FactoryYields,
+  ValidateFactoryScope,
+} from './craft-service/service-types';
 import type { CraftDecoder } from './craft-codec';
-import { ɵresolveCraftHttpHeaders } from './craft-http-headers';
+import {
+  ɵresolveAmbientCraftHttpHeaders,
+  ɵresolveCraftHttpHeaders,
+  type CraftHttpHeaders,
+  type ɵCraftHttpHeadersFactory,
+  ɵoriginOf,
+} from './craft-http-headers';
 import { executeCraftHttpTrace } from './craft-http-trace';
 import {
   craftFetchTransport,
@@ -455,6 +465,7 @@ type AnyCraftHttpRequest = CraftHttpRequest<
 export type CraftHttpTrackedRequest<
   Request extends AnyCraftHttpRequest,
   ClientName extends string = 'CraftHttpClient',
+  Yielded = never,
 > = ServiceYieldRequest<
   'global',
   Request,
@@ -462,7 +473,7 @@ export type CraftHttpTrackedRequest<
     ClientName,
     'global',
     Request,
-    never,
+    Yielded,
     {
       derivedPropertiesUsed: {
         $self: Request;
@@ -505,108 +516,125 @@ type CraftHttpClientBuilderHelpers = {
   response: typeof response;
 };
 
-type CraftHttpClientDsl = {
+/** The URL a named client calls: `baseUrl` in front of a path, else as written. */
+type CraftHttpClientFullUrl<
+  BaseUrl extends string,
+  Url,
+> = Url extends `/${string}` ? `${BaseUrl}${Url}` : Url;
+
+type WithFullUrl<BaseUrl extends string, Config> = BaseUrl extends ''
+  ? Config
+  : Config extends { url: infer Url }
+    ? Omit<Config, 'url'> & { url: CraftHttpClientFullUrl<BaseUrl, Url> }
+    : Config;
+
+type CraftHttpClientCall<
+  Request extends AnyCraftHttpRequest,
+  ClientName extends string,
+  Yielded,
+> = Generator<
+  CraftHttpTrackedRequest<Request, ClientName, Yielded>,
+  Request,
+  unknown
+>;
+
+/**
+ * The methods of `CraftHttpClient` and of every client made by
+ * `craftHttpClient`. `ClientName` is the dependency the caller shows,
+ * `Yielded` what the headers of the client read.
+ */
+export type CraftHttpClientDsl<
+  ClientName extends string = 'CraftHttpClient',
+  BaseUrl extends string = '',
+  Yielded = never,
+> = {
   get: <const Config extends CraftHttpClientBaseConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => Generator<
-    CraftHttpTrackedRequest<CraftHttpRequestFromConfig<'GET', Config>>,
-    CraftHttpRequestFromConfig<'GET', Config>,
-    unknown
+  ) => CraftHttpClientCall<
+    CraftHttpRequestFromConfig<'GET', WithFullUrl<BaseUrl, Config>>,
+    ClientName,
+    Yielded
   >;
   delete: <const Config extends CraftHttpClientBaseConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => Generator<
-    CraftHttpTrackedRequest<CraftHttpRequestFromConfig<'DELETE', Config>>,
-    CraftHttpRequestFromConfig<'DELETE', Config>,
-    unknown
+  ) => CraftHttpClientCall<
+    CraftHttpRequestFromConfig<'DELETE', WithFullUrl<BaseUrl, Config>>,
+    ClientName,
+    Yielded
   >;
   post: <const Config extends CraftHttpClientBodyConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => Generator<
-    CraftHttpTrackedRequest<CraftHttpRequestFromConfig<'POST', Config>>,
-    CraftHttpRequestFromConfig<'POST', Config>,
-    unknown
+  ) => CraftHttpClientCall<
+    CraftHttpRequestFromConfig<'POST', WithFullUrl<BaseUrl, Config>>,
+    ClientName,
+    Yielded
   >;
   put: <const Config extends CraftHttpClientBodyConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => Generator<
-    CraftHttpTrackedRequest<CraftHttpRequestFromConfig<'PUT', Config>>,
-    CraftHttpRequestFromConfig<'PUT', Config>,
-    unknown
+  ) => CraftHttpClientCall<
+    CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
+    ClientName,
+    Yielded
   >;
   patch: <const Config extends CraftHttpClientBodyConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => Generator<
-    CraftHttpTrackedRequest<CraftHttpRequestFromConfig<'PATCH', Config>>,
-    CraftHttpRequestFromConfig<'PATCH', Config>,
-    unknown
+  ) => CraftHttpClientCall<
+    CraftHttpRequestFromConfig<'PATCH', WithFullUrl<BaseUrl, Config>>,
+    ClientName,
+    Yielded
   >;
   request: <const Config extends CraftHttpClientRequestConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => Generator<
-    CraftHttpTrackedRequest<CraftHttpRequestFromRequestConfig<Config>>,
-    CraftHttpRequestFromRequestConfig<Config>,
-    unknown
+  ) => CraftHttpClientCall<
+    CraftHttpRequestFromRequestConfig<WithFullUrl<BaseUrl, Config>>,
+    ClientName,
+    Yielded
   >;
+};
+
+type CraftBinaryPut<
+  ClientName extends string,
+  BaseUrl extends string = '',
+  Yielded = never,
+> = <const Config extends CraftBinaryHttpClientBodyConfig>(
+  build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+) => CraftHttpClientCall<
+  CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
+  ClientName,
+  Yielded
+>;
+
+/** A client made by {@link craftHttpClient}. */
+export type CraftNamedHttpClient<
+  ClientName extends string,
+  BaseUrl extends string,
+  Yielded = never,
+> = CraftHttpClientDsl<ClientName, BaseUrl, Yielded> & {
+  /** `put` whose `payload` goes to `fetch` as is, like `CraftBinaryHttpClient`. */
+  putBinary: CraftBinaryPut<ClientName, BaseUrl, Yielded>;
 };
 
 const craftHttpClientBuilderHelpers: CraftHttpClientBuilderHelpers = {
   response,
 };
 
-export const CraftHttpClient: CraftHttpClientDsl = {
-  get: function* <const Config extends CraftHttpClientBaseConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) {
-    const config = build(craftHttpClientBuilderHelpers);
+/** What a client adds to the requests written on it. */
+type CraftHttpClientTarget = {
+  readonly clientName: string;
+  /** Absent on `CraftHttpClient`, whose URLs are called as written. */
+  readonly baseUrl?: string;
+  readonly headers?: ɵCraftHttpHeadersFactory;
+};
 
-    return (yield createCraftHttpClientYieldRequest((injector) =>
-      createCraftHttpRequest(injector, 'GET', config),
-    )) as CraftHttpRequestFromConfig<'GET', Config>;
-  },
-
-  delete: function* <const Config extends CraftHttpClientBaseConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) {
-    const config = build(craftHttpClientBuilderHelpers);
-
-    return (yield createCraftHttpClientYieldRequest((injector) =>
-      createCraftHttpRequest(injector, 'DELETE', config),
-    )) as CraftHttpRequestFromConfig<'DELETE', Config>;
-  },
-
-  post: function* <const Config extends CraftHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) {
-    const config = build(craftHttpClientBuilderHelpers);
-
-    return (yield createCraftHttpClientYieldRequest((injector) =>
-      createCraftHttpRequest(injector, 'POST', config),
-    )) as CraftHttpRequestFromConfig<'POST', Config>;
-  },
-
-  put: function* <const Config extends CraftHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) {
-    const config = build(craftHttpClientBuilderHelpers);
-
-    return (yield createCraftHttpClientYieldRequest((injector) =>
-      createCraftHttpRequest(injector, 'PUT', config),
-    )) as CraftHttpRequestFromConfig<'PUT', Config>;
-  },
-
-  patch: function* <const Config extends CraftHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) {
-    const config = build(craftHttpClientBuilderHelpers);
-
-    return (yield createCraftHttpClientYieldRequest((injector) =>
-      createCraftHttpRequest(injector, 'PATCH', config),
-    )) as CraftHttpRequestFromConfig<'PATCH', Config>;
-  },
-
-  request: function* <const Config extends CraftHttpClientRequestConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+function createCraftHttpClientMethod(
+  target: CraftHttpClientTarget,
+  method?: string,
+  bodyMode: 'json' | 'raw' = 'json',
+) {
+  return function* (
+    build: (
+      helpers: CraftHttpClientBuilderHelpers,
+    ) => CraftHttpClientBaseConfig & { method?: string },
   ) {
     const config = build(craftHttpClientBuilderHelpers);
 
@@ -614,12 +642,40 @@ export const CraftHttpClient: CraftHttpClientDsl = {
       (injector) =>
         createCraftHttpRequest(
           injector,
-          config.method,
+          method ?? config.method ?? 'GET',
           config,
-        ) as CraftHttpRequestFromRequestConfig<Config>,
-    )) as CraftHttpRequestFromRequestConfig<Config>;
-  },
-};
+          bodyMode,
+          target,
+        ),
+      target.clientName,
+    )) as unknown;
+  };
+}
+
+function createCraftHttpClient<
+  ClientName extends string,
+  BaseUrl extends string,
+  Yielded,
+>(
+  target: CraftHttpClientTarget,
+): CraftNamedHttpClient<ClientName, BaseUrl, Yielded>;
+function createCraftHttpClient(target: CraftHttpClientTarget): unknown {
+  return {
+    get: createCraftHttpClientMethod(target, 'GET'),
+    delete: createCraftHttpClientMethod(target, 'DELETE'),
+    post: createCraftHttpClientMethod(target, 'POST'),
+    put: createCraftHttpClientMethod(target, 'PUT'),
+    patch: createCraftHttpClientMethod(target, 'PATCH'),
+    request: createCraftHttpClientMethod(target),
+    putBinary: createCraftHttpClientMethod(target, 'PUT', 'raw'),
+  };
+}
+
+export const CraftHttpClient: CraftHttpClientDsl = createCraftHttpClient<
+  'CraftHttpClient',
+  '',
+  never
+>({ clientName: 'CraftHttpClient' });
 
 /**
  * Typed raw-body transport for uploads and other non-JSON requests.
@@ -628,31 +684,119 @@ export const CraftHttpClient: CraftHttpClientDsl = {
  * Craft tracking, response decoding, exception rules, and cancellation, but
  * passes `payload` directly to `fetch` as a `BodyInit`.
  */
-type CraftBinaryHttpClientDsl = {
-  put: <const Config extends CraftBinaryHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => Generator<
-    CraftHttpTrackedRequest<
-      CraftHttpRequestFromConfig<'PUT', Config>,
-      'CraftBinaryHttpClient'
-    >,
-    CraftHttpRequestFromConfig<'PUT', Config>,
-    unknown
-  >;
+export const CraftBinaryHttpClient: {
+  put: CraftBinaryPut<'CraftBinaryHttpClient'>;
+} = {
+  put: createCraftHttpClient<'CraftBinaryHttpClient', '', never>({
+    clientName: 'CraftBinaryHttpClient',
+  }).putBinary,
 };
 
-export const CraftBinaryHttpClient: CraftBinaryHttpClientDsl = {
-  put: function* <const Config extends CraftBinaryHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) {
-    const config = build(craftHttpClientBuilderHelpers);
+type CraftHttpClientHeadersFactory = () => Generator<
+  unknown,
+  CraftHttpHeaders,
+  never
+>;
 
-    return (yield createCraftHttpClientYieldRequest(
-      (injector) => createCraftHttpRequest(injector, 'PUT', config, 'raw'),
-      'CraftBinaryHttpClient',
-    )) as CraftHttpRequestFromConfig<'PUT', Config>;
-  },
+/**
+ * Declares an HTTP client for one API: its base URL, and the headers each of
+ * its requests carries. A call names the client, so the caller shows that it
+ * depends on it, and on every service its headers read.
+ *
+ * ```ts
+ * export const { ShopHttp } = craftHttpClient(
+ *   { name: 'ShopHttp', baseUrl: 'https://api.example.com/v1' },
+ *   function* () {
+ *     const token = yield* AuthSession.session.token();
+ *     return { Authorization: token ? `Bearer ${token}` : undefined };
+ *   },
+ * );
+ *
+ * yield* ShopHttp.get(({ response }) => ({
+ *   url: '/products',
+ *   success: response<Product[]>(),
+ * }));
+ * ```
+ *
+ * It has the methods, options and exceptions of `CraftHttpClient`, plus
+ * `putBinary` for a raw body.
+ *
+ * - `url` is a path that starts with one `/`, added to `baseUrl`. A complete
+ *   URL is accepted on the origin of `baseUrl` only, for a next page announced
+ *   by the API. Any other URL is refused: the request is not sent and answers
+ *   an `HttpError` of status 0.
+ * - The headers are read synchronously before each request is sent, never
+ *   tracked: a token that changes does not run a query again.
+ * - A header written on the request wins, whatever its case.
+ * - A request that carries headers of the client refuses every redirect:
+ *   following one could hand them to another origin.
+ * - When the headers cannot be computed, the request is not sent and answers
+ *   an `HttpError` of status 0 whose `error` is a {@link CraftHttpHeadersError}.
+ * - The headers are absent from the HTTP traces, the recorded sessions and the
+ *   transfer snapshot.
+ */
+export function craftHttpClient<
+  const Name extends string,
+  const BaseUrl extends string,
+>(options: {
+  name: Name;
+  baseUrl: BaseUrl;
+}): { [Key in Name]: CraftNamedHttpClient<Name, BaseUrl> };
+export function craftHttpClient<
+  const Name extends string,
+  const BaseUrl extends string,
+  Headers extends CraftHttpClientHeadersFactory,
+>(
+  options: { name: Name; baseUrl: BaseUrl },
+  headers: Headers & ValidateFactoryScope<'global', Headers>,
+): {
+  [Key in Name]: CraftNamedHttpClient<Name, BaseUrl, FactoryYields<Headers>>;
 };
+export function craftHttpClient(
+  options: { name: string; baseUrl: string },
+  headers?: ɵCraftHttpHeadersFactory,
+): unknown {
+  const { name, baseUrl } = options;
+  if (!isCraftHttpBaseUrl(baseUrl)) {
+    throw new Error(
+      `craftHttpClient("${name}"): baseUrl must be an http(s) URL or a path that starts with "/", without a trailing slash, a query, a fragment or credentials.`,
+    );
+  }
+  return {
+    [name]: createCraftHttpClient({ clientName: name, baseUrl, headers }),
+  };
+}
+
+function isCraftHttpBaseUrl(baseUrl: string): boolean {
+  if (/[?#\\\s]|\/$/.test(baseUrl)) return false;
+  if (baseUrl.startsWith('/')) return !baseUrl.startsWith('//');
+  try {
+    const { protocol, username, password } = new URL(baseUrl);
+    return (
+      /^https?:\/\//i.test(baseUrl) &&
+      (protocol === 'https:' || protocol === 'http:') &&
+      username === '' &&
+      password === ''
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The URL to call, `undefined` when the client must not send the request. */
+function resolveCraftHttpClientUrl(
+  target: CraftHttpClientTarget,
+  url: string,
+): string | undefined {
+  const { baseUrl } = target;
+  if (baseUrl === undefined) return url;
+  // Behind `baseUrl`, a path cannot name another host.
+  if (/^\/(?![/\\])/.test(url)) return `${baseUrl}${url}`;
+  const origin = /^https?:\/\//i.test(url) ? ɵoriginOf(url) : undefined;
+  return origin !== undefined && origin === ɵoriginOf(baseUrl)
+    ? url
+    : undefined;
+}
 
 /**
  * Reads the `rel` targets of a `Link` response header (RFC 8288), the standard
@@ -758,9 +902,15 @@ function createCraftHttpRequest<
 >(
   injector: CraftInjector,
   method: Method,
-  config: Config,
-  bodyMode: 'json' | 'raw' = 'json',
+  writtenConfig: Config,
+  bodyMode: 'json' | 'raw',
+  target: CraftHttpClientTarget,
 ): CraftHttpRequestFromConfig<Uppercase<Method>, Config> {
+  const resolvedUrl = resolveCraftHttpClientUrl(target, writtenConfig.url);
+  const config: Config =
+    resolvedUrl === undefined || resolvedUrl === writtenConfig.url
+      ? writtenConfig
+      : { ...writtenConfig, url: resolvedUrl };
   const normalizedMethod = normalizeMethod(method) as Uppercase<Method>;
   const exceptionDependencies =
     createCraftHttpClientExceptionDependenciesMetadata(config.exceptions);
@@ -783,9 +933,14 @@ function createCraftHttpRequest<
         },
         async () => {
           try {
+            if (resolvedUrl === undefined) {
+              throw new Error(
+                `${target.clientName}: "${config.url}" is neither a path that starts with one "/" nor a URL of the origin of its baseUrl, the request was not sent.`,
+              );
+            }
             const response = await craftFetchTransport({
               ...toCraftFetchRequest(normalizedMethod, config, bodyMode),
-              commonHeaders: ɵresolveCraftHttpHeaders(injector, config.url),
+              commonHeaders: resolveCommonHeaders(injector, target, config.url),
             });
             const responseBody = response.body;
 
@@ -900,6 +1055,18 @@ function createCraftHttpRequest<
       configurable: false,
     },
   }) as CraftHttpRequestFromConfig<Uppercase<Method>, Config>;
+}
+
+function resolveCommonHeaders(
+  injector: CraftInjector,
+  { clientName, baseUrl, headers }: CraftHttpClientTarget,
+  url: string,
+): Headers | undefined {
+  if (headers) return ɵresolveCraftHttpHeaders(injector, clientName, headers);
+  // A named client sends what it declares, nothing else.
+  return baseUrl === undefined
+    ? ɵresolveAmbientCraftHttpHeaders(injector, url)
+    : undefined;
 }
 
 function toCraftFetchRequest(

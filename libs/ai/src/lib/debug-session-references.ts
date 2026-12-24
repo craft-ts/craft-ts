@@ -241,7 +241,7 @@ export function redactDebugSessionHeaders(
   const refs: DebugSessionReference[] = [];
   const output: Record<string, string> = {};
   for (const [name, rawValue] of entries) {
-    // Not even a fingerprint: provideCraftHttpHeaders promises no trace.
+    // Not even a fingerprint: the headers of an HTTP client leave no trace.
     if (direction === 'out' && ɵisCraftCommonHttpHeader(name)) continue;
     const value = String(rawValue);
     const fingerprint = fingerprintDebugSessionReference(

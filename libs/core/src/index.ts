@@ -71,6 +71,9 @@ export {
 } from './lib/browser-boundaries';
 export * from './lib/computed-source';
 export {
+  craftHttpClient,
+  type CraftHttpClientDsl,
+  type CraftNamedHttpClient,
   CraftBinaryHttpClient,
   CraftHttpClient,
   type CraftHttpClientBodyExceptionDependency,

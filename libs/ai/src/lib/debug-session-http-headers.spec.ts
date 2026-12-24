@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import {
   craftExpose,
-  CraftHttpClient,
+  craftHttpClient,
   craftService,
   craftUse,
-  provideCraftHttpHeaders,
   response,
 } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
@@ -18,7 +17,7 @@ import { provideSendContextToAi } from './send-context-to-ai';
 
 const API = 'https://api.example.com';
 
-describe('common HTTP headers in a recorded session', () => {
+describe('headers of a named HTTP client in a recorded session', () => {
   const originalFetch = window.fetch;
   const fetchMock = vi.fn(async (_request: Request) => new Response('{}'));
 
@@ -35,17 +34,16 @@ describe('common HTTP headers in a recorded session', () => {
     headers: () => Generator<never, Record<string, string>, unknown>,
     providers: readonly unknown[] = [],
   ) {
-    CraftTestBed.configureTestingModule({
-      providers: [
-        ...providers,
-        provideCraftHttpHeaders({ origins: [API], headers }),
-      ] as never,
-    });
+    CraftTestBed.configureTestingModule({ providers: providers as never });
+    const { RecordedHttp } = craftHttpClient(
+      { name: 'RecordedHttp', baseUrl: API },
+      headers,
+    );
     const { RecordedHeadersApi } = craftService(
       { name: 'RecordedHeadersApi', providedIn: 'global' },
       function* () {
-        const send = yield* CraftHttpClient.get(() => ({
-          url: `${API}/cart`,
+        const send = yield* RecordedHttp.get(() => ({
+          url: '/cart',
           headers: { 'X-Request': 'shown' },
           success: response<unknown>(),
         }));

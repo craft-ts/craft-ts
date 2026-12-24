@@ -1,9 +1,8 @@
 import {
   craftComputed,
   craftExpose,
-  CraftHttpClient,
+  craftHttpClient,
   craftService,
-  provideCraftHttpHeaders,
   query,
   response,
   settled,
@@ -21,7 +20,7 @@ import {
 } from '../index';
 import { slotted } from './async-slot.fixture';
 
-describe('common HTTP headers during SSR', () => {
+describe('headers of a named HTTP client during SSR', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('computes them per render and never transfers them', async () => {
@@ -41,11 +40,18 @@ describe('common HTTP headers during SSR', () => {
         yield* craftExpose('secret', () => secret);
       },
     );
+    const { SsrHeadersHttp } = craftHttpClient(
+      { name: 'SsrHeadersHttp', baseUrl: 'https://api.example.com' },
+      function* () {
+        const visitor = yield* SsrHeadersVisitor();
+        return { 'X-Visitor': visitor.secret() };
+      },
+    );
     const { SsrHeadersCart } = craftService(
       { name: 'SsrHeadersCart', providedIn: 'global' },
       function* () {
-        const load = yield* CraftHttpClient.get(() => ({
-          url: 'https://api.example.com/cart',
+        const load = yield* SsrHeadersHttp.get(() => ({
+          url: '/cart',
           success: response<{ name: string }>(),
         }));
         const cart = yield* query('cart', {
@@ -71,18 +77,7 @@ describe('common HTTP headers during SSR', () => {
         ]).pipe(pendingNode({ ssr: 'block' })),
       ]);
     });
-    const config = {
-      providers: [
-        provideCraftRootComponent(App),
-        provideCraftHttpHeaders({
-          origins: ['https://api.example.com'],
-          headers: function* () {
-            const visitor = yield* SsrHeadersVisitor();
-            return { 'X-Visitor': visitor.secret() };
-          },
-        }),
-      ],
-    };
+    const config = { providers: [provideCraftRootComponent(App)] };
     const render = () =>
       renderCraft({ config, securityPolicy: { transfer: { mode: 'legacy' } } });
 

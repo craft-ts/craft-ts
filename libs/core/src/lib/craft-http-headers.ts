@@ -12,6 +12,13 @@ export type CraftHttpHeaders = Readonly<
   Record<string, string | null | undefined>
 >;
 
+/** @internal */
+export type ɵCraftHttpHeadersFactory = () => Generator<
+  unknown,
+  CraftHttpHeaders,
+  unknown
+>;
+
 export type CraftHttpHeadersConfig<Yielded = unknown> = Readonly<{
   /**
    * The exact origins that receive the headers, such as
@@ -39,7 +46,7 @@ export class CraftHttpHeadersError extends Error {
 
 type HeadersEntry = {
   readonly origins: ReadonlySet<string>;
-  readonly headers: () => Generator<unknown, CraftHttpHeaders, unknown>;
+  readonly headers: ɵCraftHttpHeadersFactory;
 };
 
 const CRAFT_HTTP_HEADERS = new CraftToken<readonly HeadersEntry[]>(
@@ -102,8 +109,12 @@ function isExactOrigin(entry: string): boolean {
   }
 }
 
-/** The origin `fetch` will call, `undefined` when it cannot be known. */
-function originOf(url: string): string | undefined {
+/**
+ * The origin `fetch` will call, `undefined` when it cannot be known.
+ *
+ * @internal
+ */
+export function ɵoriginOf(url: string): string | undefined {
   try {
     return new URL(
       url,
@@ -125,66 +136,84 @@ export function ɵisCraftCommonHttpHeader(name: string): boolean {
   return commonHeaderNames.has(name.toLowerCase());
 }
 
-const MESSAGES = {
-  invalidYieldErrorMessage:
-    'provideCraftHttpHeaders: headers can only yield* services and reactive values.',
-  multipleAppStartErrorMessage:
-    'provideCraftHttpHeaders: headers cannot use onAppStart.',
-  onAppStartNotSupportedErrorMessage:
-    'provideCraftHttpHeaders: headers cannot use onAppStart.',
-};
-
 /**
- * The common headers of one request, `undefined` when there are none. It stays
- * synchronous: the session recorder ignores a Craft request only during the
- * synchronous start of its transport.
+ * The headers `provideCraftHttpHeaders` adds to one request, `undefined` when
+ * there are none. Synchronous, like {@link ɵresolveCraftHttpHeaders}.
  *
  * @internal
  */
-export function ɵresolveCraftHttpHeaders(
+export function ɵresolveAmbientCraftHttpHeaders(
   injector: CraftInjector,
   url: string,
 ): Headers | undefined {
   const entries = injector.get<readonly HeadersEntry[]>(CRAFT_HTTP_HEADERS, []);
   if (entries.length === 0) return undefined;
-  const origin = originOf(url);
+  const origin = ɵoriginOf(url);
   if (origin === undefined) return undefined;
 
   let result: Headers | undefined;
   for (const entry of entries) {
     if (!entry.origins.has(origin)) continue;
-    let headers: CraftHttpHeaders;
+    const headers = ɵresolveCraftHttpHeaders(
+      injector,
+      'provideCraftHttpHeaders',
+      entry.headers,
+    );
+    if (result === undefined) result = headers;
+    else headers?.forEach((value, name) => result?.set(name, value));
+  }
+  return result;
+}
+
+/**
+ * The headers a named client adds to one request, `undefined` when there are
+ * none. It stays synchronous: the session recorder ignores a Craft request only
+ * during the synchronous start of its transport.
+ *
+ * @internal
+ */
+export function ɵresolveCraftHttpHeaders(
+  injector: CraftInjector,
+  clientName: string,
+  factory: ɵCraftHttpHeadersFactory,
+): Headers | undefined {
+  let headers: CraftHttpHeaders;
+  try {
+    // Without the function adapters: a tracing one would see the result.
+    headers = untracked(() =>
+      ɵexecuteFactoryIn(
+        factory,
+        undefined,
+        [],
+        injector,
+        {
+          invalidYieldErrorMessage: `${clientName}: headers can only yield* services and reactive values.`,
+          multipleAppStartErrorMessage: `${clientName}: headers cannot use onAppStart.`,
+          onAppStartNotSupportedErrorMessage: `${clientName}: headers cannot use onAppStart.`,
+        },
+        ɵIDENTITY_FN_ADAPTER,
+      ),
+    );
+  } catch (cause) {
+    throw new CraftHttpHeadersError(
+      `${clientName}: headers failed, the request was not sent. See the cause of this error.`,
+      cause,
+    );
+  }
+
+  let result: Headers | undefined;
+  for (const [name, value] of Object.entries(headers)) {
+    if (value === undefined || value === null) continue;
+    result ??= new Headers();
     try {
-      // Without the function adapters: a tracing one would see the result.
-      headers = untracked(() =>
-        ɵexecuteFactoryIn(
-          entry.headers,
-          undefined,
-          [],
-          injector,
-          MESSAGES,
-          ɵIDENTITY_FN_ADAPTER,
-        ),
-      );
-    } catch (cause) {
+      result.set(name, value);
+    } catch {
+      // The native error quotes the value.
       throw new CraftHttpHeadersError(
-        'provideCraftHttpHeaders: headers failed, the request was not sent. See the cause of this error.',
-        cause,
+        `${clientName}: header "${name}" has an invalid name or value, the request was not sent.`,
       );
     }
-    for (const [name, value] of Object.entries(headers)) {
-      if (value === undefined || value === null) continue;
-      result ??= new Headers();
-      try {
-        result.set(name, value);
-      } catch {
-        // The native error quotes the value.
-        throw new CraftHttpHeadersError(
-          `provideCraftHttpHeaders: header "${name}" has an invalid name or value, the request was not sent.`,
-        );
-      }
-      commonHeaderNames.add(name.toLowerCase());
-    }
+    commonHeaderNames.add(name.toLowerCase());
   }
   return result;
 }

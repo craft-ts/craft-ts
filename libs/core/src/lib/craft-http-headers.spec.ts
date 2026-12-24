@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { vi } from 'vitest';
 import {
+  craftHttpClient,
   CraftHttpClient,
   response,
   type CraftHttpClientError,
@@ -66,6 +67,33 @@ describe('provideCraftHttpHeaders', () => {
 
   const failureOf = (result: CraftHttpClientError) =>
     result.payload.error as { status: number; error: Error };
+
+  it('leaves the requests of a named client alone', async () => {
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftHttpHeaders({
+          origins: [API],
+          headers: function* () {
+            return { Authorization: 'Bearer ambient' };
+          },
+        }),
+      ],
+    });
+    const { PlainHttp } = craftHttpClient({ name: 'PlainHttp', baseUrl: API });
+    const { PlainApi } = craftService(
+      { name: 'PlainApi', providedIn: 'global' },
+      function* () {
+        const load = yield* PlainHttp.get(() => ({
+          url: '/cart',
+          success: response<{ ok: boolean }>(),
+        }));
+        yield* craftExpose('load', load);
+      },
+    );
+    await CraftTestBed.runInCraftContext(() => craftUse(PlainApi()).load());
+
+    expect(sent()).toEqual({});
+  });
 
   it('adds the headers to a request for a listed origin', async () => {
     await send([
