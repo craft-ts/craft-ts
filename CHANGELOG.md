@@ -2,6 +2,7 @@
 
 ### 🚀 Features
 
+- **core:** `provideCraftHttpHeaders({ origins, headers })` ajoute des en-têtes communs aux requêtes `CraftHttpClient` vers les origines listées. Ces requêtes refusent les redirections, et ces en-têtes n’apparaissent ni dans les traces, ni dans les sessions enregistrées, ni dans le snapshot SSR
 - **core:** un `craftEffect` dont le générateur ne renvoie pas de fonction nomme l'effet dans son erreur
 - **core:** `navigate` et `navigateByUrl` n'abonnent plus l'effet appelant à l'URL (il ne ramène plus l'utilisateur en arrière)
 - **core:** `equalParams` s’applique à une requête sans `identifier` pilotée par `params` : des paramètres égaux ne relancent plus le loader. Une requête `method` et les modes texte le refusent toujours à la création

@@ -153,6 +153,58 @@ const { userQuery } =
   });
 ```
 
+## Headers shared by every request
+
+An API that wants a token, a locale or a tenant on each request gets them once,
+in the application's providers:
+
+```typescript
+import { craftAppConfig, provideCraftHttpHeaders, withProviders } from '@craft-ts/core';
+
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    provideCraftHttpHeaders({
+      origins: ['https://api.example.com'],
+      headers: function* () {
+        const token = yield* AuthSession.session.token();
+        return {
+          'X-Locale': currentLocale(),
+          Authorization: token ? `Bearer ${token}` : undefined,
+        };
+      },
+    }),
+  ]),
+);
+```
+
+`headers` runs before each `CraftHttpClient` or `CraftBinaryHttpClient` request
+is sent, so a token renewed elsewhere is on the next request. It is not tracked:
+a new token does not run a query again. It is synchronous: `craftAwait` is
+refused. A value left `undefined` or `null` is not sent.
+
+**Where they go.** Only to the exact `origins` listed: no wildcard, no
+subdomain. A relative URL has the origin of the page, so list that origin if the
+API is served from it. A request that carries common headers refuses every
+redirect, even to the same origin, and answers an `HttpError`: following it could
+hand the headers to another origin. Call the final URL instead. A service worker
+or a proxy still sees the request it handles.
+
+**Which one wins.** A header written on the request wins, whatever its case. Then
+the last `provideCraftHttpHeaders` declared. Providers of a component or a route
+replace those of the application instead of adding to them: declare them all in
+the application.
+
+**When `headers` throws**, the request is not sent. It answers an `HttpError`
+whose response has status 0 and a `CraftHttpHeadersError`.
+
+**What is recorded.** The HTTP traces, the debug sessions and the
+[SSR snapshot](/guide/advanced/ssr-hydration) never hold these headers. The state
+the token is read from follows its own rules.
+
+On the server, `headers` runs with the services of the current request. Renewing
+a token after a 401 is not covered: do it in the service that owns the session.
+A direct `fetch` and the server functions client do not receive these headers.
+
 ## Uploading a raw binary body
 
 `CraftHttpClient` is the JSON transport: it serializes `payload` as JSON. For
