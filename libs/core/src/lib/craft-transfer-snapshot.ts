@@ -508,7 +508,13 @@ function assertKnownAddress(address: string): void {
   const segments = address.split(' / ');
   const last = segments.at(-1) ?? '';
   if (
-    segments.some((segment) => !/^[A-Za-z][A-Za-z0-9:_#.-]*$/.test(segment)) ||
+    segments.some(
+      (segment) =>
+        !/^[A-Za-z][A-Za-z0-9:_#.-]*$/.test(segment) &&
+        // A route is named by its path, which may be `users/:id`, `tab/:id?`
+        // or `**`.
+        !/^route:\P{Cc}*$/u.test(segment),
+    ) ||
     !/^(?:state|query|mutation|asyncProcess|queryParams):[A-Za-z][A-Za-z0-9_.:-]*#\d+$/.test(
       last,
     )
