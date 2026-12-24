@@ -544,3 +544,37 @@ Trois feuilles remplacées, une gardée. 100 captures en ordre alterné, 50 de c
 - Des instructions CPU, pas des millisecondes ; deux routes mesurées sur 43.
 - Un module qui garde un état caché, jamais exporté, n'est pas détecté.
 - Une application sans feuille à elle n'y gagne rien : c'est le cas de l'application réelle examinée.
+
+## Relevé des postes de chargement sur la sortie `prebuild` (production, 5 passes)
+
+Règle écrite avant la mesure : une série, ou une page du relevé, est jetée si son témoin A/A dépasse 1 % dans une passe.
+
+| Page                    | Témoin, passe par passe (%)      | Décision    |
+| ----------------------- | -------------------------------- | ----------- |
+| `/css-vars`             | −6,1 / −1,1 / +0,1 / +0,6 / +0,4 | série jetée |
+| `/pixel-art`            | −2,3 / −1,1 / +0,1 / −1,3 / −0,2 | série jetée |
+| `/counter`              | +0,5 / +0,1 / +0,1 / −0,6 / −0,1 | **retenue** |
+| `/herbier`              | −0,6 / +1,0 / +0,2 / +0,1 / −1,3 | jetée       |
+| accueil d'un projet CLI | −1,5 / −0,2 / −0,4 / −0,2 / −0,8 | jetée       |
+
+Le critère de `prebuild` sur `/css-vars` et `/pixel-art` (+2 % au plus) reste donc **non vérifié**.
+
+### `/counter` : 738,7 M d'instructions
+
+| Poste                                  | Millions | Part   | Selon la passe |
+| -------------------------------------- | -------- | ------ | -------------- |
+| page seule (HTML, CSS, DOM final)      | 324,4    | 43,9 % | 42,4 à 44,3    |
+| JS téléchargé et compilé               | 151,5    | 20,5 % | 20,1 à 21,7    |
+| évaluation des modules                 | 79,2     | 10,7 % | 9,4 à 11,5     |
+| démarrage de l'injection et du routeur | 110,4    | 15,0 % | 14,9 à 15,3    |
+| premier rendu                          | 74,0     | 10,0 % | 9,1 à 11,3     |
+
+Retraits directs, qui recoupent les postes ci-dessus : fichiers JS de la route réunis −8,1 % ; JS jamais exécuté −5,6 % ; options propres à la démo −3,4 % ; CSS inutilisé −2,6 % ; moteur de styles 0 (déjà absent).
+
+**Solid, page équivalente : 350,6 M, soit −52,5 %.** C'est une borne basse, car son contenu est figé.
+
+### Limites
+
+- Une seule page retenue sur trois.
+- L'injection et le routeur ne sont pas séparés : la variante sans routeur charge 30 fichiers JS au lieu de 36 pour son point de comparaison.
+- Un profil d'échantillonnage, machine chargée, ne montre aucune fonction dominante : à titre indicatif, chacune reste sous 3 % du temps.
