@@ -30,7 +30,7 @@ import {
   type AppSnapshotRegistry,
   type ɵActiveEffectSource,
 } from './take-app-snapshot';
-import { ɵcraftDetachedEffect } from './host/craft-signal';
+import { ɵCraftOwnedEffect } from './host/craft-signal';
 import {
   createNamedPrimitiveGen,
   type NamedCraftPrimitiveGen,
@@ -147,23 +147,24 @@ export function ɵeffectRegistry(
 // What the constructor below hands to `startPendingEffect`, read as soon as
 // it starts: the injection context opens without a closure per effect.
 let pendingEffectBody: (() => void) | undefined;
-let pendingEffectNaming: ɵCraftRenderEffect | undefined;
+let pendingEffect: ɵCraftOwnedEffect | undefined;
 
-function startPendingEffect(): () => void {
+function startPendingEffect(): void {
   const body = pendingEffectBody as () => void;
   pendingEffectBody = undefined;
-  const naming = pendingEffectNaming;
-  pendingEffectNaming = undefined;
-  return ɵcraftDetachedEffect(body, naming);
+  const started = pendingEffect as ɵCraftOwnedEffect;
+  pendingEffect = undefined;
+  started.ɵstart(body);
 }
 
-export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
+export class ɵCraftRenderEffect
+  extends ɵCraftOwnedEffect
+  implements EffectRef, ɵActiveEffectSource
+{
   // Links of the registry's list of live effects.
   ɵtracked = false;
   ɵpreviousSource: ɵActiveEffectSource | undefined = undefined;
   ɵnextSource: ɵActiveEffectSource | undefined = undefined;
-  private stop: (() => void) | undefined = undefined;
-  private destroyed = false;
   private readonly name: string;
   private readonly owner: ɵCraftEffectOwner;
   private registry: AppSnapshotRegistry | null = null;
@@ -174,27 +175,22 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
     injector: CraftInjector,
     owner: ɵCraftEffectOwner,
   ) {
+    super();
     this.name = name;
     this.owner = owner;
     owner.ɵprepareOwnerTags();
-    // Detached from the active subscriber: an independently owned effect is
-    // not disposed with a transient parent effect.
     pendingEffectBody = body;
     // Read back by the call below, before anything else runs.
     // oxlint-disable-next-line typescript/no-this-alias
-    pendingEffectNaming = this;
-    this.stop = injector.run(startPendingEffect);
-    if (this.destroyed) {
-      // Destroyed by its own first run.
-      this.stop();
-      this.stop = undefined;
-      return;
-    }
+    pendingEffect = this;
+    injector.run(startPendingEffect);
+    // Destroyed by its own first run.
+    if (this.ɵdestroyed) return;
     this.registry = owner.registry;
     this.registry?.ɵtrackActiveEffect(this);
   }
 
-  ɵeffectName(): string {
+  override ɵeffectName(): string {
     return this.report().from.join(' > ');
   }
 
@@ -203,13 +199,10 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
     return { source, from: [...this.owner.ownerTags, source] };
   }
 
-  destroy(): void {
-    if (this.destroyed) return;
-    this.destroyed = true;
+  override destroy(): void {
+    if (this.ɵdestroyed) return;
     this.registry?.ɵuntrackActiveEffect(this);
-    const stop = this.stop;
-    this.stop = undefined;
-    stop?.();
+    super.destroy();
   }
 }
 
