@@ -250,7 +250,7 @@ function createCraftEffect(
       const iterator = (
         fnOrFactory as CraftEffectGenerator<unknown, unknown>
       ).call(host);
-      return runCraftGenerator({
+      const body = runCraftGenerator({
         iterator,
         injector: effectInjector,
         hostScope: 'function',
@@ -260,7 +260,13 @@ function createCraftEffect(
           'craftEffect generators cannot declare onAppStart(...) more than once.',
         onAppStartNotSupportedErrorMessage:
           'craftEffect(...) does not support onAppStart(...). Use onAppStart(...) only inside craftService({ appStart: true }, ...) generators.',
-      }).value as CraftEffectFn;
+      }).value;
+      if (typeof body !== 'function') {
+        throw new TypeError(
+          `craftEffect('${name}'): the generator must return the function to run, \`return () => { ... }\`.`,
+        );
+      }
+      return body as CraftEffectFn;
     });
   } else {
     const plainFn = fnOrFactory as (
