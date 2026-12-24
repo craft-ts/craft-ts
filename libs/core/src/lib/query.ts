@@ -3357,6 +3357,7 @@ function createQueryRef<
             resourceTarget as any,
           ),
       name,
+      attempts.events,
     ),
   );
 

@@ -12,6 +12,7 @@ import { ɵcurrentInjector, ɵloopGuardPrimitiveCreated } from './loop-guard';
 import { ɵwithCraftReplay } from './craft-replay';
 import { ɵinjectCraftRenderIdentity } from './craft-render-identity';
 import { isCraftException } from './craft-exception';
+import type { ResourceAttemptEvents } from './resource-attempt-events';
 
 /**
  * Primitives that hold a value the registry can read back and write into.
@@ -551,6 +552,8 @@ type RegisterOptions = Readonly<{
   error?(): unknown;
   exception?(): unknown;
   transfer?: boolean;
+  /** The loader runs of a resource, for the dev loop guard. */
+  attempts?: ResourceAttemptEvents;
   /** Resolved from the ambient injection context when omitted. */
   injector?: CraftInjector;
 }>;
@@ -613,6 +616,7 @@ export function ɵregisterCraftPrimitive(
     name: options.name,
     hostTags,
     ...(options.status ? { status: options.status } : {}),
+    ...(options.attempts ? { attempts: options.attempts } : {}),
     injector,
   });
 
