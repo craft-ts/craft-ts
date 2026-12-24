@@ -1100,6 +1100,7 @@ export {
   collectMatchProps,
   registerCraftSyncTemplateFlush,
   createCraftRouterOutletController,
+  type CraftRouterOutletControllerOptions,
   resolveComponentInput,
   craftOutletStateOf,
   type CraftOutletState,

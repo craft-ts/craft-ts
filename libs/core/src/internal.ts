@@ -170,10 +170,7 @@ export { ɵcraftTestProviders } from './lib/craft-test-providers';
 export { ɵexecuteFactoryIn } from './lib/craft-generator-runtime';
 export { ɵunwrapFieldExceptionSource } from './lib/form/field-exception';
 export { ɵinjectAsyncTimings } from './lib/async-timings';
-export {
-  ɵregisterDefaultCraftPendingComponent,
-  ɵinjectCraftLoadingText,
-} from './lib/craft-pending';
+export { ɵinjectCraftLoadingText } from './lib/craft-pending';
 export { ɵinjectCraftRouteActivationTracker } from './lib/craft-route-activation';
 export {
   ɵholdSettledRead,
