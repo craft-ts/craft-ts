@@ -260,7 +260,7 @@ export class CraftRouterOutletController {
 
   private _match: CraftMatch | null = null;
   private _scope: CraftRouteScope | null = null;
-  /** The outcome of the chain prepared for the activation under way, taken with its injector; consumed once by `runChain`. */
+  /** The outcome of the chain the activation under way started for this outlet; consumed once by `runChain`. A preload gives none. */
   private _adoptedOutcome: Promise<CraftRouteLevelsOutcome> | null = null;
   private _navId = 0;
   private _stayTimer: TemporalTaskHandle | null = null;
@@ -458,6 +458,16 @@ export class CraftRouterOutletController {
     );
   }
 
+  /**
+   * Tells whether the activation under way is still the one that asks: a new
+   * activation of this outlet, or any new navigation, ends it.
+   */
+  private currentActivationCheck(navId: number): () => boolean {
+    const navigationId = this._routeNavigationId;
+    return () =>
+      this._navId === navId && this._routeNavigationId === navigationId;
+  }
+
   /** Once this route's guards have passed, starts the chains of the routes below it. */
   private prepareDescendants(navId: number, url: string): void {
     if (this._navId !== navId || !this._scope) return;
@@ -469,6 +479,7 @@ export class CraftRouterOutletController {
         url,
         now: Date.now,
         temporal: this.temporalRuntime,
+        isCurrentActivation: this.currentActivationCheck(navId),
       },
       this._scope.childMatch(),
       this._scope.injector,

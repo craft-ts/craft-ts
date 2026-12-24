@@ -101,7 +101,7 @@ describe('router.preload and Link preload (F-13)', () => {
     return { rendered, router };
   };
 
-  it('router.preload runs the chains once; the navigation that follows adopts them', async () => {
+  it('router.preload runs the chains ahead; the navigation that follows runs them again', async () => {
     const { rendered, router } = await mount();
 
     const preloading = router.preload('/parent/child');
@@ -111,11 +111,12 @@ describe('router.preload and Link preload (F-13)', () => {
     expect(rendered.element.textContent).toBe('go'); // still on home: nothing was navigated
 
     const navigation = router.navigateByUrl('/parent/child');
-    await vi.advanceTimersByTimeAsync(50);
+    // These holds wait on their own, outside any query: they cost again.
+    await vi.advanceTimersByTimeAsync(350);
     await navigation;
     await rendered.flush();
     expect(rendered.element.textContent).toBe('parentchild');
-    expect(started.sort()).toEqual(['child', 'parent']);
+    expect(started.sort()).toEqual(['child', 'child', 'parent', 'parent']);
     rendered.destroy();
   });
 
@@ -153,10 +154,10 @@ describe('router.preload and Link preload (F-13)', () => {
 
     const before = started.length;
     const navigation = router.navigateByUrl('/parent');
-    await vi.advanceTimersByTimeAsync(50);
+    await vi.advanceTimersByTimeAsync(350);
     await navigation;
     await rendered.flush();
-    expect(started).toHaveLength(before);
+    expect(started).toHaveLength(before + 1);
     expect(rendered.element.textContent).toContain('parent');
     rendered.destroy();
   });

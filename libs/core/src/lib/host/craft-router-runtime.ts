@@ -57,10 +57,13 @@ export type CraftCompiledRoute = {
    * possibly before the outlet that will render it exists. When the outlet
    * activates the route, `takePreparedChain` decides what to take:
    * 1. prepared under the very `parent` injector the outlet would use: the
-   *    outlet adopts the whole injector (signals + outcome). One instance, one
-   *    lifetime; this holds whether or not the route owns providers.
+   *    outlet adopts the whole injector. One instance, one lifetime; this
+   *    holds whether or not the route owns providers. The outcome goes with it
+   *    only if the activation under way started the chain: after a preload the
+   *    steps run again.
    * 2. prepared under another injector (nested levels are prepared in advance,
-   *    under the injector of the route above, not the outlet's):
+   *    under the injector of the route above, not the outlet's). A preload is
+   *    then dropped altogether; for a chain of the activation under way:
    *    - no `ɵownProviders`: the injector holds only framework wiring, nothing
    *      user-visible would exist twice. The outlet adopts only the outcome
    *      (resolved data / guard result), builds its own injector, and the
