@@ -33,6 +33,7 @@
 
 ### 🩹 Fixes
 
+- **dev-tools:** `craft` lancé par le lien de `node_modules/.bin` s'exécute, au lieu de sortir avec le code 0 sans rien afficher
 - **core:** un effet, et les `params`, `loader` et `craftComputed` écrits en fonctions simples, gardent l'injecteur de leur création quand une écriture hors contexte les relance.
 - **component:** une ressource passive (image, source, vidéo, son, piste, input, fond, `url()` d'un style) d'une origine refusée perd son attribut avec un `console.warn` au lieu de faire tomber la page. Les éléments actifs, les schémas interdits et `//hôte` lèvent toujours. Un test qui attendait l'erreur sur une image doit maintenant vérifier que l'attribut est absent
 - **component:** `renderCraft` attend aussi les flux renvoyés au démarrage, et `timeoutMs` comme `signal` interrompent cette attente

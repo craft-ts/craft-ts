@@ -37,7 +37,7 @@ import { runAgentSync } from '../scripts/create/sync-agents.js';
 import { runSecurityCheck } from '../scripts/security-check.js';
 import { runFormAdd } from '../scripts/forms/form-command.js';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import {
   organizeProject,
   type OrganizerConfig,
@@ -1215,9 +1215,12 @@ Options:
 `);
 }
 
+const invokedFile = process.argv[1];
+// Package managers can invoke the executable through a node_modules/.bin symlink.
 if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  invokedFile &&
+  existsSync(invokedFile) &&
+  realpathSync(invokedFile) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   main(process.argv.slice(2))
     .then((exitCode) => {
