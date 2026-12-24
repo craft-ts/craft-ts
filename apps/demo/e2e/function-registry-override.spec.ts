@@ -204,39 +204,27 @@ test('removes the previous page entries after internal navigation', async ({
     });
   });
 
+  const hasStartPageEntry = () =>
+    entries.some((entry) =>
+      entry.ancestry.some((tag) => tag.includes('component:componentDemo')),
+    );
+
   try {
     await page.goto('/');
+    await expect.poll(hasStartPageEntry).toBe(true);
     await page.getByRole('button', { name: 'Browse examples' }).click();
     await page.getByRole('link', { name: 'craftService Counter' }).click();
     await expect(page).toHaveURL(/\/craft-service\/counter$/);
+    // The counter is a global service: the application owns it, not the
+    // component that shows it.
     await expect
-      .poll(() =>
-        entries.some((entry) => entry.hostName === 'method:increment'),
+      .poll(
+        () =>
+          entries.find((entry) => entry.hostName === 'method:increment')
+            ?.ancestry,
       )
-      .toBe(true);
-    await expect
-      .poll(() =>
-        entries.some((entry) => entry.hostName === 'method:increment'),
-      )
-      .toBe(true);
-    await expect
-      .poll(() =>
-        entries.some(
-          (entry) =>
-            entry.hostName === 'method:increment' &&
-            entry.ancestry.some((tag) =>
-              tag.includes('component:CraftServiceCounterComponent'),
-            ),
-        ),
-      )
-      .toBe(true);
-    await expect
-      .poll(() =>
-        entries.some((entry) =>
-          entry.ancestry.some((tag) => tag.includes('component:componentDemo')),
-        ),
-      )
-      .toBe(false);
+      .toEqual(['service:Counter', 'state:count']);
+    await expect.poll(hasStartPageEntry).toBe(false);
   } finally {
     for (const socket of server.clients) socket.close();
     await new Promise<void>((resolve, reject) =>
