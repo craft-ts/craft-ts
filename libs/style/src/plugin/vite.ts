@@ -527,9 +527,6 @@ export interface CraftStylePlugin {
 /** The two modules of the engine whose content the build writes. */
 const TABLE_MODULE = /[\\/]prebuilt-(async-slots|self-states)\.[cm]?[jt]s$/;
 
-/** The registry of the engine, in every version of it. */
-const REGISTRY_MODULE = /[\\/]lib[\\/]styles(\.[cm]?[jt]s)$/;
-
 /**
  * Recognised by the package it belongs to, not by a path next to this plugin:
  * an application may hold a second copy of the engine.
@@ -562,21 +559,20 @@ const tableOf = async (
 };
 
 /**
- * A copy of the engine older than the tables would not see the replaced sheets,
- * and `asyncSlot` would change without a word: the build stops instead.
+ * Why the engine a sheet registers in could not answer for its values. Judged
+ * for each sheet: every copy of the engine has its own registry, so another
+ * copy in the same build never saw this sheet, with or without the prebuild.
  */
-const refuseEngineWithoutTables = async (id: string): Promise<void> => {
-  const extension = REGISTRY_MODULE.exec(id)?.[1];
-  if (
-    !extension ||
-    existsSync(join(dirname(id), `prebuilt-async-slots${extension}`)) ||
-    !(await isEngineModule(id))
-  ) {
-    return;
-  }
-  throw new Error(
-    `craft-style: '${id}' belongs to a copy of @craft-ts/style that cannot read prebuilt style modules. Keep a single, current version of the package, or set \`prebuild: false\` in craftStyle().`,
-  );
+const engineRefusal = (
+  engine: { readonly id: string; readonly external?: boolean | string } | null,
+): string | undefined => {
+  if (!engine) return `'@craft-ts/style' cannot be resolved from it`;
+  if (engine.external) return `'@craft-ts/style' is external to this build`;
+  const [id] = splitQuery(engine.id);
+  const table = join(dirname(id), 'lib', `prebuilt-async-slots${extname(id)}`);
+  return existsSync(table)
+    ? undefined
+    : `its copy of '@craft-ts/style' cannot read prebuilt modules (${id})`;
 };
 
 /** The same pure functions the readers use at run time, over every atom. */
@@ -726,16 +722,15 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     });
     const decisions = new Map<string, Decision>();
     for (const [file, result] of results) {
-      // An engine outside the bundle keeps its empty tables: it has to see
-      // every registration, so nothing is replaced nor dropped.
-      const engine = await context.resolve('@craft-ts/style', file);
+      // Without filled tables, the engine has to see the registration: the
+      // sheet is neither replaced nor dropped.
+      const refusal = engineRefusal(
+        await context.resolve('@craft-ts/style', file),
+      );
       decisions.set(
         file,
-        engine?.external
-          ? {
-              reasons: [`'@craft-ts/style' is external to this build`],
-              sideEffectFree: false,
-            }
+        refusal
+          ? { reasons: [refusal], sideEffectFree: false }
           : 'code' in result
             ? result
             : {
@@ -762,7 +757,6 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     id: string,
   ): Promise<string | undefined> => {
     if (id.includes('?')) return undefined;
-    await refuseEngineWithoutTables(id);
     const table = await tableOf(id);
     if (table) return renderTable(table, (await evaluated()).atoms);
     const file = await sheetOf(id);
@@ -792,14 +786,20 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     }
     const base = existsSync(root) ? realpathSync(root) : root;
     const name = (file: string) => relative(base, file).split(sep).join('/');
+    // A sheet of variables has one reason for each of them.
+    const why = (reasons: readonly string[]) =>
+      [
+        ...reasons.slice(0, 3),
+        ...(reasons.length > 3 ? [`and ${reasons.length - 3} more`] : []),
+      ]
+        .join('; ')
+        .replaceAll(`${base}${sep}`, '');
     return [
       summary,
       ...[...replaced].sort().map((file) => `  replaced ${name(file)}`),
       ...[...kept]
         .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(
-          ([file, reasons]) => `  kept ${name(file)}: ${reasons.join('; ')}`,
-        ),
+        .map(([file, reasons]) => `  kept ${name(file)}: ${why(reasons)}`),
     ].join('\n');
   };
 

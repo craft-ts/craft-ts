@@ -241,8 +241,12 @@ const answers = (built: Built) => {
   createRequire(import.meta.url)(built.file);
   const loaded: Fixture = Reflect.get(globalThis, '__craftFixture');
   Reflect.deleteProperty(globalThis, '__craftFixture');
+  const theirs: unknown = Reflect.get(globalThis, '__craftTheirs');
+  Reflect.deleteProperty(globalThis, '__craftTheirs');
   const classes = [...new Set(loaded.sheets.flatMap(strings))].sort();
   return {
+    /** What a dependency's own copy of the engine said of its own class. */
+    theirs,
     placements: classes.flatMap((name) => {
       const placement = loaded.placement(name);
       return placement ? [`${name} ${placement}`] : [];
@@ -262,7 +266,7 @@ const replacedIn = (logs: readonly string[]): readonly string[] =>
     .flatMap((line) => /^ {2}replaced (.+)$/.exec(line)?.[1] ?? []);
 
 /** The reference reads the registry: it must have something to say. */
-const expectSameAnswers = (built: Built, source: Built): void => {
+const expectSameAnswers = (built: Built, source: Built) => {
   const reference = answers(source);
   expect(reference.placements.some((line) => line.endsWith(' over'))).toBe(
     true,
@@ -276,6 +280,7 @@ const expectSameAnswers = (built: Built, source: Built): void => {
   const served = answers(built);
   expect(served.placements).toEqual(reference.placements);
   expect(served.states).toEqual(reference.states);
+  return { reference, served };
 };
 
 describe('a client production build', () => {
@@ -322,6 +327,25 @@ describe('a client production build', () => {
   it('says nothing when switched off', () => {
     expect(source.logs).toEqual([]);
   });
+
+  it('keeps the reasons of one module short, with paths from the root', async () => {
+    const root = await fixture({
+      ...SHEETS,
+      'src/many.style.ts': `
+import { ink } from './vars.style.ts';
+export const [a, b, c, d, e] = Array.from({ length: 5 }, () => () => 1);
+export const same = ink;
+`,
+    });
+    const { logs } = await bundle(root, {
+      plugin: { prebuild: { report: true } },
+    });
+
+    expect(logs.join()).toMatch(
+      / {2}kept src\/many\.style\.ts: ([^;]+; ){3}and 4 more/,
+    );
+    expect(logs.join()).not.toContain(root);
+  }, 60_000);
 });
 
 describe('the summary', () => {
@@ -568,31 +592,76 @@ describe('the engine an application holds', () => {
     expect(built.css).toBe(source.css);
   }, 60_000);
 
-  it('stops on a copy of the engine that has no tables', async () => {
+  /** `fake-ui` finds its own copy of the engine, the application another. */
+  const twoCopies = async (tables: boolean): Promise<string> => {
     const root = await fixture(
       SHEETS,
-      `${entry(SHEETS)}\nimport '@craft-ts/style/old';`,
+      `${entry(SHEETS)}
+import { theirs, placement } from 'fake-ui';
+globalThis.__craftTheirs = theirs.over.split(' ').map(placement).find(Boolean);
+`,
     );
-    const old = join(root, 'node_modules/@craft-ts/style');
-    await write(old, {
-      'package.json':
-        '{ "name": "@craft-ts/style", "type": "module", "exports": { "./old": "./src/lib/styles.js" } }',
-      'src/lib/styles.js': 'globalThis.__old = 1;',
+    await publishEngine(root);
+    const dependency = join(root, 'node_modules/fake-ui');
+    await publishEngine(dependency);
+    await write(dependency, {
+      'package.json': '{ "name": "fake-ui", "type": "module", "main": "i.js" }',
+      'i.js': `export { theirs } from './theirs.style.js';
+export { ɵasyncSlotPlacementOfClass as placement } from '@craft-ts/style';`,
+      'theirs.style.js': `import { asyncSlot, craftStyles } from '@craft-ts/style';
+export const theirs = craftStyles('theirs', { over: [asyncSlot.overlay] });`,
     });
-    const setup = (prebuild: boolean): Setup => ({
-      plugin: { prebuild },
-      config: {
-        resolve: {
-          alias: [{ find: /^@craft-ts\/style$/, replacement: ENGINE }],
-        },
-      },
-    });
+    if (!tables) {
+      // As before the tables existed: the readers know only the registry.
+      const lib = join(dependency, 'node_modules/@craft-ts/style/src/lib');
+      const registry = join(lib, 'atom-registry.js');
+      const code = await readFile(registry, 'utf8');
+      await writeFile(
+        registry,
+        code
+          .replace(
+            /import .*prebuilt-async-slots.*/,
+            'const prebuiltAsyncSlots = [];',
+          )
+          .replace(
+            /import .*prebuilt-self-states.*/,
+            'const prebuiltSelfStates = { hover: [], focus: [], active: [] };',
+          ),
+      );
+      await rm(join(lib, 'prebuilt-async-slots.js'));
+      await rm(join(lib, 'prebuilt-self-states.js'));
+    }
+    return root;
+  };
+  it.each([
+    ['two current copies: replaces the sheets of both', true],
+    ['an older copy: keeps the sheets that register in it', false],
+  ])(
+    '%s',
+    async (_name, tables) => {
+      const { built, source } = await both(await twoCopies(tables), {
+        engine: null,
+        plugin: { include: ['fake-ui'] },
+      });
 
-    await expect(bundle(root, setup(true))).rejects.toThrow(
-      /cannot read prebuilt style modules.*`prebuild: false`/,
-    );
-    expect((await bundle(root, setup(false))).code).toContain('__old');
-  }, 60_000);
+      const theirs = 'node_modules/fake-ui/theirs.style.js';
+      expect(replacedIn(built.logs)).toEqual([
+        ...(tables ? [theirs] : []),
+        'src/base.style.ts',
+        'src/plain.style.ts',
+      ]);
+      if (!tables) {
+        expect(built.logs.join()).toMatch(
+          /kept node_modules\/fake-ui\/theirs\.style\.js: its copy of .* cannot read/,
+        );
+      }
+      const { reference, served } = expectSameAnswers(built, source);
+      expect(reference.theirs).toBe('replace');
+      expect(served.theirs).toBe('replace');
+      expect(built.css).toBe(source.css);
+    },
+    60_000,
+  );
 
   it('replaces the .style.js of a published package', async () => {
     const published = Object.fromEntries(
