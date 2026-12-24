@@ -270,17 +270,48 @@ export function h<
   >;
 }
 
-/** Creates a typed Craft node for a custom element or Web Component tag. */
-export function customElement(
+/** The first argument of `customElement` is checked only when it is children. */
+type RequireCaughtChildren<PropsOrChildren> =
+  PropsOrChildren extends CraftNodeChildren
+    ? RequireCaughtComponentExceptions<PropsOrChildren>
+    : unknown;
+
+/**
+ * Creates a typed Craft node for a custom element or Web Component tag. The
+ * node carries the dependencies and async sources of its children, like `h`.
+ */
+export function customElement<
+  const PropsOrChildren extends
+    | Readonly<Record<string, unknown>>
+    | CraftNodeChildren = CraftNodeChildren,
+  const MaybeChildren extends CraftNodeChildren = CraftNodeChildren,
+>(
   tag: string,
-  propsOrChildren?: Record<string, unknown> | CraftNodeChildren | null,
-  maybeChildren?: CraftNodeChildren,
-): ElementNode {
+  propsOrChildren?:
+    | (PropsOrChildren & RequireCaughtChildren<NoInfer<PropsOrChildren>>)
+    | null,
+  maybeChildren?: MaybeChildren &
+    RequireCaughtComponentExceptions<NoInfer<MaybeChildren>>,
+): ElementNode<
+  CraftNodeDependencies<
+    HProps<PropsOrChildren>,
+    HChildren<'div', PropsOrChildren, MaybeChildren>
+  >,
+  string,
+  HProps<PropsOrChildren>,
+  HChildren<'div', PropsOrChildren, MaybeChildren>,
+  undefined,
+  string,
+  CraftNodeChildrenHandledExceptionCodes<
+    HChildren<'div', PropsOrChildren, MaybeChildren>
+  >,
+  never
+> {
   return h(
     tag as keyof HTMLElementTagNameMap,
     propsOrChildren as never,
     maybeChildren as never,
-  ) as unknown as ElementNode;
+  ) as never;
 }
 
 function hNamed<
@@ -602,6 +633,7 @@ export const h4 = tagHelper('h4');
 export const h5 = tagHelper('h5');
 export const h6 = tagHelper('h6');
 export const header = tagHelper('header');
+export const i = tagHelper('i');
 export const img = tagHelper('img') as RequiredAltTagHelper<'img'>;
 export const input = tagHelper('input') as unknown as InputTagHelper;
 export const label = tagHelper('label');

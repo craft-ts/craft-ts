@@ -191,9 +191,10 @@ export function craftComputed<T>(
       });
   } else {
     const computation = computationOrFactory as (this: unknown) => T;
-    evaluate = hasHost
-      ? () => computation.call(host)
-      : (computation as () => T);
+    // Evaluated lazily, by whoever reads it: like a generator, a plain
+    // computation answers from its owner's injector.
+    evaluate = () =>
+      runInCraftContext(computedInjector, () => computation.call(host));
   }
 
   // Keep a single reactive computation. Only the settled read notices need

@@ -126,13 +126,12 @@ function textLine(
   propsOrChildren: CraftTextLineProps | CraftNodeChildren,
   children?: CraftNodeChildren,
 ): ElementNode {
-  return children === undefined
-    ? customElement('text', {}, propsOrChildren as CraftNodeChildren)
-    : customElement(
-        'text',
-        propsOrChildren as Record<string, unknown>,
-        children,
-      );
+  // The overloads above type the node; here its children are not known yet.
+  return customElement(
+    'text',
+    children === undefined ? {} : (propsOrChildren as Record<string, unknown>),
+    children === undefined ? (propsOrChildren as CraftNodeChildren) : children,
+  ) as unknown as ElementNode;
 }
 
 /**
@@ -153,10 +152,14 @@ export const textUi = {
     customElement(
       'box',
       props as Record<string, unknown>,
-      children,
+      children as CraftNodeChildren,
     ) as unknown as TextNode<'box', Props, Children>,
   row: <const Children extends CraftNodeChildren>(children: Children) =>
-    customElement('row', {}, children) as unknown as ElementNode<
+    customElement(
+      'row',
+      {},
+      children as CraftNodeChildren,
+    ) as unknown as ElementNode<
       CraftNodeChildrenDependencies<Children>,
       'row',
       Record<never, never>,

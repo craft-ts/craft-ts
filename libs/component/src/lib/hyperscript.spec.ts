@@ -13,6 +13,7 @@ import {
   h4,
   h5,
   h6,
+  i,
   section,
   span,
   iframe,
@@ -69,6 +70,10 @@ describe('hyperscript a11y types', () => {
     expect(h6('Six').tag).toBe('h6');
     expect(iframe({ title: 'Preview', src: 'about:blank' }).tag).toBe('iframe');
     expect(svg({}).tag).toBe('svg');
+  });
+
+  it('exposes i', () => {
+    expect(i('x').tag).toBe('i');
   });
 });
 
@@ -203,7 +208,9 @@ describe('hyperscript DOM event types', () => {
       type: kind,
       change: (event) => {
         expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        expectTypeOf(
+          event.currentTarget.files,
+        ).toEqualTypeOf<FileList | null>();
         return event.currentTarget;
       },
     });
@@ -251,9 +258,9 @@ describe('hyperscript DOM event types', () => {
     const multiple = select({
       multiple: true,
       change: (event) => {
-        expectTypeOf(
-          event.currentTarget.selectedOptions,
-        ).toEqualTypeOf<HTMLCollectionOf<HTMLOptionElement>>();
+        expectTypeOf(event.currentTarget.selectedOptions).toEqualTypeOf<
+          HTMLCollectionOf<HTMLOptionElement>
+        >();
       },
     });
 
@@ -302,7 +309,9 @@ describe('hyperscript DOM event types', () => {
       keydown: (event) => {
         expectTypeOf(event.key).toEqualTypeOf<string>();
         expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        expectTypeOf(
+          event.currentTarget.files,
+        ).toEqualTypeOf<FileList | null>();
         return event.currentTarget;
       },
     };
@@ -316,7 +325,9 @@ describe('hyperscript DOM event types', () => {
       type: () => 'checkbox',
       change: (event) => {
         expectTypeOf(event.currentTarget.checked).toEqualTypeOf<boolean>();
-        expectTypeOf(event.currentTarget.files).toEqualTypeOf<FileList | null>();
+        expectTypeOf(
+          event.currentTarget.files,
+        ).toEqualTypeOf<FileList | null>();
         return event.currentTarget;
       },
     });

@@ -56,26 +56,17 @@ function resolveLoadingTextForLocale(locale: string): string {
  * The default reads {@link CRAFT_LOCALE_ID} and picks a built-in translation (English
  * and French shipped; unknown locales fall back to English).
  */
-let defaultCraftPendingComponent: CraftRouteTargetInput | undefined;
 
 /**
- * Installs the real loader. `@craft-ts/component` calls this on import, since
- * rendering anything at all needs the renderer that only it owns.
+ * What {@link CraftPendingComponent} gives when the application configured none.
+ * Core alone can render nothing: the outlet that owns a renderer passes its own
+ * loader to `createCraftRouterOutletController`, which replaces this one.
+ *
+ * Passed, not registered when a module loads: the packages declare
+ * `sideEffects: false`, so a bundler drops a module imported for that alone.
  */
-export function ɵregisterDefaultCraftPendingComponent(
-  component: CraftRouteTargetInput,
-): void {
-  defaultCraftPendingComponent = component;
-}
-
-/**
- * Core alone can render nothing, so the fallback is an empty target rather
- * than a throw: a router used without `@craft-ts/component` still navigates,
- * it just shows nothing during the pending phase.
- */
-function getDefaultCraftPendingComponent(): CraftRouteTargetInput {
-  return defaultCraftPendingComponent ?? craftRouteTarget(null);
-}
+export const ɵNO_CRAFT_PENDING_COMPONENT: CraftRouteTargetInput =
+  craftRouteTarget(null);
 
 /**
  * The component (loader) shown in the **pending** phase — once both
@@ -123,7 +114,7 @@ const craftLoadingTextService = ɵcraftValueService(
 const craftPendingComponentService = ɵcraftValueService(
   { name: 'CraftPendingComponent', providedIn: 'toProvide' },
   (inputs: { $provided?: CraftRouteTargetInput }) =>
-    inputs.$provided ?? getDefaultCraftPendingComponent(),
+    inputs.$provided ?? ɵNO_CRAFT_PENDING_COMPONENT,
 );
 const craftStayMsService = ɵcraftValueService(
   { name: 'CraftStayMs', providedIn: 'toProvide' },

@@ -2,6 +2,7 @@ import { computed, DestroyRef, runInCraftContext } from './host/craft-compat';
 import type { CraftInjector } from './host/craft-injector';
 import { waitUntilTrue } from './stream-kernel';
 import type { AnyCraftException } from './craft-exception';
+import { ɵinjectCraftPlatform } from './craft-platform';
 import { CraftGenShortCircuit, isCraftGenShortCircuit } from './craft-gen';
 import {
   executeGeneratorCompatibleFactory,
@@ -319,6 +320,14 @@ export function awaitCraftProgramRequest(
     );
   }
 
+  // A server render starts a query only when something needs it. A boundary
+  // says so for the queries it shows; a program says so by waiting.
+  if (request.source) {
+    runInCraftContext(injector, () =>
+      ɵinjectCraftPlatform(),
+    )?.serverResources?.decide(request.source, 'block');
+  }
+
   return waitUntilTrue(
     computed(() => isResourceSettled(request.resource)),
     injector,
@@ -393,7 +402,11 @@ export async function executeGeneratorCompatibleFactoryAsync<
   const wrappedFactory = runInCraftContext(injector, () =>
     injectFnWrapper()(factory),
   );
-  const result = wrappedFactory.apply(thisArg, args);
+  // A plain factory does its work right here: a reload comes from any writer,
+  // so it needs its owner's injector as much as a generator does.
+  const result = runInCraftContext(injector, () =>
+    wrappedFactory.apply(thisArg, args),
+  );
 
   if (!isGenerator(result)) {
     return { kind: 'done', value: await result };

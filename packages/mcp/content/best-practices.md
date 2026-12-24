@@ -71,7 +71,7 @@ Decision page: `/guide/concepts/choose-primitive`.
    `craftEffect`, and the other documented helpers rather than ad hoc runtime
    state.
 3. **Do not use `async` / `await` / `for await`.** Generators, `craftSleep`, and `CraftHttpClient` replace them.
-4. **HTTP:** `query` for reads, `mutation` for writes, both backed by `CraftHttpClient`. No raw `fetch` / `HttpClient`.
+4. **HTTP:** `query` for reads, `mutation` for writes, both backed by `CraftHttpClient`. An API that wants a base URL or common headers (token, locale) gets a named client, `craftHttpClient({ name, baseUrl }, function* () { … })`; keep one without the token for sign-in. No raw `fetch` / `HttpClient`.
 5. **Forms** derive from `state` + `insertForm`. Validators are `cRequired`, `cEmail`, `cMinLength`, … Submit through `insertFormSubmit` + a `mutation`. Failures are `craftException` values. Search terms `form`, `formulaire`, `validation`, `submit`, `field`, and `FormData` map to these APIs; native `FormData` is an interoperability boundary, not the form state model.
 6. **Services:** `craftService({ name, scope }, function* () { ... })`. Consume
    the generated `X()` helper, typically `yield* X(...)`.

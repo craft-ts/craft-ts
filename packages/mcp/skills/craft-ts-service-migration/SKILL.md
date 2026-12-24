@@ -18,6 +18,7 @@ Use this skill when a task touches dependency injection, service architecture, o
 
 1. Inventory the current dependency:
    - Find `@Injectable`, `inject(...)`, constructor injection, `InjectionToken`, `HttpClient`, `Router`, `Dialog`, `Title`, and app-specific API services.
+   - Turn an HTTP interceptor that adds a token, a locale or a base URL into `craftHttpClient({ name, baseUrl }, function* () { ... })`, with a second client without headers for sign-in.
    - Classify each dependency as authored business logic or an external/framework dependency that needs a Craft-native replacement.
 
 2. Choose the right primitive:

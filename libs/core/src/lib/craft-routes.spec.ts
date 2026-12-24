@@ -1089,6 +1089,45 @@ describe('craftRoutes', () => {
     expect(lazyRoutes?.[0]?.path).toBe('details/:teamId');
   });
 
+  it('types the links of a loadChildren generator', async () => {
+    const pages: { path: string }[] = [{ path: 'shops/:slug' }];
+    const { generatorRoutes } = craftRoutes('generator', [
+      {
+        path: 'known',
+        // oxlint-disable-next-line require-yield -- Only its type matters here.
+        loadChildren: function* () {
+          return craftRoutes('generatorChild', [
+            {
+              path: 'details/:teamId',
+              loadComponent: async () => null as unknown as Type<unknown>,
+            },
+          ]).generatorChildRoutes;
+        },
+      },
+      {
+        path: 'runtime',
+        // oxlint-disable-next-line require-yield -- Only its type matters here.
+        loadChildren: function* () {
+          return craftRoutes(
+            'generatorPage',
+            pages.map(({ path }) => craftRoute(path, { data: { path } })),
+          ).generatorPageRoutes.toRoutes();
+        },
+      },
+    ]);
+
+    // Known routes keep typed links. Routes built at run time add none, and
+    // above all no `string`, which would accept any link of the application.
+    type Paths = (typeof generatorRoutes.META_PATHS)[number]['path'];
+    expectTypeOf<Paths>().toEqualTypeOf<
+      'known' | 'known/details/:teamId' | 'runtime'
+    >();
+
+    await expect(
+      generatorRoutes.toRoutes()[0].loadChildren?.(),
+    ).rejects.toThrow('needs the injector of an application');
+  });
+
   it('should accept component routes that also lazy-load children', async () => {
     let loaded = false;
     const childRoutes = craftRoutes('child', [

@@ -153,6 +153,36 @@ export const appConfig = craftAppConfig().pipe(
 Prefer `onAppStart` when the work belongs to a service: its dependencies are
 then tracked and visible in the service graph.
 
+## Waiting for the first render
+
+When a start function or an `onAppStart` callback returns a promise or a stream,
+`bootstrapCraft` returns at once and mounts the root component only after all of
+them are done. When none does, the mount is synchronous. `app.ready` tells when
+the component is there:
+
+```typescript
+const app = bootstrapCraft({ config: appConfig });
+await app.ready;
+```
+
+- The screen stays empty during the wait. On a server-rendered page, the server
+  HTML stays visible but inert.
+- A stream must complete: its values alone do not end the wait.
+- A rejection mounts nothing: what had started is cleaned up and `app.ready`
+  rejects with the same error. Without a handler it surfaces as an unhandled
+  rejection.
+- `app.destroy()` during the wait cleans up at once: nothing is mounted, a late
+  result is ignored and `app.ready` resolves.
+- There is no timeout. In development, a warning is logged after 10 s.
+
+Do not return background work from a start function: start it and return nothing.
+
+```typescript
+provideAppStart(() => {
+  void warmCache(); // does not delay the first render
+});
+```
+
 ## Dependency Tracking
 
 Generator callbacks are type-visible.

@@ -128,7 +128,7 @@ Notes:
   a navigation error handler and an internal recovery route. See
   [Non-blocking navigation & pending UI](/guide/routing/pending-ui) and
   [Route Load Errors](/guide/routing/route-load-errors).
-- For lazy routes, `loadChildren` should return the named route tree exported by the child collection, for example `childRoutes.childRoutes`.
+- For lazy routes, `loadChildren` should return the named route tree exported by the child collection, for example `childRoutes.childRoutes`. It can also be a generator, which reads services and waits for a query: see [Routes known only at run time](/resources/migration#routes-known-only-at-run-time).
 
 ### When a routes file gets big
 

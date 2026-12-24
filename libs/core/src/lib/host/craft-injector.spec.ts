@@ -50,6 +50,27 @@ describe('CraftInjector', () => {
     expect(() => parent.destroy()).not.toThrow();
   });
 
+  it('keeps the error of a provider that fails, at any depth', () => {
+    const failure = new Error('factory failed');
+    const WithDefault = new CraftToken<string>('WithDefault', {
+      providedIn: 'root',
+      factory: () => 'default',
+    });
+    const Plain = { debugName: 'Plain' };
+    const root = createCraftInjector(
+      [WithDefault, Plain].map((token) => ({
+        token,
+        useFactory: () => {
+          throw failure;
+        },
+      })),
+    );
+    const deep = root.createChild([]).createChild([]);
+
+    expect(() => deep.get(Plain)).toThrow(failure);
+    expect(() => deep.get(WithDefault)).toThrow(failure);
+  });
+
   it('resolves a factory provider from the same injector', () => {
     const Name = { debugName: 'Name' };
     const Greeting = { debugName: 'Greeting' };

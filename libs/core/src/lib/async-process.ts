@@ -1950,6 +1950,7 @@ function createAsyncProcessRef<
             resourceTarget as any,
           ),
       name,
+      attempts.events,
     ),
   );
 

@@ -1,3 +1,5 @@
+const { isHttpClientRequest } = require('./craft-http-client-utils.cjs');
+
 const CORE_PACKAGE = '@craft-ts/core';
 
 module.exports = {
@@ -10,7 +12,7 @@ module.exports = {
     schema: [],
     messages: {
       forbidden:
-        'Remote work via a Craft HTTP client ({{method}}(...)) is forbidden inside craftMethod because craftMethod is an action boundary and does not own request loading, cancellation, exceptions, or the architecture graph. Put the request directly in a query or mutation loader.',
+        'Remote work via a Craft HTTP client ({{method}}(...)) is forbidden inside craftMethod because craftMethod is an action boundary and does not own request loading, cancellation, exceptions, or the architecture graph. Put the request directly in a query or mutation loader. For an API grouped in a service, expose a generator function with craftExpose.',
     },
   },
 
@@ -61,7 +63,8 @@ module.exports = {
               node.type !== 'CallExpression' ||
               node.callee.type !== 'MemberExpression' ||
               node.callee.object.type !== 'Identifier' ||
-              !httpClientNames.has(node.callee.object.name)
+              (!httpClientNames.has(node.callee.object.name) &&
+                !isHttpClientRequest(node))
             ) {
               return;
             }

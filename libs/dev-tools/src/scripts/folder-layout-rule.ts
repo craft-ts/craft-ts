@@ -76,6 +76,8 @@ export type LayoutPlacement = {
   /** Bundler entries stay where the build expects them. */
   entry: boolean;
   reasons: string[];
+  /** No entry reaches the file, yet a type import leads to it. */
+  typeOnly?: boolean;
 };
 
 export type LayoutLayerViolation = {
@@ -161,6 +163,8 @@ type SourceImports = {
   lazy: string[];
   /** `import()` inside a `loadChildren`: entries of child zones. */
   children: string[];
+  /** Targets of type-only imports and `import('…')` types. */
+  types: string[];
 };
 
 function isTypeOnlyImport(node: ts.ImportDeclaration): boolean {
@@ -207,6 +211,7 @@ function readImports(
     static: [],
     lazy: [],
     children: [],
+    types: [],
   };
   const local = (specifier: string): string | undefined => {
     const resolved = ts.resolveModuleName(specifier, file, options, ts.sys)
@@ -223,10 +228,16 @@ function readImports(
       const typeOnly = ts.isImportDeclaration(node)
         ? isTypeOnlyImport(node)
         : node.isTypeOnly;
-      if (!typeOnly) {
-        const target = local(node.moduleSpecifier.text);
-        if (target) result.static.push(target);
-      }
+      const target = local(node.moduleSpecifier.text);
+      // Types place nothing: they are only kept apart from dead files.
+      if (target) (typeOnly ? result.types : result.static).push(target);
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteralLike(node.argument.literal)
+    ) {
+      const target = local(node.argument.literal.text);
+      if (target) result.types.push(target);
     } else if (
       ts.isCallExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ImportKeyword &&
@@ -236,9 +247,7 @@ function readImports(
     ) {
       const target = local(node.arguments[0].text);
       if (target)
-        (insideLoadChildren(node) ? result.children : result.lazy).push(
-          target,
-        );
+        (insideLoadChildren(node) ? result.children : result.lazy).push(target);
     }
     ts.forEachChild(node, visit);
   };
@@ -246,7 +255,12 @@ function readImports(
   return result;
 }
 
-const WIRING_KINDS = new Set(['route', 'route-hook', 'route-check', 'app-config']);
+const WIRING_KINDS = new Set([
+  'route',
+  'route-hook',
+  'route-check',
+  'app-config',
+]);
 const UI_KINDS = new Set(['component', 'template-element', 'styled-element']);
 const DATA_ACCESS_KINDS = new Set(['http-endpoint', 'server-function-client']);
 const STATE_KINDS = new Set([
@@ -348,7 +362,9 @@ function dominators(
   return idom;
 }
 
-export function computeFolderLayout(options: FolderLayoutOptions): FolderLayout {
+export function computeFolderLayout(
+  options: FolderLayoutOptions,
+): FolderLayout {
   const rootDir = resolve(options.rootDir);
   const tsConfigFilePath = resolve(rootDir, options.tsConfigFilePath);
   const sourceRoot = options.sourceRoot
@@ -370,10 +386,7 @@ export function computeFolderLayout(options: FolderLayoutOptions): FolderLayout 
     .sort();
   const inventory = new Set(files);
   const imports = new Map(
-    files.map((file) => [
-      file,
-      readImports(file, parsed.options, inventory),
-    ]),
+    files.map((file) => [file, readImports(file, parsed.options, inventory)]),
   );
   const kinds = new Map<string, Set<string>>();
   for (const node of options.graph?.nodes ?? []) {
@@ -463,7 +476,8 @@ export function computeFolderLayout(options: FolderLayoutOptions): FolderLayout 
     if (candidates.length === 0)
       diagnostics.push({
         code: 'LAYOUT_UNREACHED_FEATURE',
-        message: 'Loaded by a loadChildren that no zone reaches; placed under the app.',
+        message:
+          'Loaded by a loadChildren that no zone reaches; placed under the app.',
         file: toTarget(entry),
       });
     parentOf.set(entry, parent);
@@ -516,6 +530,17 @@ export function computeFolderLayout(options: FolderLayoutOptions): FolderLayout 
   };
   for (const entry of featureEntries) zoneOf(entry);
 
+  // What a type import leads to, and everything behind it: not dead code.
+  const typeReached = new Set<string>();
+  const pending = [...imports.values()].flatMap((found) => found.types);
+  while (pending.length) {
+    const file = pending.pop() as string;
+    if (typeReached.has(file)) continue;
+    typeReached.add(file);
+    const found = imports.get(file);
+    pending.push(...(found?.static ?? []), ...(found?.lazy ?? []));
+  }
+
   // ─── placements ───────────────────────────────────────────────────────────
   const ownersOf = (file: string) =>
     [...reach.entries()]
@@ -550,11 +575,17 @@ export function computeFolderLayout(options: FolderLayoutOptions): FolderLayout 
       continue;
     }
     if (owners.length === 0) {
+      const typeOnly = typeReached.has(file);
       placementByFile.set(file, {
         ...base,
         folder: null,
         scope: 'unresolved',
-        reasons: ['no entry reaches this file'],
+        typeOnly,
+        reasons: [
+          typeOnly
+            ? 'reached only by type imports'
+            : 'no entry reaches this file',
+        ],
       });
       continue;
     }
@@ -725,7 +756,9 @@ export function folderLayoutPlacementFindings(
       return [
         {
           target: `file:${path}`,
-          message: `${path}: no entry reaches this file; delete it or import it.`,
+          message: placement.typeOnly
+            ? `${path}: only type imports reach this file; review where it belongs.`
+            : `${path}: no entry reaches this file; delete it or import it.`,
         },
       ];
     if (current === placement.folder) return [];

@@ -1,6 +1,5 @@
 import {
   CraftInjector,
-  effect,
   inject,
   runInCraftContext,
   untracked,
@@ -9,6 +8,7 @@ import {
 import { ɵcraftValueService } from './craft-service';
 import { provideCraftHttpTrace } from './craft-http-trace';
 import { ɵinjectCraftRuntimeMode } from './craft-runtime-mode';
+import type { ResourceAttemptEvents } from './resource-attempt-events';
 
 /**
  * Development guard against silent loops: a component or service rebuilt over
@@ -17,9 +17,9 @@ import { ɵinjectCraftRuntimeMode } from './craft-runtime-mode';
  *
  * None of these throws. The page keeps running, the console stays empty, and
  * the first symptom is a saturated server. The guard counts what the runtime
- * already sees (primitive creation and destruction, status transitions, HTTP
- * traces) over a sliding window and reports a *suspicion* — naming the
- * primitive, its kind and its frequency — when a count crosses a threshold.
+ * already sees (primitive creation and destruction, loader runs, HTTP traces)
+ * over a sliding window and reports a *suspicion* — naming the primitive, its
+ * kind and its frequency — when a count crosses a threshold.
  *
  * It is dev-only by construction: `provideLoopGuard()` installs nothing when
  * disabled or in production mode, and an application that never calls it pays
@@ -37,7 +37,7 @@ export interface LoopGuardThresholds {
   readonly windowMs: number;
   /** Creations of the same primitive inside the window. */
   readonly instantiations: number;
-  /** Loader starts (status entering loading/reloading) of one primitive. */
+  /** Loader starts of one primitive, per identifier when it has one. */
   readonly loaderRestarts: number;
   /** Requests to the same method + URL (query string ignored). */
   readonly httpRequests: number;
@@ -130,6 +130,8 @@ export interface LoopGuardPrimitiveInfo {
   readonly name: string;
   readonly hostTags: readonly string[];
   readonly status?: () => string;
+  /** The loader runs of the primitive, when it has a loader. */
+  readonly attempts?: ResourceAttemptEvents;
   readonly injector?: CraftInjector;
 }
 
@@ -264,7 +266,7 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
       case 'instantiation':
         return `[craft:loop-guard] ${bucket.name}${where} was created ${rate}. The function declaring it is being re-run — a render or remount loop is likely.${hint}`;
       case 'loader-restart':
-        return `[craft:loop-guard] The loader of ${bucket.name}${where} restarted ${rate}. Its params or the computation re-running it keep changing.${hint}`;
+        return `[craft:loop-guard] The loader of ${bucket.name}${where} restarted ${rate}. Its params or the computation re-running it keep changing: check whether the loader itself writes a state they read.${hint}`;
       case 'http-burst':
         return `[craft:loop-guard] ${bucket.name} was requested ${rate}. That is far above a poll; check what re-triggers the request.${hint}`;
       case 'leaked-instance':
@@ -395,44 +397,37 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
         stopWatching?.();
       };
 
-      const status = info.status;
-      if (
-        status &&
-        info.injector &&
-        (info.kind === 'query' ||
-          info.kind === 'mutation' ||
-          info.kind === 'asyncProcess')
-      ) {
-        const injector = info.injector;
-        // Deferred: the primitive is still being built, and its status is
-        // only readable once it is complete.
+      const { attempts, status } = info;
+      if (attempts) {
+        // One bucket per identifier: a grid loading a detail per row runs many
+        // loaders once each, not one loader many times.
+        const started = (identifier?: string): void => {
+          count(
+            'loader-restart',
+            name,
+            identifier === undefined ? key : `${key} (${identifier})`,
+            0,
+            exemption,
+          );
+        };
+        // The runs themselves, not the status: a run that replaces one still in
+        // flight leaves the status on 'loading' from the first to the last.
+        let seen = false;
+        const subscription = attempts.subscribe((event) => {
+          if (event.type !== 'started') return;
+          seen = true;
+          started(event.identifier);
+        });
+        stopWatching = () => subscription.unsubscribe();
+        // The first run starts while the primitive is built, before anyone can
+        // subscribe; its status is only readable once it is complete.
         queueMicrotask(() => {
-          if (released) return;
-          let previous: string | undefined;
+          if (released || seen || !status) return;
           try {
-            const ref = runInCraftContext(injector, () =>
-              effect(() => {
-                let current: string;
-                try {
-                  current = status();
-                } catch {
-                  return;
-                }
-                const starting =
-                  (current === 'loading' || current === 'reloading') &&
-                  previous !== 'loading' &&
-                  previous !== 'reloading';
-                previous = current;
-                if (starting) {
-                  untracked(() =>
-                    count('loader-restart', name, key, 0, exemption),
-                  );
-                }
-              }),
-            );
-            stopWatching = () => ref.destroy();
+            const current = untracked(status);
+            if (current === 'loading' || current === 'reloading') started();
           } catch {
-            // The injector is gone: nothing left to watch.
+            // Not readable: nothing to count.
           }
         });
       }

@@ -7,11 +7,16 @@ import type {
 } from './host/craft-router-runtime';
 import type { CraftSignal, CraftWritableSignal } from './host/craft-signal';
 import type { CraftInjector } from './host/craft-compat';
+import type {
+  CraftRouteLevelsOutcome,
+  CraftRouteScope,
+} from './craft-route-levels';
 import { craftSignal, craftWatch, isCraftSignal } from './host/craft-signal';
 import {
   findUnresolvedLoadChildrenRoute,
   matchCraftRoutes,
   matchCraftRoutesAsync,
+  ownCraftRoutes,
   serializeLocation,
   splitPath,
 } from './host/craft-router-runtime';
@@ -95,10 +100,11 @@ const craftHistoryService = ɵcraftValueService(
 
 const craftCompiledRoutesService = ɵcraftValueService(
   { name: 'CraftCompiledRoutes', providedIn: 'toProvide' },
-  (inputs: { $provided: readonly CraftCompiledRoute[] }) => inputs.$provided,
+  (inputs: { $provided: readonly CraftCompiledRoute[] }) =>
+    ownCraftRoutes(inputs.$provided),
 ) as unknown as {
   CraftCompiledRoutes: () => Generator<
-    unknown,
+    never,
     readonly CraftCompiledRoute[],
     unknown
   >;
@@ -218,26 +224,46 @@ const craftChildMatchService = ɵcraftValueService(
 
 /**
  * A route level started ahead of its outlet: the injector it runs in, its
- * signals and, for a level with guards or resolves, the chain's outcome. The
+ * signals and, for a level with guards or holds, the chain's outcome. The
  * outlet that activates the same route for the same URL under the same parent
- * adopts the whole level; one that is never adopted is discarded, and its
- * injector destroyed, once it is too old (see `takePreparedChain`).
+ * adopts the level; its outcome is used only while the activation that started
+ * it is under way, never for a preload. A level never adopted is discarded, and
+ * its injector destroyed, once it is too old (see `takePreparedChain`).
  */
 export interface CraftPreparedRouteChain {
   readonly url: string;
   readonly match: CraftMatch;
   /** `null` for a level without guard or resolve: there is nothing to adopt but its injector. */
-  readonly outcome: Promise<unknown> | null;
+  readonly outcome: Promise<CraftRouteLevelsOutcome> | null;
   /** When the chain was started (`Date.now()`). */
   readonly at: number;
-  /** The injector the chain ran in, and the one an adopting outlet renders with. */
+  /**
+   * `null` for a chain of `router.preload`, started before the navigation.
+   * Otherwise, whether the activation that started the chain is still under
+   * way: `outcome` may let a page in only then, and only while `parentPage` is
+   * rendering.
+   */
+  readonly isCurrentActivation: (() => boolean) | null;
+  /**
+   * The page of the level above: only an outlet mounted by its render may use
+   * `outcome`. `null` when no page is followed (a preload).
+   */
+  readonly parentPage: CraftPageRender | null;
+  /** The page of this level, which the chains of the levels below wait for. */
+  readonly page: CraftPageRender;
+  /** Every level of the activation: what an adopting outlet takes. */
+  readonly scope: CraftRouteScope;
+  /** The outermost injector of `scope`: destroying it destroys every level. */
   readonly injector: CraftInjector;
   /** The injector `injector` was created under; the adopting outlet must sit under the same one. */
   readonly parent: CraftInjector;
-  readonly liveMatch: CraftWritableSignal<CraftMatch>;
-  readonly childMatch: CraftWritableSignal<CraftMatch | null>;
   /** Drops the age limit timer (the level was adopted or is being discarded). */
   readonly cancelExpiry: () => void;
+}
+
+/** Where the page of an activation is in its first render. */
+export interface CraftPageRender {
+  state: 'awaited' | 'rendering' | 'rendered';
 }
 
 /** Chains started ahead of their outlet, keyed by the route they will activate. */
@@ -256,16 +282,22 @@ export type CraftPreparedRouteChains = Map<
 
 const craftPreparedRouteChainsService = ɵcraftValueService(
   { name: 'CraftPreparedRouteChains', providedIn: 'toProvide' },
-  function* (inputs: { $provided: CraftPreparedRouteChains }) {
-    return inputs.$provided;
+  function* (inputs: {
+    $provided: CraftPreparedRouteChains | (() => CraftPreparedRouteChains);
+  }) {
+    return typeof inputs.$provided === 'function'
+      ? inputs.$provided()
+      : inputs.$provided;
   },
 ) as unknown as {
-  provideCraftPreparedRouteChains: (value: CraftPreparedRouteChains) => unknown;
+  provideCraftPreparedRouteChains: (
+    value: CraftPreparedRouteChains | (() => CraftPreparedRouteChains),
+  ) => unknown;
   CRAFT_PREPARED_ROUTE_CHAINS_META_DATA: { inject(): CraftPreparedRouteChains };
 };
 
 export const provideCraftPreparedRouteChains = (
-  value: CraftPreparedRouteChains,
+  value: CraftPreparedRouteChains | (() => CraftPreparedRouteChains),
 ): unknown =>
   craftPreparedRouteChainsService.provideCraftPreparedRouteChains(value);
 export const ɵinjectCraftPreparedRouteChains = () => {

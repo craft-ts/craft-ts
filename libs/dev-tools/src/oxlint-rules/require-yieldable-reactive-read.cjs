@@ -13,7 +13,7 @@ module.exports = withTypes({
       requireYield:
         'Craft reactive values must be read with `yield*` inside a generator function.',
       requireGenerator:
-        'A function that reads a Craft reactive value must be a generator and delegate the read with `yield*`.',
+        'A function that reads a Craft reactive value must be a generator and delegate the read with `yield*`. The function returned by craftEffect cannot be a generator: read there with `rawReactiveFacade(reader)()`.',
       missingTypeInfo:
         'This rule requires TypeScript type information to identify Craft reactive readers.',
     },

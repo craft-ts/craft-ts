@@ -14,7 +14,6 @@ import type {
   CraftCompiledRoute,
   CraftMatch,
 } from './host/craft-router-runtime';
-import { craftSignal } from './host/craft-signal';
 import type { CraftTemporalRuntime } from './temporal-runtime';
 
 class Page {}
@@ -92,6 +91,8 @@ async function prepare(
   incoming: CraftMatch,
   url = '/admin',
   at = 0,
+  // `null` stands for `router.preload`; by default the activation under way.
+  isCurrentActivation: (() => boolean) | null = () => true,
 ) {
   const temporal = fakeTemporal();
   const runner = async (steps: {
@@ -108,6 +109,7 @@ async function prepare(
       url,
       now: () => at,
       temporal: temporal.runtime,
+      isCurrentActivation,
     },
     incoming,
     parent,
@@ -226,6 +228,78 @@ describe('prepared route chains', () => {
     expect(prepared.injector.destroyed).toBe(true);
   });
 
+  it.each<[string, (() => boolean) | null]>([
+    ['a preload', null],
+    ['an activation that was left', () => false],
+  ])(
+    'hands over the injector of %s without its outcome, nor what it read',
+    async (_, origin) => {
+      const chains: CraftPreparedRouteChains = new Map();
+      const parent = CraftInjector.create({ providers: [] });
+      const admin = route('admin');
+      await prepare(chains, parent, matchOf(admin), '/admin', 0, origin);
+      const prepared = chains.get(admin)!;
+      prepared.scope.levels[0]!.reads.add('url');
+
+      const taken = takePreparedChain(
+        chains,
+        matchOf(admin),
+        '/admin',
+        0,
+        sameActivation,
+        parent,
+      );
+
+      expect(taken?.outcome).toBeNull();
+      expect(taken?.adopted?.injector).toBe(prepared.injector);
+      expect(prepared.injector.destroyed).toBe(false);
+      expect([...taken!.adopted!.scope.levels[0]!.reads]).toEqual([]);
+    },
+  );
+
+  it.each([false, true])(
+    'takes nothing from a preload made under another parent (own providers: %s)',
+    async (ɵownProviders) => {
+      const chains: CraftPreparedRouteChains = new Map();
+      const parent = CraftInjector.create({ providers: [] });
+      const admin = { ...route('admin'), ɵownProviders };
+      await prepare(chains, parent, matchOf(admin), '/admin', 0, null);
+      const prepared = chains.get(admin)!;
+
+      const taken = takePreparedChain(
+        chains,
+        matchOf(admin),
+        '/admin',
+        0,
+        sameActivation,
+        CraftInjector.create({ providers: [] }),
+      );
+
+      expect(taken).toBeNull();
+      expect(prepared.injector.destroyed).toBe(true);
+    },
+  );
+
+  it('does not let a late preload replace the chain of the activation', async () => {
+    const chains: CraftPreparedRouteChains = new Map();
+    const parent = CraftInjector.create({ providers: [] });
+    const admin = route('admin');
+    await prepare(chains, parent, matchOf(admin));
+    const held = chains.get(admin)!;
+    await prepare(chains, parent, matchOf(admin), '/admin', 0, null);
+
+    expect(chains.get(admin)).toBe(held);
+    expect(held.injector.destroyed).toBe(false);
+  });
+
+  it('prepares nothing under a route released while its steps ran', async () => {
+    const chains: CraftPreparedRouteChains = new Map();
+    const parent = CraftInjector.create({ providers: [] });
+    parent.destroy();
+    await prepare(chains, parent, matchOf(route('admin')));
+    expect(chains.size).toBe(0);
+  });
+
   it('destroys a chain nobody adopted once it is too old', async () => {
     const chains: CraftPreparedRouteChains = new Map();
     const parent = CraftInjector.create({ providers: [] });
@@ -296,7 +370,7 @@ describe('prepared route chains', () => {
       data: {
         [CRAFT_ROUTE_META]: {
           ...resolveMeta(),
-          guardDataSink: craftSignal<unknown>(undefined),
+          guardDataSink: { initial: undefined },
         },
       },
     };

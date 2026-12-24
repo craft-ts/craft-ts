@@ -115,6 +115,35 @@ export function getCurrentCraftInjector(): CraftInjector {
   return injector;
 }
 
+// Injectors `craftUse` drives a generator with when no injection context is
+// active. They exist for one call: a global service built there would be a
+// second instance, invisible to the application.
+const contextlessInjectors = new WeakSet<object>();
+
+/** @internal */
+export function ɵcreateContextlessInjector(): CraftInjector {
+  const injector = createCraftInjector([]);
+  contextlessInjectors.add(injector);
+  return injector;
+}
+
+/** @internal */
+export function ɵassertServiceHasContext(
+  serviceName: string,
+  injector: CraftInjector,
+): void {
+  let current: CraftInjector | null | undefined = injector;
+  while (current) {
+    if (contextlessInjectors.has(current)) {
+      throw craftDiError(
+        'CRAFT_DI_NO_INJECTION_CONTEXT',
+        `craftUse(...) reached the global service "${serviceName}" outside an injection context: it would build a second instance of it. Resolve the service with \`yield*\` in the owning generator, or run the call with runInCraftContext(injector, ...).`,
+      );
+    }
+    current = current.ɵparent;
+  }
+}
+
 function tokenName(token: object): string {
   const named = token as TokenWithFactory & { name?: string };
   return named.debugName ?? named.name ?? 'unknown';
@@ -280,16 +309,21 @@ class NativeCraftInjector implements CraftInjector {
           ? parent.lookup(token, NO_FALLBACK)
           : parent.get(token);
       } catch (error) {
-        const own = this.resolveDefault(token);
-        if (own !== ɵNOT_FOUND) {
-          return own;
-        }
-        // The miss the parent raised is the miss of this lookup: rethrown, not built again
-        // at every level of the chain, where each Error costs a stack trace.
-        throw error instanceof Error &&
+        // Only the miss of this token calls for the default. A provider that was
+        // found and failed keeps its own error, whatever the number of
+        // injectors between it and the one asked.
+        if (
+          error instanceof Error &&
           error.message === missingProviderMessage(token)
-          ? error
-          : missingProviderError(token);
+        ) {
+          const own = this.resolveDefault(token);
+          if (own !== ɵNOT_FOUND) {
+            return own;
+          }
+        }
+        // Rethrown, not built again at every level of the chain, where each
+        // Error costs a stack trace.
+        throw error;
       }
     }
     const own = this.resolveDefault(token);

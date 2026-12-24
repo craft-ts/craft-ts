@@ -94,9 +94,17 @@ export function preservedResource<T, R>(
     destroy,
     update: original.update.bind(original),
     set: original.set.bind(original),
-    restore: (
-      original as unknown as { restore: (value: T | undefined) => void }
-    ).restore.bind(original),
+    // A restored value is readable at once. Left to the watch, `status` would
+    // say `resolved` while `value` is still empty, and a hydration rendering in
+    // between would draw the loading slot over the server's content.
+    restore: (next: T | undefined) => {
+      craftBatch(() => {
+        (
+          original as unknown as { restore: (value: T | undefined) => void }
+        ).restore(next);
+        publish(next);
+      });
+    },
     restoreError: (
       original as unknown as { restoreError: (error: unknown) => void }
     ).restoreError.bind(original),

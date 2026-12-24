@@ -32,6 +32,26 @@ and also the type of the `code`, so a code outside it does not compile. This
 page and the command are verified against it: a new dependency-injection code
 cannot ship without an entry here.
 
+## A service that consumes other services is typed `never`
+
+A `craftService` whose methods consume several services can end up typed `never`,
+with a TS2769 error that does not name the faulty dependency. Resolve each
+dependency with `yield*` at the top of the generator, then expose named methods
+that use the resolved values:
+
+```ts
+const { Checkout } = craftService(
+  { name: 'checkout', providedIn: 'global' },
+  function* () {
+    const cart = yield* Cart();
+    const orders = yield* Orders();
+    yield* craftMethod('submit', function* () {
+      yield* orders.create(yield* cart.items());
+    });
+  },
+);
+```
+
 ## Codes
 
 ### `CRAFT_DI_CIRCULAR_DEPENDENCY`
@@ -54,8 +74,8 @@ A dependency has no provider.
 
 The current injector was requested outside an injection context.
 
-- **Cause** — `getCurrentCraftInjector()` ran while no injector was active, so there was no injector to return.
-- **Fix** — Run the synchronous lookup inside the owning injector, with `injector.run()`.
+- **Cause** — `getCurrentCraftInjector()` ran, or `craftUse(...)` reached a global service, while no injector was active: there was no application to answer from.
+- **Fix** — Run the synchronous call inside the owning injector, with `injector.run()` or `runInCraftContext(injector, ...)`. For a service, prefer resolving it once with `yield*` in the owning generator.
 - **Example** — `injector.run(() => getCurrentCraftInjector())`
 
 ### `CRAFT_DI_PARENT_INJECTOR_DESTROYED`

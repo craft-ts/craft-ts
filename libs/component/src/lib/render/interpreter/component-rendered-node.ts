@@ -65,6 +65,7 @@ import {
   traceContext,
 } from './render-context';
 import { AsyncStateScope } from './async-state-scope';
+import { BodyPasses } from './body-passes';
 import {
   type RenderedNode,
   keepCleanupError,
@@ -128,6 +129,7 @@ export class ComponentRenderedNode implements RenderedNode {
   private readonly resolvedServices: unknown[] = [];
   private templateArgs: readonly unknown[] = [];
   private latestTemplate: CraftNodeChildren = [];
+  private readonly bodyPasses = new BodyPasses();
   private registrationReleases: (() => void)[] = [];
   private readonly hostBindings: HostPropertyBindings | undefined;
 
@@ -351,6 +353,9 @@ export class ComponentRenderedNode implements RenderedNode {
     const renderEffect = new ɵCraftRenderEffect(
       'component-render',
       () => {
+        // Releasing the component can write what its body reads: no new run
+        // starts in an injector that is going away.
+        if (environmentInjector.destroyed) return;
         try {
           if (!providersChecked) {
             // An abstract service implemented with an exception is raised even
@@ -372,7 +377,7 @@ export class ComponentRenderedNode implements RenderedNode {
           // render is told apart from the previous one by it.
           const renderContext = childContext(componentRenderContext);
           this.traceState.renderCount += 1;
-          const renderTemplate = () =>
+          const renderTemplate = (passInjector: CraftInjector) =>
             withCraftRenderContext(renderContext, () => {
               renderContext.asyncStates?.sweep();
               this.resolvedServices.length = 0;
@@ -380,26 +385,33 @@ export class ComponentRenderedNode implements RenderedNode {
                 definition,
                 args,
                 callSiteHostProps,
-                renderContext.injector,
+                passInjector,
                 (instance) => this.resolvedServices.push(instance),
                 ambientOf(renderContext).fnAdapter,
               );
             });
-          this.latestTemplate = ambientOf(renderContext).development
-            ? executeTemplateTrace(
-                renderContext.injector,
-                traceContext(
-                  renderContext,
-                  'component',
-                  this.traceState.renderCount === 1
-                    ? 'initialRender'
-                    : 'update',
-                  definition.name,
-                ),
-                renderTemplate,
-              )
-            : renderTemplate();
-          this.view.patchChildren(this.latestTemplate);
+          this.bodyPasses.run(
+            environmentInjector,
+            (passInjector) =>
+              ambientOf(renderContext).development
+                ? executeTemplateTrace(
+                    renderContext.injector,
+                    traceContext(
+                      renderContext,
+                      'component',
+                      this.traceState.renderCount === 1
+                        ? 'initialRender'
+                        : 'update',
+                      definition.name,
+                    ),
+                    () => renderTemplate(passInjector),
+                  )
+                : renderTemplate(passInjector),
+            (template) => {
+              this.latestTemplate = template;
+              this.view.patchChildren(template);
+            },
+          );
           if (this.hostBindings) {
             this.hostBindings.patch(callSiteHostProps);
           }
@@ -806,21 +818,28 @@ export class ComponentRenderedNode implements RenderedNode {
     context: RenderContext,
     hostTarget: NativeElement | undefined,
   ): void {
-    if (this.componentFallbackVisible) return;
+    if (this.componentFallbackVisible || renderInjector.destroyed) return;
     try {
       this.traceState.renderCount += 1;
-      const rendered = this.composedTemplateChildren(
-        definition,
-        args,
-        renderContext,
+      this.bodyPasses.run(
+        renderInjector,
+        (passInjector) =>
+          this.composedTemplateChildren(
+            definition,
+            args,
+            renderContext,
+            passInjector,
+          ),
+        (rendered) => {
+          const children = this.withComponentFieldError(
+            definition,
+            rendered.children,
+          );
+          this.latestTemplate = children;
+          this.view.patchChildren(children);
+          this.hostBindings?.patch(rendered.hostProps);
+        },
       );
-      const children = this.withComponentFieldError(
-        definition,
-        rendered.children,
-      );
-      this.latestTemplate = children;
-      this.view.patchChildren(children);
-      this.hostBindings?.patch(rendered.hostProps);
     } catch (error) {
       if (!isCraftGenShortCircuit(error)) throw error;
       if (renderContext.exceptionBoundary?.(error.exception)) return;
@@ -841,6 +860,7 @@ export class ComponentRenderedNode implements RenderedNode {
     definition: (typeof this.component)[typeof CRAFT_COMPONENT],
     args: readonly unknown[],
     renderContext: RenderContext,
+    passInjector: CraftInjector,
   ): { readonly children: CraftNodeChildren; readonly hostProps: HostProps } {
     this.view.updateContext(
       childContext(renderContext, {
@@ -866,7 +886,7 @@ export class ComponentRenderedNode implements RenderedNode {
               definition,
               args,
               callSiteHostProps,
-              renderContext.injector,
+              passInjector,
               (instance) => this.resolvedServices.push(instance),
             );
           }),
@@ -938,25 +958,30 @@ export class ComponentRenderedNode implements RenderedNode {
       );
       if (preserveSource && resolved.showSource) {
         try {
-          const source = untracked(() =>
-            this.composedTemplateChildren(
-              definition,
-              this.templateArgs,
-              renderContext,
-            ),
+          this.bodyPasses.run(
+            environmentInjector,
+            (passInjector) =>
+              untracked(() =>
+                this.composedTemplateChildren(
+                  definition,
+                  this.templateArgs,
+                  renderContext,
+                  passInjector,
+                ),
+              ),
+            (source) => {
+              const shown = this.withComponentFieldError(
+                definition,
+                source.children,
+              );
+              this.view.patchChildren(
+                resolved.position === 'before'
+                  ? [resolved.children, shown]
+                  : [shown, resolved.children],
+              );
+              this.hostBindings?.patch(source.hostProps);
+            },
           );
-          const children =
-            resolved.position === 'before'
-              ? [
-                  resolved.children,
-                  this.withComponentFieldError(definition, source.children),
-                ]
-              : [
-                  this.withComponentFieldError(definition, source.children),
-                  resolved.children,
-                ];
-          this.view.patchChildren(children);
-          this.hostBindings?.patch(source.hostProps);
         } catch (error) {
           if (!isCraftGenShortCircuit(error)) throw error;
           this.view.patchChildren(resolved.children);
@@ -1025,23 +1050,31 @@ export class ComponentRenderedNode implements RenderedNode {
     const callSiteHostProps = this.hostPropsSource();
     const hostProps = callSiteHostProps;
     this.traceState.renderCount += 1;
-    this.latestTemplate = executeTemplateTrace(
-      this.environmentInjector ?? this.context.injector,
-      traceContext(
-        this.componentRenderContext,
-        'component',
-        this.traceState.renderCount === 1 ? 'initialRender' : 'update',
-        definition.name,
-      ),
-      () =>
-        renderCraftComponentTemplate(
-          definition,
-          this.templateArgs,
-          callSiteHostProps,
-          this.environmentInjector ?? this.context.injector,
+    const owner = this.environmentInjector ?? this.context.injector;
+    this.bodyPasses.run(
+      owner,
+      (passInjector) =>
+        executeTemplateTrace(
+          owner,
+          traceContext(
+            this.componentRenderContext,
+            'component',
+            this.traceState.renderCount === 1 ? 'initialRender' : 'update',
+            definition.name,
+          ),
+          () =>
+            renderCraftComponentTemplate(
+              definition,
+              this.templateArgs,
+              callSiteHostProps,
+              passInjector,
+            ),
         ),
+      (template) => {
+        this.latestTemplate = template;
+        this.view.patchChildren(template);
+      },
     );
-    this.view.patchChildren(this.latestTemplate);
     this.hostBindings?.patch(hostProps);
   }
 

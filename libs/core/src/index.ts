@@ -71,6 +71,9 @@ export {
 } from './lib/browser-boundaries';
 export * from './lib/computed-source';
 export {
+  craftHttpClient,
+  type CraftHttpClientDsl,
+  type CraftNamedHttpClient,
   CraftBinaryHttpClient,
   CraftHttpClient,
   type CraftHttpClientBodyExceptionDependency,
@@ -95,6 +98,10 @@ export {
   parseLinkHeader,
   response,
 } from './lib/craft-http-client';
+export {
+  CraftHttpHeadersError,
+  type CraftHttpHeaders,
+} from './lib/craft-http-headers';
 export * from './lib/craft-codec';
 export {
   createCraftSecurityPolicy,
@@ -778,6 +785,7 @@ export {
   type CraftNodeDirectiveDefinition,
   type CraftNodeDirective,
 } from './lib/craft-node-directive';
+export { emitOutput } from './lib/emit-output';
 export {
   provideFnWrapper,
   provideFnWrapObserver,
@@ -1092,6 +1100,7 @@ export {
   collectMatchProps,
   registerCraftSyncTemplateFlush,
   createCraftRouterOutletController,
+  type CraftRouterOutletControllerOptions,
   resolveComponentInput,
   craftOutletStateOf,
   type CraftOutletState,

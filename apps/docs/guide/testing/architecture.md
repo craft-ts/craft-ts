@@ -563,7 +563,7 @@ graph.craftMethods();
 | `httpEndpoint(method, url)`                        | one HTTP endpoint                                |
 | `unique(canonicalJson)`                            | one `craftUnique` identity                       |
 | `services({ browserBoundary, scope })`             | filtered services                                |
-| `usingHttp()`                                      | nodes that call `CraftHttpClient`                |
+| `usingHttp()`                                      | nodes that call an HTTP client                   |
 | `dependingOnBrowserBoundary()`                     | nodes that depend on a `browserBoundary` service |
 | `uniques()` / `httpEndpoints()` / `craftMethods()` | all nodes of that kind                           |
 

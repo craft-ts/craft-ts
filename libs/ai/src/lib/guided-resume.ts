@@ -73,6 +73,7 @@ const JOURNAL_KEY = 'craft-ts.guided-resume.writes';
 const LAST_LAUNCH_KEY = 'craft-ts.guided-resume.last-launch';
 const REQUEST_KEY = 'craft-ts.guided-resume.request';
 const DEFAULT_LOG_SERVER_URL = 'http://127.0.0.1:4319';
+const START_WAIT_MS = 10_000;
 const MAX_JOURNAL = 200;
 const MAX_DIFFERENCES = 60;
 const VALUE_LIMIT = 400;
@@ -241,14 +242,12 @@ export function provideCraftGuidedResume(
           CRAFT_RESUME_CHECKPOINT_QUERY_PARAM,
         )
       )
-        return reopenCheckpointFromUrl(
-          logServerUrl,
-          restoreOptions,
-          async (id) => {
+        return boundedStart(
+          reopenCheckpointFromUrl(logServerUrl, restoreOptions, async (id) => {
             writeJson(MODE_KEY, true);
             ɵinstallGuidedResumeWriteBarrier(logServerUrl);
             return runResumeRecipe({ id }, recipeRuntime);
-          },
+          }),
         );
       const recipeId = new URLSearchParams(location.search).get(
         CRAFT_RESUME_RECIPE_QUERY_PARAM,
@@ -278,9 +277,34 @@ export function provideCraftGuidedResume(
         );
         return;
       }
-      return launchFromUrl(archives, restoreOptions);
+      // Without a resume link there is nothing to wait for: the app mounts at
+      // once.
+      if (
+        !new URLSearchParams(location.search).has(
+          CRAFT_GUIDED_RESUME_QUERY_PARAM,
+        )
+      )
+        return;
+      return boundedStart(launchFromUrl(archives, restoreOptions));
     }),
   ];
+}
+
+/**
+ * Holds the first render until `work` ends, 10 s at most: a log server that
+ * never answers must not leave the page empty. The work goes on and applies to
+ * the mounted app.
+ */
+function boundedStart(work: Promise<void>): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      console.warn(
+        'Craft guided resume: the recorded point was not restored within 10 s, so the app renders without waiting for it.',
+      );
+      resolve();
+    }, START_WAIT_MS);
+    void work.then(resolve, reject).finally(() => clearTimeout(timeout));
+  });
 }
 
 /* ── launching on a point ───────────────────────────────────────────────── */

@@ -37,13 +37,18 @@ export interface DeclaredContentBrand<Output> {
 export function content<Output extends CraftNodeChildren>(
   renderer: () => Output,
 ): DeclaredContent<Output> {
-  Object.defineProperty(renderer, CONTENT_DECLARATION_CONTEXT, {
+  // A renderer shared by several declarations (a module-level helper) keeps one
+  // context per declaration.
+  const declared = Object.hasOwn(renderer, CONTENT_DECLARATION_CONTEXT)
+    ? () => renderer()
+    : renderer;
+  Object.defineProperty(declared, CONTENT_DECLARATION_CONTEXT, {
     value: currentCraftRenderContext(),
     enumerable: false,
     configurable: false,
     writable: false,
   });
-  return renderer as RenderableContent<Output> & {
+  return declared as RenderableContent<Output> & {
     readonly [CONTENT_RENDERABLE]: true;
     readonly [CONTENT_DECLARATION_CONTEXT]: unknown;
     readonly [CONTENT_OUTPUT]: Output;

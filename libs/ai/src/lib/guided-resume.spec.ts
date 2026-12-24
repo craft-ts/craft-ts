@@ -4,7 +4,19 @@ import type {
   SendContextEvent,
   SendContextReplayExport,
 } from './send-context-session';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createComponentRegister,
+  createCraftInjector,
+  provideComponentRegister,
+  provideCraftRuntimeMode,
+  runInCraftContext,
+} from '@craft-ts/core';
+import {
+  ɵCRAFT_APP_START,
+  ɵcreateCraftChildInjector,
+  ɵgetCraftRootDefaultProviders,
+} from '@craft-ts/core/internal';
 import {
   DEBUG_APP_SNAPSHOT_FORMAT,
   type DebugAppSnapshot,
@@ -12,6 +24,7 @@ import {
 import {
   diffWithPoint,
   participantArchive,
+  provideCraftGuidedResume,
   ɵguidedResumeRequestId,
   ɵguidedResumeWriteJournal,
   ɵreadGuidedResumeState,
@@ -436,5 +449,65 @@ describe('guided resume', () => {
         'true',
       );
     });
+  });
+});
+
+describe('guided resume at application start', () => {
+  const nativeFetch = globalThis.fetch;
+  const nativeSend = XMLHttpRequest.prototype.send;
+  const nativeSubmit = HTMLFormElement.prototype.submit;
+  const nativeUrl = location.href;
+  const cleanups: Array<() => void> = [];
+
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+    globalThis.fetch = nativeFetch;
+    XMLHttpRequest.prototype.send = nativeSend;
+    HTMLFormElement.prototype.submit = nativeSubmit;
+    sessionStorage.clear();
+    history.replaceState(null, '', nativeUrl);
+    vi.useRealTimers();
+  });
+
+  /** Runs the start function of the provider, as `bootstrapCraft` does. */
+  function start(): unknown {
+    const injector = ɵcreateCraftChildInjector(
+      [
+        ...ɵgetCraftRootDefaultProviders(),
+        provideCraftRuntimeMode('production'),
+        provideComponentRegister(createComponentRegister()),
+        ...provideCraftGuidedResume(),
+      ],
+      createCraftInjector([]),
+      'CraftApp',
+    );
+    cleanups.push(() => injector.destroy());
+    const [initializer] = injector.get(ɵCRAFT_APP_START, []);
+    return runInCraftContext(injector, initializer as () => unknown);
+  }
+
+  it('does not hold the first render without a resume link', () => {
+    history.replaceState(null, '', '/');
+
+    expect(start()).toBeUndefined();
+  });
+
+  it('stops holding the first render when the log server never answers', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    cleanups.push(() => warn.mockRestore());
+    history.replaceState(null, '', '/?craft-resume=s1');
+    globalThis.fetch = () => new Promise<Response>(() => undefined);
+
+    let settled = false;
+    void Promise.resolve(start()).then(() => {
+      settled = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(true);
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

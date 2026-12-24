@@ -6,6 +6,7 @@ import {
 } from './host/craft-compat';
 import { ɵcraftValueService } from './craft-service';
 import { ɵregisterCraftPrimitive } from './craft-primitive-registry';
+import type { ResourceAttemptEvents } from './resource-attempt-events';
 
 export type PrimitiveResourceRuntimeKind =
   | 'query'
@@ -100,6 +101,7 @@ export function providePrimitiveResourceRuntimeObserver(
 export function ɵobservePrimitiveResourceRuntimeContext(
   context: PrimitiveResourceRuntimeContext,
   name?: string,
+  attempts?: ResourceAttemptEvents,
 ): void {
   // A primitive is created inside whatever computation is running the
   // function that declares it (a component, a function-scoped service). An
@@ -131,6 +133,7 @@ export function ɵobservePrimitiveResourceRuntimeContext(
       ...(context.status ? { status: () => context.status!() } : {}),
       ...(context.error ? { error: () => context.error!() } : {}),
       ...(context.exception ? { exception: () => context.exception!() } : {}),
+      ...(attempts ? { attempts } : {}),
     });
   }
 }

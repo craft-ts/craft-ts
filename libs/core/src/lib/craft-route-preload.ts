@@ -1,194 +1,27 @@
-import { CraftInjector } from './host/craft-compat';
-import { craftSignal, type CraftWritableSignal } from './host/craft-signal';
+import type { CraftInjector } from './host/craft-compat';
 import {
   sliceCraftMatchForOutlet,
   type CraftMatch,
 } from './host/craft-router-runtime';
-import type { RouteChainOutcome } from './craft-guard-runtime';
-import { runCraftRouteChainAsync } from './craft-guard-runtime';
+import type { runCraftRouteChainAsync } from './craft-guard-runtime';
 import {
-  getCraftRouteMeta,
-  type CraftRouteMeta,
-  type CraftRouteStepFactory,
-} from './craft-route-meta';
-import {
-  provideCraftChildMatch,
-  provideCraftMatch,
-  provideCraftPreparedRouteChains,
-  type CraftPreparedRouteChain,
-  type CraftPreparedRouteChains,
+  createRouteScope,
+  levelsToRun,
+  planRouteLevels,
+  runRouteLevels,
+  type CraftRouteLevel,
+  type CraftRouteLevelsOutcome,
+} from './craft-route-levels';
+import type {
+  CraftPageRender,
+  CraftPreparedRouteChain,
+  CraftPreparedRouteChains,
 } from './craft-router-tokens';
 import type { CraftTemporalRuntime } from './temporal-runtime';
 import type { CraftRouter } from './craft-router';
 
 /** How long a chain started ahead of time stays usable (the preload cache of TanStack Router: 30 s). */
 export const PREPARED_CHAIN_MAX_AGE_MS = 30_000;
-
-/** The route chain steps of `activated` as its outlet runs them, with the guards of the skipped ancestors. */
-export function routeMetaFor(
-  fullMatch: CraftMatch,
-  activated: CraftMatch,
-): CraftRouteMeta | null {
-  const leafMeta = getCraftRouteMeta(
-    (activated.route.data ?? activated.data) as Record<
-      string | symbol,
-      unknown
-    >,
-  );
-  return composeRouteMetas(
-    collectAncestorGuardMetas(fullMatch, activated),
-    leafMeta ?? null,
-  );
-}
-
-function collectAncestorGuardMetas(
-  fullMatch: CraftMatch,
-  activated: CraftMatch,
-): CraftRouteMeta[] {
-  const index = fullMatch.routes.indexOf(activated.route);
-  if (index <= 0) {
-    return [];
-  }
-  const metas: CraftRouteMeta[] = [];
-  for (const route of fullMatch.routes.slice(0, index)) {
-    const meta = getCraftRouteMeta(
-      route.data as Record<string | symbol, unknown> | undefined,
-    );
-    if (meta?.match || meta?.guard) {
-      metas.push(meta);
-    }
-  }
-  return metas;
-}
-
-function composeRouteMetas(
-  ancestors: CraftRouteMeta[],
-  leaf: CraftRouteMeta | null,
-): CraftRouteMeta | null {
-  if (ancestors.length === 0) {
-    return leaf;
-  }
-  const guard: CraftRouteStepFactory = function* (route, state) {
-    for (const ancestor of ancestors) {
-      if (ancestor.match) {
-        const matchResult = yield* ancestor.match(route, state);
-        if (matchResult === false) {
-          return false;
-        }
-      }
-      if (ancestor.guard) {
-        const guardResult = yield* ancestor.guard(route, state);
-        if (guardResult === false) {
-          return false;
-        }
-      }
-    }
-    if (leaf?.match) {
-      const matchResult = yield* leaf.match(route, state);
-      if (matchResult === false) {
-        return false;
-      }
-    }
-    if (leaf?.guard) {
-      return yield* leaf.guard(route, state);
-    }
-    return true;
-  };
-  if (!leaf) {
-    return {
-      match: undefined,
-      guard,
-      handleExceptions: Object.assign(
-        {},
-        ...ancestors.map((ancestor) => ancestor.handleExceptions),
-      ),
-      guardDataSink: null,
-      exceptionSinks: {},
-      reactiveGuards: false,
-    };
-  }
-  return {
-    ...leaf,
-    match: undefined,
-    guard,
-  };
-}
-
-/** The injector an outlet gives the route it activates: its match signals, the shared holder and the route providers. */
-export function createRouteInjector(
-  activated: CraftMatch,
-  liveMatch: CraftWritableSignal<CraftMatch>,
-  childMatch: CraftWritableSignal<CraftMatch | null>,
-  parent: CraftInjector,
-  chains: CraftPreparedRouteChains,
-): CraftInjector {
-  const routeProviders = activated.route.providers;
-  return CraftInjector.create({
-    providers: [
-      provideCraftMatch(liveMatch),
-      provideCraftChildMatch(childMatch),
-      provideCraftPreparedRouteChains(chains),
-      ...(Array.isArray(routeProviders) ? (routeProviders as never[]) : []),
-    ],
-    parent,
-    name: 'CraftRouterOutlet',
-  });
-}
-
-/** The snapshots a route's guards and holdUntil receive. */
-export function matchToSnapshot(match: CraftMatch): {
-  params: Record<string, string>;
-  queryParams: Record<string, string | string[]>;
-  data: Record<string | symbol, unknown>;
-  url: unknown[];
-  routeConfig: { path: string };
-  pathFromRoot: unknown[];
-  component: unknown;
-} {
-  return {
-    params: match.params,
-    queryParams: match.queryParams,
-    data: match.data,
-    url: [],
-    routeConfig: { path: match.route.path },
-    pathFromRoot: match.routes.map((route) => ({
-      params: match.params,
-      data: route.data ?? {},
-      queryParams: match.queryParams,
-      routeConfig: route,
-    })),
-    component: match.route.component,
-  };
-}
-
-/** Starts one route's `canMatch` → `canActivate` → `holdUntil` chain. */
-export function startRouteChain(
-  runner: typeof runCraftRouteChainAsync,
-  router: CraftRouter,
-  match: CraftMatch,
-  meta: CraftRouteMeta,
-  injector: CraftInjector,
-  phase: 'enter' | 'active',
-  afterGuards?: (guardData: unknown) => void,
-): Promise<RouteChainOutcome> {
-  const routeSnapshot = matchToSnapshot(match);
-  const stateSnapshot = { url: router.url, root: routeSnapshot };
-  return runner(
-    {
-      match: meta.match?.(routeSnapshot as never, stateSnapshot as never),
-      guard: meta.guard?.(routeSnapshot as never, stateSnapshot as never),
-      holdUntil:
-        phase === 'enter'
-          ? meta.holdUntil?.(routeSnapshot as never, stateSnapshot as never)
-          : undefined,
-      afterGuards,
-    },
-    injector,
-    router,
-    meta.handleExceptions,
-    phase,
-  );
-}
 
 export interface PrepareRouteChainsContext {
   readonly runner: typeof runCraftRouteChainAsync;
@@ -199,6 +32,10 @@ export interface PrepareRouteChainsContext {
   readonly now: () => number;
   /** Times the age limit of the levels that are never adopted. */
   readonly temporal: CraftTemporalRuntime;
+  /** See {@link CraftPreparedRouteChain.isCurrentActivation}; `null` for a preload. */
+  readonly isCurrentActivation: CraftPreparedRouteChain['isCurrentActivation'];
+  /** The page above the level being prepared; absent for a preload. */
+  readonly parentPage?: CraftPageRender;
 }
 
 /**
@@ -206,9 +43,10 @@ export interface PrepareRouteChainsContext {
  * soon as the guards of the level above have passed (the guards stay top-down;
  * the holds overlap). A level runs in an injector built like the one its
  * outlet will create, and the outlet that activates it adopts that injector
- * with the outcome (see {@link takePreparedChain}), so the route providers
- * have one instance and one lifetime; a level never adopted is discarded with
- * its injector. A level marked `resolveAfterParent`, and everything under it,
+ * (see {@link takePreparedChain}), so the route providers have one instance and
+ * one lifetime; a level never adopted is discarded with its injector. The
+ * outcome is adopted too, except from a preload: there the outlet runs the
+ * steps again, on what the preload already loaded. A level marked `resolveAfterParent`, and everything under it,
  * is left to its outlet. Resolves once every chain it started has settled.
  */
 export async function prepareRouteChains(
@@ -217,52 +55,58 @@ export async function prepareRouteChains(
   parent: CraftInjector,
   honorResolveAfterParent = true,
 ): Promise<void> {
-  if (!incoming) return;
-  const { activated, child } = sliceCraftMatchForOutlet(incoming);
-  const meta = routeMetaFor(incoming, activated);
-  if (honorResolveAfterParent && meta?.resolveAfterParent) return;
-  const liveMatch = craftSignal(activated);
-  const childMatch = craftSignal(child);
-  const injector = createRouteInjector(
-    activated,
-    liveMatch,
-    childMatch,
-    parent,
-    context.chains,
-  );
+  // The route above may have been left, and released, while its steps ran.
+  if (!incoming || parent.destroyed) return;
+  const plan = planRouteLevels(incoming);
+  if (
+    honorResolveAfterParent &&
+    plan.some(({ meta }) => meta?.resolveAfterParent)
+  ) {
+    return;
+  }
   // A level that produces guard data publishes it when its outlet commits it:
-  // a chain prepared below it would read the data of an earlier activation, so
-  // what is under it is left to its own outlets.
-  const descend = () =>
-    meta?.guardDataSink
-      ? Promise.resolve()
-      : prepareRouteChains(context, child, injector);
+  // a step prepared below it would read the data of an earlier activation, so
+  // what is under it is left to the outlets.
+  const last = levelsToRun(plan).at(-1);
+  if (plan.some((level) => level.meta?.guardDataSink && level !== last)) return;
+  // A preload that arrives late leaves the chain of the activation in place.
+  if (!context.isCurrentActivation) {
+    const held = context.chains.get(
+      sliceCraftMatchForOutlet(incoming).activated.route,
+    );
+    if (held?.url === context.url && held.isCurrentActivation?.()) return;
+  }
+  const scope = createRouteScope(incoming, parent, context.chains);
+  const activated = scope.activatedMatch();
+  const page: CraftPageRender = { state: 'awaited' };
   let below: Promise<void> = Promise.resolve();
-  const outcome =
-    meta && (meta.match || meta.guard || meta.holdUntil)
-      ? startRouteChain(
-          context.runner,
-          context.router,
-          activated,
-          meta,
-          injector,
-          'enter',
-          () => {
-            below = descend();
-          },
-        ).catch((error): RouteChainOutcome => ({ kind: 'thrownError', error }))
-      : null;
+  const descend = () => {
+    below = last?.meta?.guardDataSink
+      ? Promise.resolve()
+      : prepareRouteChains(
+          { ...context, parentPage: page },
+          scope.childMatch(),
+          scope.injector,
+        );
+  };
+  const outcome = last
+    ? runRouteLevels(context.runner, context.router, scope.levels, {
+        onAllGuards: descend,
+      })
+    : null;
   registerPreparedChain(context, activated.route, {
     url: context.url,
     match: activated,
     outcome,
     at: context.now(),
-    injector,
+    isCurrentActivation: context.isCurrentActivation,
+    parentPage: context.parentPage ?? null,
+    page,
+    scope,
+    injector: scope.root,
     parent,
-    liveMatch,
-    childMatch,
   });
-  if (!outcome) return descend();
+  if (!outcome) descend();
   await outcome;
   await below;
 }
@@ -309,10 +153,20 @@ export function discardPreparedChain(prepared: CraftPreparedRouteChain): void {
 
 /** What an outlet takes from {@link takePreparedChain}. */
 export interface TakenPreparedChain {
-  /** The chain's outcome, or `null` for a level without guard or holdUntil. */
-  readonly outcome: Promise<unknown> | null;
+  /**
+   * The chain's outcome. `null` when the outlet has to run the steps: the level
+   * has none, or the chain does not come from the activation under way.
+   */
+  readonly outcome: Promise<CraftRouteLevelsOutcome> | null;
   /** Set when the outlet also adopts the injector, with its signals: one instance, one lifetime. */
   readonly adopted: CraftPreparedRouteChain | null;
+  /** The levels the outcome is for. */
+  readonly levels: readonly CraftRouteLevel[];
+  /**
+   * Set when the outlet was mounted in time to use the chain: the page it
+   * commits is the one the chains below were prepared to wait for.
+   */
+  readonly page?: CraftPageRender;
 }
 
 /**
@@ -323,7 +177,17 @@ export interface TakenPreparedChain {
  *
  * It is taken only if it is younger than {@link PREPARED_CHAIN_MAX_AGE_MS},
  * was prepared for the very URL being activated (path, query, hash) and is the
- * same activation (same route, same params for that route). Then:
+ * same activation (same route, same params for that route).
+ *
+ * The chains of an activation are for the outlets its pages mount as they
+ * render. An outlet opened later (behind a button, after a lazy load) would
+ * answer with what was true when the navigation happened.
+ *
+ * A chain of `router.preload`, of an activation that was left, or taken after
+ * the render of the page above it ended, never says
+ * whether a page is allowed: under `parent` the outlet adopts its injector with
+ * no outcome and runs every step again, and under another injector nothing is
+ * taken. A chain of the activation under way:
  * - prepared under `parent`, the injector the outlet creates its own under:
  *   the outlet adopts the injector, the signals and the outcome;
  * - prepared under another injector (a nested level is prepared before its
@@ -360,14 +224,38 @@ export function takePreparedChain(
     return null;
   }
   prepared.cancelExpiry();
+  const { levels } = prepared.scope;
+  // A preload, an activation since left, or one whose page above is already
+  // shown, prepares: it never authorizes.
+  const { parentPage, page } = prepared;
+  if (
+    !prepared.isCurrentActivation?.() ||
+    (parentPage && parentPage.state !== 'rendering')
+  ) {
+    if (prepared.parent !== parent) {
+      discardPreparedChain(prepared);
+      return null;
+    }
+    // The steps run again and note what they read themselves: the earlier run,
+    // which may not be over, keeps its own notes.
+    const scope = {
+      ...prepared.scope,
+      levels: levels.map((level) => ({ ...level, reads: new Set<string>() })),
+    };
+    return {
+      outcome: null,
+      adopted: { ...prepared, outcome: null, scope },
+      levels: scope.levels,
+    };
+  }
   if (prepared.parent === parent) {
-    return { outcome: prepared.outcome, adopted: prepared };
+    return { outcome: prepared.outcome, adopted: prepared, levels, page };
   }
   // Another parent, no providers of its own: keep the outcome, drop the injector.
-  if (prepared.outcome && !match.route.ɵownProviders) {
+  if (prepared.outcome && !levels.some(({ route }) => route.ɵownProviders)) {
     const release = () => prepared.injector.destroy();
     void prepared.outcome.then(release, release);
-    return { outcome: prepared.outcome, adopted: null };
+    return { outcome: prepared.outcome, adopted: null, levels };
   }
   discardPreparedChain(prepared);
   return null;

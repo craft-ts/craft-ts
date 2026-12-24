@@ -1,4 +1,4 @@
-import type { WritableSignal } from './host/craft-compat';
+import type { CraftRouteSink } from './craft-route-sinks';
 import type {
   CraftRouteSnapshot,
   CraftRouterState,
@@ -68,18 +68,18 @@ export interface CraftRouteMeta {
   readonly pathParams?: Readonly<Record<string, AnyPathParamsDefinition>>;
   /** `canMatch` composing generator (run first; success discarded). */
   readonly match?: CraftRouteStepFactory;
+  /** `match` only decodes the `pathParams`: it decides nothing about access. */
+  readonly parsesOnly?: boolean;
   /** `canActivate` composing generator (success = guarded data). */
   readonly guard?: CraftRouteStepFactory;
   /** `holdUntil` composing generator: settles the named queries, no data. */
   readonly holdUntil?: CraftRouteStepFactory;
   /** Exhaustive exception handlers keyed by code. */
   readonly handleExceptions: CraftRouteExceptionHandlerMap;
-  /** Signal the outlet writes the `canActivate` success value into. */
-  readonly guardDataSink: WritableSignal<unknown> | null;
-  /** Route-scoped exception signals, keyed by locally handled code. */
-  readonly exceptionSinks: Readonly<
-    Record<string, WritableSignal<unknown | null>>
-  >;
+  /** Where the outlet writes the `canActivate` success value. */
+  readonly guardDataSink: CraftRouteSink | null;
+  /** Where it writes the route's exceptions, keyed by locally handled code. */
+  readonly exceptionSinks: Readonly<Record<string, CraftRouteSink>>;
   /** Per-route pending component override (eager or lazy). */
   readonly pendingComponent?: CraftPendingComponentInput;
   /** Per-route global error component override. */

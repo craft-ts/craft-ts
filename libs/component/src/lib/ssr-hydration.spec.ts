@@ -179,6 +179,48 @@ describe('Craft SSR and hydration', () => {
     hydrated.destroy();
   });
 
+  it('does not load again on the client params rebuilt as an equal object', async () => {
+    let loads = 0;
+    const app = craftComponent('SsrObjectParamsApp', function* () {
+      const users = yield* query('users', {
+        params: () => ({ shop: 's1', sort: ['name'] }),
+        loader: async ({ params }) => {
+          loads += 1;
+          await Promise.resolve();
+          return { shop: params.shop };
+        },
+      });
+      const shop = yield* craftComputed('shop', function* () {
+        return (yield* settled(users)).shop;
+      });
+      return div([
+        slotted(
+          asyncStateNode(users, {
+            loading: () => p('loading'),
+            reloading: () => p('reloading'),
+          }),
+        ),
+        span({ class: 'shop' }, shop).pipe(pendingNode({ ssr: 'block' })),
+      ]);
+    });
+    const config = configFor(app);
+    const rendered = await renderCraft({
+      config,
+      securityPolicy: { transfer: { mode: 'legacy' } },
+    });
+    expect(rendered.rootHtml).toContain('s1');
+    expect(loads).toBe(1);
+
+    document.body.innerHTML = rendered.html;
+    const host = document.querySelector('craft-root')!;
+    const hydrated = hydrateCraft({ config, host });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(host.textContent).toContain('s1');
+    expect(loads).toBe(1);
+    hydrated.destroy();
+  });
+
   it('automatically hydrates an SSR host and bootstraps a plain host', async () => {
     const { AutoStartAppView, provideAutoStartAppView } = craftService(
       { name: 'autoStartAppView', providedIn: 'toProvide' },

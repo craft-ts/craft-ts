@@ -27,6 +27,7 @@ generator and hand-roll each rejection by returning a `createUrlTree(...)`:
 
 ```ts
 canActivate: function* () {
+  const { createUrlTree } = yield* CraftRouter();
   const { user } = yield* CraftAuth(undefined, ({ user }) => ({ user }));
   if (!user()) {
     return createUrlTree(['/auth/login']); // not authenticated
@@ -43,7 +44,30 @@ canActivate: function* () {
 ```
 
 The rules are not reusable, the redirect logic is tangled with the checks, and nothing forces you to
-handle every rejection — forget a branch and it silently falls through.
+handle every rejection.
+
+## What lets a visitor in {#what-lets-in}
+
+Craft lists the answers that let a visitor in. Any other answer keeps the page
+closed.
+
+| Step          | Lets in                     |
+| ------------- | --------------------------- |
+| `canMatch`    | `true`                      |
+| `canActivate` | `true`, or an object (data) |
+| `holdUntil`   | its queries have a value    |
+
+The other answers of a guard:
+
+| Answer                                                         | Effect                                                          |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| a `craftException`                                             | its handler in `handleExceptions` decides                       |
+| `false`                                                        | goes back to the address left, or shows nothing without one     |
+| the result of `createUrlTree(...)`                             | redirects there                                                 |
+| `undefined`, `null`, a string, a number, a function, a promise | shows the global error component, with an error naming the step |
+
+A guard that forgets a `return` on one branch therefore closes the page instead
+of opening it.
 
 ## The solution: `craftGen` + a composing generator guard
 
@@ -219,20 +243,20 @@ What this changes:
 - **No data helper is generated.** The route used to publish its result in a generated
   `injectXxxResolvedData()`; now the component reads the query it already has.
 - **`holdUntil` runs once**, when the route is entered. It is not re-run while the route stays
-  active, exactly like the old `resolve`.
+  active, exactly like the old `resolve`, unless [the address changes](#when-the-address-changes).
 
 ### Migration note — no backward compatibility
 
 `resolve`, `craftResolve` and the generated `injectXxxResolvedData()` helpers are **removed**: a
 route that still writes `resolve` no longer compiles. Migrate each one:
 
-| Before | After |
-| --- | --- |
-| `resolve: craftResolve(function* () { … yield* craftUntilSettled(ref) … })` | `holdUntil: function* () { return (yield* Service()).ref; }` |
-| a check on the value inside the resolver (`if (empty) return craftException(…)`) | the same check in the **loader** of the query |
-| `catchTag('X', …)` giving a fallback value to the resolver | remove it, and handle `X` in `handleExceptions` |
-| `yield* injectXxxResolvedData()` in the component | `yield* ref.settledValue()` on the query |
-| a resolver that computes something that is not a query | move it into a query (or a `craftComputed`) of a service the page reads |
+| Before                                                                           | After                                                                   |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `resolve: craftResolve(function* () { … yield* craftUntilSettled(ref) … })`      | `holdUntil: function* () { return (yield* Service()).ref; }`            |
+| a check on the value inside the resolver (`if (empty) return craftException(…)`) | the same check in the **loader** of the query                           |
+| `catchTag('X', …)` giving a fallback value to the resolver                       | remove it, and handle `X` in `handleExceptions`                         |
+| `yield* injectXxxResolvedData()` in the component                                | `yield* ref.settledValue()` on the query                                |
+| a resolver that computes something that is not a query                           | move it into a query (or a `craftComputed`) of a service the page reads |
 
 ### `noop()` and a held query
 
@@ -242,6 +266,109 @@ query is already settled when the page mounts » is then gone, and the page's
 there. For a held query, prefer `redirectTo`, `renderComponent`, `stay()` or `globalError()`; use
 `noop()` only if the page reads the query without `settledValue()`.
 
+## Guards on several routes {#guards-on-several-routes}
+
+Every step declared on a route of the address runs, from the root to the leaf,
+before the page appears. It does not matter which of these routes has a
+`component`, `children`, `loadChildren` or only `data`:
+
+```ts
+craftRoute(
+  'admin',
+  {
+    canActivate: function* () {
+      yield* roleGuard(ROLES.ADMIN); // 1. protects every page below
+      return true;
+    },
+    loadChildren: () => import('./admin-routes').then((m) => m.adminRoutes),
+  },
+  {
+    /* handlers of the group */
+  },
+);
+
+// admin-routes.ts
+craftRoute(
+  'users/:userId',
+  {
+    component: UserPage,
+    canActivate: function* () {
+      yield* permissionGuard('users'); // 2. runs once the group let in
+      return true;
+    },
+  },
+  {
+    /* handlers of the page */
+  },
+);
+```
+
+- `canMatch` then `canActivate` of a route run before those of the route below. The first refusal
+  stops the rest.
+- `holdUntil` starts once the guards of its route have let in. The steps of the routes below do not
+  wait for its query, but the page does.
+- Each route answers its own exceptions, with its own handlers and its own providers.
+- A route without `component` has no place of its own: `renderComponent` and `globalError` draw in
+  the outlet that would have shown the page, instead of the page.
+- A route with `redirectTo` cannot have `canMatch`, `canActivate` or `holdUntil`: Craft throws when
+  the routes are created. Guard the route it leads to.
+- A route written without `craftRoute(...)` cannot have them either: the router throws when it
+  receives it.
+- A [preload](#preloading) runs these steps ahead. When a group gives guarded data and the page
+  below has steps of its own, they wait for the navigation.
+
+## A preload never lets a visitor in {#preloading}
+
+`router.preload(url)`, and a link with `preload: 'intent'` or `'render'`, prepare a route: they
+load the code of the page, create the injector and the services of the route, and run its steps so
+that the queries they read are loaded.
+
+Their answers are thrown away. At the navigation, `canMatch`, `canActivate` and `holdUntil` run
+again, so a visitor who signed out after hovering a link does not see the page, and one who signed
+in meanwhile does.
+
+- A guard runs at the preload **and** at the navigation: keep it free of side effects. The same is
+  true of an exception handler, which also runs at the preload when its step refuses.
+- A query already loaded answers at once, so `holdUntil` costs nothing more. A `holdUntil` that
+  calls the network itself, without a query, calls it twice.
+- A preload does not reload what it loaded. A query that says who is signed in must reload when
+  that changes (put it in its `params`), or the guard reads the old answer, with or without a
+  preload.
+
+The same rule holds during a navigation. A page with `holdUntil` starts the steps of the route
+below before it appears. Their answers are for an outlet the page mounts as it first renders. An
+outlet it mounts later, behind a button or inside content loaded afterwards, runs every step again.
+
+## When the address changes {#when-the-address-changes}
+
+An answer is about one address. When the address changes, the steps of a route run again if:
+
+- a **path param** of this route, or of a route above it, has changed;
+- or a step has **read** something that has changed: `route.params`, `route.queryParams`, or
+  `state.url`.
+
+```ts
+canActivate: function* (route) {
+  yield* shopAccess(route.params['shopId'], route.queryParams['preview']);
+  return true;
+},
+```
+
+Here `?preview=1` checks the access again, and `?page=2` does not.
+
+- While the check runs, the page left stays in place with its own params and guarded data. The new
+  page is then created with its own.
+- An answer about an address that has been left is ignored.
+- A change of fragment (`#part`) never checks again. A route that only decodes its params with
+  `pathParams` keeps its page.
+- A guard that redirects to the address it refuses stops there, and shows nothing.
+
+::: warning Read the query params from the arguments of the guard
+Craft follows what a step reads from `route` and `state`. It does not follow a query param read
+through `CraftRouter` or another service in `canMatch`, in `holdUntil`, in a guard that waits, or
+with `reactiveGuards: false`.
+:::
+
 ## Reactive guards
 
 While a route is active, its `canActivate` invariant stays **under observation** (live guards, on by
@@ -249,6 +376,11 @@ default). If a signal the guard reads changes — e.g. the user logs out and `Au
 the guard re-evaluates synchronously and applies [`handleExceptions`](/guide/concepts/exceptions) with
 `phase: 'active'`, so the target is never left rendered in an incoherent state. The reactive phase
 never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuards: false`.
+
+[The same answers](#what-lets-in) let the visitor stay. `false`, the result of `createUrlTree(...)`
+and an error close the page too. A guard that has to **wait** when it runs again, with
+`craftUntilSettled` or `craftUntilDefined`, keeps the page meanwhile. A guard that waits for a
+request of its own is therefore checked on entry only: read a query of a service instead.
 
 ## How composition works
 
@@ -341,9 +473,10 @@ added. A typo'd code is caught the same way because the correctly-spelled key is
 
 ## Guarded data still flows through
 
-A `canActivate` guard's **success value** (anything other than `true`/`UrlTree`/…) becomes the
-route's [guarded data](/guide/routing/route-providers) — `craftException` returns are never
-treated as data:
+When a `canActivate` guard returns an **object**, it becomes the route's
+[guarded data](/guide/routing/route-providers). A `craftException` or the result of
+`createUrlTree(...)` is never treated as data, and a string or a number is
+[not an answer](#what-lets-in): put it in an object.
 
 ```ts
 const authGuard = craftGen(

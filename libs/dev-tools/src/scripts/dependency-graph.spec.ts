@@ -881,6 +881,42 @@ describe('analyzeDependencyGraph architecture facts', () => {
     );
   });
 
+  it('records the routes a collection builds at run time', async () => {
+    const root = await fixture({
+      'app.ts': `
+        ${CRAFT_STUBS}
+        declare function craftRoutes(...args: unknown[]): unknown;
+        declare function craftRoute(...args: unknown[]): unknown;
+        declare const pages: { path: string; next?: string }[];
+
+        const { User, provideUser } = craftService(
+          { name: 'User', providedIn: 'toProvide' },
+          () => ({}),
+        );
+
+        export const pageRoutes = craftRoutes(
+          'page',
+          pages.map(({ path, next }) =>
+            next
+              ? craftRoute(path, { redirectTo: next })
+              : craftRoute(path, { data: {}, providers: [provideUser()] }),
+          ),
+        );
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    const routes = graph.nodes.filter((node) => node.kind === 'route');
+    expect(routes.map((node) => node.label)).toEqual(['page:<dynamic>']);
+    expect(edgeLabels(graph, 'page:<dynamic>', 'provides')).toContain(
+      'provides->User',
+    );
+  });
+
   it('records provides edges from route and component providers', async () => {
     const root = await fixture({
       'app.ts': `
@@ -981,6 +1017,78 @@ describe('analyzeDependencyGraph architecture facts', () => {
     expect(edgeLabels(graph, 'UsersApi', 'calls')).toContain(
       'calls->PUT uploads',
     );
+  });
+
+  it('follows a named HTTP client to its endpoints and the services its headers read', async () => {
+    const root = await fixture({
+      'http.ts': `
+        ${CRAFT_STUBS}
+        declare function craftHttpClient(...args: unknown[]): Record<string, any>;
+        const API = 'https://api.example.com/v1';
+
+        export const { Session } = craftService(
+          { name: 'Session', providedIn: 'global' },
+          function* () {
+            return { token: yield* state('token', '') };
+          },
+        );
+
+        export const { ShopHttp } = craftHttpClient(
+          { name: 'ShopHttp', baseUrl: API },
+          function* () {
+            return { Authorization: yield* Session.token() };
+          },
+        );
+
+        export const { PublicHttp } = craftHttpClient({
+          name: 'PublicHttp',
+          baseUrl: '/api',
+        });
+      `,
+      'shop.ts': `
+        import { PublicHttp, ShopHttp as Http } from './http';
+        ${CRAFT_STUBS}
+
+        const { Shop } = craftService(
+          { name: 'Shop', providedIn: 'global' },
+          function* () {
+            return {
+              products: yield* Http.get(() => ({ url: '/products' })),
+              absolute: yield* Http.get(() => ({
+                url: 'https://api.example.com/v1/carts',
+              })),
+              upload: yield* Http.putBinary(() => ({ url: '/photo' })),
+            };
+          },
+        );
+
+        const { Status } = craftService(
+          { name: 'Status', providedIn: 'global' },
+          function* () {
+            return { status: yield* PublicHttp.get(() => ({ url: '/status' })) };
+          },
+        );
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    expect(edgeLabels(graph, 'Shop', 'calls').sort()).toEqual([
+      'calls->GET https://api.example.com/v1/carts',
+      'calls->GET https://api.example.com/v1/products',
+      'calls->PUT https://api.example.com/v1/photo',
+    ]);
+    expect(edgeLabels(graph, 'Shop', 'depends-on')).toEqual([
+      'depends-on->Session',
+    ]);
+    expect(edgeLabels(graph, 'Status', 'calls')).toEqual([
+      'calls->GET /api/status',
+    ]);
+    expect(edgeLabels(graph, 'Status', 'depends-on')).toEqual([]);
+    expect(() => JSON.stringify(graph)).not.toThrow();
   });
 
   it('merges craftUnique calls with canonically equal objects into one node', async () => {

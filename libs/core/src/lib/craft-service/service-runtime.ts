@@ -4,6 +4,7 @@
  * concrete service in an injector, host-name and host-tag injectors included.
  */
 
+import { ɵassertServiceHasContext } from '../host/craft-injector';
 import {
   assertInCraftContext,
   createCraftChildInjector,
@@ -273,11 +274,11 @@ export function createCraftServiceApi(
     options.providedIn === 'global'
       ? new CraftToken(`${capitalizedName}ServiceToken`, {
           providedIn: 'root',
-          factory: () =>
-            createConcreteServiceInstance(
-              runtimeDefinition,
-              inject(CraftInjector),
-            ),
+          factory: () => {
+            const injector = inject(CraftInjector);
+            ɵassertServiceHasContext(runtimeDefinition.name, injector);
+            return createConcreteServiceInstance(runtimeDefinition, injector);
+          },
         })
       : options.providedIn === 'function'
         ? undefined

@@ -235,6 +235,8 @@ export type RuntimeGuardAwaitRequest =
       [GUARD_AWAIT_REQUEST_MARKER]: true;
       kind: 'settle';
       resource: GuardAwaitResourceLike;
+      /** Name of the awaited query, which a server render starts on demand. */
+      source?: string;
     }>
   | Readonly<{
       [GUARD_AWAIT_REQUEST_MARKER]: true;
@@ -570,18 +572,22 @@ export function executeGeneratorCompatibleFactory<
   fnAdapter?: FnFactoryAdapter;
 }): ResolveGeneratorResult<Result> {
   const injector = getInjector();
-  return ɵexecuteFactoryIn(
-    factory,
-    thisArg,
-    args,
-    injector,
-    {
-      invalidYieldErrorMessage,
-      multipleAppStartErrorMessage,
-      onAppStartNotSupportedErrorMessage,
-      onServiceResolved,
-    },
-    fnAdapter,
+  // The whole call, plain factories included: `params` is read again from
+  // whatever write changed it.
+  return injector.run(() =>
+    ɵexecuteFactoryIn(
+      factory,
+      thisArg,
+      args,
+      injector,
+      {
+        invalidYieldErrorMessage,
+        multipleAppStartErrorMessage,
+        onAppStartNotSupportedErrorMessage,
+        onServiceResolved,
+      },
+      fnAdapter,
+    ),
   );
 }
 

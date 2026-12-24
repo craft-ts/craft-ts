@@ -1,9 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,7 +16,12 @@ import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import type { DependencyGraph } from './dependency-graph';
 import { applyFolderLayoutProposal } from './apply-folder-layout';
-import { GraphStore, organizeProject } from './folder-layout';
+import {
+  GraphStore,
+  organizeProject,
+  type FilePlacement,
+  type FolderLayoutProposal,
+} from './folder-layout';
 import {
   computeFolderLayout,
   folderLayoutLayerFindings,
@@ -23,14 +32,19 @@ import {
  * A shop: the shell, a `shop` feature with a nested `cart`, an `admin`
  * feature, and what they share.
  */
-function layoutFixture(
-  place: (name: string) => string = (name) => name,
-): { root: string; graphFile: string; project: string; graph: DependencyGraph } {
+function layoutFixture(place: (name: string) => string = (name) => name): {
+  root: string;
+  graphFile: string;
+  project: string;
+  graph: DependencyGraph;
+} {
   const root = mkdtempSync(join(tmpdir(), 'craft-layout-'));
   const src = join(root, 'src');
   const at = (name: string) => join(src, place(name));
   const to = (from: string, name: string) => {
-    const path = relative(dirname(at(from)), at(name)).split('\\').join('/');
+    const path = relative(dirname(at(from)), at(name))
+      .split('\\')
+      .join('/');
     return (path.startsWith('.') ? path : `./${path}`).replace(/\.ts$/, '');
   };
   const files: Record<string, (from: string) => string> = {
@@ -215,8 +229,9 @@ describe('craft organize', () => {
       groupMinFiles: 4,
     });
     expect(
-      layout.placements.find((placement) => placement.file === 'gallery-item.ts')
-        ?.folder,
+      layout.placements.find(
+        (placement) => placement.file === 'gallery-item.ts',
+      )?.folder,
     ).toBe('features/shop');
   });
 
@@ -276,6 +291,142 @@ describe('craft organize', () => {
     expect(
       readFileSync(join(setup.root, 'src', 'app', 'app.config.ts'), 'utf8'),
     ).toContain("from './app.routes'");
+  });
+
+  it('asks to review, not delete, a file only reached by type imports', () => {
+    const setup = layoutFixture();
+    writeFileSync(
+      join(setup.root, 'src', 'types.ts'),
+      'export type Title = string;\n',
+    );
+    writeFileSync(
+      join(setup.root, 'src', 'header.ts'),
+      "import type { Title } from './types';\nexport const Header: { title?: Title } = {};\n",
+    );
+    // The graph has to be newer than the sources it was read from.
+    const future = new Date(Date.now() + 5_000);
+    utimesSync(setup.graphFile, future, future);
+
+    const { proposal } = organizeProject({
+      rootDir: setup.root,
+      project: setup.project,
+      graph: setup.graphFile,
+      out: '.organize',
+    });
+    const placementOf = (name: string) =>
+      proposal.placements.find(
+        (placement) => placement.sourcePath === `src/${name}`,
+      );
+
+    expect(placementOf('types.ts')).toMatchObject({
+      action: 'review',
+      reasons: expect.arrayContaining(['reached only by type imports']),
+    });
+    expect(placementOf('orphan.ts')?.action).toBe('delete');
+    const finding = folderLayoutPlacementFindings(setup.graph).find(
+      ({ target }) => target === 'file:src/types.ts',
+    );
+    expect(finding?.message).toContain('only type imports reach this file');
+    expect(finding?.message).not.toContain('delete');
+  });
+
+  describe('apply', () => {
+    /** A throwaway Git repository holding `files`, under its real path. */
+    function repository(files: readonly string[]) {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'craft-apply-')));
+      for (const file of [...files, 'tsconfig.json']) {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        writeFileSync(
+          join(root, file),
+          file === 'tsconfig.json'
+            ? '{ "include": ["src"] }'
+            : 'export const value = 1;\n',
+        );
+      }
+      const git = (...args: string[]) =>
+        execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+      git('init', '-q');
+      git('add', '.');
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
+      return { root, git };
+    }
+
+    function moving(moves: Record<string, string>): FolderLayoutProposal {
+      const placements = Object.entries(moves).map(
+        ([sourcePath, proposedPath]): FilePlacement => ({
+          sourcePath,
+          proposedPath,
+          scope: 'global-shared',
+          layer: 'data-access',
+          communityId: null,
+          routeAnchors: [],
+          confidence: 1,
+          reasons: [],
+          relatedFiles: [],
+          alternatives: [],
+          action: 'move',
+        }),
+      );
+      return {
+        version: 1,
+        sourceGraphHash: '',
+        configHash: '',
+        placements,
+        statistics: {
+          files: placements.length,
+          moves: placements.length,
+          reviews: 0,
+          unresolved: 0,
+          confidence: { high: placements.length, medium: 0, low: 0 },
+        },
+      };
+    }
+
+    it('moves nothing when two files share a destination', () => {
+      const { root, git } = repository(['src/a/x.ts', 'src/b/x.ts']);
+      try {
+        expect(() =>
+          applyFolderLayoutProposal({
+            rootDir: root,
+            project: 'tsconfig.json',
+            proposal: moving({
+              'src/a/x.ts': 'src/c/x.ts',
+              'src/b/x.ts': 'src/c/x.ts',
+            }),
+          }),
+        ).toThrow(/src\/a\/x\.ts.*src\/b\/x\.ts/);
+        expect(git('status', '--porcelain')).toBe('');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('removes the folders it emptied, and only those', () => {
+      const { root } = repository([
+        'src/a/deep/x.ts',
+        'src/b/y.ts',
+        'src/b/kept.ts',
+      ]);
+      // A symlinked path to the repository is still its root.
+      const link = `${root}-link`;
+      symlinkSync(root, link, 'dir');
+      try {
+        applyFolderLayoutProposal({
+          rootDir: link,
+          project: 'tsconfig.json',
+          proposal: moving({
+            'src/a/deep/x.ts': 'src/c/x.ts',
+            'src/b/y.ts': 'src/c/y.ts',
+          }),
+        });
+
+        expect(existsSync(join(root, 'src/a'))).toBe(false);
+        expect(existsSync(join(root, 'src/b/kept.ts'))).toBe(true);
+      } finally {
+        unlinkSync(link);
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
   });
 
   it('is deterministic and independent from historical folder names', () => {
@@ -344,9 +495,9 @@ describe('craft organize', () => {
       graph: setup.graphFile,
       out: 'proposal',
     });
-    expect(
-      readFileSync(join(setup.root, 'src', 'shop-page.ts'), 'utf8'),
-    ).toBe(original);
+    expect(readFileSync(join(setup.root, 'src', 'shop-page.ts'), 'utf8')).toBe(
+      original,
+    );
     expect(
       readFileSync(
         join(result.outputDir, 'folder-layout-analysis.json'),

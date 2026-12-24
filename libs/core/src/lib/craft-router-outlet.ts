@@ -1,5 +1,6 @@
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
 import {
+  CraftErrorHandler,
   DestroyRef,
   CraftInjector,
   inject,
@@ -17,6 +18,7 @@ import {
   type RouteChainOutcome,
 } from './craft-guard-runtime';
 import {
+  ɵNO_CRAFT_PENDING_COMPONENT,
   ɵinjectCraftBlankMs,
   ɵinjectCraftErrorComponent,
   ɵinjectCraftPendingComponent,
@@ -34,14 +36,19 @@ import {
   setActiveCraftRouteLoadError,
 } from './craft-route-load-error';
 import { type CraftRouteMeta } from './craft-route-meta';
+import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
-  createRouteInjector,
-  matchToSnapshot,
-  prepareRouteChains,
-  routeMetaFor,
-  startRouteChain,
-  takePreparedChain,
-} from './craft-route-preload';
+  canReuseScope,
+  createRouteScope,
+  levelsToRun,
+  runRouteLevels,
+  stepSnapshots,
+  type CraftRouteLevel,
+  type CraftRouteLevelsOutcome,
+  type CraftRouteScope,
+} from './craft-route-levels';
+import { prepareRouteChains, takePreparedChain } from './craft-route-preload';
+import { addressOf, paramNamesForPath } from './craft-route-replay';
 import {
   CRAFT_VIEW_TRANSITION_STATE_KEY,
   ɵinjectCraftStartViewTransition,
@@ -77,6 +84,7 @@ import {
 } from './host/craft-router-runtime';
 import {
   ɵinjectCraftPreparedRouteChains,
+  type CraftPageRender,
   type CraftPreparedRouteChains,
   ɵinjectCraftChildMatch,
   ɵinjectCraftHistory,
@@ -87,7 +95,10 @@ import {
 import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { ɵinjectCraftHydrationRuntime } from './craft-hydration';
-import { ɵinjectCraftRouteActivationTracker } from './craft-route-activation';
+import {
+  ɵinjectCraftRouteActivationTracker,
+  type CraftRouteActivationEvent,
+} from './craft-route-activation';
 
 const ROUTE_PROP_SKIP = new Set(['craftComponent', 'craftPendingComponent']);
 
@@ -182,6 +193,11 @@ export const CraftSyncTemplateFlush =
 export const ɵinjectCraftSyncTemplateFlush = (): (() => void) =>
   craftSyncTemplateFlushService.CRAFT_SYNC_TEMPLATE_FLUSH_META_DATA.inject();
 
+export type CraftRouterOutletControllerOptions = {
+  /** Shown while a guard runs, when neither the route nor the application names a component. */
+  readonly defaultPendingComponent?: CraftRouteTargetInput;
+};
+
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
@@ -194,9 +210,11 @@ export class CraftRouterOutletController {
   private readonly router = ɵinjectCraftRouterRuntime() ?? silentRouter();
   private readonly history = ɵinjectCraftHistory();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly errorHandler =
+    inject(CraftErrorHandler, { optional: true }) ?? new CraftErrorHandler();
   private readonly temporalRuntime = ɵinjectCraftTemporalRuntime();
 
-  private readonly defaultPendingComponent = ɵinjectCraftPendingComponent();
+  private readonly defaultPendingComponent: CraftRouteTargetInput;
   private readonly defaultErrorComponent = ɵinjectCraftErrorComponent();
   private readonly defaultStayMs = ɵinjectCraftStayMs();
   private readonly defaultBlankMs = ɵinjectCraftBlankMs();
@@ -221,6 +239,8 @@ export class CraftRouterOutletController {
   private readonly routeActivationTracker =
     ɵinjectCraftRouteActivationTracker();
   private a11yHasCompletedInitialActivation = false;
+  /** Taken now: the exception sinks are cleared while the application is being destroyed. */
+  private readonly sinkOf = ɵinjectCraftAppState(CRAFT_ROUTE_SINKS);
   /** Shared by every outlet of a nested activation: see {@link prepareRouteChains}. */
   private readonly preparedChains: CraftPreparedRouteChains =
     ɵinjectCraftPreparedRouteChains() ?? new Map();
@@ -249,20 +269,29 @@ export class CraftRouterOutletController {
     craftSignal<CraftRouteTarget | null>(null);
 
   private _match: CraftMatch | null = null;
-  private _liveMatch: CraftWritableSignal<CraftMatch> | null = null;
-  private _childMatch: CraftWritableSignal<CraftMatch | null> | null = null;
-  private _activeRouteInjector: CraftInjector | null = null;
-  /** The outcome of the chain prepared for the activation under way, taken with its injector; consumed once by `runChain`. */
-  private _adoptedOutcome: Promise<unknown> | null = null;
-  private _meta: CraftRouteMeta | null = null;
+  private _scope: CraftRouteScope | null = null;
+  /** The scopes built or adopted here and not released yet: see {@link releaseLeftScopes}. */
+  private readonly _heldScopes = new Set<CraftRouteScope>();
+  private _releaseScheduled = false;
+  /** The outcome of the chain the activation under way started for this outlet; consumed once by `runChain`. A preload gives none. */
+  private _adoptedOutcome: Promise<CraftRouteLevelsOutcome> | null = null;
+  /** The page of the activation under way: the outlets it mounts as it renders may use its chains. */
+  private _page: CraftPageRender = { state: 'awaited' };
   private _navId = 0;
   private _stayTimer: TemporalTaskHandle | null = null;
   private _blankTimer: TemporalTaskHandle | null = null;
   private _pendingCommitTimer: TemporalTaskHandle | null = null;
   private _pendingShownAt = 0;
+  /** Where a refusal goes back to: the last address this outlet let in before the one under way. */
   private _previousUrl = this.router.url;
+  /** Whether the steps of the activation under way have answered. */
+  private _admission: 'checking' | 'admitted' | 'refused' = 'checking';
+  /** The address refused with a redirection that has not reached another route yet. */
+  private _redirectedFrom: string | null = null;
+  /** The next navigation to start is that redirection. */
+  private _redirecting = false;
   private _pendingDeactivation = false;
-  private _reactiveWatch: { destroy(): void } | null = null;
+  private _reactiveWatches: { destroy(): void }[] = [];
   private _matchWatch: { destroy(): void } | null = null;
   private _frozen = false;
   private _displayVersion = 0;
@@ -279,11 +308,19 @@ export class CraftRouterOutletController {
     return (this.targetComponent() ?? {}) as object;
   }
 
-  constructor() {
+  constructor(options: CraftRouterOutletControllerOptions = {}) {
+    const configured = ɵinjectCraftPendingComponent();
+    this.defaultPendingComponent =
+      configured === ɵNO_CRAFT_PENDING_COMPONENT
+        ? (options.defaultPendingComponent ?? configured)
+        : configured;
     const routerEvents = this.router.events;
     const routerEventsSubscription = routerEvents?.subscribe((event) => {
-      if (event.type === 'NavigationStart')
-        this._routeNavigationId = event.navigationId;
+      if (event.type !== 'NavigationStart') return;
+      this._routeNavigationId = event.navigationId;
+      // Someone else navigates: what this outlet refused may be asked for again.
+      if (!this._redirecting) this._redirectedFrom = null;
+      this._redirecting = false;
     });
     const childMatchSignal = ɵinjectCraftChildMatch();
     const matchSignal = childMatchSignal ?? ɵinjectCraftMatch();
@@ -326,17 +363,26 @@ export class CraftRouterOutletController {
         watch?.destroy();
       },
       () => this.teardown(),
+      () => {
+        this._scope = null;
+        const held = [...this._heldScopes];
+        this._heldScopes.clear();
+        runCraftCleanups(
+          held.map(
+            ({ root }) =>
+              () =>
+                root.destroy(),
+          ),
+        );
+      },
     ]);
   }
 
   deactivate(): void {
     this.teardown();
     this._match = null;
-    this._liveMatch = null;
-    this._childMatch = null;
-    this._activeRouteInjector = null;
+    this._scope = null;
     this._adoptedOutcome = null;
-    this._meta = null;
     this._previousUrl = this.router.url;
     this._pendingDeactivation = true;
     queueMicrotask(() => {
@@ -344,37 +390,42 @@ export class CraftRouterOutletController {
         this._pendingDeactivation = false;
         craftBatch(() => {
           this.state.set('idle');
-          this.displayedComponent.set(null);
-          this.displayedTarget.set(null);
+          this.emptyDisplay();
           this.targetComponent.set(null);
           this.errorComponent.set(null);
         });
       }
     });
+    // After the display is emptied just above.
+    this.releaseLeftScopes();
   }
 
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
     this.routeActivationTracker.begin(this.router.url);
     this._pendingDeactivation = false;
-    const previousMatchUrl = this._match
-      ? serializeLocation(this._match)
-      : this._previousUrl;
-    const { activated, child } = sliceCraftMatchForOutlet(match);
+    const { activated } = sliceCraftMatchForOutlet(match);
 
-    if (
-      this._match &&
-      this._liveMatch &&
-      this._childMatch &&
-      this._activeRouteInjector &&
-      this.state() !== 'error' &&
-      canReuseActivation(this._match, activated, this._meta)
-    ) {
+    if (this._redirectedFrom === serializeLocation(match)) {
+      // The redirection of a refusal leads back to the address refused.
+      this.clearTarget();
+      this.publishRouteActivation(
+        'failed',
+        'Route redirected to the address its guard refuses.',
+      );
+      return;
+    }
+
+    if (this._match && this._scope && this.canStay(this._scope, match)) {
+      const { incoming } = this._scope;
+      this._match = activated;
+      if (this._admission === 'checking') {
+        // Its steps are still running: the page on screen is the one being left.
+        incoming.set(match);
+        return;
+      }
       // The page reads its inputs and the live match in one template: they move together.
-      const liveMatch = this._liveMatch;
-      const childMatch = this._childMatch;
       craftBatch(() => {
-        liveMatch.set(activated);
-        childMatch.set(child);
+        incoming.set(match);
         this.displayedProps.set(collectMatchProps(activated));
       });
       this.syncTemplateFlush();
@@ -383,7 +434,9 @@ export class CraftRouterOutletController {
       return;
     }
 
-    this._previousUrl = previousMatchUrl;
+    if (this._match && this._admission === 'admitted') {
+      this._previousUrl = serializeLocation(this._match);
+    }
     this.teardown();
     this._match = activated;
     const parent = environmentInjector ?? this.rootInjector;
@@ -396,35 +449,28 @@ export class CraftRouterOutletController {
       parent,
     );
     this._adoptedOutcome = prepared?.outcome ?? null;
+    this._page = prepared?.page ?? { state: 'awaited' };
     if (prepared?.adopted) {
       // One instance of what the route provides, one lifetime: the injector the
       // chain ran in is the one the route renders in.
-      const { liveMatch, childMatch, injector } = prepared.adopted;
-      this._liveMatch = liveMatch;
-      this._childMatch = childMatch;
-      this._activeRouteInjector = injector;
-      craftBatch(() => {
-        liveMatch.set(activated);
-        childMatch.set(child);
-      });
+      const { scope } = prepared.adopted;
+      this._scope = scope;
+      scope.incoming.set(match);
     } else {
-      this._liveMatch = craftSignal(activated);
-      this._childMatch = craftSignal(child);
-      this._activeRouteInjector = createRouteInjector(
-        activated,
-        this._liveMatch,
-        this._childMatch,
+      this._scope = createRouteScope(
+        match,
         parent,
         this.preparedChains,
+        prepared?.levels,
       );
     }
+    this._heldScopes.add(this._scope);
+    this.releaseLeftScopes();
 
     this.publishViewTransitionPayload();
 
-    const meta = routeMetaFor(match, activated);
-    this._meta = meta ?? null;
-    this.clearExceptionSinks(meta);
-    const activation = this.finishActivation(activated, meta ?? null);
+    this.clearExceptionSinks();
+    const activation = this.finishActivation(activated);
     if (this.ssrRuntime) {
       this.ssrRuntime.track(`route:${activated.route.path}`, activation);
     } else if (this.platform?.hydrating && this.hydrationRuntime) {
@@ -434,9 +480,33 @@ export class CraftRouterOutletController {
     }
   }
 
+  /**
+   * Whether the activation under way also answers for `match`. While its steps
+   * run, they may still read any part of the address they started with.
+   */
+  private canStay(scope: CraftRouteScope, match: CraftMatch): boolean {
+    return (
+      this._admission !== 'refused' &&
+      (this._admission === 'admitted' ||
+        levelsToRun(scope.levels).length === 0 ||
+        addressOf(untracked(scope.incoming)) === addressOf(match)) &&
+      canReuseScope(scope, match)
+    );
+  }
+
+  /**
+   * Tells whether the activation under way is still the one that asks: a new
+   * activation of this outlet, or any new navigation, ends it.
+   */
+  private currentActivationCheck(navId: number): () => boolean {
+    const navigationId = this._routeNavigationId;
+    return () =>
+      this._navId === navId && this._routeNavigationId === navigationId;
+  }
+
   /** Once this route's guards have passed, starts the chains of the routes below it. */
   private prepareDescendants(navId: number, url: string): void {
-    if (this._navId !== navId || !this._activeRouteInjector) return;
+    if (this._navId !== navId || !this._scope) return;
     void prepareRouteChains(
       {
         runner: this.chainRunner,
@@ -445,29 +515,26 @@ export class CraftRouterOutletController {
         url,
         now: Date.now,
         temporal: this.temporalRuntime,
+        isCurrentActivation: this.currentActivationCheck(navId),
+        parentPage: this._page,
       },
-      this._childMatch?.() ?? null,
-      this._activeRouteInjector,
+      this._scope.childMatch(),
+      this._scope.injector,
     );
   }
 
-  private async finishActivation(
-    match: CraftMatch,
-    meta: CraftRouteMeta | null,
-  ): Promise<void> {
-    if (!this.isCurrentActivation(match)) {
-      return;
-    }
+  private async finishActivation(match: CraftMatch): Promise<void> {
+    const navId = this._navId;
     if (
       typeof match.route.loadComponent === 'function' &&
       !match.route.component
     ) {
       try {
         const loaded = await runInCraftContext(
-          this._activeRouteInjector ?? this.rootInjector,
+          this._scope?.injector ?? this.rootInjector,
           () => Promise.resolve(match.route.loadComponent!()),
         );
-        if (!this.isCurrentActivation(match)) {
+        if (this._navId !== navId) {
           return;
         }
         const component =
@@ -476,7 +543,7 @@ export class CraftRouterOutletController {
             : loaded;
         match.route.component = component;
       } catch (error) {
-        if (!this.isCurrentActivation(match)) {
+        if (this._navId !== navId) {
           return;
         }
         const exception = isCraftRouteLoadError(error)
@@ -490,41 +557,40 @@ export class CraftRouterOutletController {
             });
         setActiveCraftRouteLoadError(exception, this.rootInjector);
         this.publishGlobalError(exception);
-        void this.showErrorComponent(
-          this._meta?.errorComponent ?? this.defaultErrorComponent,
-          exception,
-        );
+        void this.showErrorComponent(this.errorComponentFor(), exception);
         return;
       }
     }
     const component = this.resolveRouteComponent(match);
 
-    if (!meta || (!meta.match && !meta.guard && !meta.holdUntil)) {
+    if (!this._scope || levelsToRun(this._scope.levels).length === 0) {
       this.showComponent(
         component,
-        this._activeRouteInjector,
+        this._scope?.injector ?? null,
         this.resolveRouteTarget(component),
         () => {
           craftBatch(() => {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
+          this._admission = 'admitted';
           this.publishRouteActivation('activated');
         },
+        this._page,
       );
       return;
     }
 
-    await this.runChain(meta, component, 'enter');
+    await this.runChain(this._scope, component);
   }
 
   private runChain(
-    meta: CraftRouteMeta,
+    scope: CraftRouteScope,
     component: Type<unknown> | null,
-    phase: 'enter' | 'active',
   ): Promise<void> {
-    const navId = ++this._navId;
-    const injector = this._activeRouteInjector ?? this.rootInjector;
+    const navId = this._navId;
+    const { injector } = scope;
+    const meta = displaySettings(scope.levels);
 
     this.state.set('stay');
     void this.resolvePendingComponent(meta);
@@ -539,9 +605,9 @@ export class CraftRouterOutletController {
           if (this._navId === navId && this.state() === 'stay') {
             craftBatch(() => {
               this.state.set('blank');
-              this.displayedComponent.set(null);
-              this.displayedTarget.set(null);
+              this.emptyDisplay();
             });
+            this.releaseLeftScopes();
           }
         },
         stayMs,
@@ -576,83 +642,77 @@ export class CraftRouterOutletController {
       },
     );
 
-    const match = this._match!;
     const url = this.router.url;
     const run = () =>
-      startRouteChain(
+      runRouteLevels(
         this.chainRunner,
         this.router as import('./craft-router').CraftRouter,
-        match,
-        meta,
-        injector,
-        phase,
-        (guardData) => {
-          if (this._navId !== navId) return;
-          // The data the guards produced is published before anything that
-          // depends on it starts: the hold of this route and the chains of
-          // the routes below, which would otherwise read what an earlier
-          // activation left in the sink.
-          meta.guardDataSink?.set(guardData);
-          if (phase === 'enter' && meta.holdUntil) {
-            this.prepareDescendants(navId, url);
-          }
+        scope.levels,
+        {
+          // The data a guard produced is published before anything that depends
+          // on it starts: the hold of its route and the chains of the routes
+          // below, which would otherwise read what an earlier activation left
+          // in the sink.
+          onGuards: (level, guardData) => {
+            if (this._navId === navId) this.publishGuardData(level, guardData);
+          },
+          onAllGuards: () => {
+            if (levelsToRun(scope.levels).some(({ meta }) => meta.holdUntil)) {
+              this.prepareDescendants(navId, url);
+            }
+          },
         },
       );
-    const prepared = (
-      phase === 'enter' ? this._adoptedOutcome : null
-    ) as Promise<RouteChainOutcome> | null;
+    const prepared = this._adoptedOutcome;
     this._adoptedOutcome = null;
     return (
       prepared
         ? prepared.then((outcome) =>
-            outcome.kind === 'thrownError' ? run() : outcome,
+            // A step may throw because its route was left and released: only the
+            // activation still under way runs the steps again.
+            this._navId === navId &&
+            outcome.refused?.outcome.kind === 'thrownError'
+              ? run()
+              : outcome,
           )
         : run()
-    ).then(
-      (outcome) => {
-        if (this._navId === navId) {
-          this.applyOutcome(outcome, meta, component, phase);
-        }
-      },
-      (error) => {
-        if (this._navId === navId) {
-          this.applyOutcome(
-            { kind: 'thrownError', error },
-            meta,
-            component,
-            phase,
-          );
-        }
-      },
-    );
+    ).then(({ refused, guardData }) => {
+      if (this._navId !== navId) return;
+      if (refused) {
+        this.applyOutcome(refused.outcome, refused.level);
+        return;
+      }
+      this.clearTimers();
+      for (const [level, data] of guardData) this.publishGuardData(level, data);
+      this.showTarget(component, meta);
+      this.installReactiveGuards(scope);
+    });
   }
 
+  private publishGuardData(meta: CraftRouteMeta, guardData: unknown): void {
+    if (meta.guardDataSink) this.sinkOf(meta.guardDataSink).set(guardData);
+  }
+
+  /** What stops the page of this outlet: a level's step, or its live guard. */
   private applyOutcome(
     outcome: RouteChainOutcome,
-    meta: CraftRouteMeta,
-    component: Type<unknown> | null,
-    _phase: 'enter' | 'active',
+    level: CraftRouteLevel & { readonly meta: CraftRouteMeta },
+    /** The handler of a live guard answered `stay()`: the page may remain where it is. */
+    keepsPage = false,
   ): void {
+    const { meta, injector } = level;
     this.clearTimers();
+    // A live guard whose exception is ignored: the page is already there.
+    if (outcome.kind === 'data' || outcome.kind === 'noop') return;
+    this._admission = 'refused';
 
     switch (outcome.kind) {
-      case 'data':
-        craftBatch(() => {
-          meta.guardDataSink?.set(outcome.guardData);
-        });
-        this.showTarget(component, meta);
-        this.installReactiveGuard(meta, component);
-        return;
-      case 'noop':
-        this.showTarget(component, meta);
-        this.installReactiveGuard(meta, component);
-        return;
       case 'redirect':
         this.publishRouteActivation(
           'failed',
           `Route redirected to ${String(outcome.target)}.`,
         );
-        void this.router.navigateByUrl(String(outcome.target));
+        void this.redirect(String(outcome.target));
         return;
       case 'stay':
         this.publishRouteActivation(
@@ -661,21 +721,28 @@ export class CraftRouterOutletController {
         );
         if (this._previousUrl !== this.router.url) {
           void this.router.navigateByUrl(this._previousUrl);
+        } else if (!keepsPage) {
+          // Nowhere to go back to: the page refused is not kept.
+          this.clearTarget();
         }
         return;
-      case 'render':
-        meta.exceptionSinks[outcome.exception._tag]?.set(outcome.exception);
+      case 'render': {
+        const sink = meta.exceptionSinks[outcome.exception._tag];
+        if (sink) this.sinkOf(sink).set(outcome.exception);
         void this.showErrorComponent(
           outcome.component,
           outcome.exception,
+          injector,
           outcome.exception._tag,
         );
         return;
+      }
       case 'global':
         this.publishGlobalError(outcome.exception);
         void this.showErrorComponent(
-          meta.errorComponent ?? this.defaultErrorComponent,
+          this.errorComponentFor(level),
           outcome.exception,
+          injector,
         );
         return;
       case 'thrownError': {
@@ -684,10 +751,27 @@ export class CraftRouterOutletController {
           : null;
         this.publishGlobalError(exception);
         void this.showErrorComponent(
-          meta.errorComponent ?? this.defaultErrorComponent,
+          this.errorComponentFor(level),
           exception,
+          injector,
         );
         return;
+      }
+    }
+  }
+
+  /** Follows the redirection of a refusal; one that leads nowhere else leaves the outlet empty. */
+  private async redirect(target: string): Promise<void> {
+    const navId = this._navId;
+    const refused = this._match ? serializeLocation(this._match) : null;
+    this._redirectedFrom = refused;
+    this._redirecting = true;
+    try {
+      await this.router.navigateByUrl(target);
+    } finally {
+      this._redirecting = false;
+      if (this._navId === navId && this.router.url === refused) {
+        this.clearTarget();
       }
     }
   }
@@ -699,32 +783,43 @@ export class CraftRouterOutletController {
       ? craftRouteTarget(component)
       : null,
     onCommit?: () => void,
+    /** Set when `component` is the page of the route, not a pending or error one. */
+    page?: CraftPageRender,
   ): void {
     const activationId = this._navId;
     const displayVersion = ++this._displayVersion;
-    const props = this.routeProps();
     const commit = () => {
       // The browser may invoke a View Transition callback after a newer
       // activation or swap has already been requested. Such a callback must
-      // not resurrect its old component, and its props must belong to the
-      // component captured at request time rather than the current route.
+      // not resurrect its old component. Within one activation the props are
+      // read now: the address may have moved without a new activation.
       if (
         this._navId !== activationId ||
         this._displayVersion !== displayVersion
       ) {
         return;
       }
+      // Scheduled first: a page that fails to render throws from here.
+      this.releaseLeftScopes();
       // One publication: CraftRouterOutlet reads the target, its inputs and its
       // injector in one template, so a reader woken between two of these writes
       // would draw the page being left with the next page's inputs, or hand it the
       // next page's injector (which remounts it) before the next page appears.
-      craftBatch(() => {
-        this.displayedInjector.set(injector ?? undefined);
-        this.displayedProps.set(props);
-        this.displayedTarget.set(target);
-        this.displayedComponent.set(component);
-      });
-      this.syncTemplateFlush();
+      // Rendering is synchronous: the outlets the page holds from the start are
+      // mounted, and have taken their chain, between these two writes of
+      // `page.state`. One mounted any later asks again.
+      if (page?.state === 'awaited') page.state = 'rendering';
+      try {
+        craftBatch(() => {
+          this.displayedInjector.set(injector ?? undefined);
+          this.displayedProps.set(this.routeProps());
+          this.displayedTarget.set(target);
+          this.displayedComponent.set(component);
+        });
+        this.syncTemplateFlush();
+      } finally {
+        if (page) page.state = 'rendered';
+      }
       onCommit?.();
     };
 
@@ -763,11 +858,24 @@ export class CraftRouterOutletController {
     });
   }
 
+  /** The error component of the level that refused, else of the closest one above it, else of one below. */
+  private errorComponentFor(
+    level?: CraftRouteLevel,
+  ): CraftExceptionComponentInput | null {
+    const levels = this._scope?.levels ?? [];
+    const own = level ? levels.indexOf(level) : levels.length - 1;
+    const found = [
+      ...levels.slice(0, own + 1).reverse(),
+      ...levels.slice(own + 1),
+    ].find(({ meta }) => meta?.errorComponent);
+    return found?.meta?.errorComponent ?? this.defaultErrorComponent;
+  }
+
   private showTarget(
     component: Type<unknown> | null,
-    meta: CraftRouteMeta,
+    meta: DisplaySettings,
   ): void {
-    const injector = this._activeRouteInjector ?? this.rootInjector;
+    const injector = this._scope?.injector ?? this.rootInjector;
     const commit = () => {
       this.showComponent(
         component,
@@ -778,8 +886,10 @@ export class CraftRouterOutletController {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
+          this._admission = 'admitted';
           this.publishRouteActivation('activated');
         },
+        this._page,
       );
     };
     this.commitWithAntiFlicker(commit, meta);
@@ -788,6 +898,8 @@ export class CraftRouterOutletController {
   private async showErrorComponent(
     input: CraftExceptionComponentInput | null,
     _exception: AnyCraftException | null,
+    /** The level that refused: its component reads the exception from there. */
+    injector: CraftInjector = this._scope?.injector ?? this.rootInjector,
     /**
      * Set only when `input` is what the route's own handler asked to render:
      * the activation event then says so. The fallback error components say
@@ -795,10 +907,12 @@ export class CraftRouterOutletController {
      */
     renderedException?: string,
   ): Promise<void> {
+    const navId = this._navId;
     let resolved: CraftRouteTargetInput | null;
     try {
       resolved = await resolveComponentInput(input);
     } catch (error) {
+      if (this._navId !== navId) return;
       this.state.set('error');
       this._frozen = true;
       this.publishRouteActivation(
@@ -807,6 +921,8 @@ export class CraftRouterOutletController {
       );
       return;
     }
+    // Left while the component was loading.
+    if (this._navId !== navId) return;
     const target = resolved ? normalizeCraftRouteTarget(resolved) : null;
     // Keeping this pinned at `null` would silently
     // emptied the error surface: nothing was reported through
@@ -817,20 +933,15 @@ export class CraftRouterOutletController {
       this.errorComponent.set(component);
       this.errorTarget.set(target);
     });
-    this.showComponent(
-      component,
-      this._activeRouteInjector ?? this.rootInjector,
-      target,
-      () => {
-        this.state.set('error');
-        this._frozen = true;
-        this.publishRouteActivation(
-          'failed',
-          _exception?._tag ?? 'Route activation failed.',
-          component ? renderedException : undefined,
-        );
-      },
-    );
+    this.showComponent(component, injector, target, () => {
+      this.state.set('error');
+      this._frozen = true;
+      this.publishRouteActivation(
+        'failed',
+        _exception?._tag ?? 'Route activation failed.',
+        component ? renderedException : undefined,
+      );
+    });
   }
 
   private publishRouteActivation(
@@ -852,7 +963,7 @@ export class CraftRouterOutletController {
         : {}),
       ...(component?.name ? { componentName: component.name } : {}),
       outcome,
-      ...(outcome === 'activated' ? passedGuards(this._meta) : {}),
+      ...(outcome === 'activated' ? passedLevels(this._scope) : {}),
       ...(error ? { error } : {}),
       ...(renderedException ? { renderedException } : {}),
     });
@@ -860,7 +971,7 @@ export class CraftRouterOutletController {
 
   private commitWithAntiFlicker(
     commit: () => void,
-    meta: CraftRouteMeta,
+    meta: DisplaySettings,
   ): void {
     const minMs = meta.pendingMinMs ?? this.defaultPendingMinMs;
     if (this.state() === 'pending' && minMs > 0) {
@@ -887,57 +998,108 @@ export class CraftRouterOutletController {
     commit();
   }
 
-  private installReactiveGuard(
-    meta: CraftRouteMeta,
-    component: Type<unknown> | null,
-  ): void {
+  private installReactiveGuards(scope: CraftRouteScope): void {
     this._frozen = false;
+    for (const level of levelsToRun(scope.levels)) {
+      const { guard, reactiveGuards } = level.meta;
+      if (reactiveGuards === false || !guard) continue;
+      const watch = runInCraftContext(level.injector, () =>
+        craftWatch(() => {
+          const { route, state } = stepSnapshots(
+            untracked(level.match),
+            level.reads,
+          );
+          const result = evaluateCraftGuardSync(
+            guard(route as never, state as never),
+            level.injector,
+          );
 
-    if (meta.reactiveGuards === false || !meta.guard) {
-      return;
+          if (this._frozen) return;
+          if (result.kind === 'refused') {
+            const { outcome } = result;
+            untracked(() => this.applyOutcome(outcome, level));
+            return;
+          }
+          if (result.kind !== 'exception') return;
+
+          void this.handleReactiveException(result.exception, level);
+        }),
+      );
+      this._reactiveWatches.push(watch);
     }
+  }
 
-    const injector = this._activeRouteInjector ?? this.rootInjector;
-    const guardFactory = meta.guard;
-    const routeSnapshot = matchToSnapshot(this._match!);
-    const stateSnapshot = { url: this.router.url, root: routeSnapshot };
+  private clearTarget(): void {
+    craftBatch(() => {
+      this.state.set('idle');
+      this.emptyDisplay();
+      this.targetComponent.set(null);
+    });
+    this.releaseLeftScopes();
+  }
 
-    this._reactiveWatch = runInCraftContext(injector, () =>
-      craftWatch(() => {
-        const result = evaluateCraftGuardSync(
-          guardFactory(routeSnapshot as never, stateSnapshot as never),
-          injector,
-        );
+  private emptyDisplay(): void {
+    this.displayedComponent.set(null);
+    this.displayedTarget.set(null);
+    this.displayedInjector.set(undefined);
+  }
 
-        if (this._frozen || result.kind !== 'exception') {
-          return;
+  /**
+   * Destroys the scopes this outlet no longer needs: neither the one of the
+   * activation under way, nor the one the page on screen lives in. A page keeps
+   * the services of its route until it is taken off the screen, also while the
+   * next route checks its guards or a View Transition has not swapped the DOM.
+   *
+   * In a microtask, never at once: an activation runs inside the effect that
+   * follows the match, and what a `craftBatch` publishes there is drawn after
+   * that effect returns (see `craft-signal.ts`). Until then the page being left
+   * is still mounted and may read its services.
+   */
+  private releaseLeftScopes(): void {
+    if (this._releaseScheduled) return;
+    this._releaseScheduled = true;
+    queueMicrotask(() => {
+      this._releaseScheduled = false;
+      const displayed = this.displayedInjector();
+      for (const scope of [...this._heldScopes]) {
+        if (
+          scope === this._scope ||
+          scope.levels.some(({ injector }) => injector === displayed)
+        ) {
+          continue;
         }
-
-        void this.handleReactiveException(result.exception, meta, component);
-      }),
-    );
+        this._heldScopes.delete(scope);
+        // The page is already left: a cleanup that fails stops nothing else.
+        try {
+          scope.root.destroy();
+        } catch (error) {
+          this.errorHandler.handleError(error);
+        }
+      }
+    });
   }
 
   private async handleReactiveException(
     exception: AnyCraftException,
-    meta: CraftRouteMeta,
-    component: Type<unknown> | null,
+    level: CraftRouteLevel & { readonly meta: CraftRouteMeta },
   ): Promise<void> {
+    const navId = this._navId;
     const outcome = await this.chainRunner(
       {
         guard: (function* () {
           return exception;
         })(),
       },
-      this._activeRouteInjector ?? this.rootInjector,
+      level.injector,
       this.router as import('./craft-router').CraftRouter,
-      meta.handleExceptions,
+      level.meta.handleExceptions,
       'active',
     );
-    this.applyOutcome(outcome, meta, component, 'active');
+    // Left meanwhile: the answer is about a page that is gone.
+    if (this._navId === navId) this.applyOutcome(outcome, level, true);
   }
 
-  private shouldSkipBlank(meta: CraftRouteMeta): boolean {
+  private shouldSkipBlank(meta: DisplaySettings): boolean {
     return (
       this.viewTransitionsEnabled &&
       (meta.withLoaderViewTransitionImage === true ||
@@ -973,7 +1135,7 @@ export class CraftRouterOutletController {
     ɵinjectCraftGlobalErrorIn(this.rootInjector).set(exception);
   }
 
-  private async resolvePendingComponent(meta: CraftRouteMeta): Promise<void> {
+  private async resolvePendingComponent(meta: DisplaySettings): Promise<void> {
     const resolved = await resolvePendingComponentInput(
       meta.pendingComponent ?? this.defaultPendingComponent,
     );
@@ -992,9 +1154,8 @@ export class CraftRouterOutletController {
     component: Type<unknown> | null,
   ): CraftRouteTarget | null {
     return (
-      (this._activeRouteInjector
-        ? ɵinjectCraftRouteTargetIn(this._activeRouteInjector)
-        : null) ?? (component ? craftRouteTarget(component) : null)
+      (this._scope ? ɵinjectCraftRouteTargetIn(this._scope.injector) : null) ??
+      (component ? craftRouteTarget(component) : null)
     );
   }
 
@@ -1019,30 +1180,34 @@ export class CraftRouterOutletController {
 
   private teardown(): void {
     this._navId++;
-    const watch = this._reactiveWatch;
-    this._reactiveWatch = null;
+    this._admission = 'checking';
+    this._redirectedFrom = null;
+    const watches = this._reactiveWatches;
+    this._reactiveWatches = [];
     this._frozen = false;
     runCraftCleanups([
       () => this.clearTimers(),
-      () => watch?.destroy(),
-      () => this.clearExceptionSinks(this._meta),
+      ...watches.map((watch) => () => watch.destroy()),
+      () => this.clearExceptionSinks(),
     ]);
   }
 
-  private clearExceptionSinks(meta: CraftRouteMeta | null | undefined): void {
-    if (!meta) return;
+  private clearExceptionSinks(): void {
+    const levels = this._scope?.levels ?? [];
     craftBatch(() => {
-      for (const sink of Object.values(meta.exceptionSinks)) sink.set(null);
+      for (const { meta } of levels) {
+        for (const sink of Object.values(meta?.exceptionSinks ?? {})) {
+          this.sinkOf(sink).set(null);
+        }
+      }
     });
-  }
-
-  private isCurrentActivation(match: CraftMatch): boolean {
-    return this._match !== null && isSameActivation(this._match, match);
   }
 }
 
-export function createCraftRouterOutletController(): CraftRouterOutletController {
-  return new CraftRouterOutletController();
+export function createCraftRouterOutletController(
+  options?: CraftRouterOutletControllerOptions,
+): CraftRouterOutletController {
+  return new CraftRouterOutletController(options);
 }
 
 export async function resolveComponentInput(
@@ -1100,16 +1265,6 @@ function silentRouter(): CraftRouterNavigationApi {
   };
 }
 
-function paramNamesForPath(path: string): string[] {
-  if (!path || path === '**') {
-    return [];
-  }
-  return path
-    .split('/')
-    .filter((segment) => segment.startsWith(':'))
-    .map((segment) => segment.slice(1).replace(/\?$/, ''));
-}
-
 function paramsForActivatedRoute(
   route: CraftCompiledRoute,
   params: Record<string, string>,
@@ -1124,38 +1279,20 @@ function paramsForActivatedRoute(
   return owned;
 }
 
-/**
- * Whether the live component survives this navigation.
- *
- * Craft reuses a component while its route configuration is the same. A
- * parameter change can rerun guards and holds without tearing down the
- * component or its local state.
- *
- * Craft keeps the component and lets reactivity carry the new params: the
- * fast-path publishes them on the live match signal, `injectRouteParamsSignal`
- * derives from it, and reactive guards re-evaluate off their own watch.
- *
- * `meta.holdUntil` has no such reactivity yet — it runs once, in the
- * `'enter'` phase — so a route carrying one still gets a full activation
- * instead of a silently stale hold.
- */
-function canReuseActivation(
-  current: CraftMatch,
-  next: CraftMatch,
-  meta: CraftRouteMeta | null,
-): boolean {
-  if (current.route !== next.route) {
-    return false;
-  }
-  return meta?.holdUntil ? isSameActivation(current, next) : true;
+function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {
+  return (
+    current.route === next.route &&
+    sameRouteParams(current.route, current, next)
+  );
 }
 
-function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {
-  if (current.route !== next.route) {
-    return false;
-  }
-  const currentParams = paramsForActivatedRoute(current.route, current.params);
-  const nextParams = paramsForActivatedRoute(next.route, next.params);
+function sameRouteParams(
+  route: CraftCompiledRoute,
+  current: CraftMatch,
+  next: CraftMatch,
+): boolean {
+  const currentParams = paramsForActivatedRoute(route, current.params);
+  const nextParams = paramsForActivatedRoute(route, next.params);
   const currentKeys = Object.keys(currentParams);
   const nextKeys = Object.keys(nextParams);
   if (currentKeys.length !== nextKeys.length) {
@@ -1164,13 +1301,54 @@ function isSameActivation(current: CraftMatch, next: CraftMatch): boolean {
   return currentKeys.every((key) => currentParams[key] === nextParams[key]);
 }
 
-/** The guards an activated route went through, named as its route hooks. */
-function passedGuards(meta: CraftRouteMeta | null): {
-  guards?: readonly string[];
-} {
-  const guards = [
+/** How an activation is displayed: each setting comes from the route closest to the leaf that has it. */
+type DisplaySettings = Pick<
+  CraftRouteMeta,
+  | 'pendingComponent'
+  | 'stayMs'
+  | 'blankMs'
+  | 'pendingMinMs'
+  | 'withLoaderViewTransitionImage'
+>;
+
+function displaySettings(levels: readonly CraftRouteLevel[]): DisplaySettings {
+  const settings: { -readonly [Key in keyof DisplaySettings]: unknown } = {};
+  for (const { meta } of levels) {
+    settings.pendingComponent =
+      meta?.pendingComponent ?? settings.pendingComponent;
+    settings.stayMs = meta?.stayMs ?? settings.stayMs;
+    settings.blankMs = meta?.blankMs ?? settings.blankMs;
+    settings.pendingMinMs = meta?.pendingMinMs ?? settings.pendingMinMs;
+    settings.withLoaderViewTransitionImage =
+      meta?.withLoaderViewTransitionImage ||
+      settings.withLoaderViewTransitionImage;
+  }
+  return settings as DisplaySettings;
+}
+
+/** The guards the activated route went through, named as its route hooks, and those of the other levels. */
+function passedLevels(
+  scope: CraftRouteScope | null,
+): Pick<CraftRouteActivationEvent, 'guards' | 'otherRoutes'> {
+  if (!scope) return {};
+  const guardsOf = ({ meta }: CraftRouteLevel): string[] => [
     ...(meta?.match ? ['canMatch'] : []),
     ...(meta?.guard ? ['canActivate'] : []),
   ];
-  return guards.length > 0 ? { guards } : {};
+  const isActivated = (level: CraftRouteLevel) =>
+    level.injector === scope.injector;
+  const guards = scope.levels.filter(isActivated).flatMap(guardsOf);
+  const otherRoutes = levelsToRun(
+    scope.levels.filter((level) => !isActivated(level)),
+  ).map((level) => ({
+    routePath: level.route.path,
+    ...(level.route.collection
+      ? { routeCollection: level.route.collection }
+      : {}),
+    guards: guardsOf(level),
+  }));
+  return {
+    ...(guards.length > 0 ? { guards } : {}),
+    ...(otherRoutes.length > 0 ? { otherRoutes } : {}),
+  };
 }

@@ -802,7 +802,13 @@ export function deepYieldable<Reader>(
       ) {
         return Reflect.get(target, property, receiver);
       }
-      if (property === YIELDABLE_VALUE) return 'deep-yieldable';
+      if (property === YIELDABLE_VALUE) {
+        // A reader that is already branded (an item `forNode` projects) keeps
+        // its brand: a proxy may not answer another one.
+        return Object.hasOwn(target, property)
+          ? Reflect.get(target, property)
+          : 'deep-yieldable';
+      }
       if (property === DEEP_YIELDABLE) return true;
       if (typeof property !== 'string' && typeof property !== 'number') {
         return undefined;

@@ -204,8 +204,41 @@ secrets : la mise à jour ne réécrit rien.
   origine** : la politique injectée est la seule source de vérité, et le
   renderer y confronte chaque attribut de ressource (`src`, `srcset`,
   `poster`, `url()` d'un style…). Une origine absente de
-  `dom.allowedResourceOrigins` est refusée au rendu avec
-  `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`.
+  `dom.allowedResourceOrigins` n'est jamais écrite dans le DOM ni dans le HTML
+  serveur. La suite dépend de l'élément :
+
+  | Élément                                                         | Attributs                  | Origine refusée                                      |
+  | --------------------------------------------------------------- | -------------------------- | ---------------------------------------------------- |
+  | `img`, `source`                                                 | `src`, `srcset`            | attribut retiré, `console.warn`                      |
+  | `video`                                                         | `src`, `poster`            | attribut retiré, `console.warn`                      |
+  | `audio`, `track`, `input`                                       | `src`                      | attribut retiré, `console.warn`                      |
+  | tout élément                                                    | `background`               | attribut retiré, `console.warn`                      |
+  | tout élément                                                    | `url()` d'un style         | propriété ou attribut `style` retiré, `console.warn` |
+  | `script`, `iframe`, `frame`, `embed`, `object`, balise inconnue | `src`, `data`, `manifest`… | erreur `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`           |
+
+  Une seule origine refusée retire toute la liste d'un `srcset`. Les schémas
+  interdits et les URLs `//host` lèvent une erreur partout.
+  L'avertissement ne cite que l'origine.
+
+  Une entrée de `allowedResourceOrigins` est une origine exacte, ou un motif de
+  sous-domaines `https://*.domaine[:port]` :
+
+  | Règle         | Définition                                                                                                                                    |
+  | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Schéma        | `https` seulement, dans le motif comme dans l'URL                                                                                             |
+  | Sous-domaines | un ou plusieurs niveaux : `cdn.example.com`, `a.b.example.com`                                                                                |
+  | Domaine nu    | `example.com` n'est pas couvert : l'ajouter à part                                                                                            |
+  | Port          | absent : 443 seulement ; présent : ce port exact                                                                                              |
+  | Écriture      | minuscules ASCII, au moins deux parties ; punycode (`xn--…`) pour un domaine accentué                                                         |
+  | Portée        | ressources passives du tableau ci-dessus ; `script`, `iframe` et les autres éléments actifs exigent une origine exacte, comme `sanitizedHtml` |
+
+  Toute autre entrée contenant `*` est refusée à la création de la politique
+  (`CRAFT_SECURITY_POLICY_INVALID`).
+
+  **Un motif fait confiance à tous les sous-domaines, y compris ceux loués à
+  des tiers.** Craft ne connaît pas la liste des suffixes publics : il accepte
+  donc `https://*.co.uk` ou `https://*.github.io`, à ne pas utiliser.
+
 - `safeUrlList(value, resource, options?)` — `srcset`, `ping`. Comme
   `safeResourceUrl`, une liste de ressources laisse la politique juger l'origine.
 - `sanitizedHtml(value, options?)` — fragment de présentation, allowlist fixe

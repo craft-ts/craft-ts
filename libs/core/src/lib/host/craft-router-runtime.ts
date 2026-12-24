@@ -57,10 +57,13 @@ export type CraftCompiledRoute = {
    * possibly before the outlet that will render it exists. When the outlet
    * activates the route, `takePreparedChain` decides what to take:
    * 1. prepared under the very `parent` injector the outlet would use: the
-   *    outlet adopts the whole injector (signals + outcome). One instance, one
-   *    lifetime; this holds whether or not the route owns providers.
+   *    outlet adopts the whole injector. One instance, one lifetime; this
+   *    holds whether or not the route owns providers. The outcome goes with it
+   *    only if the activation under way started the chain: after a preload the
+   *    steps run again.
    * 2. prepared under another injector (nested levels are prepared in advance,
-   *    under the injector of the route above, not the outlet's):
+   *    under the injector of the route above, not the outlet's). A preload is
+   *    then dropped altogether; for a chain of the activation under way:
    *    - no `ɵownProviders`: the injector holds only framework wiring, nothing
    *      user-visible would exist twice. The outlet adopts only the outcome
    *      (resolved data / guard result), builds its own injector, and the
@@ -624,7 +627,9 @@ export function sliceCraftMatchForOutlet(match: CraftMatch): {
       routes: remaining,
     },
     child:
-      childRoutes.length === 0
+      // Without a component below there is nothing for a nested outlet: these
+      // routes belong to this one, which runs their guards.
+      !childRoutes.some(routeActivatesOutlet)
         ? null
         : {
             ...match,
@@ -656,9 +661,50 @@ function normalizeLoadedChildren(loaded: unknown): CraftCompiledRoute[] {
   );
 }
 
+/**
+ * The routes of one application. The compiled routes serve every application
+ * of the process (each request of a server is one), while the router writes on
+ * a route what its `loadChildren` and `loadComponent` gave: each application
+ * writes on its own copy, so what was computed for a visitor stays with them.
+ * A module loaded by `import()` stays shared, by the module cache.
+ */
+export function ownCraftRoutes(
+  routes: readonly CraftCompiledRoute[],
+): CraftCompiledRoute[] {
+  assertCompiledSteps(routes);
+  return routes.map((route) =>
+    route.children
+      ? { ...route, children: ownCraftRoutes(route.children) }
+      : { ...route },
+  );
+}
+
+/**
+ * `craftRoutes` moves the steps of a route where the outlet reads them. Still
+ * on the route, they come from one written by hand, and nothing would run them.
+ */
+export function assertCompiledSteps(
+  routes: readonly CraftCompiledRoute[],
+): void {
+  for (const route of routes) {
+    const steps = ['canMatch', 'canActivate', 'holdUntil'].filter(
+      (step) => (route as Record<string, unknown>)[step] !== undefined,
+    );
+    if (steps.length > 0) {
+      throw new Error(
+        `Route "${route.path}" declares ${steps.join(', ')} outside a craftRoutes collection: it would never run. Declare the route in a \`craftRoutes\` and give the router its \`toRoutes()\`.`,
+      );
+    }
+    if (route.children) assertCompiledSteps(route.children);
+  }
+}
+
 const loadChildrenInflight = new WeakMap<CraftCompiledRoute, Promise<void>>();
 
-async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
+async function ensureChildrenLoaded(
+  route: CraftCompiledRoute,
+  runInContext: <T>(load: () => T) => T,
+): Promise<void> {
   if (!hasUnresolvedLoadChildren(route)) {
     return;
   }
@@ -667,9 +713,11 @@ async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
     await existing;
     return;
   }
-  const pending = Promise.resolve(route.loadChildren!()).then(
+  const pending = Promise.resolve(
+    runInContext(() => route.loadChildren!()),
+  ).then(
     (loaded) => {
-      route.children = normalizeLoadedChildren(loaded);
+      route.children = ownCraftRoutes(normalizeLoadedChildren(loaded));
       route.loadChildren = undefined;
       loadChildrenInflight.delete(route);
     },
@@ -682,9 +730,11 @@ async function ensureChildrenLoaded(route: CraftCompiledRoute): Promise<void> {
   await pending;
 }
 
+/** `runInContext` gives `loadChildren` the injector of the application. */
 export async function matchCraftRoutesAsync(
   routes: unknown,
   location: CraftLocation,
+  runInContext: <T>(load: () => T) => T = (load) => load(),
 ): Promise<CraftMatch | null> {
   if (!Array.isArray(routes)) {
     return null;
@@ -704,7 +754,7 @@ export async function matchCraftRoutesAsync(
     if (!pending) {
       return match;
     }
-    await ensureChildrenLoaded(pending);
+    await ensureChildrenLoaded(pending, runInContext);
     if (match) {
       current = {
         pathname: match.pathname,

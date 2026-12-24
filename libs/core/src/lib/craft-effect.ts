@@ -142,11 +142,14 @@ export function ɵeffectRegistry(
 // What the constructor below hands to `startPendingEffect`, read as soon as
 // it starts: the injection context opens without a closure per effect.
 let pendingEffectBody: (() => void) | undefined;
+let pendingEffectNaming: ɵCraftRenderEffect | undefined;
 
 function startPendingEffect(): () => void {
   const body = pendingEffectBody as () => void;
   pendingEffectBody = undefined;
-  return ɵcraftDetachedEffect(body);
+  const naming = pendingEffectNaming;
+  pendingEffectNaming = undefined;
+  return ɵcraftDetachedEffect(body, naming);
 }
 
 export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
@@ -171,6 +174,9 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
     // Detached from the active subscriber: an independently owned effect is
     // not disposed with a transient parent effect.
     pendingEffectBody = body;
+    // Read back by the call below, before anything else runs.
+    // oxlint-disable-next-line typescript/no-this-alias
+    pendingEffectNaming = this;
     this.stop = injector.run(startPendingEffect);
     if (this.destroyed) {
       // Destroyed by its own first run.
@@ -180,6 +186,10 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
     }
     this.registry = owner.registry;
     this.registry?.ɵtrackActiveEffect(this);
+  }
+
+  ɵeffectName(): string {
+    return this.report().from.join(' > ');
   }
 
   report(): ActiveEffectReport {
@@ -240,7 +250,7 @@ function createCraftEffect(
       const iterator = (
         fnOrFactory as CraftEffectGenerator<unknown, unknown>
       ).call(host);
-      return runCraftGenerator({
+      const body = runCraftGenerator({
         iterator,
         injector: effectInjector,
         hostScope: 'function',
@@ -250,7 +260,13 @@ function createCraftEffect(
           'craftEffect generators cannot declare onAppStart(...) more than once.',
         onAppStartNotSupportedErrorMessage:
           'craftEffect(...) does not support onAppStart(...). Use onAppStart(...) only inside craftService({ appStart: true }, ...) generators.',
-      }).value as CraftEffectFn;
+      }).value;
+      if (typeof body !== 'function') {
+        throw new TypeError(
+          `craftEffect('${name}'): the generator must return the function to run, \`return () => { ... }\`.`,
+        );
+      }
+      return body as CraftEffectFn;
     });
   } else {
     const plainFn = fnOrFactory as (
@@ -273,7 +289,14 @@ function createCraftEffect(
     ...options,
     injector: ownerInjector,
     manualCleanup: true,
-  });
+    ɵnaming: {
+      ɵeffectName: () =>
+        (
+          plainTags ??
+          effectInjector.get(ɵHOST_TAG_LIST, null) ?? [source]
+        ).join(' > '),
+    },
+  } as CreateEffectOptions);
   const ref = {
     destroy: () => {
       if (destroyed) return;

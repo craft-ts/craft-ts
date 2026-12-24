@@ -1,5 +1,6 @@
 import { computed, signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
+import { craftBatch } from './host/craft-signal';
 import { preservedResource } from './preserved-resource';
 import { vi } from 'vitest';
 
@@ -39,6 +40,30 @@ describe('Preserved Resource', () => {
       // Assert that the original modified state is still preserved
       expect(resource.status()).toEqual('resolved');
       expect(resource.value()).toEqual('modified');
+    });
+  });
+
+  it('reads a restored value as soon as the status says resolved', async () => {
+    await CraftTestBed.runInCraftContext(async () => {
+      const resource = preservedResource({
+        params: signal('first'),
+        loader: async ({ params }) => {
+          await wait(10000);
+          return params;
+        },
+      });
+      const restore = (
+        resource as unknown as { restore: (value: string) => void }
+      ).restore;
+
+      // A hydration restores and renders in one go, so no watch has run yet
+      // when the template reads: the batch stands for that.
+      craftBatch(() => {
+        restore('from the server');
+
+        expect(resource.status()).toBe('resolved');
+        expect(resource.value()).toBe('from the server');
+      });
     });
   });
 

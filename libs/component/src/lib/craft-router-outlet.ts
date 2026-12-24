@@ -1,5 +1,6 @@
 import {
   craftExpose,
+  craftRouteTarget,
   craftService,
   craftUse,
   createCraftRouterOutletController,
@@ -7,6 +8,7 @@ import {
   type EmptyComponentDependencies,
 } from '@craft-ts/core';
 import { craftComponent } from './component';
+import { DefaultCraftPendingComponent } from './craft-default-pending';
 import type { CraftComponent } from './types';
 import type { ComponentNode } from './render/vnode';
 
@@ -26,7 +28,12 @@ type CraftRouterOutletTemplate = () => unknown;
 const { CraftRouterOutletState, provideCraftRouterOutletState } = craftService(
   { name: 'craftRouterOutletState', providedIn: 'toProvide' },
   function* () {
-    yield* craftExpose('outlet', createCraftRouterOutletController());
+    yield* craftExpose(
+      'outlet',
+      createCraftRouterOutletController({
+        defaultPendingComponent: craftRouteTarget(DefaultCraftPendingComponent),
+      }),
+    );
   },
 );
 

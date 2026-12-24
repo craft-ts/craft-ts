@@ -41,6 +41,11 @@ type ArchitectureContext = {
    * dump into the graph, so the style rules run with the others.
    */
   style: boolean;
+  /**
+   * The app's `tsconfig.json` lists project references: only then does the
+   * architecture project join them, and need to be a composite one.
+   */
+  referenced: boolean;
 };
 
 /** Files the project owns once written: a re-run never overwrites them. */
@@ -186,7 +191,7 @@ export async function runArchitectureMigration(
     changedFiles.push(projectPath);
   }
   const tsconfigPath = join(context.appRoot, 'tsconfig.json');
-  if (existsSync(tsconfigPath)) changedFiles.push(tsconfigPath);
+  if (context.referenced) changedFiles.push(tsconfigPath);
   const oxlintPath = findOxlintConfig(context.appRoot, context.workspaceRoot);
   if (oxlintPath) changedFiles.push(oxlintPath);
 
@@ -252,12 +257,19 @@ async function resolveContext(
   const tsConfigFilePath = options.tsConfigFilePath
     ? resolve(options.tsConfigFilePath)
     : defaultTsConfig(rootDir);
+  if (options.tsConfigFilePath && !existsSync(tsConfigFilePath)) {
+    throw new Error(
+      `No tsconfig at ${tsConfigFilePath}: --project is resolved from the current directory.`,
+    );
+  }
   const appRoot = dirname(tsConfigFilePath);
   const workspaceRoot = findWorkspaceRoot(appRoot);
   const nx = existsSync(join(appRoot, 'project.json'));
   const sourceRel = posixRelative(appRoot, rootDir);
-  const sourceGlob =
-    !sourceRel || sourceRel === '.' ? 'src' : sourceRel.replace(/\\/g, '/');
+  // The workspace root, say, holds the app rather than the app's sources.
+  const holdsApp = sourceRel.startsWith('..');
+  const sourceGlob = sourceRel === '.' || holdsApp ? 'src' : sourceRel;
+  const sourceDir = holdsApp ? join(appRoot, 'src') : rootDir;
   const projectName = await readProjectName(appRoot, nx);
   const style = await dependsOnStyle(appRoot, workspaceRoot);
   return {
@@ -276,9 +288,10 @@ async function resolveContext(
     ),
     sourceFromArchitecture: posixRelative(
       join(appRoot, 'architecture'),
-      rootDir,
+      sourceDir,
     ),
     style,
+    referenced: (await readReferences(appRoot)) !== undefined,
   };
 }
 
@@ -327,6 +340,22 @@ function buildScaffoldFiles(
           types: ['node', 'vitest/globals'],
           module: 'esnext',
           moduleResolution: 'bundler',
+          // A referenced project must be composite and emit: declarations only,
+          // away from the sources.
+          ...(context.referenced && {
+            composite: true,
+            declaration: true,
+            emitDeclarationOnly: true,
+            noEmit: false,
+            outDir: posixRelative(
+              context.appRoot,
+              join(
+                context.workspaceRoot,
+                'node_modules/.tmp',
+                `${context.projectName}-architecture`,
+              ),
+            ),
+          }),
         },
         include: ['architecture/**/*.ts'],
       },
@@ -499,7 +528,7 @@ function ruleSpecSource(
 ): string {
   const call =
     rule.file === 'lazy-route-imports.spec.ts'
-      ? `assertLazyRouteTargetsStayLazy(graph.graph, { entryPoints: ['${context.sourceGlob}/main.ts'] })`
+      ? `assertLazyRouteTargetsStayLazy(graph.graph, { entryPoints: ['${posixRelative(context.workspaceRoot, join(context.appRoot, context.sourceGlob, 'main.ts'))}'] })`
       : rule.call;
   return `import { beforeAll, describe, it } from 'vitest';
 import { ${rule.helper} } from '@craft-ts/dev-tools';
@@ -731,22 +760,65 @@ function normalize(value: string): string {
   return value.replace(/\r\n/g, '\n');
 }
 
-async function patchTsconfigReferences(appRoot: string): Promise<void> {
+/** The references of the app's `tsconfig.json`, `undefined` when it has none. */
+async function readReferences(
+  appRoot: string,
+): Promise<{ path: string }[] | undefined> {
   const tsconfigPath = join(appRoot, 'tsconfig.json');
-  if (!existsSync(tsconfigPath)) return;
-  const text = await readFile(tsconfigPath, 'utf8');
-  let parsed: { references?: { path: string }[] };
+  if (!existsSync(tsconfigPath)) return undefined;
   try {
-    parsed = JSON.parse(text) as { references?: { path: string }[] };
+    const parsed = JSON.parse(await readFile(tsconfigPath, 'utf8')) as {
+      references?: { path: string }[];
+    };
+    return parsed.references;
   } catch {
+    return undefined;
+  }
+}
+
+async function patchTsconfigReferences(appRoot: string): Promise<void> {
+  const references = await readReferences(appRoot);
+  if (
+    !references ||
+    references.some((ref) => ref.path === './tsconfig.architecture.json')
+  ) {
     return;
   }
-  const references = parsed.references ?? [];
-  if (references.some((ref) => ref.path === './tsconfig.architecture.json')) {
-    return;
+  const tsconfigPath = join(appRoot, 'tsconfig.json');
+  const text = await readFile(tsconfigPath, 'utf8');
+  await writeFile(
+    tsconfigPath,
+    appendReference(text, './tsconfig.architecture.json'),
+    'utf8',
+  );
+}
+
+/** Adds one entry to the `references` array, leaving the rest of the text. */
+function appendReference(text: string, path: string): string {
+  const opening = /"references"\s*:\s*\[/.exec(text);
+  if (!opening) return text;
+  const start = opening.index + opening[0].length;
+  // Strings are skipped whole: a bracket in a path does not close the array.
+  const tokens = /"(?:\\.|[^"\\])*"|\[|\]/g;
+  tokens.lastIndex = start;
+  let depth = 0;
+  for (let token = tokens.exec(text); token; token = tokens.exec(text)) {
+    if (token[0] === '[') depth += 1;
+    if (token[0] !== ']') continue;
+    if (depth > 0) {
+      depth -= 1;
+      continue;
+    }
+    const entries = text.slice(start, token.index).trimEnd();
+    const indent = /^\s*/.exec(entries)?.[0] ?? '';
+    const entry = `{ "path": ${JSON.stringify(path)} }`;
+    const added = entries
+      ? `,${indent.includes('\n') ? indent : ' '}${entry}`
+      : entry;
+    const end = start + entries.length;
+    return `${text.slice(0, end)}${added}${text.slice(end)}`;
   }
-  parsed.references = [...references, { path: './tsconfig.architecture.json' }];
-  await writeFile(tsconfigPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+  return text;
 }
 
 async function patchOxlintIgnore(

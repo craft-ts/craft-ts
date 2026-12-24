@@ -864,11 +864,14 @@ export function provideCraftDebugSessionCapture(
       : []),
     ...(recording
       ? [
-          provideAppStart(async () => {
+          provideAppStart(() => {
+            // Synchronous: it creates the session, in the injection context.
             ɵinjectSendContextSession();
-            if (startupStorageSnapshot) {
-              const snapshot = await startupStorageSnapshot;
-              if (session) {
+            // The storage is recorded in the background: recording must not
+            // hold the first render.
+            void startupStorageSnapshot
+              ?.then((snapshot) => {
+                if (!session) return;
                 const redacted = redactBrowserStorageSnapshotForArchive(
                   snapshot,
                   session,
@@ -878,8 +881,13 @@ export function provideCraftDebugSessionCapture(
                   payload: { snapshotJson: JSON.stringify(redacted.snapshot) },
                   ...(redacted.refs.length > 0 ? { refs: redacted.refs } : {}),
                 });
-              }
-            }
+              })
+              .catch((error: unknown) => {
+                console.warn(
+                  'Craft debug session: the initial browser storage could not be recorded.',
+                  error,
+                );
+              });
           }),
         ]
       : []),

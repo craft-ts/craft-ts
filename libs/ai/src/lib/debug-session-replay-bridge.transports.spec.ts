@@ -80,13 +80,14 @@ describe('debug session replay bridge with a custom transport adapter', () => {
       ...provideCraftDebugReplayBridge({ parentOrigins: [DASHBOARD_ORIGIN] }),
     ]);
     cleanups.push(() => injector.destroy());
-    for (const result of runAppInitializers(injector))
+    const startResults = runAppInitializers(injector);
+    for (const result of startResults)
       if (typeof result === 'function') cleanups.push(result as () => void);
     const session = runInCraftContext(injector, () =>
       ɵinjectSendContextSession(),
     );
     if (!session) throw new Error('The debug session capture is not enabled.');
-    return { adapter, session, posted, dashboard };
+    return { adapter, session, posted, dashboard, startResults };
   }
 
   /** Sends a message as the dashboard does, through the window message path. */
@@ -150,5 +151,22 @@ describe('debug session replay bridge with a custom transport adapter', () => {
     expect(replayed).toHaveBeenCalledOnce();
     expect(replayed).toHaveBeenCalledWith({ n: 1 });
     expect(posted.filter((message) => message.type === 'error')).toEqual([]);
+  });
+
+  it('does not hold the first render in a replay launch', () => {
+    const originalUrl = location.href;
+    // Restored last: the bridge cleanup puts `fetch` back first.
+    cleanups.push(() => history.replaceState(null, '', originalUrl));
+    history.replaceState(null, '', '/?craft-debug-replay=1');
+
+    const { startResults } = bootReplayTarget(() => undefined);
+
+    expect(
+      startResults.filter(
+        (result) =>
+          typeof (result as PromiseLike<unknown> | undefined)?.then ===
+          'function',
+      ),
+    ).toEqual([]);
   });
 });

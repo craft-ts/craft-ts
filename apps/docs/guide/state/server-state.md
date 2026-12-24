@@ -119,7 +119,33 @@ restored or previously available value is suitable for the child. Do not treat
 `hasValue()` as proof of a new network result. A fresh persisted
 entry can feed the child without producing a parent `events$` notification. If
 inputs can change under the same ID, compare the effective child parameters
-with `equalParams` (only valid on a query that declares an `identifier`; without one it is refused) so only the changed branch reloads.
+with `equalParams` so only the changed branch reloads.
+
+Without `identifier`, a query driven by `params` compares them by content: an
+object rebuilt with the same fields does not reload. Arrays, plain objects and
+dates are compared in depth; class instances, `Map`, `Set` and functions by
+reference. `equalParams` replaces this comparison with your own function, whose
+arguments are typed from `params`:
+
+```typescript
+query('user', {
+  params: () => ({ id: userId(), openedFrom: page() }),
+  equalParams: (a, b) => a.id === b.id,
+  loader: async ({ params }) => fetchUser(params.id),
+});
+```
+
+Three cases need a word:
+
+- to load again with the same params, call `reload()` or use
+  `insertReloadInterval`. Reading a counter in `params` without returning it
+  does nothing; return it, or pass `equalParams: Object.is` to load at each
+  recomputation;
+- an object changed in place is the same object: write a new one;
+- equal params do not retry a failed load: call `reload()`.
+
+A `method` query reloads on each call and refuses it, and the text modes
+(`'default'`, `'useIdentifier'`) need an `identifier`.
 
 ## The common case
 
@@ -137,6 +163,81 @@ const { userQuery } =
     },
   });
 ```
+
+## One client per API
+
+An API that wants a token, a locale or a tenant on each request gets its own
+client. Declare it once, with its base URL and its headers, and name it in the
+calls:
+
+```typescript
+import { craftHttpClient } from '@craft-ts/core';
+
+export const { ShopHttp } = craftHttpClient(
+  { name: 'ShopHttp', baseUrl: 'https://api.example.com/v1' },
+  function* () {
+    const token = yield* AuthSession.session.token();
+    return {
+      'X-Locale': currentLocale(),
+      Authorization: token ? `Bearer ${token}` : undefined,
+    };
+  },
+);
+
+yield* ShopHttp.get(({ response }) => ({
+  url: '/products',
+  success: response<Product[]>(),
+}));
+```
+
+`ShopHttp` has the methods, the options and the typed exceptions of
+`CraftHttpClient`. The services its headers read are dependencies of whoever
+calls it: here the caller depends on `ShopHttp` and on `AuthSession`, and
+dependency checking reports a session that nobody provides.
+
+Without the generator, a client only carries the base URL. Use such a client for
+the calls that must not send the token, such as signing in. A session cannot use
+the client that reads it:
+
+```typescript
+export const { ShopPublicHttp } = craftHttpClient({
+  name: 'ShopPublicHttp',
+  baseUrl: 'https://api.example.com/v1',
+});
+```
+
+**When the headers are read.** Before each request is sent, so a token renewed
+elsewhere is on the next request. They are not tracked: a new token does not run
+a query again. The generator is synchronous: `craftAwait` is refused. A value
+left `undefined` or `null` is not sent. A header written on the request wins,
+whatever its case.
+
+**Which URLs.** A path that starts with one `/`, added to `baseUrl`. A complete
+URL is accepted on the origin of `baseUrl` only, for a next page announced by the
+API. Anything else, `//other.example` included, is not sent and answers an
+`HttpError` of status 0. `baseUrl` is fixed when the client is declared; a path
+such as `/api` stands for the origin of the page.
+
+**Redirects.** A request that carries headers of its client refuses every
+redirect, even to the same origin, and answers an `HttpError`: following it could
+hand the headers to another origin. Call the final URL instead. A service worker
+or a proxy still sees the request it handles.
+
+**When the headers throw**, the request is not sent. It answers an `HttpError`
+whose response has status 0 and a `CraftHttpHeadersError`.
+
+**What is recorded.** The HTTP traces, the debug sessions and the
+[SSR snapshot](/guide/advanced/ssr-hydration) never hold these headers. The state
+the token is read from follows its own rules.
+
+**In a test**, replace the client by its name, as any service. Its headers are
+then not read, and the session does not have to be provided. A route mock names
+the complete URL: `'GET https://api.example.com/v1/products'`.
+
+On the server, the headers are read with the services of the current request.
+Renewing a token after a 401 is not covered: do it in the service that owns the
+session. A direct `fetch` and the server functions client do not receive these
+headers.
 
 ## Uploading a raw binary body
 
@@ -168,14 +269,15 @@ const { uploadFile } =
 
 The request remains owned by the mutation: loading state, cancellation,
 response decoding, typed exceptions, tracing, and dependency tracking work the
-same way as with `CraftHttpClient`. `CraftBinaryHttpClient` currently exposes
+same way as with `CraftHttpClient`. A [client of your own](#one-client-per-api)
+sends a raw body with `putBinary(...)`. `CraftBinaryHttpClient` currently exposes
 `PUT` for raw bodies; use `CraftHttpClient.post(...)`, `.put(...)`, or
 `.patch(...)` when the server expects a JSON payload.
 
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.
 
-`params` is reactive: when what it returns changes, the loader runs again. The
+`params` is reactive: when the content it returns changes, the loader runs again. The
 result carries the full async state:
 
 ```typescript

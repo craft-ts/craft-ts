@@ -3,10 +3,9 @@ import {
   CraftInjector,
   isSignal,
   runInCraftContext,
-  signal,
   type Signal,
-  type WritableSignal,
 } from './host/craft-compat';
+import { ɵinjectCraftAppState } from './host/craft-app-state';
 import {
   firstValueFrom,
   isObservableLike,
@@ -39,6 +38,7 @@ import {
   isGenerator,
   runCraftGenerator,
 } from './craft-generator-runtime';
+import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
 import type { CraftHttpRequest } from './craft-http-client';
 import {
@@ -47,6 +47,7 @@ import {
   type CraftSearchMiddleware,
   type CraftRouteStepFactory,
 } from './craft-route-meta';
+import { CRAFT_ROUTE_SINKS, type CraftRouteSink } from './craft-route-sinks';
 import { craftUntilSettled, type ResourceLike } from './craft-until-settled';
 import { ɵinjectCraftViewTransition } from './craft-view-transition';
 import type { ViewTransitionPayloadDef } from './craft-view-transition';
@@ -1436,6 +1437,11 @@ type CraftRouteLoaderHelperConstraint = {
   stripSearchParams?: CraftSearchMiddleware['strip'];
   loadComponent?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
   loadChildren?: (helpers: CraftRouteLazyLoadHelpers) => unknown;
+  // Without these, a route that has none of the other keys shares nothing with
+  // this type, and TypeScript refuses it.
+  children?: unknown;
+  data?: Data;
+  redirectTo?: unknown;
   pathParams?: Record<string, AnyPathParamsDefinition>;
   queryParams?: readonly AnyQueryParamsDefinition[];
   canActivate?: CraftRouteCanActivateGuard;
@@ -1563,7 +1569,18 @@ type CraftRouteLoadChildrenCallback<
   | CraftRoutesApp<Routes, Name>
   | Promise<CraftRoutesApp<Routes, Name>>
   | CraftRouteConfig[]
-  | Promise<CraftRouteConfig[]>;
+  | Promise<CraftRouteConfig[]>
+  | Generator<
+      unknown,
+      CraftRoutesApp<Routes, Name> | CraftRouteConfig[],
+      never
+    >;
+
+/** What `loadChildren` gives, whether it is a function or a generator. */
+type LoadedChildren<Output> =
+  Output extends Generator<unknown, infer Result, never>
+    ? Awaited<Result>
+    : Awaited<Output>;
 
 type CraftRouteOptionalLoadChildrenTarget<
   ChildRoutes extends
@@ -1643,8 +1660,20 @@ type AnyCraftRedirectRouteDefinition = Simplify<
   }
 >;
 
+// A child that only carries `data`: the component of its parent shows it.
+type AnyCraftDataRouteDefinition = Simplify<
+  AnyCraftRouteSharedFields & {
+    component?: never;
+    data: Data;
+    loadChildren?: never;
+    loadComponent?: never;
+    redirectTo?: never;
+  }
+>;
+
 export type AnyCraftRouteDefinition =
   | AnyCraftComponentRouteDefinition
+  | AnyCraftDataRouteDefinition
   | AnyCraftLazyRouteDefinition
   | AnyCraftRedirectRouteDefinition;
 
@@ -1656,7 +1685,7 @@ export type CraftCollectionRoute = CraftCompiledRoute & {
 type LoadChildrenRoutes<RouteDefinition> = RouteDefinition extends {
   loadChildren: (...args: any[]) => infer Output;
 }
-  ? Awaited<Output> extends {
+  ? LoadedChildren<Output> extends {
       readonly _routes: infer Routes extends readonly AnyCraftRouteDefinition[];
     }
     ? Routes
@@ -1667,7 +1696,9 @@ type LoadChildrenRouteCollectionName<RouteDefinition> =
   RouteDefinition extends {
     loadChildren: (...args: any[]) => infer Output;
   }
-    ? Awaited<Output> extends { readonly name: infer Name extends string }
+    ? LoadedChildren<Output> extends {
+        readonly name: infer Name extends string;
+      }
       ? Name
       : never
     : never;
@@ -1699,7 +1730,7 @@ type ChildRouteMountError<RouteDefinition> =
         loadChildren: (...args: any[]) => infer Output;
         path: infer Path extends string;
       }
-      ? Awaited<Output> extends CraftRoutesApp<
+      ? LoadedChildren<Output> extends CraftRoutesApp<
           readonly AnyCraftRouteDefinition[],
           string,
           infer Mount
@@ -2526,6 +2557,7 @@ function createPathParamsParseStep(
   definitions: Record<string, AnyPathParamsDefinition>,
   canMatch?: CraftRouteCanMatchGuard,
 ): CraftRouteStepFactory {
+  const matchStep = toCraftRouteStepFactory(routePath, 'canMatch', canMatch);
   return function* (route, state) {
     for (const [paramName, definition] of Object.entries(definitions)) {
       const codec = definition.config.codec;
@@ -2555,17 +2587,7 @@ function createPathParamsParseStep(
         );
       }
     }
-    if (!canMatch) return true;
-    return yield* settlePublicGuardValue(
-      routePath,
-      'canMatch',
-      (
-        canMatch as unknown as (
-          route: CraftRouteSnapshot,
-          state: CraftRouterState,
-        ) => unknown
-      )(route, state),
-    );
+    return matchStep ? yield* matchStep(route, state) : true;
   };
 }
 
@@ -2651,6 +2673,21 @@ function compileInlineChild(child: unknown): unknown {
     ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
     ...(providers.length > 0 ? { providers } : {}),
   };
+}
+
+/**
+ * A redirection is resolved while the URL is matched, before any guard can run:
+ * the route is never activated, so its steps would be dropped without a word.
+ */
+function assertUnguardedRedirect(route: AnyCraftRouteDefinition): void {
+  if (route.redirectTo === undefined) return;
+  const steps = (['canMatch', 'canActivate', 'holdUntil'] as const).filter(
+    (step) => route[step] !== undefined,
+  );
+  if (steps.length === 0) return;
+  throw new Error(
+    `Route "${route.path}" declares redirectTo with ${steps.join(', ')}: the redirection is applied before a guard can run. Guard the route it leads to, or remove redirectTo and answer the redirection from canActivate.`,
+  );
 }
 
 /**
@@ -2810,18 +2847,65 @@ function isCraftRoutesApp(value: unknown): value is CraftRoutesApp {
   );
 }
 
+/**
+ * `import()` gives the same collection to every application of the process:
+ * it is compiled once. A collection built inside `loadChildren` is a new
+ * object each time: it is compiled for the application that asked.
+ */
+const compiledLazyCollections = new WeakMap<object, CraftCompiledRoute[]>();
+
+/** Compiled routes can also be loaded by hand, outside an application. */
+function currentInjector(): CraftInjector | null {
+  try {
+    return inject(CraftInjector);
+  } catch {
+    return null;
+  }
+}
+
+/** A generator reads services and waits for a query before it gives the routes. */
+async function runLoadChildren(
+  loadChildren: AnyCraftLazyRouteDefinition['loadChildren'],
+  helpers: CraftRouteLazyLoadHelpers,
+  injector: CraftInjector | null,
+): Promise<unknown> {
+  if (!injector) {
+    const loaded = loadChildren(helpers);
+    if (!isGenerator(loaded)) return loaded;
+    throw new Error(
+      'A loadChildren generator needs the injector of an application: let the router load these routes.',
+    );
+  }
+  const settled = await executeGeneratorCompatibleFactoryAsync({
+    factory: loadChildren,
+    thisArg: undefined,
+    getInjector: () => injector,
+    args: [helpers],
+    invalidYieldErrorMessage:
+      'loadChildren can only yield craftService dependencies, exposed dependency helpers, or a craftUntilSettled/craftUntilDefined await request.',
+  });
+  if (settled.kind !== 'done') throw settled.exception;
+  return settled.value;
+}
+
 function createLoadChildren(
   routePath: string,
   loadChildren: AnyCraftLazyRouteDefinition['loadChildren'],
 ): NonNullable<CraftCompiledRoute['loadChildren']> {
-  return () =>
-    loadRouteWithRetry(
-      (helpers) => Promise.resolve(loadChildren(helpers)),
+  return () => {
+    const injector = currentInjector();
+    return loadRouteWithRetry(
+      (helpers) => runLoadChildren(loadChildren, helpers, injector),
       'children',
       routePath,
     ).then((childRoutes) => {
       if (isCraftRoutesApp(childRoutes)) {
-        return childRoutes.toRoutes();
+        let compiled = compiledLazyCollections.get(childRoutes);
+        if (!compiled) {
+          compiled = childRoutes.toRoutes();
+          compiledLazyCollections.set(childRoutes, compiled);
+        }
+        return compiled;
       }
 
       if (Array.isArray(childRoutes)) {
@@ -2832,6 +2916,7 @@ function createLoadChildren(
         `Route "${routePath}" loadChildren must return a craftRoutes routes object or a Craft compiled route array.`,
       );
     });
+  };
 }
 
 function createLoadComponent(
@@ -3088,6 +3173,7 @@ export function craftRoutes<
     route: AnyCraftRouteDefinition,
     routeIndex: number,
   ): CraftCompiledRoute {
+    assertUnguardedRedirect(route);
     // A local accumulator, not the route contract: it is built up here and
     // only ever handed out as a fresh readonly array below.
     const autoProviders: unknown[] = [provideHostName('route:' + route.path)];
@@ -3190,7 +3276,7 @@ export function craftRoutes<
       }
     }
 
-    let guardDataSignal: WritableSignal<unknown> | null = null;
+    let guardDataSink: CraftRouteSink | null = null;
 
     if (route.canActivate !== undefined) {
       const guardDataServiceName = toRouteCollectionGuardedDataServiceName(
@@ -3203,27 +3289,24 @@ export function craftRoutes<
         // Until the guards have produced it the data is not a value: reading it
         // is a read that cannot settle yet, never `undefined`, nor what an
         // earlier activation left behind (the sink is overwritten by each).
-        const sink = signal<unknown>(GUARD_DATA_NOT_PRODUCED);
-        guardDataSignal = sink;
-        const produced = craftComputed(() => {
-          const data = sink();
-          if (data === GUARD_DATA_NOT_PRODUCED) {
-            throw new CraftNotSettled(guardDataServiceName);
-          }
-          return data;
-        });
-
+        const sink: CraftRouteSink = { initial: GUARD_DATA_NOT_PRODUCED };
+        guardDataSink = sink;
         autoProviders.push(
-          provideRouteValueService(
-            guardDataServiceName,
-            routeService,
-            () => produced,
-          ),
+          provideRouteValueService(guardDataServiceName, routeService, () => {
+            const produced = ɵinjectCraftAppState(CRAFT_ROUTE_SINKS)(sink);
+            return craftComputed(() => {
+              const data = produced();
+              if (data === GUARD_DATA_NOT_PRODUCED) {
+                throw new CraftNotSettled(guardDataServiceName);
+              }
+              return data;
+            });
+          }),
         );
       }
     }
 
-    const exceptionSinks: Record<string, WritableSignal<unknown | null>> = {};
+    const exceptionSinks: Record<string, CraftRouteSink> = {};
     for (const code of Object.keys(route.handleExceptions ?? {})) {
       const serviceName = toRouteCollectionExceptionServiceName(
         routeCollectionName,
@@ -3233,10 +3316,12 @@ export function craftRoutes<
       const routeService = routeValueServices.get(serviceName);
       if (!routeService) continue;
 
-      const sink = signal<unknown | null>(null);
+      const sink: CraftRouteSink = { initial: null };
       exceptionSinks[code] = sink;
       autoProviders.push(
-        provideRouteValueService(serviceName, routeService, () => sink),
+        provideRouteValueService(serviceName, routeService, () =>
+          ɵinjectCraftAppState(CRAFT_ROUTE_SINKS)(sink),
+        ),
       );
     }
 
@@ -3303,6 +3388,7 @@ export function craftRoutes<
                   canMatch,
                 )
               : toCraftRouteStepFactory(route.path, 'canMatch', canMatch),
+          parsesOnly: canMatch === undefined,
           guard: toCraftRouteStepFactory(
             route.path,
             'canActivate',
@@ -3319,7 +3405,7 @@ export function craftRoutes<
               Object.entries(ɵqueryParamsDefinitionInternals(d).state),
             ),
           ),
-          guardDataSink: guardDataSignal,
+          guardDataSink,
           exceptionSinks,
           pendingComponent,
           errorComponent,

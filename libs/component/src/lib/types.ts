@@ -1167,7 +1167,7 @@ type IsComponentFactoryInput<Value> =
     ? false
     : [Value] extends [Yieldable<[], any> | undefined]
       ? true
-      : [Value] extends [Output<(...args: any[]) => unknown>]
+      : [Value] extends [Output<(...args: any[]) => unknown> | undefined]
         ? true
         : [Value] extends [RenderableContent | undefined]
           ? true

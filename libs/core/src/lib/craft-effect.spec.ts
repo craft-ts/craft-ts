@@ -236,6 +236,20 @@ describe('craftEffect', () => {
     expect(component.cleanups).toEqual([0, 1]);
   });
 
+  it('names the effect whose generator returns no function to run', () => {
+    class InvalidComponent {
+      readonly fx = craftUse(
+        craftEffect('e', function* () {
+          /* returns nothing */
+        }),
+      );
+    }
+
+    expect(() => runInCraftContext(() => new InvalidComponent())).toThrow(
+      "craftEffect('e'): the generator must return the function to run",
+    );
+  });
+
   it('should reject onAppStart inside craftEffect generators', async () => {
     class InvalidComponent {
       readonly fx = craftUse(

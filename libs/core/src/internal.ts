@@ -25,6 +25,8 @@ export type {
 } from './lib/stream-kernel/craft-stream-carrier';
 export type { CraftStreamPipe as ɵCraftStreamPipe } from './lib/stream-kernel/craft-stream-pipe.generated';
 export { ɵinjectCraftSecurityPolicy } from './lib/craft-security';
+export { ɵisCraftCommonHttpHeader } from './lib/craft-http-headers';
+export { matchesResourceOriginPattern as ɵmatchesResourceOriginPattern } from './lib/craft-resource-origin';
 export {
   isSensitiveName as ɵisSensitiveName,
   isSensitiveFieldName as ɵisSensitiveFieldName,
@@ -75,6 +77,7 @@ export { ɵmarkCraftDevToolingSocket } from './lib/craft-dev-tooling-sockets';
 export { ɵsetCraftTestMounter } from './lib/host/craft-test-bed';
 export {
   CRAFT_APP_START as ɵCRAFT_APP_START,
+  appStartCompletion as ɵappStartCompletion,
   getCraftRootDefaultProviders as ɵgetCraftRootDefaultProviders,
   inject as ɵinject,
   createCraftChildInjector as ɵcreateCraftChildInjector,
@@ -167,10 +170,7 @@ export { ɵcraftTestProviders } from './lib/craft-test-providers';
 export { ɵexecuteFactoryIn } from './lib/craft-generator-runtime';
 export { ɵunwrapFieldExceptionSource } from './lib/form/field-exception';
 export { ɵinjectAsyncTimings } from './lib/async-timings';
-export {
-  ɵregisterDefaultCraftPendingComponent,
-  ɵinjectCraftLoadingText,
-} from './lib/craft-pending';
+export { ɵinjectCraftLoadingText } from './lib/craft-pending';
 export { ɵinjectCraftRouteActivationTracker } from './lib/craft-route-activation';
 export {
   ɵholdSettledRead,

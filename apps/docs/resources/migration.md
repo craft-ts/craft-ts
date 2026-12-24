@@ -155,6 +155,178 @@ architecture suite as well. Finally, exercise forms, navigation, pending/error U
 the browser: those lifecycle behaviours cannot be fully established by a
 structural codemod.
 
+## Coming from Angular
+
+### Prerequisites
+
+- Node `>= 24.11.0`.
+- Vite `^8.2.2`, for `@craft-ts/style`.
+- `@craft-ts/style` is a peer dependency of `@craft-ts/component`: install it
+  even if the application does not style with it.
+- TypeScript `>= 6.0.0 < 7` for `@craft-ts/dev-tools`.
+
+An application on an older Node or Vite needs its own dependencies, or an
+upgrade first.
+
+### Conditional and repeated content
+
+A conditional child written as a plain expression is often refused by the type
+checker. Use `ifNode` and `forNode`, which also update only what changed:
+
+```typescript
+ifNode(
+  'emptyTodos',
+  function* () {
+    return (yield* todos()).length === 0;
+  },
+  () => p('Nothing to do'),
+);
+
+ul([
+  forNode(todos, { track: (todo) => todo.id }, (todo) =>
+    li(function* () {
+      return (yield* todo()).title;
+    }),
+  ),
+]);
+```
+
+If a query over a large model declared inside a component reports TS2590
+(union too complex), move the query into a service.
+
+### Events of custom elements
+
+On an element, a key is a listener only when it is a known DOM event name, or
+when it is written `on` followed by a capital letter. `onAdvance` listens to the
+`advance` event, and `onStepChange` to `stepChange`:
+
+```typescript
+customElement('wizard-steps', {
+  onAdvance: () => step.advance(),
+});
+```
+
+A bare unknown key (`advance: ...`) is not a listener: it is read as a reactive
+property, so the function runs during rendering, with no event.
+
+### Host tags and `:host` styles
+
+An Angular component owns a tag that global rules, `:host` and `::ng-deep` can
+target. A Craft component renders no tag of its own: when a stylesheet needs
+one, make it the root of the template with `customElement`. It accepts its own
+properties, receives the ones the caller passes (`class`, `data-*`, events…),
+and is reused by hydration like any element:
+
+```typescript
+const ProductCard = craftComponent(
+  'ProductCard',
+  (inputs: { name: Input<string> }) =>
+    customElement('app-product-card', { class: 'block' }, [span(inputs.name)]),
+);
+```
+
+A stylesheet you own needs nothing more: import it, and nest its rules in
+`app-product-card { … }`. A stylesheet still shared with the Angular
+application cannot change, and `:host` matches nothing outside a shadow root.
+This PostCSS rule scopes the compiled CSS to the tag named by the import:
+
+```javascript
+// postcss.config.cjs
+/**
+ * `import '…/x.component.scss?app-x&host'`: scopes the compiled CSS to the
+ * `app-x` tag, the way Angular scopes it to the component's host element.
+ */
+const args = String.raw`\(((?:[^()]|\([^()]*\))*)\)`;
+
+const scopeToHost = {
+  postcssPlugin: 'scope-to-host',
+  Once(root) {
+    const from = root.source?.input.from ?? '';
+    const host = /\?([\w-]+)&host\b/.exec(from)?.[1];
+    if (!host) return;
+    root.walkRules((rule) => {
+      if (/keyframes$/i.test(rule.parent?.name ?? '')) return;
+      rule.selectors = rule.selectors.map((selector) => {
+        const scoped = selector
+          .replace(
+            new RegExp(`:host-context${args}`, 'g'),
+            `:is(${host}:is($1), :is($1) ${host})`,
+          )
+          .replace(new RegExp(`:host${args}`, 'g'), `${host}:is($1)`)
+          .replace(/:host\b/g, host);
+        const inHost = scoped !== selector || /^::ng-deep\b/.test(selector);
+        return (inHost ? scoped : `${host} ${selector}`)
+          .replace(/::ng-deep\b/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      });
+    });
+  },
+};
+module.exports = {
+  plugins: [scopeToHost /*, then Tailwind, autoprefixer… */],
+};
+```
+
+```typescript
+import './product-card.component.scss?app-product-card&host';
+```
+
+TypeScript needs one declaration, in any `.d.ts` file of the project:
+`declare module '*&host';`. As with Angular's own scoping, keyframes and
+`::ng-deep` rules without `:host` stay global. Unlike it, a rule also reaches
+the components rendered inside the tag, so keep class names distinct.
+
+### Routes known only at run time
+
+`loadChildren` accepts a generator. It reads the services of the application,
+and `craftUntilSettled` waits for a query. This is how to build the routes from
+an answer of the server, such as the pages of a site:
+
+```typescript
+export const { appRoutes } = craftRoutes('app', [
+  {
+    path: ':locale',
+    loadChildren: function* () {
+      const { site } = yield* Boot();
+      const { pages } = yield* craftUntilSettled(site);
+      const { pageRoutes } = craftRoutes(
+        'page',
+        pages.map(({ path, blocks }) => craftRoute(path, { data: { blocks } })),
+      );
+      return craftRoutes('site', [
+        craftRoute('', { component: SitePage, children: pageRoutes.toRoutes() }),
+      ]).siteRoutes.toRoutes();
+    },
+  },
+  { path: '**', component: NotFound },
+]);
+```
+
+- The router waits for these routes before it matches the address, and builds
+  them once per application. On a server, each request builds its own.
+- The first route that matches wins: put `shops/new` before `shops/:slug`.
+- `SitePage` stays in place from one page to the next. It reads the current page
+  with `(yield* CraftMatch())()?.data['blocks']`.
+- A page can have its own guard, even if it only has `data`: see
+  [Guards on several routes](/guide/routing/guards#guards-on-several-routes).
+- Return `.toRoutes()`, not the collection. Its paths have the type `string`,
+  and typed links would then accept any address. Reach these pages with
+  `navigateByUrl('/fr/shops/12')`.
+- When the query fails, the browser keeps the outlet as it was: show the failure
+  from the query. On a server, `renderCraft` rejects with its exception.
+- `CanRun` does not check the services read here: provide them in the
+  application config.
+- Write the `craftRoute(...)` calls inside `craftRoutes(...)`, as above: the
+  dependency graph then shows them as one route, `page:<dynamic>`.
+
+### Names are unique across the application
+
+Services and primitives are identified by their runtime name, so two views cannot
+both declare a state called `filters`: prefix the name with its feature
+(`ordersFilters`). The architecture suite checks it with
+[`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+
 ## Upgrading to 0.18
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,
@@ -183,6 +355,14 @@ provideCraftRouter(routes, withQueryParamsDefaults({ history: 'push' }));
 receive a `string[]` when its key appears more than once; handle it, or use
 `queryParamCodec.nativeArrayOf(...)`. Code that reads raw search params
 (search middleware, `parseSearchParams`) must accept both shapes.
+
+### `craftUse` refuses a global service outside an injection context
+
+`craftUse(MyService.method())` called with no injection context, typically after an `await` or in a timer in the browser, used to build a second instance of a global service. It now throws `CRAFT_DI_NO_INJECTION_CONTEXT` and names the service. Resolve the service once with `yield*` in the owning generator, or wrap the call in `runInCraftContext(injector, ...)`. Readers and methods already handed out by a service still work.
+
+### A write that keeps re-running its own effect is stopped
+
+An effect or a component body that writes a state and re-runs more than 100 times for one update is now stopped, in production too, with a `CraftReactiveCycleError` (`CRAFT_REACTIVE_CYCLE`) that names it. Write from an event handler, a method or a mutation instead, or derive the value with `craftComputed`.
 
 ## Upgrading to 0.14
 
@@ -295,8 +475,14 @@ img({ src: safeResourceUrl(avatar) });
 provideCraftSecurityPolicy({ dom: { allowedResourceOrigins: [AVATARS] } });
 ```
 
-An origin missing from the policy now fails at render time with
-`CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`, wherever the helper is called. `safeUrl`
+An origin missing from the policy is never written to the DOM, wherever the
+helper is called. A passive resource (image, source, video, audio, track,
+input, background, `url()` of a style) loses its attribute and a `console.warn`
+names the origin; an active element (`script`, `iframe`, `embed`, `object`, an
+unknown tag) fails at render time with `CRAFT_DOM_RESOURCE_ORIGIN_BLOCKED`.
+An entry may be a subdomain pattern, `https://*.example.com[:port]`, for
+passive resources only; it trusts every subdomain, including those rented to
+third parties. `safeUrl`
 and its `allowedSchemes` are unchanged, and so is `sanitizedHtml`, whose output
 the renderer does not read back.
 
@@ -576,8 +762,40 @@ policy is a type error. See
 
 ### `equalParams` needs `identifier`
 
-`query` silently ignored `equalParams` without `identifier`. It is now a type
-error and throws at creation. Use `equal` instead.
+`query` silently ignored `equalParams` without `identifier`, and 0.14 refused
+it. Since the release after 0.17, a comparison function on a query driven by
+`params` is applied there: equal params do not reload. A `method` query and the
+text modes still throw at creation without `identifier`.
+
+### Equal `params` do not reload a query
+
+Since the release after 0.17, a `query` without `identifier` driven by `params`
+compares them by content. It used to compare the reference, so an object literal
+rebuilt by any state it read loaded again, and a loader writing one of these
+states never stopped. Look for `params` that read a counter only to force a
+reload: call `reload()`, return the counter, or restore the former comparison
+with `equalParams: Object.is`. Queries driven by `method` or a source,
+`mutation` and `asyncProcess` still run at each call, emission or new params.
+
+### A component body releases what its previous run created
+
+When a component body runs again, the effects, queries and `onDestroy`
+callbacks of its previous run are released. They used to stay alive until the
+component was removed. State that must outlive a run belongs to a service
+provided with `withProviders`.
+
+An `onDestroy` registered in a component body therefore runs at every new run of
+that body, not only when the component is removed. Check the ones that write a
+state the body reads:
+
+- If only this body reads the state, the write does not run it again: the screen
+  shows the new value at the next run only.
+- If the body of a parent component reads it too and passes inputs to this one,
+  the write runs the parent again, which runs the child again, which writes
+  again. The loop is stopped after 100 runs with a `Reactive cycle` error.
+
+Keep `onDestroy` in a body for releasing resources, and write state from an
+event handler, a method or a mutation.
 
 ### Call-driven loaders declare no initialization exceptions
 

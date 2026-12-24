@@ -1,4 +1,5 @@
 import { inject, CraftInjector, runInCraftContext } from './host/craft-compat';
+import { ɵcreateContextlessInjector } from './host/craft-injector';
 import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 
 const INVALID_YIELD_ERROR_MESSAGE =
@@ -60,10 +61,11 @@ export function craftUse(
     injector = undefined;
   }
 
-  // A generator may yield a dependency request whose resolver does not need
-  // Keep that valid outside an injection context while still
-  // giving the runtime an injector for wrapper lookup and resolver shape.
-  const runtimeInjector = injector ?? CraftInjector.create({ providers: [] });
+  // A generator may yield a dependency request whose resolver needs no
+  // provider: that stays valid outside an injection context. A global service
+  // does not: this injector refuses to build one, which would be a second
+  // instance the application never sees.
+  const runtimeInjector = injector ?? ɵcreateContextlessInjector();
 
   const drive = () =>
     runCraftGenerator({

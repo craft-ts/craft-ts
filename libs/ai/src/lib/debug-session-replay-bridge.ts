@@ -149,12 +149,6 @@ export function provideCraftDebugReplayBridge(
       const storageRegistry = ɵinjectPersistedStorageSnapshotRegistry();
       const craftRouter = ɵinjectCraftRouterRuntime();
       const routeActivationTracker = ɵinjectCraftRouteActivationTracker();
-      let resolveReplayBootstrap: (() => void) | undefined;
-      const replayBootstrap = isCraftDebugReplayLaunch()
-        ? new Promise<void>((resolve) => {
-            resolveReplayBootstrap = resolve;
-          })
-        : undefined;
       let replay: ReturnType<typeof createReplayController> | undefined;
       // Set once the replay reports an error: it has stopped, and a step that
       // resolves afterwards must not tell the dashboard it is merely paused.
@@ -174,9 +168,9 @@ export function provideCraftDebugReplayBridge(
       // Installed over the transport guard, which rejects any fetch it has no
       // adapter for: a startup request must reach this hold, not fail there.
       if (isCraftDebugReplayLaunch()) {
-        // The app initializers are not awaited before the first render: a
-        // page can mount, and its loaders start, before the dashboard sends
-        // the session. Their requests wait here instead of failing (a query
+        // The bridge does not hold the first render: a page can mount, and
+        // its loaders start, before the dashboard sends the session. Their
+        // requests wait here instead of failing (a query
         // whose startup request failed stays empty for the whole replay),
         // then get their recorded answer. Once released, a request that
         // still reaches this fetch never had a recorded answer: it fails.
@@ -331,9 +325,9 @@ export function provideCraftDebugReplayBridge(
             }
             return;
           }
-          // The replay launch initializer holds application bootstrap until
-          // this message arrives. Prime both registries and install recorded
-          // transport outcomes before root components can create loaders.
+          // The bridge does not hold the first render: the recorded state is
+          // applied to the primitives already created, and the requests held
+          // until now get their recorded transport outcomes.
           if (validation.session.initialSnapshot)
             registry.restore(validation.session.initialSnapshot);
           const initialStorageSnapshot = validation.session.events.find(
@@ -709,8 +703,6 @@ export function provideCraftDebugReplayBridge(
             status: 'ready',
             eventCount: validation.session.events.length,
           });
-          resolveReplayBootstrap?.();
-          resolveReplayBootstrap = undefined;
           return;
         }
         if (message.type === 'step') {
@@ -834,11 +826,6 @@ export function provideCraftDebugReplayBridge(
         replayTransports?.restore();
         restoreDialogs();
       };
-      if (replayBootstrap) {
-        // `provideAppStart` waits for this promise, so no component or
-        // loader observes the page's live startup state during replay.
-        return replayBootstrap.then(() => undefined);
-      }
       return cleanup;
     }),
   ];

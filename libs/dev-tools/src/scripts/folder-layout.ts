@@ -752,6 +752,8 @@ type ScopeDecision = {
   /** Target-root-relative folder; `null` when no entry reaches the file. */
   folder: string | null;
   reasons: string[];
+  /** Unresolved, but a type import leads to the file. */
+  typeOnly?: boolean;
   /** User-authored placement policies are decisive rather than inferred. */
   confidence?: number;
 };
@@ -768,6 +770,7 @@ function layoutDecision(placement: LayoutPlacement | undefined): ScopeDecision {
     scope: placement.scope,
     folder: placement.folder,
     reasons: [...placement.reasons],
+    typeOnly: placement.typeOnly,
   };
 }
 
@@ -795,7 +798,9 @@ function validatePlacementRules(
   const ids = new Set<string>();
   for (const [index, rule] of rules.entries()) {
     if (!rule || typeof rule !== 'object')
-      throw new Error(`craft organize: placement rule ${index + 1} is invalid.`);
+      throw new Error(
+        `craft organize: placement rule ${index + 1} is invalid.`,
+      );
     if (typeof rule.id !== 'string' || !rule.id.trim() || ids.has(rule.id))
       throw new Error(
         `craft organize: placement rule ${index + 1} needs a unique, non-empty id.`,
@@ -838,9 +843,7 @@ function validatePlacementRules(
       /^[A-Za-z]:/.test(folder) ||
       folder
         .split('/')
-        .some(
-          (segment) => !segment || segment === '.' || segment === '..',
-        )
+        .some((segment) => !segment || segment === '.' || segment === '..')
     )
       throw new Error(
         `craft organize: placement rule "${rule.id}" folder must be a safe relative folder.`,
@@ -873,7 +876,9 @@ function validateServiceNodeDetails(
 }
 
 function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === 'string')
+  );
 }
 
 function placementRuleForFile(
@@ -885,8 +890,7 @@ function placementRuleForFile(
     const matches = file.craftNodeIds.some((id) => {
       const node = nodesById.get(id);
       if (!node) return false;
-      if (node.kind !== rule.when.nodeKind)
-        return false;
+      if (node.kind !== rule.when.nodeKind) return false;
       return Object.entries(rule.when.nodeDetails ?? {}).every(
         ([key, expected]) =>
           node.details !== undefined &&
@@ -1182,7 +1186,9 @@ export function organizeProject(options: OrganizeOptions): OrganizeResult {
       let action: FilePlacement['action'] = proposedPath
         ? 'move'
         : scope === 'unresolved'
-          ? 'delete'
+          ? decision.typeOnly
+            ? 'review'
+            : 'delete'
           : 'keep-at-root';
       if (action === 'delete')
         reasons.push('orphaned file proposed for deletion');

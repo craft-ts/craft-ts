@@ -297,6 +297,32 @@ export class AppStartStatus {
   }
 }
 
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof (value as PromiseLike<unknown> | null | undefined)?.then ===
+    'function'
+  );
+}
+
+/**
+ * Completion of what the start functions returned, `undefined` when none of
+ * them returned a promise or a stream: the caller can then go on synchronously.
+ */
+export function appStartCompletion(
+  results: readonly unknown[],
+): Promise<void> | undefined {
+  const pending = results.flatMap((result): PromiseLike<unknown>[] =>
+    isObservableLike(result)
+      ? [completionOf(result)]
+      : isPromiseLike(result)
+        ? [result]
+        : [],
+  );
+  return pending.length === 0
+    ? undefined
+    : Promise.all(pending).then(() => undefined);
+}
+
 export class CraftErrorHandler {
   handleError(error: unknown): void {
     console.error(error);
@@ -744,18 +770,35 @@ function bindWatchToDestroyRef(
   destroyRef?.onDestroy(() => watch.destroy());
 }
 
+function ambientInjector(): CraftInjector | undefined {
+  try {
+    return inject(CraftInjector);
+  } catch {
+    return undefined;
+  }
+}
+
 export function effect(
   fn: (onCleanup: EffectCleanupRegisterFn) => void,
   options?: CreateEffectOptions,
 ): EffectRef {
+  const owner =
+    (options?.injector as CraftInjector | undefined) ?? ambientInjector();
   const run = () => {
+    // The kernel re-runs the body from the write that invalidated it, in the
+    // writer's injection context or in none: each run opens the owner's.
     const watch = craftWatch(() => {
       const cleanups: Array<() => void> = [];
-      fn((cleanup) => {
-        cleanups.push(cleanup);
-      });
+      const pass = () =>
+        fn((cleanup) => {
+          cleanups.push(cleanup);
+        });
+      if (owner) owner.run(pass);
+      else pass();
       return () => {
-        runCraftCleanups(cleanups.splice(0));
+        const clean = () => runCraftCleanups(cleanups.splice(0));
+        if (owner && cleanups.length) owner.run(clean);
+        else clean();
       };
     }, options);
     bindWatchToDestroyRef(watch, options);

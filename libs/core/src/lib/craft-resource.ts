@@ -39,6 +39,14 @@ export type CraftResourceOptions<Value, Params> = Omit<
   /** @internal Loader lifecycle for the owning primitive. */
   attempts?: ResourceAttemptChannel<Value>;
   attemptIdentifier?: string;
+  /**
+   * @internal Whether new params are the ones already in force. By reference
+   * without it. Never asked about `undefined`, which means idle.
+   */
+  sameParams?: (
+    current: NonNullable<Params>,
+    next: NonNullable<Params>,
+  ) => boolean;
   /** @internal Adopt the initial params/value pair without starting a loader. */
   initialValueIsLocal?: boolean;
   /** @internal Notified when an active loader actually publishes its result. */
@@ -306,9 +314,18 @@ export function craftResource<Value, Params>(
     }
   };
 
+  const isCurrentParams = (params: Params | undefined): boolean =>
+    Object.is(currentParams, params) ||
+    (options.sameParams !== undefined &&
+      currentParams !== undefined &&
+      currentParams !== null &&
+      params !== undefined &&
+      params !== null &&
+      options.sameParams(currentParams, params));
+
   const synchronizeParams = (params: Params | undefined): void => {
     if (destroyed) return;
-    if (hasCurrentParams && Object.is(currentParams, params)) return;
+    if (hasCurrentParams && isCurrentParams(params)) return;
     const adoptInitialParams = !hasCurrentParams && options.initialValueIsLocal;
     currentParams = params;
     hasCurrentParams = true;

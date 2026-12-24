@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CraftInjector, runInCraftContext } from './host/craft-compat';
 import {
+  createCraftSecurityPolicy,
   DEFAULT_CRAFT_SECURITY_POLICY,
   provideCraftSecurityPolicy,
   ɵinjectCraftSecurityPolicy,
@@ -66,5 +67,46 @@ describe('the security policy an injector resolves', () => {
 
   it('is the default outside any injection context', () => {
     expect(ɵinjectCraftSecurityPolicy()).toBe(DEFAULT_CRAFT_SECURITY_POLICY);
+  });
+});
+
+describe('the resource origins a policy accepts', () => {
+  const create = (entry: string) => () =>
+    createCraftSecurityPolicy({ dom: { allowedResourceOrigins: [entry] } });
+
+  it.each([
+    '*',
+    'https://*',
+    'https://*.com',
+    'http://*.example.com',
+    'https://cdn*.example.com',
+    'https://a.*.example.com',
+    'https://*.*.example.com',
+    'https://*.example.com/',
+    'https://*.example.com/x',
+    'https://*.example.com?x',
+    'https://u@*.example.com',
+    'https://*.example.com:*',
+    'https://*.EXAMPLE.com',
+    'https://*.1.2.3.4',
+    'https://*.example.com.',
+    'https://*.example.com:0',
+    'https://*.example.com:65536',
+    'https://*.exémple.com',
+  ])('rejects %s', (entry) => {
+    expect(create(entry)).toThrow('CRAFT_SECURITY_POLICY_INVALID');
+    expect(create(entry)).toThrow(entry);
+  });
+
+  it.each([
+    'https://*.example.com',
+    'https://*.a.example.com:8443',
+    'https://*.example.com:65535',
+    // An entry without `*` is taken as it was before.
+    'https://cdn.example.test/',
+    'HTTP://Example.test',
+    'not an origin',
+  ])('accepts %s', (entry) => {
+    expect(create(entry)).not.toThrow();
   });
 });

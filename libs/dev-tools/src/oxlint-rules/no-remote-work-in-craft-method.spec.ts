@@ -16,7 +16,26 @@ describe('no-remote-work-in-craft-method', () => {
     `);
 
     expect(messages).toEqual([
-      'Remote work via a Craft HTTP client (patch(...)) is forbidden inside craftMethod because craftMethod is an action boundary and does not own request loading, cancellation, exceptions, or the architecture graph. Put the request directly in a query or mutation loader.',
+      'Remote work via a Craft HTTP client (patch(...)) is forbidden inside craftMethod because craftMethod is an action boundary and does not own request loading, cancellation, exceptions, or the architecture graph. Put the request directly in a query or mutation loader. For an API grouped in a service, expose a generator function with craftExpose.',
+    ]);
+  });
+
+  it('reports the requests of a named client, whatever its name', async () => {
+    const messages = await lint(`
+      import { craftMethod } from '@craft-ts/core';
+      import { ShopHttp } from './shop-http';
+
+      const cache = new Map<string, string>();
+      const save = craftMethod('save', function* (id: number) {
+        cache.get('url');
+        return yield* ShopHttp.patch(() => ({ url: '/todos', payload: { id } }));
+      });
+    `);
+
+    expect(messages).toEqual([
+      expect.stringContaining(
+        'Remote work via a Craft HTTP client (patch(...))',
+      ),
     ]);
   });
 
