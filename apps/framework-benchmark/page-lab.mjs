@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { build, preview } from 'vite';
 import { componentCounter } from './page-count.plugin.mjs';
+import { craftCompiler } from '../../libs/compiler/src/vite.ts';
+
+const compiledTags = {};
 
 const app = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(app, '../..');
@@ -71,7 +74,19 @@ async function buildVariant(variant, { minify, count }) {
   await build({
     configFile,
     logLevel: 'error',
-    plugins: count ? [componentCounter()] : [],
+    plugins: [
+      ...(variant.label.endsWith('+tags')
+        ? [
+            craftCompiler({
+              onReport: (id, tags) => {
+                compiledTags[id.split('/').at(-1)] =
+                  `${tags.filter((tag) => !tag.reason).length} roots, ${tags.filter((tag) => tag.reason).length} refused`;
+              },
+            }),
+          ]
+        : []),
+      ...(count ? [componentCounter()] : []),
+    ],
     resolve: {
       alias: {
         '@craft-ts/core/testing': join(
@@ -87,6 +102,10 @@ async function buildVariant(variant, { minify, count }) {
           'libs/core/src/internal.ts',
         ),
         '@craft-ts/core': join(variant.root, 'libs/core/src/index.ts'),
+        '@craft-ts/component/compiler-runtime': join(
+          variant.root,
+          'libs/component/src/compiler-runtime.ts',
+        ),
         '@craft-ts/component': join(
           variant.root,
           'libs/component/src/index.ts',
@@ -402,6 +421,7 @@ async function equivalence(browser, servers, countServers) {
 
 // -- Main ---------------------------------------------------------------------
 
+process.on('exit', () => console.log(compiledTags));
 const browser = await chromium.launch({
   headless: true,
   args: ['--js-flags=--expose-gc'],

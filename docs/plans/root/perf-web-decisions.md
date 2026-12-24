@@ -124,3 +124,10 @@ Tas de la page après montage, échelle 1 : craft-ts 11,71 Mio, `main` 11,21, So
 3. **Contrôle par décalage d'index** (puis annulé) : 8 des 14 tests dédiés échouent, mais **aucun** des 1 315 tests de la suite compilée. Les adresses de rejeu des balises compilées ne sont donc protégées que par `compile-tags.spec.ts`.
 4. **Oxlint** : la règle de frontières Nx est coupée pour `vitest.compiled.config.ts` et `compile-tags.spec.ts`, qui importent le moteur par chemin relatif.
 5. **CI** : `test-compiled` est ajoutée à la commande `nx affected` existante.
+
+### Étape 3 : la page de référence compilée
+
+1. **DOM identiques dans Chromium** (`PAGE_CHECK=only`, variantes craft, craft+tags, solid) : 47 instantanés ; 1 735 instances de composants à l'échelle 1, 3 259 à l'échelle 2, de 55 types.
+2. **Balises de `craft-page`** : 66 compilées, 4 refusées. La liste (`src/craft/main.ts`) en ajoute 3, sans refus.
+3. **Liste** (`CPU_CHECK=only`, 5 000 lignes) : 3 variantes identiques sur 9 instantanés.
+4. **Le moteur compilé est livré même sans le plugin** : `mount-node.ts` importe `compiled-tag.ts`, donc le bundle d'une application non compilée contient `mountElement` et `adopt`. Le comportement ne change pas ; le poids ajouté n'a pas été mesuré.
