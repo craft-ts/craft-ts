@@ -648,3 +648,33 @@ Toutes les séries sont allées au bout, sans relance. Charge entre 5,8 et 10,4,
 Aucune version ne se distingue du témoin, alors qu'il fallait 5 % dans chaque passe. La présence du code modifié dans les fichiers servis a été vérifiée après coup.
 
 **Leçon.** Les bornes de −15,0 % et −10,7 % retiraient tout un poste. Le travail en double repéré à la lecture du code en représente une part trop faible pour être mesurée. La lecture seule ne suffit donc pas à désigner la cause du coût de ces postes.
+
+### `/pixel-art` : exception à la règle fixée d'avance
+
+**Décidée par le chef du chantier après lecture des résultats.** La règle écrite avant la mesure retirait `prebuild` des feuilles alourdies si `/pixel-art` ne pouvait pas être jugée. Elle n'est pas appliquée : `prebuild` reste tel quel.
+
+- **Raison**, vérifiée sur les constructions existantes, sans mesure : les cinq feuilles alourdies que charge `/pixel-art` sont toutes chargées aussi par `/css-vars`, avec le même contenu et le même surpoids (+31 313 caractères de JS au total sur chaque page). `/css-vars` gagne environ 7,8 % malgré lui.
+- Feuilles : `seasons.style.ts` (+43 624), `example.style.ts` (+6 991), `badge` (+982), `menu` (+899), `button` (+801). D'autres fichiers allégés expliquent le total plus bas. Aucune feuille propre à `/pixel-art` n'est alourdie.
+- `/pixel-art` reste **non mesurable sur cette machine**. Elle n'est pas validée.
+
+## W2 : ce que coûte vraiment le premier rendu
+
+Compte exact des appels de fonctions, sans chronométrage : page complète moins page vide, versions non minifiées avec `prebuild`.
+
+| Famille d'appels             | Accueil CLI |  `/herbier` |
+| ---------------------------- | ----------: | ----------: |
+| balises, liaisons, attributs |       2 533 |      35 555 |
+| injection et services        |       4 746 |      36 126 |
+| signaux et générateurs       |       2 422 |      27 322 |
+| reste                        |       1 612 |       6 027 |
+| **total**                    |  **11 313** | **105 030** |
+| premier rendu mesuré         |     177,5 M |     134,5 M |
+
+L'accueil CLI fait neuf fois moins d'appels que `/herbier` et coûte pourtant plus cher. Le nombre de balises n'explique donc pas ses 32,4 %. La cause n'est pas encore établie.
+
+### Règle de lecture, écrite avant la mesure
+
+- Deux versions jetables de l'accueil CLI. `plafond` garde les textes, les services, la requête et les phases d'attente, mais passe de 18 à 3 éléments, sans lien, classe ni attribut : c'est une **borne haute** de ce qu'un compilateur de balises peut retirer. `sansintl` remplace le texte au montant, à la date et au nombre formatés par une constante, à DOM identique.
+- 5 passes de 3 chargements, médiane par passe, plus une chauffe. Page jetée si le témoin dépasse 1 % dans une passe.
+- **Gain médian de `plafond` sous 5 % : rien n'est écrit et W2 est clos pour le chargement.** À 5 % ou plus, le profil sert à en déduire ce qu'une sortie compilée ferait encore (création du DOM, liaisons, mise en page), et le seuil s'applique au reste.
+- Le profil est en temps, pas en instructions : il répartit, il ne décide pas seul.
