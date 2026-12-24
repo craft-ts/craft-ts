@@ -3,6 +3,7 @@
 ### 🚀 Features
 
 - **core:** `loadChildren` accepte un générateur : il lit les services de l'application et attend une requête avec `craftUntilSettled`, pour construire des routes connues seulement à l'exécution. Une route enfant peut ne porter que `data`, affichée par le composant de son parent
+- **dev-tools:** le graphe de dépendances montre les routes construites à l'exécution (`craftRoutes('page', pages.map(... craftRoute(...)))`) sous le nom `page:<dynamic>`
 - **core:** `provideCraftHttpHeaders({ origins, headers })` ajoute des en-têtes communs aux requêtes `CraftHttpClient` vers les origines listées. Ces requêtes refusent les redirections, et ces en-têtes n’apparaissent ni dans les traces, ni dans les sessions enregistrées, ni dans le snapshot SSR
 - **core:** un `craftEffect` dont le générateur ne renvoie pas de fonction nomme l'effet dans son erreur
 - **core:** `navigate` et `navigateByUrl` n'abonnent plus l'effet appelant à l'URL (il ne ramène plus l'utilisateur en arrière)

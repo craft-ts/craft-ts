@@ -317,6 +317,8 @@ export const { appRoutes } = craftRoutes('app', [
   from the query. On a server, `renderCraft` rejects with its exception.
 - `CanRun` does not check the services read here: provide them in the
   application config.
+- Write the `craftRoute(...)` calls inside `craftRoutes(...)`, as above: the
+  dependency graph then shows them as one route, `page:<dynamic>`.
 
 ### Names are unique across the application
 

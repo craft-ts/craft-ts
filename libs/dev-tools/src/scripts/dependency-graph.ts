@@ -2586,6 +2586,19 @@ function renderedExceptionTags(
   return [...tags].sort();
 }
 
+/**
+ * The routes of a collection. A list built at run time (`pages.map(...)`) has no
+ * elements to read: each `craftRoute` call written in it stands for the routes
+ * it builds.
+ */
+function routeElements(routes: Node): Node[] {
+  const literal = routes.asKind(SyntaxKind.ArrayLiteralExpression);
+  if (literal) return literal.getElements();
+  return descendantsOfKind(routes, SyntaxKind.CallExpression).filter(
+    (call) => call.getExpression().getText() === 'craftRoute',
+  );
+}
+
 function collectRoutes(
   builder: GraphBuilder,
   sourceFiles: readonly SourceFile[],
@@ -2599,12 +2612,10 @@ function collectRoutes(
       const collectionName =
         getStringArgument(call, 0) ?? sourceFile.getBaseNameWithoutExtension();
       const routesName = getCraftRoutesBindingName(call) ?? collectionName;
-      const routes = call
-        .getArguments()[1]
-        ?.asKind(SyntaxKind.ArrayLiteralExpression);
+      const routes = call.getArguments()[1];
       if (!routes) continue;
       const routeInfos: RouteInfo[] = [];
-      for (const element of routes.getElements()) {
+      for (const element of routeElements(routes)) {
         const builderCall = routeBuilderCall(element);
         const object =
           element.asKind(SyntaxKind.ObjectLiteralExpression) ??

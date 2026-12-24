@@ -881,6 +881,42 @@ describe('analyzeDependencyGraph architecture facts', () => {
     );
   });
 
+  it('records the routes a collection builds at run time', async () => {
+    const root = await fixture({
+      'app.ts': `
+        ${CRAFT_STUBS}
+        declare function craftRoutes(...args: unknown[]): unknown;
+        declare function craftRoute(...args: unknown[]): unknown;
+        declare const pages: { path: string; next?: string }[];
+
+        const { User, provideUser } = craftService(
+          { name: 'User', providedIn: 'toProvide' },
+          () => ({}),
+        );
+
+        export const pageRoutes = craftRoutes(
+          'page',
+          pages.map(({ path, next }) =>
+            next
+              ? craftRoute(path, { redirectTo: next })
+              : craftRoute(path, { data: {}, providers: [provideUser()] }),
+          ),
+        );
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    const routes = graph.nodes.filter((node) => node.kind === 'route');
+    expect(routes.map((node) => node.label)).toEqual(['page:<dynamic>']);
+    expect(edgeLabels(graph, 'page:<dynamic>', 'provides')).toContain(
+      'provides->User',
+    );
+  });
+
   it('records provides edges from route and component providers', async () => {
     const root = await fixture({
       'app.ts': `
