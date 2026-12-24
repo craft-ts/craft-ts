@@ -31,6 +31,7 @@
 
 - **Security, server rendering:** two requests rendered at the same time no longer share guard data, guard exceptions, prepared guards or the active route. A page could contain the data of another visitor. Applications that render on a server should upgrade; no code change is needed.
 - **Server rendering:** `renderCraft` waits for `loadChildren`, so the first request no longer gets an empty page, and it rejects when the children cannot be loaded. What `loadChildren` and `loadComponent` give is kept per request. Hydration keeps the server DOM of a page under a lazy route.
+- **Server rendering:** a route that waits for a query, with `holdUntil` or with `craftUntilSettled` in a guard, now starts it. `renderCraft` used to wait until its timeout and reject.
 - **dev-tools:** `assertRouteDiProofs` reconnaît une preuve `ValidateCascadeRoutesFile` écrite dans le fichier `craftAppConfig` qui importe les routes. Elle ne force plus le cycle d'import que `assertNoAppConfigRouteCycles` refuse
 - **dev-tools:** `no-throw` ne prend plus un import de type de `craftException` pour un import utilisable, et la correction de `require-exception-component-di-check` n'ajoute plus de virgule en trop
 

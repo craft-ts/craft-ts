@@ -156,6 +156,10 @@ suspends without either policy fails with
 waits forever. Reloading queries keep rendering their previous value and do
 not suspend.
 
+A route that waits for a query, with `holdUntil` or with `craftUntilSettled` in
+a guard, starts it and is awaited whatever the policy: its page cannot be chosen
+without the answer.
+
 ## Structural identity and local recovery
 
 Hydration keys come from the component and template path, not from a global
