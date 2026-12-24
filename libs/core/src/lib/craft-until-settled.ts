@@ -40,7 +40,7 @@ type ReactiveResourceValue<T> = Signal<T> | YieldableReactiveValue<T>;
 export type ResourceLike = {
   status: ReactiveResourceValue<string>;
   value: ReactiveResourceValue<unknown>;
-  error?: Signal<Error | undefined>;
+  error?: ReactiveResourceValue<Error | undefined>;
   hasException: ReactiveResourceValue<boolean>;
   exceptions: ReactiveResourceValue<{ list: readonly AnyCraftException[] }>;
 };
@@ -104,7 +104,7 @@ function* craftUntilSettledResource(
   const adapter = {
     status: () => readResourceValue(resource.status),
     value: () => readResourceValue(resource.value),
-    error: () => resource.error?.(),
+    error: () => resource.error && readResourceValue(resource.error),
     hasException: () => readResourceValue(resource.hasException),
     exceptions: () => readResourceValue(resource.exceptions),
   } satisfies GuardAwaitResourceLike;
@@ -121,7 +121,7 @@ function* craftUntilSettledResource(
   if (adapter.status() === 'exception') {
     // No business `craftException` present but the status is `'exception'` — a
     // residual technical failure. Rethrow the raw technical error (internal channel).
-    throw resource.error?.();
+    throw adapter.error();
   }
 
   return adapter.value();
