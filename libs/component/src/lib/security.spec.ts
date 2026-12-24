@@ -490,84 +490,84 @@ describe('attribute and element classification', () => {
 });
 
 describe('subdomain pattern of the allowed resource origins', () => {
-  const check = (url: string, entry = 'https://*.dood.com') =>
+  const check = (url: string, entry = 'https://*.example.com') =>
     outcome(() =>
       ɵsafeResourceUrlWithin(url, [entry], { originPatterns: true }),
     );
 
   it.each([
-    'https://cdn.dood.com/a.png',
-    'https://a.b.dood.com/a.png',
-    'https://CDN.DOOD.com/a.png',
-    'https://cdn.dood.com:443/a.png',
+    'https://cdn.example.com/a.png',
+    'https://a.b.example.com/a.png',
+    'https://CDN.EXAMPLE.com/a.png',
+    'https://cdn.example.com:443/a.png',
     // A real subdomain, read in punycode.
-    'https://évil.dood.com/a.png',
+    'https://évil.example.com/a.png',
   ])('accepts %s', (url) => {
     expect(check(url)).toBe('ok');
   });
 
   it.each([
-    'https://dood.com/a.png',
-    'https://evildood.com/a.png',
-    'https://cdn.dood.com.evil.test/a.png',
-    'https://cdn.dood.com@evil.test/a.png',
-    'https://evil.test/cdn.dood.com/a.png',
-    'https://evil.test?.dood.com',
-    'https://evil.test#.dood.com',
-    'https://evil.test\\.dood.com/a.png',
-    'http://cdn.dood.com/a.png',
-    'https://cdn.dood.com:8443/a.png',
-    'https://cdn.dood.com./a.png',
-    'https://.dood.com/a.png',
+    'https://example.com/a.png',
+    'https://evilexample.com/a.png',
+    'https://cdn.example.com.evil.test/a.png',
+    'https://cdn.example.com@evil.test/a.png',
+    'https://evil.test/cdn.example.com/a.png',
+    'https://evil.test?.example.com',
+    'https://evil.test#.example.com',
+    'https://evil.test\\.example.com/a.png',
+    'http://cdn.example.com/a.png',
+    'https://cdn.example.com:8443/a.png',
+    'https://cdn.example.com./a.png',
+    'https://.example.com/a.png',
   ])('refuses %s', (url) => {
     expect(check(url)).toBe(ORIGIN);
   });
 
   it('refuses a protocol-relative URL of a covered host', () => {
-    expect(check('//cdn.dood.com/a.png')).toBe(BLOCKED);
+    expect(check('//cdn.example.com/a.png')).toBe(BLOCKED);
   });
 
   it('holds a pattern to its port', () => {
-    const entry = 'https://*.dood.com:8443';
+    const entry = 'https://*.example.com:8443';
 
-    expect(check('https://cdn.dood.com:8443/a.png', entry)).toBe('ok');
-    expect(check('https://cdn.dood.com/a.png', entry)).toBe(ORIGIN);
+    expect(check('https://cdn.example.com:8443/a.png', entry)).toBe('ok');
+    expect(check('https://cdn.example.com/a.png', entry)).toBe(ORIGIN);
   });
 
   it('covers each candidate of a list', () => {
     const list = (value: string) =>
       outcome(() =>
-        ɵsafeUrlListWithin(value, ['https://*.dood.com'], {
+        ɵsafeUrlListWithin(value, ['https://*.example.com'], {
           originPatterns: true,
         }),
       );
 
     expect(
-      list('https://a.dood.com/1.png 1x, https://b.dood.com/2.png 2x'),
+      list('https://a.example.com/1.png 1x, https://b.example.com/2.png 2x'),
     ).toBe('ok');
     expect(
-      list('https://a.dood.com/1.png 1x, https://evil.test/2.png 2x'),
+      list('https://a.example.com/1.png 1x, https://evil.test/2.png 2x'),
     ).toBe(ORIGIN);
   });
 
   // `URL` accepts `*` in a host, so the entry is also a URL of its own.
-  it.each(['https://cdn.dood.com/a.js', 'https://*.dood.com/a.js'])(
+  it.each(['https://cdn.example.com/a.js', 'https://*.example.com/a.js'])(
     'gives %s nothing without the option',
     (url) => {
       expect(
-        outcome(() => ɵsafeResourceUrlWithin(url, ['https://*.dood.com'])),
+        outcome(() => ɵsafeResourceUrlWithin(url, ['https://*.example.com'])),
       ).toBe(ORIGIN);
     },
   );
 
   it('does not widen the sanitized markup', () => {
     for (const url of [
-      'https://cdn.dood.com/a.png',
-      'https://*.dood.com/a.png',
+      'https://cdn.example.com/a.png',
+      'https://*.example.com/a.png',
     ]) {
       expect(
         sanitizedHtml(`<img src="${url}">`, {
-          allowedOrigins: ['https://*.dood.com'],
+          allowedOrigins: ['https://*.example.com'],
         }).value,
       ).toBe('<img>');
     }
