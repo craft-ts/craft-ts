@@ -1,5 +1,6 @@
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
 import {
+  CraftErrorHandler,
   DestroyRef,
   CraftInjector,
   inject,
@@ -203,6 +204,8 @@ export class CraftRouterOutletController {
   private readonly router = ɵinjectCraftRouterRuntime() ?? silentRouter();
   private readonly history = ɵinjectCraftHistory();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly errorHandler =
+    inject(CraftErrorHandler, { optional: true }) ?? new CraftErrorHandler();
   private readonly temporalRuntime = ɵinjectCraftTemporalRuntime();
 
   private readonly defaultPendingComponent = ɵinjectCraftPendingComponent();
@@ -261,6 +264,9 @@ export class CraftRouterOutletController {
 
   private _match: CraftMatch | null = null;
   private _scope: CraftRouteScope | null = null;
+  /** The scopes built or adopted here and not released yet: see {@link releaseLeftScopes}. */
+  private readonly _heldScopes = new Set<CraftRouteScope>();
+  private _releaseScheduled = false;
   /** The outcome of the chain the activation under way started for this outlet; consumed once by `runChain`. A preload gives none. */
   private _adoptedOutcome: Promise<CraftRouteLevelsOutcome> | null = null;
   /** The page of the activation under way: the outlets it mounts as it renders may use its chains. */
@@ -346,6 +352,18 @@ export class CraftRouterOutletController {
         watch?.destroy();
       },
       () => this.teardown(),
+      () => {
+        this._scope = null;
+        const held = [...this._heldScopes];
+        this._heldScopes.clear();
+        runCraftCleanups(
+          held.map(
+            ({ root }) =>
+              () =>
+                root.destroy(),
+          ),
+        );
+      },
     ]);
   }
 
@@ -361,13 +379,14 @@ export class CraftRouterOutletController {
         this._pendingDeactivation = false;
         craftBatch(() => {
           this.state.set('idle');
-          this.displayedComponent.set(null);
-          this.displayedTarget.set(null);
+          this.emptyDisplay();
           this.targetComponent.set(null);
           this.errorComponent.set(null);
         });
       }
     });
+    // After the display is emptied just above.
+    this.releaseLeftScopes();
   }
 
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
@@ -434,6 +453,8 @@ export class CraftRouterOutletController {
         prepared?.levels,
       );
     }
+    this._heldScopes.add(this._scope);
+    this.releaseLeftScopes();
 
     this.publishViewTransitionPayload();
 
@@ -573,9 +594,9 @@ export class CraftRouterOutletController {
           if (this._navId === navId && this.state() === 'stay') {
             craftBatch(() => {
               this.state.set('blank');
-              this.displayedComponent.set(null);
-              this.displayedTarget.set(null);
+              this.emptyDisplay();
             });
+            this.releaseLeftScopes();
           }
         },
         stayMs,
@@ -636,7 +657,12 @@ export class CraftRouterOutletController {
     return (
       prepared
         ? prepared.then((outcome) =>
-            outcome.refused?.outcome.kind === 'thrownError' ? run() : outcome,
+            // A step may throw because its route was left and released: only the
+            // activation still under way runs the steps again.
+            this._navId === navId &&
+            outcome.refused?.outcome.kind === 'thrownError'
+              ? run()
+              : outcome,
           )
         : run()
     ).then(({ refused, guardData }) => {
@@ -762,6 +788,8 @@ export class CraftRouterOutletController {
       ) {
         return;
       }
+      // Scheduled first: a page that fails to render throws from here.
+      this.releaseLeftScopes();
       // One publication: CraftRouterOutlet reads the target, its inputs and its
       // injector in one template, so a reader woken between two of these writes
       // would draw the page being left with the next page's inputs, or hand it the
@@ -993,9 +1021,50 @@ export class CraftRouterOutletController {
   private clearTarget(): void {
     craftBatch(() => {
       this.state.set('idle');
-      this.displayedComponent.set(null);
-      this.displayedTarget.set(null);
+      this.emptyDisplay();
       this.targetComponent.set(null);
+    });
+    this.releaseLeftScopes();
+  }
+
+  private emptyDisplay(): void {
+    this.displayedComponent.set(null);
+    this.displayedTarget.set(null);
+    this.displayedInjector.set(undefined);
+  }
+
+  /**
+   * Destroys the scopes this outlet no longer needs: neither the one of the
+   * activation under way, nor the one the page on screen lives in. A page keeps
+   * the services of its route until it is taken off the screen, also while the
+   * next route checks its guards or a View Transition has not swapped the DOM.
+   *
+   * In a microtask, never at once: an activation runs inside the effect that
+   * follows the match, and what a `craftBatch` publishes there is drawn after
+   * that effect returns (see `craft-signal.ts`). Until then the page being left
+   * is still mounted and may read its services.
+   */
+  private releaseLeftScopes(): void {
+    if (this._releaseScheduled) return;
+    this._releaseScheduled = true;
+    queueMicrotask(() => {
+      this._releaseScheduled = false;
+      const displayed = this.displayedInjector();
+      for (const scope of [...this._heldScopes]) {
+        if (
+          scope === this._scope ||
+          scope.levels.some(({ injector }) => injector === displayed)
+        ) {
+          continue;
+        }
+        this._heldScopes.delete(scope);
+        // The page is already left: a cleanup that fails stops nothing else.
+        try {
+          scope.root.destroy();
+        } catch (error) {
+          this.errorHandler.handleError(error);
+        }
+      }
     });
   }
 
