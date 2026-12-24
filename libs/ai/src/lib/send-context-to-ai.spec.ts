@@ -19,6 +19,7 @@ import {
   type CraftServiceProvider,
 } from '@craft-ts/core';
 import {
+  ɵCRAFT_APP_START,
   ɵgetCraftRootDefaultProviders,
   ɵregisterCraftReplayTarget,
 } from '@craft-ts/core/internal';
@@ -146,6 +147,33 @@ describe('provideSendContextToAi', () => {
     expect(session?.events.map((event) => event.name)).toEqual([
       'during-startup-session',
     ]);
+    parent.destroy();
+  });
+
+  it('does not hold the first render while recording', () => {
+    const parent = createCraftChildInjector(
+      [
+        ...ɵgetCraftRootDefaultProviders(),
+        ...provideCraftDebugSessionCapture(),
+      ],
+      CraftInjector.NULL,
+      'SendContextStartupTestRoot',
+    );
+
+    const results = parent
+      .get(ɵCRAFT_APP_START, [])
+      .map((initializer) =>
+        runInCraftContext(parent, initializer as () => unknown),
+      );
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(
+      results.filter(
+        (result) =>
+          typeof (result as PromiseLike<unknown> | undefined)?.then ===
+          'function',
+      ),
+    ).toEqual([]);
     parent.destroy();
   });
 
