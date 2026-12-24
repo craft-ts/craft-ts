@@ -1,3 +1,112 @@
+## 0.18.0 (2026-12-24)
+
+### 🚀 Features
+
+- **ai:** ne pas enregistrer les en-têtes HTTP communs ([576c4a4b](https://github.com/craft-ts/craft-ts/commit/576c4a4b))
+- **component:** ajouter la fonction i ([3f98a299](https://github.com/craft-ts/craft-ts/commit/3f98a299))
+- **core:** remplacer par défaut l’entrée d’historique des paramètres ([c3c912f7](https://github.com/craft-ts/craft-ts/commit/c3c912f7))
+- **core:** comparer les valeurs par défaut avec le codec ([124816b6](https://github.com/craft-ts/craft-ts/commit/124816b6))
+- **core:** préserver les clés répétées dans les URL ([ef32887d](https://github.com/craft-ts/craft-ts/commit/ef32887d))
+- **core:** fournir des codecs de paramètres et valider le JSON synchrone ([16cd5e37](https://github.com/craft-ts/craft-ts/commit/16cd5e37))
+- **core:** limiter les écritures URL avec debounce et throttle ([5d40da80](https://github.com/craft-ts/craft-ts/commit/5d40da80))
+- **core:** encoder les valeurs décodées des liens selon la route cible ([835d6447](https://github.com/craft-ts/craft-ts/commit/835d6447))
+- **core:** configurer les paramètres et le traitement final des URL dans le routeur ([bfaaae68](https://github.com/craft-ts/craft-ts/commit/bfaaae68))
+- **core:** comparer les paramètres d'une requête sans identifiant ([0b34dc5a](https://github.com/craft-ts/craft-ts/commit/0b34dc5a))
+- **core:** ajouter des en-têtes HTTP communs par origine ([847c88e4](https://github.com/craft-ts/craft-ts/commit/847c88e4))
+- **core:** emitOutput appelle un Output depuis un générateur ([543b6c5a](https://github.com/craft-ts/craft-ts/commit/543b6c5a))
+- **core:** accepter un générateur dans loadChildren ([69822fdf](https://github.com/craft-ts/craft-ts/commit/69822fdf))
+- **core:** déclarer un client HTTP nommé avec craftHttpClient ([93bb350c](https://github.com/craft-ts/craft-ts/commit/93bb350c))
+- ⚠️  **core:** retirer provideCraftHttpHeaders au profit de craftHttpClient ([21dd3b0b](https://github.com/craft-ts/craft-ts/commit/21dd3b0b))
+- **core,component:** accepter un motif de sous-domaines dans allowedResourceOrigins ([04eb47d7](https://github.com/craft-ts/craft-ts/commit/04eb47d7))
+- ⚠️  **dev-tools:** analyser le graphe de dépendances avec TypeScript 7.1 ([e3fd2c5f](https://github.com/craft-ts/craft-ts/commit/e3fd2c5f))
+- **dev-tools:** suivre une primitive de service renommée dans le graphe ([1bf3204e](https://github.com/craft-ts/craft-ts/commit/1bf3204e))
+- **dev-tools:** montrer les routes construites à l'exécution dans le graphe ([d9025962](https://github.com/craft-ts/craft-ts/commit/d9025962))
+- **dev-tools:** suivre les clients HTTP nommés dans le graphe ([bf3e6388](https://github.com/craft-ts/craft-ts/commit/bf3e6388))
+- **dev-tools:** reconnaître les clients HTTP nommés dans les règles Oxlint ([4028095b](https://github.com/craft-ts/craft-ts/commit/4028095b))
+- **tools:** configurer Oxlint à côté d'ESLint, avec les mêmes règles ([fdda0867](https://github.com/craft-ts/craft-ts/commit/fdda0867))
+- ⚠️  **tools:** passer le dépôt, la CI et les projets générés à Oxlint, retirer ESLint ([735cb024](https://github.com/craft-ts/craft-ts/commit/735cb024))
+
+### 🩹 Fixes
+
+- **ai:** ne plus retenir le démarrage pour l'enregistrement et le replay ([81a19ce1](https://github.com/craft-ts/craft-ts/commit/81a19ce1))
+- **component:** borner l'attente du démarrage au rendu serveur et attendre les flux ([a49e673b](https://github.com/craft-ts/craft-ts/commit/a49e673b))
+- **component:** retirer une ressource passive refusée sans faire tomber la page ([73343c65](https://github.com/craft-ts/craft-ts/commit/73343c65))
+- **component:** customElement transmet les dépendances de ses enfants, outputs optionnels ([a7c7e834](https://github.com/craft-ts/craft-ts/commit/a7c7e834))
+- **component:** customElement signale les exceptions non traitées de ses enfants ([53d70195](https://github.com/craft-ts/craft-ts/commit/53d70195))
+- ⚠️  **component:** libérer ce qu'un corps de composant a créé quand il se relance ([0375c505](https://github.com/craft-ts/craft-ts/commit/0375c505))
+- **component:** forNode imbriqué sur une projection profonde, content() d'une fonction partagée ([5b1b7c05](https://github.com/craft-ts/craft-ts/commit/5b1b7c05))
+- **component:** publier le type de l'écran d'attente sans chemin du dépôt ([ae4b9c36](https://github.com/craft-ts/craft-ts/commit/ae4b9c36))
+- **component,core:** attendre le travail de démarrage avant le premier rendu ([5c5356d9](https://github.com/craft-ts/craft-ts/commit/5c5356d9))
+- **core:** garder l'écriture d'URL immédiate après destruction du queryParams ([1a78fb46](https://github.com/craft-ts/craft-ts/commit/1a78fb46))
+- **core:** garder l'injecteur d'un effet à chaque passage ([43d36eff](https://github.com/craft-ts/craft-ts/commit/43d36eff))
+- **core:** garder l'injecteur des params, loader et computed écrits en fonctions simples ([f1d09965](https://github.com/craft-ts/craft-ts/commit/f1d09965))
+- **core:** refuser un service global demandé par craftUse sans contexte ([1a1ed1c3](https://github.com/craft-ts/craft-ts/commit/1a1ed1c3))
+- **core:** arrêter et nommer un effet qui boucle sur lui-même ([50cb4e49](https://github.com/craft-ts/craft-ts/commit/50cb4e49))
+- **core:** ne plus typer params undefined dans le loader d'une requête ([f98c57bc](https://github.com/craft-ts/craft-ts/commit/f98c57bc))
+- **core:** ne plus abonner un effet à l'URL quand il navigue ([208dc03f](https://github.com/craft-ts/craft-ts/commit/208dc03f))
+- **core:** expliquer l'erreur d'un craftEffect dont le générateur ne renvoie rien ([04baf3ae](https://github.com/craft-ts/craft-ts/commit/04baf3ae))
+- **core:** isoler l'état des routes entre les requêtes serveur ([78a02641](https://github.com/craft-ts/craft-ts/commit/78a02641))
+- **core:** attendre et isoler les routes chargées au rendu serveur ([f1fed690](https://github.com/craft-ts/craft-ts/commit/f1fed690))
+- **core:** démarrer au rendu serveur la query attendue par une garde ([f77d83fe](https://github.com/craft-ts/craft-ts/commit/f77d83fe))
+- **core:** accepter le chemin d'une route dans l'instantané SSR ([b63d9b03](https://github.com/craft-ts/craft-ts/commit/b63d9b03))
+- **core:** rendre lisible aussitôt la valeur d'une query restaurée ([4742e5d7](https://github.com/craft-ts/craft-ts/commit/4742e5d7))
+- ⚠️  **core:** comparer par contenu les params d'une query ([ea8da0ab](https://github.com/craft-ts/craft-ts/commit/ea8da0ab))
+- **core:** ne charger qu'une fois par appel d'une query method ([2704b06c](https://github.com/craft-ts/craft-ts/commit/2704b06c))
+- **core:** compter les démarrages de loader dans le garde de boucles ([b9221981](https://github.com/craft-ts/craft-ts/commit/b9221981))
+- **core:** typer les arguments d'equalParams à partir de params ([f13196de](https://github.com/craft-ts/craft-ts/commit/f13196de))
+- **core:** n'ouvrir une page que sur une autorisation reconnue ([a3261351](https://github.com/craft-ts/craft-ts/commit/a3261351))
+- **core:** exécuter les gardes de toutes les routes de l'adresse ([03104db2](https://github.com/craft-ts/craft-ts/commit/03104db2))
+- **core:** revérifier l'accès quand l'adresse change ([34d3d25f](https://github.com/craft-ts/craft-ts/commit/34d3d25f))
+- **core,component:** exposer les types nommés par les .d.ts sous TypeScript 7.1 ([50058963](https://github.com/craft-ts/craft-ts/commit/50058963))
+- **core,component:** garder l'écran d'attente par défaut dans une application construite ([edf24560](https://github.com/craft-ts/craft-ts/commit/edf24560))
+- **core,dev-tools:** traiter les exceptions d'une valeur calculée dans une requête ([6989bcdc](https://github.com/craft-ts/craft-ts/commit/6989bcdc))
+- **debug-session-dashboard:** lire la dernière valeur d'un paramètre d'URL répété ([8997e812](https://github.com/craft-ts/craft-ts/commit/8997e812))
+- **demo-ecommerce:** corriger quatre défauts d'architecture ([5516393f](https://github.com/craft-ts/craft-ts/commit/5516393f))
+- **dev-tools:** répondre au chargement et à l'erreur dans la page d'accueil générée ([52ecca72](https://github.com/craft-ts/craft-ts/commit/52ecca72))
+- **dev-tools:** poser data-tone sur le lien du design system généré ([3ff488ef](https://github.com/craft-ts/craft-ts/commit/3ff488ef))
+- **dev-tools:** ignorer les configs Oxlint des références dans les projets générés ([bcf153fa](https://github.com/craft-ts/craft-ts/commit/bcf153fa))
+- **dev-tools:** lancer craft par le lien de node_modules/.bin ([28c4a827](https://github.com/craft-ts/craft-ts/commit/28c4a827))
+- **dev-tools:** écrire les bons chemins d'architecture dans un monorepo ([fe695d46](https://github.com/craft-ts/craft-ts/commit/fe695d46))
+- **dev-tools:** ne plus casser le tsconfig de l'app en ajoutant l'architecture ([5bb08d80](https://github.com/craft-ts/craft-ts/commit/5bb08d80))
+- **dev-tools:** ajouter l'extension au fichier écrit par craft-graph ([34b760ef](https://github.com/craft-ts/craft-ts/commit/34b760ef))
+- **dev-tools:** vérifier toutes les destinations avant de déplacer un fichier ([af6cc510](https://github.com/craft-ts/craft-ts/commit/af6cc510))
+- **dev-tools:** ne plus proposer de supprimer un fichier de types utilisé ([4fcf782a](https://github.com/craft-ts/craft-ts/commit/4fcf782a))
+- **dev-tools:** donner la solution dans deux messages de règles ([88831b04](https://github.com/craft-ts/craft-ts/commit/88831b04))
+- **lockfile:** synchroniser package-lock avec dev-tools 0.17.0 ([ec050d0d](https://github.com/craft-ts/craft-ts/commit/ec050d0d))
+- **lockfile:** régénérer package-lock avec npm 11.17 (celui de Node 24.19 en CI) ([9287f624](https://github.com/craft-ts/craft-ts/commit/9287f624))
+- **mcp:** écrire docs-index.json de façon atomique et faire dépendre test de build ([c4bc9844](https://github.com/craft-ts/craft-ts/commit/c4bc9844))
+- **playwright-sessions:** replacer les commentaires oxlint-disable sur leur ligne ([b220f269](https://github.com/craft-ts/craft-ts/commit/b220f269))
+- **router:** un préchargement ne laisse plus jamais entrer ([80ff3712](https://github.com/craft-ts/craft-ts/commit/80ff3712))
+- **router:** relancer les gardes d'un outlet monté après la page parente ([2f3398ed](https://github.com/craft-ts/craft-ts/commit/2f3398ed))
+- **router:** ne plus exécuter les étapes d'une route enfant dans l'outlet d'un parent sans data ([f4a1eab7](https://github.com/craft-ts/craft-ts/commit/f4a1eab7))
+- **router:** ignorer un composant d'erreur ou une préparation qui arrive après le départ de la route ([815388de](https://github.com/craft-ts/craft-ts/commit/815388de))
+- ⚠️  **router:** libérer les services d'une route quand sa page est quittée ([5445cf19](https://github.com/craft-ts/craft-ts/commit/5445cf19))
+- **types:** fermer les types circulaires refusés par TypeScript 7.1 ([d051bad6](https://github.com/craft-ts/craft-ts/commit/d051bad6))
+
+### 🔥 Performance
+
+- **dev-tools:** éviter les parcours répétés du graphe de dépendances ([e36a47c7](https://github.com/craft-ts/craft-ts/commit/e36a47c7))
+- **dev-tools,tools:** passer le graphe et les contrôles de types à tsrs ([d36c0816](https://github.com/craft-ts/craft-ts/commit/d36c0816))
+- **tools,dev-tools:** passer tous les contrôles de types et les builds à tsrs ([f8ec195a](https://github.com/craft-ts/craft-ts/commit/f8ec195a))
+
+### ⚠️  Breaking Changes
+
+- **router:** libérer les services d'une route quand sa page est quittée  ([5445cf19](https://github.com/craft-ts/craft-ts/commit/5445cf19))
+  les services fournis par une route s'arrêtent quand sa page
+  quitte l'écran, et leurs requêtes en cours sont annulées, mutations comprises.
+  Fournir dans l'application, ou dans une route parente, ce qui doit continuer.
+- **core:** retirer provideCraftHttpHeaders au profit de craftHttpClient  ([21dd3b0b](https://github.com/craft-ts/craft-ts/commit/21dd3b0b))
+- **component:** libérer ce qu'un corps de composant a créé quand il se relance  ([0375c505](https://github.com/craft-ts/craft-ts/commit/0375c505))
+- **core:** comparer par contenu les params d'une query  ([ea8da0ab](https://github.com/craft-ts/craft-ts/commit/ea8da0ab))
+- **tools:** passer le dépôt, la CI et les projets générés à Oxlint, retirer ESLint  ([735cb024](https://github.com/craft-ts/craft-ts/commit/735cb024))
+- **dev-tools:** analyser le graphe de dépendances avec TypeScript 7.1  ([e3fd2c5f](https://github.com/craft-ts/craft-ts/commit/e3fd2c5f))
+  un collecteur personnalisé doit importer Node et
+  SyntaxKind depuis @craft-ts/dev-tools/graph-ast et non plus de ts-morph.
+
+### ❤️ Thank You
+
+- Romain
+
 ## Unreleased
 
 ### 🚀 Features
