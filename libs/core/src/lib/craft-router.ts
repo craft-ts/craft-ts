@@ -629,17 +629,22 @@ function isCraftHashLocationFeature(
  *
  * # Registry setup
  *
- * For the path validation to work without creating a self-referencing cycle,
- * the registry augmentation must use the slim `META_PATHS` view, not
- * `META_DATA`:
+ * The paths are validated against what the app registers. Write them out: a
+ * registry inferred from the routes is circular as soon as a routed page uses
+ * `CraftRouterLink`.
  *
  * ```ts
+ * type DemoRoutePath = '' | 'about';
+ *
  * declare module '@craft-ts/core' {
  *   interface CraftRouterRoutesRegistry {
- *     Demo: typeof demoRoutes.META_PATHS;
+ *     Demo: readonly { [Path in DemoRoutePath]: { path: Path } }[DemoRoutePath][];
  *   }
  * }
  * ```
+ *
+ * `CraftRoutesPathRegistry` shows the two type checks that keep this list equal
+ * to the routes.
  *
  * `META_DATA` stays available on the same `craftRoutes` result for tooling
  * that needs the full per-route component dependencies (e.g. an e2e test

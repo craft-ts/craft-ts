@@ -2254,11 +2254,36 @@ type CraftRoutesPathRegistryWithContext<
  * parent path (e.g. `'craft/lazy-layout/:teamId/users/:userId'`), mirroring
  * how `CraftRoutesMetaData` resolves paths.
  *
- * Use this in the `CraftRouterRoutesRegistry` augmentation. The registry only
- * needs paths and queryParams to validate `navigate({to: ...})`. Including
- * component dependencies would create a self-referencing cycle whenever a registered
- * component's body calls back into the router (its dependency contract would feed
- * back into the type that resolves `NavigableRoutePath`).
+ * The registry only needs paths and queryParams to validate
+ * `navigate({to: ...})`, so this view leaves component dependencies out.
+ *
+ * It is still inferred from the routes, hence from the pages they load. When one
+ * of those pages reads the registry to type itself (`CraftRouterLink` in its
+ * template), `App: typeof appRoutes.META_PATHS` is circular (TS7022). Write the
+ * paths out in the registry instead, and compare them with this view:
+ *
+ * ```ts
+ * type AppRoutePath = '' | 'about';
+ *
+ * type AssertNoRoutePath<Path extends never> = Path;
+ * type DeclaredRoutePath = (typeof appRoutes.META_PATHS)[number]['path'];
+ * type _UnlistedRoutePaths = AssertNoRoutePath<
+ *   Exclude<DeclaredRoutePath, AppRoutePath>
+ * >;
+ * type _UnknownRoutePaths = AssertNoRoutePath<
+ *   Exclude<AppRoutePath, DeclaredRoutePath>
+ * >;
+ *
+ * declare module '@craft-ts/core' {
+ *   interface CraftRouterRoutesRegistry {
+ *     // One object per path: `{ path: AppRoutePath }` would not type links.
+ *     App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];
+ *   }
+ * }
+ * ```
+ *
+ * A route with `queryParams`, typed path params or a view transition must also
+ * state them in its registry entry.
  *
  * `META_DATA` stays available on the same `craftRoutes` result for use cases
  * that genuinely need the resolved component dependencies — e.g. e2e tests
@@ -2299,8 +2324,8 @@ export type CraftRoutesApp<
    *
    * **Do not register `typeof X.META_DATA` directly in
    * `CraftRouterRoutesRegistry`** — that creates a cycle in any tracked
-   * component whose dependency contract references methods that call the router. Use
-   * `META_PATHS` for the registry instead.
+   * component whose dependency contract references methods that call the router.
+   * See `CraftRoutesPathRegistry` for what to register.
    */
   readonly META_DATA: CraftRoutesMetaData<Routes, Name>;
   /**

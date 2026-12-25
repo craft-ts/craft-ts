@@ -384,6 +384,100 @@ describe('craft route commands', () => {
     }
   });
 
+  it('lists the added paths when the registry writes them out', async () => {
+    const root = await fixture({
+      'src/app/app.routes.ts': listedRootRoutes(),
+      'src/app/users/user-detail.ts': component('UserDetailComponent'),
+      'src/app/about.ts': component('About'),
+    });
+    const add = (path: string, component: string, parent?: string) =>
+      runRouteAdd({
+        rootDir: root,
+        path,
+        component,
+        parent,
+        yes: true,
+        validate: false,
+        log: () => undefined,
+      });
+
+    await add('/about', 'src/app/about.ts#About');
+    // A new feature: its mount and its page.
+    await add(
+      '/users/:userId',
+      'src/app/users/user-detail.ts#UserDetailComponent',
+    );
+    // A path given relative to a mounted collection, in another file.
+    const nested = await add(
+      '/settings',
+      'src/app/about.ts#About',
+      'src/app/users/users.routes.ts#usersRoutes',
+    );
+
+    expect(nested.changedFiles).toContain(join(root, 'src/app/app.routes.ts'));
+    // Three commands later the list is still one member per line.
+    expect(
+      await readFile(join(root, 'src/app/app.routes.ts'), 'utf8'),
+    ).not.toMatch(/type AppRoutePath =[^;]*\n[ \t]*\n/);
+    expect(await listedPaths(root)).toEqual([
+      '',
+      'about',
+      'users',
+      'users/:userId',
+      'users/settings',
+    ]);
+  });
+
+  it('lists the mount path a split introduces', async () => {
+    const root = await fixture({
+      'src/app/app.routes.ts': listedRootRoutes(
+        "craftRoute('users/:id', {}),",
+        "'users/:id'",
+      ),
+    });
+
+    const result = await runRouteSplit({
+      rootDir: root,
+      parent: 'src/app/app.routes.ts#appRoutes',
+      prefix: 'users',
+      target: 'src/app/users/users.routes.ts',
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(await listedPaths(root)).toEqual(['', 'users/:id', 'users']);
+  });
+
+  it('leaves a registry inferred from the routes as it is', async () => {
+    const registry = `declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    App: typeof appRoutes.META_PATHS;
+  }
+}`;
+    const root = await fixture({
+      'src/app/app.routes.ts': `${craftRootRoutes()}\n${registry}\n`,
+      'src/app/about.ts': component('About'),
+    });
+
+    const result = await runRouteAdd({
+      rootDir: root,
+      path: '/about',
+      component: 'src/app/about.ts#About',
+      parent: 'src/app/app.routes.ts#appRoutes',
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+    expect(result.exitCode).toBe(0);
+    const routes = await readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
+    // The command reindents the file; what matters is the registered type.
+    expect(routes).toContain('App: typeof appRoutes.META_PATHS;');
+    expect(routes).not.toContain('RoutePath =');
+  });
+
   it('puts every file back when the change does not type-check', async () => {
     const root = await fixture({
       'src/app/app.routes.ts': craftRootRoutes(),
@@ -480,6 +574,30 @@ function craftRootRoutes(): string {
     export const { appRoutes } = craftRoutes('app', []);
     assertExhaustiveRouteExceptions(appRoutes);
   `;
+}
+
+function listedRootRoutes(route = '', listed?: string): string {
+  return `
+    import { assertExhaustiveRouteExceptions, craftRoute, craftRoutes } from '@craft-ts/core';
+    export const { appRoutes } = craftRoutes('app', [
+      craftRoute('', {}),
+      ${route}
+    ]);
+    assertExhaustiveRouteExceptions(appRoutes);
+    type AppRoutePath =
+      | ''${listed ? `\n      | ${listed}` : ''};
+    declare module '@craft-ts/core' {
+      interface CraftRouterRoutesRegistry {
+        App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];
+      }
+    }
+  `;
+}
+
+async function listedPaths(root: string): Promise<string[]> {
+  const source = await readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
+  const union = /type AppRoutePath =([^;]*);/.exec(source)?.[1] ?? '';
+  return [...union.matchAll(/'([^']*)'/g)].map((match) => match[1]);
 }
 
 function component(name: string): string {

@@ -227,6 +227,43 @@ describe('createCraftProject', () => {
     60_000,
   );
 
+  it.each([
+    { demoPages: true, paths: ['', 'about', 'services'] },
+    { demoPages: false, paths: ['', 'animal'] },
+  ])(
+    'writes the registered route paths out and checks them (demo pages $demoPages)',
+    async ({ demoPages, paths }) => {
+      const root = realpathSync(
+        await mkdtemp(join(tmpdir(), 'craft-ts-create-')),
+      );
+      temporaryDirectories.push(root);
+      const result = await createCraftProject({
+        directory: 'starter',
+        rootDir: root,
+        agents: [],
+        demoPages,
+        domain: 'animal',
+      });
+      const routes = await readFile(
+        join(result.directory, 'src/app/app.routes.ts'),
+        'utf8',
+      );
+
+      // A registry inferred from the routes would depend on the pages, which
+      // read it through CraftRouterLink.
+      expect(routes).toContain(
+        `type AppRoutePath =${paths.map((path) => `\n  | '${path}'`).join('')};`,
+      );
+      expect(routes).toContain(
+        'App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];',
+      );
+      expect(routes).not.toContain('App: typeof appRoutes.META_PATHS');
+      expect(routes).toContain('Exclude<DeclaredRoutePath, AppRoutePath>');
+      expect(routes).toContain('Exclude<AppRoutePath, DeclaredRoutePath>');
+    },
+    60_000,
+  );
+
   it.each([{ backendRuntime: 'none' }, { backendRuntime: 'promise' }] as const)(
     'creates the i18n runtime per application, never per process ($backendRuntime backend)',
     async ({ backendRuntime }) => {

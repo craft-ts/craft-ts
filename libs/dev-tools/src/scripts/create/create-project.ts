@@ -2135,6 +2135,28 @@ ${badge}
 `;
 }
 
+const ROUTE_PATH_REGISTRY =
+  'App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];';
+
+/**
+ * The registered paths, written out. Inferring them from `appRoutes` would make
+ * a page using `CraftRouterLink` depend on its own type. `craft route add` and
+ * `craft route split` keep the list up to date.
+ */
+function routePathList(paths: readonly string[]): string {
+  return `// Written out, not inferred from appRoutes: the pages read this list through
+// CraftRouterLink. The two checks fail when it differs from the routes.
+type AppRoutePath =${paths.map((path) => `\n  | '${path}'`).join('')};
+type AssertNoRoutePath<Path extends never> = Path;
+type DeclaredRoutePath = (typeof appRoutes.META_PATHS)[number]['path'];
+type _UnlistedRoutePaths = AssertNoRoutePath<
+  Exclude<DeclaredRoutePath, AppRoutePath>
+>;
+type _UnknownRoutePaths = AssertNoRoutePath<
+  Exclude<AppRoutePath, DeclaredRoutePath>
+>;`;
+}
+
 function routesTs(context: TemplateContext): string {
   if (!context.config.demoPages) return domainRoutesTs(context);
   const httpErrorHandler =
@@ -2227,9 +2249,11 @@ type _CheckServicesPageDI = RouteCheckedDI<
 >;
 type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
 
+${routePathList(['', 'about', 'services'])}
+
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    App: typeof appRoutes.META_PATHS;
+    ${ROUTE_PATH_REGISTRY}
   }
 
   interface CraftGlobalExceptionRegistry {
@@ -2281,9 +2305,11 @@ type _Check${type}PageDI = RouteCheckedDI<
 >;
 type _CanRun${type}Page = CanRun<_Check${type}PageDI>;
 
+${routePathList(['', domain])}
+
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    App: typeof appRoutes.META_PATHS;
+    ${ROUTE_PATH_REGISTRY}
   }
 }
 `;

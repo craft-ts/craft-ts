@@ -20,6 +20,7 @@ import {
   SourceFile,
   SyntaxKind,
   ts,
+  TypeAliasDeclaration,
 } from 'ts-morph';
 import { findLocalBinary, findTypeChecker } from '../local-binary.js';
 import { parseOxlintReport, type OxlintMessage } from '../oxlint-report.js';
@@ -187,6 +188,10 @@ export async function runRouteAdd(
   );
   const targetFilePath = featureDecision.targetFilePath;
   const touched = new Set<string>([targetFilePath]);
+  const pathList = findRoutePathList(collections);
+  const listFilePath = pathList?.collection.sourceFile.getFilePath();
+  if (listFilePath) touched.add(listFilePath);
+  const declaredBefore = readDeclaredRoutePaths(project, sourceRoot, pathList);
   if (featureDecision.parentMount)
     touched.add(parent.collection.sourceFile.getFilePath());
 
@@ -299,6 +304,7 @@ export async function runRouteAdd(
     );
     ensureCollectionBookkeeping(parent.collection);
   }
+  listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
   for (const file of new Set([
     targetCollection.sourceFile,
     parent.collection.sourceFile,
@@ -393,13 +399,19 @@ export async function runRouteSplit(
     helperRenames,
   );
 
+  const pathList = findRoutePathList(collections);
+  const declaredBefore = readDeclaredRoutePaths(project, sourceRoot, pathList);
+
   const plan: RouteCommandPlan = {
     action: 'split',
     summary: `Move ${matches.length} route(s) under ${prefix} to ${targetFilePath}`,
     files: [
-      parent.collection.sourceFile.getFilePath(),
-      targetFilePath,
-      ...helperConsumers.map((sourceFile) => sourceFile.getFilePath()),
+      ...new Set([
+        parent.collection.sourceFile.getFilePath(),
+        targetFilePath,
+        ...helperConsumers.map((sourceFile) => sourceFile.getFilePath()),
+        ...(pathList ? [pathList.collection.sourceFile.getFilePath()] : []),
+      ]),
     ],
   };
   printPlan(plan, options.log ?? console.log, options.json === true);
@@ -467,6 +479,7 @@ export async function runRouteSplit(
     )})).then((m) => m.${routesName}) }`,
   );
   ensureCollectionBookkeeping(parent.collection);
+  listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
   target.organizeImports();
   target.formatText();
   parent.collection.sourceFile.formatText();
@@ -944,6 +957,121 @@ function readCascadeContext(collection: RouteCollection): {
     };
   }
   return { names: ROUTER_NAMES, values: 'never' };
+}
+
+type RoutePathList = {
+  collection: RouteCollection;
+  alias: TypeAliasDeclaration;
+};
+
+/**
+ * The hand-written list of registered paths: the `<Name>RoutePath` union beside
+ * the root collection. A registry inferred from `META_PATHS` has none.
+ */
+function findRoutePathList(
+  collections: RouteCollection[],
+): RoutePathList | undefined {
+  for (const collection of collections) {
+    const { sourceFile } = collection;
+    const registry = sourceFile
+      .getDescendantsOfKind(SyntaxKind.InterfaceDeclaration)
+      .find((item) => item.getName() === 'CraftRouterRoutesRegistry');
+    if (!registry || registry.getText().includes('META_PATHS')) continue;
+    const alias = sourceFile.getTypeAlias(
+      `${toPascalCase(collection.collectionName)}RoutePath`,
+    );
+    if (alias && readPathUnion(alias)) return { collection, alias };
+  }
+  return undefined;
+}
+
+/** The members of a union of string literals, `undefined` for any other type. */
+function readPathUnion(alias: TypeAliasDeclaration): string[] | undefined {
+  const type = alias.getTypeNode();
+  if (!type) return undefined;
+  const members = Node.isUnionTypeNode(type) ? type.getTypeNodes() : [type];
+  const paths: string[] = [];
+  for (const member of members) {
+    const literal = Node.isLiteralTypeNode(member) && member.getLiteral();
+    if (!literal || !Node.isStringLiteral(literal)) return undefined;
+    paths.push(literal.getLiteralValue());
+  }
+  return paths;
+}
+
+/** Full paths of the root collection and of every collection it lazy loads. */
+function readDeclaredRoutePaths(
+  project: Project,
+  sourceRoot: string,
+  pathList: RoutePathList | undefined,
+): string[] {
+  if (!pathList) return [];
+  const collections = discoverRouteCollections(project, sourceRoot);
+  const root = collections.find(
+    (collection) =>
+      collection.sourceFile === pathList.collection.sourceFile &&
+      collection.collectionName === pathList.collection.collectionName,
+  );
+  const paths: string[] = [];
+  const visit = (
+    collection: RouteCollection,
+    prefix: string,
+    seen: Set<RouteCollection>,
+  ): void => {
+    for (const element of collection.routes.getElements()) {
+      const local = readRoutePath(element);
+      if (local === undefined) continue;
+      const path = prefix && local ? `${prefix}/${local}` : prefix || local;
+      paths.push(path);
+      const child = findLoadedCollection(collections, collection, element);
+      if (child && !seen.has(child)) {
+        visit(child, path, new Set([...seen, child]));
+      }
+    }
+  };
+  if (root) visit(root, '', new Set([root]));
+  return [...new Set(paths)];
+}
+
+function findLoadedCollection(
+  collections: RouteCollection[],
+  parent: RouteCollection,
+  element: Node,
+): RouteCollection | undefined {
+  const loader = getRouteDefinition(element)?.getProperty('loadChildren');
+  if (!loader) return undefined;
+  const specifier = /\bimport\(\s*['"](\.[^'"]*)['"]/.exec(
+    loader.getText(),
+  )?.[1];
+  const exportName = /=>\s*\w+\.(\w+)\s*\)/.exec(loader.getText())?.[1];
+  if (!specifier) return undefined;
+  const base = resolve(dirname(parent.sourceFile.getFilePath()), specifier);
+  const files = [base, `${base}.ts`, join(base, 'index.ts')];
+  const loaded = collections.filter((collection) =>
+    files.includes(resolve(collection.sourceFile.getFilePath())),
+  );
+  return (
+    loaded.find((collection) => collection.routesName === exportName) ??
+    loaded[0]
+  );
+}
+
+/** Adds to the list the paths this command introduced, and no other one. */
+function listNewRoutePaths(
+  project: Project,
+  sourceRoot: string,
+  pathList: RoutePathList | undefined,
+  declaredBefore: string[],
+): void {
+  if (!pathList) return;
+  const listed = readPathUnion(pathList.alias) ?? [];
+  const added = readDeclaredRoutePaths(project, sourceRoot, pathList).filter(
+    (path) => !declaredBefore.includes(path) && !listed.includes(path),
+  );
+  if (added.length === 0) return;
+  pathList.alias.setType(
+    [...listed, ...added].map((path) => `| ${quote(path)}`).join('\n  '),
+  );
 }
 
 function parseComponentTarget(
