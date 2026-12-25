@@ -48,7 +48,7 @@ When MCP tools are available, call `get_best_practices` once, then `search_docum
 
 - Declare with a name, `yield*` what you do not own, derive the rest.
 - One API shape for every kind of state: `state`, `query`, `mutation`, `queryParams`, `asyncProcess`.
-- Insertions compose behaviour (`insertForm`, `insertReactOnMutation`, `insertEntities`, persistence). An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`, `yield* craftExpose('name', value)`); it never returns an object, and `yield* on$(…)` listeners are never exposed. A primitive takes **one** insertion. Compose with the primitive's typed pipe (`insertStatePipe(a, b)`, `insertQueryPipe(a, b)`, …), or `yield* craftPipe(context, a, b)` inside an insertion for nested compositions.
+- Insertions compose behaviour (`insertForm`, `insertReactOnMutation`, `insertEntities`, persistence). An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`, `yield* craftExpose('name', value)`); it never returns an object, and `yield* on$(…)` listeners are never exposed. A primitive takes **one** insertion. Compose two or more with `function* (context) { yield* craftPipe(context, a, b); }`, also for nested compositions. The typed pipes (`insertStatePipe`, …) still work, but on a `query` with an `identifier` they can reject valid code; on a `query` without `identifier`, `insertEntityCache` composes with `insertQueryPipe` only.
 - Services are factories (`craftService`), not classes.
 - Components are selectorless functions (`craftComponent`) with typed hyperscript, not `@Component` + HTML templates.
 
@@ -90,7 +90,7 @@ The `architecture/` suite is the graph contract: unique HTTP, unique identities,
 - Pagination / no-flicker page changes: `queryParams` + `query` + `insertPaginationPlaceholderData`.
 - Collections (add/remove/update/upsert): `insertEntities` and `removeOne` / `removeMany` / `updateOne` / `upsertMany`.
 - Remembered filters or results: `insertQueryCache(craftUnique({ storeName, key }), { keepStoredFor })`. In-memory freshness only: `insertQueryCache({ staleTime, gcTime })`. One `staleTime`, one meaning.
-- Nested sub-state: `insertSelect`. Nested forms: `insertSelectFormTree` + `insertSubFormField`.
+- Nested sub-state: `insertSelect`. Nested forms: `selectFormTree` + `formAttributes` inside `insertForm`, `insertSubFormField` for a `FieldLens`.
 
 ## Agent workflow
 

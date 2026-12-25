@@ -46,7 +46,11 @@ If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the
   and pass it to the helper. At a synchronous entry point, resolve it with
   `craftUse` once instead. Do not draw values on paths that do not use them.
 - An insertion is a `function* (context) { … }` that yields what it exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`); it never returns an object.
-- One insertion per primitive; compose with the primitive's typed pipe (`insertStatePipe`, `insertQueryPipe`, …) or `craftPipe`.
+- One insertion per primitive. Compose two or more with `craftPipe`:
+  `function* (context) { yield* craftPipe(context, a, b); }`. Pass a single one directly. The typed pipes
+  (`insertStatePipe`, `insertQueryPipe`, …) still work, but on a `query` with an
+  `identifier` they can reject valid code. One exception: on a `query` without
+  `identifier`, `insertEntityCache` composes with `insertQueryPipe` only.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
 - `craftRoutes` + `loadCraftComponent(...)` + a per-file DI check. Split on `TS2589`.
 - Lazy components: `deferNode(({ withRetry }) => withRetry(import('./x'))).pick('X', options)`.
@@ -86,8 +90,9 @@ If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the
 - A live input that writes its final value need not be a form. For a draft
   committed on submit, use `state` + `insertForm` and `CraftFieldDirective`.
   Keep one native `submit` handler; a local commit uses a `craftMethod`, not a
-  synthetic mutation. Choose `insertSelectFormTree` for a nested field,
-  `insertFormAttributes` for validators/visibility, `insertFormSchema` for
+  synthetic mutation. Declare fields context first:
+  `insertForm(function* (form) { yield* selectFormTree(form, 'name', function* (name) { yield* formAttributes(name, { validators: [cRequired()] }); }); }, insertFormSubmit(save))`.
+  Use `formAttributes` for validators/visibility, `insertFormSchema` for
   whole-form validation and `insertFormSubmit` for a mutation. Bind the selected
   field with `CraftFieldDirective`; expose `field.exceptions` through
   `fieldErrorNode`. Read the members of `form` and
@@ -97,7 +102,8 @@ If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the
   primary form model.
 - Use the same stable ID for `forNode` tracking and form writes. Use
   `insertForm({ identifier })` for a flat array and
-  `insertSelectFormTree(name, { identifier })` for a nested array; bind each
+  `yield* selectFormTree(lines, 'line', { identifier: ({ item }) => item.sku })`
+  for a nested array; bind each
   selected leaf with `CraftFieldDirective`. For a known non-array branch, use
   `insertSubFormField` with a `FieldLens`. Removing an earlier row must not
   change which entity an existing form handle edits. The lint rule

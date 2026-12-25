@@ -89,7 +89,8 @@ cannot be inferred safely. Preserve unrelated user changes.
   );
   ```
 
-- Use `insertSelectFormTree` and `insertFormAttributes` for nested fields.
+- Use `selectFormTree` and `formAttributes` inside the `insertForm` generator for
+  nested fields.
 - Map validators to `cRequired`, `cMaxLength`, and other Craft validators.
 - Capture a parent sub-form state when a child validator depends on a sibling.
 - Convert `validateAsync`/`rxResource` to a tracked `query` plus

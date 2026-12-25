@@ -92,24 +92,20 @@ what it yields (`yield* craftMethod('name', …)`, `yield* craftComputed('name',
 object.
 
 Every primitive accepts **one** insertion. To attach several insertions,
-compose them with the typed pipe of the primitive (`insertStatePipe`,
-`insertQueryPipe`, `insertMutationPipe`, `insertQueryParamsPipe`,
-`insertAsyncProcessPipe`, `insertStateMachinePipe`):
-`query(name, config, insertQueryPipe(insertion1, insertion2))`.
+compose them with `craftPipe` and an explicit context:
+`query(name, config, function* (context) { yield* craftPipe(context, insertion1, insertion2); })`.
 Members run left to right, previous members' exposures are visible on
-`context.insertions`. Generated code MUST use a pipe — the variadic
-`primitive(config, insertion1, insertion2, ...)` signature no longer exists.
-The nested insertions of `insertSelect` use the universal `craftPipe` with an
-explicit context
-(`insertSelect('grid', function* (gridContext) { yield* craftPipe(gridContext, ...); })`).
-Exception: the form-tree helpers
-(`insertForm`/`insertSelectFormTree`/`makeFormTreeInsert`) stay variadic.
+`context.insertions`. Generated code MUST compose this way or with a typed pipe:
+the variadic `primitive(config, insertion1, insertion2, ...)` signature no
+longer exists. The nested insertions of `insertSelect` take the same form.
+`insertForm` is the exception: it takes the field generator and
+`insertFormSubmit` as separate arguments.
 
-### Typed pipes and `craftPipe`
+### `craftPipe` and typed pipes
 
 Match: `plusieurs insertions`, `combine insertions`, `persister + optimistic update`, `several reactions on one query`.
 Pair with: every insertion below.
-Default: Wrap 2+ insertions of one primitive in its typed pipe (`insertQueryPipe(...)`, `insertStatePipe(...)`, …); a single insertion is passed directly without a pipe. Use `function* (context) { yield* craftPipe(context, ...); }` only for nested or universal compositions such as `insertSelect`.
+Default: `function* (context) { yield* craftPipe(context, a, b); }` for 2+ insertions; a single insertion is passed directly. The typed pipes (`insertQueryPipe(...)`, `insertStatePipe(...)`, …) still work, but on a `query` with an `identifier` they can reject valid code. On a `query` without `identifier`, `insertEntityCache` composes with `insertQueryPipe` only. Write the generator form: the `craft-ts/no-insertion-return` lint rule rejects `(context) => craftPipe(context, ...)`.
 
 ### `insertReactOnMutation`
 
@@ -145,7 +141,7 @@ Default: Use this for object or array sub-state behavior. It accepts ONE nested 
 
 Match: `form tree typing issue`.
 Pair with: `insertSelectFormTree`.
-Default: Use only as a typing anchor for the form-tree helpers. No longer needed with `insertSelect` (craftPipe preserves nested contextual typing).
+Default: Not needed in new code: `selectFormTree` and `craftPipe` keep the nested contextual typing. It only serves the older `insertSelectFormTree` style.
 
 ## Entity Helpers
 
@@ -173,20 +169,20 @@ Default: Use only as a typing anchor for the form-tree helpers. No longer needed
 ### `insertForm`
 
 Match: `form`, `inline edit`, `edition`, `create form`, `submit form`, `field state`.
-Pair with: `insertSelectFormTree`, `insertFormAttributes`, `insertFormSubmit`.
+Pair with: `selectFormTree`, `formAttributes`, `insertFormSubmit`.
 Default: Use this when the spec explicitly talks about a form experience. The form API is currently early-stage, so keep implementations close to the documented examples.
 
-### `insertSelectFormTree`
+### `selectFormTree`
 
-Match: `field`, `field subtree`, `name input`, `email input`, `nested form field`.
-Pair with: `insertForm`, `insertNoopTypingAnchor`, `insertFormAttributes`.
-Default: Use this to target form fields or nested form paths.
+Match: `field`, `field subtree`, `name input`, `email input`, `nested form field`, `array of rows`.
+Pair with: `insertForm`, `formAttributes`.
+Default: `insertForm(function* (form) { yield* selectFormTree(form, 'name', function* (name) { yield* formAttributes(name, { validators: [cRequired()] }); }); }, insertFormSubmit(save))`. For an array, `yield* selectFormTree(lines, 'line', { identifier: ({ item }) => item.sku }, insertion)`. The older `insertSelectFormTree(...)` insertion still works.
 
-### `insertFormAttributes`
+### `formAttributes`
 
 Match: `validation rules`, `disabled field`, `hidden field`, `field attributes`, `visible exceptions`.
-Pair with: `insertSelectFormTree`, validators such as `cRequired` and `cEmail`.
-Default: Put synchronous validators and field presentation rules here.
+Pair with: `selectFormTree`, validators such as `cRequired` and `cEmail`.
+Default: Put synchronous validators and field presentation rules here, inside the field generator. The older `insertFormAttributes(...)` insertion still works. Read public form members with `yield*` (`yield* form.valid()`) and give a binding the member uncalled.
 
 ### `insertFormSubmit`
 
