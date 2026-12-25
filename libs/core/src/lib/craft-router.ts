@@ -1066,17 +1066,26 @@ function provideCraftRouterRuntime(
       const state = inject(CRAFT_ROUTER_MEMORY);
       state.match.set(match);
       let generation = 0;
+      // What a navigation awaits before its match is committed: the wait ends
+      // with its work, or as soon as another navigation replaces it.
+      let leaveNavigation: (() => void) | undefined;
+      const holdNavigation = (work: object) => {
+        const release = () => tracker.release(work);
+        tracker.hold(work);
+        leaveNavigation = release;
+        return release;
+      };
       craftWatch(() => {
         const nextLocation = location();
         const current = ++generation;
+        leaveNavigation?.();
         const syncMatch = matchCraftRoutes(compiled, nextLocation);
         if (typeof syncMatch?.route.redirectTo === 'function') {
           const redirection = resolveFunctionRedirectTo(
             syncMatch,
             environmentInjector,
           );
-          tracker.hold(redirection);
-          const redirected = () => tracker.release(redirection);
+          const redirected = holdNavigation(redirection);
           void redirection
             .then((redirectUrl) => {
               if (current !== generation || !redirectUrl) return;
@@ -1121,8 +1130,7 @@ function provideCraftRouterRuntime(
           // The page needs these routes: a server answers once they are there,
           // or fails with their error; hydration keeps the server's DOM.
           // After the commit above, where the outlet takes over the wait.
-          tracker.hold(loading);
-          const loaded = () => tracker.release(loading);
+          const loaded = holdNavigation(loading);
           void loading.then(loaded, loaded);
           ssrRuntime?.track('route children', loading);
           hydrationRuntime?.track('route children', loading);

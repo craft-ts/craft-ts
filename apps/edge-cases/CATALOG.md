@@ -264,6 +264,9 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | LINK-11 | lien détruit pendant l’attente | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
 | LINK-12 | outlet imbriqué : le lien attend la page enfant | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
 | LINK-13 | côté serveur : attribut jamais posé | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-14 | routes enfants en chargement, navigation dépassée : la page affichée n’est pas en attente | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-15 | redirectTo calculé en cours, navigation dépassée : la page affichée n’est pas en attente | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-16 | retour vers une page dont les routes enfants chargent encore : de nouveau en attente | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
 
 ## Routage — scroll (`SCROLL-*`)
 
@@ -400,6 +403,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Routage — guards | 2 | 0 | 0 | 0 | 2 |
 | Routage — navigation | 4 | 0 | 0 | 0 | 4 |
 | Routage — loaders / pending | 4 | 0 | 0 | 0 | 4 |
+| Routage — lien en attente | 16 | 0 | 0 | 0 | 16 |
 | Routage — blocage | 1 | 0 | 0 | 0 | 1 |
 | Routage — scroll | 1 | 0 | 0 | 0 | 1 |
 | Routage — préchargement | 1 | 0 | 0 | 0 | 1 |
@@ -410,4 +414,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 12 | 0 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 198 | 0 | 10 | 9 | 217 |
+| **Total** | 214 | 0 | 10 | 9 | 233 |

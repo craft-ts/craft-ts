@@ -509,4 +509,101 @@ describe('[LINK] lien en attente', () => {
     slow.load();
     r.rendered.destroy();
   });
+
+  it('[LINK-14] routes enfants encore en chargement, navigation dépassée : la page affichée n’est pas en attente', async () => {
+    const children = deferred();
+    const { pendingLeftChildrenRoutes } = craftRoutes('pendingLeftChildren', [
+      home(),
+      craftRoute(
+        'fast',
+        loadCraftComponent(async () => page('Fast') as never),
+      ),
+      craftRoute('area', {
+        loadChildren: async () => {
+          await children.promise;
+          return [];
+        },
+      } as never),
+    ]);
+    const r = await mountShell(pendingLeftChildrenRoutes.toRoutes(), {
+      area: { to: 'area' },
+      fast: { to: 'fast' },
+    });
+    await r.click('area');
+    expect(r.status('area')).toBe('pending');
+
+    await r.click('fast');
+    expect(r.text()).toContain('Fast');
+    expect(r.status('fast')).toBeNull();
+    expect(r.status('area')).toBeNull();
+
+    children.done();
+    await r.settle();
+    expect(r.status('fast')).toBeNull();
+    expect(r.status('area')).toBeNull();
+    r.rendered.destroy();
+  });
+
+  it('[LINK-15] redirectTo calculé encore en cours, navigation dépassée : la page affichée n’est pas en attente', async () => {
+    const redirection = deferred();
+    const { pendingLeftRedirectRoutes } = craftRoutes('pendingLeftRedirect', [
+      home(),
+      craftRoute(
+        'fast',
+        loadCraftComponent(async () => page('Fast') as never),
+      ),
+      craftRoute('old', {
+        redirectTo: async () => {
+          await redirection.promise;
+          return '/home';
+        },
+      } as never),
+    ]);
+    const r = await mountShell(pendingLeftRedirectRoutes.toRoutes(), {
+      old: { to: 'old' },
+      fast: { to: 'fast' },
+    });
+    await r.click('old');
+    expect(r.status('old')).toBe('pending');
+
+    await r.click('fast');
+    expect(r.text()).toContain('Fast');
+    expect(r.status('fast')).toBeNull();
+    expect(r.status('old')).toBeNull();
+
+    redirection.done();
+    await r.settle();
+    expect(r.router.url).toBe('/fast');
+    expect(r.status('fast')).toBeNull();
+    r.rendered.destroy();
+  });
+
+  it('[LINK-16] retour vers une page dont les routes enfants chargent encore : son lien est de nouveau en attente', async () => {
+    const children = deferred();
+    const { pendingReturnRoutes } = craftRoutes('pendingReturn', [
+      home(),
+      craftRoute('area', {
+        loadChildren: async () => {
+          await children.promise;
+          return [];
+        },
+      } as never),
+    ]);
+    const r = await mountShell(pendingReturnRoutes.toRoutes(), {
+      area: { to: 'area' },
+      home: { to: 'home' },
+    });
+    await r.click('area');
+    await r.click('home');
+    expect(r.status('area')).toBeNull();
+    expect(r.status('home')).toBeNull();
+
+    await r.click('area');
+    expect(r.status('area')).toBe('pending');
+
+    children.done();
+    await r.settle();
+    expect(r.status('area')).toBeNull();
+    r.rendered.destroy();
+  });
 });
