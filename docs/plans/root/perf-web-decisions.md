@@ -822,3 +822,8 @@ L'injecteur, l'inscription et l'objet des entrées restent donc à payer. Le gai
 - Application réelle : instances inconnues sans l'exécuter. Emplois écrits dans la source : 48 sur 86 (56 %), puis 68 (79 %).
 
 **Lecture de la règle.** `apps/demo` reste à 28,6 %, sous 30 % : la règle conduit à proposer la clôture. L'écart est de deux composants, et deux composants à contenu projeté suffiraient à passer si un composant fondu en partie comptait. La règle de fusion écrite avant le comptage les refuse ; elle n'est pas changée après lecture. Les instances disent l'inverse des définitions, mais la règle porte sur les définitions.
+
+**Statut : clôture proposée, en attente de Romain.** Rien d'autre n'est engagé sur le compilateur.
+
+- Pour continuer : l'écart au seuil est mince, et les instances de la démo sont à 53 % aujourd'hui, 63 % une fois les services et les titres levés.
+- Pour arrêter : les composants sans parent restent impossibles à fondre, ceux qui fournissent des services auraient un gain plus faible et non mesuré, et le premier rendu ne pèse que 10 à 12 % du chargement de `/counter` et `/herbier`.
