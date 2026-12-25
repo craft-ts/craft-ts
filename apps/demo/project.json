@@ -37,13 +37,20 @@
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.spec.json",
+        "{projectRoot}/tsconfig.e2e.json",
+        "{projectRoot}/playwright.config.ts",
+        "{projectRoot}/e2e/**/*.ts",
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/src/**/*.d.ts"
       ],
       "cache": true,
       "options": {
         "cwd": "apps/demo",
-        "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
+        "commands": [
+          "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false",
+          "node ../../tools/tsc.mjs -p tsconfig.e2e.json --noEmit --pretty false"
+        ],
+        "parallel": false
       }
     },
     "typecheck-architecture": {

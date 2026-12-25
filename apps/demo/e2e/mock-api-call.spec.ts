@@ -19,7 +19,7 @@ test('should mock a registered users call through matchMockHttpRequestForRoute',
         response: [
           {
             id: '42',
-            email: 'ada@craft.ng',
+            name: 'Ada',
           },
         ],
       },
@@ -75,7 +75,7 @@ test('should mock a registered users call through matchMockHttpRequestForRoute',
 
   expect(response).toEqual({
     status: 200,
-    body: [{ id: '42', email: 'ada@craft.ng' }],
+    body: [{ id: '42', name: 'Ada' }],
   });
 
   expect(decisions).toHaveLength(1);
@@ -86,7 +86,7 @@ test('should mock a registered users call through matchMockHttpRequestForRoute',
       body: [
         {
           id: '42',
-          email: 'ada@craft.ng',
+          name: 'Ada',
         },
       ],
     },
