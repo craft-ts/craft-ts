@@ -1786,10 +1786,9 @@ const resumableTicks = toStream(running).pipe(
   contract may be the side that needs to change.
 - **`no-effect-import-in-frontend`** (`plainFrontend` only): replace a direct
   Effect import in a plain frontend file with a plain Craft adapter, or move
-  the Effect code into an actual server module (or opt into the Effect runtime
-  for the app). Generated plain apps apply the preset to frontend sources only,
-  excluding server and test files. Do not apply it to an Effect frontend. No
-  autofix; changing the runtime or moving code is an application decision.
+  the Effect code into an actual server module. Generated apps apply the preset
+  to frontend sources only, excluding server and test files. No autofix; moving
+  code is an application decision.
 
 ## Let the framework do the step (`declarative` preset)
 

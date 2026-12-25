@@ -160,7 +160,7 @@ const Profile = craftComponent(
 ```
 
 Registering `provideProfileContext(...)` does not run the service factory.
-Angular creates and caches that scoped instance the first time its token is
+Craft creates and caches that scoped instance the first time it is
 resolved. `appStart: true` is the eager exception: startup resolution runs the
 service during app initialization.
 

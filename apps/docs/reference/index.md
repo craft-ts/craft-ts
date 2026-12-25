@@ -325,7 +325,7 @@ parameter with a Standard Schema. The package imports core for types only.
 | `@craft-ts/dev-tools/oxlint-rules`                     | The Oxlint rule set                                    | [Oxlint rules](/guide/routing/oxlint-rules) · [Accessibility](/guide/components/accessibility)            |
 | `npx craft-graph`                                      | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
 | `npx nx architecture <app>`                            | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
-| Live page MCP `page`                                   | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
+| Live page MCP `page`                                   | Drive the open dev tab (dev only)                      | [Live page MCP](/guide/ai/dev-page)                                                                       |
 | Template migrator                                      | Migrates templates to craft components                 | [Template migrator](/guide/components/template-migrator)                                                  |
 
 ## AI tooling

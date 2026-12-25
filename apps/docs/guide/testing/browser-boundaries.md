@@ -76,13 +76,11 @@ Use the DSL when the browser interaction belongs to the generator itself.
 
 <<< @/tests/snippets/guide/testing/browser-boundaries/example-3.spec.ts#example-3
 
-
 ### Derived Service Helper
 
 Use `XService(...)` when the browser method needs to stay callable later from a returned method.
 
 <<< @/tests/snippets/guide/testing/browser-boundaries/example-4.spec.ts#example-4
-
 
 That second form is what preserves derivability while still tracking the browser dependency explicitly.
 
