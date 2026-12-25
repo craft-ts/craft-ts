@@ -49,11 +49,6 @@ const { typedParamsRoutes } = craftRoutes('typedParams', [
     pathParams: { slug: pathParams('slug') },
   },
   {
-    path: 'typed-fallback/:count',
-    component: Page,
-    pathParams: { count: pathParams('count', { fallbackValue: 0 }) },
-  },
-  {
     path: 'typed-strict/:id',
     component: Page,
     pathParams: {
@@ -147,17 +142,12 @@ describe('typed path params in links', () => {
     ).toBe('/typed-docs/n-4/2');
   });
 
-  it('writes a string for a typed value without codec', () => {
-    const router = setup();
-
-    expect(
-      router.serializeUrl(
-        router.createUrlTree({
-          to: 'typed-fallback/:count',
-          params: { count: 0 },
-        }),
-      ),
-    ).toBe('/typed-fallback/0');
+  it('refuses a fallbackValue without the codec that would use it', () => {
+    // @ts-expect-error without a codec the raw segment is always the value
+    pathParams('count', { fallbackValue: 0 });
+    // @ts-expect-error same with an insertion
+    pathParams('count', { fallbackValue: 0 }, function* () {});
+    pathParams('count', { codec: numberCodec, fallbackValue: 0 });
   });
 
   it('throws the encode error when encode returns an exception', () => {
