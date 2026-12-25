@@ -2429,18 +2429,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const abortController = new AbortController();
-  const abort = () => abortController.abort();
+  // Once the body is read, only the response tells that the client left.
   const close = () => {
-    if (!request.complete) abort();
+    if (!response.writableEnded) abortController.abort();
   };
-  request.once('aborted', abort);
-  request.once('close', close);
+  response.once('close', close);
   return application
     .handle(toWebRequest(request, abortController.signal))
     .then((webResponse) => writeWebResponse(webResponse, response, request.method === 'HEAD'))
     .finally(() => {
-    request.off('aborted', abort);
-    request.off('close', close);
+      response.off('close', close);
     });
 }
 
