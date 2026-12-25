@@ -271,8 +271,12 @@ type AsyncSlotDemand<Handlers> =
       }
     : never;
 
-type AsyncStateNodeOf<Pending extends string, Handlers> = AsyncStateNode<
-  CraftNodeChildrenDependencies<AsyncStateHandlerChildren<Handlers>>,
+type AsyncStateNodeOf<
+  Pending extends string,
+  Source,
+  Handlers,
+> = AsyncStateNode<
+  CraftNodeChildrenDependencies<Source | AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenExceptions<AsyncStateHandlerChildren<Handlers>>,
   CraftNodeChildrenRawFieldExceptions<AsyncStateHandlerChildren<Handlers>>,
   Pending,
@@ -357,6 +361,7 @@ interface AsyncStateNodeFactory {
       Source extends readonly (infer Item)[] ? Item : Source,
       Handlers
     >,
+    Source,
     Handlers
   >;
 
@@ -376,6 +381,7 @@ interface AsyncStateNodeFactory {
     handlers: Handlers,
   ): AsyncStateNodeOf<
     ConditionalSources<AsyncStateHandlerChildren<Handlers>>,
+    Source,
     Handlers
   >;
 }
