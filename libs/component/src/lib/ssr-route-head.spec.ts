@@ -166,6 +166,20 @@ const { ssrHeadHostileRoutes } = craftRoutes('ssrHeadHostile', [
   },
 ]);
 
+const { ssrHeadGraphRoutes } = craftRoutes('ssrHeadGraph', [
+  {
+    path: 'graph',
+    component: AnimalPage,
+    head: function* () {
+      return {
+        title: '"><script>alert(1)</script>',
+        canonical: '/graph',
+        openGraph: { type: 'website', image: '//evil.example/x.png' },
+      };
+    },
+  },
+]);
+
 const hostile = {
   providers: [
     provideCraftRootComponent(App),
@@ -189,6 +203,32 @@ describe('SSR head of a route', () => {
       '<title data-craft-head="title">Animal 42</title>' +
         '<link data-craft-head="canonical" rel="canonical" href="https://refuge.example/animals/42">',
     );
+  });
+
+  it('renders Open Graph, escaped, with its defaults', async () => {
+    const { headHtml } = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(App),
+          provideCraftRouter(ssrHeadGraphRoutes.toRoutes()),
+          provideCraftPublicOrigin('https://refuge.example'),
+        ],
+      },
+      url: '/graph',
+    });
+
+    expect(headHtml).toContain(
+      '<meta data-craft-head="og:type" property="og:type" content="website">',
+    );
+    expect(headHtml).toContain(
+      '<meta data-craft-head="og:url" property="og:url" content="https://refuge.example/graph">',
+    );
+    const head = new DOMParser().parseFromString(headHtml, 'text/html').head;
+    expect(
+      head.querySelector('[property="og:title"]')?.getAttribute('content'),
+    ).toBe('"><script>alert(1)</script>');
+    expect(head.querySelector('script')).toBeNull();
+    expect(headHtml).not.toContain('evil.example');
   });
 
   it('escapes every value, and gives the JSON-LD the nonce of the request', async () => {

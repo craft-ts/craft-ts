@@ -20,7 +20,8 @@ type StaticPage = typeof import('./pages/static-page').StaticPage;
 /** What a route says about its document: the server and the browser write it. */
 const headOf = (head: CraftRouteHead) =>
   function* () {
-    return head;
+    // Declared by every page: `og:title`, `og:description` and `og:url` follow it.
+    return { openGraph: { type: 'website' }, ...head };
   };
 
 export const { ssrRoutes } = craftRoutes('ssr', [

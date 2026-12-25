@@ -59,7 +59,7 @@ export async function renderDeferredApi(): Promise<{
 }
 
 function documentShell(
-  // `headHtml` holds the title, description, canonical and JSON-LD of the route.
+  // `headHtml` holds the title, description, canonical, Open Graph and JSON-LD of the route.
   rendered: Readonly<{ html: string; headHtml: string }>,
   assets: RenderAssets,
   status: number,
@@ -71,7 +71,6 @@ function documentShell(
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="${robots}" />
-    <meta property="og:type" content="website" />
     ${rendered.headHtml}
     <link rel="stylesheet" href="${assets.styleHref}" />
   </head>

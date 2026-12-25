@@ -22,10 +22,39 @@ craftRoute('animals', {
 | `canonical`   | `<link rel="canonical">`, from a path or an absolute `http(s)` URL |
 | `alternates`  | one `<link rel="alternate" hreflang="…">` per language             |
 | `jsonLd`      | one `<script type="application/ld+json">` per object               |
+| `openGraph`   | one `<meta property="og:…">` per field                             |
 
 `head` is a generator without parameters, like `holdUntil`: the services it
 yields are dependencies of the route, checked like the others. It is reactive as
 long as its route is on screen.
+
+## Open Graph
+
+A page gets `og:*` tags when one of its routes declares `openGraph`, even as `{}`.
+
+```ts
+head: function* () {
+  return {
+    title: 'Rex',
+    canonical: '/animals/42',
+    openGraph: { type: 'article', image: '/photos/rex.jpg' },
+  };
+},
+```
+
+| Field         | Property         | When it is missing       |
+| ------------- | ---------------- | ------------------------ |
+| `type`        | `og:type`        | no tag                   |
+| `title`       | `og:title`       | the `title` of the page  |
+| `description` | `og:description` | its `description`        |
+| `url`         | `og:url`         | its `canonical`          |
+| `image`       | `og:image`       | no tag                   |
+| `imageAlt`    | `og:image:alt`   | no tag; needs an `image` |
+| `siteName`    | `og:site_name`   | no tag                   |
+
+Nested routes merge field by field, the deepest wins: a root route can declare
+`siteName` and `type` once. `url` and `image` follow the rules of
+[the public origin](#the-public-origin). No Twitter (`twitter:*`) tag is written.
 
 ## From the data of the page
 

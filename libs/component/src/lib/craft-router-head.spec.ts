@@ -82,6 +82,35 @@ const { nestRoutes } = craftRoutes('nest', [
   },
 ]);
 
+const { graphRoutes } = craftRoutes('graph', [
+  {
+    path: 'animals/:id',
+    component: Animal,
+    head: function* () {
+      const id = (yield* CraftActivatedRoute()).snapshot.params['id'];
+      return {
+        title: `Animal ${id} ${label()}`,
+        canonical: `/graph/animals/${id}`,
+        openGraph: { type: 'article' },
+      };
+    },
+  },
+  {
+    path: 'own',
+    component: Animal,
+    head: function* () {
+      return {
+        openGraph: {
+          title: 'Shared title',
+          description: 'Shared description',
+          url: 'https://other.example/shared',
+          image: 'javascript:alert(9)',
+        },
+      };
+    },
+  },
+]);
+
 /** How many times the guard of `twice` ran: its first answer differs. */
 let admissions = 0;
 
@@ -121,6 +150,23 @@ const { headRoutes } = craftRoutes('head', [
         title: 'Docs',
         description: 'The documentation',
         jsonLd: { level: 'parent' },
+      };
+    },
+  },
+  {
+    path: 'graph',
+    component: Shell,
+    children: graphRoutes.toRoutes(),
+    head: function* () {
+      return {
+        title: 'Graph',
+        description: 'All of them',
+        openGraph: {
+          type: 'website',
+          siteName: 'Refuge',
+          image: '/cover.png',
+          imageAlt: 'The "cover"',
+        },
       };
     },
   },
@@ -474,6 +520,56 @@ describe('head of a route', () => {
     answer('ok');
     await app.settle();
     expect(document.title).toBe('Annual report');
+  });
+
+  const openGraph = () =>
+    Object.fromEntries(
+      [...document.head.querySelectorAll('meta[property^="og:"]')].map(
+        (meta) => [meta.getAttribute('property'), meta.getAttribute('content')],
+      ),
+    );
+
+  it('writes Open Graph, taking what is missing from the merged head', async () => {
+    const app = await open('/graph/animals/1');
+    expect(openGraph()).toEqual({
+      'og:type': 'article',
+      'og:title': 'Animal 1 first',
+      'og:description': 'All of them',
+      'og:url': 'https://refuge.example/graph/animals/1',
+      'og:image': 'https://refuge.example/cover.png',
+      'og:image:alt': 'The "cover"',
+      'og:site_name': 'Refuge',
+    });
+    expect(attribute('og:title', 'property')).toBe('og:title');
+
+    await app.go('/graph/animals/2');
+    label.set('second');
+    await app.settle();
+    expect(openGraph()['og:title']).toBe('Animal 2 second');
+    expect(openGraph()['og:url']).toBe(
+      'https://refuge.example/graph/animals/2',
+    );
+    expect(document.head.querySelectorAll('meta[property]')).toHaveLength(7);
+
+    await app.go('/plain');
+    expect(openGraph()).toEqual({});
+  });
+
+  it('prefers the Open Graph fields, and refuses their unsafe URLs', async () => {
+    await open('/graph/own');
+    expect(openGraph()).toEqual({
+      'og:type': 'website',
+      'og:title': 'Shared title',
+      'og:description': 'Shared description',
+      'og:url': 'https://other.example/shared',
+      'og:site_name': 'Refuge',
+    });
+    expect(warnings.join('\n')).toContain('javascript:alert(9)');
+  });
+
+  it('writes no Open Graph tag unless a route declares openGraph', async () => {
+    await open('/animals/42');
+    expect(openGraph()).toEqual({});
   });
 
   it('changes nothing on stay()', async () => {

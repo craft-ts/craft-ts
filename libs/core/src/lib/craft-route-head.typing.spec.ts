@@ -92,6 +92,22 @@ describe('head — types', () => {
     expectTypeOf<Deps>().toEqualTypeOf<'Needed'>();
   });
 
+  it('accepts openGraph, every field optional, and refuses a wrong type', () => {
+    craftRoute('animals', {
+      component: Stub,
+      head: function* () {
+        return { openGraph: {} };
+      },
+    });
+    craftRoute('animals', {
+      component: Stub,
+      // @ts-expect-error an image is a URL, written as a string
+      head: function* () {
+        return { openGraph: { image: 12 } };
+      },
+    });
+  });
+
   it('refuses a title that is not a string', () => {
     craftRoute('animals', {
       component: Stub,

@@ -33,7 +33,26 @@ export type CraftRouteHead = {
   /** Language → path or absolute `http(s)` URL, one `<link rel="alternate">` each. */
   readonly alternates?: Readonly<Record<string, string>>;
   readonly jsonLd?: CraftJsonObject | readonly CraftJsonObject[];
+  /**
+   * The `og:*` tags, written only when a route of the page declares this field.
+   * `title`, `description` and `url` default to the merged `title`,
+   * `description` and `canonical`.
+   */
+  readonly openGraph?: {
+    readonly type?: string;
+    readonly title?: string;
+    readonly description?: string;
+    /** Like `canonical`: a path or an absolute `http(s)` URL. */
+    readonly url?: string;
+    /** A path or an absolute `http(s)` URL. */
+    readonly image?: string;
+    /** Written only with an `image`. */
+    readonly imageAlt?: string;
+    readonly siteName?: string;
+  };
 };
+
+type OpenGraph = NonNullable<CraftRouteHead['openGraph']>;
 
 /** The `head` of a route: a generator without parameter, like a `craftComputed`. */
 export type CraftRouteHeadFactory = () => Generator<
@@ -201,6 +220,7 @@ interface MergedHead {
   description?: string;
   canonical?: string;
   alternates?: Readonly<Record<string, string>>;
+  openGraph?: OpenGraph;
   /** Accumulated from the parent to the child. */
   readonly jsonLd: CraftJsonObject[];
 }
@@ -223,6 +243,16 @@ function merge(
     if (head?.description !== undefined) merged.description = head.description;
     if (head?.canonical !== undefined) merged.canonical = head.canonical;
     if (head?.alternates !== undefined) merged.alternates = head.alternates;
+    if (head?.openGraph !== undefined) {
+      merged.openGraph = {
+        ...merged.openGraph,
+        ...Object.fromEntries(
+          Object.entries(head.openGraph).filter(
+            ([, value]) => value !== undefined,
+          ),
+        ),
+      };
+    }
     if (head?.jsonLd !== undefined) {
       merged.jsonLd.push(...([head.jsonLd].flat() as CraftJsonObject[]));
     }
@@ -331,6 +361,7 @@ function toTags(
       ],
     });
   }
+  if (head.openGraph) tags.push(...openGraphTags(head, head.openGraph, origin));
   head.jsonLd.forEach((value, index) => {
     const text = jsonLdText(value);
     if (text === null) return;
@@ -345,6 +376,40 @@ function toTags(
     });
   });
   return tags;
+}
+
+function openGraphTags(
+  head: MergedHead,
+  openGraph: OpenGraph,
+  origin: string | null,
+): CraftHeadTag[] {
+  const url = openGraph.url ?? head.canonical;
+  const image =
+    openGraph.image === undefined ? null : headUrl(openGraph.image, origin);
+  const properties: readonly (readonly [string, string | null | undefined])[] =
+    [
+      ['og:type', openGraph.type],
+      ['og:title', openGraph.title ?? head.title],
+      ['og:description', openGraph.description ?? head.description],
+      ['og:url', url === undefined ? null : headUrl(url, origin)],
+      ['og:image', image],
+      ['og:image:alt', image ? openGraph.imageAlt : null],
+      ['og:site_name', openGraph.siteName],
+    ];
+  return properties.flatMap(([property, content]) =>
+    content === undefined || content === null
+      ? []
+      : [
+          {
+            tag: 'meta' as const,
+            attributes: [
+              [MARKER, property],
+              ['property', property],
+              ['content', content],
+            ] as const,
+          },
+        ],
+  );
 }
 
 /** Writes the tags into `<head>`, reusing those already there. Untagged ones are never touched. */

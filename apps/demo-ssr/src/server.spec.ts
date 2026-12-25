@@ -102,6 +102,39 @@ describe('CraftTS SSR demo', () => {
     expect(head).toContain(`<title data-craft-head="title">${title}</title>`);
   });
 
+  it.each([
+    ['/', 'SSR lab · CraftTS', 'http://localhost:4300/'],
+    ['/static', 'Rendu statique · SSR lab', 'http://localhost:4300/static'],
+    [
+      '/request',
+      'Contexte de requête · SSR lab',
+      'http://localhost:4300/request',
+    ],
+    ['/data', 'Données bloquantes · SSR lab', 'http://localhost:4300/data'],
+    ['/fallback', 'Fallback SSR · SSR lab', 'http://localhost:4300/fallback'],
+    [
+      '/client-only',
+      'Client only · SSR lab',
+      'http://localhost:4300/client-only',
+    ],
+  ])('describes %s for Open Graph, once', async (path, title, url) => {
+    const { html } = await renderPage(new URL(path, 'http://localhost/'));
+    const head = html.slice(0, html.indexOf('</head>'));
+    const contents = (attribute: string, name: string) =>
+      [
+        ...head.matchAll(
+          new RegExp(`${attribute}="${name}" content="([^"]*)"`, 'g'),
+        ),
+      ].map(([, content]) => content);
+
+    expect(contents('property', 'og:type')).toEqual(['website']);
+    expect(contents('property', 'og:title')).toEqual([title]);
+    expect(contents('property', 'og:url')).toEqual([url]);
+    expect(contents('property', 'og:description')).toEqual(
+      contents('name', 'description'),
+    );
+  });
+
   it('gives the JSON-LD the nonce of the request', async () => {
     const { html } = await renderPage(
       new URL('http://localhost/'),
