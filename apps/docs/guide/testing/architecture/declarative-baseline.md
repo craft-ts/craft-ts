@@ -215,7 +215,7 @@ const tasks = yield* query(
     loader: loadTasks,
   },
   insertReactOnMutation(createTask, {
-    reload: { onMutationSuccess: true },
+    reload: { onMutationResolved: true },
   }),
 );
 ```

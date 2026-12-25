@@ -23,7 +23,7 @@ The tests use the pretend server, so they wait for its answers with
 A service that depends on others needs an entry for each. For `TaskStats`, an
 empty register does not compile, and the error names `TaskStats`, `TaskList` and
 `TaskFiltersQueryParams`. Entries can be the real provider or a mock; see the
-[testing guide](/guide/testing/).
+[service testing guide](/guide/testing/services).
 
 ## Check the architecture
 
