@@ -49,7 +49,10 @@ import {
   type CraftSearchMiddleware,
 } from './craft-route-meta';
 import { craftException, isCraftException } from './craft-exception';
-import { ɵCRAFT_HEAD_STORE, type ɵCraftHeadStore } from './craft-route-head';
+import {
+  ɵCRAFT_HEAD_STORE,
+  type ɵCraftHeadStore,
+} from './craft-route-head-host';
 import { ɵreadBrowserDocumentTitle } from './browser-boundaries';
 import {
   ɵprovideCraftViewTransitionDefaults,
@@ -947,12 +950,11 @@ function commitCraftMatch(
   }
   if (!resolved) return;
   headStore.rememberTitle(ɵreadBrowserDocumentTitle());
-  // With a `head` or a function `title`, the title is written once the page shows.
-  const routes = resolved.routes.map(({ data, title }) => ({
-    head: getCraftRouteMeta(data)?.head,
-    title,
-  }));
-  if (!headStore.ownsTitle(routes)) {
+  // With a `head`, the title is written once the page shows.
+  const hasHead = resolved.routes.some(
+    ({ data }) => getCraftRouteMeta(data)?.head,
+  );
+  if (!headStore.ownsTitle(hasHead)) {
     titleStrategy.updateTitle(matchToRouterStateSnapshot(resolved));
   }
 }

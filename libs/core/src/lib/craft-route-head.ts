@@ -1,94 +1,31 @@
-import { ɵcraftAppState } from './host/craft-app-state';
+import { craftWatch, untracked } from './host/craft-signal';
 import {
-  CraftInjector,
   CraftToken,
   inject,
   isCraftDevMode,
   runInCraftContext,
 } from './host/craft-compat';
-import { craftWatch, untracked } from './host/craft-signal';
+import { type CraftServiceProvider } from './craft-service';
+import { getCraftRouteMeta } from './craft-route-meta';
+import { sliceCraftMatchForOutlet } from './host/craft-router-runtime';
+import { ɵinjectCraftCspNonce } from './craft-security';
 import { isCraftException } from './craft-exception';
 import { CraftNotSettled } from './craft-settled';
 import { pumpCraftProgramSync } from './craft-program-runtime';
-import { type CraftServiceProvider } from './craft-service';
-
-export type CraftJsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly CraftJsonValue[]
-  | CraftJsonObject;
-
-export type CraftJsonObject = {
-  readonly [key: string]: CraftJsonValue | undefined;
-};
-
-/** What a route says about its document. Every field is optional. */
-export type CraftRouteHead = {
-  readonly title?: string;
-  readonly description?: string;
-  /** A path (`/animals/42`), completed with the public origin, or an absolute `http(s)` URL. */
-  readonly canonical?: string;
-  /** Language → path or absolute `http(s)` URL, one `<link rel="alternate">` each. */
-  readonly alternates?: Readonly<Record<string, string>>;
-  readonly jsonLd?: CraftJsonObject | readonly CraftJsonObject[];
-  /**
-   * The `og:*` tags, written only when a route of the page declares this field.
-   * `title`, `description` and `url` default to the merged `title`,
-   * `description` and `canonical`.
-   */
-  readonly openGraph?: {
-    readonly type?: string;
-    readonly title?: string;
-    readonly description?: string;
-    /** Like `canonical`: a path or an absolute `http(s)` URL. */
-    readonly url?: string;
-    /** A path or an absolute `http(s)` URL. */
-    readonly image?: string;
-    /** Written only with an `image`. */
-    readonly imageAlt?: string;
-    readonly siteName?: string;
-  };
-};
+import {
+  type CraftHeadContribution,
+  type CraftHeadEntry,
+  type CraftHeadEnvironment,
+  type CraftHeadPage,
+  type CraftHeadTag,
+  type CraftJsonObject,
+  type CraftRouteHead,
+  type CraftRouteHeadDefinition,
+  type ɵCraftHeadEngine,
+  type ɵCraftHeadStore,
+} from './craft-route-head-host';
 
 type OpenGraph = NonNullable<CraftRouteHead['openGraph']>;
-
-/** The `head` of a route: a generator without parameter, like a `craftComputed`. */
-export type CraftRouteHeadFactory = () => Generator<
-  unknown,
-  CraftRouteHead,
-  unknown
->;
-
-export type CraftRouteTitleFactory = () => string | Promise<string>;
-
-/** One route of the page on screen, from the root to the leaf. */
-export interface CraftHeadContribution {
-  readonly path: string;
-  readonly injector: CraftInjector;
-  readonly title?: string | CraftRouteTitleFactory;
-  readonly head?: CraftRouteHeadFactory;
-}
-
-/** Where the head goes: no `document` on the server, which renders it as a string. */
-export interface CraftHeadEnvironment {
-  readonly document: Document | null;
-  readonly origin: string | null;
-  readonly nonce: string | null;
-}
-
-type CraftHeadAttribute = readonly [name: string, value: string];
-
-export interface CraftHeadTag {
-  readonly tag: 'title' | 'meta' | 'link' | 'script';
-  /** The first one is `data-craft-head`: what names the tag among those Craft manages. */
-  readonly attributes: readonly [
-    marker: CraftHeadAttribute,
-    ...others: CraftHeadAttribute[],
-  ];
-  readonly text?: string;
-}
 
 const MARKER = 'data-craft-head';
 
@@ -121,6 +58,41 @@ export function provideCraftPublicOrigin(origin: string): CraftServiceProvider {
 export const ɵinjectCraftPublicOrigin = (): string | null =>
   inject(CRAFT_PUBLIC_ORIGIN, { optional: true }) ?? null;
 
+// --- contributions ----------------------------------------------------------
+
+/**
+ * The routes of an outlet, from the root to the leaf. A `refused` route and
+ * those below say nothing, but for the static `title` of the one that refused.
+ */
+function contributionsOf({
+  match,
+  levels,
+  refused,
+  injector: outlet,
+}: CraftHeadPage): CraftHeadContribution[] {
+  const { activated, child } = sliceCraftMatchForOutlet(match);
+  const last = child
+    ? match.routes.indexOf(activated.route)
+    : match.routes.length - 1;
+  let injector = outlet;
+  const contributions: CraftHeadContribution[] = [];
+  for (const route of match.routes.slice(0, last + 1)) {
+    injector =
+      levels.find((level) => level.route === route)?.injector ?? injector;
+    const { path, title } = route;
+    const head =
+      route === refused ? undefined : getCraftRouteMeta(route.data)?.head;
+    contributions.push({
+      path,
+      injector,
+      ...(title === undefined ? {} : { title }),
+      ...(head ? { head } : {}),
+    });
+    if (route === refused) break;
+  }
+  return contributions;
+}
+
 // --- evaluation -------------------------------------------------------------
 
 const warned = new WeakMap<object, Set<string>>();
@@ -135,20 +107,26 @@ function warnOnce(owner: object, message: string, detail?: unknown): void {
   console.warn(`[craft head] ${message}`, ...(detail ? [detail] : []));
 }
 
-interface HeadValue {
+/** What the engine last read of one route. */
+interface CraftHeadValue {
   readonly head: CraftRouteHead | null;
-  /** The result of a function `title`. */
-  readonly title?: string;
   /** Something it reads is not there yet. */
   readonly pending: boolean;
-  /** A function `title` still resolving. */
-  readonly resolving?: Promise<void>;
 }
 
-const NOTHING: HeadValue = { head: null, pending: false };
+/** What is followed of the page of one outlet. */
+interface FollowedEntry {
+  readonly page: CraftHeadPage;
+  readonly contributions: readonly CraftHeadContribution[];
+  readonly values: CraftHeadValue[];
+  watches: { destroy(): void }[];
+}
 
-function evaluateHead(contribution: CraftHeadContribution): HeadValue {
-  const { head, injector, path } = contribution;
+const NOTHING: CraftHeadValue = { head: null, pending: false };
+
+function evaluate(contribution: CraftHeadContribution): CraftHeadValue {
+  const { injector, path } = contribution;
+  const head = contribution.head?.factory;
   if (!head) return NOTHING;
   const skipped = (reason: string, detail?: unknown) =>
     warnOnce(
@@ -186,33 +164,6 @@ function evaluateHead(contribution: CraftHeadContribution): HeadValue {
   }
 }
 
-function evaluate(contribution: CraftHeadContribution): HeadValue {
-  const value = evaluateHead(contribution);
-  const { title, injector, path } = contribution;
-  if (typeof title !== 'function') return value;
-  const failed = (error: unknown) =>
-    warnOnce(title, `The title of the route "${path}" failed.`, error);
-  try {
-    const result = runInCraftContext(injector, () => title());
-    if (typeof result === 'string') return { ...value, title: result };
-    const state: { title?: string } = {};
-    const resolving = Promise.resolve(result).then((resolved) => {
-      state.title = resolved;
-    }, failed);
-    return {
-      head: value.head,
-      pending: true,
-      resolving,
-      get title() {
-        return state.title;
-      },
-    };
-  } catch (error) {
-    failed(error);
-    return value;
-  }
-}
-
 // --- merge ------------------------------------------------------------------
 
 interface MergedHead {
@@ -229,16 +180,13 @@ interface MergedHead {
 function merge(
   contributions: readonly {
     readonly contribution: CraftHeadContribution;
-    readonly value: HeadValue;
+    readonly value: CraftHeadValue;
   }[],
 ): MergedHead {
   const merged: MergedHead = { jsonLd: [] };
   for (const { contribution, value } of contributions) {
     const { head } = value;
-    const title =
-      head?.title ??
-      value.title ??
-      (typeof contribution.title === 'string' ? contribution.title : undefined);
+    const title = head?.title ?? contribution.title;
     if (title !== undefined) merged.title = title;
     if (head?.description !== undefined) merged.description = head.description;
     if (head?.canonical !== undefined) merged.canonical = head.canonical;
@@ -448,91 +396,89 @@ function reconcile(document: Document, tags: readonly CraftHeadTag[]): void {
   for (const element of existing.values()) element.remove();
 }
 
-// --- store ------------------------------------------------------------------
+// --- engine -----------------------------------------------------------------
 
-interface HeadEntry {
-  /** The child match of the route this outlet sits in, `null` at the top. */
-  readonly within: object | null;
-  /** Whether an outlet given this child match sits inside this one. */
-  readonly holds: (childMatch: object) => boolean;
-  contributions: readonly CraftHeadContribution[];
-  values: HeadValue[];
-  watches: { destroy(): void }[];
-}
-
-/**
- * The head of one application: what each outlet shows, merged from the outer
- * outlet to the inner one (the order they registered in).
- */
-export class ɵCraftHeadStore {
-  private readonly entries = new Map<object, HeadEntry>();
-  private environment: CraftHeadEnvironment | null = null;
-  /** Whether what is in the document was written here and has to be kept up to date. */
+class HeadEngine implements ɵCraftHeadEngine {
+  /** What is in the document was written here and has to be kept up to date. */
   private managing = false;
+  private readonly followed = new WeakMap<CraftHeadEntry, FollowedEntry>();
+  private environment: CraftHeadEnvironment | null = null;
   private scheduled = false;
   /** The document holds a head rendered by the server, not taken over yet. */
   private adopting: boolean | undefined;
-  private originalTitle: string | undefined;
-  /** The page is still claiming the server HTML: not all of it has published. */
-  private hydrating = false;
 
-  beginHydration(): void {
-    this.hydrating = true;
+  private readonly store: ɵCraftHeadStore;
+
+  constructor(store: ɵCraftHeadStore) {
+    this.store = store;
   }
 
-  endHydration(): void {
-    this.hydrating = false;
-    this.schedule();
+  ownsTitle(): boolean {
+    return (
+      this.managing ||
+      [...this.store.entries.values()].some((entry) =>
+        this.contributions(entry).some(({ head }) => head),
+      )
+    );
   }
 
-  register(
-    key: object,
-    within: HeadEntry['within'],
-    holds: HeadEntry['holds'],
-  ): void {
-    this.entries.set(key, {
-      within,
-      holds,
-      contributions: [],
+  /** Read once per page: an outlet may have published before the engine came. */
+  private contributions(
+    entry: CraftHeadEntry,
+  ): readonly CraftHeadContribution[] {
+    const { page } = entry;
+    if (!page) return [];
+    const followed = this.followed.get(entry);
+    return followed?.page === page
+      ? followed.contributions
+      : contributionsOf(page);
+  }
+
+  freeze(entry: CraftHeadEntry | undefined): void {
+    if (!entry) return;
+    const followed = this.followed.get(entry);
+    if (!followed) return;
+    const { watches } = followed;
+    followed.watches = [];
+    for (const watch of watches) watch.destroy();
+  }
+
+  freezeWithin(outer: CraftHeadEntry | undefined): void {
+    if (!outer) return;
+    this.freeze(outer);
+    for (const inner of this.store.entries.values()) {
+      if (inner.within && outer.holds(inner.within)) this.freezeWithin(inner);
+    }
+  }
+
+  publish(entry: CraftHeadEntry, document: Document | null): void {
+    this.freeze(entry);
+    const { page } = entry;
+    if (!page) return;
+    const followed: FollowedEntry = {
+      page,
+      contributions: contributionsOf(page),
       values: [],
       watches: [],
-    });
-  }
-
-  unregister(key: object): void {
-    this.remove(key);
-    this.entries.delete(key);
-  }
-
-  /** The page of an outlet appeared: these routes are what it shows. */
-  publish(
-    key: object,
-    contributions: readonly CraftHeadContribution[],
-    environment: CraftHeadEnvironment,
-  ): void {
-    const entry = this.entries.get(key);
-    if (!entry) return;
-    this.freeze(key);
-    this.environment = environment;
-    entry.contributions = contributions;
-    entry.values = contributions.map(() => NOTHING);
+    };
+    this.followed.set(entry, followed);
     // Without a document nothing follows the values: `render` reads them once,
     // when the data of the request is there.
-    if (!environment.document) return;
-    contributions.forEach((contribution, index) => {
-      if (!isDynamic(contribution)) return;
-      entry.watches.push(
+    if (!document) return;
+    this.environment = runInCraftContext(page.injector, () => ({
+      document,
+      origin: ɵinjectCraftPublicOrigin(),
+      nonce: ɵinjectCraftCspNonce(),
+    }));
+    followed.contributions.forEach((contribution, index) => {
+      if (!contribution.head) return;
+      followed.watches.push(
         craftWatch(() => {
           const value = evaluate(contribution);
           untracked(() => {
-            if (entry.contributions !== contributions) return;
-            entry.values[index] = value;
+            if (this.followed.get(entry) !== followed) return;
+            followed.values[index] = value;
             this.schedule();
-            void value.resolving?.then(() => {
-              if (entry.values[index] !== value) return;
-              entry.values[index] = { ...value, pending: false };
-              this.schedule();
-            });
           });
         }),
       );
@@ -540,81 +486,8 @@ export class ɵCraftHeadStore {
     this.schedule();
   }
 
-  /** Stops following the values, which are kept: their routes are being released. */
-  freeze(key: object): void {
-    const entry = this.entries.get(key);
-    if (!entry) return;
-    const watches = entry.watches;
-    entry.watches = [];
-    for (const watch of watches) watch.destroy();
-  }
-
-  /**
-   * An outlet left its page: what it shows, and what the outlets inside it show,
-   * no longer follows the address until the next page appears. An outlet beside
-   * it may keep its page: it goes on following.
-   */
-  freezeWithin(key: object): void {
-    const outer = this.entries.get(key);
-    if (!outer) return;
-    this.freeze(key);
-    for (const [inner, { within }] of this.entries) {
-      if (within && outer.holds(within)) this.freezeWithin(inner);
-    }
-  }
-
-  remove(key: object): void {
-    const entry = this.entries.get(key);
-    if (!entry || entry.contributions.length === 0) return;
-    this.freeze(key);
-    entry.contributions = [];
-    entry.values = [];
-    this.schedule();
-  }
-
-  /**
-   * Whether the title of a navigation to these routes is written once the page
-   * is shown, instead of as soon as the address changes.
-   */
-  ownsTitle(
-    routes: readonly { readonly head?: unknown; readonly title?: unknown }[],
-  ): boolean {
-    return (
-      this.managing ||
-      this.hasDynamicEntry() ||
-      routes.some(({ head, title }) => !!head || typeof title === 'function')
-    );
-  }
-
-  /** Called before anything writes a title: what a route without one goes back to. */
-  rememberTitle(title: string | undefined): void {
-    this.originalTitle ??= title;
-  }
-
-  /** The head of the pages on screen, evaluated now: for the server render. */
-  async render(
-    environment: CraftHeadEnvironment,
-  ): Promise<readonly CraftHeadTag[]> {
-    const contributions = [...this.entries.values()].flatMap(
-      (entry) => entry.contributions,
-    );
-    const evaluated = contributions.map((contribution) => ({
-      contribution,
-      value: untracked(() => evaluate(contribution)),
-    }));
-    await Promise.all(evaluated.map(({ value }) => value.resolving));
-    return toTags(merge(evaluated), environment);
-  }
-
-  private hasDynamicEntry(): boolean {
-    for (const { contributions } of this.entries.values()) {
-      if (contributions.some(isDynamic)) return true;
-    }
-    return false;
-  }
-
   /** In a microtask: a page and the outlets inside it change in one go. */
-  private schedule(): void {
+  schedule(): void {
     if (this.scheduled) return;
     this.scheduled = true;
     queueMicrotask(() => {
@@ -623,19 +496,35 @@ export class ɵCraftHeadStore {
     });
   }
 
+  render(environment: CraftHeadEnvironment): readonly CraftHeadTag[] {
+    const contributions = [...this.store.entries.values()].flatMap((entry) =>
+      this.contributions(entry),
+    );
+    if (!contributions.some(({ head }) => head)) return [];
+    return toTags(
+      merge(
+        contributions.map((contribution) => ({
+          contribution,
+          value: untracked(() => evaluate(contribution)),
+        })),
+      ),
+      environment,
+    );
+  }
+
   private write(): void {
     const environment = this.environment;
     const document = environment?.document;
     if (!environment || !document) return;
-    const dynamic = this.hasDynamicEntry();
-    // No head anywhere: titles stay with the router, the document is untouched.
-    if (!dynamic && !this.managing) return;
-    const shown = [...this.entries.values()].flatMap((entry) =>
-      entry.contributions.map((contribution, index) => ({
+    const shown = [...this.store.entries.values()].flatMap((entry) =>
+      this.contributions(entry).map((contribution, index) => ({
         contribution,
-        value: entry.values[index] ?? NOTHING,
+        value: this.followed.get(entry)?.values[index] ?? NOTHING,
       })),
     );
+    const dynamic = shown.some(({ contribution }) => contribution.head);
+    // No head anywhere: titles stay with the router, the document is untouched.
+    if (!dynamic && !this.managing) return;
     // Nothing on screen yet (or between two pages): what is there stays.
     if (shown.length === 0) return;
     this.adopting ??= !!document.head.querySelector(`[${MARKER}]`);
@@ -643,7 +532,7 @@ export class ɵCraftHeadStore {
     // page publishes before a lazy page inside it has arrived.
     if (
       this.adopting &&
-      (this.hydrating || shown.some(({ value }) => value.pending))
+      (this.store.hydrating || shown.some(({ value }) => value.pending))
     ) {
       return;
     }
@@ -652,9 +541,9 @@ export class ɵCraftHeadStore {
 
     const tags = toTags(merge(shown), environment);
     // The title of a server rendered document is not the one to go back to.
-    if (!adopted) this.rememberTitle(document.title);
+    if (!adopted) this.store.rememberTitle(document.title);
     const title =
-      tags.find(({ tag }) => tag === 'title')?.text ?? this.originalTitle;
+      tags.find(({ tag }) => tag === 'title')?.text ?? this.store.originalTitle;
     if (title !== undefined && document.title !== title) {
       document.title = title;
     }
@@ -663,11 +552,14 @@ export class ɵCraftHeadStore {
   }
 }
 
-function isDynamic({ head, title }: CraftHeadContribution): boolean {
-  return !!head || typeof title === 'function';
-}
+const createHeadEngine = (store: ɵCraftHeadStore) => new HeadEngine(store);
 
-export const ɵCRAFT_HEAD_STORE = ɵcraftAppState(
-  'CraftHeadStore',
-  () => new ɵCraftHeadStore(),
-);
+/**
+ * The `head` of a route: `head: craftRouteHead(function* () { ... })`. Calling it
+ * is what brings the code that writes the head into the application.
+ */
+export function craftRouteHead<Yielded>(
+  factory: () => Generator<Yielded, CraftRouteHead, unknown>,
+): CraftRouteHeadDefinition<() => Generator<Yielded, CraftRouteHead, unknown>> {
+  return { factory, ɵengine: createHeadEngine };
+}

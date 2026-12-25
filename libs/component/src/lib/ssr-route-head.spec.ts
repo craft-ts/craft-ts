@@ -4,6 +4,7 @@ import {
   craftRoutes,
   provideCraftPublicOrigin,
   provideCraftRouter,
+  craftRouteHead,
 } from '@craft-ts/core';
 import { describe, expect, it, vi } from 'vitest';
 import { signal } from './host-runtime';
@@ -24,11 +25,11 @@ const { ssrHeadRoutes } = craftRoutes('ssrHead', [
   {
     path: 'animals/:id',
     component: AnimalPage,
-    head: function* () {
+    head: craftRouteHead(function* () {
       const route = yield* CraftActivatedRoute();
       const id = route.snapshot.params['id'];
       return { title: `Animal ${id}`, canonical: `/animals/${id}` };
-    },
+    }),
   },
 ]);
 
@@ -42,10 +43,10 @@ const { ssrHeadLazyRoutes } = craftRoutes('ssrHeadLazy', [
       new Promise<typeof AnimalPage>((resolve) => {
         loads.push(() => resolve(AnimalPage));
       }),
-    head: function* () {
+    head: craftRouteHead(function* () {
       const route = yield* CraftActivatedRoute();
       return { title: `Animal ${route.snapshot.params['id']}` };
-    },
+    }),
   },
 ]);
 
@@ -71,7 +72,7 @@ function zooConfig(parent: 'eager' | 'lazy' | 'closed') {
     {
       path: ':id',
       loadComponent: zooChild,
-      head: function* () {
+      head: craftRouteHead(function* () {
         const id = (yield* CraftActivatedRoute()).snapshot.params['id'];
         return {
           title: `Animal ${id}`,
@@ -79,7 +80,7 @@ function zooConfig(parent: 'eager' | 'lazy' | 'closed') {
           canonical: `/zoo/${id}`,
           jsonLd: { name: id },
         };
-      },
+      }),
     },
   ]);
   const page = parent === 'closed' ? ZooWithoutOutlet : ZooPage;
@@ -95,14 +96,14 @@ function zooConfig(parent: 'eager' | 'lazy' | 'closed') {
           }
         : { component: page }),
       children: zooChildRoutes.toRoutes(),
-      head: function* () {
+      head: craftRouteHead(function* () {
         return {
           title: zooLabel(),
           description: 'All the animals',
           canonical: '/zoo',
           jsonLd: { name: 'zoo' },
         };
-      },
+      }),
     },
   ]);
   return {
@@ -155,14 +156,14 @@ const { ssrHeadHostileRoutes } = craftRoutes('ssrHeadHostile', [
   {
     path: 'hostile',
     component: AnimalPage,
-    head: function* () {
+    head: craftRouteHead(function* () {
       return {
         title: '</title><script>alert(1)</script>',
         description: '"><script>alert(2)</script>',
         canonical: 'javascript:alert(3)',
         jsonLd: { name: '</script><script>alert(4)</script>\u2028' },
       };
-    },
+    }),
   },
 ]);
 
@@ -170,13 +171,13 @@ const { ssrHeadGraphRoutes } = craftRoutes('ssrHeadGraph', [
   {
     path: 'graph',
     component: AnimalPage,
-    head: function* () {
+    head: craftRouteHead(function* () {
       return {
         title: '"><script>alert(1)</script>',
         canonical: '/graph',
         openGraph: { type: 'website', image: '//evil.example/x.png' },
       };
-    },
+    }),
   },
 ]);
 
@@ -366,21 +367,63 @@ describe('SSR head of a route', () => {
     page.end();
   });
 
-  it('evaluates head and function title once per server render, without a warning', async () => {
+  it('writes the static title of a page under a route that declares head', async () => {
+    const { rootedRoutes } = craftRoutes('rooted', [
+      {
+        path: 'shop',
+        component: ZooPage,
+        title: 'Shop',
+        head: craftRouteHead(function* () {
+          return {};
+        }),
+        children: craftRoutes('rootedChild', [
+          { path: 'cart', component: AnimalPage, title: 'Cart' },
+        ]).rootedChildRoutes.toRoutes(),
+      },
+    ]);
+
+    const { headHtml } = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(App),
+          provideCraftRouter(rootedRoutes.toRoutes()),
+        ],
+      },
+      url: '/shop/cart',
+    });
+
+    expect(headHtml).toBe('<title data-craft-head="title">Cart</title>');
+  });
+
+  it('writes nothing when no route of the page declares head', async () => {
+    const { titledRoutes } = craftRoutes('titled', [
+      { path: 'cart', component: AnimalPage, title: 'Cart' },
+    ]);
+
+    const { headHtml } = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(App),
+          provideCraftRouter(titledRoutes.toRoutes()),
+        ],
+      },
+      url: '/cart',
+    });
+
+    expect(headHtml).toBe('');
+  });
+
+  it('evaluates head once per server render, without a warning', async () => {
     let heads = 0;
-    let titles = 0;
     const { onceRoutes } = craftRoutes('once', [
       {
         path: 'once',
         component: AnimalPage,
-        title: async () => {
-          titles += 1;
-          return 'Once';
-        },
-        head: function* () {
+        title: 'Once',
+        head: craftRouteHead(function* () {
           heads += 1;
           return { description: 'once' };
-        },
+        }),
       },
     ]);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -396,7 +439,7 @@ describe('SSR head of a route', () => {
     });
 
     expect(headHtml).toContain('>Once</title>');
-    expect({ heads, titles }).toEqual({ heads: 1, titles: 1 });
+    expect(heads).toBe(1);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });

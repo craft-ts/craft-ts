@@ -3,6 +3,7 @@ import {
   craftRoute,
   type ResolveCraftRouteComponentDeps,
 } from './craft-routes';
+import { craftRouteHead } from './craft-route-head';
 import { craftService } from './craft-service';
 import { query } from './query';
 
@@ -40,12 +41,12 @@ describe('head — types', () => {
         const { animal, owner } = yield* Animals();
         return [animal, owner];
       },
-      head: function* () {
+      head: craftRouteHead(function* () {
         const { animal, owner } = yield* Animals();
         const { name } = yield* animal.settledValue();
         const ownerName = (yield* owner.settledValue()).name;
         return { title: `${name} (${ownerName})` };
-      },
+      }),
     });
 
     expect(route.path).toBe('animals/:id');
@@ -54,33 +55,33 @@ describe('head — types', () => {
   it('asks for a value that may be missing to be handled', () => {
     craftRoute('animals/:id', {
       component: Stub,
-      head: function* () {
+      head: craftRouteHead(function* () {
         const { animal } = yield* Animals();
         const value = yield* animal.value();
         // @ts-expect-error `value()` may be undefined
         return { title: value.name };
-      },
+      }),
     });
   });
 
   it('accepts a missing value once handled, without holdUntil', () => {
     craftRoute('animals/:id', {
       component: Stub,
-      head: function* () {
+      head: craftRouteHead(function* () {
         const { animal } = yield* Animals();
         const value = yield* animal.value();
         return value ? { title: value.name } : {};
-      },
+      }),
     });
   });
 
   it('counts the services of head among those of the route', () => {
     const route = craftRoute('animals', {
       component: Stub,
-      head: function* () {
+      head: craftRouteHead(function* () {
         const { label } = yield* Needed();
         return { title: (yield* label.value())?.text ?? 'Loading' };
-      },
+      }),
     });
 
     type Deps =
@@ -95,16 +96,16 @@ describe('head — types', () => {
   it('accepts openGraph, every field optional, and refuses a wrong type', () => {
     craftRoute('animals', {
       component: Stub,
-      head: function* () {
+      head: craftRouteHead(function* () {
         return { openGraph: {} };
-      },
+      }),
     });
     craftRoute('animals', {
       component: Stub,
       // @ts-expect-error an image is a URL, written as a string
-      head: function* () {
+      head: craftRouteHead(function* () {
         return { openGraph: { image: 12 } };
-      },
+      }),
     });
   });
 
@@ -112,9 +113,28 @@ describe('head — types', () => {
     craftRoute('animals', {
       component: Stub,
       // @ts-expect-error a title is a string
-      head: function* () {
+      head: craftRouteHead(function* () {
         return { title: 12 };
-      },
+      }),
     });
+  });
+
+  it('refuses a bare generator and a function title', () => {
+    const declarations = () => {
+      craftRoute('animals', {
+        component: Stub,
+        // @ts-expect-error a head is what craftRouteHead returns
+        head: function* () {
+          return { title: 'Bare' };
+        },
+      });
+      craftRoute('animals', {
+        // @ts-expect-error a title is a string, reported on the first field
+        component: Stub,
+        title: () => 'Computed',
+      });
+    };
+
+    expect(declarations).toBeDefined();
   });
 });

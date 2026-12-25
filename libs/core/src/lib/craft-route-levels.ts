@@ -70,14 +70,6 @@ function hasSteps(meta: CraftRouteMeta | null | undefined): boolean {
   return !!(meta && (meta.match || meta.guard || meta.holdUntil));
 }
 
-/** Whether the route says something about its document that needs its injector. */
-function hasHead(
-  route: CraftCompiledRoute,
-  meta: CraftRouteMeta | null,
-): boolean {
-  return !!meta?.head || typeof route.title === 'function';
-}
-
 /** The levels an outlet runs for `incoming`: a pure function of the match. */
 export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
   const { activated, child } = sliceCraftMatchForOutlet(incoming);
@@ -89,7 +81,8 @@ export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
     .map((route) => ({ route, meta: own(route), position: 'above' as const }))
     .filter(
       ({ route, meta }) =>
-        hasSteps(meta) || route.ɵownProviders || hasHead(route, meta),
+        // A `head` is read with the injector of its route.
+        hasSteps(meta) || route.ɵownProviders || meta?.head,
     );
   const below = child
     ? []
@@ -100,7 +93,7 @@ export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
           meta: own(route),
           position: 'below' as const,
         }))
-        .filter(({ route, meta }) => hasSteps(meta) || hasHead(route, meta));
+        .filter(({ route, meta }) => hasSteps(meta) || meta?.head);
   let meta = own(activated.route);
   if (!activated.route.data) {
     // A route without `data` answers for what the match merged, unless the

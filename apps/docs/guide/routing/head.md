@@ -7,9 +7,9 @@ it up to date as the visitor navigates.
 ```ts
 craftRoute('animals', {
   component: AnimalsPage,
-  head: function* () {
+  head: craftRouteHead(function* () {
     return { title: 'Our animals', canonical: '/animals' };
-  },
+  }),
 });
 ```
 
@@ -24,22 +24,26 @@ craftRoute('animals', {
 | `jsonLd`      | one `<script type="application/ld+json">` per object               |
 | `openGraph`   | one `<meta property="og:…">` per field                             |
 
-`head` is a generator without parameters, like `holdUntil`: the services it
-yields are dependencies of the route, checked like the others. It is reactive as
-long as its route is on screen.
+`craftRouteHead` takes a generator without parameters, like `holdUntil`: the
+services it yields are dependencies of the route, checked like the others. It is
+reactive as long as its route is on screen.
+
+The wrapper is required: a bare generator does not compile, and is refused when
+the routes are declared. It also brings the code that writes the head, so an
+application with no `head` does not ship it.
 
 ## Open Graph
 
 A page gets `og:*` tags when one of its routes declares `openGraph`, even as `{}`.
 
 ```ts
-head: function* () {
+head: craftRouteHead(function* () {
   return {
     title: 'Rex',
     canonical: '/animals/42',
     openGraph: { type: 'article', image: '/photos/rex.jpg' },
   };
-},
+}),
 ```
 
 | Field         | Property         | When it is missing       |
@@ -114,9 +118,21 @@ root or parent route.
 
 ## `title`
 
-A static `title` behaves as before while no route on screen declares a `head`.
-A function `title` is evaluated like `head`, and `head.title` wins over it.
+`title` is a string. A title computed from data is `head.title`, which wins over
+the static `title` of the same route. A function `title` does not compile, and is
+refused when the routes are declared.
 
-The title of a route with a function `title` is written when its page appears,
-no longer when the address changes: while guards and `holdUntil` run, the
-document keeps the title of the page still on screen.
+While no route on screen declares a `head`, a static `title` behaves as before.
+
+## Titles in the server document
+
+`headHtml` is empty when no route of the rendered page declares `head`, static
+`title` included. When one does, the static titles of the other routes of the
+page are merged with it. To have every static title written by the server, give
+the root route a `head`, even an empty one:
+
+```ts
+head: craftRouteHead(function* () {
+  return {};
+}),
+```

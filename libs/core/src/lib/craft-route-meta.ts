@@ -5,7 +5,7 @@ import type {
 } from './host/craft-router-model';
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
 import type { AnyPathParamsDefinition } from './path-params';
-import type { CraftRouteHeadFactory } from './craft-route-head';
+import type { CraftRouteHeadDefinition } from './craft-route-head-host';
 import type {
   CraftExceptionComponentInput,
   CraftPendingComponentInput,
@@ -76,7 +76,7 @@ export interface CraftRouteMeta {
   /** `holdUntil` composing generator: settles the named queries, no data. */
   readonly holdUntil?: CraftRouteStepFactory;
   /** What the route says about its document, evaluated once its page is shown. */
-  readonly head?: CraftRouteHeadFactory;
+  readonly head?: CraftRouteHeadDefinition;
   /** Exhaustive exception handlers keyed by code. */
   readonly handleExceptions: CraftRouteExceptionHandlerMap;
   /** Where the outlet writes the `canActivate` success value. */

@@ -13,6 +13,7 @@ import {
   provideCraftPublicOrigin,
   provideCraftRouter,
   query,
+  craftRouteHead,
 } from '@craft-ts/core';
 import {
   craftComponent,
@@ -43,7 +44,7 @@ export const { shelterRoutes } = craftRoutes('shelter', [
     holdUntil: function* () {
       return (yield* AnimalDetails()).animal;
     },
-    head: function* () {
+    head: craftRouteHead(function* () {
       const animal = yield* (yield* AnimalDetails()).animal.settledValue();
       return {
         title: `${animal.name} | Shelter`,
@@ -55,7 +56,7 @@ export const { shelterRoutes } = craftRoutes('shelter', [
           name: animal.name,
         },
       };
-    },
+    }),
   }),
 ]);
 

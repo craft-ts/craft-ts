@@ -159,16 +159,12 @@ export async function renderCraft(
       store: ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE),
       origin: ɵinjectCraftPublicOrigin(),
     }));
-    // A function `title` may be asynchronous: the request bounds it too.
     const headHtml = serializeHead(
-      await untilAborted(
-        head.store.render({
-          document: null,
-          origin: head.origin,
-          nonce: options.cspNonce ?? null,
-        }),
-        controller.signal,
-      ),
+      head.store.render({
+        document: null,
+        origin: head.origin,
+        nonce: options.cspNonce ?? null,
+      }),
     );
     const htmlSize = byteLength(rootHtml + portalHtml + headHtml);
     if (htmlSize > securityPolicy.ssr.maxHtmlBytes) {

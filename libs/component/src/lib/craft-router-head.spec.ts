@@ -8,6 +8,7 @@ import {
   provideCraftPublicOrigin,
   provideCraftRouter,
   query,
+  craftRouteHead,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,9 +54,9 @@ const { docsRoutes } = craftRoutes('docs', [
   {
     path: 'intro',
     component: Animal,
-    head: function* () {
+    head: craftRouteHead(function* () {
       return { title: 'Intro', jsonLd: [{ level: 'child' }] };
-    },
+    }),
   },
   { path: 'bare', component: Plain },
 ]);
@@ -64,9 +65,9 @@ const { nestRoutes } = craftRoutes('nest', [
   {
     path: 'open',
     component: Animal,
-    head: function* () {
+    head: craftRouteHead(function* () {
       return { description: `Open ${label()}` };
-    },
+    }),
   },
   {
     path: 'shut',
@@ -86,19 +87,19 @@ const { graphRoutes } = craftRoutes('graph', [
   {
     path: 'animals/:id',
     component: Animal,
-    head: function* () {
+    head: craftRouteHead(function* () {
       const id = (yield* CraftActivatedRoute()).snapshot.params['id'];
       return {
         title: `Animal ${id} ${label()}`,
         canonical: `/graph/animals/${id}`,
         openGraph: { type: 'article' },
       };
-    },
+    }),
   },
   {
     path: 'own',
     component: Animal,
-    head: function* () {
+    head: craftRouteHead(function* () {
       return {
         openGraph: {
           title: 'Shared title',
@@ -107,7 +108,7 @@ const { graphRoutes } = craftRoutes('graph', [
           image: 'javascript:alert(9)',
         },
       };
-    },
+    }),
   },
 ]);
 
@@ -119,9 +120,9 @@ const { headRoutes } = craftRoutes('head', [
     path: 'nest',
     component: Shell,
     children: nestRoutes.toRoutes(),
-    head: function* () {
+    head: craftRouteHead(function* () {
       return { title: `Nest ${label()}` };
-    },
+    }),
   },
   {
     path: 'twice',
@@ -131,10 +132,10 @@ const { headRoutes } = craftRoutes('head', [
       if (admissions === 1) return craftException({ _tag: 'FIRST' });
       return true;
     },
-    head: function* () {
+    head: craftRouteHead(function* () {
       const id = (yield* CraftActivatedRoute()).snapshot.queryParams['id'];
       return { title: `Twice ${id} ${label()}` };
-    },
+    }),
     handleExceptions: {
       FIRST: craftExceptionHandler(function* ({ renderComponent }) {
         return renderComponent({ component: Failed });
@@ -145,19 +146,19 @@ const { headRoutes } = craftRoutes('head', [
     path: 'docs',
     component: Shell,
     children: docsRoutes.toRoutes(),
-    head: function* () {
+    head: craftRouteHead(function* () {
       return {
         title: 'Docs',
         description: 'The documentation',
         jsonLd: { level: 'parent' },
       };
-    },
+    }),
   },
   {
     path: 'graph',
     component: Shell,
     children: graphRoutes.toRoutes(),
-    head: function* () {
+    head: craftRouteHead(function* () {
       return {
         title: 'Graph',
         description: 'All of them',
@@ -168,22 +169,22 @@ const { headRoutes } = craftRoutes('head', [
           imageAlt: 'The "cover"',
         },
       };
-    },
+    }),
   },
   {
     path: 'late',
     component: Animal,
-    head: function* () {
+    head: craftRouteHead(function* () {
       const report = yield* (yield* Report()).report.settledValue();
       return { title: report.name };
-    },
+    }),
   },
   { path: 'home', title: 'Home', component: Home },
   { path: 'plain', component: Plain },
   {
     path: 'animals/:id',
     component: Animal,
-    head: function* () {
+    head: craftRouteHead(function* () {
       const id = (yield* CraftActivatedRoute()).snapshot.params['id'];
       return {
         title: `Animal ${id}`,
@@ -192,30 +193,20 @@ const { headRoutes } = craftRoutes('head', [
         alternates: { fr: `/fr/animals/${id}`, en: `https://en.example/${id}` },
         jsonLd: { '@type': 'Thing', name: `</script><b>&${id}` },
       };
-    },
-  },
-  {
-    path: 'label',
-    component: Animal,
-    title: () => `Function ${label()}`,
+    }),
   },
   {
     path: 'both',
     component: Animal,
-    title: () => 'Function title',
-    head: function* () {
+    title: 'Static title',
+    head: craftRouteHead(function* () {
       return { title: `Head ${label()}` };
-    },
-  },
-  {
-    path: 'async-title',
-    component: Animal,
-    title: async () => 'Later',
+    }),
   },
   {
     path: 'unsafe',
     component: Animal,
-    head: function* () {
+    head: craftRouteHead(function* () {
       return {
         title: 'Unsafe',
         canonical: 'javascript:alert(1)',
@@ -227,14 +218,14 @@ const { headRoutes } = craftRoutes('head', [
           e: '/\t/evil.example',
         },
       };
-    },
+    }),
   },
   {
     path: 'broken',
     component: Animal,
-    head: function* (): Generator<never, { title: string }> {
+    head: craftRouteHead(function* (): Generator<never, { title: string }> {
       throw new Error('broken head');
-    },
+    }),
   },
   {
     path: 'held',
@@ -242,10 +233,10 @@ const { headRoutes } = craftRoutes('head', [
     holdUntil: function* () {
       return (yield* Report()).report;
     },
-    head: function* () {
+    head: craftRouteHead(function* () {
       const report = yield* (yield* Report()).report.settledValue();
       return { title: report.name };
-    },
+    }),
     handleExceptions: {
       LOCKED: craftExceptionHandler(function* ({ noop }) {
         return noop();
@@ -263,9 +254,9 @@ const { headRoutes } = craftRoutes('head', [
       if (answer === 'stay') return craftException({ _tag: 'STAY' });
       return true;
     },
-    head: function* () {
+    head: craftRouteHead(function* () {
       return { title: 'Guarded', description: 'guarded' };
-    },
+    }),
     handleExceptions: {
       REDIRECT: craftExceptionHandler(function* ({ redirectUrl }) {
         return redirectUrl('/animals/7');
@@ -389,24 +380,42 @@ describe('head of a route', () => {
     expect(managed()).toHaveLength(5);
   });
 
-  it('evaluates a function title, and follows what it reads', async () => {
-    const app = await open('/label');
-    expect(document.title).toBe('Function first');
+  it('prefers head.title to the static title, and follows it', async () => {
+    const app = await open('/both');
+    expect(document.title).toBe('Head first');
     label.set('second');
     await app.settle();
-    expect(document.title).toBe('Function second');
+    expect(document.title).toBe('Head second');
     await app.go('/plain');
-    expect(document.title).not.toContain('Function');
+    expect(document.title).not.toContain('Head');
   });
 
-  it('waits for an asynchronous function title', async () => {
-    await open('/async-title');
-    expect(document.title).toBe('Later');
+  it('refuses a function title, and points to head', () => {
+    expect(() =>
+      craftRoutes('functionTitle', [
+        {
+          path: 'x',
+          component: Animal,
+          // @ts-expect-error a title is a string
+          title: () => 'Computed',
+        },
+      ]),
+    ).toThrow(/title must be a string, or use head/);
   });
 
-  it('prefers head.title to the function title', async () => {
-    await open('/both');
-    expect(document.title).toBe('Head first');
+  it('refuses a head generator that craftRouteHead does not wrap', () => {
+    expect(() =>
+      craftRoutes('bareHead', [
+        {
+          path: 'x',
+          component: Animal,
+          // @ts-expect-error a head is what craftRouteHead returns
+          head: function* () {
+            return { title: 'Bare' };
+          },
+        },
+      ]),
+    ).toThrow(/wrap head in craftRouteHead\(\)/);
   });
 
   it('refuses a URL that is not a path or http(s)', async () => {

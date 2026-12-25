@@ -38,13 +38,8 @@ import {
   ɵinjectCraftRouteLoadErrorConfig,
   type CraftRouteLoadError,
 } from './craft-route-load-error';
-import { getCraftRouteMeta, type CraftRouteMeta } from './craft-route-meta';
-import {
-  ɵCRAFT_HEAD_STORE,
-  ɵinjectCraftPublicOrigin,
-  type CraftHeadContribution,
-} from './craft-route-head';
-import { ɵinjectCraftCspNonce } from './craft-security';
+import { type CraftRouteMeta } from './craft-route-meta';
+import { ɵCRAFT_HEAD_STORE } from './craft-route-head-host';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
   canReuseScope,
@@ -286,8 +281,6 @@ export class CraftRouterOutletController {
     craftSignal<CraftRouteTarget | null>(null);
 
   private readonly headStore = ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE);
-  private readonly headOrigin = ɵinjectCraftPublicOrigin();
-  private readonly headNonce = ɵinjectCraftCspNonce();
   /** The scope whose head is followed: released, its values are only kept. */
   private _headScope: CraftRouteScope | null = null;
   /** The route that refused: its head, and those below, are not published. */
@@ -1103,49 +1096,21 @@ export class CraftRouterOutletController {
     });
   }
 
-  /**
-   * The routes of this outlet, from the root to the leaf, now that their page is
-   * on screen. A `refused` route and those below say nothing, but for the static
-   * `title` of the one that refused.
-   */
+  /** The page of this outlet is on screen: what the head may say of it. */
   private publishHead(refused?: CraftCompiledRoute): void {
     const scope = this._scope;
     if (!scope) return;
-    const match = untracked(scope.incoming);
-    const { activated, child } = sliceCraftMatchForOutlet(match);
-    const last = child
-      ? match.routes.indexOf(activated.route)
-      : match.routes.length - 1;
-    let injector = this.rootInjector;
-    const contributions: CraftHeadContribution[] = [];
-    for (const route of match.routes.slice(0, last + 1)) {
-      injector =
-        scope.levels.find((level) => level.route === route)?.injector ??
-        injector;
-      const { path, title } = route;
-      if (route === refused) {
-        contributions.push({
-          path,
-          injector,
-          ...(typeof title === 'string' ? { title } : {}),
-        });
-        break;
-      }
-      const head = getCraftRouteMeta(route.data)?.head;
-      contributions.push({
-        path,
-        injector,
-        ...(title === undefined ? {} : { title }),
-        ...(head ? { head } : {}),
-      });
-    }
     this._headScope = scope;
-    const server = this.platform?.kind === 'server';
-    this.headStore.publish(this, contributions, {
-      document: server ? null : this.document,
-      origin: this.headOrigin,
-      nonce: this.headNonce,
-    });
+    this.headStore.publish(
+      this,
+      {
+        match: untracked(scope.incoming),
+        levels: scope.levels,
+        refused,
+        injector: this.rootInjector,
+      },
+      this.platform?.kind === 'server' ? null : this.document,
+    );
   }
 
   private publishRouteActivation(
