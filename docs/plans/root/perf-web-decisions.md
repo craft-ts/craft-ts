@@ -709,3 +709,28 @@ Précisions du chef du chantier, ajoutées avant la mesure :
 - Les cinq versions sont mesurées dans les mêmes passes, en ordre alterné. La borne combine quatre mesures, donc leur bruit s'ajoute : la même différence est aussi donnée avec le témoin à la place de `ref`. La décision se lit sur `ref`.
 - Au-dessus de 5 %, la sortie écrite à la main garde son propre seuil : au moins 5 % réels dans chaque passe. La borne n'est pas un gain.
 - C'est la dernière série sur cette question, quel que soit le résultat.
+
+### Résultat : W2 est clos pour le chargement (25 décembre 2026, 1 h 12 à 1 h 13)
+
+Charge de 8,8 à 7,3. Cinq passes, aucune erreur de page. Témoin : −0,3 / −0,2 / −0,2 / 0,0 / −0,2 %, série retenue.
+
+| Accueil CLI, médiane         |                M |
+| ---------------------------- | ---------------: |
+| `ref`                        |            546,9 |
+| `plafond2`                   |            482,9 |
+| `statique`, puis `statique2` | 134,8, puis 88,9 |
+
+| Borne haute du compilateur | Par passe (%)               |   Médiane | En M |
+| -------------------------- | --------------------------- | --------: | ---: |
+| avec `ref` (décision)      | 3,2 / 3,2 / 2,7 / 3,5 / 4,2 | **3,2 %** | 17,5 |
+| avec le témoin             | 3,0 / 3,0 / 2,5 / 3,5 / 4,0 |     3,0 % | 16,4 |
+
+**Sous 5 % dans chaque passe, avec les deux références : aucune sortie n'est écrite.** Environ 46 M des 64 M retirés par `plafond2` sont du travail du navigateur. La borne porte sur les balises, liens, attributs et liaisons ; les deux composants, les services, la requête et les phases d'attente n'y sont pas.
+
+### Ce qui reste pour les mises à jour et le remontage (mesures déjà faites)
+
+- **Petites interactions : rien à gagner.** 1,1 fois Solid sur `/counter` ; sur la page de mesure, `toggle-one` 1,1 fois, `counter` et `sort` sous Solid.
+- **Grosses mises à jour de la page de mesure** : `filter` 3,5 fois Solid et `tab` 5,5 fois, avant l'étape 1 de W1, qui les a réduits d'environ 16 et 15 %.
+- **Remontage de la page de mesure** : 5,3 fois Solid. La fusion de composants le ramène à 1,53 fois, mais ne couvre que 13 % des composants d'`apps/demo` et 18 % d'une application réelle, pour 30 % exigés.
+- **Aller-retour de route réelle** : 149 M sur `/counter`, 2,0 fois Solid, dont environ 14 % pour les transitions de vue. L'étape 1 de W1, −5,3 % sur la page de mesure, y est invisible.
+- **Hôtes compilés sans fusion** : le critère de −30 % au remontage paraît hors d'atteinte. Balises (75 M), effets de liaison (21) et générateurs (23) font 119 M sur 430, soit 28 %, en supposant le code compilé gratuit. C'est une addition de différences, à quelques M près, pas une mesure.
