@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, rmdir, writeFile } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -36,7 +36,15 @@ const nodeRouteFileSystem: RouteFileSystem = {
     await mkdir(dirname(filePath), { recursive: true });
     await writeFile(filePath, content, 'utf8');
   },
+  remove: async (filePath) => {
+    await rm(filePath, { force: true });
+    // The folder of a new feature goes with its only file.
+    await rmdir(dirname(filePath)).catch(() => undefined);
+  },
 };
+
+/** What every mounted page gets from the router, whatever the app provides. */
+const ROUTER_NAMES = "'CraftRouter' | 'CraftActivatedRoute'";
 
 export type RouteCommandDiagnostic = {
   code:
@@ -72,6 +80,8 @@ export type RouteFileSystem = {
   listFiles(rootDir: string): string[];
   read(filePath: string): string | undefined;
   write(filePath: string, content: string): Promise<void> | void;
+  /** Takes back a file a failed command had created. */
+  remove?(filePath: string): Promise<void> | void;
 };
 
 export type RouteAddOptions = {
@@ -299,24 +309,23 @@ export async function runRouteAdd(
   const changedFiles = [...touched].filter((filePath) =>
     sourceChanged(project, initialTexts, filePath),
   );
-  await saveFiles(project, changedFiles, fileSystem);
-  if (options.validate !== false) {
-    diagnostics.push(
-      ...(await validateRouteChangedFiles(
-        rootDir,
-        sourceRoot,
-        tsConfigFilePath,
-        changedFiles,
-        oxlintBaseline,
-      )),
-    );
-  }
-  return {
+  return saveAndValidate({
+    project,
     changedFiles,
-    diagnostics,
-    exitCode: diagnostics.length > 0 ? 1 : 0,
+    fileSystem,
     plan,
-  };
+    validate:
+      options.validate === false
+        ? undefined
+        : () =>
+            validateRouteChangedFiles(
+              rootDir,
+              sourceRoot,
+              tsConfigFilePath,
+              changedFiles,
+              oxlintBaseline,
+            ),
+  });
 }
 
 export async function runRouteSplit(
@@ -435,7 +444,6 @@ export async function runRouteSplit(
   ensureTypeImport(target, 'ParentRoutes');
   ensureTypeImport(target, 'ValidateCascadeRoutesFile');
   ensureTypeImport(target, 'CanRun');
-  ensureTypeImport(target, 'Router', '@angular/router');
   rewireMovedHelpers(project, parent.collection, target, helperRenames);
 
   const insertionIndex = Math.min(
@@ -466,21 +474,67 @@ export async function runRouteSplit(
   const changedFiles = [...new Set(plan.files)].filter((filePath) =>
     sourceChanged(project, initialTexts, filePath),
   );
-  await saveFiles(project, changedFiles, fileSystem);
-  const diagnostics =
-    options.validate === false
-      ? []
-      : await validateRouteChangedFiles(
-          rootDir,
-          sourceRoot,
-          tsConfigFilePath,
-          changedFiles,
-          oxlintBaseline,
-        );
-  return {
+  return saveAndValidate({
+    project,
     changedFiles,
-    diagnostics,
-    exitCode: diagnostics.length > 0 ? 1 : 0,
+    fileSystem,
+    plan,
+    validate:
+      options.validate === false
+        ? undefined
+        : () =>
+            validateRouteChangedFiles(
+              rootDir,
+              sourceRoot,
+              tsConfigFilePath,
+              changedFiles,
+              oxlintBaseline,
+            ),
+  });
+}
+
+/** A command that fails leaves the files as it found them. */
+async function saveAndValidate({
+  project,
+  changedFiles,
+  fileSystem,
+  plan,
+  validate,
+}: {
+  project: Project;
+  changedFiles: string[];
+  fileSystem: RouteFileSystem;
+  plan: RouteCommandPlan;
+  validate: (() => Promise<RouteCommandDiagnostic[]>) | undefined;
+}): Promise<RouteCommandResult> {
+  const previous = new Map(
+    changedFiles.map((filePath) => [filePath, fileSystem.read(filePath)]),
+  );
+  const restore = async () => {
+    for (const [filePath, content] of previous) {
+      if (content === undefined) await fileSystem.remove?.(filePath);
+      else await fileSystem.write(filePath, content);
+    }
+  };
+  let diagnostics: RouteCommandDiagnostic[];
+  try {
+    await saveFiles(project, changedFiles, fileSystem);
+    diagnostics = validate ? await validate() : [];
+  } catch (error) {
+    await restore();
+    throw error;
+  }
+  if (diagnostics.length === 0) {
+    return { changedFiles, diagnostics, exitCode: 0, plan };
+  }
+  await restore();
+  return {
+    changedFiles: [],
+    diagnostics: diagnostics.map((diagnostic) => ({
+      ...diagnostic,
+      message: `${diagnostic.message}\nNo file was changed.`,
+    })),
+    exitCode: 1,
     plan,
   };
 }
@@ -784,7 +838,7 @@ function ensureFeatureCollection(
   const sourceFile = project.createSourceFile(
     decision.targetFilePath,
     `import { assertExhaustiveRouteExceptions, craftRoutes, type CanRun, type ParentRoutes, type ValidateCascadeRoutesFile } from '@craft-ts/core';\n` +
-      `import type { Router } from '@angular/router';\n\n` +
+      `\n` +
       `export const { ${routesName} } = craftRoutes(${quote(
         decision.collectionName,
       )}, [])${parentSuffix};\n\n` +
@@ -855,10 +909,9 @@ function ensureCollectionBookkeeping(collection: RouteCollection): void {
   if (!hasCascadeCheck(collection)) {
     ensureTypeImport(collection.sourceFile, 'ValidateCascadeRoutesFile');
     ensureTypeImport(collection.sourceFile, 'CanRun');
-    ensureTypeImport(collection.sourceFile, 'Router', '@angular/router');
     const suffix = toPascalCase(collection.collectionName);
     collection.sourceFile.addStatements(
-      `type _Check${suffix}DI = ValidateCascadeRoutesFile<never, Router, typeof ${collection.routesName}>;\ntype _CanRun${suffix} = CanRun<_Check${suffix}DI>;`,
+      `type _Check${suffix}DI = ValidateCascadeRoutesFile<${ROUTER_NAMES}, never, typeof ${collection.routesName}>;\ntype _CanRun${suffix} = CanRun<_Check${suffix}DI>;`,
     );
   }
 }
@@ -886,11 +939,11 @@ function readCascadeContext(collection: RouteCollection): {
     const args = type.getTypeArguments();
     if (args[2]?.getText() !== `typeof ${collection.routesName}`) continue;
     return {
-      names: args[0]?.getText() ?? 'never',
-      values: args[1]?.getText() ?? 'Router',
+      names: args[0]?.getText() ?? ROUTER_NAMES,
+      values: args[1]?.getText() ?? 'never',
     };
   }
-  return { names: 'never', values: 'Router' };
+  return { names: ROUTER_NAMES, values: 'never' };
 }
 
 function parseComponentTarget(
