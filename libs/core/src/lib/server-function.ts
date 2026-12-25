@@ -395,6 +395,30 @@ export function serverFunction<
   Schema extends CraftSchema,
   Exposure extends ServerFunctionExposure,
   OutputSchema extends CraftSchema | undefined,
+  const Files extends ServerFunctionFiles,
+  ClientContextSchema extends CraftSchema | undefined = CraftSchema | undefined,
+>(
+  contract: ServerFunctionContract<
+    Schema,
+    Exposure,
+    OutputSchema,
+    string,
+    ClientContextSchema
+  > & { readonly files: Files },
+): ServerFunctionBuilder<
+  ServerFunctionContract<
+    Schema,
+    Exposure,
+    OutputSchema,
+    string,
+    ClientContextSchema
+  > & { readonly files: Files },
+  readonly []
+>;
+export function serverFunction<
+  Schema extends CraftSchema,
+  Exposure extends ServerFunctionExposure,
+  OutputSchema extends CraftSchema | undefined,
   ClientContextSchema extends CraftSchema | undefined = CraftSchema | undefined,
 >(
   contract: ServerFunctionContract<

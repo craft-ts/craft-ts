@@ -133,4 +133,16 @@ describe('server function files: types', () => {
       ServerFunctionInput<typeof portable>['photo']
     >().toEqualTypeOf<File>();
   });
+
+  it('keeps the files of a contract given to a server function', () => {
+    const made = serverFunction(contract)
+      .handler(({ files }) => {
+        expectTypeOf(files.photo).toEqualTypeOf<ServerFunctionFile>();
+        return 'ok';
+      })
+      .exposeErrors({});
+    expectTypeOf<
+      ServerFunctionInput<typeof made>['photo']
+    >().toEqualTypeOf<File>();
+  });
 });
