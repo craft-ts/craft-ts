@@ -36,7 +36,7 @@ imports Craft:
 This application uses `@craft-ts/core`.
 
 - Docs index: https://craft-ts.github.io/craft/llms.txt
-- MCP: `npx -y @craft-ts/mcp@beta` (`get_best_practices`, `search_documentation`)
+- MCP: `npx -y @craft-ts/mcp` (`get_best_practices`, `search_documentation`)
 - Skills: `node_modules/@craft-ts/mcp/skills`
 
 `yield*` every Craft reader. Keep authored code within Craft's primitives and
@@ -53,7 +53,7 @@ The same snippet is returned by the MCP tool `get_best_practices` (field
 ## 2. MCP server
 
 ```bash
-npm install -D @craft-ts/mcp@beta
+npm install -D @craft-ts/mcp
 ```
 
 Add a project `.mcp.json` (Cursor, Claude Code, and VS Code all understand it):
@@ -63,7 +63,7 @@ Add a project `.mcp.json` (Cursor, Claude Code, and VS Code all understand it):
   "mcpServers": {
     "craft-ts": {
       "command": "npx",
-      "args": ["-y", "@craft-ts/mcp@beta"]
+      "args": ["-y", "@craft-ts/mcp"]
     }
   }
 }
@@ -72,7 +72,7 @@ Add a project `.mcp.json` (Cursor, Claude Code, and VS Code all understand it):
 Claude Code, from the app directory:
 
 ```shell
-claude mcp add craft-ts -- npx -y @craft-ts/mcp@beta
+claude mcp add craft-ts -- npx -y @craft-ts/mcp
 ```
 
 ### Tools

@@ -9,8 +9,8 @@ for the task.
 Install it in an application or run it without adding a dependency:
 
 ```bash
-npm install -D @craft-ts/mcp@beta
-npx -y @craft-ts/mcp@beta
+npm install -D @craft-ts/mcp
+npx -y @craft-ts/mcp
 ```
 
 Register it in `.mcp.json`:
@@ -20,7 +20,7 @@ Register it in `.mcp.json`:
   "mcpServers": {
     "craft-ts": {
       "command": "npx",
-      "args": ["-y", "@craft-ts/mcp@beta"]
+      "args": ["-y", "@craft-ts/mcp"]
     }
   }
 }
