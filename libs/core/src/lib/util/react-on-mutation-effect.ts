@@ -4,6 +4,9 @@ import {
   inject,
   runInCraftContext,
 } from '../host/craft-compat';
+import { ɵinjectCraftPlatform } from '../craft-platform';
+import { isCraftReplaying } from '../craft-replay';
+import type { CrossTabLink } from '../cross-tab-reload';
 import type { ResourceByIdRef } from '../resource-by-id';
 import type {
   ResourceAttemptEvent,
@@ -25,7 +28,11 @@ type Resource = CraftResourceRef<any, any> & {
 };
 // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 type ResourceMap = ResourceByIdRef<string, any, any>;
-type Mutation = { events$: ResourceAttemptEvents } & (
+type Mutation = {
+  events$: ResourceAttemptEvents;
+  /** The name the mutation was declared with: all `crossTab` ever sends. */
+  ɵmutationName?: string;
+} & (
   | ({ type: 'resourceLike' } & Resource)
   | { type: 'resourceByGroupLike'; _resourceById: ResourceMap }
 );
@@ -39,6 +46,7 @@ type Context = {
   mutationResources: ResourceMap | undefined;
 };
 type Options = {
+  crossTab?: true;
   filter?: (context: Context) => boolean;
   optimisticUpdate?: (context: Context) => unknown;
   update?: (context: Context & { mutationValue: unknown }) => unknown;
@@ -147,7 +155,16 @@ export function reactOnMutationEffect(
     }
   }
 
+  const destroyRef = inject(DestroyRef);
+  const crossTab = options.crossTab
+    ? joinCrossTab(queryTargeted, mutationTargeted, injector, destroyRef)
+    : undefined;
+
   const subscription = mutationTargeted.events$.subscribe((event) => {
+    // Only a success of this tab is published: a received signal reloads a
+    // query, which is not a mutation, so it cannot travel back.
+    if (event.type === 'resolved' && crossTab && !isCraftReplaying())
+      void crossTab.then((link) => link?.publish(event));
     const deliver = () => {
       if (destroyed) return;
       const resource = lookup(event.identifier);
@@ -159,10 +176,42 @@ export function reactOnMutationEffect(
     // synchronous loader failure also arrives before the entry is installed.
     else queueMicrotask(deliver);
   });
-  inject(DestroyRef).onDestroy(() => {
+  destroyRef.onDestroy(() => {
     destroyed = true;
     subscription.unsubscribe();
   });
+}
+
+/**
+ * Fetches the channel only for a reaction that asks for it. The types refuse
+ * `crossTab` next to an identifier; on the server there is nothing to fetch.
+ */
+function joinCrossTab(
+  queryTargeted: Resource | ResourceMap,
+  mutationTargeted: Mutation,
+  injector: CraftInjector,
+  destroyRef: DestroyRef,
+): Promise<CrossTabLink | undefined> | undefined {
+  const name = mutationTargeted.ɵmutationName;
+  if (
+    name === undefined ||
+    mutationTargeted.type !== 'resourceLike' ||
+    !('hasValue' in queryTargeted) ||
+    ɵinjectCraftPlatform()?.kind === 'server'
+  )
+    return undefined;
+  return import('../cross-tab-reload').then(
+    ({ ɵjoinCrossTabReload }) =>
+      ɵjoinCrossTabReload(
+        injector,
+        name,
+        () =>
+          runInCraftContext(injector, () => queryTargeted.reload('mutation')),
+        destroyRef,
+      ),
+    // A chunk that cannot be fetched leaves the tab as without `crossTab`.
+    () => undefined,
+  );
 }
 
 function reloadWhen<C extends Context>(
