@@ -10,6 +10,7 @@ import {
   inject,
   CraftInjector,
   isSignal,
+  linkedSignal,
   Provider,
   ResourceLoaderParams,
   ResourceOptions,
@@ -64,6 +65,7 @@ import {
   type ResourceByIdSource,
 } from './resource-by-id';
 import { sameContent } from './util/same-content';
+import { ɵWRITABLE_PARAMS_VIEW } from './query-cache-policy';
 import { ReadonlySource } from './util/source.type';
 import {
   CraftResourceStatus,
@@ -3048,16 +3050,45 @@ function createQueryRef<
         }) as typeof queryConfig.params)
       : undefined;
 
+  // Params an insertion cannot write get a writable view on demand, see
+  // `ɵWRITABLE_PARAMS_VIEW`. Until then they are read as they are.
+  const paramsView = signal<Signal<unknown> | undefined>(undefined);
+  const writableViewOfParams = (paramsFn: () => unknown) => () => {
+    const view = linkedSignal({
+      source: computed(paramsFn, { equal: sameContent }),
+      computation: (params) => params,
+    });
+    paramsView.set(view);
+    return view;
+  };
+  const viewableParamsFn =
+    wrappedParamsFn && isUsingIdentifier
+      ? Object.assign(
+          (...args: unknown[]) => {
+            const view = paramsView();
+            return view
+              ? view()
+              : (wrappedParamsFn as (...args: unknown[]) => unknown)(...args);
+          },
+          {
+            [ɵWRITABLE_PARAMS_VIEW]: writableViewOfParams(
+              wrappedParamsFn as () => unknown,
+            ),
+          },
+        )
+      : undefined;
+
   // `resourceParamsSrc` is typed as the writable signal the query was given:
   // when `params` is a writable signal, the wrapper keeps its writes, so an
   // insertion can write the params (`insertCumulativePages`' `extend`).
   const writableParams = (queryConfig as { params?: unknown }).params;
-  if (wrappedParamsFn && isWritableSignalLike(writableParams)) {
-    Object.assign(wrappedParamsFn, {
-      set: writableParams.set,
-      update: writableParams.update,
-    });
-  }
+  const paramsFn = isWritableSignalLike(writableParams)
+    ? wrappedParamsFn &&
+      Object.assign(wrappedParamsFn, {
+        set: writableParams.set,
+        update: writableParams.update,
+      })
+    : ((viewableParamsFn ?? wrappedParamsFn) as typeof wrappedParamsFn);
 
   const wrappedSourceParams =
     isConnectedToSource && queryConfig.method
@@ -3290,7 +3321,7 @@ function createQueryRef<
 
   const resourceParamsSrc = isConnectedToSource
     ? (wrappedSourceParams as typeof queryConfig.method)
-    : (wrappedParamsFn ?? queryResourceParamsFnSignal);
+    : (paramsFn ?? queryResourceParamsFnSignal);
 
   // Method-based, non-grouped: feed the resource a nonce-tagged request so every
   // explicit call() re-runs the loader (even for identical / `undefined` params),
