@@ -504,6 +504,7 @@ describe('insertReactOnMutation crossTab', () => {
     vi.stubGlobal('BroadcastChannel', bus.Channel);
     const bare = () => createCraftChildInjector([], createCraftInjector([]));
     try {
+      vi.stubGlobal('document', undefined);
       animalsPage({ injector: bare() });
       await settle();
       expect(bus.channels.size).toBe(0);
