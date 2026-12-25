@@ -11,6 +11,7 @@ const {
   walk,
 } = require('./declarative-pattern-utils.cjs');
 const { findVariable } = require('./craft-handle-utils.cjs');
+const { isInTransitionStep } = require('./transition-step-utils.cjs');
 
 const TIMERS = new Set(['timer', 'interval']);
 
@@ -50,6 +51,8 @@ module.exports = {
       'CallExpression[callee.property.name="pipe"]'(node) {
         const source = node.callee.object;
         if (source.type !== 'Identifier' || !isEventSource(source)) return;
+        // A delay inside a machine step is reported by no-delayed-transition.
+        if (isInTransitionStep(node, sourceCode)) return;
         for (const operator of node.arguments) {
           walk(operator, (child) => {
             if (child.type !== 'CallExpression') return;
