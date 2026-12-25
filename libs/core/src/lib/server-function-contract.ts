@@ -3,6 +3,11 @@ import type {
   SchemaInput,
   SchemaOutput,
 } from './schema-validation';
+import {
+  assertServerFunctionFiles,
+  type ServerFunctionFileInputs,
+  type ServerFunctionFiles,
+} from './server-function-files';
 
 export type ServerFunctionExposure = 'server' | 'client';
 
@@ -53,49 +58,121 @@ export interface ServerFunctionContract<
  */
 export type ServerFunctionClientContext<
   Contract extends ServerFunctionContract<any, any, any, any, any>,
-> = Contract extends ServerFunctionContract<
-  any,
-  any,
-  any,
-  any,
-  infer ClientContextSchema
->
-  ? ClientContextSchema extends CraftSchema
-    ? SchemaOutput<ClientContextSchema>
-    : Record<never, never>
-  : Record<never, never>;
+> =
+  Contract extends ServerFunctionContract<
+    any,
+    any,
+    any,
+    any,
+    infer ClientContextSchema
+  >
+    ? ClientContextSchema extends CraftSchema
+      ? SchemaOutput<ClientContextSchema>
+      : Record<never, never>
+    : Record<never, never>;
 
 /** Le pendant côté navigateur : ce que la chaîne client doit produire. */
 export type ServerFunctionClientContextInput<
   Contract extends ServerFunctionContract<any, any, any, any, any>,
-> = Contract extends ServerFunctionContract<
-  any,
-  any,
-  any,
-  any,
-  infer ClientContextSchema
->
-  ? ClientContextSchema extends CraftSchema
-    ? SchemaInput<ClientContextSchema>
-    : Record<never, never>
-  : Record<never, never>;
+> =
+  Contract extends ServerFunctionContract<
+    any,
+    any,
+    any,
+    any,
+    infer ClientContextSchema
+  >
+    ? ClientContextSchema extends CraftSchema
+      ? SchemaInput<ClientContextSchema>
+      : Record<never, never>
+    : Record<never, never>;
+
+/** What a contract declaring `files` adds to the input of its callers. */
+export type ServerFunctionContractFileInputs<Contract> = Contract extends {
+  readonly files: infer Files;
+}
+  ? ServerFunctionFileInputs<Files>
+  : unknown;
 
 export type ServerFunctionContractInput<
   Contract extends ServerFunctionContract,
-> = SchemaInput<Contract['input']>;
+> = SchemaInput<Contract['input']> & ServerFunctionContractFileInputs<Contract>;
+
+/** Refuses a key declared both in the input schema and in `files`. */
+export type ServerFunctionDistinctFileKeys<
+  InputSchema extends CraftSchema,
+  Files,
+> =
+  unknown extends SchemaInput<InputSchema>
+    ? unknown
+    : [Extract<keyof Files, keyof SchemaInput<InputSchema>>] extends [never]
+      ? unknown
+      : {
+          readonly [Key in Extract<
+            keyof Files,
+            keyof SchemaInput<InputSchema>
+          >]: 'a key cannot be declared in both input and files';
+        };
 
 export type ServerFunctionContractOutput<
   Contract extends ServerFunctionContract,
-> = Contract extends ServerFunctionContract<
-  infer _InputSchema,
-  infer _Exposure,
-  infer OutputSchema
->
-  ? OutputSchema extends CraftSchema
-    ? SchemaOutput<OutputSchema>
-    : unknown
-  : never;
+> =
+  Contract extends ServerFunctionContract<
+    infer _InputSchema,
+    infer _Exposure,
+    infer OutputSchema
+  >
+    ? OutputSchema extends CraftSchema
+      ? SchemaOutput<OutputSchema>
+      : unknown
+    : never;
 
+export function serverFunctionContract<
+  const Id extends string,
+  InputSchema extends CraftSchema,
+  Exposure extends ServerFunctionExposure,
+  const Files extends ServerFunctionFiles,
+  OutputSchema extends CraftSchema | undefined = undefined,
+  ClientContextSchema extends CraftSchema | undefined = undefined,
+>(
+  options: ServerFunctionContractOptions<
+    InputSchema,
+    OutputSchema,
+    Id,
+    ClientContextSchema
+  > & {
+    readonly exposure: Exposure;
+    readonly files: Files & ServerFunctionDistinctFileKeys<InputSchema, Files>;
+  },
+): ServerFunctionContract<
+  InputSchema,
+  Exposure,
+  OutputSchema,
+  Id,
+  ClientContextSchema
+> & { readonly files: Files };
+export function serverFunctionContract<
+  const Id extends string,
+  InputSchema extends CraftSchema,
+  Exposure extends ServerFunctionExposure,
+  OutputSchema extends CraftSchema | undefined = undefined,
+  ClientContextSchema extends CraftSchema | undefined = undefined,
+>(
+  options: ServerFunctionContractOptions<
+    InputSchema,
+    OutputSchema,
+    Id,
+    ClientContextSchema
+  > & {
+    readonly exposure: Exposure;
+  },
+): ServerFunctionContract<
+  InputSchema,
+  Exposure,
+  OutputSchema,
+  Id,
+  ClientContextSchema
+>;
 export function serverFunctionContract<
   const Id extends string,
   InputSchema extends CraftSchema,
@@ -109,6 +186,7 @@ export function serverFunctionContract<
   exposure,
   clientContext,
   codecExemption,
+  files,
 }: ServerFunctionContractOptions<
   InputSchema,
   OutputSchema,
@@ -116,6 +194,7 @@ export function serverFunctionContract<
   ClientContextSchema
 > & {
   readonly exposure: Exposure;
+  readonly files?: ServerFunctionFiles;
 }): ServerFunctionContract<
   InputSchema,
   Exposure,
@@ -125,13 +204,19 @@ export function serverFunctionContract<
 > {
   assertServerFunctionId(id);
   if (codecExemption !== undefined && codecExemption.trim().length < 12)
-    throw new Error('A server-function codec exemption must explain the opaque boundary and its handling.');
+    throw new Error(
+      'A server-function codec exemption must explain the opaque boundary and its handling.',
+    );
+  if (files !== undefined) assertServerFunctionFiles(id, files);
   return Object.freeze({
     id,
     input,
     ...(output === undefined ? {} : { output }),
     ...(clientContext === undefined ? {} : { clientContext }),
-    ...(codecExemption === undefined ? {} : { codecExemption: codecExemption.trim() }),
+    ...(codecExemption === undefined
+      ? {}
+      : { codecExemption: codecExemption.trim() }),
+    ...(files === undefined ? {} : { files: Object.freeze({ ...files }) }),
     exposure,
     __serverFunctionContract: true as const,
   }) as ServerFunctionContract<
