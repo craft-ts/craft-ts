@@ -139,7 +139,7 @@ Each node carries a `doc` field when its declaration has something to say:
  * Loads and caches the signed-in user.
  * @remarks Shared by every page.
  */
-export const { injectUserService } = craftService(/* … */, function* () {
+export const { UserService } = craftService(/* … */, function* () {
   // WHY: the session expires silently, so reload on focus.
   const user = yield* query(/* … */);
 });

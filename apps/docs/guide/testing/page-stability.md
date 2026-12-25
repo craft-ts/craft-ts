@@ -233,7 +233,7 @@ it('GET /api/sessions answers within its budget on a realistic data set', async 
 });
 ```
 
-A project created with `craft new` carries this reminder in its testing guide.
+A project created with `craft create` carries this reminder in its testing guide.
 
 ## A loading feedback must not move the page
 
