@@ -678,3 +678,4 @@ L'accueil CLI fait neuf fois moins d'appels que `/herbier` et coûte pourtant pl
 - 5 passes de 3 chargements, médiane par passe, plus une chauffe. Page jetée si le témoin dépasse 1 % dans une passe.
 - **Gain médian de `plafond` sous 5 % : rien n'est écrit et W2 est clos pour le chargement.** À 5 % ou plus, le profil sert à en déduire ce qu'une sortie compilée ferait encore (création du DOM, liaisons, mise en page), et le seuil s'applique au reste.
 - Le profil est en temps, pas en instructions : il répartit, il ne décide pas seul.
+- Précisions du chef du chantier, ajoutées avant la mesure : `plafond` retire aussi du travail du navigateur (création, style, mise en page) qu'aucun compilateur ne supprime ; au-dessus de 5 %, cette part est chiffrée avec le profil avant de conclure. Si `sansintl` gagne au moins 5 %, rien n'est corrigé : c'est une autre décision que W2.
