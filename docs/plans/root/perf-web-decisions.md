@@ -743,3 +743,82 @@ Hôtes compilés sans fusion : clos (28 % même à coût nul, pour 30 % exigés)
 - Moins de 30 % de composants fondables dans l'une des deux applications, sans changement de comportement ni réécriture : le chef du chantier propose à Romain de clore le compilateur.
 - 30 % ou plus dans les deux : l'étape suivante est une borne sur un vrai parcours, pas sur la page de mesure. Rien n'est codé avant.
 - Les instances sont comptées en plus des définitions, là où la lecture le permet.
+
+### Résultat : 28,6 % sur `apps/demo`, sous le seuil
+
+Relecture des comptages existants et du code du moteur. Rien n'a été construit ni mesuré. Un second passage de l'analyse statique a rendu les mêmes comptages et ajouté qui appelle qui.
+
+**Ensembles de raisons les plus fréquents** (`heading` et `headingSection` réunis sous « titres »)
+
+| `apps/demo`, 103 refus                           | Composants |
+| ------------------------------------------------ | ---------: |
+| sans parent + services + titres                  |         27 |
+| services seuls                                   |         14 |
+| sans parent + services + titres + enfant inconnu |          6 |
+| sans parent + titres                             |          6 |
+| services + titres                                |          4 |
+| autres ensembles, 3 composants au plus chacun    |         46 |
+
+| Application réelle, 49 refus                  | Composants |
+| --------------------------------------------- | ---------: |
+| sans parent + services                        |          8 |
+| services seuls                                |          4 |
+| sans parent + services + contenu projeté      |          4 |
+| appel non prouvé seul                         |          3 |
+| appel non prouvé + services                   |          3 |
+| contenu projeté seul                          |          3 |
+| sans parent + services + titres               |          3 |
+| sans parent + services + plusieurs racines    |          3 |
+| autres ensembles, 2 composants au plus chacun |         18 |
+
+**Ce qui peut être levé, d'après le code du moteur**
+
+| Raison                                                                | Sans changer le comportement ?            | Ce qu'il faudrait générer                                                                                                                    |
+| --------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| services fournis                                                      | oui, en gardant un injecteur par instance | voir la liste ci-dessous                                                                                                                     |
+| sans parent                                                           | **non**                                   | la sortie du routeur, un chargement différé ou une table reçoivent le composant comme une valeur ; il n'y a pas de modèle parent où l'écrire |
+| titres                                                                | oui                                       | lire le niveau du contexte au montage, créer `h1` à `h6` ; garder les bornes de `headingSection`                                             |
+| plusieurs racines                                                     | oui                                       | garder les deux commentaires de borne                                                                                                        |
+| appel non prouvé                                                      | oui, pour les fonctions connues           | une liste de fonctions pures (`deepYieldable`, lecture d'un objet) ; tout autre appel reste refusé                                           |
+| contenu projeté, enfant inconnu, nœud asynchrone, `.pipe` sur un nœud | seulement avec un « trou »                | rendre cette partie au moteur actuel, avec le contexte du parent qui la déclare : le composant n'est alors fondu qu'en partie                |
+| lecture ou branchement dans le corps                                  | non                                       | le corps se rejoue à chaque changement et son contenu est comparé au précédent : c'est le travail du moteur                                  |
+
+Pour un composant qui fournit des services, le code généré doit suivre l'ordre actuel :
+
+1. **Création** : objet des entrées, liste des services calculée une fois hors suivi, injecteur enfant, numéro d'instance, inscription au registre, puis résolution immédiate des seuls services abstraits. Les autres naissent à leur première lecture.
+2. **Portée** : même parent d'injection, élément hôte et identité propres à l'instance. Un parent fondu sans injecteur doit transmettre son nom, sinon les étiquettes des services enfants changent.
+3. **`onDestroy`** : liaisons, puis vue, puis injecteur, comme aujourd'hui ; toutes les libérations passent même si l'une échoue.
+4. **Registre et rejeu** : numéro tiré au même moment et segments d'adresse inchangés. Le prototype le fait déjà pour les composants sans service, pas pour ceux-ci.
+5. **Hydratation** : retour au moteur actuel, déjà prévu par la règle 6. Aucun gain au premier affichage d'une page rendue par le serveur.
+
+L'injecteur, l'inscription et l'objet des entrées restent donc à payer. Le gain mesuré par le prototype (5,0 à 1,53 fois Solid) ne vaut pas pour ces composants.
+
+**Couverture, raison par raison puis cumulée (définitions)**
+
+| Raison levée                   | `apps/demo` seule |  `apps/demo` cumulé | Application réelle seule | Application réelle cumulé |
+| ------------------------------ | ----------------: | ------------------: | -----------------------: | ------------------------: |
+| aucune                         |                16 |     16/119 (13,4 %) |                       11 |            11/60 (18,3 %) |
+| services fournis               |                30 |     30/119 (25,2 %) |                       15 |            15/60 (25,0 %) |
+| titres                         |                16 |     34/119 (28,6 %) |                       11 |            15/60 (25,0 %) |
+| plusieurs racines              |                16 |     34/119 (28,6 %) |                       12 |            16/60 (26,7 %) |
+| appel non prouvé               |                16 | **34/119 (28,6 %)** |                       14 |        **22/60 (36,7 %)** |
+| _avec trous_ : contenu projeté |                18 |     36/119 (30,3 %) |                       14 |            25/60 (41,7 %) |
+| _avec trous_ : tout le reste   |                 — |     48/119 (40,3 %) |                        — |            25/60 (41,7 %) |
+
+- Plafond absolu, si tout était levable sauf « sans parent » : 49 sur 119 (41 %) et 31 sur 60 (52 %).
+- Un composant n'est fondu que si le modèle de son parent est écrit lui aussi. En exigeant un parent écrit en entier, il reste 18 sur 119 (15 %) et 12 sur 60 (20 %). La valeur vraie est entre les deux bornes : un parent écrit en partie peut fondre certains de ses enfants.
+
+**Instances montées au chargement des 42 routes d'`apps/demo`**
+
+| Instances                          | Total | Aujourd'hui | Services et titres levés |
+| ---------------------------------- | ----: | ----------: | -----------------------: |
+| toutes                             |   780 |  416 (53 %) |               490 (63 %) |
+| hors cadre commun de l'application |   234 |   80 (34 %) |               154 (66 %) |
+| `/herbier`                         |    75 |   55 (73 %) |                55 (73 %) |
+| `/counter`                         |    14 |    8 (57 %) |                 8 (57 %) |
+
+- Les composants de bibliothèque appelés par la démo sont ici comptés avec leur parent ; le premier comptage les disait « sans parent ».
+- Sur `/herbier`, 41 des 55 instances fondables sont des icônes, et lever les services n'ajoute rien.
+- Application réelle : instances inconnues sans l'exécuter. Emplois écrits dans la source : 48 sur 86 (56 %), puis 68 (79 %).
+
+**Lecture de la règle.** `apps/demo` reste à 28,6 %, sous 30 % : la règle conduit à proposer la clôture. L'écart est de deux composants, et deux composants à contenu projeté suffiraient à passer si un composant fondu en partie comptait. La règle de fusion écrite avant le comptage les refuse ; elle n'est pas changée après lecture. Les instances disent l'inverse des définitions, mais la règle porte sur les définitions.
