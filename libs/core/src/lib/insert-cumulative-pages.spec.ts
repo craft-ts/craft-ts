@@ -10,6 +10,7 @@ import { insertCumulativePages } from './insert-cumulative-pages';
 import { insertQueryCache } from './insert-query-cache';
 import { insertQueryPipe } from './insert-typed-pipes';
 import { query } from './query';
+import { signalSource } from './signal-source';
 
 type Params = { cursor: number };
 type Row = { id: number };
@@ -174,22 +175,24 @@ describe('insertCumulativePages', () => {
       expect(craftUse(feed.pages())).toHaveLength(1);
     }));
 
-  it('refuses read-only query params', () =>
+  it('refuses a query connected to a source', () =>
     CraftTestBed.runInCraftContext(() => {
       expect(() =>
         craftUse(
           query(
-            'readOnly',
+            'connected',
             {
-              params: () => ({ cursor: 0 }),
-              identifier: ({ cursor }: Params) => String(cursor),
-              loader: async ({ params }: { params: Params }) =>
-                feedPage(params),
+              method: signalSource<Params>('cursor'),
+              // @ts-expect-error the types already refuse a source here
+              identifier: (params) => JSON.stringify(params),
+              loader: async () => feedPage({ cursor: 0 }),
             },
             insertCumulativePages({ next, items: rowsOf }),
           ),
         ),
-      ).toThrow('insertCumulativePages requires a writable params signal');
+      ).toThrow(
+        'insertCumulativePages cannot extend a query connected to a source',
+      );
     }));
 
   it('refuses a query without identifier', () =>

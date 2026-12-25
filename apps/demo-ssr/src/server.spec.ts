@@ -66,6 +66,10 @@ describe('CraftTS SSR demo', () => {
     const result = await renderPage(new URL('http://localhost/fallback'));
 
     expect(result.html).toContain('Le bloc différé arrive après le rendu');
+    expect(result.html).toContain(
+      'Le titre et cette carte sont dans la réponse initiale.',
+    );
+    expect(result.html).toContain('Quand choisir ce mode ?');
     expect(result.html).not.toContain(
       'Le bloc différé est arrivé après le premier rendu',
     );

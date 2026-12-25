@@ -22,6 +22,7 @@ import type {
   SettledOriginsOf,
 } from '../craft-settled';
 import type {
+  DeepYieldableMarker,
   REACTIVE_VALUE_TYPE,
   YIELDABLE_VALUE,
   YieldableValueName,
@@ -455,6 +456,7 @@ type ShortcutNestedKeys<Value> = Exclude<
   keyof Value,
   | keyof CraftSettledBrand
   | '__craftSettledOrigins__'
+  | typeof YIELDABLE_VALUE
   | typeof CRAFT_FIELD_VALIDATION_CASES
   | typeof CRAFT_FIELD_VALIDATORS
 >;
@@ -780,11 +782,14 @@ type ShortcutSettledBrand<Value> = ([CraftSettledSourcesOf<Value>] extends [
     ? Pick<Value, typeof CRAFT_FIELD_VALIDATORS>
     : {});
 
-type ShortcutName<Value, Name extends string> = [Value] extends [
+// What templates read off a member before driving it, carried by its shortcut:
+// its name, and whether the items of its list are deep.
+type ShortcutName<Value, Name extends string> = ([Value] extends [
   { readonly [YIELDABLE_VALUE]: string },
 ]
   ? YieldableValueName<Name>
-  : {};
+  : {}) &
+  ([Value] extends [DeepYieldableMarker] ? DeepYieldableMarker : {});
 
 /** How many levels below `service.key.nested` a shortcut chain keeps typing. */
 type ShortcutDepthBudget = readonly [

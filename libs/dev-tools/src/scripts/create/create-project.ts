@@ -2135,6 +2135,29 @@ ${badge}
 `;
 }
 
+const ROUTE_REGISTRY_IMPORTS = [
+  'AssertCraftRouteRegistry',
+  'CraftRouteRegistry',
+  'CraftRouteRegistryMismatch',
+]
+  .map((name) => `  type ${name},\n`)
+  .join('');
+
+/**
+ * The registered paths, written out. Inferring them from `appRoutes` would make
+ * a page using `CraftRouterLink` depend on its own type. `craft route add` and
+ * `craft route split` keep the list up to date.
+ */
+function routePathList(paths: readonly string[]): string {
+  return `// Written out, not inferred from appRoutes: the pages read this registry through
+// CraftRouterLink. The check names each path on which it differs from the routes.
+type AppRoutePath =${paths.map((path) => `\n  | '${path}'`).join('')};
+type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;
+type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+  CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
+>;`;
+}
+
 function routesTs(context: TemplateContext): string {
   if (!context.config.demoPages) return domainRoutesTs(context);
   const httpErrorHandler =
@@ -2166,7 +2189,7 @@ import {
   type ComponentDepsOf,
   type CraftRouteExceptionType,
   type RouteCheckedDI,
-} from '@craft-ts/core';
+${ROUTE_REGISTRY_IMPORTS}} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
   craftRoute('', {
@@ -2227,9 +2250,11 @@ type _CheckServicesPageDI = RouteCheckedDI<
 >;
 type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
 
+${routePathList(['', 'about', 'services'])}
+
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    App: typeof appRoutes.META_PATHS;
+    App: AppRouteRegistry;
   }
 
   interface CraftGlobalExceptionRegistry {
@@ -2252,7 +2277,7 @@ import {
   type CanRun,
   type ComponentDepsOf,
   type RouteCheckedDI,
-} from '@craft-ts/core';
+${ROUTE_REGISTRY_IMPORTS}} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
   craftRoute('', {
@@ -2281,9 +2306,11 @@ type _Check${type}PageDI = RouteCheckedDI<
 >;
 type _CanRun${type}Page = CanRun<_Check${type}PageDI>;
 
+${routePathList(['', domain])}
+
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    App: typeof appRoutes.META_PATHS;
+    App: AppRouteRegistry;
   }
 }
 `;

@@ -582,9 +582,8 @@ export function directCraftContentNames(
       return;
     }
     if (
-      (typeof child === 'function' ||
-        (typeof child === 'object' && child !== null)) &&
-      YIELDABLE_VALUE in child
+      typeof child === 'function' ||
+      (typeof child === 'object' && child !== null)
     ) {
       const name = (child as { readonly [YIELDABLE_VALUE]?: unknown })[
         YIELDABLE_VALUE

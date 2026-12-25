@@ -42,6 +42,10 @@ jobs:
       # `.bin/tsc` can flip when the lockfile changes.
       - run: node --test tools/check-typescript-versions.test.mjs tools/tsc.test.mjs
       - run: npm run typescript:check
+      # Generated applications compile with TypeScript 6, the repository with
+      # TypeScript 7: a few files are checked with the `typescript` package
+      # already installed, so what they rely on keeps compiling.
+      - run: npm run typescript6:check
 
       # NX_BASE / NX_HEAD: the last green run on main, or the PR's merge base.
       - uses: nrwl/nx-set-shas@v4

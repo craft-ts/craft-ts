@@ -45,7 +45,7 @@ export function insertCancelOnLeave() {
       Value,
       Params,
       Exceptions,
-      Previous,
+      NoInfer<Previous>,
       Name
     >,
   ): Generator<never, void, unknown> {

@@ -7,6 +7,7 @@ import {
   WritableSignal,
 } from '../host/craft-compat';
 import type { AnyCraftException } from '../craft-exception';
+import type { ɵOpaqueObject } from '../util/opaque-object.type';
 
 export type CraftFieldError = AnyCraftException;
 
@@ -162,9 +163,11 @@ export type CraftField<T> = {
 export type CraftFieldTree<T> = CraftField<T> &
   ([T] extends [ReadonlyArray<infer Item>]
     ? { item(index: number): CraftFieldTree<Item>; length: Signal<number> }
-    : T extends Record<string, unknown>
-      ? { [K in keyof T]-?: CraftFieldTree<T[K]> }
-      : object);
+    : T extends ɵOpaqueObject
+      ? object
+      : T extends object
+        ? { [K in keyof T]-?: CraftFieldTree<T[K]> }
+        : object);
 
 /** Returns whether a value exposes the public Craft field contract. */
 export function isCraftField(value: unknown): value is CraftField<unknown> {
@@ -178,6 +181,16 @@ export function isCraftField(value: unknown): value is CraftField<unknown> {
 }
 
 const FIELD_INTERNALS_TOKEN = Symbol('CraftFieldInternals');
+
+/**
+ * A field tree answers to any property, so the two questions the public facade
+ * asks before wrapping a value have to be denied here: "is this already a deep
+ * reader?" and "is this a generator?" (`next` stays readable as a field).
+ */
+const FACADE_PROBES: ReadonlySet<string> = new Set([
+  '__craftDeepYieldable',
+  'next',
+]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') return false;
@@ -735,6 +748,7 @@ function createTreeProxy<T>(
       if (prop in internals) {
         return (internals as unknown as Record<string, unknown>)[prop];
       }
+      if (prop === '__craftDeepYieldable') return undefined;
       const widenedInternals = internals as CraftFieldInternals<unknown>;
       // Array-like: support `length` and `item(index)`
       if (prop === 'item') {
@@ -755,8 +769,7 @@ function createTreeProxy<T>(
     },
     has(_target, prop) {
       if (typeof prop === 'symbol') return prop === FIELD_INTERNALS_TOKEN;
-      if (prop in internals) return true;
-      return true;
+      return prop in internals || !FACADE_PROBES.has(prop);
     },
     ownKeys() {
       return Reflect.ownKeys(internals);

@@ -977,6 +977,8 @@ function createFacade(
     facade = new Proxy(value as object, {
       get(target, property, receiver) {
         const child = Reflect.get(target, property, receiver);
+        // Symbol keys are Craft's internal channels, not public members.
+        if (typeof property === 'symbol') return child;
         if (
           (property === 'reload' || property === 'refresh') &&
           typeof child === 'function' &&

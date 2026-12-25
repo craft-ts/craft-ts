@@ -1,3 +1,11 @@
+## Unreleased
+
+### ⚠️ Breaking Changes
+
+- **core:** un `byValidator.required` ou `byValidator.email` devient `byValidator.cRequired` ou `byValidator.cEmail`, et une instance de classe gardée dans un modèle de formulaire est typée champ par champ : du code qui comptait sur l'ancien type opaque peut ne plus compiler
+- **core:** `mockHttpRequestForRoute` demande aussi une réponse pour les requêtes des composants enfants de la route
+- **dev-tools:** `require-route-heading-outline` suit les composants et fabriques nommés du même fichier : il peut signaler une fabrique sans `heading()` qu'il ne voyait pas
+
 ## 0.18.0 (2026-12-24)
 
 ### 🚀 Features

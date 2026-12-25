@@ -20,6 +20,7 @@ import {
   SourceFile,
   SyntaxKind,
   ts,
+  TypeAliasDeclaration,
 } from 'ts-morph';
 import { findLocalBinary, findTypeChecker } from '../local-binary.js';
 import { parseOxlintReport, type OxlintMessage } from '../oxlint-report.js';
@@ -187,6 +188,10 @@ export async function runRouteAdd(
   );
   const targetFilePath = featureDecision.targetFilePath;
   const touched = new Set<string>([targetFilePath]);
+  const pathList = findRoutePathList(collections);
+  const listFilePath = pathList?.collection.sourceFile.getFilePath();
+  if (listFilePath) touched.add(listFilePath);
+  const declaredBefore = readDeclaredRoutePaths(project, sourceRoot, pathList);
   if (featureDecision.parentMount)
     touched.add(parent.collection.sourceFile.getFilePath());
 
@@ -299,6 +304,7 @@ export async function runRouteAdd(
     );
     ensureCollectionBookkeeping(parent.collection);
   }
+  listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
   for (const file of new Set([
     targetCollection.sourceFile,
     parent.collection.sourceFile,
@@ -393,13 +399,19 @@ export async function runRouteSplit(
     helperRenames,
   );
 
+  const pathList = findRoutePathList(collections);
+  const declaredBefore = readDeclaredRoutePaths(project, sourceRoot, pathList);
+
   const plan: RouteCommandPlan = {
     action: 'split',
     summary: `Move ${matches.length} route(s) under ${prefix} to ${targetFilePath}`,
     files: [
-      parent.collection.sourceFile.getFilePath(),
-      targetFilePath,
-      ...helperConsumers.map((sourceFile) => sourceFile.getFilePath()),
+      ...new Set([
+        parent.collection.sourceFile.getFilePath(),
+        targetFilePath,
+        ...helperConsumers.map((sourceFile) => sourceFile.getFilePath()),
+        ...(pathList ? [pathList.collection.sourceFile.getFilePath()] : []),
+      ]),
     ],
   };
   printPlan(plan, options.log ?? console.log, options.json === true);
@@ -445,12 +457,17 @@ export async function runRouteSplit(
   ensureTypeImport(target, 'ValidateCascadeRoutesFile');
   ensureTypeImport(target, 'CanRun');
   rewireMovedHelpers(project, parent.collection, target, helperRenames);
+  if (matches.some((element) => element.getText().includes('loadChildren'))) {
+    ensureChildMountCheck(target, routesName);
+  }
 
   const insertionIndex = Math.min(
     ...matches.map((element) =>
       parent.collection.routes.getElements().indexOf(element),
     ),
   );
+  const yieldHeader = readRequireYieldHeader(parent.collection.sourceFile);
+  const movedNames = new Set(matches.flatMap(readIdentifiers));
   const matchedIndexes = matches
     .map((element) => parent.collection.routes.getElements().indexOf(element))
     .sort((a, b) => b - a);
@@ -466,9 +483,18 @@ export async function runRouteSplit(
       moduleSpecifier,
     )})).then((m) => m.${routesName}) }`,
   );
+  removeUnusedImports(parent.collection.sourceFile, movedNames);
   ensureCollectionBookkeeping(parent.collection);
+  ensureChildMountCheck(
+    parent.collection.sourceFile,
+    parent.collection.routesName,
+  );
+  listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
   target.organizeImports();
   target.formatText();
+  if (yieldHeader && hasSilentGenerator(target)) {
+    target.insertText(0, `${yieldHeader}\n`);
+  }
   parent.collection.sourceFile.formatText();
 
   const changedFiles = [...new Set(plan.files)].filter((filePath) =>
@@ -883,14 +909,57 @@ function ensureParentMount(
       )})).then((m) => m.${child.routesName}) }`,
     );
   }
-  ensureImport(parent.sourceFile, 'assertChildRouteMounts');
-  if (
-    !hasCall(parent.sourceFile, 'assertChildRouteMounts', parent.routesName)
-  ) {
-    parent.sourceFile.addStatements(
-      `assertChildRouteMounts(${parent.routesName});`,
-    );
+  ensureChildMountCheck(parent.sourceFile, parent.routesName);
+}
+
+function ensureChildMountCheck(
+  sourceFile: SourceFile,
+  routesName: string,
+): void {
+  ensureImport(sourceFile, 'assertChildRouteMounts');
+  if (!hasCall(sourceFile, 'assertChildRouteMounts', routesName)) {
+    sourceFile.addStatements(`assertChildRouteMounts(${routesName});`);
   }
+}
+
+/**
+ * The file header silencing `require-yield`: a route exception handler has to be
+ * a generator, even a synchronous one with nothing to yield.
+ */
+function readRequireYieldHeader(sourceFile: SourceFile): string | undefined {
+  return sourceFile
+    .getStatements()[0]
+    ?.getLeadingCommentRanges()
+    .map((range) => range.getText())
+    .find((comment) =>
+      /^\/\*\s*(?:oxlint|eslint)-disable\s(?:(?!--)[^])*\brequire-yield\b/.test(
+        comment,
+      ),
+    );
+}
+
+/** Whether `require-yield` reports a generator: a body, and nothing yielded. */
+function hasSilentGenerator(sourceFile: SourceFile): boolean {
+  return sourceFile
+    .getDescendantsOfKind(SyntaxKind.FunctionExpression)
+    .filter((fn) => fn.isGenerator())
+    .some((fn) => {
+      const body = fn.getBody().asKindOrThrow(SyntaxKind.Block);
+      return (
+        body.getStatements().length > 0 &&
+        // A yield of a nested function does not count for this one.
+        !body
+          .getDescendantsOfKind(SyntaxKind.YieldExpression)
+          .some(
+            (expression) =>
+              expression.getFirstAncestor(
+                (node) =>
+                  Node.isFunctionLikeDeclaration(node) ||
+                  Node.isFunctionExpression(node),
+              ) === fn,
+          )
+      );
+    });
 }
 
 function ensureCollectionBookkeeping(collection: RouteCollection): void {
@@ -944,6 +1013,121 @@ function readCascadeContext(collection: RouteCollection): {
     };
   }
   return { names: ROUTER_NAMES, values: 'never' };
+}
+
+type RoutePathList = {
+  collection: RouteCollection;
+  alias: TypeAliasDeclaration;
+};
+
+/**
+ * The hand-written list of registered paths: the `<Name>RoutePath` union beside
+ * the root collection. A registry inferred from `META_PATHS` has none.
+ */
+function findRoutePathList(
+  collections: RouteCollection[],
+): RoutePathList | undefined {
+  for (const collection of collections) {
+    const { sourceFile } = collection;
+    const registry = sourceFile
+      .getDescendantsOfKind(SyntaxKind.InterfaceDeclaration)
+      .find((item) => item.getName() === 'CraftRouterRoutesRegistry');
+    if (!registry || registry.getText().includes('META_PATHS')) continue;
+    const alias = sourceFile.getTypeAlias(
+      `${toPascalCase(collection.collectionName)}RoutePath`,
+    );
+    if (alias && readPathUnion(alias)) return { collection, alias };
+  }
+  return undefined;
+}
+
+/** The members of a union of string literals, `undefined` for any other type. */
+function readPathUnion(alias: TypeAliasDeclaration): string[] | undefined {
+  const type = alias.getTypeNode();
+  if (!type) return undefined;
+  const members = Node.isUnionTypeNode(type) ? type.getTypeNodes() : [type];
+  const paths: string[] = [];
+  for (const member of members) {
+    const literal = Node.isLiteralTypeNode(member) && member.getLiteral();
+    if (!literal || !Node.isStringLiteral(literal)) return undefined;
+    paths.push(literal.getLiteralValue());
+  }
+  return paths;
+}
+
+/** Full paths of the root collection and of every collection it lazy loads. */
+function readDeclaredRoutePaths(
+  project: Project,
+  sourceRoot: string,
+  pathList: RoutePathList | undefined,
+): string[] {
+  if (!pathList) return [];
+  const collections = discoverRouteCollections(project, sourceRoot);
+  const root = collections.find(
+    (collection) =>
+      collection.sourceFile === pathList.collection.sourceFile &&
+      collection.collectionName === pathList.collection.collectionName,
+  );
+  const paths: string[] = [];
+  const visit = (
+    collection: RouteCollection,
+    prefix: string,
+    seen: Set<RouteCollection>,
+  ): void => {
+    for (const element of collection.routes.getElements()) {
+      const local = readRoutePath(element);
+      if (local === undefined) continue;
+      const path = prefix && local ? `${prefix}/${local}` : prefix || local;
+      paths.push(path);
+      const child = findLoadedCollection(collections, collection, element);
+      if (child && !seen.has(child)) {
+        visit(child, path, new Set([...seen, child]));
+      }
+    }
+  };
+  if (root) visit(root, '', new Set([root]));
+  return [...new Set(paths)];
+}
+
+function findLoadedCollection(
+  collections: RouteCollection[],
+  parent: RouteCollection,
+  element: Node,
+): RouteCollection | undefined {
+  const loader = getRouteDefinition(element)?.getProperty('loadChildren');
+  if (!loader) return undefined;
+  const specifier = /\bimport\(\s*['"](\.[^'"]*)['"]/.exec(
+    loader.getText(),
+  )?.[1];
+  const exportName = /=>\s*\w+\.(\w+)\s*\)/.exec(loader.getText())?.[1];
+  if (!specifier) return undefined;
+  const base = resolve(dirname(parent.sourceFile.getFilePath()), specifier);
+  const files = [base, `${base}.ts`, join(base, 'index.ts')];
+  const loaded = collections.filter((collection) =>
+    files.includes(resolve(collection.sourceFile.getFilePath())),
+  );
+  return (
+    loaded.find((collection) => collection.routesName === exportName) ??
+    loaded[0]
+  );
+}
+
+/** Adds to the list the paths this command introduced, and no other one. */
+function listNewRoutePaths(
+  project: Project,
+  sourceRoot: string,
+  pathList: RoutePathList | undefined,
+  declaredBefore: string[],
+): void {
+  if (!pathList) return;
+  const listed = readPathUnion(pathList.alias) ?? [];
+  const added = readDeclaredRoutePaths(project, sourceRoot, pathList).filter(
+    (path) => !declaredBefore.includes(path) && !listed.includes(path),
+  );
+  if (added.length === 0) return;
+  pathList.alias.setType(
+    [...listed, ...added].map((path) => `| ${quote(path)}`).join('\n  '),
+  );
 }
 
 function parseComponentTarget(
@@ -1203,6 +1387,40 @@ function rewireMovedHelpers(
   }
 }
 
+function readIdentifiers(node: Node): string[] {
+  return node
+    .getDescendantsOfKind(SyntaxKind.Identifier)
+    .map((identifier) => identifier.getText());
+}
+
+/** Drops the named imports among `candidates` that the file no longer reads. */
+function removeUnusedImports(
+  sourceFile: SourceFile,
+  candidates: ReadonlySet<string>,
+): void {
+  const used = new Set(
+    sourceFile
+      .getStatements()
+      .filter((statement) => !Node.isImportDeclaration(statement))
+      .flatMap(readIdentifiers),
+  );
+  for (const declaration of sourceFile.getImportDeclarations()) {
+    const unused = declaration.getNamedImports().filter((specifier) => {
+      const name = (
+        specifier.getAliasNode() ?? specifier.getNameNode()
+      ).getText();
+      return candidates.has(name) && !used.has(name);
+    });
+    if (unused.length === 0) continue;
+    const emptied =
+      unused.length === declaration.getNamedImports().length &&
+      !declaration.getDefaultImport() &&
+      !declaration.getNamespaceImport();
+    if (emptied) declaration.remove();
+    else for (const specifier of unused) specifier.remove();
+  }
+}
+
 function findLocalDependencies(
   sourceFile: SourceFile,
   nodes: Node[],
@@ -1302,20 +1520,23 @@ function ensureImport(
   name: string,
   moduleSpecifier = '@craft-ts/core',
 ): void {
-  const declaration = sourceFile
+  const declarations = sourceFile
     .getImportDeclarations()
-    .find(
+    .filter(
       (item) =>
         item.getModuleSpecifierValue() === moduleSpecifier &&
         !item.isTypeOnly(),
     );
-  if (!declaration) {
-    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
-  } else if (
-    !declaration.getNamedImports().some((item) => item.getName() === name)
+  if (
+    declarations.some((declaration) =>
+      declaration.getNamedImports().some((item) => item.getName() === name),
+    )
   ) {
-    declaration.addNamedImport(name);
+    return;
   }
+  if (declarations[0]) declarations[0].addNamedImport(name);
+  else
+    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
 }
 
 function ensureTypeImport(

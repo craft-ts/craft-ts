@@ -28,6 +28,7 @@ import {
   type ExposeRequestsOf,
   type ɵNestedInsertionYields,
 } from '../insertion-expose-record';
+import type { ɵOpaqueObject } from '../util/opaque-object.type';
 
 type EmptyFormOutputs = Record<never, never>;
 // Runtime dispatch erases the types proved by the public overloads above it.
@@ -65,11 +66,13 @@ type SelectedFormTreeTarget<
   Name extends string,
 > = StateType extends readonly (infer Item)[]
   ? Extract<Item, object>
-  : StateType extends Record<string, unknown>
-    ? Name extends keyof StateType
-      ? StateType[Name]
-      : never
-    : never;
+  : StateType extends ɵOpaqueObject
+    ? never
+    : StateType extends object
+      ? Name extends keyof StateType
+        ? StateType[Name]
+        : never
+      : never;
 
 type MaybeFormWithInsertions<Model, Insertions, Path extends string> = [
   Model,
@@ -118,11 +121,13 @@ type ObjectInsertSelectFormTreeOutput<
   [K in SelectFormTreeMethodName<Name>]: NonYieldableInsertionMethod<
     [],
     MaybeFormWithInsertions<
-      StateType extends Record<string, unknown>
-        ? Name extends keyof StateType
-          ? StateType[Name]
-          : never
-        : never,
+      StateType extends ɵOpaqueObject
+        ? never
+        : StateType extends object
+          ? Name extends keyof StateType
+            ? StateType[Name]
+            : never
+          : never,
       MergeInsertions<Insertions>,
       Name
     >
@@ -564,6 +569,7 @@ function createRuntime(
 // Single insertion slot only — to compose several insertions, use `craftPipe`
 // inside that slot:
 // `yield* selectFormTree(context, 'name', function* (c) { yield* craftPipe(c, m1, m2); })`.
+// The keyed variant takes `{ identifier }`, then an optional insertion.
 
 export function selectFormTree<
   StateType,
@@ -599,6 +605,43 @@ export function selectFormTree<
   unknown
 >;
 
+/** Select entries in a nested array by stable identity, rather than position. */
+export function selectFormTree<
+  StateType extends readonly object[],
+  const Name extends string,
+  Identifier extends Key,
+  FormIdentifier = unknown,
+  PreviousInsertionsOutputs = EmptyFormOutputs,
+  InsertionYielded = never,
+>(
+  context: InsertionFormFactoryContext<
+    StateType,
+    PreviousInsertionsOutputs,
+    FormIdentifier
+  >,
+  name: Name,
+  config: KeyedSelection<ExtractItemType<StateType>, Identifier>,
+  insertion?: InsertionsFormFactory<
+    ExtractItemType<StateType>,
+    FormIdentifier,
+    EmptyFormOutputs,
+    PreviousInsertionsOutputs,
+    InsertionYielded
+  >,
+): Generator<
+  | ExposeRequestsOf<
+      ArrayInsertSelectFormTreeOutput<
+        StateType,
+        Name,
+        [InsertionOutputs<InsertionYielded>],
+        Identifier
+      >
+    >
+  | ɵNestedInsertionYields<InsertionYielded>,
+  void,
+  unknown
+>;
+
 // =====================================================================
 //  Implementation
 // =====================================================================
@@ -606,9 +649,19 @@ export function selectFormTree<
 export function selectFormTree(
   context: RuntimeFormContext,
   name: string,
-  insertion1: RuntimeFormInsertion,
+  insertionOrConfig: RuntimeFormInsertion | KeyedSelection<unknown, Key>,
+  insertion?: RuntimeFormInsertion,
 ) {
   return (function* () {
-    yield* ɵexposeInsertionRecord(createRuntime(name, [insertion1], context));
+    yield* ɵexposeInsertionRecord(
+      typeof insertionOrConfig === 'object'
+        ? createKeyedArrayRuntime(
+            name,
+            insertionOrConfig,
+            insertion ? [insertion] : [],
+            context,
+          )
+        : createRuntime(name, [insertionOrConfig], context),
+    );
   })();
 }

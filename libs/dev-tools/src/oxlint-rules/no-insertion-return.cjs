@@ -1,6 +1,7 @@
 const {
   insertionArgumentsOf,
   isFunctionNode,
+  resolveBinding,
 } = require('./craft-insertion-utils.cjs');
 const {
   createReturnRemovalFix,
@@ -10,6 +11,8 @@ const {
 /**
  * An insertion exposes the named primitives it yields, exactly like a
  * `craftService` factory: it must be a generator function and never returns.
+ * The one exception is an arrow whose whole body is a call to the `craftPipe`
+ * of `@craft-ts/core`: it hands that generator to the primitive.
  *
  * Insertions are the insertion arguments of `state`, `query`, `mutation`,
  * `asyncProcess`, `queryParams`, `insertSelect`, `insertSelectResource` and its
@@ -57,6 +60,7 @@ module.exports = {
       checked.add(fn);
 
       if (!fn.generator) {
+        if (returnsCraftPipe(fn)) return;
         context.report({ node: fn, messageId: 'notGenerator' });
         return;
       }
@@ -91,6 +95,29 @@ module.exports = {
     };
   },
 };
+
+/** `(context) => craftPipe(context, …)`: the arrow returns a generator. */
+function returnsCraftPipe(fn) {
+  if (fn.type !== 'ArrowFunctionExpression' || fn.async) return false;
+  if (fn.body.type !== 'CallExpression') return false;
+  const { callee } = fn.body;
+  if (callee.type === 'Identifier') {
+    const binding = resolveBinding(callee);
+    return isCoreImport(binding) && binding.imported === 'craftPipe';
+  }
+  return (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.object.type === 'Identifier' &&
+    callee.property.name === 'craftPipe' &&
+    isCoreImport(resolveBinding(callee.object)) &&
+    resolveBinding(callee.object).namespace
+  );
+}
+
+function isCoreImport(binding) {
+  return binding.kind === 'import' && binding.source === '@craft-ts/core';
+}
 
 /** The function a local `const name = function* …` / `function* name` binds. */
 function resolveLocalFunction(identifier, sourceCode) {

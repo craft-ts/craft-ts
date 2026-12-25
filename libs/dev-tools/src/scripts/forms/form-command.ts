@@ -97,13 +97,12 @@ import {
   CraftFieldDirective,
   craftException,
   craftSleep,
+  formAttributes,
   insertForm,
-  insertFormAttributes,
   insertFormSubmit,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
   insertStateReactOnMutation,
   mutation,
+  selectFormTree,
   state,
   type ValidatedFormValue,
 } from '@craft-ts/core';
@@ -128,16 +127,14 @@ export const ${formName} = craftComponent('${type}Form', function* () {
     '${field}',
     { name: '', email: '' } satisfies ${type}FormValue,
     insertForm(
-      insertSelectFormTree(
-        'name',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired()] })),
-      ),
-      insertSelectFormTree(
-        'email',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
-      ),
+      function* (form) {
+        yield* selectFormTree(form, 'name', function* (name) {
+          yield* formAttributes(name, { validators: [cRequired()] });
+        });
+        yield* selectFormTree(form, 'email', function* (email) {
+          yield* formAttributes(email, { validators: [cRequired(), cEmail()] });
+        });
+      },
       insertFormSubmit(save${type}),
     ),
   );
@@ -216,16 +213,14 @@ import {
   CraftFieldDirective,
   craftException,
   craftSleep,
-  craftPipe,
+  formAttributes,
   insertForm,
-  insertFormAttributes,
   insertFormSchema,
   insertFormSubmit,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
   insertStateReactOnMutation,
   mutation,
   rawReactiveFacade,
+  selectFormTree,
   state,
   type StandardSchemaV1,
   type ValidatedFormValue,
@@ -285,38 +280,28 @@ export const ${formName} = craftComponent('${type}Form', function* () {
     empty${type},
     insertForm(
       insertFormSchema(${field}Schema),
-      insertSelectFormTree(
-        'name',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired()] })),
-      ),
-      insertSelectFormTree(
-        'email',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
-      ),
-      insertSelectFormTree('address', function* (context) {
-        yield* craftPipe(
-          context,
-          insertNoopTypingAnchor,
-          insertSelectFormTree(
-            'city',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
+      function* (form) {
+        yield* selectFormTree(form, 'name', function* (name) {
+          yield* formAttributes(name, { validators: [cRequired()] });
+        });
+        yield* selectFormTree(form, 'email', function* (email) {
+          yield* formAttributes(email, { validators: [cRequired(), cEmail()] });
+        });
+        yield* selectFormTree(form, 'address', function* (address) {
+          yield* selectFormTree(address, 'city', function* (city) {
+            yield* formAttributes(city, {
               validators: [cRequired()],
               hidden: () => !rawReactiveFacade(includeAddress)(),
-            })),
-          ),
-          insertSelectFormTree(
-            'postalCode',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
+            });
+          });
+          yield* selectFormTree(address, 'postalCode', function* (postalCode) {
+            yield* formAttributes(postalCode, {
               validators: [cRequired()],
               hidden: () => !rawReactiveFacade(includeAddress)(),
-            })),
-          ),
-        );
-      }),
+            });
+          });
+        });
+      },
       insertFormSubmit(save${type}),
     ),
   );
@@ -474,7 +459,7 @@ export async function runFormAdd(
     ...(inFeature
       ? {}
       : {
-          ['README.md']: `# ${type} form\n\nGenerated with craft add form ${name}${options.advanced ? ' --advanced' : ''}.\n\nBind the selected fields with CraftFieldDirective, keep validation in insertFormAttributes, and connect writes with insertFormSubmit.\n`,
+          ['README.md']: `# ${type} form\n\nGenerated with craft add form ${name}${options.advanced ? ' --advanced' : ''}.\n\nBind the selected fields with CraftFieldDirective, keep validation in formAttributes, and connect writes with insertFormSubmit.\n`,
         }),
   };
   const existing = Object.keys(files).filter((file) =>
