@@ -21,7 +21,11 @@ import {
   section,
   sealComponent,
   span,
+  type CraftComponent,
+  type CraftNodeChild,
+  type CraftNodeChildren,
   type Input,
+  type PropsFromFactory,
 } from '../index';
 import { renderCraftComponent } from './testing';
 
@@ -706,6 +710,184 @@ describe('a source adds to what its branches read', () => {
         one,
       ),
     ];
+  });
+});
+
+const text = 'b' as string;
+const optionalText = 'b' as string | undefined;
+const count = 1 as number;
+const flag = true as boolean;
+const openChildren = null as unknown as CraftNodeChildren;
+const openList = [] as readonly CraftNodeChild[];
+
+describe('a sibling does not erase the need beside it', () => {
+  it('a string', () => {
+    const Component = craftComponent('T', () => div([p(Page.title), text]));
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('a string that may be undefined', () => {
+    const Component = craftComponent('T', () =>
+      div([p(Page.title), optionalText]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('a number', () => {
+    const Component = craftComponent('T', () => div([p(Page.title), count]));
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('an array of children', () => {
+    const Component = craftComponent('T', () =>
+      div([p(Page.title), [text, p('x')]]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('the need inside an array', () => {
+    const Component = craftComponent('T', () => div([text, [p(Page.title)]]));
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('a node or nothing', () => {
+    const Component = craftComponent('T', () =>
+      div([text, flag ? p(Page.title) : null]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('a node or a string', () => {
+    const Component = craftComponent('T', () =>
+      div([p(Page.title), flag ? text : p('z')]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('the need or a string', () => {
+    const Component = craftComponent('T', () =>
+      div([flag ? p(Page.title) : text]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('children typed CraftNodeChildren', () => {
+    const Component = craftComponent('T', () =>
+      div([p(Page.title), openChildren]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('children typed readonly CraftNodeChild[]', () => {
+    const Component = craftComponent('T', () => div([p(Page.title), openList]));
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('two services around a string', () => {
+    const Component = craftComponent('T', () =>
+      div([p(Page.title), text, p(Other.title)]),
+    );
+    const Provided = Component.pipe(
+      withProviders(() => [providePage(), provideOther()]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoOtherNorPage>();
+    expectTypeOf<
+      Proof<typeof Component, 'Page' | 'Other'>
+    >().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('a child component', () => {
+    const Component = craftComponent('T', () => div([T00(), text]));
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('inside an ifNode branch', () => {
+    const Component = craftComponent('T', () =>
+      div([ifNode(Glob.title, () => [p(Page.title), text])]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('inside a forNode row', () => {
+    const Component = craftComponent('T', () =>
+      div([
+        forNode(
+          () => ['a'],
+          { track: (i) => i },
+          () => div([p(Page.title), text]),
+        ),
+      ]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('a child component whose contract is `any`', () => {
+    const Loose: CraftComponent<
+      PropsFromFactory<() => never>,
+      any
+    > = craftComponent('Loose', () => p('x'));
+    const Component = craftComponent('T', () => div([Loose(), p(Page.title)]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+  });
+
+  it('still refuses a child component typed by hand', () => {
+    const Erased: CraftComponent<PropsFromFactory<() => never>> = T00;
+    const Component = craftComponent('T', () => div([Erased(), text]));
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<
+      [
+        'The dependency contract of a component rendered in this component is unknown: the value is not a component, or a component was typed by hand. Pass the component itself to ComponentDepsOf, and seal a component with sealComponent(Component) instead of typing it',
+      ]
+    >();
+  });
+
+  // Known limit: a child typed `any` could be anything, so it takes the whole
+  // list of children with it and nothing is asked for any more.
+  it('is erased by a sibling typed `any`', () => {
+    const Component = craftComponent('T', () =>
+      div([p(Page.title), text as any]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<true>();
   });
 });
 
