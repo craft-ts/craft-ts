@@ -943,8 +943,9 @@ What that interrupts depends on what the loader calls:
 
 - A [server function](/guide/app/server-functions#cancellation): **automatic**,
   its request is aborted and there is nothing to write.
-- `CraftHttpClient` and a client made by `craftHttpClient`: **automatic** too,
-  nothing to write.
+- `CraftHttpClient` and a client made by `craftHttpClient`: **automatic for
+  `GET` and `HEAD`**, nothing to write. Any other method is aborted only when
+  the request has `signal: abortSignal`.
 - A third-party SDK: give it the loader's signal through
   [`craftAwait`](#promise-based-sdks).
 
@@ -957,23 +958,37 @@ loader: function* ({ params }) {
 },
 ```
 
-A `query` reads, so every request its loader yields is aborted with the load,
-whatever its method: a `POST` that searches is cut like a `GET`. Aborting closes
-the connection, it does not undo what the server already did. A request that
-writes belongs in a `mutation`.
+A `POST`, `PUT`, `PATCH` or `DELETE` is left to finish: the browser could drop a
+write the server has already processed. Its answer still reaches its exception
+rules and the HTTP traces, but the abandoned load publishes nothing of it. When
+such a request only reads, a search sent as a `POST` for instance, say so:
+
+```ts
+loader: function* ({ params, abortSignal }) {
+  return yield* CraftHttpClient.post(({ response }) => ({
+    url: '/users/search',
+    payload: params,
+    signal: abortSignal,
+    success: response<User[]>(),
+  }));
+},
+```
+
+Aborting closes the connection, it does not undo what the server already did.
 
 A `signal` written in the request config still applies: the request is aborted
 by whichever of the two comes first. Your own signal, or a `timeout`, fails a
-load that is still wanted with an `HttpError`, as anywhere else. The load's
-abort answers nothing: the request rejects, and no exception rule runs.
+load that is still wanted with an `HttpError`, as anywhere else. A request cut
+with its abandoned load answers nothing: it rejects, and no exception rule runs.
 
 A request is only tied to its load while the loader runs. One kept after the
 load succeeded can be sent later.
 
 A `mutation` and an `asyncProcess` do not interrupt their requests or their
 server functions: the server could stop in the middle of a write. Do not pass
-`abortSignal` to a request that writes. A server function that writes belongs in
-one of those two, never in a `query`.
+`abortSignal` to a request that writes. A server function called from a `query`
+is aborted with it, so one that writes belongs in a `mutation` or an
+`asyncProcess`.
 
 ## Promise-based SDKs
 

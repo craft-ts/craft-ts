@@ -915,14 +915,23 @@ function createCraftHttpRequest<
   const normalizedMethod = normalizeMethod(method) as Uppercase<Method>;
   const exceptionDependencies =
     createCraftHttpClientExceptionDependenciesMetadata(config.exceptions);
+  // A load aborts its reads. The browser could drop a write the server has
+  // already processed: only its own `signal` cuts that one.
+  const readLoadSignal =
+    normalizedMethod === 'GET' || normalizedMethod === 'HEAD'
+      ? loadSignal
+      : undefined;
+  // A request that was cut rejects, so no exception rule or `HttpError` speaks
+  // for it. A write left alone answers as usual, to its rules and to traces.
+  const throwIfCut = () => {
+    if (readLoadSignal || config.signal?.aborted) loadSignal?.throwIfAborted();
+  };
   const request = async (): CraftHttpClientResult<
     ExtractCraftHttpClientSuccess<Config>,
     ExtractCraftHttpClientExceptions<Config>,
     ExtractCraftHttpClientResponseDecodeError<Config>
   > => {
-    // A load that was given up sends nothing and reads no answer: it rejects,
-    // so no value, exception rule or `HttpError` speaks for it.
-    loadSignal?.throwIfAborted();
+    throwIfCut();
     try {
       const resolved = await executeCraftHttpTrace(
         injector,
@@ -944,7 +953,7 @@ function createCraftHttpRequest<
             }
             const response = await craftFetchTransport({
               ...toCraftFetchRequest(normalizedMethod, config, bodyMode),
-              loadSignal,
+              loadSignal: readLoadSignal,
               commonHeaders:
                 target.headers &&
                 ɵresolveCraftHttpHeaders(
@@ -953,7 +962,7 @@ function createCraftHttpRequest<
                   target.headers,
                 ),
             });
-            loadSignal?.throwIfAborted();
+            throwIfCut();
             const responseBody = response.body;
 
             if (response.status < 200 || response.status >= 300) {
@@ -991,7 +1000,7 @@ function createCraftHttpRequest<
               ) as ExtractCraftHttpClientResponseDecodeError<Config>;
             }
           } catch (error) {
-            loadSignal?.throwIfAborted();
+            throwIfCut();
             return resolveCraftHttpClientError(
               normalizedMethod,
               config,
@@ -1000,6 +1009,7 @@ function createCraftHttpRequest<
           }
         },
       );
+      // Whatever its method, nothing is published for an abandoned load.
       loadSignal?.throwIfAborted();
       return resolved;
     } catch (error) {

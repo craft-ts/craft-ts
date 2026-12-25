@@ -70,8 +70,8 @@ export function isPromiseAwaitRequest(
 }
 
 /**
- * Carried by a resolved yield, a `CraftHttpClient` request, that the load which
- * yields it can abort. Only the async program driver calls it, as with
+ * Carried by a resolved yield, a `CraftHttpClient` request, to tie it to the
+ * load which yields it: that load aborts it if it only reads. Only the async program driver calls it, as with
  * {@link RuntimePromiseAwaitRequest.start}.
  */
 export const ɵBIND_LOAD_SIGNAL = Symbol('craft-bind-load-signal');

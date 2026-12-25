@@ -183,6 +183,8 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | ASYNC-18 | une entrée inactive est ramassée après gcTime : la revisiter la recharge | [TanStack queryCache.test « gc »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 | ASYNC-19 | File de mutations hors ligne, reprise à la reconnexion (`networkMode`) | [query `mutations.test.tsx` « paused »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ❌ — Voir F-23. |
 | ASYNC-20 | Devtools de requêtes | [query `packages/query-devtools`](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ➖ — Hors périmètre du noyau ; `@craft-ts/core/devtools` existe mais n’est pas évalué ici. |
+| ASYNC-21 | un `GET` de `CraftHttpClient` est interrompu avec le chargement remplacé, sans signal à écrire | [TanStack query.test « should cancel the query when the signal is consumed »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
+| ASYNC-22 | un `POST` envoyé par une query n’est pas interrompu sans `signal: abortSignal`, et sa réponse tardive n’est pas publiée | [TanStack query.test « should cancel the query when the signal is consumed »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/async/query.spec.ts |
 
 ## Asynchrone — mutations (`MUT-*`)
 
@@ -375,7 +377,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Rendu — montage conditionnel, fragments | 7 | 0 | 0 | 0 | 7 |
 | Rendu — portails | 3 | 0 | 0 | 0 | 3 |
 | Cycle de vie | 1 | 0 | 0 | 0 | 1 |
-| Asynchrone — requêtes | 16 | 0 | 3 | 1 | 20 |
+| Asynchrone — requêtes | 18 | 0 | 3 | 1 | 22 |
 | Asynchrone — mutations | 8 | 0 | 0 | 0 | 8 |
 | Asynchrone — tâches interruptibles | 3 | 0 | 0 | 0 | 3 |
 | Routage — correspondance et search typé | 4 | 0 | 0 | 2 | 6 |
@@ -392,4 +394,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 12 | 0 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 198 | 0 | 10 | 9 | 217 |
+| **Total** | 200 | 0 | 10 | 9 | 219 |

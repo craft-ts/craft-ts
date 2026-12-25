@@ -132,7 +132,7 @@ export type CraftProgramPumpOptions = {
   appStartNotSupportedErrorMessage?: string;
   /** Abort signal for temporal awaits owned by the current async program. */
   abortSignal?: AbortSignal;
-  /** Aborts, while the program runs, the requests it yields. */
+  /** Aborts, while the program runs, the reads it yields: `GET` and `HEAD`. */
   requestSignal?: AbortSignal;
   /** Clock captured by the owning runtime (for example, a stream context). */
   temporalRuntime?: CraftTemporalRuntime;
