@@ -214,7 +214,9 @@ npx craft add form animal
 npx craft add form animal --advanced
 ```
 
-The form goes into `src/app/features/animal/` when that feature exists.
+The form goes into `src/app/features/animal/` when that feature exists. In a
+project with i18n, its texts are added to the catalogue under
+`ui.forms.animal`.
 
 ## After generation
 
@@ -230,6 +232,14 @@ Install dependencies and start the generated application:
 cd my-app
 npm install
 npm run dev
+```
+
+In an Nx workspace, install and start from the workspace root instead. The
+command is prefixed with the app name:
+
+```bash
+npm install
+npm run my-app:dev
 ```
 
 The generated project also includes the following checks:
