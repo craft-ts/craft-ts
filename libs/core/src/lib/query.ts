@@ -1092,7 +1092,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
@@ -1262,7 +1262,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<QueryState>,
+    StripCraftException<Awaited<QueryState>>,
     StripCraftException<QueryParams>,
     QueryArgsParams,
     StripCraftException<QueryParams>,
@@ -1304,7 +1304,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
@@ -1718,7 +1718,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
@@ -1888,7 +1888,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<QueryState>,
+    StripCraftException<Awaited<QueryState>>,
     StripCraftException<QueryParams>,
     QueryArgsParams,
     StripCraftException<QueryParams>,
@@ -1930,7 +1930,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,

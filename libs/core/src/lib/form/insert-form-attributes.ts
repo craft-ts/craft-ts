@@ -6,12 +6,9 @@ import {
   untracked,
 } from '../host/craft-compat';
 import { ɵcreateHostTaggedInjector } from '../craft-service';
-import {
-  CraftExceptionResult,
-  type AnyCraftException,
-} from '../craft-exception';
+import { type AnyCraftException } from '../craft-exception';
 import { executeGeneratorCompatibleFactory } from '../craft-generator-runtime';
-import type { MergeObject, Prettify, UnionToTuple } from '../util/util.type';
+import type { UnionToTuple } from '../util/util.type';
 import { CraftField, CraftValidator } from './craft-field';
 import {
   CRAFT_FIELD_EXCEPTION_SOURCE,
@@ -107,30 +104,19 @@ type ExtractValidatorMetadata<Validator> =
     ? Exceptions
     : never;
 
-type ExceptionsByValidatorFromTuple<
-  ExceptionsTuple extends unknown[],
-  Acc = {},
-> = ExceptionsTuple extends [infer Head, ...infer Tail]
-  ? ExceptionsByValidatorFromTuple<
-      Tail,
-      Head extends CraftExceptionResult<infer M, infer _P>
-        ? MergeObject<
-            Acc,
-            {
-              [Key in M['_tag']]: Head;
-            }
-          >
-        : Head
-    >
-  : Prettify<Acc>;
-
 type ExceptionsList<Exception> = UnionToTuple<
   ExtractValidatorMetadata<NonNullable<Exception>>
 >;
 
-type ExceptionsByValidator<Validators> = ExceptionsByValidatorFromTuple<
-  UnionToTuple<ExtractValidatorMetadata<NonNullable<Validators>>>
->;
+type ExceptionsByValidator<Validators> = {
+  readonly [Validator in Validators as Validator extends {
+    readonly [VALIDATOR_OUTPUT_SYMBOL]: {
+      readonly name: infer Name extends string;
+    };
+  }
+    ? Name
+    : never]?: ExtractValidatorMetadata<Validator>;
+};
 
 type ExceptionUnion<Validators> = ExtractValidatorMetadata<
   NonNullable<Validators>

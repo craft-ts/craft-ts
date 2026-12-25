@@ -455,6 +455,7 @@ type ShortcutNestedKeys<Value> = Exclude<
   keyof Value,
   | keyof CraftSettledBrand
   | '__craftSettledOrigins__'
+  | typeof YIELDABLE_VALUE
   | typeof CRAFT_FIELD_VALIDATION_CASES
   | typeof CRAFT_FIELD_VALIDATORS
 >;

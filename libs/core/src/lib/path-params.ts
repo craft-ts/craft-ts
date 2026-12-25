@@ -64,6 +64,11 @@ export interface PathParamsConfig<T = unknown, Encoded extends string = string>
   fallbackValue?: T;
 }
 
+type RawPathParamsConfig = PathParamsNavigationOptions & {
+  codec?: never;
+  fallbackValue?: never;
+};
+
 const PATH_PARAMS_DEFINITION = Symbol('path-params-definition');
 const PATH_PARAMS_SERVICE = Symbol('path-params-service');
 
@@ -184,6 +189,22 @@ export type PathParamsDecodeExceptions<Definition> =
 export function pathParams<Name extends string>(
   name: Name,
 ): PathParamsDefinition<Name, string>;
+export function pathParams<Name extends string>(
+  name: Name,
+  config: RawPathParamsConfig,
+): PathParamsDefinition<Name, string>;
+export function pathParams<Name extends string, InsertionYielded = never>(
+  name: Name,
+  config: RawPathParamsConfig,
+  insertion: (
+    context: PathParamsInsertionContext<string>,
+  ) => Generator<InsertionYielded, void, unknown>,
+): PathParamsDefinition<
+  Name,
+  string,
+  string,
+  InsertionOutputs<InsertionYielded>
+>;
 export function pathParams<
   Name extends string,
   T,
