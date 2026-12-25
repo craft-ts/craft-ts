@@ -6,41 +6,49 @@ contract already wired up.
 
 ## Prerequisites
 
-The beta toolchain requires Node.js 24.11 (current LTS) or newer. The `craft` executable is
+The toolchain requires Node.js 24.11 (current LTS) or newer. The `craft` executable is
 published by `@craft-ts/dev-tools`; it is not provided by the unrelated npm
 package named `craft`.
 
 For a new project, invoke the executable explicitly through `npx`:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app
+npx --yes --package @craft-ts/dev-tools craft create my-app
 ```
 
 The first `--yes` belongs to `npx`: it accepts the temporary package
 installation. The command remains interactive because `craft create` itself
 was not given `--yes`.
 
-The command uses the published `beta` package. A checkout of CraftTS can
-contain a newer creation flow than the version currently published on npm;
-check the resolved version with `npm view @craft-ts/dev-tools@beta version` if
-the prompts shown by your terminal do not match this page.
+A checkout of CraftTS can contain a newer creation flow than the version
+currently published on npm; check the published version with
+`npm view @craft-ts/dev-tools version` if the prompts shown by your terminal do
+not match this page.
 
 ## Interactive creation
 
 Run the command in a real terminal without `craft create --yes`:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app
+npx --yes --package @craft-ts/dev-tools craft create my-app
 ```
 
-The generator presents menus in this order:
+The generator asks, in this order:
 
-- the application type: frontend-only or full-stack;
-- type-safe i18n, its locales, and its default locale;
-- the design system;
-- typed CSS;
-- a standalone or Nx workspace;
-- integrations for Codex, Cursor, or Claude Code.
+1. the project directory, if you did not pass one;
+2. the application type: frontend-only or full-stack (skipped with
+   `--backend-runtime`);
+3. type-safe i18n: `strict` (the default), `loose` or `none`;
+4. unless i18n is `none`, the locales (`en-US` and `fr-FR` by default), then the
+   default locale;
+5. the design system: `basic` or `none`;
+6. the workspace: standalone or Nx;
+7. whether to generate an attestation workflow (yes by default), then, if so, the
+   reviewer (`manual` or `ai`), the viewports of the happy paths and whether to
+   include visual hotspot tests;
+8. the integrations for Codex, Cursor or Claude Code.
+
+There is no question about styling or about the reference sources.
 
 A full-stack app gets Promise server functions. CraftTS has no Effect adapter:
 loaders, methods and server functions are plain Craft primitives and Promises.
@@ -48,11 +56,11 @@ Effect Schema stays available as a plain schema library to describe contracts.
 
 Use `↑`/`↓` to move and `Enter` to confirm a single choice. For locales and
 agent integrations, use `Space` to select or deselect several items, then
-`Enter` to confirm. The project directory remains a text field because it is
-a free-form path. If the directory is omitted, the generator asks for it too:
+`Enter` to confirm. The project directory is a text field because it is a
+free-form path. To be asked for it, omit it:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create
+npx --yes --package @craft-ts/dev-tools craft create
 ```
 
 The agent question is a multi-selection list. Use `↑`/`↓` to move, `Space` to
@@ -72,11 +80,10 @@ propose Promise server functions; the user can confirm that stack, reject it, or
 name another backend.
 
 The agent should create a domain-ready but empty starter with the design
-system, typed CSS and strict i18n enabled, and without the explanatory demo
-pages:
+system and strict i18n enabled, and without the explanatory demo pages:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
+npx --yes --package @craft-ts/dev-tools craft create my-app \
   --yes --no-demos --domain app \
   --backend-runtime=promise \
   --i18n=strict --design-system=basic \
@@ -95,12 +102,18 @@ the current repository with `--force`:
 
 ```bash
 cd pet-foster-family
-npx --yes --package @craft-ts/dev-tools@beta craft create . --force
+npx --yes --package @craft-ts/dev-tools craft create . --force
 ```
 
-`--force` only permits writing into a non-empty destination; it does not turn
-off the configuration prompts. Review generated file changes before
-committing when the repository already contains application code.
+`--force` permits writing into a non-empty destination. It does not turn off the
+configuration prompts.
+
+Files that the generator also writes, such as `README.md`, are **overwritten**,
+and the command lists them. It writes nothing at all when that would lose work:
+if a file to overwrite has content Git does not hold, or if the reference sources
+are to be vendored into a repository with uncommitted changes. Commit or stash
+first; `--references=none` skips the vendored sources. Review the diff before
+committing.
 
 During the interactive flow, reference sources are vendored automatically with
 `git subtree`:
@@ -125,14 +138,14 @@ Pass `--yes` after `create` to use defaults and disable all prompts. Combine it
 with explicit options when the generated configuration must be reproducible:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
+npx --yes --package @craft-ts/dev-tools craft create my-app \
   --yes --agents=codex
 ```
 
 For a minimal starter:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
+npx --yes --package @craft-ts/dev-tools craft create my-app \
   --yes --i18n=none --design-system=none \
   --agents=none
 ```
@@ -140,7 +153,7 @@ npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
 To create a project with Promise server functions:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app \
+npx --yes --package @craft-ts/dev-tools craft create my-app \
   --yes --backend-runtime=promise
 ```
 
@@ -149,15 +162,27 @@ The main configuration options are:
 | Option              | Values                          | Purpose                                                                 |
 | ------------------- | ------------------------------- | ----------------------------------------------------------------------- |
 | `--backend-runtime` | `none`, `promise`               | Choose whether the project has server functions                         |
+| `--yes`             | flag                            | Ask nothing and use the defaults                                        |
 | `--agents`          | comma-separated names or `none` | Add editor-specific agent integrations; `AGENTS.md` is always generated |
 | `--i18n`            | `strict`, `loose`, `none`       | Configure type-safe i18n                                                |
+| `--locales`         | comma-separated locales         | Locales of the app (default: `en-US,fr-FR`)                             |
+| `--default-locale`  | one of the locales              | Locale used by default                                                  |
 | `--design-system`   | `basic`, `none`                 | Include the design-system starter                                       |
+| `--attest`          | flag, or `--no-attest`          | Generate the attestation workflow (off with `--yes`)                    |
+| `--attestation`     | `manual`, `ai`, `none`          | Who reviews the attestations                                            |
+| `--viewports`       | `mobile`, `tablet`, `desktop`   | Viewports of the happy paths, comma-separated                           |
+| `--viewport`        | `name=WIDTHxHEIGHT`             | Add a custom viewport                                                   |
+| `--visual-tests`    | flag, or `--no-visual-tests`    | Include visual hotspot tests                                            |
 | `--workspace`       | `standalone`, `nx`              | Choose the workspace layout                                             |
 | `--references`      | `none`, `craft-ts`              | Include the CraftTS source reference (default: `craft-ts`)              |
 | `--no-demos`        | flag                            | Generate a domain feature without explanatory demo pages                |
 | `--domain`          | slug                            | Name the first domain feature when using `--no-demos`                   |
 | `--force`           | flag                            | Allow an existing non-empty destination                                 |
 | `--json`            | flag                            | Print the effective configuration as JSON                               |
+
+With `--yes`, the defaults are: frontend only, `strict` i18n, the `basic` design
+system, no attestation, the CraftTS reference and the Codex integration. The
+workspace is Nx when an `nx.json` sits next to the app, standalone otherwise.
 
 Every project styles through `@craft-ts/style`, whatever the options: there is
 no plain-CSS starter and no `src/styles.css`. The element defaults and the app
@@ -168,14 +193,14 @@ accepted.
 Use `craft create --help` to see the complete list:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create --help
+npx --yes --package @craft-ts/dev-tools craft create --help
 ```
 
 For a domain-first starting point, omit the explanatory home/services/about
 pages and name the feature explicitly:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create pet-foster \
+npx --yes --package @craft-ts/dev-tools craft create pet-foster \
   --yes --no-demos --domain animal --backend-runtime=promise
 ```
 
@@ -183,10 +208,13 @@ The generated feature lives under `src/app/features/animal/`. Add a form to
 that feature with the existing primitives and its unit/submission test:
 
 ```bash
-craft add form animal
+cd pet-foster
+npx craft add form animal
 # advanced nested/schema variant:
-craft add form animal --advanced
+npx craft add form animal --advanced
 ```
+
+The form goes into `src/app/features/animal/` when that feature exists.
 
 ## After generation
 
@@ -216,8 +244,7 @@ npm run build
 
 ### `npm run style:check`
 
-With typed CSS enabled, the project gets one more, and it is the only one that
-needs explaining:
+Every project gets one more, and it is the only one that needs explaining:
 
 ```bash
 npm run style:check
@@ -275,7 +302,7 @@ re-exports both for compatibility.
 ### `could not determine executable to run`
 
 If the error mentions `craft@0.1.0`, `npx` resolved the unrelated public npm
-package named `craft`. Use the explicit `--package @craft-ts/dev-tools@beta`
+package named `craft`. Use the explicit `--package @craft-ts/dev-tools`
 form shown above.
 
 If `@craft-ts/dev-tools` is already installed in the project, its local binary
