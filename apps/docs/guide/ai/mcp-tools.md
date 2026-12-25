@@ -9,8 +9,8 @@ for the task.
 Install it in an application or run it without adding a dependency:
 
 ```bash
-npm install -D @craft-ts/mcp@beta
-npx -y @craft-ts/mcp@beta
+npm install -D @craft-ts/mcp
+npx -y @craft-ts/mcp
 ```
 
 Register it in `.mcp.json`:
@@ -20,7 +20,7 @@ Register it in `.mcp.json`:
   "mcpServers": {
     "craft-ts": {
       "command": "npx",
-      "args": ["-y", "@craft-ts/mcp@beta"]
+      "args": ["-y", "@craft-ts/mcp"]
     }
   }
 }
@@ -74,6 +74,7 @@ which tab connected most recently.
 | `registry.restore`  | Remove a runtime override                                                    |
 | `registry.resource` | Read or mutate `query`, `mutation`, `asyncProcess`, and `queryParams` values |
 | `app.state`         | Read live values and method addresses (apps with the guided resume)          |
+| `bridge.timings`    | Read recent MCP-to-browser timings, to see where tool time goes              |
 
 The `registry.*` tools show live state **in clear, by design** (`app.state`
 masks by name, they do not): never wire them into a production build holding
@@ -94,6 +95,20 @@ connected to an untrusted or production browser.
 source }`. Set `CRAFT_REGISTRY_LEGACY_TOOLS=1` on the registry server to keep
 the 16 old names as deprecated aliases for an older client.
 
+### Guided resume surface
+
+These tools drive an app that has the guided resume: they reopen a point of a
+recorded session, and save what it takes to get back there.
+
+| Tools                                                               | Purpose                                                        |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `resume.doctor`                                                     | Check in one call everything a guided resume needs             |
+| `app.launch`, `app.diff`, `app.replay`, `app.writes`, `app.handoff` | Open the app, compare it with the target, replay, and hand off |
+| `scenario.search`, `scenario.get`                                   | Find and load the declared scenarios of the app                |
+| `recipe.save`, `recipe.run`, `recipe.repair`, `recipe.network`      | Save, run, repair a recipe, or activate its network profile    |
+| `checkpoint.save`, `checkpoint.list`, `checkpoint.restore`          | Keep and reopen resume points                                  |
+| `checkpoint.validate`, `checkpoint.cleanup`                         | Check that a point still holds, delete what the resume created |
+
 ## Logs MCP: `@craft-ts/log-mcp`
 
 The logs server reads JSONL files written by the Craft log server. It does not
@@ -110,11 +125,20 @@ npm run logs:mcp
 | `logs.tail`   | Read the most recent entries                                                |
 | `logs.clear`  | Delete all active and rotated log files                                     |
 
+The same server reads the recorded debug sessions:
+
+| Tools                                                                                                 | Purpose                                                  |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `session.story`, `session.target`, `session.prerequisites`, `session.recordedCall`, `session.execute` | Read what happened up to a resume point                  |
+| `sessions.compare`, `sessions.replay`, `sessions.goldenSet`                                           | Compare a failure, replay archives, propose a golden set |
+| `resume.request`, `resume.say`, `resume.replies`                                                      | Read a "resume here" request and write in its thread     |
+| `recipe.compose`, `recipe.list`, `recipe.get`, `recipe.exportPlaywright`                              | Write, read, and export recipes                          |
+
 Use `logs.stats` before `logs.search` to understand what is available. The
 `from` filter follows Craft host-tag ancestry, and `correlationId` finds all
 entries from one correlated flow.
 
-`logs.clear` is the only destructive tool in this server. Use it only when a
+`logs.clear` is the only log tool that deletes data. Use it only when a
 clean reproduction is intentional.
 
 ## Graph MCP: `@craft-ts/graph-mcp`

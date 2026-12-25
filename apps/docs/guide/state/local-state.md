@@ -38,7 +38,7 @@ or the method: `p(counter)`, `button({ click: counter.increment }, '+')`. At a
 synchronous boundary, `craftUse(counter.increment())`.
 
 ::: tip New to the shape?
-The name, the destructuring, the `yield*` driver and the single-use rule are
+The name, the returned reference, the `yield*` driver and the single-use rule are
 the same for all six primitives — see
 [Anatomy of a primitive](/guide/concepts/primitive-anatomy).
 :::
@@ -48,6 +48,8 @@ the same for all six primitives — see
 The initial value can be a Craft reader, in which case the state follows it:
 
 ```typescript
+import { craftComputed, craftUse, state } from '@craft-ts/core';
+
 const origin = yield* state('origin', 5);
 
 const doubled =
@@ -65,12 +67,12 @@ yield* doubled(); // 10
 
 ## Composing several insertions
 
-One insertion function gets crowded. Split it and compose with `insertStatePipe`:
+One insertion function gets crowded. Split it and compose with [`craftPipe`](/guide/concepts/insertion-pipes):
 
 ```typescript
 import {
   craftComputed,
-  insertStatePipe,
+  craftPipe,
   state,
   craftMethod,
 } from '@craft-ts/core';
@@ -79,17 +81,20 @@ const counter =
   yield* state(
     'counter',
     0,
-    insertStatePipe(
-      function* ({ update, set }) {
-        yield* craftMethod('increment', () => update((current) => current + 1));
-        yield* craftMethod('reset', () => set(0));
-      },
-      function* ({ state }) {
-        yield* craftComputed('isOdd', function* () {
-          return (yield* state()) % 2 === 1;
-        });
-      },
-    ),
+    function* (context) {
+      yield* craftPipe(
+        context,
+        function* ({ update, set }) {
+          yield* craftMethod('increment', () => update((current) => current + 1));
+          yield* craftMethod('reset', () => set(0));
+        },
+        function* ({ state }) {
+          yield* craftComputed('isOdd', function* () {
+            return (yield* state()) % 2 === 1;
+          });
+        },
+      );
+    },
   );
 
 yield* counter.increment();
@@ -125,7 +130,7 @@ const todos =
 yield* todos.move(todoId, 'up');
 ```
 
-The recommended and Effect Oxlint presets enable
+The recommended Oxlint preset enables
 `craft-ts/no-external-state-transition`. It flags calls such as
 `todos.replace(nextTodos)` or `todos.update(transition)` outside the state
 insertion. Named state commands remain available to callers; simple values
@@ -143,6 +148,8 @@ Bind a method to a [`source$`](/guide/reactivity/source) with
 [`on$`](/guide/reactivity/on) when the trigger is an event rather than a call:
 
 ```typescript
+import { on$, source$, state } from '@craft-ts/core';
+
 const increment = source$('increment');
 const reset = source$('reset');
 
@@ -160,18 +167,19 @@ Like every craft primitive, a source is **named**, and the name must match the
 variable it is assigned to — the `craft-ts/craft-source-name-match` Oxlint rule
 enforces it and autofixes it.
 
-Note that `onIncrement` and `onReset` are **not** exposed on `myState`. Methods
-bound to a source work internally only.
+Note that the two `on$` bindings expose **nothing** on `myState`. A transition
+bound to a source works internally only.
 
 ## Yielding dependencies
 
 An insertion can be a `function*`, so it can pull in services:
 
 ```typescript
+import { Console, craftMethod, state } from '@craft-ts/core';
+
 yield* state('counter', 0, function* ({ state }) {
-    const log = yield* Console.log;
     yield* craftMethod('logValue', function* () {
-      yield* log(`State value: ${yield* state()}`);
+      yield* Console.log(`State value: ${yield* state()}`);
     });
   });
 ```
@@ -195,6 +203,8 @@ Use the object form with `$self` and pipe `withProviders` when a state needs
 its own provider scope:
 
 ```typescript
+import { craftMethod, state, withProviders } from '@craft-ts/core';
+
 const counter =
   yield* state(
     'counter',

@@ -13,24 +13,23 @@ action that isn't a server write
 ```typescript
 import { CraftHttpClient, mutation } from '@craft-ts/core';
 
-const { createUser } =
-  yield* mutation('createUser', {
-    method: (payload: { name: string; email: string }) => payload,
-    loader: function* ({ params: user }) {
-      return yield* CraftHttpClient.post(({ response }) => ({
-        url: '/api/users',
-        body: user,
-        success: response<User>(),
-      }));
-    },
-  });
+const createUser = yield* mutation('createUser', {
+  method: (payload: { name: string; email: string }) => payload,
+  loader: function* ({ params: user }) {
+    return yield* CraftHttpClient.post(({ response }) => ({
+      url: '/api/users',
+      payload: user,
+      success: response<User>(),
+    }));
+  },
+});
 
 // In a tracked generator, consume the trigger with yield*.
 yield* createUser.mutate({ name: 'John', email: 'john@example.com' });
 
-createUser.isLoading();
-createUser.value(); // never throws
-createUser.exception();
+yield* createUser.isLoading();
+yield* createUser.value(); // never throws
+yield* createUser.exception();
 ```
 
 `method` is the entry point: it takes what the caller passes and returns what
@@ -48,7 +47,9 @@ A mutation on its own leaves your list stale. Declare the link on the query
 rather than reloading by hand:
 
 ```typescript
-insertReactOnMutation(createUser, { reload: { onMutationSuccess: true } });
+import { insertReactOnMutation } from '@craft-ts/core';
+
+insertReactOnMutation(createUser, { reload: { onMutationResolved: true } });
 ```
 
 That, plus optimistic updates, is on
@@ -60,19 +61,20 @@ Use a [`source$`](/guide/reactivity/source) as the trigger instead of calling
 `.mutate(...)`:
 
 ```typescript
+import { source$ } from '@craft-ts/core';
+
 const deleteUserSource = source$<{ name: string; email: string; id: string }, 'deleteUserSource'>('deleteUserSource');
 
-const { deleteUser } =
-  yield* mutation('deleteUser', {
-    method: deleteUserSource,
-    loader: function* ({ params: user }) {
-      return yield* CraftHttpClient.delete(({ response }) => ({
-        url: '/api/users',
-        body: user,
-        success: response<User>(),
-      }));
-    },
-  });
+const deleteUser = yield* mutation('deleteUser', {
+  method: deleteUserSource,
+  loader: function* ({ params: user }) {
+    return yield* CraftHttpClient.delete(({ response }) => ({
+      url: '/api/users',
+      payload: user,
+      success: response<User>(),
+    }));
+  },
+});
 
 deleteUserSource.emit({ name: 'John', email: 'john@example.com', id: '5' });
 ```
@@ -88,39 +90,44 @@ before any request, `loader` for what the request produced — and typed from th
 codes you declared:
 
 ```typescript
-const { deleteUser } =
-  yield* mutation('deleteUser', {
-    method: (payload: { userId: string }) =>
-      payload.userId.length < 18
-        ? craftException(
-            { _tag: 'INVALID_ID' },
-            { min: 18, received: payload.userId.length },
-          )
-        : payload.userId,
-    loader: function* ({ params }) {
-      return yield* CraftHttpClient.delete(({ response }) => ({
-        url: '/api/user',
-        body: params,
-        success: response<User>(),
-        exceptions: [
-          function* ({ status }) {
-            if (!(yield* status(403))) return;
-            return craftException(
-              { _tag: 'USER_ACCESS_FORBIDDEN' },
-              { payload: params },
-            );
-          },
-        ],
-      }));
-    },
-  });
+import { craftException } from '@craft-ts/core';
+
+const deleteUser = yield* mutation('deleteUser', {
+  method: (payload: { userId: string }) =>
+    payload.userId.length < 18
+      ? craftException(
+          { _tag: 'INVALID_ID' },
+          { min: 18, received: payload.userId.length },
+        )
+      : payload.userId,
+  loader: function* ({ params }) {
+    return yield* CraftHttpClient.delete(({ response }) => ({
+      url: '/api/user',
+      payload: params,
+      success: response<User>(),
+      exceptions: [
+        function* ({ status }) {
+          if (!(yield* status(403))) return;
+          return craftException(
+            { _tag: 'USER_ACCESS_FORBIDDEN' },
+            { payload: params },
+          );
+        },
+      ],
+    }));
+  },
+});
 
 yield* deleteUser.mutate({ userId: 'ab' });
-deleteUser.hasException(); // true
-deleteUser.exceptions().params?.INVALID_ID;
+yield* deleteUser.hasException(); // true
+(yield* deleteUser.exceptions()).params?.INVALID_ID;
 
 yield* deleteUser.mutate({ userId: '12345-12344_27365453-2625434357282827' });
-deleteUser.exceptions().loader?.USER_ACCESS_FORBIDDEN;
+const failure = (yield* deleteUser.exceptions()).loader;
+// with CraftHttpClient the union also holds `HttpError`: narrow on `_tag`
+if (failure?._tag === 'USER_ACCESS_FORBIDDEN') {
+  failure.USER_ACCESS_FORBIDDEN; // the payload
+}
 ```
 
 Returning a `craftException` from `method` means the loader never runs.
@@ -128,12 +135,13 @@ Returning a `craftException` from `method` means the loader never runs.
 A loader can return one too. A generator loader that **also returns a promise**
 — `return api.save(params)`, or `return yield* CraftHttpClient…` next to a
 `return craftException(…)` — is refused (TS2769 "No overload matches this
-call"), whereas an `async` loader is not: TypeScript infers the promise's value
-as the whole state and leaves the exception out. Put the rule in a
+call"). Put the rule in a
 [`craftGen`](/guide/concepts/generators) and return it with `yield*`; its
 exception is then typed on `exceptions().loader`:
 
 ```typescript
+import { craftGen } from '@craft-ts/core';
+
 const loadUser = craftGen(function* (id: string) {
   if (!id) return craftException({ _tag: 'EMPTY_ID' });
   return yield* CraftHttpClient.get(({ response }) => ({
@@ -163,24 +171,26 @@ result while the mutation is loading or in exception.
 `identifier` keeps one resource per key, so each row tracks its own state:
 
 ```typescript
-const { deleteUser } =
-  yield* mutation('deleteUser', {
-    method: (payload: { name: string; email: string; id: string }) => payload,
-    identifier: ({ id }) => id,
-    loader: function* ({ params: user }) {
-      return yield* CraftHttpClient.delete(({ response }) => ({
-        url: '/api/users',
-        body: user,
-        success: response<User>(),
-      }));
-    },
-  });
+const deleteUser = yield* mutation('deleteUser', {
+  method: (payload: { name: string; email: string; id: string }) => payload,
+  identifier: ({ id }) => id,
+  loader: function* ({ params: user }) {
+    return yield* CraftHttpClient.delete(({ response }) => ({
+      url: '/api/users',
+      payload: user,
+      success: response<User>(),
+    }));
+  },
+});
 
 yield* deleteUser.mutate({ name: 'John', email: 'john@example.com', id: '5' });
 
-deleteUser.select('5')?.isLoading();
-deleteUser.select('5')?.exception();
-deleteUser.select('5')?.value();
+const row = deleteUser.select('5');
+if (row) {
+  yield* row.isLoading();
+  yield* row.exception();
+  yield* row.value();
+}
 ```
 
 :::
@@ -193,18 +203,19 @@ deleteUser.select('5')?.value();
 exception channel:
 
 ```typescript
-const { saveUser } =
-  yield* mutation('saveUser', {
-    method: function* (user: { id: string; name: string }) {
-      yield* MutationLogger.log(`mutate:${user.id}`);
-      return user;
-    },
-    loader: function* ({ params }) {
-      return yield* UserApiService.save(params);
-    },
-  }).pipe(
-    withProviders(() => [provideMutationLogger(), provideUserApiService()]),
-  );
+import { withProviders } from '@craft-ts/core';
+
+const saveUser = yield* mutation('saveUser', {
+  method: function* (user: { id: string; name: string }) {
+    yield* MutationLogger.log(`mutate:${user.id}`);
+    return user;
+  },
+  loader: function* ({ params }) {
+    return yield* UserApiService.save(params);
+  },
+}).pipe(
+  withProviders(() => [provideMutationLogger(), provideUserApiService()]),
+);
 ```
 
 :::

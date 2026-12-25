@@ -1,12 +1,11 @@
 # Pattern Recipes
 
 > Composition rule: a primitive takes ONE insertion. When a recipe below lists
-> several insertions for the same primitive, compose them with the primitive's
-> typed pipe, e.g.
-> `query(name, cfg, insertQueryPipe(insertQueryCache(...), insertReactOnMutation(...), insertReactOnMutation(...)))`.
-> The nested insertions of `insertSelect` use `craftPipe` with an explicit
-> context: `insertSelect('grid', function* (gridContext) { yield* craftPipe(gridContext, ...); })`.
-> Exception: the form-tree helpers stay variadic.
+> several insertions for the same primitive, compose them with `craftPipe`:
+> `query(name, cfg, function* (context) { yield* craftPipe(context, insertQueryCache(...), insertReactOnMutation(...)); })`.
+> The nested insertions of `insertSelect` take the same form.
+> `insertForm` is the exception: it takes the field generator and
+> `insertFormSubmit` as separate arguments.
 > An insertion you write is a `function* (context) { … }` that yields what it
 > exposes (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`);
 > it never returns an object.
@@ -54,8 +53,8 @@ Default policy:
 
 - For single delete, prefer `optimisticUpdate` with `removeOne`.
 - For bulk delete, prefer `optimisticUpdate` with `removeMany`.
-- Enable `reload: { onMutationError: true }` on both optimistic reactions by default.
-- Add a second `insertReactOnMutation(..., { reload: { onMutationResolved: true } })` when optimistic delete can empty the current page and the next page should be reloaded; compose all the reactions on the list `query` with `insertQueryPipe(...)`.
+- Enable `reload: { onMutationException: true }` on both optimistic reactions by default.
+- Add a second `insertReactOnMutation(..., { reload: { onMutationResolved: true } })` when optimistic delete can empty the current page and the next page should be reloaded; compose all the reactions on the list `query` with `craftPipe`.
 - Add `mutation.identifier` when row-level loading or cancel buttons matter.
 
 ## Inline Edit Or Create Form
@@ -63,8 +62,8 @@ Default policy:
 Use:
 
 - `state` plus `insertForm`.
-- `insertSelectFormTree` to target the edited fields.
-- `insertFormAttributes` for validators, disable rules, visibility, or field metadata.
+- `selectFormTree`, inside the `insertForm` generator, to target the edited fields.
+- `formAttributes` for validators, disable rules, visibility, or field metadata.
 - `mutation` for submit.
 - `insertFormSubmit(mutationRef)` to connect the form to the mutation.
 - `insertReactOnMutation` on visible queries when the updated entity is already displayed elsewhere.
@@ -103,7 +102,7 @@ Use:
 Default policy:
 
 - Choose a scoped `craftService` for page or route scoped logic.
-- Choose `providedIn: 'root'` for globally shared services.
+- Choose `providedIn: 'global'` for globally shared services.
 - Keep remote state in `query` and `mutation`, not in ad-hoc service fields.
 
 ## Smaller Facade Over An Angular Service

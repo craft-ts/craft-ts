@@ -8,11 +8,10 @@ mounts a Craft component on a route.
 
 ## Install
 
-The component renderer is published as a separate package and is currently on
-the `beta` channel:
+The component renderer is published as a separate package:
 
 ```shell
-npm i @craft-ts/core@beta @craft-ts/component@beta
+npm i @craft-ts/core @craft-ts/component
 ```
 
 See [`@craft-ts/component` on npm](https://www.npmjs.com/package/@craft-ts/component).

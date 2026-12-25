@@ -56,7 +56,7 @@ assertResourceParamsPreferQueryParams(graph.graph, {
   allow: [
     {
       name: 'locale',
-      file: 'src/app/examples/effect/effect-i18n.ts',
+      file: 'src/app/shared/locale.ts',
     },
   ],
 });

@@ -548,7 +548,7 @@ graph.component('ListWithPagination');
 graph.providedOn('UserList');
 graph.httpEndpoint('GET', 'users');
 graph.unique('{"key":"user-query","storeName":"demo-app"}');
-graph.services({ browserBoundary: true, providedIn: 'global' });
+graph.services({ browserBoundary: true, scope: 'global' });
 graph.usingHttp();
 graph.dependingOnBrowserBoundary();
 graph.craftMethods();
@@ -1072,10 +1072,12 @@ import { UserService } from './user-page';
 
 ```ts
 // app.routes.ts
-{
-  path: 'users',
-  loadComponent: () => import('./user-page').then((module) => module.UserPage),
-}
+craftRoute(
+  'users',
+  loadCraftComponent(({ withRetry }) =>
+    withRetry(import('./user-page')).then((module) => module.UserPage),
+  ),
+);
 ```
 
 The assertion reports the eager path to `user-page.ts`, such as

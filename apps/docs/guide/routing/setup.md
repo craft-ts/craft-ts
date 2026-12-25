@@ -17,10 +17,10 @@ route, with the reasoning attached.
 
 ## Prerequisites
 
-Install the runtime package and the dev tooling in your app:
+Install the runtime packages and the dev tooling in your app:
 
 ```bash
-npm install @craft-ts/core
+npm install @craft-ts/core @craft-ts/component
 npm install -D @craft-ts/dev-tools
 ```
 

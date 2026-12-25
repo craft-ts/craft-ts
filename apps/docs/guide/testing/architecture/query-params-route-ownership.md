@@ -4,7 +4,7 @@
 
 `assertQueryParamsRouteOwnership` keeps URL-backed state within the route that
 owns the URL. It accepts two forms: declare a `queryParams` in the route's `queryParams`
-array, or declare `queryParams` in a `scope: 'toProvide'` service that the route
+array, or declare `queryParams` in a `providedIn: 'toProvide'` service that the route
 provides. The
 service is mounted with the route's `.withProviders(...)`.
 
@@ -14,7 +14,7 @@ This service can outlive the route whose URL it reads:
 
 ```typescript
 const { SearchFilters } = craftService(
-  { name: 'SearchFilters', scope: 'global' },
+  { name: 'SearchFilters', providedIn: 'global' },
   function* () {
     return yield* queryParams('filters', {
       state: { page: { fallbackValue: 1, codec: numberCodec } },
@@ -46,7 +46,7 @@ its own URL and `RouteCheckedDI` knows it provides it.
 
 ```typescript
 const { SearchFilters, provideSearchFilters } = craftService(
-  { name: 'SearchFilters', scope: 'toProvide' },
+  { name: 'SearchFilters', providedIn: 'toProvide' },
   function* () {
     return yield* queryParams('filters', {
       state: { page: { fallbackValue: 1, codec: numberCodec } },

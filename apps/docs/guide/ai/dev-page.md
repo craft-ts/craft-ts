@@ -3,7 +3,7 @@
 The running development tab publishes its named controls. A coding agent fills,
 clicks, and inspects **that** page — no second browser, no DOM reverse-engineering.
 
-**Use it when** a Cursor agent must drive or inspect the `ng serve` tab you
+**Use it when** a Cursor agent must drive or inspect the dev server tab you
 already have open.
 **Not when** you are writing Craft away from a running app — use
 [`@craft-ts/mcp`](/resources/ai-agents) for docs and skills. **Not when** you
@@ -79,7 +79,7 @@ rendered and stayed quiet (nothing `aria-busy`), so the answer holds the new
 route's controls; after another click it waits briefly for its effects, such
 as an error notice.
 
-While `ng serve` rebuilds, the socket drops but the broker **keeps** the client
+While the dev server rebuilds, the socket drops but the broker **keeps** the client
 card. `page` waits until the tab is `ready` again (up to `timeoutMs`, default
 20s). You do not poll.
 

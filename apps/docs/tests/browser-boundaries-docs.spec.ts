@@ -107,7 +107,7 @@ describe('forms overview', () => {
       'CraftFieldDirective(loginForm.form.selectEmail())',
     );
     expect(content).toContain(
-      '`insertSelectFormTree` materializes its branch lazily',
+      '`selectFormTree` materializes its branch lazily',
     );
     expect(content).not.toContain('CraftFieldDirective(loginForm.form.email)');
   });
@@ -251,9 +251,9 @@ describe('Browser Boundaries doc page', () => {
 
   it('documents the yield-based browser DSL examples', () => {
     expect(content).toContain("yield* Console.log('my service run');");
-    expect(content).toContain("yield* LocalStorage.setItem('token', token);");
+    expect(content).toContain("yield* LocalStorage.setItem('theme', theme);");
     expect(content).toContain(
-      "const persistedToken = yield* LocalStorage.getItem('token');",
+      "const persistedTheme = yield* LocalStorage.getItem('theme');",
     );
     expect(content).toContain('const href = yield* BrowserLocation.href();');
     expect(content).toContain(
@@ -316,10 +316,10 @@ describe('craftMethod doc page', () => {
 
   it('documents Browser Boundaries and crafted service composition examples', () => {
     expect(content).toContain(
-      "readonly increment = craftUse(craftMethod('increment', this, function* (step = 1) {",
+      "readonly increment = craftUse(craftMethod('increment', this, function* (step: number = 1) {",
     );
     expect(content).toContain("yield* Console.log('increment is called');");
-    expect(content).toContain('function* (this: Counter, step = 1) {');
+    expect(content).toContain('function* (this: Counter, step: number = 1) {');
     expect(content).toContain('this: Counter,');
     expect(content).toContain('return yield* CounterWorker.set(value);');
     expect(content).toContain('[`craftService`](/guide/app/craft-service)');

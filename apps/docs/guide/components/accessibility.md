@@ -199,7 +199,9 @@ dialog(
   [heading({ id: 'title' }, 'Confirm'), button({ type: 'button', click: onClose }, 'Close')],
 );
 
-liveRegion({ politeness: 'polite' }, copied() ? 'Copied' : '');
+liveRegion({ politeness: 'polite' }, function* () {
+  return (yield* copied()) ? 'Copied' : '';
+});
 ```
 
 `dialog` relies on the native `<dialog>` (`showModal`, Escape, `aria-modal`).
@@ -242,7 +244,9 @@ any event happens.
 
 ```ts
 // correct — region exists at first paint
-liveRegion({ label: 'Notifications' }, copied() ? 'Copied' : '');
+liveRegion({ label: 'Notifications' }, function* () {
+  return (yield* copied()) ? 'Copied' : '';
+});
 
 // incorrect — SR never subscribes
 ifNode(copied, () => liveRegion('Copied'));

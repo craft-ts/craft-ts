@@ -10,7 +10,7 @@ depend on whom, which HTTP endpoint is owned once, which identity appears
 once — without booting a browser framework. It works for framework-independent
 CraftTS apps as well as migrated Angular apps.
 
-Setup and helpers: https://ng-angular-stack.github.io/craft/guide/testing/architecture
+Setup and helpers: https://craft-ts.github.io/craft/guide/testing/architecture
 Do not copy that page. Load it with `get_documentation_page` when you need a
 signature.
 

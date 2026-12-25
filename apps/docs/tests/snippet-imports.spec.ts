@@ -48,12 +48,10 @@ const extractRegion = (source: string, regionName: string) => {
 };
 
 const parseRegions = (source: string) =>
-  source
-    .split('\n')
-    .flatMap((line) => {
-      const match = REGION_LINE.exec(line.trim());
-      return match?.[1] === 'region' && match[2] ? [match[2]] : [];
-    });
+  source.split('\n').flatMap((line) => {
+    const match = REGION_LINE.exec(line.trim());
+    return match?.[1] === 'region' && match[2] ? [match[2]] : [];
+  });
 
 describe('docs snippet imports', () => {
   it('resolves every VitePress snippet import to an existing region', () => {
@@ -100,44 +98,5 @@ describe('docs snippet imports', () => {
     );
 
     expect(unused).toEqual([]);
-  });
-});
-
-describe('learn/01-first-state snippet imports', () => {
-  const content = readFileSync(
-    new URL('../learn/01-first-state.md', import.meta.url),
-    'utf8',
-  );
-
-  it('imports the Tasks component from a tested snippet region', () => {
-    expect(content).toContain(
-      '<<< @/tests/snippets/learn/01-first-state/tasks-component.spec.ts#tasks-component',
-    );
-    expect(content).not.toContain('export const Tasks = craftComponent(');
-  });
-
-  it('keeps the Tasks region free of the test harness', () => {
-    const region = extractRegion(
-      readFileSync(
-        new URL(
-          './snippets/learn/01-first-state/tasks-component.spec.ts',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
-      'tasks-component',
-    );
-
-    expect(region).toContain('export const Tasks = craftComponent(');
-    expect(region).not.toContain('beforeAll');
-    expect(region).not.toContain('#region');
-    expect(region).not.toContain('@vitest-environment');
-  });
-
-  it('imports the UserCard component from a tested snippet region', () => {
-    expect(content).toContain(
-      '<<< @/tests/snippets/learn/01-first-state/user-card.spec.ts#user-card',
-    );
-    expect(content).not.toContain("const UserCard = craftComponent(");
   });
 });

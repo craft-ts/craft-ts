@@ -55,15 +55,15 @@ already receive those methods as arguments — see
 
 | Symbol                                                      | What it does                                               | Page                                                       |
 | ----------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `craftPipe`                                                 | Composes several insertions into one                       | [Insertions](/guide/concepts/insertions)                   |
+| `craftPipe`                                                 | Composes several insertions into one                       | [Composing insertions](/guide/concepts/insertion-pipes)    |
 | `craftPrivate`                                              | Keeps a primitive internal to a craftService or insertion  | [craftService](/guide/app/craft-service)                   |
 | `craftExpose`                                               | Exposes any value on a craftService or insertion           | [Insertions](/guide/concepts/insertions)                   |
-| `insertStatePipe`                                           | Composes several `state` insertions                        | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
-| `insertQueryPipe`                                           | Composes several `query` insertions                        | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
-| `insertMutationPipe`                                        | Composes several `mutation` insertions                     | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
-| `insertQueryParamsPipe`                                     | Composes several `queryParams` insertions                  | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
-| `insertAsyncProcessPipe`                                    | Composes several `asyncProcess` insertions                 | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
-| `insertStateMachinePipe`                                    | Composes several `craftStateMachine` insertions            | [Typed insertion pipes](/guide/concepts/insertion-pipes)   |
+| `insertStatePipe`                                           | Composes several `state` insertions                        | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertQueryPipe`                                           | Composes several `query` insertions                        | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertMutationPipe`                                        | Composes several `mutation` insertions                     | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertQueryParamsPipe`                                     | Composes several `queryParams` insertions                  | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertAsyncProcessPipe`                                    | Composes several `asyncProcess` insertions                 | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertStateMachinePipe`                                    | Composes several `craftStateMachine` insertions            | [Composing insertions](/guide/concepts/insertion-pipes)    |
 | `craftGen`                                                  | A standalone tracked generator                             | [Generators](/guide/concepts/generators)                   |
 | `craftMatch`                                                | Exhaustive pattern matching                                | [Pattern matching](/guide/advanced/pattern-matching)       |
 | `.pipe(...)`                                                | Program operators on a craft generator                     | [Program operators](/guide/advanced/program-operators)     |
@@ -99,10 +99,12 @@ already receive those methods as arguments — see
 | --------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------- |
 | `insertForm`                                                                | Derives a form from a `state`              | [Forms](/guide/forms/)                |
 | `insertFormAttributes`                                                      | Validators, `disable`, `hidden`            | [Forms](/guide/forms/)                |
-| `insertSelectFormTree`                                                      | Targets a field sub-tree                   | [Nested forms](/guide/forms/nested)   |
+| `selectFormTree`                                                            | Targets a field sub-tree                   | [Nested forms](/guide/forms/nested)   |
+| `formAttributes`                                                            | `insertFormAttributes` inside a generator  | [Forms](/guide/forms/)                |
+| `insertSelectFormTree`                                                      | Older insertion form of `selectFormTree`   | [Nested forms](/guide/forms/nested)   |
 | `insertSubFormField`                                                        | A nested sub-form                          | [Nested forms](/guide/forms/nested)   |
 | `insertFormSubmit`                                                          | Wires submission to a mutation             | [Submitting](/guide/forms/submit)     |
-| `insertNoopTypingAnchor`                                                    | Type anchor required per field tree        | [Forms](/guide/forms/)                |
+| `insertNoopTypingAnchor`                                                    | Type anchor for the older form style       | [Forms](/guide/forms/)                |
 | `CraftFieldDirective`                                                       | Binds a typed field to a Craft DOM node    | [Forms](/guide/forms/)                |
 | `fieldErrorNode.exhaustive` / `.partial`                                    | Exhaustive or partial validation rendering | [Forms](/guide/forms/)                |
 | `cRequired`, `cEmail`, `cMin`/`cMax`, `cMinLength`/`cMaxLength`, `cPattern` | Built-in validators                        | [Validators](/guide/forms/validation) |
@@ -326,7 +328,7 @@ parameter with a Standard Schema. The package imports core for types only.
 | `@craft-ts/dev-tools/oxlint-rules`                     | The Oxlint rule set                                    | [Oxlint rules](/guide/routing/oxlint-rules) · [Accessibility](/guide/components/accessibility)            |
 | `npx craft-graph`                                      | Writes the static Craft graph                          | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
 | `npx nx architecture <app>`                            | Runs the app's architecture Vitest suite               | [Architecture rules](/guide/testing/architecture) · [Craft graph vs Nx](/guide/testing/craft-graph-vs-nx) |
-| Live page MCP `page`                                   | Drive the open `ng serve` tab (dev only)               | [Live page MCP](/guide/ai/dev-page)                                                                       |
+| Live page MCP `page`                                   | Drive the open dev tab (dev only)                      | [Live page MCP](/guide/ai/dev-page)                                                                       |
 | Template migrator                                      | Migrates templates to craft components                 | [Template migrator](/guide/components/template-migrator)                                                  |
 
 ## AI tooling

@@ -22,10 +22,10 @@ Use this skill when a task touches dependency injection, service architecture, o
    - Classify each dependency as authored business logic or an external/framework dependency that needs a Craft-native replacement.
 
 2. Choose the right primitive:
-   - Business/domain logic -> `craftService({ name, scope }, function* () { ... })`.
+   - Business/domain logic -> `craftService({ name, providedIn }, function* () { ... })`.
    - Replace framework dependencies with Craft APIs or migrate their required behavior into a Craft service.
    - If a dependency cannot be converted automatically, leave the source intact and report it for manual migration; do not generate an interop adapter.
-   - Dependencies that must be provided per feature/route/test -> `scope: 'toProvide'` or `scope: 'manuallyProvidedAtRoot'`.
+   - Dependencies that must be provided per feature/route/test -> `providedIn: 'toProvide'` or `providedIn: 'manuallyProvidedAtRoot'`.
 
 3. Preserve the public interface deliberately:
    - Expose the smallest useful Craft-native service surface.
@@ -66,8 +66,7 @@ Keep `ProvidedValues` limited to Craft service values. Migrate remaining framewo
 
 Ensure these rules are enabled for migrated projects:
 
-- `craft-ts/prefer-craft-service`: blocks new `@Injectable` / `@Service` app services.
-- `craft-ts/prefer-craft-http-client`: keeps HTTP access inside craft-compatible APIs.
+- `craft-ts/prefer-craft-http-transport`: keeps HTTP access inside craft-compatible APIs.
 - Route rules: `require-assert-exhaustive-route-exceptions`, `require-pending-component-di-check`, and `require-child-route-mount-check`.
 
 ## Review Checklist

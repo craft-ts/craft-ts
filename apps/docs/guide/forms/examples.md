@@ -8,135 +8,16 @@ introduce anything new, they show the parts fitting together.
 
 ## Creation form with validation
 
-```ts
-interface User {
-  name: string;
-  email: string;
-  age: number;
-}
-
-const { createUserMutation } = mutation('createUserMutation', {
-  method: (data: ValidatedFormValue<User>) => data,
-  loader: function* ({ params: user }) {
-    return yield* CraftHttpClient.update(({ response }) => ({
-      url: '/api/users',
-      body: user,
-      success: response<User>(),
-    }));
-  },
-});
-
-const { userFormState } = state(
-  'userFormState',
-  { name: '', email: '', age: 0 } satisfies User,
-  insertForm(
-    insertSelectFormTree(
-      'name',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired()],
-      })),
-    ),
-    insertSelectFormTree(
-      'email',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired(), cEmail()],
-      })),
-    ),
-    insertSelectFormTree(
-      'age',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cMin({ min: 18 })],
-      })),
-    ),
-    insertFormSubmit(createUserMutation),
-  ),
-);
-```
+<<< @/tests/snippets/guide/forms/context-first/examples.spec.ts#creation-form
 
 ## Complex Nested Form
 
-When a selected branch needs more than two insertions, compose them with
-`craftPipe`. The common two-insertion case (`insertNoopTypingAnchor` followed by
-`insertFormAttributes`) can be passed directly as the second argument.
+`selectFormTree` calls nest as deep as the state does. For an array, give the
+entries an `identifier`: each item is then typed, and its field stays attached
+to the same entry when the array is reordered. See
+[editable keyed rows](/guide/forms/nested#editable-keyed-rows).
 
-```ts
-interface Address {
-  street: string;
-  city: string;
-  zipCode: string;
-}
-
-interface User {
-  name: string;
-  email: string;
-  addresses: Address[];
-}
-
-const { userFormState } = state(
-  'userFormState',
-  {
-    name: '',
-    email: '',
-    addresses: [],
-  } satisfies User,
-  insertForm(
-    insertSelectFormTree(
-      'name',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired()],
-      })),
-    ),
-    insertSelectFormTree(
-      'email',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired(), cEmail()],
-      })),
-    ),
-    insertSelectFormTree(
-      'addresses',
-      function* (context) {
-        yield* craftPipe(
-          context,
-          insertNoopTypingAnchor,
-          insertSelectFormTree(
-            'street',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
-              validators: [cRequired()],
-            })),
-          ),
-          insertSelectFormTree(
-            'city',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
-              validators: [cRequired()],
-            })),
-          ),
-          insertSelectFormTree(
-            'zipCode',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
-              validators: [cRequired(), cPattern({ pattern: /^\d{5}$/ })],
-            })),
-          ),
-        );
-      },
-    ),
-    insertSelectFormTree(
-      'address',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired(), cMinLength({ minLength: 5 })],
-      })),
-    ),
-  ),
-);
-```
+<<< @/tests/snippets/guide/forms/context-first/examples.spec.ts#nested-form
 
 ## See Also
 

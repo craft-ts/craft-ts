@@ -89,9 +89,13 @@ The reader is lazy: constructing the parent template does not read
 The child then decides which granular binding observes it:
 
 ```ts
+import { craftComponent, h2, type Input } from '@craft-ts/component';
+import { deepYieldable } from '@craft-ts/core';
+
 const UserCard = craftComponent(
-  (user: Input<User>) => ({ user: deepYieldable(user) }),
-  ({ user }) => h2(user.displayName),
+  'UserCard',
+  ({ user }: { readonly user: Input<User> }) =>
+    h2(deepYieldable(user).displayName),
 );
 ```
 
@@ -120,7 +124,11 @@ ifNode(
   () => p('Your cart is empty.'),
 );
 
-forNode(items, { track: (item) => item.id }, (item) => p(item.name));
+forNode(items, { track: (item) => item.id }, (item) =>
+  p(function* () {
+    return (yield* item()).name;
+  }),
+);
 ```
 
 `ifNode`, `forNode`, `matchNode.exhaustive`, and `deferNode` isolate their own
@@ -149,7 +157,11 @@ guide for the complete usage and trade-offs.
 batching on the `forNode` node itself:
 
 ```ts
-forNode(items, { track: (item) => item.id }, (item) => p(item.name)).pipe(
+forNode(items, { track: (item) => item.id }, (item) =>
+  p(function* () {
+    return (yield* item()).name;
+  }),
+).pipe(
   scheduleFor({
     enabled: true,
     strategy: 'frame',
