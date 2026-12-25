@@ -149,6 +149,9 @@ type SsrRouteCheckedDI<Component, Context extends string> = RouteCheckedDI<
 
 type _CanRunOverview = CanRun<SsrRouteCheckedDI<OverviewPage, 'path: ""'>>;
 type _CanRunStatic = CanRun<SsrRouteCheckedDI<StaticPage, 'path: "static"'>>;
+type _CanRunLegacyStatic = CanRun<
+  SsrRouteCheckedDI<StaticPage, 'path: "legacy-static"'>
+>;
 type _CanRunRequest = CanRun<SsrRouteCheckedDI<RequestPage, 'path: "request"'>>;
 type _CanRunData = CanRun<SsrRouteCheckedDI<DataPage, 'path: "data"'>>;
 type _CanRunFallback = CanRun<

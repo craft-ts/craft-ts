@@ -68,4 +68,15 @@ describe('SSR lab pages', () => {
       expect(element.textContent).toContain('Premier produit : Craft Starter');
     });
   });
+
+  it('sends the former address to the static page', async () => {
+    open('/');
+    element.querySelector<HTMLAnchorElement>('footer a')?.click();
+    await vi.waitFor(() => {
+      expect(location.pathname).toBe('/static');
+      expect(element.querySelector('h1')?.textContent).toContain(
+        'HTML statique rendu par le serveur',
+      );
+    });
+  });
 });
