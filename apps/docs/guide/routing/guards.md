@@ -398,6 +398,8 @@ When a `canActivate` guard returns an **object**, it becomes the route's
 `canMatch` is the sibling of `canActivate` — same composition and exhaustive resolution through
 `handleExceptions`. Unlike `canActivate`, a `canMatch` guard produces no guarded data.
 
+<<< @/tests/snippets/guide/routing/guards/flags.ts#flags
+
 <<< @/tests/snippets/guide/routing/guards/guards.spec.ts#can-match
 
 ## Async guards {#async-guards}

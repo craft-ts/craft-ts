@@ -6,7 +6,10 @@ import {
   loadCraftComponent,
 } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component/testing';
-import { provideCraftRouter } from '@craft-ts/core';
+import {
+  provideCraftRouter,
+  type CraftRouteExceptionType,
+} from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -20,7 +23,6 @@ import {
   CraftHttpClient,
   craftRoute,
   craftRoutes,
-  craftSignal,
   craftUntilDefined,
   craftUntilSettled,
   query,
@@ -89,7 +91,7 @@ export const { memberRoutes } = craftRoutes('member', [
       canActivate: function* (route: { params: Record<string, string> }) {
         const userId = route.params['userId'];
 
-        const memberQuery = yield* query('member', {
+        const memberQuery = yield* query('memberQuery', {
           params: () => userId,
           loader: function* ({ params }) {
             return yield* CraftHttpClient.get(({ response }) => ({
@@ -116,7 +118,24 @@ export const { memberRoutes } = craftRoutes('member', [
 ]);
 // #endregion resource
 
+// What the lint rule writes for the routes that call `globalError()`.
+declare module '@craft-ts/core' {
+  interface CraftGlobalExceptionRegistry {
+    'members/:userId': {
+      HttpError: CraftRouteExceptionType<
+        typeof memberRoutes,
+        'members/:userId',
+        'HttpError'
+      >;
+    };
+  }
+}
+
 // #region defined
+// The lint rule steers you to `state`, which `craftUntilDefined` cannot read.
+// oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
+import { craftSignal } from '@craft-ts/core';
+
 type Session = { token: string };
 
 // Set by whatever restores the session when the app starts.

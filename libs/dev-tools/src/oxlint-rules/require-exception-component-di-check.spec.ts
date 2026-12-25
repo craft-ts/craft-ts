@@ -33,4 +33,27 @@ type _Check = ValidateCascadeRoutesFile<'Parent', Router, typeof demoRoutes>;
     );
     expect(result.output).toMatch(/type ComponentDepsOf/);
   });
+
+  it('adds its imports to a list that already ends with a comma', async () => {
+    const linter = new RuleLinter({
+      fix: true,
+      plugins: { local: { rules: { checked: rule } } },
+      rules: { 'local/checked': 'error' },
+    });
+    const source = `
+import {
+  craftRoute,
+  craftRoutes,
+  type ValidateCascadeRoutesFile,
+} from '@craft-ts/core';
+import { RouteError } from './route-error';
+const { demoRoutes } = craftRoutes('demo', [craftRoute('page', {
+  errorComponent: { component: RouteError },
+})]);
+type _Check = ValidateCascadeRoutesFile<never, Router, typeof demoRoutes>;
+`;
+    const result = linter.lintText(source, 'demo.routes.ts')[0];
+    expect(result.output).toContain('type ComponentDepsOf');
+    expect(result.output).not.toMatch(/,\s*,/);
+  });
 });

@@ -119,7 +119,7 @@ being statically discovered.
 
 The component receives no input. It reads the active technical exception and the recovery API:
 
-<<< @/tests/snippets/guide/routing/error-screens/error-screens.spec.ts#load-screen
+<<< @/tests/snippets/guide/routing/error-screens/route-load-error-screen.ts#load-screen
 
 `CraftRouteLoadError()` yields a signal of the reserved `craftException`. Its payload includes:
 
