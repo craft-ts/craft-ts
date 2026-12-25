@@ -197,8 +197,13 @@ is itself a list. `extend` is a write of the extent state, like
 `queryParams.patch`: it sets the query params to the next request and the query
 loads it **because its params changed**. It never reloads anything and is not a
 `fetchNextPage`. Changing the params any other way (calling the query with a new
-filter) starts a new extent. The query takes a `method`, as above: a `params`
-function or a craft `state` is refused when the query is created.
+filter) starts a new extent.
+
+The requests can come from a `method`, as above, or from `params`: a craft
+`state`, a function, a generator, or a writable signal. They then give the first
+page. Read-only `params` are not modified: the query keeps the request made by
+`extend` beside them, until they change. A query connected to a source cannot be
+extended.
 
 **Header-driven pagination (`Link`).** `next` stays a pure function of the decoded
 page: the HTTP `decode` reads the header and puts the cursor in the page
