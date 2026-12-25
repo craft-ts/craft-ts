@@ -1,174 +1,22 @@
-# Typed insertion pipes
+# Composing insertions
 
-Each primitive accepts one insertion directly. When a primitive needs several
-insertions, use the pipe named after that primitive:
-
-| Primitive           | Typed pipe               |
-| ------------------- | ------------------------ |
-| `state`             | `insertStatePipe`        |
-| `query`             | `insertQueryPipe`        |
-| `mutation`          | `insertMutationPipe`     |
-| `queryParams`       | `insertQueryParamsPipe`  |
-| `asyncProcess`      | `insertAsyncProcessPipe` |
-| `craftStateMachine` | `insertStateMachinePipe` |
-
-The typed pipe keeps the primitive call readable and gives every member the
-correct contextual type. Members run from left to right, and each member can
-read what the members before it exposed through `insertions`. Like any
-insertion, each member is a `function* (context) { … }` that yields what it
-exposes (see [Insertions](/guide/concepts/insertions)).
-
-## State
+Each primitive accepts one insertion. To compose several, write one insertion
+that hands its context to [`craftPipe`](/guide/concepts/insertions):
 
 ```typescript
-import { craftComputed, craftMethod, insertStatePipe, state } from '@craft-ts/core';
-
-const counter = yield* state(
-  'counter',
-  0,
-  insertStatePipe(
-    function* ({ update }) {
-      yield* craftMethod('increment', () => update((value) => value + 1));
-    },
-    function* ({ state, insertions }) {
-      yield* craftComputed('isOdd', function* () {
-        return (yield* state()) % 2 === 1;
-      });
-      yield* craftMethod('incrementAndReport', function* () {
-        yield* insertions.increment();
-        return yield* state();
-      });
-    },
-  ),
-);
+function* (context) {
+  yield* craftPipe(context, first, second);
+}
 ```
 
-## Query
+The primitive types `context` before `craftPipe` is resolved, so every member
+gets the right contextual type, `identifier` included. Members run from left to
+right, and each member can read what the members before it exposed through
+`insertions`. Like any insertion, each member is a `function* (context) { … }`
+that yields what it exposes (see [Insertions](/guide/concepts/insertions)).
 
-```typescript
-import {
-  craftMethod,
-  craftUnique,
-  insertQueryCache,
-  insertQueryPipe,
-  query,
-} from '@craft-ts/core';
-
-const users = yield* query(
-  'users',
-  {
-    params: () => ({ page: 1 }),
-    loader: ({ params }) => api.getUsers(params),
-  },
-  insertQueryPipe(
-    insertQueryCache(craftUnique({
-      storeName: 'app',
-      key: 'users',
-    })),
-    function* ({ resource }) {
-      yield* craftMethod('reloadUsers', function* () {
-        return yield* resource.reload();
-      });
-    },
-  ),
-);
-```
-
-## Mutation
-
-```typescript
-import { craftMethod, insertMutationPipe, mutation } from '@craft-ts/core';
-
-const saveUser = yield* mutation(
-  'saveUser',
-  {
-    method: (user: User) => user,
-    loader: ({ params }) => api.saveUser(params),
-  },
-  insertMutationPipe(
-    function* ({ resource }) {
-      yield* craftMethod('reload', function* () {
-        return yield* resource.reload();
-      });
-    },
-    function* ({ insertions }) {
-      yield* craftMethod('reloadTwice', function* () {
-        yield* insertions.reload();
-        yield* insertions.reload();
-      });
-    },
-  ),
-);
-```
-
-## URL state
-
-```typescript
-import {
-  craftComputed,
-  craftMethod,
-  insertQueryParamsPipe,
-  queryParamCodec,
-  queryParams,
-} from '@craft-ts/core';
-
-const filters = yield* queryParams(
-  'filters',
-  {
-    state: {
-      page: { fallbackValue: 1, codec: queryParamCodec.integer() },
-      search: { fallbackValue: '', codec: queryParamCodec.string() },
-    },
-  },
-  insertQueryParamsPipe(
-    function* ({ state }) {
-      yield* craftComputed('hasSearch', function* () {
-        return (yield* state()).search.length > 0;
-      });
-    },
-    function* ({ state, patch }) {
-      yield* craftMethod('nextPage', function* () {
-        const current = yield* state();
-        return yield* patch({ page: current.page + 1 });
-      });
-    },
-  ),
-);
-```
-
-## Async process
-
-```typescript
-import {
-  asyncProcess,
-  craftExpose,
-  craftMethod,
-  insertAsyncProcessPipe,
-} from '@craft-ts/core';
-
-const search = yield* asyncProcess(
-  'search',
-  {
-    method: (term: string) => term,
-    loader: ({ params }) => api.search(params),
-  },
-  insertAsyncProcessPipe(
-    function* () {
-      yield* craftExpose('origin', 'search-box' as const);
-    },
-    function* ({ insertions }) {
-      yield* craftMethod(
-        'prefixTerm',
-        (term: string) => `${insertions.origin}:${term}`,
-      );
-    },
-  ),
-);
-```
-
-## When to use `craftPipe`
-
-Use a single insertion directly when there is no composition:
+`craftPipe` composes at least two insertions. A single one is passed to the
+primitive directly:
 
 ```typescript
 yield* state('counter', 0, function* ({ update }) {
@@ -176,8 +24,41 @@ yield* state('counter', 0, function* ({ update }) {
 });
 ```
 
-Keep [`craftPipe`](/guide/concepts/insertions) for universal compositions that
-need an explicit context, especially nested insertions such as `insertSelect`:
+## State
+
+<<< @/tests/snippets/guide/concepts/insertion-pipes/primitives.spec.ts#state
+
+## Query
+
+<<< @/tests/snippets/guide/concepts/insertion-pipes/primitives.spec.ts#query
+
+## Query with an identifier
+
+<<< @/tests/snippets/guide/concepts/insertion-pipes/identified-query.spec.ts#identified-query
+
+With reactions to a mutation, a cache and a placeholder:
+
+<<< @/tests/snippets/guide/concepts/insertion-pipes/identified-query.spec.ts#identified-reactions
+
+Keep `insertPaginationPlaceholderData(...)` last on an identified query:
+TypeScript can fail to type a library insertion placed after it.
+
+## Mutation
+
+<<< @/tests/snippets/guide/concepts/insertion-pipes/primitives.spec.ts#mutation
+
+## URL state
+
+<<< @/tests/snippets/guide/concepts/insertion-pipes/primitives.spec.ts#query-params
+
+## Async process
+
+<<< @/tests/snippets/guide/concepts/insertion-pipes/primitives.spec.ts#async-process
+
+## Nested insertions
+
+The same form works inside a nested insertion such as `insertSelect`: each level
+passes its own context.
 
 ```typescript
 yield* state('board', initialBoard, function* (context) {
@@ -205,7 +86,26 @@ yield* state('board', initialBoard, function* (context) {
 });
 ```
 
-The typed pipes delegate to `craftPipe`, so their runtime semantics remain the
-same: members run left to right, their exposures are merged (on a name conflict
-the rightmost wins at runtime, and the type is the union of the members'
-values), and each member keeps its own observability wrapper.
+## Typed pipes
+
+Each primitive also has a pipe named after it, which takes the members without
+the context:
+
+| Primitive           | Typed pipe               |
+| ------------------- | ------------------------ |
+| `state`             | `insertStatePipe`        |
+| `query`             | `insertQueryPipe`        |
+| `mutation`          | `insertMutationPipe`     |
+| `queryParams`       | `insertQueryParamsPipe`  |
+| `asyncProcess`      | `insertAsyncProcessPipe` |
+| `craftStateMachine` | `insertStateMachinePipe` |
+
+They delegate to `craftPipe`, so members run and merge the same way. Their types
+are resolved before the primitive's, though: on a `query` with an `identifier`,
+`insertQueryPipe` can reject code that is correct. Prefer `craftPipe`.
+
+One case still needs `insertQueryPipe`: [`insertEntityCache`](/guide/state/server-state#sharing-entities-between-queries)
+on a query **without** an `identifier`, which `craftPipe` does not type.
+
+On a name conflict between members, the rightmost wins at runtime, and the type
+is the union of the members' values.

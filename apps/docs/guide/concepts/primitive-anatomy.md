@@ -80,12 +80,11 @@ yield* state('counter', 0, function* ({ state, update }) {
 });
 ```
 
-Compose several with the primitive-specific helpers described in
-[Typed insertion pipes](/guide/concepts/insertion-pipes). An insertion can also
+Compose several with `craftPipe`, as described in
+[Composing insertions](/guide/concepts/insertion-pipes). An insertion can also
 be a `function*`, in which case it can `yield*` services. A derived value or
 generator method must yield readers it does not own — including this
-primitive's `state()` / `update()` when the member is a generator. Keep
-[`craftPipe`](/guide/concepts/insertions) for universal or nested compositions.
+primitive's `state()` / `update()` when the member is a generator.
 
 ## Scoped providers
 

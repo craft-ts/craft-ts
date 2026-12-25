@@ -487,7 +487,7 @@ Rather than reloading by hand after a write, declare the link:
 import {
   CraftHttpClient,
   craftUnique,
-  insertQueryPipe,
+  craftPipe,
   insertReactOnMutation,
   insertQueryCache,
   query,
@@ -506,21 +506,24 @@ const userQuery = yield* query(
       }));
     },
   },
-  insertQueryPipe(
-    insertReactOnMutation(updateUserMutation, {
-      // apply the change immediately, before the server answers
-      optimisticPatch: {
-        name: ({ mutationParams }) => mutationParams.name,
-        email: ({ mutationParams }) => mutationParams.email,
-      },
-      // and go get the truth back if the mutation failed
-      reload: { onMutationException: true },
-    }),
-    insertQueryCache(craftUnique({
-      storeName: 'demo-app',
-      key: 'user-query',
-    })),
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertReactOnMutation(updateUserMutation, {
+        // apply the change immediately, before the server answers
+        optimisticPatch: {
+          name: ({ mutationParams }) => mutationParams.name,
+          email: ({ mutationParams }) => mutationParams.email,
+        },
+        // and go get the truth back if the mutation failed
+        reload: { onMutationException: true },
+      }),
+      insertQueryCache(craftUnique({
+        storeName: 'demo-app',
+        key: 'user-query',
+      })),
+    );
+  },
 );
 ```
 
@@ -545,6 +548,10 @@ import {
   insertReactOnMutation,
 } from '@craft-ts/core';
 ```
+
+On a query without an `identifier`, compose `insertEntityCache` with
+`insertQueryPipe`: [`craftPipe`](/guide/concepts/insertion-pipes) does not type it
+there.
 
 The cache is a service of its own:
 
@@ -656,10 +663,10 @@ codes of its query, as `currentPageStatus` does: a template that reads it must
 answer them (`asyncStateNode(user, { exception: … })` or a `catchNode`), seed or
 not.
 
-One limit, measured: **inside `insertQueryPipe` it declares no source.**
-`query(name, config, insertion)` takes a single insertion; several go through
-`insertQueryPipe`, which does not know the name of the query, so there is no
-name for `asyncStateNode` to relax. The codes still reach `entity` there.
+One limit, measured: **composed with other insertions, it declares no source.**
+The composed form does not give `insertEntityCache` the name of the query, so
+there is no name for `asyncStateNode` to relax. The codes still reach `entity`
+there.
 
 ## Reloading when the user comes back
 
@@ -680,7 +687,7 @@ Declare the cache first, then the policies, in the pipe: the policies read the
 ```typescript
 import {
   insertQueryCache,
-  insertQueryPipe,
+  craftPipe,
   insertReloadOnFocus,
   insertReloadOnReconnect,
   insertReloadOnVisible,
@@ -689,12 +696,15 @@ import {
 const todos = yield* query(
   'todos',
   { params: () => true, loader: loadTodos },
-  insertQueryPipe(
-    insertQueryCache({ staleTime: 30_000 }),
-    insertReloadOnFocus,
-    insertReloadOnVisible,
-    insertReloadOnReconnect,
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 30_000 }),
+      insertReloadOnFocus,
+      insertReloadOnVisible,
+      insertReloadOnReconnect,
+    );
+  },
 );
 ```
 
@@ -712,17 +722,20 @@ server-side rendering) and removed with the query.
 `insertReloadOn` is the declarative escape hatch for any other trigger:
 
 ```typescript
-import { insertQueryCache, insertQueryPipe, insertReloadOn, query, source$ } from '@craft-ts/core';
+import { craftPipe, insertQueryCache, insertReloadOn, query, source$ } from '@craft-ts/core';
 
 const orderPlaced$ = source$('orderPlaced');
 
 const stock = yield* query(
   'stock',
   { params: () => true, loader: loadStock },
-  insertQueryPipe(
-    insertQueryCache({ staleTime: 5_000 }),
-    insertReloadOn(orderPlaced$),
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 5_000 }),
+      insertReloadOn(orderPlaced$),
+    );
+  },
 );
 ```
 
@@ -744,7 +757,17 @@ data. It now does nothing while the data is fresh.
 insertReloadOnFocus;
 
 // After — reloads on focus only once the data is older than 30 s
-insertQueryPipe(insertQueryCache({ staleTime: 30_000 }), insertReloadOnFocus);
+yield* query(
+  'todos',
+  config,
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 30_000 }),
+      insertReloadOnFocus,
+    );
+  },
+);
 ```
 
 Nothing changes for a query without `insertQueryCache`: it still reloads on

@@ -67,12 +67,12 @@ yield* doubled(); // 10
 
 ## Composing several insertions
 
-One insertion function gets crowded. Split it and compose with `insertStatePipe`:
+One insertion function gets crowded. Split it and compose with [`craftPipe`](/guide/concepts/insertion-pipes):
 
 ```typescript
 import {
   craftComputed,
-  insertStatePipe,
+  craftPipe,
   state,
   craftMethod,
 } from '@craft-ts/core';
@@ -81,17 +81,20 @@ const counter =
   yield* state(
     'counter',
     0,
-    insertStatePipe(
-      function* ({ update, set }) {
-        yield* craftMethod('increment', () => update((current) => current + 1));
-        yield* craftMethod('reset', () => set(0));
-      },
-      function* ({ state }) {
-        yield* craftComputed('isOdd', function* () {
-          return (yield* state()) % 2 === 1;
-        });
-      },
-    ),
+    function* (context) {
+      yield* craftPipe(
+        context,
+        function* ({ update, set }) {
+          yield* craftMethod('increment', () => update((current) => current + 1));
+          yield* craftMethod('reset', () => set(0));
+        },
+        function* ({ state }) {
+          yield* craftComputed('isOdd', function* () {
+            return (yield* state()) % 2 === 1;
+          });
+        },
+      );
+    },
   );
 
 yield* counter.increment();

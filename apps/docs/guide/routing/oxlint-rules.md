@@ -1898,8 +1898,8 @@ It reports a `query` whose `loader` answers a **list of objects with an `id`**
 generator returning `readonly Order[]`, a list that may be an exception
 instead. It does not look at:
 
-- a query that already names `insertEntityCache`, alone or in an
-  `insertQueryPipe`, or whose insertions are not written in the call (a
+- a query that already names `insertEntityCache`, alone or composed
+  with others, or whose insertions are not written in the call (a
   variable, a spread: they cannot be read from one file);
 - a single entity, a list of objects without an `id`, an object that holds a
   list;

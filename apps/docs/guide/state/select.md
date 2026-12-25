@@ -20,7 +20,6 @@ import {
   craftMethod,
   craftPipe,
   insertSelect,
-  insertStatePipe,
   insertQueryCache,
   state,
 } from '@craft-ts/core';
@@ -134,7 +133,9 @@ state(
 `insertSelect` also composes as a **member** of a pipe:
 
 ```ts
-state('cells', initialCells, insertStatePipe(
+state('cells', initialCells, function* (context) {
+  yield* craftPipe(
+    context,
     insertQueryCache(craftUnique({
       storeName: 'app',
       key: 'cells',
@@ -144,7 +145,8 @@ state('cells', initialCells, insertStatePipe(
         update((cell) => ({ ...cell, painted: true })),
       );
     }),
-  ));
+  );
+});
 ```
 
 ::: details Working examples — pixel art

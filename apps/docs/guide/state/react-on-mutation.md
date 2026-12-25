@@ -130,13 +130,12 @@ const queryRef = yield* query(
 ## Several reactions on one query
 
 A query accepts a single insertion, so compose them with
-[`insertQueryPipe`](/guide/concepts/insertion-pipes) to keep this composition
-readable:
+[`craftPipe`](/guide/concepts/insertion-pipes):
 
 ```typescript
 import {
   craftUnique,
-  insertQueryPipe,
+  craftPipe,
   insertReactOnMutation,
   insertQueryCache,
   insertPaginationPlaceholderData,
@@ -153,7 +152,9 @@ const users = yield* query(
       return yield* ApiService.getDataList(params);
     },
   },
-  insertQueryPipe(
+  function* (context) {
+    yield* craftPipe(
+      context,
       insertQueryCache(craftUnique({
         storeName: 'app',
         key: 'users',
@@ -184,7 +185,8 @@ const users = yield* query(
       }),
       // Keeps the previous page on screen. Keep it last in the pipe.
       insertPaginationPlaceholderData({ initialValue: Array<User>() }),
-    ),
+    );
+  },
 );
 ```
 

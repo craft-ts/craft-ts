@@ -6,10 +6,9 @@ how behaviour gets attached to state — and how it gets reused.
 
 **Use one** whenever a primitive needs methods, computed values, or a ready-made
 behaviour like storage persistence.
-Every primitive accepts one insertion directly. For several insertions, prefer
-the typed helper for that primitive; see
-[Typed insertion pipes](/guide/concepts/insertion-pipes). Use `craftPipe` when
-you need a universal pipe or an explicit nested context.
+Every primitive accepts one insertion directly. For several insertions, hand
+the context of that insertion to `craftPipe`; see
+[Composing insertions](/guide/concepts/insertion-pipes).
 
 ## One syntax
 
@@ -82,7 +81,7 @@ import {
   insertQueryCache,
   insertPaginationPlaceholderData,
   insertReactOnMutation,
-  insertQueryPipe,
+  craftPipe,
   query,
 } from '@craft-ts/core';
 
@@ -95,27 +94,30 @@ const users = yield* query(
       return yield* ApiService.getDataList(params);
     },
   },
-  insertQueryPipe(
-    insertQueryCache(craftUnique({
-      storeName: 'app',
-      key: 'users',
-    })),
-    insertReactOnMutation(deleteUser, {
-      filter: ({ mutationIdentifier, queryResource }) =>
-        !!queryResource.value()?.some((u) => u.id === mutationIdentifier),
-      optimisticUpdate: ({ queryResource, mutationIdentifier }) =>
-        removeOne({
-          entities: queryResource.value(),
-          id: mutationIdentifier,
-        }),
-    }),
-    insertPaginationPlaceholderData({ initialValue: [] as User[] }),
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache(craftUnique({
+        storeName: 'app',
+        key: 'users',
+      })),
+      insertReactOnMutation(deleteUser, {
+        filter: ({ mutationIdentifier, queryResource }) =>
+          !!queryResource.value()?.some((u) => u.id === mutationIdentifier),
+        optimisticUpdate: ({ queryResource, mutationIdentifier }) =>
+          removeOne({
+            entities: queryResource.value() ?? [],
+            id: mutationIdentifier,
+          }),
+      }),
+      insertPaginationPlaceholderData({ initialValue: Array<User>() }),
+    );
+  },
 );
 ```
 
-The typed helper supplies the query context to each member and keeps the
-primitive call free of context plumbing.
+The primitive types `context` first, so every member sees the query it extends,
+`identifier` included.
 
 ### One cache insertion, with or without storage
 
@@ -125,13 +127,20 @@ also persists. Either way it publishes `isFresh`, which the members placed after
 it read from `context.insertions`:
 
 ```typescript
-insertQueryPipe(
-  insertQueryCache({ staleTime: 60_000 }), // exposes isFresh
-  function* ({ insertions, reload }) {
-    yield* craftMethod('refreshIfStale', () => {
-      if (insertions.isFresh()) return; // do nothing while the data is fresh
-      craftUse(reload());
-    });
+yield* query(
+  'users',
+  config,
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 60_000 }), // exposes isFresh
+      function* ({ insertions, reload }) {
+        yield* craftMethod('refreshIfStale', () => {
+          if (insertions.isFresh()) return; // do nothing while the data is fresh
+          craftUse(reload());
+        });
+      },
+    );
   },
 );
 ```
@@ -142,9 +151,8 @@ with an `identifier`); `insertions.isFresh(id)` answers for one entry. Details i
 
 ::: warning Generic library insertions go last on an identified query
 On a query with an `identifier`, keep `insertPaginationPlaceholderData(...)`
-as the last member of `insertQueryPipe`: when a member placed after it reads
-the previous members, TypeScript cannot infer its exposures and the pipe
-matches no overload.
+as the last member of the composition: TypeScript can fail to type a library
+insertion placed after it.
 :::
 
 ::: tip A single insertion needs no pipe
@@ -259,17 +267,20 @@ same shape:
 const counter = yield* state(
   'counter',
   0,
-  insertStatePipe(
-    function* ({ update, set }) {
-      yield* craftMethod('increment', () => update((c) => c + 1));
-      yield* craftMethod('reset', () => set(0));
-    },
-    function* ({ state }) {
-      yield* craftComputed('isOdd', function* () {
-        return (yield* state()) % 2 === 1;
-      });
-    },
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      function* ({ update, set }) {
+        yield* craftMethod('increment', () => update((c) => c + 1));
+        yield* craftMethod('reset', () => set(0));
+      },
+      function* ({ state }) {
+        yield* craftComputed('isOdd', function* () {
+          return (yield* state()) % 2 === 1;
+        });
+      },
+    );
+  },
 );
 ```
 
@@ -300,31 +311,34 @@ own context:
 const board = yield* state(
   'board',
   { ui: { activeColor: 'black' }, grid: createInitialGrid() },
-  insertStatePipe(
-    insertQueryCache(craftUnique({
-      storeName: 'app',
-      key: 'board',
-    })),
-    function* () {
-      yield* source$<void, 'resetAll$'>('resetAll$');
-    },
-    insertSelect('grid', function* (gridContext) {
-      yield* craftPipe(
-        gridContext,
-        function* ({ state, update }) {
-          yield* craftMethod('addRow', () =>
-            update((grid) => [...grid, createNextRow(grid)]),
-          );
-          yield* craftComputed('rowIndexes', function* () {
-            return (yield* state()).map((_row, index) => index);
-          });
-        },
-        insertSelect('row', function* ({ update }) {
-          /* … */
-        }),
-      );
-    }),
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache(craftUnique({
+        storeName: 'app',
+        key: 'board',
+      })),
+      function* () {
+        yield* source$<void, 'resetAll$'>('resetAll$');
+      },
+      insertSelect('grid', function* (gridContext) {
+        yield* craftPipe(
+          gridContext,
+          function* ({ state, update }) {
+            yield* craftMethod('addRow', () =>
+              update((grid) => [...grid, createNextRow(grid)]),
+            );
+            yield* craftComputed('rowIndexes', function* () {
+              return (yield* state()).map((_row, index) => index);
+            });
+          },
+          insertSelect('row', function* ({ update }) {
+            /* … */
+          }),
+        );
+      }),
+    );
+  },
 );
 ```
 
@@ -336,9 +350,10 @@ and so does an arrow function returning an object. Yield what you expose. The
 `craft-migrate-insertions` rewrites the old syntax (see
 [Migrating insertions to yields](/guide/migration/insertions-yield)).
 
-**Choosing the wrong pipe.** Use the primitive-specific helper for a direct
-composition. `craftPipe` still requires an explicit context and is the right
-choice for universal or nested compositions.
+**Choosing the wrong pipe.** Prefer `craftPipe`: a
+[typed pipe](/guide/concepts/insertion-pipes#typed-pipes) such as
+`insertQueryPipe` is typed before the primitive and can reject correct code on a
+query with an `identifier`.
 
 **Exposing the same name twice.** Inside one insertion it throws. Between two
 members of a pipe, the rightmost wins silently at runtime, and the name is

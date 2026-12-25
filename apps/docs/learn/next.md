@@ -20,7 +20,7 @@ own, derive the rest.** Everything below is a variation on it.
 - [Exceptions as values](/guide/concepts/exceptions) — declared failures,
   exhaustively handled
 - [Insertions](/guide/concepts/insertions) — writing your own and composing them
-- [Typed insertion pipes](/guide/concepts/insertion-pipes) — readable composition for each primitive
+- [Composing insertions](/guide/concepts/insertion-pipes) — readable composition for each primitive
 - [Generators](/guide/concepts/generators) — `craftGen` outside a service
 
 ## Teach the app its boundaries

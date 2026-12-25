@@ -117,9 +117,8 @@ const myQuery = yield* query(
 );
 ```
 
-Compose several with the primitive-specific helpers in
-[Typed insertion pipes](/guide/concepts/insertion-pipes). Keep
-[`craftPipe`](/guide/concepts/insertions) for universal or nested compositions.
+Compose several with `craftPipe`; see
+[Composing insertions](/guide/concepts/insertion-pipes).
 
 ### Methods or events, your choice
 

@@ -179,15 +179,23 @@ const machine =
       const text = yield* state(
         'text',
         { committedValue: '', value: '' },
-        insertStatePipe(insertDeepYieldable(), function* ({ patch }) {
-          yield* craftMethod('change', (value: string) => patch(() => ({ value })));
-          yield* on$(commit$, () =>
-            patch((current) => ({ committedValue: current.value })),
+        function* (context) {
+          yield* craftPipe(
+            context,
+            insertDeepYieldable(),
+            function* ({ patch }) {
+              yield* craftMethod('change', (value: string) =>
+                patch(() => ({ value })),
+              );
+              yield* on$(commit$, () =>
+                patch((current) => ({ committedValue: current.value })),
+              );
+              yield* on$(cancel$, () =>
+                patch((current) => ({ value: current.committedValue })),
+              );
+            },
           );
-          yield* on$(cancel$, () =>
-            patch((current) => ({ value: current.committedValue })),
-          );
-        }),
+        },
       );
 
       return { edit$, commit$, cancel$, text };
@@ -369,6 +377,6 @@ primitives in its context when the workflow needs them.
 ## See also
 
 - [Local state](/guide/state/local-state)
-- [Typed insertion pipes](/guide/concepts/insertion-pipes)
+- [Composing insertions](/guide/concepts/insertion-pipes)
 - [Fine-grained reactivity](/guide/components/fine-grained-reactivity)
 - [The text editor example on GitHub](https://github.com/craft-ts/craft-ts/blob/main/apps/demo/src/app/examples/primitives/state-machine/text-editor.ts)

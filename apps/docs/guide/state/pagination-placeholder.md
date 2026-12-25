@@ -68,13 +68,19 @@ page loads. The prefetch policy decides **which request to warm** based on that
 page's resolved value. Neither insertion owns the user's page selection.
 
 ```typescript
-// In the insertion slot of query('projects', { params, identifier, loader }, …)
-insertQueryPipe(
-  insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
-  insertQueryPrefetch<{ page: number }, ProjectPage>({
-    next: ({ params, value }) =>
-      value.hasMore ? { page: params.page + 1 } : undefined,
-  }),
+yield* query(
+  'projects',
+  { params, identifier, loader },
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
+      insertQueryPrefetch<{ page: number }, ProjectPage>({
+        next: ({ params, value }) =>
+          value.hasMore ? { page: params.page + 1 } : undefined,
+      }),
+    );
+  },
 );
 ```
 
