@@ -129,12 +129,9 @@ export const counter = state('counter', 0, ({ set }) => ({
       `,
     });
 
-    expect(messages).toEqual([
-      NOT_GENERATOR,
-      NOT_GENERATOR,
-      NOT_GENERATOR,
-      NOT_GENERATOR,
-    ]);
+    // The arrow handing back the `craftPipe` generator is accepted; its
+    // non-generator member is still reported.
+    expect(messages).toEqual([NOT_GENERATOR, NOT_GENERATOR, NOT_GENERATOR]);
   });
 
   it('removes a shorthand return and keeps the unreturned primitives private', async () => {
@@ -445,6 +442,42 @@ export const namespaced = craft.state('namespaced', 0, function* () {
     });
 
     expect(messages).toEqual([NOT_GENERATOR, NOT_GENERATOR, NOT_GENERATOR]);
+  });
+
+  it('accepts an arrow that returns the composition of craftPipe', async () => {
+    const { messages } = await lintFixture({
+      'src/app/counter.ts': `
+        import { craftPipe, craftPipe as compose, state } from '@craft-ts/core';
+        import * as craft from '@craft-ts/core';
+
+        export const a = state('a', 0, (c) => craftPipe(c, first, second));
+        export const b = state('b', 0, (c) => compose(c, first, second));
+        export const d = state('d', 0, (c) => craft.craftPipe(c, first, second));
+        const named = (c) => craftPipe(c, first, second);
+        export const e = state('e', 0, named);
+      `,
+    });
+
+    expect(messages).toEqual([]);
+  });
+
+  it('still refuses any other arrow, including a lookalike craftPipe', async () => {
+    const { messages } = await lintFixture({
+      'src/app/counter.ts': `
+        import { craftPipe, state } from '@craft-ts/core';
+        import { craftPipe as other } from 'some-lib';
+        import { craftPipe as local } from './pipes';
+
+        export const a = state('a', 0, (c) => ({ reset: () => 0 }));
+        export const b = state('b', 0, (c) => other(c, first, second));
+        export const d = state('d', 0, (c) => local(c, first, second));
+        export const e = state('e', 0, async (c) => craftPipe(c, first, second));
+        export const f = state('f', 0, (craftPipe) => craftPipe(c, first, second));
+        export const g = state('g', 0, (c) => ({ pipe: craftPipe(c, first, second) }));
+      `,
+    });
+
+    expect(messages).toEqual(Array(6).fill(NOT_GENERATOR));
   });
 });
 

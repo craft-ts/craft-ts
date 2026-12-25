@@ -875,3 +875,48 @@ describe('craftPipe — injector capture timing', () => {
     expect(craftUse(s.double())).toBe(2);
   });
 });
+
+describe('craftPipe returned by an arrow insertion', () => {
+  it('composes on a state and on a query, like a delegating generator', async () => {
+    await runInCraftContext(async () => {
+      const counter = craftUse(
+        state('counter', 1, (context) =>
+          craftPipe(
+            context,
+            function* ({ state }) {
+              yield* craftComputed('double', function* () {
+                return (yield* state()) * 2;
+              });
+            },
+            function* ({ insertions }) {
+              yield* craftComputed('quadruple', function* () {
+                return (yield* insertions.double()) * 2;
+              });
+            },
+          ),
+        ),
+      );
+      const users = craftUse(
+        query(
+          'users',
+          { params: () => 'p', loader: async () => 'u' },
+          (context) =>
+            craftPipe(
+              context,
+              function* () {
+                yield* craftExpose('first', 1);
+              },
+              function* () {
+                yield* craftExpose('second', 2);
+              },
+            ),
+        ),
+      );
+
+      expect(craftUse(counter.double())).toBe(2);
+      expect(craftUse(counter.quadruple())).toBe(4);
+      expect(users.first).toBe(1);
+      expect(users.second).toBe(2);
+    });
+  });
+});
