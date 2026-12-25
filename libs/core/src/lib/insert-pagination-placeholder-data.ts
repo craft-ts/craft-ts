@@ -217,7 +217,7 @@ export function insertPaginationPlaceholderData<
   PageState,
   BuildYielded = never,
 >(
-  config: { initialValue: PageState },
+  config: { initialValue: NoInfer<PageState> },
   build?: (
     context: PaginationBuildContext<PageState>,
   ) => Generator<BuildYielded, void, unknown>,

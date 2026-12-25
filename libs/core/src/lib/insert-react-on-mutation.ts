@@ -48,6 +48,36 @@ type ActivityOf<Mutation, Write, Reload> = [
       >
     : never;
 
+// Whether the dotted `Path` leads somewhere in `State`. Both conditionals
+// distribute, so a `null` or optional object on the way is looked into. An
+// array takes any path.
+type PathInState<State, Path> = State extends readonly unknown[]
+  ? true
+  : State extends object
+    ? Path extends `${infer Head}.${infer Tail}`
+      ? Head extends keyof State
+        ? PathInState<State[Head], Tail>
+        : false
+      : Path extends keyof State
+        ? true
+        : false
+    : false;
+
+// `Options` captures the keys of its first level only: the paths written under
+// `patch` and `optimisticPatch` are checked against the query state here.
+type UnknownPatchKeys<Options, State> = {
+  [Write in 'patch' | 'optimisticPatch']?: Options extends Record<
+    Write,
+    infer Patch
+  >
+    ? {
+        [Path in keyof Patch]: true extends PathInState<State, Path>
+          ? unknown
+          : never;
+      }
+    : unknown;
+};
+
 type PublicMutation = {
   readonly kind: 'mutation';
   readonly events$: ResourceAttemptEvents<any>;
@@ -354,7 +384,11 @@ export function insertReactOnMutation<
       NoInfer<MutationExceptions>
     >;
   }> & { reload?: Reload } & Options &
-    Record<Exclude<keyof Options, ReactionWrites | 'reload' | 'filter'>, never>,
+    Record<
+      Exclude<keyof Options, ReactionWrites | 'reload' | 'filter'>,
+      never
+    > &
+    NoInfer<UnknownPatchKeys<Options, QueryResourceState>>,
 ) {
   return function* (
     context:

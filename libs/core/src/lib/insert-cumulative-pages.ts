@@ -7,7 +7,10 @@ import type {
   InsertionByIdParams,
   ResourceExceptionConstraints,
 } from './query.core';
-import { ɵdeclareCumulativePages } from './query-cache-policy';
+import {
+  ɵdeclareCumulativePages,
+  ɵWRITABLE_PARAMS_VIEW,
+} from './query-cache-policy';
 import { rawReactiveFacade } from './reactive-read';
 
 /** The item type of a page that is itself a list. */
@@ -56,9 +59,11 @@ export type CumulativePagesOutputs<Page, Item> = {
  * loads it because its params changed, nothing is triggered. Changing the params
  * any other way (a new filter) starts a new extent.
  *
- * The query params must be a writable signal (or omitted), and the query cannot
- * also use a finite `insertQueryCache({ gcTime })`: it would destroy the pages
- * on screen, so the composition throws.
+ * Params that cannot be written (a state, a function, a generator) are left as
+ * they are: the query keeps the extent's request beside them until they change.
+ * A query connected to a source cannot be extended. The query also cannot use a
+ * finite `insertQueryCache({ gcTime })`: it would destroy the pages on screen,
+ * so the composition throws.
  *
  * @example
  * ```ts
@@ -111,10 +116,12 @@ export function insertCumulativePages<
     const { identifier, resourceById, resourceParamsSrc } = context;
     ɵdeclareCumulativePages(resourceById);
     const resources = rawReactiveFacade(resourceById);
-    const params = rawReactiveFacade(resourceParamsSrc);
-    if (!isWritable(params)) {
+    const source = rawReactiveFacade(resourceParamsSrc);
+    // Params that cannot be written keep the extent's request beside them.
+    const params = isWritable(source) ? source : writableViewOf(source);
+    if (!params) {
       throw new TypeError(
-        'insertCumulativePages requires a writable params signal: pass a signal as the query params (or omit them), not a function.',
+        'insertCumulativePages cannot extend a query connected to a source: pass `params`, or a `method` you call.',
       );
     }
     const itemsOf =
@@ -179,6 +186,17 @@ export function insertCumulativePages<
     yield* craftExpose('isExtending', isExtending);
     yield* craftExpose('extend', extend);
   };
+}
+
+function writableViewOf<Params>(
+  params: Signal<Params | undefined>,
+):
+  | (Signal<Params | undefined> & { set(value: Params | undefined): void })
+  | undefined {
+  return ɵWRITABLE_PARAMS_VIEW in params &&
+    typeof params[ɵWRITABLE_PARAMS_VIEW] === 'function'
+    ? params[ɵWRITABLE_PARAMS_VIEW]()
+    : undefined;
 }
 
 function isWritable<Params>(

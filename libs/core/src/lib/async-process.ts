@@ -862,7 +862,7 @@ export function asyncProcess<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
@@ -935,7 +935,7 @@ export function asyncProcess<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,

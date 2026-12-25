@@ -10,6 +10,7 @@ import {
   inject,
   CraftInjector,
   isSignal,
+  linkedSignal,
   Provider,
   ResourceLoaderParams,
   ResourceOptions,
@@ -64,6 +65,7 @@ import {
   type ResourceByIdSource,
 } from './resource-by-id';
 import { sameContent } from './util/same-content';
+import { ɵWRITABLE_PARAMS_VIEW } from './query-cache-policy';
 import { ReadonlySource } from './util/source.type';
 import {
   CraftResourceStatus,
@@ -150,6 +152,7 @@ import {
   nameInsertedReactiveValue,
   type YieldableReactiveValue,
   type YieldableReactiveProperties,
+  type YieldableReactiveObject,
   type DeepYieldableReactiveValue,
 } from './reactive-read';
 import { craftUse } from './craft-use';
@@ -868,7 +871,7 @@ type QueryOutputWithDeepYieldableValue<
 > =
   HasDeepYieldableValueInsertion<Insertions> extends true
     ? [unknown] extends [GroupIdentifier]
-      ? Omit<YieldableReactiveProperties<BaseRef>, 'value'> & {
+      ? Omit<YieldableReactiveObject<BaseRef>, 'value'> & {
           readonly value: DeepYieldableReactiveValue<
             State | undefined,
             'value'
@@ -879,7 +882,7 @@ type QueryOutputWithDeepYieldableValue<
             selectOrCreate: infer SelectOrCreate;
           }
         ? Omit<
-            YieldableReactiveProperties<BaseRef>,
+            YieldableReactiveObject<BaseRef>,
             'select' | 'selectOrCreate'
           > & {
             readonly select: DeepYieldableSelectionMethod<Select, State>;
@@ -888,8 +891,8 @@ type QueryOutputWithDeepYieldableValue<
               State
             >;
           }
-        : YieldableReactiveProperties<BaseRef>
-    : YieldableReactiveProperties<BaseRef>;
+        : YieldableReactiveObject<BaseRef>
+    : YieldableReactiveObject<BaseRef>;
 
 export type QueryOutput<
   State,
@@ -1091,7 +1094,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
@@ -1261,7 +1264,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<QueryState>,
+    StripCraftException<Awaited<QueryState>>,
     StripCraftException<QueryParams>,
     QueryArgsParams,
     StripCraftException<QueryParams>,
@@ -1303,7 +1306,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
@@ -1717,7 +1720,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
@@ -1887,7 +1890,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<QueryState>,
+    StripCraftException<Awaited<QueryState>>,
     StripCraftException<QueryParams>,
     QueryArgsParams,
     StripCraftException<QueryParams>,
@@ -1929,7 +1932,7 @@ export function query<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
@@ -3019,9 +3022,9 @@ function createQueryRef<
     paramsException,
   });
 
-  const wrappedParamsFn =
+  const evaluateParams =
     'params' in queryConfig && queryConfig.params
-      ? (((...args: unknown[]) => {
+      ? (...args: unknown[]) => {
           const value = ɵoutsideBehaviorProof(() =>
             ɵexecuteReturningShortCircuit({
               factory: queryConfig.params as (
@@ -3044,19 +3047,45 @@ function createQueryRef<
             'params',
           );
           return parsed.accepted ? parsed.value : undefined;
-        }) as typeof queryConfig.params)
+        }
+      : undefined;
+  const wrappedParamsFn = evaluateParams as typeof queryConfig.params;
+
+  // Params an insertion cannot write get a writable view on demand, see
+  // `ɵWRITABLE_PARAMS_VIEW`. Until then they are read as they are.
+  const paramsView = signal<Signal<unknown> | undefined>(undefined);
+  const writableViewOfParams = (paramsFn: () => unknown) => () => {
+    const view = linkedSignal({
+      source: computed(paramsFn, { equal: sameContent }),
+      computation: (params) => params,
+    });
+    paramsView.set(view);
+    return view;
+  };
+  const viewableParamsFn =
+    evaluateParams && isUsingIdentifier
+      ? Object.assign(
+          (...args: unknown[]) => {
+            const view = paramsView();
+            return view ? view() : evaluateParams(...args);
+          },
+          {
+            [ɵWRITABLE_PARAMS_VIEW]: writableViewOfParams(evaluateParams),
+          },
+        )
       : undefined;
 
   // `resourceParamsSrc` is typed as the writable signal the query was given:
   // when `params` is a writable signal, the wrapper keeps its writes, so an
   // insertion can write the params (`insertCumulativePages`' `extend`).
   const writableParams = (queryConfig as { params?: unknown }).params;
-  if (wrappedParamsFn && isWritableSignalLike(writableParams)) {
-    Object.assign(wrappedParamsFn, {
-      set: writableParams.set,
-      update: writableParams.update,
-    });
-  }
+  const paramsFn = isWritableSignalLike(writableParams)
+    ? wrappedParamsFn &&
+      Object.assign(wrappedParamsFn, {
+        set: writableParams.set,
+        update: writableParams.update,
+      })
+    : (viewableParamsFn ?? wrappedParamsFn);
 
   const wrappedSourceParams =
     isConnectedToSource && queryConfig.method
@@ -3289,7 +3318,7 @@ function createQueryRef<
 
   const resourceParamsSrc = isConnectedToSource
     ? (wrappedSourceParams as typeof queryConfig.method)
-    : (wrappedParamsFn ?? queryResourceParamsFnSignal);
+    : (paramsFn ?? queryResourceParamsFnSignal);
 
   // Method-based, non-grouped: feed the resource a nonce-tagged request so every
   // explicit call() re-runs the loader (even for identical / `undefined` params),

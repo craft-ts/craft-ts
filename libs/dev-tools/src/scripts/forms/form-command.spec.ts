@@ -29,6 +29,9 @@ describe('craft add form', () => {
       'src/app/animal/README.md',
     ]);
     expect(source).toContain('insertForm(');
+    expect(source).toContain("yield* selectFormTree(form, 'name'");
+    expect(source).not.toContain('insertSelectFormTree');
+    expect(source).not.toContain('insertNoopTypingAnchor');
     expect(source).toContain('insertFormSubmit(saveAnimal)');
     expect(source).toContain('CraftFieldDirective');
     expect(source).toContain('fieldErrorNode.exhaustive');
@@ -47,13 +50,15 @@ describe('craft add form', () => {
     );
 
     expect(source).toContain('insertFormSchema(animalSchema)');
-    expect(source).toContain("insertSelectFormTree('address'");
+    expect(source).toContain("yield* selectFormTree(form, 'address'");
+    expect(source).toContain("yield* selectFormTree(address, 'city'");
+    expect(source).not.toContain('insertSelectFormTree');
     expect(source).toContain(
       'hidden: () => !rawReactiveFacade(includeAddress)()',
     );
     expect(source).toContain('Add cAsyncValidate here');
     // `@craft-ts/component` does not export it.
-    expect(source).toMatch(/\bcraftPipe,[^}]*\} from '@craft-ts\/core';/);
+    expect(source).toMatch(/\bselectFormTree,[^}]*\} from '@craft-ts\/core';/);
   });
 
   it('does not overwrite an existing form without --force', async () => {
