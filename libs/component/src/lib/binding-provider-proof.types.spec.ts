@@ -4,12 +4,15 @@ import {
   craftComputed,
   craftMethod,
   craftService,
+  query,
   state,
   withProviders,
   type ComponentDepsOf,
   type RouteCheckedDI,
 } from '@craft-ts/core';
+import { asyncSlot, craftStyles } from '@craft-ts/style';
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
@@ -32,6 +35,8 @@ import { renderCraftComponent } from './testing';
 // A service read from a binding is rendered inside the component, so it needs
 // the same provider as a `yield*` in the component body. Each case below is
 // one position a template can read a service from.
+
+const slots = craftStyles('proof', { over: [asyncSlot.overlay] });
 
 const { Page, providePage } = craftService(
   { name: 'Page', providedIn: 'toProvide' },
@@ -61,12 +66,27 @@ const { Glob } = craftService(
   },
 );
 
+const { Data, provideData } = craftService(
+  { name: 'Data', providedIn: 'toProvide' },
+  function* () {
+    yield* query('users', {
+      params: () => 'all' as string,
+      loader: async () => [1],
+    });
+  },
+);
+
 type Proof<Component, Available extends string = 'Nothing'> = RouteCheckedDI<
   ComponentDepsOf<Component>,
   Available
 >;
 type NoPage = ['The Page service is not provided in this component'];
 type NoOther = ['The Other service is not provided in this component'];
+type NoData = ['The Data service is not provided in this component'];
+type NoDataNorPage = [
+  'The Data service is not provided in this component',
+  'The Page service is not provided in this component',
+];
 type NoOtherNorPage = [
   'The Other service is not provided in this component',
   'The Page service is not provided in this component',
@@ -888,6 +908,71 @@ describe('a sibling does not erase the need beside it', () => {
       div([p(Page.title), text as any]),
     );
     expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<true>();
+  });
+});
+
+describe('the source of asyncStateNode needs its provider', () => {
+  const loading = () => p('loading');
+
+  // Control: the `forNode` reading the source already asks for `Data`. Only a
+  // read through the reactive value marks a shortcut source as rendered here.
+  it('a source rendered beside it', () => {
+    const Component = craftComponent('T', () =>
+      div({ class: slots.over }, [
+        asyncStateNode(Data.users, { loading, reloading: loading }),
+        forNode(Data.users.settledValue, { track: (i) => i }, (i) => p(i)),
+      ]),
+    );
+    const Provided = Component.pipe(withProviders(() => [provideData()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoData>();
+    expectTypeOf<Proof<typeof Component, 'Data'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('observe', () => {
+    const Component = craftComponent('T', () =>
+      div({ class: slots.over }, [
+        asyncStateNode.observe(Data.users, { loading }),
+      ]),
+    );
+    const Provided = Component.pipe(withProviders(() => [provideData()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoData>();
+    expectTypeOf<Proof<typeof Component, 'Data'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('observe over several sources', () => {
+    const Component = craftComponent('T', () =>
+      div({ class: slots.over }, [
+        asyncStateNode.observe([Data.users], { loading }),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoData>();
+    expectTypeOf<Proof<typeof Component, 'Data'>>().toEqualTypeOf<true>();
+  });
+
+  // Control: the `yield*` of the body asks for `Data` on its own.
+  it('a service yielded in the component body', () => {
+    const Component = craftComponent('T', function* () {
+      const data = yield* Data();
+      return div({ class: slots.over }, [
+        asyncStateNode.observe(data.users, { loading }),
+      ]);
+    });
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoData>();
+    expectTypeOf<Proof<typeof Component, 'Data'>>().toEqualTypeOf<true>();
+  });
+
+  it('the source and a handler', () => {
+    const Component = craftComponent('T', () =>
+      div({ class: slots.over }, [
+        asyncStateNode.observe(Data.users, { loading: () => p(Page.title) }),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoDataNorPage>();
+    expectTypeOf<
+      Proof<typeof Component, 'Data' | 'Page'>
+    >().toEqualTypeOf<true>();
   });
 });
 
