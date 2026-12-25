@@ -52,7 +52,8 @@ non-interactive starters, configuration options, and first checks
 [App start](/guide/app/app-start) ·
 [Lazy services](/guide/app/lazy-services)
 
-[Server functions](/guide/app/server-functions)
+[Server functions](/guide/app/server-functions) ·
+[File uploads](/guide/app/file-uploads)
 
 ### Recommended approaches
 
