@@ -29,7 +29,7 @@ const counter = yield* state('counter', 0, function* ({ state, update, set }) {
 });
 
 counter.increment();
-counter.isOdd();
+yield* counter.isOdd();
 // counter has no member for the on$ listener
 ```
 
@@ -50,7 +50,7 @@ same insertion can use an earlier one directly, without going through
 `insertions`:
 
 ```typescript
-state('counter', 0, function* ({ update }) {
+yield* state('counter', 0, function* ({ update }) {
   const increment = yield* craftMethod('increment', () =>
     update((count) => count + 1),
   );
@@ -67,7 +67,7 @@ must yield every reader it does not own — including this primitive's
 `state()` / `update()`.
 
 ::: tip Name your sources
-`source$<T, 'name$'>('name$')` cannot infer its name once `T` is given explicitly, so its
+`source$<T>('name$')` cannot infer its name once `T` is given explicitly, so its
 exposure would be untyped. Write `source$<T, 'name$'>('name$')`.
 :::
 
@@ -346,7 +346,7 @@ typed as the union of both values (`'fallback' | 2`). Name your exposures so
 they don't collide.
 
 ::: details Why the context is explicit
-It is what makes one universal pipe possible for all five primitives. The outer
+It is what makes one universal pipe possible for all six primitives. The outer
 `function* (context) { … }` insertion is contextually typed _by the primitive_,
 so TypeScript knows the exact context shape before it resolves the `craftPipe`
 call. Inline generators keep full contextual typing, higher-order factories

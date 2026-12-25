@@ -48,7 +48,7 @@ Inside a `craftService`, the name is also the key the primitive is exposed
 under: the service's API is every named primitive its factory yields.
 
 ```typescript
-const { UserQuery } = craftService(
+const { UserQueryWithState } = craftService(
   { name: 'UserQueryWithState', providedIn: 'function' },
   function* (inputs: { userId: CraftServiceInput<string | undefined> }) {
     yield* query('userQuery', {
@@ -62,7 +62,7 @@ const { UserQuery } = craftService(
   },
 );
 
-// const { userQuery } = yield* UserQuery({ userId });
+// const { userQuery } = yield* UserQueryWithState({ userId });
 ```
 
 See [craftService](/guide/app/craft-service#what-a-service-exposes).
@@ -72,7 +72,7 @@ See [craftService](/guide/app/craft-service#what-a-service-exposes).
 The last argument receives the primitive's internals and yields what to expose:
 
 ```typescript
-state('counter', 0, function* ({ state, update }) {
+yield* state('counter', 0, function* ({ state, update }) {
   yield* craftMethod('increment', () => update((value) => value + 1));
   yield* craftComputed('isEven', function* () {
     return (yield* state()) % 2 === 0;
@@ -97,7 +97,7 @@ same operator serves `state`, `query`, `mutation`, `asyncProcess` and
 ```typescript
 import { query, withProviders } from '@craft-ts/core';
 
-query('userQuery', {
+yield* query('userQuery', {
   params: () => true,
   loader: function* () {
     return yield* UserApiService.get();
@@ -173,7 +173,7 @@ const wrapper = provideFnWrapper(
   function* (factory, thisArg, args) {
     const query = injectQueryMethodRuntimeContext();
     const result = yield* factory.apply(thisArg, args);
-    query?.patch((current) => ({ ...current, viewed: true }));
+    query?.patch((current) => ({ ...(current as object), viewed: true }));
     return result;
   },
 );

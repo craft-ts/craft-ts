@@ -108,6 +108,7 @@ import {
   craftComputed,
   craftMethod,
   insertQueryParamsPipe,
+  queryParamCodec,
   queryParams,
 } from '@craft-ts/core';
 
@@ -115,8 +116,8 @@ const filters = yield* queryParams(
   'filters',
   {
     state: {
-      page: { fallbackValue: 1 },
-      search: { fallbackValue: '' },
+      page: { fallbackValue: 1, codec: queryParamCodec.integer() },
+      search: { fallbackValue: '', codec: queryParamCodec.string() },
     },
   },
   insertQueryParamsPipe(
@@ -170,7 +171,7 @@ const search = yield* asyncProcess(
 Use a single insertion directly when there is no composition:
 
 ```typescript
-state('counter', 0, function* ({ update }) {
+yield* state('counter', 0, function* ({ update }) {
   yield* craftMethod('increment', () => update((value) => value + 1));
 });
 ```
@@ -179,13 +180,21 @@ Keep [`craftPipe`](/guide/concepts/insertions) for universal compositions that
 need an explicit context, especially nested insertions such as `insertSelect`:
 
 ```typescript
-state('board', initialBoard, function* (context) {
+yield* state('board', initialBoard, function* (context) {
   yield* craftPipe(
     context,
     insertSelect('grid', function* (gridContext) {
-      yield* craftPipe(gridContext, function* ({ update }) {
-        yield* craftMethod('reset', () => update(() => []));
-      });
+      yield* craftPipe(
+        gridContext,
+        function* ({ update }) {
+          yield* craftMethod('reset', () => update(() => []));
+        },
+        function* ({ state }) {
+          yield* craftComputed('cellCount', function* () {
+            return (yield* state()).length;
+          });
+        },
+      );
     }),
     function* ({ state }) {
       yield* craftComputed('rowCount', function* () {
