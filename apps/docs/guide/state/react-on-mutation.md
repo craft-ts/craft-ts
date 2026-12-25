@@ -202,6 +202,10 @@ than silently left on screen.
 **Forgetting `filter` on parallel queries.** Without it, a mutation on one entity
 patches every cached instance.
 
+**A key the state does not have.** Each key of `patch` and `optimisticPatch`
+must be a property of the value: a key it does not have, such as a typo, does
+not compile.
+
 `queryResource.value()` returns `undefined` when the query is in exception;
 handle that case inside a `filter`.
 
