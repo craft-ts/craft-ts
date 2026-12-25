@@ -262,9 +262,9 @@ Dependencies used only inside that callback are still tracked on the parent serv
 whole app, whether or not that was intended. Start at `function` — see
 [Service scopes](/guide/app/service-scopes).
 
-**`toProvide` without the provider.** A missing provider is reported by the route
-at compile time; the failure appears at runtime. The
-[route DI check](/guide/routing/setup) is what closes that hole.
+**`toProvide` without the provider.** A missing provider fails at runtime, unless
+the [route DI check](/guide/routing/setup) is armed: it then reports it at
+compile time.
 [Architecture tests](/guide/testing/architecture#assertroutediproofs) keep that
 check from quietly disappearing — a `CanRun` alias that nobody references still
 compiles.

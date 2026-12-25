@@ -311,16 +311,8 @@ the default `.craft/runs/review-app.json` report. The implementation notes and
 the exact workflow live in `libs/style-testing/attestation-app/README.md` in the
 repository.
 
-Template obligations do not need a Playwright report. They are derived from the
-current graph and their canonical proof objects are written to
-`.craft/evidence/`:
-
-```sh
-npm run attest:templates:status
-npx tsx libs/cli/src/bin/craft-ts.ts attest review \
-  --kind template \
-  --tsconfig apps/demo/tsconfig.graph.json
-```
+Template obligations are disabled for now: `--kind template` needs no
+Playwright report, but it currently reports no subject.
 
 Two of these carry the rest.
 
