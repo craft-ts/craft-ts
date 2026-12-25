@@ -503,20 +503,10 @@ function* driveShortcut(
   steps: readonly ShortcutStep[],
   bindings: Record<string, unknown> | typeof OMIT_INPUTS_BINDINGS | undefined,
   callMethods: boolean,
+  sharedRequest?: RuntimeYieldRequest,
 ): Generator<unknown, unknown, unknown> {
-  const last = steps[steps.length - 1];
-  // Only a plain `a.b.c()` read exposes its member, under its own name.
-  const isPlainRead =
-    last !== undefined &&
-    typeof last !== 'string' &&
-    last.args.length === 0 &&
-    steps.slice(0, -1).every((step) => typeof step === 'string');
-  const serviceValue = (yield createYieldRequest(
-    definition,
-    bindings,
-    isPlainRead ? key : undefined,
-    isPlainRead ? (steps.slice(0, -1) as string[]) : [],
-  )) as unknown;
+  const serviceValue = (yield sharedRequest ??
+    createShortcutRequest(definition, key, steps, bindings)) as unknown;
 
   let owner: unknown = serviceValue;
   let value: unknown = Reflect.get(Object(serviceValue), key);
@@ -541,6 +531,28 @@ function* driveShortcut(
   return value;
 }
 
+/** The request a shortcut chain yields to reach its service. */
+function createShortcutRequest(
+  definition: ConcreteRuntimeDefinition,
+  key: string,
+  steps: readonly ShortcutStep[],
+  bindings?: ConcreteServiceBindings,
+): RuntimeYieldRequest {
+  const last = steps[steps.length - 1];
+  // Only a plain `a.b.c()` read exposes its member, under its own name.
+  const isPlainRead =
+    last !== undefined &&
+    typeof last !== 'string' &&
+    last.args.length === 0 &&
+    steps.slice(0, -1).every((step) => typeof step === 'string');
+  return createYieldRequest(
+    definition,
+    bindings,
+    isPlainRead ? key : undefined,
+    isPlainRead ? (steps.slice(0, -1) as string[]) : [],
+  );
+}
+
 /**
  * The result of calling a shortcut: a generator that, driven, runs the chain,
  * and that also answers member reads with the shortcut one step further.
@@ -549,9 +561,17 @@ function createShortcutCall(
   definition: ConcreteRuntimeDefinition,
   key: string,
   steps: readonly ShortcutStep[],
+  sharedRequest?: RuntimeYieldRequest,
 ): unknown {
   const children = new Map<string, unknown>();
-  const generator = driveShortcut(definition, key, steps, undefined, true);
+  const generator = driveShortcut(
+    definition,
+    key,
+    steps,
+    undefined,
+    true,
+    sharedRequest,
+  );
 
   return new Proxy(generator, {
     get(target, property) {
@@ -586,6 +606,8 @@ function createYieldPathShortcut(
   steps: readonly ShortcutStep[],
 ): unknown {
   const children = new Map<string, unknown>();
+  // Built on the first call without argument, then yielded by every other one.
+  let readRequest: RuntimeYieldRequest | undefined;
 
   // A service with public inputs takes its bindings as the first argument: no
   // call arguments to chain there.
@@ -607,7 +629,15 @@ function createYieldPathShortcut(
       if (definition.hasPublicInput || args[0] === OMIT_INPUTS_BINDINGS) {
         return Reflect.apply(target, thisArg, args);
       }
-      return createShortcutCall(definition, key, [...steps, { args }]);
+      const called = [...steps, { args }];
+      return createShortcutCall(
+        definition,
+        key,
+        called,
+        args.length === 0
+          ? (readRequest ??= createShortcutRequest(definition, key, called))
+          : undefined,
+      );
     },
     get(target, property, receiver) {
       if (property === YIELDABLE_VALUE) {
@@ -747,21 +777,26 @@ function createHelper(
 
       if (!propertyHelpers.has(property)) {
         const nestedPropertyHelpers = new Map<string, unknown>();
+        // Every read of this member without bindings yields this same request.
+        const memberRequest = createYieldRequest(
+          definition,
+          undefined,
+          property,
+        );
 
         const propertyHelperFn = function* (...args: unknown[]) {
           const omitInputs = args[0] === OMIT_INPUTS_BINDINGS;
           const callArgs = omitInputs ? args.slice(1) : args;
           const isDirectCall =
             callArgs.length > 0 && !definition.hasPublicInput;
-          const serviceValue = (yield createYieldRequest(
-            definition,
-            omitInputs
-              ? OMIT_INPUTS_BINDINGS
-              : isDirectCall
-                ? undefined
-                : (callArgs[0] as Record<string, unknown>),
-            property,
-          )) as unknown;
+          const bindings = omitInputs
+            ? OMIT_INPUTS_BINDINGS
+            : isDirectCall
+              ? undefined
+              : (callArgs[0] as Record<string, unknown>);
+          const serviceValue = (yield bindings === undefined
+            ? memberRequest
+            : createYieldRequest(definition, bindings, property)) as unknown;
           const propertyValue = Reflect.get(Object(serviceValue), property);
 
           // A method is called even without arguments (the bindings, when
@@ -923,18 +958,20 @@ function createProviders(
   return brandedProviders;
 }
 
-function createYieldRequest(
-  definition: ConcreteRuntimeDefinition,
-  bindings?: ConcreteServiceBindings,
-  exposedAs?: string,
-  path: readonly string[] = [],
-): ServiceYieldRequest<
+type RuntimeYieldRequest = ServiceYieldRequest<
   ConcreteServiceScope,
   unknown,
   AnyServiceTrackingMetadata,
   any,
   any
-> {
+>;
+
+function createYieldRequest(
+  definition: ConcreteRuntimeDefinition,
+  bindings?: ConcreteServiceBindings,
+  exposedAs?: string,
+  path: readonly string[] = [],
+): RuntimeYieldRequest {
   return {
     [SERVICE_YIELD_REQUEST_MARKER]: true,
     name: definition.name,
@@ -1005,7 +1042,7 @@ function resolveConcreteService(
       return trackResolvedService(
         definition,
         injector,
-        markNamedReactiveProperties(serviceOverride.value),
+        nameServiceMembers(serviceOverride.value),
       );
     }
 
@@ -1023,7 +1060,7 @@ function resolveConcreteService(
     return trackResolvedService(
       definition,
       injector,
-      markNamedReactiveProperties(serviceOverride.instance),
+      nameServiceMembers(serviceOverride.instance),
     );
   }
 
@@ -1031,7 +1068,7 @@ function resolveConcreteService(
     return trackResolvedService(
       definition,
       injector,
-      markNamedReactiveProperties(
+      nameServiceMembers(
         createConcreteServiceInstance(definition, injector, bindings),
       ),
     );
@@ -1053,11 +1090,28 @@ function resolveConcreteService(
         : injector.get(definition.token as object, notFoundValue),
   );
   if (value === ɵSERVICE_NOT_FOUND) return value;
-  return trackResolvedService(
-    definition,
-    injector,
-    markNamedReactiveProperties(value),
-  );
+  return trackResolvedService(definition, injector, nameServiceMembers(value));
+}
+
+/**
+ * Instances whose exposed record the engine built: its members are all there
+ * once it is constructed. Any other value may gain or change members later.
+ */
+const ENGINE_BUILT_SERVICES = new WeakSet<object>();
+/** The engine-built instances already named. */
+const NAMED_SERVICES = new WeakSet<object>();
+
+/** Names the reactive members of a resolved service, once when engine-built. */
+function nameServiceMembers(value: unknown): unknown {
+  // Inline on purpose: as a type predicate function, this check raises the type
+  // budget of an app with many providers.
+  const isObject =
+    (typeof value === 'object' && value !== null) ||
+    typeof value === 'function';
+  if (isObject && NAMED_SERVICES.has(value)) return value;
+  markNamedReactiveProperties(value);
+  if (isObject && ENGINE_BUILT_SERVICES.has(value)) NAMED_SERVICES.add(value);
+  return value;
 }
 
 /**
@@ -1171,6 +1225,9 @@ function buildConcreteServiceInstance(
       }
 
       const instance = autoExpose ? exposed : resolved.value;
+      // Only noted here: naming waits for the first resolution, as some paths
+      // reach the instance without resolving it (an abstract service's inject).
+      if (autoExpose) ENGINE_BUILT_SERVICES.add(exposed);
 
       if (resolved.appStartHook) {
         if (!definition.appStart) {

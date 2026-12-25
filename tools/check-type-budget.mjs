@@ -21,6 +21,10 @@
  * sibling routes proven by a single `ValidateCascadeRoutesFile`. Their budgets
  * are the measured cost plus about 15 %.
  *
+ * Every measure runs with a single type checker. TypeScript 7 shares the files
+ * between several by default, and the count then depends on that sharing: the
+ * same slope reads 1830, 2397 or 2867 for one unchanged cost of 1848.
+ *
  * Two more cover the providers of an application: how many it can list
  * (`app-providers`, and a variant led by a provider of a large type), and what
  * an open value one of them supplies discharges (`empty-provider-refuses`: the
@@ -349,21 +353,21 @@ const scenarios = [
     name: 'chain',
     description: 'plain nested components (the reference case of issue #40)',
     depths: [8, 16],
-    perLevelBudget: 15_000,
+    perLevelBudget: 10_700,
     source: (depth) => `${chain(depth, { sealed: false })}\n${proof('C1')}`,
   },
   {
     name: 'sealed-chain',
     description: 'sealComponent at every level, thirty-two levels down',
     depths: [16, 32],
-    perLevelBudget: 15_000,
+    perLevelBudget: 11_625,
     source: (depth) => `${chain(depth, { sealed: true })}\n${proof('C1')}`,
   },
   {
     name: 'sealed-union',
     description: 'a node choosing between two deep sealed components',
     depths: [32],
-    totalBudget: 3_400_000,
+    totalBudget: 2_245_000,
     source: (depth) => `${chain(depth, { sealed: true })}
 declare const flag: boolean;
 const Choice = craftComponent('Choice', () => div([flag ? C1() : C2(), flag ? C3() : C${Math.floor(depth / 2)}()]));
@@ -374,7 +378,7 @@ ${proof('Choice')}`,
     description:
       'keyed forNode rows mounting a sealed component sixteen levels deep',
     depths: [16],
-    totalBudget: 3_250_000,
+    totalBudget: 2_080_000,
     source: (depth) => `${chain(depth, { sealed: true })}
 const Row = sealComponent(craftComponent('Row', (inputs: { label: Input<string> }) => div([p(inputs.label), section([C1()])])));
 const items = () => ['a', 'b'];
@@ -387,7 +391,7 @@ ${proof('List')}`,
       'emitting the declaration of an exported sealed component (no TS7056)',
     depths: [16],
     emitDeclarations: true,
-    totalBudget: 3_250_000,
+    totalBudget: 2_050_000,
     source: (depth) => `${chain(depth, { sealed: true, prefix: 'D' })}
 export const Exported = sealComponent(craftComponent('Exported', () => div([D1()])));
 ${proof('Exported')}`,
@@ -396,14 +400,14 @@ ${proof('Exported')}`,
     name: 'query-pipe',
     description: 'a query whose typed pipe stacks five insertions',
     depths: [5],
-    totalBudget: 3_270_000,
+    totalBudget: 2_190_000,
     source: () => queryPipe(),
   },
   {
     name: 'wide-service',
     description: 'a craftService exposing thirty members to a component',
     depths: [30],
-    totalBudget: 3_200_000,
+    totalBudget: 1_875_000,
     source: (depth) => wideService(depth),
   },
   {
@@ -411,7 +415,7 @@ ${proof('Exported')}`,
     description:
       'craftRoutes four levels deep with providers and guards at each level',
     depths: [4],
-    totalBudget: 3_115_000,
+    totalBudget: 1_875_000,
     source: (depth) => nestedRoutes(depth),
   },
   {
@@ -419,7 +423,7 @@ ${proof('Exported')}`,
     description:
       'a service yielding forty services to provide (TS2589 from twenty-five before)',
     depths: [20, 40],
-    perLevelBudget: 20_000,
+    perLevelBudget: 2_250,
     source: (depth) => manyDependencies(depth),
   },
   {
@@ -427,7 +431,7 @@ ${proof('Exported')}`,
     description:
       'two hundred sibling routes proven by one ValidateCascadeRoutesFile (TS2589 before)',
     depths: [200],
-    totalBudget: 7_700_000,
+    totalBudget: 7_250_000,
     source: (depth) => flatRoutes(depth),
   },
   {
@@ -461,7 +465,8 @@ ${proof('Exported')}`,
     // `ElementNodeBase` gained (exceptions, handled, fields, pending, settled):
     // a base cost of the library, the fixture itself checks nothing new.
     // 2_370_161 on main with TypeScript 7.0.2, 2_418_052 with 7.1.2.
-    totalBudget: 2_480_000,
+    // All of these were read with several checkers; a single one reads 1_613_262.
+    totalBudget: 1_855_000,
     source: () => emptyProviderRefuses(),
   },
 ];
@@ -505,7 +510,18 @@ function compile(name, depth, source, emitDeclarations) {
   try {
     output = execFileSync(
       process.execPath,
-      [tscPath, '-p', config, '--extendedDiagnostics', '--pretty', 'false'],
+      // One checker: several add up the types each one resolves again, and that
+      // sum changes with the way the files are shared between them.
+      [
+        tscPath,
+        '-p',
+        config,
+        '--checkers',
+        '1',
+        '--extendedDiagnostics',
+        '--pretty',
+        'false',
+      ],
       { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
   } catch (error) {

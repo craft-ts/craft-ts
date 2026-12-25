@@ -115,7 +115,7 @@ describe('apps/docs corpus', () => {
     expect(counts.callout.get('warning')).toBe(42);
     expect(counts.details).toBe(25);
     expect(counts.callout.get('info')).toBe(4);
-    expect(counts.callout.get('danger')).toBe(1);
+    expect(counts.callout.get('danger')).toBe(2);
     expect(counts.code).toBeGreaterThan(1000);
     // Every HTML block of the docs is a lesson row or a named component.
     expect(byKind['html-block'] ?? 0).toBe(0);

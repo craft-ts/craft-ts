@@ -17,6 +17,12 @@ import {
   type CraftLoadingFeature,
 } from './craft-pending';
 import {
+  createRouteLoadError,
+  isCraftRouteLoadError,
+  setActiveCraftRouteLoadError,
+  ɵinjectActiveCraftRouteLoadError,
+} from './craft-route-load-error';
+import {
   createCraftTitleStrategy,
   type CraftTitleStrategy,
 } from './craft-a11y';
@@ -873,6 +879,16 @@ function matchToRouterStateSnapshot(match: CraftMatch): CraftRouterState {
   return { url: serializeLocation(match), root };
 }
 
+/** A navigation that reaches its routes leaves the failure to load others behind. */
+function clearChildrenLoadError(injector: CraftInjector): void {
+  runInCraftContext(injector, () => {
+    const active = ɵinjectActiveCraftRouteLoadError();
+    if (untracked(active)?.exception.payload.phase === 'children') {
+      active.set(null);
+    }
+  });
+}
+
 function commitCraftMatch(
   match: CraftWritableSignal<CraftMatch | null>,
   history: CraftHistory,
@@ -1047,6 +1063,7 @@ function provideCraftRouterRuntime(
                 resolved,
                 titleStrategy,
               );
+              clearChildrenLoadError(environmentInjector);
             },
             (error: unknown) => {
               // A newer navigation replaced this one: the page does not need
@@ -1058,11 +1075,21 @@ function provideCraftRouterRuntime(
           // or fails with their error; hydration keeps the server's DOM.
           ssrRuntime?.track('route children', loading);
           hydrationRuntime?.track('route children', loading);
-          loading.catch(() => {
-            // Keep the last committed match if a lazy route chunk fails. The
-            // navigation has already been recorded in history, but the outlet
-            // can still render the page it successfully mounted before this
-            // failed rematch.
+          loading.catch((error: unknown) => {
+            // The last committed match stays. The outlet replaces the page it
+            // shows only if the application names a component for this failure.
+            setActiveCraftRouteLoadError(
+              isCraftRouteLoadError(error)
+                ? error
+                : createRouteLoadError({
+                    phase: 'children',
+                    routePath: pending.path,
+                    targetUrl: serializeLocation(nextLocation),
+                    cause: error,
+                    attempt: 1,
+                  }),
+              environmentInjector,
+            );
           });
           return;
         }
@@ -1073,6 +1100,7 @@ function provideCraftRouterRuntime(
           syncMatch,
           titleStrategy,
         );
+        clearChildrenLoadError(environmentInjector);
         state.navigation.current = null;
       });
       return match;

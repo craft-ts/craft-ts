@@ -91,7 +91,7 @@ export const CRAFT_DEPLOYMENT_DIAGNOSTICS: Readonly<
     code: 'CRAFT_DEPLOY_CONFIG_NOT_FOUND',
     title: 'No deployment manifest found',
     cause:
-      'No `craft.deploy.ts`, `craft.deploy.mjs`, `craft.deploy.js` or `craft.deploy.json` was found in the checked directory.',
+      'No `craft.deploy.ts`, `craft.deploy.mts`, `craft.deploy.mjs`, `craft.deploy.js` or `craft.deploy.json` was found in the checked directory.',
     fix: 'Create a manifest with `defineCraftDeployment` or point the CLI at one with `--config`.',
   },
   CRAFT_DEPLOY_CONFIG_LOAD_FAILED: {

@@ -140,27 +140,6 @@ export const ɵinjectActiveCraftRouteLoadError =
   (): WritableSignal<ActiveRouteLoadError | null> =>
     craftActiveRouteLoadErrorService.CRAFT_ACTIVE_ROUTE_LOAD_ERROR_META_DATA.inject();
 
-let craftRouteLoadErrorHostComponent: Type<unknown> | undefined;
-
-/**
- * Installs the recovery host. `@craft-ts/component` calls this on import —
- * mounting the recovery UI needs the renderer that only it owns.
- */
-export function ɵregisterCraftRouteLoadErrorHostComponent(
-  component: Type<unknown>,
-): void {
-  craftRouteLoadErrorHostComponent = component;
-}
-
-/**
- * Without `@craft-ts/component` there is nothing that can render the recovery
- * UI, so the host is null and the outlet simply shows nothing. The error is
- * still reported through `CraftRouteLoadError`.
- */
-function getCraftRouteLoadErrorHostComponent(): Type<unknown> | null {
-  return craftRouteLoadErrorHostComponent ?? null;
-}
-
 const craftRouteLoadErrorService = ɵcraftValueService(
   { name: 'CraftRouteLoadError', providedIn: 'global' },
   () => computed(() => ɵinjectActiveCraftRouteLoadError()()?.exception ?? null),
@@ -260,7 +239,7 @@ function routeLoadRetryProvider(
 export interface RouteLoadErrorFeature extends CraftLoadingFeature {
   readonly recoveryRoute: {
     readonly path: string;
-    readonly component: Type<unknown>;
+    readonly component: Type<unknown> | null;
   };
 }
 
@@ -280,7 +259,8 @@ export function withRouteLoadError(
   Object.assign(feature, {
     recoveryRoute: {
       path: CRAFT_ROUTE_LOAD_ERROR_PATH,
-      component: getCraftRouteLoadErrorHostComponent(),
+      // The outlet displays the failure in place, without a page of its own.
+      component: null,
     },
   });
 

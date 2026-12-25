@@ -234,7 +234,7 @@ function ensureImports(text) {
   if (!missing.length) return text;
   return text.replace(
     match[0],
-    `import {${match[1].trimEnd()},\n  type ${missing.join(',\n  type ')},\n} from ${match[2]}`,
+    `import {${match[1].replace(/,?\s*$/, '')},\n  type ${missing.join(',\n  type ')},\n} from ${match[2]}`,
   );
 }
 

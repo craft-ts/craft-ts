@@ -9,6 +9,7 @@ import {
 } from '@craft-ts/core';
 import { craftComponent } from './component';
 import { DefaultCraftPendingComponent } from './craft-default-pending';
+import { ɵinjectCraftRouteLoadErrorComponent } from './craft-host-tokens';
 import type { CraftComponent } from './types';
 import type { ComponentNode } from './render/vnode';
 
@@ -32,6 +33,10 @@ const { CraftRouterOutletState, provideCraftRouterOutletState } = craftService(
       'outlet',
       createCraftRouterOutletController({
         defaultPendingComponent: craftRouteTarget(DefaultCraftPendingComponent),
+        routeLoadErrorComponent: () => {
+          const component = ɵinjectCraftRouteLoadErrorComponent();
+          return component ? craftRouteTarget(component) : null;
+        },
       }),
     );
   },

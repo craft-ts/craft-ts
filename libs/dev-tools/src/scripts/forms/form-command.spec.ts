@@ -32,7 +32,7 @@ describe('craft add form', () => {
     expect(source).toContain('insertFormSubmit(saveAnimal)');
     expect(source).toContain('CraftFieldDirective');
     expect(source).toContain('fieldErrorNode.exhaustive');
-    expect(source).toContain('saveAnimal.hasException()');
+    expect(source).toContain('ifNode(saveAnimal.hasException');
     // Outside an injection context the module would throw on import.
     expect(source).toContain('const saveAnimal = yield* mutation(');
   });
@@ -48,7 +48,9 @@ describe('craft add form', () => {
 
     expect(source).toContain('insertFormSchema(animalSchema)');
     expect(source).toContain("insertSelectFormTree('address'");
-    expect(source).toContain('hidden: () => !includeAddress()');
+    expect(source).toContain(
+      'hidden: () => !rawReactiveFacade(includeAddress)()',
+    );
     expect(source).toContain('Add cAsyncValidate here');
     // `@craft-ts/component` does not export it.
     expect(source).toMatch(/\bcraftPipe,[^}]*\} from '@craft-ts\/core';/);

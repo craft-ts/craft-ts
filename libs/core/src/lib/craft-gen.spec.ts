@@ -1,5 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { craftException, type CraftException } from './craft-exception';
+import { runCraftRouteChainAsync } from './craft-guard-runtime';
+import { CraftInjector } from './host/craft-compat';
+import { craftRoutes } from './craft-routes';
 import {
   craftGen,
   CraftGenShortCircuit,
@@ -8,7 +11,11 @@ import {
   type ExtractCraftGenExceptions,
 } from './craft-gen';
 
-type GeneratorYielded<Gen> = Gen extends () => Generator<infer Yielded, any, any>
+type GeneratorYielded<Gen> = Gen extends () => Generator<
+  infer Yielded,
+  any,
+  any
+>
   ? Yielded
   : never;
 
@@ -155,11 +162,100 @@ describe('craftGen', () => {
     it('keeps the exception marker distinct from arbitrary yields', () => {
       type Yielded =
         | { some: 'service-request' }
-        | CraftGenExceptionMarker<CraftException<{ _tag: 'X'; scope: undefined }>>;
+        | CraftGenExceptionMarker<
+            CraftException<{ _tag: 'X'; scope: undefined }>
+          >;
 
       type Exceptions = ExtractCraftGenExceptions<Yielded>;
 
       expectTypeOf<Exceptions['_tag']>().toEqualTypeOf<'X'>();
     });
   });
+
+  describe('a factory that answers a function', () => {
+    // `craftGen((...roles) => function* () {})`: the body would never run.
+    const curried = (...roles: string[]) =>
+      function* () {
+        return roles.includes('admin')
+          ? true
+          : craftException({ _tag: 'FORBIDDEN_ROLE' });
+      };
+
+    it('is a compile error', () => {
+      // @ts-expect-error the factory must be the generator function itself
+      craftGen(curried);
+      // @ts-expect-error same for any other function
+      craftGen(() => () => true);
+    });
+
+    it('throws with the correct form instead of passing', () => {
+      // @ts-expect-error reaches the runtime from untyped code
+      const roleGuard = craftGen(curried);
+
+      expect(() => roleGuard('user').next()).toThrow(
+        /craftGen\(function\* \(\.\.\.args\) \{/,
+      );
+    });
+
+    it('stops the route whose guard composes it', async () => {
+      // @ts-expect-error reaches the runtime from untyped code
+      const roleGuard = craftGen(curried);
+      const guard = (function* () {
+        yield* roleGuard('user') as Generator<never, unknown>;
+        return true;
+      })();
+
+      const outcome = await runCraftRouteChainAsync(
+        { guard },
+        CraftInjector.create({ providers: [] }),
+        {
+          createUrlTree: () => ({}),
+          navigate: async () => true,
+          navigateByUrl: async () => true,
+        },
+        {},
+      );
+
+      expect(outcome.kind).toBe('thrownError');
+    });
+
+    it('still lets a generator return a function', () => {
+      const format = craftGen(function* (prefix: string) {
+        return (value: string) => prefix + value;
+      });
+
+      const result = format('#').next();
+
+      if (!result.done) throw new Error('expected a return value');
+      expectTypeOf(result.value).toEqualTypeOf<(value: string) => string>();
+      expect(result.value('1')).toBe('#1');
+    });
+  });
+
+  // A guard is a function the route calls. Anything else used to be dropped,
+  // which left the route open.
+  describe.each(['canMatch', 'canActivate', 'holdUntil'] as const)(
+    'a route whose %s is not a function',
+    (step) => {
+      it.each([
+        [
+          'an invocation',
+          craftGen(function* () {
+            return true;
+          })(),
+        ],
+        ['a list', [() => false]],
+        ['false', false],
+        ['null', null],
+      ])('refuses %s', (_name, value) => {
+        const { demoRoutes } = craftRoutes('Demo', [
+          { path: 'secret', [step]: value } as never,
+        ]);
+
+        expect(() => (demoRoutes as any).toRoutes()).toThrow(
+          new RegExp(`"secret".*${step} must be a function`),
+        );
+      });
+    },
+  );
 });
