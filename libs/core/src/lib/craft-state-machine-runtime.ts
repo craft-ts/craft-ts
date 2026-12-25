@@ -54,6 +54,12 @@ export type MachineRuntime = {
   readonly initRegistrations: Array<() => void>;
   readonly observers: Set<MachineTransitionObserver>;
   /**
+   * Told synchronously that a step was published, whether by a transition or by
+   * a restoration: what follows the current step (`stepHeldFor`) must see a
+   * leave and a return made within the same tick.
+   */
+  readonly stepListeners: Set<() => void>;
+  /**
    * While suspended, the machine's registrations do not run. Restoring a
    * captured value would otherwise re-fire the very reactions that produced
    * the transition being replayed, and the machine would fight the replay.
@@ -70,6 +76,21 @@ export type MachineScope = {
   readonly runtime: MachineRuntime;
   readonly target: string;
 };
+
+declare const HELD_STEP: unique symbol;
+
+/**
+ * Type-only: what a `stepHeldFor(step, ms)` stream advertises in its yielded
+ * union, so `craftStateMachine` can check the step name against its own steps.
+ */
+export interface CraftStepHeldRequest<Step extends string = string> {
+  readonly [HELD_STEP]: Step;
+}
+
+/** The held-step requests of a stream's yielded union; `any` carries none. */
+export type ɵHeldStepRequests<Yielded> = 0 extends 1 & Yielded
+  ? never
+  : Extract<Yielded, CraftStepHeldRequest>;
 
 let activeScope: MachineScope | undefined;
 
@@ -240,7 +261,7 @@ export function ɵrunTransition(
       }
     }
 
-    runtime.currentStep.set(target);
+    publishStep(runtime, target);
     return report(true);
   })();
 }
@@ -250,7 +271,12 @@ export function ɵrestoreMachineStep(
   runtime: MachineRuntime,
   step: string,
 ): void {
+  publishStep(runtime, step);
+}
+
+function publishStep(runtime: MachineRuntime, step: string): void {
   runtime.currentStep.set(step);
+  for (const listener of runtime.stepListeners) listener();
 }
 
 /** Runs `restore` with the machine's registrations muted. */

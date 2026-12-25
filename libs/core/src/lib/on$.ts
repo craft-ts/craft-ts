@@ -24,6 +24,7 @@ import type { ServiceTrackedDepsRequest } from './craft-primitive-gen';
 import {
   ɵactiveMachineScope,
   ɵregisterMachineSource,
+  type ɵHeldStepRequests,
 } from './craft-state-machine-runtime';
 
 type SourceSubscription<SourceType> = {
@@ -161,7 +162,8 @@ export function on$<Stream extends AnyCraftStreamSource, CallbackYielded>(
   | CallbackYielded
   | ServiceTrackedDepsRequest<
       CompleteServiceDependencyMapFromYielded<StreamYielded<Stream>>
-    >,
+    >
+  | ɵHeldStepRequests<StreamYielded<Stream>>,
   void,
   unknown
 >;
@@ -171,9 +173,18 @@ export function on$<State, Stream extends AnyCraftStreamSource>(
       ? unknown
       : never),
   callback: (source: StreamValue<Stream>) => State,
-): TrackedOnSource<
-  CompleteServiceDependencyMapFromYielded<StreamYielded<Stream>>
->;
+): [ɵHeldStepRequests<StreamYielded<Stream>>] extends [never]
+  ? TrackedOnSource<
+      CompleteServiceDependencyMapFromYielded<StreamYielded<Stream>>
+    >
+  : Generator<
+      | ServiceTrackedDepsRequest<
+          CompleteServiceDependencyMapFromYielded<StreamYielded<Stream>>
+        >
+      | ɵHeldStepRequests<StreamYielded<Stream>>,
+      void,
+      unknown
+    >;
 export function on$<State, Helper extends ServiceReference>(
   source: SourceHelper<Helper>,
   callback: (source: SourceHelperOutput<Helper>) => State,
