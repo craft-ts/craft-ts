@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { createServer } from './server';
 import { serverFunction } from './server-function';
+import { serverFunctionContract } from './server-function-contract';
+import { portableServerFunction } from './portable-server-function';
 import { createServerFunctionFetchTransport } from './server-function-client';
 import { fileField } from './server-function-files';
 import type { StandardSchemaV1 } from './standard-schema';
@@ -140,5 +142,35 @@ describe('server function client: files', () => {
         },
       },
     });
+  });
+});
+
+describe('portable server function: files', () => {
+  const contract = serverFunctionContract({
+    id: 'animals.portable',
+    input: anySchema,
+    exposure: 'client',
+    files: { photo: fileField({ maxBytes: 100 }) },
+  });
+
+  it('gives the handler the files of its shared contract', async () => {
+    const portable = portableServerFunction(contract)
+      .handler(({ input, files }) => ({
+        input,
+        photo: [files.photo.declaredName, files.photo.size],
+      }))
+      .exposeErrors({});
+    const server = createServer({ functions: [portable] });
+    const call = createServerFunctionFetchTransport({
+      endpoint: 'https://craft.test/__server-functions',
+      headers: { origin: 'https://craft.test' },
+      fetch: (url, init) => server.handle(new Request(url, init)),
+    });
+    expect(
+      await call({
+        id: 'animals.portable',
+        input: { name: 'Ada', photo: file('cat.png') },
+      }),
+    ).toEqual({ input: { name: 'Ada' }, photo: ['cat.png', 3] });
   });
 });

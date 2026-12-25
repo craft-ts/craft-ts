@@ -4,6 +4,7 @@ import {
   type ServerFunctionContract,
   type ServerFunctionExposure,
 } from './server-function-contract';
+import type { ServerFunctionFiles } from './server-function-files';
 import type { ServerFunctionPipe } from './client-di-requirement';
 import {
   collectMiddlewareClientContextSchemas,
@@ -283,6 +284,30 @@ export function portableServerFunction<
   Schema extends CraftSchema,
   Exposure extends ServerFunctionExposure,
   OutputSchema extends CraftSchema | undefined,
+  const Files extends ServerFunctionFiles,
+  ClientContextSchema extends CraftSchema | undefined = CraftSchema | undefined,
+>(
+  contract: ServerFunctionContract<
+    Schema,
+    Exposure,
+    OutputSchema,
+    string,
+    ClientContextSchema
+  > & { readonly files: Files },
+): PortableServerFunctionBuilder<
+  ServerFunctionContract<
+    Schema,
+    Exposure,
+    OutputSchema,
+    string,
+    ClientContextSchema
+  > & { readonly files: Files },
+  readonly []
+>;
+export function portableServerFunction<
+  Schema extends CraftSchema,
+  Exposure extends ServerFunctionExposure,
+  OutputSchema extends CraftSchema | undefined,
   ClientContextSchema extends CraftSchema | undefined = CraftSchema | undefined,
 >(
   contract: ServerFunctionContract<
@@ -471,7 +496,7 @@ function createPortableDefinition<
         Middlewares
       >;
     },
-    invoke(input, runtime, clientContext) {
+    invoke(input, runtime, clientContext, files) {
       const resolve: ServerFunctionResolver = (token) => {
         if (!runtime?.resolve) {
           throw new Error(
@@ -487,6 +512,7 @@ function createPortableDefinition<
           clientContext: (clientContext ?? {}) as never,
           resolve: resolve,
           pipes,
+          ...(files ? { files } : {}),
         } as never);
 
       if (chain.length === 0) return call({});

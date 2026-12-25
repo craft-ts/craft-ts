@@ -7,6 +7,7 @@ import {
 } from './server-function-contract';
 import { createServerFunctionClient } from './server-function-client';
 import { fileField, type ServerFunctionFile } from './server-function-files';
+import { portableServerFunction } from './portable-server-function';
 import type { StandardSchemaV1 } from './standard-schema';
 
 // Des valeurs réelles : les déclarations ci-dessous s’exécutent aussi.
@@ -116,6 +117,20 @@ describe('server function files: types', () => {
       .exposeErrors({});
     expectTypeOf<
       ServerFunctionInput<typeof made>['photo']
+    >().toEqualTypeOf<File>();
+  });
+
+  it('keeps the files of a contract given to a portable function', () => {
+    const portable = portableServerFunction(contract)
+      .handler(({ files }) => {
+        expectTypeOf(files.photo).toEqualTypeOf<ServerFunctionFile>();
+        // @ts-expect-error no such file is declared.
+        files.other;
+        return 'ok';
+      })
+      .exposeErrors({});
+    expectTypeOf<
+      ServerFunctionInput<typeof portable>['photo']
     >().toEqualTypeOf<File>();
   });
 });
