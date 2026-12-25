@@ -584,6 +584,10 @@ describe('demo pages', () => {
   it('adds, completes and deletes a todo', async ({ skip }) => {
     skip(unrelatedTo('demo:playground'));
     const { element } = await open('playground', 'demo:playground');
+    // Wait for the first list. Clicking while it loads leaves a reload in
+    // flight that can drop the row before the delete mutation settles: the test
+    // would then end without proving `Playground.deleteTodo`.
+    await showsText(element, 'Learn @craft-ts');
     const title = 'Write the release notes';
     await type(element, 'title', title);
     await click(element, 'add');
