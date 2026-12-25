@@ -52,8 +52,11 @@ async function writeWebResponse(
 ): Promise<void> {
   response.statusCode = webResponse.status;
   for (const [name, value] of webResponse.headers) {
-    response.setHeader(name, value);
+    if (name !== 'set-cookie') response.setHeader(name, value);
   }
+  // Cookies cannot be joined into one header, nor set one after the other.
+  const cookies = webResponse.headers.getSetCookie();
+  if (cookies.length > 0) response.setHeader('set-cookie', cookies);
   if (head || webResponse.body === null) {
     response.end();
     return;
