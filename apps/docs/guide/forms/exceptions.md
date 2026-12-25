@@ -127,10 +127,10 @@ By default, a block consumes `visibleExceptions`. A validation exception is
 visible when its field or group is touched, or after a submit attempt:
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired()],
   exceptionVisibility: { anyOf: ['touched', 'submitted'] },
-}));
+});
 ```
 
 After a blur, only the touched field and its parent groups reveal their

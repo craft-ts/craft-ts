@@ -91,19 +91,22 @@ The keys of `exceptions().byValidator` are the validator names (`cRequired`,
 `cEmail`, …). The `_tag` of the exception stays `required`, `email`, …, and
 that is what `fieldErrorNode` handlers use.
 
+The examples below run inside the generator of a field, such as
+`selectFormTree(form, 'email', function* (field) { … })`.
+
 ### cRequired
 
 Checks that a value is present (not empty).
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired()],
-}));
+});
 
 // With condition
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired({ when: () => fieldIsRequired() })],
-}));
+});
 ```
 
 ### cEmail
@@ -111,9 +114,9 @@ insertFormAttributes(() => ({
 Checks that a string is a valid email.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cEmail()],
-}));
+});
 ```
 
 ### cMin / cMax
@@ -121,14 +124,14 @@ insertFormAttributes(() => ({
 Checks that a numeric value is within a range.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cMin({ min: 18 }), cMax({ max: 100 })],
-}));
+});
 
 // Dynamic values
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cMin({ min: () => minimumValue() })],
-}));
+});
 ```
 
 ### cMinLength / cMaxLength
@@ -136,9 +139,9 @@ insertFormAttributes(() => ({
 Checks the length of a string or collection.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cMinLength({ minLength: 8 }), cMaxLength({ maxLength: 500 })],
-}));
+});
 ```
 
 ### cPattern
@@ -146,9 +149,9 @@ insertFormAttributes(() => ({
 Checks that a string matches a regex pattern.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cPattern({ pattern: /^\d{10}$/ })],
-}));
+});
 ```
 
 ## Custom Validators
@@ -165,7 +168,7 @@ generator. `yield* form.isValid()` reads the same validity, for example in a
 transition guard.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [
     cValidate({
       name: 'passwordStrength',
@@ -183,7 +186,7 @@ insertFormAttributes(() => ({
         ),
     }),
   ],
-}));
+});
 ```
 
 ### Group and cross-field validation

@@ -436,10 +436,10 @@ By default the block reads the field's `visibleExceptions` directly. The form
 owns that visibility policy; the default is touched or submitted:
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired(), cEmail()],
   exceptionVisibility: { anyOf: ['touched', 'submitted'] },
-}));
+});
 ```
 
 After a blur, only that field's visible exceptions are rendered. A submit
