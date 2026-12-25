@@ -171,4 +171,77 @@ describe('demo e-commerce pages', () => {
       expect(element.querySelector('h1')?.textContent).toBe('Connexion');
     });
   });
+
+  it('says why an order was refused, and keeps the cart', async () => {
+    const serverFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) =>
+      input === '/api/orders'
+        ? Response.json(
+            { code: 'STORE_ERROR', message: 'Stock insuffisant.' },
+            { status: 400 },
+          )
+        : serverFetch(input, init),
+    );
+
+    open('/produit/croissant');
+    const add = await vi.waitFor(() => {
+      const found = [...element.querySelectorAll('button')].find((candidate) =>
+        candidate.textContent?.trim().startsWith('Ajouter au panier'),
+      );
+      expect(found).toBeDefined();
+      return found!;
+    });
+    add.click();
+    CraftTestBed.tick();
+
+    open('/paiement');
+    (await button('Confirmer la commande')).click();
+    CraftTestBed.tick();
+
+    await shows('Stock insuffisant.');
+    expect(element.textContent).not.toContain('Votre panier est vide.');
+  }, 20_000);
+
+  it('finishes an order whose checkout page was left before the answer', async () => {
+    const serverFetch = globalThis.fetch;
+    let release = (): void => undefined;
+    const answer = new Promise<void>((resolve) => (release = resolve));
+    let orderSignal: AbortSignal | null | undefined;
+    let orderStatus: number | undefined;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const response = await serverFetch(input, init);
+      if (input === '/api/orders') {
+        orderSignal = init?.signal;
+        orderStatus = response.status;
+        await answer;
+      }
+      return response;
+    });
+
+    open('/produit/croissant');
+    const add = await vi.waitFor(() => {
+      const found = [...element.querySelectorAll('button')].find((candidate) =>
+        candidate.textContent?.trim().startsWith('Ajouter au panier'),
+      );
+      expect(found).toBeDefined();
+      return found!;
+    });
+    add.click();
+    CraftTestBed.tick();
+
+    open('/paiement');
+    (await button('Confirmer la commande')).click();
+    CraftTestBed.tick();
+    // The server has the order; the browser has not had its answer yet.
+    await vi.waitFor(() => expect(orderStatus).toBeDefined());
+
+    open('/panier-logs');
+    await shows('Un panier sous observation');
+    release();
+
+    open('/paiement');
+    await shows('Votre panier est vide.');
+    expect(orderStatus).toBe(201);
+    expect(orderSignal?.aborted ?? false).toBe(false);
+  }, 20_000);
 });

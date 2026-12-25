@@ -17,6 +17,18 @@ export const architectureWaiverList = defineArchitectureWaivers(
     },
     {
       rule: 'mutation-react-on',
+      target: 'primitive:session.signOutProcess',
+      reason:
+        'A sign-out: its loader closes the session itself, and no query is made stale.',
+    },
+    {
+      rule: 'mutation-react-on',
+      target: 'primitive:storefrontView.placeOrderProcess',
+      reason:
+        'Its loader empties the cart itself; the next page reads the catalogue again.',
+    },
+    {
+      rule: 'mutation-react-on',
       target: 'primitive:aiSendContextChatState.sendContextToAi',
       reason:
         "The AI chat's own mutation is the framework's: the shop has no query to refresh after it.",
