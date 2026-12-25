@@ -39,13 +39,10 @@ export const Tasks = craftComponent('Tasks', function* () {
   return div({ class: ui.status }, [
     asyncStateNode(tasks, { loading: () => p('Loading…') }),
     ul(
-      forNode(
-        tasks.settledValue,
-        { track: (task) => task.id },
-        (task) =>
-          li(function* () {
-            return (yield* task()).title;
-          }),
+      forNode(tasks.settledValue, { track: (task) => task.id }, (task) =>
+        li(function* () {
+          return (yield* task()).title;
+        }),
       ),
     ),
   ]);

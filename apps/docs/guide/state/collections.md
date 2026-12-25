@@ -134,8 +134,8 @@ tags.removeMany({ ids: ['typescript'] });
 console.log(yield* tags()); // ['craft', 'signals']
 ```
 
-
 ::: details More examples — nested paths, queries, CRUD, URL state
+
 #### Managing objects with default ID
 
 ```typescript
@@ -543,6 +543,7 @@ filters.selectedIdsAddOne({ entity: 'item-2' });
 filters.selectedIdsRemoveMany({ ids: ['item-1'] });
 // URL: ?selectedIds=item-2
 ```
+
 :::
 
 ## Pitfalls

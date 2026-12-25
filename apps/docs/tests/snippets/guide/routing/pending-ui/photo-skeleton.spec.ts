@@ -45,7 +45,9 @@ const { PhotoSkeletonView, providePhotoSkeletonView } = craftService(
     // Signal<{ name: string; image: string | null } | null>, typed by the route.
     const viewTransition = injectPhotosPhotoIdViewTransition();
     yield* craftComputed('title', function* () {
-      return viewTransition()?.name ?? `photo-${yield* inputs.$provided.photoId()}`;
+      return (
+        viewTransition()?.name ?? `photo-${yield* inputs.$provided.photoId()}`
+      );
     });
   },
 );

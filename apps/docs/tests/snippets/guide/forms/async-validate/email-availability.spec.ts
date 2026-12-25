@@ -61,7 +61,9 @@ describe('guide/forms/validation.md #email-availability', () => {
       const signup = craftUse(signupForm());
       const email = signup.form.selectEmail();
       const codes = () =>
-        Object.keys(craftUse(signup.form.selectEmail().exceptions()).byValidator);
+        Object.keys(
+          craftUse(signup.form.selectEmail().exceptions()).byValidator,
+        );
 
       email.set('taken@example.com');
       await settle();

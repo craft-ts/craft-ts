@@ -3,13 +3,13 @@
 Each primitive accepts one insertion directly. When a primitive needs several
 insertions, use the pipe named after that primitive:
 
-| Primitive      | Typed pipe               |
-| -------------- | ------------------------ |
-| `state`        | `insertStatePipe`        |
-| `query`        | `insertQueryPipe`        |
-| `mutation`     | `insertMutationPipe`     |
-| `queryParams`  | `insertQueryParamsPipe`  |
-| `asyncProcess` | `insertAsyncProcessPipe` |
+| Primitive           | Typed pipe               |
+| ------------------- | ------------------------ |
+| `state`             | `insertStatePipe`        |
+| `query`             | `insertQueryPipe`        |
+| `mutation`          | `insertMutationPipe`     |
+| `queryParams`       | `insertQueryParamsPipe`  |
+| `asyncProcess`      | `insertAsyncProcessPipe` |
 | `craftStateMachine` | `insertStateMachinePipe` |
 
 The typed pipe keeps the primitive call readable and gives every member the
