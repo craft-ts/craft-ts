@@ -13,13 +13,13 @@ program. Nothing is sampled at runtime and nothing is guessed.
 
 Each node carries a `metrics` field:
 
-| Metric            | Meaning                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| `cyclomaticOwn`   | `1 +` the decision points of the node itself                                               |
-| `cyclomaticTotal` | `1 +` the decision points of the node and of everything it `contains`                      |
-| `lines`           | Lines of the declaration                                                                   |
-| `fanIn`           | Distinct nodes that depend on it (`loads`, `renders`, `depends-on`, `calls`, `reads`…)     |
-| `fanOut`          | Distinct nodes it depends on                                                               |
+| Metric            | Meaning                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `cyclomaticOwn`   | `1 +` the decision points of the node itself                                           |
+| `cyclomaticTotal` | `1 +` the decision points of the node and of everything it `contains`                  |
+| `lines`           | Lines of the declaration                                                               |
+| `fanIn`           | Distinct nodes that depend on it (`loads`, `renders`, `depends-on`, `calls`, `reads`…) |
+| `fanOut`          | Distinct nodes it depends on                                                           |
 
 Decision points are `if`, `?:`, `case`, `for`, `for…of`, `for…in`, `while`,
 `do`, `catch`, `&&`, `||` and `??`. Each one is credited to the **innermost**
@@ -139,7 +139,7 @@ Each node carries a `doc` field when its declaration has something to say:
  * Loads and caches the signed-in user.
  * @remarks Shared by every page.
  */
-export const { injectUserService } = craftService(/* … */, function* () {
+export const { UserService } = craftService(/* … */, function* () {
   // WHY: the session expires silently, so reload on focus.
   const user = yield* query(/* … */);
 });

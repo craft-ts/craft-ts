@@ -12,9 +12,9 @@ afternoon:
 1. [The mental model](/guide/concepts/mental-model) — the principles the API
    follows and the guarantees they provide
 2. [Which primitive should I use?](/guide/concepts/choose-primitive) — the
-   five-way decision you make constantly
+   six-way decision you make constantly
 3. [Anatomy of a primitive](/guide/concepts/primitive-anatomy) — the shape all
-   five share
+   six share
 4. [Generators and `yield*`](/guide/concepts/generators) — the tracking channel
    everything is built on
 5. [Insertions](/guide/concepts/insertions) — how behaviour is composed

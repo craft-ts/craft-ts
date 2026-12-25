@@ -45,6 +45,12 @@ complete cleanup of all data cached by `@craft-ts`, including:
 ## Force refresh all data
 
 ```typescript
+import {
+  GlobalPersisterHandlerService,
+  craftExpose,
+  craftService,
+} from '@craft-ts/core';
+
 const { CacheActions } = craftService(
   { name: 'CacheActions', providedIn: 'toProvide' },
   function* () {
@@ -60,52 +66,32 @@ const { CacheActions } = craftService(
 
 ::: details Other situations where this comes up
 
-### 1. User Logout
+The logout service above covers most of them. Wrap the same call whenever the
+cache must go:
 
-Remove all user-specific cached data when a user logs out to prevent data leakage to the next user.
-
-```typescript
-logout() {
-  this.persisterHandler.clearAllCache();
-  this.authService.logout();
-}
-```
-
-### 2. Privacy Compliance
-
-Ensure no sensitive data remains in the selected storage backend after a user
-session ends.
+- **Privacy compliance**: clear the storage backend when a private session ends.
+- **Development and testing**: drop cached data between two manual runs.
+- **Data corruption recovery**: clear the cache, then reload the data.
 
 ```typescript
-ngOnDestroy() {
-  if (this.isPrivateMode) {
-    this.persisterHandler.clearAllCache();
-  }
-}
-```
+import {
+  Console,
+  GlobalPersisterHandlerService,
+  craftMethod,
+  craftService,
+} from '@craft-ts/core';
 
-### 3. Development/Testing
+const { CacheRecovery } = craftService(
+  { name: 'CacheRecovery', providedIn: 'toProvide' },
+  function* () {
+    const persister = yield* GlobalPersisterHandlerService();
 
-Quickly clear all cached data during development or testing.
-
-```typescript
-resetCache() {
-  if (environment.development) {
-    this.persisterHandler.clearAllCache();
-    console.log('Cache cleared');
-  }
-}
-```
-
-### 4. Data Corruption Recovery
-
-Clear potentially corrupted cached data and force fresh data loading.
-
-```typescript
-handleDataError() {
-  this.persisterHandler.clearAllCache();
-  this.showMessage('Cache cleared. Please refresh the page.');
-}
+    yield* craftMethod('recover', function* () {
+      persister.clearAllCache();
+      yield* Console.log('Cache cleared');
+    });
+  },
+);
 ```
 
 :::

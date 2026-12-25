@@ -57,67 +57,14 @@ payload for the locally rendered branch, and is cleared on the next navigation.
 
 ## A full route, end to end
 
-```ts
-const { Profile } = craftService(
-  { name: 'Profile', providedIn: 'global' },
-  function* () {
-    yield* query('profileQuery', {
-      params: () => true,
-      loader: function* () {
-        return yield* CraftHttpClient.get(({ response }) => ({
-          url: '/api/profile',
-          success: response<Profile>(),
-          exceptions: [
-            function* ({ status, code }) {
-              if (!(yield* status(403))) return;
-              if (!(yield* code('USER_DISABLED'))) return;
-              return craftException({ _tag: 'USER_DISABLED' });
-            },
-          ],
-        }));
-      },
-    });
-  },
-);
+<<< @/tests/snippets/guide/routing/exception-handling/full-route.spec.ts#setup
 
-craftRoute(
-  'user/:userId',
-  {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./user-detail')).then((m) => m.UserDetail),
-    ),
-    canMatch: function* () {
-      const ff = yield* FeatureFlags();
-      return ff.userPageEnabled ? true : craftException({ _tag: 'FEATURE_OFF' });
-    },
-    canActivate: function* () {
-      const user = yield* Auth();
-      return user.value() ?? craftException({ _tag: 'NOT_AUTHENTICATED' });
-    },
-    // The route names the query it waits for; its USER_DISABLED joins the union below.
-    holdUntil: function* () {
-      return (yield* Profile()).profileQuery;
-    },
-  },
-  {
-    FEATURE_OFF: craftExceptionHandler(function* ({ redirectTo }) {
-      return yield* redirectTo({ to: 'home' });
-    }),
-    NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectTo, phase }) {
-      return yield* redirectTo({
-        to: 'login',
-        queryParams: phase === 'active' ? { reason: 'session-expired' } : {},
-      });
-    }),
-    USER_DISABLED: craftExceptionHandler(function* ({ globalError }) {
-      return globalError();
-    }),
-    HttpError: craftExceptionHandler(function* ({ globalError }) {
-      return globalError();
-    }),
-  },
-),
-```
+<<< @/tests/snippets/guide/routing/exception-handling/full-route.spec.ts#route
+
+::: danger Always read with `yield*`
+In a guard, `yield* Session.user()` gives the user. `Session.user()` alone gives a generator, which
+is always truthy: a check written on it lets everybody through, or refuses everybody.
+:::
 
 `canActivate` / `canMatch` are bare generator functions — there is no guard wrapper and no inline
 `resolvers` argument. Every reachable code flows to the third `craftRoute(...)` argument. A route
@@ -130,7 +77,7 @@ Every handler receives a `CraftExceptionHandlerContext` typed for its exception 
 
 | Field             | Type / purpose                                                                                                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `exception`       | The complete typed `craftException`, including `code`, `scope`, and `payload`.                                                                                           |
+| `exception`       | The complete typed `craftException`, including `_tag`, `scope`, and `payload`.                                                                                           |
 | `payload`         | The typed payload passed as the second argument of `craftException(...)`.                                                                                                |
 | `phase`           | `'enter'` during initial activation, `'active'` during a live guard re-check.                                                                                            |
 | `router`          | The active `Router` instance.                                                                                                                                            |
@@ -177,7 +124,7 @@ Each handler receives a context and returns an outcome constructor:
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
-handler may be a **generator** that `yield*`s craft services before its outcome.
+handler can `yield*` craft services before its outcome.
 
 ## Examples
 
@@ -201,6 +148,13 @@ Use `redirectTo(...)` for registered application routes and `redirectUrl(...)` f
 ```
 
 Here `payload` is inferred from `craftException({ _tag: 'RATE_LIMITED' }, { retryAfter: 30 })`.
+
+`to` is checked against the paths registered in `CraftRouterRoutesRegistry`.
+Write that list out with `CraftRouteRegistry`, and compare it with the routes
+through `CraftRouteRegistryMismatch` and `AssertCraftRouteRegistry`: inferring it
+from the routes becomes circular as soon as a page uses `CraftRouterLink`.
+
+<<< @/tests/snippets/learn/09-routing/app-routes.ts#app-routes
 
 ### Initial entry versus live guard
 

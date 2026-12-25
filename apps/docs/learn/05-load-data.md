@@ -1,133 +1,76 @@
 # 5. Load server data
 
-**Goal:** replace the hand-rolled `load()` from step 4 with `query`, and get
-loading, error and exception state for free.
+**Goal:** load the tasks from a server, with a loading state, using `query`.
 
-## The query primitive
+## A pretend server
 
-<<< @/tests/snippets/learn/05-load-data/task-list-query.spec.ts#task-list-query
+There is no backend to install. This file keeps the data in memory and waits a
+moment before answering, like a network call:
 
-Three things to read here.
+`src/app/tasks/task-api.ts`:
 
-**`params`** is reactive. When what it returns changes, the loader re-runs. It
-can be a signal, a function, or a generator that yields other services.
+<<< @/tests/snippets/learn/05-load-data/src/app/tasks/task-api.ts
 
-**`loader`** is a generator, so it can `yield*` — here `CraftHttpClient`, which
-is the craft-tracked HTTP client. A plain `async` function works too when there
-is nothing to yield.
+The function is a generator: `yield*` is how Craft follows asynchronous work, so
+do not write it with `async`. In a real application its body would use
+`CraftHttpClient`; as in these
+[form examples](/guide/forms/examples). See also
+[Server state](/guide/state/server-state).
 
-**The result** is a ref carrying the full async state:
+## The query
 
-```typescript
-tasksQuery.value(); // Task[] | undefined — never throws
-tasksQuery.isLoading(); // boolean
-tasksQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
-tasksQuery.exception(); // craftException | undefined
+`state` becomes `query`: the data now comes from a loader.
+
+`src/app/tasks/task-list.service.ts`:
+
+<<< @/tests/snippets/learn/05-load-data/src/app/tasks/task-list.service.ts
+
+- **`params`** is reactive. When what it returns changes, the loader runs again.
+  Here it never changes.
+- **`loader`** is a generator that returns the value.
+- The insertion reads the result with `settledState`, which is only available
+  once there is a value.
+
+The comment above `query` tells a lint rule why this list is not put in an entity
+cache.
+
+`TaskStats` follows: it reads the query with `settled(tasks)`, which waits for the
+first value.
+
+`src/app/tasks/task-stats.service.ts`:
+
+<<< @/tests/snippets/learn/05-load-data/src/app/tasks/task-stats.service.ts
+
+## Say what happens while it loads
+
+A query has no value at first, and Craft refuses to compile a page that ignores
+that. Two pieces answer it:
+
+`src/app/tasks/tasks.ts`:
+
+<<< @/tests/snippets/learn/05-load-data/src/app/tasks/tasks.ts
+
+- `asyncStateNode(TaskList.tasks, { busy })` displays the loading message.
+- `.pipe(pendingNode())` hides the part of the page that needs the data until it
+  is there.
+- `forNode` reads `TaskList.tasks.settledValue`, the value once loaded.
+
+Reload the page: **Loading tasks…** appears, then the list. Remove either piece
+and `npm run typecheck` fails, naming the source that has no handler. See
+[asyncStateNode](/guide/components/async-state-node).
+
+The add, toggle and remove controls come back in the next step: the data now
+lives on the server, so changing it means sending a request.
+
+## Check it
+
+```shell
+npm run typecheck
+npm run lint
 ```
 
-::: tip
-`value()` is safe to read in templates and computed signals: it returns
-`undefined` when the query has no resolved value.
-:::
-
-## In the template
-
-`ifNode` / `matchNode` are the structural conditionals (see [step
-2](/learn/02-derive#control-flow)). For a first pass a
-ternary chain reads fine — just remember it makes the branch invisible to the
-[type-level assertions](/guide/testing/type-level):
-
-```typescript
-import { craftComponent, forNode, li, p, ul } from '@craft-ts/component';
-
-export const Tasks = craftComponent('Tasks', function* () {
-  // The service exposes its query under its name.
-  const { tasksQuery: tasks } = yield* TaskList();
-
-  return tasks.isLoading()
-    ? p('Loading…')
-    : tasks.hasException()
-      ? p('Could not load tasks.')
-      : ul(
-          forNode(
-            () => tasks.value() ?? [],
-            { track: (task) => task.id },
-            (task) => li(task.title),
-          ),
-        );
-});
-```
-
-When the branches depend on an exception **code** rather than a boolean, reach
-for `matchNode.exhaustive(...)` — the compiler then checks you covered every
-code:
-
-```typescript
-matchNode.exhaustive(() => tasks.exceptions().loader, '_tag', {
-  TASKS_FORBIDDEN: () => p('You do not have access to this list.'),
-  TASKS_NOT_FOUND: () => p('This list no longer exists.'),
-});
-```
-
-See [Exceptions as values](/guide/concepts/exceptions).
-
-## Triggering it yourself
-
-`params` re-runs the loader automatically. When the trigger is a user action
-instead, use `method`:
-
-<<< @/tests/snippets/learn/05-load-data/search-query.spec.ts#search-query
-
-## Adding derived values
-
-Same insertion mechanism as step 2 — third argument:
-
-```typescript
-const { tasksQuery } =
-  yield* query(
-    'tasksQuery',
-    {
-      /* … */
-    },
-    function* ({ value, isLoading }) {
-      yield* craftComputed('count', function* () {
-        return (yield* value())?.length ?? 0;
-      });
-      yield* craftComputed('isEmpty', function* () {
-        return !(yield* isLoading()) && (yield* value())?.length === 0;
-      });
-    },
-  );
-
-yield* tasksQuery.count();
-```
-
-## About the flicker
-
-There isn't one: when `params` change, the previous value stays on screen until
-the new one resolves. That is the **default**, so paginating never blanks the
-list.
-
-If you actually want the value cleared while loading, opt out explicitly:
-
-```typescript
-query('tasksQuery', {
-  params: () => ({ page: page() }),
-  preservePreviousValue: () => false,
-  loader: /* … */,
-});
-```
-
-## What you gained
-
-Server state with the same shape as local state — named, insertable, tracked —
-and no manual `isLoading` flag.
-
-::: details Beyond the basics
-Parallel queries per identifier, business exceptions raised from `params`, typed
-HTTP exception matchers, and reacting to mutations are all on
-[query](/guide/state/server-state).
-:::
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 <div style="display: flex; justify-content: space-between; margin-top: 2rem">
 

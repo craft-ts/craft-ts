@@ -37,7 +37,7 @@ and predictable loading states without repetitive coordination code.
 ## Installation
 
 ```shell
-npm i @craft-ts/core@beta
+npm i @craft-ts/core
 ```
 
 ## Links

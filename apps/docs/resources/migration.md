@@ -1,6 +1,9 @@
 # Migrating an existing application
 
-Already using CraftTS 0.13? Go to [Upgrading to 0.14](#upgrading-to-0-14).
+Already using CraftTS? Go to the entry for the version after yours:
+[0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
+[0.16](#upgrading-to-0-16), [0.15](#upgrading-to-0-15) or
+[0.14](#upgrading-to-0-14).
 
 `craft-migrate` runs the CraftTS codemods in a safe, explicit order:
 
@@ -21,11 +24,10 @@ reported as a manual diagnostic.
 
 ```shell
 npm install @craft-ts/core
-npm install --save-dev @craft-ts/dev-tools@beta
+npm install --save-dev @craft-ts/dev-tools
 ```
 
-The migration binaries are available from the `beta` tag. Verify the resolved
-version before starting:
+Verify the resolved version before starting:
 
 ```shell
 npm ls @craft-ts/dev-tools
@@ -327,6 +329,110 @@ both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
 
+## Upgrading to 0.19
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first. This release aligns the public types with what
+runs, so code that compiled by mistake can now be refused.
+
+### Members of a public form are read with `yield*`
+
+`form.value()`, `form.valid()`, `form.errors()` and the other members of a form
+exposed by a `state` or a service now return a reader, as their types already
+said. Inside a Craft generator, write:
+
+```typescript
+const value = yield* loginForm.form.value();
+const valid = yield* loginForm.form.valid();
+```
+
+A binding takes the member itself, uncalled: `disabled: loginForm.form.invalid`.
+A field returned by `selectEmail()` (or any `selectXxx()`) is still read
+directly: `email.errors()`.
+
+Check conditions that JavaScript or `any` hides from the compiler:
+`if (form.valid())` now tests a generator, which is always truthy.
+
+### `byValidator` uses the validator names
+
+`exceptions().byValidator.required` and `.email` become `.cRequired` and
+`.cEmail`. The old keys compiled but were always `undefined`. The `_tag` of the
+exceptions does not change.
+
+### An unknown key in `patch` or `optimisticPatch` is refused
+
+Each key given to `insertReactOnMutation` must be a property of the value.
+Correct the key, or add it to the type of the value.
+
+### A mocked route also asks for the requests of its children
+
+`mockHttpRequestForRoute` now knows the HTTP requests made by the components a
+route renders. Add an answer for each request the compiler names.
+
+### Models declared with `interface` are typed field by field
+
+A form model, or a state read by `insertSelect`, declared with `interface` is
+now typed like one declared with `type`: `selectEmail()` returns the field
+instead of `never`. This also applies to class instances held in a model.
+Remove the casts that worked around it.
+
+### Sources with a schema must handle `SCHEMA_VALIDATION_ERROR`
+
+A `query`, `mutation` or `asyncProcess` that declares `methodSchema`,
+`paramsSchema` or `loaderSchema` now lists this code among its exceptions, and
+`asyncStateNode` requires a handler for it. Until now a refused value could
+leave the screen with nothing to show. Sources without a schema do not change.
+
+```typescript
+// Before
+asyncStateNode(search, { loading, exception: {} });
+
+// After
+asyncStateNode(search, {
+  loading,
+  exception: {
+    SCHEMA_VALIDATION_ERROR: () => p('This search term is not valid.'),
+  },
+});
+```
+
+The default policy accepts invalid values in production, so there the handler is
+rendered only if you choose to reject them. A `paramsSchema` also validates
+`undefined` params: make the schema optional if `undefined` means "idle". See
+[policy and exceptions](/guide/state/schema-validation#policy-and-exceptions).
+
+### Links take the decoded path parameter
+
+When a `pathParams` definition has a codec, `CraftRouterLink`, `navigate`,
+`createUrlTree` and `redirectTo` take the value it decodes, on that route and its
+children. Do not encode it yourself:
+
+```typescript
+// Before
+CraftRouterLink({ to: 'users/:userId', params: { userId: String(user.id) } });
+
+// After
+CraftRouterLink({ to: 'users/:userId', params: { userId: user.id } });
+```
+
+If your route registry is written by hand, add the definition to it; see
+[path parameters](/guide/state/url-state#path-parameters).
+
+### `pathParams` refuses `fallbackValue` without a codec
+
+The value was never used, because only decoding can fail. Remove it, or add the
+`codec` that decodes the segment.
+
+### `craftService` no longer accepts `collection`
+
+Remove the option. A `global` service ignored it, and a provided service that
+used it already failed when it was read.
+
+### `require-route-heading-outline` follows more components
+
+The rule now follows components and factories named in the same file, so it can
+report pages it used to skip. Add the missing `heading()` to the page.
+
 ## Upgrading to 0.18
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,
@@ -363,6 +469,167 @@ receive a `string[]` when its key appears more than once; handle it, or use
 ### A write that keeps re-running its own effect is stopped
 
 An effect or a component body that writes a state and re-runs more than 100 times for one update is now stopped, in production too, with a `CraftReactiveCycleError` (`CRAFT_REACTIVE_CYCLE`) that names it. Write from an event handler, a method or a mutation instead, or derive the value with `craftComputed`.
+
+## Upgrading to 0.17
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first. Most of this release is a change of types:
+templates that compiled in 0.16 can now be refused.
+
+### Node.js 24.11 or later
+
+`engines.node` moves from `>=20.19.0` to `>=24.11.0`. Upgrade Node on developer
+machines, in CI and on the server. Projects generated by `craft create` declare
+the same engine.
+
+### A rerun with data on screen is `'reloading'`
+
+A run that starts while the previous value is kept now reports
+`status() === 'reloading'` instead of `'loading'`, whether it comes from new
+`params`, a new `method` call or `reload()`. Code that tests
+`status() === 'loading'` to detect such a rerun must also test `'reloading'`, or
+read `isLoading()`, which is `true` in both cases.
+
+### Every loading and reload must be answered
+
+A template that no longer compiles gets
+`ERROR_async_source_loading_without_a_handler` or
+`ERROR_async_source_reloaded_without_a_reloading_handler`, with the name of the
+source. Answer it with
+`asyncStateNode(source, { busy | loading | reloading })`, or say that showing
+nothing is intended:
+
+```typescript
+asyncStateNode(price, {
+  loading: () => span('Loading the price'),
+  reloading: noFeedback('The previous price stays valid while recalculating.'),
+});
+```
+
+The new cases to look for:
+
+- a binding or a generator `craftComputed` that reads `value`, `status` or
+  `isLoading` of a resource now carries the same obligation as `settled()`;
+  showing `isLoading` or `status` (in text, `disabled`, `aria-busy`, `class` or a
+  `data-*` attribute) answers it;
+- a `query` with a non-generator `params` function, or with a `method` that takes
+  an argument, now owes `reloading`. A constant must be typed as one:
+  `() => true as const`;
+- an `asyncProcess` that declares `preservePreviousValue` owes it too.
+
+### Loading feedback needs a slot
+
+`asyncStateNode` with a `loading`, `reloading`, `busy` or `observe` handler
+needs an ancestor whose style declares what the feedback takes from the layout:
+`asyncSlot.overlay`, `asyncSlot.stack`, `asyncSlot.reserved({ block, inline })`
+or `asyncSlot.shift('reason')`. Otherwise the component reports
+`ERROR_async_feedback_without_a_slot`.
+
+```typescript
+// Before
+const before = { status: [minBlockSize(unit.rem(1.5))] };
+// After
+const after = { status: [asyncSlot.reserved({ block: unit.rem(1.5) })] };
+```
+
+The `asyncPhase` style axis now accepts paint properties only (`opacity`,
+colour, `filter`, `transform`…). For a layout change you intend, use
+`shiftsLayout('reason', ...declarations)`.
+
+See [async state node](/guide/components/async-state-node).
+
+## Upgrading to 0.16
+
+### `routeQueryParams` is now `queryParams`
+
+Replace `routeQueryParams(` with `queryParams(`. A declaration can live in the
+`queryParams` array of its route; read it in the page or its services with the
+helper that `craftRoutes` returns, named after it:
+
+```typescript
+export const appRoutes = craftRoutes('app', [
+  craftRoute('contacts', {
+    loadCraftComponent: async () => ContactsPage,
+    queryParams: [
+      queryParams('pagination', {
+        state: { page: { fallbackValue: 1, codec: pageCodec } },
+      }),
+    ],
+  }),
+]);
+
+export const PaginationQueryParams = appRoutes.PaginationQueryParams;
+```
+
+See [route providers](/guide/routing/route-providers).
+
+### `@craft-ts/core` no longer depends on Effect
+
+Server middleware uses Craft generators, and a handler returns a value, a
+Promise or a Craft generator. Ask the server DI resolver for what an Effect
+service requirement used to provide.
+`resolve` takes the token your server runtime registers, and you type what it
+returns:
+
+```typescript
+// Before
+.handler(({ input }) => Effect.gen(function* () {
+  const repository = yield* Repository;
+  return yield* repository.find(input.id);
+}))
+
+// After
+.handler(({ input, resolve }) =>
+  (resolve(repositoryToken) as Repository).find(input.id),
+)
+```
+
+`.server()` changes the same way. `exposeErrors(...)` now describes the Craft
+exceptions returned by a handler or a middleware: create typed failures with
+`craftException(...)`.
+
+## Upgrading to 0.15
+
+### The Effect packages are removed
+
+`@craft-ts/effect`, `@craft-ts/stream-effect` and `@craft-ts/i18n-effect` are no
+longer published, and the Effect-specific Oxlint configuration and rules are gone.
+Uninstall the packages and replace their adapters with plain promises or
+generators. `craft create` no longer generates an Effect project: the `--effect`
+and `--frontend-runtime` options no longer exist.
+
+### `afterRecomputation` is removed
+
+React to a source with `on$`, or turn a reactive value into a stream with
+`toChanges(reader)` or `toStream` from `@craft-ts/stream`.
+
+### Route query params are definitions
+
+The `queryParams` of a route is now an array of definitions, no longer a
+generator function, and a page reads them with `yield*`. Coming from 0.14,
+write the [0.16 form](#upgrading-to-0-16) directly.
+
+### The deployment manifest has no `functions` field
+
+A manifest that still declares it is refused with
+`CRAFT_DEPLOY_MANIFEST_INVALID_FIELD`. Remove the field.
+
+### `idle` and reload must be answered
+
+A source that may never start needs an `idle` answer, or the template reports
+`ERROR_async_source_idle_without_a_handler`. Only `asyncStateNode` answers it
+(`pendingNode` does not):
+
+```typescript
+asyncStateNode(user, {
+  idle: () => span('Enter an id'),
+  loading: () => span('Loading'),
+  reloading: () => span('Refreshing'),
+});
+```
+
+A source whose insertions declare a reload trigger also needs a `reloading`
+answer.
 
 ## Upgrading to 0.14
 
@@ -763,13 +1030,13 @@ policy is a type error. See
 ### `equalParams` needs `identifier`
 
 `query` silently ignored `equalParams` without `identifier`, and 0.14 refused
-it. Since the release after 0.17, a comparison function on a query driven by
+it. Since 0.18, a comparison function on a query driven by
 `params` is applied there: equal params do not reload. A `method` query and the
 text modes still throw at creation without `identifier`.
 
 ### Equal `params` do not reload a query
 
-Since the release after 0.17, a `query` without `identifier` driven by `params`
+Since 0.18, a `query` without `identifier` driven by `params`
 compares them by content. It used to compare the reference, so an object literal
 rebuilt by any state it read loaded again, and a loader writing one of these
 states never stopped. Look for `params` that read a counter only to force a

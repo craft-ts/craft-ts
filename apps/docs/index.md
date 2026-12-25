@@ -68,8 +68,7 @@ features:
 
 ## Packages
 
-The toolkit is split into focused packages. They are currently published on the
-`beta` channel. Coding agents should start from
+The toolkit is split into focused packages. Coding agents should start from
 [`llms.txt`](https://craft-ts.github.io/craft/llms.txt) and the
 [coding agents](/resources/ai-agents) guide.
 

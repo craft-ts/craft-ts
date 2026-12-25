@@ -32,7 +32,7 @@ const tasks = yield* query(
   'tasks',
   { params: filters, loader: loadTasks },
   insertReactOnMutation(createTask, {
-    reload: { onMutationSuccess: true },
+    reload: { onMutationResolved: true },
   }),
 );
 ```
@@ -87,7 +87,7 @@ yield* state(
 const stock = yield* query(
   'stock',
   { loader: fetchStock },
-  insertReactOnMutation(addToBasket, { reload: { onMutationSuccess: true } }),
+  insertReactOnMutation(addToBasket, { reload: { onMutationResolved: true } }),
 );
 ```
 

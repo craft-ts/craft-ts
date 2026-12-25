@@ -32,13 +32,13 @@ Important constraints:
 
 ```typescript
 function onAppStart(
-  run: () => Observable<unknown> | Promise<unknown> | void,
+  run: () => Subscribable<unknown> | Promise<unknown> | void,
 ): Generator<unknown, void, unknown>;
 
 function onAppStart<Yielded>(
   run: () => Generator<
     Yielded,
-    Observable<unknown> | Promise<unknown> | void,
+    Subscribable<unknown> | Promise<unknown> | void,
     unknown
   >,
 ): Generator<unknown, void, unknown>;
@@ -144,7 +144,7 @@ import { craftAppConfig, provideAppStart, withProviders } from '@craft-ts/core';
 export const appConfig = craftAppConfig().pipe(
   withProviders(() => [
     provideAppStart(() => {
-      // runs before the first render; a returned Promise or Observable is awaited
+      // runs before the first render; a returned promise or stream is awaited
     }),
   ]),
 );
@@ -205,9 +205,9 @@ If the callback returns:
 
 - `void`: startup continues immediately
 - `Promise`: startup waits for the promise to resolve
-- `Observable`: startup waits until the observable completes
+- a stream (`Subscribable`): startup waits until it completes
 
-Generator callbacks preserve the same waiting behavior. The generator itself resolves first, then its returned `Promise` / `Observable` / `void` is used as the startup result.
+Generator callbacks preserve the same waiting behavior. The generator itself resolves first, then its returned promise, stream or `void` is used as the startup result.
 
 ## Common Errors
 

@@ -12,5 +12,8 @@
     "erasableSyntaxOnly": false
   },
   "include": ["vitest.config.mts", "tests/**/*.ts"],
-  "exclude": ["tests/snippets/guide/app/app-start/**/*.ts"]
+  "exclude": [
+    "tests/snippets/guide/app/app-start/**/*.ts",
+    "tests/snippets/learn/*/src/**"
+  ]
 }

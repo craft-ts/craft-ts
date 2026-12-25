@@ -71,8 +71,9 @@ You can register multiple wrappers — they compose. The first registered is the
 
 `provideTemplateTrace` is the render-specific counterpart to
 `provideFnWrapper`. It runs synchronously around the children produced by an
-effective render, including component templates, reactive updates, blocks,
-projections, deferred branches, and nested callbacks.
+effective render, including component templates, re-renders, blocks,
+projections, deferred branches, and nested callbacks. A binding that updates
+its text or attribute in place renders nothing, so it emits no trace.
 
 ```ts
 import { provideTemplateTrace } from '@craft-ts/core';

@@ -45,9 +45,10 @@ const form = userFormState.form;
 Issues with a Standard Schema path are projected onto the matching field:
 
 ```ts
-form.email.errors();
-form.address.zip.errors();
-form.schemaExceptions(); // also includes root/unmaterialized issues
+// Inside a Craft generator
+yield* form.email.errors();
+yield* form.address.zip.errors();
+yield* form.schemaExceptions(); // also includes root/unmaterialized issues
 ```
 
 Issues without a path remain on the form root. The form is invalid while any
@@ -86,19 +87,26 @@ exception contains the original Standard Schema issue and its path in
 
 ## Built-in Validators
 
+The keys of `exceptions().byValidator` are the validator names (`cRequired`,
+`cEmail`, …). The `_tag` of the exception stays `required`, `email`, …, and
+that is what `fieldErrorNode` handlers use.
+
+The examples below run inside the generator of a field, such as
+`selectFormTree(form, 'email', function* (field) { … })`.
+
 ### cRequired
 
 Checks that a value is present (not empty).
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired()],
-}));
+});
 
 // With condition
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired({ when: () => fieldIsRequired() })],
-}));
+});
 ```
 
 ### cEmail
@@ -106,9 +114,9 @@ insertFormAttributes(() => ({
 Checks that a string is a valid email.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cEmail()],
-}));
+});
 ```
 
 ### cMin / cMax
@@ -116,14 +124,14 @@ insertFormAttributes(() => ({
 Checks that a numeric value is within a range.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cMin({ min: 18 }), cMax({ max: 100 })],
-}));
+});
 
 // Dynamic values
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cMin({ min: () => minimumValue() })],
-}));
+});
 ```
 
 ### cMinLength / cMaxLength
@@ -131,9 +139,9 @@ insertFormAttributes(() => ({
 Checks the length of a string or collection.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cMinLength({ minLength: 8 }), cMaxLength({ maxLength: 500 })],
-}));
+});
 ```
 
 ### cPattern
@@ -141,9 +149,9 @@ insertFormAttributes(() => ({
 Checks that a string matches a regex pattern.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cPattern({ pattern: /^\d{10}$/ })],
-}));
+});
 ```
 
 ## Custom Validators
@@ -155,11 +163,12 @@ an array of `craftException` values, or `undefined`. Put message text inside a
 tagged exception, not directly in `exception`; untyped invalid outputs throw
 instead of silently passing validation.
 
-Use `form.valid()` to read synchronously, and `yield* form.isValid()` inside a
-Craft generator (for example a transition guard). Both read the same validity.
+Read the validity of a form with `yield* form.valid()` inside a Craft
+generator. `yield* form.isValid()` reads the same validity, for example in a
+transition guard.
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [
     cValidate({
       name: 'passwordStrength',
@@ -177,7 +186,7 @@ insertFormAttributes(() => ({
         ),
     }),
   ],
-}));
+});
 ```
 
 ### Group and cross-field validation
@@ -186,45 +195,12 @@ insertFormAttributes(() => ({
 that branch when one rule depends on several values, such as password and
 confirmation:
 
-```ts
-function* registrationLogic() {
-  const registration = yield* state(
-    'registration',
-    {
-      credentials: {
-        password: '',
-        confirmation: '',
-      },
-    },
-    insertForm(
-      insertSelectFormTree(
-        'credentials',
-        insertNoopTypingAnchor,
-        insertFormAttributes(({ field }) => ({
-          validators: [
-            cValidate({
-              name: 'passwordsMatch',
-              validWhen: () =>
-                field.value().password === field.value().confirmation,
-              exception: () =>
-                craftException({ _tag: 'passwordMismatch' }, undefined),
-            }),
-          ],
-        })),
-      ),
-    ),
-  );
+<<< @/tests/snippets/guide/forms/context-first/group-validator.spec.ts#group-logic
 
-  const credentials = registration.form.selectCredentials();
-  return { registration, credentials };
-}
-```
-
-Calling `selectCredentials()` materializes the branch insertion. Returning the
-selected group from component logic exposes the typed case
-`credentials.passwordMismatch` to the component contract. It must then be
-handled in the template or at a component boundary before the component can be
-rendered, mounted, or loaded by a route.
+Calling `selectCredentials()` materializes the branch insertion, and
+`craftExpose` declares the typed case `credentials.passwordMismatch`. A
+component that yields the service must then handle it in its template or at its
+boundary before it can be rendered, mounted, or loaded by a route.
 
 The group does not need its own DOM control or `CraftFieldDirective`. Bind its
 leaf fields normally and render the group message on an enclosing boundary.
@@ -234,34 +210,11 @@ for both rendering options.
 ### cAsyncValidate
 
 Creates an asynchronous validator based on a resource (query or mutation).
+With a query or mutation that declares a `method`, the validator calls it with
+the value of the field. `exceptionsOnSuccess` turns a successful response into a
+field exception.
 
-::: warning
-It is not working yet. We are still working on it. The API is not final and may change.
-:::
-
-```ts
-const { checkEmailQuery } = query('checkEmailQuery', {
-  params: () => ({ email: emailInput() }),
-  loader: async ({ params }) => {
-    const response = await fetch(`/api/check-email?email=${params.email}`);
-    return response.json();
-  },
-});
-
-insertFormAttributes(() => ({
-  validators: [
-    cAsyncValidate(checkEmailQuery, {
-      name: 'emailAvailability',
-      exceptionsOnSuccess: ({ validateAsyncCraftResource }) => {
-        if (!validateAsyncCraftResource.value()?.available) {
-          return craftException({ _tag: 'email-taken' }, undefined);
-        }
-        return undefined;
-      },
-    }),
-  ],
-}));
-```
+<<< @/tests/snippets/guide/forms/async-validate/email-availability.spec.ts#email-availability
 
 ## See Also
 

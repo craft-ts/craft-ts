@@ -162,9 +162,7 @@ cannot accidentally enable an expensive backend analysis or its rules.
 Effect Schema annotations can seed a conservative data-flow graph:
 
 ```typescript
-const Email = Schema.String.pipe(
-  Schema.annotations({ sensitivity: 'personal-data' }),
-);
+const Email = Schema.String.annotate({ sensitivity: 'personal-data' });
 ```
 
 When an annotated schema is used as the output of a client-exposed server

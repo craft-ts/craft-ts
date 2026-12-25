@@ -1,19 +1,20 @@
-# `@craft-ts/style` — esquisse
+# `@craft-ts/style`
 
-Assez de code pour voir la tête que ça a, et pour que les problèmes d'API sortent
-maintenant plutôt qu'à la vague 3. **Ce n'est pas le package**, c'est un exemple qui
-compile.
+Typed design tokens, typed CSS custom properties and stylesheets emitted at
+build time. It works with the CraftTS renderer or without it: the package does
+not depend on `@craft-ts/core`.
 
-```sh
-node tools/tsc.mjs -p libs/style/tsconfig.spec.json --noEmit
-npx vitest run --config libs/style/vitest.config.mts
+```bash
+npm install @craft-ts/style
 ```
 
-## Ce que ça donne
+## A sheet
+
+A `*.style.ts` file imports style vocabulary only, never application code: the
+Vite plugin evaluates it in Node to read what it registered.
 
 ```ts
-// badge.style.ts — un *.style.ts n'importe QUE du vocabulaire, jamais du code
-// applicatif : c'est ce qui permettra au plugin de l'évaluer en Node.
+// badge.style.ts
 import {
   alignItems,
   at,
@@ -25,7 +26,6 @@ import {
   defineStateAxis,
   display,
   font,
-  fontWeight,
   gap,
   kind,
   palette,
@@ -33,7 +33,6 @@ import {
   py,
   radii,
   radius,
-  scheme,
   space,
   text,
   unit,
@@ -41,7 +40,6 @@ import {
 } from '@craft-ts/style';
 
 export const bp = defineBreakpoints({
-  sm: at.minInlineSize(unit.rem(30)),
   md: at.minInlineSize(unit.rem(48)),
 });
 export const tone = defineStateAxis('tone', ['neutral', 'danger'] as const);
@@ -64,105 +62,55 @@ export const badge = craftStyles('badge', {
     color(v.ink),
 
     when(bp.md, [px(space(4)), font(text.base)]),
-    when(scheme.dark, [
-      color(palette.text.muted),
-      when(bp.md, [fontWeight.bold]), // conjonction = imbrication, point final
-    ]),
     when(tone.danger, [bg(palette.accent.danger)]),
   ],
-  dot: [display.block, radius(radii.full), bg(v.ink)],
 });
 ```
+
+## Emit the CSS
+
+Without the plugin the sheets typecheck and the page renders with no CSS.
 
 ```ts
-// back-to-top.style.ts — le cas qui a motivé le dispositif
-import {
-  craftStyles,
-  display,
-  position,
-  provides,
-  requires,
-  scrollPort,
-} from '@craft-ts/style';
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { craftStyle } from '@craft-ts/style/vite';
 
-export const backToTop = craftStyles('backToTop', {
-  button: [requires(scrollPort.block), position.sticky /* … */],
-});
-
-export const shell = craftStyles('appShell', {
-  main: [provides(scrollPort.block), display.block],
+export default defineConfig({
+  plugins: [craftStyle()],
 });
 ```
 
-## Les quatre choses que l'exemple prouve
+Then import the stylesheet once, at the app entry:
 
-**Aucune valeur n'est une chaîne.** `p('12px')`, ``p(`${4}px`)``, `bg('red')`,
-`p(space(5))`, `p(palette.text.strong)` — cinq erreurs de compilation. Les valeurs sont
-des **objets nominaux** à `unique symbol`, pas des `string & { __length?: true }` : avec
-un phantom optionnel sur une base primitive, `'blabla'` reste assignable et toute la
-garantie tombe en silence.
-
-**Sortir de l'échelle est possible et laisse une trace.** `unsafeLength('13px', 'raison')`
-compile et propage `unproven` jusqu'au registre. Sans cette porte, un agent bloqué
-contourne le design system entièrement ; avec elle non marquée, il le contourne en
-silence.
-
-**Le contrat de variantes est inféré, et ne retient que ce qui sert.** `bp` définit `sm`
-et `md` ; `badge.root` n'utilise que `md`, donc `VariantsOf<typeof badge.root>['viewport']`
-vaut `'md'`, pas `'sm' | 'md'`. La matrice compte 12 scénarios pour `badge-root`
-(2 schemes × 3 tones × 2 viewports, `base` compris) et **1** pour `badge-dot`. Chaque
-point porte son driver — un axe sans driver produirait des captures identiques, donc une
-fausse couverture.
-
-**L'obligation remonte l'arbre et s'annule au bon nœud.** `div([span({ class: backToTop.button })])`
-porte `obligations: Obligation<'scrollPort.block'>` ; ajouter `class: shell.main` sur un
-ancêtre la ramène à `never`. Ça marche sur les canaux réellement commités
-(`libs/core/src/lib/render/channels.ts`), pas sur une maquette.
-
-Vérifié : retirer `provides(scrollPort.block)` de `shell.main` fait échouer
-`node tools/tsc.mjs -p libs/style/tsconfig.spec.json` — avant tout lancement de l'app.
-
-## Le message d'erreur, en vrai
-
-```
-Property '"'scrollPort.block' est exigee par une classe de ce sous-arbre et
-personne ne la fournit. Ajoutez provides(scrollPort.block) sur le composant de
-layout qui possede la zone concernee — pas sur le parent direct, ou l'effet CSS
-creerait un second contexte et deplacerait le bug au lieu de le corriger."'
-is missing in type 'ElementNode<…>'
+```ts
+import 'virtual:craft-style.css';
 ```
 
-Le texte est complet et suffit à corriger sans autre contexte. En revanche tsc imprime
-le type de nœud entier avant et après — le message arrive en ligne 2 d'une erreur de
-douze lignes. C'est une limite de la forme « intersection sur le paramètre », pas du
-message ; mettre le message en **clé** plutôt qu'en valeur le fait au moins sortir avant
-le reste.
+## What the types hold
 
-## Ce qui n'est pas là
+- **Values are not strings.** Properties take typed values such as `space(3)` or
+  `palette.text.strong`, and a value of the wrong kind does not compile.
+- **Leaving the scale leaves a trace.** `unsafeLength('13px', 'reason')`
+  compiles and is counted as debt in the style graph.
+- **Variants are enumerable.** The axes a class crosses give the exact list of
+  its visual states.
+- **Context requirements travel up the tree.** A class can
+  `requires(scrollPort.block)`; a layout class answers with
+  `provides(scrollPort.block)`; `assertContextSatisfied` from
+  `@craft-ts/component` makes the missing answer a compile error.
 
-- La table de propriétés est écrite à la main (une douzaine de helpers). La vraie est
-  **générée** depuis MDN/webref — c'est la seule façon de garantir qu'aucun mot-clé n'a
-  été inventé. `overflow` en est exclu par construction, ici comme là-bas : l'unique
-  chemin vers `overflow: auto` est `provides(scrollPort.*)`.
-- Pas de plugin d'émission. Le registre (`registeredClasses()`) tient les règles à la
-  place des classes, qui sont des chaînes ; c'est lui que lirait l'émetteur.
-- Pas de drivers Playwright, pas d'assertion d'exhaustivité contre des baselines, pas
-  d'intégration au graphe.
-- Le contrôle d'obligations est `assertContextSatisfied()` de `@craft-ts/component`,
-  une fonction appelée dans le template, pas une option de `craftComponent`.
+## Entry points
 
-## Deux collisions d'API trouvées en écrivant ça
+| Import                 | Content                                   |
+| ---------------------- | ----------------------------------------- |
+| `@craft-ts/style`      | Tokens, kinds, variables, axes and sheets |
+| `@craft-ts/style/vite` | The `craftStyle` build plugin             |
 
-1. `px` est à la fois une unité (`px(4)`) et `padding-inline` (`px(space(3))`). Les
-   unités sont donc passées sous `unit.px` / `unit.rem`. À trancher dans le plan.
-2. `color` est à la fois une propriété et un kind `@property`. Les kinds sont passés
-   sous `kind.color` / `kind.length`.
+The visual scenario matrix, its drivers and visual attestation live in the
+separate [`@craft-ts/style-testing`](https://craft-ts.github.io/craft/guide/style/testing)
+package.
 
-## Un piège de typage rencontré deux fois
+## Documentation
 
-Un conditionnel ne distribue que sur un **paramètre nu**. Écrit directement,
-`ChannelsOf<Node>['obligations'] extends Obligation<infer Id>` ne distribue pas, et
-`never extends Obligation<infer Id>` est **vrai** — `Id` retombe sur sa contrainte et
-vaut `string`. Un arbre sans aucune obligation ouverte échouait alors à la vérification, avec
-un message parlant d'une obligation nommée `string`. Même famille que le garde `keyof`
-des porteurs type-only : ces pannes-là laissent tous les tests verts.
+[Typed styles](https://craft-ts.github.io/craft/guide/style/)

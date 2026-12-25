@@ -160,7 +160,7 @@ const Profile = craftComponent(
 ```
 
 Registering `provideProfileContext(...)` does not run the service factory.
-Angular creates and caches that scoped instance the first time its token is
+Craft creates and caches that scoped instance the first time it is
 resolved. `appStart: true` is the eager exception: startup resolution runs the
 service during app initialization.
 
@@ -187,7 +187,7 @@ generator and compose with `yield* X()`.
 
 ## Supported scopes
 
-`scope` determines where a service instance lives and how it receives
+`providedIn` determines where a service instance lives and how it receives
 configuration: `function`, `toProvide`, `global`, `manuallyProvidedAtRoot` or
 `abstract`. Choose `toProvide` for state/context owned by a component or route,
 and `function` for reusable per-call logic. The full decision guide is
@@ -243,7 +243,7 @@ single one. See **[Shaping a service's public API](/guide/app/expose-api)**.
 
 ## Contracts without an implementation
 
-`scope: 'abstract'` declares a contract that a provider must satisfy later. See
+`providedIn: 'abstract'` declares a contract that a provider must satisfy later. See
 **[Abstract services](/guide/app/abstract-services)**.
 
 ## Startup work
@@ -262,9 +262,9 @@ Dependencies used only inside that callback are still tracked on the parent serv
 whole app, whether or not that was intended. Start at `function` — see
 [Service scopes](/guide/app/service-scopes).
 
-**`toProvide` without the provider.** A missing provider is reported by the route
-at compile time; the failure appears at runtime. The
-[route DI check](/guide/routing/setup) is what closes that hole.
+**`toProvide` without the provider.** A missing provider fails at runtime, unless
+the [route DI check](/guide/routing/setup) is armed: it then reports it at
+compile time.
 [Architecture tests](/guide/testing/architecture#assertroutediproofs) keep that
 check from quietly disappearing — a `CanRun` alias that nobody references still
 compiles.

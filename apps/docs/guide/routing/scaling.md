@@ -169,11 +169,10 @@ app.routes.ts
 The parent registers a child collection with a lazy entry:
 
 ```ts
-{
-  path: 'billing',
+craftRoute('billing', {
   loadChildren: ({ withRetry }) =>
     withRetry(import('./billing.routes')).then((m) => m.billingRoutes),
-},
+}),
 ```
 
 The child file declares its own routes and its own per-route checks. A parent

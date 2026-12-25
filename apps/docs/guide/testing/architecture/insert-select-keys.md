@@ -42,4 +42,4 @@ they are really one public slice.
 ## See also
 
 - [Selecting](/guide/state/select)
-- [Typed insertion pipes](/guide/concepts/insertion-pipes)
+- [Composing insertions](/guide/concepts/insertion-pipes)

@@ -179,15 +179,23 @@ const machine =
       const text = yield* state(
         'text',
         { committedValue: '', value: '' },
-        insertStatePipe(insertDeepYieldable(), function* ({ patch }) {
-          yield* craftMethod('change', (value: string) => patch(() => ({ value })));
-          yield* on$(commit$, () =>
-            patch((current) => ({ committedValue: current.value })),
+        function* (context) {
+          yield* craftPipe(
+            context,
+            insertDeepYieldable(),
+            function* ({ patch }) {
+              yield* craftMethod('change', (value: string) =>
+                patch(() => ({ value })),
+              );
+              yield* on$(commit$, () =>
+                patch((current) => ({ committedValue: current.value })),
+              );
+              yield* on$(cancel$, () =>
+                patch((current) => ({ value: current.committedValue })),
+              );
+            },
           );
-          yield* on$(cancel$, () =>
-            patch((current) => ({ value: current.committedValue })),
-          );
-        }),
+        },
       );
 
       return { edit$, commit$, cancel$, text };
@@ -305,6 +313,15 @@ reusable behavior. For several machine insertions, use
 `insertStateMachinePipe`:
 
 ```typescript
+import {
+  craftComputed,
+  craftStateMachine,
+  craftUnique,
+  insertStateMachinePipe,
+  withBackNavigation,
+  withStateMachineHistory,
+} from '@craft-ts/core';
+
 const machine =
   yield* craftStateMachine(
     'editor',
@@ -312,10 +329,10 @@ const machine =
     transitions,
     stepContextFactory,
     insertStateMachinePipe(
-      withStateMachineHistory({
-        persist: { storeName: 'demo', key: 'editor' },
-      }),
-      withBackNavigation(),
+      withStateMachineHistory(
+        { persist: craftUnique({ storeName: 'demo', key: 'editor' }) },
+        withBackNavigation(),
+      ),
       function* ({ currentStep }) {
         yield* craftComputed('isReading', function* () {
           return (yield* currentStep()) === 'reading';
@@ -353,7 +370,6 @@ primitives in its context when the workflow needs them.
 | `transit()`              | Creates an attempt to enter the surrounding step       |
 | `initStateMachine`       | Declares the attempt that establishes the initial step |
 | `transitionGuard`        | Accepts or rejects a transition attempt                |
-| `transitionGuardEffect`  | Effect-aware guard for declared-synchronous Effects    |
 | `currentStep`            | Reactive union of step names                           |
 | `currentStepWithContext` | Reactive discriminated union of step contexts          |
 | `insertStateMachinePipe` | Composes machine insertions                            |
@@ -361,6 +377,6 @@ primitives in its context when the workflow needs them.
 ## See also
 
 - [Local state](/guide/state/local-state)
-- [Typed insertion pipes](/guide/concepts/insertion-pipes)
+- [Composing insertions](/guide/concepts/insertion-pipes)
 - [Fine-grained reactivity](/guide/components/fine-grained-reactivity)
 - [The text editor example on GitHub](https://github.com/craft-ts/craft-ts/blob/main/apps/demo/src/app/examples/primitives/state-machine/text-editor.ts)
