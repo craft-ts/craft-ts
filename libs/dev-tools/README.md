@@ -6,7 +6,7 @@ static dependency-graph tooling.
 ## Installation
 
 ```bash
-npm install -D @craft-ts/dev-tools@beta
+npm install -D @craft-ts/dev-tools
 ```
 
 For coding agents, also install
@@ -16,22 +16,22 @@ For coding agents, also install
 ## Create a project
 
 Create a framework-independent CraftTS application from scratch. The backend
-runtime, i18n, design-system, typed-CSS, server-function, workspace and reference
-choices are normalized into one effective configuration:
+runtime, i18n, design-system, server-function, workspace and reference choices
+are normalized into one effective configuration:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --agents=codex,cursor,claude-code
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --agents=none
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --i18n=none --design-system=none
-npx --yes --package @craft-ts/dev-tools@beta craft create my-app --backend-runtime=promise --i18n=strict
-npx --yes --package @craft-ts/dev-tools@beta craft create apps/my-app --workspace=nx --references=craft-ts
+npx --yes --package @craft-ts/dev-tools craft create my-app
+npx --yes --package @craft-ts/dev-tools craft create my-app --agents=codex,cursor,claude-code
+npx --yes --package @craft-ts/dev-tools craft create my-app --agents=none
+npx --yes --package @craft-ts/dev-tools craft create my-app --i18n=none --design-system=none
+npx --yes --package @craft-ts/dev-tools craft create my-app --backend-runtime=promise --i18n=strict
+npx --yes --package @craft-ts/dev-tools craft create apps/my-app --workspace=nx --references=craft-ts
 ```
 
 In a terminal, creation is interactive by default. The first question asks
 whether the application is frontend-only or full-stack. Full-stack projects
 get Promise server functions. The prompts also cover i18n locales, the design
-system, typed CSS, the workspace, and agent integrations. CraftTS source
+system, the workspace, and agent integrations. CraftTS source
 references are enabled automatically. All closed configuration values use keyboard menus: `↑`/`↓` to move
 and `Enter` to confirm; locales and agent integrations additionally use
 `Space` for multi-selection. Codex is selected by default. Pass

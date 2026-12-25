@@ -1,3 +1,5 @@
+import { assertMutationHasReactOn } from '../architecture-graph.js';
+import { analyzeDependencyGraph } from '../dependency-graph.js';
 import {
   mkdir,
   mkdtemp,
@@ -22,6 +24,8 @@ import {
   parseCreateAgents,
 } from './create-project';
 import type { CreateAgent } from './create-project';
+import { runFormAdd } from '../forms/form-command';
+import { RuleLinter } from '../../oxlint-rules/rule-linter';
 
 const temporaryDirectories: string[] = [];
 // A starter asks for the release of the dev-tools that generate it.
@@ -189,6 +193,40 @@ async function generatedTypeScriptSources(
 }
 
 describe('createCraftProject', () => {
+  it.each(['none', 'promise'] as const)(
+    'registers the global route exceptions of the demo pages (backend %s)',
+    async (backendRuntime) => {
+      const root = realpathSync(
+        await mkdtemp(join(tmpdir(), 'craft-ts-create-')),
+      );
+      temporaryDirectories.push(root);
+      const result = await createCraftProject({
+        directory: 'starter',
+        rootDir: root,
+        agents: [],
+        backendRuntime,
+      });
+      const linter = new RuleLinter({
+        cwd: result.directory,
+        plugins: {
+          local: {
+            rules: {
+              registry: require('../../oxlint-rules/global-exception-registry-match.cjs'),
+            },
+          },
+        },
+        rules: { 'local/registry': 'error' },
+      });
+
+      expect(
+        linter
+          .lintFiles(['src/app/app.routes.ts'])
+          .flatMap((file) => file.messages.map(({ message }) => message)),
+      ).toEqual([]);
+    },
+    60_000,
+  );
+
   it.each([{ backendRuntime: 'none' }, { backendRuntime: 'promise' }] as const)(
     'creates the i18n runtime per application, never per process ($backendRuntime backend)',
     async ({ backendRuntime }) => {
@@ -947,6 +985,127 @@ describe('createCraftProject', () => {
     );
   });
 
+  // An Nx workspace installs at its root: stand-ins for the two tools the
+  // app's scripts start show that they are found from the app's folder.
+  const nxWorkspace = async (target: string) => {
+    const root = realpathSync(
+      await mkdtemp(join(tmpdir(), 'craft-ts-create-nx-')),
+    );
+    temporaryDirectories.push(root);
+    for (const [name, bin] of [
+      ['vite', 'bin/vite.js'],
+      ['tsrs', 'bin/tsrs'],
+    ]) {
+      const folder = join(root, 'node_modules', name);
+      await mkdir(join(folder, 'bin'), { recursive: true });
+      await writeFile(join(folder, 'package.json'), `{"name":"${name}"}`);
+      await writeFile(join(folder, bin), 'process.exit(0);\n');
+    }
+    await writeFile(join(root, 'nx.json'), '{}');
+    const result = await createCraftProject({
+      directory: target,
+      rootDir: root,
+      agents: ['codex'],
+      references: 'none',
+    });
+    return { root, result };
+  };
+
+  it.each(['nxapp', 'apps/my-app'])(
+    'makes an Nx app runnable from the workspace root (%s)',
+    async (target) => {
+      const { root, result } = await nxWorkspace(target);
+      const read = async (path: string) =>
+        JSON.parse(await readFile(join(root, path), 'utf8'));
+      const rootScripts: Record<string, string> = (await read('package.json'))
+        .scripts;
+      const app = await read(`${target}/package.json`);
+      const project = await read(`${target}/project.json`);
+
+      // Every root script runs a script the app really has.
+      for (const command of Object.values(rootScripts)) {
+        const match = /^npm --prefix (\S+) run (\S+)$/.exec(command);
+        if (!match) continue;
+        expect(match[1]).toBe(target);
+        expect(app.scripts).toHaveProperty([match[2].replaceAll('\\', '')]);
+      }
+      expect(rootScripts).toHaveProperty([
+        `${result.config.workspace.projectName}:dev`,
+      ]);
+      expect(app.dependencies).toBeUndefined();
+
+      for (const script of ['scripts/typecheck.mjs', 'scripts/dev.mjs']) {
+        const run = spawnSync(process.execPath, [script], {
+          cwd: join(root, target),
+          encoding: 'utf8',
+          timeout: 30_000,
+        });
+        expect(run.stderr, script).toBe('');
+        expect(run.status, script).toBe(0);
+      }
+
+      expect(project.sourceRoot).toBe(`${target}/src`);
+      expect(project.$schema).toBe(
+        `${'../'.repeat(target.split('/').length)}node_modules/nx/schemas/project-schema.json`,
+      );
+      // The style rules are kept: the workspace root declares @craft-ts/style.
+      expect(
+        await readFile(
+          join(root, target, 'architecture/load-graph.ts'),
+          'utf8',
+        ),
+      ).toContain('loadStyleDump');
+      expect(result.workspaceDetected).toBe(true);
+    },
+    60_000,
+  );
+
+  it('points the agents of a one-level Nx app at the workspace references', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-nx-'));
+    temporaryDirectories.push(root);
+    // Already vendored: nothing to download.
+    await mkdir(join(root, '.references/craft-ts'), { recursive: true });
+    const result = await createCraftProject({
+      directory: 'nxapp',
+      rootDir: root,
+      workspace: 'nx',
+      agents: ['codex'],
+      references: 'craft-ts',
+    });
+
+    const agents = await readFile(join(result.directory, 'AGENTS.md'), 'utf8');
+    expect(agents).toContain('`../.references/craft-ts`');
+    expect(agents).not.toContain('../../.references');
+    expect(result.workspaceDetected).toBeUndefined();
+  }, 120_000);
+
+  it('serves the domain page on / with exhaustive route exceptions (--no-demos)', async () => {
+    const root = realpathSync(
+      await mkdtemp(join(tmpdir(), 'craft-ts-create-')),
+    );
+    temporaryDirectories.push(root);
+    const result = await createCraftProject({
+      directory: 'starter',
+      rootDir: root,
+      agents: [],
+      demoPages: false,
+      domain: 'animal',
+    });
+    const routes = await readFile(
+      join(result.directory, 'src/app/app.routes.ts'),
+      'utf8',
+    );
+
+    expect(routes).toContain('assertExhaustiveRouteExceptions(appRoutes);');
+    for (const path of ['', 'animal']) {
+      expect(routes).toMatch(
+        new RegExp(
+          `craftRoute\\('${path}', \\{\\s+\\.\\.\\.loadCraftComponent\\([^\\n]*\\s+withRetry\\(import\\('\\./features/animal/animal-page'\\)`,
+        ),
+      );
+    }
+  }, 60_000);
+
   it('generates the plain server client without a type assertion', async () => {
     const root = await mkdtemp(
       join(tmpdir(), 'craft-ts-create-backend-promise-'),
@@ -1282,7 +1441,7 @@ describe('createCraftProject', () => {
     ).toContain('animal feature boundary');
     expect(
       await readFile(join(result.directory, 'src/app/app.routes.ts'), 'utf8'),
-    ).toContain("path: 'animal'");
+    ).toContain("craftRoute('animal'");
     expect(
       await readFile(join(result.directory, 'README.md'), 'utf8'),
     ).toContain('no explanatory demo pages');
@@ -1667,4 +1826,213 @@ it('enables lifecycle review and the right frontend boundary in generated apps',
   ).toBeUndefined();
   expect(config).toContain("'src/server/**/*.ts'");
   expect(config).toContain("'src/**/*.fn-serveur.ts'");
+});
+
+describe('createCraftProject over an existing repository', () => {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+
+  /** A repository standing for craft-ts, so vendoring needs no network. */
+  async function offlineReference(reachable = true) {
+    const source = realpathSync(
+      await mkdtemp(join(tmpdir(), 'craft-ts-source-')),
+    );
+    temporaryDirectories.push(source);
+    git(source, 'init', '--quiet');
+    await writeFile(join(source, 'README.md'), 'craft-ts');
+    git(source, 'add', '.');
+    git(source, 'commit', '--quiet', '-m', 'init');
+    git(source, 'tag', 'fixture');
+    vi.stubEnv('GIT_CONFIG_COUNT', '1');
+    vi.stubEnv(
+      'GIT_CONFIG_KEY_0',
+      `url.${reachable ? source : join(source, 'missing')}.insteadOf`,
+    );
+    vi.stubEnv(
+      'GIT_CONFIG_VALUE_0',
+      'https://github.com/craft-ts/craft-ts.git',
+    );
+  }
+
+  async function repository() {
+    const root = realpathSync(await mkdtemp(join(tmpdir(), 'craft-ts-own-')));
+    temporaryDirectories.push(root);
+    git(root, 'init', '--quiet');
+    await writeFile(join(root, 'README.md'), 'mine\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '--quiet', '-m', 'mine');
+    return root;
+  }
+
+  const options = (root: string) =>
+    ({
+      directory: '.',
+      rootDir: root,
+      agents: [],
+      i18n: 'none',
+      references: 'craft-ts',
+      craftTsRef: 'fixture',
+      force: true,
+    }) as const;
+
+  it('lists what it overwrites before writing, over a tracked README', async () => {
+    await offlineReference();
+    const root = await repository();
+    const announced: { files: string[]; readme: string }[] = [];
+
+    await createCraftProject({
+      ...options(root),
+      onOverwrite: (files) =>
+        announced.push({
+          files: [...files],
+          readme: readFileSync(join(root, 'README.md'), 'utf8'),
+        }),
+    });
+
+    expect(announced).toEqual([{ files: ['README.md'], readme: 'mine\n' }]);
+    expect(existsSync(join(root, '.references/craft-ts/README.md'))).toBe(true);
+    const manifest = JSON.parse(
+      git(root, 'show', 'HEAD:.references/manifest.json'),
+    ) as { craftTs: { resolvedSha: string } };
+    expect(manifest.craftTs.resolvedSha).toMatch(/^[0-9a-f]{40}$/);
+    // The generated app is left for its owner to commit.
+    expect(git(root, 'show', 'HEAD:README.md')).toBe('mine');
+  });
+
+  it.each([
+    ['a modified tracked file', 'README.md', 'craft-ts'],
+    ['a staged file', 'notes.txt', 'craft-ts'],
+    ['a modified file it would overwrite', 'README.md', 'none'],
+    ['an untracked file it would overwrite', 'index.html', 'none'],
+  ] as const)('refuses before writing with %s', async (_, file, references) => {
+    await offlineReference();
+    const root = await repository();
+    await writeFile(join(root, file), 'in progress\n');
+    if (file === 'notes.txt') git(root, 'add', file);
+    const head = git(root, 'rev-parse', 'HEAD');
+
+    await expect(
+      createCraftProject({ ...options(root), references }),
+    ).rejects.toThrow(/commit|stash/);
+
+    expect(await readFile(join(root, file), 'utf8')).toBe('in progress\n');
+    expect(existsSync(join(root, 'package.json'))).toBe(false);
+    expect(git(root, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
+  it('leaves nothing behind when the reference cannot be fetched', async () => {
+    await offlineReference(false);
+    const root = realpathSync(await mkdtemp(join(tmpdir(), 'craft-ts-net-')));
+    temporaryDirectories.push(root);
+
+    await expect(
+      createCraftProject({ ...options(root), directory: 'starter' }),
+    ).rejects.toThrow();
+
+    expect(existsSync(join(root, 'starter'))).toBe(false);
+  });
+});
+
+describe('craft add form in a generated app', () => {
+  it.each([
+    ['simple', false, 'strict'],
+    ['advanced', true, 'strict'],
+    ['simple', false, 'none'],
+    ['advanced', true, 'none'],
+  ] as const)(
+    'writes a %s form that passes lint and architecture (advanced: %s, i18n: %s)',
+    async (_, advanced, i18n) => {
+      const root = realpathSync(
+        await mkdtemp(join(tmpdir(), 'craft-ts-form-')),
+      );
+      temporaryDirectories.push(root);
+      const { directory } = await createCraftProject({
+        directory: 'starter',
+        rootDir: root,
+        agents: [],
+        i18n,
+        demoPages: false,
+        domain: 'pet-shop',
+      });
+      const readme = join(directory, 'src/app/features/pet-shop/README.md');
+      const featureReadme = await readFile(readme, 'utf8');
+
+      const result = await runFormAdd({
+        name: 'pet-shop',
+        rootDir: directory,
+        advanced,
+      });
+
+      expect(result.changedFiles).toContain(
+        'src/app/features/pet-shop/pet-shop-form.ts',
+      );
+      expect(existsSync(join(directory, 'src/app/pet-shop'))).toBe(false);
+      expect(await readFile(readme, 'utf8')).toBe(featureReadme);
+      const oxlint = await localOxlint(directory);
+      expect(
+        oxlint.lint(
+          ...result.changedFiles.filter((file) => file.endsWith('.ts')),
+        ),
+      ).toEqual([]);
+      // `npm run architecture` wants a reaction to every mutation.
+      const graph = analyzeDependencyGraph({
+        rootDir: directory,
+        tsConfigFilePath: 'tsconfig.graph.json',
+      });
+      expect(() => assertMutationHasReactOn(graph)).not.toThrow();
+    },
+    60_000,
+  );
+});
+
+describe('the first minutes with a generated app', () => {
+  const starter = async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-ts-first-run-'));
+    temporaryDirectories.push(root);
+    const { directory } = await createCraftProject({
+      directory: 'starter',
+      rootDir: root,
+      agents: [],
+    });
+    return (path: string) => readFile(join(directory, path), 'utf8');
+  };
+
+  it('gives each command that keeps running its own block', async () => {
+    const read = await starter();
+    const readme = await read('README.md');
+    const start = readme.slice(
+      readme.indexOf('## Start'),
+      readme.indexOf('## MCP'),
+    );
+
+    expect(
+      [...start.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((match) => match[1]),
+    ).toEqual([
+      'npm install',
+      'npm run dev',
+      'npm run logs:server',
+      'npm run registry:mcp',
+    ]);
+  });
+
+  it('ships the icon its page asks for', async () => {
+    const read = await starter();
+
+    expect(await read('index.html')).toContain(
+      '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
+    );
+    expect(await read('public/favicon.svg')).toContain('<svg ');
+  });
+});
+
+describe('the dev-tools README', () => {
+  it('installs the latest release and offers no removed option', async () => {
+    const readme = await readFile(
+      new URL('../../../README.md', import.meta.url),
+      'utf8',
+    );
+
+    expect(readme).not.toContain('@craft-ts/dev-tools@');
+    expect(readme).not.toMatch(/typed[- ]CSS/i);
+  });
 });

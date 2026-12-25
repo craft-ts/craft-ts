@@ -173,6 +173,25 @@ const RULES = [
   },
 ] as const;
 
+/** The files a migration writes anew, relative to the app: all but the user's. */
+export function architectureScaffoldFiles(): string[] {
+  const files = buildScaffoldFiles({
+    appRoot: '.',
+    workspaceRoot: '.',
+    sourceGlob: 'src',
+    projectName: 'app',
+    nx: false,
+    graphTsConfigRel: 'tsconfig.graph.json',
+    workspaceFromArchitecture: '..',
+    sourceFromArchitecture: '../src',
+    style: true,
+    referenced: false,
+  });
+  return [...Object.keys(files), 'architecture/catalog.ts'].filter(
+    (file) => !USER_OWNED.has(file),
+  );
+}
+
 export async function runArchitectureMigration(
   options: MigrateArchitectureOptions = {},
 ): Promise<MigrateArchitectureResult> {
@@ -295,24 +314,33 @@ async function resolveContext(
   };
 }
 
+/** An Nx app may have its own manifest and leave the dependencies to the root. */
 async function dependsOnStyle(
   appRoot: string,
   workspaceRoot: string,
 ): Promise<boolean> {
-  const packagePath = findPackageJson(appRoot, workspaceRoot);
-  if (!packagePath) return false;
-  try {
-    const pkg = JSON.parse(await readFile(packagePath, 'utf8')) as {
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-    };
-    return Boolean(
-      pkg.dependencies?.['@craft-ts/style'] ??
-        pkg.devDependencies?.['@craft-ts/style'],
-    );
-  } catch {
-    return false;
+  let packagePath = findPackageJson(appRoot, workspaceRoot);
+  while (packagePath) {
+    try {
+      const pkg = JSON.parse(await readFile(packagePath, 'utf8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      if (
+        pkg.dependencies?.['@craft-ts/style'] ??
+        pkg.devDependencies?.['@craft-ts/style']
+      )
+        return true;
+    } catch {
+      // A manifest that cannot be read says nothing about the dependencies.
+    }
+    const directory = dirname(packagePath);
+    packagePath =
+      directory === workspaceRoot
+        ? undefined
+        : findPackageJson(dirname(directory), workspaceRoot);
   }
+  return false;
 }
 
 function buildScaffoldFiles(

@@ -6,6 +6,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -37,6 +38,15 @@ describe('craft route commands', () => {
       'apps/customer',
       'projects/admin',
     ]);
+  });
+
+  it('does not take the vendored references of a generated app for projects', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-route-references-'));
+    temporaryDirectories.push(root);
+    await write(root, 'tsconfig.app.json', '{}');
+    await write(root, '.references/craft-ts/apps/demo/tsconfig.app.json', '{}');
+
+    expect(listAngularProjects(root)).toEqual(['']);
   });
 
   it('discovers every craftRoutes parent in the selected Angular project', async () => {
@@ -152,6 +162,7 @@ describe('craft route commands', () => {
     expect(feature).toContain("withRetry(import('./user-detail'))");
     expect(feature).toContain('({ withRetry }: CraftRouteLazyLoadHelpers)');
     expect(feature).toContain("withParent<ParentRoutes<'users'>>()");
+    // The feature inherits the context its parent declares.
     expect(feature).toContain('ValidateCascadeRoutesFile<never, Router');
   });
 
@@ -307,7 +318,7 @@ describe('craft route commands', () => {
     );
   });
 
-  it('keeps changes and recommends a lazy split when validation reports TS2589', async () => {
+  it('restores the files and recommends a lazy split when validation reports TS2589', async () => {
     const root = await fixture({ 'src/app/app.routes.ts': rootRoutes() });
     const tsc = join(root, 'node_modules/.bin/tsc');
     await mkdir(dirname(tsc), { recursive: true });
@@ -329,9 +340,74 @@ describe('craft route commands', () => {
     expect(result.exitCode).toBe(1);
     expect(result.diagnostics[0]?.message).toContain('Keep the DI check');
     expect(result.diagnostics[0]?.message).toContain('--feature-file');
+    // The rerun it recommends needs the files as they were.
     expect(
       await readFile(join(root, 'src/app/app.routes.ts'), 'utf8'),
-    ).toContain("redirectTo: '/home'");
+    ).not.toContain('redirectTo');
+  });
+
+  it('writes no Angular code', async () => {
+    const root = await fixture({
+      'src/app/app.routes.ts': craftRootRoutes(),
+      'src/app/users/user-detail.ts': component('UserDetailComponent'),
+    });
+    const options = { rootDir: root, yes: true, validate: false } as const;
+
+    await runRouteAdd({
+      ...options,
+      path: '/users/:userId',
+      component: 'src/app/users/user-detail.ts#UserDetailComponent',
+    });
+    await runRouteAdd({
+      ...options,
+      path: '/legacy',
+      parent: 'src/app/app.routes.ts#appRoutes',
+      redirectTo: '/users',
+    });
+    await runRouteSplit({
+      ...options,
+      parent: 'src/app/app.routes.ts#appRoutes',
+      prefix: 'legacy',
+      target: 'src/app/legacy/legacy.routes.ts',
+    });
+
+    for (const file of [
+      'src/app/app.routes.ts',
+      'src/app/users/users.routes.ts',
+      'src/app/legacy/legacy.routes.ts',
+    ]) {
+      const source = await readFile(join(root, file), 'utf8');
+      expect(source, file).not.toContain('@angular');
+      expect(source, file).toMatch(
+        /ValidateCascadeRoutesFile<\s*'CraftRouter' \| 'CraftActivatedRoute',\s*never,/,
+      );
+    }
+  });
+
+  it('puts every file back when the change does not type-check', async () => {
+    const root = await fixture({
+      'src/app/app.routes.ts': craftRootRoutes(),
+      'src/app/users/user-detail.ts': component('UserDetailComponent'),
+    });
+    await write(root, 'node_modules/.bin/tsc', '#!/bin/sh\nexit 1\n');
+    await chmod(join(root, 'node_modules/.bin/tsc'), 0o755);
+    const before = await readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
+
+    const result = await runRouteAdd({
+      rootDir: root,
+      path: '/users/:userId',
+      component: 'src/app/users/user-detail.ts#UserDetailComponent',
+      yes: true,
+      log: () => undefined,
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.changedFiles).toEqual([]);
+    expect(result.diagnostics[0]?.message).toContain('No file was changed.');
+    expect(await readFile(join(root, 'src/app/app.routes.ts'), 'utf8')).toBe(
+      before,
+    );
+    expect(existsSync(join(root, 'src/app/users/users.routes.ts'))).toBe(false);
   });
 });
 
@@ -395,6 +471,14 @@ function rootRoutes(): string {
     assertExhaustiveRouteExceptions(appRoutes);
     type _CheckAppDI = ValidateCascadeRoutesFile<never, Router, typeof appRoutes>;
     type _CanRunApp = CanRun<_CheckAppDI>;
+  `;
+}
+
+function craftRootRoutes(): string {
+  return `
+    import { assertExhaustiveRouteExceptions, craftRoutes } from '@craft-ts/core';
+    export const { appRoutes } = craftRoutes('app', []);
+    assertExhaustiveRouteExceptions(appRoutes);
   `;
 }
 
