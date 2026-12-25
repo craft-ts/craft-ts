@@ -92,6 +92,7 @@
           "env": "CRAFT_TSC"
         }
       ],
+      "outputs": ["{workspaceRoot}/dist/out-tsc/{projectRoot}"],
       "options": {
         "command": "tsgo --build tsconfig.json --emitDeclarationOnly"
       }
