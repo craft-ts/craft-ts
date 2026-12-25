@@ -11,6 +11,8 @@
 
 ## La façade
 
+**La bascule ne vit plus sur cette branche.** `installDirectEngine()` est sur `claude/moteur-2-bascule-179822897828257` ; la façade ne se prépare que là, ou sur une branche qui la contient. La sonde S3 et ses mesures n'en dépendent pas.
+
 ```sh
 node apps/framework-benchmark/research/moteur-2/prepare.mjs tmp/perf-lab/moteur-2
 # puis PAGE_VARIANTS="moteur2=craft-page@tmp/perf-lab/moteur-2"

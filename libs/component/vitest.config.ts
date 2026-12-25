@@ -8,9 +8,6 @@ const workspaceRoot = path.resolve(
   '../..',
 );
 
-/** The second engine's own specs: only `vitest.direct.config.ts` runs them. */
-export const directEngineSpecs = 'src/lib/render/direct/**';
-
 export default defineConfig({
   root: path.dirname(fileURLToPath(import.meta.url)),
   cacheDir: '../../node_modules/.vite/libs/component',
@@ -57,12 +54,9 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.spec.ts', 'security/**/*.spec.ts'],
-    exclude: [
-      directEngineSpecs,
-      ...(process.env.CRAFT_RELEASE_SKIP_SECURITY_TESTS
-        ? ['security/**/*.spec.ts']
-        : []),
-    ],
+    exclude: process.env.CRAFT_RELEASE_SKIP_SECURITY_TESTS
+      ? ['security/**/*.spec.ts']
+      : [],
     // Specs assert an indicator right after the action; the tiers of smart
     // loading have their own specs, which provide their own timings.
     setupFiles: [
