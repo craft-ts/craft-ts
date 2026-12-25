@@ -88,84 +88,31 @@ const SafeLoginForm = BaseLoginForm.pipe(
 ## Case 4: handle a group or cross-field validator
 
 A group validator is declared on an object branch rather than on one leaf
-control. Materialize that branch in the component logic and return it from the
-factory:
+control. Declare it in a service, select the group there and expose it with
+`craftExpose`, along with the fields to bind:
 
-```ts
-function* registrationLogic() {
-  const registration = yield* state(
-    'registration',
-    {
-      credentials: {
-        password: '',
-        confirmation: '',
-      },
-    },
-    insertForm(
-      insertSelectFormTree(
-        'credentials',
-        insertNoopTypingAnchor,
-        insertFormAttributes(({ field }) => ({
-          validators: [
-            cValidate({
-              name: 'passwordsMatch',
-              validWhen: () =>
-                field.value().password === field.value().confirmation,
-              exception: () =>
-                craftException({ _tag: 'passwordMismatch' }, undefined),
-            }),
-          ],
-        })),
-      ),
-    ),
-  );
+<<< @/tests/snippets/guide/forms/context-first/group-validator.spec.ts#group-logic
 
-  const credentials = registration.form.selectCredentials();
-  return { registration, credentials };
-}
-```
-
-The component logic now declares the typed obligation
-`credentials.passwordMismatch`. The group itself does not need a
+The service now declares the typed obligation `credentials.passwordMismatch`,
+and a component that yields it must handle the case.
+The group itself does not need a
 `CraftFieldDirective`; only its leaf controls need their usual DOM bindings.
 
 ### Handle the group in the template
 
-A grouped handler on an enclosing VNode consumes the logic-level obligation:
+A grouped handler on an enclosing VNode consumes the service-level obligation:
 
-```ts
-({ credentials }) =>
-  div([
-    input({ type: 'password' }).pipe(CraftFieldDirective(credentials.password)),
-    input({ type: 'password' }).pipe(
-      CraftFieldDirective(credentials.confirmation),
-    ),
-  ]).pipe(
-    fieldErrorNode.exhaustive({
-      credentials: {
-        passwordMismatch: () => p('Passwords do not match.'),
-      },
-    }),
-  );
-```
+<<< @/tests/snippets/guide/forms/context-first/group-validator.spec.ts#group-template
 
-The exception source is registered from the component logic, independently of
-a DOM binding for the group.
+The exception source is registered by the service, independently of a DOM
+binding for the group.
 
 ### Forward the group to the component boundary
 
 The template may leave the group case unresolved and let the component
 boundary handle it:
 
-```ts
-const SafeRegistrationForm = BaseRegistrationForm.pipe(
-  fieldErrorNode.exhaustive({
-    credentials: {
-      passwordMismatch: () => p('Passwords do not match.'),
-    },
-  }),
-);
-```
+<<< @/tests/snippets/guide/forms/context-first/group-validator.spec.ts#group-boundary
 
 If neither location handles it, using the component is a compile-time error:
 

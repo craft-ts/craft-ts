@@ -99,10 +99,12 @@ already receive those methods as arguments — see
 | --------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------- |
 | `insertForm`                                                                | Derives a form from a `state`              | [Forms](/guide/forms/)                |
 | `insertFormAttributes`                                                      | Validators, `disable`, `hidden`            | [Forms](/guide/forms/)                |
-| `insertSelectFormTree`                                                      | Targets a field sub-tree                   | [Nested forms](/guide/forms/nested)   |
+| `selectFormTree`                                                            | Targets a field sub-tree                   | [Nested forms](/guide/forms/nested)   |
+| `formAttributes`                                                            | `insertFormAttributes` inside a generator  | [Forms](/guide/forms/)                |
+| `insertSelectFormTree`                                                      | Older insertion form of `selectFormTree`   | [Nested forms](/guide/forms/nested)   |
 | `insertSubFormField`                                                        | A nested sub-form                          | [Nested forms](/guide/forms/nested)   |
 | `insertFormSubmit`                                                          | Wires submission to a mutation             | [Submitting](/guide/forms/submit)     |
-| `insertNoopTypingAnchor`                                                    | Type anchor required per field tree        | [Forms](/guide/forms/)                |
+| `insertNoopTypingAnchor`                                                    | Type anchor for the older form style       | [Forms](/guide/forms/)                |
 | `CraftFieldDirective`                                                       | Binds a typed field to a Craft DOM node    | [Forms](/guide/forms/)                |
 | `fieldErrorNode.exhaustive` / `.partial`                                    | Exhaustive or partial validation rendering | [Forms](/guide/forms/)                |
 | `cRequired`, `cEmail`, `cMin`/`cMax`, `cMinLength`/`cMaxLength`, `cPattern` | Built-in validators                        | [Validators](/guide/forms/validation) |

@@ -87,6 +87,10 @@ exception contains the original Standard Schema issue and its path in
 
 ## Built-in Validators
 
+The keys of `exceptions().byValidator` are the validator names (`cRequired`,
+`cEmail`, …). The `_tag` of the exception stays `required`, `email`, …, and
+that is what `fieldErrorNode` handlers use.
+
 ### cRequired
 
 Checks that a value is present (not empty).
@@ -188,45 +192,12 @@ insertFormAttributes(() => ({
 that branch when one rule depends on several values, such as password and
 confirmation:
 
-```ts
-function* registrationLogic() {
-  const registration = yield* state(
-    'registration',
-    {
-      credentials: {
-        password: '',
-        confirmation: '',
-      },
-    },
-    insertForm(
-      insertSelectFormTree(
-        'credentials',
-        insertNoopTypingAnchor,
-        insertFormAttributes(({ field }) => ({
-          validators: [
-            cValidate({
-              name: 'passwordsMatch',
-              validWhen: () =>
-                field.value().password === field.value().confirmation,
-              exception: () =>
-                craftException({ _tag: 'passwordMismatch' }, undefined),
-            }),
-          ],
-        })),
-      ),
-    ),
-  );
+<<< @/tests/snippets/guide/forms/context-first/group-validator.spec.ts#group-logic
 
-  const credentials = registration.form.selectCredentials();
-  return { registration, credentials };
-}
-```
-
-Calling `selectCredentials()` materializes the branch insertion. Returning the
-selected group from component logic exposes the typed case
-`credentials.passwordMismatch` to the component contract. It must then be
-handled in the template or at a component boundary before the component can be
-rendered, mounted, or loaded by a route.
+Calling `selectCredentials()` materializes the branch insertion, and
+`craftExpose` declares the typed case `credentials.passwordMismatch`. A
+component that yields the service must then handle it in its template or at its
+boundary before it can be rendered, mounted, or loaded by a route.
 
 The group does not need its own DOM control or `CraftFieldDirective`. Bind its
 leaf fields normally and render the group message on an enclosing boundary.

@@ -10,10 +10,11 @@ There is no `FormBuilder`. `insertForm` derives a form from a state:
 
 <<< @/tests/snippets/learn/08-forms/src/app/tasks/task-list.service.ts
 
-- `insertSelectFormTree('title', …)` declares the field. It is lazy: the branch is
+- `insertForm` takes a generator that receives the form. Each call in it is typed
+  by the context it is given.
+- `selectFormTree(form, 'title', …)` declares the field. It is lazy: the branch is
   created when you call `selectTitle()`.
-- `insertNoopTypingAnchor` adds no behaviour. TypeScript needs it to type the
-  field and its exceptions.
+- `formAttributes` adds the validators to that field.
 - `cRequired` and `cMaxLength` are built-in validators. Others are on
   [Validation](/guide/forms/validation).
 - `insertFormSubmit(addTask)` wires submission to the mutation, so the form knows

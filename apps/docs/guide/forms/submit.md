@@ -24,7 +24,7 @@ const updateUserMutation = yield* mutation('updateUserMutation', {
 
           return craftException(
             { _tag: 'USER_EMAIL_ALREADY_EXISTS' },
-            { message: 'This email is already used' as const },
+            { message: 'This email is already used' },
           );
         },
       ],
@@ -36,16 +36,14 @@ const userFormState = yield* state(
   'userFormState',
   { name: '', email: '' },
   insertForm(
-    insertSelectFormTree(
-      'name',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({ validators: [cRequired()] })),
-    ),
-    insertSelectFormTree(
-      'email',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
-    ),
+    function* (form) {
+      yield* selectFormTree(form, 'name', function* (name) {
+        yield* formAttributes(name, { validators: [cRequired()] });
+      });
+      yield* selectFormTree(form, 'email', function* (email) {
+        yield* formAttributes(email, { validators: [cRequired(), cEmail()] });
+      });
+    },
     insertFormSubmit(updateUserMutation, {
       success: () => {
         console.log('Form submitted successfully');
@@ -137,7 +135,7 @@ insertFormSubmit(updateUserMutation, {
       if (failure?._tag === 'USER_EMAIL_ALREADY_EXISTS') {
         return craftException(
           { _tag: 'EMAIL_NOT_AVAILABLE' },
-          { message: 'This email is already used' as const },
+          { message: 'This email is already used' },
         );
       }
 

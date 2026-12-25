@@ -11,11 +11,10 @@ import {
   craftException,
   craftGen,
   craftUse,
+  formAttributes,
   insertForm,
-  insertFormAttributes,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
   query,
+  selectFormTree,
   state,
 } from '@craft-ts/core';
 
@@ -33,11 +32,9 @@ const signupForm = craftGen(function* () {
   return yield* state(
     'signup',
     { email: '' },
-    insertForm(
-      insertSelectFormTree(
-        'email',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({
+    insertForm(function* (form) {
+      yield* selectFormTree(form, 'email', function* (email) {
+        yield* formAttributes(email, {
           validators: [
             cAsyncValidate(checkEmailQuery, {
               name: 'emailAvailability',
@@ -47,9 +44,9 @@ const signupForm = craftGen(function* () {
                   : craftException({ _tag: 'email-taken' }, undefined),
             }),
           ],
-        })),
-      ),
-    ),
+        });
+      });
+    }),
   );
 });
 // #endregion email-availability
@@ -62,9 +59,7 @@ describe('guide/forms/validation.md #email-availability', () => {
       const signup = craftUse(signupForm());
       const email = signup.form.selectEmail();
       const codes = () =>
-        Object.keys(
-          craftUse(signup.form.selectEmail().exceptions()).byValidator,
-        );
+        Object.keys(signup.form.selectEmail().exceptions().byValidator);
 
       email.set('taken@example.com');
       await settle();

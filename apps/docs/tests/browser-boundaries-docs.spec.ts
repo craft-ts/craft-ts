@@ -107,7 +107,7 @@ describe('forms overview', () => {
       'CraftFieldDirective(loginForm.form.selectEmail())',
     );
     expect(content).toContain(
-      '`insertSelectFormTree` materializes its branch lazily',
+      '`selectFormTree` materializes its branch lazily',
     );
     expect(content).not.toContain('CraftFieldDirective(loginForm.form.email)');
   });

@@ -1,62 +1,42 @@
 # Nested forms
 
-`insertSelectFormTree` targets a branch of the form, and `insertSubFormField`
+`selectFormTree` targets a branch of the form, and `insertSubFormField`
 declares a sub-form inside it — for state that is not flat.
 
 **Use them when** the state has nested objects or arrays of objects.
 **Not when** the form is one level deep — attach
 [`insertFormAttributes`](/guide/forms/) directly.
 
-## insertSelectFormTree
+## selectFormTree
 
-Selects and composes nested sub-forms.
+Selects and composes nested sub-forms. Call it inside the `insertForm`
+generator, then inside each level it opens. It takes one insertion: write
+several `yield*` calls in that generator to combine behaviours.
+
+For an array, `{ identifier }` selects the entries by identity, with an optional
+insertion applied to each one:
 
 ```ts
-import {
-  cRequired,
-  insertForm,
-  insertFormAttributes,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
-  state,
-} from '@craft-ts/core';
-
-interface ProductForm {
-  name: string;
-  variants: Array<{
-    id: string;
-    color: string;
-    stock: number;
-  }>;
-}
-
-const productFormState = yield* state(
-  'productFormState',
-  { name: '', variants: [] as ProductForm['variants'] },
-  insertForm(
-    insertSelectFormTree(
-      'name',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({ validators: [cRequired()] })),
-    ),
-    insertSelectFormTree(
-      'variants',
-      insertSelectFormTree<ProductForm['variants'], 'variant', string>(
-        'variant',
-        { identifier: ({ item }) => item.id },
-      ),
-    ),
-  ),
+yield* selectFormTree(
+  lines,
+  'line',
+  { identifier: ({ item }) => item.sku },
+  insertion,
 );
-
-// Access sub-forms
-const form = productFormState.form;
-const variants = form.selectVariants();
-const variant = variants.selectVariant('a');
-const allVariants = variants.items();
 ```
 
-Selection is lazy: calling `selectVariants()`, `selectVariant(...)`, `items()`, or an object
+A complete example:
+
+<<< @/tests/snippets/guide/forms/context-first/order-lines.spec.ts#order-lines
+
+The root form then exposes `selectLines()`, and that sub-form exposes
+`selectLine(sku)` and `items()`:
+
+<<< @/tests/snippets/guide/forms/context-first/order-lines.spec.ts#order-lines-select
+
+The older `insertSelectFormTree(name, ...)` insertion still works.
+
+Selection is lazy: calling `selectLines()`, `selectLine(...)`, `items()`, or an object
 selector such as `selectEmail()` materializes the selected branch and registers
 its insertions. Pass that selected field to DOM bindings; accessing the raw
 field tree alone does not run the branch insertions.
@@ -136,41 +116,13 @@ forNode(items, { track: (item) => item.id }, (_item, index) =>
 ```
 
 Use `insertForm({ identifier })` for a root array and
-`insertSelectFormTree(name, { identifier })` for a nested array. Here the root
+`selectFormTree(context, name, { identifier })` for a nested array. Here the root
 form exposes `selectFields()`, and that sub-form exposes `selectField(id)` and
 `items()`:
 
-```ts
-type Field = { id: string; title: string };
-const fields: Field[] = [
-  { id: 'a', title: 'Alpha' },
-  { id: 'b', title: 'Beta' },
-];
+<<< @/tests/snippets/guide/forms/context-first/keyed-rows.spec.ts#keyed-rows
 
-// Inside a Craft service generator:
-const board =
-  yield* state(
-    'board',
-    { fields },
-    insertForm(
-      insertSelectFormTree(
-        'fields',
-        insertSelectFormTree<Field[], 'field', string>('field', {
-          identifier: ({ item }) => item.id,
-        }),
-      ),
-    ),
-  );
-
-const fieldList = board.form.selectFields();
-const beta = fieldList.selectField('b');
-if (beta) {
-  // The field handle can be passed directly to a template binding.
-  input('beta-title', { type: 'text', 'aria-label': 'Title' }).pipe(
-    CraftFieldDirective(beta.title),
-  );
-}
-```
+<<< @/tests/snippets/guide/forms/context-first/keyed-rows.spec.ts#keyed-rows-bind
 
 An identifier must be unique within the array and must not change while editing.
 `items()` returns the handles in current array order. A retained handle for B

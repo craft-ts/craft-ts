@@ -4,15 +4,14 @@ import {
   craftComputed,
   craftException,
   craftService,
+  formAttributes,
   insertForm,
-  insertFormAttributes,
   insertFormSubmit,
-  insertNoopTypingAnchor,
   insertQueryPipe,
   insertReactOnMutation,
-  insertSelectFormTree,
   mutation,
   query,
+  selectFormTree,
   state,
 } from '@craft-ts/core';
 import type { Task } from './task';
@@ -34,16 +33,13 @@ export const { TaskList, provideTaskList } = craftService(
     yield* state(
       'newTask',
       { title: '' },
-      insertForm(
-        insertSelectFormTree(
-          'title',
-          insertNoopTypingAnchor,
-          insertFormAttributes(() => ({
+      insertForm(function* (form) {
+        yield* selectFormTree(form, 'title', function* (title) {
+          yield* formAttributes(title, {
             validators: [cRequired(), cMaxLength({ maxLength: 80 })],
-          })),
-        ),
-        insertFormSubmit(addTask),
-      ),
+          });
+        });
+      }, insertFormSubmit(addTask)),
     );
 
     const toggleTask = yield* mutation('toggleTask', {

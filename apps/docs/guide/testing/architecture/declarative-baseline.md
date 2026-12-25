@@ -307,9 +307,10 @@ form('AddTodoForm', {
 ]);
 ```
 
-For an object-valued form, add `insertSelectFormTree` and bind the native input
-to `titleForm.form.selectTitle()` instead. The `insertFormAttributes` insertion
-is where validators and field attributes belong; `insertFormSubmit(addTodo)`
+For an object-valued form, select the field with `selectFormTree` in the
+`insertForm` generator and bind the native input to `titleForm.form.selectTitle()`
+instead. `formAttributes` (`insertFormAttributes` at the root) is where
+validators and field attributes belong; `insertFormSubmit(addTodo)`
 connects the validated value to the mutation. The architecture assertion
 rejects a direct button call even when a `form` and `insertFormSubmit` are also
 present, so there is only one submit boundary. `insertForm()` alone is valid,

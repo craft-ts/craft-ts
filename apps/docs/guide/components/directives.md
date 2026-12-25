@@ -323,7 +323,7 @@ of becoming a DOM attribute:
 a({}, 'Tasks').pipe(CraftRouterLink(link));
 ```
 
-A field configured with `insertSelectFormTree` must be selected before it is
+A field configured with `selectFormTree` must be selected before it is
 bound, so its lazy insertions (including validators) are registered:
 
 ```ts

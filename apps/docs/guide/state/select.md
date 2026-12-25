@@ -100,8 +100,9 @@ cleanly. An improvement is planned.
 
 ::: tip Nested typing needs no anchor
 Use `craftPipe` when composing nested `insertSelect` levels because each level
-has its own explicit context. The historical `insertNoopTypingAnchor` workaround
-is not needed here — it remains necessary for the [form-tree helpers](/guide/forms/nested).
+has its own explicit context. The [form-tree helpers](/guide/forms/nested)
+follow the same style with `selectFormTree` and `formAttributes`, so neither
+needs the historical `insertNoopTypingAnchor` workaround.
 :::
 
 ## Attaching several insertions
