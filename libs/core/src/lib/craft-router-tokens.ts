@@ -1,4 +1,5 @@
 import { ɵcraftValueService } from './craft-service';
+import { ɵcraftAppState } from './host/craft-app-state';
 import type {
   CraftCompiledRoute,
   CraftHistory as RuntimeCraftHistory,
@@ -260,6 +261,17 @@ export interface CraftPreparedRouteChain {
   /** Drops the age limit timer (the level was adopted or is being discarded). */
   readonly cancelExpiry: () => void;
 }
+
+/**
+ * The outlets of one application, told when the address leaves the route they
+ * were given while the router cannot say yet what replaces it (a
+ * `loadChildren`, a computed `redirectTo`): the match does not change, so
+ * nothing else would tell them.
+ */
+export const CRAFT_ADDRESS_LEFT_LISTENERS = ɵcraftAppState(
+  'CraftAddressLeftListeners',
+  () => new Set<() => void>(),
+);
 
 /** Where the page of an activation is in its first render. */
 export interface CraftPageRender {
