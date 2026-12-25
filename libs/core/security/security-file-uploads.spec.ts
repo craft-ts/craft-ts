@@ -585,6 +585,98 @@ describe('server functions: parts are counted before parsing', () => {
       MULTIPART_INVALID,
     );
   });
+  describe('the headers of a part are bounded', () => {
+    const disposition =
+      'content-disposition: form-data; name="photo"; filename="a.png"\r\n';
+    const type = 'content-type: image/png\r\n';
+    const withHeaders = (headers: string, content = 'x') =>
+      `${jsonPart}--zz\r\n${headers}\r\n${content}\r\n${close}`;
+    /** A part whose delimiter and blank line are `length` bytes apart. */
+    const headersOf = (length: number) => {
+      // The CRLF after the delimiter, `x: ` and its CRLF, the blank line.
+      const filler = length - 2 - disposition.length - type.length - 5 - 2;
+      return `${disposition}${type}x: ${'a'.repeat(filler)}\r\n`;
+    };
+    const send = (text: string, size = 1_024) => {
+      const { body, pulled } = chunked(text, size);
+      return { response: roomy().handle(multipartRequest(body)), pulled };
+    };
+
+    it.each([
+      ['CRLF lines', 'a: b\r\n'],
+      ['bare LF lines', 'a: b\n'],
+    ])(
+      'refuses endless %s without reading the rest of the body',
+      async (_label, line) => {
+        const { response, pulled } = send(
+          withHeaders(disposition + line.repeat(20_000)),
+        );
+        await expectRefusal(await response, 400, MULTIPART_INVALID);
+        expect(pulled.bytes).toBeLessThan(pulled.total / 10);
+      },
+    );
+
+    it.each([1, 3, 7])(
+      'refuses headers too long cut in chunks of %i bytes',
+      async (size) => {
+        const { response } = send(withHeaders(headersOf(5_000)), size);
+        await expectRefusal(await response, 400, MULTIPART_INVALID);
+      },
+    );
+
+    it('allows 4096 bytes from the delimiter to the blank line', async () => {
+      expect((await send(withHeaders(headersOf(4_096))).response).status).toBe(
+        200,
+      );
+      await expectRefusal(
+        await send(withHeaders(headersOf(4_097))).response,
+        400,
+        MULTIPART_INVALID,
+      );
+    });
+
+    it.each([1, 2, 3])(
+      'finds a blank line cut after %i of its bytes',
+      async (cut) => {
+        const text = withHeaders(headersOf(4_000), 'y'.repeat(8_000));
+        const at = text.indexOf('\r\n\r\ny') + cut;
+        // The first chunk stops inside the blank line of the file part.
+        const { response } = send(text, at);
+        expect((await response).status).toBe(413);
+      },
+    );
+
+    it('is not restarted by a delimiter written inside the headers', async () => {
+      const line = `x: ${'a'.repeat(3_000)} --zz\r\n`;
+      const { response } = send(withHeaders(disposition + line.repeat(3)));
+      await expectRefusal(await response, 400, MULTIPART_INVALID);
+    });
+
+    it('does not count the content of a file', async () => {
+      const content = `${'a\r\n'.repeat(100)}\r\n\r\n${'b'.repeat(500)}`;
+      const { response } = send(withHeaders(disposition + type, content), 3);
+      expect((await response).status).toBe(200);
+    });
+
+    it('does not count what surrounds the body', async () => {
+      // Neither is parsed: the parser skips to the first delimiter and stops
+      // at the closing one.
+      const junk = 'a'.repeat(10_000);
+      const text = `${junk}\r\n${withHeaders(disposition + type)}${junk}`;
+      expect((await send(text).response).status).toBe(200);
+    });
+
+    it.each([
+      ['as browsers write it', `filename="${'é'.repeat(255)}.png"`],
+      [
+        'percent encoded and decomposed',
+        `filename="a.png"; filename*=utf-8''${encodeURIComponent('é'.normalize('NFD').repeat(255))}`,
+      ],
+    ])('accepts a long file name %s', async (_label, filename) => {
+      const headers = `content-disposition: form-data; name="photo"; ${filename}\r\n${type}`;
+      expect((await send(withHeaders(headers), 7).response).status).toBe(200);
+    });
+  });
 });
 
 describe('server functions: file uploads are checked before reading (P1, P4)', () => {

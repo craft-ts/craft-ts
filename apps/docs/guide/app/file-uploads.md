@@ -135,6 +135,10 @@ there are more than 8 parts beyond that. The margin lets a file or two too many
 be refused by name (`CRAFT_SERVER_FUNCTION_TOO_MANY_FILES`); above it, the body
 is refused as invalid. `bodyLimits` does not change this bound.
 
+The headers of a part are bounded the same way: more than 4,096 bytes from a
+delimiter to the blank line that ends them, which a long file name stays well
+under, and the body is refused as invalid. `bodyLimits` does not change it.
+
 The boundary must be 1 to 70 characters among letters, digits and `'()+_,./:=?-`,
 which is what browsers and Node send.
 

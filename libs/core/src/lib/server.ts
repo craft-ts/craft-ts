@@ -512,7 +512,7 @@ export function createServer(
           read.signal,
         );
         if (form === BODY_TOO_LARGE) return bodyTooLarge();
-        if (form === TOO_MANY_PARTS) return multipartInvalid();
+        if (form === FRAMING_REFUSED) return multipartInvalid();
         const parts = splitMultipartRequest(form);
         if (!parts) return multipartInvalid();
         text = parts.json;
@@ -668,7 +668,10 @@ export function createServer(
 
 /** Room the JSON part of a multipart call takes in the derived limit. */
 const MULTIPART_JSON_ALLOWANCE = 65_536;
-/** Room for the delimiter and headers of each file part. */
+/**
+ * Room for the delimiter and headers of each file part, and the most bytes
+ * accepted between a delimiter and the blank line that closes the headers.
+ */
 const MULTIPART_PART_ALLOWANCE = 4_096;
 /**
  * Parts tolerated beyond what `files` allows, so that a file too many is still
@@ -679,6 +682,8 @@ const MULTIPART_BOUNDARY_PARAMETER = /;\s*boundary=(?:"([^"]*)"|([^\s";]+))/i;
 const MULTIPART_BOUNDARY = /^[\w'()+,./:=?-]{1,70}$/;
 /** Name of the part that carries what a JSON call carries. */
 const MULTIPART_REQUEST_PART = 'craft-request';
+const CR = 13;
+const LF = 10;
 
 function declaredFiles(definition: {
   readonly contract: object;
@@ -766,10 +771,17 @@ function multipartBoundary(request: Request): string | undefined {
 }
 
 /**
- * Counts `--boundary` in a stream, across chunks. Every delimiter a parser can
- * accept holds these bytes, so this never counts fewer parts than it would see.
+ * Follows the framing of a multipart body across chunks, and answers `false`
+ * once it holds too many delimiters or too long a header block.
+ *
+ * Every delimiter a parser can accept holds `--boundary`, so this never counts
+ * fewer parts than it would see. A parser reads headers only after a delimiter
+ * followed by CRLF, and ends them at the first CRLF CRLF: a bare LF is an error.
  */
-function delimiterCounter(boundary: string): (chunk: Uint8Array) => number {
+function framingGuard(
+  boundary: string,
+  maxDelimiters: number,
+): (chunk: Uint8Array) => boolean {
   const needle = new TextEncoder().encode(`--${boundary}`);
   // Knuth-Morris-Pratt: how much of the needle a mismatch keeps.
   const kept = new Uint8Array(needle.length);
@@ -782,11 +794,25 @@ function delimiterCounter(boundary: string): (chunk: Uint8Array) => number {
   }
   let matched = 0;
   let count = 0;
+  // Bytes read since the delimiter whose headers are open, -1 when none are.
+  let header = -1;
+  // How much of CRLF CRLF the last of those bytes spell.
+  let blank = 0;
   return (chunk) => {
     for (let index = 0; index < chunk.length; index += 1) {
-      if (matched === 0) {
+      // Only file content is skipped through: headers are read byte by byte.
+      if (matched === 0 && header < 0) {
         index = chunk.indexOf(needle[0] as number, index);
         if (index < 0) break;
+      }
+      if (header >= 0) {
+        header += 1;
+        const byte = chunk[index];
+        if (byte === (blank % 2 === 0 ? CR : LF)) blank += 1;
+        else blank = byte === CR ? 1 : 0;
+        // Closed by the blank line, or never opened: no CRLF follows.
+        if (blank === 4 || (header <= 2 && blank !== header)) header = -1;
+        else if (header >= MULTIPART_PART_ALLOWANCE) return false;
       }
       while (matched > 0 && chunk[index] !== needle[matched]) {
         matched = kept[matched - 1] as number;
@@ -795,14 +821,19 @@ function delimiterCounter(boundary: string): (chunk: Uint8Array) => number {
       if (matched === needle.length) {
         count += 1;
         matched = kept[matched - 1] as number;
+        // A delimiter written inside headers does not give them more room.
+        if (header < 0) {
+          header = 0;
+          blank = 0;
+        }
       }
     }
-    return count;
+    return count <= maxDelimiters;
   };
 }
 
 /**
- * Parses a multipart body while counting its bytes and delimiters: the parser
+ * Parses a multipart body while checking its bytes and framing: the parser
  * never receives more than the limits, whatever the sender announced.
  */
 async function readLimitedForm(
@@ -810,12 +841,12 @@ async function readLimitedForm(
   boundary: string,
   limits: { readonly bytes: number; readonly delimiters: number },
   signal: AbortSignal | undefined,
-): Promise<FormData | typeof BODY_TOO_LARGE | typeof TOO_MANY_PARTS> {
+): Promise<FormData | typeof BODY_TOO_LARGE | typeof FRAMING_REFUSED> {
   const reader = request.body?.getReader();
   if (!reader) throw new TypeError('No multipart body.');
-  const countDelimiters = delimiterCounter(boundary);
+  const followsFraming = framingGuard(boundary, limits.delimiters);
   let total = 0;
-  let refused: typeof BODY_TOO_LARGE | typeof TOO_MANY_PARTS | undefined;
+  let refused: typeof BODY_TOO_LARGE | typeof FRAMING_REFUSED | undefined;
   const counted = new ReadableStream<Uint8Array>({
     async pull(controller) {
       const { done, value } = signal
@@ -824,9 +855,8 @@ async function readLimitedForm(
       if (done) return controller.close();
       total += value.byteLength;
       if (total > limits.bytes) refused = BODY_TOO_LARGE;
-      else if (countDelimiters(value) > limits.delimiters) {
-        refused = TOO_MANY_PARTS;
-      } else return controller.enqueue(value);
+      else if (!followsFraming(value)) refused = FRAMING_REFUSED;
+      else return controller.enqueue(value);
       controller.error(new RangeError('Multipart body over its limits.'));
     },
   });
@@ -935,7 +965,7 @@ function secureJson(
 }
 
 const BODY_TOO_LARGE = Symbol('craft-body-too-large');
-const TOO_MANY_PARTS = Symbol('too many parts');
+const FRAMING_REFUSED = Symbol('multipart framing refused');
 
 /**
  * Lit le corps en le comptant au fil de l'eau. `request.text()` chargerait
