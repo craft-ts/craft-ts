@@ -2714,14 +2714,29 @@ function assertCompiledChildren(routePath: string, children: unknown): void {
   }
 }
 
+// A step that is not a function cannot run: dropping it would leave the route
+// open, so the collection refuses it.
+function assertRouteStep(
+  routePath: string,
+  step: 'canActivate' | 'canMatch' | 'holdUntil',
+  value: unknown,
+): asserts value is (...args: any[]) => unknown {
+  if (typeof value !== 'function') {
+    throw new Error(
+      `Route "${routePath}": ${step} must be a function that the route calls, such as \`${step}: function* () { ... }\`. Anything else, the result of a call included, would never run.`,
+    );
+  }
+}
+
 function toCraftRouteStepFactory(
   routePath: string,
   guardName: 'canActivate' | 'canMatch',
   factory: unknown,
 ): CraftRouteStepFactory | undefined {
-  if (typeof factory !== 'function') {
+  if (factory === undefined) {
     return undefined;
   }
+  assertRouteStep(routePath, guardName, factory);
 
   return function* (route, state) {
     const result = factory(route, state);
@@ -2751,9 +2766,10 @@ function toHoldUntilStepFactory(
   routePath: string,
   holdUntil: CraftRouteHoldUntil | undefined,
 ): CraftRouteStepFactory | undefined {
-  if (typeof holdUntil !== 'function') {
+  if (holdUntil === undefined) {
     return undefined;
   }
+  assertRouteStep(routePath, 'holdUntil', holdUntil);
 
   return function* (route, state) {
     const target: unknown = yield* holdUntil(route, state);

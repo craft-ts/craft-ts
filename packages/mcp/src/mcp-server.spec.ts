@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -50,6 +51,14 @@ describe('craft-ts MCP server', () => {
     await client.close();
   });
 
+  it('announces the version of its package', () => {
+    const { version } = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as { version: string };
+
+    expect(client.getServerVersion()?.version).toBe(version);
+  });
+
   it('exposes the documentation and skill tools', async () => {
     const tools = await client.listTools();
     expect(tools.tools.map(({ name }) => name)).toEqual([
@@ -88,9 +97,7 @@ describe('craft-ts MCP server', () => {
     expect(result.structuredContent).toEqual({
       result: {
         query: 'state',
-        hits: [
-          expect.objectContaining({ path: '/guide/state/local-state' }),
-        ],
+        hits: [expect.objectContaining({ path: '/guide/state/local-state' })],
       },
     });
   });

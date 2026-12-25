@@ -82,7 +82,10 @@ import { heading, loadCraftComponent } from '@craft-ts/component';
 const Home = craftComponent('Home', () => heading('Home'));
 
 export const { appRoutes } = craftRoutes('app', [
-  craftRoute('', loadCraftComponent(async () => Home)),
+  craftRoute(
+    '',
+    loadCraftComponent(async () => Home),
+  ),
   craftRoute(
     'disabled',
     {
@@ -114,13 +117,6 @@ export const providers = provideCraftRouter(
   }),
 );
 
-// #region workaround
-export const providersShowingLoadFailures = provideCraftRouter(
-  appRoutes.toRoutes(),
-  withErrorComponent({ component: MyRouteLoadErrorScreen }),
-);
-// #endregion workaround
-
 afterEach(() => document.body.replaceChildren());
 
 describe('guide/routing error screens', () => {
@@ -138,13 +134,8 @@ describe('guide/routing error screens', () => {
     expect(await visit('/disabled')).toBe('This account is disabled.');
   });
 
-  // Known gap: when this fails, the warning of route-load-errors.md is obsolete.
-  it('still renders the global component when a chunk never arrives', async () => {
-    expect(await visit('/broken')).toBe('Something went wrong.');
-  });
-
-  it('reads the load failure from the screen given to withErrorComponent', async () => {
-    expect(await visit('/broken', providersShowingLoadFailures)).toContain(
+  it('renders the component of load errors when a chunk never arrives', async () => {
+    expect(await visit('/broken')).toContain(
       'Failed to load component for route "broken"',
     );
   });

@@ -20,15 +20,6 @@ trying to fetch the JavaScript needed to activate the route.
 Pass `withRouteLoadError(...)` to `provideCraftRouter(...)`, next to the router features and
 other craft loading features:
 
-::: warning The dedicated screen is not rendered yet
-The retry configuration applies, but the outlet does not render the `component` given to
-`withRouteLoadError(...)` or `provideRouteLoadErrorComponent(...)`: a failed load shows the
-component of [`withErrorComponent(...)`](/guide/routing/global-error-component). Until this is fixed,
-read `CraftRouteLoadError()` and `CraftRouteLoadRecovery()` from that screen:
-
-<<< @/tests/snippets/guide/routing/error-screens/error-screens.spec.ts#workaround
-:::
-
 ```ts
 import {
   provideCraftRouter,
@@ -53,6 +44,11 @@ provideCraftRouter(
 
 The component must be eager. Do not configure the route-load error screen with `loadComponent`: the
 failure case is precisely that lazy JavaScript may be unavailable.
+
+For a failed load, this component comes before the route's `errorComponent` and the one given to
+[`withErrorComponent(...)`](/guide/routing/global-error-component). When a `loadChildren` fails, it
+replaces the whole page. Without a component for load errors, a failed `loadChildren` leaves the
+current page in place, and `CraftRouteLoadError()` still reports the failure.
 
 ## Runtime behaviour
 
@@ -207,8 +203,8 @@ import {
 } from '@craft-ts/core';
 
 craftRoute('admin', {
-  loadChildren: ({ withRetry }) =>
-    withRetry(import('./admin.routes')).then((m) => m.adminRoutes),
+  loadComponent: ({ withRetry }) =>
+    withRetry(import('./admin')).then((m) => m.Admin),
 }).withProviders(() => [
   provideRouteLoadRetry({
     attempts: 3,
@@ -220,8 +216,9 @@ craftRoute('admin', {
 ]);
 ```
 
-A local component reads the same `CraftRouteLoadError()` and `CraftRouteLoadRecovery()` values (see
-the warning above: its rendering is not wired yet).
+A local component reads the same `CraftRouteLoadError()` and `CraftRouteLoadRecovery()` values.
+It applies to the `loadComponent` of its route: a failed `loadChildren` always shows the component
+given to `withRouteLoadError(...)`.
 
 ## DI checks
 
