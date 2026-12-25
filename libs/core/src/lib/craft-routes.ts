@@ -40,7 +40,12 @@ import {
 } from './craft-generator-runtime';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
-import type { CraftHttpRequest } from './craft-http-client';
+import type {
+  DepsMap,
+  HttpDepsMapFromRequests,
+  HttpRequestsFromComponentDeps,
+  HttpRequestsFromDepsMap,
+} from './http-requests-of-deps';
 import {
   CRAFT_ROUTE_META,
   type CraftRouteMeta,
@@ -137,16 +142,6 @@ type ComponentDepsMap<RouteDefinition> =
         ? ComponentDepsOf<Component>
         : {}
       : {};
-type DepsMap<ComponentDeps> = ComponentDeps extends {
-  deps: infer Deps extends object;
-}
-  ? Deps
-  : {};
-type PropertiesDepsMap<ComponentDeps> = ComponentDeps extends {
-  propertiesDeps: infer PropertiesDeps extends object;
-}
-  ? PropertiesDeps
-  : {};
 type ProvidedMap<ComponentDeps> = ComponentDeps extends {
   provided: infer Provided extends object;
 }
@@ -515,88 +510,6 @@ type MergeRouteHttpDepValues<
   ParentHttpDeps extends object,
   CurrentHttpDeps extends object,
 > = Simplify<Omit<ParentHttpDeps, keyof CurrentHttpDeps> & CurrentHttpDeps>;
-
-type AnyTrackedCraftHttpRequest = CraftHttpRequest<
-  string,
-  string,
-  unknown,
-  unknown,
-  unknown,
-  any
->;
-
-type HttpRequestKey<Request> = Request extends {
-  method: infer Method extends string;
-  url: infer Url extends string;
-}
-  ? `${Method} ${Url}`
-  : never;
-
-type HttpRequestsFromDerivedProperties<Properties> = Properties extends object
-  ? {
-      [Key in Extract<
-        keyof Properties,
-        string
-      >]: Properties[Key] extends AnyTrackedCraftHttpRequest
-        ? Properties[Key]
-        : never;
-    }[Extract<keyof Properties, string>]
-  : never;
-
-type HttpRequestsFromDependencyValue<Value> = Value extends {
-  providedIn: unknown;
-  dependencies: infer Dependencies extends object;
-}
-  ?
-      | HttpRequestsFromDerivedProperties<
-          Value extends {
-            derivedPropertiesUsed: infer Used extends object;
-          }
-            ? Used
-            : {}
-        >
-      | HttpRequestsFromDerivedProperties<
-          Value extends {
-            derivedPropertiesExposed: infer Exposed extends object;
-          }
-            ? Exposed
-            : {}
-        >
-      | HttpRequestsFromDepsMap<Dependencies>
-  : Value extends { deps: object } | { propertiesDeps: object }
-    ? HttpRequestsFromComponentDeps<Value>
-    : never;
-
-type HttpRequestsFromDepsMap<Deps extends object> = {
-  [Key in Extract<keyof Deps, string>]: HttpRequestsFromDependencyValue<
-    Deps[Key]
-  >;
-}[Extract<keyof Deps, string>];
-
-type HttpRequestsFromPropertiesDepsMap<PropertiesDeps extends object> = {
-  [Key in Extract<
-    keyof PropertiesDeps,
-    string
-  >]: PropertiesDeps[Key] extends object
-    ? HttpRequestsFromDepsMap<PropertiesDeps[Key]>
-    : never;
-}[Extract<keyof PropertiesDeps, string>];
-
-type HttpRequestsFromComponentDeps<ComponentDeps> =
-  | HttpRequestsFromDepsMap<DepsMap<ComponentDeps>>
-  | HttpRequestsFromPropertiesDepsMap<PropertiesDepsMap<ComponentDeps>>;
-
-type HttpDepsMapFromRequests<Requests> = [Requests] extends [never]
-  ? {}
-  : Simplify<
-      MergeObjectUnion<
-        Requests extends AnyTrackedCraftHttpRequest
-          ? {
-              [Key in HttpRequestKey<Requests>]: Requests;
-            }
-          : never
-      >
-    >;
 
 type RouteProvidedPublicPropertyValues<RouteDefinition> = Simplify<
   RouteParamPublicPropertyValues<RoutePath<RouteDefinition>> &
@@ -1041,7 +954,11 @@ type ShouldExposeRouteDeps<RouteDefinition> =
 export type ResolveCraftRouteComponentDeps<RouteDefinition> = Simplify<
   Omit<
     ComponentDepsMap<RouteDefinition>,
-    'deps' | 'propertiesDeps' | 'missingProvider' | 'publicProperties'
+    | 'deps'
+    | 'propertiesDeps'
+    | 'missingProvider'
+    | 'publicProperties'
+    | 'childHttpDeps'
   > &
     (ShouldExposeRouteDeps<RouteDefinition> extends true
       ? {
@@ -1087,7 +1004,11 @@ type ResolveCraftRouteMetaDataComponentDeps<
 > = Simplify<
   Omit<
     ComponentDepsMap<RouteDefinition>,
-    'deps' | 'propertiesDeps' | 'missingProvider' | 'publicProperties'
+    | 'deps'
+    | 'propertiesDeps'
+    | 'missingProvider'
+    | 'publicProperties'
+    | 'childHttpDeps'
   > &
     (ShouldExposeRouteDeps<RouteDefinition> extends true
       ? {
