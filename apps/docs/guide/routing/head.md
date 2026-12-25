@@ -116,3 +116,7 @@ root or parent route.
 
 A static `title` behaves as before while no route on screen declares a `head`.
 A function `title` is evaluated like `head`, and `head.title` wins over it.
+
+The title of a route with a function `title` is written when its page appears,
+no longer when the address changes: while guards and `holdUntil` run, the
+document keeps the title of the page still on screen.
