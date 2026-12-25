@@ -1,3 +1,5 @@
+import { assertMutationHasReactOn } from '../architecture-graph.js';
+import { analyzeDependencyGraph } from '../dependency-graph.js';
 import {
   mkdir,
   mkdtemp,
@@ -22,6 +24,7 @@ import {
   parseCreateAgents,
 } from './create-project';
 import type { CreateAgent } from './create-project';
+import { runFormAdd } from '../forms/form-command';
 import { RuleLinter } from '../../oxlint-rules/rule-linter';
 
 const temporaryDirectories: string[] = [];
@@ -1926,4 +1929,56 @@ describe('createCraftProject over an existing repository', () => {
 
     expect(existsSync(join(root, 'starter'))).toBe(false);
   });
+});
+
+describe('craft add form in a generated app', () => {
+  it.each([
+    ['simple', false, 'strict'],
+    ['advanced', true, 'strict'],
+    ['simple', false, 'none'],
+    ['advanced', true, 'none'],
+  ] as const)(
+    'writes a %s form that passes lint and architecture (advanced: %s, i18n: %s)',
+    async (_, advanced, i18n) => {
+      const root = realpathSync(
+        await mkdtemp(join(tmpdir(), 'craft-ts-form-')),
+      );
+      temporaryDirectories.push(root);
+      const { directory } = await createCraftProject({
+        directory: 'starter',
+        rootDir: root,
+        agents: [],
+        i18n,
+        demoPages: false,
+        domain: 'pet-shop',
+      });
+      const readme = join(directory, 'src/app/features/pet-shop/README.md');
+      const featureReadme = await readFile(readme, 'utf8');
+
+      const result = await runFormAdd({
+        name: 'pet-shop',
+        rootDir: directory,
+        advanced,
+      });
+
+      expect(result.changedFiles).toContain(
+        'src/app/features/pet-shop/pet-shop-form.ts',
+      );
+      expect(existsSync(join(directory, 'src/app/pet-shop'))).toBe(false);
+      expect(await readFile(readme, 'utf8')).toBe(featureReadme);
+      const oxlint = await localOxlint(directory);
+      expect(
+        oxlint.lint(
+          ...result.changedFiles.filter((file) => file.endsWith('.ts')),
+        ),
+      ).toEqual([]);
+      // `npm run architecture` wants a reaction to every mutation.
+      const graph = analyzeDependencyGraph({
+        rootDir: directory,
+        tsConfigFilePath: 'tsconfig.graph.json',
+      });
+      expect(() => assertMutationHasReactOn(graph)).not.toThrow();
+    },
+    60_000,
+  );
 });

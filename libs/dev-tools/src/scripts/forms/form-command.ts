@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { addFormCopy, type FormCopy } from './form-copy.js';
 
 export type FormGeneratorOptions = {
   readonly name: string;
@@ -26,6 +27,10 @@ function slugify(value: string): string {
   return slug;
 }
 
+function camelName(type: string): string {
+  return type.charAt(0).toLowerCase() + type.slice(1);
+}
+
 function typeName(slug: string): string {
   return slug
     .split('-')
@@ -33,109 +38,49 @@ function typeName(slug: string): string {
     .join('');
 }
 
-function basicFormSource(name: string, type: string): string {
-  const formName = `${name}Form`;
-  return `import {
-  button,
-  craftComponent,
-  fieldErrorNode,
-  form,
-  input,
-  label,
-  p,
-} from '@craft-ts/component';
-import {
-  cEmail,
-  cRequired,
-  CraftFieldDirective,
-  craftException,
-  insertForm,
-  insertFormAttributes,
-  insertFormSubmit,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
-  mutation,
-  state,
-  type ValidatedFormValue,
-} from '@craft-ts/core';
-
-export type ${type}FormValue = {
-  name: string;
-  email: string;
+/** What a form's source needs to know about the project it lands in. */
+type FormSource = {
+  /** File and DOM name: `pet-shop`. */
+  readonly name: string;
+  readonly type: string;
+  /** Names the texts the template shows, ahead of it. */
+  readonly declarations: string;
+  /** Writes one visible text as an expression. */
+  readonly text: (key: keyof typeof FORM_COPY) => string;
+  /** Path to the i18n module, `undefined` without a catalog. */
+  readonly i18nImport: string | undefined;
 };
 
-export const ${formName} = craftComponent('${type}Form', function* () {
-  const save${type} = yield* mutation('save${type}', {
-    method: (value: NonNullable<ValidatedFormValue<${type}FormValue>>) => value,
-    loader: ({ params }) =>
-      params.email.endsWith('@taken.test')
-        ? craftException({ _tag: '${type.toUpperCase()}_EMAIL_ALREADY_USED' }, { field: 'email' })
-        : params,
-  });
-  const ${name} = yield* state(
-    '${name}',
-    { name: '', email: '' } satisfies ${type}FormValue,
-    insertForm(
-      insertSelectFormTree(
-        'name',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired()] })),
-      ),
-      insertSelectFormTree(
-        'email',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
-      ),
-      insertFormSubmit(save${type}),
-    ),
-  );
+const FORM_COPY = {
+  nameLabel: ['Name', 'Nom'],
+  nameRequired: ['Name is required.', 'Le nom est obligatoire.'],
+  emailLabel: ['Email', 'E-mail'],
+  emailRequired: ['Email is required.', 'L’e-mail est obligatoire.'],
+  emailInvalid: ['Enter a valid email.', 'Saisissez un e-mail valide.'],
+  cityLabel: ['City', 'Ville'],
+  cityRequired: ['City is required.', 'La ville est obligatoire.'],
+  postalCodeLabel: ['Postal code', 'Code postal'],
+  postalCodeRequired: [
+    'Postal code is required.',
+    'Le code postal est obligatoire.',
+  ],
+  save: ['Save', 'Enregistrer'],
+  rejected: [
+    'The server rejected this value.',
+    'Le serveur a refusé cette valeur.',
+  ],
+} as const satisfies FormCopy;
 
-  return form(
-    '${name}-form',
-    {
-      *submit(event) {
-        event.preventDefault();
-        yield* ${name}.form.submit();
-      },
-    },
-    [
-      label({ htmlFor: '${name}-name' }, 'Name'),
-      input('${name}-name', { id: '${name}-name' })
-        .pipe(CraftFieldDirective(${name}.form.selectName()))
-        .pipe(
-          fieldErrorNode.exhaustive({
-            required: () => p('Name is required.'),
-          }),
-        ),
-      label({ htmlFor: '${name}-email' }, 'Email'),
-      input('${name}-email', { id: '${name}-email', type: 'email' })
-        .pipe(CraftFieldDirective(${name}.form.selectEmail()))
-        .pipe(
-          fieldErrorNode.exhaustive({
-            required: () => p('Email is required.'),
-            email: () => p('Enter a valid email.'),
-          }),
-        ),
-      button(
-        '${name}-submit',
-        { type: 'submit', disabled: ${name}.form.submitting },
-        'Save',
-      ),
-      p(function* () {
-        return (yield* save${type}.hasException())
-          ? 'The server rejected this value.'
-          : '';
-      }),
-    ],
-  );
-});
-
-export default ${formName};
-`;
-}
-
-function advancedFormSource(name: string, type: string): string {
-  const formName = `${name}Form`;
+function basicFormSource({
+  name,
+  type,
+  text,
+  declarations,
+  i18nImport,
+}: FormSource): string {
+  const formName = `${type}Form`;
+  const field = camelName(type);
+  const i18n = i18nImport ? `import { I18n } from '${i18nImport}';\n` : '';
   return `import {
   button,
   craftComponent,
@@ -151,6 +96,126 @@ import {
   cRequired,
   CraftFieldDirective,
   craftException,
+  craftSleep,
+  insertForm,
+  insertFormAttributes,
+  insertFormSubmit,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
+  insertStateReactOnMutation,
+  mutation,
+  state,
+  type ValidatedFormValue,
+} from '@craft-ts/core';
+${i18n}
+export type ${type}FormValue = {
+  name: string;
+  email: string;
+};
+
+export const ${formName} = craftComponent('${type}Form', function* () {
+  const save${type} = yield* mutation('save${type}', {
+    method: (value: NonNullable<ValidatedFormValue<${type}FormValue>>) => value,
+    loader: function* ({ params }) {
+      // Stands for the request this form sends.
+      yield* craftSleep(200);
+      return params.email.endsWith('@taken.test')
+        ? craftException({ _tag: '${type.toUpperCase()}_EMAIL_ALREADY_USED' }, { field: 'email' })
+        : params;
+    },
+  });
+  const ${field} = yield* state(
+    '${field}',
+    { name: '', email: '' } satisfies ${type}FormValue,
+    insertForm(
+      insertSelectFormTree(
+        'name',
+        insertNoopTypingAnchor,
+        insertFormAttributes(() => ({ validators: [cRequired()] })),
+      ),
+      insertSelectFormTree(
+        'email',
+        insertNoopTypingAnchor,
+        insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
+      ),
+      insertFormSubmit(save${type}),
+    ),
+  );
+  // The last value the server accepted.
+  yield* state(
+    'saved${type}',
+    { name: '', email: '' } satisfies ${type}FormValue,
+    insertStateReactOnMutation(save${type}, {
+      update: ({ mutationValue }) => mutationValue,
+    }),
+  );
+
+${declarations}  return form(
+    '${name}-form',
+    {
+      *submit(event) {
+        event.preventDefault();
+        yield* ${field}.form.submit();
+      },
+    },
+    [
+      label({ htmlFor: '${name}-name' }, ${text('nameLabel')}),
+      input('${name}-name', { id: '${name}-name' })
+        .pipe(CraftFieldDirective(${field}.form.selectName()))
+        .pipe(
+          fieldErrorNode.exhaustive({
+            required: () => p(${text('nameRequired')}),
+          }),
+        ),
+      label({ htmlFor: '${name}-email' }, ${text('emailLabel')}),
+      input('${name}-email', { id: '${name}-email', type: 'email' })
+        .pipe(CraftFieldDirective(${field}.form.selectEmail()))
+        .pipe(
+          fieldErrorNode.exhaustive({
+            required: () => p(${text('emailRequired')}),
+            email: () => p(${text('emailInvalid')}),
+          }),
+        ),
+      button(
+        '${name}-submit',
+        { type: 'submit', disabled: ${field}.form.submitting },
+        ${text('save')},
+      ),
+      ifNode(save${type}.hasException, () => p(${text('rejected')})),
+    ],
+  );
+});
+
+export default ${formName};
+`;
+}
+
+function advancedFormSource({
+  name,
+  type,
+  text,
+  declarations,
+  i18nImport,
+}: FormSource): string {
+  const formName = `${type}Form`;
+  const field = camelName(type);
+  const i18n = i18nImport ? `import { I18n } from '${i18nImport}';\n` : '';
+  return `import {
+  button,
+  craftComponent,
+  fieldErrorNode,
+  form,
+  ifNode,
+  input,
+  label,
+  p,
+} from '@craft-ts/component';
+import {
+  cEmail,
+  cRequired,
+  CraftFieldDirective,
+  craftException,
+  craftSleep,
   craftPipe,
   insertForm,
   insertFormAttributes,
@@ -158,12 +223,14 @@ import {
   insertFormSubmit,
   insertNoopTypingAnchor,
   insertSelectFormTree,
+  insertStateReactOnMutation,
   mutation,
+  rawReactiveFacade,
   state,
   type StandardSchemaV1,
   type ValidatedFormValue,
 } from '@craft-ts/core';
-
+${i18n}
 export type ${type}FormValue = {
   name: string;
   email: string;
@@ -171,14 +238,24 @@ export type ${type}FormValue = {
   address: { city: string; postalCode: string };
 };
 
-const ${name}Schema: StandardSchemaV1<${type}FormValue, ${type}FormValue> = {
+function is${type}(value: unknown): value is ${type}FormValue {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'name' in value &&
+    Boolean(value.name) &&
+    'email' in value &&
+    Boolean(value.email)
+  );
+}
+
+const ${field}Schema: StandardSchemaV1<${type}FormValue, ${type}FormValue> = {
   '~standard': {
     version: 1,
     vendor: 'craft-ts-form-generator',
     validate(value: unknown) {
-      const candidate = value as Partial<${type}FormValue>;
-      return candidate.name && candidate.email
-        ? { value: value as ${type}FormValue }
+      return is${type}(value)
+        ? { value }
         : { issues: [{ message: 'name and email are required' }] };
     },
   },
@@ -194,17 +271,20 @@ const empty${type}: ${type}FormValue = {
 export const ${formName} = craftComponent('${type}Form', function* () {
   const save${type} = yield* mutation('save${type}', {
     method: (value: NonNullable<ValidatedFormValue<${type}FormValue>>) => value,
-    loader: ({ params }) =>
-      params.email.endsWith('@taken.test')
+    loader: function* ({ params }) {
+      // Stands for the request this form sends.
+      yield* craftSleep(200);
+      return params.email.endsWith('@taken.test')
         ? craftException({ _tag: '${type.toUpperCase()}_EMAIL_ALREADY_USED' }, { field: 'email' })
-        : params,
+        : params;
+    },
   });
   const includeAddress = yield* state('includeAddress', true);
-  const ${name} = yield* state(
-    '${name}',
+  const ${field} = yield* state(
+    '${field}',
     empty${type},
     insertForm(
-      insertFormSchema(${name}Schema),
+      insertFormSchema(${field}Schema),
       insertSelectFormTree(
         'name',
         insertNoopTypingAnchor,
@@ -224,7 +304,7 @@ export const ${formName} = craftComponent('${type}Form', function* () {
             insertNoopTypingAnchor,
             insertFormAttributes(() => ({
               validators: [cRequired()],
-              hidden: () => !includeAddress(),
+              hidden: () => !rawReactiveFacade(includeAddress)(),
             })),
           ),
           insertSelectFormTree(
@@ -232,7 +312,7 @@ export const ${formName} = craftComponent('${type}Form', function* () {
             insertNoopTypingAnchor,
             insertFormAttributes(() => ({
               validators: [cRequired()],
-              hidden: () => !includeAddress(),
+              hidden: () => !rawReactiveFacade(includeAddress)(),
             })),
           ),
         );
@@ -241,65 +321,69 @@ export const ${formName} = craftComponent('${type}Form', function* () {
     ),
   );
   // Add cAsyncValidate here when an async uniqueness resource is available.
+  // The last value the server accepted.
+  yield* state(
+    'saved${type}',
+    empty${type},
+    insertStateReactOnMutation(save${type}, {
+      update: ({ mutationValue }) => mutationValue,
+    }),
+  );
 
-  return form(
+${declarations}  return form(
     '${name}-form',
     {
       *submit(event) {
         event.preventDefault();
-        yield* ${name}.form.submit();
+        yield* ${field}.form.submit();
       },
     },
     [
-      label({ htmlFor: '${name}-name' }, 'Name'),
+      label({ htmlFor: '${name}-name' }, ${text('nameLabel')}),
       input('${name}-name', { id: '${name}-name' })
-        .pipe(CraftFieldDirective(${name}.form.selectName()))
+        .pipe(CraftFieldDirective(${field}.form.selectName()))
         .pipe(
           fieldErrorNode.exhaustive({
-            required: () => p('Name is required.'),
+            required: () => p(${text('nameRequired')}),
           }),
         ),
-      label({ htmlFor: '${name}-email' }, 'Email'),
+      label({ htmlFor: '${name}-email' }, ${text('emailLabel')}),
       input('${name}-email', { id: '${name}-email', type: 'email' })
-        .pipe(CraftFieldDirective(${name}.form.selectEmail()))
+        .pipe(CraftFieldDirective(${field}.form.selectEmail()))
         .pipe(
           fieldErrorNode.exhaustive({
-            required: () => p('Email is required.'),
-            email: () => p('Enter a valid email.'),
+            required: () => p(${text('emailRequired')}),
+            email: () => p(${text('emailInvalid')}),
           }),
         ),
       ifNode(includeAddress, () => [
-        label({ htmlFor: '${name}-city' }, 'City'),
+        label({ htmlFor: '${name}-city' }, ${text('cityLabel')}),
         input('${name}-city', { id: '${name}-city' })
-          .pipe(CraftFieldDirective(${name}.form.selectAddress().selectCity()))
+          .pipe(CraftFieldDirective(${field}.form.selectAddress().selectCity()))
           .pipe(
             fieldErrorNode.exhaustive({
-              required: () => p('City is required.'),
+              required: () => p(${text('cityRequired')}),
             }),
           ),
-        label({ htmlFor: '${name}-postal-code' }, 'Postal code'),
+        label({ htmlFor: '${name}-postal-code' }, ${text('postalCodeLabel')}),
         input('${name}-postal-code', { id: '${name}-postal-code' })
           .pipe(
             CraftFieldDirective(
-              ${name}.form.selectAddress().selectPostalCode(),
+              ${field}.form.selectAddress().selectPostalCode(),
             ),
           )
           .pipe(
             fieldErrorNode.exhaustive({
-              required: () => p('Postal code is required.'),
+              required: () => p(${text('postalCodeRequired')}),
             }),
           ),
       ]),
       button(
         '${name}-submit',
-        { type: 'submit', disabled: ${name}.form.submitting },
-        'Save',
+        { type: 'submit', disabled: ${field}.form.submitting },
+        ${text('save')},
       ),
-      p(function* () {
-        return (yield* save${type}.hasException())
-          ? 'The server rejected this value.'
-          : '';
-      }),
+      ifNode(save${type}.hasException, () => p(${text('rejected')})),
     ],
   );
 });
@@ -309,7 +393,7 @@ export default ${formName};
 }
 
 function testSource(name: string, type: string, advanced: boolean): string {
-  const formName = `${name}Form`;
+  const formName = `${type}Form`;
   return `// @vitest-environment jsdom
 import { mountCraftComponent } from '@craft-ts/component';
 import { CraftInjector } from '@craft-ts/core';
@@ -338,9 +422,10 @@ describe('${type} form', () => {
     document.body.append(host);
     const mounted = mountCraftComponent(${formName}, host, CraftTestBed.inject(CraftInjector));
     CraftTestBed.tick();
+    const before = host.querySelectorAll('p').length;
     host.querySelector('form')?.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
     CraftTestBed.tick();
-    expect(host.textContent).toContain('required');
+    expect(host.querySelectorAll('p').length).toBeGreaterThan(before);
     mounted.destroy();
   });
 });
@@ -353,13 +438,44 @@ export async function runFormAdd(
   const name = slugify(options.name);
   const type = typeName(name);
   const rootDir = resolve(options.rootDir ?? process.cwd());
-  const directory = join(rootDir, 'src', 'app', name);
+  // A form belongs to its feature when the project already has one.
+  const feature = join(rootDir, 'src', 'app', 'features', name);
+  const inFeature = existsSync(feature);
+  const directory = inFeature ? feature : join(rootDir, 'src', 'app', name);
+  const i18n = existsSync(join(rootDir, 'src/i18n/catalog.ts'));
+  const copy: FormCopy = Object.fromEntries(
+    Object.entries(FORM_COPY).filter(
+      ([key]) => options.advanced || !/^(city|postalCode)/.test(key),
+    ),
+  );
+  const source: FormSource = {
+    name,
+    type,
+    // A translation is bound here: a template binding only reads it.
+    declarations: i18n
+      ? `${Object.keys(copy)
+          .map(
+            (key) =>
+              `  const ${key}Text = I18n.translate('ui.forms.${camelName(type)}.${key}');\n`,
+          )
+          .join('')}\n`
+      : '',
+    text: (key) => (i18n ? `${key}Text` : `'${FORM_COPY[key][0]}'`),
+    i18nImport: i18n
+      ? relative(directory, join(rootDir, 'src/i18n')).split(sep).join('/')
+      : undefined,
+  };
   const files: Record<string, string> = {
     [`${name}-form.ts`]: options.advanced
-      ? advancedFormSource(name, type)
-      : basicFormSource(name, type),
+      ? advancedFormSource(source)
+      : basicFormSource(source),
     [`${name}-form.spec.ts`]: testSource(name, type, options.advanced === true),
-    ['README.md']: `# ${type} form\n\nGenerated with craft add form ${name}${options.advanced ? ' --advanced' : ''}.\n\nBind the selected fields with CraftFieldDirective, keep validation in insertFormAttributes, and connect writes with insertFormSubmit.\n`,
+    // A feature has its own README.
+    ...(inFeature
+      ? {}
+      : {
+          ['README.md']: `# ${type} form\n\nGenerated with craft add form ${name}${options.advanced ? ' --advanced' : ''}.\n\nBind the selected fields with CraftFieldDirective, keep validation in insertFormAttributes, and connect writes with insertFormSubmit.\n`,
+        }),
   };
   const existing = Object.keys(files).filter((file) =>
     existsSync(join(directory, file)),
@@ -377,11 +493,15 @@ export async function runFormAdd(
       await writeFile(target, contents, 'utf8');
     }),
   );
+  const translated = i18n
+    ? await addFormCopy(rootDir, camelName(type), copy)
+    : undefined;
   return {
     directory,
-    changedFiles: Object.keys(files).map((file) =>
-      relative(rootDir, join(directory, file)),
-    ),
+    changedFiles: [
+      ...Object.keys(files).map((file) => join(directory, file)),
+      ...(translated ?? []),
+    ].map((file) => relative(rootDir, file)),
     advanced: options.advanced === true,
   };
 }
