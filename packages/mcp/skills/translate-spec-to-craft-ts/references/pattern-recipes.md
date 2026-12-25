@@ -54,7 +54,7 @@ Default policy:
 
 - For single delete, prefer `optimisticUpdate` with `removeOne`.
 - For bulk delete, prefer `optimisticUpdate` with `removeMany`.
-- Enable `reload: { onMutationError: true }` on both optimistic reactions by default.
+- Enable `reload: { onMutationException: true }` on both optimistic reactions by default.
 - Add a second `insertReactOnMutation(..., { reload: { onMutationResolved: true } })` when optimistic delete can empty the current page and the next page should be reloaded; compose all the reactions on the list `query` with `insertQueryPipe(...)`.
 - Add `mutation.identifier` when row-level loading or cancel buttons matter.
 
@@ -103,7 +103,7 @@ Use:
 Default policy:
 
 - Choose a scoped `craftService` for page or route scoped logic.
-- Choose `providedIn: 'root'` for globally shared services.
+- Choose `providedIn: 'global'` for globally shared services.
 - Keep remote state in `query` and `mutation`, not in ad-hoc service fields.
 
 ## Smaller Facade Over An Angular Service

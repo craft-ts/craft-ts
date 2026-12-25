@@ -32,7 +32,7 @@ servers. Use Craft `Console.*` for entries that must be searchable through
 process console. These facilities are development-only and must not be added
 to a production provider graph.
 
-If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt and the `AGENTS.md` snippet in this package (`content/agents.md`).
+If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the `AGENTS.md` snippet in this package (`content/agents.md`).
 
 ## Hard rules
 
@@ -90,8 +90,9 @@ If MCP is not configured, read https://ng-angular-stack.github.io/craft/llms.txt
   `insertFormAttributes` for validators/visibility, `insertFormSchema` for
   whole-form validation and `insertFormSubmit` for a mutation. Bind the selected
   field with `CraftFieldDirective`; expose `field.exceptions` through
-  `fieldErrorNode`, and read submission state with `form().submitting()` /
-  `form().hasSubmitExceptions()`. Do not reach for native `FormData` as the
+  `fieldErrorNode`, and bind submission state with the
+  member itself (`form.submitting`, `form.hasSubmitExceptions`) or read it with
+  `craftUse(...)`; do not `yield*` it, despite its type. Do not reach for native `FormData` as the
   primary form model.
 - Use the same stable ID for `forNode` tracking and form writes. Use
   `insertForm({ identifier })` for a flat array and
@@ -116,7 +117,7 @@ Use this pass when writing or reviewing reactive CraftTS code, including in a
 new project. Check the changed application source; on a migration, cover the
 whole migrated scope. A clean normal lint run is not a substitute.
 
-- Run the app's normal Oxlint config (`recommended` or `effect`) for invariants.
+- Run the app's normal Oxlint config (`recommended`) for invariants.
   Run `craftRules.configs.declarative` alongside it as a separate review when it
   is not already enabled. Use the actual app config as the base of a temporary
   overlay config, run Oxlint without `--fix`, then remove the overlay. See

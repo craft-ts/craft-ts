@@ -45,4 +45,4 @@ For SSR, use `renderCraft` to render one isolated request. On the browser,
 - Guide: https://craft-ts.github.io/craft/guide/
 - API index: https://craft-ts.github.io/craft/reference/
 - Coding agents: https://craft-ts.github.io/craft/resources/ai-agents
-- Local dev: drive the open `ng serve` tab with the function-registry MCP tool `page` (https://craft-ts.github.io/craft/guide/ai/dev-page). That tool is not part of `@craft-ts/mcp`.
+- Local dev: drive the tab open on the dev server with the function-registry MCP tool `page` (https://craft-ts.github.io/craft/guide/ai/dev-page). That tool is not part of `@craft-ts/mcp`.

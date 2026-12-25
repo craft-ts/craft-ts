@@ -28,7 +28,7 @@ Once the stack is confirmed, create an empty, domain-ready starter with the
 quality surfaces enabled from the beginning:
 
 ```bash
-npx --yes --package @craft-ts/dev-tools@beta craft create <directory> \
+npx --yes --package @craft-ts/dev-tools craft create <directory> \
   --yes --no-demos --domain app \
   --backend-runtime=promise \
   --i18n=strict --design-system=basic --typed-css \
@@ -73,20 +73,20 @@ Decision page: `/guide/concepts/choose-primitive`.
 3. **Do not use `async` / `await` / `for await`.** Generators, `craftSleep`, and `CraftHttpClient` replace them.
 4. **HTTP:** `query` for reads, `mutation` for writes, both backed by `CraftHttpClient`. An API that wants a base URL or common headers (token, locale) gets a named client, `craftHttpClient({ name, baseUrl }, function* () { … })`; keep one without the token for sign-in. No raw `fetch` / `HttpClient`.
 5. **Forms** derive from `state` + `insertForm`. Validators are `cRequired`, `cEmail`, `cMinLength`, … Submit through `insertFormSubmit` + a `mutation`. Failures are `craftException` values. Search terms `form`, `formulaire`, `validation`, `submit`, `field`, and `FormData` map to these APIs; native `FormData` is an interoperability boundary, not the form state model.
-6. **Services:** `craftService({ name, scope }, function* () { ... })`. Consume
+6. **Services:** `craftService({ name, providedIn }, function* () { ... })`. Consume
    the generated `X()` helper, typically `yield* X(...)`.
 7. **Routes:** `craftRoutes(name, [...])`, load Craft components with `loadCraftComponent`, and derive per-route contracts with `ComponentDepsOf`. Every routed component has a `RouteCheckedDI` / `CanRun` check. Checks do not cross a `loadChildren` boundary.
 8. **Templates:** `ifNode` / `matchNode` / `forNode` / `deferNode`, not `@if` / `@for`. Interactive helpers take a unique literal local name: `button('save', { type: 'button', ... }, 'Save')`. The name is `data-craft-name` and must be unique in the app (`assertInteractiveElementNamed`).
 9. **Keep DI checks derived.** Use `ComponentDepsOf` instead of maintaining a separate component dependency alias. Keep `_Check*` / `_CanRun*` blocks in sync with route collections.
 10. **Keep component factories declarative.** Do not declare `craftComputed(...)` in `craftComponent(...)`; put reactive derivations in a `craftService(...)` view model and let the component render its exposed readers.
 
-Install `@craft-ts/dev-tools` and enable the `craft-ts/*` Oxlint rules. They are the compiler's partner: a missing route check or a raw `inject()` should fail CI, not production. The generated README documents `npm run lint`, `typecheck`, `test`, `architecture`, `e2e`, and, for EffectTS v4, `effect-check`.
+Install `@craft-ts/dev-tools` and enable the `craft-ts/*` Oxlint rules. They are the compiler's partner: a missing route check or a raw `inject()` should fail CI, not production. The generated README documents `npm run lint`, `typecheck`, `test`, `architecture`, and `e2e`.
 
 The `architecture/` suite is the graph contract: unique HTTP, unique identities, armed route DI proofs, folder lanes. Scaffold it at app start (`craft-ts-architecture-tests`, `craft-migrate-architecture`). During a feature, run it. Do not add an architecture rule for the feature. Add a new `it()` only to freeze a spotted smell so it cannot recur.
 
 ## Default compositions
 
-- Mutation that changes a visible list: `insertReactOnMutation` on the `query`. Prefer `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays. Enable `reload: { onMutationError: true }` unless the spec forbids refetch.
+- Mutation that changes a visible list: `insertReactOnMutation` on the `query`. Prefer `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays. Enable `reload: { onMutationException: true }` unless the spec forbids refetch.
 - Pagination / no-flicker page changes: `queryParams` + `query` + `insertPaginationPlaceholderData`.
 - Collections (add/remove/update/upsert): `insertEntities` and `removeOne` / `removeMany` / `updateOne` / `upsertMany`.
 - Remembered filters or results: `insertQueryCache(craftUnique({ storeName, key }), { keepStoredFor })`. In-memory freshness only: `insertQueryCache({ staleTime, gcTime })`. One `staleTime`, one meaning.
@@ -107,4 +107,4 @@ The `architecture/` suite is the graph contract: unique HTTP, unique identities,
 
 Confirm symbol names against the installed `@craft-ts/core` (and `@craft-ts/component`) in `node_modules`. If they disagree with this guide, the installed package wins.
 
-In local development, drive the already-open `ng serve` tab with the function-registry MCP tool `page` (see `/guide/ai/dev-page`). `@craft-ts/mcp` does not expose `page`; it is docs and skills for writing Craft.
+In local development, drive the tab already open on the dev server with the function-registry MCP tool `page` (see `/guide/ai/dev-page`). `@craft-ts/mcp` does not expose `page`; it is docs and skills for writing Craft.

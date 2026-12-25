@@ -62,7 +62,7 @@ Default: Choose this outside store composition when the user wants a smaller typ
 Match: `feature`, `page logic`, `reusable state module`, `providedIn`, `scope`,
 `dependency injection`, or a domain facade shared by several components.
 Pair with: `state`, `query`, `mutation`, `asyncProcess`, `queryParams`,
-`source$`, and `craftYieldRecord`.
+and `source$`.
 Default: use `craftService` as the named boundary and return the primitives or
 facade methods that the feature actually exposes. Do not invent a separate
 store wrapper around each primitive.
@@ -115,7 +115,7 @@ Default: Wrap 2+ insertions of one primitive in its typed pipe (`insertQueryPipe
 
 Match: `optimistic update`, `keep list in sync`, `instant UI update`, `cache invalidation`, `reload on failure`, `patch visible data after mutation`, `remove row immediately`, `sync query with mutation`.
 Pair with: `query`, `mutation`, `removeOne`, `removeMany`, `updateOne`, `setOne`.
-Default: Put this on the `query`, not on the mutation. Use `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays and structural changes, and `reload.onMutationError: true` by default when optimistic behavior is enabled.
+Default: Put this on the `query`, not on the mutation. Use `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays and structural changes, and `reload.onMutationException: true` by default when optimistic behavior is enabled.
 
 ### `insertPaginationPlaceholderData`
 
@@ -212,11 +212,15 @@ Default: Connect form submission to the mutation that owns the server write inte
 
 ### `toChanges`
 
+Import from `@craft-ts/stream`.
+
 Match: `auto-trigger from a reactive value`, `react to a change`, `when X becomes`, `hidden transformed trigger`, `source-based execution`.
 Pair with: `on$`, `state`, `query`, `mutation`, `asyncProcess`.
 Default: Use this when the spec reacts to each change of a reader (a state, a status, a URL param) and the value it holds at the start is not an event. Give it to `on$`, or to the `method` of a resource.
 
 ### `toStream`
+
+Import from `@craft-ts/stream`.
 
 Match: `react to the value it opens with`, `initial value triggers`, `run once at start then on each change`.
 Pair with: `on$`, `state`, `asyncProcess`.
@@ -272,11 +276,11 @@ Match: `logout clears cache`, `switch account`, `privacy wipe`, `force full cach
 Pair with: `insertQueryCache`.
 Default: Use this when the requirement explicitly asks to clear all craft-ts persisted cache.
 
-### `localStoragePersister`
+### `LocalStoragePersister`
 
-Match: `custom persister factory`, `storage backend`, `manual persistence infrastructure`.
+Match: `localStorage backend`, `storage backend`, `manual persistence infrastructure`.
 Pair with: `insertQueryCache`.
-Default: Prefer the insertion for product specs. Use this lower-level factory only for custom persistence infrastructure.
+Default: Prefer the insertion for product specs. Provide this localStorage implementation of the storage persister with `provideLocalStoragePersister()` only for custom persistence infrastructure.
 
 ### `resourceById`
 
