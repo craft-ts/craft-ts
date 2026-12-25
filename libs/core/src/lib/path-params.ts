@@ -69,6 +69,13 @@ type RawPathParamsConfig = PathParamsNavigationOptions & {
   fallbackValue?: never;
 };
 
+// `fallbackValue` replaces a segment the codec refuses: without a codec it would
+// never be used, and would only give the raw string a wrong type.
+type DecodedPathParamsConfig<T, Encoded extends string> = PathParamsConfig<
+  T,
+  Encoded
+> & { codec: PathParamsCodec<T, Encoded> };
+
 const PATH_PARAMS_DEFINITION = Symbol('path-params-definition');
 const PATH_PARAMS_SERVICE = Symbol('path-params-service');
 
@@ -211,7 +218,7 @@ export function pathParams<
   Encoded extends string = string,
 >(
   name: Name,
-  config: PathParamsConfig<T, Encoded>,
+  config: DecodedPathParamsConfig<T, Encoded>,
 ): PathParamsDefinition<Name, T, Encoded>;
 export function pathParams<
   Name extends string,
@@ -220,7 +227,7 @@ export function pathParams<
   InsertionYielded = never,
 >(
   name: Name,
-  config: PathParamsConfig<T, Encoded>,
+  config: DecodedPathParamsConfig<T, Encoded>,
   insertion: (
     context: PathParamsInsertionContext<NoInfer<T>>,
   ) => Generator<InsertionYielded, void, unknown>,

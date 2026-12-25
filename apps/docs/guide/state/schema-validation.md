@@ -211,6 +211,15 @@ Resource exceptions expose the stage through `exceptions().parse.method`,
 `exceptions().parse.params` and `exceptions().parse.loader`; states expose
 `exceptions().parse.state`.
 
+On `query`, `mutation` and `asyncProcess`, the same refusal is also one of the
+source's own exception codes: it is listed under `exceptions().params`
+(`methodSchema`, `paramsSchema`, with `scope: 'params'`) or
+`exceptions().loader` (`loaderSchema`, with `scope: 'loader'`).
+`asyncStateNode` therefore requires a `SCHEMA_VALIDATION_ERROR` handler in
+`exception` for a source that declares a schema. With `accept`, the refusal
+never occurs and the handler is never rendered; this is the default in
+production.
+
 `state`, `query`, `mutation` and `asyncProcess` expose `hasSchema()`, a reader
 that is `true` when at least one schema is configured.
 

@@ -177,7 +177,8 @@ export const { usersRoutes } = craftRoutes('users', [
 ]);
 ```
 
-Without a codec, the primitive reads and writes the URL segment as a `string`.
+Without a codec, the primitive reads and writes the URL segment as a `string`,
+and `fallbackValue` is refused: there is nothing to decode.
 With a codec, `value()` and `set(...)` use the decoded type. The route record's
 keys must match dynamic segment names. Optional segments (`:page?`) continue to
 use the existing raw parameter helpers; `pathParams` does not bind optional
@@ -211,9 +212,23 @@ yield* CraftRouter.navigate({
 });
 ```
 
+`CraftRouterLink`, `navigate`, `createUrlTree` and `redirectTo` all take the
+decoded value, for the route that declares the parameter and for its children.
+Pass `3`, not `'3'`: the codec writes the URL.
+
+Links learn the type from the registered paths. `typeof appRoutes.META_PATHS`
+carries it. A registry written by hand must state the definition, otherwise the
+parameter stays a `string`; `AssertCraftRouteRegistry` reports a missing one:
+
+```typescript
+type AppRouteRegistry = CraftRouteRegistry<
+  AppRoutePath,
+  { 'users/:userId': { pathParams: { userId: typeof userIdPathParam } } }
+>;
+```
+
 Routes that do not declare `pathParams` keep their existing raw parameter
-helpers and `params` remain strings. A declaration replaces only the matching
-parameter's type in `CraftRouter` navigation inputs.
+helpers and `params` remain strings.
 
 ## Query string codecs are mandatory
 

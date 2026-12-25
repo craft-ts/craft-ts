@@ -176,21 +176,21 @@ describe('CraftRouter', () => {
         });
         router.createUrlTree({
           to: 'users/:userId/page/:page',
-          params: { userId: '1', page: '3' },
+          params: { userId: '1', page: 3 },
         });
         router.createUrlTree({
           to: 'articles/:slug',
           params: { slug: 'hello-world' },
         });
-        // Router inputs remain URL strings; the route-scoped primitive decodes them.
+        // A param with a codec takes the decoded value, the others a string.
+        router.navigate({
+          to: 'users/:userId/page/:page',
+          params: { userId: '1', page: 3 },
+        });
+        // @ts-expect-error the route codec decodes a number
         router.navigate({
           to: 'users/:userId/page/:page',
           params: { userId: '1', page: '3' },
-        });
-        router.navigate({
-          to: 'users/:userId/page/:page',
-          // @ts-expect-error router inputs are URL strings even when a route codec decodes numbers
-          params: { userId: '1', page: 3 },
         });
         router.navigate({
           to: 'query-params',
@@ -212,10 +212,10 @@ describe('CraftRouter', () => {
           },
         });
 
+        // @ts-expect-error a route param without codec is a string
         router.navigateByUrl({
           to: 'users/:userId',
           params: {
-            // @ts-expect-error route params must be strings
             userId: 1,
           },
         });
@@ -284,13 +284,13 @@ describe('CraftRouter', () => {
 
     const pageTree = craftRouter.createUrlTree({
       to: 'users/:userId/page/:page',
-      params: { userId: '42', page: '3' },
+      params: { userId: '42', page: 3 },
     });
     expect(craftRouter.serializeUrl(pageTree)).toBe('/users/42/page/p-3');
 
     await craftRouter.navigate({
       to: 'users/:userId/page/:page',
-      params: { userId: '42', page: '3' },
+      params: { userId: '42', page: 3 },
     });
     expect(craftRouter.url).toBe('/users/42/page/p-3');
 
@@ -522,14 +522,15 @@ describe('CraftRouter', () => {
           to: 'parent/:teamId/child/:userId',
           params: { teamId: '1', userId: '42' },
         });
+        // The child inherits the codec of its parent route.
+        router.navigate({
+          to: 'parent-typed/:teamId/child/:userId',
+          params: { teamId: 1, userId: '42' },
+        });
+        // @ts-expect-error the parent route codec decodes a number
         router.navigate({
           to: 'parent-typed/:teamId/child/:userId',
           params: { teamId: '1', userId: '42' },
-        });
-        router.navigate({
-          to: 'parent-typed/:teamId/child/:userId',
-          // @ts-expect-error router inputs remain URL strings despite the route codec
-          params: { teamId: 1, userId: '42' },
         });
         // @ts-expect-error params required for the joined path
         router.navigate({ to: 'parent/:teamId/child/:userId' });

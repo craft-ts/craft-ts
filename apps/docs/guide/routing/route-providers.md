@@ -123,7 +123,8 @@ checked against it; the snippet uses `redirectUrl` so that it stands alone.
 The service the route provides then yields a `number`, not a `string`: reading it needs no
 `Number(...)`, and `craft-ts/prefer-route-param-codec` reports one that is written anyway. A
 `fallbackValue` in the config keeps the page open with a default instead, and leaves the failure on
-`hasException()` / `exception()`. The longer reference, with a `set` method on the segment, is in
+`hasException()` / `exception()`. Links to the route take the decoded value too: pass the number,
+not its text. The longer reference, with a `set` method on the segment, is in
 [URL state](/guide/state/url-state).
 
 ## Pairing with an abstract service

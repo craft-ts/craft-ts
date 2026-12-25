@@ -376,6 +376,58 @@ now typed like one declared with `type`: `selectEmail()` returns the field
 instead of `never`. This also applies to class instances held in a model.
 Remove the casts that worked around it.
 
+### Sources with a schema must handle `SCHEMA_VALIDATION_ERROR`
+
+A `query`, `mutation` or `asyncProcess` that declares `methodSchema`,
+`paramsSchema` or `loaderSchema` now lists this code among its exceptions, and
+`asyncStateNode` requires a handler for it. Until now a refused value could
+leave the screen with nothing to show. Sources without a schema do not change.
+
+```typescript
+// Before
+asyncStateNode(search, { loading, exception: {} });
+
+// After
+asyncStateNode(search, {
+  loading,
+  exception: {
+    SCHEMA_VALIDATION_ERROR: () => p('This search term is not valid.'),
+  },
+});
+```
+
+The default policy accepts invalid values in production, so there the handler is
+rendered only if you choose to reject them. A `paramsSchema` also validates
+`undefined` params: make the schema optional if `undefined` means "idle". See
+[policy and exceptions](/guide/state/schema-validation#policy-and-exceptions).
+
+### Links take the decoded path parameter
+
+When a `pathParams` definition has a codec, `CraftRouterLink`, `navigate`,
+`createUrlTree` and `redirectTo` take the value it decodes, on that route and its
+children. Do not encode it yourself:
+
+```typescript
+// Before
+CraftRouterLink({ to: 'users/:userId', params: { userId: String(user.id) } });
+
+// After
+CraftRouterLink({ to: 'users/:userId', params: { userId: user.id } });
+```
+
+If your route registry is written by hand, add the definition to it; see
+[path parameters](/guide/state/url-state#path-parameters).
+
+### `pathParams` refuses `fallbackValue` without a codec
+
+The value was never used, because only decoding can fail. Remove it, or add the
+`codec` that decodes the segment.
+
+### `craftService` no longer accepts `collection`
+
+Remove the option. A `global` service ignored it, and a provided service that
+used it already failed when it was read.
+
 ### `require-route-heading-outline` follows more components
 
 The rule now follows components and factories named in the same file, so it can

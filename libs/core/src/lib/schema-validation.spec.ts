@@ -324,6 +324,88 @@ describe('Standard Schema validation', () => {
     expectTypeOf(load.hasSchema).toMatchTypeOf<YieldableReactiveValue<true>>();
   });
 
+  it('reports a refusal under both the parse stage and its public scope, then lifts it', async () => {
+    const term = schema<string, string>((value) =>
+      value === 'ok' || value === 'fine'
+        ? { value }
+        : { issues: [{ message: 'refused' }] },
+    );
+
+    const { injector } = boot();
+    const search = injector.run(() =>
+      craftUse(
+        mutation('search', {
+          methodSchema: term,
+          method: (input) => input,
+          loader: async ({ params }) => params,
+        }),
+      ),
+    );
+
+    // Not part of the public type of this overload: read it as the other
+    // parse tests of this file do.
+    const parseStage = () =>
+      craftUse(
+        (
+          search.exceptions as unknown as Signal<{
+            parse: { method?: { scope: string } };
+          }>
+        )(),
+      ).parse;
+
+    search.mutate('no');
+    await settle(injector);
+
+    const refused = craftUse(search.exceptions());
+    expect(refused.params?._tag).toBe('SCHEMA_VALIDATION_ERROR');
+    expect(refused.params?.scope).toBe('params');
+    expect(parseStage().method?.scope).toBe('parse');
+    expectTypeOf(refused.params?._tag).toEqualTypeOf<
+      'SCHEMA_VALIDATION_ERROR' | undefined
+    >();
+
+    search.mutate('ok');
+    await settle(injector);
+
+    const accepted = craftUse(search.exceptions());
+    expect(accepted.params).toEqual({});
+    expect(parseStage().method).toBeUndefined();
+  });
+
+  it('reports a refused stream item and lifts it with the next accepted one', async () => {
+    const values = signal<ResourceStreamItem<string>>({ value: 'ok' });
+    const term = schema<unknown, string>((value) =>
+      value === 'ok' || value === 'fine'
+        ? { value }
+        : { issues: [{ message: 'refused' }] },
+    );
+
+    const { injector } = boot();
+    const live = injector.run(() =>
+      craftUse(
+        mutation('live', {
+          loaderSchema: term,
+          method: (channel: string) => channel,
+          stream: async () => values,
+        }),
+      ),
+    );
+
+    live.mutate('craft');
+    await settle(injector);
+    expect(craftUse(live.value())).toBe('ok');
+
+    values.set({ value: 'no' });
+    await settle(injector);
+    expect(craftUse(live.value())).toBe('ok');
+    expect(craftUse(live.exceptions()).loader?.scope).toBe('loader');
+
+    values.set({ value: 'fine' });
+    await settle(injector);
+    expect(craftUse(live.value())).toBe('fine');
+    expect(craftUse(live.exceptions()).loader).toEqual({});
+  });
+
   it('allows a local policy to accept invalid values', () => {
     const numberSchema = schema<number, number>(() => ({
       issues: [{ message: 'always invalid' }],
