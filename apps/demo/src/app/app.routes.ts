@@ -15,6 +15,7 @@ import { authGuard } from './guard/auth.guard';
 import { routePaginationQueryParams } from './examples/routes/list-with-pagination/qp-list-with-pagination.route';
 import type { AppProvidedNames, AppProvidedValues } from './app.config';
 import { userIdPathParam } from './examples/shared/user-id-path-params';
+import type { personIdPathParam } from './examples/effect-ui/routing-people.route';
 
 // SOURCE OF TRUTH FOR THE DEMO ROUTES.
 // All demo routes are served and checked by default.
@@ -607,7 +608,10 @@ type DemoRoutePaths = readonly {
           image: string | null;
         }>;
       }
-    : { path: Path };
+    : // A codec is stated here, so that links take the decoded value.
+      Path extends 'effect-ui/people/:personId'
+      ? { path: Path; pathParams: { personId: typeof personIdPathParam } }
+      : { path: Path };
 }[DemoRoutePath][];
 
 declare module '@craft-ts/core' {
