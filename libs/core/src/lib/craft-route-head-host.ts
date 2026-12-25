@@ -51,9 +51,6 @@ export type CraftRouteHead = {
   };
 };
 
-type OpenGraph = NonNullable<CraftRouteHead['openGraph']>;
-
-/** The `head` of a route: a generator without parameter, like a `craftComputed`. */
 /** The generator of a `head`: no parameter, like a `craftComputed`. */
 export type CraftRouteHeadFactory = () => Generator<
   unknown,

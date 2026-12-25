@@ -93,7 +93,7 @@ export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
           meta: own(route),
           position: 'below' as const,
         }))
-        .filter(({ route, meta }) => hasSteps(meta) || meta?.head);
+        .filter(({ meta }) => hasSteps(meta) || meta?.head);
   let meta = own(activated.route);
   if (!activated.route.data) {
     // A route without `data` answers for what the match merged, unless the
