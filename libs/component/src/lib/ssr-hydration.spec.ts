@@ -315,6 +315,94 @@ describe('Craft SSR and hydration', () => {
     ).rejects.toBeInstanceOf(CraftUnhandledSsrResolutionError);
   });
 
+  it.each(['fallback', 'client'] as const)(
+    'creates the source the server left out in %s mode, without a remount',
+    async (ssr) => {
+      const loads: Array<(value: string) => void> = [];
+      const { SsrLeftOutView, provideSsrLeftOutView } = craftService(
+        { name: 'ssrLeftOutView', providedIn: 'toProvide' },
+        function* () {
+          const value = yield* query('leftOut', {
+            params: () => true as const,
+            loader: () =>
+              new Promise<string>((resolve) => {
+                loads.push(resolve);
+              }),
+          });
+          yield* craftComputed('text', function* () {
+            return yield* settled(value);
+          });
+        },
+      );
+      const app = craftComponent(`SsrLeftOut-${ssr}`, function* () {
+        const { text, leftOut } = yield* SsrLeftOutView();
+        return div([
+          slotted(asyncStateNode(leftOut, { loading: () => p('skeleton') })),
+          div(
+            span(function* () {
+              return String(yield* text());
+            }),
+          ).pipe(pendingNode({ ssr })),
+          p({ class: 'after' }, 'after'),
+        ]);
+      }).pipe(withProviders(() => [provideSsrLeftOutView()]));
+      const config = configFor(app);
+      const rendered = await renderCraft({ config });
+      expect(rendered.rootHtml).toContain('skeleton');
+      expect(rendered.rootHtml).not.toContain('craft-pending-source');
+      document.body.innerHTML = rendered.html;
+      const host = document.querySelector('craft-root');
+      const after = document.querySelector('.after');
+
+      loads.length = 0;
+      const hydrated = hydrateCraft({ config, host: host ?? undefined });
+      expect(host?.textContent).toBe('skeletonafter');
+      await vi.waitFor(() => expect(loads).toHaveLength(1));
+      loads[0]('ready');
+      await vi.waitFor(() => expect(host?.textContent).toBe('readyafter'));
+
+      expect(hydrated.mismatches).toEqual([]);
+      expect(document.querySelector('.after')).toBe(after);
+      hydrated.destroy();
+    },
+  );
+
+  it('still reports a source that was sent and then went missing', async () => {
+    const { SsrTamperedView, provideSsrTamperedView } = craftService(
+      { name: 'ssrTamperedView', providedIn: 'toProvide' },
+      function* () {
+        yield* state('label', 'ready');
+      },
+    );
+    const app = craftComponent('SsrTampered', function* () {
+      const { label } = yield* SsrTamperedView();
+      return div([
+        div(
+          span(function* () {
+            return yield* label();
+          }),
+        ).pipe(pendingNode({ ssr: 'block' })),
+      ]);
+    }).pipe(withProviders(() => [provideSsrTamperedView()]));
+    const config = configFor(app);
+    const rendered = await renderCraft({ config });
+    document.body.innerHTML = rendered.html;
+    document.querySelector('craft-root span')?.remove();
+
+    const hydrated = hydrateCraft({
+      config,
+      host: document.querySelector('craft-root') ?? undefined,
+    });
+    expect(hydrated.mismatches).toEqual([
+      expect.objectContaining({
+        reason: 'element-absent',
+        expected: '<span>',
+      }),
+    ]);
+    expect(document.querySelector('craft-root')?.textContent).toBe('ready');
+    hydrated.destroy();
+  });
+
   it('times out blocking sources and propagates request cancellation', async () => {
     const { SsrNeverSettlesView, provideSsrNeverSettlesView } = craftService(
       { name: 'ssrNeverSettlesView', providedIn: 'toProvide' },
