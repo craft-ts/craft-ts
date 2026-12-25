@@ -41,7 +41,7 @@ import {
   ɵcraftValueService,
 } from './craft-service';
 import type { Simplify } from './craft-service.shared';
-import type { PathParamsDefinition } from './path-params';
+import type { AnyPathParamsDefinition, PathParamsConfig } from './path-params';
 import {
   applyCraftSearchMiddleware,
   getCraftRouteMeta,
@@ -199,35 +199,43 @@ type RegisteredRouteMetaDataForPath<Path extends string> = Extract<
   { path: Path }
 >;
 
+// The `pathParams` of every registry entry on the way to `Path`: its own and its
+// ancestors'. A union, one member per entry that declares some.
 type RegisteredPathParamsForTarget<Path extends string> =
   RegisteredRouteMetaData extends infer Meta
     ? Meta extends { path: infer RegisteredPath extends string }
       ? Path extends RegisteredPath | `${RegisteredPath}/${string}`
-        ? Meta extends {
-            pathParams: infer Definitions extends Record<
-              string,
-              PathParamsDefinition
-            >;
-          }
+        ? Meta extends { pathParams: infer Definitions }
           ? Definitions
-          : {}
+          : never
         : never
       : never
     : never;
 
+// Looked up one entry at a time: `keyof` a union keeps only the shared names.
+type PathParamDefinitionIn<
+  Definitions,
+  ParamName extends string,
+> = Definitions extends unknown
+  ? ParamName extends keyof Definitions
+    ? Definitions[ParamName]
+    : never
+  : never;
+
+// Read through `config`: the definition's insertion takes the value as an input,
+// so no wider `PathParamsDefinition` accepts a decoded one.
+type PathParamValue<Definition> = [Definition] extends [never]
+  ? string
+  : Definition extends { config: PathParamsConfig<infer Value, string> }
+    ? Value
+    : string;
+
 type RouteParamValueForPath<
   Path extends string,
   ParamName extends string,
-> = ParamName extends keyof RegisteredPathParamsForTarget<Path>
-  ? RegisteredPathParamsForTarget<Path>[ParamName] extends PathParamsDefinition<
-      string,
-      infer Value,
-      string,
-      object
-    >
-    ? Value
-    : string
-  : string;
+> = PathParamValue<
+  PathParamDefinitionIn<RegisteredPathParamsForTarget<Path>, ParamName>
+>;
 
 type QueryParamsNamesFromRouteMetaData<RouteMetaData> = RouteMetaData extends {
   queryParams: infer QueryParams extends object;
@@ -404,7 +412,8 @@ type WithInternalHelperDependencies<Helper> = ServiceHelperDependencies<
 
 type CraftRouterInputWithOptionalQueryParams = {
   to: string;
-  params?: Record<string, string>;
+  /** Decoded values: `encodeRouteParams` turns them into URL segments. */
+  params?: Record<string, unknown>;
   queryParams?: Record<string, unknown> | null;
   fragment?: string | null;
   viewTransition?: CraftViewTransitionInput;
@@ -1430,20 +1439,26 @@ function createNativeCraftRouter(
   return router;
 }
 
+/** The URL segments of `params`: the route's codec, `String` without one. */
 function encodeRouteParams(
   targetPath: string,
-  params: Record<string, string> | undefined,
+  params: Record<string, unknown> | undefined,
   routes: readonly CraftCompiledRoute[],
 ): Record<string, string> | undefined {
-  if (!params) return params;
+  if (!params) return undefined;
   const definitions = findPathParamsDefinitions(routes, targetPath);
-  if (!definitions) return params;
-  const encoded = { ...params };
-  for (const [name, definition] of Object.entries(definitions)) {
-    if (!(name in params) || !definition.config.codec) continue;
-    const value = params[name];
+  const encoded: Record<string, string> = {};
+  for (const [name, value] of Object.entries(params)) {
+    const codec =
+      definitions && Object.hasOwn(definitions, name)
+        ? definitions[name].config.codec
+        : undefined;
+    if (!codec) {
+      if (value !== undefined) encoded[name] = String(value);
+      continue;
+    }
     try {
-      const result = definition.config.codec.encode(value);
+      const result = codec.encode(value);
       if (isCraftException(result)) throw result;
       encoded[name] = String(result);
     } catch (error) {
@@ -1504,14 +1519,16 @@ function findPathParamsDefinitions(
   routes: readonly CraftCompiledRoute[],
   targetPath: string,
   parentPath = '',
-  inherited: Record<string, PathParamsDefinition> = {},
-): Record<string, PathParamsDefinition> | undefined {
+  inherited: Record<string, AnyPathParamsDefinition> = {},
+): Record<string, AnyPathParamsDefinition> | undefined {
+  // Children not loaded yet are unknown, but the codecs above them still apply.
+  let unloaded: Record<string, AnyPathParamsDefinition> | undefined;
   for (const route of routes) {
     const joinedPath = [parentPath, route.path].filter(Boolean).join('/');
-    const current = {
+    const current: Record<string, AnyPathParamsDefinition> = {
       ...inherited,
-      ...(getCraftRouteMeta(route.data)?.pathParams ?? {}),
-    } as Record<string, PathParamsDefinition>;
+      ...getCraftRouteMeta(route.data)?.pathParams,
+    };
     if (joinedPath === targetPath) {
       return current;
     }
@@ -1524,8 +1541,11 @@ function findPathParamsDefinitions(
         )
       : undefined;
     if (nested) return nested;
+    if (route.loadChildren && targetPath.startsWith(`${joinedPath}/`)) {
+      unloaded = current;
+    }
   }
-  return undefined;
+  return unloaded;
 }
 
 export function createCraftRouterCommands(
@@ -1563,7 +1583,7 @@ function resolveRouteParamValue(
     );
   }
 
-  return value;
+  return String(value);
 }
 
 function getNavigationBehaviorOptions(
