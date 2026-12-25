@@ -548,6 +548,10 @@ const CONTROLLED_PROPERTIES: ReadonlySet<string> = new Set([
   'checked',
 ]);
 
+function textOf(event: Event): unknown {
+  return (event.target as { readonly value?: unknown } | null)?.value;
+}
+
 /**
  * An attribute bound to a template value: its effect resolves the value and
  * writes the attribute when it changed.
@@ -556,6 +560,12 @@ const CONTROLLED_PROPERTIES: ReadonlySet<string> = new Set([
  * DOM, is the truth. {@link resync} puts it back after an event the state did
  * not follow (a refused keystroke, an unchecked box), and a text control keeps
  * the user's text untouched while an IME composition is under way.
+ *
+ * Browsers disagree on what ends a composition. Chromium and WebKit fire the
+ * last `input` before `compositionend`; Firefox fires it after, so writing the
+ * state on `compositionend` would erase the text that `input` is about to read.
+ * When no `input` has seen the final text yet, the write waits for the
+ * {@link resync} that follows that `input`, or for the next task.
  */
 export class AttributeBinding {
   readonly source: unknown;
@@ -566,6 +576,10 @@ export class AttributeBinding {
   private initialized = false;
   private previous: unknown = undefined;
   private composing = false;
+  /** The text the latest `input` of the current composition could read. */
+  private inputText: unknown = undefined;
+  /** Set while a composition ended but its last `input` is still to come. */
+  private release: ReturnType<typeof setTimeout> | undefined = undefined;
 
   constructor(
     element: NativeElement,
@@ -609,16 +623,27 @@ export class AttributeBinding {
       textControl && key === 'value'
         ? [
             renderer.listen(element, 'compositionstart', () => {
+              this.cancelRelease();
               this.composing = true;
+              this.inputText = undefined;
             }),
-            renderer.listen(element, 'compositionend', () => {
-              this.composing = false;
-              this.apply();
+            renderer.listen(element, 'input', (event: Event) => {
+              if (this.composing) this.inputText = textOf(event);
+            }),
+            renderer.listen(element, 'compositionend', (event: Event) => {
+              if (Object.is(this.inputText, textOf(event))) {
+                this.endComposition();
+                return;
+              }
+              // A task, not a microtask: microtasks run between the two events.
+              // The host's own timer, which a replay's virtual clock ignores.
+              this.release = setTimeout(() => this.endComposition(), 0);
             }),
           ]
         : [];
     this.effectRef = {
       destroy: () => {
+        this.cancelRelease();
         stops.forEach((stop) => stop());
         effectRef.destroy();
       },
@@ -627,13 +652,24 @@ export class AttributeBinding {
 
   /** Writes the state's current value to the DOM again, whatever the DOM holds. */
   resync(): void {
-    if (
-      this.initialized &&
-      !this.composing &&
-      CONTROLLED_PROPERTIES.has(this.key)
-    ) {
-      this.apply();
+    // The handler of the `input` a composition was waiting for has just run.
+    if (this.release !== undefined) {
+      this.endComposition();
+    } else if (!this.composing && CONTROLLED_PROPERTIES.has(this.key)) {
+      if (this.initialized) this.apply();
     }
+  }
+
+  private endComposition(): void {
+    this.cancelRelease();
+    this.composing = false;
+    if (this.initialized) this.apply();
+  }
+
+  private cancelRelease(): void {
+    if (this.release === undefined) return;
+    clearTimeout(this.release);
+    this.release = undefined;
   }
 
   private apply(): void {

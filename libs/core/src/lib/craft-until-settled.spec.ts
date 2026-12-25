@@ -4,7 +4,7 @@ import {
   type WritableSignal,
 } from './host/craft-compat';
 import type { CraftRouter as Router } from './craft-router';
-import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftException, type AnyCraftException } from './craft-exception';
 import {
   craftGen,
@@ -20,6 +20,7 @@ import {
 import { catchTag } from './craft-program-operators';
 import { craftUse } from './craft-use';
 import { query } from './query';
+import { setupCraftServiceTest } from './setup-craft-service-test';
 import {
   craftUntilDefined,
   craftUntilSettled,
@@ -299,6 +300,36 @@ describe('craftUntilSettled (resource branch)', () => {
     status.set('exception');
 
     expect(() => iterator.next()).toThrowError('boom');
+  });
+
+  it('rethrows the loader error of a real query, not the reader of it', async () => {
+    vi.useFakeTimers();
+    try {
+      await setupCraftServiceTest().injector.run(async () => {
+        const queryRef = craftUse(
+          query('queryRef', {
+            params: () => 'id',
+            loader: async (): Promise<string> => {
+              throw new Error('boom');
+            },
+          }),
+        );
+        const iterator = craftUntilSettled(queryRef) as Generator<
+          unknown,
+          unknown,
+          unknown
+        >;
+        const request = iterator.next().value as {
+          resource: { error: () => unknown };
+        };
+        await vi.runAllTimersAsync();
+
+        expect(request.resource.error()).toMatchObject({ message: 'boom' });
+        expect(() => iterator.next()).toThrowError('boom');
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('recovers a loader exception through .pipe(catchTag(...))', () => {

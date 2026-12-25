@@ -391,7 +391,7 @@ class TemporalTask implements TemporalTaskHandle {
   private _status: TemporalTaskStatus = 'pending';
   private readonly cancelListeners = new Set<() => void>();
   readonly id: number;
-  private readonly dueAt: number;
+  private dueAt: number;
   private readonly kind: TemporalTaskKind;
   private readonly owner: string | undefined;
   readonly callback: () => void;
@@ -414,6 +414,11 @@ class TemporalTask implements TemporalTaskHandle {
     this.callback = callback;
     this.onCancel = onCancel;
     this.onComplete = onComplete;
+  }
+
+  /** Moves the deadline with its clock: the remaining delay is unchanged. */
+  shiftBy(milliseconds: number): void {
+    this.dueAt += milliseconds;
   }
 
   cancel(): boolean {
@@ -815,6 +820,9 @@ function nativeMonotonicNow(): number {
     : Date.now();
 }
 
+// Keeps the rebase of a virtual clock out of its public members.
+const REBASE_VIRTUAL_TIME = Symbol('rebase-virtual-time');
+
 /**
  * Deterministic adapter for tests. It never waits for wall-clock time.
  * Equal deadlines are executed in creation order.
@@ -822,7 +830,7 @@ function nativeMonotonicNow(): number {
 export class VirtualCraftTemporalRuntime extends BaseCraftTemporalRuntime {
   private currentTime: number;
   /** What `dateNow()` adds to the virtual time: civil time at `initialTime` minus `initialTime`. */
-  private readonly civilOffset: number;
+  private civilOffset: number;
 
   /**
    * `dateOrigin` is the civil time (epoch milliseconds) at `initialTime`: a
@@ -849,6 +857,15 @@ export class VirtualCraftTemporalRuntime extends BaseCraftTemporalRuntime {
 
   override dateNow(): number {
     return this.currentTime + this.civilOffset;
+  }
+
+  [REBASE_VIRTUAL_TIME](instant: number, dateOrigin?: number): void {
+    assertFiniteTime(instant, 'instant');
+    if (dateOrigin !== undefined) assertFiniteTime(dateOrigin, 'dateOrigin');
+    const shift = instant - this.currentTime;
+    for (const task of this.tasks.values()) task.shiftBy(shift);
+    this.currentTime = instant;
+    this.civilOffset = dateOrigin === undefined ? 0 : dateOrigin - instant;
   }
 
   async advanceBy(milliseconds: number): Promise<void> {
@@ -897,6 +914,85 @@ export class VirtualCraftTemporalRuntime extends BaseCraftTemporalRuntime {
     assertFiniteTime(time, 'time');
     this.cancelAll();
     this.currentTime = time;
+  }
+}
+
+/**
+ * The clock of a replay launch: installed before the page mounts, so that the
+ * delays armed at mount wait for the replay instead of running on native
+ * timers. Once released it behaves as a real clock, because the code that
+ * resolved it keeps it: its remaining tasks run with the delay they had left.
+ */
+export class ɵCraftReplayTemporalRuntime extends VirtualCraftTemporalRuntime {
+  private released?: Readonly<{ time: number; nativeTime: number }>;
+
+  /**
+   * Move the clock to the recorded `instant`, whose civil time is
+   * `dateOrigin`. Pending deadlines move with it.
+   */
+  rebase(instant: number, dateOrigin?: number): void {
+    if (!this.released) this[REBASE_VIRTUAL_TIME](instant, dateOrigin);
+  }
+
+  /** Hand the clock over to real time, for good. */
+  release(): void {
+    if (this.released) return;
+    this.released = { time: super.now(), nativeTime: nativeMonotonicNow() };
+    for (const task of this.tasks.values()) this.arm(task);
+  }
+
+  override now(): number {
+    if (!this.released) return super.now();
+    return (
+      this.otherRuntime()?.now() ??
+      this.released.time + nativeMonotonicNow() - this.released.nativeTime
+    );
+  }
+
+  override dateNow(): number {
+    if (!this.released) return super.dateNow();
+    return this.otherRuntime()?.dateNow() ?? Date.now();
+  }
+
+  override schedule(
+    callback: () => void,
+    delayMs: number,
+    options: TemporalScheduleOptions = {},
+  ): TemporalTaskHandle {
+    if (!this.released) return super.schedule(callback, delayMs, options);
+    const other = this.otherRuntime();
+    if (other) return other.schedule(callback, delayMs, options);
+    const task = this.createTask(callback, delayMs, options);
+    this.arm(task);
+    return task;
+  }
+
+  override async advanceTo(time: number): Promise<void> {
+    if (!this.released) await super.advanceTo(time);
+  }
+
+  override async advanceToNextTask(): Promise<boolean> {
+    return this.released ? false : super.advanceToNextTask();
+  }
+
+  protected override takeNextDueTask(limit: number): TrackedTask | undefined {
+    // Released by a task of the advance in progress: the rest is armed.
+    return this.released ? undefined : super.takeNextDueTask(limit);
+  }
+
+  private otherRuntime(): CraftTemporalRuntime | undefined {
+    return activeTemporalRuntimeOverride === this
+      ? undefined
+      : activeTemporalRuntimeOverride;
+  }
+
+  private arm(task: TrackedTask): void {
+    if (task.snapshot().status !== 'pending') return;
+    const timer = setTimeout(
+      () => this.runTask(task),
+      Math.max(0, task.snapshot().dueAt - this.now()),
+    );
+    task.onCancelled(() => clearTimeout(timer));
   }
 }
 

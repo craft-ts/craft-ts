@@ -44,8 +44,12 @@ type CraftRouteActivationTracker = {
   publish(
     event: Omit<CraftRouteActivationEvent, 'activationId'>,
   ): CraftRouteActivationEvent;
-  waitFor(url: string, timeoutMs?: number): CraftRouteActivationWaiter;
-  waitForNext(url: string, timeoutMs?: number): CraftRouteActivationWaiter;
+  /** `timeoutMs: null` waits without a timer: the caller carries the limit. */
+  waitFor(url: string, timeoutMs?: number | null): CraftRouteActivationWaiter;
+  waitForNext(
+    url: string,
+    timeoutMs?: number | null,
+  ): CraftRouteActivationWaiter;
   subscribe(listener: (event: CraftRouteActivationEvent) => void): () => void;
 };
 
@@ -54,7 +58,7 @@ type PendingActivation = {
   url: string;
   resolve: (event: CraftRouteActivationEvent) => void;
   reject: (error: Error) => void;
-  timer: ReturnType<typeof setTimeout>;
+  timer: ReturnType<typeof setTimeout> | undefined;
 };
 
 function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
@@ -66,7 +70,7 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
     normalizeUrl(left) === normalizeUrl(right);
   const createWaiter = (
     url: string,
-    timeoutMs: number,
+    timeoutMs: number | null,
   ): CraftRouteActivationWaiter => {
     const activationId = `route-navigation-${++sequence}`;
     let resolve!: (event: CraftRouteActivationEvent) => void;
@@ -82,14 +86,17 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
       url,
       resolve,
       reject,
-      timer: setTimeout(() => {
-        pending.delete(waiter);
-        reject(
-          new Error(
-            `Timed out after ${timeoutMs} ms waiting for route activation at ${url}.`,
-          ),
-        );
-      }, timeoutMs),
+      timer:
+        timeoutMs === null
+          ? undefined
+          : setTimeout(() => {
+              pending.delete(waiter);
+              reject(
+                new Error(
+                  `Timed out after ${timeoutMs} ms waiting for route activation at ${url}.`,
+                ),
+              );
+            }, timeoutMs),
     };
     pending.add(waiter);
     return {

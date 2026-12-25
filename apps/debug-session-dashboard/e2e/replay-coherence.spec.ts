@@ -75,6 +75,7 @@ function isRecordedApplicationInteraction(
 
 test('captures browser environment and acknowledges page-close completion', async ({
   browser,
+  browserName,
   request,
 }) => {
   const before = (await (
@@ -97,17 +98,28 @@ test('captures browser environment and acknowledges page-close completion', asyn
       return sessionId;
     })
     .not.toBe('');
-  await page.close();
+  // Completion is sent on `pagehide`. Closing the tab through Playwright only
+  // fires it reliably in Chromium; elsewhere the session can stay
+  // `interrupted`, even with `runBeforeUnload`. So Firefox and WebKit leave by
+  // a real navigation: there, this checks leaving the page, not closing the tab.
+  if (browserName === 'chromium') await page.close();
+  else await page.goto('about:blank');
 
+  // The server keeps the session open for DEFAULT_RECONNECT_GRACE_MS (15 s,
+  // apps/log-server/src/debug-session-store.ts) after the last tab leaves, so
+  // that a slow reload does not close it.
   await expect
-    .poll(async () => {
-      const result = (await (
-        await request.get(`${SESSION_SERVER_ORIGIN}/sessions`)
-      ).json()) as {
-        sessions: readonly (SessionSummary & { status: string })[];
-      };
-      return result.sessions.find((item) => item.id === sessionId)?.status;
-    })
+    .poll(
+      async () => {
+        const result = (await (
+          await request.get(`${SESSION_SERVER_ORIGIN}/sessions`)
+        ).json()) as {
+          sessions: readonly (SessionSummary & { status: string })[];
+        };
+        return result.sessions.find((item) => item.id === sessionId)?.status;
+      },
+      { timeout: 25_000 },
+    )
     .toBe('completed');
   const archived = (await (
     await request.get(`${SESSION_SERVER_ORIGIN}/sessions/${sessionId}`)
@@ -431,7 +443,9 @@ test('restores browser storage before the replay application boots', async ({
   // Keep this a non-secret storage key. Keys containing "session" are
   // intentionally redacted together with their values in portable archives.
   const sessionKey = `replay-state-${Date.now()}`;
-  const cookieName = `replay_cookie_${Date.now()}`;
+  // Any name containing "cookie" is withheld from the archive.
+  const cookieName = `replay_pref_${Date.now()}`;
+  const sensitiveCookieName = `replay_cookie_${Date.now()}`;
   const databaseName = `replay-storage-${Date.now()}`;
   const before = (await (
     await request.get(`${SESSION_SERVER_ORIGIN}/sessions`)
@@ -491,10 +505,17 @@ test('restores browser storage before the replay application boots', async ({
   );
   await demo.goto(seedPageUrl);
   await demo.evaluate(
-    async ({ localKey, sessionKey, cookieName, databaseName }) => {
+    async ({
+      localKey,
+      sessionKey,
+      cookieName,
+      sensitiveCookieName,
+      databaseName,
+    }) => {
       localStorage.setItem(localKey, 'captured-local');
       sessionStorage.setItem(sessionKey, 'captured-session');
       document.cookie = `${cookieName}=captured-cookie; Path=/; SameSite=Lax`;
+      document.cookie = `${sensitiveCookieName}=withheld-cookie-value; Path=/; SameSite=Lax`;
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const open = indexedDB.open(databaseName, 1);
         open.onupgradeneeded = () => open.result.createObjectStore('values');
@@ -509,7 +530,13 @@ test('restores browser storage before the replay application boots', async ({
       });
       database.close();
     },
-    { localKey, sessionKey, cookieName, databaseName },
+    {
+      localKey,
+      sessionKey,
+      cookieName,
+      sensitiveCookieName,
+      databaseName,
+    },
   );
   await context.unroute(seedPageUrl);
   await demo.goto(`${DEMO_ORIGIN}/`);
@@ -562,6 +589,13 @@ test('restores browser storage before the replay application boots', async ({
   expect(browserSnapshot.cookies).toContainEqual(
     expect.objectContaining({ name: cookieName, value: 'captured-cookie' }),
   );
+  expect(browserSnapshot.cookies).toContainEqual(
+    expect.objectContaining({
+      name: sensitiveCookieName,
+      value: expect.stringMatching(/^craft-ref:/),
+    }),
+  );
+  expect(JSON.stringify(archived)).not.toContain('withheld-cookie-value');
   expect(browserSnapshot.indexedDb).toContainEqual(
     expect.objectContaining({
       name: databaseName,
@@ -1509,6 +1543,11 @@ test('replays every recorded user action and targets the recorded user', async (
   await expect(dashboard.locator('[data-lab="status"]').first()).toContainText(
     'Replay · ready',
   );
+  // The page may still emit a hover between the tenth `dom` event and its
+  // closing: count the steps of the session the dashboard loaded.
+  session = (await (
+    await request.get(`${SESSION_SERVER_ORIGIN}/sessions/${sessionId}`)
+  ).json()) as StoredSession;
   const diagnosticMode = dashboard.getByRole('button', {
     name: 'Mode diagnostic du replay',
   });
@@ -2076,6 +2115,8 @@ test('replays a pending-block route through its delayed Craft query', async ({
     .getByTestId('nav-panel')
     .getByRole('link', { name: 'Pending Block', exact: true })
     .click();
+  // The loading feedback is the asyncStateNode's: pendingNode renders none.
+  await expect(demo.getByText('Loading teams…')).toBeVisible();
   await expect(demo).toHaveURL(`${DEMO_ORIGIN}/pending-node`);
   await expect(demo.getByText('3 people')).toBeVisible();
 
@@ -2101,7 +2142,7 @@ test('replays a pending-block route through its delayed Craft query', async ({
       (event) =>
         event.kind === 'pending' &&
         event.phase === 'started' &&
-        event.payload?.['fallbackRendered'] === true,
+        event.payload?.['fallbackRendered'] === false,
     ),
   ).toBe(true);
 

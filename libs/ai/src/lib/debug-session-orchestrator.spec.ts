@@ -158,6 +158,56 @@ describe('debug session replay orchestrator', () => {
     );
   });
 
+  it.each(['guard', 'holdUntil'])(
+    'does not plan a navigation for a hover followed by a %s route step',
+    (stage) => {
+      const plan = compileReplayPlan(
+        session([
+          event(1, {
+            kind: 'hover',
+            phase: 'emitted',
+            payload: { action: 'enter', selector: '#next' },
+          }),
+          event(2, {
+            kind: 'navigation',
+            phase: 'started',
+            name: stage,
+            payload: {
+              kind: 'routeStage',
+              phase: 'run',
+              stage,
+              url: '/slow-page',
+            },
+          }),
+        ]),
+      );
+
+      expect(plan.commands.map(({ kind }) => kind)).toEqual(['dispatch']);
+    },
+  );
+
+  it('plans the navigation of a click followed by its NavigationStart', () => {
+    const plan = compileReplayPlan(
+      session([
+        event(1, {
+          kind: 'dom',
+          phase: 'emitted',
+          payload: { action: 'click', selector: '#next' },
+        }),
+        event(2, {
+          kind: 'navigation',
+          phase: 'started',
+          name: 'NavigationStart',
+          payload: { kind: 'routerEvent', url: '/slow-page' },
+        }),
+      ]),
+    );
+
+    expect(plan.commands).toMatchObject([
+      { kind: 'navigate', payload: { url: '/slow-page' } },
+    ]);
+  });
+
   it('preflights known targets and reports missing or ambiguous addresses', () => {
     const plan = compileReplayPlan(recordedSession(), (kind) =>
       kind === 'method' ? 'missing' : 'ambiguous',

@@ -366,6 +366,29 @@ export function rootInvocations(
   });
 }
 
+/**
+ * A recorded navigation leaving. The router trace also records the steps of
+ * the route chain (with their URL) and the end of the navigation: replayed as
+ * navigations, they would wait for a route that is already on its way.
+ */
+export function isRecordedNavigationStart(event: SendContextEvent): boolean {
+  if (
+    event.kind !== 'navigation' ||
+    event.phase !== 'started' ||
+    !isRecord(event.payload) ||
+    typeof event.payload['url'] !== 'string'
+  )
+    return false;
+  // Excluded by form rather than requiring `NavigationStart`: older archives
+  // name their start differently.
+  return ![event.name, event.payload['eventName'], event.payload['kind']].some(
+    (value) =>
+      value === 'routeChain' ||
+      value === 'routeStage' ||
+      value === 'NavigationEnd',
+  );
+}
+
 function asObservation(event: SendContextEvent): ReplayObservation {
   return {
     eventId: event.id,
@@ -430,12 +453,7 @@ export function compileReplayPlan(
     const nextHref = isRecord(next?.payload) ? next.payload['href'] : undefined;
     const navigation =
       interval.find((event) => {
-        if (
-          event.kind !== 'navigation' ||
-          event.phase !== 'started' ||
-          !isRecord(event.payload) ||
-          typeof event.payload['url'] !== 'string'
-        )
+        if (!isRecordedNavigationStart(event) || !isRecord(event.payload))
           return false;
         // Navigation start and route-load observations can precede
         // the delegated anchor click is captured. When the next interaction's
@@ -443,7 +461,7 @@ export function compileReplayPlan(
         return !(
           typeof nextHref === 'string' &&
           sameRecordedDestination(
-            event.payload['url'],
+            String(event.payload['url']),
             nextHref,
             session.startUrl,
           )
@@ -452,16 +470,14 @@ export function compileReplayPlan(
       events.find((event) => {
         if (
           event.sequence >= step.sequence ||
-          event.kind !== 'navigation' ||
-          event.phase !== 'started' ||
+          !isRecordedNavigationStart(event) ||
           !isRecord(event.payload) ||
-          typeof event.payload['url'] !== 'string' ||
           !isRecord(step.payload) ||
           typeof step.payload['href'] !== 'string'
         )
           return false;
         return sameRecordedDestination(
-          event.payload['url'],
+          String(event.payload['url']),
           step.payload['href'],
           session.startUrl,
         );

@@ -38,6 +38,7 @@ export async function connectSharedRegistryBridge({
   let broker: RegistryBridgeBroker | undefined;
   let relay: RegistryBridgeRelay | undefined;
   let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
 
   const become = async (): Promise<void> => {
     while (!closed) {
@@ -48,17 +49,27 @@ export async function connectSharedRegistryBridge({
       });
       try {
         await candidate.ready();
-        broker = candidate;
+        // close() may have run meanwhile: nothing may keep the port then.
+        if (closed) await candidate.close();
+        else broker = candidate;
         return;
       } catch (error) {
         await candidate.close().catch(() => undefined);
         if (!isAddressInUse(error)) throw error;
       }
+      if (closed) return;
       try {
-        relay = await RegistryBridgeRelay.connect(`ws://${host}:${port}`);
+        const connected = await RegistryBridgeRelay.connect(
+          `ws://${host}:${port}`,
+        );
+        if (closed) {
+          connected.close();
+          return;
+        }
+        relay = connected;
         relay.onClose(() => {
           relay = undefined;
-          if (!closed) setTimeout(() => void become().catch(() => undefined), RECONNECT_MS);
+          scheduleTakeover();
         });
         return;
       } catch {
@@ -67,6 +78,21 @@ export async function connectSharedRegistryBridge({
       }
     }
   };
+  // A first attempt that fails rejects the call below; a later one has no
+  // caller, so it says why on stderr (stdout carries the MCP protocol).
+  const scheduleTakeover = (): void => {
+    if (closed) return;
+    retry = setTimeout(() => {
+      void become().catch((error: unknown) => {
+        process.stderr.write(
+          `The registry bridge on port ${port} could not reconnect, trying again: ${
+            error instanceof Error ? error.message : String(error)
+          }\n`,
+        );
+        scheduleTakeover();
+      });
+    }, RECONNECT_MS);
+  };
   await become();
 
   return {
@@ -74,13 +100,16 @@ export async function connectSharedRegistryBridge({
       if (broker) return broker.request(method, params);
       if (relay) return relay.request(method, params);
       return Promise.reject(
-        new Error(`The registry bridge on port ${port} is reconnecting; try again in a second.`),
+        new Error(
+          `The registry bridge on port ${port} is reconnecting; try again in a second.`,
+        ),
       );
     },
     role: () => (broker ? 'broker' : relay ? 'relay' : 'connecting'),
     address: () => ({ host, port }),
     async close() {
       closed = true;
+      clearTimeout(retry);
       await broker?.close();
       relay?.close();
     },
@@ -113,7 +142,9 @@ export class RegistryBridgeRelay {
     socket.on('close', () => {
       for (const [callId, pending] of this.#pending) {
         clearTimeout(pending.timeout);
-        pending.reject(new Error('The registry bridge holder went away; try again.'));
+        pending.reject(
+          new Error('The registry bridge holder went away; try again.'),
+        );
         this.#pending.delete(callId);
       }
       for (const listener of this.#closeListeners) listener();
@@ -170,13 +201,18 @@ export class RegistryBridgeRelay {
     } catch {
       return;
     }
-    if (message['type'] !== 'relay/response' || typeof message['callId'] !== 'string') return;
+    if (
+      message['type'] !== 'relay/response' ||
+      typeof message['callId'] !== 'string'
+    )
+      return;
     const pending = this.#pending.get(message['callId']);
     if (!pending) return;
     clearTimeout(pending.timeout);
     this.#pending.delete(message['callId']);
     const error = message['error'] as { message?: unknown } | undefined;
-    if (error) pending.reject(new Error(String(error.message ?? 'relayed call failed')));
+    if (error)
+      pending.reject(new Error(String(error.message ?? 'relayed call failed')));
     else pending.resolve(message['result']);
   }
 }
