@@ -391,6 +391,9 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | SEC-10 | partie JSON en double : envoi refusé                                                 | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
 | SEC-11 | type déclaré hors `accept` : refusé                                                  | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
 | SEC-12 | le nom déclaré parvient tel quel au code, qui choisit seul le nom stocké             | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-13 | envoi de très nombreuses petites parties : coupé avant l’analyse, sans lire le reste | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-14 | liste de fichiers vide envoyée avec un autre fichier : l’appel est accepté | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-15 | fonction portable issue d’un contrat avec `files` : le handler reçoit les fichiers | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
 
 ## Synthèse
 
@@ -421,5 +424,5 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit                         | 12  | 0   | 0   | 0   | 12    |
 | Port — Hacker News (SolidStart)               | 0   | 0   | 1   | 0   | 1     |
 | Ports — exemples effect/ui                    | 0   | 0   | 3   | 0   | 3     |
-| Fonctions serveur — protections               | 12  | 0   | 0   | 0   | 12    |
-| **Total**                                     | 222 | 0   | 10  | 9   | 241   |
+| Fonctions serveur — protections               | 15  | 0   | 0   | 0   | 15    |
+| **Total**                                     | 225 | 0   | 10  | 9   | 244   |

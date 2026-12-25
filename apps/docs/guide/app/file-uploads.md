@@ -31,8 +31,13 @@ the body is read.
 | `optional` | The call may send no file for this field.                   |
 | `multiple` | The field takes several files. `maxFiles` is then required. |
 
-A required `multiple` field needs at least one file. An optional one hands the
+A required `multiple` field needs at least one file. An empty list counts as no
+file. An optional one hands the
 handler an empty list when nothing was sent.
+
+A contract shared with the client can carry them: declare `files` in
+`serverFunctionContract`, then give the contract to `serverFunction(contract)`
+or `portableServerFunction(contract)`. Both handlers receive `files`.
 
 ## Call it
 
@@ -120,6 +125,19 @@ With `createHttpServer`, the route must let the body through: give it
 `maxBodyBytes: (request) => functions.bodyLimit(request)`, as in
 [Large request bodies](/guide/app/server-functions#large-request-bodies).
 
+## Number of parts
+
+A small body can hold a very large number of parts, and parsing them blocks the
+server far more than their size suggests. The declaration gives the most parts a
+call may carry: every file it allows, plus the JSON part. The server counts the
+delimiters as the bytes arrive and stops before the parser sees anything once
+there are more than 8 parts beyond that. The margin lets a file or two too many
+be refused by name (`CRAFT_SERVER_FUNCTION_TOO_MANY_FILES`); above it, the body
+is refused as invalid. `bodyLimits` does not change this bound.
+
+The boundary must be 1 to 70 characters among letters, digits and `'()+_,./:=?-`,
+which is what browsers and Node send.
+
 ## What is checked, and when
 
 An upload is a large call: the client names the function before the body, and it
@@ -139,7 +157,7 @@ limits nor the slots.
 | Foreign or missing origin                    | 403    | `CRAFT_SERVER_FUNCTION_ORIGIN_REJECTED`          |
 | No slot left                                 | 503    | `CRAFT_SERVER_FUNCTION_OVERLOADED`               |
 | Body above the limit                         | 413    | `CRAFT_SERVER_FUNCTION_BODY_TOO_LARGE`           |
-| No boundary, JSON part missing or sent twice | 400    | `CRAFT_SERVER_FUNCTION_MULTIPART_INVALID`        |
+| Boundary, JSON part or number of parts invalid | 400    | `CRAFT_SERVER_FUNCTION_MULTIPART_INVALID`        |
 | Part the function does not declare           | 400    | `CRAFT_SERVER_FUNCTION_FILE_FIELD_UNKNOWN`       |
 | Text where a file is expected                | 400    | `CRAFT_SERVER_FUNCTION_FILE_EXPECTED`            |
 | Required file missing                        | 400    | `CRAFT_SERVER_FUNCTION_FILE_MISSING`             |

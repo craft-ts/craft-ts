@@ -8,9 +8,15 @@ import {
   CraftInjector,
   executeCraftHttpTrace,
   provideCraftHttpTrace,
+  serverFunctionContract,
   type StandardSchemaV1,
 } from '@craft-ts/core';
-import { createServer, fileField, serverFunction } from '@craft-ts/core/server';
+import {
+  createServer,
+  fileField,
+  portableServerFunction,
+  serverFunction,
+} from '@craft-ts/core/server';
 
 const text: StandardSchemaV1<unknown, string> = {
   '~standard': {
@@ -47,6 +53,25 @@ const fields: StandardSchemaV1<unknown, object> = {
   },
 };
 
+const album = portableServerFunction(
+  serverFunctionContract({
+    id: 'users.album',
+    input: fields,
+    exposure: 'client',
+    files: {
+      cover: fileField({ maxBytes: 10 }),
+      others: fileField({
+        maxBytes: 10,
+        multiple: true,
+        maxFiles: 2,
+        optional: true,
+      }),
+    },
+  }),
+)
+  .handler(({ files }) => files.cover.size + files.others.length)
+  .exposeErrors({});
+
 const avatar = serverFunction('users.avatar', fields, {
   exposure: 'client',
   files: { photo: fileField({ maxBytes: 10, accept: ['image/png'] }) },
@@ -59,23 +84,18 @@ type Part = readonly [name: string, value: string | File];
 const png = (size: number, name = 'a.png', type = 'image/png') =>
   new File([new Uint8Array(size)], name, { type });
 
-async function upload(
-  parts: readonly Part[],
+function multipart(
+  id: string,
+  form: FormData,
   headers: Record<string, string> = { origin: 'https://craft.test' },
-) {
-  const form = new FormData();
-  form.append(
-    'craft-request',
-    JSON.stringify({ id: 'users.avatar', input: {} }),
-  );
-  for (const [name, value] of parts) form.append(name, value);
+): Request {
   // Un flux d’octets, comme le reçoit un serveur : undici lève un rejet non
   // géré quand le corps d’une requête tirée d’un `FormData` est annulé.
   const source = new Response(form);
-  const request = new Request('https://craft.test/__server-functions', {
+  return new Request('https://craft.test/__server-functions', {
     method: 'POST',
     headers: {
-      'x-craft-function-id': 'users.avatar',
+      'x-craft-function-id': id,
       'content-type': source.headers.get('content-type') ?? '',
       ...headers,
     },
@@ -90,6 +110,19 @@ async function upload(
     ),
     duplex: 'half',
   } as RequestInit);
+}
+
+async function upload(
+  parts: readonly Part[],
+  headers: Record<string, string> = { origin: 'https://craft.test' },
+) {
+  const form = new FormData();
+  form.append(
+    'craft-request',
+    JSON.stringify({ id: 'users.avatar', input: {} }),
+  );
+  for (const [name, value] of parts) form.append(name, value);
+  const request = multipart('users.avatar', form, headers);
   const response = await createServer({ functions: [avatar] }).handle(request);
   return { status: response.status, body: await response.text() };
 }
@@ -242,5 +275,42 @@ describe('[SEC] fonctions serveur : protections du chemin HTTP', () => {
   it('[SEC-12] le nom déclaré parvient tel quel au code, qui choisit seul le nom stocké — (sans source publique : cas dérivé du comportement attendu)', async () => {
     const received = await upload([['photo', png(1, '../../x.png')]]);
     expect(received.body).toContain('../../x.png');
+  });
+
+  it('[SEC-13] envoi de très nombreuses petites parties : coupé avant l’analyse, sans lire le reste — (sans source publique : cas dérivé du comportement attendu)', async () => {
+    const parse = vi.spyOn(Response.prototype, 'formData');
+    const many = Array.from({ length: 50 }, () => ['a', 'x'] as const);
+    const refused = await upload(many);
+    expect(refused.body).toContain('CRAFT_SERVER_FUNCTION_MULTIPART_INVALID');
+    // L’appel à `formData` reçoit un flux coupé : il échoue sans rien rendre.
+    await expect(parse.mock.results[0]?.value).rejects.toThrow();
+    parse.mockRestore();
+  });
+
+  it('[SEC-14] liste de fichiers vide envoyée avec un autre fichier : l’appel est accepté — (sans source publique : cas dérivé du comportement attendu)', async () => {
+    const form = new FormData();
+    form.append(
+      'craft-request',
+      JSON.stringify({ id: 'users.album', input: { others: [] } }),
+    );
+    form.append('cover', png(1));
+    const response = await createServer({ functions: [album] }).handle(
+      multipart('users.album', form),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it('[SEC-15] fonction portable issue d’un contrat avec `files` : le handler reçoit les fichiers — (sans source publique : cas dérivé du comportement attendu)', async () => {
+    const form = new FormData();
+    form.append(
+      'craft-request',
+      JSON.stringify({ id: 'users.album', input: {} }),
+    );
+    form.append('cover', png(3));
+    form.append('others', png(1));
+    const response = await createServer({ functions: [album] }).handle(
+      multipart('users.album', form),
+    );
+    expect(await response.json()).toBe(4);
   });
 });
