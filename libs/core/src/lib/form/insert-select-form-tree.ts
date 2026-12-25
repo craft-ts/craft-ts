@@ -644,7 +644,7 @@ export function selectFormTree<
 export function selectFormTree(
   context: RuntimeFormContext,
   name: string,
-  insertionOrConfig: RuntimeFormInsertion | KeyedSelection<never, Key>,
+  insertionOrConfig: RuntimeFormInsertion | KeyedSelection<unknown, Key>,
   insertion?: RuntimeFormInsertion,
 ) {
   return (function* () {
@@ -652,7 +652,7 @@ export function selectFormTree(
       typeof insertionOrConfig === 'object'
         ? createKeyedArrayRuntime(
             name,
-            insertionOrConfig as KeyedSelection<unknown, Key>,
+            insertionOrConfig,
             insertion ? [insertion] : [],
             context,
           )

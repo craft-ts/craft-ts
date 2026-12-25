@@ -3022,9 +3022,9 @@ function createQueryRef<
     paramsException,
   });
 
-  const wrappedParamsFn =
+  const evaluateParams =
     'params' in queryConfig && queryConfig.params
-      ? (((...args: unknown[]) => {
+      ? (...args: unknown[]) => {
           const value = ɵoutsideBehaviorProof(() =>
             ɵexecuteReturningShortCircuit({
               factory: queryConfig.params as (
@@ -3047,8 +3047,9 @@ function createQueryRef<
             'params',
           );
           return parsed.accepted ? parsed.value : undefined;
-        }) as typeof queryConfig.params)
+        }
       : undefined;
+  const wrappedParamsFn = evaluateParams as typeof queryConfig.params;
 
   // Params an insertion cannot write get a writable view on demand, see
   // `ɵWRITABLE_PARAMS_VIEW`. Until then they are read as they are.
@@ -3062,18 +3063,14 @@ function createQueryRef<
     return view;
   };
   const viewableParamsFn =
-    wrappedParamsFn && isUsingIdentifier
+    evaluateParams && isUsingIdentifier
       ? Object.assign(
           (...args: unknown[]) => {
             const view = paramsView();
-            return view
-              ? view()
-              : (wrappedParamsFn as (...args: unknown[]) => unknown)(...args);
+            return view ? view() : evaluateParams(...args);
           },
           {
-            [ɵWRITABLE_PARAMS_VIEW]: writableViewOfParams(
-              wrappedParamsFn as () => unknown,
-            ),
+            [ɵWRITABLE_PARAMS_VIEW]: writableViewOfParams(evaluateParams),
           },
         )
       : undefined;
@@ -3088,7 +3085,7 @@ function createQueryRef<
         set: writableParams.set,
         update: writableParams.update,
       })
-    : ((viewableParamsFn ?? wrappedParamsFn) as typeof wrappedParamsFn);
+    : (viewableParamsFn ?? wrappedParamsFn);
 
   const wrappedSourceParams =
     isConnectedToSource && queryConfig.method

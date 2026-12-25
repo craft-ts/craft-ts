@@ -12,19 +12,16 @@ import { renderCraftComponent } from './testing';
 // of the member it designates: deep when the member is deep.
 
 type Row = { id: string; name: string };
+const rows: Row[] = [
+  { id: 'a', name: 'A' },
+  { id: 'b', name: 'B' },
+];
 const track = { track: (row: Row) => row.id };
 
 const { Rows, provideRows } = craftService(
   { name: 'Rows', providedIn: 'toProvide' },
   function* () {
-    yield* state(
-      'deep',
-      [
-        { id: 'a', name: 'A' },
-        { id: 'b', name: 'B' },
-      ] as Row[],
-      insertDeepYieldable(),
-    );
+    yield* state('deep', rows, insertDeepYieldable());
   },
 );
 

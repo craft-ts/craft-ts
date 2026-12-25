@@ -26,22 +26,22 @@ describe('insertCumulativePages with read-only query params', () => {
   async function checkExtent(
     feed: {
       items: () => Generator<unknown, readonly string[], unknown>;
-      extend: () => unknown;
+      extend: () => Generator<unknown, unknown, unknown>;
     },
     changeFilter: (filter: string) => void,
   ) {
     await settle();
     expect(craftUse(feed.items())).toEqual(['a0']);
-    craftUse(feed.extend() as Generator<never, void, unknown>);
+    craftUse(feed.extend());
     await settle();
-    craftUse(feed.extend() as Generator<never, void, unknown>);
+    craftUse(feed.extend());
     await settle();
     expect(craftUse(feed.items())).toEqual(['a0', 'a1', 'a2']);
 
     changeFilter('b');
     await settle();
     expect(craftUse(feed.items())).toEqual(['b0']);
-    craftUse(feed.extend() as Generator<never, void, unknown>);
+    craftUse(feed.extend());
     await settle();
     expect(craftUse(feed.items())).toEqual(['b0', 'b1']);
 

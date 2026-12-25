@@ -41,7 +41,8 @@ describe('a field of a public form, bound in a component', () => {
 
     const view = await renderCraftComponent(Login);
     await view.flush();
-    const field = view.element.querySelector('input') as HTMLInputElement;
+    const field = view.element.querySelector<HTMLInputElement>('input');
+    if (!field) throw new Error('the field is not rendered');
     expect(field.value).toBe('a@b.c');
     expect(view.element.textContent).toContain('value=a@b.cerrors=0');
 

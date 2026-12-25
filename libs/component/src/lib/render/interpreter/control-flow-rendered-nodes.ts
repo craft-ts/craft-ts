@@ -109,6 +109,10 @@ interface ForRenderedEntry {
 
 const NO_FOR_SOURCE = Symbol('no-for-source');
 
+function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
+  return typeof value === 'function';
+}
+
 /**
  * The member a service shortcut (`Rows.deep`) designates: the shortcut itself
  * does not carry the marks of what it reads.
@@ -118,12 +122,8 @@ function shortcutMemberOf(source: unknown, context: RenderContext): unknown {
   // A shortcut is a Proxy answering `get`, not `has`.
   const member: unknown = Reflect.get(source, SHORTCUT_MEMBER);
   // Driven, not read: the member carries the marks, its value does not.
-  return typeof member === 'function'
-    ? executeTemplateCallback(
-        member as (...args: unknown[]) => unknown,
-        [],
-        context,
-      )
+  return isCallable(member)
+    ? executeTemplateCallback(member, [], context)
     : undefined;
 }
 
