@@ -10,9 +10,9 @@ route's handler is more precise. See
 [Route exception handling](/guide/routing/exception-handling).
 
 When a route exception handler delegates to `globalError()`, the outlet renders one
-application-wide error component and feeds it the exception. That component can read **all** of its
-possible exceptions — typed and exhaustive — because the codes routed to it are mirrored in a global
-registry maintained automatically by Oxlint.
+application-wide error component, which reads the exception. The codes routed to it are mirrored in a
+global registry maintained automatically by Oxlint, so `injectCraftGlobalError()` can type **all** of
+its possible exceptions.
 
 ## Register the component
 
@@ -22,11 +22,10 @@ your router features):
 ```ts
 provideCraftRouter(
   appRoutes.toRoutes(),
-  withComponentInputBinding(),
   withErrorComponent({
     component: MyGlobalErrorScreen,
   }),
-),
+);
 ```
 
 The Craft component carries its own dependency contract. It also works standalone via
@@ -34,30 +33,12 @@ The Craft component carries its own dependency contract. It also works standalon
 
 ## Consume the exception
 
-```ts
-export const MyGlobalErrorScreen = craftComponent(
-  'MyGlobalErrorScreen',
-  function* () {
-    // Signal<USER_DISABLED | HttpError | …>
-    const error = yield* CraftGlobalError();
+<<< @/tests/snippets/guide/routing/error-screens/global-error-screen.ts#global-screen
 
-    const message = computed(() => {
-      switch (error()?.code) {
-        case 'USER_DISABLED':
-          return 'This account is disabled.';
-        default:
-          return 'Something went wrong.';
-      }
-    });
-
-    return div(h1(() => message()));
-  },
-);
-```
-
-`CraftGlobalError()` is typed as the **union of every exception** any route delegates to the
-global component, so `switch (error().code)` is exhaustively typed. The outlet writes the active
-exception into `CRAFT_GLOBAL_ERROR` just before rendering the component.
+The component receives no input: it reads the exception. `CraftGlobalError()` yields a signal of the
+active exception, typed `AnyCraftException | null`; discriminate on `_tag`. When you want the
+**union of every exception** any route delegates to the global component, read it with
+`injectCraftGlobalError()`, typed from the registry below.
 
 ## The registry (auto-maintained)
 

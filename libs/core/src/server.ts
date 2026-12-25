@@ -7,6 +7,7 @@
  * contracts and the client middlewares) stays in `@craft-ts/core`.
  */
 export * from './lib/craft-request-context';
+export type { ServerFunctionDependency } from './lib/client-di-requirement';
 export * from './lib/server-function';
 export * from './lib/server-function-middleware';
 export * from './lib/server-layer';
