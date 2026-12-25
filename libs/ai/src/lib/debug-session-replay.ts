@@ -1353,7 +1353,8 @@ export function createReplayController(
     timeOf,
     launchInstant ?? firstTime,
   );
-  launchClock?.rebase(launchInstant!, dateOrigin.dateOrigin);
+  if (launchClock && launchInstant !== undefined)
+    launchClock.rebase(launchInstant, dateOrigin.dateOrigin);
   const clock =
     launchClock ?? new VirtualCraftTemporalRuntime(firstTime, dateOrigin);
   // The launch clock is already active, and stays its installer's to restore.
@@ -3770,7 +3771,7 @@ export function createReplayController(
   };
   const advanceStartup = async (): Promise<void> => {
     const first = interactions[0];
-    if (!launchClock || !first) return;
+    if (!launchClock || launchInstant === undefined || !first) return;
     // The message can arrive before the router mounted the page.
     let mount =
       options.launch?.activation && !options.launch.pageActivated
@@ -3783,10 +3784,10 @@ export function createReplayController(
         session.events
           .filter((event) => event.sequence < first.sequence)
           .map(timeOf)
-          .filter((time) => time > launchInstant! && time < until)
+          .filter((time) => time > launchInstant && time < until)
           .sort((left, right) => left - right),
       );
-      for (const time of [launchInstant!, ...moments, until]) {
+      for (const time of [launchInstant, ...moments, until]) {
         // What the previous moment delivered reaches the page before more
         // delays expire.
         await nextReplayTask();
