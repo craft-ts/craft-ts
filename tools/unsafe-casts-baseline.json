@@ -25,7 +25,7 @@
   },
   "@craft-ts/core": {
     "any": 1175,
-    "asUnknownAs": 258,
+    "asUnknownAs": 257,
     "tsIgnore": 0,
     "tsExpectError": 11
   },
