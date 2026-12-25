@@ -8,6 +8,7 @@ import type {
   MergeChannels,
   MergeChannelUnion,
   SealChannels,
+  SERVICE_HELPER_DEPENDENCIES,
   CraftNodeDirective,
   CraftLazyLoadHelpers,
   CRAFT_COMPONENT_DEPS,
@@ -236,9 +237,25 @@ type CraftNodeChildrenDependenciesOf<Value> =
                 : // A `Service.member` shortcut bound here is a dependency of the
                   // component, exactly like the `yield*` it replaces: without
                   // this, the binding would resolve at runtime against a provider
-                  // nobody checked.
-                  ServiceHelperDependencyMapOf<Value>
+                  // nobody checked. A marked shortcut states its own dependency,
+                  // so it is read before the yields of its generator.
+                  typeof SERVICE_HELPER_DEPENDENCIES extends keyof Value
+                  ? ServiceHelperDependencyMapOf<Value>
+                  : CraftBindingDependenciesOf<Value>
           : {};
+
+/**
+ * The services a binding written as a generator function reads:
+ * `p(function* () { return yield* Page.title(); })`. The renderer drives it
+ * inside the component, so it needs the same providers as a `yield*` there.
+ */
+type CraftBindingDependenciesOf<Value> = Value extends (
+  ...args: any[]
+) => Generator<infer Yielded, any, any>
+  ? IsAny<Yielded> extends true
+    ? {}
+    : ServiceDependencyMapFromYielded<Yielded>
+  : {};
 
 type MergedCraftNodeChildrenDependencies<Value> = {
   [Key in keyof UnionToIntersection<

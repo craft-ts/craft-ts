@@ -1,0 +1,577 @@
+// @vitest-environment jsdom
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import {
+  craftComputed,
+  craftMethod,
+  craftService,
+  state,
+  withProviders,
+  type ComponentDepsOf,
+  type RouteCheckedDI,
+} from '@craft-ts/core';
+import {
+  button,
+  craftComponent,
+  div,
+  forNode,
+  headingSection,
+  ifNode,
+  matchNode,
+  p,
+  section,
+  sealComponent,
+  span,
+  type Input,
+} from '../index';
+import { renderCraftComponent } from './testing';
+
+// A service read from a binding is rendered inside the component, so it needs
+// the same provider as a `yield*` in the component body. Each case below is
+// one position a template can read a service from.
+
+const { Page, providePage } = craftService(
+  { name: 'Page', providedIn: 'toProvide' },
+  function* () {
+    const count = yield* state('count', 0, function* ({ update }) {
+      yield* craftMethod('inc', () => update((value) => value + 1));
+    });
+    yield* craftComputed('total', function* () {
+      return yield* count();
+    });
+    yield* craftComputed('title', () => 'Title');
+    yield* craftComputed('on', () => true as boolean);
+    yield* craftComputed('items', () => ['a', 'b']);
+    yield* craftComputed('kind', () => 'a' as 'a' | 'b');
+  },
+);
+const { Other, provideOther } = craftService(
+  { name: 'Other', providedIn: 'toProvide' },
+  function* () {
+    yield* craftComputed('title', () => 'Other');
+  },
+);
+const { Glob } = craftService(
+  { name: 'Glob', providedIn: 'global' },
+  function* () {
+    yield* craftComputed('title', () => 'Glob');
+  },
+);
+
+type Proof<Component, Available extends string = 'Nothing'> = RouteCheckedDI<
+  ComponentDepsOf<Component>,
+  Available
+>;
+type NoPage = ['The Page service is not provided in this component'];
+type NoOther = ['The Other service is not provided in this component'];
+type NoOtherNorPage = [
+  'The Other service is not provided in this component',
+  'The Page service is not provided in this component',
+];
+
+const Badge = craftComponent('Badge', (i: { readonly label: Input<string> }) =>
+  p(i.label),
+);
+const help = function* () {
+  return `${yield* Page.total()}`;
+};
+
+const T00 = craftComponent('T', () => p(Page.title));
+const T01 = craftComponent('T', () =>
+  p(function* () {
+    return `${yield* Page.total()}`;
+  }),
+);
+const T02 = craftComponent('T', () =>
+  div([
+    p('a'),
+    p(function* () {
+      return `${yield* Page.total()}`;
+    }),
+  ]),
+);
+const T03 = craftComponent('T', () =>
+  span(
+    {
+      title: function* () {
+        return yield* Page.title();
+      },
+    },
+    'x',
+  ),
+);
+const T04 = craftComponent('T', () =>
+  span(
+    {
+      class: function* () {
+        return yield* Page.title();
+      },
+    },
+    'x',
+  ),
+);
+const T05 = craftComponent('T', () =>
+  button(
+    'b',
+    {
+      click: function* () {
+        yield* Page.count.inc();
+      },
+    },
+    '+',
+  ),
+);
+const T06 = craftComponent('T', () =>
+  button(
+    'b',
+    {
+      *click() {
+        yield* Page.count.inc();
+      },
+    },
+    '+',
+  ),
+);
+const T07 = craftComponent('T', () =>
+  span('n', {}, function* () {
+    return yield* Page.title();
+  }),
+);
+const T08 = craftComponent('T', () =>
+  Badge({
+    label: function* () {
+      return yield* Page.title();
+    },
+  }),
+);
+const T09 = craftComponent('T', () => Badge({ label: Page.title }));
+const T10 = craftComponent('T', () =>
+  div([
+    ifNode(
+      'c',
+      function* () {
+        return yield* Page.on();
+      },
+      () => p('x'),
+    ),
+  ]),
+);
+const T12 = craftComponent('T', () =>
+  div([
+    ifNode(Glob.title, () =>
+      p(function* () {
+        return yield* Page.title();
+      }),
+    ),
+  ]),
+);
+const T15 = craftComponent('T', () =>
+  div([
+    forNode(
+      () => ['a'],
+      { track: (i) => i },
+      () =>
+        p(function* () {
+          return yield* Page.title();
+        }),
+    ),
+  ]),
+);
+const T17 = craftComponent('T', () =>
+  div([
+    matchNode.exhaustive('a' as 'a' | 'b', {
+      a: () =>
+        p(function* () {
+          return yield* Page.title();
+        }),
+      b: () => p('b'),
+    }),
+  ]),
+);
+const T18 = craftComponent('T', () =>
+  p(function* () {
+    const page = yield* Page();
+    return yield* page.title();
+  }),
+);
+const T19 = craftComponent('T', function* () {
+  const page = yield* Page();
+  return p(function* () {
+    return yield* page.title();
+  });
+});
+const T20 = craftComponent('T', () => p(help));
+const T21 = craftComponent('T', () => p(() => Page.title()));
+const T22 = craftComponent('T', () =>
+  p(function* () {
+    return `${yield* Page.title()}${yield* Other.title()}`;
+  }),
+);
+const T23 = craftComponent(
+  'T',
+  () =>
+    function* () {
+      return yield* Page.title();
+    },
+);
+const T24 = craftComponent('T', () => section([T01()]));
+const T25 = sealComponent(T01);
+const T26 = craftComponent('T', () =>
+  headingSection([
+    p(function* () {
+      return yield* Page.title();
+    }),
+  ]),
+);
+const T27 = craftComponent('T', function* () {
+  const computed = yield* craftComputed('c', function* () {
+    return yield* Page.title();
+  });
+  return p(computed);
+});
+const T28 = craftComponent('T', function* () {
+  yield* Glob();
+  return p(function* () {
+    return yield* Page.title();
+  });
+});
+
+describe('a service read from a binding needs its provider', () => {
+  it('T00: a shortcut bound as text', () => {
+    const Provided = T00.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T00>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T00, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T01: a generator bound as text', () => {
+    const Provided = T01.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T01>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T01, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T02: a generator among sibling children', () => {
+    const Provided = T02.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T02>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T02, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T03: a generator bound to an attribute', () => {
+    const Provided = T03.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T03>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T03, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T04: a generator bound to a class', () => {
+    const Provided = T04.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T04>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T04, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T05: a generator event handler', () => {
+    const Provided = T05.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T05>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T05, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T06: a generator method event handler', () => {
+    const Provided = T06.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T06>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T06, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T07: a generator child of a named element', () => {
+    const Provided = T07.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T07>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T07, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T08: a generator passed as a component input', () => {
+    const Provided = T08.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T08>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T08, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T09: a shortcut passed as a component input', () => {
+    const Provided = T09.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T09>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T09, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T10: a named generator condition of ifNode', () => {
+    const Provided = T10.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T10>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T10, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T12: a binding inside an ifNode branch', () => {
+    const Provided = T12.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T12>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T12, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T15: a binding inside a forNode row', () => {
+    const Provided = T15.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T15>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T15, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T17: a binding inside a matchNode branch', () => {
+    const Provided = T17.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T17>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T17, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T18: the whole service yielded inside a binding', () => {
+    const Provided = T18.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T18>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T18, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T19: the service yielded in the component body', () => {
+    const Provided = T19.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T19>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T19, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T20: a generator helper function', () => {
+    const Provided = T20.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T20>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T20, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T21: an arrow returning a member call', () => {
+    const Provided = T21.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T21>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T21, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T22: two services in one binding', () => {
+    const Provided = T22.pipe(
+      withProviders(() => [providePage(), provideOther()]),
+    );
+    expectTypeOf<Proof<typeof T22>>().toEqualTypeOf<NoOtherNorPage>();
+    expectTypeOf<Proof<typeof T22, 'Page' | 'Other'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T23: a generator as the whole template', () => {
+    const Provided = T23.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T23>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T23, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T24: a child component reading from a binding', () => {
+    const Provided = T24.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T24>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T24, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T25: a sealed component', () => {
+    const Provided = T25.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T25>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T25, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T26: a binding under a heading section', () => {
+    const Provided = T26.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T26>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T26, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T27: a computed declared in the component body', () => {
+    const Provided = T27.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T27>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T27, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T28: a generator body and a generator binding', () => {
+    const Provided = T28.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T28>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T28, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+});
+
+describe('a binding adds no requirement it does not have', () => {
+  it('asks nothing for a global service', () => {
+    const Component = craftComponent('T', () =>
+      p(function* () {
+        return yield* Glob.title();
+      }),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<true>();
+  });
+
+  it('asks only for the input that a binding reads', () => {
+    const Component = craftComponent(
+      'T',
+      (i: { readonly label: Input<string> }) =>
+        p(function* () {
+          return yield* i.label();
+        }),
+    );
+    const Parent = craftComponent('P', () =>
+      section([
+        Component({
+          label: function* () {
+            return 'x';
+          },
+        }),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<
+      ['Input "label" is not provided in this component']
+    >();
+    expectTypeOf<Proof<typeof Parent>>().toEqualTypeOf<true>();
+  });
+
+  it('keeps the service that a partial provider leaves out', () => {
+    const Partial = T22.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Partial>>().toEqualTypeOf<NoOther>();
+  });
+
+  it('accepts the provider of the parent', () => {
+    const Parent = craftComponent('P', () => section([T01()])).pipe(
+      withProviders(() => [providePage()]),
+    );
+    expectTypeOf<Proof<typeof Parent>>().toEqualTypeOf<true>();
+  });
+
+  it('asks nothing for static data, plain functions and input readers', () => {
+    const format = (value: number) => `${value}`;
+    const Component = craftComponent('T', () =>
+      div([
+        Badge({
+          label: function* () {
+            return 'a';
+          },
+        }),
+        p(() => format(1)),
+        forNode(['a', 'b'], { track: (i) => i }, (item) => p(item)),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<true>();
+  });
+});
+
+describe('every branch keeps its own requirement', () => {
+  it('a single ifNode branch', () => {
+    const Component = craftComponent('T', () =>
+      div([
+        ifNode(
+          'c',
+          function* () {
+            return yield* Glob.title();
+          },
+          () => p('x'),
+          () =>
+            p(function* () {
+              return yield* Page.title();
+            }),
+        ),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+  });
+
+  it('both ifNode branches', () => {
+    const Component = craftComponent('T', () =>
+      div([
+        ifNode(
+          'c',
+          function* () {
+            return yield* Glob.title();
+          },
+          () =>
+            p(function* () {
+              return yield* Page.title();
+            }),
+          () =>
+            p(function* () {
+              return yield* Other.title();
+            }),
+        ),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoOtherNorPage>();
+  });
+
+  it('the empty state of forNode, alone and beside the rows', () => {
+    const EmptyOnly = craftComponent('T', () =>
+      div([
+        forNode(
+          () => ['a'],
+          {
+            track: (i) => i,
+            empty: () =>
+              p(function* () {
+                return yield* Page.title();
+              }),
+          },
+          () => p('x'),
+        ),
+      ]),
+    );
+    const Both = craftComponent('T', () =>
+      div([
+        forNode(
+          () => ['a'],
+          {
+            track: (i) => i,
+            empty: () =>
+              p(function* () {
+                return yield* Page.title();
+              }),
+          },
+          () =>
+            p(function* () {
+              return yield* Other.title();
+            }),
+        ),
+      ]),
+    );
+    expectTypeOf<Proof<typeof EmptyOnly>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Both>>().toEqualTypeOf<NoOtherNorPage>();
+  });
+});
+
+describe('at runtime', () => {
+  it('throws without the provider the proof asks for', async () => {
+    await expect(renderCraftComponent(T01 as never)).rejects.toThrow(
+      'No provider for Craft token',
+    );
+  });
+
+  it('renders with it', async () => {
+    const rendered = await renderCraftComponent(
+      T01.pipe(withProviders(() => [providePage()])) as never,
+    );
+
+    expect(rendered.element.querySelector('p')?.textContent).toBe('0');
+
+    rendered.destroy();
+  });
+});
