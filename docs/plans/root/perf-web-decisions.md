@@ -734,3 +734,12 @@ Charge de 8,8 à 7,3. Cinq passes, aucune erreur de page. Témoin : −0,3 / −
 - **Remontage de la page de mesure** : 5,3 fois Solid. La fusion de composants le ramène à 1,53 fois, mais ne couvre que 13 % des composants d'`apps/demo` et 18 % d'une application réelle, pour 30 % exigés.
 - **Aller-retour de route réelle** : 149 M sur `/counter`, 2,0 fois Solid, dont environ 14 % pour les transitions de vue. L'étape 1 de W1, −5,3 % sur la page de mesure, y est invisible.
 - **Hôtes compilés sans fusion** : le critère de −30 % au remontage paraît hors d'atteinte. Balises (75 M), effets de liaison (21) et générateurs (23) font 119 M sur 430, soit 28 %, en supposant le code compilé gratuit. C'est une addition de différences, à quelques M près, pas une mesure.
+
+## Fusion de composants : étude par lecture seule, règle écrite avant l'étude
+
+Hôtes compilés sans fusion : clos (28 % même à coût nul, pour 30 % exigés). Pour la fusion, ni code, ni construction, ni mesure.
+
+- Refus classés par **ensemble** de raisons : lever une raison ne suffit pas à un composant refusé pour deux.
+- Moins de 30 % de composants fondables dans l'une des deux applications, sans changement de comportement ni réécriture : le chef du chantier propose à Romain de clore le compilateur.
+- 30 % ou plus dans les deux : l'étape suivante est une borne sur un vrai parcours, pas sur la page de mesure. Rien n'est codé avant.
+- Les instances sont comptées en plus des définitions, là où la lecture le permet.
