@@ -6,7 +6,11 @@ import {
   signal,
 } from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
-import { craftException, type AnyCraftException } from './craft-exception';
+import {
+  craftException,
+  type AnyCraftException,
+  type CraftExceptionResult,
+} from './craft-exception';
 import type {
   StandardSchemaV1,
   StandardSchemaV1InferInput,
@@ -123,10 +127,24 @@ export type SchemaValidationExceptionPayload = {
   identifier?: string;
 };
 
-export type SchemaValidationException = AnyCraftException & {
-  _tag: 'SCHEMA_VALIDATION_ERROR';
-  scope: 'parse';
-  payload: SchemaValidationExceptionPayload;
+export type SchemaValidationException = CraftExceptionResult<
+  { _tag: 'SCHEMA_VALIDATION_ERROR'; scope: 'parse' },
+  SchemaValidationExceptionPayload
+>;
+
+/** What a declared schema adds to the exceptions of its stage. */
+export type ɵSchemaException<Schema> = Schema extends CraftSchema
+  ? SchemaValidationException
+  : never;
+
+/**
+ * The schemas of a config, for the overloads that accept any of them: each one
+ * that is declared adds its exception to the codes of the source.
+ */
+export type ɵDeclaredSchemas<MethodSchema, ParamsSchema, LoaderSchema> = {
+  readonly methodSchema?: MethodSchema;
+  readonly paramsSchema?: ParamsSchema;
+  readonly loaderSchema?: LoaderSchema;
 };
 
 export type SchemaParseExceptions = {
