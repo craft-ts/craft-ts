@@ -353,7 +353,10 @@ Raisons de refus dans l'application réelle : services fournis (33), composants 
 - 7 passes ; deux autres séries donnent −5,2 % au remontage. Liste : de −0,9 à +0,4 %.
 - Objectif de −4,5 % atteint, aucune perte de plus de 2 % : **étape gardée**.
 - Contrôles du coordinateur : diff relu, core 2 643 tests verts, component 1 329, DOM, adresses, numéros et 5 107 effets de registre identiques sur 32 étapes. Budget de types passé par l'agent, non relancé par le coordinateur.
-- Réserve : l'effet de rendu s'arrête maintenant après tous les rappels de l'injecteur. Aucun test ne couvre cet ordre.
+- Réserve levée le 25 décembre : l'effet de rendu s'arrête maintenant après tous les rappels de l'injecteur, mais une application ne le voit pas. **Commit gardé, ordre fixé par un test.**
+  - Même test sur les deux versions : un `onDestroy` qui écrit un état lu par le corps ne le relance pas. Le corps s'exécute une seule fois, que la vue ou l'injecteur soit détruit. Les `onDestroy` passaient déjà avant l'arrêt de l'effet quand l'injecteur est détruit directement.
+  - Raison : le corps sort aussitôt si son injecteur est en cours de destruction. Cette garde existait avant le commit.
+  - Seul un rappel interne (`ɵonDestroy`) enregistré après le montage voit la différence : l'effet y est encore actif, il ne l'était plus avant.
 
 ## Routes réelles d'`apps/demo` (24 décembre 2026, production, 5 passes)
 

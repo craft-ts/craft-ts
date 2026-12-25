@@ -150,6 +150,80 @@ describe('cleanup order of component injectors', () => {
     expect(runs).toBe(1);
     view.destroy();
   });
+
+  // The render effect stops after every callback of its injector. An
+  // application cannot tell: an injector that is going away starts no new run.
+  it.each(['view', 'injector'] as const)(
+    'starts no new run of the body when a cleanup writes what it reads (%s destroyed)',
+    async (released) => {
+      const tick = craftSignal(0);
+      const runs: number[] = [];
+      const journal: string[] = [];
+      let instance: NativeLike | undefined;
+      const activeRenderEffects = () =>
+        registry!
+          .activeEffects()
+          .filter(({ source }) => source === 'effect:component-render').length;
+      let registry: ReturnType<typeof ɵinjectAppSnapshotRegistry> | undefined;
+      const write = (name: string) => () => {
+        tick.update((value) => value + 1);
+        journal.push(`${name}:${activeRenderEffects()}`);
+      };
+      const Probe = craftComponent(`OrderWrite-${released}`, function* () {
+        instance = instanceInjector();
+        registry = ɵinjectAppSnapshotRegistry();
+        runs.push(tick());
+        inject(DestroyRef).onDestroy(write('pass'));
+        inject(DestroyRef, { skipSelf: true }).onDestroy(write('instance'));
+        return span(String(tick()));
+      });
+      const view = await renderCraftComponent(Probe);
+      const text = document.body.textContent;
+      const mounted = activeRenderEffects();
+      // Registered once mounted, as an event handler or a service would.
+      instance!.get(DestroyRef).onDestroy(write('late'));
+
+      if (released === 'view') view.destroy();
+      else instance!.destroy();
+
+      const active = released === 'view' ? mounted - 1 : mounted;
+      expect(journal).toEqual([
+        `pass:${active}`,
+        `instance:${active}`,
+        `late:${active}`,
+      ]);
+      expect(tick()).toBe(3);
+      expect(runs).toEqual([0]);
+      if (released === 'injector') {
+        expect(document.body.textContent).toBe(text);
+        expect(activeRenderEffects()).toBe(mounted - 1);
+        view.destroy();
+      }
+      tick.set(10);
+      expect(runs).toEqual([0]);
+    },
+  );
+
+  it('stops the render effect after every callback of its injector', async () => {
+    const seen: number[] = [];
+    let registry: ReturnType<typeof ɵinjectAppSnapshotRegistry> | undefined;
+    let instance: NativeLike | undefined;
+    const Probe = craftComponent('OrderLast', function* () {
+      instance = instanceInjector();
+      registry = ɵinjectAppSnapshotRegistry();
+      return span('last');
+    });
+    const view = await renderCraftComponent(Probe);
+    const mounted = registry!.activeEffects().length;
+    // Internal: applications only register through a DestroyRef.
+    instance!.ɵonDestroy(() => seen.push(registry!.activeEffects().length));
+
+    instance!.destroy();
+
+    expect(seen).toEqual([mounted]);
+    expect(registry!.activeEffects()).toHaveLength(mounted - 1);
+    view.destroy();
+  });
 });
 
 describe('host names and ordinals', () => {
