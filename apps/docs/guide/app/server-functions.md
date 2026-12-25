@@ -227,8 +227,9 @@ sends, or with `?craft-function=<id>` in the URL. For such a call:
 A function with a raised limit and no permission lets four slow anonymous
 clients hold every upload slot (4 by default) for up to 60 s, during which the
 other large calls receive `503`. Give such a function a permission that your
-`checkPermission` refuses to anonymous callers, or put a rate limit in front of
-it.
+`checkPermission` refuses to anonymous callers, or limit the simultaneous
+connections per client in front of the server. A rate limit is not enough: it
+counts requests, not the uploads still open.
 :::
 
 A call that names nothing keeps the global limit. A limit lower than the global

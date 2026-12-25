@@ -19,35 +19,36 @@ It is a **higher-order insertion**: call it with a config and pass the result to
 which is why `currentPageData` is a `Signal<T>` that is **never `undefined`**.
 
 ```typescript
+import { CraftHttpClient, query, state } from '@craft-ts/core';
+
 const pagination = yield* state('pagination', 1);
 
-const { userQuery } = yield* query(
+const userQuery = yield* query(
   'userQuery',
   {
     params: pagination,
     identifier: (params) => '' + params,
     loader: function* ({ params }) {
-      const response = yield* CraftHttpClient.get(({ response }) => ({
+      return yield* CraftHttpClient.get(({ response }) => ({
         url: `/api/users?page=${params}`,
         success: response<User[]>(),
       }));
-      return response.json();
     },
   },
   insertPaginationPlaceholderData({ initialValue: [] as User[] }),
 );
 
 // Access the current page data (or placeholder data during loading)
-const data = userQuery.currentPageData();
+const data = yield* userQuery.currentPageData();
 
 // Check the loading status of the current page
-const status = userQuery.currentPageStatus();
+const status = yield* userQuery.currentPageStatus();
 
 // Determine if placeholder data is being shown
-const isPlaceholder = userQuery.isPlaceHolderData();
+const isPlaceholder = yield* userQuery.isPlaceHolderData();
 
 // Get the current page identifier
-const identifier = userQuery.currentIdentifier();
+const identifier = yield* userQuery.currentIdentifier();
 ```
 
 ## Returned Properties
@@ -67,13 +68,19 @@ page loads. The prefetch policy decides **which request to warm** based on that
 page's resolved value. Neither insertion owns the user's page selection.
 
 ```typescript
-// In the insertion slot of query('projects', { params, identifier, loader }, …)
-insertQueryPipe(
-  insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
-  insertQueryPrefetch<{ page: number }, ProjectPage>({
-    next: ({ params, value }) =>
-      value.hasMore ? { page: params.page + 1 } : undefined,
-  }),
+yield* query(
+  'projects',
+  { params, identifier, loader },
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryPrefetch<{ page: number }, ProjectPage>({
+        next: ({ params, value }) =>
+          value.hasMore ? { page: params.page + 1 } : undefined,
+      }),
+      insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
+    );
+  },
 );
 ```
 
@@ -128,23 +135,39 @@ A `query` with an `identifier` already keeps every page it loaded alive, and
 Before — the pages are accumulated by hand, a mirror of the query:
 
 ```typescript
-const page = signal({ cursor: 0 });
-const rows = signal<Row[]>([]); // mirrors the query value: forbidden
-const feed = yield* query('feed', { params: page, identifier, loader });
-effect(() => rows.update((all) => [...all, ...feed.value().rows]));
-loadMore.onVisible(() => page.set({ cursor: feed.value().nextCursor })); // imperative trigger
+import { craftEffect, craftMethod, query, state } from '@craft-ts/core';
+
+const page = yield* state('page', { cursor: 0 }, function* ({ set }) {
+  yield* craftMethod('goTo', (cursor: number) => set({ cursor }));
+});
+// mirrors the query value: forbidden
+const rows = yield* state('rows', [] as Row[], function* ({ update }) {
+  yield* craftMethod('append', (more: Row[]) => update((all) => [...all, ...more]));
+});
+const feed = yield* query('feed', { params: page, loader });
+yield* craftEffect('collectRows', function* () {
+  const value = yield* feed.value();
+  if (value) yield* rows.append(value.rows);
+});
+loadMore.onVisible(function* () {
+  const next = (yield* feed.value())?.nextCursor;
+  if (next !== undefined) yield* page.goTo(next); // imperative trigger
+});
 ```
 
 After — the extent is declared, the items are derived:
 
 ```typescript
-const page = signal<FeedParams>({ cursor: 0 });
+import { craftAwait, insertCumulativePages } from '@craft-ts/core';
+
 const feed = yield* query(
   'feed',
   {
-    params: page,
+    method: (params: FeedParams) => params,
     identifier: ({ cursor }) => String(cursor),
-    loader: ({ params }) => loadFeed(params.cursor),
+    loader: function* ({ params }) {
+      return yield* craftAwait(loadFeed(params.cursor));
+    },
   },
   insertCumulativePages({
     next: ({ value }: { params: FeedParams; value: FeedPage }) =>
@@ -152,6 +175,8 @@ const feed = yield* query(
     items: (feedPage) => feedPage.rows,
   }),
 );
+
+yield* feed.call({ cursor: 0 }); // the first page
 
 const rows = yield* feed.items(); // readonly Row[], every page in order
 const more = yield* feed.hasFurtherPages();
@@ -171,8 +196,14 @@ const loading = yield* feed.isExtending();
 is itself a list. `extend` is a write of the extent state, like
 `queryParams.patch`: it sets the query params to the next request and the query
 loads it **because its params changed**. It never reloads anything and is not a
-`fetchNextPage`. Changing the params any other way (a new filter) starts a new
-extent. The query params must be a writable signal.
+`fetchNextPage`. Changing the params any other way (calling the query with a new
+filter) starts a new extent.
+
+The requests can come from a `method`, as above, or from `params`: a craft
+`state`, a function, a generator, or a writable signal. They then give the first
+page. Read-only `params` are not modified: the query keeps the request made by
+`extend` beside them, until they change. A query connected to a source cannot be
+extended.
 
 **Header-driven pagination (`Link`).** `next` stays a pure function of the decoded
 page: the HTTP `decode` reads the header and puts the cursor in the page
@@ -193,7 +224,9 @@ the pagination outputs. Its helpers (`state`, `set`, `update`, `patch`) are scop
 looking at — other cached pages are left untouched.
 
 ```typescript
-const { usersQuery } = query(
+import { craftComputed, craftMethod } from '@craft-ts/core';
+
+const usersQuery = yield* query(
   'usersQuery',
   {
     params: pagination,
@@ -250,60 +283,69 @@ import {
   ifNode,
   span,
 } from '@craft-ts/component';
-import { craftComputed, query, state, craftMethod } from '@craft-ts/core';
+import {
+  CraftHttpClient,
+  craftComputed,
+  craftMethod,
+  craftService,
+  insertPaginationPlaceholderData,
+  query,
+  state,
+  withProviders,
+} from '@craft-ts/core';
 
-export const UsersList = craftComponent('UsersList', function* () {
-  const page = yield* state('page', 1, function* ({ state, update, set }) {
-    yield* craftMethod('next', () => update((value) => value + 1));
-    yield* craftMethod('previous', function* () {
-      const current = yield* state();
-      return yield* set(Math.max(1, current - 1));
+export const { UsersPage, provideUsersPage } = craftService(
+  { name: 'UsersPage', providedIn: 'toProvide' },
+  function* () {
+    const page = yield* state('page', 1, function* ({ state, update, set }) {
+      yield* craftMethod('next', () => update((value) => value + 1));
+      yield* craftMethod('previous', function* () {
+        const current = yield* state();
+        return yield* set(Math.max(1, current - 1));
+      });
+      yield* craftComputed('isFirst', function* () {
+        return (yield* state()) === 1;
+      });
+      yield* craftComputed('label', function* () {
+        return `Page ${yield* state()}`;
+      });
     });
-    yield* craftComputed('isFirst', function* () {
-      return (yield* state()) === 1;
-    });
-    yield* craftComputed('label', function* () {
-      return `Page ${yield* state()}`;
-    });
-  });
 
-  const userQuery = yield* query(
-    'userQuery',
-    {
-      params: page,
-      identifier: (page) => `page-${page}`,
-      loader: async ({ params }) =>
-        (await fetch(`/api/users?page=${params}`)).json() as Promise<User[]>,
-    },
-    insertPaginationPlaceholderData({ initialValue: [] as User[] }),
-  );
-
-  return [
-    div(
+    yield* query(
+      'userQuery',
       {
-        class: function* () {
-          return (yield* userQuery.isPlaceHolderData())
-            ? 'users-list loading'
-            : 'users-list';
+        params: page,
+        identifier: (page) => `page-${page}`,
+        loader: function* ({ params }) {
+          return yield* CraftHttpClient.get(({ response }) => ({
+            url: `/api/users?page=${params}`,
+            success: response<User[]>(),
+          }));
         },
       },
-      forNode(userQuery.currentPageData, { track: (user) => user.id }, (user) =>
-        UserCard({ user }),
-      ),
-    ),
+      insertPaginationPlaceholderData({ initialValue: [] as User[] }),
+    );
+  },
+);
 
-    // `pagerSheet` is the page's sheet, from users-page.style.ts.
-    div({ class: pagerSheet.bar }, [
-      button({ click: page.previous, disabled: page.isFirst }, 'Previous'),
-      span(page.label),
-      button({ click: page.next }, 'Next'),
-    ]),
+export const UsersList = craftComponent('UsersList', () => [
+  forNode(UsersPage.userQuery.currentPageData, { track: (user) => user.id }, (user) =>
+    div(function* () {
+      return (yield* user()).name;
+    }),
+  ),
 
-    ifNode(userQuery.isPlaceHolderData, () =>
-      div({ class: pagerSheet.loading }, 'Loading new page…'),
-    ),
-  ];
-});
+  // `pagerSheet` is the page's sheet, from users-page.style.ts.
+  div({ class: pagerSheet.bar }, [
+    button('Previous', { click: UsersPage.page.previous, disabled: UsersPage.page.isFirst }, 'Previous'),
+    span(UsersPage.page.label),
+    button('Next', { click: UsersPage.page.next }, 'Next'),
+  ]),
+
+  ifNode(UsersPage.userQuery.isPlaceHolderData, () =>
+    div({ class: pagerSheet.loading }, 'Loading new page…'),
+  ),
+]).pipe(withProviders(() => [provideUsersPage()]));
 ```
 
 :::

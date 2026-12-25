@@ -1070,6 +1070,8 @@ async function main(args) {
     syncWorkspacePackageLock();
     run('npx', ['nx', 'release', 'changelog', release.version]);
     mergeUnreleasedChangelog(release.version);
+    // Nx does not write Prettier's format, which CI checks on `main`.
+    run('npx', ['prettier', '--write', 'CHANGELOG.md']);
   }
   run('npx', [
     'nx',

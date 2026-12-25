@@ -21,6 +21,8 @@ reader. Application code uses the generator form so every reactive dependency
 is recorded on **that** computed:
 
 ```typescript
+import { craftComputed, state } from '@craft-ts/core';
+
 const counter = yield* state('counter', 1, function* ({ state }) {
   yield* craftComputed('doubled', function* () {
     return (yield* state()) * 2;

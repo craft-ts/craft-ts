@@ -17,7 +17,7 @@ replay and guided resume — ship in their own package, so `@craft-ts/core` and
 `@craft-ts/component` never load them:
 
 ```bash
-npm install @craft-ts/ai@beta
+npm install @craft-ts/ai
 ```
 
 ## Choose the right surface

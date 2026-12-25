@@ -40,7 +40,7 @@ The persistence is optional. The identity (`storeName` + `key`) is required
 backend.
 
 ::: warning No backward compatibility
-`insertQueryCache` no longer exists: it was merged into `insertQueryCache`,
+`insertStoragePersister` no longer exists: it was merged into `insertQueryCache`,
 which is now the only cache insertion. There is no alias and no deprecated
 re-export. Two names that both said « stale » with different meanings made it
 possible to declare two contradictory `staleTime` on one query; there is now one
@@ -82,6 +82,8 @@ A call that composed the old memory `insertQueryCache` **and** the old persister
 on the same query now becomes **one** call:
 
 ```typescript
+import { craftUnique, insertQueryCache, insertQueryPipe } from '@craft-ts/core';
+
 // Before: two insertions, two staleTime of different meanings
 insertQueryPipe(
   insertQueryCache({ staleTime: 30_000, gcTime: 300_000 }),
@@ -142,7 +144,9 @@ Page.pipe(
 ## The common case
 
 ```typescript
-const { myState } = state(
+import { craftUnique, insertQueryCache, query, state } from '@craft-ts/core';
+
+const myState = yield* state(
   'myState',
   0,
   insertQueryCache(craftUnique({
@@ -151,11 +155,11 @@ const { myState } = state(
   })),
 );
 
-const { myQuery } = query(
+const myQuery = yield* query(
   'myQuery',
   {
     params: () => 'test',
-    loader: async () => {
+    loader: function* () {
       return { data: 'testData' };
     },
   },
@@ -166,9 +170,17 @@ const { myQuery } = query(
 );
 
 // Memory only: nothing is stored, no identity
-const { user } = query(
+const user = yield* query(
   'user',
-  { params: userId, identifier: (id) => id, loader: fetchUser },
+  {
+    params: function* () {
+      return yield* userId();
+    },
+    identifier: (id) => id,
+    loader: function* ({ params }) {
+      return yield* UserApi.get(params);
+    },
+  },
   insertQueryCache({ staleTime: 60_000, gcTime: 5 * 60_000 }),
 );
 ```
@@ -211,7 +223,7 @@ Without `identifier`, a query holds a single entry: freshness follows one
 to drop and is refused:
 
 ```typescript
-query('settings', { loader }, insertQueryCache({ gcTime: 60_000 }));
+yield* query('settings', { params: () => true, loader }, insertQueryCache({ gcTime: 60_000 }));
 // TypeError: insertQueryCache: `gcTime` needs a query with an `identifier`: …
 ```
 
@@ -236,21 +248,28 @@ Another insertion added **after** `insertQueryCache` reads it through
 `insertions`:
 
 ```typescript
-function* insertReloadWhenStale({ insertions, reload }) {
-  yield* craftMethod('reloadIfStale', () => {
-    if (insertions.isFresh()) return; // fresh: nothing to do
-    craftUse(reload());
-  });
-}
+import {
+  craftMethod,
+  craftPipe,
+  craftUse,
+  insertQueryCache,
+  query,
+} from '@craft-ts/core';
 
-query(
+yield* query(
   'users',
-  { loader },
+  { params: () => true, loader },
   function* (context) {
     yield* craftPipe(
       context,
       insertQueryCache({ staleTime: 60_000 }), // publishes isFresh
-      insertReloadWhenStale, //                     consumes insertions.isFresh()
+      function* ({ insertions, reload }) {
+        // consumes insertions.isFresh()
+        yield* craftMethod('reloadIfStale', () => {
+          if (insertions.isFresh()) return; // fresh: nothing to do
+          craftUse(reload());
+        });
+      },
     );
   },
 );
@@ -266,11 +285,15 @@ one of the selected entry: read `insertions.isFresh()` for the selection, or
 Use `staleTime` to display cached data immediately while silently refreshing in the background — the same pattern used by SWR and TanStack Query.
 
 ```typescript
-const { userQuery } = query(
+const userQuery = yield* query(
   'userQuery',
   {
-    params: () => currentUserId(),
-    loader: async ({ params }) => fetchUser(params),
+    params: function* () {
+      return yield* currentUserId();
+    },
+    loader: function* ({ params }) {
+      return yield* UserApi.get(params);
+    },
   },
   insertQueryCache(craftUnique({
     storeName: 'myApp',
@@ -294,16 +317,21 @@ const { userQuery } = query(
 Use `validate` to guard against corrupt or outdated data in the configured storage backend (e.g. after a model change or manual user edit). Works with Zod or any type guard.
 
 ```typescript
+import { craftUnique, insertQueryCache, query } from '@craft-ts/core';
 import { z } from 'zod';
 
 const UserSchema = z.object({ id: z.string(), name: z.string() });
 type User = z.infer<typeof UserSchema>;
 
-const { userQuery } = query(
+const userQuery = yield* query(
   'userQuery',
   {
-    params: () => currentUserId(),
-    loader: async ({ params }) => fetchUser(params),
+    params: function* () {
+      return yield* currentUserId();
+    },
+    loader: function* ({ params }) {
+      return yield* UserApi.get(params);
+    },
   },
   insertQueryCache(craftUnique({
     storeName: 'myApp',
@@ -326,9 +354,13 @@ its identifier — no extra configuration:
 const postsQuery = yield* query(
   'postsQuery',
   {
-    params: () => currentPostId(),
+    params: function* () {
+      return yield* currentPostId();
+    },
     identifier: (id) => id,
-    loader: async ({ params }) => fetchPost(params),
+    loader: function* ({ params }) {
+      return yield* PostApi.get(params);
+    },
   },
   insertQueryCache(craftUnique({
     storeName: 'myApp',

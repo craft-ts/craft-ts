@@ -95,15 +95,21 @@ type ExceptionCodesOf<Service> =
     : 'the resource has no exception member';
 
 /** Both channels of a form whose loader delegates to {@link loadUser}. */
-type CarriesBothChannels<Service> = [
+type CarriesBothChannels<Service, Codes = 'NOT_AUTHENTICATED'> = [
   Equal<RequirementsOf<Service>, 'Session'>,
-  Equal<ExceptionCodesOf<Service>, 'NOT_AUTHENTICATED'>,
+  Equal<ExceptionCodesOf<Service>, Codes>,
 ] extends [true, true]
   ? true
   : {
       requirements: RequirementsOf<Service>;
       exceptions: ExceptionCodesOf<Service>;
     };
+
+/** The same, for a form with a schema: the schema adds its own code. */
+type CarriesSchemaChannels<Service> = CarriesBothChannels<
+  Service,
+  'NOT_AUTHENTICATED' | 'SCHEMA_VALIDATION_ERROR'
+>;
 
 /** What the owner's `resource` member reads as its value. */
 type ValueOf<Service> =
@@ -118,12 +124,12 @@ type ValueOf<Service> =
  * not the generator the loader is.
  */
 type CarriesBothChannelsAndValue<Service, Value> = [
-  CarriesBothChannels<Service>,
+  CarriesSchemaChannels<Service>,
   Equal<ValueOf<Service>, Value | undefined>,
 ] extends [true, true]
   ? true
   : {
-      channels: CarriesBothChannels<Service>;
+      channels: CarriesSchemaChannels<Service>;
       value: ValueOf<Service>;
     };
 
@@ -249,13 +255,13 @@ describe('resource primitives: requirements and exceptions of generator configs'
       CarriesBothChannels<typeof GeneratorMethodLoader>
     >;
     type _LoaderSchemaMethod = Expect<
-      CarriesBothChannels<typeof LoaderSchemaMethod>
+      CarriesSchemaChannels<typeof LoaderSchemaMethod>
     >;
     type _LoaderSchemaParams = Expect<
-      CarriesBothChannels<typeof LoaderSchemaParams>
+      CarriesSchemaChannels<typeof LoaderSchemaParams>
     >;
     type _ParamsSchemaParams = Expect<
-      CarriesBothChannels<typeof ParamsSchemaParams>
+      CarriesSchemaChannels<typeof ParamsSchemaParams>
     >;
 
     expectServices(
@@ -341,7 +347,7 @@ describe('resource primitives: requirements and exceptions of generator configs'
       CarriesRequirement<typeof IdentifiedMethodLoader>
     >;
     type _LoaderSchemaMethod = Expect<
-      CarriesBothChannels<typeof LoaderSchemaMethod>
+      CarriesSchemaChannels<typeof LoaderSchemaMethod>
     >;
 
     expectServices(
@@ -407,7 +413,7 @@ describe('resource primitives: requirements and exceptions of generator configs'
     type _GeneratorMethod = Expect<CarriesRequirement<typeof GeneratorMethod>>;
     type _ParamsLoader = Expect<CarriesBothChannels<typeof ParamsLoader>>;
     type _LoaderSchemaMethod = Expect<
-      CarriesBothChannels<typeof LoaderSchemaMethod>
+      CarriesSchemaChannels<typeof LoaderSchemaMethod>
     >;
 
     expectServices(

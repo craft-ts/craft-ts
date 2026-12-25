@@ -15,29 +15,28 @@ Confirm exported symbol names there before recommending an API.
 Prefer MCP `search_documentation` / `get_documentation_page`, or the markdown
 siblings of:
 
-- https://ng-angular-stack.github.io/craft/guide/concepts/mental-model
-- https://ng-angular-stack.github.io/craft/guide/state/local-state
-- https://ng-angular-stack.github.io/craft/guide/state/server-state
-- https://ng-angular-stack.github.io/craft/guide/state/mutations
-- https://ng-angular-stack.github.io/craft/guide/state/async-process
-- https://ng-angular-stack.github.io/craft/guide/state/url-state
-- https://ng-angular-stack.github.io/craft/guide/concepts/insertions
-- https://ng-angular-stack.github.io/craft/guide/state/react-on-mutation
-- https://ng-angular-stack.github.io/craft/guide/state/pagination-placeholder
-- https://ng-angular-stack.github.io/craft/guide/state/collections
-- https://ng-angular-stack.github.io/craft/guide/state/persistence
-- https://ng-angular-stack.github.io/craft/guide/state/select
-- https://ng-angular-stack.github.io/craft/guide/app/craft-service
-- https://ng-angular-stack.github.io/craft/guide/app/integrate-existing
-- https://ng-angular-stack.github.io/craft/guide/testing/services
-- https://ng-angular-stack.github.io/craft/guide/reactivity/on
-- https://ng-angular-stack.github.io/craft/guide/reactivity/source
-- https://ng-angular-stack.github.io/craft/guide/forms/
-- https://ng-angular-stack.github.io/craft/resources/examples
+- https://craft-ts.github.io/craft/guide/concepts/mental-model
+- https://craft-ts.github.io/craft/guide/state/local-state
+- https://craft-ts.github.io/craft/guide/state/server-state
+- https://craft-ts.github.io/craft/guide/state/mutations
+- https://craft-ts.github.io/craft/guide/state/async-process
+- https://craft-ts.github.io/craft/guide/state/url-state
+- https://craft-ts.github.io/craft/guide/concepts/insertions
+- https://craft-ts.github.io/craft/guide/state/react-on-mutation
+- https://craft-ts.github.io/craft/guide/state/pagination-placeholder
+- https://craft-ts.github.io/craft/guide/state/collections
+- https://craft-ts.github.io/craft/guide/state/persistence
+- https://craft-ts.github.io/craft/guide/state/select
+- https://craft-ts.github.io/craft/guide/app/craft-service
+- https://craft-ts.github.io/craft/guide/testing/services
+- https://craft-ts.github.io/craft/guide/reactivity/on
+- https://craft-ts.github.io/craft/guide/reactivity/source
+- https://craft-ts.github.io/craft/guide/forms/
+- https://craft-ts.github.io/craft/resources/examples
 
 ## Best examples
 
-The [examples](https://ng-angular-stack.github.io/craft/resources/examples) page
+The [examples](https://craft-ts.github.io/craft/resources/examples) page
 lists the demo routes (pagination, full user management, forms). Open those
 StackBlitz links when you need a complete composition.
 

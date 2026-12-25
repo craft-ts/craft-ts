@@ -20,7 +20,6 @@ import {
   craftMethod,
   craftPipe,
   insertSelect,
-  insertStatePipe,
   insertQueryCache,
   state,
 } from '@craft-ts/core';
@@ -100,8 +99,9 @@ cleanly. An improvement is planned.
 
 ::: tip Nested typing needs no anchor
 Use `craftPipe` when composing nested `insertSelect` levels because each level
-has its own explicit context. The historical `insertNoopTypingAnchor` workaround
-is not needed here — it remains necessary for the [form-tree helpers](/guide/forms/nested).
+has its own explicit context. The [form-tree helpers](/guide/forms/nested)
+follow the same style with `selectFormTree` and `formAttributes`, so neither
+needs the historical `insertNoopTypingAnchor` workaround.
 :::
 
 ## Attaching several insertions
@@ -133,7 +133,9 @@ state(
 `insertSelect` also composes as a **member** of a pipe:
 
 ```ts
-state('cells', initialCells, insertStatePipe(
+state('cells', initialCells, function* (context) {
+  yield* craftPipe(
+    context,
     insertQueryCache(craftUnique({
       storeName: 'app',
       key: 'cells',
@@ -143,7 +145,8 @@ state('cells', initialCells, insertStatePipe(
         update((cell) => ({ ...cell, painted: true })),
       );
     }),
-  ));
+  );
+});
 ```
 
 ::: details Working examples — pixel art

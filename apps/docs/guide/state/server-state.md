@@ -14,6 +14,49 @@ Don't reload it from a `craftEffect` either — put the inputs in `params` so
 the loader re-runs when they change.
 :::
 
+## The common case
+
+```typescript
+import { CraftHttpClient, query } from '@craft-ts/core';
+
+const userQuery =
+  yield* query('userQuery', {
+    params: function* () {
+      return { userId: yield* currentUserId() };
+    },
+    loader: function* ({ params }) {
+      return yield* CraftHttpClient.get(({ response }) => ({
+        url: `/api/users/${params.userId}`,
+        success: response<User>(),
+      }));
+    },
+  });
+```
+
+`params` is reactive: when the content it returns changes, the loader runs again. The
+result carries the full async state:
+
+```typescript
+// In a tracked generator: a read is consumed with yield*.
+yield* userQuery.value(); // User | undefined — never throws
+yield* userQuery.isLoading(); // boolean
+yield* userQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'local' | 'exception'
+yield* userQuery.exception(); // craftException | undefined
+
+userQuery.hasValue(); // boolean, a plain synchronous check
+```
+
+`status()` is `'loading'` while a run starts with no value to show (first load,
+or `preservePreviousValue: () => false`) and `'reloading'` when a new run
+(`params` changed, `method` called again, or `reload()`) starts while the
+previous value stays on screen. `isLoading()` is `true` in both cases.
+`'local'` means the value was written directly, by `set` or `update`.
+
+::: tip
+`value()` is safe to read in templates and computed signals: it returns
+`undefined` when the query has no resolved value.
+:::
+
 ## Reacting to an attempt
 
 `query`, `mutation` and `asyncProcess` expose a read-only `events$` on the ref
@@ -21,6 +64,8 @@ and on the insertion context. Use `on$` to react to what a load **did**, and
 reactive readers such as `status()` to render what the resource **is** now:
 
 ```typescript
+import { on$ } from '@craft-ts/core';
+
 // Inside a service or insertion:
 yield* on$(request.events$, (event) => {
   if (event.type === 'failed') reportFailure(event.attemptId, event.error);
@@ -128,10 +173,14 @@ reference. `equalParams` replaces this comparison with your own function, whose
 arguments are typed from `params`:
 
 ```typescript
-query('user', {
-  params: () => ({ id: userId(), openedFrom: page() }),
+yield* query('user', {
+  params: function* () {
+    return { id: yield* userId(), openedFrom: yield* page() };
+  },
   equalParams: (a, b) => a.id === b.id,
-  loader: async ({ params }) => fetchUser(params.id),
+  loader: function* ({ params }) {
+    return yield* UserApi.get(params.id);
+  },
 });
 ```
 
@@ -146,23 +195,6 @@ Three cases need a word:
 
 A `method` query reloads on each call and refuses it, and the text modes
 (`'default'`, `'useIdentifier'`) need an `identifier`.
-
-## The common case
-
-```typescript
-import { CraftHttpClient, craftComputed, craftUse, query, settled } from '@craft-ts/core';
-
-const { userQuery } =
-  yield* query('userQuery', {
-    params: () => ({ userId: currentUserId() }),
-    loader: function* ({ params }) {
-      return yield* CraftHttpClient.get(({ response }) => ({
-        url: `/api/users/${params.userId}`,
-        success: response<User>(),
-      }));
-    },
-  });
-```
 
 ## One client per API
 
@@ -249,12 +281,11 @@ an upload whose body is already a `Blob`, `ArrayBuffer`, `FormData`, or another
 import {
   CraftBinaryHttpClient,
   mutation,
-  response,
 } from '@craft-ts/core';
 
 type UploadResult = { id: string };
 
-const { uploadFile } =
+const uploadFile =
   yield* mutation('uploadFile', {
     method: (file: Blob) => file,
     loader: function* ({ params: file }) {
@@ -277,26 +308,6 @@ sends a raw body with `putBinary(...)`. `CraftBinaryHttpClient` currently expose
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.
 
-`params` is reactive: when the content it returns changes, the loader runs again. The
-result carries the full async state:
-
-```typescript
-userQuery.value(); // User | undefined — never throws
-userQuery.isLoading(); // boolean
-userQuery.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
-userQuery.exception(); // craftException | undefined
-```
-
-`status()` is `'loading'` while a run starts with no value to show (first load,
-or `preservePreviousValue: () => false`) and `'reloading'` when a new run
-(`params` changed, `method` called again, or `reload()`) starts while the
-previous value stays on screen. `isLoading()` is `true` in both cases.
-
-::: tip
-`value()` is safe to read in templates and computed signals: it returns
-`undefined` when the query has no resolved value.
-:::
-
 ## Reading only settled data
 
 Use `settledValue` when a template or derived computation requires a real
@@ -305,6 +316,8 @@ answers its state, a `pendingNode` can hide what reads it), propagates query exc
 previous value during a reload.
 
 ```typescript
+import { craftComputed, craftUse, settled } from '@craft-ts/core';
+
 const userName = craftUse(craftComputed('userName', function* () {
   return (yield* settled(userQuery)).name;
 }));
@@ -322,7 +335,7 @@ When the trigger is a user action rather than a reactive input, use `method`
 instead of `params`:
 
 ```typescript
-const { searchQuery } =
+const searchQuery =
   yield* query('searchQuery', {
     method: (term: string) => term,
     loader: function* ({ params: term }) {
@@ -346,20 +359,30 @@ From an ordinary UI callback, the imperative form remains valid:
 Same insertion mechanism as any primitive:
 
 ```typescript
-const { todosQuery } =
+import { CraftHttpClient, craftComputed, query } from '@craft-ts/core';
+
+type Todo = { id: string; title: string };
+
+const todosQuery =
   yield* query(
     'todosQuery',
     {
-      params: () => ({ completed: showCompleted() }),
-      loader: async ({ params }) =>
-        (await fetch(`/api/todos?completed=${params.completed}`)).json(),
+      params: function* () {
+        return { completed: yield* showCompleted() };
+      },
+      loader: function* ({ params }) {
+        return yield* CraftHttpClient.get(({ response }) => ({
+          url: `/api/todos?completed=${params.completed}`,
+          success: response<Todo[]>(),
+        }));
+      },
     },
-    function* ({ value, isLoading }) {
+    function* ({ state, resource }) {
       yield* craftComputed('count', function* () {
-        return (yield* value())?.length ?? 0;
+        return (yield* state())?.length ?? 0;
       });
       yield* craftComputed('isEmpty', function* () {
-        return !(yield* isLoading()) && (yield* value())?.length === 0;
+        return !(yield* resource.isLoading()) && (yield* state())?.length === 0;
       });
     },
   );
@@ -391,12 +414,15 @@ type User = {
   role: 'admin' | 'member';
 };
 
-const { usersQuery } =
+const usersQuery =
   yield* query(
     'usersQuery',
     {
-      params: () => ({ teamId: currentTeamId() }),
-      loader: function* ({ params }) {
+      params: function* () {
+        return { teamId: yield* currentTeamId() };
+      },
+      // Annotate `params`: the selector's name is inferred from the loaded type.
+      loader: function* ({ params }: { params: { teamId: string } }) {
         return yield* CraftHttpClient.get(({ response }) => ({
           url: `/api/teams/${params.teamId}/users`,
           success: response<User[]>(),
@@ -416,8 +442,10 @@ const { usersQuery } =
 
 // `selectUser` targets one item in the returned array.
 const firstUser = usersQuery.selectUser(0);
-yield* firstUser?.displayName(); // 'Ada Lovelace'
-yield* firstUser?.roleLabel(); // 'Administrator'
+if (firstUser) {
+  yield* firstUser.displayName(); // 'Ada Lovelace'
+  yield* firstUser.roleLabel(); // 'Administrator'
+}
 ```
 
 The same pattern supports selecting a nested object property with
@@ -432,11 +460,17 @@ mid-navigation.
 You only touch the option to turn it **off**:
 
 ```typescript
-query('postsQuery', {
-  params: () => ({ page: currentPage() }),
+yield* query('postsQuery', {
+  params: function* () {
+    return { page: yield* currentPage() };
+  },
   preservePreviousValue: () => false, // clear the value while loading
-  loader: async ({ params }) =>
-    (await fetch(`/api/posts?page=${params.page}`)).json(),
+  loader: function* ({ params }) {
+    return yield* CraftHttpClient.get(({ response }) => ({
+      url: `/api/posts?page=${params.page}`,
+      success: response<Post[]>(),
+    }));
+  },
 });
 ```
 
@@ -451,33 +485,45 @@ Rather than reloading by hand after a write, declare the link:
 
 ```typescript
 import {
+  CraftHttpClient,
   craftUnique,
-  insertQueryPipe,
+  craftPipe,
   insertReactOnMutation,
   insertQueryCache,
+  query,
 } from '@craft-ts/core';
 
 const userQuery = yield* query(
   'userQuery',
   {
-    params: () => ({ userId: currentUserId() }),
-    loader: /* … */,
+    params: function* () {
+      return { userId: yield* currentUserId() };
+    },
+    loader: function* ({ params }) {
+      return yield* CraftHttpClient.get(({ response }) => ({
+        url: `/api/users/${params.userId}`,
+        success: response<User>(),
+      }));
+    },
   },
-  insertQueryPipe(
-    insertReactOnMutation(updateUserMutation, {
-      // apply the change immediately, before the server answers
-      optimisticPatch: {
-        name: ({ mutationParams }) => mutationParams.name,
-        email: ({ mutationParams }) => mutationParams.email,
-      },
-      // and go get the truth back if the mutation failed
-      reload: { onMutationException: true },
-    }),
-    insertQueryCache(craftUnique({
-      storeName: 'demo-app',
-      key: 'user-query',
-    })),
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertReactOnMutation(updateUserMutation, {
+        // apply the change immediately, before the server answers
+        optimisticPatch: {
+          name: ({ mutationParams }) => mutationParams.name,
+          email: ({ mutationParams }) => mutationParams.email,
+        },
+        // and go get the truth back if the mutation failed
+        reload: { onMutationException: true },
+      }),
+      insertQueryCache(craftUnique({
+        storeName: 'demo-app',
+        key: 'user-query',
+      })),
+    );
+  },
 );
 ```
 
@@ -613,10 +659,10 @@ codes of its query, as `currentPageStatus` does: a template that reads it must
 answer them (`asyncStateNode(user, { exception: … })` or a `catchNode`), seed or
 not.
 
-One limit, measured: **inside `insertQueryPipe` it declares no source.**
-`query(name, config, insertion)` takes a single insertion; several go through
-`insertQueryPipe`, which does not know the name of the query, so there is no
-name for `asyncStateNode` to relax. The codes still reach `entity` there.
+One limit, measured: **composed with other insertions, it declares no source.**
+On a query without an `identifier`, neither `craftPipe` nor `insertQueryPipe`
+gives `insertEntityCache` the name of the query, so there is no name for `asyncStateNode` to relax. The codes still reach `entity`
+there.
 
 ## Reloading when the user comes back
 
@@ -637,7 +683,7 @@ Declare the cache first, then the policies, in the pipe: the policies read the
 ```typescript
 import {
   insertQueryCache,
-  insertQueryPipe,
+  craftPipe,
   insertReloadOnFocus,
   insertReloadOnReconnect,
   insertReloadOnVisible,
@@ -646,12 +692,15 @@ import {
 const todos = yield* query(
   'todos',
   { params: () => true, loader: loadTodos },
-  insertQueryPipe(
-    insertQueryCache({ staleTime: 30_000 }),
-    insertReloadOnFocus,
-    insertReloadOnVisible,
-    insertReloadOnReconnect,
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 30_000 }),
+      insertReloadOnFocus,
+      insertReloadOnVisible,
+      insertReloadOnReconnect,
+    );
+  },
 );
 ```
 
@@ -669,15 +718,20 @@ server-side rendering) and removed with the query.
 `insertReloadOn` is the declarative escape hatch for any other trigger:
 
 ```typescript
+import { craftPipe, insertQueryCache, insertReloadOn, query, source$ } from '@craft-ts/core';
+
 const orderPlaced$ = source$('orderPlaced');
 
 const stock = yield* query(
   'stock',
   { params: () => true, loader: loadStock },
-  insertQueryPipe(
-    insertQueryCache({ staleTime: 5_000 }),
-    insertReloadOn(orderPlaced$),
-  ),
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 5_000 }),
+      insertReloadOn(orderPlaced$),
+    );
+  },
 );
 ```
 
@@ -699,7 +753,17 @@ data. It now does nothing while the data is fresh.
 insertReloadOnFocus;
 
 // After — reloads on focus only once the data is older than 30 s
-insertQueryPipe(insertQueryCache({ staleTime: 30_000 }), insertReloadOnFocus);
+yield* query(
+  'todos',
+  config,
+  function* (context) {
+    yield* craftPipe(
+      context,
+      insertQueryCache({ staleTime: 30_000 }),
+      insertReloadOnFocus,
+    );
+  },
+);
 ```
 
 Nothing changes for a query without `insertQueryCache`: it still reloads on
@@ -713,19 +777,23 @@ lost. `insertDeferWhenOffline()` keeps it, shows that it waits, and sends it
 when the connection is back:
 
 ```typescript
+import { insertDeferWhenOffline, mutation } from '@craft-ts/core';
+
 const sendMessage = yield* mutation(
   'sendMessage',
   {
     method: (text: string) => ({ text }),
     identifier: ({ text }) => text,
-    loader: ({ params }) => postMessage(params),
+    loader: function* ({ params }) {
+      return yield* MessageApi.send(params);
+    },
   },
   insertDeferWhenOffline(),
 );
 
-sendMessage.isDeferring(); // a message waits for the network
-sendMessage.deferredCount(); // how many
-sendMessage.deferred(); // [{ identifier, params }, …], oldest first
+yield* sendMessage.isDeferring(); // a message waits for the network
+yield* sendMessage.deferredCount(); // how many
+yield* sendMessage.deferred(); // [{ identifier, params }, …], oldest first
 ```
 
 The insertion only **reads**. There is no `flush`, `clear`, `retry` or `remove`:
@@ -759,7 +827,7 @@ the request produced:
 ```typescript
 import { craftException, query } from '@craft-ts/core';
 
-const { userQuery } =
+const userQuery =
   yield* query('userQuery', {
     method: (value: string) =>
       value.length < 3
@@ -768,18 +836,19 @@ const { userQuery } =
             { min: 3, received: value.length },
           )
         : value,
-    loader: async ({ params }) =>
-      params === 'forbidden'
+    loader: function* ({ params }) {
+      return params === 'forbidden'
         ? craftException({ _tag: 'USER_ACCESS_FORBIDDEN' }, { id: params })
-        : { id: params, name: 'John Doe' },
+        : { id: params, name: 'John Doe' };
+    },
   });
 
 yield* userQuery.call('ab');
-userQuery.hasException(); // true
-userQuery.exceptions().params?.SEARCH_TERM_TOO_SHORT;
+yield* userQuery.hasException(); // true
+(yield* userQuery.exceptions()).params?.SEARCH_TERM_TOO_SHORT;
 
 yield* userQuery.call('forbidden');
-userQuery.exceptions().loader?.USER_ACCESS_FORBIDDEN;
+(yield* userQuery.exceptions()).loader?.USER_ACCESS_FORBIDDEN;
 ```
 
 Returning a `craftException` from `method` means the loader never runs — you
@@ -807,11 +876,11 @@ effects belong in the loader.
 replacing each other:
 
 ```typescript
-const userId = signal<number | undefined>(undefined);
+import { CraftHttpClient, query } from '@craft-ts/core';
 
-const { userQuery } =
+const userQuery =
   yield* query('userQuery', {
-    params: userId,
+    method: (id: number) => id,
     identifier: (id) => id,
     loader: function* ({ params }) {
       return yield* CraftHttpClient.get(({ response }) => ({
@@ -821,11 +890,13 @@ const { userQuery } =
     },
   });
 
-userId.set(1);
-userId.set(2);
+yield* userQuery.call(1);
+yield* userQuery.call(2);
 
-userQuery.select('1').value(); // user 1
-userQuery.select('2').value(); // user 2
+const first = userQuery.select(1);
+first && (yield* first.value()); // user 1
+const second = userQuery.select(2);
+second && (yield* second.value()); // user 2
 ```
 
 A query with an `identifier` keeps one in-memory entry per key. Add
@@ -898,7 +969,9 @@ Working source:
 needs are attached with `.pipe(withProviders(...))`:
 
 ```typescript
-const { userQuery } =
+import { craftExpose, query, withProviders } from '@craft-ts/core';
+
+const userQuery =
   yield* query(
     'userQuery',
     {

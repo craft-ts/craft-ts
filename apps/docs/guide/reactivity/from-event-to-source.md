@@ -63,13 +63,16 @@ function fromEventToSource$<T, ComputedValue>(
 `FromEventToSource$<T>` - A readonly source with:
 
 - **`subscribe(callback: (value: T) => void)`** - Subscribe to event emissions
-- **`value: Signal<T | undefined>`** - Read-only signal containing the last emitted value
+- **`value: Signal<T | undefined>`** - Read-only signal containing the last emitted value;
+  read it by calling it, `source.value()`
+- **`pipe(...operators)`** - Apply [`@craft-ts/stream`](/guide/reactivity/streams) operators
 - **`dispose()`** - Method to manually remove the event listener
 
 The result is also a named yieldable primitive. The yielded source remains
 readonly and keeps `dispose()`:
 
 ```typescript
+const button = document.querySelector('button')!;
 const clickSource = fromEventToSource$(button, 'click');
 const click = yield* clickSource;
 
@@ -109,6 +112,10 @@ Expose the event source through a `craftService` when consumers should depend
 on the event handle:
 
 ```typescript
+import { craftService, fromEventToSource$, on$, state } from '@craft-ts/core';
+
+const button = document.querySelector('button')!;
+
 const { Click } = craftService(
   { name: 'Click', providedIn: 'global' },
   function* () {
@@ -117,12 +124,12 @@ const { Click } = craftService(
 );
 
 const counter = yield* state('counter', 0, function* ({ set }) {
-  yield* on$(Click.click, () => set(1));
+  yield* on$(Click, () => set(1));
 });
 ```
 
-The service exposes the event source as `Click.click`. `on$(Click.click, ...)`
-tracks that source. Calling `dispose()` only removes the DOM listener and does
+The service exposes the event source as `click`. A service exposing a single
+source can be given to `on$` directly: `on$(Click, ...)` tracks that source. Calling `dispose()` only removes the DOM listener and does
 not alter dependency metadata.
 
 ### Automatic Cleanup
@@ -136,14 +143,18 @@ Event listeners are automatically removed when the injection context is destroye
 Access the last emitted value reactively via the `value` signal:
 
 ```typescript
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
+
+const inputElement = document.querySelector('input')!;
 const input$ = fromEventToSource$(inputElement, 'input', {
   computedValue: (event: Event) => (event.target as HTMLInputElement).value,
 });
 
 // Use in template or computed
-const trimmedValue = craftUse(craftComputed('trimmedValue', function* () {
-  return (yield* input$.value())?.trim() ?? '';
-}));
+const trimmedValue = yield* craftComputed(
+  'trimmedValue',
+  () => input$.value()?.trim() ?? '',
+);
 ```
 
 ### Event Transformation
@@ -171,7 +182,7 @@ import { state, on$, fromEventToSource$ } from '@craft-ts/core';
 const button = document.querySelector('button')!;
 const click$ = fromEventToSource$<MouseEvent>(button, 'click');
 
-const { counter } = state('counter', 0, function* ({ update }) {
+const counter = yield* state('counter', 0, function* ({ update }) {
   yield* on$(click$, () => update((count) => count + 1));
 });
 ```
@@ -201,6 +212,9 @@ export const Clicker = craftComponent('Clicker', function* () {
 ### Input Value Tracking
 
 ```typescript
+import { craftComponent, input, p } from '@craft-ts/component';
+import { fromEventToSource$ } from '@craft-ts/core';
+
 export const Search = craftComponent('Search', function* () {
   const input$ = fromEventToSource$(document, 'input', {
     computedValue: (event: Event) => (event.target as HTMLInputElement).value,
@@ -211,9 +225,7 @@ export const Search = craftComponent('Search', function* () {
 
   return [
     input({ type: 'text', placeholder: 'Search…' }),
-    p(function* () {
-      return `You typed: ${(yield* searchTerm()) || 'nothing yet'}`;
-    }),
+    p(() => `You typed: ${searchTerm() || 'nothing yet'}`),
   ];
 });
 ```
@@ -221,9 +233,13 @@ export const Search = craftComponent('Search', function* () {
 ### Window Scroll Tracking
 
 ```typescript
+import { craftComponent, div, p } from '@craft-ts/component';
+import { fromEventToSource$ } from '@craft-ts/core';
+
 export const InfiniteScroll = craftComponent(
   'InfiniteScroll',
   function* () {
+    const loadMoreData = () => console.log('Load more');
     const scroll$ = fromEventToSource$(window, 'scroll', {
       computedValue: () => ({
         scrollY: window.scrollY,
@@ -242,11 +258,7 @@ export const InfiniteScroll = craftComponent(
       }
     });
 
-    return div(
-      p(function* () {
-        return `Scroll position: ${(yield* scrollPosition())?.scrollY}`;
-      }),
-    );
+    return div(p(() => `Scroll position: ${scroll$.value()?.scrollY ?? 0}`));
   },
 );
 ```
@@ -254,6 +266,9 @@ export const InfiniteScroll = craftComponent(
 ### Window Resize Handling
 
 ```typescript
+import { craftComponent, div, p } from '@craft-ts/component';
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
+
 export const Responsive = craftComponent('Responsive', function* () {
   const resize$ = fromEventToSource$(window, 'resize', {
     computedValue: () => ({
@@ -262,18 +277,16 @@ export const Responsive = craftComponent('Responsive', function* () {
     }),
   });
 
-  const dimensions = resize$.value;
-
-  const isMobile = yield* craftComputed('isMobile', function* () {
-    const dims = yield* dimensions();
+  const isMobile = yield* craftComputed('isMobile', () => {
+    const dims = resize$.value();
     return dims ? dims.width < 768 : false;
   });
 
   return div(
     { 'data-mobile': isMobile },
-    p(function* () {
-      const dims = yield* dimensions();
-      return `Viewport: ${dims?.width} x ${dims?.height}`;
+    p(() => {
+      const dims = resize$.value();
+      return dims ? `Viewport: ${dims.width} x ${dims.height}` : 'Resize me';
     }),
   );
 });
@@ -285,44 +298,54 @@ export const Responsive = craftComponent('Responsive', function* () {
 
 ### Dynamic Element Listening
 
+`fromEventToSource$` needs a craft context, which an event handler no longer
+has. Attach the listener from a [`craftMethod`](/guide/reactivity/craft-method):
+it runs in the context it was created in.
+
 ```typescript
-export const Dynamic = craftComponent(
-  'Dynamic',
-  function* (items: Input<readonly Item[]>) {
-    let currentListener$: FromEventToSource$<MouseEvent> | undefined;
+import { button, craftComponent, div } from '@craft-ts/component';
+import {
+  craftMethod,
+  fromEventToSource$,
+  type FromEventToSource$,
+} from '@craft-ts/core';
 
-    const attachListener = (element: HTMLElement) => {
+export const Dynamic = craftComponent('Dynamic', function* () {
+  let listener$: FromEventToSource$<MouseEvent> | undefined;
+
+  const attachListener = yield* craftMethod(
+    'attachListener',
+    function* (element: EventTarget) {
       // remove the previous listener, if any
-      currentListener$?.dispose();
+      listener$?.dispose();
 
-      currentListener$ = fromEventToSource$<MouseEvent>(element, 'click');
-      currentListener$.subscribe((event) => {
+      listener$ = fromEventToSource$<MouseEvent>(element, 'click');
+      listener$.subscribe((event) => {
         console.log('Element clicked:', event);
       });
-    };
+    },
+  );
 
-    return forNode(
-      () => items(),
-      { track: (item) => item.id },
-      (item) =>
-        div(
-          button(
-            { click: (event) => attachListener(event.target as HTMLElement) },
-            'Attach listener',
+  return div([
+    button(
+      {
+        click: (event: MouseEvent) =>
+          attachListener(
+            (event.currentTarget as HTMLElement).nextElementSibling!,
           ),
-        ),
-    );
-  },
-);
+      },
+      'Attach listener',
+    ),
+    button('Listened button'),
+  ]);
+});
 ```
 
 ### Mouse Position Tracker
 
 ```typescript
-interface Position {
-  x: number;
-  y: number;
-}
+import { craftComponent, div, p } from '@craft-ts/component';
+import { fromEventToSource$ } from '@craft-ts/core';
 
 export const CursorTracker = craftComponent('CursorTracker', function* () {
   const mouseMove$ = fromEventToSource$(document, 'mousemove', {
@@ -334,9 +357,9 @@ export const CursorTracker = craftComponent('CursorTracker', function* () {
   });
 
   return div(
-    p(function* () {
-      const pos = yield* position();
-      return `Mouse position: ${pos?.x}, ${pos?.y}`;
+    p(() => {
+      const pos = mouseMove$.value();
+      return pos ? `Mouse position: ${pos.x}, ${pos.y}` : 'Move the mouse';
     }),
   );
 });
@@ -374,11 +397,13 @@ const scroll$ = fromEventToSource$(window, 'scroll', {
 Transform events to extract only the data you need:
 
 ```typescript
+const button = document.querySelector('button')!;
+
 // ❌ Bad - stores entire event object
-const click$ = fromEventToSource$<MouseEvent>(button, 'click');
+const event$ = fromEventToSource$<MouseEvent>(button, 'click');
 
 // ✅ Good - extracts only needed properties
-const click$ = fromEventToSource$(button, 'click', {
+const position$ = fromEventToSource$(button, 'click', {
   computedValue: (event: MouseEvent) => ({
     x: event.clientX,
     y: event.clientY,
@@ -388,35 +413,28 @@ const click$ = fromEventToSource$(button, 'click', {
 
 ### Cleanup Dynamic Listeners
 
-For dynamic elements, manually dispose of listeners:
+For dynamic elements, call `dispose()` before attaching a new listener, as in
+[Dynamic Element Listening](#dynamic-element-listening). The last listener is
+removed when the component is destroyed.
+
+### Drive a Query
+
+To load data from an event, pass the source as the `method` of a
+[`query`](/guide/state/server-state) instead of writing a state from `on$`:
 
 ```typescript
-private listener$?: FromEventToSource$<Event>;
+import { fromEventToSource$, query } from '@craft-ts/core';
 
-attachToElement(element: HTMLElement) {
-  this.listener$?.dispose(); // Clean up previous
-  this.listener$ = fromEventToSource$(element, 'click');
-}
-
-ngOnDestroy() {
-  this.listener$?.dispose();
-}
-```
-
-### Combine with State Management
-
-Integrate with state management using `on$()`:
-
-```typescript
+const inputElement = document.querySelector('input')!;
 const input$ = fromEventToSource$(inputElement, 'input', {
   computedValue: (e: Event) => (e.target as HTMLInputElement).value,
 });
 
-const { searchResults } = state('searchResults', [], function* ({ set }) {
-  yield* on$(input$, async (term) => {
-    const results = await api.search(term);
-    set(results);
-  });
+const searchResults = yield* query('searchResults', {
+  method: input$,
+  loader: function* ({ params }) {
+    return yield* SearchApi.find(params);
+  },
 });
 ```
 
@@ -424,26 +442,27 @@ const { searchResults } = state('searchResults', [], function* ({ set }) {
 
 ### Debounced Input
 
-craft-ts does not depend on RxJS; this example uses it as _your own_ optional
-dependency, through the structural `Subscribable` contract.
+The source takes [`@craft-ts/stream`](/guide/reactivity/streams) operators, and
+`on$` or a `method` accept the piped stream:
 
 ```typescript
-import { debounceTime } from 'rxjs/operators';
+import { fromEventToSource$, on$, state } from '@craft-ts/core';
+import { debounce } from '@craft-ts/stream';
 
+const inputElement = document.querySelector('input')!;
 const input$ = fromEventToSource$(inputElement, 'input', {
   computedValue: (e: Event) => (e.target as HTMLInputElement).value,
 });
 
-// Use with rxjs operators if needed
-from(input$).pipe(
-  debounceTime(300),
-  subscribe((value) => console.log(value)),
-);
+const term = yield* state('term', '', function* ({ set }) {
+  yield* on$(input$.pipe(debounce(300)), (value) => set(value));
+});
 ```
 
 ### Multiple Event Handlers
 
 ```typescript
+const button = document.querySelector('button')!;
 const buttonClick$ = fromEventToSource$(button, 'click');
 const buttonHover$ = fromEventToSource$(button, 'mouseenter');
 
@@ -458,11 +477,14 @@ const keydown$ = fromEventToSource$(document, 'keydown', {
   computedValue: (event: KeyboardEvent) => event.key,
 });
 
+const closeModal = () => console.log('close');
+const submit = () => console.log('submit');
+
 keydown$.subscribe((key) => {
   if (key === 'Escape') {
-    this.closeModal();
+    closeModal();
   } else if (key === 'Enter') {
-    this.submit();
+    submit();
   }
 });
 ```

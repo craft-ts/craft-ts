@@ -8,8 +8,11 @@ If you are looking for a specific answer instead, go to the
 
 ## What you will build
 
-A task list. It starts as three lines in a component and ends up with server
-data, optimistic updates, URL state, a validated form, a typed route and tests.
+A task list, added as a page to the app that
+[`craft create`](/guide/create-project) writes. It starts as two tasks in a
+component and ends up with server data, optimistic updates, URL state, a
+validated form, a typed route and tests. Every code block is a whole file, with
+the path to copy it to.
 
 | Step                                                    | What you add                            |
 | ------------------------------------------------------- | --------------------------------------- |
@@ -28,7 +31,7 @@ Then: [Where to go next](/learn/next).
 
 ## Before you start
 
-You need a TypeScript application and Node.js 24.11+ (current LTS). No prior
+You need Node.js 24.11+ (current LTS) and Git; step 1 creates the app. No prior
 knowledge of generators, RxJS or signals internals is required — each is
 introduced when it first earns its place.
 

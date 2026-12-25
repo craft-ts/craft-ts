@@ -23,12 +23,14 @@ allowlist for fire-and-forget actions.
 ## The common case
 
 ```typescript
+import { CraftHttpClient, mutation, query } from '@craft-ts/core';
+
 const updateUser = yield* mutation('updateUser', {
   method: (user: User) => user,
   loader: function* ({ params: user }) {
     return yield* CraftHttpClient.patch(({ response }) => ({
       url: `/api/users/${user.id}`,
-      body: user,
+      payload: user,
       success: response<User>(),
     }));
   },
@@ -38,7 +40,12 @@ const queryRef = yield* query(
   'queryRef',
   {
     params: () => '5',
-    loader: async ({ params }) => ({ id: params, name: 'John' }),
+    loader: function* ({ params }) {
+      return yield* CraftHttpClient.get(({ response }) => ({
+        url: `/api/users/${params}`,
+        success: response<User>(),
+      }));
+    },
   },
   insertReactOnMutation(updateUser, {
     patch: {
@@ -123,17 +130,20 @@ const queryRef = yield* query(
 ## Several reactions on one query
 
 A query accepts a single insertion, so compose them with
-[`insertQueryPipe`](/guide/concepts/insertion-pipes) to keep this composition
-readable:
+[`craftPipe`](/guide/concepts/insertion-pipes):
 
 ```typescript
 import {
-  insertQueryPipe,
+  craftUnique,
+  craftPipe,
   insertReactOnMutation,
   insertQueryCache,
+  insertPaginationPlaceholderData,
+  removeMany,
+  removeOne,
 } from '@craft-ts/core';
 
-const { users } = query(
+const users = yield* query(
   'users',
   {
     params: pagination,
@@ -142,7 +152,9 @@ const { users } = query(
       return yield* ApiService.getDataList(params);
     },
   },
-  insertQueryPipe(
+  function* (context) {
+    yield* craftPipe(
+      context,
       insertQueryCache(craftUnique({
         storeName: 'app',
         key: 'users',
@@ -152,7 +164,7 @@ const { users } = query(
           !!queryResource.value()?.some((u) => u.id === mutationIdentifier),
         optimisticUpdate: ({ queryResource, mutationIdentifier }) =>
           removeOne({
-            entities: queryResource.value(),
+            entities: queryResource.value() ?? [],
             id: mutationIdentifier,
           }),
         reload: { onMutationException: true },
@@ -166,11 +178,19 @@ const { users } = query(
         filter: ({ queryResource }) =>
           (queryResource.value()?.length ?? 0) > 0,
         optimisticUpdate: ({ queryResource, mutationParams }) =>
-          removeMany({ entities: queryResource.value(), ids: mutationParams }),
+          removeMany({
+            entities: queryResource.value() ?? [],
+            ids: mutationParams,
+          }),
       }),
-    ),
+      // Keeps the previous page on screen. Keep it last in the pipe.
+      insertPaginationPlaceholderData({ initialValue: Array<User>() }),
+    );
+  },
 );
 ```
+
+Here `deleteUser` and `bulkDelete` both declare an `identifier`.
 
 ## Pitfalls
 
@@ -181,6 +201,10 @@ than silently left on screen.
 
 **Forgetting `filter` on parallel queries.** Without it, a mutation on one entity
 patches every cached instance.
+
+**A key the state does not have.** Each key of `patch` and `optimisticPatch`
+must be a property of the value: a key it does not have, such as a typo, does
+not compile.
 
 `queryResource.value()` returns `undefined` when the query is in exception;
 handle that case inside a `filter`.

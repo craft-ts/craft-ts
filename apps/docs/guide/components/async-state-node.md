@@ -137,17 +137,7 @@ obligation, lifted by:
 
 - an `asyncStateNode` with an `idle` handler.
 
-```typescript
-const search = yield* query('search', {
-  params: () => term() || undefined, // idle while the box is empty
-  loader: async ({ params }) => find(params),
-});
-
-div([
-  asyncStateNode(search, { loading: () => Spinner(), idle: () => Hint() }),
-  span(search.settledValue).pipe(pendingNode()),
-]);
-```
+<<< @/tests/snippets/guide/components/async-state-node-idle.spec.ts#idle
 
 `idle: () => []` is legitimate: it says « nothing to show until the user acts »
 and is **not** the same as `reloading: () => []`, which hides a refresh while
@@ -165,30 +155,12 @@ records updates, patches, optimistic variants and enabled reloads. A disabled
 reload alone creates no obligation. A query spinner is not a save indicator:
 there may be no query request at all, or the request may start after the write.
 
-```typescript
-const save = yield* mutation('save', {
-  method: (label: string) => label,
-  loader: async ({params}) => ({label: params}),
-});
-const users = yield* query('users', {
-  params: () => true,
-  loader: async () => ({label: 'Ada'}),
-}, insertReactOnMutation(save, {update: ({mutationValue}) => mutationValue}));
-const label = yield* craftComputed('label', function*(){
-  return (yield* settled(users)).label;
-});
-return div([
-  button({click: function*(){yield* save.mutate('Grace');}}, 'Save'),
-  asyncStateNode(save, {loading: () => p('Saving…')}),
-  asyncStateNode(users, {loading: () => p('Fetching…')}),
-  span(label).pipe(pendingNode()),
-]);
-```
+<<< @/tests/snippets/guide/components/async-state-node-idle.spec.ts#mutation
 
-If the write can return `REFUSED`, add `exception: { REFUSED: () => p('Not saved') }`
-to the **save** node. Catching query errors does not handle a failed write.
-When multiple displayed queries share this write, answer it once. There is no
-mutation `idle` obligation unless the mutation result itself is rendered.
+The write needs its own handler for each of its exceptions, here `HttpError`:
+catching query errors does not handle a failed write. When multiple displayed
+queries share this write, answer it once. There is no mutation `idle` obligation
+unless the mutation result itself is rendered.
 
 An isolated invocation with no displayed result or linked read is not a
 settled read. For optional feedback only, use the observer:

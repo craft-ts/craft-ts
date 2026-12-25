@@ -11,7 +11,7 @@ for them only when it imports `@craft-ts/ai`, usually in development builds.
 ## Installation
 
 ```bash
-npm install @craft-ts/core@beta @craft-ts/component@beta @craft-ts/ai@beta
+npm install @craft-ts/core @craft-ts/component @craft-ts/ai
 ```
 
 ## Send the application context to an agent

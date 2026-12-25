@@ -86,7 +86,7 @@ Type effects:
 
 - `E' = E \ code` plus whatever the handler itself may produce
 - `A' = A | handler success value`
-- the handler receives the caught exception (`code` + `payload`)
+- the handler receives the caught exception (`_tag` + `payload`)
 
 A handler can also **re-enter** the exception channel by returning a `craftException` (the new
 code is added to `E`):
@@ -94,7 +94,7 @@ code is added to `E`):
 ```typescript
 catchTag('HTTP_TIMEOUT', function* (exception) {
   const flags = yield* FeatureFlags();
-  return flags.offlineMode()
+  return (yield* flags.offlineMode())
     ? cachedFallback
     : craftException({ _tag: 'SERVICE_UNAVAILABLE' });
 });
@@ -177,6 +177,7 @@ export type CraftRetryPolicy = {
   backoff?: 'none' | 'linear' | 'exponential';
   delayMs?: number; // 'none' → flat, 'linear' → delayMs * attempt,
   //                   'exponential' → delayMs * 2^(attempt-1)
+  schedule?: CraftTemporalSchedule; // replaces times/backoff/delayMs when given
 };
 ```
 
@@ -194,27 +195,12 @@ Notes:
 The three primitives drive their generator loaders with the same async pump as route guards, so
 loaders can suspend on `craftUntilSettled` and compose programs:
 
-```typescript
-const { userQuery } = query('userQuery', {
-  params: () => userId(),
-  loader: function* ({ params }) {
-    const api = yield* UserApi();
-    return yield* loadUser(params).pipe(
-      retry({ times: 3, backoff: 'exponential', delayMs: 200 }),
-    );
-  },
-});
-```
+<<< @/tests/snippets/guide/advanced/program-operators/program-operators.spec.ts#loader
 
 An **uncaught** program exception does not crash the loader: it feeds the primitive's exception
-channel —
+channel, which a consuming service reads here —
 
-```typescript
-queryRef.status(); // 'exception'
-queryRef.hasException(); // true
-queryRef.exception()?._tag; // e.g. 'USER_NOT_FOUND'
-queryRef.exception()?.payload; // the exception payload
-```
+<<< @/tests/snippets/guide/advanced/program-operators/program-operators.spec.ts#read
 
 — and the loader's reachable program exceptions are folded into the primitive's typed
 `exception()` union.

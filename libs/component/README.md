@@ -2,41 +2,10 @@
 
 Functional components rendered from typed hyperscript descriptors.
 
-## In-process application scenes
-
-`craftScene` renders a component and drives uniquely named controls in jsdom. `data-craft-name` is reserved for the Craft dev-tools actor; for isolated tests, attach names to the rendered controls:
-
-```ts
-import { button, craftComponent, craftScene } from '@craft-ts/component';
-import { expect, vi } from 'vitest';
-
-let saving = false;
-const Counter = craftComponent('Counter', function* () {
-  return button({ type: 'button', click: () => (saving = true) }, 'Save');
-});
-
-const scene = await craftScene(Counter, {}, {
-  advanceTimersByTimeAsync: vi.advanceTimersByTimeAsync,
-  pending: () => saving ? ['save'] : [],
-});
-scene.nativeElement.querySelector('button')!.setAttribute('data-craft-name', 'save');
-try {
-  await scene.click('save');
-  // Intermediate loading state remains observable while `save` is pending.
-  expect(scene.pending()).toEqual(['save']);
-  await vi.advanceTimersByTimeAsync(500);
-  await scene.stabilize();
-} finally {
-  await scene.dispose();
-}
-```
-
-Stabilization flushes Craft effects, can auto-advance fake timers in bounded 50ms steps, and reports named pending work at its pass limit. `advanceTime` advances time explicitly. Pass component `props` and `providers` as the second argument to `craftScene`; the final argument configures the scene. The helper does not install fake timers itself.
-
 ## Installation
 
 ```bash
-npm install @craft-ts/core@beta @craft-ts/component@beta
+npm install @craft-ts/core @craft-ts/component
 ```
 
 ```ts
@@ -138,6 +107,37 @@ component's function takes: one parameter, one prop per key.
 Mount a root component imperatively with `mountCraftComponent`, or use the
 standalone `[craftComponentHost]` bridge directive from a host template.
 
+## In-process application scenes
+
+`craftScene` renders a component and drives uniquely named controls in jsdom. `data-craft-name` is reserved for the Craft dev-tools actor; for isolated tests, attach names to the rendered controls:
+
+```ts
+import { button, craftComponent, craftScene } from '@craft-ts/component';
+import { expect, vi } from 'vitest';
+
+let saving = false;
+const Counter = craftComponent('Counter', function* () {
+  return button({ type: 'button', click: () => (saving = true) }, 'Save');
+});
+
+const scene = await craftScene(Counter, {}, {
+  advanceTimersByTimeAsync: vi.advanceTimersByTimeAsync,
+  pending: () => saving ? ['save'] : [],
+});
+scene.nativeElement.querySelector('button')!.setAttribute('data-craft-name', 'save');
+try {
+  await scene.click('save');
+  // Intermediate loading state remains observable while `save` is pending.
+  expect(scene.pending()).toEqual(['save']);
+  await vi.advanceTimersByTimeAsync(500);
+  await scene.stabilize();
+} finally {
+  await scene.dispose();
+}
+```
+
+Stabilization flushes Craft effects, can auto-advance fake timers in bounded 50ms steps, and reports named pending work at its pass limit. `advanceTime` advances time explicitly. Pass component `props` and `providers` as the second argument to `craftScene`; the final argument configures the scene. The helper does not install fake timers itself.
+
 Coding agents: [`llms.txt`](https://craft-ts.github.io/craft/llms.txt)
 and the [coding agents](https://craft-ts.github.io/craft/resources/ai-agents)
-guide. MCP: `npx -y @craft-ts/mcp@beta`.
+guide. MCP: `npx -y @craft-ts/mcp`.

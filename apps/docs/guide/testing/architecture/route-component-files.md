@@ -13,11 +13,16 @@ This keeps the page boundary explicit:
 
 ```typescript
 // pages.routes.ts
-export const pagesRoutes = craftRoutes('pages', [
-  {
-    path: 'orders',
-    loadComponent: () => import('./orders-page'),
-  },
+import { craftRoute, craftRoutes } from '@craft-ts/core';
+import { loadCraftComponent } from '@craft-ts/component';
+
+export const { pagesRoutes } = craftRoutes('pages', [
+  craftRoute(
+    'orders',
+    loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./orders-page')).then((module) => module.OrdersPage),
+    ),
+  ),
 ]);
 ```
 
@@ -43,12 +48,13 @@ Keep the route tree responsible for navigation and loading:
 
 ```typescript
 // account.routes.ts
-export const accountRoutes = craftRoutes('account', [
-  {
-    path: 'profile',
-    loadComponent: ({ withRetry }) =>
+export const { accountRoutes } = craftRoutes('account', [
+  craftRoute(
+    'profile',
+    loadCraftComponent(({ withRetry }) =>
       withRetry(import('./profile-page')).then((module) => module.ProfilePage),
-  },
+    ),
+  ),
 ]);
 ```
 

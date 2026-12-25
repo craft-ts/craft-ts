@@ -2,12 +2,12 @@
 
 `assertDeclarativeArchitecture` is the first architecture test to add to a
 Craft app. It is not a style check and it does not test the DOM. It reads the
-static Craft graph and verifies nine relationships that are easy to lose during
+static Craft graph and verifies relationships that are easy to lose during
 a refactor:
 
 <<< @/tests/snippets/guide/testing/architecture/declarative-baseline.spec.ts#example
 
-The same test protects eight different failure modes:
+Among the failure modes this single test protects against:
 
 | Rule                             | If it is missing, this can happen                                                                                     |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ primitive kinds:
 
 ```typescript
 const user = yield* query('User', { loader: loadUser });
-const selectedUser = yield* state('User', { initialValue: null });
+const selectedUser = yield* state('User', null as User | null);
 ```
 
 Give each entity a distinct name so a replay or restore can target it without
@@ -38,7 +38,7 @@ colliding with another entity:
 
 ```typescript
 const user = yield* query('currentUserQuery', { loader: loadUser });
-const selectedUser = yield* state('selectedUserState', { initialValue: null });
+const selectedUser = yield* state('selectedUserState', null as User | null);
 ```
 
 `assertRuntimeEntityNamesUnique` compares every service and primitive name,
@@ -215,7 +215,7 @@ const tasks = yield* query(
     loader: loadTasks,
   },
   insertReactOnMutation(createTask, {
-    reload: { onMutationSuccess: true },
+    reload: { onMutationResolved: true },
   }),
 );
 ```
@@ -232,7 +232,7 @@ This relationship can cross files. The component may own the input and button,
 while a service owns the mutation. The graph follows both sides:
 
 ```typescript
-// todo-store.ts — avant
+// todo-store.ts — before
 const title = yield* state('title', '');
 const addTodo = yield* mutation('addTodo', {
   method: function* () {
@@ -243,7 +243,7 @@ const addTodo = yield* mutation('addTodo', {
 ```
 
 ```typescript
-// todo-page.ts — avant
+// todo-page.ts — before
 input('TodoTitleInput', { value: store.title });
 button('AddTodoButton', { click: function* () {
   yield* store.addTodo.mutate();
@@ -274,7 +274,7 @@ button does not need to mutate each field after calling the mutation.
 The accepted shape makes the boundary explicit:
 
 ```typescript
-// todo-store.ts — après
+// todo-store.ts — after
 import type { ValidatedFormValue } from '@craft-ts/core';
 
 const addTodo = yield* mutation('addTodo', {
@@ -284,7 +284,7 @@ const addTodo = yield* mutation('addTodo', {
   loader: saveTodo,
 });
 
-// todo-page.ts — après
+// todo-page.ts — after
 const titleForm = yield* state(
   'titleForm',
   '',
@@ -307,9 +307,10 @@ form('AddTodoForm', {
 ]);
 ```
 
-For an object-valued form, add `insertSelectFormTree` and bind the native input
-to `titleForm.form.selectTitle()` instead. The `insertFormAttributes` insertion
-is where validators and field attributes belong; `insertFormSubmit(addTodo)`
+For an object-valued form, select the field with `selectFormTree` in the
+`insertForm` generator and bind the native input to `titleForm.form.selectTitle()`
+instead. `formAttributes` (`insertFormAttributes` at the root) is where
+validators and field attributes belong; `insertFormSubmit(addTodo)`
 connects the validated value to the mutation. The architecture assertion
 rejects a direct button call even when a `form` and `insertFormSubmit` are also
 present, so there is only one submit boundary. `insertForm()` alone is valid,
