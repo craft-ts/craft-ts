@@ -63,6 +63,9 @@ option and nothing to write. From a `mutation` or an `asyncProcess` it is not.
 [Cancelling a load](/guide/state/server-state#cancelling-a-load) says when a
 load is aborted.
 
+A server function that writes is called from a `mutation`, since a `query`
+aborts its request when its load is abandoned.
+
 `createHttpServer` logs a client that left as `http.request.aborted`, at the
 `info` level. `http.request.failed` stays for errors and for its own `timeoutMs`.
 
