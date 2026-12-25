@@ -55,7 +55,7 @@ interface CraftLazyLoadHelpers {
   [`.pipe(...)`](/guide/advanced/program-operators)-able.
 - Its resolved value is the module `T`, **untouched** — the module's exported `craftGen`s keep their
   own exception unions.
-- On a final import failure it returns a `CraftLazyLoadError` (`code: 'CRAFT_LAZY_LOAD_ERROR'`),
+- On a final import failure it returns a `CraftLazyLoadError` (`_tag: 'CRAFT_LAZY_LOAD_ERROR'`),
   which `craftGen` surfaces as a short-circuit → the enclosing resource's `status()` becomes
   `'exception'`.
 
@@ -70,93 +70,21 @@ may only _trigger_ the enclosing `asyncProcess`.
 
 The module to split — an exported `craftGen`:
 
-```ts
-// search.ts (its own chunk)
-import { craftGen } from '@craft-ts/core';
-import { SearchApi } from './search-api';
+<<< @/tests/snippets/guide/app/lazy-services/search.ts
 
-export const search = craftGen(function* (q: string) {
-  const api = yield* SearchApi();
-  return yield* api.search(q); // may raise E1 | E2
-});
-```
-
-Load it from an `asyncProcess` loader. The simplest form triggers on demand with the generated
-`method`:
-
-```ts
-import { asyncProcess, craftLazy } from '@craft-ts/core';
-
-const searchModule = yield* asyncProcess('searchModule', {
-  method: () => undefined, // call searchModule.method() to start loading
-  loader: function* () {
-    return yield* craftLazy(({ withRetry }) => withRetry(import('./search')));
-  },
-});
-```
-
-`searchModule.status()` walks `idle → loading → resolved` (or `exception`), exactly like any other
-`asyncProcess`, so the template can drive the UI:
-
-```html
-@switch (searchModule.status()) { @case ('loading') { <spinner /> } @case
-('exception') { <button (click)="searchModule.reload()">Retry</button> } }
-```
-
-To **prefetch** as soon as some event fires (the reactive equivalent of an eager
-`injectAsync`), bind the process to a source instead of a `method`:
-
-```ts
-import { asyncProcess, craftLazy, on$ } from '@craft-ts/core';
-
-const searchModule = yield* asyncProcess('searchModule', {
-  // load at the first emission of the source (e.g. on focus of the search box)
-  method: on$(searchFocused$, () => undefined),
-  loader: function* () {
-    return yield* craftLazy(({ withRetry }) => withRetry(import('./search')));
-  },
-});
-```
-
-### Load once, use many
-
-The canonical pattern: one `asyncProcess` owns the module, a second one awaits it with
+One `asyncProcess` owns the module, a second one awaits it with
 [`craftUntilSettled`](/guide/routing/guards) and calls the loaded function. Wrapping both in a
 [`craftService`](/guide/app/craft-service) exposes a clean API:
 
-```typescript
-import {
-  asyncProcess,
-  craftLazy,
-  craftService,
-  craftUntilSettled,
-  on$,
-} from '@craft-ts/core';
+<<< @/tests/snippets/guide/app/lazy-services/lazy-services.spec.ts#service
 
-const { Search, provideSearch } = craftService(
-  { name: 'Search', providedIn: 'toProvide' },
-  function* () {
-    // prefetch the module at the first emission of the source
-    const searchModule = yield* asyncProcess('searchModule', {
-      method: on$(searchFocused$, () => undefined),
-      loader: function* () {
-        return yield* craftLazy(({ withRetry }) =>
-          withRetry(import('./search')),
-        );
-      },
-    });
+Nothing is downloaded until `searchModule.method(true)` is called. `searchModule.status()` then walks
+`idle → loading → resolved` (or `exception`), like any other `asyncProcess`.
 
-    // run a search on a user action — triggerSearch(q) sets the params
-    yield* asyncProcess('searchResult', {
-      method: (q: string) => q,
-      loader: function* ({ params: q }) {
-        const { search } = yield* craftUntilSettled(searchModule); // wait for the chunk
-        return yield* search(q);
-      },
-    });
-  },
-);
-```
+To **prefetch** (the reactive equivalent of an eager `injectAsync`), call that method from an earlier
+event, such as the focus of the control that starts the search:
+
+<<< @/tests/snippets/guide/app/lazy-services/lazy-services.spec.ts#template
 
 Mount `provideSearch()` on the component or route that owns this loading and
 search state. `toProvide` gives that owner one lazy instance. If its
@@ -169,8 +97,8 @@ Exception propagation is fully typed, with **no** manual plumbing:
 - `craftUntilSettled(searchModule)` relays it to `searchResult`;
 - `search(q)` relays its own `E1 | E2`.
 
-So `searchResult.exception()?._tag` is exactly `'CRAFT_LAZY_LOAD_ERROR' | 'E1' | 'E2'`, and
-`searchResult.value()` keeps the return type of `search`.
+So the codes of `searchResult` are exactly `'CRAFT_LAZY_LOAD_ERROR' | 'E1' | 'E2'`: the template
+above does not compile with one of them left unhandled.
 
 ## In routes
 
@@ -178,28 +106,7 @@ Guards are async drivers too, so you can `yield* craftLazy(...)` directly inside
 A failed import surfaces as `CRAFT_LAZY_LOAD_ERROR` and flows into the route's
 [exception handlers](/guide/concepts/exceptions), exactly like any other guard exception:
 
-```ts
-craftRoute(
-  'search',
-  {
-    canActivate: function* () {
-      const { search } = yield* craftLazy(({ withRetry }) =>
-        withRetry(import('./search')),
-      );
-      return yield* search('*');
-    },
-  },
-  {
-    CRAFT_LAZY_LOAD_ERROR: craftExceptionHandler(function* ({ redirectTo }) {
-      return yield* redirectTo({ to: 'offline' });
-    }),
-    E1: craftExceptionHandler(function* () {
-      return [] as Result[];
-    }),
-    // E2 left unhandled → surfaces as a route exception
-  },
-);
-```
+<<< @/tests/snippets/guide/app/lazy-services/lazy-services.spec.ts#route
 
 This is the code-splitting counterpart of a lazy `loadComponent`: instead of splitting the
 _component_, you split the _data-loading logic_ it depends on, with the same retry + error screen
@@ -212,30 +119,15 @@ guarantees as [Route Load Errors](/guide/routing/route-load-errors).
 **Catch it at the source** (fall back to another module or a default), which removes it from the
 exception union:
 
-```ts
-loader: function* () {
-  return yield* craftLazy(({ withRetry }) => withRetry(import('./search'))).pipe(
-    catchTag('CRAFT_LAZY_LOAD_ERROR', function* () {
-      return yield* craftLazy(({ withRetry }) => withRetry(import('./search-fallback')));
-    }),
-  );
-}
-```
+<<< @/tests/snippets/guide/app/lazy-services/lazy-services.spec.ts#fallback
 
 **Catch a business exception of the loaded function** — `search(q)` is itself a pipeable `craftGen`:
 
-```ts
-loader: function* ({ params: q }) {
-  const { search } = yield* craftUntilSettled(searchModule);
-  return yield* search(q).pipe(
-    catchTag('E1', function* () { return [] as Result[]; }),
-    // E2 stays in searchResult.exceptions()
-  );
-}
-```
+<<< @/tests/snippets/guide/app/lazy-services/lazy-services.spec.ts#business
 
-**Read it reactively** — anything left uncaught keeps `status()` at `'exception'` and shows up in
-`exceptions()` / `hasException()`, ready to render in the template.
+**Read it reactively** — anything left uncaught keeps `status()` at `'exception'`. Read it with
+`yield* searchResult.exception()` or `yield* searchResult.hasException()`, or render one handler per
+code with `asyncStateNode`, as above.
 
 See [Program Operators](/guide/advanced/program-operators) for `catchTag` / `catchTag.exhaustive`.
 
@@ -245,37 +137,20 @@ See [Program Operators](/guide/advanced/program-operators) for `catchTag` / `cat
 URL is re-fetched with a cache-busting query param. The attempt/back-off policy is injectable and
 defaults to the shared craft loader retry (one retry, 250 ms):
 
-```ts
-import {
-  craftAppConfig,
-  provideCraftLazyLoadRetry,
-  withProviders,
-} from '@craft-ts/core';
+<<< @/tests/snippets/guide/app/lazy-services/lazy-services.spec.ts#retry
 
-export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [
-    provideCraftLazyLoadRetry({
-      attempts: 2,
-      delayMs: (error, ctx) => 250 * ctx.attempt,
-      shouldRetry: (error) => isRecoverable(error),
-    }),
-  ]),
-);
-```
-
-The dynamic `import(url)` used for cache-busting is itself overridable through `CRAFT_DYNAMIC_IMPORT`
-(useful in tests). This is the very same engine as [route load retry](/guide/routing/route-load-errors), so a
+The cache-busting `import(url)` goes through the `CraftDynamicImport` service. This is the very same engine as [route load retry](/guide/routing/route-load-errors), so a
 `craftLazy` import and a lazy route load behave identically under a bad deployment.
 
 ## API
 
-| Export                                                        | Purpose                                                          |
-| ------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `craftLazy(load)`                                             | Lazily import a module from an async craft driver.               |
-| `CraftLazyLoadHelpers`                                        | The `{ withRetry }` helpers passed to `load`.                    |
-| `CraftLazyLoadError` / `CRAFT_LAZY_LOAD_ERROR_CODE`           | The exception (and its code) returned on a final import failure. |
-| `provideCraftLazyLoadRetry(config)` / `CRAFT_LAZY_LOAD_RETRY` | Configure the `craftLazy` retry policy.                          |
-| `CRAFT_DYNAMIC_IMPORT`                                        | Override the dynamic `import(url)` (cache-busting / tests).      |
+| Export                                                     | Purpose                                                          |
+| ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| `craftLazy(load)`                                          | Lazily import a module from an async craft driver.               |
+| `CraftLazyLoadHelpers`                                     | The `{ withRetry }` helpers passed to `load`.                    |
+| `CraftLazyLoadError` / `CRAFT_LAZY_LOAD_ERROR_CODE`        | The exception (and its code) returned on a final import failure. |
+| `provideCraftLazyLoadRetry(config)` / `CraftLazyLoadRetry` | Configure the `craftLazy` retry policy.                          |
+| `CraftDynamicImport`                                       | The dynamic `import(url)` used for cache-busting.                |
 
 ## See Also
 
