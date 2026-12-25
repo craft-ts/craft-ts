@@ -9,12 +9,12 @@ union of the exceptions submission can produce**, inferred from that mutation.
 isn't the one your UI should show.
 
 ```ts
-const { updateUserMutation } = mutation('updateUserMutation', {
+const updateUserMutation = yield* mutation('updateUserMutation', {
   method: (data: ValidatedFormValue<UserForm>) => data,
   loader: function* ({ params: user }) {
-    return yield* CraftHttpClient.patch(({ response, status }) => ({
+    return yield* CraftHttpClient.patch(({ response }) => ({
       url: '/api/users',
-      body: user,
+      payload: user,
       success: response<User>(),
       exceptions: [
         function* ({ status }) {
@@ -32,7 +32,7 @@ const { updateUserMutation } = mutation('updateUserMutation', {
   },
 });
 
-const { userFormState } = state(
+const userFormState = yield* state(
   'userFormState',
   { name: '', email: '' },
   insertForm(
@@ -53,15 +53,14 @@ const { userFormState } = state(
       },
       exceptions: [
         ({ omit }) => omit(['USER_EMAIL_ALREADY_EXISTS']),
-        ({ submitCraftResource }) => {
-          const emailConflict =
-            submitCraftResource.exceptions()?.loader?.USER_EMAIL_ALREADY_EXISTS;
+        function* ({ submitCraftResource }) {
+          const failure = (yield* submitCraftResource.exceptions()).loader;
 
-          if (!emailConflict) return undefined;
+          if (failure?._tag !== 'USER_EMAIL_ALREADY_EXISTS') return undefined;
 
           return craftException(
             { _tag: 'EMAIL_NOT_AVAILABLE' },
-            emailConflict.payload,
+            failure.payload,
           );
         },
       ],
@@ -73,8 +72,8 @@ const { userFormState } = state(
 userFormState.form.submit(); // Automatically triggers the mutation
 
 // Submit exceptions are inferred from the mutation and the `exceptions` rules.
-const submitErrors = userFormState.form.submitExceptions();
-const firstSubmitError = submitErrors[0]?.code; // 'EMAIL_NOT_AVAILABLE'
+const submitErrors = craftUse(userFormState.form.submitExceptions());
+const firstSubmitError = submitErrors[0]?._tag; // 'EMAIL_NOT_AVAILABLE'
 ```
 
 ## Double submission
@@ -132,8 +131,10 @@ insertFormSubmit(updateUserMutation, {
     ({ omit }) => omit(['USER_EMAIL_ALREADY_EXISTS']),
 
     // Returning a Craft exception appends it to the current submit exceptions.
-    ({ submitCraftResource }) => {
-      if (submitCraftResource.exceptions()?.loader?.USER_EMAIL_ALREADY_EXISTS) {
+    function* ({ submitCraftResource }) {
+      const failure = (yield* submitCraftResource.exceptions()).loader;
+
+      if (failure?._tag === 'USER_EMAIL_ALREADY_EXISTS') {
         return craftException(
           { _tag: 'EMAIL_NOT_AVAILABLE' },
           { message: 'This email is already used' as const },
@@ -151,8 +152,9 @@ Returning a single `craftException(...)` adds it. The final inferred union is
 available through:
 
 ```ts
-const submitExceptions = userFormState.form.submitExceptions();
-const aggregatedSubmitExceptions = userFormState.form.exceptions().submit;
+const submitExceptions = craftUse(userFormState.form.submitExceptions());
+const aggregatedSubmitExceptions = craftUse(userFormState.form.exceptions())
+  .submit;
 ```
 
 `submitExceptions()`, `hasSubmitExceptions()` and `submitting()` return the

@@ -60,7 +60,14 @@ field:
 const title = yield* state('title', '');
 
 input({ value: title, input: (event) => setTitle(event.currentTarget.value) });
-button({ click: () => addTodo.mutate(title()) }, 'Add');
+button(
+  {
+    click: function* () {
+      yield* addTodo.mutate(yield* title());
+    },
+  },
+  'Add',
+);
 ```
 
 Model the value and the submit boundary together instead:
@@ -408,8 +415,9 @@ const formState = craftUse(
 // Access email field and its exceptions
 const form = formState.form;
 const emailField = form.selectEmail();
-const errors = emailField()().exceptions.list; // fully typed list of exceptions
-const emailError = emailField()().exceptions.byValidator['cEmail'];
+const exceptions = craftUse(emailField.exceptions());
+const errors = exceptions.list; // fully typed list of exceptions
+const emailError = errors.find((error) => error._tag === 'email');
 ```
 
 ### Bind a field to the DOM
@@ -558,9 +566,9 @@ const formState = craftUse(
 );
 const form = formState.form;
 
-form.email.errors();
-form.hasSchemaExceptions();
-form.schemaExceptions();
+craftUse(form.email.errors());
+craftUse(form.hasSchemaExceptions());
+craftUse(form.schemaExceptions());
 ```
 
 The form keeps the schema input value. Schema transformations belong at the

@@ -9,24 +9,39 @@ introduce anything new, they show the parts fitting together.
 ## Creation form with validation
 
 ```ts
+import {
+  CraftHttpClient,
+  cEmail,
+  cMin,
+  cRequired,
+  insertForm,
+  insertFormAttributes,
+  insertFormSubmit,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
+  mutation,
+  state,
+  type ValidatedFormValue,
+} from '@craft-ts/core';
+
 interface User {
   name: string;
   email: string;
   age: number;
 }
 
-const { createUserMutation } = mutation('createUserMutation', {
+const createUserMutation = yield* mutation('createUserMutation', {
   method: (data: ValidatedFormValue<User>) => data,
   loader: function* ({ params: user }) {
-    return yield* CraftHttpClient.update(({ response }) => ({
+    return yield* CraftHttpClient.post(({ response }) => ({
       url: '/api/users',
-      body: user,
+      payload: user,
       success: response<User>(),
     }));
   },
 });
 
-const { userFormState } = state(
+const userFormState = yield* state(
   'userFormState',
   { name: '', email: '', age: 0 } satisfies User,
   insertForm(
@@ -63,6 +78,18 @@ When a selected branch needs more than two insertions, compose them with
 `insertFormAttributes`) can be passed directly as the second argument.
 
 ```ts
+import {
+  craftPipe,
+  cEmail,
+  cPattern,
+  cRequired,
+  insertForm,
+  insertFormAttributes,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
+  state,
+} from '@craft-ts/core';
+
 interface Address {
   street: string;
   city: string;
@@ -75,12 +102,12 @@ interface User {
   addresses: Address[];
 }
 
-const { userFormState } = state(
+const userFormState = yield* state(
   'userFormState',
   {
     name: '',
     email: '',
-    addresses: [],
+    addresses: [] as Address[],
   } satisfies User,
   insertForm(
     insertSelectFormTree(
@@ -97,46 +124,46 @@ const { userFormState } = state(
         validators: [cRequired(), cEmail()],
       })),
     ),
-    insertSelectFormTree(
-      'addresses',
-      function* (context) {
-        yield* craftPipe(
-          context,
-          insertNoopTypingAnchor,
-          insertSelectFormTree(
-            'street',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
-              validators: [cRequired()],
-            })),
-          ),
-          insertSelectFormTree(
-            'city',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
-              validators: [cRequired()],
-            })),
-          ),
-          insertSelectFormTree(
-            'zipCode',
-            insertNoopTypingAnchor,
-            insertFormAttributes(() => ({
-              validators: [cRequired(), cPattern({ pattern: /^\d{5}$/ })],
-            })),
-          ),
-        );
-      },
-    ),
-    insertSelectFormTree(
-      'address',
-      insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired(), cMinLength({ minLength: 5 })],
-      })),
-    ),
+    insertSelectFormTree('addresses', function* (context) {
+      yield* craftPipe(
+        context,
+        insertNoopTypingAnchor,
+        // the branch applied to each address
+        insertSelectFormTree('address', function* (itemContext) {
+          yield* craftPipe(
+            itemContext,
+            insertSelectFormTree(
+              'street',
+              insertNoopTypingAnchor,
+              insertFormAttributes(() => ({
+                validators: [cRequired()],
+              })),
+            ),
+            insertSelectFormTree(
+              'city',
+              insertNoopTypingAnchor,
+              insertFormAttributes(() => ({
+                validators: [cRequired()],
+              })),
+            ),
+            insertSelectFormTree(
+              'zipCode',
+              insertNoopTypingAnchor,
+              insertFormAttributes(() => ({
+                validators: [cRequired(), cPattern({ pattern: /^\d{5}$/ })],
+              })),
+            ),
+          );
+        }),
+      );
+    }),
   ),
 );
 ```
+
+The item branch above is not typed from outside: to read or bind one item in a
+typed way, give the array an `identifier`, as in
+[editable keyed rows](/guide/forms/nested#editable-keyed-rows).
 
 ## See Also
 

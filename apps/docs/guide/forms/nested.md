@@ -12,35 +12,51 @@ declares a sub-form inside it — for state that is not flat.
 Selects and composes nested sub-forms.
 
 ```ts
+import {
+  cRequired,
+  insertForm,
+  insertFormAttributes,
+  insertNoopTypingAnchor,
+  insertSelectFormTree,
+  state,
+} from '@craft-ts/core';
+
 interface ProductForm {
   name: string;
   variants: Array<{
+    id: string;
     color: string;
     stock: number;
   }>;
 }
 
-const { productFormState } = state(
+const productFormState = yield* state(
   'productFormState',
-  { name: '', variants: [] } as ProductForm,
+  { name: '', variants: [] as ProductForm['variants'] },
   insertForm(
     insertSelectFormTree(
-      'variant',
+      'name',
       insertNoopTypingAnchor,
-      insertFormAttributes(() => ({
-        validators: [cRequired(), cMin({ min: 0 })],
-      })),
+      insertFormAttributes(() => ({ validators: [cRequired()] })),
+    ),
+    insertSelectFormTree(
+      'variants',
+      insertSelectFormTree<ProductForm['variants'], 'variant', string>(
+        'variant',
+        { identifier: ({ item }) => item.id },
+      ),
     ),
   ),
 );
 
 // Access sub-forms
 const form = productFormState.form;
-const variant0 = form.selectVariant(0);
-const allVariants = form.items();
+const variants = form.selectVariants();
+const variant = variants.selectVariant('a');
+const allVariants = variants.items();
 ```
 
-Selection is lazy: calling `selectVariant(...)`, `items()`, or an object
+Selection is lazy: calling `selectVariants()`, `selectVariant(...)`, `items()`, or an object
 selector such as `selectEmail()` materializes the selected branch and registers
 its insertions. Pass that selected field to DOM bindings; accessing the raw
 field tree alone does not run the branch insertions.
@@ -64,7 +80,7 @@ the group path on an enclosing `fieldErrorNode`. See
 Exposes a derived sub-form from a parent value through a lens. This is useful when the form field is not stored as a nested object in the state, but can still be read and written from the parent value.
 
 ```ts
-import { state } from '@craft-ts/core';
+import { craftUse, state } from '@craft-ts/core';
 import {
   insertForm,
   insertFormAttributes,
@@ -73,7 +89,7 @@ import {
   cRequired,
 } from '@craft-ts/core';
 
-const { appointmentFormState } = state(
+const appointmentFormState = yield* state(
   'appointmentFormState',
   '2026-05-10 12:00',
   insertForm(
@@ -92,13 +108,13 @@ const form = appointmentFormState.form;
 const dateField = form.selectDate();
 const timeField = form.selectTime();
 
-console.log(dateField.value()); // '2026-05-10'
-console.log(timeField.value()); // '12:00'
+console.log(craftUse(dateField.value())); // '2026-05-10'
+console.log(craftUse(timeField.value())); // '12:00'
 
 dateField.set('2026-05-11');
 timeField.set('09:30');
 
-console.log(appointmentFormState()); // '2026-05-11 09:30'
+console.log(yield* appointmentFormState()); // '2026-05-11 09:30'
 ```
 
 ## Editable keyed rows

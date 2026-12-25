@@ -45,9 +45,9 @@ const form = userFormState.form;
 Issues with a Standard Schema path are projected onto the matching field:
 
 ```ts
-form.email.errors();
-form.address.zip.errors();
-form.schemaExceptions(); // also includes root/unmaterialized issues
+craftUse(form.email.errors());
+craftUse(form.address.zip.errors());
+craftUse(form.schemaExceptions()); // also includes root/unmaterialized issues
 ```
 
 Issues without a path remain on the form root. The form is invalid while any
@@ -234,34 +234,11 @@ for both rendering options.
 ### cAsyncValidate
 
 Creates an asynchronous validator based on a resource (query or mutation).
+With a query or mutation that declares a `method`, the validator calls it with
+the value of the field. `exceptionsOnSuccess` turns a successful response into a
+field exception.
 
-::: warning
-It is not working yet. We are still working on it. The API is not final and may change.
-:::
-
-```ts
-const { checkEmailQuery } = query('checkEmailQuery', {
-  params: () => ({ email: emailInput() }),
-  loader: async ({ params }) => {
-    const response = await fetch(`/api/check-email?email=${params.email}`);
-    return response.json();
-  },
-});
-
-insertFormAttributes(() => ({
-  validators: [
-    cAsyncValidate(checkEmailQuery, {
-      name: 'emailAvailability',
-      exceptionsOnSuccess: ({ validateAsyncCraftResource }) => {
-        if (!validateAsyncCraftResource.value()?.available) {
-          return craftException({ _tag: 'email-taken' }, undefined);
-        }
-        return undefined;
-      },
-    }),
-  ],
-}));
-```
+<<< ../../tests/snippets/guide/forms/async-validate/email-availability.spec.ts#email-availability
 
 ## See Also
 

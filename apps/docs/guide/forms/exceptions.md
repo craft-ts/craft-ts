@@ -13,13 +13,15 @@ Validators do not throw. They keep the field and form invalid and expose their
 exceptions as signals:
 
 ```ts
+import { craftUse } from '@craft-ts/core';
+
 const email = loginForm.form.selectEmail();
 
-email.errors();
-email.exceptions().list;
-email.exceptions().byValidator.cRequired;
-email.firstLeftFailedValidation();
-email.lastRightFailedValidation();
+craftUse(email.errors());
+const { list } = craftUse(email.exceptions());
+list.some((error) => error._tag === 'required');
+craftUse(email.firstLeftFailedValidation());
+craftUse(email.lastRightFailedValidation());
 ```
 
 Handling an exception only renders its message. It does not remove the
