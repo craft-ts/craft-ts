@@ -316,6 +316,11 @@ poll$.pipe(repeat({ delayMs: 10_000 }));
 - These operators add a `RuntimeTemporalAwaitRequest` to the stream's type: it is
   asynchronous, so a synchronous host cannot consume it in place.
 
+To leave a [state machine](/guide/state/state-machines) step after a delay, use
+`stepHeldFor(step, ms)` rather than `delay`, `debounce`, `timer` or `interval`:
+those keep running after the machine has left the step. See
+[Leave a step after a delay](/guide/state/state-machines#leave-a-step-after-a-delay).
+
 ### Grouping and sampling
 
 ```typescript
