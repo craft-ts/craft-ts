@@ -91,6 +91,7 @@ import type {
 import { ɵinjectCraftMatch, type CraftUrlTree } from './craft-router-tokens';
 import { craftComputed } from './host/craft-signal';
 import { CraftNotSettled } from './craft-settled';
+import type { CraftRouteHeadFactory } from './craft-route-head';
 import { provideCraftSsrPolicy, type CraftSsrPolicy } from './craft-ssr';
 import {
   ɵcreatePathParamsPrimitive,
@@ -799,6 +800,13 @@ type RouteHoldUntilDepsMap<RouteDefinition> = RouteDefinition extends {
   ? ServiceDependencyMapFromYielded<Yielded>
   : {};
 
+// Services a route's `head` `yield*`s, exposed like those of `holdUntil`.
+type RouteHeadDepsMap<RouteDefinition> = RouteDefinition extends {
+  head: () => Generator<infer Yielded, unknown, unknown>;
+}
+  ? ServiceDependencyMapFromYielded<Yielded>
+  : {};
+
 type QueryParamsDepsMap<RouteDefinition> = [
   QueryParamsDefinitionUnion<RouteDefinition>,
 ] extends [never]
@@ -840,6 +848,7 @@ type RouteDepsMap<RouteDefinition> = Simplify<
     | DepsMap<ComponentDepsMap<RouteDefinition>>
     | RouteGuardDepsMap<RouteDefinition>
     | RouteHoldUntilDepsMap<RouteDefinition>
+    | RouteHeadDepsMap<RouteDefinition>
     | RouteExceptionHandlerDepsMap<RouteDefinition>
     | QueryParamsDepsMap<RouteDefinition>
     | RouteRedirectToDepsMap<RouteDefinition>
@@ -923,6 +932,7 @@ type RouteHttpDepsMap<RouteDefinition> = HttpDepsMapFromRequests<
   | HttpRequestsFromComponentDeps<ComponentDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteGuardDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteHoldUntilDepsMap<RouteDefinition>>
+  | HttpRequestsFromDepsMap<RouteHeadDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteExceptionHandlerDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<QueryParamsDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteRedirectToDepsMap<RouteDefinition>>
@@ -939,7 +949,9 @@ type ShouldExposeRouteDeps<RouteDefinition> =
     ? true
     : RouteDefinition extends { handleExceptions: object }
       ? true
-      : RouteDefinition extends { holdUntil: CraftRouteHoldUntil }
+      : RouteDefinition extends
+            | { holdUntil: CraftRouteHoldUntil }
+            | { head: CraftRouteHeadFactory }
         ? true
         : HasGeneratorGuard<RouteDefinition> extends true
           ? true
@@ -1154,6 +1166,12 @@ type CraftRouteUxFields = {
    * flows into `handleExceptions`.
    */
   holdUntil?: CraftRouteHoldUntil;
+  /**
+   * Title, description, canonical, alternates and JSON-LD of the page:
+   * `head: function* () { ... return { title } }`. Evaluated once the page is
+   * shown, then followed while the route is active.
+   */
+  head?: CraftRouteHeadFactory;
   handleExceptions?: object;
   pendingComponent?: CraftPendingComponentInput;
   errorComponent?: CraftExceptionComponentInput;
@@ -1264,6 +1282,7 @@ type AnyCraftRouteHelperDefinition = {
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
   holdUntil?: CraftRouteHoldUntil;
+  head?: CraftRouteHeadFactory;
   withLoaderViewTransitionImage?: ViewTransitionPayloadDef<any>;
   ssr?: CraftSsrPolicy;
 };
@@ -1368,6 +1387,7 @@ type CraftRouteLoaderHelperConstraint = {
   canActivate?: CraftRouteCanActivateGuard;
   canMatch?: CraftRouteCanMatchGuard;
   holdUntil?: CraftRouteHoldUntil;
+  head?: CraftRouteHeadFactory;
 };
 
 type ExceptionCode<Exception> = Exception extends {
@@ -1452,6 +1472,11 @@ type RouteHelperShape<RouteDefinition> = RouteDefinition extends {
           holdUntil: infer HoldUntil extends CraftRouteHoldUntil;
         }
           ? { holdUntil: HoldUntil }
+          : {}) &
+        (RouteDefinition extends {
+          head: infer Head extends CraftRouteHeadFactory;
+        }
+          ? { head: Head }
           : {}) &
         (RouteDefinition extends {
           handleExceptions: infer Handlers extends object;
@@ -2762,7 +2787,7 @@ function assertCompiledChildren(routePath: string, children: unknown): void {
 // open, so the collection refuses it.
 function assertRouteStep(
   routePath: string,
-  step: 'canActivate' | 'canMatch' | 'holdUntil',
+  step: 'canActivate' | 'canMatch' | 'holdUntil' | 'head',
   value: unknown,
 ): asserts value is (...args: unknown[]) => unknown {
   if (typeof value !== 'function') {
@@ -2800,6 +2825,14 @@ function isResourceLike(value: unknown): value is ResourceLike {
     'hasException' in value &&
     'exceptions' in value
   );
+}
+
+function toHeadFactory(
+  routePath: string,
+  head: CraftRouteHeadFactory | undefined,
+): CraftRouteHeadFactory | undefined {
+  if (head !== undefined) assertRouteStep(routePath, 'head', head);
+  return head;
 }
 
 // `holdUntil` names the query the target needs; the chain waits on it here. The
@@ -3399,6 +3432,7 @@ export function craftRoutes<
       pathParams: _pathParams,
       redirectTo,
       holdUntil,
+      head,
       handleExceptions,
       pendingComponent,
       errorComponent,
@@ -3434,6 +3468,7 @@ export function craftRoutes<
       canActivate !== undefined ||
       canMatch !== undefined ||
       holdUntil !== undefined ||
+      head !== undefined ||
       retainSearchParams !== undefined ||
       stripSearchParams !== undefined ||
       Object.keys(route.pathParams ?? {}).length > 0;
@@ -3455,6 +3490,7 @@ export function craftRoutes<
             canActivate,
           ),
           holdUntil: toHoldUntilStepFactory(route.path, holdUntil),
+          head: toHeadFactory(route.path, head),
           handleExceptions: (handleExceptions ??
             {}) as CraftRouteExceptionHandlerMap,
           pathParams: route.pathParams as

@@ -19,6 +19,10 @@ import {
   ɵrunCraftCleanups,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftSecurityPolicy,
+  ɵinjectCraftAppState,
+  ɵinjectCraftPublicOrigin,
+  ɵCRAFT_HEAD_STORE,
+  type ɵCraftHeadTag,
 } from '@craft-ts/core/internal';
 import {
   ɵcreateCraftApplicationInjector,
@@ -34,7 +38,11 @@ import {
   type MountedCraftComponent,
 } from './render/interpreter';
 import { CraftSsrCoordinator } from './render/ssr-coordinator';
-import { createStringDomAdapter } from './render/string-dom';
+import {
+  createStringDomAdapter,
+  escapeAttribute,
+  escapeText,
+} from './render/string-dom';
 import { CRAFT_COMPONENT, type CraftComponent, type PropsOf } from './types';
 
 export const CRAFT_TRANSFER_SCRIPT_ID = '__CRAFT_TRANSFER__';
@@ -57,6 +65,11 @@ export type RenderCraftResult = Readonly<{
   rootHtml: string;
   /** Content for document-level portal targets, placed after the app root. */
   portalHtml: string;
+  /**
+   * The `<title>`, `<meta>`, `<link>` and JSON-LD of the routes on screen, to
+   * write inside `<head>`; `''` when no route says anything. Not part of `html`.
+   */
+  headHtml: string;
   snapshot: CraftTransferSnapshot;
 }>;
 
@@ -142,7 +155,22 @@ export async function renderCraft(
     const portalHtml = [...dom.document.body.childNodes]
       .map((node) => dom.serialize(node))
       .join('');
-    const htmlSize = byteLength(rootHtml + portalHtml);
+    const head = runInCraftContext(injector, () => ({
+      store: ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE),
+      origin: ɵinjectCraftPublicOrigin(),
+    }));
+    // A function `title` may be asynchronous: the request bounds it too.
+    const headHtml = serializeHead(
+      await untilAborted(
+        head.store.render({
+          document: null,
+          origin: head.origin,
+          nonce: options.cspNonce ?? null,
+        }),
+        controller.signal,
+      ),
+    );
+    const htmlSize = byteLength(rootHtml + portalHtml + headHtml);
     if (htmlSize > securityPolicy.ssr.maxHtmlBytes) {
       throw new Error(
         `CRAFT_SSR_HTML_TOO_LARGE: generated HTML exceeds ${securityPolicy.ssr.maxHtmlBytes} bytes.`,
@@ -156,6 +184,7 @@ export async function renderCraft(
       html: `${rootHtml}${portalHtml}${snapshotHtml}`,
       rootHtml,
       portalHtml,
+      headHtml,
       snapshot,
     };
   } finally {
@@ -205,6 +234,20 @@ export async function renderToString<Component extends CraftComponent<any>>(
     ...(options.cspNonce ? { cspNonce: options.cspNonce } : {}),
   });
   return result.html;
+}
+
+function serializeHead(tags: readonly ɵCraftHeadTag[]): string {
+  return tags
+    .map(({ tag, attributes, text }) => {
+      const written = attributes
+        .map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`)
+        .join('');
+      if (tag === 'meta' || tag === 'link') return `<${tag}${written}>`;
+      // A script is raw text: its JSON already escapes what could close it.
+      const content = tag === 'script' ? (text ?? '') : escapeText(text ?? '');
+      return `<${tag}${written}>${content}</${tag}>`;
+    })
+    .join('');
 }
 
 function byteLength(value: string): number {

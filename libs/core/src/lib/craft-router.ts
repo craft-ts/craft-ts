@@ -49,6 +49,8 @@ import {
   type CraftSearchMiddleware,
 } from './craft-route-meta';
 import { craftException, isCraftException } from './craft-exception';
+import { ɵCRAFT_HEAD_STORE, type ɵCraftHeadStore } from './craft-route-head';
+import { ɵreadBrowserDocumentTitle } from './browser-boundaries';
 import {
   ɵprovideCraftViewTransitionDefaults,
   CRAFT_VIEW_TRANSITION_STATE_KEY,
@@ -937,12 +939,20 @@ function commitCraftMatch(
   location: CraftLocation,
   resolved: CraftMatch | null,
   titleStrategy: CraftTitleStrategy,
+  headStore: ɵCraftHeadStore,
 ): void {
   match.set(resolved);
   if (resolved && serializeLocation(resolved) !== serializeLocation(location)) {
     history.replace(serializeLocation(resolved), history.getState());
   }
-  if (resolved) {
+  if (!resolved) return;
+  headStore.rememberTitle(ɵreadBrowserDocumentTitle());
+  // With a `head` or a function `title`, the title is written once the page shows.
+  const routes = resolved.routes.map(({ data, title }) => ({
+    head: getCraftRouteMeta(data)?.head,
+    title,
+  }));
+  if (!headStore.ownsTitle(routes)) {
     titleStrategy.updateTitle(matchToRouterStateSnapshot(resolved));
   }
 }
@@ -1061,6 +1071,7 @@ function provideCraftRouterRuntime(
       const history = injectCraftHistory();
       const environmentInjector = inject(CraftInjector);
       const titleStrategy = createCraftTitleStrategy();
+      const headStore = ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE);
       const ssrRuntime = ɵinjectCraftSsrRuntime();
       const hydrationRuntime = ɵinjectCraftHydrationRuntime();
       const match = craftSignal<CraftMatch | null>(null);
@@ -1128,6 +1139,7 @@ function provideCraftRouterRuntime(
                 nextLocation,
                 resolved,
                 titleStrategy,
+                headStore,
               );
               clearChildrenLoadError(environmentInjector);
             },
@@ -1168,6 +1180,7 @@ function provideCraftRouterRuntime(
           nextLocation,
           syncMatch,
           titleStrategy,
+          headStore,
         );
         clearChildrenLoadError(environmentInjector);
         state.navigation.current = null;

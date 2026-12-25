@@ -9,6 +9,11 @@ export {
   createCraftCleanup as ɵcreateCraftCleanup,
 } from './lib/lifecycle';
 export {
+  ɵCRAFT_HEAD_STORE,
+  ɵinjectCraftPublicOrigin,
+} from './lib/craft-route-head';
+export type { CraftHeadTag as ɵCraftHeadTag } from './lib/craft-route-head';
+export {
   STREAM_RUN as ɵSTREAM_RUN,
   Teardown as ɵTeardown,
   isCraftStream as ɵisCraftStream,
