@@ -2,7 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "../../dist/out-tsc",
-    "types": ["node", "@playwright/test"]
+    "types": ["node", "vite/client", "@playwright/test"]
   },
   "include": ["e2e/**/*.ts", "playwright.config.ts"]
 }

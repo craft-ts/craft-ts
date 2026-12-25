@@ -31,7 +31,7 @@ const imagePathFor = (
 
 const designSystemMatrix = () => {
   const matrix = reviewAttestConfig.visual?.matrices[0];
-  if (!matrix || Array.isArray(matrix)) {
+  if (!matrix || !('scenarios' in matrix)) {
     throw new Error(
       'review-attest.config.ts must declare the design-system matrix.',
     );
@@ -104,6 +104,9 @@ test('writes CLI-ready visual evidence from a real demo route', async ({
       'utf8',
     );
 
+    const colorScheme: 'dark' | 'light' = scenario.id.includes('scheme=dark')
+      ? 'dark'
+      : 'light';
     captures.push({
       snapshot: snapshotName,
       ...(snapshot.risks.length > 0 ? { snapshotRisks: snapshot.risks } : {}),
@@ -113,8 +116,9 @@ test('writes CLI-ready visual evidence from a real demo route', async ({
       image: basename(imagePath),
       metadata: {
         ...metadataFromScope(scope),
+        viewport: scope.viewport,
         screenshot: { width: clip.width, height: clip.height },
-        colorScheme: scenario.id.includes('scheme=dark') ? 'dark' : 'light',
+        colorScheme,
         browser: {
           name: browser.browserType().name(),
           version: browser.version(),
