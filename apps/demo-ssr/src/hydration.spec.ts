@@ -32,6 +32,38 @@ describe('CraftTS SSR hydration and lazy routes', () => {
     hydrated.destroy();
   });
 
+  it('keeps the overview list the server rendered, without loading it again', async () => {
+    window.history.replaceState({}, '', '/');
+    const rendered = await renderCraft({
+      config: appConfig,
+      url: '/',
+      securityPolicy: DEMO_SECURITY_POLICY,
+    });
+    document.body.innerHTML = rendered.html;
+    const host = document.querySelector('craft-root');
+    const serverItems = [...document.querySelectorAll('#main li')];
+    const added: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes) added.push(node.textContent ?? '');
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    const hydrated = hydrateCraft({
+      config: appConfig,
+      host: host ?? undefined,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    observer.disconnect();
+
+    expect(hydrated.mismatches).toEqual([]);
+    expect(added.join('\n')).not.toContain('Chargement des produits');
+    expect([...document.querySelectorAll('#main li')]).toEqual(serverItems);
+    expect(host?.textContent).toContain('Produits rendus : 3');
+
+    hydrated.destroy();
+  });
+
   // Stands for anything that draws an ordinal ahead of the page: a primitive
   // added to the router chain, another runtime environment, a new host.
   it('keeps transferring when server and client draw other ordinals', async () => {
