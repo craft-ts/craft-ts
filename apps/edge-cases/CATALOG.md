@@ -231,6 +231,16 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | NAV-02 | Back/Forward navigateur : popstate réaffiche la page précédente | [TanStack « history back/forward »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | NAV-03 | clic modifié (ctrl/meta/shift/alt, bouton milieu, target=_blank) non intercepté par le lien | [TanStack Link « modified click »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 | NAV-04 | navigations concurrentes : la réponse tardive de l’ancienne navigation est ignorée | [TanStack router-core « latest navigation wins » / craft router-outlet-cancel.spec](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/router.spec.ts |
+| NAV-05 | une page encore en chargement ne s’affiche pas sous l’adresse d’une zone dont le chargement échoue | docs route-load-errors « a failed loadChildren leaves the current page in place » | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-06 | une page encore en chargement ne s’affiche pas pendant que la zone suivante charge | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-07 | une adresse sans route ne laisse pas apparaître la page en chargement | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-08 | une page en chargement ne s’affiche pas pendant qu’un redirectTo calculé s’exécute | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-09 | le guard lent d’une page quittée ne redirige pas le visiteur | docs guards « an answer about an address that has been left is ignored » | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-10 | le guard lent d’une page quittée qui accepte n’affiche rien et n’installe aucun guard actif | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-11 | redemander la page abandonnée la charge et l’affiche | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-12 | outlet imbriqué : la page enfant abandonnée n’apparaît pas, le parent reste | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-13 | le composant d’attente d’une page quittée disparaît avec elle | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
+| NAV-14 | la redirection d’un guard vers une zone lente à charger aboutit : ce n’est pas un départ du visiteur | (sans source publique : cas dérivé du comportement attendu) | ✅ src/routing/abandoned-page.spec.ts |
 
 ## Routage — loaders / pending (`LOAD-*`)
 
@@ -380,7 +390,7 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Asynchrone — tâches interruptibles | 3 | 0 | 0 | 0 | 3 |
 | Routage — correspondance et search typé | 4 | 0 | 0 | 2 | 6 |
 | Routage — guards | 2 | 0 | 0 | 0 | 2 |
-| Routage — navigation | 4 | 0 | 0 | 0 | 4 |
+| Routage — navigation | 14 | 0 | 0 | 0 | 14 |
 | Routage — loaders / pending | 4 | 0 | 0 | 0 | 4 |
 | Routage — blocage | 1 | 0 | 0 | 0 | 1 |
 | Routage — scroll | 1 | 0 | 0 | 0 | 1 |
@@ -392,4 +402,4 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 12 | 0 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 198 | 0 | 10 | 9 | 217 |
+| **Total** | 208 | 0 | 10 | 9 | 227 |

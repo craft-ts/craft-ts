@@ -1,6 +1,7 @@
 import { ɵinjectCraftHydrationRuntime } from './craft-hydration';
 import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
+import { ɵinjectCraftAppState } from './host/craft-app-state';
 import {
   DestroyRef,
   CraftInjector,
@@ -129,6 +130,7 @@ import {
   ɵinjectCraftHistory,
   ɵinjectCraftLocation,
   ɵinjectCraftCompiledRoutes,
+  CRAFT_ADDRESS_LEFT_LISTENERS,
 } from './craft-router-tokens';
 
 export {
@@ -1039,12 +1041,19 @@ function provideCraftRouterRuntime(
       const match = craftSignal<CraftMatch | null>(null);
       const state = inject(CRAFT_ROUTER_MEMORY);
       state.match.set(match);
+      const addressLeft = ɵinjectCraftAppState(CRAFT_ADDRESS_LEFT_LISTENERS);
+      // What the outlets still wait for belongs to the address just left.
+      const leaveAddress = () =>
+        untracked(() => {
+          for (const leave of addressLeft) leave();
+        });
       let generation = 0;
       craftWatch(() => {
         const nextLocation = location();
         const current = ++generation;
         const syncMatch = matchCraftRoutes(compiled, nextLocation);
         if (typeof syncMatch?.route.redirectTo === 'function') {
+          leaveAddress();
           void resolveFunctionRedirectTo(syncMatch, environmentInjector).then(
             (redirectUrl) => {
               if (current !== generation || !redirectUrl) return;
@@ -1061,6 +1070,7 @@ function provideCraftRouterRuntime(
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
         );
         if (pending) {
+          leaveAddress();
           // `loadChildren` may read a query: that must not make this watch depend on it.
           const loading = untracked(() =>
             matchCraftRoutesAsync(
