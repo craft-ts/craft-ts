@@ -5,7 +5,7 @@ import {
   runInCraftContext,
 } from '@craft-ts/core';
 import { ɵcreateCraftChildInjector } from '@craft-ts/core/internal';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 // #region cross-tab
 import {
@@ -14,26 +14,21 @@ import {
   mutation,
   query,
 } from '@craft-ts/core';
-
-// The server of the example: every tab reads and writes the same list.
-const server = { animals: ['heron'] };
+import { api } from './fake-server';
 
 export const { Animals } = craftService(
   { name: 'animals', providedIn: 'global' },
   function* () {
     const addAnimal = yield* mutation('addAnimal', {
       method: (name: string) => name,
-      loader: async ({ params }) => {
-        server.animals = [...server.animals, params];
-        return params;
-      },
+      loader: async ({ params }) => api.add(params),
     });
 
     yield* query(
       'animals',
       {
         params: () => 'all',
-        loader: async () => server.animals,
+        loader: async () => api.list(),
       },
       insertReactOnMutation(addAnimal, {
         reload: { onMutationResolved: true },
@@ -45,11 +40,9 @@ export const { Animals } = craftService(
 );
 // #endregion cross-tab
 
-const tabs: { destroy(): void }[] = [];
-
 function openTab() {
   const injector = ɵcreateCraftChildInjector([], createCraftInjector([]));
-  tabs.push(injector);
+  onTestFinished(() => injector.destroy());
   return runInCraftContext(injector, () => craftUse(Animals()));
 }
 
@@ -57,10 +50,6 @@ const settle = async () => {
   await vi.dynamicImportSettled();
   await new Promise((resolve) => setTimeout(resolve, 400));
 };
-
-afterEach(() => {
-  for (const tab of tabs.splice(0)) tab.destroy();
-});
 
 describe('crossTab', () => {
   it('reads again the query of the other tab', async () => {
