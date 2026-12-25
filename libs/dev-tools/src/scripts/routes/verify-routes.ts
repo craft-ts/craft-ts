@@ -426,8 +426,8 @@ async function runFixtureLint(
   );
   if (files.length === 0) return { status: 'skipped' };
   const config = await writeRouteLintConfig();
-  try {
-    const { stdout, stderr } = await execFileAsync(
+  const fix = () =>
+    execFileAsync(
       oxlint,
       [
         '--config',
@@ -440,6 +440,11 @@ async function runFixtureLint(
       ],
       { cwd: sourceRoot, maxBuffer: 20 * 1024 * 1024 },
     );
+  try {
+    // One pass applies only one of two fixes that overlap: the verdict is the
+    // second one's.
+    await fix().catch(() => undefined);
+    const { stdout, stderr } = await fix();
     log('[route verify] Oxlint bookkeeping passed.');
     return {
       status: 'passed',

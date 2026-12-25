@@ -4,6 +4,7 @@ import {
   mkdir,
   readdir,
   rm,
+  symlink,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -202,12 +203,11 @@ exit 1
     temporaryDirectories.push(root);
     const binDirectory = join(root, 'node_modules', '.bin');
     await mkdir(binDirectory, { recursive: true });
-    await writeFile(
+    // The real linter: it rewrites the fixtures the compiler then reads.
+    await symlink(
+      join(process.cwd(), 'node_modules', '.bin', 'oxlint'),
       join(binDirectory, 'oxlint'),
-      '#!/bin/sh\nexit 0\n',
-      'utf8',
     );
-    await chmod(join(binDirectory, 'oxlint'), 0o755);
     await writeFile(
       join(root, 'tsconfig.json'),
       JSON.stringify({
