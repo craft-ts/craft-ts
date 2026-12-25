@@ -489,7 +489,7 @@ exceptions returned by a handler or a middleware: create typed failures with
 ### The Effect packages are removed
 
 `@craft-ts/effect`, `@craft-ts/stream-effect` and `@craft-ts/i18n-effect` are no
-longer published, and the `effect` lint preset and Effect rules are gone.
+longer published, and the Effect-specific Oxlint configuration and rules are gone.
 Uninstall the packages and replace their adapters with plain promises or
 generators. `craft create` no longer generates an Effect project: the `--effect`
 and `--frontend-runtime` options no longer exist.
