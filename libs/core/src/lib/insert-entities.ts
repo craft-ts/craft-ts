@@ -30,6 +30,11 @@ type DottedPathToCamel<Path extends string> =
     ? `${Head}${Capitalize<DottedPathToCamel<Tail>>}`
     : Path;
 
+// `removeAll` has nothing to receive: its payload may then be left out.
+type EntityMethod<Payload> = (
+  ...args: {} extends Payload ? [payload?: Payload] : [payload: Payload]
+) => void;
+
 type EntitiesUtilsToMap<
   EntityHelperFns,
   Entity,
@@ -51,8 +56,8 @@ type EntitiesUtilsToMap<
           HasPath,
           Path,
           Acc & {
-            [key in Name as `${HasPath extends true ? `${DottedPathToCamel<Path & string>}${Capitalize<string & key>}` : key & string}`]: (
-              payload: MergeObject<
+            [key in Name as `${HasPath extends true ? `${DottedPathToCamel<Path & string>}${Capitalize<string & key>}` : key & string}`]: EntityMethod<
+              MergeObject<
                 {
                   [key in Exclude<
                     keyof Payload,
@@ -63,7 +68,13 @@ type EntitiesUtilsToMap<
                       ? K[]
                       : key extends 'newEntities'
                         ? Entity[]
-                        : `Not implemented mapping for ${key & string}`;
+                        : key extends 'id'
+                          ? K
+                          : key extends 'update'
+                            ? { id: K; changes: Partial<Entity> }
+                            : key extends 'updates'
+                              ? { id: K; changes: Partial<Entity> }[]
+                              : `Not implemented mapping for ${key & string}`;
                 },
                 HasStateIdentifier extends true
                   ? {
@@ -72,8 +83,8 @@ type EntitiesUtilsToMap<
                         : never;
                     }
                   : {}
-              >,
-            ) => void;
+              >
+            >;
           }
         >
       : 'No EntitiesBranded Name Detected'
@@ -274,7 +285,7 @@ export function insertEntities<
 
       // One craftMethod per helper, exposed under its (possibly path-prefixed)
       // name.
-      yield* craftMethod(methodName, (payload: any) => {
+      yield* craftMethod(methodName, (payload: any = {}) => {
         context.update((state) => {
           const hasSelect = 'select' in payload && payload.select;
           const targetState = hasSelect

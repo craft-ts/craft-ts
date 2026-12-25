@@ -307,7 +307,7 @@ export function sourceFromEvent<T>(
   options?: {
     event?: boolean | AddEventListenerOptions;
     computedValue?: never;
-    source: {
+    source?: {
       equal?: ValueEqualityFn<NoInfer<T> | undefined>;
     };
   },
@@ -319,7 +319,7 @@ export function sourceFromEvent<T, ComputedValue>(
     event?: boolean | AddEventListenerOptions;
     computedValue: (event: T) => ComputedValue;
     source?: {
-      equal?: ValueEqualityFn<NoInfer<T> | undefined>;
+      equal?: ValueEqualityFn<NoInfer<ComputedValue> | undefined>;
     };
   },
 ): SourceFromEvent<ComputedValue>;

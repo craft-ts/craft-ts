@@ -23,6 +23,16 @@ export function ɵdeclareFiniteGcTime(register: object): void {
   policy.finiteGcTime = true;
 }
 
+/**
+ * Carried by the params of an identified query that cannot be written (a
+ * state, a function, a generator): calling it gives a writable view of them,
+ * whose writes hold until the params themselves change. The query pays for that
+ * view only when `insertCumulativePages` asks for it.
+ */
+export const ɵWRITABLE_PARAMS_VIEW: unique symbol = Symbol(
+  'craft.writableParamsView',
+);
+
 export function ɵdeclareCumulativePages(register: object): void {
   const policy = policyOf(register);
   if (policy.finiteGcTime) {

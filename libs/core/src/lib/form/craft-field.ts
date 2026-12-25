@@ -179,6 +179,16 @@ export function isCraftField(value: unknown): value is CraftField<unknown> {
 
 const FIELD_INTERNALS_TOKEN = Symbol('CraftFieldInternals');
 
+/**
+ * A field tree answers to any property, so the two questions the public facade
+ * asks before wrapping a value have to be denied here: "is this already a deep
+ * reader?" and "is this a generator?" (`next` stays readable as a field).
+ */
+const FACADE_PROBES: ReadonlySet<string> = new Set([
+  '__craftDeepYieldable',
+  'next',
+]);
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') return false;
   const proto = Object.getPrototypeOf(value);
@@ -735,6 +745,7 @@ function createTreeProxy<T>(
       if (prop in internals) {
         return (internals as unknown as Record<string, unknown>)[prop];
       }
+      if (prop === '__craftDeepYieldable') return undefined;
       const widenedInternals = internals as CraftFieldInternals<unknown>;
       // Array-like: support `length` and `item(index)`
       if (prop === 'item') {
@@ -755,8 +766,7 @@ function createTreeProxy<T>(
     },
     has(_target, prop) {
       if (typeof prop === 'symbol') return prop === FIELD_INTERNALS_TOKEN;
-      if (prop in internals) return true;
-      return true;
+      return prop in internals || !FACADE_PROBES.has(prop);
     },
     ownKeys() {
       return Reflect.ownKeys(internals);

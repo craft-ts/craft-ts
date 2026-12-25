@@ -16,6 +16,7 @@ import {
 import {
   executeTemplateTrace,
   isDeepYieldable,
+  SHORTCUT_MEMBER,
   deepYieldable,
   markYieldableValue,
   type AnyCraftException,
@@ -56,6 +57,7 @@ import {
 import {
   renderBlockChildren,
   createRenderEffect,
+  executeTemplateCallback,
   resolveTemplateValue,
 } from './template-bindings';
 import {
@@ -106,6 +108,24 @@ interface ForRenderedEntry {
 }
 
 const NO_FOR_SOURCE = Symbol('no-for-source');
+
+function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
+  return typeof value === 'function';
+}
+
+/**
+ * The member a service shortcut (`Rows.deep`) designates: the shortcut itself
+ * does not carry the marks of what it reads.
+ */
+function shortcutMemberOf(source: unknown, context: RenderContext): unknown {
+  if (typeof source !== 'function') return undefined;
+  // A shortcut is a Proxy answering `get`, not `has`.
+  const member: unknown = Reflect.get(source, SHORTCUT_MEMBER);
+  // Driven, not read: the member carries the marks, its value does not.
+  return isCallable(member)
+    ? executeTemplateCallback(member, [], context)
+    : undefined;
+}
 
 export class ForRenderedNode implements RenderedNode {
   readonly kind = 'for';
@@ -453,7 +473,9 @@ export class ForRenderedNode implements RenderedNode {
     if (source !== this.deepSourceOf) {
       // Asked once for a source: it does not change with the row.
       this.deepSourceOf = source;
-      this.deepSource = isDeepYieldable(source);
+      this.deepSource = isDeepYieldable(
+        shortcutMemberOf(source, this.context) ?? source,
+      );
     }
     const itemInput = this.deepSource
       ? deepYieldable(

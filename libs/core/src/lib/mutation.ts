@@ -1128,7 +1128,7 @@ export function mutation<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
@@ -1284,7 +1284,7 @@ export function mutation<
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
-    StripCraftException<LoaderState>,
+    StripCraftException<Awaited<LoaderState>>,
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
