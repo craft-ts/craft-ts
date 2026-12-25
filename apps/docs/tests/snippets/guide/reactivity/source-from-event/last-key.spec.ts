@@ -6,7 +6,13 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region last-key
-import { craftComponent, div, p } from '@craft-ts/component';
+import {
+  asyncStateNode,
+  craftComponent,
+  div,
+  noFeedback,
+  p,
+} from '@craft-ts/component';
 import { asyncProcess, computedSource, sourceFromEvent } from '@craft-ts/core';
 
 export const LastKey = craftComponent('LastKey', function* () {
@@ -19,14 +25,15 @@ export const LastKey = craftComponent('LastKey', function* () {
   const report = yield* asyncProcess('report', {
     method: computedSource(key, (pressed) => pressed.toUpperCase()),
     loader: function* ({ params }) {
-      return `Last key: ${params}`;
+      return { label: `Last key: ${params}` };
     },
   });
 
   return div([
+    asyncStateNode(report, { busy: noFeedback('The loader answers at once.') }),
     p(() => key() ?? 'Press a key'),
     p(function* () {
-      return report.hasValue() ? yield* report.value() : '';
+      return report.hasValue() ? ((yield* report.value())?.label ?? '') : '';
     }),
   ]);
 });
