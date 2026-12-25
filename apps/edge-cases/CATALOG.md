@@ -392,8 +392,8 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | SEC-11 | type déclaré hors `accept` : refusé                                                  | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
 | SEC-12 | le nom déclaré parvient tel quel au code, qui choisit seul le nom stocké             | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
 | SEC-13 | envoi de très nombreuses petites parties : coupé avant l’analyse, sans lire le reste | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
-| SEC-14 | liste de fichiers vide envoyée avec un autre fichier : l’appel est accepté | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
-| SEC-15 | fonction portable issue d’un contrat avec `files` : le handler reçoit les fichiers | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-14 | liste de fichiers vide envoyée avec un autre fichier : l’appel est accepté           | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-15 | fonction portable issue d’un contrat avec `files` : le handler reçoit les fichiers   | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
 
 ## Synthèse
 

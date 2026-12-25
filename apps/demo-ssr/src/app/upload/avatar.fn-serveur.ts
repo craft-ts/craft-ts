@@ -29,11 +29,18 @@ export const uploadAvatar = serverFunction('demo.upload-avatar', inputSchema, {
   // `accept` only filters the type the browser announces: the handler still
   // reads the first bytes before trusting the content.
   files: {
-    photo: fileField({ maxBytes: 200_000, accept: ['image/png', 'image/jpeg'] }),
+    photo: fileField({
+      maxBytes: 200_000,
+      accept: ['image/png', 'image/jpeg'],
+    }),
   },
 })
   .handler(async ({ input, files }) => {
-    const head = new Uint8Array(await files.photo.arrayBuffer(), 0, Math.min(8, files.photo.size));
+    const head = new Uint8Array(
+      await files.photo.arrayBuffer(),
+      0,
+      Math.min(8, files.photo.size),
+    );
     const format = SIGNATURES.find(({ bytes }) =>
       bytes.every((byte, index) => head[index] === byte),
     );

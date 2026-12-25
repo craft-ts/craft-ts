@@ -151,19 +151,19 @@ stops at the limit.
 `security: { mode: 'off' }` removes the origin check. It removes neither the
 limits nor the slots.
 
-| Refusal                                      | Status | Code                                             |
-| -------------------------------------------- | ------ | ------------------------------------------------ |
-| Function without `files`, or not `form-data` | 415    | `CRAFT_SERVER_FUNCTION_CONTENT_TYPE_UNSUPPORTED` |
-| Foreign or missing origin                    | 403    | `CRAFT_SERVER_FUNCTION_ORIGIN_REJECTED`          |
-| No slot left                                 | 503    | `CRAFT_SERVER_FUNCTION_OVERLOADED`               |
-| Body above the limit                         | 413    | `CRAFT_SERVER_FUNCTION_BODY_TOO_LARGE`           |
+| Refusal                                        | Status | Code                                             |
+| ---------------------------------------------- | ------ | ------------------------------------------------ |
+| Function without `files`, or not `form-data`   | 415    | `CRAFT_SERVER_FUNCTION_CONTENT_TYPE_UNSUPPORTED` |
+| Foreign or missing origin                      | 403    | `CRAFT_SERVER_FUNCTION_ORIGIN_REJECTED`          |
+| No slot left                                   | 503    | `CRAFT_SERVER_FUNCTION_OVERLOADED`               |
+| Body above the limit                           | 413    | `CRAFT_SERVER_FUNCTION_BODY_TOO_LARGE`           |
 | Boundary, JSON part or number of parts invalid | 400    | `CRAFT_SERVER_FUNCTION_MULTIPART_INVALID`        |
-| Part the function does not declare           | 400    | `CRAFT_SERVER_FUNCTION_FILE_FIELD_UNKNOWN`       |
-| Text where a file is expected                | 400    | `CRAFT_SERVER_FUNCTION_FILE_EXPECTED`            |
-| Required file missing                        | 400    | `CRAFT_SERVER_FUNCTION_FILE_MISSING`             |
-| Too many files for a field                   | 400    | `CRAFT_SERVER_FUNCTION_TOO_MANY_FILES`           |
-| File above `maxBytes`                        | 413    | `CRAFT_SERVER_FUNCTION_FILE_TOO_LARGE`           |
-| Declared type outside `accept`               | 415    | `CRAFT_SERVER_FUNCTION_FILE_TYPE_NOT_ACCEPTED`   |
+| Part the function does not declare             | 400    | `CRAFT_SERVER_FUNCTION_FILE_FIELD_UNKNOWN`       |
+| Text where a file is expected                  | 400    | `CRAFT_SERVER_FUNCTION_FILE_EXPECTED`            |
+| Required file missing                          | 400    | `CRAFT_SERVER_FUNCTION_FILE_MISSING`             |
+| Too many files for a field                     | 400    | `CRAFT_SERVER_FUNCTION_TOO_MANY_FILES`           |
+| File above `maxBytes`                          | 413    | `CRAFT_SERVER_FUNCTION_FILE_TOO_LARGE`           |
+| Declared type outside `accept`                 | 415    | `CRAFT_SERVER_FUNCTION_FILE_TYPE_NOT_ACCEPTED`   |
 
 `createHttpServer` refuses a body above the limit of its route first, with
 `HTTP_BODY_TOO_LARGE`. A file refusal names the declared field, never a file
