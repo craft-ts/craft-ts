@@ -15,6 +15,7 @@ import type {
   ValidateFactoryScope,
 } from './craft-service/service-types';
 import type { CraftDecoder } from './craft-codec';
+import { ɵBIND_LOAD_SIGNAL } from './craft-generator-runtime';
 import {
   ɵresolveCraftHttpHeaders,
   type CraftHttpHeaders,
@@ -904,6 +905,7 @@ function createCraftHttpRequest<
   writtenConfig: Config,
   bodyMode: 'json' | 'raw',
   target: CraftHttpClientTarget,
+  loadSignal?: AbortSignal,
 ): CraftHttpRequestFromConfig<Uppercase<Method>, Config> {
   const resolvedUrl = resolveCraftHttpClientUrl(target, writtenConfig.url);
   const config: Config =
@@ -918,8 +920,11 @@ function createCraftHttpRequest<
     ExtractCraftHttpClientExceptions<Config>,
     ExtractCraftHttpClientResponseDecodeError<Config>
   > => {
+    // A load that was given up sends nothing and reads no answer: it rejects,
+    // so no value, exception rule or `HttpError` speaks for it.
+    loadSignal?.throwIfAborted();
     try {
-      return await executeCraftHttpTrace(
+      const resolved = await executeCraftHttpTrace(
         injector,
         {
           method: normalizedMethod,
@@ -939,6 +944,7 @@ function createCraftHttpRequest<
             }
             const response = await craftFetchTransport({
               ...toCraftFetchRequest(normalizedMethod, config, bodyMode),
+              loadSignal,
               commonHeaders:
                 target.headers &&
                 ɵresolveCraftHttpHeaders(
@@ -947,6 +953,7 @@ function createCraftHttpRequest<
                   target.headers,
                 ),
             });
+            loadSignal?.throwIfAborted();
             const responseBody = response.body;
 
             if (response.status < 200 || response.status >= 300) {
@@ -984,6 +991,7 @@ function createCraftHttpRequest<
               ) as ExtractCraftHttpClientResponseDecodeError<Config>;
             }
           } catch (error) {
+            loadSignal?.throwIfAborted();
             return resolveCraftHttpClientError(
               normalizedMethod,
               config,
@@ -992,7 +1000,10 @@ function createCraftHttpRequest<
           }
         },
       );
+      loadSignal?.throwIfAborted();
+      return resolved;
     } catch (error) {
+      loadSignal?.throwIfAborted();
       // Replay trace adapters can supply a recorded transport failure before
       // the live transport callback runs. Normalize it through the same Craft
       // HTTP error path as a real fetch rejection.
@@ -1005,6 +1016,19 @@ function createCraftHttpRequest<
   };
 
   return Object.defineProperties(request, {
+    [ɵBIND_LOAD_SIGNAL]: {
+      value: (signal: AbortSignal) =>
+        createCraftHttpRequest(
+          injector,
+          method,
+          writtenConfig,
+          bodyMode,
+          target,
+          signal,
+        ),
+      enumerable: false,
+      configurable: false,
+    },
     method: {
       value: normalizedMethod,
       enumerable: false,
