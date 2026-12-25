@@ -2230,18 +2230,33 @@ function domainRoutesTs(context: TemplateContext): string {
   const type = typeNameForTemplate(domain);
   return `/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
 import { loadCraftComponent } from '@craft-ts/component';
-import { craftRoutes, type CanRun, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
+import {
+  assertExhaustiveRouteExceptions,
+  craftRoute,
+  craftRoutes,
+  type CanRun,
+  type ComponentDepsOf,
+  type RouteCheckedDI,
+} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
-  {
-    path: '${domain}',
+  craftRoute('', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./features/${domain}/${domain}-page')).then(
         (module: typeof import('./features/${domain}/${domain}-page')) => module.default,
       ),
     ),
-  },
+  }, {}),
+  craftRoute('${domain}', {
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./features/${domain}/${domain}-page')).then(
+        (module: typeof import('./features/${domain}/${domain}-page')) => module.default,
+      ),
+    ),
+  }, {}),
 ]);
+
+assertExhaustiveRouteExceptions(appRoutes);
 
 type _Check${type}PageDI = RouteCheckedDI<
   ComponentDepsOf<(typeof import('./features/${domain}/${domain}-page'))['default']>,

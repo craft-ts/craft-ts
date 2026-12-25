@@ -1074,6 +1074,33 @@ describe('createCraftProject', () => {
     expect(result.workspaceDetected).toBeUndefined();
   }, 120_000);
 
+  it('serves the domain page on / with exhaustive route exceptions (--no-demos)', async () => {
+    const root = realpathSync(
+      await mkdtemp(join(tmpdir(), 'craft-ts-create-')),
+    );
+    temporaryDirectories.push(root);
+    const result = await createCraftProject({
+      directory: 'starter',
+      rootDir: root,
+      agents: [],
+      demoPages: false,
+      domain: 'animal',
+    });
+    const routes = await readFile(
+      join(result.directory, 'src/app/app.routes.ts'),
+      'utf8',
+    );
+
+    expect(routes).toContain('assertExhaustiveRouteExceptions(appRoutes);');
+    for (const path of ['', 'animal']) {
+      expect(routes).toMatch(
+        new RegExp(
+          `craftRoute\\('${path}', \\{\\s+\\.\\.\\.loadCraftComponent\\([^\\n]*\\s+withRetry\\(import\\('\\./features/animal/animal-page'\\)`,
+        ),
+      );
+    }
+  }, 60_000);
+
   it('generates the plain server client without a type assertion', async () => {
     const root = await mkdtemp(
       join(tmpdir(), 'craft-ts-create-backend-promise-'),
@@ -1409,7 +1436,7 @@ describe('createCraftProject', () => {
     ).toContain('animal feature boundary');
     expect(
       await readFile(join(result.directory, 'src/app/app.routes.ts'), 'utf8'),
-    ).toContain("path: 'animal'");
+    ).toContain("craftRoute('animal'");
     expect(
       await readFile(join(result.directory, 'README.md'), 'utf8'),
     ).toContain('no explanatory demo pages');
