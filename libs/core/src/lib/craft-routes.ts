@@ -2264,26 +2264,20 @@ type CraftRoutesPathRegistryWithContext<
  *
  * ```ts
  * type AppRoutePath = '' | 'about';
- *
- * type AssertNoRoutePath<Path extends never> = Path;
- * type DeclaredRoutePath = (typeof appRoutes.META_PATHS)[number]['path'];
- * type _UnlistedRoutePaths = AssertNoRoutePath<
- *   Exclude<DeclaredRoutePath, AppRoutePath>
- * >;
- * type _UnknownRoutePaths = AssertNoRoutePath<
- *   Exclude<AppRoutePath, DeclaredRoutePath>
+ * type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;
+ * type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+ *   CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
  * >;
  *
  * declare module '@craft-ts/core' {
  *   interface CraftRouterRoutesRegistry {
- *     // One object per path: `{ path: AppRoutePath }` would not type links.
- *     App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];
+ *     App: AppRouteRegistry;
  *   }
  * }
  * ```
  *
- * A route with `queryParams`, typed path params or a view transition must also
- * state them in its registry entry.
+ * See {@link CraftRouteRegistry} for routes with `queryParams`, typed path
+ * params or a view transition.
  *
  * `META_DATA` stays available on the same `craftRoutes` result for use cases
  * that genuinely need the resolved component dependencies — e.g. e2e tests
@@ -2292,6 +2286,92 @@ type CraftRoutesPathRegistryWithContext<
 export type CraftRoutesPathRegistry<
   Routes extends readonly AnyCraftRouteDefinition[],
 > = CraftRoutesPathRegistryWithContext<Routes, ''>;
+
+/**
+ * A route registry written out from its paths, for when
+ * `typeof appRoutes.META_PATHS` would be circular. One entry per path.
+ *
+ * `Extras` states what an entry holds beyond its path:
+ *
+ * ```ts
+ * type AppRouteRegistry = CraftRouteRegistry<
+ *   AppRoutePath,
+ *   {
+ *     search: { queryParams: { page: string | number } };
+ *     'users/:userId': { pathParams: { userId: typeof userIdPathParams } };
+ *     photo: { viewTransition: ViewTransitionPayloadDef<{ name: string }> };
+ *   }
+ * >;
+ * ```
+ *
+ * Give a path declared by several routes a union of their extras. Always check
+ * the result with {@link CraftRouteRegistryMismatch}.
+ */
+export type CraftRouteRegistry<
+  Paths extends string,
+  Extras extends Partial<Record<Paths, object>> = {},
+> = readonly {
+  [Path in Paths]: Path extends keyof Extras
+    ? Simplify<{ path: Path } & Extras[Path]>
+    : { path: Path };
+}[Paths][];
+
+type IsSameRegistryShape<Left, Right> = [keyof Left, Left] extends [
+  keyof Right,
+  Right,
+]
+  ? [keyof Right, Right] extends [keyof Left, Left]
+    ? true
+    : false
+  : false;
+
+type RegistryEntryField<Entry, Field extends string> =
+  Entry extends Record<Field, infer Value> ? Value : {};
+
+// The nested comparisons catch an optional key only one side declares.
+type IsSameRegistryEntry<Left, Right> = false extends
+  | IsSameRegistryShape<Left, Right>
+  | IsSameRegistryShape<
+      RegistryEntryField<Left, 'queryParams'>,
+      RegistryEntryField<Right, 'queryParams'>
+    >
+  | IsSameRegistryShape<
+      RegistryEntryField<Left, 'pathParams'>,
+      RegistryEntryField<Right, 'pathParams'>
+    >
+  ? false
+  : true;
+
+type MatchingRegistryEntry<Entry, Candidates> = Candidates extends unknown
+  ? IsSameRegistryEntry<Entry, Candidates> extends true
+    ? Candidates
+    : never
+  : never;
+
+type UnmatchedRegistryPaths<Entries, Others> = Entries extends {
+  path: infer Path extends string;
+}
+  ? [MatchingRegistryEntry<Entries, Extract<Others, { path: Path }>>] extends [
+      never,
+    ]
+    ? Path
+    : never
+  : never;
+
+/**
+ * The paths on which a written-out registry and `META_PATHS` disagree: a path
+ * one side lacks, or an entry whose `queryParams`, `pathParams` or
+ * `viewTransition` differ. `never` when they match.
+ */
+export type CraftRouteRegistryMismatch<
+  Registry extends readonly { path: string }[],
+  Declared extends readonly { path: string }[],
+> =
+  | UnmatchedRegistryPaths<Registry[number], Declared[number]>
+  | UnmatchedRegistryPaths<Declared[number], Registry[number]>;
+
+/** Fails to compile on a mismatch, naming the faulty paths in the error. */
+export type AssertCraftRouteRegistry<Mismatch extends never> = Mismatch;
 
 export type CraftRoutesApp<
   Routes extends

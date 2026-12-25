@@ -635,15 +635,16 @@ function isCraftHashLocationFeature(
  *
  * ```ts
  * type DemoRoutePath = '' | 'about';
+ * type DemoRouteRegistry = CraftRouteRegistry<DemoRoutePath>;
  *
  * declare module '@craft-ts/core' {
  *   interface CraftRouterRoutesRegistry {
- *     Demo: readonly { [Path in DemoRoutePath]: { path: Path } }[DemoRoutePath][];
+ *     Demo: DemoRouteRegistry;
  *   }
  * }
  * ```
  *
- * `CraftRoutesPathRegistry` shows the two type checks that keep this list equal
+ * `CraftRoutesPathRegistry` shows the type check that keeps this registry equal
  * to the routes.
  *
  * `META_DATA` stays available on the same `craftRoutes` result for tooling

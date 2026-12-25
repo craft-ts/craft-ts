@@ -255,11 +255,21 @@ describe('createCraftProject', () => {
         `type AppRoutePath =${paths.map((path) => `\n  | '${path}'`).join('')};`,
       );
       expect(routes).toContain(
-        'App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];',
+        'type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;',
       );
+      expect(routes).toContain('App: AppRouteRegistry;');
       expect(routes).not.toContain('App: typeof appRoutes.META_PATHS');
-      expect(routes).toContain('Exclude<DeclaredRoutePath, AppRoutePath>');
-      expect(routes).toContain('Exclude<AppRoutePath, DeclaredRoutePath>');
+      // Whole entries are compared, not only their paths.
+      expect(routes).toContain(
+        'CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>',
+      );
+      expect(routes).toContain('AssertCraftRouteRegistry<');
+      for (const name of [
+        'AssertCraftRouteRegistry',
+        'CraftRouteRegistry',
+        'CraftRouteRegistryMismatch',
+      ])
+        expect(routes).toContain(`  type ${name},`);
     },
     60_000,
   );

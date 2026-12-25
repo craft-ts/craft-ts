@@ -2135,8 +2135,13 @@ ${badge}
 `;
 }
 
-const ROUTE_PATH_REGISTRY =
-  'App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];';
+const ROUTE_REGISTRY_IMPORTS = [
+  'AssertCraftRouteRegistry',
+  'CraftRouteRegistry',
+  'CraftRouteRegistryMismatch',
+]
+  .map((name) => `  type ${name},\n`)
+  .join('');
 
 /**
  * The registered paths, written out. Inferring them from `appRoutes` would make
@@ -2144,16 +2149,12 @@ const ROUTE_PATH_REGISTRY =
  * `craft route split` keep the list up to date.
  */
 function routePathList(paths: readonly string[]): string {
-  return `// Written out, not inferred from appRoutes: the pages read this list through
-// CraftRouterLink. The two checks fail when it differs from the routes.
+  return `// Written out, not inferred from appRoutes: the pages read this registry through
+// CraftRouterLink. The check names each path on which it differs from the routes.
 type AppRoutePath =${paths.map((path) => `\n  | '${path}'`).join('')};
-type AssertNoRoutePath<Path extends never> = Path;
-type DeclaredRoutePath = (typeof appRoutes.META_PATHS)[number]['path'];
-type _UnlistedRoutePaths = AssertNoRoutePath<
-  Exclude<DeclaredRoutePath, AppRoutePath>
->;
-type _UnknownRoutePaths = AssertNoRoutePath<
-  Exclude<AppRoutePath, DeclaredRoutePath>
+type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;
+type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+  CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
 >;`;
 }
 
@@ -2188,7 +2189,7 @@ import {
   type ComponentDepsOf,
   type CraftRouteExceptionType,
   type RouteCheckedDI,
-} from '@craft-ts/core';
+${ROUTE_REGISTRY_IMPORTS}} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
   craftRoute('', {
@@ -2253,7 +2254,7 @@ ${routePathList(['', 'about', 'services'])}
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    ${ROUTE_PATH_REGISTRY}
+    App: AppRouteRegistry;
   }
 
   interface CraftGlobalExceptionRegistry {
@@ -2276,7 +2277,7 @@ import {
   type CanRun,
   type ComponentDepsOf,
   type RouteCheckedDI,
-} from '@craft-ts/core';
+${ROUTE_REGISTRY_IMPORTS}} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
   craftRoute('', {
@@ -2309,7 +2310,7 @@ ${routePathList(['', domain])}
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    ${ROUTE_PATH_REGISTRY}
+    App: AppRouteRegistry;
   }
 }
 `;
