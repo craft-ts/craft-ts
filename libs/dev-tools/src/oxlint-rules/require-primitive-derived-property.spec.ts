@@ -249,43 +249,14 @@ describe('require-primitive-derived-property', () => {
     expect(messages).toEqual([]);
   });
 
-  it('autofixes a query insertion and keeps the local property available', async () => {
-    const { output, messages } = await lintFixture(
-      {
-        'src/app/demo.ts': `
-          import { computed } from '@angular/core';
-          import { craftComponent, query } from '@craft-ts/core';
-
-          const Demo = craftComponent('Demo', function* () {
-            const userQuery = yield* query('userQuery', {});
-            const total = computed(() => userQuery.value()?.length ?? 0);
-            return null;
-          });
-        `,
-      },
-      { fix: true },
-    );
-
-    expect(messages).toEqual([]);
-    expect(output).toContain(
-      "const userQuery = yield* query('userQuery', {}, function* ({ state }) { yield* craftExpose('total', computed(() => state()?.length ?? 0)); });",
-    );
-    expect(output).toContain('const total = userQuery.total;');
-    expect(output).toContain(
-      "import { craftComponent, query, craftExpose } from '@craft-ts/core';",
-    );
-  });
-
-  it('composes with an existing insertion and adds missing imports', async () => {
+  it('reports without rewriting the code', async () => {
     const { output, messages } = await lintFixture(
       {
         'src/app/demo.ts': `
           import { craftComponent, craftComputed, insertQueryCache, query } from '@craft-ts/core';
 
           const Demo = craftComponent('Demo', function* () {
-            const userQuery = yield* query('userQuery', {}, insertQueryCache(craftUnique({
-              key: 'user',
-            })));
+            const userQuery = yield* query('userQuery', {}, insertQueryCache());
             const total = craftComputed('total', () => userQuery.value()?.length ?? 0);
             return null;
           });
@@ -294,14 +265,11 @@ describe('require-primitive-derived-property', () => {
       { fix: true },
     );
 
-    expect(messages).toEqual([]);
+    expect(messages).toHaveLength(1);
     expect(output).toContain(
-      "import { craftComponent, craftComputed, insertQueryCache, query, insertQueryPipe, craftExpose } from '@craft-ts/core';",
+      "const total = craftComputed('total', () => userQuery.value()?.length ?? 0);",
     );
-    expect(output).toContain(
-      "insertQueryPipe(insertQueryCache(craftUnique({\n              key: 'user',\n            })), function* ({ state }) { yield* craftExpose('total', computed(() => state()?.length ?? 0)); })",
-    );
-    expect(output).toContain("import { computed } from '@angular/core';");
+    expect(output).not.toContain('@angular/core');
   });
 });
 
