@@ -1,0 +1,114 @@
+[
+  {
+    "name": "craftPending",
+    "file": "lib/craft-defaults.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 5,
+        "text": "enfant fourni par un appel inconnu : ɵinjectCraftLoadingText()"
+      }
+    ]
+  },
+  {
+    "name": "?",
+    "file": "lib/composition.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 1,
+        "text": "nom non littéral"
+      },
+      {
+        "rule": 1,
+        "text": "défini dans une fonction ou une expression"
+      },
+      {
+        "rule": 2,
+        "text": ".pipe(() =>\n                providersOperator({\n                  componentProviders: () =>\n                    providers as readonly CraftServiceProvider[],\n                })) sur la définition"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "fonction du composant non visible"
+      }
+    ]
+  },
+  {
+    "name": "CraftRouterOutlet",
+    "file": "lib/craft-router-outlet.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "crée un état ou un effet dans son corps : CraftRouterOutletState"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : craftUse()"
+      },
+      {
+        "rule": 4,
+        "text": "appel de méthode non prouvé : .displayedTarget()"
+      },
+      {
+        "rule": 4,
+        "text": "corps avec branchement ou boucle"
+      },
+      {
+        "rule": 4,
+        "text": "appel de méthode non prouvé : .component()"
+      },
+      {
+        "rule": 4,
+        "text": "appel de méthode non prouvé : .displayedProps()"
+      },
+      {
+        "rule": 5,
+        "text": "appel de méthode comme enfant : .assign()"
+      }
+    ]
+  },
+  {
+    "name": "?",
+    "file": "lib/testing.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 1,
+        "text": "nom non littéral"
+      },
+      {
+        "rule": 1,
+        "text": "défini dans une fonction ou une expression"
+      },
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "fonction du composant non visible"
+      }
+    ]
+  }
+]

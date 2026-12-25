@@ -12,6 +12,9 @@ import {
   isCraftDevMode,
   signal,
   ɵsetCraftDevMode,
+  ɵcreatePreparedChildInjector,
+  ɵinjectorInstance,
+  ɵprepareChildInjectorProviders,
 } from './craft-compat';
 import type { CraftSignal } from './craft-signal';
 import { CRAFT_SIGNAL } from './craft-signal';
@@ -114,5 +117,89 @@ describe('CraftSignal brand', () => {
     );
     expect(source).toMatch(/readonly \[CRAFT_SIGNAL\]: true;/);
     expect(source).not.toMatch(/readonly \[CRAFT_SIGNAL\]\?: true;/);
+  });
+});
+
+describe('a prepared child injector', () => {
+  const prepared = ɵprepareChildInjectorProviders([]);
+  const create = (instance?: unknown) =>
+    ɵcreatePreparedChildInjector(prepared, CraftInjector.NULL, instance);
+  const onDestroy = (injector: CraftInjector, callback: () => void) =>
+    (
+      injector as CraftInjector & {
+        ɵonDestroy(callback: () => void): void;
+      }
+    ).ɵonDestroy(callback);
+
+  it('runs a DestroyRef asked for before destruction, ahead of its own callbacks', () => {
+    const injector = create();
+    const order: string[] = [];
+    onDestroy(injector, () => order.push('injector'));
+
+    const destroyRef = injector.get(DestroyRef);
+    destroyRef.onDestroy(() => order.push('ref'));
+
+    expect(injector.run(() => inject(DestroyRef))).toBe(destroyRef);
+    expect(order).toEqual([]);
+    injector.destroy();
+    expect(order).toEqual(['ref', 'injector']);
+  });
+
+  it('keeps open a DestroyRef first asked for while its children are destroyed', () => {
+    const injector = create();
+    const order: string[] = [];
+    onDestroy(injector, () => order.push('injector'));
+    const child = ɵcreatePreparedChildInjector(prepared, injector);
+    onDestroy(child, () => {
+      injector.get(DestroyRef).onDestroy(() => order.push('ref'));
+      order.push('child');
+    });
+
+    injector.destroy();
+
+    expect(order).toEqual(['child', 'ref', 'injector']);
+  });
+
+  it('closes a DestroyRef first asked for while its own callbacks run', () => {
+    const injector = create();
+    const order: string[] = [];
+    onDestroy(injector, () => {
+      injector.get(DestroyRef).onDestroy(() => order.push('ref'));
+      order.push('injector');
+    });
+
+    injector.destroy();
+
+    expect(order).toEqual(['ref', 'injector']);
+  });
+
+  it('closes a DestroyRef first asked for after destruction', () => {
+    const injector = create();
+    injector.destroy();
+    const order: string[] = [];
+
+    const destroyRef = injector.run(() => inject(DestroyRef));
+    destroyRef.onDestroy(() => order.push('ref'));
+    order.push('registered');
+
+    expect(order).toEqual(['ref', 'registered']);
+    expect(injector.run(() => inject(DestroyRef))).toBe(destroyRef);
+  });
+
+  it('tells its instance it is destroyed after every callback, then drops it', () => {
+    const order: string[] = [];
+    const instance = { ɵinjectorDestroyed: () => order.push('instance') };
+    const injector = create(instance);
+    onDestroy(injector, () => {
+      expect(ɵinjectorInstance(injector)).toBe(instance);
+      order.push('callback');
+    });
+    injector.get(DestroyRef).onDestroy(() => order.push('ref'));
+
+    injector.destroy();
+    injector.destroy();
+
+    expect(order).toEqual(['ref', 'callback', 'instance']);
+    expect(ɵinjectorInstance(injector)).toBeUndefined();
   });
 });

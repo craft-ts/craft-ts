@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { build, preview } from 'vite';
 import { componentCounter } from './page-count.plugin.mjs';
+import { productionOnly, requireProduction } from './production-only.mjs';
+
+requireProduction();
 
 const app = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(app, '../..');
@@ -71,7 +74,7 @@ async function buildVariant(variant, { minify, count }) {
   await build({
     configFile,
     logLevel: 'error',
-    plugins: count ? [componentCounter()] : [],
+    plugins: [productionOnly(), ...(count ? [componentCounter()] : [])],
     resolve: {
       alias: {
         '@craft-ts/core/testing': join(

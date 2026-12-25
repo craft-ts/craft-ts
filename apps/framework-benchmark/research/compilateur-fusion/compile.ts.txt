@@ -1,0 +1,1588 @@
+// La vraie page, telle que le compilateur la sortirait : App reste un composant craft, tout le reste est fondu.
+import {
+  bootstrapCraft,
+  craftComponent,
+  div,
+  provideCraftRootComponent,
+  type CraftAppRef,
+} from '@craft-ts/component';
+import {
+  craftAppConfig,
+  craftUse,
+  CraftInjector,
+  executeYieldable,
+  runInCraftContext,
+  withProviders,
+} from '@craft-ts/core';
+import { ɵinject } from '@craft-ts/core/internal';
+import {
+  begin,
+  installHandlers,
+  cx,
+  glyph,
+  initials,
+  MENU_ITEMS,
+  NAV_LINKS,
+  SIDEBAR_GROUPS,
+  STAT_DEFS,
+  statValue,
+  SORT_COLUMNS,
+  STATUS_FILTERS,
+  bucket,
+  roleTone,
+  statusLabel,
+  FORM_GROUPS,
+  fieldLabel,
+  isMissing,
+  BOARD_COLUMNS,
+  NOTES,
+  TABS,
+  columnTasks,
+  fileIcon,
+  FOOTER_LINKS,
+} from '../../../apps/framework-benchmark/src/page-common.js';
+import {
+  Page,
+  CurrentUser,
+  providePage,
+  provideCurrentUser,
+} from '../../../apps/framework-benchmark/src/craft-page/store.js';
+import {
+  Host,
+  mount,
+  comp,
+  el,
+  add,
+  stext,
+  ftext,
+  rtext,
+  fclass,
+  rclass,
+  fattr,
+  rattr,
+  prop,
+  on,
+  pick,
+  list,
+  type Block,
+  type Scope,
+  type Row,
+} from './rt';
+type S = Scope;
+type B = Block;
+type G<T = any> = () => T;
+type X = readonly (string | number)[];
+const byId = (x: any) => x.id;
+const byIndex = (_: any, i: number) => i;
+const send = (action: G) =>
+  function* () {
+    yield* (Page as any).model.dispatch(action());
+  };
+
+function fuse({ p, c }: { p: any; c: any }) {
+  // -- ui ---------------------------------------------------------------------
+  function Icon(b: B, s0: S, at: X, name: G) {
+    const s = comp(s0, at, 'Icon'),
+      e = el(b, s, 'span', [0], undefined, 'Icon');
+    fclass(b, s, e, () => cx('icon', `icon--${name()}`));
+    e.setAttribute('aria-hidden', 'true');
+    ftext(b, s, e, () => glyph(name()), [0, 0]);
+    return e;
+  }
+  function IconLive(b: B, s0: S, at: X, name: any) {
+    const s = comp(s0, at, 'Icon'),
+      e = el(b, s, 'span', [0], undefined, 'Icon');
+    rclass(b, s, e, function* () {
+      return cx('icon', `icon--${yield* name()}`);
+    });
+    e.setAttribute('aria-hidden', 'true');
+    rtext(
+      b,
+      s,
+      e,
+      function* () {
+        return glyph(yield* name());
+      },
+      [0, 0],
+    );
+    return e;
+  }
+  function badge(b: B, s: S, tone: G) {
+    const e = el(b, s, 'span', [0], undefined, 'Badge');
+    rclass(b, s, e, function* () {
+      return cx('badge', `badge--${tone()}`, (yield* p.isDark()) && 'is-dark');
+    });
+    return e;
+  }
+  function Badge(b: B, s0: S, at: X, tone: G, text: G) {
+    const s = comp(s0, at, 'Badge'),
+      e = badge(b, s, tone);
+    ftext(b, s, e, text, [0, 0]);
+    return e;
+  }
+  function BadgeLive(b: B, s0: S, at: X, tone: G, text: any) {
+    const s = comp(s0, at, 'Badge'),
+      e = badge(b, s, tone);
+    rtext(b, s, e, text, [0, 0]);
+    return e;
+  }
+  function Avatar(b: B, s0: S, at: X, name: G, size: string) {
+    const s = comp(s0, at, 'Avatar'),
+      e = el(b, s, 'span', [0], undefined, 'Avatar');
+    fattr(b, s, e, 'title', name);
+    rclass(b, s, e, function* () {
+      return cx(
+        'avatar',
+        `avatar--${size}`,
+        name() === (yield* c.userName()) && 'avatar--me',
+      );
+    });
+    ftext(b, s, e, () => initials(name()), [0, 0]);
+    return e;
+  }
+  function AvatarLive(b: B, s0: S, at: X, name: any, size: string) {
+    const s = comp(s0, at, 'Avatar'),
+      e = el(b, s, 'span', [0], undefined, 'Avatar');
+    rattr(b, s, e, 'title', name);
+    rclass(b, s, e, function* () {
+      return cx(
+        'avatar',
+        `avatar--${size}`,
+        (yield* name()) === (yield* c.userName()) && 'avatar--me',
+      );
+    });
+    rtext(
+      b,
+      s,
+      e,
+      function* () {
+        return initials(yield* name());
+      },
+      [0, 0],
+    );
+    return e;
+  }
+  function Button(b: B, s0: S, at: X, label: G, variant: string, action: G) {
+    const s = comp(s0, at, 'Button'),
+      e = el(b, s, 'button', [0], undefined, 'Button', 'press');
+    e.setAttribute('type', 'button');
+    rclass(b, s, e, function* () {
+      return cx('btn', `btn--${variant}`, (yield* p.isDark()) && 'is-dark');
+    });
+    on(b, s, e, 'click', 'button', 'press', send(action));
+    ftext(b, s, e, label, [0, 0]);
+    return e;
+  }
+  function iconButton(b: B, s: S, icon: G, label: string, action: G) {
+    const e = el(b, s, 'button', [0], undefined, 'IconButton', 'iconPress');
+    e.setAttribute('type', 'button');
+    e.setAttribute('title', label);
+    e.setAttribute('aria-label', label);
+    on(b, s, e, 'click', 'button', 'iconPress', send(action));
+    add(e, Icon(b, s, [0, 'Icon', 0], icon));
+    return e;
+  }
+  function IconButton(
+    b: B,
+    s0: S,
+    at: X,
+    icon: G,
+    label: string,
+    action: G,
+    active: G,
+  ) {
+    const s = comp(s0, at, 'IconButton'),
+      e = iconButton(b, s, icon, label, action);
+    fclass(b, s, e, () => cx('icon-btn', active() && 'is-active'));
+    return e;
+  }
+  function IconButtonLive(
+    b: B,
+    s0: S,
+    at: X,
+    icon: G,
+    label: string,
+    action: G,
+    active: any,
+  ) {
+    const s = comp(s0, at, 'IconButton'),
+      e = iconButton(b, s, icon, label, action);
+    rclass(b, s, e, function* () {
+      return cx('icon-btn', (yield* active()) && 'is-active');
+    });
+    return e;
+  }
+  function Span(b: B, s0: S, at: X, name: string, cls: string, text: G) {
+    const s = comp(s0, at, name),
+      e = el(b, s, 'span', [0], cls, name);
+    ftext(b, s, e, text, [0, 0]);
+    return e;
+  }
+  const Tag = (b: B, s: S, at: X, text: G) =>
+    Span(b, s, at, 'Tag', 'tag', text);
+  const Timestamp = (b: B, s: S, at: X, text: G) =>
+    Span(b, s, at, 'Timestamp', 'timestamp', text);
+  function Counter(b: B, s0: S, at: X, icon: string, value: G) {
+    const s = comp(s0, at, 'Counter'),
+      e = el(b, s, 'span', [0], 'counter', 'Counter');
+    add(
+      e,
+      Icon(b, s, [0, 'Icon', 0], () => icon),
+    );
+    const v = el(b, s, 'span', [0, 1], 'counter__value');
+    ftext(b, s, v, () => String(value()), [0, 1, 0]);
+    add(e, v);
+    return e;
+  }
+
+  // -- header -----------------------------------------------------------------
+  function Header(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'Header'),
+      e = el(b, s, 'header', [0], 'header', 'Header');
+    const s1 = comp(s, [0, 'Brand', 0], 'Brand'),
+      brand = el(b, s1, 'a', [0], 'brand', 'Brand');
+    brand.setAttribute('href', '#');
+    stext(s1, brand, 'Craft Admin', [0, 0]);
+    const nav = el(b, s, 'nav', [0, 1], 'header__nav');
+    list(
+      b,
+      s,
+      nav,
+      [0, 1, 'for:0'],
+      false,
+      () => NAV_LINKS,
+      byId,
+      (r, s) => {
+        const s1 = comp(s, ['NavLink', 0], 'NavLink'),
+          a = el(r, s1, 'a', [0], undefined, 'NavLink');
+        fclass(r, s1, a, () => cx('nav-link', r.read().active && 'is-active'));
+        a.setAttribute('href', '#');
+        ftext(r, s1, a, () => r.read().label, [0, 0]);
+        return a;
+      },
+    );
+    add(
+      e,
+      brand,
+      nav,
+      SearchBox(b, s, [0, 'SearchBox', 2]),
+      Bell(b, s, [0, 'NotificationBell', 3]),
+      UserMenu(b, s, [0, 'UserMenu', 4]),
+    );
+    return e;
+  }
+  function SearchBox(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'SearchBox'),
+      e = el(b, s, 'div', [0], 'search', 'SearchBox');
+    add(
+      e,
+      Icon(b, s, [0, 'Icon', 0], () => 'search'),
+    );
+    const i = el(
+      b,
+      s,
+      'input',
+      [0, 1],
+      'search__input',
+      undefined,
+      'searchInput',
+    );
+    i.setAttribute('type', 'search');
+    i.setAttribute('placeholder', 'Search people, tasks…');
+    const value = prop(
+      b,
+      s,
+      i,
+      'value',
+      true,
+      function* () {
+        return yield* p.search();
+      },
+      true,
+    );
+    on(
+      b,
+      s,
+      i,
+      'input',
+      'input',
+      'searchInput',
+      function* (event) {
+        yield* (Page as any).model.dispatch({
+          type: 'search',
+          value: event.currentTarget.value,
+        });
+      },
+      value,
+    );
+    add(e, i);
+    pick(
+      b,
+      s,
+      e,
+      [0, 'if:hasSearch'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* p.hasSearch()) ? 'yes' : undefined;
+      },
+      {
+        yes: (b, s) =>
+          IconButton(
+            b,
+            s,
+            ['IconButton', 0],
+            () => 'close',
+            'Clear search',
+            () => ({ type: 'search', value: '' }),
+            () => false,
+          ),
+      },
+      true,
+    );
+    return e;
+  }
+  function Bell(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'NotificationBell'),
+      e = el(b, s, 'button', [0], 'bell', 'NotificationBell', 'bell');
+    e.setAttribute('type', 'button');
+    e.setAttribute('aria-label', 'Notifications');
+    on(
+      b,
+      s,
+      e,
+      'click',
+      'button',
+      'bell',
+      send(() => 'read-all'),
+    );
+    add(
+      e,
+      Icon(b, s, [0, 'Icon', 0], () => 'bell'),
+    );
+    pick(
+      b,
+      s,
+      e,
+      [0, 'if:hasUnread'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* p.hasUnread()) ? 'yes' : undefined;
+      },
+      {
+        yes: (b, s) =>
+          BadgeLive(
+            b,
+            s,
+            ['Badge', 0],
+            () => 'danger',
+            function* () {
+              return yield* p.unreadText();
+            },
+          ),
+      },
+      true,
+    );
+    return e;
+  }
+  function UserMenu(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'UserMenu'),
+      e = el(b, s, 'div', [0], 'user-menu', 'UserMenu');
+    const t = el(
+      b,
+      s,
+      'button',
+      [0, 0],
+      'user-menu__toggle',
+      undefined,
+      'userMenuToggle',
+    );
+    t.setAttribute('type', 'button');
+    on(
+      b,
+      s,
+      t,
+      'click',
+      'button',
+      'userMenuToggle',
+      send(() => 'toggle-menu'),
+    );
+    const user = function* () {
+      return yield* c.userName();
+    };
+    const n = el(b, s, 'span', [0, 0, 1], 'user-menu__name');
+    const avatar = AvatarLive(b, s, [0, 0, 'Avatar', 0], user, 'sm');
+    rtext(b, s, n, user, [0, 0, 1, 0]);
+    add(t, avatar, n);
+    add(e, t);
+    pick(
+      b,
+      s,
+      e,
+      [0, 'if:menuOpen'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* p.menuOpen()) ? 'yes' : undefined;
+      },
+      {
+        yes: (b, s) => {
+          const ul = el(b, s, 'ul', [0], 'user-menu__list');
+          list(
+            b,
+            s,
+            ul,
+            [0, 'for:0'],
+            false,
+            () => MENU_ITEMS,
+            byId,
+            (r, s) => {
+              const s1 = comp(s, ['MenuItem', 0], 'MenuItem'),
+                li = el(r, s1, 'li', [0], 'menu-item', 'MenuItem'),
+                a = el(r, s1, 'a', [0, 0]);
+              a.setAttribute('href', '#');
+              ftext(r, s1, a, () => r.read().label, [0, 0, 0]);
+              add(li, a);
+              return li;
+            },
+          );
+          return ul;
+        },
+      },
+      true,
+    );
+    return e;
+  }
+
+  // -- sidebar ----------------------------------------------------------------
+  function Sidebar(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'Sidebar'),
+      e = el(b, s, 'aside', [0], undefined, 'Sidebar');
+    rclass(b, s, e, function* () {
+      return cx('sidebar', (yield* p.isDark()) && 'is-dark');
+    });
+    const nav = el(b, s, 'nav', [0, 0], 'sidebar__nav');
+    list(
+      b,
+      s,
+      nav,
+      [0, 0, 'for:0'],
+      false,
+      () => SIDEBAR_GROUPS,
+      byId,
+      (g, s) => {
+        const s1 = comp(s, ['SidebarGroup', 0], 'SidebarGroup'),
+          sec = el(g, s1, 'section', [0], 'sidebar-group', 'SidebarGroup');
+        const h = el(g, s1, 'h3', [0, 0], 'sidebar-group__title');
+        ftext(g, s1, h, () => g.read().title, [0, 0, 0]);
+        const ul = el(g, s1, 'ul', [0, 1], 'sidebar-group__list');
+        list(
+          g,
+          s1,
+          ul,
+          [0, 1, 'for:0'],
+          false,
+          () => g.read().items,
+          byId,
+          SidebarItem,
+        );
+        add(sec, h, ul);
+        return sec;
+      },
+    );
+    add(e, nav);
+    return e;
+  }
+  function SidebarItem(r: Row, s0: S) {
+    const s = comp(s0, ['SidebarItem', 0], 'SidebarItem'),
+      li = el(r, s, 'li', [0], undefined, 'SidebarItem');
+    rclass(r, s, li, function* () {
+      return cx(
+        'sidebar-item',
+        r.read().id === 'dashboard' && 'is-active',
+        (yield* p.isDark()) && 'is-dark',
+      );
+    });
+    const a = el(r, s, 'a', [0, 0]);
+    a.setAttribute('href', '#');
+    const icon = Icon(r, s, [0, 0, 'Icon', 0], () => r.read().icon);
+    const label = el(r, s, 'span', [0, 0, 1], 'sidebar-item__label');
+    ftext(r, s, label, () => r.read().label, [0, 0, 1, 0]);
+    add(a, icon, label);
+    pick(
+      r,
+      s,
+      a,
+      [0, 0, 'if:hasBadge'],
+      'if-node',
+      false,
+      () => (r.read().badge !== undefined ? 'yes' : undefined),
+      {
+        yes: (b, s) =>
+          BadgeLive(
+            b,
+            s,
+            ['Badge', 0],
+            () => (r.read().badge?.kind === 'unread' ? 'danger' : 'neutral'),
+            function* () {
+              const badge = r.read().badge;
+              if (badge?.kind === 'static') return badge.text;
+              return String(yield* p.unread());
+            },
+          ),
+      },
+      true,
+    );
+    add(li, a);
+    return li;
+  }
+
+  // -- stats ------------------------------------------------------------------
+  function PageTitle(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'PageTitle'),
+      e = el(b, s, 'div', [0], 'page-title', 'PageTitle');
+    const h = el(b, s, 'h1', [0, 0]);
+    stext(s, h, 'Dashboard', [0, 0, 0]);
+    const m = el(b, s, 'p', [0, 1], 'page-title__meta');
+    rtext(
+      b,
+      s,
+      m,
+      function* () {
+        return yield* p.summary();
+      },
+      [0, 1, 0],
+    );
+    add(e, h, m);
+    return e;
+  }
+  function StatsRow(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'StatsRow'),
+      e = el(b, s, 'section', [0], 'stats', 'StatsRow');
+    list(
+      b,
+      s,
+      e,
+      [0, 'for:0'],
+      false,
+      () => STAT_DEFS,
+      byId,
+      (r, s0) => {
+        const s = comp(s0, ['StatCard', 0], 'StatCard'),
+          card = el(r, s, 'article', [0], undefined, 'StatCard');
+        rclass(r, s, card, function* () {
+          return cx('stat-card', (yield* p.isDark()) && 'is-dark');
+        });
+        const head = el(r, s, 'div', [0, 0], 'stat-card__head');
+        const icon = Icon(r, s, [0, 0, 'Icon', 0], () => r.read().icon);
+        const label = el(r, s, 'span', [0, 0, 1], 'stat-card__label');
+        ftext(r, s, label, () => r.read().label, [0, 0, 1, 0]);
+        add(head, icon, label);
+        const value = el(r, s, 'strong', [0, 1], 'stat-card__value');
+        rtext(
+          r,
+          s,
+          value,
+          function* () {
+            return statValue(yield* p.stats(), r.read().id);
+          },
+          [0, 1, 0],
+        );
+        const t = comp(s, [0, 'Trend', 2], 'Trend'),
+          trend = el(r, t, 'span', [0], undefined, 'Trend');
+        fclass(r, t, trend, () =>
+          cx('trend', r.read().delta >= 0 ? 'trend--up' : 'trend--down'),
+        );
+        add(
+          trend,
+          Icon(r, t, [0, 'Icon', 0], () =>
+            r.read().delta >= 0 ? 'up' : 'down',
+          ),
+        );
+        ftext(r, t, trend, () => `${Math.abs(r.read().delta)}%`, [0, 1]);
+        add(card, head, value, trend);
+        return card;
+      },
+    );
+    return e;
+  }
+
+  // -- table ------------------------------------------------------------------
+  function Toolbar(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'Toolbar'),
+      e = el(b, s, 'div', [0], 'toolbar', 'Toolbar');
+    const g = el(b, s, 'div', [0, 0], 'toolbar__group');
+    list(
+      b,
+      s,
+      g,
+      [0, 0, 'for:0'],
+      false,
+      () => STATUS_FILTERS,
+      byId,
+      (r, s0) => {
+        const s = comp(s0, ['FilterChip', 0], 'FilterChip'),
+          chip = el(r, s, 'button', [0], undefined, 'FilterChip', 'chip');
+        chip.setAttribute('type', 'button');
+        rclass(r, s, chip, function* () {
+          return cx('chip', (yield* p.status()) === r.read().id && 'is-active');
+        });
+        on(
+          r,
+          s,
+          chip,
+          'click',
+          'button',
+          'chip',
+          send(() => ({ type: 'set-status', status: r.read().id })),
+        );
+        ftext(r, s, chip, () => r.read().label, [0, 0]);
+        const n = el(r, s, 'span', [0, 1], 'chip__count');
+        rtext(
+          r,
+          s,
+          n,
+          function* () {
+            const counts = yield* p.statusCounts();
+            return String(counts[r.read().id]);
+          },
+          [0, 1, 0],
+        );
+        add(chip, n);
+        return chip;
+      },
+    );
+    const g2 = el(b, s, 'div', [0, 1], 'toolbar__group');
+    add(
+      g2,
+      Button(
+        b,
+        s,
+        [0, 1, 'Button', 0],
+        () => 'Reset',
+        'secondary',
+        () => ({ type: 'set-status', status: 'all' }),
+      ),
+      Button(
+        b,
+        s,
+        [0, 1, 'Button', 1],
+        () => 'Density',
+        'ghost',
+        () => 'density',
+      ),
+    );
+    add(e, g, g2);
+    return e;
+  }
+  function SortHeader(b: B, s0: S, at: X, id: string) {
+    const column: any = SORT_COLUMNS.find((entry) => entry.id === id)!;
+    const s = comp(s0, at, 'SortHeader'),
+      th = el(b, s, 'th', [0], undefined, 'SortHeader');
+    const sorted = function* (): any {
+      return (yield* p.sortKey()) === column.id;
+    };
+    rattr(b, s, th, 'aria-sort', function* () {
+      return !(yield* sorted())
+        ? 'none'
+        : (yield* p.sortDir()) === 'asc'
+          ? 'ascending'
+          : 'descending';
+    });
+    rclass(b, s, th, function* () {
+      return cx('sort-header', (yield* sorted()) && 'is-sorted');
+    });
+    const btn = el(
+      b,
+      s,
+      'button',
+      [0, 0],
+      'sort-header__btn',
+      undefined,
+      'sort',
+    );
+    btn.setAttribute('type', 'button');
+    on(
+      b,
+      s,
+      btn,
+      'click',
+      'button',
+      'sort',
+      send(() => ({ type: 'set-sort', key: column.id })),
+    );
+    ftext(b, s, btn, () => column.label, [0, 0, 0]);
+    pick(
+      b,
+      s,
+      btn,
+      [0, 0, 'if:sorted'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* sorted()) ? 'yes' : undefined;
+      },
+      {
+        yes: (b, s) =>
+          IconLive(b, s, ['Icon', 0], function* (): any {
+            return (yield* p.sortDir()) === 'asc' ? 'up' : 'down';
+          }),
+      },
+      true,
+    );
+    add(th, btn);
+    return th;
+  }
+  function cell(r: Row, s0: S, name: string, i: number, cls: string): [S, any] {
+    const s = comp(s0, [0, name, i], name);
+    return [s, el(r, s, 'td', [0], cls, name)];
+  }
+  function TableRow(r: Row, s0: S) {
+    const s = comp(s0, ['TableRow', 0], 'TableRow'),
+      tr = el(r, s, 'tr', [0], undefined, 'TableRow');
+    fattr(r, s, tr, 'data-person', () => r.read().id);
+    rclass(r, s, tr, function* () {
+      return cx(
+        'row',
+        (yield* p.selected()) === r.read().id && 'is-selected',
+        (yield* p.isDark()) && 'is-dark',
+      );
+    });
+    const [sn, name] = cell(r, s, 'NameCell', 0, 'cell cell--name');
+    const nameOf = () => r.read().name;
+    add(name, Avatar(r, sn, [0, 'Avatar', 0], nameOf, 'md'));
+    const nt = el(r, sn, 'span', [0, 1], 'cell__text');
+    ftext(r, sn, nt, nameOf, [0, 1, 0]);
+    add(name, nt);
+    const [se, email] = cell(r, s, 'EmailCell', 1, 'cell cell--email');
+    ftext(r, se, email, () => r.read().email, [0, 0]);
+    const [sr, role] = cell(r, s, 'RoleCell', 2, 'cell');
+    add(
+      role,
+      Badge(
+        r,
+        sr,
+        [0, 'Badge', 0],
+        () => (roleTone as any)[r.read().role],
+        () => r.read().role,
+      ),
+    );
+    const [st, status] = cell(r, s, 'StatusCell', 3, 'cell');
+    const sp = comp(st, [0, 'StatusPill', 0], 'StatusPill'),
+      pill = el(r, sp, 'span', [0], undefined, 'StatusPill');
+    fclass(r, sp, pill, () => `pill pill--${r.read().status}`);
+    add(pill, el(r, sp, 'span', [0, 0], 'pill__dot'));
+    ftext(r, sp, pill, () => statusLabel(r.read().status), [0, 1]);
+    add(status, pill);
+    const [sc, score] = cell(r, s, 'ScoreCell', 4, 'cell cell--score');
+    const sb = comp(sc, [0, 'ProgressBar', 0], 'ProgressBar'),
+      bar = el(r, sb, 'div', [0], 'progress', 'ProgressBar');
+    fattr(r, sb, bar, 'aria-valuenow', () => String(r.read().score));
+    bar.setAttribute('role', 'progressbar');
+    const fill = el(r, sb, 'div', [0, 0]);
+    fclass(
+      r,
+      sb,
+      fill,
+      () => `progress__bar progress__bar--w${bucket(r.read().score)}`,
+    );
+    add(bar, fill);
+    const sx = el(r, sc, 'span', [0, 1], 'cell__text');
+    ftext(r, sc, sx, () => `${r.read().score}%`, [0, 1, 0]);
+    add(score, bar, sx);
+    const [sj, joined] = cell(r, s, 'JoinedCell', 5, 'cell cell--joined');
+    ftext(r, sj, joined, () => r.read().joined, [0, 0]);
+    const [sg, tags] = cell(r, s, 'TagsCell', 6, 'cell cell--tags');
+    list(
+      r,
+      sg,
+      tags,
+      [0, 'for:0'],
+      false,
+      () => r.read().tags,
+      byIndex,
+      (t, s) => Tag(t, s, ['Tag', 0], () => t.read()),
+    );
+    const [sa, actions] = cell(r, s, 'ActionsCell', 7, 'cell cell--actions');
+    add(
+      actions,
+      IconButtonLive(
+        r,
+        sa,
+        [0, 'IconButton', 0],
+        () => 'search',
+        'View',
+        () => ({ type: 'select-person', id: r.read().id }),
+        function* (): any {
+          return (yield* p.selected()) === r.read().id;
+        },
+      ),
+      IconButton(
+        r,
+        sa,
+        [0, 'IconButton', 1],
+        () => (r.read().starred ? 'star' : 'star-off'),
+        'Star',
+        () => ({ type: 'toggle-star', id: r.read().id }),
+        () => r.read().starred,
+      ),
+      IconButton(
+        r,
+        sa,
+        [0, 'IconButton', 2],
+        () => 'flag',
+        'Flag',
+        () => ({ type: 'toggle-flag', id: r.read().id }),
+        () => r.read().flagged,
+      ),
+    );
+    add(tr, name, email, role, status, score, joined, tags, actions);
+    return tr;
+  }
+  function DataTable(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'DataTable'),
+      e = el(b, s, 'div', [0], 'table-wrap', 'DataTable');
+    const t = el(b, s, 'table', [0, 0]);
+    rclass(b, s, t, function* () {
+      return cx('table', (yield* p.compact()) && 'is-compact');
+    });
+    const thead = el(b, s, 'thead', [0, 0, 0]),
+      tr = el(b, s, 'tr', [0, 0, 0, 0]);
+    const th = (i: number, text: string) => {
+      const x = el(b, s, 'th', [0, 0, 0, 0, i]);
+      stext(s, x, text, [0, 0, 0, 0, i, 0]);
+      return x;
+    };
+    const sh = (i: number, id: string) =>
+      SortHeader(b, s, [0, 0, 0, 0, 'SortHeader', i], id);
+    add(
+      tr,
+      sh(0, 'name'),
+      th(1, 'Email'),
+      sh(2, 'role'),
+      sh(3, 'status'),
+      sh(4, 'score'),
+      sh(5, 'joined'),
+      th(6, 'Tags'),
+      th(7, 'Actions'),
+    );
+    add(thead, tr);
+    const body = el(b, s, 'tbody', [0, 0, 1]);
+    list(
+      b,
+      s,
+      body,
+      [0, 0, 1, 'for:rows'],
+      true,
+      function* () {
+        return yield* p.rows();
+      },
+      byId,
+      TableRow,
+    );
+    add(t, thead, body);
+    add(e, t);
+    pick(
+      b,
+      s,
+      e,
+      [0, 'if:noRows'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* p.noRows()) ? 'yes' : undefined;
+      },
+      {
+        yes: (b, s0) => {
+          const s = comp(s0, ['EmptyState', 0], 'EmptyState'),
+            x = el(b, s, 'p', [0], 'empty-state', 'EmptyState');
+          stext(s, x, 'No people match this filter.', [0, 0]);
+          return x;
+        },
+      },
+      true,
+    );
+    return e;
+  }
+
+  // -- board ------------------------------------------------------------------
+  function Card(r: Row, s0: S) {
+    const s = comp(s0, ['Card', 0], 'Card'),
+      e = el(r, s, 'article', [0], undefined, 'Card');
+    fattr(r, s, e, 'data-task', () => r.read().id);
+    rclass(r, s, e, function* () {
+      return cx(
+        'card',
+        r.read().done && 'is-done',
+        r.read().pinned && 'is-pinned',
+        (yield* p.isDark()) && 'is-dark',
+      );
+    });
+    const head = el(r, s, 'div', [0, 0], 'card__head');
+    const avatar = Avatar(
+      r,
+      s,
+      [0, 0, 'Avatar', 0],
+      () => r.read().owner,
+      'sm',
+    );
+    const title = el(r, s, 'h5', [0, 0, 1], 'card__title');
+    ftext(r, s, title, () => r.read().title, [0, 0, 1, 0]);
+    add(head, avatar, title);
+    const tags = el(r, s, 'div', [0, 1], 'card__tags');
+    list(
+      r,
+      s,
+      tags,
+      [0, 1, 'for:0'],
+      false,
+      () => r.read().tags,
+      byIndex,
+      (t, s) => Tag(t, s, ['Tag', 0], () => t.read()),
+    );
+    const counters = el(r, s, 'div', [0, 2], 'card__counters');
+    add(
+      counters,
+      Counter(r, s, [0, 2, 'Counter', 0], 'heart', () => r.read().likes),
+      Counter(r, s, [0, 2, 'Counter', 1], 'chat', () => r.read().comments),
+    );
+    const meta = el(r, s, 'div', [0, 3], 'card__meta');
+    const due = Timestamp(r, s, [0, 3, 'Timestamp', 0], () => r.read().due);
+    const st = comp(s, [0, 3, 'TaskToggle', 1], 'TaskToggle'),
+      lab = el(r, st, 'label', [0], 'task-toggle', 'TaskToggle');
+    const box = el(r, st, 'input', [0, 0], undefined, undefined, 'taskToggle');
+    box.setAttribute('type', 'checkbox');
+    const checked = prop(r, st, box, 'checked', false, () => r.read().done);
+    on(
+      r,
+      st,
+      box,
+      'change',
+      'input',
+      'taskToggle',
+      send(() => ({ type: 'toggle-task', id: r.read().id })),
+      checked,
+    );
+    const done = el(r, st, 'span', [0, 1]);
+    stext(st, done, 'Done', [0, 1, 0]);
+    add(lab, box, done);
+    add(meta, due, lab);
+    const actions = el(r, s, 'div', [0, 4], 'card__actions');
+    add(
+      actions,
+      Button(
+        r,
+        s,
+        [0, 4, 'Button', 0],
+        () => 'Like',
+        'secondary',
+        () => ({ type: 'like-task', id: r.read().id }),
+      ),
+      Button(
+        r,
+        s,
+        [0, 4, 'Button', 1],
+        () => (r.read().pinned ? 'Unpin' : 'Pin'),
+        'ghost',
+        () => ({ type: 'pin-task', id: r.read().id }),
+      ),
+    );
+    add(e, head, tags, counters, meta, actions);
+    return e;
+  }
+  function Board(b: B, s0: S) {
+    const s = comp(s0, ['Board', 0], 'Board'),
+      e = el(b, s, 'div', [0], 'board', 'Board');
+    list(
+      b,
+      s,
+      e,
+      [0, 'for:0'],
+      false,
+      () => BOARD_COLUMNS,
+      byId,
+      (r, s) => {
+        const tasks = function* (): any {
+          return columnTasks(yield* p.tasksByColumn(), r.read().id);
+        };
+        const sec = el(r, s, 'section', [0], 'board-column'),
+          h = el(r, s, 'h4', [0, 0], 'board-column__title');
+        ftext(r, s, h, () => r.read().title, [0, 0, 0]);
+        const n = el(r, s, 'span', [0, 0, 1], 'board-column__count');
+        rtext(
+          r,
+          s,
+          n,
+          function* () {
+            return String((yield* tasks()).length);
+          },
+          [0, 0, 1, 0],
+        );
+        add(h, n);
+        const cards = el(r, s, 'div', [0, 1], 'board-column__cards');
+        list(r, s, cards, [0, 1, 'for:0'], true, tasks, byId, Card);
+        add(sec, h, cards);
+        return sec;
+      },
+    );
+    return e;
+  }
+  function FilesTab(b: B, s0: S) {
+    const s = comp(s0, ['FilesTab', 0], 'FilesTab'),
+      e = el(b, s, 'div', [0], 'files', 'FilesTab'),
+      ul = el(b, s, 'ul', [0, 0], 'file-list');
+    list(
+      b,
+      s,
+      ul,
+      [0, 0, 'for:files'],
+      true,
+      function* () {
+        return yield* p.files();
+      },
+      byId,
+      (r, s0) => {
+        const s = comp(s0, ['FileRow', 0], 'FileRow'),
+          li = el(r, s, 'li', [0], undefined, 'FileRow');
+        rclass(r, s, li, function* () {
+          return cx('file-row', (yield* p.isDark()) && 'is-dark');
+        });
+        const icon = Icon(r, s, [0, 'Icon', 0], () => fileIcon(r.read().kind));
+        const n = el(r, s, 'span', [0, 1], 'file-row__name');
+        ftext(r, s, n, () => r.read().name, [0, 1, 0]);
+        const z = el(r, s, 'span', [0, 2], 'file-row__size');
+        ftext(r, s, z, () => r.read().size, [0, 2, 0]);
+        add(
+          li,
+          icon,
+          n,
+          z,
+          Avatar(r, s, [0, 'Avatar', 3], () => r.read().owner, 'sm'),
+          Badge(
+            r,
+            s,
+            [0, 'Badge', 4],
+            () => (r.read().shared ? 'info' : 'neutral'),
+            () => (r.read().shared ? 'Shared' : 'Private'),
+          ),
+          IconButton(
+            r,
+            s,
+            [0, 'IconButton', 5],
+            () => 'download',
+            'Download',
+            () => 'noop',
+            () => false,
+          ),
+        );
+        return li;
+      },
+    );
+    add(e, ul);
+    return e;
+  }
+  function NotesTab(b: B, s0: S) {
+    const s = comp(s0, ['NotesTab', 0], 'NotesTab'),
+      e = el(b, s, 'div', [0], 'notes', 'NotesTab');
+    list(
+      b,
+      s,
+      e,
+      [0, 'for:0'],
+      false,
+      () => NOTES,
+      byIndex,
+      (r, s) => {
+        const x = el(r, s, 'p', [0], 'note');
+        ftext(r, s, x, () => r.read(), [0, 0]);
+        return x;
+      },
+    );
+    return e;
+  }
+  function TabsPanel(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'TabsPanel'),
+      e = el(b, s, 'section', [0], 'tabs', 'TabsPanel');
+    const bar = el(b, s, 'div', [0, 0], 'tabs__list');
+    bar.setAttribute('role', 'tablist');
+    list(
+      b,
+      s,
+      bar,
+      [0, 0, 'for:0'],
+      false,
+      () => TABS,
+      byId,
+      (r, s0) => {
+        const s = comp(s0, ['TabButton', 0], 'TabButton'),
+          t = el(r, s, 'button', [0], undefined, 'TabButton', 'tab');
+        t.setAttribute('type', 'button');
+        t.setAttribute('role', 'tab');
+        rattr(r, s, t, 'aria-selected', function* () {
+          return String((yield* p.tab()) === r.read().id);
+        });
+        rclass(r, s, t, function* () {
+          return cx('tab', (yield* p.tab()) === r.read().id && 'is-active');
+        });
+        on(
+          r,
+          s,
+          t,
+          'click',
+          'button',
+          'tab',
+          send(() => ({ type: 'set-tab', tab: r.read().id })),
+        );
+        ftext(r, s, t, () => r.read().label, [0, 0]);
+        return t;
+      },
+    );
+    const panel = el(b, s, 'div', [0, 1], 'tabs__panel');
+    pick(
+      b,
+      s,
+      panel,
+      [0, 1, 'if:onBoard'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* p.onBoard()) ? 'yes' : undefined;
+      },
+      { yes: Board },
+    );
+    pick(
+      b,
+      s,
+      panel,
+      [0, 1, 'if:onFiles'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* p.onFiles()) ? 'yes' : undefined;
+      },
+      { yes: FilesTab },
+    );
+    pick(
+      b,
+      s,
+      panel,
+      [0, 1, 'if:onNotes'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* p.onNotes()) ? 'yes' : undefined;
+      },
+      { yes: NotesTab },
+      true,
+    );
+    add(e, bar, panel);
+    return e;
+  }
+
+  // -- feed, form, footer -----------------------------------------------------
+  function ActivityFeed(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'ActivityFeed'),
+      e = el(b, s, 'section', [0], 'feed', 'ActivityFeed');
+    const h = el(b, s, 'h3', [0, 0], 'feed__title');
+    stext(s, h, 'Activity', [0, 0, 0]);
+    const ul = el(b, s, 'ul', [0, 1], 'feed__list');
+    list(
+      b,
+      s,
+      ul,
+      [0, 1, 'for:feed'],
+      true,
+      function* () {
+        return yield* p.feed();
+      },
+      byId,
+      (r, s0) => {
+        const s = comp(s0, ['FeedItem', 0], 'FeedItem'),
+          li = el(r, s, 'li', [0], 'feed-item', 'FeedItem');
+        const actor = () => r.read().actor;
+        const avatar = Avatar(r, s, [0, 'Avatar', 0], actor, 'sm'),
+          body = el(r, s, 'div', [0, 1], 'feed-item__body');
+        const strong = el(r, s, 'strong', [0, 1, 0]);
+        ftext(r, s, strong, actor, [0, 1, 0, 0]);
+        const t = el(r, s, 'span', [0, 1, 1], 'feed-item__text');
+        ftext(
+          r,
+          s,
+          t,
+          () => `${r.read().verb} ${r.read().target}`,
+          [0, 1, 1, 0],
+        );
+        add(
+          body,
+          strong,
+          t,
+          Timestamp(r, s, [0, 1, 'Timestamp', 2], () => r.read().time),
+        );
+        add(
+          li,
+          avatar,
+          body,
+          Badge(
+            r,
+            s,
+            [0, 'Badge', 2],
+            () => 'neutral',
+            () => r.read().kind,
+          ),
+        );
+        return li;
+      },
+    );
+    add(e, h, ul);
+    return e;
+  }
+  function FormField(r: Row, s0: S) {
+    const s = comp(s0, ['FormField', 0], 'FormField'),
+      e = el(r, s, 'div', [0], undefined, 'FormField');
+    const missing = function* (): any {
+      const field = r.read();
+      return isMissing(field, (yield* p.form())[field.id]);
+    };
+    rclass(r, s, e, function* () {
+      const field = r.read();
+      return cx(
+        'form-field',
+        isMissing(field, (yield* p.form())[field.id]) && 'has-error',
+      );
+    });
+    const sl = comp(s, [0, 'Label', 0], 'Label'),
+      lab = el(r, sl, 'label', [0], 'form-field__label', 'Label');
+    ftext(r, sl, lab, () => fieldLabel(r.read()), [0, 0]);
+    add(e, lab);
+    const sf = comp(s, [0, 'FormControl', 1], 'FormControl');
+    const text = function* (): any {
+      return String((yield* p.form())[r.read().id]);
+    };
+    const edit = function* (event: any) {
+      yield* (Page as any).model.dispatch({
+        type: 'edit-field',
+        id: r.read().id,
+        value: event.currentTarget.value,
+      });
+    };
+    pick(r, sf, e, [0], 'match-node', false, () => r.read().kind, {
+      text: (b, s) => {
+        const i = el(b, s, 'input', [0], 'control', 'FormControl', 'fieldText');
+        i.setAttribute('type', 'text');
+        on(
+          b,
+          s,
+          i,
+          'input',
+          'input',
+          'fieldText',
+          edit,
+          prop(b, s, i, 'value', true, text, true),
+        );
+        return i;
+      },
+      textarea: (b, s) => {
+        const i = el(
+          b,
+          s,
+          'textarea',
+          [0],
+          'control control--area',
+          'FormControl',
+          'fieldTextarea',
+        );
+        on(
+          b,
+          s,
+          i,
+          'input',
+          'textarea',
+          'fieldTextarea',
+          edit,
+          prop(b, s, i, 'value', true, text, true),
+        );
+        return i;
+      },
+      select: (b, s) => {
+        const i = el(
+          b,
+          s,
+          'select',
+          [0],
+          'control',
+          'FormControl',
+          'fieldSelect',
+        );
+        on(b, s, i, 'change', 'select', 'fieldSelect', edit);
+        list(
+          b,
+          s,
+          i,
+          [0, 'for:0'],
+          false,
+          () => r.read().options ?? [],
+          (name) => name,
+          (o, s) => {
+            const x = el(o, s, 'option', [0]);
+            prop(o, s, x, 'value', false, () => o.read());
+            prop(o, s, x, 'selected', true, function* (): any {
+              return (yield* text()) === o.read();
+            });
+            ftext(o, s, x, () => o.read(), [0, 0]);
+            return x;
+          },
+        );
+        return i;
+      },
+      checkbox: (b, s) => {
+        const i = el(
+          b,
+          s,
+          'input',
+          [0],
+          'control control--check',
+          'FormControl',
+          'fieldCheck',
+        );
+        i.setAttribute('type', 'checkbox');
+        on(
+          b,
+          s,
+          i,
+          'change',
+          'input',
+          'fieldCheck',
+          function* (event) {
+            yield* (Page as any).model.dispatch({
+              type: 'edit-field',
+              id: r.read().id,
+              value: event.currentTarget.checked,
+            });
+          },
+          prop(b, s, i, 'checked', true, function* (): any {
+            return (yield* p.form())[r.read().id] === true;
+          }),
+        );
+        return i;
+      },
+    });
+    const sh = comp(s, [0, 'HelpText', 2], 'HelpText'),
+      help = el(r, sh, 'p', [0], 'help', 'HelpText');
+    ftext(r, sh, help, () => r.read().help, [0, 0]);
+    add(e, help);
+    pick(
+      r,
+      s,
+      e,
+      [0, 'if:missing'],
+      'if-node',
+      true,
+      function* () {
+        return (yield* missing()) ? 'yes' : undefined;
+      },
+      {
+        yes: (b, s0) => {
+          const s = comp(s0, ['FieldError', 0], 'FieldError'),
+            x = el(b, s, 'p', [0], 'field-error', 'FieldError');
+          stext(s, x, 'This field is required.', [0, 0]);
+          return x;
+        },
+      },
+      true,
+    );
+    return e;
+  }
+  function FormSection(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'FormSection'),
+      e = el(b, s, 'form', [0], 'form-section', 'FormSection');
+    const h = el(b, s, 'h3', [0, 0], 'form-section__title');
+    stext(s, h, 'Account details', [0, 0, 0]);
+    add(e, h);
+    list(
+      b,
+      s,
+      e,
+      [0, 'for:1'],
+      false,
+      () => FORM_GROUPS,
+      byId,
+      (r, s0) => {
+        const s = comp(s0, ['FormGroup', 0], 'FormGroup'),
+          f = el(r, s, 'fieldset', [0], 'form-group', 'FormGroup');
+        const l = el(r, s, 'legend', [0, 0], 'form-group__title');
+        ftext(r, s, l, () => r.read().title, [0, 0, 0]);
+        add(f, l);
+        list(
+          r,
+          s,
+          f,
+          [0, 'for:1'],
+          false,
+          () => r.read().fields,
+          byId,
+          FormField,
+        );
+        return f;
+      },
+      false,
+    );
+    const a = el(b, s, 'div', [0, 2], 'form-section__actions');
+    add(
+      a,
+      Button(
+        b,
+        s,
+        [0, 2, 'Button', 0],
+        () => 'Save',
+        'primary',
+        () => 'noop',
+      ),
+      Button(
+        b,
+        s,
+        [0, 2, 'Button', 1],
+        () => 'Cancel',
+        'ghost',
+        () => 'noop',
+      ),
+    );
+    add(e, a);
+    return e;
+  }
+  function Footer(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'Footer'),
+      e = el(b, s, 'footer', [0], 'footer', 'Footer');
+    const sl = comp(s, [0, 'FooterLinks', 0], 'FooterLinks'),
+      ul = el(b, sl, 'ul', [0], 'footer__links', 'FooterLinks');
+    list(
+      b,
+      sl,
+      ul,
+      [0, 'for:0'],
+      false,
+      () => FOOTER_LINKS,
+      (label) => label,
+      (r, s0) => {
+        const s = comp(s0, ['FooterLink', 0], 'FooterLink'),
+          li = el(r, s, 'li', [0], undefined, 'FooterLink'),
+          a = el(r, s, 'a', [0, 0], 'footer-link');
+        a.setAttribute('href', '#');
+        ftext(r, s, a, () => r.read(), [0, 0, 0]);
+        add(li, a);
+        return li;
+      },
+    );
+    const m = el(b, s, 'p', [0, 1], 'footer__meta');
+    const u = el(b, s, 'span', [0, 1, 0], 'footer__unread');
+    rtext(
+      b,
+      s,
+      u,
+      function* () {
+        return yield* p.unreadSummary();
+      },
+      [0, 1, 0, 0],
+    );
+    const t = el(b, s, 'span', [0, 1, 1], 'footer__theme');
+    rtext(
+      b,
+      s,
+      t,
+      function* () {
+        return yield* p.themeLabel();
+      },
+      [0, 1, 1, 0],
+    );
+    add(m, u, t);
+    add(e, ul, m);
+    return e;
+  }
+  function MainArea(b: B, s0: S, at: X) {
+    const s = comp(s0, at, 'MainArea'),
+      e = el(b, s, 'main', [0], 'main', 'MainArea');
+    const title = PageTitle(b, s, [0, 'PageTitle', 0]),
+      stats = StatsRow(b, s, [0, 'StatsRow', 1]);
+    const grid = el(b, s, 'div', [0, 2], 'content-grid'),
+      left = el(b, s, 'div', [0, 2, 0], 'content-grid__main');
+    add(
+      left,
+      Toolbar(b, s, [0, 2, 0, 'Toolbar', 0]),
+      DataTable(b, s, [0, 2, 0, 'DataTable', 1]),
+      TabsPanel(b, s, [0, 2, 0, 'TabsPanel', 2]),
+    );
+    const side = el(b, s, 'div', [0, 2, 1], 'content-grid__side');
+    add(side, ActivityFeed(b, s, [0, 2, 1, 'ActivityFeed', 0]));
+    add(grid, left, side);
+    add(e, title, stats, grid, FormSection(b, s, [0, 'FormSection', 3]));
+    return e;
+  }
+  return (b: B, s: S, target: Element) => {
+    const header = Header(b, s, ['Header', 0]),
+      layout = el(b, s, 'div', [1], 'layout');
+    add(
+      layout,
+      Sidebar(b, s, [1, 'Sidebar', 0]),
+      MainArea(b, s, [1, 'MainArea', 1]),
+    );
+    add(target, header, layout, Footer(b, s, ['Footer', 2]));
+  };
+}
+
+// -- App : un vrai composant craft --------------------------------------------
+let host: Host;
+let injector: any;
+const App = craftComponent('App', () => {
+  injector = ɵinject(CraftInjector);
+  host = new Host();
+  return div({
+    class: function* () {
+      return cx('app', (yield* Page.isDark()) && 'is-dark');
+    },
+    'data-page-root': '',
+    'data-revision': Page.revision,
+  });
+}).pipe(withProviders(() => [providePage(), provideCurrentUser()]));
+
+let app: CraftAppRef | undefined;
+function mountApp() {
+  app = bootstrapCraft({
+    host: document.getElementById('mount')!,
+    mode: 'production',
+    config: craftAppConfig().pipe(
+      withProviders(() => [provideCraftRootComponent(App as any)]),
+    ),
+  });
+  const services = executeYieldable(
+    function* () {
+      return { p: yield* (Page as any)() };
+    } as any,
+    [],
+    injector,
+  ) as any;
+  let user: any; // résolu à la première lecture : l'ordre des numéros du registre en dépend
+  services.c = {
+    userName: () =>
+      (user ??= executeYieldable(CurrentUser as any, [], injector)).userName(),
+  };
+  mount(
+    host,
+    document.querySelector('[data-page-root]')!,
+    'App',
+    [0],
+    fuse(services),
+  );
+}
+begin();
+installHandlers({
+  update: (action: string) =>
+    runInCraftContext(injector, () =>
+      craftUse((Page as any).model.dispatch(action)),
+    ),
+  remount: () => {
+    app!.destroy();
+    mountApp();
+  },
+});
+(globalThis as any).__injector = () => injector;
+mountApp();

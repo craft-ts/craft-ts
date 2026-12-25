@@ -1,0 +1,38 @@
+// Ce que le compilateur doit garder : attributs réservés, adresses de rejeu, noms du localisateur, registre.
+import {
+  ɵcaptureCraftReplayTarget,
+  ɵresolveCraftReplayTarget,
+  ɵinjectAppSnapshotRegistry,
+} from '@craft-ts/core/internal';
+import { runInCraftContext } from '@craft-ts/core';
+const locator = new WeakMap<object, unknown>();
+const set = WeakMap.prototype.set;
+WeakMap.prototype.set = function (k: any, v: any) {
+  if (
+    k instanceof Element &&
+    Array.isArray(v) &&
+    v.every((x) => typeof x === 'string')
+  )
+    set.call(locator, k, v);
+  return set.call(this, k, v);
+};
+(globalThis as any).__verif = () => {
+  const out: string[] = [];
+  for (const e of document.getElementById('mount')!.querySelectorAll('*')) {
+    const attrs = [...e.attributes]
+      .map((a) => `${a.name}=${a.value}`)
+      .sort()
+      .join(' ');
+    const t = ɵcaptureCraftReplayTarget(e)!;
+    const back = ɵresolveCraftReplayTarget(t);
+    out.push(
+      `<${e.localName} ${attrs}> ${t.componentPath}/${t.localTargetPath} ${t.stability ?? ''} ${back.status}${back.status === 'resolved' ? back.element === e : ''} ${locator.get(e) ?? ''}`,
+    );
+  }
+  const effects = runInCraftContext((globalThis as any).__injector(), () =>
+    ɵinjectAppSnapshotRegistry(),
+  )
+    .activeEffects()
+    .map((r: any) => r.from.join(' > '));
+  return { out, effects };
+};

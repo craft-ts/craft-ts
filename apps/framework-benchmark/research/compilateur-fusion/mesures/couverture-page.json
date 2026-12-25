@@ -1,0 +1,394 @@
+[
+  {
+    "name": "Icon",
+    "file": "ui.ts",
+    "calls": 9,
+    "why": []
+  },
+  {
+    "name": "Badge",
+    "file": "ui.ts",
+    "calls": 5,
+    "why": []
+  },
+  {
+    "name": "Avatar",
+    "file": "ui.ts",
+    "calls": 5,
+    "why": []
+  },
+  {
+    "name": "Button",
+    "file": "ui.ts",
+    "calls": 6,
+    "why": []
+  },
+  {
+    "name": "IconButton",
+    "file": "ui.ts",
+    "calls": 5,
+    "why": []
+  },
+  {
+    "name": "Tag",
+    "file": "ui.ts",
+    "calls": 2,
+    "why": []
+  },
+  {
+    "name": "Timestamp",
+    "file": "ui.ts",
+    "calls": 2,
+    "why": []
+  },
+  {
+    "name": "Counter",
+    "file": "ui.ts",
+    "calls": 2,
+    "why": []
+  },
+  {
+    "name": "FeedItem",
+    "file": "feed.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "ActivityFeed",
+    "file": "feed.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Label",
+    "file": "form.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "HelpText",
+    "file": "form.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FieldError",
+    "file": "form.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FormControl",
+    "file": "form.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      }
+    ]
+  },
+  {
+    "name": "FormField",
+    "file": "form.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FormGroup",
+    "file": "form.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FormSection",
+    "file": "form.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FooterLink",
+    "file": "footer.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FooterLinks",
+    "file": "footer.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Footer",
+    "file": "footer.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Brand",
+    "file": "header.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "NavLink",
+    "file": "header.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "SearchBox",
+    "file": "header.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "NotificationBell",
+    "file": "header.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "MenuItem",
+    "file": "header.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "UserMenu",
+    "file": "header.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Header",
+    "file": "header.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "SidebarItem",
+    "file": "sidebar.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "SidebarGroup",
+    "file": "sidebar.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Sidebar",
+    "file": "sidebar.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Trend",
+    "file": "stats.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "StatCard",
+    "file": "stats.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "StatsRow",
+    "file": "stats.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "PageTitle",
+    "file": "stats.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FilterChip",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Toolbar",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "SortHeader",
+    "file": "table.ts",
+    "calls": 5,
+    "why": []
+  },
+  {
+    "name": "NameCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "EmailCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "RoleCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "StatusPill",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "StatusCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "ProgressBar",
+    "file": "table.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 5,
+        "text": "propriété attrs"
+      }
+    ]
+  },
+  {
+    "name": "ScoreCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "JoinedCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "TagsCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "ActionsCell",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "TableRow",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "EmptyState",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "DataTable",
+    "file": "table.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "TaskToggle",
+    "file": "board.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Card",
+    "file": "board.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "Board",
+    "file": "board.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FileRow",
+    "file": "board.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "FilesTab",
+    "file": "board.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "NotesTab",
+    "file": "board.ts",
+    "calls": 1,
+    "why": [
+      {
+        "rule": 5,
+        "text": "enfant dont la forme est inconnue"
+      }
+    ]
+  },
+  {
+    "name": "TabButton",
+    "file": "board.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "TabsPanel",
+    "file": "board.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "MainArea",
+    "file": "app.ts",
+    "calls": 1,
+    "why": []
+  },
+  {
+    "name": "App",
+    "file": "app.ts",
+    "calls": 0,
+    "why": [
+      {
+        "rule": 2,
+        "text": "fournit des services"
+      },
+      {
+        "rule": 3,
+        "text": "aucun parent (route, racine, chargement différé)"
+      },
+      {
+        "rule": 4,
+        "text": "appel dont l'effet n'est pas prouvé : ɵinject()"
+      },
+      {
+        "rule": 4,
+        "text": "instruction à effet dans son corps"
+      }
+    ]
+  }
+]

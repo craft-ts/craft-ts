@@ -16,6 +16,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { build, preview } from 'vite';
+import { productionOnly, requireProduction } from './production-only.mjs';
+
+requireProduction();
 
 const app = dirname(fileURLToPath(import.meta.url));
 const workspace = resolve(app, '../..');
@@ -50,6 +53,7 @@ async function buildVariant(variant, { minify }) {
   const dist = join(output, 'dist', variant.label + (minify ? '' : '-plain'));
   await build({
     configFile,
+    plugins: [productionOnly()],
     logLevel: 'error',
     resolve: {
       alias: {

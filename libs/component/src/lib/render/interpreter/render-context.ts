@@ -10,6 +10,8 @@ import {
   ɵcraftTargetWrappers,
   ɵchildCraftRenderIdentity,
   ɵcreateCraftReplayTargetTree,
+  ɵfallbackComponentRegister,
+  ɵinjectComponentRegister,
   type ɵCraftReplayTargetTree,
   ɵinjectCraftMatch,
   ɵinjectCraftChildMatch,
@@ -26,6 +28,7 @@ import {
   type CraftRenderIdentity,
   type CraftDomEvent,
   runInCraftContext,
+  HOST_TAG_LIST,
 } from '@craft-ts/core';
 import type { CraftInjector } from '../../host-runtime';
 import { CRAFT_COMPONENT } from '../../types';
@@ -34,6 +37,7 @@ import type { HydrationCursor } from '../hydration';
 import type { CraftSsrCoordinator } from '../ssr-coordinator';
 import type { Renderer } from './host-nodes';
 import type { AsyncStateScope } from './async-state-scope';
+import { NO_HOST_TAGS } from './component-host';
 
 export interface RenderContext {
   readonly renderer: Renderer;
@@ -110,6 +114,12 @@ export class RenderAmbient {
     undefined;
   readonly injector: CraftInjector;
   private readonly inherited: RenderAmbient | undefined;
+  // Set for the own injector of a component that declares no provider: its
+  // ambient names the instance, the injector does not have to.
+  private hostName: string | undefined = undefined;
+  private parentInjector: CraftInjector | undefined = undefined;
+  private parentTags: readonly string[] | undefined = undefined;
+  private ordinal: number | undefined = undefined;
 
   constructor(injector: CraftInjector, inherited: RenderAmbient | undefined) {
     this.injector = injector;
@@ -124,7 +134,48 @@ export class RenderAmbient {
   }
 
   get ownerTags(): readonly string[] {
-    return (this.resolvedOwnerTags ??= ɵeffectOwnerTags(this.injector));
+    if (this.resolvedOwnerTags !== undefined) return this.resolvedOwnerTags;
+    if (this.hostName === undefined) {
+      return (this.resolvedOwnerTags = ɵeffectOwnerTags(this.injector));
+    }
+    const ordinal = this.drawOrdinal();
+    return (this.resolvedOwnerTags = [
+      // Without tags of its own to start from, the parent is named too.
+      ...(this.parentTags ?? this.inherited?.ownerTags ?? NO_HOST_TAGS),
+      `component:${this.hostName}#${ordinal}`,
+    ]);
+  }
+
+  ɵprepareOwnerTags(): void {
+    // A named instance can put its tags together at any time.
+    if (this.hostName === undefined) void this.ownerTags;
+  }
+
+  /** Makes this the ambient that names the component instance. */
+  nameHost(definitionName: string, parentInjector: CraftInjector): void {
+    this.hostName = definitionName;
+    this.parentInjector = parentInjector;
+  }
+
+  /** Whether {@link nameHost} was called. */
+  get namesHost(): boolean {
+    return this.hostName !== undefined;
+  }
+
+  /**
+   * The number of the instance, drawn the first time it is needed. A parent
+   * takes its number before its children, as reading its tags would.
+   */
+  drawOrdinal(): number {
+    if (this.ordinal !== undefined) return this.ordinal;
+    if (this.inherited?.namesHost) this.inherited.drawOrdinal();
+    else {
+      this.parentTags = this.parentInjector?.get(HOST_TAG_LIST, NO_HOST_TAGS);
+    }
+    this.parentInjector = undefined;
+    return (this.ordinal = runInCraftContext(this.injector, () =>
+      (ɵinjectComponentRegister() ?? ɵfallbackComponentRegister).next(),
+    ));
   }
 
   get development(): boolean {

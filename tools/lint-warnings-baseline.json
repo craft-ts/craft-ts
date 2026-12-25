@@ -22,7 +22,7 @@
     "no-non-null-assertion": 11
   },
   "libs/core": {
-    "no-unused-vars": 206,
+    "no-unused-vars": 205,
     "no-non-null-assertion": 40
   },
   "libs/dev-tools": {

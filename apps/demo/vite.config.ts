@@ -17,6 +17,13 @@ const typecheckStatusPath = path.resolve(
   '../../tmp/demo-typecheck-status.json',
 );
 
+/**
+ * Set by `src/style-prebuild.spec.ts`, which builds the demo twice to compare
+ * the prebuild on (`on`, with its report) and off (`off`). No dump is written
+ * then. Unset in every other build.
+ */
+const prebuildComparison = process.env['CRAFT_DEMO_PREBUILD_COMPARISON'];
+
 function readTypecheckStatus(): { status: 'running' | 'passed' | 'failed' } {
   try {
     const status = JSON.parse(readFileSync(typecheckStatusPath, 'utf8'));
@@ -60,7 +67,13 @@ export default defineConfig({
     craftStyle({
       // The dump is the style half of the dependency graph. Written on every
       // emission so the graph never reads a picture older than the CSS.
-      dumpPath: path.resolve(root, '../../tmp/craft-style-graph.json'),
+      ...(prebuildComparison
+        ? {
+            prebuild: prebuildComparison === 'on' ? { report: true } : false,
+          }
+        : {
+            dumpPath: path.resolve(root, '../../tmp/craft-style-graph.json'),
+          }),
       // The sheets of the framework's own components (AI overlay, pending
       // indicator, skip link): outside the app root, so listed by path.
       include: [

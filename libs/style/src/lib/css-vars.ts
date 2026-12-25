@@ -6,6 +6,7 @@
  * `assign(v.x, …)`, never through a concatenated class string. That split is
  * what keeps the visual matrix finite — a variable is not an axis.
  */
+import type { VAR_VALUE } from './assign.ts';
 import type { AnyKind, CssVarRole, CssVarSpec, ValueOf } from './kinds.ts';
 import type { ColorProvenance } from './tokens/units.ts';
 
@@ -26,7 +27,6 @@ export interface CssVarDeclaration {
   readonly initialProvenance?: ColorProvenance;
 }
 
-declare const VAR_VALUE: unique symbol;
 declare const VAR_SYNTAX: unique symbol;
 export declare const VAR_WRITE: unique symbol;
 
@@ -240,22 +240,5 @@ export function set<Value, Syntax extends string>(
   } as unknown as VarWrite<Syntax>;
 }
 
-/**
- * The single gateway to the dynamic side. Returns an inline style object, to be
- * bound to `style:` — readable by the existing renderer with no change, and
- * invisible to the visual matrix, because a variable is not an axis.
- */
-export function assign<Value>(
-  token: {
-    readonly [VAR_VALUE]?: Value;
-    readonly declaration: CssVarDeclaration;
-  },
-  value: Value & { readonly css: string },
-): Readonly<Record<`--${string}`, string>> {
-  // The key type is narrow on purpose: the renderer's `style:` binding accepts
-  // a record of custom properties, and a plain `Record<string, string>` would
-  // widen into "any CSS property", which is not what this returns.
-  return { [token.declaration.name]: value.css };
-}
-
+export { assign } from './assign.ts';
 export type { CssVarRole, ValueOf, AnyKind };

@@ -87,7 +87,7 @@ import {
   componentHostName,
   allocateCraftHostName,
   componentHostProviders,
-  type ComponentScope,
+  ComponentScope,
   preparedComponentProviders,
 } from './component-host';
 import { createInputShell, ComponentInputsHandler } from './component-inputs';
@@ -223,19 +223,24 @@ export class ComponentRenderedNode implements RenderedNode {
       ? untracked(() => componentProviders(args[0] as object))
       : undefined;
 
+    let scopeInjector: CraftInjector | undefined;
+    let scope: ComponentScope | undefined;
     if (!composition) {
       const scopedProviders = this.componentProviders
         ? [...additionalProviders, ...this.componentProviders]
         : additionalProviders;
-      const scopeInjector =
-        scopedProviders.length === 0
+      if (scopedProviders.length === 0) {
+        scope = new ComponentScope(
+          componentRenderContext.identity,
+          componentElement,
+        );
+      }
+      scopeInjector =
+        scope !== undefined
           ? ɵcreatePreparedChildInjector(
               preparedComponentProviders(definition),
               parentInjector,
-              {
-                identity: componentRenderContext.identity,
-                element: componentElement,
-              } satisfies ComponentScope,
+              scope,
             )
           : createCraftChildInjector(
               [
@@ -269,6 +274,10 @@ export class ComponentRenderedNode implements RenderedNode {
         this.environmentInjector,
         inheritsAmbient ? ambientOf(context) : undefined,
       );
+      if (inheritsAmbient) {
+        this.ownAmbient.nameHost(definition.name, parentInjector);
+        if (scope) scope.ambient = this.ownAmbient;
+      }
       this.traceCreated = true;
       if (this.ownAmbient.development) {
         traceComponentLifecycle(
@@ -439,14 +448,23 @@ export class ComponentRenderedNode implements RenderedNode {
       renderEffect.destroy();
       throw initialFailure.error;
     }
-    const stopWithInjector = () => renderEffect.destroy();
-    const owner = environmentInjector as CraftInjector & {
-      ɵonDestroy?: (callback: () => void) => void;
-    };
-    if (typeof owner.ɵonDestroy === 'function') {
-      owner.ɵonDestroy(stopWithInjector);
+    if (
+      scope !== undefined &&
+      environmentInjector === scopeInjector &&
+      'ɵonDestroyFirst' in environmentInjector
+    ) {
+      // The injector tells its scope when it goes: nothing to register.
+      scope.effect = renderEffect;
     } else {
-      environmentInjector.get(DestroyRef).onDestroy(stopWithInjector);
+      const stopWithInjector = () => renderEffect.destroy();
+      const owner = environmentInjector as CraftInjector & {
+        ɵonDestroy?: (callback: () => void) => void;
+      };
+      if (typeof owner.ɵonDestroy === 'function') {
+        owner.ɵonDestroy(stopWithInjector);
+      } else {
+        environmentInjector.get(DestroyRef).onDestroy(stopWithInjector);
+      }
     }
     this.effectRef = renderEffect;
   }
@@ -775,13 +793,19 @@ export class ComponentRenderedNode implements RenderedNode {
     const ambient =
       injector === this.environmentInjector ? this.ownAmbient : undefined;
     const wrappers = ambient?.targetWrappers;
-    const tags = injector.get(HOST_TAG_LIST, NO_HOST_TAGS);
-    ambient?.seedOwnerTags(tags);
+    let hostName: string;
+    if (ambient?.namesHost) {
+      hostName = `component:${definition.name}#${ambient.drawOrdinal()}`;
+    } else {
+      const tags = injector.get(HOST_TAG_LIST, NO_HOST_TAGS);
+      ambient?.seedOwnerTags(tags);
+      hostName = componentHostName(injector, definition.name, tags);
+    }
     const release = ɵregisterCraftTarget(
       injector,
       this.component,
       factoryContext,
-      componentHostName(injector, definition.name, tags),
+      hostName,
       true,
       wrappers,
     );

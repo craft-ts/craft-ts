@@ -437,8 +437,7 @@ export function inject<T>(
     if (fromInjector) {
       return fromInjector as T;
     }
-    const attached = (injector as CraftInjector & { ɵdestroyRef?: DestroyRef })
-      .ɵdestroyRef;
+    const attached = attachedDestroyRef(injector);
     if (attached) {
       return attached as T;
     }
@@ -605,12 +604,39 @@ export function createCraftChildInjector(
   return child;
 }
 
+/** What a native injector offers to hold a `DestroyRef` it creates late. */
+type DestroyRefHolder = CraftInjector & {
+  ɵdestroyRef?: DestroyRef;
+  readonly ɵdefersDestroyRef?: boolean;
+  readonly ɵreleasing?: boolean;
+  ɵdeferDestroyRef?(): void;
+  ɵonDestroyFirst?(callback: () => void): void;
+};
+
+/**
+ * The DestroyRef attached to `injector`, if it has one. A prepared child
+ * injector creates it here, the first time it is asked for.
+ */
+function attachedDestroyRef(injector: CraftInjector): DestroyRef | undefined {
+  const holder = injector as DestroyRefHolder;
+  const attached = holder.ɵdestroyRef;
+  if (attached || !holder.ɵdefersDestroyRef) return attached;
+  const destroyRef = new DestroyRef();
+  holder.ɵdestroyRef = destroyRef;
+  // Its callbacks come before the injector's own; once those are running, it
+  // is closed.
+  if (holder.ɵreleasing) ɵdestroyCraftDestroyRef(destroyRef);
+  else {
+    holder.ɵonDestroyFirst!(() => ɵdestroyCraftDestroyRef(destroyRef));
+  }
+  return destroyRef;
+}
+
 // The DestroyRef of a prepared child injector is the one attached to
-// it when it is created: the declaration is shared, the value is not.
+// it: the declaration is shared, the value is not.
 const ATTACHED_DESTROY_REF: CraftProvider = {
   token: DestroyRef,
-  useFactory: (injector) =>
-    (injector as CraftInjector & { ɵdestroyRef?: DestroyRef }).ɵdestroyRef,
+  useFactory: attachedDestroyRef,
   ɵtransient: true,
 };
 
@@ -622,11 +648,14 @@ const ATTACHED_DESTROY_REF: CraftProvider = {
  */
 export function ɵprepareChildInjectorProviders(
   providers: readonly unknown[],
+  // Taken as they are: `toCraftProviders` keeps only what a `Provider` says.
+  craftProviders: readonly CraftProvider[] = [],
 ): ɵCraftProviderSet {
   return ɵprepareCraftProviders([
     ATTACHED_DESTROY_REF,
     ...STANDARD_ENVIRONMENT_PROVIDERS,
     ...toCraftProviders(providers),
+    ...craftProviders,
   ]);
 }
 
@@ -639,18 +668,21 @@ export function ɵcreatePreparedChildInjector(
   parent: CraftInjector,
   instance?: unknown,
 ): CraftInjector {
-  const destroyRef = new DestroyRef();
   const child = ɵcreateChildFromProviderSet(
     parent,
     prepared,
-  ) as CraftInjector & {
-    ɵdestroyRef?: DestroyRef;
+  ) as DestroyRefHolder & {
     ɵinstance?: unknown;
     ɵonDestroy?: (callback: () => void) => void;
   };
-  child.ɵdestroyRef = destroyRef;
   child.ɵinstance = instance;
-  child.ɵonDestroy?.(() => ɵdestroyCraftDestroyRef(destroyRef));
+  if (child.ɵdeferDestroyRef) {
+    child.ɵdeferDestroyRef();
+  } else {
+    const destroyRef = new DestroyRef();
+    child.ɵdestroyRef = destroyRef;
+    child.ɵonDestroy?.(() => ɵdestroyCraftDestroyRef(destroyRef));
+  }
   return child;
 }
 

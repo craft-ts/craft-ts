@@ -118,6 +118,11 @@ export function ɵeffectOwnerTags(injector: CraftInjector): readonly string[] {
 export interface ɵCraftEffectOwner {
   /** {@link ɵeffectOwnerTags} of the injector. */
   readonly ownerTags: readonly string[];
+  /**
+   * Called when an effect is created, while the injector is alive: resolves
+   * whatever {@link ownerTags} could not read later.
+   */
+  ɵprepareOwnerTags(): void;
   /** {@link ɵeffectRegistry} of the injector. */
   readonly registry: AppSnapshotRegistry | null;
 }
@@ -160,7 +165,7 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
   private stop: (() => void) | undefined = undefined;
   private destroyed = false;
   private readonly name: string;
-  private readonly ownerTags: readonly string[];
+  private readonly owner: ɵCraftEffectOwner;
   private registry: AppSnapshotRegistry | null = null;
 
   constructor(
@@ -170,7 +175,8 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
     owner: ɵCraftEffectOwner,
   ) {
     this.name = name;
-    this.ownerTags = owner.ownerTags;
+    this.owner = owner;
+    owner.ɵprepareOwnerTags();
     // Detached from the active subscriber: an independently owned effect is
     // not disposed with a transient parent effect.
     pendingEffectBody = body;
@@ -194,7 +200,7 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
 
   report(): ActiveEffectReport {
     const source = `effect:${this.name}`;
-    return { source, from: [...this.ownerTags, source] };
+    return { source, from: [...this.owner.ownerTags, source] };
   }
 
   destroy(): void {
