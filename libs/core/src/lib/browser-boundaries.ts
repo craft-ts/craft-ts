@@ -415,6 +415,13 @@ function getActivePlatform(): CraftPlatform | undefined {
   }
 }
 
+/** @internal The title before Craft writes one; `undefined` without a document. */
+export function ɵreadBrowserDocumentTitle(): string | undefined {
+  return typeof document === 'undefined'
+    ? undefined
+    : getBrowserDocument().title;
+}
+
 /** @internal CraftTitleStrategy writes the title through the browser boundary. */
 export function ɵapplyBrowserDocumentTitle(value: string): void {
   getBrowserDocument().title = value;

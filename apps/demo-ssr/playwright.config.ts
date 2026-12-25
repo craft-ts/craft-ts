@@ -1,9 +1,11 @@
-import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
+import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
-const baseURL = process.env['BASE_URL'] || 'http://localhost:4310';
+// Its own port: `nx serve demo-ssr` may already run on 4300.
+const port = 4310;
+const baseURL = process.env['BASE_URL'] || `http://localhost:${port}`;
 
 export default defineConfig({
   ...nxE2EPreset(fileURLToPath(import.meta.url), { testDir: './e2e' }),
@@ -12,9 +14,10 @@ export default defineConfig({
   webServer: process.env['BASE_URL']
     ? undefined
     : {
-        command:
-          'npx vite --config apps/demo-ssr/vite.config.ts --port 4310 --strictPort',
-        url: 'http://localhost:4310',
+        command: `npx vite --config apps/demo-ssr/vite.config.ts --port ${port} --strictPort`,
+        // The canonical links the server writes start where it is reached.
+        env: { PUBLIC_ORIGIN: baseURL },
+        url: baseURL,
         reuseExistingServer: false,
         cwd: workspaceRoot,
       },

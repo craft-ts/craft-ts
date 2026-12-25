@@ -174,4 +174,5 @@ Full setup — analysis tsconfig, catalog, Nx target — is on
 - [CLI automation](/guide/routing/automation) — let the CLI write routes for you
 - [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the proofs armed
 - [Route guards](/guide/routing/guards) — the next thing you'll add
+- [Head per route](/guide/routing/head) — title, description, canonical and JSON-LD
 - [Scaling routes](/guide/routing/scaling) — when one routes file gets too big

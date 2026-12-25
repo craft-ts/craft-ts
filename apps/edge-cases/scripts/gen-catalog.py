@@ -10,7 +10,7 @@ CATS = [('REACT','Réactivité (noyau)'),('LIST','Rendu — listes à clé (js-f
  ('COND','Rendu — montage conditionnel, fragments'),('PORTAL','Rendu — portails'),('LIFE','Cycle de vie'),
  ('ASYNC','Asynchrone — requêtes'),('MUT','Asynchrone — mutations'),('TASK','Asynchrone — tâches interruptibles'),
  ('ROUTE','Routage — correspondance et search typé'),('GUARD','Routage — guards'),('NAV','Routage — navigation'),
- ('LOAD','Routage — loaders / pending'),('BLOCK','Routage — blocage'),('SCROLL','Routage — scroll'),
+ ('LOAD','Routage — loaders / pending'),('BLOCK','Routage — blocage'),('LINK','Routage — lien en attente'),('SCROLL','Routage — scroll'),
  ('PRELOAD','Routage — préchargement'),('KS','Port — kitchen-sink TanStack Router'),
  ('FORM','Formulaires'),('TODO','Port — TodoMVC'),('SSR','SSR / hydratation'),('TYPE','Types — code interdit'),
  ('HN','Port — Hacker News (SolidStart)'),('EUI','Ports — exemples effect/ui'),
@@ -50,7 +50,7 @@ def repo_url(src):
     s=src.lower()
     table=[('sigil','neolectron/sigil'),('preact','preactjs/signals'),('vue','vuejs/core'),('solid-start','solidjs/solid-start'),
       ('solid','solidjs/solid'),('todomvc','tastejs/todomvc'),('js-framework','krausest/js-framework-benchmark'),
-      ('webdriver-ts','krausest/js-framework-benchmark'),('tanstack/router','TanStack/router'),('router','TanStack/router'),
+      ('webdriver-ts','krausest/js-framework-benchmark'),('tanstack link','TanStack/router'),('tanstack/router','TanStack/router'),('router','TanStack/router'),
       ('tanstack/query','TanStack/query'),('tanstack','TanStack/query'),('query','TanStack/query'),('effect','Effect-TS/effect-smol')]
     for k,v in table:
         if k in s:
@@ -65,6 +65,9 @@ for f in sorted(root.glob('src/**/*.spec.ts')):
         if not src:
             desc,_,src=title,'','(sans source publique : cas dérivé du comportement attendu)'
         if cat=='TODO': src='tastejs/todomvc `cypress/e2e/spec.cy.js`'; desc=desc
+        if cat=='LINK':
+            # Une seule source pour la série ; un « — » dans un titre n'en désigne pas une autre.
+            desc,src=title.removesuffix(' — TanStack Link data-status'),'TanStack Link `data-status`'
         if cat=='KS' and not src: src='TanStack/router `examples/react/kitchen-sink`'
         if kind=='.fails': st=f'❌ `it.fails` — {FRICTION[i]}'
         elif kind=='.todo': st=f'❌ `it.todo` — {FRICTION[i]}'

@@ -7,13 +7,6 @@ export type RenderAssets = Readonly<{
   scriptSrc: string;
   styleHref: string;
 }>;
-export type RenderMetadata = Readonly<{
-  title: string;
-  description: string;
-  canonical: string;
-  robots: string;
-}>;
-
 const DEVELOPMENT_ASSETS: RenderAssets = {
   scriptSrc: '/src/main.ts',
   // The emitted stylesheet, served as CSS (`?direct`) rather than as the JS
@@ -30,6 +23,7 @@ const KNOWN_PATHS = new Set([
   '/fallback',
   '/client-only',
   '/upload',
+  '/legacy-static',
 ]);
 
 export async function renderPage(
@@ -50,7 +44,7 @@ export async function renderPage(
   const status = KNOWN_PATHS.has(normalizedPath) ? 200 : 404;
   return {
     status,
-    html: documentShell(rendered.html, assets, metadataFor(url, status)),
+    html: documentShell(rendered, assets, status),
   };
 }
 
@@ -65,88 +59,25 @@ export async function renderDeferredApi(): Promise<{
   };
 }
 
-function metadataFor(url: URL, status: number): RenderMetadata {
-  const normalizedPath = url.pathname.replace(/\/$/, '') || '/';
-  const metadata = PAGE_METADATA[normalizedPath] ?? PAGE_METADATA['/'];
-  const origin = process.env.PUBLIC_ORIGIN ?? 'http://localhost:4300';
-  const canonical = new URL(normalizedPath, origin).toString();
-  return {
-    ...metadata,
-    canonical,
-    robots: status === 200 ? 'index,follow' : 'noindex,nofollow',
-  };
-}
-
-const PAGE_METADATA: Readonly<
-  Record<string, Omit<RenderMetadata, 'canonical' | 'robots'>>
-> = {
-  '/': {
-    title: 'SSR lab · CraftTS',
-    description: 'Démonstration SSR et hydratation avec CraftTS.',
-  },
-  '/static': {
-    title: 'Rendu statique · SSR lab',
-    description: 'Une page CraftTS rendue entièrement côté serveur.',
-  },
-  '/request': {
-    title: 'Contexte de requête · SSR lab',
-    description: 'Une page SSR personnalisée par les paramètres de requête.',
-  },
-  '/data': {
-    title: 'Données bloquantes · SSR lab',
-    description: 'Une query résolue côté serveur avant le premier rendu.',
-  },
-  '/fallback': {
-    title: 'Fallback SSR · SSR lab',
-    description: 'Un shell SSR affiché avant une donnée différée.',
-  },
-  '/client-only': {
-    title: 'Client only · SSR lab',
-    description: 'Une donnée disponible uniquement après hydratation.',
-  },
-  '/upload': {
-    title: 'Envoi de fichier · SSR lab',
-    description: 'Un fichier envoyé à une fonction serveur.',
-  },
-};
-
 function documentShell(
-  body: string,
+  // `headHtml` holds the title, description, canonical, Open Graph and JSON-LD of the route.
+  rendered: Readonly<{ html: string; headHtml: string }>,
   assets: RenderAssets,
-  metadata: RenderMetadata,
+  status: number,
 ): string {
+  const robots = status === 200 ? 'index,follow' : 'noindex,nofollow';
   return `<!doctype html>
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <title>${escapeHtml(metadata.title)}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="${escapeHtml(metadata.description)}" />
-    <meta name="robots" content="${metadata.robots}" />
-    <link rel="canonical" href="${escapeHtml(metadata.canonical)}" />
-    <meta property="og:title" content="${escapeHtml(metadata.title)}" />
-    <meta property="og:description" content="${escapeHtml(metadata.description)}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="${escapeHtml(metadata.canonical)}" />
+    <meta name="robots" content="${robots}" />
+    ${rendered.headHtml}
     <link rel="stylesheet" href="${assets.styleHref}" />
   </head>
   <body>
-    ${body}
+    ${rendered.html}
     <script type="module" src="${assets.scriptSrc}"></script>
   </body>
 </html>`;
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (character) =>
-      ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[character] ?? character,
-  );
 }

@@ -40,4 +40,22 @@ describe('route activation waiters', () => {
     current.cancel();
     await expect(current.promise).rejects.toThrow('cancelled');
   });
+
+  it('tells whether anything still has a page to show', () => {
+    const routes = tracker();
+    const waiting: boolean[] = [];
+    const stop = routes.subscribeWaiting((value) => waiting.push(value));
+    const parent = {};
+    const child = {};
+
+    routes.hold(parent);
+    routes.hold(child);
+    routes.release(parent);
+    routes.release(parent);
+    routes.release(child);
+    stop();
+    routes.hold(child);
+
+    expect(waiting).toEqual([false, true, true, true, false]);
+  });
 });
