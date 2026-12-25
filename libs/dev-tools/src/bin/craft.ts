@@ -24,6 +24,7 @@ import {
   parseCreateAgents,
   type CreateAgent,
   type CreateAttestationMode,
+  type CreateProjectResult,
   type CreateViewport,
 } from '../scripts/create/create-project.js';
 import {
@@ -837,6 +838,36 @@ async function selectCreateOptions<Value extends string>(
   );
 }
 
+/** What `craft create` prints once the app is written. */
+export function createSummary(
+  result: Pick<
+    CreateProjectResult,
+    'directory' | 'backendRuntime' | 'agents' | 'workspaceDetected'
+  > & {
+    readonly config: {
+      readonly workspace: Pick<
+        CreateProjectResult['config']['workspace'],
+        'kind' | 'rootDir' | 'projectName'
+      >;
+    };
+  },
+): string[] {
+  const { kind, rootDir, projectName } = result.config.workspace;
+  return [
+    `Created CraftTS app at ${result.directory}`,
+    ...(result.workspaceDetected
+      ? [
+          `Workspace: Nx, chosen because ${join(rootDir, 'nx.json')} exists. Pass --workspace=standalone for a standalone project.`,
+        ]
+      : []),
+    `Backend: ${result.backendRuntime === 'promise' ? 'Promise server functions' : 'none'}`,
+    `Agents: ${result.agents.length > 0 ? result.agents.join(', ') : 'none'}`,
+    kind === 'nx'
+      ? `Next: cd ${rootDir} && npm install && npm run ${projectName}:dev`
+      : `Next: cd ${result.directory} && npm install && npm run dev`,
+  ];
+}
+
 async function runCreate(argv: string[]): Promise<number> {
   const parsed = parseCreateArgs(argv);
   if (parsed.help) {
@@ -1027,14 +1058,7 @@ async function runCreate(argv: string[]): Promise<number> {
     if (parsed.flags.has('json')) {
       console.log(JSON.stringify(result, null, 2));
     } else {
-      console.log(`Created CraftTS app at ${result.directory}`);
-      console.log(
-        `Backend: ${result.backendRuntime === 'promise' ? 'Promise server functions' : 'none'}`,
-      );
-      console.log(
-        `Agents: ${result.agents.length > 0 ? result.agents.join(', ') : 'none'}`,
-      );
-      console.log(`Next: cd ${result.directory} && npm install && npm run dev`);
+      console.log(createSummary(result).join('\n'));
     }
     return 0;
   } finally {

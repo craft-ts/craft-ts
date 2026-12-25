@@ -982,6 +982,98 @@ describe('createCraftProject', () => {
     );
   });
 
+  // An Nx workspace installs at its root: stand-ins for the two tools the
+  // app's scripts start show that they are found from the app's folder.
+  const nxWorkspace = async (target: string) => {
+    const root = realpathSync(
+      await mkdtemp(join(tmpdir(), 'craft-ts-create-nx-')),
+    );
+    temporaryDirectories.push(root);
+    for (const [name, bin] of [
+      ['vite', 'bin/vite.js'],
+      ['tsrs', 'bin/tsrs'],
+    ]) {
+      const folder = join(root, 'node_modules', name);
+      await mkdir(join(folder, 'bin'), { recursive: true });
+      await writeFile(join(folder, 'package.json'), `{"name":"${name}"}`);
+      await writeFile(join(folder, bin), 'process.exit(0);\n');
+    }
+    await writeFile(join(root, 'nx.json'), '{}');
+    const result = await createCraftProject({
+      directory: target,
+      rootDir: root,
+      agents: ['codex'],
+      references: 'none',
+    });
+    return { root, result };
+  };
+
+  it.each(['nxapp', 'apps/my-app'])(
+    'makes an Nx app runnable from the workspace root (%s)',
+    async (target) => {
+      const { root, result } = await nxWorkspace(target);
+      const read = async (path: string) =>
+        JSON.parse(await readFile(join(root, path), 'utf8'));
+      const rootScripts: Record<string, string> = (await read('package.json'))
+        .scripts;
+      const app = await read(`${target}/package.json`);
+      const project = await read(`${target}/project.json`);
+
+      // Every root script runs a script the app really has.
+      for (const command of Object.values(rootScripts)) {
+        const match = /^npm --prefix (\S+) run (\S+)$/.exec(command);
+        if (!match) continue;
+        expect(match[1]).toBe(target);
+        expect(app.scripts).toHaveProperty([match[2].replaceAll('\\', '')]);
+      }
+      expect(rootScripts).toHaveProperty([`${result.config.workspace.projectName}:dev`]);
+      expect(app.dependencies).toBeUndefined();
+
+      for (const script of ['scripts/typecheck.mjs', 'scripts/dev.mjs']) {
+        const run = spawnSync(process.execPath, [script], {
+          cwd: join(root, target),
+          encoding: 'utf8',
+          timeout: 30_000,
+        });
+        expect(run.stderr, script).toBe('');
+        expect(run.status, script).toBe(0);
+      }
+
+      expect(project.sourceRoot).toBe(`${target}/src`);
+      expect(project.$schema).toBe(
+        `${'../'.repeat(target.split('/').length)}node_modules/nx/schemas/project-schema.json`,
+      );
+      // The style rules are kept: the workspace root declares @craft-ts/style.
+      expect(
+        await readFile(
+          join(root, target, 'architecture/load-graph.ts'),
+          'utf8',
+        ),
+      ).toContain('loadStyleDump');
+      expect(result.workspaceDetected).toBe(true);
+    },
+    60_000,
+  );
+
+  it('points the agents of a one-level Nx app at the workspace references', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-nx-'));
+    temporaryDirectories.push(root);
+    // Already vendored: nothing to download.
+    await mkdir(join(root, '.references/craft-ts'), { recursive: true });
+    const result = await createCraftProject({
+      directory: 'nxapp',
+      rootDir: root,
+      workspace: 'nx',
+      agents: ['codex'],
+      references: 'craft-ts',
+    });
+
+    const agents = await readFile(join(result.directory, 'AGENTS.md'), 'utf8');
+    expect(agents).toContain('`../.references/craft-ts`');
+    expect(agents).not.toContain('../../.references');
+    expect(result.workspaceDetected).toBeUndefined();
+  }, 120_000);
+
   it('generates the plain server client without a type assertion', async () => {
     const root = await mkdtemp(
       join(tmpdir(), 'craft-ts-create-backend-promise-'),
