@@ -51,6 +51,10 @@ const { Page, providePage } = craftService(
     yield* craftComputed('on', () => true as boolean);
     yield* craftComputed('items', () => ['a', 'b']);
     yield* craftComputed('kind', () => 'a' as 'a' | 'b');
+    yield* craftComputed(
+      'shape',
+      () => ({ type: 'a' }) as { type: 'a' } | { type: 'b' },
+    );
   },
 );
 const { Other, provideOther } = craftService(
@@ -973,6 +977,64 @@ describe('the source of asyncStateNode needs its provider', () => {
     expectTypeOf<
       Proof<typeof Component, 'Data' | 'Page'>
     >().toEqualTypeOf<true>();
+  });
+});
+
+describe('a matchNode source typed function or value needs its provider', () => {
+  const scalar = null as unknown as typeof Page.kind | 'a' | 'b';
+  type Union = { type: 'a' } | { type: 'b' };
+  const read = function* () {
+    return yield* Page.kind();
+  };
+  const generated = null as unknown as typeof read | 'a' | 'b';
+  const keyed = null as unknown as (() => Union) | Union;
+  const reactiveOrValue = null as unknown as typeof Page.shape | Union;
+  const branches = { a: () => p('a'), b: () => p('b') };
+
+  it('a scalar source', () => {
+    const Component = craftComponent('T', () =>
+      div([matchNode.exhaustive(scalar, branches)]),
+    );
+    const Provided = Component.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('a generator function or a value', () => {
+    const Component = craftComponent('T', () =>
+      div([matchNode.exhaustive(generated, branches)]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Component, 'Page'>>().toEqualTypeOf<true>();
+  });
+
+  it('keeps matchNode exhaustive over every union source', () => {
+    const one = { a: () => p('a') };
+    // Type checks only: none of these calls is made.
+    const _refused = () => [
+      // @ts-expect-error `b` has no handler (value or reactive value).
+      matchNode.exhaustive(scalar, one),
+      // @ts-expect-error `b` has no handler (value or generator function).
+      matchNode.exhaustive(generated, one),
+      // @ts-expect-error `b` has no handler (value or function).
+      matchNode.exhaustive(keyed, 'type', one),
+      // @ts-expect-error `b` has no handler (function).
+      matchNode.exhaustive(() => ({ type: 'a' }) as Union, 'type', one),
+      // Known limit: with a key, a source typed "reactive value or object" is
+      // refused. A service member is read through a generator, not through the
+      // `() => object` this form accepts.
+      // @ts-expect-error the union matches no overload.
+      matchNode.exhaustive(reactiveOrValue, 'type', branches),
+    ];
+  });
+
+  it('takes a discriminated value or function with a key', () => {
+    // Type checks only: none of these calls is made.
+    const _accepted = () => [
+      matchNode.exhaustive(keyed, 'type', branches),
+      matchNode.exhaustive(() => ({ type: 'a' }) as Union, 'type', branches),
+    ];
   });
 });
 

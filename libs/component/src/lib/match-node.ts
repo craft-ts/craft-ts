@@ -27,8 +27,8 @@ type MatchDependencies<Handlers> =
  * Only a source that is a function can read one: a static value is data.
  *
  * The overloads capture the source in `Source`, declared last so that explicit
- * type arguments keep their positions. A source that may be either a function
- * or a value has its own overload for the function: intersecting `Source` with
+ * type arguments keep their positions. A source that may be a function or a
+ * value is typed `Source | …`, not `Source & …`: intersecting `Source` with
  * that union would stop `Value` from being inferred, and with it the
  * exhaustiveness check.
  */
@@ -97,21 +97,6 @@ function exhaustive<
   Value extends object,
   Key extends ExceptionKey<Value>,
   Handlers extends ExceptionHandlerMap<Value, Key>,
-  Source = unknown,
->(
-  source: Source & (() => Value | undefined),
-  key: Key,
-  handlers: Handlers,
-): MatchNode<
-  MatchNodeDependencies<Source, Handlers>,
-  (() => Value | undefined) | Value,
-  ReturnType<Handlers[ExceptionCode<Value, Key>]>,
-  Extract<ExceptionCode<Value, Key>, string>
->;
-function exhaustive<
-  Value extends object,
-  Key extends ExceptionKey<Value>,
-  Handlers extends ExceptionHandlerMap<Value, Key>,
 >(
   source: (() => Value | undefined) | Value,
   key: Key,
@@ -138,24 +123,14 @@ function exhaustive<
 function exhaustive<
   Value extends ScalarValue,
   Handlers extends ScalarHandlerMap<Value>,
-  Source = unknown,
+  Source extends (() => Value | Generator<unknown, Value, unknown>) | Value =
+    | (() => Value | Generator<unknown, Value, unknown>)
+    | Value,
 >(
-  source: Source & (() => Value | Generator<unknown, Value, unknown>),
+  source: Source | (() => Value | Generator<unknown, Value, unknown>) | Value,
   handlers: Handlers,
 ): MatchNode<
   MatchNodeDependencies<Source, Handlers>,
-  (() => { value: Value }) | { value: Value },
-  ReturnType<Handlers[Extract<Value, string | number>]>,
-  Extract<Value, string>
->;
-function exhaustive<
-  Value extends ScalarValue,
-  Handlers extends ScalarHandlerMap<Value>,
->(
-  source: (() => Value | Generator<unknown, Value, unknown>) | Value,
-  handlers: Handlers,
-): MatchNode<
-  MatchDependencies<Handlers>,
   (() => { value: Value }) | { value: Value },
   ReturnType<Handlers[Extract<Value, string | number>]>,
   Extract<Value, string>
