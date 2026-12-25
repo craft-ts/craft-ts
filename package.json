@@ -57,6 +57,7 @@
     "type-limits": "node tools/check-type-limits.mjs",
     "unsafe-casts": "node tools/check-unsafe-casts.mjs",
     "typescript:check": "node tools/check-typescript-versions.mjs",
+    "typescript6:check": "node node_modules/typescript/bin/tsc -p tools/typescript6-check/tsconfig.json --pretty false",
     "release:check": "npm run release:preflight && node --test tools/release.test.mjs tools/release-local.test.mjs tools/generated-starters-matrix.test.mjs tools/check-project-tests.test.mjs",
     "generated-starters:check": "CRAFT_RELEASE_VERSION=0.0.0-check node tools/test-generated-starters.mjs --profile=smoke",
     "generated-starters:static": "node tools/test-generated-starters.mjs --profile=static",

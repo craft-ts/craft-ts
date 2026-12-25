@@ -1,0 +1,18 @@
+// What a generated application compiles with: the generator installs
+// TypeScript 6, while this repository type-checks with TypeScript 7. Only the
+// files of this folder, and the library sources they import, are checked.
+// Run with `npm run typescript6:check`.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "noEmit": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": ["*.ts"]
+}

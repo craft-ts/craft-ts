@@ -150,6 +150,7 @@ import {
   nameInsertedReactiveValue,
   type YieldableReactiveValue,
   type YieldableReactiveProperties,
+  type YieldableReactiveObject,
   type DeepYieldableReactiveValue,
 } from './reactive-read';
 import { craftUse } from './craft-use';
@@ -868,7 +869,7 @@ type QueryOutputWithDeepYieldableValue<
 > =
   HasDeepYieldableValueInsertion<Insertions> extends true
     ? [unknown] extends [GroupIdentifier]
-      ? Omit<YieldableReactiveProperties<BaseRef>, 'value'> & {
+      ? Omit<YieldableReactiveObject<BaseRef>, 'value'> & {
           readonly value: DeepYieldableReactiveValue<
             State | undefined,
             'value'
@@ -879,7 +880,7 @@ type QueryOutputWithDeepYieldableValue<
             selectOrCreate: infer SelectOrCreate;
           }
         ? Omit<
-            YieldableReactiveProperties<BaseRef>,
+            YieldableReactiveObject<BaseRef>,
             'select' | 'selectOrCreate'
           > & {
             readonly select: DeepYieldableSelectionMethod<Select, State>;
@@ -888,8 +889,8 @@ type QueryOutputWithDeepYieldableValue<
               State
             >;
           }
-        : YieldableReactiveProperties<BaseRef>
-    : YieldableReactiveProperties<BaseRef>;
+        : YieldableReactiveObject<BaseRef>
+    : YieldableReactiveObject<BaseRef>;
 
 export type QueryOutput<
   State,
