@@ -41,7 +41,7 @@ without `act` still asks the live tab. Omit `clientId` when exactly one tab is
 the answer waits until the new route settled. Default `detail` is `controls`,
 with `notices: [{ role, text }]` when the page shows alerts, status or error
 messages; `dom-styles` is opt-in debug. The broker keeps the client card while
-`ng serve` rebuilds and `page` waits until the tab is `ready` again. See the
+the dev server rebuilds and `page` waits until the tab is `ready` again. See the
 demo docs page `/guide/ai/dev-page`.
 
 Each browser tab keeps a stable `clientId` in `sessionStorage`. Duplicating a
