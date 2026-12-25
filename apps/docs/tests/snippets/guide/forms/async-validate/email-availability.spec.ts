@@ -26,9 +26,7 @@ function* signupForm() {
   // The validator calls `method` with the value of the field it validates.
   const checkEmailQuery = yield* query('checkEmailQuery', {
     method: (email: string) => email,
-    loader: function* ({ params }) {
-      return isEmailAvailable(params);
-    },
+    loader: ({ params }) => isEmailAvailable(params),
   });
 
   return yield* state(
