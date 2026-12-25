@@ -168,6 +168,9 @@ import {
   type SchemaInput,
   type SchemaOutput,
   type SchemaParseExceptions,
+  type SchemaValidationException,
+  type ɵDeclaredSchemas,
+  type ɵSchemaException,
   type SchemaValidationPolicy,
   useSchemaValidationPolicy,
 } from './schema-validation';
@@ -1003,6 +1006,7 @@ export function query<
   LoaderSchema extends CraftSchema,
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1014,6 +1018,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1024,13 +1031,14 @@ export function query<
     SchemaOutput<ParamsSchema>,
     SchemaInput<MethodSchema>,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     {},
     ResourceExceptionConstraints & {
-      params: never;
+      params: SchemaValidationException;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
-        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+        | SchemaValidationException;
       parse: SchemaParseExceptions;
     },
     QueryTrackedDependencies<never, never, LoaderYielded>,
@@ -1045,9 +1053,14 @@ export function query<
   MethodSchema extends CraftSchema,
   ParamsSchema extends CraftSchema,
   LoaderSchema extends CraftSchema,
+  GroupIdentifier = unknown,
 >(
   name: Name,
-  queryConfig: SchemaQueryConfig<MethodSchema, ParamsSchema, LoaderSchema>,
+  queryConfig: SchemaQueryConfig<MethodSchema, ParamsSchema, LoaderSchema> & {
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
+  },
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
@@ -1055,9 +1068,13 @@ export function query<
     SchemaOutput<ParamsSchema>,
     SchemaInput<MethodSchema>,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: SchemaValidationException;
+      loader: SchemaValidationException;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -1079,6 +1096,7 @@ export function query<
   Params,
   LoaderState extends object | undefined,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1088,6 +1106,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<StripCraftException<Params>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1098,10 +1119,10 @@ export function query<
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
-    unknown,
+    GroupIdentifier,
     {},
     ResourceExceptionConstraints & {
-      params: ExtractCraftException<Params>;
+      params: ExtractCraftException<Params> | SchemaValidationException;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1119,6 +1140,7 @@ export function query<
   MethodSchema extends CraftSchema,
   Params,
   State extends object | undefined,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1126,6 +1148,7 @@ export function query<
     method: (args: SchemaOutput<MethodSchema>) => Params;
     equalParams?: EqualParamsOrMode<Params>;
     loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
+    identifier?: (params: NoInfer<NonNullable<Params>>) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<State>>,
@@ -1136,9 +1159,13 @@ export function query<
     Params,
     SchemaInput<MethodSchema>,
     Params,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: SchemaValidationException;
+      loader: never;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -1289,6 +1316,7 @@ export function query<
   LoaderState extends object | undefined,
   ParamsYielded = never,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1300,6 +1328,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1310,13 +1341,12 @@ export function query<
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     ReactiveReload<ParamsYielded>,
     ResourceExceptionConstraints & {
-      params: Extract<
-        ExtractCraftGenExceptions<ParamsYielded>,
-        AnyCraftException
-      >;
+      params:
+        | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+        | SchemaValidationException;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1333,6 +1363,7 @@ export function query<
   Name extends string,
   ParamsSchema extends CraftSchema,
   ParamsState extends object | undefined,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1342,6 +1373,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<ParamsState>>,
@@ -1352,9 +1386,13 @@ export function query<
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: SchemaValidationException;
+      loader: never;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -1369,6 +1407,7 @@ export function query<
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   ParamsYielded = never,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1380,6 +1419,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<StripCraftException<LoaderParams>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1390,7 +1432,7 @@ export function query<
     StripCraftException<LoaderParams>,
     unknown,
     StripCraftException<LoaderParams>,
-    unknown,
+    GroupIdentifier,
     ReactiveReload<ParamsYielded>,
     ResourceExceptionConstraints & {
       params:
@@ -1398,7 +1440,8 @@ export function query<
         | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
-        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+        | SchemaValidationException;
       parse: SchemaParseExceptions;
     },
     QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
@@ -1412,6 +1455,7 @@ export function query<
   Name extends string,
   LoaderSchema extends CraftSchema,
   LoaderParams,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1421,6 +1465,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+    identifier?: (
+      params: NoInfer<NonNullable<LoaderParams>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1431,9 +1478,13 @@ export function query<
     LoaderParams,
     unknown,
     LoaderParams,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: never;
+      loader: SchemaValidationException;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -1448,6 +1499,7 @@ export function query<
   LoaderArgs,
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1457,6 +1509,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<StripCraftException<LoaderParams>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1467,13 +1522,14 @@ export function query<
     StripCraftException<LoaderParams>,
     LoaderArgs,
     StripCraftException<LoaderParams>,
-    unknown,
+    GroupIdentifier,
     {},
     ResourceExceptionConstraints & {
       params: ExtractCraftException<LoaderParams>;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
-        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+        | SchemaValidationException;
       parse: SchemaParseExceptions;
     },
     QueryTrackedDependencies<never, never, LoaderYielded>,
@@ -1498,14 +1554,19 @@ export function query<
   LoaderYielded = never,
   StreamYielded = never,
   ParamsFn extends ParamsFnConstraint = never,
+  MethodSchema extends CraftSchema = never,
+  ParamsSchema extends CraftSchema = never,
+  LoaderSchema extends CraftSchema = never,
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<QueryParams>
       | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
-      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>
+      | ɵSchemaException<MethodSchema | ParamsSchema>;
     loader:
       | ExtractCraftException<QueryState>
-      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+      | ɵSchemaException<LoaderSchema>;
   },
 >(
   name: Name,
@@ -1522,7 +1583,11 @@ export function query<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > & { readonly params: ParamsFn; readonly method?: never },
+  > & { readonly params: ParamsFn; readonly method?: never } & ɵDeclaredSchemas<
+      MethodSchema,
+      ParamsSchema,
+      LoaderSchema
+    >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
@@ -1562,14 +1627,19 @@ export function query<
   StreamYielded = never,
   Insertion1Yielded = never,
   ParamsFn extends ParamsFnConstraint = never,
+  MethodSchema extends CraftSchema = never,
+  ParamsSchema extends CraftSchema = never,
+  LoaderSchema extends CraftSchema = never,
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<QueryParams>
       | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
-      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>
+      | ɵSchemaException<MethodSchema | ParamsSchema>;
     loader:
       | ExtractCraftException<QueryState>
-      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+      | ɵSchemaException<LoaderSchema>;
   },
 >(
   name: Name,
@@ -1586,7 +1656,11 @@ export function query<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  > & { readonly params: ParamsFn; readonly method?: never },
+  > & { readonly params: ParamsFn; readonly method?: never } & ɵDeclaredSchemas<
+      MethodSchema,
+      ParamsSchema,
+      LoaderSchema
+    >,
   insertion1: InsertionsResourcesFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<QueryState>>,
@@ -1629,6 +1703,7 @@ export function query<
   LoaderSchema extends CraftSchema,
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1640,6 +1715,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1650,13 +1728,14 @@ export function query<
     SchemaOutput<ParamsSchema>,
     SchemaInput<MethodSchema>,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     {},
     ResourceExceptionConstraints & {
-      params: never;
+      params: SchemaValidationException;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
-        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+        | SchemaValidationException;
       parse: SchemaParseExceptions;
     },
     QueryTrackedDependencies<never, never, LoaderYielded>,
@@ -1671,9 +1750,14 @@ export function query<
   MethodSchema extends CraftSchema,
   ParamsSchema extends CraftSchema,
   LoaderSchema extends CraftSchema,
+  GroupIdentifier = unknown,
 >(
   name: Name,
-  queryConfig: SchemaQueryConfig<MethodSchema, ParamsSchema, LoaderSchema>,
+  queryConfig: SchemaQueryConfig<MethodSchema, ParamsSchema, LoaderSchema> & {
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
+  },
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
@@ -1681,9 +1765,13 @@ export function query<
     SchemaOutput<ParamsSchema>,
     SchemaInput<MethodSchema>,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: SchemaValidationException;
+      loader: SchemaValidationException;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -1705,6 +1793,7 @@ export function query<
   Params,
   LoaderState extends object | undefined,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1714,6 +1803,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<StripCraftException<Params>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<StripCraftException<Params>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1724,10 +1816,10 @@ export function query<
     StripCraftException<Params>,
     SchemaInput<MethodSchema>,
     StripCraftException<Params>,
-    unknown,
+    GroupIdentifier,
     {},
     ResourceExceptionConstraints & {
-      params: ExtractCraftException<Params>;
+      params: ExtractCraftException<Params> | SchemaValidationException;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1745,6 +1837,7 @@ export function query<
   MethodSchema extends CraftSchema,
   Params,
   State extends object | undefined,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1752,6 +1845,7 @@ export function query<
     method: (args: SchemaOutput<MethodSchema>) => Params;
     equalParams?: EqualParamsOrMode<Params>;
     loader: (param: QueryLoaderParams<Params>) => Promise<State> | State;
+    identifier?: (params: NoInfer<NonNullable<Params>>) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<State>>,
@@ -1762,9 +1856,13 @@ export function query<
     Params,
     SchemaInput<MethodSchema>,
     Params,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: SchemaValidationException;
+      loader: never;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -1915,6 +2013,7 @@ export function query<
   LoaderState extends object | undefined,
   ParamsYielded = never,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1926,6 +2025,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -1936,13 +2038,12 @@ export function query<
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     ReactiveReload<ParamsYielded>,
     ResourceExceptionConstraints & {
-      params: Extract<
-        ExtractCraftGenExceptions<ParamsYielded>,
-        AnyCraftException
-      >;
+      params:
+        | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
+        | SchemaValidationException;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
         | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
@@ -1959,6 +2060,7 @@ export function query<
   Name extends string,
   ParamsSchema extends CraftSchema,
   ParamsState extends object | undefined,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -1968,6 +2070,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<SchemaOutput<ParamsSchema>>,
     ) => Promise<ParamsState> | ParamsState;
+    identifier?: (
+      params: NoInfer<NonNullable<SchemaOutput<ParamsSchema>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   } & RejectGeneratorLoaderState<NoInfer<ParamsState>>,
@@ -1978,9 +2083,13 @@ export function query<
     SchemaOutput<ParamsSchema>,
     unknown,
     SchemaOutput<ParamsSchema>,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: SchemaValidationException;
+      loader: never;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -1995,6 +2104,7 @@ export function query<
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   ParamsYielded = never,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -2006,6 +2116,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<StripCraftException<LoaderParams>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -2016,7 +2129,7 @@ export function query<
     StripCraftException<LoaderParams>,
     unknown,
     StripCraftException<LoaderParams>,
-    unknown,
+    GroupIdentifier,
     ReactiveReload<ParamsYielded>,
     ResourceExceptionConstraints & {
       params:
@@ -2024,7 +2137,8 @@ export function query<
         | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
-        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+        | SchemaValidationException;
       parse: SchemaParseExceptions;
     },
     QueryTrackedDependencies<ParamsYielded, never, LoaderYielded>,
@@ -2038,6 +2152,7 @@ export function query<
   Name extends string,
   LoaderSchema extends CraftSchema,
   LoaderParams,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -2047,6 +2162,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<LoaderParams>,
     ) => Promise<SchemaInput<LoaderSchema>> | SchemaInput<LoaderSchema>;
+    identifier?: (
+      params: NoInfer<NonNullable<LoaderParams>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -2057,9 +2175,13 @@ export function query<
     LoaderParams,
     unknown,
     LoaderParams,
-    unknown,
+    GroupIdentifier,
     {},
-    ResourceExceptionConstraints & { parse: SchemaParseExceptions },
+    {
+      params: never;
+      loader: SchemaValidationException;
+      parse: SchemaParseExceptions;
+    },
     {},
     true,
     never,
@@ -2074,6 +2196,7 @@ export function query<
   LoaderArgs,
   LoaderState extends SchemaInput<LoaderSchema> | AnyCraftException,
   LoaderYielded = never,
+  GroupIdentifier = unknown,
 >(
   name: Name,
   queryConfig: {
@@ -2083,6 +2206,9 @@ export function query<
     loader: (
       param: QueryLoaderParams<StripCraftException<LoaderParams>>,
     ) => Generator<LoaderYielded, LoaderState, unknown>;
+    identifier?: (
+      params: NoInfer<NonNullable<StripCraftException<LoaderParams>>>,
+    ) => GroupIdentifier;
     providers?: never;
     [key: string]: unknown;
   },
@@ -2093,13 +2219,14 @@ export function query<
     StripCraftException<LoaderParams>,
     LoaderArgs,
     StripCraftException<LoaderParams>,
-    unknown,
+    GroupIdentifier,
     {},
     ResourceExceptionConstraints & {
       params: ExtractCraftException<LoaderParams>;
       loader:
         | ExtractCraftException<Awaited<LoaderState>>
-        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+        | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+        | SchemaValidationException;
       parse: SchemaParseExceptions;
     },
     QueryTrackedDependencies<never, never, LoaderYielded>,
@@ -2123,14 +2250,19 @@ export function query<
   MethodYielded = never,
   LoaderYielded = never,
   StreamYielded = never,
+  MethodSchema extends CraftSchema = never,
+  ParamsSchema extends CraftSchema = never,
+  LoaderSchema extends CraftSchema = never,
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<QueryParams>
       | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
-      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>
+      | ɵSchemaException<MethodSchema | ParamsSchema>;
     loader:
       | ExtractCraftException<QueryState>
-      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+      | ɵSchemaException<LoaderSchema>;
   },
 >(
   name: Name,
@@ -2147,7 +2279,8 @@ export function query<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  >,
+  > &
+    ɵDeclaredSchemas<MethodSchema, ParamsSchema, LoaderSchema>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   QueryOutput<
@@ -2186,14 +2319,19 @@ export function query<
   LoaderYielded = never,
   StreamYielded = never,
   Insertion1Yielded = never,
+  MethodSchema extends CraftSchema = never,
+  ParamsSchema extends CraftSchema = never,
+  LoaderSchema extends CraftSchema = never,
   Exceptions extends ResourceExceptionConstraints = {
     params:
       | ExtractCraftException<QueryParams>
       | Extract<ExtractCraftGenExceptions<ParamsYielded>, AnyCraftException>
-      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<MethodYielded>, AnyCraftException>
+      | ɵSchemaException<MethodSchema | ParamsSchema>;
     loader:
       | ExtractCraftException<QueryState>
-      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>;
+      | Extract<ExtractCraftGenExceptions<LoaderYielded>, AnyCraftException>
+      | ɵSchemaException<LoaderSchema>;
   },
 >(
   name: Name,
@@ -2210,7 +2348,8 @@ export function query<
     MethodYielded,
     LoaderYielded,
     StreamYielded
-  >,
+  > &
+    ɵDeclaredSchemas<MethodSchema, ParamsSchema, LoaderSchema>,
   insertion1: InsertionsResourcesFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<QueryState>>,
@@ -3272,6 +3411,28 @@ function createQueryRef<
             multipleAppStartErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
             onAppStartNotSupportedErrorMessage: QUERY_APP_START_ERROR_MESSAGE,
           });
+          // A refused stream item is reported like a refused loader result, for
+          // the request (and the identifier) this stream belongs to.
+          const streamId = configuredSchemas.loader
+            ? getIdentifierFromParams(
+                unwrapMethodParams((args[0] as { params: unknown }).params),
+              )
+            : undefined;
+          const reportRefusedItem = (
+            exception: AnyCraftException | undefined,
+          ) => {
+            untracked(() =>
+              setLoaderException(
+                exception &&
+                  enrichResourceException(exception, {
+                    scope: 'loader',
+                    identifier: streamId,
+                  }),
+                streamId,
+              ),
+            );
+          };
+          if (configuredSchemas.loader) reportRefusedItem(undefined);
           const wrapStreamSignal = (streamSignal: unknown) => {
             if (!configuredSchemas.loader || !isSignal(streamSignal)) {
               return streamSignal;
@@ -3284,6 +3445,7 @@ function createQueryRef<
                 typeof streamItem === 'object' &&
                 'error' in streamItem
               ) {
+                reportRefusedItem(undefined);
                 return streamItem;
               }
               const rawValue =
@@ -3297,6 +3459,7 @@ function createQueryRef<
                 'loader',
                 'stream',
               );
+              reportRefusedItem(parsed.accepted ? undefined : parsed.exception);
               if (!parsed.accepted) {
                 return lastValue === undefined
                   ? undefined

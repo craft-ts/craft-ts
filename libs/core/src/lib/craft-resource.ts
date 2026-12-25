@@ -362,8 +362,12 @@ export function craftResource<Value, Params>(
   const startParamsWatch = () =>
     options.params
       ? craftWatch(() => {
-          const params = options.params!();
-          untracked(() => synchronizeParams(params));
+          // Reading params can publish state of its own (a schema refusal being
+          // lifted): readers must not see it before the resource has followed.
+          craftBatch(() => {
+            const params = options.params!();
+            untracked(() => synchronizeParams(params));
+          });
         })
       : undefined;
   let paramsWatch: ReturnType<typeof craftWatch> | undefined;
