@@ -2108,6 +2108,17 @@ function routesTs(context: TemplateContext): string {
     }),
 `
       : '';
+  // Every `globalError()` above must be registered, or `craft route verify` fails.
+  const registry = [
+    ...(context.config.backendRuntime !== 'none' ? [''] : []),
+    'about',
+    'services',
+  ]
+    .map(
+      (path) =>
+        `    ${/^[a-z]+$/.test(path) ? path : `'${path}'`}: { HttpError: CraftRouteExceptionType<typeof appRoutes, '${path}', 'HttpError'> };`,
+    )
+    .join('\n');
   return `/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
 import { loadCraftComponent } from '@craft-ts/component';
 import {
@@ -2117,6 +2128,7 @@ import {
   craftRoutes,
   type CanRun,
   type ComponentDepsOf,
+  type CraftRouteExceptionType,
   type RouteCheckedDI,
 } from '@craft-ts/core';
 
@@ -2182,6 +2194,10 @@ type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
     App: typeof appRoutes.META_PATHS;
+  }
+
+  interface CraftGlobalExceptionRegistry {
+${registry}
   }
 }
 

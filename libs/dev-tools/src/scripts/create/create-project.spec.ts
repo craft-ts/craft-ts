@@ -22,6 +22,7 @@ import {
   parseCreateAgents,
 } from './create-project';
 import type { CreateAgent } from './create-project';
+import { RuleLinter } from '../../oxlint-rules/rule-linter';
 
 const temporaryDirectories: string[] = [];
 // A starter asks for the release of the dev-tools that generate it.
@@ -189,6 +190,40 @@ async function generatedTypeScriptSources(
 }
 
 describe('createCraftProject', () => {
+  it.each(['none', 'promise'] as const)(
+    'registers the global route exceptions of the demo pages (backend %s)',
+    async (backendRuntime) => {
+      const root = realpathSync(
+        await mkdtemp(join(tmpdir(), 'craft-ts-create-')),
+      );
+      temporaryDirectories.push(root);
+      const result = await createCraftProject({
+        directory: 'starter',
+        rootDir: root,
+        agents: [],
+        backendRuntime,
+      });
+      const linter = new RuleLinter({
+        cwd: result.directory,
+        plugins: {
+          local: {
+            rules: {
+              registry: require('../../oxlint-rules/global-exception-registry-match.cjs'),
+            },
+          },
+        },
+        rules: { 'local/registry': 'error' },
+      });
+
+      expect(
+        linter
+          .lintFiles(['src/app/app.routes.ts'])
+          .flatMap((file) => file.messages.map(({ message }) => message)),
+      ).toEqual([]);
+    },
+    60_000,
+  );
+
   it.each([{ backendRuntime: 'none' }, { backendRuntime: 'promise' }] as const)(
     'creates the i18n runtime per application, never per process ($backendRuntime backend)',
     async ({ backendRuntime }) => {

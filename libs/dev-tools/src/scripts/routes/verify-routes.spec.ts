@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createRouteVerificationFixtures,
@@ -190,7 +191,11 @@ exit 1
     ).toBe(false);
   }, 60_000);
 
-  it('runs the generated fixtures through the real TypeScript compiler', async () => {
+  it.each([
+    { shape: 'a project that includes every file', inclusion: { include: ['**/*.ts'] } },
+    // The shape of a generated app: only the entry point's imports compile.
+    { shape: 'a project that lists its entry point', inclusion: { files: ['baseline.ts'] } },
+  ])('runs the generated fixtures through the real TypeScript compiler ($shape)', async ({ inclusion }) => {
     const root = await mkdtemp(
       join(process.cwd(), '.craft-route-verify-integration-'),
     );
@@ -229,7 +234,7 @@ exit 1
           target: 'ES2022',
         },
         exclude: ['node_modules'],
-        include: ['**/*.ts'],
+        ...inclusion,
       }),
       'utf8',
     );
@@ -247,6 +252,51 @@ exit 1
 
     if (result.exitCode !== 0) throw new Error(JSON.stringify(result));
     expect(result.cases.every((item) => item.status === 'passed')).toBe(true);
+  }, 120_000);
+
+  it('writes fixtures that a verbatimModuleSyntax project accepts', async () => {
+    const root = await mkdtemp(
+      join(process.cwd(), '.craft-route-verify-syntax-'),
+    );
+    temporaryDirectories.push(root);
+    const fixtures = createRouteVerificationFixtures();
+    await Promise.all(
+      fixtures.map((item) =>
+        writeFile(join(root, item.fileName), item.source.trimStart(), 'utf8'),
+      ),
+    );
+    const program = ts.createProgram(
+      fixtures.map((item) => join(root, item.fileName)),
+      {
+        module: ts.ModuleKind.Preserve,
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
+        target: ts.ScriptTarget.ES2022,
+        allowImportingTsExtensions: true,
+        verbatimModuleSyntax: true,
+        noEmit: true,
+        skipLibCheck: true,
+        strict: true,
+        paths: {
+          '@craft-ts/core': [coreIndexPath],
+          '@craft-ts/component': [componentIndexPath],
+        },
+      },
+    );
+
+    // TS1484: a type imported without `type`.
+    expect(
+      fixtures.flatMap((item) =>
+        program
+          .getSemanticDiagnostics(
+            program.getSourceFile(join(root, item.fileName)),
+          )
+          .filter((diagnostic) => diagnostic.code === 1484)
+          .map(
+            (diagnostic) =>
+              `${item.fileName}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`,
+          ),
+      ),
+    ).toEqual([]);
   }, 120_000);
 
   it('keeps fixtures only when explicitly requested', async () => {
