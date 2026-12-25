@@ -316,10 +316,10 @@ describe('craftMethod doc page', () => {
 
   it('documents Browser Boundaries and crafted service composition examples', () => {
     expect(content).toContain(
-      "readonly increment = craftUse(craftMethod('increment', this, function* (step = 1) {",
+      "readonly increment = craftUse(craftMethod('increment', this, function* (step: number = 1) {",
     );
     expect(content).toContain("yield* Console.log('increment is called');");
-    expect(content).toContain('function* (this: Counter, step = 1) {');
+    expect(content).toContain('function* (this: Counter, step: number = 1) {');
     expect(content).toContain('this: Counter,');
     expect(content).toContain('return yield* CounterWorker.set(value);');
     expect(content).toContain('[`craftService`](/guide/app/craft-service)');
