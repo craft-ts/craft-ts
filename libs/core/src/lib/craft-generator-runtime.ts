@@ -51,6 +51,12 @@ export type RuntimePromiseAwaitRequest = Readonly<{
    * without this hook a promise backed by a subscription would leak it.
    */
   cancel?: () => void;
+  /**
+   * Starts the producer with the signal of the program that awaits it, which a
+   * `query` loader has and a `mutation` or `asyncProcess` loader does not. Only
+   * the async program driver calls it; any other driver reads `value`.
+   */
+  start?: (abortSignal: AbortSignal | undefined) => PromiseLike<unknown>;
 }>;
 
 export function isPromiseAwaitRequest(

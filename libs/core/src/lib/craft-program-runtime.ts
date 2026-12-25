@@ -5,6 +5,7 @@ import type { AnyCraftException } from './craft-exception';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { CraftGenShortCircuit, isCraftGenShortCircuit } from './craft-gen';
 import {
+  CRAFT_PROMISE_AWAIT_REQUEST_MARKER,
   executeGeneratorCompatibleFactory,
   GUARD_AWAIT_REQUEST_MARKER,
   isGenerator,
@@ -161,6 +162,17 @@ export function pumpCraftProgramSync(
 
     while (!current.done) {
       const yielded = current.value;
+
+      // Started here, while the injection context of the program is current.
+      if (isPromiseAwaitRequest(yielded) && yielded.start) {
+        return {
+          kind: 'await',
+          request: {
+            [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
+            value: yielded.start(options.abortSignal),
+          },
+        };
+      }
 
       if (
         isGuardAwaitRequest(yielded) ||

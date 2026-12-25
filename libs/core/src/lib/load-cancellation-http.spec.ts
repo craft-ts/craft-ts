@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asyncProcess,
   CraftHttpClient,
+  craftMethod,
   craftSignal,
   craftUse,
   mutation,
@@ -35,21 +36,27 @@ describe('load cancellation and CraftHttpClient', () => {
     const id = craftSignal(1);
     const ref = CraftTestBed.runInCraftContext(() =>
       craftUse(
-        query('plainHttpQuery', {
-          params: id,
-          loader: function* ({ params }) {
-            return yield* CraftHttpClient.get(() => ({
-              url: `/users/${params}`,
-              success: response<{ id: number }>(),
-            }));
+        query(
+          'plainHttpQuery',
+          {
+            params: id,
+            loader: function* ({ params }) {
+              return yield* CraftHttpClient.get(() => ({
+                url: `/users/${params}`,
+                success: response<{ id: number }>(),
+              }));
+            },
           },
-        }),
+          function* ({ reload }) {
+            yield* craftMethod('refetch', () => reload());
+          },
+        ),
       ),
     );
     await sentCount(1);
     id.set(2);
     await sentCount(2);
-    craftUse(ref.reload());
+    craftUse(ref.refetch());
     await sentCount(3);
     CraftTestBed.resetTestingModule();
 
@@ -64,23 +71,29 @@ describe('load cancellation and CraftHttpClient', () => {
     const id = craftSignal(1);
     const ref = CraftTestBed.runInCraftContext(() =>
       craftUse(
-        query('signalHttpQuery', {
-          params: id,
-          loader: function* ({ params, abortSignal }) {
-            return yield* CraftHttpClient.get(() => ({
-              url: `/users/${params}`,
-              signal: abortSignal,
-              success: response<{ id: number }>(),
-            }));
+        query(
+          'signalHttpQuery',
+          {
+            params: id,
+            loader: function* ({ params, abortSignal }) {
+              return yield* CraftHttpClient.get(() => ({
+                url: `/users/${params}`,
+                signal: abortSignal,
+                success: response<{ id: number }>(),
+              }));
+            },
           },
-        }),
+          function* ({ reload }) {
+            yield* craftMethod('refetch', () => reload());
+          },
+        ),
       ),
     );
     await sentCount(1);
     id.set(2);
     await sentCount(2);
     expect(sent.map(({ signal }) => signal?.aborted)).toEqual([true, false]);
-    craftUse(ref.reload());
+    craftUse(ref.refetch());
     await sentCount(3);
     expect(sent.map(({ signal }) => signal?.aborted)).toEqual([
       true,
@@ -101,6 +114,7 @@ describe('load cancellation and CraftHttpClient', () => {
               loader: function* ({ params }) {
                 return yield* CraftHttpClient.post(() => ({
                   url: `/save/${params}`,
+                  payload: {},
                   success: response<{ id: number }>(),
                 }));
               },
