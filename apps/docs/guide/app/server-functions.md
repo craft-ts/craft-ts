@@ -86,6 +86,31 @@ HTTP adapter aborts the `Request` it builds when the response closes before
 being written. Aborting does not stop code by itself: the handler has to pass
 `signal` to what it calls. What it has already written stays written.
 
+## What HTTP serves
+
+A function is `exposure: 'server'` unless it says otherwise. `createServer`
+serves every entry of `functions` over HTTP, so each of them must declare
+`exposure: 'client'`. Otherwise creating the registry throws, and the message
+names every offending function. TypeScript refuses it too.
+
+A function that only this process calls (server-side rendering, a job, a test)
+goes in `internalFunctions`:
+
+```ts
+import { createServer } from '@craft-ts/core/server';
+
+const functions = createServer({
+  functions: [listPublicAnimals], // handle() and invoke()
+  internalFunctions: [rebuildIndex], // invoke() only
+});
+
+await functions.invoke('animals.rebuild-index', {});
+```
+
+Over HTTP, an internal function gets the same answer as an id that does not
+exist. `invoke` runs both lists, with the same input validation and permission
+checks, so never hand it an id that came from a request.
+
 ## Public function
 
 ```ts
@@ -185,8 +210,8 @@ const app = createHttpServer({
 });
 ```
 
-A function named in `bodyLimits` must be served by this registry, and raising
-its limit requires `exposure: 'client'`; anything else is refused at start-up.
+A function named in `bodyLimits` must be one of `functions`, the ones served
+over HTTP; anything else is refused at start-up.
 
 A larger limit applies only to a call that names its function before the body
 is read: with the `x-craft-function-id` header, which the Craft client already

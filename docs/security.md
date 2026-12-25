@@ -299,8 +299,13 @@ Le protocole HTTP des server functions refuse par défaut :
 - une origine étrangère ou un `Sec-Fetch-Site` cross-site (403) ;
 - un corps plus grand que la limite, mesuré **au fil du flux** (413).
 
-Une fonction inconnue répond comme une requête invalide, pour que le catalogue
-ne s'énumère pas. Les erreurs ordinaires renvoient un 500 générique. Le
+Seules les fonctions déclarées `exposure: 'client'` sont servies en HTTP :
+`createServer` refuse au démarrage toute autre entrée de `functions`. Celles
+que seul le processus serveur appelle vont dans `internalFunctions`, que seul
+`invoke` exécute.
+
+Une fonction inconnue (ou interne) répond comme une requête invalide, pour que
+le catalogue ne s'énumère pas. Les erreurs ordinaires renvoient un 500 générique. Le
 `multipart/form-data` est refusé même avec `mode: 'off'`.
 
 Une limite plus grande se donne fonction par fonction (`bodyLimits`), jamais à

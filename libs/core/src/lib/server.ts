@@ -31,12 +31,13 @@ export type ServerFunctionServerOptions = {
    * Largest request body of one function, in bytes, by function id. The other
    * functions keep `runtimeOptions.maxBodyBytes`.
    *
+   * Every id must be one of `functions`, the ones served over HTTP.
+   *
    * A limit above that global one only applies to a call that names its
    * function before the body, with the `x-craft-function-id` header (sent by
-   * the Craft transport) or the `craft-function` URL parameter. Such a
-   * function must be exposed to clients; its origin, existence and permissions
-   * are checked before the body is read, and it takes one of the `uploads`
-   * slots.
+   * the Craft transport) or the `craft-function` URL parameter. Its origin,
+   * existence and permissions are checked before the body is read, and it takes
+   * one of the `uploads` slots.
    */
   readonly bodyLimits?: Readonly<Record<string, number>>;
   /** Applies to the requests whose limit is above the global one. */
@@ -172,7 +173,17 @@ export class ServerFunctionNotFoundError extends Error {
   }
 }
 
+/** A function `createServer` accepts to serve over HTTP. */
+type ClientServerFunctionDefinition = Omit<
+  ExposedServerFunctionDefinition<any, any, any>,
+  // Replaced, not intersected: the `any` contract would absorb the intersection.
+  'contract'
+> & {
+  readonly contract: ServerFunctionContract<any, 'client', any, string, any>;
+};
+
 export type Server = {
+  /** The functions served over HTTP. */
   readonly functions: readonly ExposedServerFunctionDefinition<any, any, any>[];
   readonly invoke: (
     id: string,
@@ -191,7 +202,16 @@ export type Server = {
 
 export function createServer(
   options: ServerFunctionServerOptions & {
-    readonly functions: readonly ExposedServerFunctionDefinition<
+    /**
+     * Served over HTTP by `handle`, and run by `invoke`. Each one declares
+     * `exposure: 'client'`; any other is refused at start-up.
+     */
+    readonly functions: readonly ClientServerFunctionDefinition[];
+    /**
+     * Run by `invoke` only, for this process (SSR, jobs, tests): `handle`
+     * answers for them as for an unknown id.
+     */
+    readonly internalFunctions?: readonly ExposedServerFunctionDefinition<
       any,
       any,
       any
@@ -202,7 +222,10 @@ export function createServer(
     string,
     ExposedServerFunctionDefinition<any, any, any>
   >();
-  for (const definition of options.functions) {
+  for (const definition of [
+    ...options.functions,
+    ...(options.internalFunctions ?? []),
+  ]) {
     if (definition.errorExposure === undefined) {
       throw new Error(
         `Server function "${definition.contract.id}" must call .exposeErrors(...) before it can be registered.`,
@@ -216,22 +239,32 @@ export function createServer(
     byId.set(definition.contract.id, definition);
   }
 
+  const undeclared = options.functions
+    .map(({ contract }) => contract as ServerFunctionContract)
+    .filter(({ exposure }) => exposure !== 'client')
+    .map(({ id }) => `"${id}"`);
+  if (undeclared.length > 0) {
+    throw new Error(
+      `createServer serves \`functions\` over HTTP, and these do not declare exposure: 'client': ${undeclared.join(', ')}. For each one a browser calls, add { exposure: 'client' } to its options, as in serverFunction(id, input, { exposure: 'client' }). Move the others to createServer({ internalFunctions: [...] }), which only invoke() runs.`,
+    );
+  }
+  const served = new Map(
+    options.functions.map((definition) => [
+      definition.contract.id as string,
+      definition as ExposedServerFunctionDefinition<any, any, any>,
+    ]),
+  );
+
   const maxBodyBytes = options.runtimeOptions?.maxBodyBytes ?? 1_000_000;
   const bodyLimits = new Map<string, number>();
   for (const [id, limit] of Object.entries(options.bodyLimits ?? {})) {
-    const definition = byId.get(id);
-    if (!definition) {
+    if (!served.has(id)) {
       throw new Error(
-        `bodyLimits names "${id}", which this registry does not serve.`,
+        `bodyLimits names "${id}", which this registry does not serve over HTTP.`,
       );
     }
     if (!Number.isSafeInteger(limit) || limit < 1) {
       throw new RangeError(`bodyLimits["${id}"] must be a positive integer.`);
-    }
-    if (limit > maxBodyBytes && definition.contract.exposure !== 'client') {
-      throw new Error(
-        `bodyLimits["${id}"] is above the global limit: the function must be declared with exposure: 'client'.`,
-      );
     }
     bodyLimits.set(id, limit);
   }
@@ -243,6 +276,8 @@ export function createServer(
     bodyLimits.get(announcedFunction(request).id ?? '') ?? maxBodyBytes;
 
   const run = async (
+    /** What the caller may reach: `served` for HTTP, `byId` in process. */
+    registry: typeof byId,
     id: string,
     input: unknown,
     clientContext: unknown,
@@ -253,7 +288,7 @@ export function createServer(
       readonly onWork?: (work: Promise<unknown>) => void;
     } = {},
   ): Promise<unknown> => {
-    const definition = byId.get(id);
+    const definition = registry.get(id);
     if (!definition) {
       throw new ServerFunctionNotFoundError(id);
     }
@@ -306,7 +341,7 @@ export function createServer(
     input,
     clientContext,
     runtimeOptions = options.runtimeOptions ?? {},
-  ) => run(id, input, clientContext, runtimeOptions);
+  ) => run(byId, id, input, clientContext, runtimeOptions);
 
   return {
     functions: options.functions,
@@ -334,8 +369,8 @@ export function createServer(
       const known = large || announced.inUrl;
       if (!known) return respond(request, { limit });
 
-      const definition = byId.get(announced.id ?? '');
-      if (!definition || definition.contract.exposure !== 'client') {
+      const definition = served.get(announced.id ?? '');
+      if (!definition) {
         return refuseUnread(request, invalidRequest());
       }
       if (large && uploads >= maxUploads) {
@@ -444,6 +479,7 @@ export function createServer(
       assertSupportedProtocol(body['protocolVersion']);
       const requestId = safeRequestId(request.headers.get('x-request-id'));
       const result = await run(
+        served,
         body['id'] as string,
         body['input'],
         body['context'],
@@ -495,7 +531,7 @@ export function createServer(
       }
       const failure = toServerFunctionFailure(error);
       if (failure) {
-        const definition = byId.get(body['id'] as string);
+        const definition = served.get(body['id'] as string);
         const errorExposure = definition?.errorExposure as
           | Readonly<
               Record<string, (payload: unknown) => ServerFunctionPublicError>

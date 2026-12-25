@@ -2620,7 +2620,7 @@ describe('server function registry', () => {
   });
 
   it('rejects invalid output', async () => {
-    const server = createServer({ functions: [invalidOutput] });
+    const server = createServer({ functions: [], internalFunctions: [invalidOutput] });
     await expect(server.invoke('starter.invalid-output', undefined)).rejects.toThrow(
       'CRAFT_SERVER_FUNCTION_OUTPUT_INVALID',
     );

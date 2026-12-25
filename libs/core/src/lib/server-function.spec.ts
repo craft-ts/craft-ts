@@ -10,7 +10,11 @@ import {
   type StandardSchemaV1,
 } from '@craft-ts/core';
 import { CraftTestBed } from '@craft-ts/core/testing';
-import { createServer, serverFunction } from '@craft-ts/core/server';
+import {
+  createServer,
+  portableServerFunction,
+  serverFunction,
+} from '@craft-ts/core/server';
 import { CraftToken } from './host/craft-compat';
 import { craftException } from './craft-exception';
 
@@ -61,7 +65,10 @@ describe('server functions', () => {
     )
       .handler(({ input }) => input + 1)
       .exposeErrors({});
-    const server = createServer({ functions: [add] });
+    const server = createServer({
+      functions: [],
+      internalFunctions: [add],
+    });
 
     await expect(server.invoke('math.add', 2)).resolves.toBe(3);
     await expect(server.invoke('math.add', 'nope')).rejects.toThrow(
@@ -167,6 +174,31 @@ describe('server functions', () => {
     );
   });
 
+  it('refuses at compile time to serve a function left to the server', () => {
+    const local = serverFunction(
+      'types.local',
+      numberSchema((value) => value),
+    )
+      .handler(({ input }) => input)
+      .exposeErrors({});
+    const portable = portableServerFunction(
+      'types.portable',
+      numberSchema((value) => value),
+      { exposure: 'server' },
+    )
+      .handler(({ input }) => input)
+      .exposeErrors({});
+
+    expect(() => {
+      // @ts-expect-error only exposure: 'client' can be served over HTTP
+      createServer({ functions: [local] });
+    }).toThrow('"types.local"');
+    expect(() => {
+      // @ts-expect-error only exposure: 'client' can be served over HTTP
+      createServer({ functions: [portable] });
+    }).toThrow('"types.portable"');
+  });
+
   it('rejects duplicate ids in the server registry', () => {
     const one = serverFunction(
       'same.id',
@@ -181,9 +213,9 @@ describe('server functions', () => {
       .handler(({ input }) => input)
       .exposeErrors({});
 
-    expect(() => createServer({ functions: [one, two] })).toThrow(
-      'Duplicate server function id "same.id"',
-    );
+    expect(() =>
+      createServer({ functions: [], internalFunctions: [one, two] }),
+    ).toThrow('Duplicate server function id "same.id"');
   });
 
   it('requires an explicit error exposure policy before registration', () => {
@@ -194,7 +226,7 @@ describe('server functions', () => {
 
     expect(() => {
       // @ts-expect-error server functions must call .exposeErrors(...) first
-      createServer({ functions: [unexposed] });
+      createServer({ functions: [], internalFunctions: [unexposed] });
     }).toThrow(
       'Server function "missing.exposure" must call .exposeErrors(...) before it can be registered.',
     );

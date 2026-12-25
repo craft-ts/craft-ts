@@ -327,6 +327,40 @@ both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
 
+## Upgrading to 0.19
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### `createServer` serves only functions declared `exposure: 'client'`
+
+`createServer({ functions })` used to serve over HTTP every function it
+received, including those left to the default `exposure: 'server'`. It now
+throws at start-up and names them. Check each one before changing it, since it
+was callable from the web until now. For a function a browser calls, declare it:
+
+```typescript
+serverFunction('orders.list', inputSchema, {
+  exposure: 'client',
+  output: ordersSchema,
+});
+```
+
+A client-exposed function also needs its `output` schema, or the
+`craft-ts/require-server-function-codec` rule reports it.
+
+Move a function that only the server calls to `internalFunctions`, which
+`invoke` runs and `handle` never does:
+
+```typescript
+createServer({
+  functions: [listOrders],
+  internalFunctions: [purgeOrders],
+});
+```
+
+See [What HTTP serves](/guide/app/server-functions#what-http-serves).
+
 ## Upgrading to 0.18
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,

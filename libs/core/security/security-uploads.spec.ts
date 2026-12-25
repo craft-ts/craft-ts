@@ -95,7 +95,8 @@ function registry(
   options: Partial<Parameters<typeof createServer>[0]> = {},
 ): ReturnType<typeof createServer> {
   return createServer({
-    functions: [large, small, internal],
+    functions: [large, small],
+    internalFunctions: [internal],
     runtimeOptions: { maxBodyBytes: 100 },
     bodyLimits: { 'uploads.large': 1_000 },
     ...options,
@@ -179,10 +180,10 @@ describe('server functions: a limit of their own (P2)', () => {
     }
   });
 
-  it('raises a limit only for a function exposed to clients', () => {
+  it('refuses a limit for an internal function: it has no HTTP body', () => {
     expect(() =>
       registry({ bodyLimits: { 'uploads.internal': 1_000 } }),
-    ).toThrow("exposure: 'client'");
+    ).toThrow('does not serve over HTTP');
   });
 
   it('keeps the limit when origin checks are off', async () => {
@@ -196,7 +197,7 @@ describe('server functions: a limit of their own (P2)', () => {
 describe('server functions: known before the body is read (P1)', () => {
   it.each([
     ['an unknown function', 'uploads.unknown'],
-    ['a function not exposed to clients', 'uploads.internal'],
+    ['an internal function', 'uploads.internal'],
   ])('does not read the body for %s', async (_label, id) => {
     const body = watchedBody(payload(id, 500));
     const server = registry({ bodyLimits: {} });
