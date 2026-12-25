@@ -33,7 +33,7 @@ The Craft component carries its own dependency contract. It also works standalon
 
 ## Consume the exception
 
-<<< @/tests/snippets/guide/routing/error-screens/error-screens.spec.ts#global-screen
+<<< @/tests/snippets/guide/routing/error-screens/global-error-screen.ts#global-screen
 
 The component receives no input: it reads the exception. `CraftGlobalError()` yields a signal of the
 active exception, typed `AnyCraftException | null`; discriminate on `_tag`. When you want the

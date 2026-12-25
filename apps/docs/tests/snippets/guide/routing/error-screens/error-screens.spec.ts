@@ -1,72 +1,10 @@
 // @vitest-environment jsdom
-import { CraftRouterOutlet } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component/testing';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
 
 useSnippetHarness();
-
-// #region global-screen
-import { craftComponent, div, h1 } from '@craft-ts/component';
-import { CraftGlobalError, craftComputed } from '@craft-ts/core';
-
-export const MyGlobalErrorScreen = craftComponent(
-  'MyGlobalErrorScreen',
-  function* () {
-    // A signal of the active exception, or null.
-    const error = yield* CraftGlobalError();
-
-    const message = yield* craftComputed('message', function* () {
-      switch (error()?._tag) {
-        case 'USER_DISABLED':
-          return 'This account is disabled.';
-        default:
-          return 'Something went wrong.';
-      }
-    });
-
-    return div(h1(message));
-  },
-);
-// #endregion global-screen
-
-// #region load-screen
-import { button, h2, p } from '@craft-ts/component';
-import {
-  CraftRouteLoadError,
-  CraftRouteLoadRecovery,
-  craftMethod,
-} from '@craft-ts/core';
-
-export const MyRouteLoadErrorScreen = craftComponent(
-  'MyRouteLoadErrorScreen',
-  function* () {
-    const error = yield* CraftRouteLoadError();
-    const recovery = yield* CraftRouteLoadRecovery();
-
-    const message = yield* craftComputed('loadMessage', function* () {
-      const current = error();
-      return current
-        ? `Failed to load ${current.payload.phase} for route "${current.payload.routePath}" after ${current.payload.attempt} attempts.`
-        : 'The requested route chunk could not be loaded.';
-    });
-    const retry = yield* craftMethod('retry', function* () {
-      void recovery.retry();
-    });
-    const reload = yield* craftMethod('reload', function* () {
-      recovery.reload();
-    });
-
-    return div([
-      h2('Route could not be loaded'),
-      p(message),
-      button('retry', { click: retry }, 'Retry route load'),
-      button('reload', { click: reload }, 'Reload app'),
-    ]);
-  },
-);
-// #endregion load-screen
 
 import {
   craftException,
@@ -76,20 +14,37 @@ import {
   provideCraftRouter,
   withErrorComponent,
   withRouteLoadError,
+  type CanRun,
+  type ComponentDepsOf,
+  type CraftRouteExceptionType,
+  type RouteExceptionComponentCheckedDI,
 } from '@craft-ts/core';
-import { heading, loadCraftComponent } from '@craft-ts/component';
+import {
+  craftComponent,
+  CraftRouterOutlet,
+  heading,
+  loadCraftComponent,
+} from '@craft-ts/component';
+
+import { MyGlobalErrorScreen } from './global-error-screen';
+import { MyRouteLoadErrorScreen } from './route-load-error-screen';
 
 const Home = craftComponent('Home', () => heading('Home'));
+const homePage = loadCraftComponent(async () => Home);
+// A chunk the browser never receives.
+const missingPage = loadCraftComponent(
+  (): Promise<typeof Home> =>
+    Promise.reject(
+      new TypeError('Failed to fetch dynamically imported module'),
+    ),
+);
 
 export const { appRoutes } = craftRoutes('app', [
-  craftRoute(
-    '',
-    loadCraftComponent(async () => Home),
-  ),
+  craftRoute('', homePage),
   craftRoute(
     'disabled',
     {
-      ...loadCraftComponent(async () => Home),
+      ...homePage,
       canActivate: function* () {
         return craftException({ _tag: 'USER_DISABLED' });
       },
@@ -100,13 +55,21 @@ export const { appRoutes } = craftRoutes('app', [
       }),
     },
   ),
-  craftRoute(
-    'broken',
-    loadCraftComponent(async (): Promise<typeof Home> => {
-      throw new TypeError('Failed to fetch dynamically imported module');
-    }),
-  ),
+  craftRoute('broken', missingPage),
 ]);
+
+// What the lint rule writes for the routes that call `globalError()`.
+declare module '@craft-ts/core' {
+  interface CraftGlobalExceptionRegistry {
+    disabled: {
+      USER_DISABLED: CraftRouteExceptionType<
+        typeof appRoutes,
+        'disabled',
+        'USER_DISABLED'
+      >;
+    };
+  }
+}
 
 export const providers = provideCraftRouter(
   appRoutes.toRoutes(),
@@ -116,6 +79,22 @@ export const providers = provideCraftRouter(
     retry: { attempts: 1, delayMs: 250 },
   }),
 );
+
+type _CheckGlobalErrorDI = RouteExceptionComponentCheckedDI<
+  ComponentDepsOf<typeof MyGlobalErrorScreen>,
+  'CraftGlobalError',
+  never,
+  'global error component'
+>;
+type _CanRunGlobalError = CanRun<_CheckGlobalErrorDI>;
+
+type _CheckRouteLoadErrorDI = RouteExceptionComponentCheckedDI<
+  ComponentDepsOf<typeof MyRouteLoadErrorScreen>,
+  'CraftRouteLoadError' | 'CraftRouteLoadRecovery',
+  never,
+  'route load error component'
+>;
+type _CanRunRouteLoadError = CanRun<_CheckRouteLoadErrorDI>;
 
 afterEach(() => document.body.replaceChildren());
 

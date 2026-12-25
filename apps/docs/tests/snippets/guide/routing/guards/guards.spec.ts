@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { CraftRouterOutlet } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component/testing';
-import { craftUse, provideCraftRouter } from '@craft-ts/core';
+import {
+  craftUse,
+  provideCraftRouter,
+  type CraftRouteExceptionType,
+} from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -25,8 +29,8 @@ import {
   CraftRouter,
   craftService,
   query,
-  state,
 } from '@craft-ts/core';
+import { Flags } from './flags';
 import { Session, type User } from './session';
 
 // Stand-ins for your pages.
@@ -137,6 +141,24 @@ export const { adminRoutes } = craftRoutes('admin', [
 ]);
 // #endregion compose
 
+// What the lint rule writes for the routes that call `globalError()`.
+declare module '@craft-ts/core' {
+  interface CraftGlobalExceptionRegistry {
+    'pizzerias/new': {
+      PIZZERIA_DRAFT_UNAVAILABLE: CraftRouteExceptionType<
+        typeof adminRoutes,
+        'pizzerias/new',
+        'PIZZERIA_DRAFT_UNAVAILABLE'
+      >;
+      HttpError: CraftRouteExceptionType<
+        typeof adminRoutes,
+        'pizzerias/new',
+        'HttpError'
+      >;
+    };
+  }
+}
+
 // `to` is checked against the routes your app registers. This file registers
 // none of its own, hence the casts.
 const LOGIN = 'login' as never;
@@ -173,10 +195,12 @@ const { CurrentUser, provideCurrentUser } = craftService(
   abstract<User>(),
 );
 
-const ProfilePage = craftComponent('ProfilePage', function* () {
-  const user = yield* CurrentUser();
-  return heading(`Profile of ${user.name}`);
-});
+const ProfilePage = craftComponent('ProfilePage', () =>
+  heading(function* () {
+    const user = yield* CurrentUser();
+    return `Profile of ${user.name}`;
+  }),
+);
 
 export const { profileRoutes } = craftRoutes('profile', [
   craftRoute(
@@ -201,13 +225,6 @@ export const { profileRoutes } = craftRoutes('profile', [
 // #endregion guarded-data
 
 // #region can-match
-const { Flags } = craftService(
-  { name: 'Flags', providedIn: 'global' },
-  function* () {
-    yield* state('enabled', { beta: false } as Record<string, boolean>);
-  },
-);
-
 const featureFlagGuard = craftGen(function* (flag: string) {
   const enabled = yield* Flags.enabled();
   return enabled[flag] ? true : craftException({ _tag: 'FLAG_DISABLED' });
