@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hydrateCraft, renderCraft } from '@craft-ts/component';
 import { provideComponentRegister, runInCraftContext } from '@craft-ts/core';
 import { ɵinjectCraftPrimitiveRegistry } from '@craft-ts/core/internal';
@@ -62,6 +62,41 @@ describe('CraftTS SSR hydration and lazy routes', () => {
     expect(host?.textContent).toContain('Produits rendus : 3');
 
     hydrated.destroy();
+  });
+
+  it('keeps the fallback cards the server rendered and only adds the deferred message', async () => {
+    const message = 'Le bloc différé est arrivé après le premier rendu';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ message })),
+    );
+    window.history.replaceState({}, '', '/fallback');
+    const rendered = await renderCraft({
+      config: appConfig,
+      url: '/fallback',
+      securityPolicy: DEMO_SECURITY_POLICY,
+    });
+    document.body.innerHTML = rendered.html;
+    const host = document.querySelector('craft-root');
+    const serverCards = [...document.querySelectorAll('#main article')];
+    expect(serverCards).toHaveLength(2);
+    expect(host?.textContent).not.toContain(message);
+
+    const hydrated = hydrateCraft({
+      config: appConfig,
+      host: host ?? undefined,
+    });
+    await vi.waitFor(() => expect(host?.textContent).toContain(message));
+
+    expect(hydrated.mismatches).toEqual([]);
+    // The very nodes of the server, not equal copies.
+    const cards = [...document.querySelectorAll('#main article')];
+    expect(cards).toHaveLength(2);
+    cards.forEach((card, index) => expect(card).toBe(serverCards[index]));
+    expect(serverCards[0].textContent).toContain(message);
+
+    hydrated.destroy();
+    vi.unstubAllGlobals();
   });
 
   // Stands for anything that draws an ordinal ahead of the page: a primitive
