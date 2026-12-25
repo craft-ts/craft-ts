@@ -1,8 +1,11 @@
 import {
   assertExhaustiveRouteExceptions,
+  craftException,
+  craftExceptionHandler,
   craftRoutes,
   type CanRun,
   type ComponentDepsOf,
+  type CraftRouteHead,
   type RouteCheckedDI,
 } from '@craft-ts/core';
 
@@ -14,9 +17,25 @@ type OverviewPage = typeof import('./pages/overview-page').OverviewPage;
 type RequestPage = typeof import('./pages/request-page').RequestPage;
 type StaticPage = typeof import('./pages/static-page').StaticPage;
 
+/** What a route says about its document: the server and the browser write it. */
+const headOf = (head: CraftRouteHead) =>
+  function* () {
+    return head;
+  };
+
 export const { ssrRoutes } = craftRoutes('ssr', [
   {
     path: '',
+    head: headOf({
+      title: 'SSR lab · CraftTS',
+      description: 'Démonstration SSR et hydratation avec CraftTS.',
+      canonical: '/',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'SSR lab · CraftTS',
+      },
+    }),
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/overview-page')).then(
         ({ OverviewPage }) => OverviewPage,
@@ -25,6 +44,11 @@ export const { ssrRoutes } = craftRoutes('ssr', [
   },
   {
     path: 'static',
+    head: headOf({
+      title: 'Rendu statique · SSR lab',
+      description: 'Une page CraftTS rendue entièrement côté serveur.',
+      canonical: '/static',
+    }),
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/static-page')).then(
         ({ StaticPage }) => StaticPage,
@@ -33,6 +57,11 @@ export const { ssrRoutes } = craftRoutes('ssr', [
   },
   {
     path: 'request',
+    head: headOf({
+      title: 'Contexte de requête · SSR lab',
+      description: 'Une page SSR personnalisée par les paramètres de requête.',
+      canonical: '/request',
+    }),
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/request-page')).then(
         ({ RequestPage }) => RequestPage,
@@ -41,12 +70,22 @@ export const { ssrRoutes } = craftRoutes('ssr', [
   },
   {
     path: 'data',
+    head: headOf({
+      title: 'Données bloquantes · SSR lab',
+      description: 'Une query résolue côté serveur avant le premier rendu.',
+      canonical: '/data',
+    }),
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/data-page')).then(({ DataPage }) => DataPage),
     ssr: { mode: 'block' },
   },
   {
     path: 'fallback',
+    head: headOf({
+      title: 'Fallback SSR · SSR lab',
+      description: 'Un shell SSR affiché avant une donnée différée.',
+      canonical: '/fallback',
+    }),
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/fallback-page')).then(
         ({ FallbackPage }) => FallbackPage,
@@ -55,6 +94,11 @@ export const { ssrRoutes } = craftRoutes('ssr', [
   },
   {
     path: 'client-only',
+    head: headOf({
+      title: 'Client only · SSR lab',
+      description: 'Une donnée disponible uniquement après hydratation.',
+      canonical: '/client-only',
+    }),
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/client-only-page')).then(
         ({ ClientOnlyPage }) => ClientOnlyPage,
@@ -62,7 +106,28 @@ export const { ssrRoutes } = craftRoutes('ssr', [
     ssr: { mode: 'client' },
   },
   {
+    // An address that moved: only the head of the target is ever published.
+    path: 'legacy-static',
+    loadComponent: ({ withRetry }) =>
+      withRetry(import('./pages/static-page')).then(
+        ({ StaticPage }) => StaticPage,
+      ),
+    head: headOf({ title: 'Ancienne adresse · SSR lab' }),
+    canActivate: function* () {
+      return craftException({ _tag: 'MOVED' });
+    },
+    handleExceptions: {
+      MOVED: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/static');
+      }),
+    },
+    ssr: { mode: 'block' },
+  },
+  {
     path: '**',
+    head: headOf({
+      title: 'Page non trouvée · SSR lab',
+    }),
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/not-found-page')).then(
         ({ NotFoundPage }) => NotFoundPage,

@@ -11,7 +11,7 @@ describe('CraftTS SSR demo', () => {
     expect(result.html).toContain('Comprendre SSR par l’expérience');
     expect(result.html).toContain('__CRAFT_TRANSFER__');
     expect(result.html).toContain(
-      '<link rel="canonical" href="http://localhost:4300/" />',
+      '<link data-craft-head="canonical" rel="canonical" href="http://localhost:4300/">',
     );
     expect(result.html).toContain(
       '<meta name="robots" content="index,follow" />',
@@ -82,6 +82,35 @@ describe('CraftTS SSR demo', () => {
     expect(result.html).toContain('Page non trouvée');
     expect(result.html).toContain(
       '<meta name="robots" content="noindex,nofollow" />',
+    );
+  });
+
+  it.each([
+    ['/', 'SSR lab · CraftTS'],
+    ['/static', 'Rendu statique · SSR lab'],
+    ['/request', 'Contexte de requête · SSR lab'],
+    ['/data', 'Données bloquantes · SSR lab'],
+    ['/fallback', 'Fallback SSR · SSR lab'],
+    ['/client-only', 'Client only · SSR lab'],
+    ['/missing', 'Page non trouvée · SSR lab'],
+    ['/legacy-static', 'Rendu statique · SSR lab'],
+  ])('writes one title in the head of %s', async (path, title) => {
+    const { html } = await renderPage(new URL(path, 'http://localhost/'));
+    const head = html.slice(0, html.indexOf('</head>'));
+
+    expect(head.match(/<title/g)).toHaveLength(1);
+    expect(head).toContain(`<title data-craft-head="title">${title}</title>`);
+  });
+
+  it('gives the JSON-LD the nonce of the request', async () => {
+    const { html } = await renderPage(
+      new URL('http://localhost/'),
+      undefined,
+      'r4nd0m',
+    );
+
+    expect(html).toMatch(
+      /<script data-craft-head="jsonld:0"[^>]* nonce="r4nd0m"/,
     );
   });
 
