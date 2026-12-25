@@ -51,10 +51,12 @@ Three things changed:
    do with it. `noop()` mounts the page, which prints the message itself. Other
    choices, such as a redirect, are on
    [Route exception handling](/guide/routing/exception-handling).
-3. The **path registry** at the end lists the paths as literals instead of
-   `typeof appRoutes.META_PATHS`. With the generated form, a link inside a routed
-   page makes TypeScript loop on itself (`TS7022`: implicitly has type `any`).
-   Add a line here for each route you add.
+3. The **path registry** at the end writes the paths out instead of using
+   `typeof appRoutes.META_PATHS`: inferring the list from the routes becomes
+   circular as soon as a page uses `CraftRouterLink` (`TS7022`). Add each new
+   route to `AppRoutePath`, with its query or path parameters in the second
+   argument of `CraftRouteRegistry`. `AssertCraftRouteRegistry` fails to compile,
+   and names the path, when the list and the routes disagree.
 
 Click a title, then **Back to the list**. Open `/tasks/99` to see the message for
 an unknown task.

@@ -7,8 +7,11 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
+  type AssertCraftRouteRegistry,
   type CanRun,
   type ComponentDepsOf,
+  type CraftRouteRegistry,
+  type CraftRouteRegistryMismatch,
   type RouteCheckedDI,
   type RouteProvidedNamesOf,
 } from '@craft-ts/core';
@@ -136,14 +139,25 @@ type _CheckTaskDetailsPageDI = RouteCheckedDI<
 >;
 type _CanRunTaskDetailsPage = CanRun<_CheckTaskDetailsPageDI>;
 
+// The path registry is written out: inferred from the routes, it would be
+// circular as soon as a page uses `CraftRouterLink`.
+type AppRoutePath = '' | 'about' | 'services' | 'tasks' | 'tasks/:taskId';
+
+type AppRouteRegistry = CraftRouteRegistry<
+  AppRoutePath,
+  {
+    tasks: { queryParams: { show: string } };
+    'tasks/:taskId': { pathParams: { taskId: typeof taskIdParam } };
+  }
+>;
+
+// Fails to compile when the list above and the routes disagree.
+type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+  CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
+>;
+
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    App: readonly [
-      { path: '' },
-      { path: 'about' },
-      { path: 'services' },
-      { path: 'tasks' },
-      { path: 'tasks/:taskId' },
-    ];
+    App: AppRouteRegistry;
   }
 }

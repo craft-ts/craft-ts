@@ -149,6 +149,13 @@ Use `redirectTo(...)` for registered application routes and `redirectUrl(...)` f
 
 Here `payload` is inferred from `craftException({ _tag: 'RATE_LIMITED' }, { retryAfter: 30 })`.
 
+`to` is checked against the paths registered in `CraftRouterRoutesRegistry`.
+Write that list out with `CraftRouteRegistry`, and compare it with the routes
+through `CraftRouteRegistryMismatch` and `AssertCraftRouteRegistry`: inferring it
+from the routes becomes circular as soon as a page uses `CraftRouterLink`.
+
+<<< @/tests/snippets/learn/09-routing/app-routes.ts#app-routes
+
 ### Initial entry versus live guard
 
 ```ts
