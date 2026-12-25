@@ -225,7 +225,6 @@ export function craftService<
     requirement: Requirement;
     browserBoundary?: BrowserBoundary;
     appStart: true;
-    collection?: boolean;
   },
   factory: Factory &
     ValidateCraftServiceInputScope<Scope, FactoryInputs<Factory>> &
@@ -253,7 +252,6 @@ export function craftService<
     requirement: Requirement;
     browserBoundary?: BrowserBoundary;
     appStart?: false;
-    collection?: boolean;
   },
   factory: Factory &
     ValidateCraftServiceInputScope<Scope, FactoryInputs<Factory>> &
@@ -278,7 +276,6 @@ export function craftService<
     providedIn: Scope;
     browserBoundary?: BrowserBoundary;
     appStart: true;
-    collection?: boolean;
   },
   factory: Factory &
     ValidateCraftServiceInputScope<Scope, FactoryInputs<Factory>> &
@@ -303,7 +300,6 @@ export function craftService<
     providedIn: Scope;
     browserBoundary?: BrowserBoundary;
     appStart?: false;
-    collection?: boolean;
   },
   factory: Factory &
     ValidateCraftServiceInputScope<Scope, FactoryInputs<Factory>> &
