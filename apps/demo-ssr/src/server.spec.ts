@@ -147,7 +147,9 @@ describe('CraftTS SSR demo', () => {
     expect(head).toContain(
       '<link data-craft-head="canonical" rel="canonical" href="http://localhost:4300/upload">',
     );
-    expect(head).toContain('content="Un fichier envoyé à une fonction serveur."');
+    expect(head).toContain(
+      'content="Un fichier envoyé à une fonction serveur."',
+    );
   });
 
   it('gives the JSON-LD the nonce of the request', async () => {
