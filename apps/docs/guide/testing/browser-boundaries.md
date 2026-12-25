@@ -98,9 +98,9 @@ yield* Console.error('unexpected failure', error);
 ### Local Storage
 
 ```typescript
-yield* LocalStorage.setItem('token', token);
+yield* LocalStorage.setItem('theme', theme);
 
-const persistedToken = yield* LocalStorage.getItem('token');
+const persistedTheme = yield* LocalStorage.getItem('theme');
 const entryCount = yield* LocalStorage.length();
 ```
 

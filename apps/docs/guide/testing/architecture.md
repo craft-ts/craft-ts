@@ -1072,10 +1072,12 @@ import { UserService } from './user-page';
 
 ```ts
 // app.routes.ts
-{
-  path: 'users',
-  loadComponent: () => import('./user-page').then((module) => module.UserPage),
-}
+craftRoute(
+  'users',
+  loadCraftComponent(({ withRetry }) =>
+    withRetry(import('./user-page')).then((module) => module.UserPage),
+  ),
+);
 ```
 
 The assertion reports the eager path to `user-page.ts`, such as
