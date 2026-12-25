@@ -9,7 +9,14 @@ import { createServerFunctionClient } from './server-function-client';
 import { fileField, type ServerFunctionFile } from './server-function-files';
 import type { StandardSchemaV1 } from './standard-schema';
 
-declare const schema: StandardSchemaV1<{ name: string }, { name: string }>;
+// Des valeurs réelles : les déclarations ci-dessous s’exécutent aussi.
+const schema: StandardSchemaV1<{ name: string }, { name: string }> = {
+  '~standard': {
+    version: 1,
+    vendor: 'types-test',
+    validate: (value) => ({ value: value as { name: string } }),
+  },
+};
 declare const file: File;
 
 const declaration = {
