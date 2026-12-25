@@ -173,6 +173,25 @@ const RULES = [
   },
 ] as const;
 
+/** The files a migration writes anew, relative to the app: all but the user's. */
+export function architectureScaffoldFiles(): string[] {
+  const files = buildScaffoldFiles({
+    appRoot: '.',
+    workspaceRoot: '.',
+    sourceGlob: 'src',
+    projectName: 'app',
+    nx: false,
+    graphTsConfigRel: 'tsconfig.graph.json',
+    workspaceFromArchitecture: '..',
+    sourceFromArchitecture: '../src',
+    style: true,
+    referenced: false,
+  });
+  return [...Object.keys(files), 'architecture/catalog.ts'].filter(
+    (file) => !USER_OWNED.has(file),
+  );
+}
+
 export async function runArchitectureMigration(
   options: MigrateArchitectureOptions = {},
 ): Promise<MigrateArchitectureResult> {

@@ -1038,6 +1038,10 @@ async function runCreate(argv: string[]): Promise<number> {
       agents = parseCreateAgents(undefined);
     }
     const result = await createCraftProject({
+      onOverwrite: (files) =>
+        console.warn(
+          `These files already exist and will be overwritten:\n  ${files.join('\n  ')}`,
+        ),
       directory,
       backendRuntime,
       agents,

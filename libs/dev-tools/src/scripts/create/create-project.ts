@@ -1,8 +1,11 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { runArchitectureMigration } from '../architecture/migrate-architecture.js';
+import {
+  architectureScaffoldFiles,
+  runArchitectureMigration,
+} from '../architecture/migrate-architecture.js';
 
 // The `@craft-ts/*` packages are released as one group: a starter asks for the
 // release of the dev-tools that generate it. The relative path is the same from
@@ -92,6 +95,11 @@ export type CreateProjectOptions = {
   readonly demoPages?: boolean;
   /** Domain/feature name used when demo pages are disabled. */
   readonly domain?: string;
+  /**
+   * Told, before anything is written, which existing files are about to be
+   * overwritten, relative to `rootDir`.
+   */
+  readonly onOverwrite?: (files: readonly string[]) => void;
 };
 
 export type CreateProjectResult = {
@@ -2700,18 +2708,73 @@ function ensureGitHistoryForSubtree(root: string): string {
   return gitRoot;
 }
 
-function ensureReferenceSubtrees(root: string, config: StarterConfig): void {
-  const entries = referenceEntries(config);
-  if (entries.length === 0) return;
+/** The repository a directory belongs to, `undefined` outside of any. */
+function repositoryOf(directory: string): string | undefined {
+  let existing = directory;
+  while (!existsSync(existing)) existing = dirname(existing);
+  try {
+    return realpathSync(
+      resolve(
+        execFileSync('git', ['rev-parse', '--show-toplevel'], {
+          cwd: existing,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim(),
+      ),
+    );
+  } catch {
+    return undefined;
+  }
+}
 
+function gitStatus(cwd: string, ...args: string[]): string {
+  return execFileSync('git', ['status', '--porcelain', ...args], {
+    cwd,
+    encoding: 'utf8',
+  }).trimEnd();
+}
+
+/**
+ * Refuses, before anything is written, a run that would fail halfway or lose
+ * work: `git subtree` wants a clean tree, and what Git does not hold cannot be
+ * brought back once overwritten.
+ */
+function assertSafeToWrite(
+  directory: string,
+  overwritten: readonly string[],
+  vendors: boolean,
+): void {
+  const gitRoot = repositoryOf(directory);
+  if (!gitRoot) return;
+  if (vendors) {
+    const pending = gitStatus(gitRoot, '--untracked-files=no');
+    if (pending)
+      throw new Error(
+        `Nothing was written: ${gitRoot} has uncommitted changes, and vendoring the CraftTS source needs a clean tree.\n${pending}\nCommit them, or set them aside with "git stash", then run the command again. --references=none skips the vendored source.`,
+      );
+  }
+  if (overwritten.length === 0) return;
+  const unsaved = gitStatus(
+    gitRoot,
+    '--untracked-files=all',
+    '--ignored=matching',
+    '--',
+    ...overwritten.map((file) => realpathSync(file)),
+  );
+  if (unsaved)
+    throw new Error(
+      `Nothing was written: these files would be overwritten and Git does not hold their current content.\n${unsaved}\nCommit them, or set them aside with "git stash --all -- <file>", then run the command again.`,
+    );
+}
+
+/** Vendors the missing references and returns the revision of each. */
+function addReferenceSubtrees(
+  root: string,
+  config: StarterConfig,
+): Record<string, string> {
   const gitRoot = ensureGitHistoryForSubtree(root);
-  const manifestPath = join(root, '.references', 'manifest.json');
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<
-    string,
-    { path?: string; resolvedSha?: string }
-  >;
-
-  for (const [name, url, ref, relativePath] of entries) {
+  const revisions: Record<string, string> = {};
+  for (const [name, url, ref, relativePath] of referenceEntries(config)) {
     const target = join(root, relativePath);
     if (existsSync(target)) {
       if (existsSync(join(target, '.git')))
@@ -2731,24 +2794,54 @@ function ensureReferenceSubtrees(root: string, config: StarterConfig): void {
       { cwd: gitRoot, stdio: 'inherit' },
     );
     const sha = subtreeSourceSha(gitRoot);
-    if (sha) manifest[name] = { ...manifest[name], resolvedSha: sha };
-    writeFileSync(
-      manifestPath,
-      `${JSON.stringify(manifest, null, 2)}\n`,
-      'utf8',
-    );
-    execFileSync(
-      'git',
-      ['add', '--', relative(gitRoot, realpathSync(manifestPath))],
-      {
-        cwd: gitRoot,
-      },
-    );
-    execFileSync('git', ['commit', '--amend', '--no-edit'], {
-      cwd: gitRoot,
-      stdio: 'inherit',
-    });
+    if (sha) revisions[name] = sha;
   }
+  return revisions;
+}
+
+type ReferenceManifest = Record<
+  string,
+  { path?: string; resolvedSha?: string }
+>;
+
+function readReferenceManifest(root: string): ReferenceManifest {
+  const path = join(root, '.references', 'manifest.json');
+  return existsSync(path)
+    ? (JSON.parse(readFileSync(path, 'utf8')) as ReferenceManifest)
+    : {};
+}
+
+/**
+ * Writes the revisions into the manifest just generated. A new one goes into
+ * the subtree commit, with nothing else of what the run wrote.
+ */
+function recordReferenceRevisions(
+  root: string,
+  previous: ReferenceManifest,
+  added: Record<string, string>,
+): void {
+  const manifest = readReferenceManifest(root);
+  for (const [name, entry] of Object.entries(manifest)) {
+    const sha = added[name] ?? previous[name]?.resolvedSha;
+    if (sha) manifest[name] = { ...entry, resolvedSha: sha };
+  }
+  const manifestPath = join(root, '.references', 'manifest.json');
+  writeFileSync(
+    manifestPath,
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    'utf8',
+  );
+  if (Object.keys(added).length === 0) return;
+  const gitRoot = gitTopLevel(root);
+  execFileSync(
+    'git',
+    ['add', '--', relative(gitRoot, realpathSync(manifestPath))],
+    { cwd: gitRoot },
+  );
+  execFileSync('git', ['commit', '--amend', '--no-edit'], {
+    cwd: gitRoot,
+    stdio: 'inherit',
+  });
 }
 
 function ensureGitignore(root: string): void {
@@ -3926,6 +4019,51 @@ export async function createCraftProject(
     delete files['scripts/update-craft-ts.mjs'];
     files['project.json'] = nxProjectJson(context);
   }
+  const gitRoot = config.workspace.kind === 'nx' ? rootDir : directory;
+  const kept = (file: string) =>
+    file === '.gitignore' || file === '.vscode/settings.json';
+  const targets = [
+    ...[...Object.keys(files), ...architectureScaffoldFiles()]
+      .filter((file) => !kept(file))
+      .map((file) => join(directory, file)),
+    ...(config.workspace.kind === 'nx'
+      ? ['package.json', ...Object.keys(referenceFiles(context))]
+          .filter((file) => !kept(file))
+          .map((file) => join(rootDir, file))
+      : []),
+  ];
+  const overwritten = [...new Set(targets)]
+    .filter((target) => existsSync(target))
+    .sort();
+  const vendors = referenceEntries(config).some(
+    ([, , , path]) => !existsSync(join(gitRoot, path)),
+  );
+  assertSafeToWrite(directory, overwritten, vendors);
+  if (overwritten.length > 0)
+    options.onOverwrite?.(
+      overwritten.map((file) => relative(rootDir, file).split(sep).join('/')),
+    );
+
+  // Vendored first: `git subtree add` refuses a tree the run has modified, and
+  // a reference that cannot be fetched must leave the project as it was.
+  const previousManifest = config.references.craftTs
+    ? readReferenceManifest(gitRoot)
+    : {};
+  let revisions: Record<string, string> = {};
+  if (vendors) {
+    const created = !existsSync(gitRoot);
+    const initialised = !repositoryOf(gitRoot);
+    await mkdir(gitRoot, { recursive: true });
+    try {
+      revisions = addReferenceSubtrees(gitRoot, config);
+    } catch (error) {
+      if (created) await rm(gitRoot, { recursive: true, force: true });
+      else if (initialised)
+        await rm(join(gitRoot, '.git'), { recursive: true, force: true });
+      throw error;
+    }
+  }
+
   await Promise.all(
     Object.entries(files).map(async ([file, contents]) => {
       const target = join(directory, file);
@@ -3997,10 +4135,10 @@ export async function createCraftProject(
     );
   }
 
-  const gitRoot = config.workspace.kind === 'nx' ? rootDir : directory;
   ensureGitignore(gitRoot);
 
-  if (config.references.craftTs) ensureReferenceSubtrees(gitRoot, config);
+  if (config.references.craftTs)
+    recordReferenceRevisions(gitRoot, previousManifest, revisions);
 
   // Reuse the same deterministic scaffold as migration, but with a standalone
   // project root. It also adds architecture/typecheck scripts to package.json.

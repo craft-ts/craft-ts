@@ -1822,3 +1822,108 @@ it('enables lifecycle review and the right frontend boundary in generated apps',
   expect(config).toContain("'src/server/**/*.ts'");
   expect(config).toContain("'src/**/*.fn-serveur.ts'");
 });
+
+describe('createCraftProject over an existing repository', () => {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+
+  /** A repository standing for craft-ts, so vendoring needs no network. */
+  async function offlineReference(reachable = true) {
+    const source = realpathSync(
+      await mkdtemp(join(tmpdir(), 'craft-ts-source-')),
+    );
+    temporaryDirectories.push(source);
+    git(source, 'init', '--quiet');
+    await writeFile(join(source, 'README.md'), 'craft-ts');
+    git(source, 'add', '.');
+    git(source, 'commit', '--quiet', '-m', 'init');
+    git(source, 'tag', 'fixture');
+    vi.stubEnv('GIT_CONFIG_COUNT', '1');
+    vi.stubEnv(
+      'GIT_CONFIG_KEY_0',
+      `url.${reachable ? source : join(source, 'missing')}.insteadOf`,
+    );
+    vi.stubEnv('GIT_CONFIG_VALUE_0', 'https://github.com/craft-ts/craft-ts.git');
+  }
+
+  async function repository() {
+    const root = realpathSync(await mkdtemp(join(tmpdir(), 'craft-ts-own-')));
+    temporaryDirectories.push(root);
+    git(root, 'init', '--quiet');
+    await writeFile(join(root, 'README.md'), 'mine\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '--quiet', '-m', 'mine');
+    return root;
+  }
+
+  const options = (root: string) =>
+    ({
+      directory: '.',
+      rootDir: root,
+      agents: [],
+      i18n: 'none',
+      references: 'craft-ts',
+      craftTsRef: 'fixture',
+      force: true,
+    }) as const;
+
+  it('lists what it overwrites before writing, over a tracked README', async () => {
+    await offlineReference();
+    const root = await repository();
+    const announced: { files: string[]; readme: string }[] = [];
+
+    await createCraftProject({
+      ...options(root),
+      onOverwrite: (files) =>
+        announced.push({
+          files: [...files],
+          readme: readFileSync(join(root, 'README.md'), 'utf8'),
+        }),
+    });
+
+    expect(announced).toEqual([{ files: ['README.md'], readme: 'mine\n' }]);
+    expect(existsSync(join(root, '.references/craft-ts/README.md'))).toBe(true);
+    const manifest = JSON.parse(
+      git(root, 'show', 'HEAD:.references/manifest.json'),
+    ) as { craftTs: { resolvedSha: string } };
+    expect(manifest.craftTs.resolvedSha).toMatch(/^[0-9a-f]{40}$/);
+    // The generated app is left for its owner to commit.
+    expect(git(root, 'show', 'HEAD:README.md')).toBe('mine');
+  });
+
+  it.each([
+    ['a modified tracked file', 'README.md', 'craft-ts'],
+    ['a staged file', 'notes.txt', 'craft-ts'],
+    ['a modified file it would overwrite', 'README.md', 'none'],
+    ['an untracked file it would overwrite', 'index.html', 'none'],
+  ] as const)(
+    'refuses before writing with %s',
+    async (_, file, references) => {
+      await offlineReference();
+      const root = await repository();
+      await writeFile(join(root, file), 'in progress\n');
+      if (file === 'notes.txt') git(root, 'add', file);
+      const head = git(root, 'rev-parse', 'HEAD');
+
+      await expect(
+        createCraftProject({ ...options(root), references }),
+      ).rejects.toThrow(/commit|stash/);
+
+      expect(await readFile(join(root, file), 'utf8')).toBe('in progress\n');
+      expect(existsSync(join(root, 'package.json'))).toBe(false);
+      expect(git(root, 'rev-parse', 'HEAD')).toBe(head);
+    },
+  );
+
+  it('leaves nothing behind when the reference cannot be fetched', async () => {
+    await offlineReference(false);
+    const root = realpathSync(await mkdtemp(join(tmpdir(), 'craft-ts-net-')));
+    temporaryDirectories.push(root);
+
+    await expect(
+      createCraftProject({ ...options(root), directory: 'starter' }),
+    ).rejects.toThrow();
+
+    expect(existsSync(join(root, 'starter'))).toBe(false);
+  });
+});
