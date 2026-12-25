@@ -943,23 +943,37 @@ What that interrupts depends on what the loader calls:
 
 - A [server function](/guide/app/server-functions#cancellation): **automatic**,
   its request is aborted and there is nothing to write.
-- `CraftHttpClient`: **not automatic**. Give the request the loader's signal.
-- A third-party SDK: give it the signal through [`craftAwait`](#promise-based-sdks).
+- `CraftHttpClient` and a client made by `craftHttpClient`: **automatic** too,
+  nothing to write.
+- A third-party SDK: give it the loader's signal through
+  [`craftAwait`](#promise-based-sdks).
 
 ```ts
-loader: function* ({ params, abortSignal }) {
+loader: function* ({ params }) {
   return yield* CraftHttpClient.get(({ response }) => ({
     url: `/users/${params}`,
-    signal: abortSignal,
     success: response<User>(),
   }));
 },
 ```
 
-A `mutation` and an `asyncProcess` do not interrupt their server functions: the
-server could stop in the middle of a write. Do not pass `abortSignal` to a
-request that writes. A server function that writes belongs in one of those two,
-never in a `query`.
+A `query` reads, so every request its loader yields is aborted with the load,
+whatever its method: a `POST` that searches is cut like a `GET`. Aborting closes
+the connection, it does not undo what the server already did. A request that
+writes belongs in a `mutation`.
+
+A `signal` written in the request config still applies: the request is aborted
+by whichever of the two comes first. Your own signal, or a `timeout`, fails a
+load that is still wanted with an `HttpError`, as anywhere else. The load's
+abort answers nothing: the request rejects, and no exception rule runs.
+
+A request is only tied to its load while the loader runs. One kept after the
+load succeeded can be sent later.
+
+A `mutation` and an `asyncProcess` do not interrupt their requests or their
+server functions: the server could stop in the middle of a write. Do not pass
+`abortSignal` to a request that writes. A server function that writes belongs in
+one of those two, never in a `query`.
 
 ## Promise-based SDKs
 
