@@ -44,9 +44,6 @@ insertForm(function* (form) {
 });
 ```
 
-Declare the form model with `type`, not `interface`: with an interface, the
-`selectXxx()` selectors are not typed.
-
 The older form,
 `insertSelectFormTree('email', insertNoopTypingAnchor, insertFormAttributes(...))`,
 still works. `insertNoopTypingAnchor` adds no behaviour there: it only anchors

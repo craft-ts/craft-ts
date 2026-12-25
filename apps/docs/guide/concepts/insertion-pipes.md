@@ -40,9 +40,6 @@ With reactions to a mutation, a cache and a placeholder:
 
 <<< @/tests/snippets/guide/concepts/insertion-pipes/identified-query.spec.ts#identified-reactions
 
-Keep `insertPaginationPlaceholderData(...)` last on an identified query:
-TypeScript can fail to type a library insertion placed after it.
-
 ## Mutation
 
 <<< @/tests/snippets/guide/concepts/insertion-pipes/primitives.spec.ts#mutation
@@ -103,9 +100,6 @@ the context:
 They delegate to `craftPipe`, so members run and merge the same way. Their types
 are resolved before the primitive's, though: on a `query` with an `identifier`,
 `insertQueryPipe` can reject code that is correct. Prefer `craftPipe`.
-
-One case still needs `insertQueryPipe`: [`insertEntityCache`](/guide/state/server-state#sharing-entities-between-queries)
-on a query **without** an `identifier`, which `craftPipe` does not type.
 
 On a name conflict between members, the rightmost wins at runtime, and the type
 is the union of the members' values.

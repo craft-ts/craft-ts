@@ -49,8 +49,7 @@ If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the
 - One insertion per primitive. Compose two or more with `craftPipe`:
   `function* (context) { yield* craftPipe(context, a, b); }`. Pass a single one directly. The typed pipes
   (`insertStatePipe`, `insertQueryPipe`, …) still work, but on a `query` with an
-  `identifier` they can reject valid code. One exception: on a `query` without
-  `identifier`, `insertEntityCache` composes with `insertQueryPipe` only.
+  `identifier` they can reject valid code.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
 - `craftRoutes` + `loadCraftComponent(...)` + a per-file DI check. Split on `TS2589`.
 - Lazy components: `deferNode(({ withRetry }) => withRetry(import('./x'))).pick('X', options)`.

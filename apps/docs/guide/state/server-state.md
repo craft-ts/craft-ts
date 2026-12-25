@@ -549,10 +549,6 @@ import {
 } from '@craft-ts/core';
 ```
 
-On a query without an `identifier`, compose `insertEntityCache` with
-`insertQueryPipe`: [`craftPipe`](/guide/concepts/insertion-pipes) does not type it
-there.
-
 The cache is a service of its own:
 
 <<< @/tests/snippets/guide/state/entity-cache/users-cache.ts#users-cache
@@ -664,8 +660,8 @@ answer them (`asyncStateNode(user, { exception: … })` or a `catchNode`), seed 
 not.
 
 One limit, measured: **composed with other insertions, it declares no source.**
-The composed form does not give `insertEntityCache` the name of the query, so
-there is no name for `asyncStateNode` to relax. The codes still reach `entity`
+On a query without an `identifier`, neither `craftPipe` nor `insertQueryPipe`
+gives `insertEntityCache` the name of the query, so there is no name for `asyncStateNode` to relax. The codes still reach `entity`
 there.
 
 ## Reloading when the user comes back

@@ -149,10 +149,9 @@ yield* query(
 with an `identifier`); `insertions.isFresh(id)` answers for one entry. Details in
 [Persistence and cache](/guide/state/persistence#reading-freshness-isfresh).
 
-::: warning Generic library insertions go last on an identified query
-On a query with an `identifier`, keep `insertPaginationPlaceholderData(...)`
-as the last member of the composition: TypeScript can fail to type a library
-insertion placed after it.
+::: warning Use `craftPipe` on an identified query
+On a query with an `identifier`, `insertQueryPipe` refuses a member you write
+yourself when it reads its context. `craftPipe` types it.
 :::
 
 ::: tip A single insertion needs no pipe

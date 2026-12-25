@@ -369,6 +369,13 @@ Correct the key, or add it to the type of the value.
 `mockHttpRequestForRoute` now knows the HTTP requests made by the components a
 route renders. Add an answer for each request the compiler names.
 
+### Models declared with `interface` are typed field by field
+
+A form model, or a state read by `insertSelect`, declared with `interface` is
+now typed like one declared with `type`: `selectEmail()` returns the field
+instead of `never`. This also applies to class instances held in a model.
+Remove the casts that worked around it.
+
 ### `require-route-heading-outline` follows more components
 
 The rule now follows components and factories named in the same file, so it can

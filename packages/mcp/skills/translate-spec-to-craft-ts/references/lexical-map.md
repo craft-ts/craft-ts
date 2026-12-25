@@ -105,7 +105,7 @@ longer exists. The nested insertions of `insertSelect` take the same form.
 
 Match: `plusieurs insertions`, `combine insertions`, `persister + optimistic update`, `several reactions on one query`.
 Pair with: every insertion below.
-Default: `function* (context) { yield* craftPipe(context, a, b); }` for 2+ insertions; a single insertion is passed directly. The typed pipes (`insertQueryPipe(...)`, `insertStatePipe(...)`, …) still work, but on a `query` with an `identifier` they can reject valid code. On a `query` without `identifier`, `insertEntityCache` composes with `insertQueryPipe` only. Write the generator form: the `craft-ts/no-insertion-return` lint rule rejects `(context) => craftPipe(context, ...)`.
+Default: `function* (context) { yield* craftPipe(context, a, b); }` for 2+ insertions; a single insertion is passed directly. The typed pipes (`insertQueryPipe(...)`, `insertStatePipe(...)`, …) still work, but on a `query` with an `identifier` they can reject valid code. The arrow `(context) => craftPipe(context, a, b)` is also accepted; any other arrow insertion is refused.
 
 ### `insertReactOnMutation`
 

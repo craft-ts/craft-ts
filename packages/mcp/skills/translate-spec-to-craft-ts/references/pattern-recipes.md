@@ -4,8 +4,6 @@
 > several insertions for the same primitive, compose them with `craftPipe`:
 > `query(name, cfg, function* (context) { yield* craftPipe(context, insertQueryCache(...), insertReactOnMutation(...)); })`.
 > The nested insertions of `insertSelect` take the same form.
-> On a `query` without `identifier`, use `insertQueryPipe(...)` when one of the
-> insertions is `insertEntityCache`.
 > `insertForm` is the exception: it takes the field generator and
 > `insertFormSubmit` as separate arguments.
 > An insertion you write is a `function* (context) { … }` that yields what it
