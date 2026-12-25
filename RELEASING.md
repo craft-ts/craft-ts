@@ -121,7 +121,10 @@ change; only affected projects and invalidated tasks run again. Do not use
 
 After showing the resolved version, it asks for confirmation and:
 
-1. updates the nineteen package manifests and `CHANGELOG.md`;
+1. updates the nineteen package manifests and `CHANGELOG.md`: the hand-written
+   `## Unreleased` section found right under the new version is merged into it,
+   above the generated commits (`### Liste des commits`), so the GitHub release
+   notes include it;
 2. rebuilds the nineteen npm packages and the documentation (`docs-herbier`, the
    site drawn with `@craft-ts/docs-ui`);
 3. mirrors `apps/demo/src` and `apps/demo/public` into `craft-ts-demo`; the
@@ -140,9 +143,38 @@ After showing the resolved version, it asks for confirmation and:
    (`dist/apps/docs-herbier`: the pages, `llms.txt`, `llms-full.txt` and the
    Markdown of each page);
 7. commits the three workspaces;
-8. publishes all nineteen packages to npm;
-9. pushes `main`, creates and pushes `v<version>`, and creates the GitHub Release;
-10. pushes the documentation and the StackBlitz demo repository.
+8. pushes the three commits;
+9. publishes all nineteen packages to npm and, for a stable release, moves the
+   `beta` and `next` dist-tags;
+10. refreshes `package-lock.json` and commits it as
+    `chore(release): refresh lockfile for <version>` (no commit when nothing
+    changes);
+11. creates `v<version>` on that last commit, pushes it with `main`, and creates
+    the GitHub Release.
+
+## Why a second commit
+
+`@craft-ts/dev-tools` is not an npm workspace: the lockfile takes it from the
+registry, and its integrity hash only exists once it is published. **CI is
+therefore expected to be red on the `chore(release): publish <version>` commit**
+(`npm ci` refuses the stale lockfile) until the lockfile commit is pushed. The
+tag points at the lockfile commit, so the tagged repository installs.
+
+Run the release with the Node.js version of `.nvmrc`: another npm rewrites many
+unrelated lines of the lockfile.
+
+## Resuming after a failure
+
+Rerun with the exact version, for example `npm run release:local -- 0.19.0`.
+Packages already on npm are not published again, and the lockfile commit and the
+tag are completed. A rerun with `patch`, `minor` or `major` also finishes a
+release that is committed but not tagged on `origin`, instead of starting the
+next version.
+
+A lockfile commit that was not pushed does not block the rerun. Any other
+unpushed commit does: push it first, as the error message says. If the tag
+reached `origin` but the GitHub Release is missing, create it by hand: a rerun
+reuses the tag and skips the release.
 
 The demo does not run `npm install` or `npm run build`; StackBlitz performs those
 steps when the project opens.

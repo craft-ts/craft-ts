@@ -5,9 +5,13 @@ import {
   type SendContextEvent,
   type SendContextReplayExport,
 } from './send-context-session';
-import { RealCraftTemporalRuntime } from '@craft-ts/core';
+import {
+  activateCraftTemporalRuntime,
+  RealCraftTemporalRuntime,
+} from '@craft-ts/core';
 import {
   ɵcaptureCraftReplayTarget,
+  ɵCraftReplayTemporalRuntime,
   ɵregisterCraftReplayTarget,
 } from '@craft-ts/core/internal';
 import {
@@ -23,6 +27,7 @@ import {
   runReplayTest,
   runReplayTestOrThrow,
 } from './debug-session-replay';
+import { ɵreviveReplayArgument } from './debug-session-replay-bridge';
 import { compileReplayPlan } from './debug-session-orchestrator';
 import type { ReplayScenario } from './debug-session-scenario';
 
@@ -2856,6 +2861,311 @@ describe('debug session replay format', () => {
     expect(replay.clock.now()).toBe(110);
     expect(replay.index()).toBe(1);
     replay.stop();
+  });
+
+  it('counts the navigation limit from the recorded end, and not while paused', async () => {
+    vi.useFakeTimers();
+    try {
+      const onError = vi.fn();
+      const cancelRecordedNavigations = vi.fn();
+      const replay = createReplayController(slowNavigationSession(), {
+        navigateToRecordedRoute: () => new Promise<void>(() => undefined),
+        cancelRecordedNavigations,
+        onError,
+      });
+
+      replay.play();
+      await vi.advanceTimersByTimeAsync(1_000);
+      replay.pause();
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(onError).not.toHaveBeenCalled();
+
+      replay.play();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(onError).toHaveBeenCalledWith(
+        "La navigation vers /slow-page n'est pas terminée. Horloge du replay : 100 ms. Fin enregistrée : 100 ms. Délais Craft en attente : 0.",
+      );
+      expect(cancelRecordedNavigations).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('releases a navigation wait when the replay is stopped', async () => {
+    const onError = vi.fn();
+    const cancelRecordedNavigations = vi.fn();
+    const navigateToRecordedRoute = vi.fn(
+      () => new Promise<void>(() => undefined),
+    );
+    const replay = createReplayController(slowNavigationSession(), {
+      navigateToRecordedRoute,
+      cancelRecordedNavigations,
+      onError,
+    });
+
+    const step = replay.step();
+    await vi.waitFor(() => expect(navigateToRecordedRoute).toHaveBeenCalled());
+    replay.stop();
+
+    await expect(step).resolves.toBeUndefined();
+    expect(cancelRecordedNavigations).toHaveBeenCalledOnce();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  describe('a navigation still in flight', () => {
+    const controlled = () => {
+      let resolve!: () => void;
+      let reject!: (error: Error) => void;
+      const promise = new Promise<void>((done, fail) => {
+        resolve = done;
+        reject = fail;
+      });
+      return { promise, resolve, reject };
+    };
+
+    it('replays a hover recorded during a virtual guard, then completes after the activation', async () => {
+      const onError = vi.fn();
+      const onProgress = vi.fn();
+      const ref: { replay?: ReturnType<typeof createReplayController> } = {};
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          hoverAt(4),
+          activationAt(1500, '/slow-page', 1),
+        ]),
+        {
+          navigateToRecordedRoute: () => ref.replay!.clock.sleep(1500),
+          onError,
+          onProgress,
+        },
+      );
+      ref.replay = replay;
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        expect(replay.clock.now()).toBeLessThan(1500);
+
+        await first;
+        await replay.step();
+
+        expect(replay.clock.now()).toBe(1500);
+        expect(onError).not.toHaveBeenCalled();
+        expect(onProgress).toHaveBeenLastCalledWith(2, 2, 'completed');
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('replays a click while loading, on the state recorded before it', async () => {
+      document.body.innerHTML = '<button id="other">Other</button>';
+      const calls: string[] = [];
+      document
+        .querySelector('#other')!
+        .addEventListener('click', () => calls.push('click'));
+      const navigation = controlled();
+      const onError = vi.fn();
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          changeAt(2, { draft: 'typed' }),
+          {
+            id: 'click',
+            sequence: 0,
+            timestamp: 4,
+            elapsedMs: 4,
+            kind: 'dom',
+            phase: 'emitted',
+            payload: { selector: '#other', action: 'click' },
+          },
+          activationAt(100, '/slow-page', 1),
+        ]),
+        {
+          navigateToRecordedRoute: () => navigation.promise,
+          restoreState: () => calls.push('restore'),
+          // The click runs its own handler, which may read the state.
+          mode: 'legacy-dom',
+          onError,
+        },
+      );
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await first;
+        expect(calls).toEqual([]);
+
+        const second = replay.step();
+        await vi.waitFor(() => expect(calls).toEqual(['restore', 'click']));
+        expect(replay.index()).toBe(1);
+
+        navigation.resolve();
+        await second;
+        expect(replay.index()).toBe(2);
+        expect(onError).not.toHaveBeenCalled();
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('accepts the supersession the archive shows when a second navigation starts', async () => {
+      const first = controlled();
+      const onError = vi.fn();
+      const navigateToRecordedRoute = vi.fn((url: string) => {
+        if (url === '/first') return first.promise;
+        first.reject(
+          new Error(
+            'Route activation was superseded by navigation to /second.',
+          ),
+        );
+        return Promise.resolve();
+      });
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/first', 1),
+          navigationStart(4, '/second', 2),
+          activationAt(100, '/second', 2),
+        ]),
+        { navigateToRecordedRoute, onError },
+      );
+
+      const step = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await step;
+        await replay.step();
+
+        expect(navigateToRecordedRoute).toHaveBeenCalledTimes(2);
+        expect(replay.index()).toBe(2);
+        expect(onError).not.toHaveBeenCalled();
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('accepts a navigation that fails as it did during the recording', async () => {
+      const onError = vi.fn();
+      const onWarning = vi.fn();
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          activationAt(100, '/slow-page', 1, 'failed'),
+        ]),
+        {
+          navigateToRecordedRoute: () => Promise.reject(new Error('Refused.')),
+          onError,
+          onWarning,
+        },
+      );
+
+      await replay.step();
+
+      expect(onError).not.toHaveBeenCalled();
+      expect(onWarning).toHaveBeenCalledWith(
+        "La navigation vers /slow-page a échoué, comme pendant l'enregistrement : Refused.",
+      );
+      expect(replay.index()).toBe(1);
+      replay.stop();
+    });
+
+    it.each([
+      [
+        'activated',
+        () => Promise.reject(new Error('Refused.')),
+        'enregistrée : activation ; au replay : échec (Refused.)',
+      ],
+      [
+        'failed',
+        () => Promise.resolve(),
+        'enregistrée : échec ; au replay : activation',
+      ],
+    ] as const)(
+      'rejects an outcome other than the recorded one (%s)',
+      async (recorded, navigate, detail) => {
+        const onError = vi.fn();
+        const replay = createReplayController(
+          navigationSession([
+            navigationStart(0, '/slow-page', 1),
+            activationAt(100, '/slow-page', 1, recorded),
+          ]),
+          { navigateToRecordedRoute: navigate, onError },
+        );
+
+        await replay.step();
+
+        expect(onError).toHaveBeenCalledWith(
+          `La navigation vers /slow-page n'a pas la même issue que pendant l'enregistrement. Issue ${detail}.`,
+        );
+      },
+    );
+
+    it('keeps a navigation without recorded activation in flight until the end', async () => {
+      const navigation = controlled();
+      const onError = vi.fn();
+      const onProgress = vi.fn();
+      const replay = createReplayController(
+        navigationSession([navigationStart(0, '/slow-page', 1), hoverAt(4)]),
+        {
+          navigateToRecordedRoute: () => navigation.promise,
+          onError,
+          onProgress,
+        },
+      );
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await first;
+
+        const second = replay.step();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(onProgress).not.toHaveBeenCalledWith(2, 2, 'completed');
+
+        navigation.resolve();
+        await second;
+        expect(onProgress).toHaveBeenLastCalledWith(2, 2, 'completed');
+        expect(onError).not.toHaveBeenCalled();
+      } finally {
+        replay.stop();
+      }
+    });
+
+    it('restores the state recorded while loading only after the activation', async () => {
+      const navigation = controlled();
+      const restoreState = vi.fn();
+      const replay = createReplayController(
+        navigationSession([
+          navigationStart(0, '/slow-page', 1),
+          changeAt(2, { page: 'loading' }),
+          hoverAt(4),
+          activationAt(10, '/slow-page', 1),
+        ]),
+        {
+          navigateToRecordedRoute: () => navigation.promise,
+          restoreState,
+        },
+      );
+
+      const first = replay.step();
+      try {
+        await vi.waitFor(() => expect(replay.index()).toBe(1));
+        await first;
+        expect(restoreState).not.toHaveBeenCalled();
+
+        const second = replay.step();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(restoreState).not.toHaveBeenCalled();
+
+        navigation.resolve();
+        await second;
+        expect(restoreState).toHaveBeenCalledWith(
+          { page: 'loading' },
+          expect.objectContaining({ name: 'primitive-change' }),
+        );
+      } finally {
+        replay.stop();
+      }
+    });
   });
 
   it('rejects unknown live requests during replay', async () => {
@@ -6883,5 +7193,612 @@ describe('splitPageReloads', () => {
     expect(splitPageReloads(once)).toBe(once);
     const anonymous = session([...boot('/a'), ...boot('/b')], []);
     expect(splitPageReloads(anonymous)).toBe(anonymous);
+  });
+});
+
+/** A navigation recorded as activated 100 ms after it left. */
+function slowNavigationSession(): SendContextReplayExport {
+  return {
+    format: 'craft-debug-session',
+    version: 8,
+    startUrl: 'http://localhost/',
+    exportedAt: 100,
+    truncated: false,
+    clips: [],
+    events: [
+      {
+        id: 'navigation-start',
+        sequence: 1,
+        timestamp: 0,
+        elapsedMs: 0,
+        kind: 'navigation',
+        phase: 'started',
+        name: 'NavigationStart',
+        payload: {
+          url: '/slow-page',
+          event: { trigger: 'history', navigationId: 1 },
+        },
+      },
+      {
+        id: 'navigation-activation',
+        sequence: 2,
+        timestamp: 100,
+        elapsedMs: 100,
+        kind: 'route-activation',
+        phase: 'succeeded',
+        payload: {
+          navigationId: 1,
+          url: '/slow-page',
+          outcome: 'activated',
+        },
+      },
+    ],
+  };
+}
+
+function navigationSession(
+  events: SendContextEvent[],
+): SendContextReplayExport {
+  return {
+    format: 'craft-debug-session',
+    version: 8,
+    startUrl: 'http://localhost/',
+    exportedAt: 2_000,
+    truncated: false,
+    clips: [],
+    events: events.map((event, index) => ({ ...event, sequence: index + 1 })),
+  };
+}
+
+function navigationStart(
+  time: number,
+  url: string,
+  navigationId: number,
+): SendContextEvent {
+  return {
+    id: `start-${navigationId}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'navigation',
+    phase: 'started',
+    name: 'NavigationStart',
+    payload: { url, event: { trigger: 'history', navigationId } },
+  };
+}
+
+function activationAt(
+  time: number,
+  url: string,
+  navigationId: number,
+  outcome: 'activated' | 'failed' = 'activated',
+): SendContextEvent {
+  return {
+    id: `activation-${navigationId}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'route-activation',
+    phase: outcome === 'failed' ? 'failed' : 'succeeded',
+    payload: { navigationId, url, outcome },
+  };
+}
+
+function hoverAt(time: number): SendContextEvent {
+  return {
+    id: `hover-${time}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'hover',
+    phase: 'emitted',
+    payload: { action: 'enter', selector: 'body' },
+  };
+}
+
+function changeAt(time: number, state: unknown): SendContextEvent {
+  return {
+    id: `change-${time}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'primitive',
+    phase: 'emitted',
+    name: 'primitive-change',
+    state,
+  };
+}
+
+describe('a replay launch whose page is not mounted yet', () => {
+  type Activation = Readonly<{
+    outcome: 'activated' | 'failed';
+    error?: string;
+  }>;
+
+  /** One turn of the task queue, which fake timers leave alone. */
+  const turn = () =>
+    new Promise<void>((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(undefined);
+    });
+  async function pump(milliseconds = 200): Promise<void> {
+    for (let elapsed = 0; elapsed < milliseconds; elapsed += 20) {
+      await turn();
+      await turn();
+      await vi.advanceTimersByTimeAsync(20);
+    }
+  }
+
+  const created = (time: number): SendContextEvent => ({
+    id: 'create-page',
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'component-lifecycle',
+    phase: 'emitted',
+    name: 'create:Page',
+    payload: { transition: 'create', componentName: 'Page' },
+  });
+  const routeTrace = (
+    time: number,
+    kind: 'routeChain' | 'routeStage',
+  ): SendContextEvent => ({
+    id: `${kind}-${time}`,
+    sequence: 0,
+    timestamp: time,
+    elapsedMs: time,
+    kind: 'navigation',
+    phase: 'started',
+    ...(kind === 'routeStage' ? { name: 'guard' } : {}),
+    payload: {
+      kind,
+      url: '/',
+      ...(kind === 'routeStage' ? { stage: 'guard' } : {}),
+    },
+  });
+
+  async function launch(
+    events: SendContextEvent[],
+    run: (context: {
+      clock: ɵCraftReplayTemporalRuntime;
+      replay: ReturnType<typeof createReplayController>;
+      publish(activation: Activation): void;
+      onTimeline(listener: (time: number) => void): void;
+    }) => Promise<void>,
+  ): Promise<void> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const clock = new ɵCraftReplayTemporalRuntime(0);
+    const restore = activateCraftTemporalRuntime(clock);
+    let activation: Activation | undefined;
+    let listener: (time: number) => void = () => undefined;
+    const replay = createReplayController(navigationSession(events), {
+      mode: 'interaction',
+      followRecordedDate: false,
+      launch: {
+        clock,
+        pageActivated: false,
+        release: () => clock.release(),
+        activation: () => activation,
+      },
+      onTimelineAdvance: (time) => listener(time),
+    });
+    try {
+      await run({
+        clock,
+        replay,
+        publish: (value) => {
+          activation = value;
+        },
+        onTimeline: (value) => {
+          listener = value;
+        },
+      });
+    } finally {
+      replay.stop();
+      restore();
+      vi.useRealTimers();
+    }
+  }
+
+  const mountedPage = () => [
+    created(339),
+    activationAt(350, '/', 1),
+    hoverAt(1_200),
+  ];
+
+  /** Follows `advanceStartup` without awaiting it. */
+  function follow(promise: Promise<void>) {
+    const state: { done: boolean; error?: string } = { done: false };
+    promise.then(
+      () => {
+        state.done = true;
+      },
+      (error: unknown) => {
+        state.done = true;
+        state.error = error instanceof Error ? error.message : String(error);
+      },
+    );
+    return state;
+  }
+
+  it('holds the clock on the recorded mount until the page is activated', async () => {
+    await launch(mountedPage(), async ({ clock, replay, publish }) => {
+      const startup = follow(replay.advanceStartup());
+      await pump();
+
+      expect(startup.done).toBe(false);
+      expect(clock.now()).toBe(339);
+
+      const expiredAt: number[] = [];
+      clock.schedule(() => expiredAt.push(clock.now()), 700);
+      publish({ outcome: 'activated' });
+      await pump();
+
+      expect(startup).toEqual({ done: true });
+      expect(expiredAt).toEqual([1_039]);
+      expect(clock.now()).toBe(1_200);
+    });
+  });
+
+  it('runs the delay of a startup guard the page starts late, one task at a time', async () => {
+    await launch(
+      [
+        routeTrace(100, 'routeChain'),
+        routeTrace(110, 'routeStage'),
+        activationAt(1_610, '/', 1),
+        hoverAt(2_000),
+      ],
+      async ({ clock, replay, publish }) => {
+        const startup = follow(replay.advanceStartup());
+        await pump();
+
+        // The guard has not started in the page: nothing moves the clock.
+        expect(startup.done).toBe(false);
+        expect(clock.now()).toBe(100);
+
+        const expiredAt: number[] = [];
+        clock.schedule(() => {
+          expiredAt.push(clock.now());
+          publish({ outcome: 'activated' });
+        }, 1_500);
+        await pump();
+
+        expect(expiredAt).toEqual([1_600]);
+        expect(startup).toEqual({ done: true });
+        expect(clock.now()).toBe(2_000);
+      },
+    );
+  });
+
+  it('delivers the recorded responses the activation waits for', async () => {
+    await launch(
+      [
+        created(339),
+        changeAt(345, {}),
+        activationAt(350, '/', 1),
+        hoverAt(1_200),
+      ],
+      async ({ clock, replay, publish, onTimeline }) => {
+        const clockAtDelivery: number[] = [];
+        onTimeline((time) => {
+          if (time !== 345) return;
+          clockAtDelivery.push(clock.now());
+          publish({ outcome: 'activated' });
+        });
+        const startup = follow(replay.advanceStartup());
+        await pump();
+
+        expect(clockAtDelivery).toEqual([339]);
+        expect(startup).toEqual({ done: true });
+        expect(clock.now()).toBe(1_200);
+      },
+    );
+  });
+
+  it('says why a page that fails to activate stops the replay', async () => {
+    await launch(mountedPage(), async ({ clock, replay, publish }) => {
+      const startup = follow(replay.advanceStartup());
+      publish({ outcome: 'failed', error: 'boom' });
+      await pump();
+
+      expect(startup.error).toBe(
+        "L'activation de la page a échoué au replay : boom",
+      );
+      expect(clock.now()).toBe(339);
+    });
+  });
+
+  it('accepts the activation failure the archive recorded', async () => {
+    await launch(
+      [created(339), activationAt(350, '/', 1, 'failed'), hoverAt(1_200)],
+      async ({ replay, publish }) => {
+        const startup = follow(replay.advanceStartup());
+        publish({ outcome: 'failed', error: 'boom' });
+        await pump();
+
+        expect(startup).toEqual({ done: true });
+      },
+    );
+  });
+
+  it('gives up on a page that never activates after 10 s', async () => {
+    await launch(mountedPage(), async ({ replay }) => {
+      const startup = follow(replay.advanceStartup());
+      await pump(9_900);
+      expect(startup.done).toBe(false);
+      await pump(200);
+
+      expect(startup.error).toBe(
+        "La page n'est toujours pas activée après 10000 ms. Horloge du replay : 339 ms. Activation enregistrée : 350 ms. Délais Craft en attente : 0.",
+      );
+    });
+  });
+
+  it('stops waiting when the replay is stopped', async () => {
+    await launch(mountedPage(), async ({ clock, replay }) => {
+      const startup = follow(replay.advanceStartup());
+      await pump();
+      replay.stop();
+      await pump();
+
+      expect(startup).toEqual({ done: true });
+      expect(clock.now()).toBe(339);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+});
+
+describe('the routes activated after the first recorded action', () => {
+  const childActivation = (time: number): SendContextEvent => ({
+    ...activationAt(time, '/users/1', 2),
+    payload: {
+      url: '/users/1',
+      routePath: 'users/:userId',
+      routeCollection: 'layout',
+      outcome: 'activated',
+    },
+  });
+  type Published = Readonly<{ routePath: string; routeCollection?: string }>;
+
+  async function replayToTheEnd(
+    run: (context: {
+      state: { done: boolean };
+      replay: ReturnType<typeof createReplayController>;
+      publish(activation: Published): void;
+      completed(): boolean;
+      warnings: string[];
+    }) => Promise<void>,
+  ): Promise<void> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const published: Published[] = [];
+    const warnings: string[] = [];
+    let completed = false;
+    const replay = createReplayController(
+      navigationSession([hoverAt(1_200), childActivation(1_230)]),
+      {
+        mode: 'interaction',
+        publishedActivations: () => published,
+        onWarning: (message) => warnings.push(message),
+        onProgress: (_index, _total, progress) => {
+          if (progress === 'completed') completed = true;
+        },
+      },
+    );
+    const state = { done: false };
+    void replay.step().then(() => {
+      state.done = true;
+    });
+    try {
+      await run({
+        state,
+        replay,
+        publish: (activation) => published.push(activation),
+        completed: () => completed,
+        warnings,
+      });
+    } finally {
+      replay.stop();
+      vi.useRealTimers();
+    }
+  }
+
+  const pump = async (milliseconds: number) => {
+    await vi.advanceTimersByTimeAsync(milliseconds);
+  };
+
+  it('completes once the page activated the route the recording ends on', async () => {
+    await replayToTheEnd(async ({ publish, completed, warnings }) => {
+      await pump(2_000);
+      expect(completed()).toBe(false);
+
+      publish({ routePath: 'users/:userId', routeCollection: 'layout' });
+      await pump(100);
+
+      expect(completed()).toBe(true);
+      expect(warnings).toEqual([]);
+    });
+  });
+
+  it('completes with a warning when the page never activates it', async () => {
+    await replayToTheEnd(async ({ completed, warnings }) => {
+      await pump(9_000);
+      expect(completed()).toBe(false);
+
+      await pump(2_000);
+
+      expect(completed()).toBe(true);
+      expect(warnings).toEqual([
+        "La route « users/:userId », activée pendant l'enregistrement, ne l'est toujours pas après 10000 ms : le replay se termine sans l'attendre.",
+      ]);
+    });
+  });
+
+  it('gives up without completing when the replay is stopped during the wait', async () => {
+    await replayToTheEnd(async ({ replay, state, completed }) => {
+      await pump(2_000);
+
+      replay.stop();
+      await pump(100);
+
+      expect(state.done).toBe(true);
+      expect(completed()).toBe(false);
+    });
+  });
+});
+
+describe('the element a replayed call receives, not rendered yet', () => {
+  /** A click whose recorded call takes the click event, then a second click. */
+  function lateTargetSession() {
+    const button = document.createElement('button');
+    document.body.append(button);
+    const unregister = ɵregisterCraftReplayTarget(button, ['Users', 'add']);
+    const replayTarget = ɵcaptureCraftReplayTarget(button)!;
+    unregister();
+    button.remove();
+    const click = (
+      id: string,
+      sequence: number,
+      time: number,
+    ): SendContextEvent => ({
+      id,
+      sequence,
+      timestamp: time,
+      elapsedMs: time,
+      kind: 'dom',
+      phase: 'emitted',
+      correlationId: id,
+      payload: { action: 'click', selector: '#add', replayTarget },
+    });
+    const session = navigationSession([
+      click('add', 1, 100),
+      {
+        id: 'add-call',
+        sequence: 2,
+        timestamp: 110,
+        elapsedMs: 110,
+        kind: 'craft',
+        phase: 'started',
+        correlationId: 'add',
+        payload: {
+          replayInvocation: {
+            address: 'add',
+            args: [{ $craftReplayEvent: { type: 'click', replayTarget } }],
+          },
+        },
+      },
+      click('next', 3, 5_000),
+    ]);
+    const cleanups: Array<() => void> = [];
+    const render = () => {
+      const element = document.createElement('button');
+      document.body.append(element);
+      cleanups.push(ɵregisterCraftReplayTarget(element, ['Users', 'add']), () =>
+        element.remove(),
+      );
+      return element;
+    };
+    const received: unknown[] = [];
+    const replay = createReplayController(session, {
+      interactionTargetTimeoutMs: 300,
+      settleTimeoutMs: 0,
+      invokeRecordedMethod: (event) => {
+        const payload = event.payload as {
+          replayInvocation: { args: unknown[] };
+        };
+        const [argument] = payload.replayInvocation.args.map(
+          ɵreviveReplayArgument,
+        );
+        received.push((argument as Event).target);
+      },
+    });
+    const dispose = () => {
+      replay.stop();
+      for (const cleanup of cleanups) cleanup();
+    };
+    return { replay, render, received, dispose };
+  }
+
+  const wait = (milliseconds: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+  /** The first click, then what remains until the pending call is reported. */
+  async function playToEnd(
+    replay: ReturnType<typeof createReplayController>,
+  ): Promise<string | undefined> {
+    try {
+      await replay.step();
+      await replay.step();
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    return undefined;
+  }
+
+  it('calls the method once the element is rendered, the clock held meanwhile', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    const step = replay.step();
+    await wait(80);
+
+    expect(received).toEqual([]);
+    expect(replay.index()).toBe(0);
+    expect(replay.clock.now()).toBeLessThanOrEqual(110);
+    const element = render();
+    await step;
+
+    expect(received).toEqual([element]);
+    await replay.step();
+    dispose();
+  });
+
+  it('calls the method at once when the element is already there', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    const element = render();
+
+    expect(await playToEnd(replay)).toBeUndefined();
+    expect(received).toEqual([element]);
+    dispose();
+  });
+
+  it('keeps the same message when the element never shows up', async () => {
+    const { replay, received, dispose } = lateTargetSession();
+    const startedAt = performance.now();
+
+    expect(await playToEnd(replay)).toBe(
+      'Recorded event target could not be resolved: missing.',
+    );
+    expect(performance.now() - startedAt).toBeGreaterThanOrEqual(300);
+    expect(received).toEqual([]);
+    dispose();
+  });
+
+  it('fails on an ambiguous element without waiting', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    render();
+    render();
+    const startedAt = performance.now();
+
+    expect(await playToEnd(replay)).toBe(
+      'Recorded event target could not be resolved: ambiguous.',
+    );
+    expect(performance.now() - startedAt).toBeLessThan(300);
+    expect(received).toEqual([]);
+    dispose();
+  });
+
+  it('gives up the call when the replay is stopped', async () => {
+    const { replay, render, received, dispose } = lateTargetSession();
+    const step = replay.step();
+    await wait(60);
+    replay.stop();
+    await step;
+    render();
+    await wait(60);
+
+    expect(received).toEqual([]);
+    dispose();
   });
 });

@@ -10,7 +10,10 @@ import {
   type SendContextEvent,
   type SendContextReplayExport,
 } from './send-context-session';
-import { ɵresolveCraftReplayTarget } from '@craft-ts/core/internal';
+import {
+  ɵresolveCraftReplayTarget,
+  type ɵCraftReplayTemporalRuntime,
+} from '@craft-ts/core/internal';
 import { CRAFT_REPLAY_STATE_ATTRIBUTES } from '@craft-ts/style';
 import {
   compareReplayScenarioValue,
@@ -29,6 +32,7 @@ export {
 import {
   compileReplayPlan,
   executeReplayPlan,
+  isRecordedNavigationStart,
   replayObservationSatisfied,
   type ReplayCommand,
   type ReplayPlan,
@@ -645,6 +649,24 @@ function isReplayDestinationCurrent(href: unknown): boolean {
   }
 }
 
+/** The Craft elements of the DOM events a recorded call receives. */
+function replayedEventTargets(call: SendContextEvent): CraftReplayTarget[] {
+  const targets: CraftReplayTarget[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!isRecord(value)) return;
+    const event = value['$craftReplayEvent'];
+    if (isRecord(event) && isCraftReplayTarget(event['replayTarget']))
+      targets.push(event['replayTarget']);
+    else Object.values(value).forEach(visit);
+  };
+  const invocation = isRecord(call.payload)
+    ? call.payload['replayInvocation']
+    : undefined;
+  if (isRecord(invocation)) visit(invocation['args']);
+  return targets;
+}
+
 /**
  * An argument the replay cannot pass again. A value redacted at recording (a
  * password given to a sign-in) is not one: the replayed app never reaches a
@@ -864,6 +886,117 @@ export function recordedDateOrigin(
     : {};
 }
 
+/** What the recording shows before the first action, for its participant. */
+function eventsBeforeAction(
+  events: readonly SendContextEvent[],
+  first: SendContextEvent,
+  timeOf: (event: SendContextEvent) => number,
+): SendContextEvent[] {
+  return events
+    .filter(
+      (event) =>
+        event.sequence < first.sequence &&
+        (first.participantId === undefined ||
+          event.participantId === first.participantId) &&
+        timeOf(event) <= timeOf(first),
+    )
+    .sort((left, right) => left.sequence - right.sequence);
+}
+
+function routeTrace(
+  event: SendContextEvent,
+): Record<string, unknown> | undefined {
+  return event.kind === 'navigation' &&
+    event.phase === 'started' &&
+    isRecord(event.payload)
+    ? event.payload
+    : undefined;
+}
+
+function isRecordedGuardStage(event: SendContextEvent): boolean {
+  const trace = routeTrace(event);
+  return (
+    trace?.['kind'] === 'routeStage' &&
+    (trace['stage'] === 'guard' || trace['stage'] === 'holdUntil')
+  );
+}
+
+/**
+ * How the recording shows the page being activated before the first action:
+ * what a replay launch waits for when its page is not there yet.
+ */
+function recordedStartupActivation(
+  events: readonly SendContextEvent[],
+  first: SendContextEvent,
+  timeOf: (event: SendContextEvent) => number,
+) {
+  const before = eventsBeforeAction(events, first, timeOf);
+  const activations = before.filter(
+    (event) => event.kind === 'route-activation',
+  );
+  const failed = (event: SendContextEvent): boolean =>
+    isRecord(event.payload) && event.payload['outcome'] === 'failed';
+  const activated = activations.find((event) => !failed(event));
+  const end = activated ?? activations.at(-1);
+  return (
+    end && {
+      at: timeOf(end),
+      activates: activated !== undefined,
+      fails: activations.some(failed),
+      guarded: before.some(isRecordedGuardStage),
+    }
+  );
+}
+
+/**
+ * The recorded instant at which the delays armed while the page mounted
+ * started, to rebase the clock of a replay launch on. `undefined` when the
+ * archive does not say when the page was mounted: no instant is guessed.
+ */
+function recordedMountInstant(
+  events: readonly SendContextEvent[],
+  first: SendContextEvent,
+  timeOf: (event: SendContextEvent) => number,
+  pageActivated: boolean,
+): number | undefined {
+  const before = eventsBeforeAction(events, first, timeOf);
+  const activation = before.find((event) => event.kind === 'route-activation');
+  const precedesActivation = (event: SendContextEvent): boolean =>
+    activation === undefined || event.sequence < activation.sequence;
+  // A startup guard the live page is still waiting on was armed when the
+  // route chain left, long before the page it holds back was created.
+  if (!pageActivated) {
+    const guard = before.find(
+      (event) => isRecordedGuardStage(event) && precedesActivation(event),
+    );
+    if (guard) {
+      const chain = before.find(
+        (event) =>
+          routeTrace(event)?.['kind'] === 'routeChain' &&
+          event.sequence < guard.sequence,
+      );
+      return timeOf(chain ?? guard);
+    }
+  }
+  const load = before
+    .filter(
+      (event) =>
+        event.kind === 'route-load' &&
+        event.phase === 'succeeded' &&
+        precedesActivation(event),
+    )
+    .at(-1);
+  const creation = before.find(
+    (event) =>
+      event.kind === 'component-lifecycle' &&
+      event.name?.startsWith('create:') === true &&
+      (load === undefined || event.sequence > load.sequence) &&
+      precedesActivation(event),
+  );
+  const mount = creation ?? activation;
+  return mount && timeOf(mount);
+}
+
 /** Milliseconds since 1970 between 2000 and 2100: a date the code read from its clock. */
 const EPOCH_MS_RANGE = [946_684_800_000, 4_102_444_800_000] as const;
 /**
@@ -961,6 +1094,12 @@ export type ReplaySkip = Readonly<{
 export type ReplayController = Readonly<{
   /** The explicit command/observation plan compiled before the first action. */
   plan(): ReplayPlan;
+  /**
+   * With a launch clock, bring the page from its mount to the first recorded
+   * action, one recorded moment at a time: the clock first, then what the
+   * recording delivered at that moment. Does nothing otherwise.
+   */
+  advanceStartup(): Promise<void>;
   clock: VirtualCraftTemporalRuntime;
   index(): number;
   playing(): boolean;
@@ -988,6 +1127,9 @@ export type ReplayDiagnosticReport = Readonly<{
   unexpected: readonly string[];
 }>;
 
+/** How long a navigation may take once the timeline reached its recorded end. */
+const REPLAY_NAVIGATION_LIMIT_MS = 10_000;
+
 /**
  * Replays app DOM events only. It never relaxes the browser's network boundary:
  * fetch interception is installed separately and unmatched requests reject.
@@ -1002,6 +1144,33 @@ export function createReplayController(
     timelineOriginMs?: number;
     /** Resume after a target page reload without replaying completed actions. */
     startIndex?: number;
+    /**
+     * The clock installed before the page mounted. The controller rebases it on
+     * the recorded mount instant and runs on it instead of creating its own.
+     */
+    launch?: Readonly<{
+      clock: ɵCraftReplayTemporalRuntime;
+      /** Whether the page already activated its route. */
+      pageActivated: boolean;
+      /**
+       * The latest activation the page published. Given when a router mounts
+       * the page: the clock then waits for it on the recorded mount.
+       */
+      activation?():
+        | Readonly<{ outcome: 'activated' | 'failed'; error?: string }>
+        | undefined;
+      /** Give the clock up: the archive does not say when the page mounted. */
+      release(): void;
+    }>;
+    /**
+     * The routes the page activated since this replay started. Given when a
+     * router mounts the page: the replay then waits, before it completes, for
+     * those the recording activated after its first action.
+     */
+    publishedActivations?(): readonly Readonly<{
+      routePath: string;
+      routeCollection?: string;
+    }>[];
     onDifference?: (event: SendContextEvent) => ReplayDifference | undefined;
     onError?: (message: string) => void;
     onWarning?: (message: string) => void;
@@ -1059,7 +1228,10 @@ export function createReplayController(
      * with an `[Interaction non prouvée]` warning.
      */
     mode?: 'invocation' | 'legacy-dom' | 'diagnostic' | 'interaction';
-    /** How long `'interaction'` waits for an action's element (default 10 s). */
+    /**
+     * How long `'interaction'` waits for an action's element, and how long any
+     * replay waits for the element a recorded call receives (default 10 s).
+     */
     interactionTargetTimeoutMs?: number;
     /** Non-blocking comparison of legacy playback with the compiled plan. */
     onDiagnostic?: (report: ReplayDiagnosticReport) => void;
@@ -1071,6 +1243,11 @@ export function createReplayController(
         skipLocationChange?: boolean;
       }>,
     ) => void | Promise<void>;
+    /**
+     * Abandon the navigations `navigateToRecordedRoute` still waits for: the
+     * replay stopped before they ended.
+     */
+    cancelRecordedNavigations?: () => void;
     onScroll?: (event: SendContextEvent) => void;
     onViewport?: (event: SendContextEvent) => void | Promise<void>;
     forceRecovery?: (recovery: ReplayRecovery) => void | Promise<void>;
@@ -1143,11 +1320,47 @@ export function createReplayController(
         session.events[0] ??
         ({ timestamp: 0 } as SendContextEvent),
     );
-  // The recording's civil time at `firstTime`: the code under replay reads
-  // the hour of the recording (`dateNow()`), not the elapsed time since 1970.
-  const dateOrigin = recordedDateOrigin(session.events, timeOf, firstTime);
-  const clock = new VirtualCraftTemporalRuntime(firstTime, dateOrigin);
-  const restoreTemporalRuntime = activateCraftTemporalRuntime(clock);
+  const startingCursor = Math.min(
+    interactions.length,
+    Math.max(0, Math.floor(options.startIndex ?? 0)),
+  );
+  // Resumed further on, the page is placed on the previous action.
+  const resumedFrom = interactions[startingCursor - 1];
+  const launchInstant =
+    options.launch && interactions[0]
+      ? resumedFrom
+        ? timeOf(resumedFrom)
+        : recordedMountInstant(
+            session.events,
+            interactions[0],
+            timeOf,
+            options.launch.pageActivated,
+          )
+      : undefined;
+  const launchClock =
+    launchInstant === undefined ? undefined : options.launch?.clock;
+  if (options.launch && !launchClock) {
+    if (options.launch.clock.pendingTasks().length > 0)
+      options.onWarning?.(
+        "L'archive ne dit pas quand la page a été montée : les délais armés au chargement peuvent différer.",
+      );
+    options.launch.release();
+  }
+  // The recording's civil time where the clock starts: the code under replay
+  // reads the hour of the recording (`dateNow()`), not the time since 1970.
+  const dateOrigin = recordedDateOrigin(
+    session.events,
+    timeOf,
+    launchInstant ?? firstTime,
+  );
+  if (launchClock && launchInstant !== undefined)
+    launchClock.rebase(launchInstant, dateOrigin.dateOrigin);
+  const clock =
+    launchClock ?? new VirtualCraftTemporalRuntime(firstTime, dateOrigin);
+  // The launch clock is already active, and stays its installer's to restore.
+  const restoreTemporalRuntime = launchClock
+    ? () => undefined
+    : activateCraftTemporalRuntime(clock);
   // Code that reads `Date` itself reads the hour of the recording too.
   const restoreDate =
     dateOrigin.dateOrigin !== undefined && options.followRecordedDate !== false
@@ -1168,10 +1381,6 @@ export function createReplayController(
   const usedObservedRouteOperationIds = new Set<string>();
   const ambiguousRouteOperationIds = new Set<string>();
   let prepared = false;
-  const startingCursor = Math.min(
-    interactions.length,
-    Math.max(0, Math.floor(options.startIndex ?? 0)),
-  );
   let cursor = startingCursor;
   let running = false;
   let terminated = false;
@@ -1369,13 +1578,29 @@ export function createReplayController(
     if (kind === 'state' && lastActionDispatched) return true;
     return kind === 'state' && replayedOwners.has(stateOwner(change));
   };
+  /** Navigations replayed and not yet checked against the archive. */
+  let navigationsInFlight: ReplayedNavigation[] = [];
+  /** Changes recorded while a page was loading, restored once it is there. */
+  let heldChanges: SendContextEvent[] = [];
+  const flushHeldChanges = (): void => {
+    for (const change of heldChanges.splice(0))
+      options.restoreState?.(change.state, change);
+  };
+  const restoreRecordedState = (change: SendContextEvent): void => {
+    if (navigationsInFlight.some((navigation) => !navigation.settled)) {
+      heldChanges.push(change);
+      return;
+    }
+    flushHeldChanges();
+    options.restoreState?.(change.state, change);
+  };
   /** Restore a recorded change, or expect it from the code under `'recomputed'`. */
   const applyRecordedChange = (
     change: SendContextEvent,
     replayedOwners: ReadonlySet<string> = lastReplayedOwners,
   ): void => {
     if (!isRecomputedChange(change, replayedOwners)) {
-      options.restoreState?.(change.state, change);
+      restoreRecordedState(change);
       return;
     }
     recomputedExpectation = {
@@ -1415,6 +1640,249 @@ export function createReplayController(
       recovery,
     };
   };
+  /** The navigation waits in progress: playback holds or releases their limit. */
+  const navigationWaits = new Set<
+    (playback: 'playing' | 'paused' | 'stopped') => void
+  >();
+  /**
+   * Wait for a replayed navigation whose recorded end the timeline reached.
+   * Its limit counts from here, and not while playback is paused. `false` when
+   * the replay was stopped first.
+   */
+  const awaitRecordedNavigation = (
+    navigation: Promise<void>,
+    url: string,
+    activation: SendContextEvent | undefined,
+  ): Promise<boolean> =>
+    new Promise((resolve, reject) => {
+      let remaining = REPLAY_NAVIGATION_LIMIT_MS;
+      let armedAt = 0;
+      let limit: ReturnType<typeof setTimeout> | undefined;
+      const hold = (): void => {
+        if (limit === undefined) return;
+        clearTimeout(limit);
+        limit = undefined;
+        remaining = Math.max(0, remaining - (performance.now() - armedAt));
+      };
+      const finish = (settle: () => void): void => {
+        hold();
+        navigationWaits.delete(onPlayback);
+        settle();
+      };
+      const arm = (): void => {
+        if (limit !== undefined) return;
+        armedAt = performance.now();
+        limit = setTimeout(
+          () =>
+            finish(() =>
+              reject(
+                new Error(
+                  `La navigation vers ${url} n'est pas terminée. Horloge du replay : ${clock.now()} ms. Fin enregistrée : ${
+                    activation
+                      ? `${timeOf(activation)} ms`
+                      : "aucune activation dans l'archive"
+                  }. Délais Craft en attente : ${clock.pendingTasks().length}.`,
+                ),
+              ),
+            ),
+          remaining,
+        );
+      };
+      const onPlayback = (playback: 'playing' | 'paused' | 'stopped'): void => {
+        if (playback === 'playing') arm();
+        else if (playback === 'paused') hold();
+        else finish(() => resolve(false));
+      };
+      navigationWaits.add(onPlayback);
+      // Paused while the step in flight got here: counting waits for `play`.
+      if (!(playbackStepInFlight && playbackPaused)) arm();
+      navigation.then(
+        () => finish(() => resolve(true)),
+        (error: unknown) => finish(() => reject(error)),
+      );
+    });
+  const trackNavigation = (
+    navigation: Promise<void>,
+    url: string,
+    start: SendContextEvent | undefined,
+  ): void => {
+    const tracked: ReplayedNavigation = {
+      url,
+      end: start ? recordedNavigationEnd(session.events, start) : {},
+      done: navigation.then(
+        () => {
+          tracked.settled = { outcome: 'activated' };
+        },
+        (error: unknown) => {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          tracked.settled = {
+            outcome: /superseded/i.test(message) ? 'superseded' : 'failed',
+            message,
+          };
+        },
+      ),
+    };
+    navigationsInFlight.push(tracked);
+  };
+  /**
+   * Run the Craft tasks a loading page is waiting on (a guard's delay), one at
+   * a time and never past the next recorded action.
+   */
+  const runPendingCraftTasks = async (
+    navigation: ReplayedNavigation,
+    following: SendContextEvent | undefined,
+    waiting: () => boolean,
+  ): Promise<void> => {
+    while (waiting() && !navigation.settled) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (!waiting() || navigation.settled) return;
+      if (playbackStepInFlight && playbackPaused) continue;
+      const task = clock.pendingTasks()[0];
+      if (task && (!following || task.dueAt <= timeOf(following)))
+        await clock.advanceTo(Math.max(clock.now(), task.dueAt));
+    }
+  };
+  /** Why the replayed outcome is not the recorded one, if it is not. */
+  const navigationMismatch = (
+    navigation: ReplayedNavigation,
+  ): string | undefined => {
+    const { url, end, settled } = navigation;
+    if (!settled) return undefined;
+    const { outcome, message } = settled;
+    if (end.outcome === undefined)
+      return outcome === 'activated' ? undefined : message;
+    if (outcome === end.outcome) {
+      if (outcome === 'failed')
+        options.onWarning?.(
+          `La navigation vers ${url} a échoué, comme pendant l'enregistrement : ${message}`,
+        );
+      return undefined;
+    }
+    // Replaced by a navigation to the same page: that page is there.
+    if (
+      end.outcome === 'superseded' &&
+      outcome === 'activated' &&
+      end.successorUrl === url
+    )
+      return undefined;
+    return `La navigation vers ${url} n'a pas la même issue que pendant l'enregistrement. Issue enregistrée : ${
+      NAVIGATION_OUTCOME_LABELS[end.outcome]
+    } ; au replay : ${NAVIGATION_OUTCOME_LABELS[outcome]}${
+      message ? ` (${message})` : ''
+    }.`;
+  };
+  /**
+   * Wait for the routes the recording activated after its first action, those
+   * nested in a navigation included: their page still has work to do, and
+   * completing gives it back the live services. Run the Craft tasks it waits
+   * on meanwhile. `false` when the replay stopped.
+   */
+  const awaitRecordedActivations = async (): Promise<boolean> => {
+    const published = options.publishedActivations;
+    // Where this controller started: a reloaded page only activates from there.
+    const from = interactions[startingCursor];
+    if (!published || !from) return true;
+    const routeKey = (route: unknown): string | undefined =>
+      isRecord(route) && typeof route['routePath'] === 'string'
+        ? JSON.stringify([route['routeCollection'], route['routePath']])
+        : undefined;
+    const missing = (): string | undefined => {
+      const seen = published().map(routeKey);
+      for (const event of session.events) {
+        if (
+          event.kind !== 'route-activation' ||
+          event.sequence <= from.sequence ||
+          !isRecord(event.payload)
+        )
+          continue;
+        const key = routeKey(event.payload);
+        if (key === undefined) continue;
+        const index = seen.indexOf(key);
+        if (index < 0) return String(event.payload['routePath']);
+        seen.splice(index, 1);
+      }
+      return undefined;
+    };
+    let waited = 0;
+    for (let route = missing(); route !== undefined; route = missing()) {
+      if (waited >= REPLAY_NAVIGATION_LIMIT_MS) {
+        options.onWarning?.(
+          `La route « ${route} », activée pendant l'enregistrement, ne l'est toujours pas après ${REPLAY_NAVIGATION_LIMIT_MS} ms : le replay se termine sans l'attendre.`,
+        );
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (terminated) return false;
+      if (playbackStepInFlight && playbackPaused) continue;
+      waited += 20;
+      const task = clock.pendingTasks()[0];
+      if (task) await clock.advanceTo(Math.max(clock.now(), task.dueAt));
+    }
+    return true;
+  };
+  /**
+   * End a step: check the navigations that settled, and wait for those whose
+   * recorded end comes before `following`, the next recorded action (all of
+   * them when the replay is about to complete). `false` when the replay stopped.
+   */
+  const settleNavigations = async (
+    following: SendContextEvent | undefined,
+  ): Promise<boolean> => {
+    const fail = (message: string): false => {
+      stop(true);
+      options.onError?.(message);
+      return false;
+    };
+    for (const navigation of [...navigationsInFlight]) {
+      const { end } = navigation;
+      if (!navigation.settled) {
+        if (
+          following &&
+          // Its successor settles it, when that one is replayed.
+          (end.outcome === 'superseded' ||
+            (end.event && end.event.sequence >= following.sequence))
+        )
+          continue;
+        if (end.event) {
+          const reached = timeOf(end.event);
+          if (!(await waitForPlaybackTime(reached))) return false;
+          await clock.advanceTo(Math.max(clock.now(), reached));
+          recordedResponseResolver?.advanceTo(reached);
+          await options.onTimelineAdvance?.(reached);
+        }
+        let waiting = true;
+        const tasks = runPendingCraftTasks(
+          navigation,
+          following,
+          () => waiting,
+        );
+        try {
+          const settled = await awaitRecordedNavigation(
+            navigation.done,
+            navigation.url,
+            end.event?.kind === 'route-activation' ? end.event : undefined,
+          );
+          if (!settled) return false;
+        } catch (error) {
+          return fail(error instanceof Error ? error.message : String(error));
+        } finally {
+          waiting = false;
+        }
+        await tasks;
+      }
+      const mismatch = navigationMismatch(navigation);
+      if (mismatch !== undefined) return fail(mismatch);
+      navigationsInFlight = navigationsInFlight.filter(
+        (candidate) => candidate !== navigation,
+      );
+    }
+    if (following === undefined && !(await awaitRecordedActivations()))
+      return false;
+    if (navigationsInFlight.every((navigation) => navigation.settled))
+      flushHeldChanges();
+    return true;
+  };
   const stop = (reset = false, resetClock = true): void => {
     if (running) playbackPaused = true;
     running = false;
@@ -1425,7 +1893,12 @@ export function createReplayController(
     resolvePlaybackWait?.();
     resolvePlaybackWait = undefined;
     if (reset) playbackResumeWaiters.splice(0).forEach((resume) => resume());
+    for (const onPlayback of [...navigationWaits])
+      onPlayback(reset ? 'stopped' : 'paused');
     if (reset) {
+      navigationsInFlight = [];
+      heldChanges = [];
+      options.cancelRecordedNavigations?.();
       recordedResponseResolver?.dispose();
       recordedResponseResolver = undefined;
       restoreFetch?.();
@@ -1436,7 +1909,8 @@ export function createReplayController(
       if (resetClock) clearReplayVisualState();
       restoreClock();
       restoreRandom();
-      if (resetClock) clock.reset(firstTime);
+      // Resetting cancels the tasks: those of the launch clock are the page's.
+      if (resetClock && !launchClock) clock.reset(firstTime);
       playbackEpoch = undefined;
       playbackPaused = false;
       terminated = true;
@@ -1644,6 +2118,8 @@ export function createReplayController(
       const recordedOptions = isRecord(payload['navigationOptions'])
         ? payload['navigationOptions']
         : {};
+      // A new navigation runs guards, which may read the state.
+      flushHeldChanges();
       try {
         const navigation = Promise.resolve(
           options.navigateToRecordedRoute(url, {
@@ -1655,15 +2131,9 @@ export function createReplayController(
               : {}),
           }),
         );
-        const timeline = advanceRouteLoadTimeline(event);
-        const [navigationResult, timelineResult] = await Promise.allSettled([
-          navigation,
-          timeline,
-        ]);
-        if (navigationResult.status === 'rejected')
-          throw navigationResult.reason;
-        if (timelineResult.status === 'rejected') throw timelineResult.reason;
-        if (!timelineResult.value) return undefined;
+        // Kept in flight: the actions recorded while it loads replay meanwhile.
+        trackNavigation(navigation, url, navigationEvent);
+        if (!(await advanceRouteLoadTimeline(event))) return undefined;
       } catch (error) {
         stop(true);
         options.onError?.(
@@ -1672,6 +2142,8 @@ export function createReplayController(
         return undefined;
       }
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
+        return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
         return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
@@ -1690,6 +2162,7 @@ export function createReplayController(
     if (event.kind === 'defer' && event.phase === 'started') {
       const payload = isRecord(event.payload) ? event.payload : {};
       const targetId = payload['targetId'];
+      flushHeldChanges();
       if (typeof targetId !== 'string' || !options.onDeferActivation) {
         stop(true);
         options.onError?.(
@@ -1767,6 +2240,8 @@ export function createReplayController(
       }
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
         return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
+        return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
         stop(true, false);
@@ -1810,6 +2285,8 @@ export function createReplayController(
         return undefined;
       }
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
+        return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
         return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
@@ -1884,6 +2361,8 @@ export function createReplayController(
         playbackEpoch = performance.now();
       options.onScroll?.(event);
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
+        return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
         return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
@@ -2054,6 +2533,8 @@ export function createReplayController(
       options.onInteraction?.(event, document.body);
       if (!(await restorePrimitiveChangesBetweenSteps(event, true)))
         return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
+        return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
         stop(true, false);
@@ -2092,6 +2573,8 @@ export function createReplayController(
     ) {
       await clock.advanceTo(Math.max(clock.now(), timeOf(event)));
       if (!(await restorePrimitiveChangesBetweenSteps(event))) return undefined;
+      if (!(await settleNavigations(interactions[cursor + 1])))
+        return undefined;
       cursor += 1;
       options.onProgress?.(
         cursor,
@@ -2256,6 +2739,11 @@ export function createReplayController(
       syncReplayVisualState(event);
       options.onInteraction?.(event, target ?? document.body);
       if (!(await restorePrimitiveChangesBetweenSteps(event))) return undefined;
+      if (
+        interactions[cursor + 1] &&
+        !(await settleNavigations(interactions[cursor + 1]))
+      )
+        return undefined;
       cursor += 1;
       if (cursor >= interactions.length) {
         // A visual-only hover can be the final replay step even when the
@@ -2281,6 +2769,7 @@ export function createReplayController(
             applyRecordedChange(trailingEvent);
           await Promise.resolve();
         }
+        if (!(await settleNavigations(undefined))) return undefined;
         await Promise.all(pendingInvocationTasks);
         if (pendingInvocationError !== undefined) throw pendingInvocationError;
         const trailingDifference = await checkRecomputedState();
@@ -2434,9 +2923,9 @@ export function createReplayController(
               detail: action === 'dblclick' ? 2 : action === 'click' ? 1 : 0,
             })
           : new Event(action, init);
+    // What runs now must not read a state still held back by a loading page.
+    flushHeldChanges();
     let navigationTask: Promise<void> | undefined;
-    let navigationFailed = false;
-    let navigationError: unknown;
     let replayInvocationsBySequence: Map<number, SendContextEvent> | undefined;
     // Preparation can reload or restore the target and take much longer than
     // any recorded gap. The interaction timeline begins when the first action
@@ -2491,20 +2980,12 @@ export function createReplayController(
         // Start routing without holding the replay timeline. Guards, resolvers,
         // or loaders can wait on virtual time and recorded events that follow
         // NavigationStart; awaiting the router here would deadlock those waits.
-        navigationTask = Promise.resolve()
-          .then(() =>
-            options.navigateToRecordedRoute?.(
-              String(payload['url']),
-              navigationOptions,
-            ),
-          )
-          .then(
-            () => undefined,
-            (error: unknown) => {
-              navigationFailed = true;
-              navigationError = error;
-            },
-          );
+        const navigationUrl = String(payload['url']);
+        navigationTask = Promise.resolve().then(() =>
+          options.navigateToRecordedRoute?.(navigationUrl, navigationOptions),
+        );
+        // Checked once the interval is over, or later if it is still loading.
+        trackNavigation(navigationTask, navigationUrl, navigation);
       } else {
         const replayCalls =
           plannedCommand?.kind === 'invoke'
@@ -2606,7 +3087,7 @@ export function createReplayController(
       }
     }
     let expectedCallIndex = 0;
-    const settleDeadline =
+    let settleDeadline =
       realDateNow() +
       Math.max(0, Math.min(options.settleTimeoutMs ?? 2500, 30_000));
     const observedCalls = () =>
@@ -2672,7 +3153,7 @@ export function createReplayController(
           commandCandidates.length > 0 ? commandCandidates : routeCandidates;
         if (
           candidates.length === 0 &&
-          navigationTask &&
+          (navigationTask || navigationsInFlight.length > 0) &&
           options.navigateToRecordedRoute
         )
           return undefined;
@@ -2828,7 +3309,7 @@ export function createReplayController(
         } else if (
           !observed &&
           intervalEvent.phase === 'succeeded' &&
-          navigationTask &&
+          (navigationTask || navigationsInFlight.length > 0) &&
           options.navigateToRecordedRoute
         ) {
           // The router promise is the authoritative terminal result when this
@@ -2883,6 +3364,23 @@ export function createReplayController(
         const recordedCall = replayInvocationsBySequence.get(
           intervalEvent.sequence,
         )!;
+        // The call is handed the element of its recorded event: a page just
+        // reloaded may not have rendered it yet. Waiting here holds the
+        // timeline, so the clock stays put until the call is made. An element
+        // still missing is reported by the call itself.
+        for (const target of replayedEventTargets(recordedCall)) {
+          if (ɵresolveCraftReplayTarget(target).status !== 'missing') continue;
+          const waitStartedAt = realDateNow();
+          await waitForCraftReplayTarget(
+            target,
+            options.interactionTargetTimeoutMs,
+            () => terminated,
+          );
+          if (terminated) return undefined;
+          // The time spent waiting is not time the calls took to settle.
+          settleDeadline += realDateNow() - waitStartedAt;
+        }
+        flushHeldChanges();
         pendingInvocationTasks.push(
           Promise.resolve()
             .then(() => options.invokeRecordedMethod!(recordedCall))
@@ -2920,7 +3418,7 @@ export function createReplayController(
           Object.assign(verifiedState, intervalEvent.state);
         verifiedEvent = intervalEvent;
       } else if (isRecordedPrimitiveChange && options.restoreState) {
-        options.restoreState(intervalEvent.state, intervalEvent);
+        restoreRecordedState(intervalEvent);
       } else if (
         intervalEvent.state !== undefined &&
         options.readState &&
@@ -2958,10 +3456,7 @@ export function createReplayController(
         expectedCallIndex += 1;
       }
     }
-    if (navigationTask) {
-      await navigationTask;
-      if (navigationFailed) throw navigationError;
-    }
+    if (!(await settleNavigations(followingInteraction))) return undefined;
     if (dispatchNatively && options.observedEvents) {
       // The handlers ran: the root calls recorded after this action must be
       // among the calls they made — checked before the state they produce,
@@ -3023,7 +3518,10 @@ export function createReplayController(
         : {};
       const operationId = missingStart.operationId;
       const operationObserved =
-        Boolean(navigationTask && options.navigateToRecordedRoute) ||
+        Boolean(
+          (navigationTask || navigationsInFlight.length > 0) &&
+            options.navigateToRecordedRoute,
+        ) ||
         options
           .observedEvents?.()
           .slice(observedBefore)
@@ -3226,8 +3724,93 @@ export function createReplayController(
       void advance();
     }, delay);
   };
+  /**
+   * Wait for the router to activate the page, without moving the clock past the
+   * delays it is waiting on. `false` when the replay was stopped first.
+   */
+  const awaitStartupActivation = async (
+    recorded: NonNullable<ReturnType<typeof recordedStartupActivation>>,
+  ): Promise<boolean> => {
+    let expired = false;
+    const limit = setTimeout(() => {
+      expired = true;
+    }, REPLAY_NAVIGATION_LIMIT_MS);
+    const following = interactions[startingCursor];
+    try {
+      while (!terminated) {
+        const activation = options.launch?.activation?.();
+        if (activation?.outcome === 'activated') break;
+        if (activation) {
+          if (!recorded.activates) break;
+          // A redirection fails one activation before the recorded one.
+          if (!recorded.fails)
+            throw new Error(
+              `L'activation de la page a échoué au replay : ${activation.error ?? 'aucune erreur publiée'}`,
+            );
+        }
+        if (expired)
+          throw new Error(
+            `La page n'est toujours pas activée après ${REPLAY_NAVIGATION_LIMIT_MS} ms. Horloge du replay : ${clock.now()} ms. Activation enregistrée : ${recorded.at} ms. Délais Craft en attente : ${clock.pendingTasks().length}.`,
+          );
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        if (terminated) return false;
+        // Only a startup guard moves the clock, one delay at a time and never
+        // past the next recorded action.
+        const task = clock.pendingTasks()[0];
+        const horizon =
+          recorded.guarded && following ? timeOf(following) : clock.now();
+        if (task && task.dueAt <= horizon)
+          await clock.advanceTo(Math.max(clock.now(), task.dueAt));
+      }
+    } finally {
+      clearTimeout(limit);
+    }
+    // The activated page arms its delays before the clock moves on.
+    await nextReplayTask();
+    return !terminated;
+  };
+  const advanceStartup = async (): Promise<void> => {
+    const first = interactions[0];
+    if (!launchClock || launchInstant === undefined || !first) return;
+    // The message can arrive before the router mounted the page.
+    let mount =
+      options.launch?.activation && !options.launch.pageActivated
+        ? recordedStartupActivation(session.events, first, timeOf)
+        : undefined;
+    // The beats before a resumed action are not replayed.
+    if (startingCursor === 0) {
+      const until = timeOf(first);
+      const moments = new Set(
+        session.events
+          .filter((event) => event.sequence < first.sequence)
+          .map(timeOf)
+          .filter((time) => time > launchInstant && time < until)
+          .sort((left, right) => left - right),
+      );
+      for (const time of [launchInstant, ...moments, until]) {
+        // What the previous moment delivered reaches the page before more
+        // delays expire.
+        await nextReplayTask();
+        if (terminated) return;
+        if (mount && time > mount.at) {
+          if (!(await awaitStartupActivation(mount))) return;
+          mount = undefined;
+        }
+        // Until the page is there, only what it was delivered moves on.
+        if (!mount) await clock.advanceTo(Math.max(clock.now(), time));
+        await options.onTimelineAdvance?.(time);
+      }
+    } else if (mount) await options.onTimelineAdvance?.(mount.at);
+    if (mount && !(await awaitStartupActivation(mount))) return;
+    await nextReplayTask();
+    if (terminated) return;
+    // A list still waiting for its next frame would be partial at `ready`.
+    const frame = clock.pendingTasks('scheduleFor')[0];
+    if (frame) await clock.advanceTo(frame.dueAt);
+  };
   return {
     plan: () => orchestrationPlan,
+    advanceStartup,
     clock,
     index: () => cursor,
     playing: () => running,
@@ -3269,6 +3852,7 @@ export function createReplayController(
         }
         playbackPaused = false;
         running = true;
+        for (const onPlayback of [...navigationWaits]) onPlayback('playing');
         playbackResumeWaiters.splice(0).forEach((resume) => resume());
         options.onProgress?.(
           cursor,
@@ -3308,6 +3892,87 @@ export function createReplayController(
       cursor = 0;
     },
   };
+}
+
+type NavigationOutcome = 'activated' | 'failed' | 'superseded';
+
+const NAVIGATION_OUTCOME_LABELS: Readonly<Record<NavigationOutcome, string>> = {
+  activated: 'activation',
+  failed: 'échec',
+  superseded: 'remplacement',
+};
+
+/** Where the recording shows a navigation ending, and how. */
+type RecordedNavigationEnd = Readonly<{
+  event?: SendContextEvent;
+  outcome?: NavigationOutcome;
+  successorUrl?: string;
+}>;
+
+type ReplayedNavigation = {
+  readonly url: string;
+  readonly end: RecordedNavigationEnd;
+  /** Resolves once the replayed navigation settled, whatever the outcome. */
+  readonly done: Promise<void>;
+  settled?: Readonly<{ outcome: NavigationOutcome; message?: string }>;
+};
+
+/**
+ * In order: the activation with its `navigationId` (without one, the first at
+ * its URL before the next navigation leaves); else the navigation that
+ * replaced it; else the last event of its participant.
+ */
+function recordedNavigationEnd(
+  events: readonly SendContextEvent[],
+  start: SendContextEvent,
+): RecordedNavigationEnd {
+  const navigationId = recordedNavigationId(start);
+  const url = isRecord(start.payload) ? start.payload['url'] : undefined;
+  const following = events
+    .filter(
+      (event) =>
+        event.sequence > start.sequence &&
+        event.participantId === start.participantId,
+    )
+    .sort((left, right) => left.sequence - right.sequence);
+  const successor = following.find(
+    (event) =>
+      isRecordedNavigationStart(event) &&
+      (navigationId === undefined ||
+        recordedNavigationId(event) !== navigationId),
+  );
+  const activation = following.find((event) => {
+    if (event.kind !== 'route-activation' || !isRecord(event.payload))
+      return false;
+    if (navigationId !== undefined)
+      return event.payload['navigationId'] === navigationId;
+    return (
+      event.payload['url'] === url &&
+      (!successor || event.sequence < successor.sequence)
+    );
+  });
+  if (activation && isRecord(activation.payload))
+    return {
+      event: activation,
+      outcome:
+        activation.payload['outcome'] === 'failed' ? 'failed' : 'activated',
+    };
+  if (successor && isRecord(successor.payload))
+    return {
+      event: successor,
+      outcome: 'superseded',
+      successorUrl: String(successor.payload['url']),
+    };
+  return { event: following.at(-1) };
+}
+
+function recordedNavigationId(start: SendContextEvent): number | undefined {
+  if (!isRecord(start.payload)) return undefined;
+  const routerEvent = start.payload['event'];
+  const id = isRecord(routerEvent)
+    ? routerEvent['navigationId']
+    : start.payload['navigationId'];
+  return typeof id === 'number' ? id : undefined;
 }
 
 function isReplayInvocationEvent(event: SendContextEvent): boolean {

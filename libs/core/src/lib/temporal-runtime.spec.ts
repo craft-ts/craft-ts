@@ -16,6 +16,7 @@ import {
   sequenceTemporalSchedule,
   withCraftTimeout,
   VirtualCraftTemporalRuntime,
+  ɵCraftReplayTemporalRuntime,
 } from './temporal-runtime';
 
 describe('VirtualCraftTemporalRuntime', () => {
@@ -299,5 +300,106 @@ describe('withCraftTimeout', () => {
       timeoutMs: 50,
     });
     expect(clock.pendingTasks()).toEqual([]);
+  });
+});
+
+describe('ɵCraftReplayTemporalRuntime', () => {
+  it('moves the clock and the pending deadlines to the recorded mount instant', async () => {
+    const clock = new ɵCraftReplayTemporalRuntime(0);
+    const fired: number[] = [];
+    clock.schedule(() => fired.push(clock.now()), 700);
+
+    clock.rebase(339, 1_000_000);
+
+    expect(clock.now()).toBe(339);
+    expect(clock.dateNow()).toBe(1_000_000);
+    expect(clock.pendingTasks().map((task) => task.dueAt)).toEqual([1039]);
+    await clock.advanceTo(1038);
+    expect(fired).toEqual([]);
+    await clock.advanceTo(1039);
+    expect(fired).toEqual([1039]);
+    expect(clock.dateNow()).toBe(1_000_700);
+  });
+
+  it('reads civil time as the virtual time when the recording has none', () => {
+    const clock = new ɵCraftReplayTemporalRuntime(0, { dateOrigin: 5_000 });
+    expect(clock.dateNow()).toBe(5_000);
+
+    clock.rebase(339);
+
+    expect(clock.dateNow()).toBe(339);
+  });
+
+  it('keeps cancellation and execution order across a rebase', async () => {
+    const clock = new ɵCraftReplayTemporalRuntime(0);
+    const fired: string[] = [];
+    clock.schedule(() => fired.push('late'), 20);
+    const cancelled = clock.schedule(() => fired.push('cancelled'), 5);
+    clock.schedule(() => fired.push('first'), 10);
+    clock.schedule(() => fired.push('second'), 10);
+
+    clock.rebase(1_000);
+    cancelled.cancel();
+    await clock.advanceTo(1_020);
+
+    expect(fired).toEqual(['first', 'second', 'late']);
+  });
+
+  it('runs the remaining tasks in real time once released', async () => {
+    vi.useFakeTimers();
+    try {
+      const clock = new ɵCraftReplayTemporalRuntime(0);
+      let ran = 0;
+      let cancelledRan = false;
+      clock.schedule(() => ran++, 700);
+      const cancelled = clock.schedule(() => (cancelledRan = true), 800);
+      clock.rebase(339);
+      await clock.advanceTo(539);
+
+      clock.release();
+      await vi.advanceTimersByTimeAsync(499);
+      expect(ran).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ran).toBe(1);
+      expect(clock.now()).toBe(1039);
+
+      cancelled.cancel();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(cancelledRan).toBe(false);
+      expect(clock.pendingTasks()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('behaves as a real clock for work scheduled after its release', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(2_000_000);
+      const clock = new ɵCraftReplayTemporalRuntime(0);
+      clock.release();
+
+      let slept = false;
+      void clock.sleep(50).then(() => (slept = true));
+      expect(clock.dateNow()).toBe(2_000_000);
+      // A replay that stopped may still ask to advance: nothing runs early.
+      await clock.advanceTo(10_000);
+      expect(await clock.advanceToNextTask()).toBe(false);
+      expect(slept).toBe(false);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(slept).toBe(true);
+
+      const next = new VirtualCraftTemporalRuntime(42);
+      const restore = activateCraftTemporalRuntime(next);
+      try {
+        expect(clock.now()).toBe(42);
+        clock.schedule(() => undefined, 5);
+        expect(next.pendingTasks()).toHaveLength(1);
+      } finally {
+        restore();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -37,6 +37,7 @@ export { ɵretrySchedule } from './lib/craft-program-operators';
 export {
   ɵonCraftTemporalRuntimeOverride,
   ɵinjectCraftTemporalRuntime,
+  ɵCraftReplayTemporalRuntime,
 } from './lib/temporal-runtime';
 export {
   ɵcraftRandomUUID,
