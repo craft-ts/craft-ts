@@ -1,3 +1,14 @@
+## 0.19.1 (2026-12-25)
+
+### 🩹 Fixes
+
+- **core:** ne plus afficher une page quittée sous une autre adresse ([ea035d84](https://github.com/craft-ts/craft-ts/commit/ea035d84))
+- **release:** écrire le changelog au format vérifié par la CI ([c64a30a1](https://github.com/craft-ts/craft-ts/commit/c64a30a1))
+
+### ❤️ Thank You
+
+- Romain
+
 ## 0.19.0 (2026-12-25)
 
 ### ⚠️ Breaking Changes
