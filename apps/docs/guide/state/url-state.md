@@ -36,8 +36,9 @@ const pagination =
     },
   );
 
-pagination(); // { page: 1, showArchived: false }
-pagination.page(); // 1
+// In a tracked generator: a read is consumed with yield*.
+yield* pagination(); // { page: 1, showArchived: false }
+yield* pagination.page(); // 1
 
 pagination.patch({ showArchived: true }); // navigates to ?showArchived=true
 pagination.set({ page: 4, showArchived: false });
@@ -55,7 +56,7 @@ route do not erase each other. A key that goes back to its `fallbackValue`
 leaves the URL.
 
 ```typescript
-// URL: /?q=craft
+// URL: /?q=craft. `view` and `search` expose `set`, as `pagination` does above.
 view.set({ tab: 'visual' }); // /?q=craft&tab=visual
 search.set({ q: '' }); //       /?tab=visual
 ```
@@ -83,13 +84,19 @@ only the URL write follows these options, on the declaration or on one call:
 | `preserveFragment: false` | Drops the `#fragment` on write.                                                         |
 
 ```typescript
-import { queryParams, queryParamCodec, queryParamsDebounce } from '@craft-ts/core';
+import { craftExpose, queryParams, queryParamCodec, queryParamsDebounce } from '@craft-ts/core';
 
 const search =
-  yield* queryParams('search', {
-    state: { q: { fallbackValue: '', codec: queryParamCodec.string() } },
-    limitUrlUpdates: queryParamsDebounce(300), // the URL follows 300 ms after the last keystroke
-  });
+  yield* queryParams(
+    'search',
+    {
+      state: { q: { fallbackValue: '', codec: queryParamCodec.string() } },
+      limitUrlUpdates: queryParamsDebounce(300), // the URL follows 300 ms after the last keystroke
+    },
+    function* ({ set }) {
+      yield* craftExpose('set', set);
+    },
+  );
 
 search.set({ q: 'craft' }, { history: 'push' }); // this one gets its own entry
 ```
@@ -133,18 +140,19 @@ import {
   craftRoute,
   craftRoutes,
   pathParams,
+  type PathParamsCodec,
 } from '@craft-ts/core';
 import { loadCraftComponent } from '@craft-ts/component';
 
-const positiveIntegerCodec = {
-  decode(raw: string) {
+const positiveIntegerCodec: PathParamsCodec<number> = {
+  decode(raw) {
     const value = Number(raw);
     if (!Number.isSafeInteger(value) || value < 1) {
       return craftException({ _tag: 'INVALID_PAGE', scope: 'parse' }, { raw });
     }
     return value;
   },
-  encode(value: number) {
+  encode(value) {
     return String(value);
   },
 };
@@ -321,7 +329,10 @@ Craft, while an Effect query or loader reacts to the resulting typed state.
 yield* queryParams(
     'pagination',
     {
-      state: { page: { fallbackValue: 1, codec: queryParamCodec.integer() } },
+      state: {
+        page: { fallbackValue: 1, codec: queryParamCodec.integer() },
+        pageSize: { fallbackValue: 10, codec: queryParamCodec.integer() },
+      },
     },
     function* ({ state, patch }) {
       yield* craftMethod('nextPage', function* () {
@@ -345,9 +356,18 @@ The point of URL state is usually to drive a fetch. Read it from the query's
 `params`:
 
 ```typescript
+import { CraftHttpClient, query } from '@craft-ts/core';
+
 yield* query('tasksQuery', {
-  params: () => ({ page: pagination.page() }),
-  loader: /* … */,
+  params: function* () {
+    return { page: yield* pagination.page() };
+  },
+  loader: function* ({ params }) {
+    return yield* CraftHttpClient.get(({ response }) => ({
+      url: `/api/tasks?page=${params.page}`,
+      success: response<Task[]>(),
+    }));
+  },
 });
 ```
 
@@ -359,10 +379,11 @@ A `decode` that throws keeps the fallback value rather than corrupting your
 state, and surfaces the failure:
 
 ```typescript
-if (mode.hasException()) {
-  mode.exceptions().list;
-  mode.exceptions().parse.mode?.code; // 'QueryParamDecodeError'
-  mode.exceptions().parse.mode?.payload;
+if (yield* mode.hasException()) {
+  const exceptions = yield* mode.exceptions();
+  exceptions.list;
+  exceptions.parse.mode?._tag; // 'QueryParamDecodeError'
+  exceptions.parse.mode?.payload;
 }
 ```
 

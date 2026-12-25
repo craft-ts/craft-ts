@@ -305,6 +305,15 @@ reusable behavior. For several machine insertions, use
 `insertStateMachinePipe`:
 
 ```typescript
+import {
+  craftComputed,
+  craftStateMachine,
+  craftUnique,
+  insertStateMachinePipe,
+  withBackNavigation,
+  withStateMachineHistory,
+} from '@craft-ts/core';
+
 const machine =
   yield* craftStateMachine(
     'editor',
@@ -312,10 +321,10 @@ const machine =
     transitions,
     stepContextFactory,
     insertStateMachinePipe(
-      withStateMachineHistory({
-        persist: { storeName: 'demo', key: 'editor' },
-      }),
-      withBackNavigation(),
+      withStateMachineHistory(
+        { persist: craftUnique({ storeName: 'demo', key: 'editor' }) },
+        withBackNavigation(),
+      ),
       function* ({ currentStep }) {
         yield* craftComputed('isReading', function* () {
           return (yield* currentStep()) === 'reading';
@@ -353,7 +362,6 @@ primitives in its context when the workflow needs them.
 | `transit()`              | Creates an attempt to enter the surrounding step       |
 | `initStateMachine`       | Declares the attempt that establishes the initial step |
 | `transitionGuard`        | Accepts or rejects a transition attempt                |
-| `transitionGuardEffect`  | Effect-aware guard for declared-synchronous Effects    |
 | `currentStep`            | Reactive union of step names                           |
 | `currentStepWithContext` | Reactive discriminated union of step contexts          |
 | `insertStateMachinePipe` | Composes machine insertions                            |

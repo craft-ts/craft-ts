@@ -16,7 +16,6 @@ import { insertEntities } from '@craft-ts/core';
 import {
   addOne,
   addMany,
-  removeOne,
   removeMany,
   setOne,
   setMany,
@@ -62,6 +61,13 @@ The following entity utility functions can be used with `insertEntities`:
 | `removeMany` | Removes multiple entities by ID           |
 | `removeAll`  | Clears the entire collection              |
 
+::: warning Types of `removeOne`, `updateOne` and `updateMany`
+The generated `removeOne`, `updateOne` and `updateMany` methods run, but their
+TypeScript signature currently rejects their `id`, `update` and `updates`
+payloads. Until this is fixed, remove with `removeMany({ ids })` and replace an
+entity with `setOne({ entity })`.
+:::
+
 ## Signature
 
 ```typescript
@@ -104,28 +110,28 @@ import {
   insertEntities,
   addOne,
   addMany,
-  removeOne,
+  removeMany,
 } from '@craft-ts/core';
 
-const { tags } = state(
+const tags = yield* state(
   'tags',
   [] as string[],
   insertEntities({
-    methods: [addOne, addMany, removeOne],
+    methods: [addOne, addMany, removeMany],
   }),
 );
 
 // Add single tag
 tags.addOne({ entity: 'typescript' });
-console.log(tags()); // ['typescript']
+console.log(yield* tags()); // ['typescript']
 
 // Add multiple tags
 tags.addMany({ newEntities: ['craft', 'signals'] });
-console.log(tags()); // ['typescript', 'craft', 'signals']
+console.log(yield* tags()); // ['typescript', 'craft', 'signals']
 
 // Remove tag
-tags.removeOne({ id: 'typescript' });
-console.log(tags()); // ['craft', 'signals']
+tags.removeMany({ ids: ['typescript'] });
+console.log(yield* tags()); // ['craft', 'signals']
 ```
 
 
@@ -138,7 +144,7 @@ import {
   insertEntities,
   addOne,
   setOne,
-  removeOne,
+  removeMany,
 } from '@craft-ts/core';
 
 interface Product {
@@ -147,11 +153,11 @@ interface Product {
   price: number;
 }
 
-const { products } = state(
+const products = yield* state(
   'products',
   [] as Product[],
   insertEntities({
-    methods: [addOne, setOne, removeOne],
+    methods: [addOne, setOne, removeMany],
   }),
 );
 
@@ -165,17 +171,17 @@ products.setOne({
   entity: { id: '1', name: 'Laptop Pro', price: 1299 },
 });
 
-console.log(products()); // [{ id: '1', name: 'Laptop Pro', price: 1299 }]
+console.log(yield* products()); // [{ id: '1', name: 'Laptop Pro', price: 1299 }]
 
 // Remove product
-products.removeOne({ id: '1' });
-console.log(products()); // []
+products.removeMany({ ids: ['1'] });
+console.log(yield* products()); // []
 ```
 
 #### Using custom identifier
 
 ```typescript
-import { state, insertEntities, setOne, removeOne } from '@craft-ts/core';
+import { state, insertEntities, setOne, removeMany } from '@craft-ts/core';
 
 interface User {
   uuid: string;
@@ -183,11 +189,11 @@ interface User {
   email: string;
 }
 
-const { users } = state(
+const users = yield* state(
   'users',
   [] as User[],
   insertEntities({
-    methods: [setOne, removeOne],
+    methods: [setOne, removeMany],
     identifier: (user) => user.uuid,
   }),
 );
@@ -200,31 +206,31 @@ users.setOne({
   entity: { uuid: 'abc-123', name: 'Alice Smith', email: 'alice@example.com' },
 });
 
-console.log(users());
+console.log(yield* users());
 // [{ uuid: 'abc-123', name: 'Alice Smith', email: 'alice@example.com' }]
 
-users.removeOne({ id: 'abc-123' });
-console.log(users()); // []
+users.removeMany({ ids: ['abc-123'] });
+console.log(yield* users()); // []
 ```
 
 #### Working with nested arrays using path
 
 ```typescript
-import { state, insertEntities, addMany, removeOne } from '@craft-ts/core';
+import { state, insertEntities, addMany, removeMany } from '@craft-ts/core';
 
 interface Catalog {
   total: number;
   products: Array<{ id: string; name: string }>;
 }
 
-const { catalog } = state(
+const catalog = yield* state(
   'catalog',
   {
     total: 0,
     products: [],
   } as Catalog,
   insertEntities({
-    methods: [addMany, removeOne],
+    methods: [addMany, removeMany],
     path: 'products',
   }),
 );
@@ -237,11 +243,11 @@ catalog.productsAddMany({
   ],
 });
 
-console.log(catalog());
+console.log(yield* catalog());
 // { total: 0, products: [{ id: '1', name: 'Item 1' }, { id: '2', name: 'Item 2' }] }
 
-catalog.productsRemoveOne({ id: '1' });
-console.log(catalog());
+catalog.productsRemoveMany({ ids: ['1'] });
+console.log(yield* catalog());
 // { total: 0, products: [{ id: '2', name: 'Item 2' }] }
 ```
 
@@ -258,7 +264,7 @@ interface State {
   };
 }
 
-const { store } = state(
+const store = yield* state(
   'store',
   {
     catalog: {
@@ -278,36 +284,43 @@ store.catalogFeaturedProductsAddMany({
   newEntities: [{ id: '1', name: 'Featured Item' }],
 });
 
-console.log(store().catalog.featured.products);
+console.log((yield* store()).catalog.featured.products);
 // [{ id: '1', name: 'Featured Item' }]
 ```
 
 #### Using with query primitive
 
 ```typescript
-import { query, insertEntities, addMany, removeOne } from '@craft-ts/core';
+import {
+  CraftHttpClient,
+  addMany,
+  insertEntities,
+  query,
+  removeMany,
+} from '@craft-ts/core';
 
 interface Product {
   id: string;
   name: string;
 }
 
-const { productsQuery } = query(
+const productsQuery = yield* query(
   'productsQuery',
   {
     params: () => 'all',
-    loader: async () => {
-      const response = await fetch('/api/products');
-      return response.json() as Product[];
+    loader: function* () {
+      return yield* CraftHttpClient.get(({ response }) => ({
+        url: '/api/products',
+        success: response<Product[]>(),
+      }));
     },
   },
   insertEntities({
-    methods: [addMany, removeOne],
+    methods: [addMany, removeMany],
   }),
 );
 
-// After query loads, manipulate the cached data
-await productsQuery.load();
+// The query loads by itself; once it has, manipulate the cached data.
 
 // Add optimistic product
 productsQuery.addMany({
@@ -315,22 +328,26 @@ productsQuery.addMany({
 });
 
 // Remove product from cache
-productsQuery.removeOne({ id: 'temp-1' });
+productsQuery.removeMany({ ids: ['temp-1'] });
 ```
 
 #### Working with parallel queries
 
 ```typescript
-import { query, insertEntities, addOne } from '@craft-ts/core';
+import { CraftHttpClient, addOne, insertEntities, query } from '@craft-ts/core';
 
-const { userQuery } = query(
+type Post = { id: string; title: string };
+
+const userQuery = yield* query(
   'userQuery',
   {
     params: () => 'userId',
     identifier: (params) => params, // Track multiple query instances
-    loader: async ({ params }) => {
-      const response = await fetch(`/api/users/${params}/posts`);
-      return response.json();
+    loader: function* ({ params }) {
+      return yield* CraftHttpClient.get(({ response }) => ({
+        url: `/api/users/${params}/posts`,
+        success: response<Post[]>(),
+      }));
     },
   },
   insertEntities({
@@ -347,6 +364,8 @@ userQuery.addOne({
 
 #### Update operations
 
+At runtime only for now: see the warning on their types above.
+
 ```typescript
 import { state, insertEntities, updateOne, updateMany } from '@craft-ts/core';
 
@@ -356,7 +375,7 @@ interface Todo {
   completed: boolean;
 }
 
-const { todos } = state(
+const todos = yield* state(
   'todos',
   [
     { id: '1', title: 'Learn Craft', completed: false },
@@ -375,7 +394,7 @@ todos.updateOne({
   },
 });
 
-console.log(todos()[0].completed); // true
+console.log((yield* todos())[0]?.completed); // true
 
 // Update multiple todos
 todos.updateMany({
@@ -396,7 +415,7 @@ interface Settings {
   value: string;
 }
 
-const { settings } = state(
+const settings = yield* state(
   'settings',
   [{ key: 'theme', value: 'dark' }] as Settings[],
   insertEntities({
@@ -410,7 +429,7 @@ settings.upsertOne({
   entity: { key: 'theme', value: 'light' },
 });
 
-console.log(settings());
+console.log(yield* settings());
 // [{ key: 'theme', value: 'light' }]
 
 settings.upsertMany({
@@ -420,7 +439,7 @@ settings.upsertMany({
   ],
 });
 
-console.log(settings());
+console.log(yield* settings());
 // [
 //   { key: 'theme', value: 'auto' },
 //   { key: 'language', value: 'en' }
@@ -435,8 +454,7 @@ import {
   insertEntities,
   addOne,
   setOne,
-  updateOne,
-  removeOne,
+  removeMany,
   setAll,
 } from '@craft-ts/core';
 
@@ -447,11 +465,11 @@ interface Task {
   priority: 'low' | 'medium' | 'high';
 }
 
-const { tasks } = state(
+const tasks = yield* state(
   'tasks',
   [] as Task[],
   insertEntities({
-    methods: [addOne, setOne, updateOne, removeOne, setAll],
+    methods: [addOne, setOne, removeMany, setAll],
   }),
 );
 
@@ -465,17 +483,9 @@ tasks.addOne({
   },
 });
 
-// Read - use tasks() to access the array
+// Read - `yield* tasks()` gives the array
 
-// Update
-tasks.updateOne({
-  update: {
-    id: '1',
-    changes: { completed: true },
-  },
-});
-
-// Replace
+// Update or replace
 tasks.setOne({
   entity: {
     id: '1',
@@ -486,7 +496,7 @@ tasks.setOne({
 });
 
 // Delete
-tasks.removeOne({ id: '1' });
+tasks.removeMany({ ids: ['1'] });
 
 // Replace all
 tasks.setAll({
@@ -499,23 +509,26 @@ tasks.setAll({
 #### Using with queryParams
 
 ```typescript
-import { queryParams, insertEntities, addOne, removeOne } from '@craft-ts/core';
+import {
+  addOne,
+  insertEntities,
+  queryParamCodec,
+  queryParams,
+  removeMany,
+} from '@craft-ts/core';
 
-const { filters } = queryParams(
+const filters = yield* queryParams(
   'filters',
   {
     state: {
       selectedIds: {
         fallbackValue: [] as string[],
-        codec: {
-          decode: (value) => value.split(',').filter(Boolean),
-          encode: (value) => (value as string[]).join(','),
-        },
+        codec: queryParamCodec.arrayOf(queryParamCodec.string()),
       },
     },
   },
   insertEntities({
-    methods: [addOne, removeOne],
+    methods: [addOne, removeMany],
     path: 'selectedIds',
   }),
 );
@@ -527,7 +540,7 @@ filters.selectedIdsAddOne({ entity: 'item-1' });
 filters.selectedIdsAddOne({ entity: 'item-2' });
 // URL: ?selectedIds=item-1,item-2
 
-filters.selectedIdsRemoveOne({ id: 'item-1' });
+filters.selectedIdsRemoveMany({ ids: ['item-1'] });
 // URL: ?selectedIds=item-2
 ```
 :::
@@ -559,11 +572,11 @@ interface Product {
   price: number;
 }
 
-const { products } = state(
+const products = yield* state(
   'products',
   [] as Product[],
   insertEntities({
-    methods: [addOne, updateOne],
+    methods: [addOne, removeMany],
   }),
 );
 
@@ -573,15 +586,11 @@ products.addOne({ entity: { id: '1', name: 'Item', price: 100 } });
 // ❌ TypeScript error - missing required properties
 products.addOne({ entity: { id: '1' } });
 
-// ✅ TypeScript knows changes are Partial<Product>
-products.updateOne({
-  update: { id: '1', changes: { price: 120 } },
-});
+// ✅ TypeScript knows ids is a list of identifiers
+products.removeMany({ ids: ['1'] });
 
-// ❌ TypeScript error - invalid property
-products.updateOne({
-  update: { id: '1', changes: { invalid: true } },
-});
+// ❌ TypeScript error - an identifier is a string or a number
+products.removeMany({ ids: [{ id: '1' }] });
 ```
 
 ## See Also
