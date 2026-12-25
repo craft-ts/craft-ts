@@ -89,6 +89,30 @@ describe('server function client: files', () => {
     ).toMatchObject({ extras: [] });
   });
 
+  it('takes an empty list of files next to another file', async () => {
+    const { call } = transport();
+    expect(
+      await call({
+        id: 'animals.add',
+        input: { name: 'Ada', photo: file('cat.png'), extras: [] },
+      }),
+    ).toEqual({
+      input: { name: 'Ada' },
+      photo: ['cat.png', 3],
+      extras: [],
+    });
+  });
+
+  it('keeps an empty array of the business input', async () => {
+    const { call } = transport();
+    expect(
+      await call({
+        id: 'animals.add',
+        input: { name: 'Ada', tags: [], photo: file('cat.png'), extras: [] },
+      }),
+    ).toMatchObject({ input: { name: 'Ada', tags: [] }, extras: [] });
+  });
+
   it('keeps sending JSON when no file is in the input', async () => {
     const { call, sent } = transport();
     await call({ id: 'animals.add', input: { name: 'Ada' } });

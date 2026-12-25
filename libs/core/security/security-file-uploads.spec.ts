@@ -306,6 +306,51 @@ describe('server functions: file uploads', () => {
     );
   });
 
+  it.each([
+    ['an empty list for a single field', 'photo', []],
+    ['a list that is not empty', 'extras', ['x']],
+  ])('refuses %s written in the JSON part', async (_label, key, value) => {
+    await expectRefusal(
+      await registry().handle(
+        upload(
+          form([
+            ['craft-request', requestPart({ name: 'Ada', [key]: value })],
+            ['extras', png(1)],
+          ]),
+        ),
+      ),
+      400,
+      'CRAFT_SERVER_FUNCTION_MULTIPART_INVALID',
+    );
+  });
+
+  it('reads an empty list in the JSON part as no file', async () => {
+    const album = serverFunction('animals.album', nameSchema, {
+      exposure: 'client',
+      files: {
+        cover: fileField({ maxBytes: 10, optional: true }),
+        photos: fileField({ maxBytes: 10, multiple: true, maxFiles: 2 }),
+      },
+    })
+      .handler(() => 'ok')
+      .exposeErrors({});
+    const request = form([
+      [
+        'craft-request',
+        requestPart({ name: 'Ada', photos: [] }, 'animals.album'),
+      ],
+      ['cover', png(1)],
+    ]);
+    // Required and empty: missing, not an invalid body.
+    await expectRefusal(
+      await createServer({ functions: [album] }).handle(
+        upload(request, { origin: 'https://craft.test' }, 'animals.album'),
+      ),
+      400,
+      'CRAFT_SERVER_FUNCTION_FILE_MISSING',
+    );
+  });
+
   it('refuses a JSON call that names a file as text', async () => {
     await expectRefusal(
       await registry().handle(

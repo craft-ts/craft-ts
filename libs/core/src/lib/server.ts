@@ -726,10 +726,14 @@ function attachFileParts(
 ): Record<string, unknown> | undefined {
   const fields = input === undefined ? {} : input;
   if (!isRecord(fields) || Array.isArray(fields)) return undefined;
-  // A declared file never comes from the JSON part.
-  if (Object.keys(declared).some((name) => Object.hasOwn(fields, name))) {
-    return undefined;
-  }
+  // A declared file never comes from the JSON part. An empty list is not one:
+  // a caller writes there the `multiple` field it has no file for.
+  const smuggled = Object.entries(declared).some(([name, field]) => {
+    if (!Object.hasOwn(fields, name)) return false;
+    const value = fields[name];
+    return !(field.multiple && Array.isArray(value) && value.length === 0);
+  });
+  if (smuggled) return undefined;
   const received = new Map<string, FormDataEntryValue[]>();
   for (const [name, value] of parts) {
     if (!Object.hasOwn(declared, name)) {
