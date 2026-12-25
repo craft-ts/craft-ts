@@ -37,6 +37,11 @@ export default defineConfig({
             : production
               ? 'npm run build:demo:production && NX_DAEMON=false npx nx serve-static demo --port 3000'
               : 'NX_DAEMON=false npx nx serve demo --port 3000',
+        // The functional routes check what each action renders again.
+        env:
+          production || process.env['E2E_SERVER'] === 'vite'
+            ? {}
+            : { VITE_DEMO_TRACING: 'true' },
         url: 'http://localhost:3000',
         reuseExistingServer: true,
         cwd: workspaceRoot,
