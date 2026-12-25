@@ -11,7 +11,7 @@ const {
   walk,
 } = require('./declarative-pattern-utils.cjs');
 const { findVariable } = require('./craft-handle-utils.cjs');
-const { isInTransitionStep } = require('./transition-step-utils.cjs');
+const { findDelayedTransition } = require('./delayed-transition-utils.cjs');
 
 const TIMERS = new Set(['timer', 'interval']);
 
@@ -45,14 +45,21 @@ module.exports = {
       );
     };
 
+    const started = [];
+    /** Timers that move a machine: no-delayed-transition reports them. */
+    const moving = new Set();
+
     return {
       ImportDeclaration: core.ImportDeclaration,
+
+      CallExpression(node) {
+        const delayed = findDelayedTransition(node, sourceCode);
+        if (delayed) moving.add(delayed.node);
+      },
 
       'CallExpression[callee.property.name="pipe"]'(node) {
         const source = node.callee.object;
         if (source.type !== 'Identifier' || !isEventSource(source)) return;
-        // A delay inside a machine step is reported by no-delayed-transition.
-        if (isInTransitionStep(node, sourceCode)) return;
         for (const operator of node.arguments) {
           walk(operator, (child) => {
             if (child.type !== 'CallExpression') return;
@@ -65,11 +72,18 @@ module.exports = {
             )?.node;
             const timer = specifier?.imported.name;
             if (!TIMERS.has(timer)) return;
-            context.report({
-              node: child,
-              messageId: 'eventStarted',
-              data: { timer, source: source.name },
-            });
+            started.push({ node: child, timer, source: source.name });
+          });
+        }
+      },
+
+      'Program:exit'() {
+        for (const { node, timer, source } of started) {
+          if (moving.has(node)) continue;
+          context.report({
+            node,
+            messageId: 'eventStarted',
+            data: { timer, source },
           });
         }
       },

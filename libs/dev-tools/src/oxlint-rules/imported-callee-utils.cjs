@@ -1,6 +1,6 @@
 /**
- * Recognises `transitionStep(...)` of `@craft-ts/core`, imported by name, under
- * another name or through a namespace.
+ * Recognises a call to a package export, imported by name, under another name or
+ * through a namespace.
  */
 const { findVariable } = require('./craft-handle-utils.cjs');
 const { propertyName } = require('./declarative-pattern-utils.cjs');
@@ -43,21 +43,4 @@ function isImportedCallee(callee, name, source, sourceCode) {
   );
 }
 
-function isInTransitionStep(node, sourceCode) {
-  for (let current = node.parent; current; current = current.parent) {
-    if (
-      current.type === 'CallExpression' &&
-      isImportedCallee(
-        current.callee,
-        'transitionStep',
-        '@craft-ts/core',
-        sourceCode,
-      )
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-module.exports = { importedFrom, isImportedCallee, isInTransitionStep };
+module.exports = { isImportedCallee };

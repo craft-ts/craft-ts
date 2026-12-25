@@ -79,7 +79,9 @@ describe('no-delayed-transition', () => {
     expect(messages.map((message) => message.ruleId)).toEqual([
       'craft/no-delayed-transition',
     ]);
-    expect(messages[0]?.message).toContain("stepHeldFor('reading', ms)");
+    // `reading` is the step being entered: naming it would be wrong advice.
+    expect(messages[0]?.message).toContain('the name of the step to leave');
+    expect(messages[0]?.message).not.toContain('reading');
   });
 
   it('follows a renamed import', () => {
@@ -170,5 +172,28 @@ describe('no-delayed-transition', () => {
         ),
       ),
     ).toEqual(['craft/no-delayed-transition']);
+  });
+
+  it('reports once when the delayed stream is a local const', () => {
+    expect(
+      rules(
+        machine(
+          `const later$ = done$.pipe(switchMap(() => timer(1)));
+           yield* on$(later$, () => transit());`,
+          `const done$ = yield* source$('done$');`,
+        ),
+      ),
+    ).toEqual(['craft/no-delayed-transition']);
+  });
+
+  it('leaves a timer that does not move the machine to no-event-started-timer', () => {
+    expect(
+      rules(
+        machine(
+          `yield* on$(done$.pipe(switchMap(() => timer(1))), () => patch());`,
+          `const done$ = yield* source$('done$');`,
+        ),
+      ),
+    ).toEqual(['craft/no-event-started-timer']);
   });
 });
