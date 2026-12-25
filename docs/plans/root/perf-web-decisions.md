@@ -679,3 +679,27 @@ L'accueil CLI fait neuf fois moins d'appels que `/herbier` et coûte pourtant pl
 - **Gain médian de `plafond` sous 5 % : rien n'est écrit et W2 est clos pour le chargement.** À 5 % ou plus, le profil sert à en déduire ce qu'une sortie compilée ferait encore (création du DOM, liaisons, mise en page), et le seuil s'applique au reste.
 - Le profil est en temps, pas en instructions : il répartit, il ne décide pas seul.
 - Précisions du chef du chantier, ajoutées avant la mesure : `plafond` retire aussi du travail du navigateur (création, style, mise en page) qu'aucun compilateur ne supprime ; au-dessus de 5 %, cette part est chiffrée avec le profil avant de conclure. Si `sansintl` gagne au moins 5 %, rien n'est corrigé : c'est une autre décision que W2.
+
+### Première fenêtre du premier rendu (25 décembre 2026, 1 h 04 à 1 h 05)
+
+Charge de 7,1 à 5,7. Accueil CLI, écart à la référence, passe par passe :
+
+| Version    | Écart (%)                             | Médiane               | En M  |
+| ---------- | ------------------------------------- | --------------------- | ----- |
+| témoin     | −0,5 / +0,3 / +0,8 / −0,3 / +0,2      | +0,2 % : page retenue | +0,9  |
+| `plafond`  | −11,5 / −12,0 / −12,3 / −12,1 / −11,7 | **−12,0 %**           | −65,3 |
+| `sansintl` | −18,3 / −18,3 / −17,8 / −18,5 / −18,0 | **−18,3 %**           | −99,8 |
+
+- **`plafond` dépasse 5 %. L'attente annoncée avant la mesure (moins de 5 %) était fausse.** Le nombre d'appels ne prédisait pas le coût.
+- **Le profil ne suffit pas à trancher.** Balises, injection et signaux, supposés gratuits une fois compilés, valent de 2,7 à 6,9 % du chargement selon les passes comparées ; les balises seules, de 0,9 à 9,7 %. Trois passes, avec 2 à 26 ms d'écart total : trop de bruit.
+- **`sansintl` : autre décision que W2, rien n'est corrigé.** `libs/i18n/src/lib/i18n.ts:563` et `:573` construisent un `Intl.NumberFormat` et un `Intl.DateTimeFormat` à chaque formatage. À l'accueil, trois formateurs sont construits, une seule fois chacun, sans doublon : le coût vient donc probablement du premier usage de `Intl` dans le navigateur (non vérifié). Le témoin Solid construit les mêmes.
+
+### Seconde lecture proposée, règle écrite avant la mesure
+
+Série ajoutée après lecture des résultats ci-dessus, faute d'un profil assez précis. Le seuil de 5 % ne change pas.
+
+- `plafond2` : `plafond`, plus les six traductions demandées par les `aria-label`. L'application les garde, compilée ou non.
+- `statique` et `statique2` : le DOM final de `ref` et de `plafond2`, sans JavaScript. Leur écart donne la part du navigateur, qu'aucun compilateur ne retire.
+- **Borne = (`ref` − `plafond2`) − (`statique` − `statique2`), en part de `ref`, calculée par passe.** Médiane sous 5 % : W2 est clos pour le chargement. À 5 % ou plus : sortie écrite à la main.
+- Cette borne reste haute : elle suppose gratuits le code compilé, les trois liens, les deux boutons et la création des éléments par JavaScript.
+- Témoin à 1 % au plus dans chaque passe, sinon série jetée. Aucune autre série ne suivra pour cette question.
