@@ -14,8 +14,8 @@
 - **core:** let the debug replay clock be rebased and released ([75077bc1](https://github.com/craft-ts/craft-ts/commit/75077bc1))
 - **core:** sélectionner les lignes par identifiant avec selectFormTree ([82c5d66f](https://github.com/craft-ts/craft-ts/commit/82c5d66f))
 - **core:** compter les requêtes HTTP des enfants dans celles d'une route ([5ad0d21f](https://github.com/craft-ts/craft-ts/commit/5ad0d21f))
-- ⚠️  **core:** typer les liens avec la valeur décodée des paramètres de chemin ([7aa7d6dc](https://github.com/craft-ts/craft-ts/commit/7aa7d6dc))
-- ⚠️  **core:** exiger le handler SCHEMA_VALIDATION_ERROR des sources avec schéma ([143c1b8b](https://github.com/craft-ts/craft-ts/commit/143c1b8b))
+- ⚠️ **core:** typer les liens avec la valeur décodée des paramètres de chemin ([7aa7d6dc](https://github.com/craft-ts/craft-ts/commit/7aa7d6dc))
+- ⚠️ **core:** exiger le handler SCHEMA_VALIDATION_ERROR des sources avec schéma ([143c1b8b](https://github.com/craft-ts/craft-ts/commit/143c1b8b))
 - **style:** règle décidant qu'une feuille peut être livrée en valeurs ([93836340](https://github.com/craft-ts/craft-ts/commit/93836340))
 - **style:** autoriser encodeURIComponent et refuser l'accès au registre ([b9bf33b4](https://github.com/craft-ts/craft-ts/commit/b9bf33b4))
 - **style:** livrer en valeurs les feuilles traitables en construction de production ([f3169530](https://github.com/craft-ts/craft-ts/commit/f3169530))
@@ -42,19 +42,19 @@
 - **component:** ne plus signaler comme écart une source laissée hors du HTML serveur ([0521de6e](https://github.com/craft-ts/craft-ts/commit/0521de6e))
 - **component:** garder les items profonds d'un accesseur de service ([7f2397f0](https://github.com/craft-ts/craft-ts/commit/7f2397f0))
 - **core:** rethrow the loader error from craftUntilSettled, not its reader ([b1f69707](https://github.com/craft-ts/craft-ts/commit/b1f69707))
-- ⚠️  **core:** retirer l'option `collection` de `craftService` ([c8888c5e](https://github.com/craft-ts/craft-ts/commit/c8888c5e))
+- ⚠️ **core:** retirer l'option `collection` de `craftService` ([c8888c5e](https://github.com/craft-ts/craft-ts/commit/c8888c5e))
 - **core:** refuse a craftGen factory returning a function, and non-function route steps ([adbbb319](https://github.com/craft-ts/craft-ts/commit/adbbb319))
 - **core:** export ServerFunctionDependency from @craft-ts/core/server ([d4c51221](https://github.com/craft-ts/craft-ts/commit/d4c51221))
 - **core:** compiler query avec identifier sous TypeScript 6 ([27b66048](https://github.com/craft-ts/craft-ts/commit/27b66048))
-- ⚠️  **core:** aligner des types annoncés sur ce qui s'exécute ([9a665988](https://github.com/craft-ts/craft-ts/commit/9a665988))
-- ⚠️  **core:** lire les membres d'un formulaire public avec yield* ([c877f4e3](https://github.com/craft-ts/craft-ts/commit/c877f4e3))
+- ⚠️ **core:** aligner des types annoncés sur ce qui s'exécute ([9a665988](https://github.com/craft-ts/craft-ts/commit/9a665988))
+- ⚠️ **core:** lire les membres d'un formulaire public avec yield\* ([c877f4e3](https://github.com/craft-ts/craft-ts/commit/c877f4e3))
 - **core:** paginer en cumulatif une query aux params en lecture seule ([41dcaa96](https://github.com/craft-ts/craft-ts/commit/41dcaa96))
 - **core:** comparer les entrées entières du registre de routes écrit à la main ([74e161f8](https://github.com/craft-ts/craft-ts/commit/74e161f8))
 - **core:** accepter le montage paresseux à côté de la page qu'il charge ([76dbc995](https://github.com/craft-ts/craft-ts/commit/76dbc995))
 - **core:** typer les sélecteurs d'un modèle déclaré en interface ([bbb8554d](https://github.com/craft-ts/craft-ts/commit/bbb8554d))
 - **core:** accepter insertEntityCache sous craftPipe sur une query sans identifier ([ad0c5ac7](https://github.com/craft-ts/craft-ts/commit/ad0c5ac7))
 - **core:** accepter cancelOnLeave, prefetch et cumulativePages après un autre membre de craftPipe ([93e15b03](https://github.com/craft-ts/craft-ts/commit/93e15b03))
-- ⚠️  **core:** refuser fallbackValue sans codec dans pathParams ([f9e71a8c](https://github.com/craft-ts/craft-ts/commit/f9e71a8c))
+- ⚠️ **core:** refuser fallbackValue sans codec dans pathParams ([f9e71a8c](https://github.com/craft-ts/craft-ts/commit/f9e71a8c))
 - **demo:** corriger les types de l'attestation visuelle e2e ([c606dcbb](https://github.com/craft-ts/craft-ts/commit/c606dcbb))
 - **demo:** déclarer le codec de personId dans le registre et lier avec le nombre ([5027855d](https://github.com/craft-ts/craft-ts/commit/5027855d))
 - **demo-ssr:** transférer la query de la page d'accueil ([e81d454a](https://github.com/craft-ts/craft-ts/commit/e81d454a))
@@ -91,27 +91,27 @@
 - **core:** rendre au noyau les effets de rendu sans dépendance ([d9afacb1](https://github.com/craft-ts/craft-ts/commit/d9afacb1))
 - **core:** nommer les membres d'un service une seule fois par instance ([b400b587](https://github.com/craft-ts/craft-ts/commit/b400b587))
 
-#### ⚠️  Breaking Changes
+#### ⚠️ Breaking Changes
 
-- **core:** exiger le handler SCHEMA_VALIDATION_ERROR des sources avec schéma  ([143c1b8b](https://github.com/craft-ts/craft-ts/commit/143c1b8b))
+- **core:** exiger le handler SCHEMA_VALIDATION_ERROR des sources avec schéma ([143c1b8b](https://github.com/craft-ts/craft-ts/commit/143c1b8b))
   `asyncStateNode` exige `SCHEMA_VALIDATION_ERROR` dans
   `exception` pour une source qui déclare un schéma, et le code entre dans le
   canal d'exceptions de la source.
-- **core:** refuser fallbackValue sans codec dans pathParams  ([f9e71a8c](https://github.com/craft-ts/craft-ts/commit/f9e71a8c))
+- **core:** refuser fallbackValue sans codec dans pathParams ([f9e71a8c](https://github.com/craft-ts/craft-ts/commit/f9e71a8c))
   `pathParams('count', { fallbackValue: 0 })` ne compile plus.
   Ajouter un codec, ou retirer fallbackValue et lire une chaîne.
-- **core:** typer les liens avec la valeur décodée des paramètres de chemin  ([7aa7d6dc](https://github.com/craft-ts/craft-ts/commit/7aa7d6dc))
+- **core:** typer les liens avec la valeur décodée des paramètres de chemin ([7aa7d6dc](https://github.com/craft-ts/craft-ts/commit/7aa7d6dc))
   un lien vers un paramètre muni d'un codec refuse désormais la
   chaîne et attend la valeur décodée.
-- **core:** lire les membres d'un formulaire public avec yield*  ([c877f4e3](https://github.com/craft-ts/craft-ts/commit/c877f4e3))
+- **core:** lire les membres d'un formulaire public avec yield* ([c877f4e3](https://github.com/craft-ts/craft-ts/commit/c877f4e3))
   lire form.value() sans yield* rend désormais un lecteur.
-  Remplacement : yield* form.value(). Les types le demandaient déjà.
+  Remplacement : yield\* form.value(). Les types le demandaient déjà.
   selectX() et forms() ne changent pas.
-- **core:** aligner des types annoncés sur ce qui s'exécute  ([9a665988](https://github.com/craft-ts/craft-ts/commit/9a665988))
+- **core:** aligner des types annoncés sur ce qui s'exécute ([9a665988](https://github.com/craft-ts/craft-ts/commit/9a665988))
   byValidator.required ou byValidator.email ne compilent plus
   (ces clés valaient toujours undefined) ; utiliser le nom du validateur
   (cRequired, cEmail). Un patch vers une clé absente de l'état ne compile plus.
-- **core:** retirer l'option `collection` de `craftService`  ([c8888c5e](https://github.com/craft-ts/craft-ts/commit/c8888c5e))
+- **core:** retirer l'option `collection` de `craftService` ([c8888c5e](https://github.com/craft-ts/craft-ts/commit/c8888c5e))
   les types de `craftService` refusent maintenant l'option
   `collection`. La retirer : un service `global` se comporte comme avant, un
   service fourni ne pouvait déjà pas être lu.
