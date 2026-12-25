@@ -4,11 +4,12 @@
 
 Le prototype répond à une question : en gardant l'écriture applicative de craft-ts telle quelle (donc ses types), que vaut un moteur réécrit de zéro ? Les deux fixtures du banc, `src/craft-page` et `src/craft/main.ts`, sont construites sans y toucher ; seule la racine des bibliothèques change.
 
-| Fichier       | Rôle                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `rt.ts.txt`   | le moteur, en un module : signaux, services, injection, balises, composants, `forNode`, `ifNode`, `matchNode` |
-| `prepare.mjs` | écrit une racine de bibliothèques (`libs/core`, `libs/component`, `libs/style`) à partir de `rt.ts.txt`       |
-| `mesures/`    | résultats bruts de `page-lab.mjs` et `lab.mjs` : page, liste de 5 000 lignes, ablations                       |
+| Fichier           | Rôle                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `rt.ts.txt`       | le moteur, en un module : signaux, services, injection, balises, composants, `forNode`, `ifNode`, `matchNode` |
+| `rt-coeur.ts.txt` | la couche de rendu seule, sur le vrai `@craft-ts/core` (sonde du lot 0, `docs/plans/2026-12-25-moteur-2.md`)  |
+| `prepare.mjs`     | écrit une racine de bibliothèques (`libs/core`, `libs/component`, `libs/style`) à partir de `rt.ts.txt`       |
+| `mesures/`        | résultats bruts de `page-lab.mjs` et `lab.mjs` : page, liste de 5 000 lignes, ablations, sonde (`sonde.json`) |
 
 La source finit par `.txt` pour rester hors des contrôles du dépôt, comme dans `../compilateur-fusion`.
 
@@ -17,6 +18,8 @@ La source finit par `.txt` pour rester hors des contrôles du dépôt, comme dan
 ```sh
 node apps/framework-benchmark/research/runtime-direct/prepare.mjs tmp/perf-lab/direct
 node apps/framework-benchmark/research/runtime-direct/prepare.mjs tmp/perf-lab/direct-contrats contrats
+node apps/framework-benchmark/research/runtime-direct/prepare.mjs tmp/perf-lab/s1 coeur
+node apps/framework-benchmark/research/runtime-direct/prepare.mjs tmp/perf-lab/s2 coeur leger
 
 NODE_ENV=production \
 PAGE_VARIANTS="craft=craft-page,craft-aa=craft-page,direct=craft-page@tmp/perf-lab/direct,contrats=craft-page@tmp/perf-lab/direct-contrats,solid=solid-page" \
@@ -38,8 +41,10 @@ node apps/framework-benchmark/lab.mjs
 | `cedees`     | chaque lecture cède une requête à un pilote, comme le moteur actuel                                      |
 | `injecteurs` | un injecteur et une portée par instance de composant                                                     |
 | `cellules`   | une cellule calculée par entrée de composant                                                             |
+| `coeur`      | rendu de `rt-coeur.ts.txt` sur le vrai cœur, liaisons évaluées par le pilote actuel (`S1`)               |
+| `leger`      | avec `coeur` seulement : pilote léger, lectures et services, toute autre requête lève (`S2`)             |
 
-Les trois dernières remettent un coût du moteur actuel dans le prototype, pour savoir ce que chacun pèse ici. Elles se combinent.
+`cedees`, `injecteurs` et `cellules` remettent un coût du moteur actuel dans le prototype, pour savoir ce que chacun pèse ici. Elles se combinent, sans `coeur`.
 
 ## Ce que le prototype ne fait pas
 
