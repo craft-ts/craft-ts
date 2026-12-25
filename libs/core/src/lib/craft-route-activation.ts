@@ -51,6 +51,11 @@ type CraftRouteActivationTracker = {
     timeoutMs?: number | null,
   ): CraftRouteActivationWaiter;
   subscribe(listener: (event: CraftRouteActivationEvent) => void): () => void;
+  /** `owner` (an outlet, a children load) has a page to show and has not yet. */
+  hold(owner: object): void;
+  release(owner: object): void;
+  /** Called at each `hold` and `release`, with whether anything still waits. */
+  subscribeWaiting(listener: (waiting: boolean) => void): () => void;
 };
 
 type PendingActivation = {
@@ -66,6 +71,11 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
   let lastEvent: CraftRouteActivationEvent | undefined;
   const pending = new Set<PendingActivation>();
   const listeners = new Set<(event: CraftRouteActivationEvent) => void>();
+  const holders = new Set<object>();
+  const waitingListeners = new Set<(waiting: boolean) => void>();
+  const notifyWaiting = () => {
+    for (const listener of waitingListeners) listener(holders.size > 0);
+  };
   const matchesUrl = (left: string, right: string) =>
     normalizeUrl(left) === normalizeUrl(right);
   const createWaiter = (
@@ -178,6 +188,18 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    hold(owner) {
+      holders.add(owner);
+      notifyWaiting();
+    },
+    release(owner) {
+      if (holders.delete(owner)) notifyWaiting();
+    },
+    subscribeWaiting(listener) {
+      waitingListeners.add(listener);
+      listener(holders.size > 0);
+      return () => waitingListeners.delete(listener);
     },
   };
 }

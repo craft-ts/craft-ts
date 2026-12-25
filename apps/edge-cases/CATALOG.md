@@ -247,6 +247,24 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 |---|---|---|---|
 | BLOCK-01 | bloquer la navigation tant qu’un formulaire est modifié (Stay / Leave, Back inclus) | [TanStack navigation-blocking « useBlocker »](https://github.com/TanStack/query/tree/d6d7b71140662bfc6e9f5c7ea75028a6e55f4f92) | ✅ src/routing/router.spec.ts |
 
+## Routage — lien en attente (`LINK-*`)
+
+| Id | Cas limite | Source | Statut CraftTS |
+|---|---|---|---|
+| LINK-01 | les liens vers la page attendue sont marqués jusqu’à son affichage | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-02 | page affichée tout de suite : l’attribut n’est jamais rendu | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-03 | navigation dépassée : ancien lien nettoyé, fin tardive ignorée | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-04 | retour arrière et navigation par code : même URL (paramètres et ancre) | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-05 | redirection d’une garde : la cible prend le relais | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-06 | redirectTo calculé : seule la nouvelle cible reste en attente | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-07 | garde refusée (stay, écran d’exception, erreur globale, redirection) : nettoyage | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-08 | échec du chargement de la page ou des routes enfants : nettoyage | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-09 | sans route correspondante ou sans outlet : aucun lien bloqué | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-10 | la valeur `data-status` de l’application est conservée | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-11 | lien détruit pendant l’attente | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-12 | outlet imbriqué : le lien attend la page enfant | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+| LINK-13 | côté serveur : attribut jamais posé | [TanStack Link `data-status`](https://github.com/TanStack/router/tree/fa877e3b188994d902421407c71db3dca2c65c68) | ✅ src/routing/pending-link.spec.ts |
+
 ## Routage — scroll (`SCROLL-*`)
 
 | Id | Cas limite | Source | Statut CraftTS |

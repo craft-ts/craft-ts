@@ -382,6 +382,7 @@ export class CraftRouterOutletController {
 
   destroy(): void {
     destroyCraftOwner(this, [
+      () => this.routeActivationTracker.release(this),
       () => {
         const watch = this._matchWatch;
         this._matchWatch = null;
@@ -428,10 +429,12 @@ export class CraftRouterOutletController {
     });
     // After the display is emptied just above.
     this.releaseLeftScopes();
+    this.routeActivationTracker.release(this);
   }
 
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
     this.routeActivationTracker.begin(this.router.url);
+    this.routeActivationTracker.hold(this);
     this._pendingDeactivation = false;
     const { activated } = sliceCraftMatchForOutlet(match);
 
@@ -555,6 +558,15 @@ export class CraftRouterOutletController {
 
   private async finishActivation(match: CraftMatch): Promise<void> {
     const navId = this._navId;
+    try {
+      await this.activatePage(match, navId);
+    } catch (error) {
+      if (this._navId === navId) this.routeActivationTracker.release(this);
+      throw error;
+    }
+  }
+
+  private async activatePage(match: CraftMatch, navId: number): Promise<void> {
     if (
       typeof match.route.loadComponent === 'function' &&
       !match.route.component
@@ -854,6 +866,9 @@ export class CraftRouterOutletController {
           this.displayedComponent.set(component);
         });
         this.syncTemplateFlush();
+      } catch (error) {
+        this.routeActivationTracker.release(this);
+        throw error;
       } finally {
         if (page) page.state = 'rendered';
       }
@@ -1032,6 +1047,7 @@ export class CraftRouterOutletController {
     error?: string,
     renderedException?: string,
   ): void {
+    this.routeActivationTracker.release(this);
     const match = this._match;
     if (!match) return;
     const component = this.targetComponent();
