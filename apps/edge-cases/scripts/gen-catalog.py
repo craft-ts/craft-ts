@@ -13,7 +13,8 @@ CATS = [('REACT','Réactivité (noyau)'),('LIST','Rendu — listes à clé (js-f
  ('LOAD','Routage — loaders / pending'),('BLOCK','Routage — blocage'),('SCROLL','Routage — scroll'),
  ('PRELOAD','Routage — préchargement'),('KS','Port — kitchen-sink TanStack Router'),
  ('FORM','Formulaires'),('TODO','Port — TodoMVC'),('SSR','SSR / hydratation'),('TYPE','Types — code interdit'),
- ('HN','Port — Hacker News (SolidStart)'),('EUI','Ports — exemples effect/ui')]
+ ('HN','Port — Hacker News (SolidStart)'),('EUI','Ports — exemples effect/ui'),
+ ('SEC','Fonctions serveur — protections')]
 # (id, description, source, statut, note) — entrées SANS test (❌ non couvert / ➖ non applicable)
 EXTRA = [
  ('REACT-38','Proxies réactifs profonds / stores (mutation d’objet imbriqué)','vue core `reactivity/__tests__/reactive.spec.ts` ; solid `createStore`','➖','CraftTS n’a pas de proxy : l’état est un signal de valeurs immuables (`state` + `update`). Le besoin « mutation fine » se traite par `equal` personnalisé (REACT-08).'),

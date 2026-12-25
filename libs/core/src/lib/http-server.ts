@@ -93,6 +93,15 @@ export type ServerRoute<User = unknown, Services = unknown> = Readonly<{
   auth?: 'public' | 'required';
   csrf?: boolean;
   cache?: CachePolicy;
+  /**
+   * Body limit of this route, in bytes, replacing the server's. A function
+   * gives one per request, as `registry.bodyLimit` does for server functions.
+   *
+   * A request whose limit is above the server's is an upload: it takes one of
+   * the `uploads` slots, is authenticated before its body is read, and a non
+   * JSON body must prove its origin with `Origin` or `Sec-Fetch-Site`.
+   */
+  maxBodyBytes?: number | ((request: Request) => number);
 }>;
 
 export type ServerMiddleware<User = unknown, Services = unknown> = (
@@ -118,6 +127,13 @@ export type HttpServerOptions<User = unknown, Services = unknown> = Readonly<{
    * « same-origin » et contourner les contrôles CSRF.
    */
   trustedHosts?: readonly string[];
+  /** Applies to the routes whose `maxBodyBytes` is above the server's. */
+  uploads?: Readonly<{
+    /** Uploads handled at once, then `503`. Default `4`. */
+    maxConcurrent?: number;
+    /** Time budget of an upload, replacing `timeoutMs`. Default `60_000`. */
+    timeoutMs?: number;
+  }>;
   /**
    * `'strict'` (défaut) refuse les mutations étrangères non autorisées et les
    * mutations avec cookie sans origine ni métadonnées same-origin fiables.
@@ -157,6 +173,8 @@ export class HttpRequestError extends Error {
   }
 }
 
+const JSON_CONTENT_TYPE = /^application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i;
+
 const MUTATION_METHODS = new Set<HttpMethod>([
   'POST',
   'PUT',
@@ -168,12 +186,42 @@ export function createHttpServer<User = unknown, Services = unknown>(
   options: HttpServerOptions<User, Services>,
 ): HttpServer {
   const routes = options.routes ?? [];
-  const middleware = [
+  const serverLimit = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  for (const route of routes) {
+    if (
+      typeof route.maxBodyBytes === 'number' &&
+      (!Number.isSafeInteger(route.maxBodyBytes) || route.maxBodyBytes < 1)
+    ) {
+      throw new RangeError(
+        `maxBodyBytes of route ${route.method} ${route.path} must be a positive integer.`,
+      );
+    }
+  }
+  // Decided once per request, before anything reads it.
+  const plans = new WeakMap<Request, BodyPlan<User, Services>>();
+  const planBody = (request: Request): BodyPlan<User, Services> => {
+    let route: ServerRoute<User, Services> | undefined;
+    let limit = serverLimit;
+    try {
+      route = options.handler
+        ? undefined
+        : matchServerRoute(request, routes)?.route;
+      const declared =
+        typeof route?.maxBodyBytes === 'function'
+          ? route.maxBodyBytes(request)
+          : route?.maxBodyBytes;
+      if (declared !== undefined && declared >= 1) limit = declared;
+    } catch {
+      // An unreadable path or header keeps the server limit; routing reports it.
+    }
+    return { route, limit, upload: limit > serverLimit };
+  };
+  const middleware: ServerMiddleware<User, Services>[] = [
     // L'ordre est une décision de sécurité : les gardes d'entrée (hôte,
     // origine, taille) passent avant la résolution d'identité, qui coûte
     // souvent une vérification cryptographique ou un aller-retour réseau.
-    createRequestGuardMiddleware(options),
-    createIdentityMiddleware<User, Services>(options),
+    createRequestGuardMiddleware(options, (request) => plans.get(request)),
+    createUploadMiddleware(options, (request) => plans.get(request)),
     ...(options.middleware ?? []),
   ];
   const routeHandler =
@@ -182,12 +230,20 @@ export function createHttpServer<User = unknown, Services = unknown>(
   const metrics = options.metrics ?? createHttpMetrics();
   const maxConcurrent = options.maxConcurrentRequests ?? 0;
   let inFlight = 0;
+  const maxUploads = options.uploads?.maxConcurrent ?? 4;
+  let uploads = 0;
 
   return {
     metrics,
     async handle(request) {
       const startedAt = Date.now();
-      if (maxConcurrent > 0 && inFlight >= maxConcurrent) {
+      const plan = planBody(request);
+      plans.set(request, plan);
+      if (
+        (maxConcurrent > 0 && inFlight >= maxConcurrent) ||
+        (plan.upload && uploads >= maxUploads)
+      ) {
+        cancelUnreadBody(request);
         metrics.record({
           method: request.method,
           path: new URL(request.url).pathname,
@@ -200,10 +256,13 @@ export function createHttpServer<User = unknown, Services = unknown>(
         );
       }
       inFlight += 1;
+      if (plan.upload) uploads += 1;
       const requestId = requestIdFrom(request);
       const timeout = timeoutSignal(
         request.signal,
-        options.timeoutMs ?? 15_000,
+        plan.upload
+          ? (options.uploads?.timeoutMs ?? 60_000)
+          : (options.timeoutMs ?? 15_000),
       );
       const signal = timeout.signal;
       const logger =
@@ -239,6 +298,7 @@ export function createHttpServer<User = unknown, Services = unknown>(
         })
         .finally(() => {
           inFlight -= 1;
+          if (plan.upload) uploads -= 1;
           timeout.dispose();
         });
       let response: Response;
@@ -261,6 +321,8 @@ export function createHttpServer<User = unknown, Services = unknown>(
         if (clientLeft) logger.info('http.request.aborted', entry);
         else logger.error('http.request.failed', entry);
       }
+
+      if (plan.upload && response.status >= 400) cancelUnreadBody(request);
 
       const responseWithHeaders = withResponseHeaders(response, {
         'x-request-id': requestId,
@@ -431,17 +493,78 @@ export function matchServerRoute<User = unknown, Services = unknown>(
   return undefined;
 }
 
+const DEFAULT_MAX_BODY_BYTES = 1_048_576;
+
+type BodyPlan<User, Services> = Readonly<{
+  route: ServerRoute<User, Services> | undefined;
+  limit: number;
+  upload: boolean;
+}>;
+
+function cancelUnreadBody(request: Request): void {
+  if (request.body && !request.bodyUsed && !request.body.locked) {
+    void request.body.cancel().catch(() => undefined);
+  }
+}
+
+/**
+ * Resolves the identity, then, for an upload, checks the access of its route
+ * before reading a single byte of the body.
+ */
+function createUploadMiddleware<User, Services>(
+  options: Pick<
+    HttpServerOptions<User, Services>,
+    'user' | 'services' | 'allowedOrigins'
+  >,
+  planOf: (request: Request) => BodyPlan<User, Services> | undefined,
+): ServerMiddleware<User, Services> {
+  const identity = createIdentityMiddleware<User, Services>(options);
+  return (request, context, next) => {
+    const plan = planOf(request);
+    if (!plan?.upload) return identity(request, context, next);
+    // The resolvers see the headers only, so none of them can buffer the body
+    // before its size is checked.
+    const headersOnly = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      signal: request.signal,
+    });
+    return identity(headersOnly, context, async () => {
+      if (plan.route?.auth === 'required' && context.user === undefined) {
+        return jsonError(
+          401,
+          'HTTP_AUTH_REQUIRED',
+          'Authentication is required.',
+        );
+      }
+      if (
+        plan.route?.csrf &&
+        !isSameSiteMutation(request, options.allowedOrigins)
+      ) {
+        return jsonError(403, 'HTTP_CSRF_REJECTED', 'CSRF validation failed.');
+      }
+      await assertRequestBodySize(request, plan.limit, context.signal);
+      return next();
+    });
+  };
+}
+
 export function createRequestGuardMiddleware<User, Services>(
   options: Pick<
     HttpServerOptions<User, Services>,
     'allowedOrigins' | 'maxBodyBytes' | 'trustedHosts' | 'csrf'
   >,
+  planOf?: (
+    request: Request,
+  ) => Readonly<{ limit: number; upload: boolean }> | undefined,
 ): ServerMiddleware<User, Services> {
-  const maxBodyBytes = options.maxBodyBytes ?? 1_048_576;
+  const serverLimit = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const allowedOrigins = new Set(options.allowedOrigins ?? []);
   const trustedHosts = new Set(options.trustedHosts ?? []);
 
   return async (request, context, next) => {
+    const plan = planOf?.(request);
+    const maxBodyBytes = plan?.limit ?? serverLimit;
     let url: URL;
     try {
       url = new URL(request.url);
@@ -509,7 +632,21 @@ export function createRequestGuardMiddleware<User, Services>(
       context.logger.warn('http.csrf.rejected', { method: request.method });
       return jsonError(403, 'HTTP_CSRF_REJECTED', 'CSRF validation failed.');
     }
-    await assertRequestBodySize(request, maxBodyBytes, context.signal);
+    if (
+      plan?.upload &&
+      options.csrf !== 'off' &&
+      origin === null &&
+      request.headers.get('sec-fetch-site') === null &&
+      MUTATION_METHODS.has(request.method.toUpperCase() as HttpMethod) &&
+      !JSON_CONTENT_TYPE.test(request.headers.get('content-type') ?? '')
+    ) {
+      context.logger.warn('http.csrf.rejected', { method: request.method });
+      return jsonError(403, 'HTTP_CSRF_REJECTED', 'CSRF validation failed.');
+    }
+    // An upload is read after its caller is known.
+    if (!plan?.upload) {
+      await assertRequestBodySize(request, maxBodyBytes, context.signal);
+    }
     if (allowed) {
       return withCorsHeaders(request, next(), allowedOrigins, origin);
     }

@@ -152,7 +152,63 @@ before the `user` and `services` resolvers and before application middleware:
 
 The server-function protocol created by `createServer` also bounds its actual
 request body and requires JSON under its default security policy. Its protocol
-options are separate from the HTTP router options above.
+options are separate from the HTTP router options above. A single route or
+function can accept more, see [Large request bodies](#large-request-bodies).
+
+## Large request bodies
+
+One limit applies to every function: `runtimeOptions.maxBodyBytes`, 1 MiB by
+default. Raise it for the functions that need it, by identifier, instead of
+raising it for all of them:
+
+```ts
+import { createHttpServer, createServer } from '@craft-ts/core/server';
+
+const functions = createServer({
+  functions: [saveNote, importReport],
+  bodyLimits: { 'reports.import': 10 * 1_048_576 },
+  uploads: { maxConcurrent: 4, timeoutMs: 60_000 },
+});
+
+const app = createHttpServer({
+  routes: [
+    {
+      method: 'POST',
+      path: '/__server-functions',
+      maxBodyBytes: (request) => functions.bodyLimit(request),
+      handler: (request) => functions.handle(request),
+    },
+  ],
+});
+```
+
+A function named in `bodyLimits` must be served by this registry, and raising
+its limit requires `exposure: 'client'`; anything else is refused at start-up.
+
+A larger limit applies only to a call that names its function before the body
+is read: with the `x-craft-function-id` header, which the Craft client already
+sends, or with `?craft-function=<id>` in the URL. For such a call:
+
+- the origin and the permissions are checked before the first byte is read;
+- the body must name the same function, or the call is refused (`400`);
+- at most `uploads.maxConcurrent` of them run at once (4 by default), the next
+  one receiving `503` with `Retry-After`;
+- reading and running it must fit in `uploads.timeoutMs` (60 s by default).
+
+A call that names nothing keeps the global limit. A limit lower than the global
+one applies to every call of that function.
+
+`createHttpServer` has its own limit, which refuses the body before the registry
+sees it: give the route `maxBodyBytes`, a number or a function of the request.
+A route raised above the server limit does not let the guard read the body:
+identity and services receive the headers only, `auth: 'required'` and the
+route `csrf` check run first, and `uploads` of `createHttpServer` bounds how
+many run at once and for how long. A custom `handler` for the whole server
+keeps reading bodies as before.
+
+`multipart/form-data` is refused (`415`) whatever the security mode: no server
+function declares a file yet. In HTTP traces and recordings, a file or binary
+value is reduced to its size and declared type, and its name is masked.
 
 ## Find the pieces
 

@@ -365,6 +365,17 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | EUI-02 | Port uploads interruptibles complet (effect/ui) | [effect-smol `ui-examples`](https://github.com/Effect-TS/effect-smol/tree/3a1128c7684e04d34d9f541f77adaac38a513056) | ❌ — Port non réalisé ; l’annulation/relance est couverte par TASK-01..03. |
 | EUI-03 | Ports snake / file-preview / auth (effect/ui) | [effect-smol `ui-examples`](https://github.com/Effect-TS/effect-smol/tree/3a1128c7684e04d34d9f541f77adaac38a513056) | ❌ — Port non réalisé. |
 
+## Fonctions serveur — protections (`SEC-*`)
+
+| Id | Cas limite | Source | Statut CraftTS |
+|---|---|---|---|
+| SEC-01 | limite propre à une fonction : elle seule accepte le corps plus lourd | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-02 | un appel ne gagne pas la limite d’une autre fonction en la désignant dans l’en-tête | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-03 | origine étrangère : le gros corps n’est pas lu | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-04 | envois lourds simultanés bornés : 503, les appels ordinaires passent | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-05 | multipart refusé tant qu’aucune fonction ne déclare de fichier | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-06 | une trace HTTP ne garde ni le contenu ni le nom d’un fichier | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+
 ## Synthèse
 
 | Catégorie | ✅ | 🟡 | ❌ | ➖ | Total |
@@ -394,4 +405,5 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit | 12 | 0 | 0 | 0 | 12 |
 | Port — Hacker News (SolidStart) | 0 | 0 | 1 | 0 | 1 |
 | Ports — exemples effect/ui | 0 | 0 | 3 | 0 | 3 |
-| **Total** | 200 | 0 | 10 | 9 | 219 |
+| Fonctions serveur — protections | 6 | 0 | 0 | 0 | 6 |
+| **Total** | 206 | 0 | 10 | 9 | 225 |

@@ -27,7 +27,28 @@ export type ServerFunctionServerOptions = {
   ) => boolean | Promise<boolean>;
   readonly runtimeOptions?: ServerFunctionRuntimeOptions;
   readonly security?: ServerFunctionSecurityOptions;
+  /**
+   * Largest request body of one function, in bytes, by function id. The other
+   * functions keep `runtimeOptions.maxBodyBytes`.
+   *
+   * A limit above that global one only applies to a call that names its
+   * function before the body, with the `x-craft-function-id` header (sent by
+   * the Craft transport) or the `craft-function` URL parameter. Such a
+   * function must be exposed to clients; its origin, existence and permissions
+   * are checked before the body is read, and it takes one of the `uploads`
+   * slots.
+   */
+  readonly bodyLimits?: Readonly<Record<string, number>>;
+  /** Applies to the requests whose limit is above the global one. */
+  readonly uploads?: ServerFunctionUploadOptions;
 };
+
+export type ServerFunctionUploadOptions = Readonly<{
+  /** Large requests handled at once, then `503`. Default `4`. */
+  readonly maxConcurrent?: number;
+  /** Time to receive a large body, then `408`. Default `60_000`. */
+  readonly timeoutMs?: number;
+}>;
 
 /**
  * Le protocole HTTP des server functions est monté sur des cookies de session
@@ -161,6 +182,11 @@ export type Server = {
     runtimeOptions?: ServerFunctionRuntimeOptions,
   ) => Promise<unknown>;
   readonly handle: (request: Request) => Promise<Response>;
+  /**
+   * Body limit of this request, from the function it names. Give it to the
+   * route that mounts the registry: `maxBodyBytes: registry.bodyLimit`.
+   */
+  readonly bodyLimit: (request: Request) => number;
 };
 
 export function createServer(
@@ -190,11 +216,42 @@ export function createServer(
     byId.set(definition.contract.id, definition);
   }
 
-  const invoke = async (
+  const maxBodyBytes = options.runtimeOptions?.maxBodyBytes ?? 1_000_000;
+  const bodyLimits = new Map<string, number>();
+  for (const [id, limit] of Object.entries(options.bodyLimits ?? {})) {
+    const definition = byId.get(id);
+    if (!definition) {
+      throw new Error(
+        `bodyLimits names "${id}", which this registry does not serve.`,
+      );
+    }
+    if (!Number.isSafeInteger(limit) || limit < 1) {
+      throw new RangeError(`bodyLimits["${id}"] must be a positive integer.`);
+    }
+    if (limit > maxBodyBytes && definition.contract.exposure !== 'client') {
+      throw new Error(
+        `bodyLimits["${id}"] is above the global limit: the function must be declared with exposure: 'client'.`,
+      );
+    }
+    bodyLimits.set(id, limit);
+  }
+  const maxUploads = options.uploads?.maxConcurrent ?? 4;
+  const uploadTimeoutMs = options.uploads?.timeoutMs ?? 60_000;
+  let uploads = 0;
+
+  const bodyLimit = (request: Request): number =>
+    bodyLimits.get(announcedFunction(request).id ?? '') ?? maxBodyBytes;
+
+  const run = async (
     id: string,
     input: unknown,
-    clientContext?: unknown,
-    runtimeOptions: ServerFunctionRuntimeOptions = options.runtimeOptions ?? {},
+    clientContext: unknown,
+    runtimeOptions: ServerFunctionRuntimeOptions,
+    call: {
+      readonly permissionsChecked?: boolean;
+      /** Receives the application work, which may outlive the response. */
+      readonly onWork?: (work: Promise<unknown>) => void;
+    } = {},
   ): Promise<unknown> => {
     const definition = byId.get(id);
     if (!definition) {
@@ -211,10 +268,12 @@ export function createServer(
     runtimeOptions.onInvoke?.(context);
     try {
       const work = (async () => {
-        await checkServerFunctionPermissions(
-          definition,
-          options.checkPermission,
-        );
+        if (!call.permissionsChecked) {
+          await checkServerFunctionPermissions(
+            definition,
+            options.checkPermission,
+          );
+        }
         const invoked = definition.invoke(
           await parseServerFunctionInput(definition, input),
           {
@@ -235,15 +294,24 @@ export function createServer(
           : await program;
         return await parseServerFunctionOutput(definition.contract, executed);
       })();
+      call.onWork?.(work);
       return await raceWithAbort(work, invocation.signal);
     } finally {
       invocation.dispose();
     }
   };
 
+  const invoke: Server['invoke'] = (
+    id,
+    input,
+    clientContext,
+    runtimeOptions = options.runtimeOptions ?? {},
+  ) => run(id, input, clientContext, runtimeOptions);
+
   return {
     functions: options.functions,
     invoke,
+    bodyLimit,
     async handle(request) {
       if (request.method !== 'POST') {
         return secureJson(
@@ -256,135 +324,254 @@ export function createServer(
         request,
         options.security,
       );
-      if (rejection) return rejection;
-      let body: unknown;
-      try {
-        const maxBodyBytes = options.runtimeOptions?.maxBodyBytes ?? 1_000_000;
-        const contentLength = request.headers.get('content-length');
-        if (contentLength && Number(contentLength) > maxBodyBytes) {
-          return secureJson(
-            { error: { code: 'CRAFT_SERVER_FUNCTION_BODY_TOO_LARGE' } },
-            413,
-          );
-        }
-        const bodyText = await readLimitedBody(request, maxBodyBytes);
-        if (bodyText === BODY_TOO_LARGE) {
-          return secureJson(
-            { error: { code: 'CRAFT_SERVER_FUNCTION_BODY_TOO_LARGE' } },
-            413,
-          );
-        }
-        body = JSON.parse(bodyText) as unknown;
-      } catch {
-        return secureJson(
-          {
-            error: {
-              code: 'CRAFT_SERVER_FUNCTION_REQUEST_INVALID',
-              message: 'Invalid JSON request body.',
-            },
-          },
-          400,
+      if (rejection) return refuseUnread(request, rejection);
+
+      const announced = announcedFunction(request);
+      const limit = bodyLimit(request);
+      const large = limit > maxBodyBytes;
+      // A raised limit and the URL form both name the function up front: what
+      // can be refused without the body is refused before reading it.
+      const known = large || announced.inUrl;
+      if (!known) return respond(request, { limit });
+
+      const definition = byId.get(announced.id ?? '');
+      if (!definition || definition.contract.exposure !== 'client') {
+        return refuseUnread(request, invalidRequest());
+      }
+      if (large && uploads >= maxUploads) {
+        return refuseUnread(
+          request,
+          secureJson(
+            { error: { code: 'CRAFT_SERVER_FUNCTION_OVERLOADED' } },
+            503,
+            { 'retry-after': '1' },
+          ),
         );
       }
-      if (!isRecord(body) || typeof body['id'] !== 'string') {
-        return secureJson(
-          { error: { code: 'CRAFT_SERVER_FUNCTION_REQUEST_INVALID' } },
-          400,
-        );
-      }
+      if (large) uploads += 1;
+      let work: Promise<unknown> | undefined;
+      const release = () => {
+        if (large) uploads -= 1;
+      };
+      const deadline = createInvocationSignal({
+        signal: request.signal,
+        timeoutMs: large
+          ? uploadTimeoutMs
+          : (options.runtimeOptions?.timeoutMs ?? 10_000),
+      });
       try {
-        assertSupportedProtocol(body['protocolVersion']);
-        const requestId = safeRequestId(request.headers.get('x-request-id'));
-        const result = await invoke(
-          body['id'] as string,
-          body['input'],
-          body['context'],
-          {
-            ...options.runtimeOptions,
-            ...(requestId ? { requestId } : {}),
-            signal: request.signal,
-          },
-        );
-        const output = JSON.stringify(result);
-        if (
-          output !== undefined &&
-          byteLength(output) >
-            (options.runtimeOptions?.maxOutputBytes ?? 1_000_000)
-        ) {
-          return secureJson(
-            { error: { code: 'CRAFT_SERVER_FUNCTION_OUTPUT_TOO_LARGE' } },
-            413,
+        try {
+          await raceWithAbort(
+            checkServerFunctionPermissions(definition, options.checkPermission),
+            deadline.signal,
+          );
+        } catch (error) {
+          return refuseUnread(
+            request,
+            error instanceof ServerFunctionPermissionError
+              ? secureJson({ error: { message: error.message } }, 403)
+              : internalFailure(),
           );
         }
-        return new Response(output ?? 'null', {
-          status: 200,
-          headers: { ...SECURE_RESPONSE_HEADERS },
+        return await respond(request, {
+          limit,
+          signal: deadline.signal,
+          announcedId: definition.contract.id,
+          onWork: (started) => {
+            work = started;
+          },
         });
-      } catch (error) {
-        if (error instanceof ServerFunctionNotFoundError) {
-          // Une fonction inconnue et un identifiant invalide renvoient la
-          // même chose : sinon le catalogue de fonctions s'énumère.
-          return secureJson(
-            { error: { code: 'CRAFT_SERVER_FUNCTION_REQUEST_INVALID' } },
-            400,
-          );
-        }
-        if (error instanceof ServerFunctionPermissionError) {
-          return secureJson({ error: { message: error.message } }, 403);
-        }
-        if (
-          error instanceof ServerFunctionInputError ||
-          error instanceof ServerFunctionClientContextError
-        ) {
-          return secureJson(
-            { error: { message: error.message, issues: error.issues } },
-            400,
-          );
-        }
-        if (error instanceof ServerFunctionProtocolError) {
-          return secureJson({ error: { message: error.message } }, 400);
-        }
-        const failure = toServerFunctionFailure(error);
-        if (failure) {
-          const definition = byId.get(body['id'] as string);
-          const errorExposure = definition?.errorExposure as
-            | Readonly<
-                Record<string, (payload: unknown) => ServerFunctionPublicError>
-              >
-            | undefined;
-          const handler = errorExposure?.[failure._tag];
-          if (handler) {
-            try {
-              const mapped = handler(serverFunctionErrorPayload(failure));
-              const exposed: Record<string, unknown> = {
-                _tag: failure._tag,
-                code: mapped.code,
-                message:
-                  mapped.message ?? 'The request could not be completed.',
-                ...(mapped.payload ?? {}),
-              };
-              return secureJson(
-                { error: exposed },
-                mapped.status ?? serverFunctionFailureStatus(failure),
-              );
-            } catch {
-              // A faulty public projection must not expose implementation
-              // details from the projection itself.
-            }
-          }
-        }
-        return secureJson(
-          {
-            error: {
-              code: 'CRAFT_SERVER_FUNCTION_INTERNAL',
-              message: 'The server function failed.',
-            },
-          },
-          500,
-        );
+      } finally {
+        deadline.dispose();
+        // The slot is held until the application work settles, not only until
+        // the response: a timed-out function still holds what it received.
+        if (work) void work.then(release, release);
+        else release();
       }
     },
   };
+
+  /** Reads the body of an accepted request and runs the function it names. */
+  async function respond(
+    request: Request,
+    read: {
+      readonly limit: number;
+      readonly signal?: AbortSignal;
+      /** Set once the function was checked before reading. */
+      readonly announcedId?: string;
+      readonly onWork?: (work: Promise<unknown>) => void;
+    },
+  ): Promise<Response> {
+    let body: unknown;
+    let bodyBytes = 0;
+    try {
+      const contentLength = request.headers.get('content-length');
+      if (contentLength && Number(contentLength) > read.limit) {
+        return refuseUnread(request, bodyTooLarge());
+      }
+      const received = await readLimitedBody(request, read.limit, read.signal);
+      if (received === BODY_TOO_LARGE) return bodyTooLarge();
+      bodyBytes = byteLength(received);
+      body = JSON.parse(received) as unknown;
+    } catch {
+      if (read.signal?.aborted) {
+        return secureJson(
+          { error: { code: 'CRAFT_SERVER_FUNCTION_BODY_TIMEOUT' } },
+          408,
+        );
+      }
+      return secureJson(
+        {
+          error: {
+            code: 'CRAFT_SERVER_FUNCTION_REQUEST_INVALID',
+            message: 'Invalid JSON request body.',
+          },
+        },
+        400,
+      );
+    }
+    if (!isRecord(body) || typeof body['id'] !== 'string') {
+      return invalidRequest();
+    }
+    if (read.announcedId !== undefined && body['id'] !== read.announcedId) {
+      return invalidRequest();
+    }
+    // A lower limit cannot be escaped by not naming the function up front.
+    if (bodyBytes > (bodyLimits.get(body['id']) ?? read.limit)) {
+      return bodyTooLarge();
+    }
+    try {
+      assertSupportedProtocol(body['protocolVersion']);
+      const requestId = safeRequestId(request.headers.get('x-request-id'));
+      const result = await run(
+        body['id'] as string,
+        body['input'],
+        body['context'],
+        {
+          ...options.runtimeOptions,
+          ...(requestId ? { requestId } : {}),
+          signal: request.signal,
+        },
+        {
+          permissionsChecked: read.announcedId !== undefined,
+          ...(read.onWork ? { onWork: read.onWork } : {}),
+        },
+      );
+      const output = JSON.stringify(result);
+      if (
+        output !== undefined &&
+        byteLength(output) >
+          (options.runtimeOptions?.maxOutputBytes ?? 1_000_000)
+      ) {
+        return secureJson(
+          { error: { code: 'CRAFT_SERVER_FUNCTION_OUTPUT_TOO_LARGE' } },
+          413,
+        );
+      }
+      return new Response(output ?? 'null', {
+        status: 200,
+        headers: { ...SECURE_RESPONSE_HEADERS },
+      });
+    } catch (error) {
+      if (error instanceof ServerFunctionNotFoundError) {
+        // Une fonction inconnue et un identifiant invalide renvoient la
+        // même chose : sinon le catalogue de fonctions s'énumère.
+        return invalidRequest();
+      }
+      if (error instanceof ServerFunctionPermissionError) {
+        return secureJson({ error: { message: error.message } }, 403);
+      }
+      if (
+        error instanceof ServerFunctionInputError ||
+        error instanceof ServerFunctionClientContextError
+      ) {
+        return secureJson(
+          { error: { message: error.message, issues: error.issues } },
+          400,
+        );
+      }
+      if (error instanceof ServerFunctionProtocolError) {
+        return secureJson({ error: { message: error.message } }, 400);
+      }
+      const failure = toServerFunctionFailure(error);
+      if (failure) {
+        const definition = byId.get(body['id'] as string);
+        const errorExposure = definition?.errorExposure as
+          | Readonly<
+              Record<string, (payload: unknown) => ServerFunctionPublicError>
+            >
+          | undefined;
+        const handler = errorExposure?.[failure._tag];
+        if (handler) {
+          try {
+            const mapped = handler(serverFunctionErrorPayload(failure));
+            const exposed: Record<string, unknown> = {
+              _tag: failure._tag,
+              code: mapped.code,
+              message: mapped.message ?? 'The request could not be completed.',
+              ...(mapped.payload ?? {}),
+            };
+            return secureJson(
+              { error: exposed },
+              mapped.status ?? serverFunctionFailureStatus(failure),
+            );
+          } catch {
+            // A faulty public projection must not expose implementation
+            // details from the projection itself.
+          }
+        }
+      }
+      return internalFailure();
+    }
+  }
+}
+
+/** The function a request names before its body: in the URL, else in the header. */
+function announcedFunction(request: Request): {
+  readonly id: string | undefined;
+  readonly inUrl: boolean;
+} {
+  const fromUrl = new URL(request.url).searchParams.get('craft-function');
+  return fromUrl === null
+    ? {
+        id: request.headers.get('x-craft-function-id') ?? undefined,
+        inUrl: false,
+      }
+    : { id: fromUrl, inUrl: true };
+}
+
+/** Stops the transport from receiving a body that will never be used. */
+function refuseUnread(request: Request, response: Response): Response {
+  if (request.body && !request.bodyUsed) {
+    void request.body.cancel().catch(() => undefined);
+  }
+  return response;
+}
+
+function invalidRequest(): Response {
+  return secureJson(
+    { error: { code: 'CRAFT_SERVER_FUNCTION_REQUEST_INVALID' } },
+    400,
+  );
+}
+
+function bodyTooLarge(): Response {
+  return secureJson(
+    { error: { code: 'CRAFT_SERVER_FUNCTION_BODY_TOO_LARGE' } },
+    413,
+  );
+}
+
+function internalFailure(): Response {
+  return secureJson(
+    {
+      error: {
+        code: 'CRAFT_SERVER_FUNCTION_INTERNAL',
+        message: 'The server function failed.',
+      },
+    },
+    500,
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -425,6 +612,7 @@ const BODY_TOO_LARGE = Symbol('craft-body-too-large');
 async function readLimitedBody(
   request: Request,
   maxBodyBytes: number,
+  signal: AbortSignal | undefined,
 ): Promise<string | typeof BODY_TOO_LARGE> {
   const body = request.body;
   if (!body || typeof body.getReader !== 'function') {
@@ -437,14 +625,17 @@ async function readLimitedBody(
   let total = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = signal
+        ? await raceWithAbort(reader.read(), signal)
+        : await reader.read();
       if (done) break;
       total += value.byteLength;
       if (total > maxBodyBytes) return BODY_TOO_LARGE;
       chunks.push(decoder.decode(value, { stream: true }));
     }
   } finally {
-    await reader.cancel().catch(() => undefined);
+    // Not awaited: one branch of a teed body only settles with the other one.
+    void reader.cancel().catch(() => undefined);
   }
   chunks.push(decoder.decode());
   return chunks.join('');
@@ -467,18 +658,12 @@ function checkServerFunctionRequestOrigin(
   request: Request,
   security: ServerFunctionSecurityOptions | undefined,
 ): Response | undefined {
-  if (security?.mode === 'off') return undefined;
   const contentType = request.headers.get('content-type') ?? '';
+  // No function takes a file, so multipart is refused even with checks off.
+  if (/^\s*multipart\//i.test(contentType)) return unsupportedContentType();
+  if (security?.mode === 'off') return undefined;
   if (!/^application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i.test(contentType)) {
-    return secureJson(
-      {
-        error: {
-          code: 'CRAFT_SERVER_FUNCTION_CONTENT_TYPE_UNSUPPORTED',
-          message: 'Server functions only accept application/json requests.',
-        },
-      },
-      415,
-    );
+    return unsupportedContentType();
   }
   const site = request.headers.get('sec-fetch-site');
   if (site && site !== 'same-origin' && site !== 'none') {
@@ -499,6 +684,18 @@ function checkServerFunctionRequestOrigin(
     return undefined;
   }
   return forbiddenOrigin();
+}
+
+function unsupportedContentType(): Response {
+  return secureJson(
+    {
+      error: {
+        code: 'CRAFT_SERVER_FUNCTION_CONTENT_TYPE_UNSUPPORTED',
+        message: 'Server functions only accept application/json requests.',
+      },
+    },
+    415,
+  );
 }
 
 function forbiddenOrigin(): Response {
