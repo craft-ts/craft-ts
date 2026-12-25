@@ -28,6 +28,15 @@
         "forwardAllArgs": true
       }
     },
+    "test-direct": {
+      "executor": "nx:run-commands",
+      "inputs": ["default", "^default"],
+      "cache": true,
+      "options": {
+        "command": "node tools/run-lib-vitest.mjs libs/component/vitest.direct.config.ts",
+        "forwardAllArgs": true
+      }
+    },
     "type-budget": {
       "executor": "nx:run-commands",
       "inputs": [
