@@ -457,7 +457,6 @@ export async function runRouteSplit(
   ensureTypeImport(target, 'ValidateCascadeRoutesFile');
   ensureTypeImport(target, 'CanRun');
   rewireMovedHelpers(project, parent.collection, target, helperRenames);
-  addMissingYields(target);
   if (matches.some((element) => element.getText().includes('loadChildren'))) {
     ensureChildMountCheck(target, routesName);
   }
@@ -467,6 +466,7 @@ export async function runRouteSplit(
       parent.collection.routes.getElements().indexOf(element),
     ),
   );
+  const yieldHeader = readRequireYieldHeader(parent.collection.sourceFile);
   const movedNames = new Set(matches.flatMap(readIdentifiers));
   const matchedIndexes = matches
     .map((element) => parent.collection.routes.getElements().indexOf(element))
@@ -492,6 +492,9 @@ export async function runRouteSplit(
   listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
   target.organizeImports();
   target.formatText();
+  if (yieldHeader && hasSilentGenerator(target)) {
+    target.insertText(0, `${yieldHeader}\n`);
+  }
   parent.collection.sourceFile.formatText();
 
   const changedFiles = [...new Set(plan.files)].filter((filePath) =>
@@ -920,15 +923,27 @@ function ensureChildMountCheck(
 }
 
 /**
- * A route exception handler has to be a generator, even a synchronous one. The
- * file a split creates has no header silencing `require-yield`, so each moved
- * generator with a body and nothing to yield delegates to nothing first.
+ * The file header silencing `require-yield`: a route exception handler has to be
+ * a generator, even a synchronous one with nothing to yield.
  */
-function addMissingYields(sourceFile: SourceFile): void {
-  const silent = sourceFile
+function readRequireYieldHeader(sourceFile: SourceFile): string | undefined {
+  return sourceFile
+    .getStatements()[0]
+    ?.getLeadingCommentRanges()
+    .map((range) => range.getText())
+    .find((comment) =>
+      /^\/\*\s*(?:oxlint|eslint)-disable\s(?:(?!--)[^])*\brequire-yield\b/.test(
+        comment,
+      ),
+    );
+}
+
+/** Whether `require-yield` reports a generator: a body, and nothing yielded. */
+function hasSilentGenerator(sourceFile: SourceFile): boolean {
+  return sourceFile
     .getDescendantsOfKind(SyntaxKind.FunctionExpression)
     .filter((fn) => fn.isGenerator())
-    .filter((fn) => {
+    .some((fn) => {
       const body = fn.getBody().asKindOrThrow(SyntaxKind.Block);
       return (
         body.getStatements().length > 0 &&
@@ -945,10 +960,6 @@ function addMissingYields(sourceFile: SourceFile): void {
           )
       );
     });
-  // Innermost first: inserting a statement forgets the nodes below its function.
-  for (const fn of silent.reverse()) {
-    fn.insertStatements(0, 'yield* [];');
-  }
 }
 
 function ensureCollectionBookkeeping(collection: RouteCollection): void {
@@ -1509,20 +1520,23 @@ function ensureImport(
   name: string,
   moduleSpecifier = '@craft-ts/core',
 ): void {
-  const declaration = sourceFile
+  const declarations = sourceFile
     .getImportDeclarations()
-    .find(
+    .filter(
       (item) =>
         item.getModuleSpecifierValue() === moduleSpecifier &&
         !item.isTypeOnly(),
     );
-  if (!declaration) {
-    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
-  } else if (
-    !declaration.getNamedImports().some((item) => item.getName() === name)
+  if (
+    declarations.some((declaration) =>
+      declaration.getNamedImports().some((item) => item.getName() === name),
+    )
   ) {
-    declaration.addNamedImport(name);
+    return;
   }
+  if (declarations[0]) declarations[0].addNamedImport(name);
+  else
+    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
 }
 
 function ensureTypeImport(

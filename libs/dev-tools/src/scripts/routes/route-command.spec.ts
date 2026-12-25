@@ -450,25 +450,19 @@ describe('craft route commands', () => {
     expect(await listedPaths(root)).toEqual(['', 'users/:id', 'users']);
   });
 
-  it('writes split files that satisfy the yield and child mount rules', async () => {
-    const root = await fixture({
-      'src/app/app.routes.ts': `/* oxlint-disable require-yield -- Synchronous outcomes. */
-${listedRootRoutes(
-  `craftRoute('team', {}, {
+  const YIELD_HEADER =
+    '/* oxlint-disable require-yield -- Synchronous outcomes. */';
+  const synchronousHandlers = `{}, {
         Missing: craftExceptionHandler(function* ({ globalError }) {
           return globalError();
         }),
-        Denied: craftExceptionHandler(function* () {}),
-        Late: craftExceptionHandler(function* () {
-          yield 1;
-        }),
-      }),
-      craftRoute('team/archive', { loadChildren: () => import('./archive.routes').then((m) => m.archiveRoutes) }),`,
-  "'team'\n      | 'team/archive'",
-)}`,
+      }`;
+
+  async function splitTeam(source: string) {
+    const root = await fixture({
+      'src/app/app.routes.ts': source,
       'src/app/archive.routes.ts': `export const archiveRoutes = [];`,
     });
-
     const result = await runRouteSplit({
       rootDir: root,
       parent: 'src/app/app.routes.ts#appRoutes',
@@ -478,20 +472,55 @@ ${listedRootRoutes(
       validate: false,
       log: () => undefined,
     });
-
     expect(result.exitCode).toBe(0);
-    const target = await readFile(
-      join(root, 'src/app/team/team.routes.ts'),
-      'utf8',
-    );
-    const parent = await readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
-    // Only the handler with a body and nothing to yield gets one.
-    expect(target.match(/yield\* \[\];/g)).toHaveLength(1);
-    expect(target).toMatch(/yield\* \[\];\s+return globalError\(\);/);
-    expect(target).not.toContain('oxlint-disable');
+    return {
+      root,
+      target: await readFile(join(root, 'src/app/team/team.routes.ts'), 'utf8'),
+      parent: await readFile(join(root, 'src/app/app.routes.ts'), 'utf8'),
+    };
+  }
+
+  it('copies the yield header of the parent beside a moved synchronous handler', async () => {
+    // The first import only serves the moved route: dropping it keeps the header.
+    const { target, parent, root } = await splitTeam(`${YIELD_HEADER}
+import { craftExceptionHandler } from '@craft-ts/core';
+${listedRootRoutes(
+  `craftRoute('team', ${synchronousHandlers}),
+      craftRoute('team/archive', { loadChildren: () => import('./archive.routes').then((m) => m.archiveRoutes) }),`,
+  "'team'\n      | 'team/archive'",
+)}`);
+
+    expect(target.startsWith(`${YIELD_HEADER}\n`)).toBe(true);
+    expect(target.match(/(oxlint|eslint)-disable/g)).toHaveLength(1);
+    expect(target).not.toContain('yield* []');
+    expect(parent.startsWith(`${YIELD_HEADER}\n`)).toBe(true);
     expect(target).toContain('assertChildRouteMounts(teamRoutes);');
     expect(parent).toContain('assertChildRouteMounts(appRoutes);');
     expect(await listedPaths(root)).toEqual(['', 'team', 'team/archive']);
+  });
+
+  it('adds no header when no moved generator needs one', async () => {
+    const { target } = await splitTeam(`${YIELD_HEADER}
+${listedRootRoutes(
+  `craftRoute('team', {}, {
+        Denied: craftExceptionHandler(function* () {}),
+        Late: craftExceptionHandler(function* () {
+          yield 1;
+        }),
+      }),`,
+  "'team'",
+)}`);
+
+    expect(target).not.toContain('-disable');
+  });
+
+  it('adds no header the parent does not have', async () => {
+    const { target } = await splitTeam(
+      listedRootRoutes(`craftRoute('team', ${synchronousHandlers}),`, "'team'"),
+    );
+
+    expect(target).not.toContain('-disable');
+    expect(target).not.toContain('yield* []');
   });
 
   it('drops from the parent the imports only the moved routes used', async () => {
@@ -524,6 +553,18 @@ ${listedRootRoutes(
     expect(
       await readFile(join(root, 'src/app/team/team.routes.ts'), 'utf8'),
     ).toContain('CraftRouteLazyLoadHelpers');
+  });
+
+  it('does not import twice a name another import of the module provides', async () => {
+    const { parent } = await splitTeam(`
+      import { craftExceptionHandler } from '@craft-ts/core';
+      ${listedRootRoutes("craftRoute('team', {}),", "'team'")}`);
+
+    expect(
+      parent.match(
+        /assertExhaustiveRouteExceptions,|assertExhaustiveRouteExceptions }|assertExhaustiveRouteExceptions, /g,
+      ),
+    ).toHaveLength(1);
   });
 
   it('leaves a registry inferred from the routes as it is', async () => {
