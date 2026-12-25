@@ -13,14 +13,6 @@ const PRIMITIVE_IMPORTS = new Map([
 
 const HOSTS = new Set(['craftComponent', 'craftGen', 'craftService']);
 
-const PIPE_BY_PRIMITIVE = {
-  asyncProcess: 'insertAsyncProcessPipe',
-  mutation: 'insertMutationPipe',
-  query: 'insertQueryPipe',
-  queryParams: 'insertQueryParamsPipe',
-  state: 'insertStatePipe',
-};
-
 module.exports = {
   meta: {
     type: 'problem',
@@ -28,7 +20,6 @@ module.exports = {
       description:
         'Require values derived from one local Craft primitive, including directly yielded named craftComputed values, to be declared as an insertion on that primitive.',
     },
-    fixable: 'code',
     schema: [],
     messages: {
       deriveOnPrimitive:
@@ -116,19 +107,8 @@ module.exports = {
           return;
         }
 
-        // Generator computations need a human refactor: their yieldable reads
-        // must become insertion-local reads, so the plain computed autofix
-        // cannot safely rewrite them.
-        const fix = computation.generator
-          ? undefined
-          : createFix({
-              sourceCode,
-              computedCall: node,
-              computedName: declaredName,
-              computation,
-              dependency,
-            });
-
+        // No autofix: the reads must become `yield*` reads of the insertion
+        // context, and the consumers must follow the new path.
         context.report({
           node,
           messageId: 'deriveOnPrimitive',
@@ -136,7 +116,6 @@ module.exports = {
             name: declaredName,
             primitive: dependency.name,
           },
-          ...(fix ? { fix } : {}),
         });
       },
     };
@@ -260,8 +239,6 @@ function findPrimitiveDependencies(
       ...primitive,
       variable,
       name: child.name,
-      reference: child,
-      replaceable: isReplaceableReference(child),
     });
   });
 
@@ -330,180 +307,6 @@ function getPrimitiveCall(node, sourceCode) {
   }
 
   return undefined;
-}
-
-function createFix({
-  sourceCode,
-  computedCall,
-  computedName,
-  computation,
-  dependency,
-}) {
-  const declaration = getDeclarationParent(computedCall);
-  const declarationStatement = declaration && declaration.parent;
-  if (
-    !declaration ||
-    !declarationStatement ||
-    declarationStatement.type !== 'VariableDeclaration' ||
-    declarationStatement.declarations.length !== 1 ||
-    declaration.type !== 'VariableDeclarator' ||
-    declaration.id.type !== 'Identifier' ||
-    !dependency.replaceable
-  ) {
-    return undefined;
-  }
-
-  const rewrittenComputation = rewriteComputation(
-    computation,
-    dependency,
-    sourceCode,
-  );
-  if (!rewrittenComputation) {
-    return undefined;
-  }
-
-  const primitiveCall = dependency.call.node;
-  const primitiveName = dependency.primitive;
-  // An insertion exposes what it yields: the derived value is exposed under
-  // its declared name.
-  const insertion = `function* ({ state }) { yield* craftExpose('${computedName}', computed(${rewrittenComputation})); }`;
-  return (fixer) => {
-    const primitiveFix = createPrimitiveInsertionFix(
-      fixer,
-      sourceCode,
-      primitiveCall,
-      primitiveName,
-      insertion,
-    );
-    const fixes = [
-      ...(Array.isArray(primitiveFix) ? primitiveFix : [primitiveFix]),
-      fixer.replaceText(
-        declarationStatement,
-        `${declarationStatement.kind} ${declaration.id.name} = ${dependency.name}.${computedName};`,
-      ),
-    ];
-
-    const computedImportFix = createNamedImportFix(
-      fixer,
-      sourceCode,
-      '@angular/core',
-      'computed',
-    );
-    if (computedImportFix) {
-      fixes.push(computedImportFix);
-    }
-    const exposeImportFix = createNamedImportFix(
-      fixer,
-      sourceCode,
-      '@craft-ts/core',
-      'craftExpose',
-    );
-    if (exposeImportFix) {
-      fixes.push(exposeImportFix);
-    }
-    return fixes;
-  };
-}
-
-function createPrimitiveInsertionFix(
-  fixer,
-  sourceCode,
-  primitiveCall,
-  primitiveName,
-  insertion,
-) {
-  const existing = primitiveCall.arguments[2];
-  if (!existing) {
-    const lastArgument =
-      primitiveCall.arguments[primitiveCall.arguments.length - 1];
-    return fixer.insertTextAfter(lastArgument, `, ${insertion}`);
-  }
-
-  const pipeName = PIPE_BY_PRIMITIVE[primitiveName];
-  const existingPipe = getImportedName(
-    existing.callee,
-    '@craft-ts/core',
-    sourceCode,
-  );
-  if (
-    existing.type === 'CallExpression' &&
-    existing.callee.type === 'Identifier' &&
-    existingPipe === pipeName
-  ) {
-    const closeParen = sourceCode.getLastToken(existing);
-    return fixer.insertTextBefore(closeParen, `, ${insertion}`);
-  }
-
-  const pipeImportFix = createNamedImportFix(
-    fixer,
-    sourceCode,
-    '@craft-ts/core',
-    pipeName,
-  );
-  const existingText = sourceCode.getText(existing);
-  const fixes = [
-    fixer.replaceText(existing, `${pipeName}(${existingText}, ${insertion})`),
-  ];
-  if (pipeImportFix) {
-    fixes.push(pipeImportFix);
-  }
-  return fixes;
-}
-
-function rewriteComputation(computation, dependency, sourceCode) {
-  const replacements = [];
-  walk(computation, sourceCode, (node) => {
-    if (
-      node.type !== 'Identifier' ||
-      node.name !== dependency.name ||
-      isNonReferenceIdentifier(node)
-    ) {
-      return;
-    }
-
-    const variable = findVariable(node, sourceCode);
-    if (!variable || !getPrimitiveDeclaration(variable, sourceCode)) {
-      return;
-    }
-
-    const parent = node.parent;
-    if (
-      parent &&
-      parent.type === 'MemberExpression' &&
-      parent.object === node &&
-      !parent.computed &&
-      parent.property.type === 'Identifier' &&
-      (parent.property.name === 'value' || parent.property.name === 'state')
-    ) {
-      replacements.push({ node: parent, text: 'state' });
-      return;
-    }
-
-    if (parent && parent.type === 'CallExpression' && parent.callee === node) {
-      replacements.push({ node, text: 'state' });
-      return;
-    }
-
-    // A bare resource object, a dynamic property access, or another resource
-    // method cannot be translated to the insertion context without guessing.
-    replacements.push({ node: null });
-  });
-
-  if (replacements.some((replacement) => !replacement.node)) {
-    return undefined;
-  }
-
-  let result = sourceCode.getText(computation);
-  const start = computation.range[0];
-  for (const replacement of replacements.sort(
-    (a, b) => b.node.range[0] - a.node.range[0],
-  )) {
-    const offsetStart = replacement.node.range[0] - start;
-    const offsetEnd = replacement.node.range[1] - start;
-    result =
-      result.slice(0, offsetStart) + replacement.text + result.slice(offsetEnd);
-  }
-  return result;
 }
 
 function findEntityFor(node) {
@@ -587,21 +390,6 @@ function unwrapYield(node) {
   return node?.type === 'YieldExpression' ? node.argument : node;
 }
 
-function isReplaceableReference(node) {
-  const parent = node.parent;
-  if (!parent) return false;
-  if (
-    parent.type === 'MemberExpression' &&
-    parent.object === node &&
-    !parent.computed &&
-    parent.property.type === 'Identifier' &&
-    (parent.property.name === 'value' || parent.property.name === 'state')
-  ) {
-    return true;
-  }
-  return parent.type === 'CallExpression' && parent.callee === node;
-}
-
 function isNonReferenceIdentifier(node) {
   const parent = node.parent;
   if (!parent) return false;
@@ -659,40 +447,6 @@ function getImportedName(identifier, source, sourceCode) {
     }
   }
   return undefined;
-}
-
-function createNamedImportFix(fixer, sourceCode, source, name) {
-  const imports = sourceCode.ast.body.filter(
-    (statement) =>
-      statement.type === 'ImportDeclaration' &&
-      statement.source.value === source,
-  );
-  const importDeclaration = imports[0];
-  if (
-    imports.some((statement) =>
-      statement.specifiers.some(
-        (specifier) =>
-          specifier.type === 'ImportSpecifier' &&
-          specifier.imported.type === 'Identifier' &&
-          specifier.imported.name === name,
-      ),
-    )
-  ) {
-    return undefined;
-  }
-
-  if (!importDeclaration) {
-    return fixer.insertTextBefore(
-      sourceCode.ast.body[0] ?? sourceCode.ast,
-      `import { ${name} } from '${source}';\n`,
-    );
-  }
-
-  const named = importDeclaration.specifiers.filter(
-    (specifier) => specifier.type === 'ImportSpecifier',
-  );
-  if (named.length === 0) return undefined;
-  return fixer.insertTextAfter(named[named.length - 1], `, ${name}`);
 }
 
 function walk(node, sourceCode, visitor) {
