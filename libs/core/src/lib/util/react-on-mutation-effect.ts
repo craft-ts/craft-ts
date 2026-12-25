@@ -4,9 +4,8 @@ import {
   inject,
   runInCraftContext,
 } from '../host/craft-compat';
-import { ɵinjectCraftPlatform } from '../craft-platform';
 import { isCraftReplaying } from '../craft-replay';
-import type { CrossTabLink } from '../cross-tab-reload';
+import { ɵjoinCrossTab } from '../cross-tab-scope';
 import type { ResourceByIdRef } from '../resource-by-id';
 import type {
   ResourceAttemptEvent,
@@ -156,9 +155,20 @@ export function reactOnMutationEffect(
   }
 
   const destroyRef = inject(DestroyRef);
-  const crossTab = options.crossTab
-    ? joinCrossTab(queryTargeted, mutationTargeted, injector, destroyRef)
-    : undefined;
+  // The types refuse `crossTab` next to an identifier.
+  const name = mutationTargeted.ɵmutationName;
+  const crossTab =
+    options.crossTab &&
+    name !== undefined &&
+    mutationTargeted.type === 'resourceLike' &&
+    'hasValue' in queryTargeted
+      ? ɵjoinCrossTab(
+          name,
+          () =>
+            runInCraftContext(injector, () => queryTargeted.reload('mutation')),
+          destroyRef,
+        )
+      : undefined;
 
   const subscription = mutationTargeted.events$.subscribe((event) => {
     // Only a success of this tab is published: a received signal reloads a
@@ -180,38 +190,6 @@ export function reactOnMutationEffect(
     destroyed = true;
     subscription.unsubscribe();
   });
-}
-
-/**
- * Fetches the channel only for a reaction that asks for it. The types refuse
- * `crossTab` next to an identifier; on the server there is nothing to fetch.
- */
-function joinCrossTab(
-  queryTargeted: Resource | ResourceMap,
-  mutationTargeted: Mutation,
-  injector: CraftInjector,
-  destroyRef: DestroyRef,
-): Promise<CrossTabLink | undefined> | undefined {
-  const name = mutationTargeted.ɵmutationName;
-  if (
-    name === undefined ||
-    mutationTargeted.type !== 'resourceLike' ||
-    !('hasValue' in queryTargeted) ||
-    ɵinjectCraftPlatform()?.kind === 'server'
-  )
-    return undefined;
-  return import('../cross-tab-reload').then(
-    ({ ɵjoinCrossTabReload }) =>
-      ɵjoinCrossTabReload(
-        injector,
-        name,
-        () =>
-          runInCraftContext(injector, () => queryTargeted.reload('mutation')),
-        destroyRef,
-      ),
-    // A chunk that cannot be fetched leaves the tab as without `crossTab`.
-    () => undefined,
-  );
 }
 
 function reloadWhen<C extends Context>(

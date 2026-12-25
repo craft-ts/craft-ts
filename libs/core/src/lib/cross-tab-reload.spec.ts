@@ -1,7 +1,7 @@
 import { craftException } from './craft-exception';
 import { ɵsetCraftReplayMode } from './craft-replay';
 import { craftUse } from './craft-use';
-import { provideCraftCrossTabChannel } from './cross-tab-channel-name';
+import { provideCraftCrossTabChannel } from './cross-tab-scope';
 import {
   createServerPlatform,
   provideCraftPlatform,

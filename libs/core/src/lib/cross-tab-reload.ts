@@ -1,14 +1,16 @@
 // Loaded with `import()` by the first reaction that declares `crossTab: true`:
 // nothing here reaches the initial bundle of an application that does not.
-import { CRAFT_CROSS_TAB_CHANNEL_NAME } from './cross-tab-channel-name';
-import { ɵinjectCraftPlatform, type CraftPlatform } from './craft-platform';
-import { isCraftReplaying } from './craft-replay';
-import {
-  CraftToken,
-  DestroyRef,
-  inject,
-  type CraftInjector,
-} from './host/craft-compat';
+// Type imports only: see `cross-tab-scope.ts`.
+import type { CraftPlatform } from './craft-platform';
+import type { DestroyRef } from './host/craft-compat';
+
+/** What the application gives the channel. */
+export type CrossTabScope = {
+  readonly platform: CraftPlatform | null;
+  readonly channelName: string | null;
+  readonly destroyRef: DestroyRef;
+  readonly isReplaying: () => boolean;
+};
 
 /** The whole message: no parameter, result, identifier or user ever leaves. */
 type CrossTabSignal = { readonly v: 1; readonly mutation: string };
@@ -34,26 +36,22 @@ type Hub = {
   ): CrossTabLink;
 };
 
-/** One hub, hence one channel, per application. */
-const CRAFT_CROSS_TAB_HUB = new CraftToken<Hub | null>('CRAFT_CROSS_TAB_HUB', {
-  providedIn: 'root',
-  factory: createHub,
-});
+const hubs = new WeakMap<CrossTabScope, Hub | null>();
 
 export function ɵjoinCrossTabReload(
-  injector: CraftInjector,
+  scope: CrossTabScope,
   mutation: string,
   reload: () => void,
   destroyRef: DestroyRef,
 ): CrossTabLink | undefined {
-  if (injector.destroyed) return undefined;
-  return injector.get(CRAFT_CROSS_TAB_HUB)?.join(mutation, reload, destroyRef);
+  let hub = hubs.get(scope);
+  if (hub === undefined) hubs.set(scope, (hub = createHub(scope)));
+  return hub?.join(mutation, reload, destroyRef);
 }
 
-function createHub(): Hub | null {
-  const platform = ɵinjectCraftPlatform();
-  if (platform?.kind === 'server') return null;
-  const channel = openChannel(platform);
+function createHub(scope: CrossTabScope): Hub | null {
+  const { platform, isReplaying } = scope;
+  const channel = openChannel(scope);
   if (!channel) return null;
   const document = platform ? platform.document : globalThis.document;
   const reloads = new Map<string, Set<() => void>>();
@@ -77,14 +75,14 @@ function createHub(): Hub | null {
     if (document?.visibilityState === 'hidden') return;
     const mutations = [...received];
     received.clear();
-    if (isCraftReplaying()) return;
+    if (isReplaying()) return;
     for (const mutation of mutations) {
       for (const reload of reloads.get(mutation) ?? []) reload();
     }
   };
 
   channel.onmessage = (event) => {
-    if (isCraftReplaying()) return;
+    if (isReplaying()) return;
     const mutation = readSignal(event.data);
     if (mutation === undefined || !reloads.has(mutation)) return;
     received.add(mutation);
@@ -140,7 +138,8 @@ function createHub(): Hub | null {
     });
   };
 
-  inject(DestroyRef).onDestroy(() => {
+  // Runs at once when the application is already gone.
+  scope.destroyRef.onDestroy(() => {
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
     stopWatching?.();
@@ -168,9 +167,10 @@ function createHub(): Hub | null {
   };
 }
 
-function openChannel(
-  platform: CraftPlatform | null,
-): BroadcastChannel | undefined {
+function openChannel({
+  platform,
+  channelName,
+}: CrossTabScope): BroadcastChannel | undefined {
   // Without a platform, a document tells a page apart from a server process,
   // which has a `BroadcastChannel` too.
   if (!platform && typeof globalThis.document === 'undefined') return undefined;
@@ -180,15 +180,13 @@ function openChannel(
       | undefined;
     const Channel = scope?.BroadcastChannel;
     if (!Channel) return undefined;
-    return new Channel(channelName(platform));
+    return new Channel(channelName ?? defaultChannelName(platform));
   } catch {
     return undefined;
   }
 }
 
-function channelName(platform: CraftPlatform | null): string {
-  const named = inject(CRAFT_CROSS_TAB_CHANNEL_NAME, { optional: true });
-  if (named) return named;
+function defaultChannelName(platform: CraftPlatform | null): string {
   const document = platform ? platform.document : globalThis.document;
   const base = document?.querySelector('base[href]')?.getAttribute('href');
   const path = base
