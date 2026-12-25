@@ -161,9 +161,7 @@ async function main(argv: string[]): Promise<number> {
             .map((project, index) => `${index + 1}. ${project}`)
             .join('\n') + '\n',
         );
-        const selected = Number(
-          await readline.question('Project number: '),
-        );
+        const selected = Number(await readline.question('Project number: '));
         common.project = projects[selected - 1];
         if (!common.project) throw new Error('Invalid project selection.');
       }

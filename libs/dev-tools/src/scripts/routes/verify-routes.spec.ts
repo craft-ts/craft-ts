@@ -193,66 +193,76 @@ exit 1
   }, 60_000);
 
   it.each([
-    { shape: 'a project that includes every file', inclusion: { include: ['**/*.ts'] } },
+    {
+      shape: 'a project that includes every file',
+      inclusion: { include: ['**/*.ts'] },
+    },
     // The shape of a generated app: only the entry point's imports compile.
-    { shape: 'a project that lists its entry point', inclusion: { files: ['baseline.ts'] } },
-  ])('runs the generated fixtures through the real TypeScript compiler ($shape)', async ({ inclusion }) => {
-    const root = await mkdtemp(
-      join(process.cwd(), '.craft-route-verify-integration-'),
-    );
-    temporaryDirectories.push(root);
-    const binDirectory = join(root, 'node_modules', '.bin');
-    await mkdir(binDirectory, { recursive: true });
-    // The real linter: it rewrites the fixtures the compiler then reads.
-    await symlink(
-      join(process.cwd(), 'node_modules', '.bin', 'oxlint'),
-      join(binDirectory, 'oxlint'),
-    );
-    await writeFile(
-      join(root, 'tsconfig.json'),
-      JSON.stringify({
-        compilerOptions: {
-          module: 'preserve',
-          moduleResolution: 'bundler',
-          allowImportingTsExtensions: true,
-          paths: {
-            '@craft-ts/core/testing': [
-              coreIndexPath.replace(/index\.ts$/, 'testing.ts'),
-            ],
-            '@craft-ts/core/devtools': [
-              coreIndexPath.replace(/index\.ts$/, 'devtools.ts'),
-            ],
-            '@craft-ts/core/internal': [
-              coreIndexPath.replace(/index\.ts$/, 'internal.ts'),
-            ],
-            '@craft-ts/core': [coreIndexPath],
-            '@craft-ts/component': [componentIndexPath],
-            '@craft-ts/style': [styleIndexPath],
+    {
+      shape: 'a project that lists its entry point',
+      inclusion: { files: ['baseline.ts'] },
+    },
+  ])(
+    'runs the generated fixtures through the real TypeScript compiler ($shape)',
+    async ({ inclusion }) => {
+      const root = await mkdtemp(
+        join(process.cwd(), '.craft-route-verify-integration-'),
+      );
+      temporaryDirectories.push(root);
+      const binDirectory = join(root, 'node_modules', '.bin');
+      await mkdir(binDirectory, { recursive: true });
+      // The real linter: it rewrites the fixtures the compiler then reads.
+      await symlink(
+        join(process.cwd(), 'node_modules', '.bin', 'oxlint'),
+        join(binDirectory, 'oxlint'),
+      );
+      await writeFile(
+        join(root, 'tsconfig.json'),
+        JSON.stringify({
+          compilerOptions: {
+            module: 'preserve',
+            moduleResolution: 'bundler',
+            allowImportingTsExtensions: true,
+            paths: {
+              '@craft-ts/core/testing': [
+                coreIndexPath.replace(/index\.ts$/, 'testing.ts'),
+              ],
+              '@craft-ts/core/devtools': [
+                coreIndexPath.replace(/index\.ts$/, 'devtools.ts'),
+              ],
+              '@craft-ts/core/internal': [
+                coreIndexPath.replace(/index\.ts$/, 'internal.ts'),
+              ],
+              '@craft-ts/core': [coreIndexPath],
+              '@craft-ts/component': [componentIndexPath],
+              '@craft-ts/style': [styleIndexPath],
+            },
+            skipLibCheck: true,
+            strict: true,
+            target: 'ES2022',
           },
-          skipLibCheck: true,
-          strict: true,
-          target: 'ES2022',
-        },
-        exclude: ['node_modules'],
-        ...inclusion,
-      }),
-      'utf8',
-    );
-    await writeFile(
-      join(root, 'baseline.ts'),
-      'export const baseline = true;\n',
-      'utf8',
-    );
+          exclude: ['node_modules'],
+          ...inclusion,
+        }),
+        'utf8',
+      );
+      await writeFile(
+        join(root, 'baseline.ts'),
+        'export const baseline = true;\n',
+        'utf8',
+      );
 
-    const result = await runRouteVerification({
-      rootDir: root,
-      project: 'tsconfig.json',
-      log: () => undefined,
-    });
+      const result = await runRouteVerification({
+        rootDir: root,
+        project: 'tsconfig.json',
+        log: () => undefined,
+      });
 
-    if (result.exitCode !== 0) throw new Error(JSON.stringify(result));
-    expect(result.cases.every((item) => item.status === 'passed')).toBe(true);
-  }, 120_000);
+      if (result.exitCode !== 0) throw new Error(JSON.stringify(result));
+      expect(result.cases.every((item) => item.status === 'passed')).toBe(true);
+    },
+    120_000,
+  );
 
   it('writes fixtures that a verbatimModuleSyntax project accepts', async () => {
     const root = await mkdtemp(

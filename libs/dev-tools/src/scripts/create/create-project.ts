@@ -2829,11 +2829,7 @@ function recordReferenceRevisions(
     if (sha) manifest[name] = { ...entry, resolvedSha: sha };
   }
   const manifestPath = join(root, '.references', 'manifest.json');
-  writeFileSync(
-    manifestPath,
-    `${JSON.stringify(manifest, null, 2)}\n`,
-    'utf8',
-  );
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   if (Object.keys(added).length === 0) return;
   const gitRoot = gitTopLevel(root);
   execFileSync(

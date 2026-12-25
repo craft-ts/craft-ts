@@ -1029,7 +1029,9 @@ describe('createCraftProject', () => {
         expect(match[1]).toBe(target);
         expect(app.scripts).toHaveProperty([match[2].replaceAll('\\', '')]);
       }
-      expect(rootScripts).toHaveProperty([`${result.config.workspace.projectName}:dev`]);
+      expect(rootScripts).toHaveProperty([
+        `${result.config.workspace.projectName}:dev`,
+      ]);
       expect(app.dependencies).toBeUndefined();
 
       for (const script of ['scripts/typecheck.mjs', 'scripts/dev.mjs']) {
@@ -1846,7 +1848,10 @@ describe('createCraftProject over an existing repository', () => {
       'GIT_CONFIG_KEY_0',
       `url.${reachable ? source : join(source, 'missing')}.insteadOf`,
     );
-    vi.stubEnv('GIT_CONFIG_VALUE_0', 'https://github.com/craft-ts/craft-ts.git');
+    vi.stubEnv(
+      'GIT_CONFIG_VALUE_0',
+      'https://github.com/craft-ts/craft-ts.git',
+    );
   }
 
   async function repository() {
@@ -1899,24 +1904,21 @@ describe('createCraftProject over an existing repository', () => {
     ['a staged file', 'notes.txt', 'craft-ts'],
     ['a modified file it would overwrite', 'README.md', 'none'],
     ['an untracked file it would overwrite', 'index.html', 'none'],
-  ] as const)(
-    'refuses before writing with %s',
-    async (_, file, references) => {
-      await offlineReference();
-      const root = await repository();
-      await writeFile(join(root, file), 'in progress\n');
-      if (file === 'notes.txt') git(root, 'add', file);
-      const head = git(root, 'rev-parse', 'HEAD');
+  ] as const)('refuses before writing with %s', async (_, file, references) => {
+    await offlineReference();
+    const root = await repository();
+    await writeFile(join(root, file), 'in progress\n');
+    if (file === 'notes.txt') git(root, 'add', file);
+    const head = git(root, 'rev-parse', 'HEAD');
 
-      await expect(
-        createCraftProject({ ...options(root), references }),
-      ).rejects.toThrow(/commit|stash/);
+    await expect(
+      createCraftProject({ ...options(root), references }),
+    ).rejects.toThrow(/commit|stash/);
 
-      expect(await readFile(join(root, file), 'utf8')).toBe('in progress\n');
-      expect(existsSync(join(root, 'package.json'))).toBe(false);
-      expect(git(root, 'rev-parse', 'HEAD')).toBe(head);
-    },
-  );
+    expect(await readFile(join(root, file), 'utf8')).toBe('in progress\n');
+    expect(existsSync(join(root, 'package.json'))).toBe(false);
+    expect(git(root, 'rev-parse', 'HEAD')).toBe(head);
+  });
 
   it('leaves nothing behind when the reference cannot be fetched', async () => {
     await offlineReference(false);
