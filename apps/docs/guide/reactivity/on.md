@@ -17,7 +17,8 @@ ref. That is intentional: the source is the trigger, not the caller.
 
 - Listening to source emissions and executing callbacks
 - Automatically unsubscribing when the injection context is destroyed
-- Working with `source$`, `EventEmitter`, and any Observable
+- Working with `source$`, `@craft-ts/stream` streams, and any object with a
+  compatible `subscribe`
 - Accepting a source-returning `craftService` helper directly
 - Returning a yieldable listener: `yield* on$(…)` subscribes it in an insertion
   and records the source's dependencies, but never exposes it
@@ -28,7 +29,7 @@ ref. That is intentional: the source is the trigger, not the caller.
 ```typescript
 function on$<State, SourceType>(
   source: {
-    subscribe: EventEmitter<SourceType>['subscribe'];
+    subscribe(next: (value: SourceType) => void): { unsubscribe(): void };
   },
   callback: (source: SourceType) => State,
 ): OnListener;
@@ -41,7 +42,7 @@ function on$<State, SourceService>(
 
 ### Parameters
 
-- **`_source`** - A source, EventEmitter, or Observable to listen to
+- **`source`** - A source, a stream, or an object with a compatible `subscribe`
 - **`callback`** - Function executed when the source emits. Receives the emitted value and can perform side effects
 
 ### Returns
@@ -56,6 +57,8 @@ the helper in the current injection context and tracks that helper as a
 dependency of the containing primitive.
 
 ```typescript
+import { craftService, on$, source$, state } from '@craft-ts/core';
+
 const { Reset } = craftService(
   { name: 'Reset', providedIn: 'global' },
   function* () {
@@ -77,14 +80,18 @@ yielded source under `reset$`; consumers can emit through
 Subscribe internal listeners in insertions that respond to sources without being exposed:
 
 ```typescript
-const { myState } = state('myState', 0, function* ({ set }) {
+import { craftMethod, on$, source$, state } from '@craft-ts/core';
+
+const resetSource$ = source$('resetSource$');
+
+const myState = yield* state('myState', 0, function* ({ set, update }) {
   // Exposed method
-  yield* craftMethod('increment', () => set((v) => v + 1));
+  yield* craftMethod('increment', () => update((v) => v + 1));
   // Internal reactive method (not exposed)
   yield* on$(resetSource$, () => set(0));
 });
 
-myState.increment(); // ✅ Available as a yieldable method (`yield*` / pass the reference)
+yield* myState.increment(); // ✅ Available as a yieldable method (`yield*` / pass the reference)
 // the on$ listener adds no member to myState
 ```
 
@@ -125,7 +132,7 @@ import { on$ } from '@craft-ts/core';
 
 const resetSource = source$('resetSource');
 
-const { counter } = state('counter', 0, function* ({ set, update }) {
+const counter = yield* state('counter', 0, function* ({ set, update }) {
   // Exposed methods
   yield* craftMethod('increment', () => update((v) => v + 1));
   yield* craftMethod('decrement', () => update((v) => v - 1));
@@ -156,7 +163,7 @@ interface User {
 
 const userUpdateSource = source$<User, 'userUpdateSource'>('userUpdateSource');
 
-const { currentUser } = state(
+const currentUser = yield* state(
   'currentUser',
   null as User | null,
   function* ({ set }) {
@@ -167,13 +174,13 @@ const { currentUser } = state(
   },
 );
 
-console.log(currentUser()); // null
+console.log(yield* currentUser()); // null
 
 userUpdateSource.emit({ id: '1', name: 'Alice' });
-console.log(currentUser()); // { id: '1', name: 'Alice' }
+console.log(yield* currentUser()); // { id: '1', name: 'Alice' }
 
 userUpdateSource.emit({ id: '2', name: 'Bob' });
-console.log(currentUser()); // { id: '2', name: 'Bob' }
+console.log(yield* currentUser()); // { id: '2', name: 'Bob' }
 ```
 
 ### Coordinating multiple states with a single source
@@ -184,43 +191,43 @@ import { on$ } from '@craft-ts/core';
 
 const resetAllSource = source$('resetAllSource');
 
-const { search } = state('search', '', function* ({ set, update }) {
+const search = yield* state('search', '', function* ({ set }) {
   yield* craftExpose('set', set);
   yield* craftMethod('clear', () => set(''));
   // Reset when resetAllSource emits
   yield* on$(resetAllSource, () => set(''));
 });
 
-const { page } = state('page', 1, function* ({ set, update }) {
+const page = yield* state('page', 1, function* ({ set, update }) {
   yield* craftMethod('next', () => update((v) => v + 1));
   yield* craftMethod('previous', () => update((v) => Math.max(1, v - 1)));
   // Reset when resetAllSource emits
   yield* on$(resetAllSource, () => set(1));
 });
 
-const { filters } = state('filters', [] as string[], function* ({ set }) {
-  yield* craftMethod('add', (filter: string) => set((current) => [...current, filter]));
+const filters = yield* state('filters', [] as string[], function* ({ set, update }) {
+  yield* craftMethod('add', (filter: string) => update((current) => [...current, filter]));
   // Reset when resetAllSource emits
   yield* on$(resetAllSource, () => set([]));
 });
 
 // Set some values
-search.set('craft');
-page.next();
-page.next();
-filters.add('tutorial');
-filters.add('advanced');
+yield* search.set('craft');
+yield* page.next();
+yield* page.next();
+yield* filters.add('tutorial');
+yield* filters.add('advanced');
 
-console.log(search()); // 'craft'
-console.log(page()); // 3
-console.log(filters()); // ['tutorial', 'advanced']
+console.log(yield* search()); // 'craft'
+console.log(yield* page()); // 3
+console.log(yield* filters()); // ['tutorial', 'advanced']
 
 // Reset all states at once
 resetAllSource.emit();
 
-console.log(search()); // ''
-console.log(page()); // 1
-console.log(filters()); // []
+console.log(yield* search()); // ''
+console.log(yield* page()); // 1
+console.log(yield* filters()); // []
 ```
 
 ### Using on$ in a craft service
@@ -245,19 +252,19 @@ const { Filters } = craftService({ name: 'Filters', providedIn: 'global' }, func
   yield* craftExpose('resetFilters', () => reset.emit());
 });
 
-const filters = Filters();
+const filters = yield* Filters();
 
-filters.search.set('craft');
-filters.category.set('frameworks');
+yield* filters.search.set('craft');
+yield* filters.category.set('frameworks');
 
-console.log(filters.search()); // 'craft'
-console.log(filters.category()); // 'frameworks'
+console.log(yield* filters.search()); // 'craft'
+console.log(yield* filters.category()); // 'frameworks'
 
 // Reset all filters
 filters.resetFilters();
 
-console.log(filters.search()); // ''
-console.log(filters.category()); // 'all'
+console.log(yield* filters.search()); // ''
+console.log(yield* filters.category()); // 'all'
 ```
 
 ### Conditional state updates
@@ -273,28 +280,28 @@ interface DataUpdate {
 
 const dataSource = source$<DataUpdate, 'dataSource'>('dataSource');
 
-const { data } = state('data', 0, function* ({ state, set }) {
+const data = yield* state('data', 0, function* ({ state, set }) {
   // Exposed methods
   yield* craftMethod('setValue', (value: number) => set(value));
   // Internal: conditionally update based on source data
-  yield* on$(dataSource, (update) => {
+  yield* on$(dataSource, function* (update) {
     // Only update if value is higher or force flag is set
-    if (update.force || update.value > state()) {
-      set(update.value);
+    if (update.force || update.value > (yield* state())) {
+      yield* set(update.value);
     }
   });
 });
 
-console.log(data()); // 0
+console.log(yield* data()); // 0
 
 dataSource.emit({ value: 10 });
-console.log(data()); // 10
+console.log(yield* data()); // 10
 
 dataSource.emit({ value: 5 });
-console.log(data()); // 10 (not updated, 5 < 10)
+console.log(yield* data()); // 10 (not updated, 5 < 10)
 
 dataSource.emit({ value: 3, force: true });
-console.log(data()); // 3 (updated due to force flag)
+console.log(yield* data()); // 3 (updated due to force flag)
 ```
 
 ### Working with complex transformations
@@ -314,12 +321,12 @@ interface ApiResponse {
 
 const apiResponseSource = source$<ApiResponse, 'apiResponseSource'>('apiResponseSource');
 
-const { items } = state(
+const items = yield* state(
   'items',
   [] as Array<{ id: string; value: number }>,
-  function* ({ set }) {
+  function* ({ set, update }) {
     yield* craftMethod('add', (item: { id: string; value: number }) =>
-      set((current) => [...current, item]));
+      update((current) => [...current, item]));
     // Internal: extract and set items from API response
     yield* on$(apiResponseSource, (response) => {
       set(response.data.items);
@@ -327,7 +334,7 @@ const { items } = state(
   },
 );
 
-const { totalCount } = state('totalCount', 0, function* ({ set }) {
+const totalCount = yield* state('totalCount', 0, function* ({ set }) {
   // Internal: extract and set total from API response
   yield* on$(apiResponseSource, (response) => {
     set(response.metadata.total);
@@ -346,8 +353,8 @@ apiResponseSource.emit({
   },
 });
 
-console.log(items()); // [{ id: '1', value: 100 }, { id: '2', value: 200 }]
-console.log(totalCount()); // 2
+console.log(yield* items()); // [{ id: '1', value: 100 }, { id: '2', value: 200 }]
+console.log(yield* totalCount()); // 2
 ```
 
 ### Using with an external emitter
@@ -377,7 +384,7 @@ const clickEmitter = {
     listeners.forEach((listener) => listener(position)),
 };
 
-const { lastClick } = state(
+const lastClick = yield* state(
   'lastClick',
   null as { x: number; y: number } | null,
   function* ({ set }) {
@@ -388,10 +395,10 @@ const { lastClick } = state(
 );
 
 clickEmitter.emit({ x: 100, y: 200 });
-console.log(lastClick()); // { x: 100, y: 200 }
+console.log(yield* lastClick()); // { x: 100, y: 200 }
 
 clickEmitter.emit({ x: 150, y: 250 });
-console.log(lastClick()); // { x: 150, y: 250 }
+console.log(yield* lastClick()); // { x: 150, y: 250 }
 ```
 
 ## Best Practices

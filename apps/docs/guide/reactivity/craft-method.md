@@ -72,9 +72,9 @@ export const Counter = craftComponent('Counter', function* () {
     yield* craftExpose('update', update);
   });
 
-  const increment = yield* craftMethod('increment', function* (step = 1) {
+  const increment = yield* craftMethod('increment', function* () {
     yield* Console.log('increment is called');
-    yield* counter.update((value) => value + step);
+    yield* counter.update((value) => value + 1);
   });
 
   return [p(counter), button({ click: increment }, 'Increment')];
@@ -91,6 +91,8 @@ than wrapping `() => increment()`.
 crafted service graph as `craftService`:
 
 ```typescript
+import { craftMethod, craftUse } from '@craft-ts/core';
+
 const increment = craftUse(craftMethod('increment', function* (value: number) {
   return yield* CounterWorker.set(value);
 }));
@@ -110,7 +112,7 @@ import { Console, craftMethod, craftSignal, craftUse } from '@craft-ts/core';
 export class Counter {
   readonly counter = craftSignal(0);
 
-  readonly increment = craftUse(craftMethod('increment', this, function* (step = 1) {
+  readonly increment = craftUse(craftMethod('increment', this, function* (step: number = 1) {
     yield* Console.log('increment is called');
     this.counter.update((value) => value + step);
   }));
@@ -138,7 +140,7 @@ export class Counter {
 
   readonly increment = craftUse(craftMethod(
     'increment',
-    function* (this: Counter, step = 1) {
+    function* (this: Counter, step: number = 1) {
       yield* Console.log('increment is called');
       this.counter.update((value) => value + step);
       return this.counter();
