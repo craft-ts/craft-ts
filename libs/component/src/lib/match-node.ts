@@ -22,6 +22,19 @@ type MatchDependencies<Handlers> =
     ? CraftNodeChildrenDependencies<Output>
     : Record<never, never>;
 
+/**
+ * The source is always read, so its services add to those of the handlers.
+ * Only a source that is a function can read one: a static value is data.
+ *
+ * The overloads capture the source in `Source`, declared last so that explicit
+ * type arguments keep their positions. A source that may be a function or a
+ * value is typed `Source | …`, not `Source & …`: intersecting `Source` with
+ * that union would stop `Value` from being inferred, and with it the
+ * exhaustiveness check.
+ */
+type MatchNodeDependencies<Source, Handlers> =
+  CraftNodeChildrenDependencies<Source> & MatchDependencies<Handlers>;
+
 type ExceptionKey<Value extends object> = {
   [K in keyof Value]-?: Value[K] extends string | number ? K : never;
 }[keyof Value];
@@ -59,7 +72,7 @@ function exhaustive<
   key: Key,
   handlers: Handlers,
 ): MatchNode<
-  MatchDependencies<Handlers>,
+  MatchNodeDependencies<Source, Handlers>,
   NonNullable<Source>,
   ReturnType<Handlers[ExceptionCode<Value, Key>]>,
   Extract<ExceptionCode<Value, Key>, string>
@@ -69,12 +82,13 @@ function exhaustive<
   Value extends object,
   Key extends ExceptionKey<Value>,
   Handlers extends ExceptionHandlerMap<Value, Key>,
+  Source = unknown,
 >(
-  source: YieldableReactiveValue<Value>,
+  source: Source & YieldableReactiveValue<Value>,
   key: Key,
   handlers: Handlers,
 ): MatchNode<
-  MatchDependencies<Handlers>,
+  MatchNodeDependencies<Source, Handlers>,
   YieldableReactiveValue<Value>,
   ReturnType<Handlers[ExceptionCode<Value, Key>]>,
   Extract<ExceptionCode<Value, Key>, string>
@@ -96,11 +110,12 @@ function exhaustive<
 function exhaustive<
   Value extends ScalarValue,
   Handlers extends ScalarHandlerMap<Value>,
+  Source = unknown,
 >(
-  source: YieldableReactiveValue<Value>,
+  source: Source & YieldableReactiveValue<Value>,
   handlers: Handlers,
 ): MatchNode<
-  MatchDependencies<Handlers>,
+  MatchNodeDependencies<Source, Handlers>,
   YieldableReactiveValue<{ value: Value }>,
   ReturnType<Handlers[Extract<Value, string | number>]>,
   Extract<Value, string>
@@ -108,11 +123,14 @@ function exhaustive<
 function exhaustive<
   Value extends ScalarValue,
   Handlers extends ScalarHandlerMap<Value>,
+  Source extends (() => Value | Generator<unknown, Value, unknown>) | Value =
+    | (() => Value | Generator<unknown, Value, unknown>)
+    | Value,
 >(
-  source: (() => Value | Generator<unknown, Value, unknown>) | Value,
+  source: Source | (() => Value | Generator<unknown, Value, unknown>) | Value,
   handlers: Handlers,
 ): MatchNode<
-  MatchDependencies<Handlers>,
+  MatchNodeDependencies<Source, Handlers>,
   (() => { value: Value }) | { value: Value },
   ReturnType<Handlers[Extract<Value, string | number>]>,
   Extract<Value, string>

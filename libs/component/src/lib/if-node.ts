@@ -1,8 +1,4 @@
-import {
-  YIELDABLE_VALUE,
-  type NamedYieldableValue,
-  type ServiceDependencyMapFromYielded,
-} from '@craft-ts/core';
+import { YIELDABLE_VALUE, type NamedYieldableValue } from '@craft-ts/core';
 import type { Yieldable } from '@craft-ts/core';
 import type {
   CraftNodeChildren,
@@ -20,12 +16,6 @@ type BranchDependencies<Branch> = Branch extends (
   ? CraftNodeChildrenDependencies<Output>
   : {};
 
-type ConditionDependencies<Condition> = Condition extends (
-  ...args: any[]
-) => Generator<infer Yielded, any, any>
-  ? ServiceDependencyMapFromYielded<Yielded>
-  : {};
-
 /** Creates a conditionally rendered Craft template block. */
 export function ifNode<
   Name extends string,
@@ -38,7 +28,9 @@ export function ifNode<
   whenFalse?: FalseBranch,
 ): IfNode<
   Name,
-  BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>,
+  // The condition is always read: its services add to those of the branches.
+  CraftNodeChildrenDependencies<ConditionFactory> &
+    (BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>),
   ReturnType<TrueBranch>,
   FalseBranch extends (...args: any[]) => infer False ? False : never,
   CraftNodeChildrenDemandedSources<ConditionFactory>,
@@ -57,7 +49,7 @@ export function ifNode<
   whenFalse?: FalseBranch,
 ): IfNode<
   Name,
-  ConditionDependencies<ConditionFactory> &
+  CraftNodeChildrenDependencies<ConditionFactory> &
     (BranchDependencies<TrueBranch> | BranchDependencies<FalseBranch>),
   ReturnType<TrueBranch>,
   FalseBranch extends (...args: any[]) => infer False ? False : never,

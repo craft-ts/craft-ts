@@ -8,10 +8,10 @@ import type {
   MergeChannels,
   MergeChannelUnion,
   SealChannels,
+  SERVICE_HELPER_DEPENDENCIES,
   CraftNodeDirective,
   CraftLazyLoadHelpers,
   CRAFT_COMPONENT_DEPS,
-  ComponentDepsCarrier,
   CatchTagExhaustiveCodesCheck,
   CraftSettledCodesOf,
   CraftSettledSourcesOf,
@@ -210,25 +210,36 @@ type UnionToIntersection<Union> = (
 type CraftNodeChildrenDependenciesOf<Value> =
   IsAny<Value> extends true
     ? {}
-    : string extends Value
+    : // Distributive on purpose: a `string` sibling answers for itself only.
+      // Testing `string extends Value` looked at the whole union of children,
+      // so that one `string` erased the needs of all the others.
+      Value extends string
       ? {}
       : Value extends readonly (infer Child)[]
-        ? CraftNodeChildrenDependenciesOf<Child>
+        ? // The open `CraftNodeChild` type contains arrays of itself: stop on
+          // it, or the recursion never ends (TS2589).
+          readonly CraftNodeChild[] extends Value
+          ? {}
+          : CraftNodeChildrenDependenciesOf<Child>
         : Value extends object
           ? Value extends Generator<infer Yielded, any, any>
             ? ServiceDependencyMapFromYielded<Yielded>
             : typeof CRAFT_NODE_DEPS extends keyof Value
-              ? Value extends CraftNodeDepsCarrier<
-                  infer Dependencies extends object
-                >
+              ? // Read the property itself. Through the carrier type, `infer`
+                // is constrained to `object`, `1 & Dependencies` reduces to
+                // `never` and `IsAny` misses the `any` of an open node, which
+                // then erases the needs of its siblings.
+                Value extends {
+                  readonly [CRAFT_NODE_DEPS]?: infer Dependencies;
+                }
                 ? IsAny<Dependencies> extends true
                   ? {}
                   : Dependencies
                 : {}
               : typeof CRAFT_COMPONENT_DEPS extends keyof Value
-                ? Value extends ComponentDepsCarrier<
-                    infer Dependencies extends object
-                  >
+                ? Value extends {
+                    readonly [CRAFT_COMPONENT_DEPS]?: infer Dependencies;
+                  }
                   ? IsAny<Dependencies> extends true
                     ? {}
                     : Dependencies
@@ -236,9 +247,25 @@ type CraftNodeChildrenDependenciesOf<Value> =
                 : // A `Service.member` shortcut bound here is a dependency of the
                   // component, exactly like the `yield*` it replaces: without
                   // this, the binding would resolve at runtime against a provider
-                  // nobody checked.
-                  ServiceHelperDependencyMapOf<Value>
+                  // nobody checked. A marked shortcut states its own dependency,
+                  // so it is read before the yields of its generator.
+                  typeof SERVICE_HELPER_DEPENDENCIES extends keyof Value
+                  ? ServiceHelperDependencyMapOf<Value>
+                  : CraftBindingDependenciesOf<Value>
           : {};
+
+/**
+ * The services a binding written as a generator function reads:
+ * `p(function* () { return yield* Page.title(); })`. The renderer drives it
+ * inside the component, so it needs the same providers as a `yield*` there.
+ */
+type CraftBindingDependenciesOf<Value> = Value extends (
+  ...args: any[]
+) => Generator<infer Yielded, any, any>
+  ? IsAny<Yielded> extends true
+    ? {}
+    : ServiceDependencyMapFromYielded<Yielded>
+  : {};
 
 type MergedCraftNodeChildrenDependencies<Value> = {
   [Key in keyof UnionToIntersection<
@@ -254,9 +281,8 @@ type MergedCraftNodeChildrenDependencies<Value> = {
  * provider would surface as a runtime injection failure.
  */
 type CraftNodePropsDependencySources<Props> = [Props] extends [object]
-  ? // A string prop carries nothing, and a branded class (`string & {…}`)
-    // must not reach the check below: `string extends` holds for it, and
-    // would erase the dependencies of the children it is merged with.
+  ? // A string prop, branded classes (`string & {…}`) included, carries
+    // nothing: drop it before the children check looks at it.
     Exclude<Props[keyof Props], string>
   : never;
 

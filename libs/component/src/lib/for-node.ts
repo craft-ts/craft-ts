@@ -79,6 +79,8 @@ type ForItemInput<Source> =
 
 // Only the collection binding is evaluated here. Elements of a static array
 // are data, not child bindings until the row template renders them.
+type SourceBinding<Source> = Exclude<Source, readonly unknown[]>;
+
 type ForResult<
   Source,
   Key,
@@ -88,15 +90,17 @@ type ForResult<
 > = ForNode<
   ForItem<Source>,
   Key,
-  CallbackDependencies<ItemTemplate> | EmptyDependencies<Options>,
+  // The source is always read: its services add to those of the callbacks.
+  CraftNodeChildrenDependencies<SourceBinding<Source>> &
+    (CallbackDependencies<ItemTemplate> | EmptyDependencies<Options>),
   Name,
   ReturnType<ItemTemplate>,
   Options extends { readonly empty?: (...args: any[]) => infer Empty }
     ? Empty
     : never,
   undefined,
-  CraftNodeChildrenAsyncSources<Exclude<Source, readonly unknown[]>>,
-  CraftNodeChildrenSettledExceptions<Exclude<Source, readonly unknown[]>>
+  CraftNodeChildrenAsyncSources<SourceBinding<Source>>,
+  CraftNodeChildrenSettledExceptions<SourceBinding<Source>>
 >;
 
 export function forNode<
