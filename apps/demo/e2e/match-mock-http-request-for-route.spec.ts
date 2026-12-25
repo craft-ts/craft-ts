@@ -46,15 +46,7 @@ test('matchMockHttpRequestForRoute should expose ignore and unusedOrThrow decisi
       return;
     }
 
-    await route.fulfill({
-      status:
-        decision.response.kind === 'success'
-          ? (decision.response.status ?? 200)
-          : decision.response.status,
-      contentType: 'application/json',
-      headers: sanitizeHeaders(decision.response.headers),
-      body: JSON.stringify(decision.response.body),
-    });
+    throw new Error('No endpoint of this route is mocked in this test.');
   });
 
   await page.goto('/');
@@ -72,17 +64,3 @@ test('matchMockHttpRequestForRoute should expose ignore and unusedOrThrow decisi
       'Route HTTP request "GET http://localhost:3000/users" matched endpoint "GET users" for app "DemoApp" route "craft/lazy-layout/:teamId/users/:userId", but that endpoint is marked as unusedOrThrow.',
   });
 });
-
-function sanitizeHeaders(
-  headers: Record<string, string | undefined> | undefined,
-): Record<string, string> | undefined {
-  if (!headers) {
-    return undefined;
-  }
-
-  return Object.fromEntries(
-    Object.entries(headers).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
-}

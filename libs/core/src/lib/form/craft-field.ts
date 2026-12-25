@@ -7,6 +7,7 @@ import {
   WritableSignal,
 } from '../host/craft-compat';
 import type { AnyCraftException } from '../craft-exception';
+import type { ɵOpaqueObject } from '../util/opaque-object.type';
 
 export type CraftFieldError = AnyCraftException;
 
@@ -162,9 +163,11 @@ export type CraftField<T> = {
 export type CraftFieldTree<T> = CraftField<T> &
   ([T] extends [ReadonlyArray<infer Item>]
     ? { item(index: number): CraftFieldTree<Item>; length: Signal<number> }
-    : T extends Record<string, unknown>
-      ? { [K in keyof T]-?: CraftFieldTree<T[K]> }
-      : object);
+    : T extends ɵOpaqueObject
+      ? object
+      : T extends object
+        ? { [K in keyof T]-?: CraftFieldTree<T[K]> }
+        : object);
 
 /** Returns whether a value exposes the public Craft field contract. */
 export function isCraftField(value: unknown): value is CraftField<unknown> {

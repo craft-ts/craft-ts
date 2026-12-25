@@ -32,7 +32,7 @@ export function insertQueryPrefetch<Params, Value extends object>(
       Value,
       Params,
       Exceptions,
-      Previous,
+      NoInfer<Previous>,
       Name
     >,
   ): Generator<never, void, unknown> {

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   captureTemplateTrace,
-  expectTemplateUpdate,
-  type TemplateTraceEvent,
+  templateTraceOutcome,
+  type TemplateTraceOutcome,
 } from './template-trace';
 
 type RouteScenario = {
@@ -13,7 +13,8 @@ type RouteScenario = {
   readonly verify?: (page: Page) => Promise<void>;
   readonly setup?: (page: Page) => Promise<void>;
   readonly redirectedTo?: RegExp;
-  readonly traceUpdate?: boolean;
+  /** What the action must render, when the scenario checks it. */
+  readonly renders?: TemplateTraceOutcome;
 };
 
 const scenarios: readonly RouteScenario[] = [
@@ -21,6 +22,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'home: add a functional component to the keyed list',
     path: '/',
     content: 'Functional SFC components',
+    renders: 'new-part',
     action: async (page) => page.getByTestId('add-user').click(),
     verify: async (page) => {
       await expect(
@@ -33,6 +35,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'query: navigate between user ids and refresh the displayed record',
     path: '/query/1',
     content: 'User query',
+    renders: ['CraftRouterOutlet'],
     action: async (page) =>
       page.getByRole('button', { name: 'Next user' }).click(),
     verify: async (page) => {
@@ -44,6 +47,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'mutation: update a name and retain the record identity',
     path: '/mutation/1',
     content: 'Update user',
+    renders: 'new-part',
     action: async (page) => {
       await expect(page.locator('main pre')).toContainText('"id": "1"');
       const input = page.getByPlaceholder('New name');
@@ -80,6 +84,7 @@ const scenarios: readonly RouteScenario[] = [
         route.fulfill({ status: 204, body: '' }),
       );
     },
+    renders: 'new-part',
     action: async (page) => {
       const search = page.getByRole('searchbox');
       await search.fill('dune');
@@ -105,7 +110,6 @@ const scenarios: readonly RouteScenario[] = [
       await expect(page).toHaveURL(/\/view-transitions\/aurora$/);
       await expect(page.getByRole('heading', { name: 'Aurora' })).toBeVisible();
     },
-    traceUpdate: false,
   },
   {
     title: 'view transition detail: return to the gallery',
@@ -118,12 +122,12 @@ const scenarios: readonly RouteScenario[] = [
         page.getByRole('heading', { name: 'View Transitions' }),
       ).toBeVisible();
     },
-    traceUpdate: false,
   },
   {
     title: 'i18n: change the active language',
     path: '/i18n',
     content: 'Type-safe i18n',
+    renders: 'in-place',
     action: async (page) => {
       const language = page.getByRole('combobox').first();
       await language.selectOption('fr-FR');
@@ -137,6 +141,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'design system: render its component examples',
     path: '/design-system',
     content: 'A mini design system',
+    renders: 'in-place',
     action: async (page) =>
       page.getByRole('button', { name: 'danger', exact: true }).click(),
     verify: async (page) =>
@@ -161,12 +166,12 @@ const scenarios: readonly RouteScenario[] = [
     },
     verify: async (page) =>
       expect(page.locator('button[data-craft-name="backToTop"]')).toBeVisible(),
-    traceUpdate: false,
   },
   {
     title: 'herbier: show feedback after saving',
     path: '/herbier',
     content: 'Herbier design system',
+    renders: 'new-part',
     action: async (page) =>
       page.getByRole('button', { name: 'Push a tip' }).click(),
     verify: async (page) =>
@@ -176,6 +181,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'component composition: toggle restricted content',
     path: '/component-composition',
     content: 'Reactive composition with providers',
+    renders: ['restrictedContent'],
     action: async (page) =>
       page.getByRole('button', { name: 'Toggle access' }).click(),
     verify: async (page) =>
@@ -185,6 +191,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'content projection: invoke a projected toolbar action',
     path: '/content-projection',
     content: 'Content projection and logical contracts',
+    renders: 'in-place',
     action: async (page) =>
       page.getByRole('button', { name: 'Direct action' }).click(),
     verify: async (page) =>
@@ -197,7 +204,6 @@ const scenarios: readonly RouteScenario[] = [
     action: async (page) =>
       page.getByRole('button', { name: 'Actualiser les chiffres' }).click(),
     // Check the user-visible transitions directly, including stale data during refresh.
-    traceUpdate: false,
     verify: async (page) => {
       const main = page.locator('main');
       await expect(main).toContainText('Actualisation des ventes…');
@@ -219,6 +225,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'pending node: reload the settled value',
     path: '/pending-node',
     content: 'settledValue + pendingNode',
+    renders: 'in-place',
     action: async (page) =>
       page.getByRole('button', { name: 'Reload' }).click(),
     verify: async (page) => {
@@ -232,6 +239,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'pending node exception: retry the error path',
     path: '/pending-node/exception',
     content: 'failing path',
+    renders: 'in-place',
     action: async (page) =>
       page.getByRole('button', { name: 'Issue (success)' }).click(),
     verify: async (page) =>
@@ -261,6 +269,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'CSS @property: nudge the registered value',
     path: '/css-vars/property',
     content: 'Registered variables (@property)',
+    renders: 'in-place',
     action: async (page) =>
       page.getByRole('button', { name: 'Move the second meter' }).click(),
     verify: async (page) =>
@@ -270,6 +279,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'pagination: advance the page and update the visible rows',
     path: '/list-with-pagination',
     content: 'User Management:',
+    renders: ['CraftRouterOutlet'],
     action: async (page) => page.getByRole('button', { name: 'Next' }).click(),
     verify: async (page) => {
       await expect(page.getByTestId('current-page')).toHaveText('2');
@@ -280,6 +290,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'granular mutation: update a row without losing the list',
     path: '/granular-mutation',
     content: 'User Management:',
+    renders: ['CraftRouterOutlet'],
     action: async (page) => page.getByRole('button', { name: 'Next' }).click(),
     verify: async (page) =>
       expect(page.getByTestId('current-page')).toHaveText('2'),
@@ -288,6 +299,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'full demo: add a todo to the rendered list',
     path: '/full-demo',
     content: 'Full primitives demo',
+    renders: 'new-part',
     action: async (page) => {
       await page.getByPlaceholder('New todo').fill('Rerender check');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -299,6 +311,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'pixel art: paint a cell',
     path: '/pixel-art',
     content: 'Pixel Art Workshop',
+    renders: ['PixelArt'],
     action: async (page) => page.getByTestId('pixel-cell').first().click(),
     verify: async (page) =>
       expect(page.getByTestId('pixel-cell').first()).toHaveCSS(
@@ -310,6 +323,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'pixel art matrix: add a row',
     path: '/pixel-art-matrix',
     content: 'Pixel Art Workshop (Matrix)',
+    renders: ['PixelArtMatrix'],
     action: async (page) =>
       page.getByRole('button', { name: 'Add row' }).click(),
     verify: async (page) =>
@@ -319,6 +333,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'exceptions: refresh the successful user result',
     path: '/exceptions',
     content: 'Query user with business exceptions',
+    renders: 'new-part',
     action: async (page) =>
       page.getByRole('button', { name: 'Success' }).click(),
     verify: async (page) =>
@@ -328,6 +343,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'exception query params: navigate with a valid query value',
     path: '/exception-query-params',
     content: 'QueryParams decode exception',
+    renders: ['CraftRouterOutlet'],
     action: async (page) =>
       page.getByRole('button', { name: 'Navigate success' }).click(),
     verify: async (page) => {
@@ -359,6 +375,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'state machine list: start a task and update its step',
     path: '/state-machine-list',
     content: 'State machine — one per row',
+    renders: 'in-place',
     action: async (page) =>
       page.getByRole('button', { name: 'Start' }).first().click(),
     verify: async (page) =>
@@ -368,6 +385,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'replay methods: apply an item action',
     path: '/replay-methods',
     content: 'Replay des méthodes exposées',
+    renders: ['ReplayMethods'],
     action: async (page) => page.getByTestId('record-cell-action-0').click(),
     verify: async (page) =>
       expect(page.getByTestId('cell-0')).toContainText('1 action'),
@@ -376,6 +394,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'temporal stream replay: emit an independent heartbeat',
     path: '/temporal-stream-replay',
     content: 'Replay · streams et délais',
+    renders: 'in-place',
     action: async (page) => page.getByTestId('alice-heartbeat').click(),
     verify: async (page) =>
       expect(page.getByTestId('alice-value')).toHaveText('heartbeat'),
@@ -384,6 +403,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'profile state machine: enter edit mode and submit a changed field',
     path: '/state-machine',
     content: 'State machine — profile editor',
+    renders: 'new-part',
     action: async (page) => {
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
       await page.getByLabel('Name').fill('Ada Lovelace Updated');
@@ -397,6 +417,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'text editor state machine: edit and commit text',
     path: '/state-machine-text',
     content: 'State machine — declarative text editor',
+    renders: 'new-part',
     action: async (page) => {
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
       const field = page.locator('input').first();
@@ -410,6 +431,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'login form: validate and submit both fields',
     path: '/login-form',
     content: 'Login form',
+    renders: 'new-part',
     action: async (page) => {
       await page.getByLabel(/email/i).fill('ada@example.com');
       await page.getByLabel(/password/i).fill('secret1');
@@ -422,6 +444,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'craft service counter: increment and keep the updated value',
     path: '/craft-service/counter',
     content: 'craftService Counter',
+    renders: 'in-place',
     action: async (page) => page.getByRole('button', { name: '+' }).click(),
     verify: async (page) => expect(page.locator('main')).toContainText('1'),
   },
@@ -429,6 +452,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'craftRegisterFor: add a child counter',
     path: '/craft-service/register-for',
     content: 'craftRegisterFor: control child counters',
+    renders: 'new-part',
     action: async (page) => {
       await page.getByRole('button', { name: 'Add a child' }).click();
     },
@@ -439,6 +463,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'craft service user detail: select another user and update the card',
     path: '/craft-service/user-detail',
     content: 'craftService User Detail (query)',
+    renders: 'new-part',
     action: async (page) => {
       await page.getByRole('combobox', { name: 'User' }).selectOption('2');
     },
@@ -449,6 +474,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'send context page: render its main user action',
     path: '/demo-send-context',
     content: 'Demo send context',
+    renders: 'in-place',
     action: async (page) =>
       page.getByRole('button', { name: 'Increment' }).first().click(),
     verify: async (page) => {
@@ -464,6 +490,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'playground: add a todo and render it in the list',
     path: '/playground',
     content: 'Playground',
+    renders: 'new-part',
     action: async (page) => {
       await page.getByPlaceholder('New todo title…').fill('Playground item');
       await page.getByRole('button', { name: /add/i }).click();
@@ -475,6 +502,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'interaction replay: toggle expanded content',
     path: '/interaction-replay',
     content: 'Interaction state replay',
+    renders: 'new-part',
     action: async (page) => page.getByTestId('expanded-toggle').click(),
     verify: async (page) =>
       expect(page.locator('[aria-expanded="true"]')).toBeVisible(),
@@ -483,6 +511,7 @@ const scenarios: readonly RouteScenario[] = [
     title: 'query params: update URL-backed pagination state',
     path: '/query-params',
     content: 'Route QueryParams pagination',
+    renders: ['CraftRouterOutlet'],
     action: async (page) => page.getByRole('button', { name: 'Next' }).click(),
     verify: async (page) => {
       await expect(page).toHaveURL(/page=2/);
@@ -522,19 +551,23 @@ test.describe('Demo route functional coverage', () => {
       });
 
       if (scenario.action) {
-        const traceStart = traces.length;
+        const checksRenders =
+          process.env['E2E_PRODUCTION'] !== 'true' &&
+          scenario.renders !== undefined;
+        const before = checksRenders ? await traces.settled() : [];
+        if (checksRenders) {
+          expect(
+            before.length,
+            'no template trace: start the dev server with VITE_DEMO_TRACING=true',
+          ).toBeGreaterThan(0);
+        }
         await scenario.action(page);
         if (scenario.verify) await scenario.verify(page);
-        if (
-          process.env['E2E_PRODUCTION'] !== 'true' &&
-          scenario.traceUpdate !== false
-        ) {
-          const update: TemplateTraceEvent = await expectTemplateUpdate(
-            traces,
-            traceStart,
+        if (checksRenders) {
+          const after = (await traces.settled()).slice(before.length);
+          expect(templateTraceOutcome(after), JSON.stringify(after)).toEqual(
+            scenario.renders,
           );
-          expect(update.phase).toBe('update');
-          expect(update.renderCount).toBeGreaterThan(1);
         }
       } else if (scenario.verify) {
         await scenario.verify(page);

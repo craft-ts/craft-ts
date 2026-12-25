@@ -44,6 +44,7 @@ import {
   ɵstableReplaySelector,
   ɵwasReplayDomEventCaptured,
 } from '@craft-ts/core/internal';
+import { untracked } from './host-runtime';
 
 export interface SendContextPayload {
   hostName: string;
@@ -1150,7 +1151,9 @@ export function provideSendContextSession(
         if (activeSession?.activeClip) {
           const correlationId =
             ɵcurrentCorrelationId(ɵinjectCorrelationIdService()) ?? undefined;
-          const routeUrl = ɵinjectCraftRouterRuntime()?.url;
+          // This runs while the parent renders: a tracked read would render it
+          // again on every navigation.
+          const routeUrl = untracked(() => ɵinjectCraftRouterRuntime()?.url);
           activeSession.capture('component-lifecycle', 'emitted', {
             name: `${trace.phase}:${trace.componentName ?? 'unknown'}`,
             ...(correlationId ? { correlationId } : {}),

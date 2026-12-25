@@ -5,6 +5,7 @@ import type {
   ExtractServiceHelperDependencyMap,
   SERVICE_HELPER_DEPENDENCIES,
 } from '../craft-service';
+import type { ChildHttpDepsField } from '../http-requests-of-deps';
 import type { ProvidedServiceNames } from '../provided-service-names';
 import type {
   MergeObjectUnion,
@@ -372,10 +373,17 @@ export type SealComponentDependencies<Contract> =
           Provided,
           PublicProperties,
           SealDependencyMap<MissingProvider>
-        > extends infer Sealed extends object
+        > &
+          SealedChildHttpDeps<Contract> extends infer Sealed extends object
         ? Sealed
         : never
       : Contract;
+
+type SealedChildHttpDeps<Contract> = Contract extends {
+  childHttpDeps: infer Requests;
+}
+  ? { childHttpDeps: SealDependencyMap<Requests> }
+  : unknown;
 
 /**
  * Builds the complete dependency contract of a functional component from its
@@ -431,31 +439,35 @@ type UnsealedCraftComponentDependencies<
   Providers,
   PublicProperties extends object,
   TemplateDependencies extends object = never,
-> = GetDeps<{
-  deps: Simplify<
-    CompleteServiceDependencyMapFromYielded<Yielded> &
-      Omit<
-        ComponentContextDeps<Context>,
-        keyof CompleteServiceDependencyMapFromYielded<Yielded>
-      >
-  >;
-  propertiesDeps: {};
-  provided: ComponentProvidedMap<Providers>;
-  publicProperties: PublicProperties;
-  missingProvider: [TemplateDependencies] extends [never]
+> = GetDeps<
+  ([TemplateDependencies] extends [never]
     ? {}
-    : // Two shapes reach this point: a map of service dependencies (a reader
-      // carrying its own contract) and a map whose entries are themselves
-      // dependency records (projected content, a piped directive). The first
-      // shape needs the map read directly, the second needs it read as a
-      // nested entry — collecting both is what keeps either from vanishing.
-      MergeObjectUnion<
-        | MissingProvidersFromDepsMap<TemplateDependencies>
-        | MissingProvidersFromDepsMap<{
-            readonly __craft_template_dependencies__: TemplateDependencies;
-          }>
-      >;
-}>;
+    : ChildHttpDepsField<TemplateDependencies>) & {
+    deps: Simplify<
+      CompleteServiceDependencyMapFromYielded<Yielded> &
+        Omit<
+          ComponentContextDeps<Context>,
+          keyof CompleteServiceDependencyMapFromYielded<Yielded>
+        >
+    >;
+    propertiesDeps: {};
+    provided: ComponentProvidedMap<Providers>;
+    publicProperties: PublicProperties;
+    missingProvider: [TemplateDependencies] extends [never]
+      ? {}
+      : // Two shapes reach this point: a map of service dependencies (a reader
+        // carrying its own contract) and a map whose entries are themselves
+        // dependency records (projected content, a piped directive). The first
+        // shape needs the map read directly, the second needs it read as a
+        // nested entry — collecting both is what keeps either from vanishing.
+        MergeObjectUnion<
+          | MissingProvidersFromDepsMap<TemplateDependencies>
+          | MissingProvidersFromDepsMap<{
+              readonly __craft_template_dependencies__: TemplateDependencies;
+            }>
+        >;
+  }
+>;
 
 type ComponentMissingProviderRecord<Dependency> =
   IsComponentGenDepsDependency<Dependency> extends true

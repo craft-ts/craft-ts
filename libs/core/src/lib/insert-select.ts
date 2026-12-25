@@ -46,6 +46,7 @@ import {
   rawReactiveValue,
 } from './reactive-read';
 import { craftLinkedSignal } from './host/craft-linked-signal';
+import type { ɵOpaqueObject } from './util/opaque-object.type';
 
 function readInsertionState(state: () => unknown): unknown {
   return isYieldableReactiveValue(state) ? rawReactiveValue(state)() : state();
@@ -56,11 +57,13 @@ export type SelectedTarget<
   Name extends string,
 > = StateType extends readonly (infer Item)[]
   ? Extract<Item, object>
-  : StateType extends Record<string, unknown>
-    ? Name extends keyof StateType
-      ? StateType[Name]
-      : never
-    : never;
+  : StateType extends ɵOpaqueObject
+    ? never
+    : StateType extends object
+      ? Name extends keyof StateType
+        ? StateType[Name]
+        : never
+      : never;
 
 type MergeInsertions<
   Insertions extends readonly unknown[],
@@ -118,8 +121,13 @@ export type ArraySelectedOutput<StateType, Insertions> = MergeObject<
   ExposedInsertions<Insertions>
 >;
 
-type ObjectSelectedOutput<StateType, Name extends string, Insertions> =
-  StateType extends Record<string, unknown>
+type ObjectSelectedOutput<
+  StateType,
+  Name extends string,
+  Insertions,
+> = StateType extends ɵOpaqueObject
+  ? never
+  : StateType extends object
     ? Name extends keyof StateType & string
       ? [Extract<StateType[Name], object>] extends [never]
         ? ExposedInsertions<Insertions>

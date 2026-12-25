@@ -51,6 +51,7 @@ import { provideLogForwarding, provideLogServerUrl } from './log-forwarder';
 import { MyGlobalErrorScreen } from './my-global-error-screen';
 import { MyRouteLoadErrorScreen } from './my-route-load-error-screen';
 import { AppStartLog } from './run-on-app-start/run-on-app-start';
+import { provideDemoTracing } from './template-trace-demo';
 
 const localLogServerUrl =
   import.meta.env['VITE_CRAFT_LOG_SERVER_URL'] ?? 'http://127.0.0.1:4319';
@@ -65,7 +66,11 @@ const developmentProviders = import.meta.env.DEV
       // absent from the production graph.
       provideLogServerUrl(() => `${localLogServerUrl}/logs`),
       provideLogForwarding(),
-      // provideDemoTracing(), // Used to track everything
+      // Logs every render, navigation, request and DOM action: too noisy to stay
+      // on. The functional e2e turn it on to check what an action re-renders.
+      ...(import.meta.env['VITE_DEMO_TRACING'] === 'true'
+        ? [provideDemoTracing()]
+        : []),
       // oxlint-disable-next-line craft-ts/prefer-browser-boundaries
       provideTakeAppSnapshot((data) => console.warn('App snapshot:', data)),
       provideSendContextEventEnricher((event) => ({

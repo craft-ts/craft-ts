@@ -60,6 +60,12 @@ type EntityReader<
 > = YieldableReactiveValue<Seen | undefined, 'entity'> &
   CraftSettledBrand<Name, Exceptions, string, string, Name>;
 
+/**
+ * `craftPipe` hides its context from inference, which leaves the name of the
+ * query `never`: the context of the query would then be refused.
+ */
+type NameOfQuery<Name extends string> = [Name] extends [never] ? string : Name;
+
 type EntityRequest<Seen, Name extends string, Exceptions> = CraftExposeRequest<
   'entity',
   EntityReader<Seen, Name, Exceptions>
@@ -172,7 +178,7 @@ export function insertEntityCache<
         QueryResourceParams,
         Exceptions,
         NoInfer<Previous>,
-        PrimitiveName
+        NameOfQuery<PrimitiveName>
       >
     | InsertionByIdParams<
         Group,
@@ -180,13 +186,13 @@ export function insertEntityCache<
         QueryResourceParams,
         Exceptions,
         NoInfer<Previous>,
-        PrimitiveName
+        NameOfQuery<PrimitiveName>
       >,
 ) => Generator<
   | GetServiceYields<Service>
   | EntityRequest<
       SeenOf<Service>,
-      PrimitiveName,
+      NameOfQuery<PrimitiveName>,
       Exceptions['params'] | Exceptions['loader']
     >,
   void,

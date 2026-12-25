@@ -115,4 +115,24 @@ describe('CraftRouteRegistryMismatch', () => {
       Equal<CraftRouteRegistryMismatch<CraftRouteRegistry<''>, Twice>, ''>
     >;
   });
+
+  // A lazy mount and the page it loads at its own path, as `route split` writes.
+  it('lets an entry cover the bare one another route declares at its path', () => {
+    type Mounted = readonly ({ path: 'photo' } | ({ path: 'photo' } & Photo))[];
+    type _Covered = Expect<
+      Equal<
+        CraftRouteRegistryMismatch<
+          CraftRouteRegistry<'photo', { photo: Photo }>,
+          Mounted
+        >,
+        never
+      >
+    >;
+    type _Forgotten = Expect<
+      Equal<
+        CraftRouteRegistryMismatch<CraftRouteRegistry<'photo'>, Mounted>,
+        'photo'
+      >
+    >;
+  });
 });

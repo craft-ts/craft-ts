@@ -65,7 +65,9 @@ export const FallbackPage = craftComponent('SsrFallbackPage', () =>
             { class: pageStyle.text },
             'Le titre et cette carte sont dans la réponse initiale.',
           ),
-          span(SsrFallbackPageView.message),
+          span(SsrFallbackPageView.message).pipe(
+            pendingNode({ ssr: 'fallback' }),
+          ),
         ]),
         article({ class: pageStyle.card }, [
           h2({ class: pageStyle.cardTitle }, 'Quand choisir ce mode ?'),
@@ -74,7 +76,7 @@ export const FallbackPage = craftComponent('SsrFallbackPage', () =>
             'Pour un widget secondaire qui peut apparaître après le premier rendu sans bloquer le document.',
           ),
         ]),
-      ]).pipe(pendingNode({ ssr: 'fallback' })),
+      ]),
     ],
   ),
 ).pipe(withProviders(() => [provideSsrFallbackPageView()]));
