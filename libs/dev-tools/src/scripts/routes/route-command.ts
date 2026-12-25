@@ -457,12 +457,17 @@ export async function runRouteSplit(
   ensureTypeImport(target, 'ValidateCascadeRoutesFile');
   ensureTypeImport(target, 'CanRun');
   rewireMovedHelpers(project, parent.collection, target, helperRenames);
+  if (matches.some((element) => element.getText().includes('loadChildren'))) {
+    ensureChildMountCheck(target, routesName);
+  }
 
   const insertionIndex = Math.min(
     ...matches.map((element) =>
       parent.collection.routes.getElements().indexOf(element),
     ),
   );
+  const yieldHeader = readRequireYieldHeader(parent.collection.sourceFile);
+  const movedNames = new Set(matches.flatMap(readIdentifiers));
   const matchedIndexes = matches
     .map((element) => parent.collection.routes.getElements().indexOf(element))
     .sort((a, b) => b - a);
@@ -478,10 +483,18 @@ export async function runRouteSplit(
       moduleSpecifier,
     )})).then((m) => m.${routesName}) }`,
   );
+  removeUnusedImports(parent.collection.sourceFile, movedNames);
   ensureCollectionBookkeeping(parent.collection);
+  ensureChildMountCheck(
+    parent.collection.sourceFile,
+    parent.collection.routesName,
+  );
   listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
   target.organizeImports();
   target.formatText();
+  if (yieldHeader && hasSilentGenerator(target)) {
+    target.insertText(0, `${yieldHeader}\n`);
+  }
   parent.collection.sourceFile.formatText();
 
   const changedFiles = [...new Set(plan.files)].filter((filePath) =>
@@ -896,14 +909,57 @@ function ensureParentMount(
       )})).then((m) => m.${child.routesName}) }`,
     );
   }
-  ensureImport(parent.sourceFile, 'assertChildRouteMounts');
-  if (
-    !hasCall(parent.sourceFile, 'assertChildRouteMounts', parent.routesName)
-  ) {
-    parent.sourceFile.addStatements(
-      `assertChildRouteMounts(${parent.routesName});`,
-    );
+  ensureChildMountCheck(parent.sourceFile, parent.routesName);
+}
+
+function ensureChildMountCheck(
+  sourceFile: SourceFile,
+  routesName: string,
+): void {
+  ensureImport(sourceFile, 'assertChildRouteMounts');
+  if (!hasCall(sourceFile, 'assertChildRouteMounts', routesName)) {
+    sourceFile.addStatements(`assertChildRouteMounts(${routesName});`);
   }
+}
+
+/**
+ * The file header silencing `require-yield`: a route exception handler has to be
+ * a generator, even a synchronous one with nothing to yield.
+ */
+function readRequireYieldHeader(sourceFile: SourceFile): string | undefined {
+  return sourceFile
+    .getStatements()[0]
+    ?.getLeadingCommentRanges()
+    .map((range) => range.getText())
+    .find((comment) =>
+      /^\/\*\s*(?:oxlint|eslint)-disable\s(?:(?!--)[^])*\brequire-yield\b/.test(
+        comment,
+      ),
+    );
+}
+
+/** Whether `require-yield` reports a generator: a body, and nothing yielded. */
+function hasSilentGenerator(sourceFile: SourceFile): boolean {
+  return sourceFile
+    .getDescendantsOfKind(SyntaxKind.FunctionExpression)
+    .filter((fn) => fn.isGenerator())
+    .some((fn) => {
+      const body = fn.getBody().asKindOrThrow(SyntaxKind.Block);
+      return (
+        body.getStatements().length > 0 &&
+        // A yield of a nested function does not count for this one.
+        !body
+          .getDescendantsOfKind(SyntaxKind.YieldExpression)
+          .some(
+            (expression) =>
+              expression.getFirstAncestor(
+                (node) =>
+                  Node.isFunctionLikeDeclaration(node) ||
+                  Node.isFunctionExpression(node),
+              ) === fn,
+          )
+      );
+    });
 }
 
 function ensureCollectionBookkeeping(collection: RouteCollection): void {
@@ -1331,6 +1387,40 @@ function rewireMovedHelpers(
   }
 }
 
+function readIdentifiers(node: Node): string[] {
+  return node
+    .getDescendantsOfKind(SyntaxKind.Identifier)
+    .map((identifier) => identifier.getText());
+}
+
+/** Drops the named imports among `candidates` that the file no longer reads. */
+function removeUnusedImports(
+  sourceFile: SourceFile,
+  candidates: ReadonlySet<string>,
+): void {
+  const used = new Set(
+    sourceFile
+      .getStatements()
+      .filter((statement) => !Node.isImportDeclaration(statement))
+      .flatMap(readIdentifiers),
+  );
+  for (const declaration of sourceFile.getImportDeclarations()) {
+    const unused = declaration.getNamedImports().filter((specifier) => {
+      const name = (
+        specifier.getAliasNode() ?? specifier.getNameNode()
+      ).getText();
+      return candidates.has(name) && !used.has(name);
+    });
+    if (unused.length === 0) continue;
+    const emptied =
+      unused.length === declaration.getNamedImports().length &&
+      !declaration.getDefaultImport() &&
+      !declaration.getNamespaceImport();
+    if (emptied) declaration.remove();
+    else for (const specifier of unused) specifier.remove();
+  }
+}
+
 function findLocalDependencies(
   sourceFile: SourceFile,
   nodes: Node[],
@@ -1430,20 +1520,23 @@ function ensureImport(
   name: string,
   moduleSpecifier = '@craft-ts/core',
 ): void {
-  const declaration = sourceFile
+  const declarations = sourceFile
     .getImportDeclarations()
-    .find(
+    .filter(
       (item) =>
         item.getModuleSpecifierValue() === moduleSpecifier &&
         !item.isTypeOnly(),
     );
-  if (!declaration) {
-    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
-  } else if (
-    !declaration.getNamedImports().some((item) => item.getName() === name)
+  if (
+    declarations.some((declaration) =>
+      declaration.getNamedImports().some((item) => item.getName() === name),
+    )
   ) {
-    declaration.addNamedImport(name);
+    return;
   }
+  if (declarations[0]) declarations[0].addNamedImport(name);
+  else
+    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
 }
 
 function ensureTypeImport(
