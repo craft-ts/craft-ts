@@ -13,7 +13,9 @@
     "**/*.spec.ts",
     "**/*.fixture.ts",
     "**/*.test.ts",
+    "**/*.vitest-setup.ts",
     "vitest.config.ts",
+    "vitest.direct.config.ts",
     "declaration-emit/**"
   ],
   "references": [
