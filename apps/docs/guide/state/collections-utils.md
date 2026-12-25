@@ -40,6 +40,8 @@ For entities that have an `id` property, the `identifier` parameter is **optiona
 For entities without an `id` property, you must provide a custom `identifier` function.
 
 ```typescript
+import { removeOne } from '@craft-ts/core';
+
 // Entity with id property - identifier is optional
 interface User {
   id: number;
@@ -68,7 +70,7 @@ import {
   updateOne,
   removeOne,
   upsertOne,
-} from '@anthropic/craft';
+} from '@craft-ts/core';
 
 interface User {
   id: number;
@@ -356,14 +358,14 @@ function upsertOne<T, K = string | number>(params: {
 **Example:**
 
 ```typescript
-const users = [{ id: 1, name: 'Alice', email: 'alice@example.com' }];
+const users = [{ id: 1, name: 'Alice' }];
 
 // Update existing (merges properties) - without identifier
 const result1 = upsertOne({
   entity: { id: 1, name: 'Alice Updated' },
   entities: users,
 });
-// [{ id: 1, name: 'Alice Updated', email: 'alice@example.com' }]
+// [{ id: 1, name: 'Alice Updated' }]
 
 // Add new
 const result2 = upsertOne({

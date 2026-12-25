@@ -144,15 +144,17 @@ userAction$.subscribe((action) => console.log(action));
 The `value` property provides reactive access to the last emitted value:
 
 ```typescript
+import { craftComputed, source$ } from '@craft-ts/core';
+
 const message$ = source$<string, 'message$'>('message$');
 
 message$.emit('Hello');
 console.log(message$.value()); // 'Hello'
 
 // Use in templates or craftComputed
-const uppercased = craftUse(craftComputed('uppercased', function* () {
-  return (yield* message$.value())?.toUpperCase();
-}));
+const uppercased = yield* craftComputed('uppercased', () =>
+  message$.value()?.toUpperCase(),
+);
 ```
 
 ### Replay and initial value
@@ -270,9 +272,11 @@ class DataService {
 ### Coordination with State
 
 ```typescript
+import { craftMethod, on$, source$, state } from '@craft-ts/core';
+
 const resetTrigger$ = source$('resetTrigger$');
 
-const { counter } = state('counter', 0, function* ({ set, update }) {
+const counter = yield* state('counter', 0, function* ({ set, update }) {
   yield* craftMethod('increment', () => update((v) => v + 1));
   yield* craftMethod('decrement', () => update((v) => v - 1));
   // Reset when source emits
@@ -316,22 +320,31 @@ export const Counter = craftComponent('Counter', function* () {
 ```typescript
 import { source$, state, on$ } from '@craft-ts/core';
 
+interface User {
+  id: number;
+  name: string;
+}
+
 // Multiple sources for different events
 const userLogin$ = source$<User, 'userLogin$'>('userLogin$');
 const userLogout$ = source$('userLogout$');
 
-const { authState } = state<User | null>('authState', null, function* ({ set }) {
-  // Respond to multiple sources
-  yield* on$(userLogin$, (user) => set(user));
-  yield* on$(userLogout$, () => set(null));
-});
+const authState = yield* state(
+  'authState',
+  null as User | null,
+  function* ({ set }) {
+    // Respond to multiple sources
+    yield* on$(userLogin$, (user) => set(user));
+    yield* on$(userLogout$, () => set(null));
+  },
+);
 
 // Trigger events
 userLogin$.emit({ id: 1, name: 'Alice' });
-console.log(authState()); // { id: 1, name: 'Alice' }
+console.log(yield* authState()); // { id: 1, name: 'Alice' }
 
 userLogout$.emit();
-console.log(authState()); // null
+console.log(yield* authState()); // null
 ```
 
 ### Late Subscriber Pattern

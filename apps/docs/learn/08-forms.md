@@ -1,136 +1,51 @@
 # 8. Build a form
 
-**Goal:** a "new task" form with validation and a typed submit — derived from
-state, not declared next to it.
+**Goal:** a "new task" form with validation and submission, derived from state.
 
 ## A form is a state
 
-There is no `FormBuilder` here. You start from the state you already know, and
-`insertForm` derives the form from it:
+There is no `FormBuilder`. `insertForm` derives a form from a state:
 
-<<< @/tests/snippets/learn/08-forms/task-form.spec.ts#task-form
-Read it as: *the form is this shape, and here is what each field requires.* The
-field tree, the validity, and the exception types are all derived from the state
-type — you never restate them.
+`src/app/tasks/task-list.service.ts`:
 
-```typescript
-const form = taskForm.form;
-const title = form.selectTitle();
+<<< @/tests/snippets/learn/08-forms/src/app/tasks/task-list.service.ts
 
-title()().exceptions.list; // typed list of this field's exceptions
-title()().exceptions.byValidator['cRequired'];
+- `insertForm` takes a generator that receives the form. Each call in it is typed
+  by the context it is given.
+- `selectFormTree(form, 'title', …)` declares the field. It is lazy: the branch is
+  created when you call `selectTitle()`.
+- `formAttributes` adds the validators to that field.
+- `cRequired` and `cMaxLength` are built-in validators. Others are on
+  [Validation](/guide/forms/validation).
+- `insertFormSubmit(addTask)` wires submission to the mutation, so the form knows
+  when it is submitting. `addTask` now takes `{ title }`, the value of the form.
+
+## The page
+
+The component becomes a generator again, to read the field:
+
+`src/app/tasks/tasks.ts`:
+
+<<< @/tests/snippets/learn/08-forms/src/app/tasks/tasks.ts
+
+- `CraftFieldDirective` binds the input to the field.
+- `fieldErrorNode.exhaustive` requires a message for every validator.
+- `noValidate` lets your messages replace the browser's own.
+
+Submit an empty form to see the validation message, then a title that already
+exists. The input keeps its text after a successful submit.
+
+See [Forms](/guide/forms/) for nested forms and reshaping server errors.
+
+## Check it
+
+```shell
+npm run typecheck
+npm run lint
 ```
 
-`insertSelectFormTree` is lazy. Calling `selectTitle()` materializes the branch
-and registers its validators. Use the returned selected field for DOM binding;
-reading the raw `form.title` field does not activate the branch insertions.
-
-::: warning `insertNoopTypingAnchor`
-It adds no behaviour. It is a TypeScript anchor that the inference needs to type
-the field and its exceptions. Every `insertSelectFormTree` needs one — it's a
-known wart, not a step you can skip.
-:::
-
-## Validators
-
-Built-ins cover the usual ground: `cRequired`, `cEmail`, `cMin` / `cMax`,
-`cMinLength` / `cMaxLength`, `cPattern`. Custom ones use `cValidate`, and
-`cAsyncValidate` for server-side checks. Details on
-[Validation](/guide/forms/validation).
-
-For rules that cover the complete value, add one Standard Schema insertion:
-
-```typescript
-insertForm(
-  insertFormSchema(taskSchema),
-  /* field insertions */
-);
-```
-
-Schema issues are projected onto fields by path. The form keeps its input value;
-if the schema transforms values, apply that schema again as the mutation's
-`methodSchema` at submit time.
-
-Attributes are derived too, so conditional UI is a function, not an effect:
-
-```typescript
-insertFormAttributes(() => ({
-  validators: [cRequired()],
-  disable: () => createTask.isLoading(),
-  hidden: () => !showAdvanced(),
-}));
-```
-
-## Submitting
-
-Submission is wired to the mutation you wrote in step 6 — that is the whole
-declaration:
-
-```typescript
-insertFormSubmit(createTask);
-```
-
-```typescript
-form('TaskForm', {
-  *submit(event) {
-    event.preventDefault();
-    yield* taskForm.form.submit();
-  },
-}, [
-  /* fields */
-]);
-```
-
-The form now knows when it is submitting (`form.submitting()`), whether a
-submit was attempted (`form.hasAttemptedSubmit()`), and — the point — **which
-exceptions submission can produce**, inferred from the mutation:
-
-```typescript
-taskForm.form.submitExceptions();
-```
-
-If your mutation declares a `TITLE_ALREADY_EXISTS` exception, that code is in the
-union. Rename it and the compiler tells you where you were handling it.
-
-## Reshaping submit exceptions
-
-Server codes are rarely what the UI wants to show. Refine them in an ordered
-pipeline:
-
-```typescript
-insertFormSubmit(createTask, {
-  exceptions: [
-    ({ omit }) => omit(['TITLE_ALREADY_EXISTS']),
-    ({ submitCraftResource }) => {
-      const clash = submitCraftResource.exceptions()?.loader
-        ?.TITLE_ALREADY_EXISTS;
-      if (!clash) return undefined;
-      return craftException({ _tag: 'PICK_ANOTHER_TITLE' }, clash.payload);
-    },
-  ],
-});
-```
-
-Returning an array replaces the list; returning one exception appends it.
-
-::: warning `success` is not a "then" callback
-The config also accepts `success`, but it runs **inside the derivation of the
-submit exception list** and its return value is appended to that list. It exists
-to raise an exception the server reported with a 200 — not to run side effects.
-Resetting the form, navigating or showing a toast from there means mutating
-state inside a computation, and it re-runs whenever the exceptions recompute.
-Drive those from your own code after `submit()`, or from the mutation.
-:::
-
-## What you gained
-
-A form whose validity, field tree and error types are consequences of your state
-and your mutation — so they cannot drift out of sync with them.
-
-::: details Nested and parallel forms
-Sub-forms with `insertSubFormField`, several independent forms over the same
-state, and the full validator reference are on [Forms](/guide/forms/).
-:::
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 <div style="display: flex; justify-content: space-between; margin-top: 2rem">
 

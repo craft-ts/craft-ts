@@ -26,23 +26,28 @@ This map keeps the form tree, validation and mutation in one graph:
 | Need                            | Recommended API                        |
 | ------------------------------- | -------------------------------------- |
 | Form derived from state         | `state` + `insertForm`                 |
-| Nested field or object branch   | `insertSelectFormTree`                 |
-| Field attributes and validation | `insertFormAttributes`                 |
+| Nested field or object branch   | `selectFormTree`                       |
+| Field attributes and validation | `formAttributes`                       |
 | Whole-form validation           | `insertFormSchema`                     |
 | Submit to a mutation            | `insertFormSubmit`                     |
 | Field errors                    | `field.exceptions` or `fieldErrorNode` |
-| Submission state                | `form().submitting()`                  |
+| Submission state                | `form.submitting`                      |
 
-`insertNoopTypingAnchor` is only a type-inference anchor for a selected field;
-it adds no runtime behaviour. The common field shape is therefore:
+Inside `insertForm`, write a generator that receives the form first: each
+`selectFormTree` and `formAttributes` call is typed by the context it is given.
 
 ```ts
-insertSelectFormTree(
-  'email',
-  insertNoopTypingAnchor,
-  insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
-);
+insertForm(function* (form) {
+  yield* selectFormTree(form, 'email', function* (email) {
+    yield* formAttributes(email, { validators: [cRequired(), cEmail()] });
+  });
+});
 ```
+
+The older form,
+`insertSelectFormTree('email', insertNoopTypingAnchor, insertFormAttributes(...))`,
+still works. `insertNoopTypingAnchor` adds no behaviour there: it only anchors
+type inference.
 
 ## When an input drives an action
 
@@ -60,7 +65,14 @@ field:
 const title = yield* state('title', '');
 
 input({ value: title, input: (event) => setTitle(event.currentTarget.value) });
-button({ click: () => addTodo.mutate(title()) }, 'Add');
+button(
+  {
+    click: function* () {
+      yield* addTodo.mutate(yield* title());
+    },
+  },
+  'Add',
+);
 ```
 
 Model the value and the submit boundary together instead:
@@ -100,8 +112,8 @@ native `type: 'submit'` button; the button must not call `mutate(...)` directly.
 `insertForm()` by itself is a valid form insertion, but it is only the base
 derivation. Add `insertFormAttributes` when the form has validators or field
 rules, and add `insertFormSubmit(mutation)` when the form owns a mutation
-submission. `insertSelectFormTree` is needed for fields inside an object-valued
-form; it is not needed for a scalar string form.
+submission. `selectFormTree` is needed for fields inside an object-valued form;
+it is not needed for a scalar string form.
 
 ## Reading a control in an event handler
 
@@ -209,99 +221,7 @@ This is the shortest complete path: typed state, required/email validation, a
 mutation, server exceptions, submitting state and errors rendered next to the
 controls. The text in a real application should come from its i18n catalogue.
 
-```ts
-import {
-  button,
-  craftComponent,
-  fieldErrorNode,
-  form,
-  ifNode,
-  input,
-  label,
-  p,
-} from '@craft-ts/component';
-import {
-  cEmail,
-  cRequired,
-  CraftFieldDirective,
-  craftException,
-  insertForm,
-  insertFormAttributes,
-  insertFormSubmit,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
-  mutation,
-  state,
-  type ValidatedFormValue,
-} from '@craft-ts/core';
-
-type Animal = { name: string; email: string };
-
-export const AnimalForm = craftComponent('AnimalForm', function* () {
-  const saveAnimal = yield* mutation('saveAnimal', {
-    method: (value: NonNullable<ValidatedFormValue<Animal>>) => value,
-    loader: ({ params }) =>
-      params.email.endsWith('@taken.test')
-        ? craftException({ _tag: 'EMAIL_ALREADY_USED' }, { field: 'email' })
-        : params,
-  });
-
-  const animal = yield* state(
-    'animalForm',
-    { name: '', email: '' } satisfies Animal,
-    insertForm(
-      insertSelectFormTree(
-        'name',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired()] })),
-      ),
-      insertSelectFormTree(
-        'email',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({ validators: [cRequired(), cEmail()] })),
-      ),
-      insertFormSubmit(saveAnimal),
-    ),
-  );
-
-  return form(
-    'animal-form',
-    {
-      *submit(event) {
-        event.preventDefault();
-        yield* animal.form.submit();
-      },
-    },
-    [
-      label({ htmlFor: 'animal-name' }, 'Name'),
-      input('animal-name', { id: 'animal-name' })
-        .pipe(CraftFieldDirective(animal.form.selectName()))
-        .pipe(
-          fieldErrorNode.exhaustive({
-            required: () => p('Name is required.'),
-          }),
-        ),
-      label({ htmlFor: 'animal-email' }, 'Email'),
-      input('animal-email', { id: 'animal-email', type: 'email' })
-        .pipe(CraftFieldDirective(animal.form.selectEmail()))
-        .pipe(
-          fieldErrorNode.exhaustive({
-            required: () => p('Email is required.'),
-            email: () => p('Enter a valid email.'),
-          }),
-        ),
-      button(
-        'animal-submit',
-        { type: 'submit', disabled: animal.form.submitting },
-        'Save',
-      ),
-      ifNode(saveAnimal.hasException, () =>
-        p('The server rejected this animal.'),
-      ),
-    ],
-  );
-});
-```
+<<< @/tests/snippets/guide/forms/context-first/animal-form.spec.ts#animal-form
 
 The advanced version uses the same primitives for nested `address` fields,
 conditional visibility and asynchronous validation. Keep the branch insertion
@@ -328,88 +248,77 @@ Form insertions enable modular composition of functionality:
 The primary insertion that derives a typed form from a primitive.
 
 ```ts
-import { craftUse, state } from '@craft-ts/core';
 import {
-  insertForm,
-  insertFormAttributes,
-  insertNoopTypingAnchor,
-  insertSelectFormTree,
-  cRequired,
   cEmail,
+  cRequired,
+  formAttributes,
+  insertForm,
+  selectFormTree,
+  state,
 } from '@craft-ts/core';
 
-const userFormState = craftUse(
-  state(
-    'userFormState',
-    { name: '', email: '' },
-    insertForm(
-      insertSelectFormTree(
-        'name',
-        insertNoopTypingAnchor, // TS limitation
-        insertFormAttributes(() => ({
-          validators: [cRequired()],
-        })),
-      ),
-      insertSelectFormTree(
-        'email',
-        insertNoopTypingAnchor, // TS limitation
-        insertFormAttributes(() => ({
-          validators: [cRequired(), cEmail()],
-        })),
-      ),
-    ),
-  ),
+// Inside a Craft generator
+const userFormState = yield* state(
+  'userFormState',
+  { name: '', email: '' },
+  insertForm(function* (form) {
+    yield* selectFormTree(form, 'name', function* (name) {
+      yield* formAttributes(name, { validators: [cRequired()] });
+    });
+    yield* selectFormTree(form, 'email', function* (email) {
+      yield* formAttributes(email, { validators: [cRequired(), cEmail()] });
+    });
+  }),
 );
 
 const form = userFormState.form;
 const nameField = form.selectName();
 const emailField = form.selectEmail();
+const valid = yield* form.valid(); // false: both fields are empty
 ```
 
 > Note: It only works with the `state` primitive from now.
 
-> Note: the types of the members of the form tree (`valid`, `value`, `errors`,
-> `submitting`, `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on
-> `form.name`, announce a yieldable reader, but at runtime they return the
-> value. Do not `yield*` them, and do not give them to `ifNode`: both throw.
-> To read one, write `craftUse(form.valid())`: it matches the types and the
-> runtime (`craft-ts/no-craft-use` warns about it). A plain `form.valid()` also
-> returns the value, but `craft-ts/require-yieldable-reactive-read` refuses it.
-> A binding can take the member itself, uncalled: `disabled: form.invalid`.
-> This does not concern `form.isValid`, the named `craftComputed` of an
-> insertion, `state` and `insertSelect`, or `mutation`: those are yieldable
-> readers.
+> Note: the members of the form tree (`valid`, `value`, `errors`, `submitting`,
+> `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on `form.name`,
+> are yieldable readers. Read them with `yield*` inside a Craft generator, for
+> example `yield* form.valid()`. A binding takes the member itself, uncalled:
+> `disabled: form.invalid`. A field returned by `selectName()` (or any
+> `selectXxx()`) and `forms()` are raw reads: `nameField.errors()` returns the
+> errors directly.
 
-> `insertNoopTypingAnchor` is a special insertion that does not add any logic but allows to anchor the typing of the form field. It is required for the form system to infer the correct types of fields and exceptions. (TS limitations...)
+`selectFormTree` takes one insertion: to combine several behaviours, write
+several `yield*` calls in its generator. `insertForm` itself accepts several
+insertions, for example `insertFormSubmit(save)` after the generator. For
+arrays, see [Nested forms](/guide/forms/nested).
 
 ### insertFormAttributes
 
-Adds attributes and validators to a form field.
+Adds attributes and validators to a form field. `formAttributes(context, config)`
+is the call to use inside a generator; `insertFormAttributes` is the insertion
+form, for the root of a form.
 
 ```ts
-const formState = craftUse(
-  state(
-    'formState',
-    { email: '' },
-    insertForm(
-      insertSelectFormTree(
-        'email',
-        insertNoopTypingAnchor,
-        insertFormAttributes(() => ({
-          validators: [cRequired(), cEmail()],
-          disable: () => isLoading(),
-          hidden: () => !showField(),
-        })),
-      ),
-    ),
-  ),
+// Inside a Craft generator
+const formState = yield* state(
+  'formState',
+  { email: '' },
+  insertForm(function* (form) {
+    yield* selectFormTree(form, 'email', function* (email) {
+      yield* formAttributes(email, {
+        validators: [cRequired(), cEmail()],
+        disable: () => isLoading(),
+        hidden: () => !showField(),
+      });
+    });
+  }),
 );
 
 // Access email field and its exceptions
-const form = formState.form;
-const emailField = form.selectEmail();
-const errors = emailField()().exceptions.list; // fully typed list of exceptions
-const emailError = emailField()().exceptions.byValidator['cEmail'];
+const emailField = formState.form.selectEmail();
+const exceptions = emailField.exceptions(); // a selected field is read directly
+const errors = exceptions.list; // fully typed list of exceptions
+const emailError = errors.find((error) => error._tag === 'email');
 ```
 
 ### Bind a field to the DOM
@@ -428,7 +337,7 @@ input({
 }).pipe(CraftFieldDirective(loginForm.form.selectEmail()));
 ```
 
-`insertSelectFormTree` materializes its branch lazily. When validators or other
+`selectFormTree` materializes its branch lazily. When validators or other
 insertions are attached through it, bind the field returned by `selectEmail()`
 (or the corresponding `selectXxx()` method). Binding the raw
 `loginForm.form.email` field bypasses that materialization, so those insertions
@@ -524,10 +433,10 @@ By default the block reads the field's `visibleExceptions` directly. The form
 owns that visibility policy; the default is touched or submitted:
 
 ```ts
-insertFormAttributes(() => ({
+yield* formAttributes(field, {
   validators: [cRequired(), cEmail()],
   exceptionVisibility: { anyOf: ['touched', 'submitted'] },
-}));
+});
 ```
 
 After a blur, only that field's visible exceptions are rendered. A submit
@@ -549,18 +458,17 @@ matching fields by their schema path, while root and unmaterialized issues stay
 available through `schemaExceptions()`.
 
 ```ts
-const formState = craftUse(
-  state(
-    'formState',
-    { email: '' },
-    insertForm(insertFormSchema(userSchema), insertFormSubmit(saveUser)),
-  ),
+// Inside a Craft generator
+const formState = yield* state(
+  'formState',
+  { email: '' },
+  insertForm(insertFormSchema(userSchema), insertFormSubmit(saveUser)),
 );
 const form = formState.form;
 
-form.email.errors();
-form.hasSchemaExceptions();
-form.schemaExceptions();
+yield* form.email.errors();
+yield* form.hasSchemaExceptions();
+yield* form.schemaExceptions();
 ```
 
 The form keeps the schema input value. Schema transformations belong at the

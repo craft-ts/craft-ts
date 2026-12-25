@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { captureVisualApp } from '@craft-ts/style-testing/visual-app/playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type TestInfo } from '@playwright/test';
 import {
   applyScenario,
@@ -16,6 +17,8 @@ import { reviewAttestConfig } from '../review-attest.config.ts';
 
 const DESIGN_SYSTEM_COMPONENT =
   'component:apps/demo/src/app/examples/design-system/design-system-demo.ts:designSystemDemo';
+// The Nx target runs from `apps/demo`, `attest:visual:capture` from the root.
+const WORKSPACE_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const REQUESTED_REPORT = process.env['CRAFT_VISUAL_REPORT'];
 
 const reportPathFor = (testInfo: TestInfo): string =>
@@ -164,7 +167,7 @@ test('writes CLI-ready visual evidence from a real demo route', async ({
     browser,
     config: visualAppConfig(),
     baseURL: new URL(page.url()).origin,
-    rootDir: resolve('../..'),
+    rootDir: resolve(WORKSPACE_ROOT),
     tsconfigPath: 'apps/demo/tsconfig.graph.json',
     reportPath: publishedReportPath,
     additionalCaptures: captures.map((capture) => ({

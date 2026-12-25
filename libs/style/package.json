@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/style",
-  "version": "0.18.0",
+  "version": "0.19.1",
   "description": "Typed design tokens, CSS custom properties and build-time style emission, with or without the CraftTS renderer",
   "keywords": [
     "craft-ts",

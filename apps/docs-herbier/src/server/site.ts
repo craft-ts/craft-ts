@@ -115,7 +115,6 @@ const guideSidebar: readonly SidebarEntry[] = [
     items: [
       { text: 'Setup', link: '/guide/routing/setup' },
       { text: 'CLI automation', link: '/guide/routing/automation' },
-      { text: 'Oxlint rules', link: '/guide/routing/oxlint-rules' },
       { text: 'Route providers', link: '/guide/routing/route-providers' },
       { text: 'Route guards', link: '/guide/routing/guards' },
       {
@@ -140,26 +139,6 @@ const guideSidebar: readonly SidebarEntry[] = [
     collapsed: false,
     items: [
       { text: 'Components', link: '/guide/components/' },
-      { text: 'Activating the style system', link: '/guide/style/setup' },
-      { text: 'Style without CraftTS', link: '/guide/style/without-craft' },
-      { text: 'Typed styles', link: '/guide/style/' },
-      { text: 'Defining a design system', link: '/guide/style/define' },
-      { text: 'Tokens and variables', link: '/guide/style/tokens' },
-      { text: 'Global foundation and fonts', link: '/guide/style/foundation' },
-      {
-        text: 'Pseudo-elements and animations',
-        link: '/guide/style/pseudo-elements',
-      },
-      { text: 'Axes and the matrix', link: '/guide/style/variants' },
-      { text: 'Context obligations', link: '/guide/style/obligations' },
-      { text: 'Testing visual states', link: '/guide/style/testing' },
-      { text: 'Text contrast', link: '/guide/style/contrast' },
-      { text: 'Visual attestation', link: '/guide/style/attestation' },
-      { text: 'Herbier components (@craft-ts/ui)', link: '/guide/style/ui' },
-      {
-        text: 'Template obligations',
-        link: '/guide/style/template-obligations',
-      },
       {
         text: 'Typed CSS variables',
         link: '/guide/components/css-variables',
@@ -196,6 +175,32 @@ const guideSidebar: readonly SidebarEntry[] = [
       {
         text: 'Template migrator',
         link: '/guide/components/template-migrator',
+      },
+    ],
+  },
+  {
+    text: 'Typed styles',
+    collapsed: true,
+    items: [
+      { text: 'Introduction', link: '/guide/style/' },
+      { text: 'Activating the style system', link: '/guide/style/setup' },
+      { text: 'Style without CraftTS', link: '/guide/style/without-craft' },
+      { text: 'Defining a design system', link: '/guide/style/define' },
+      { text: 'Tokens and variables', link: '/guide/style/tokens' },
+      { text: 'Global foundation and fonts', link: '/guide/style/foundation' },
+      {
+        text: 'Pseudo-elements and animations',
+        link: '/guide/style/pseudo-elements',
+      },
+      { text: 'Axes and the matrix', link: '/guide/style/variants' },
+      { text: 'Context obligations', link: '/guide/style/obligations' },
+      { text: 'Testing visual states', link: '/guide/style/testing' },
+      { text: 'Text contrast', link: '/guide/style/contrast' },
+      { text: 'Visual attestation', link: '/guide/style/attestation' },
+      { text: 'Herbier components (@craft-ts/ui)', link: '/guide/style/ui' },
+      {
+        text: 'Template obligations',
+        link: '/guide/style/template-obligations',
       },
     ],
   },
@@ -322,6 +327,11 @@ const guideSidebar: readonly SidebarEntry[] = [
       { text: 'Graph insights', link: '/guide/testing/graph-insights' },
       { text: 'Craft graph vs Nx', link: '/guide/testing/craft-graph-vs-nx' },
     ],
+  },
+  {
+    text: 'Tooling',
+    collapsed: true,
+    items: [{ text: 'Oxlint rules', link: '/guide/routing/oxlint-rules' }],
   },
   {
     text: 'Reactivity utilities',
@@ -509,5 +519,5 @@ export const LLMS_INTRO = {
   description:
     'Type-safe Craft applications. Declare. Yield. Derive. Compile — no surprises. Coding agents should start here, then follow linked markdown pages or use the @craft-ts/mcp server. The architecture/ suite is the graph contract — scaffold at bootstrap, run during a feature, encode a smell so it cannot recur.',
   details:
-    'After importing @craft-ts/core, run `npx -y @craft-ts/mcp@beta` and read /resources/ai-agents. In local development, the open development tab is driven by the function-registry MCP tool `page` — see /guide/ai/dev-page. yield* every Craft reader. Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Keep authored application code within the Craft primitives and service model.',
+    'After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/ai-agents. In local development, the open development tab is driven by the function-registry MCP tool `page` — see /guide/ai/dev-page. yield* every Craft reader. Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Keep authored application code within the Craft primitives and service model.',
 } as const;

@@ -167,11 +167,15 @@ component caller only provides the original `user` input.
 ```ts
 const Card = craftComponent(
   'Card',
-  function* (inputs: { readonly user: Input<User> }) {
-    const { user } = yield* UserPanelView(inputs);
-    return div(user.name);
+  function* (_inputs: { readonly user: Input<User> }) {
+    const { user } = yield* UserPanelView();
+    return div(function* () {
+      return (yield* user()).name;
+    });
   },
-).pipe(withProviders(() => [provideUserPanelView()])).pipe(InteractivePermissions);
+)
+  .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
+  .pipe(InteractivePermissions);
 ```
 
 What the component reads is resolved in the scope the directive installed:
@@ -207,11 +211,15 @@ const hasPermission = (permission: Permission) =>
 
 const Card = craftComponent(
   'Card',
-  function* (inputs: { readonly user: Input<User> }) {
-    const { user } = yield* UserPanelView(inputs);
-    return div(user.name);
+  function* (_inputs: { readonly user: Input<User> }) {
+    const { user } = yield* UserPanelView();
+    return div(function* () {
+      return (yield* user()).name;
+    });
   },
-).pipe(withProviders(() => [provideUserPanelView()])).pipe(hasPermission('edit'));
+)
+  .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
+  .pipe(hasPermission('edit'));
 ```
 
 `edit` is internal configuration. The caller of `Card` does not provide it.
@@ -238,12 +246,17 @@ const hasPermissionInput = craftDirective('hasPermissionInput', {}, {
 
 const Card = craftComponent(
   'Card',
-  ({ user }: { readonly user: Input<User> }) => div(user.name),
+  ({ user }: { readonly user: Input<User> }) =>
+    div(function* () {
+      return (yield* user()).name;
+    }),
 ).pipe(hasPermissionInput);
 
 Card({
-  user: () => currentUser,
-  permission: () => 'edit',
+  user: currentUser, // a reactive value of type User, such as a `state`
+  permission: function* () {
+    return 'edit' as const;
+  },
 });
 ```
 
@@ -270,11 +283,15 @@ const onlyEditable = craftDirective('onlyEditable', {}, {
 
 const EditableCard = craftComponent(
   'EditableCard',
-  function* (inputs: { readonly user: Input<User> }) {
-    const { user } = yield* UserPanelView(inputs);
-    return div(user.name);
+  function* (_inputs: { readonly user: Input<User> }) {
+    const { user } = yield* UserPanelView();
+    return div(function* () {
+      return (yield* user()).name;
+    });
   },
-).pipe(withProviders(() => [provideUserPanelView()])).pipe(InteractivePermissions, onlyEditable);
+)
+  .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
+  .pipe(InteractivePermissions, onlyEditable);
 ```
 
 Transformations apply from left to right:
@@ -306,7 +323,7 @@ of becoming a DOM attribute:
 a({}, 'Tasks').pipe(CraftRouterLink(link));
 ```
 
-A field configured with `insertSelectFormTree` must be selected before it is
+A field configured with `selectFormTree` must be selected before it is
 bound, so its lazy insertions (including validators) are registered:
 
 ```ts

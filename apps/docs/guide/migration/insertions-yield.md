@@ -36,15 +36,14 @@ const counter = yield* state('counter', 0, function* ({ state, update, set }) {
 });
 ```
 
-| Before (object member)                         | After (yield)                                   |
-| ---------------------------------------------- | ----------------------------------------------- |
-| `name: (…) => …` / `name: function* (…) { … }` | `yield* craftMethod('name', …)`                 |
-| `name: craftUse(craftComputed('name', …))`     | `yield* craftComputed('name', …)`               |
-| `name: source$<T, 'name'>('name')`             | `yield* source$<T, 'name'>('name')`             |
-| `name: on$(source, callback)`                  | `yield* on$(source, callback)` — not exposed    |
-| `name: value` (anything else)                  | `yield* craftExpose('name', value)`             |
-| `function* (ctx) { …; return { … }; }`         | `function* (ctx) { …; yield* …; }`              |
-| `(ctx) => craftPipe(ctx, …)`                   | `function* (ctx) { yield* craftPipe(ctx, …); }` |
+| Before (object member)                         | After (yield)                                |
+| ---------------------------------------------- | -------------------------------------------- |
+| `name: (…) => …` / `name: function* (…) { … }` | `yield* craftMethod('name', …)`              |
+| `name: craftUse(craftComputed('name', …))`     | `yield* craftComputed('name', …)`            |
+| `name: source$<T, 'name'>('name')`             | `yield* source$<T, 'name'>('name')`          |
+| `name: on$(source, callback)`                  | `yield* on$(source, callback)` — not exposed |
+| `name: value` (anything else)                  | `yield* craftExpose('name', value)`          |
+| `function* (ctx) { …; return { … }; }`         | `function* (ctx) { …; yield* …; }`           |
 
 The exposure rules are unchanged: listeners (`on$`) and plain `source`s are
 never exposed, a `source$` becomes an emit method, and `craftPrivate(...)`

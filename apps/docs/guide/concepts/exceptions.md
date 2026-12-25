@@ -24,7 +24,7 @@ import { craftException } from '@craft-ts/core';
 craftException({ _tag: 'TITLE_REQUIRED' }, { received: payload.title });
 ```
 
-The first argument carries the `code` (and an optional `scope`); the second is a
+The first argument carries the `_tag` (and an optional `scope`); the second is a
 free-form **payload**, whose type flows all the way to whoever handles it.
 
 ## Where they come from
@@ -43,7 +43,7 @@ const createTask = yield* mutation('createTask', {
   loader: function* ({ params }) {
     return yield* CraftHttpClient.post(({ response }) => ({
       url: '/api/tasks',
-      body: params,
+      payload: params,
       success: response<Task>(),
       // recognised from the response
       exceptions: [
@@ -143,10 +143,15 @@ Every async primitive exposes its exceptions **split by origin**, and typed from
 the codes you declared:
 
 ```typescript
-createTask.hasException(); // boolean
+yield* createTask.hasException(); // boolean
 
-createTask.exceptions().params?.TITLE_REQUIRED; // rejected by `method`
-createTask.exceptions().loader?.TITLE_ALREADY_EXISTS; // produced by the request
+(yield* createTask.exceptions()).params?.TITLE_REQUIRED; // rejected by `method`
+
+const failure = (yield* createTask.exceptions()).loader; // produced by the request
+// with CraftHttpClient the union also holds `HttpError`: narrow on `_tag`
+if (failure?._tag === 'TITLE_ALREADY_EXISTS') {
+  failure.TITLE_ALREADY_EXISTS; // the payload
+}
 ```
 
 The origin matters: `params` means nothing left the browser, `loader` means the

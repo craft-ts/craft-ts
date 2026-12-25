@@ -22,9 +22,10 @@ const counter = yield* state('counter', 0, function* ({ update }) {
 ```
 
 The name isn't a label — it tags the injector (`state:counter`) and is how the
-primitive shows up in logs, snapshots and observability. Five primitives cover
-every home a value can have: memory, server (read and write), URL, and async
-action. They share one shape, so learning one teaches the other four — see
+primitive shows up in logs, snapshots and observability. Six primitives cover
+every home a value can have: memory, server (read and write), URL (query string
+and path), and async action. They share one shape, so learning one teaches the
+other five — see
 [Anatomy of a primitive](/guide/concepts/primitive-anatomy).
 
 ## Yield
@@ -85,12 +86,14 @@ template".
 ### Composition instead of configuration
 
 Behaviour is added by **insertions** — plain functions that receive a
-primitive's internals and return what to expose. Storage persistence, optimistic
+primitive's internals and yield what to expose. Storage persistence, optimistic
 updates and forms are all the same shape as one you'd write yourself. Storage
 persistence uses the backend selected through DI:
 
 ```typescript
-const { myState } = state(
+import { craftUnique, insertQueryCache, query, state } from '@craft-ts/core';
+
+const myState = yield* state(
   'myState',
   0,
   insertQueryCache(craftUnique({
@@ -99,9 +102,14 @@ const { myState } = state(
   })),
 );
 
-const { myQuery } = query(
+const myQuery = yield* query(
   'myQuery',
-  { params: () => 1, loader: /* … */ },
+  {
+    params: () => 1,
+    loader: function* ({ params }) {
+      return params;
+    },
+  },
   insertQueryCache(craftUnique({
     storeName: 'myStore',
     key: 'myUserQuery',
@@ -109,9 +117,8 @@ const { myQuery } = query(
 );
 ```
 
-Compose several with the primitive-specific helpers in
-[Typed insertion pipes](/guide/concepts/insertion-pipes). Keep
-[`craftPipe`](/guide/concepts/insertions) for universal or nested compositions.
+Compose several with `craftPipe`; see
+[Composing insertions](/guide/concepts/insertion-pipes).
 
 ### Methods or events, your choice
 

@@ -17,8 +17,15 @@ signals.
 
 ```ts
 const router = yield* CraftRouter();
-const leave = router.block({ when: () => form.dirty() });
+const leave = router.block({
+  when: () => rawReactiveFacade(profile.form.dirty)(),
+});
 ```
+
+`when` is a plain function that returns a boolean. A member of a public form,
+such as `profile.form.dirty`, is a yieldable reader, so read it there through
+`rawReactiveFacade` from `@craft-ts/core`. Calling `profile.form.dirty()`
+returns a generator, which is always truthy and would block every navigation.
 
 The returned `CraftNavigationBlocker` is what the view renders a « Stay / Leave »
 confirmation from:

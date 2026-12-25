@@ -272,6 +272,10 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
 - While the check runs, the page left stays in place with its own params and guarded data. The new
   page is then created with its own.
 - An answer about an address that has been left is ignored.
+- A page left before it appeared never appears under the next address, also while that address is
+  still loading its children (`loadChildren`) or computing its `redirectTo`, or when that loading
+  fails. The screen keeps the page it showed; once the pending component or a blank screen has
+  replaced it, the screen stays blank until the next route is known.
 - A change of fragment (`#part`) never checks again. A route that only decodes its params with
   `pathParams` keeps its page.
 - A guard that redirects to the address it refuses stops there, and shows nothing.

@@ -76,7 +76,7 @@ file. `tsc --noEmit` is enough, but Vitest can run them alongside your runtime
 tests:
 
 ```shell
-vitest typecheck
+vitest --typecheck
 ```
 
 Put the assertions in a `*.test-d.ts` file and Vitest reports a failing type as a
@@ -86,7 +86,7 @@ below.
 
 ::: tip Give them a home
 A type assertion nobody typechecks proves nothing. Either keep them in files
-covered by `vitest typecheck`, or make sure `tsc --noEmit` runs over them in CI.
+covered by `vitest --typecheck`, or make sure `tsc --noEmit` runs over them in CI.
 :::
 
 ## The template contract
@@ -197,22 +197,21 @@ The callback is executed by the Craft driver before the DOM property is
 written. The assertion verifies the exact binding source without a fixture or
 DOM.
 
-`computed` remains a synchronous signal when called directly
-(`counter.disabled()`) and in a template context.
+A derived value is read like any other, with `yield* counter.disabled()`
+inside a generator binding.
 
 Templates supplied to `forNode` and `deferNode` are also resolved. When a `deferNode`
 directly loads a Craft component, that component must appear in the registry.
 Under this contract, DOM and output callbacks must be generators or branded
 Craft methods; ordinary imperative callbacks produce a diagnostic.
 
-Branded Craft methods are projected into the template context as yieldable
-callbacks:
+A template calls branded Craft methods as yieldable callbacks:
 
 ```ts
 button(
   {
     *click() {
-      yield* context.counter.increment(2);
+      yield* counter.increment(2);
     },
   },
   '+',
@@ -225,8 +224,9 @@ The renderer executes these callbacks with the Craft driver. Render callbacks
 ## Conditional visibility and named elements
 
 Reactive values exposed by Craft primitives and services keep their property
-name in the template type. They remain synchronously readable in templates,
-while their name brand is available to `ifNode` and the visibility contract.
+name in the template type. A template reads them with `yield*` inside a
+generator binding, and their name brand is available to `ifNode` and the
+visibility contract.
 Use `ifNode` to retain the condition and its branches in the VNode contract:
 
 <<< @/tests/snippets/guide/testing/type-level/counter-auth.spec.ts#counter-auth
@@ -299,25 +299,18 @@ type StatusIsRenderedWhenAuthenticated = Expect<
     true
   >
 >;
-
-const test = await setupCraftComponentTemplateTest.byRegister(Counter, {
-  context: {
-    isAuth: markYieldableValue(signal(true), 'isAuth'),
-    brandedStatus: markYieldableValue(signal('ready'), 'brandedStatus'),
-  },
-  register: {},
-});
-
-const brandedStatusElement = test.locator('span', {
-  content: 'brandedStatus',
-});
-brandedStatusElement?.textContent;
-test.destroy();
 ```
 
-Because the element is conditional, `brandedStatusElement` is typed as
-`HTMLSpanElement | undefined`. After `updateInputs` and `detectChanges`, the
-same locator returns `undefined` while the branch is absent.
+At runtime, the same brand addresses the element in a template test. The
+`register` option says which services the test provides:
+
+<<< @/tests/snippets/guide/testing/type-level/counter-locator.spec.ts#counter-locator
+
+<<< @/tests/snippets/guide/testing/type-level/counter-locator.spec.ts#locate{ts}
+
+Because the element is conditional, `statusElement` is typed as
+`HTMLSpanElement | undefined`: the locator returns `undefined` while the branch
+is absent.
 
 ### Proving a binding renders for every item of a non-empty list
 
@@ -326,8 +319,7 @@ assert what every item renders — here a translated label exposed by an
 `insertSelect` insertion:
 
 ```typescript
-import { craftComputed as computed } from '@craft-ts/core';
-import { insertSelect, state } from '@craft-ts/core';
+import { craftComputed, insertSelect, state } from '@craft-ts/core';
 import { craftComponent, forNode, span } from '@craft-ts/component';
 import type {
   ComponentTemplateOf,
@@ -414,7 +406,7 @@ const Counter = craftComponent('Counter', function* () {
 
   return ifNode(
     isAuth,
-    () => button('increment', { click: increment }, () => isAdult()),
+    () => button('increment', { click: increment }, isAdult),
     () => [],
   );
 });
@@ -528,7 +520,7 @@ The source callback must delegate with `yield*`:
 ```ts
 button('AddTodoButton', {
   *click() {
-    yield* store.add.mutate(title().trim());
+    yield* store.add.mutate((yield* title()).trim());
   },
 });
 ```

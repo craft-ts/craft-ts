@@ -1066,3 +1066,17 @@ test('release commands never inherit NODE_ENV from the shell', () => {
   });
   assert.equal(shell.NODE_ENV, 'development');
 });
+
+test('formats the changelog once its notes are merged, before checking the changes', () => {
+  const source = readFileSync(
+    new URL('./release-local.mjs', import.meta.url),
+    'utf8',
+  );
+  const merged = source.indexOf('mergeUnreleasedChangelog(release.version);');
+  const formatted = source.indexOf(
+    "run('npx', ['prettier', '--write', 'CHANGELOG.md']);",
+  );
+  const checked = source.indexOf("'assert-changes',");
+
+  assert.ok(merged > 0 && merged < formatted && formatted < checked);
+});

@@ -17,7 +17,7 @@
 </p>
 
 > [!WARNING]
-> `@craft-ts/core` is currently in beta. APIs and documentation may evolve before a stable release.
+> `@craft-ts/core` is pre-1.0. APIs and documentation may evolve between minor versions.
 
 ## What is craft-ts?
 
@@ -29,7 +29,7 @@ It is designed to keep application behavior close to where it is used while maki
 
 ### Main capabilities
 
-- **One reactive model for every kind of state** — `state`, `query`, `mutation`, `asyncProcess`, and `queryParams` cover local, server, asynchronous, and URL state.
+- **One reactive model for every kind of state** — `state`, `query`, `mutation`, `asyncProcess`, and `queryParams`, and `pathParams` cover local, server, asynchronous, and URL state.
 - **Composable behavior** — insertions add reusable capabilities such as persistence, entity management, selection, pagination placeholders, and optimistic updates.
 - **Function-based services** — `craftService` composes state and dependencies with explicit scopes and typed providers.
 - **Type-safe routing and DI** — typed dependency injection, navigation, route inputs, route providers, guards, pending UI, and lazy-load error handling.
@@ -42,7 +42,8 @@ It is designed to keep application behavior close to where it is used while maki
 ## Installation
 
 `@craft-ts/core` and `@craft-ts/component` provide the runtime and component
-model. Node.js 24.11+ (current LTS) and TypeScript 7+ are required.
+model. Node.js 24.11+ (current LTS) and TypeScript 6 are required
+(`@craft-ts/dev-tools` accepts `>=6.0.0 <7`).
 
 ```bash
 npm install @craft-ts/core @craft-ts/component

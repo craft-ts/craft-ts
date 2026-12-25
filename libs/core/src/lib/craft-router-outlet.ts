@@ -93,6 +93,7 @@ import {
   ɵinjectCraftHistory,
   ɵinjectCraftMatch,
   ɵinjectCraftRouterRuntime,
+  CRAFT_ADDRESS_LEFT_LISTENERS,
   type CraftRouterNavigationApi,
 } from './craft-router-tokens';
 import { ɵinjectCraftSsrRuntime } from './craft-ssr';
@@ -301,6 +302,8 @@ export class CraftRouterOutletController {
   /** The next navigation to start is that redirection. */
   private _redirecting = false;
   private _pendingDeactivation = false;
+  /** Whether the page of the activation under way, or what answers in its place, is on screen. */
+  private _appeared = false;
   private _reactiveWatches: { destroy(): void }[] = [];
   private _matchWatch: { destroy(): void } | null = null;
   private _loadErrorWatch: { destroy(): void } | null = null;
@@ -338,6 +341,10 @@ export class CraftRouterOutletController {
       if (!this._redirecting) this._redirectedFrom = null;
       this._redirecting = false;
     });
+    const addressLeft = ɵinjectCraftAppState(CRAFT_ADDRESS_LEFT_LISTENERS);
+    const abandon = () => this.abandonUnshownPage();
+    addressLeft.add(abandon);
+    this.destroyRef.onDestroy(() => addressLeft.delete(abandon));
     const childMatchSignal = ɵinjectCraftChildMatch();
     const matchSignal = childMatchSignal ?? ɵinjectCraftMatch();
     if (!childMatchSignal) {
@@ -432,6 +439,28 @@ export class CraftRouterOutletController {
     this.routeActivationTracker.release(this);
   }
 
+  /**
+   * The address left before the page appeared: it must not appear under the
+   * next one. A page already on screen stays. The redirection of a refusal is
+   * not a departure: it is the answer of the page waited for.
+   */
+  private abandonUnshownPage(): void {
+    if (!this._match || this._appeared || this._redirectedFrom !== null) {
+      return;
+    }
+    const state = this.state();
+    this.teardown();
+    // Nothing was admitted: the next match activates again, even for this route.
+    this._admission = 'refused';
+    this._adoptedOutcome = null;
+    if (state === 'blank' || state === 'pending') {
+      // The page before is already gone.
+      this.clearTarget();
+    } else if (state === 'stay') {
+      this.state.set(this.displayedComponent() ? 'loaded' : 'idle');
+    }
+  }
+
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
     this.routeActivationTracker.begin(this.router.url);
     this.routeActivationTracker.hold(this);
@@ -472,6 +501,7 @@ export class CraftRouterOutletController {
     }
     this.teardown();
     this._match = activated;
+    this._appeared = false;
     const parent = environmentInjector ?? this.rootInjector;
     const prepared = takePreparedChain(
       this.preparedChains,
@@ -850,6 +880,8 @@ export class CraftRouterOutletController {
       }
       // Scheduled first: a page that fails to render throws from here.
       this.releaseLeftScopes();
+      // Before rendering: a page may navigate while it is being drawn.
+      if (onCommit) this._appeared = true;
       // One publication: CraftRouterOutlet reads the target, its inputs and its
       // injector in one template, so a reader woken between two of these writes
       // would draw the page being left with the next page's inputs, or hand it the
@@ -962,6 +994,7 @@ export class CraftRouterOutletController {
     this._scope = null;
     this._adoptedOutcome = null;
     this._pendingDeactivation = false;
+    this._appeared = false;
     this._admission = 'refused';
     this._showsChildrenLoadError = true;
     this.publishGlobalError(exception);

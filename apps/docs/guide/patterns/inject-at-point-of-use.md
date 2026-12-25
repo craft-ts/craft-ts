@@ -39,41 +39,14 @@ With Craft, the component declares the query directly, and the query yields
 exactly the API operation it needs. In this example, `TaskApi` is a crafted
 service (or a small boundary adapter):
 
-```typescript
-import {
-  craftComponent,
-  forNode,
-  ifNode,
-  li,
-  p,
-  ul,
-} from '@craft-ts/component';
-import { query } from '@craft-ts/core';
+<<< @/tests/snippets/guide/patterns/inject-at-point-of-use/tasks.spec.ts#tasks
 
-export const Tasks = craftComponent('Tasks', function* () {
-  const tasks = yield* query('tasks', {
-    params: () => true,
-    loader: function* () {
-      return yield* TaskApi.list();
-    },
-  });
+`asyncStateNode` answers the loading state of the query, and needs a container
+that reserves room for the feedback:
 
-  return ifNode(
-    tasks.isLoading,
-    () => p('Loading…'),
-    () =>
-      ul(
-        forNode(
-          () => tasks.value() ?? [],
-          { track: (task) => task.id },
-          (task) => li(task.title),
-        ),
-      ),
-  );
-});
-```
+<<< @/tests/snippets/guide/patterns/inject-at-point-of-use/tasks.style.ts#sheet
 
-`TaskApi.list()` is yielded directly from the `query` loader. The query owns the
+`TaskApi.list` is passed directly as the `query` loader. The query owns the
 server state, while the template owns only the rendering of that state. There
 is no `loadTasks()` method, no subscription, and no extra service whose only
 job is to forward this request.
@@ -82,7 +55,7 @@ job is to forward this request.
 
 ### The dependency graph is explicit
 
-`yield* TaskApi.list()` is part of the loader's dependency type. Craft can use
+`TaskApi.list` is part of the loader's dependency type. Craft can use
 the same information for route DI checks, test registers, and dependency
 snapshots. A missing provider or mock is found at the boundary where it matters.
 

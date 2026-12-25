@@ -12,24 +12,23 @@ reactivity and mutation wiring on top.
 ## The common case
 
 ```typescript
-import { asyncProcess, craftComputed } from '@craft-ts/core';
+import { asyncProcess, craftSleep } from '@craft-ts/core';
 
-const { delay } =
-  yield* asyncProcess('delay', {
-    method: (successResult: string) => successResult,
-    loader: async ({ params: successResult }) => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return successResult;
-    },
-  });
+const delay = yield* asyncProcess('delay', {
+  method: (successResult: string) => successResult,
+  loader: function* ({ params: successResult }) {
+    yield* craftSleep(300);
+    return successResult;
+  },
+});
 
 // In a tracked generator, consume the trigger with yield*.
 yield* delay.method('success');
 
-delay.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
-delay.isLoading();
+yield* delay.status(); // 'idle' | 'loading' | 'reloading' | 'resolved' | 'exception'
+yield* delay.isLoading();
 delay.hasValue();
-delay.value(); // never throws
+yield* delay.value(); // never throws
 ```
 
 ::: warning `method` always takes exactly one parameter
@@ -42,21 +41,22 @@ This is the case `asyncProcess` exists for — turning a promise-returning nativ
 API into something with an observable status:
 
 ```typescript
-const { shareContent } =
-  yield* asyncProcess(
-    'shareContent',
-    {
-      method: (payload: { title: string; url: string }) => payload,
-      loader: function* ({ params }) {
-        return (yield* BrowserNavigator.share(params)) as Promise<undefined>;
-      },
+import { BrowserNavigator, craftComputed } from '@craft-ts/core';
+
+const shareContent = yield* asyncProcess(
+  'shareContent',
+  {
+    method: (payload: { title: string; url: string }) => payload,
+    loader: function* ({ params }) {
+      return (yield* BrowserNavigator.share(params)) as Promise<undefined>;
     },
-    function* ({ resource }) {
-      yield* craftComputed('isMenuOpen', function* () {
-        return (yield* resource.status()) === 'loading';
-      });
-    },
-  );
+  },
+  function* ({ resource }) {
+    yield* craftComputed('isMenuOpen', function* () {
+      return (yield* resource.status()) === 'loading';
+    });
+  },
+);
 
 yield* shareContent.method({ title: 'Hello AI!', url: 'https://example.com' });
 yield* shareContent.isMenuOpen();
@@ -72,23 +72,21 @@ Use a [`source$`](/guide/reactivity/source) when the process should run on an
 event rather than on a call — which is also where debouncing belongs:
 
 ```typescript
-import { on$, source$ } from '@craft-ts/core';
+import { source$ } from '@craft-ts/core';
 
 const searchSource = source$<string, 'searchSource'>('searchSource');
 
-const { delayedSearch } =
-  yield* asyncProcess('delayedSearch', {
-    method: on$(searchSource, (term) => term),
-    loader: async ({ params: term }) => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return term;
-    },
-  });
+const delayedSearch = yield* asyncProcess('delayedSearch', {
+  method: searchSource,
+  loader: function* ({ params: term }) {
+    yield* craftSleep(300);
+    return term;
+  },
+});
 
 searchSource.emit('query text'); // runs automatically
 
-delayedSearch.source; // ReadonlySource
-delayedSearch.status();
+yield* delayedSearch.status();
 ```
 
 ## Exceptions
@@ -97,27 +95,29 @@ Split by origin, exactly like `query` and `mutation` — `params` for what
 `method` rejected, `loader` for what the operation produced:
 
 ```typescript
-const { loadUser } =
-  yield* asyncProcess('loadUser', {
-    method: (value: string) =>
-      value.length < 3
-        ? craftException(
-            { _tag: 'SEARCH_TERM_TOO_SHORT' },
-            { min: 3, received: value.length },
-          )
-        : value,
-    loader: async ({ params }) =>
-      params === 'blocked'
-        ? craftException({ _tag: 'USER_ACCESS_FORBIDDEN' }, { id: params })
-        : { id: params, name: 'John Doe' },
-  });
+import { craftException } from '@craft-ts/core';
+
+const loadUser = yield* asyncProcess('loadUser', {
+  method: (value: string) =>
+    value.length < 3
+      ? craftException(
+          { _tag: 'SEARCH_TERM_TOO_SHORT' },
+          { min: 3, received: value.length },
+        )
+      : value,
+  loader: function* ({ params }) {
+    return params === 'blocked'
+      ? craftException({ _tag: 'USER_ACCESS_FORBIDDEN' }, { id: params })
+      : { id: params, name: 'John Doe' };
+  },
+});
 
 yield* loadUser.method('ab');
-loadUser.hasException(); // true
-loadUser.exceptions().params?.SEARCH_TERM_TOO_SHORT;
+yield* loadUser.hasException(); // true
+(yield* loadUser.exceptions()).params?.SEARCH_TERM_TOO_SHORT;
 
 yield* loadUser.method('blocked');
-loadUser.exceptions().loader?.USER_ACCESS_FORBIDDEN;
+(yield* loadUser.exceptions()).loader?.USER_ACCESS_FORBIDDEN;
 ```
 
 ## Pitfalls
@@ -134,21 +134,22 @@ reactive `params` and mutation wiring you'd otherwise rebuild by hand.
 `identifier` keeps one resource per key so several runs coexist:
 
 ```typescript
-const { debouncedById } =
-  yield* asyncProcess('debouncedById', {
-    method: (payload: { successResult: string; id: string }) => payload,
-    identifier: ({ id }) => id,
-    loader: async ({ params: { successResult } }) => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return successResult;
-    },
-  });
+const debouncedById = yield* asyncProcess('debouncedById', {
+  method: (payload: { successResult: string; id: string }) => payload,
+  identifier: ({ id }) => id,
+  loader: function* ({ params: { successResult } }) {
+    yield* craftSleep(300);
+    return successResult;
+  },
+});
 
 yield* debouncedById.method({ id: '1', successResult: data1 });
 yield* debouncedById.method({ id: '2', successResult: data2 });
 
-debouncedById.select('1')?.value(); // data1
-debouncedById.select('2')?.value(); // data2
+const first = debouncedById.select('1');
+first && (yield* first.value()); // data1
+const second = debouncedById.select('2');
+second && (yield* second.value()); // data2
 ```
 
 :::
@@ -161,16 +162,17 @@ Craft operations. For a Promise-based SDK, use
 exception channel:
 
 ```typescript
-const { loadProfile } =
-  yield* asyncProcess('loadProfile', {
-    method: function* (userId: string) {
-      yield* AsyncLogger.log(`load:${userId}`);
-      return userId;
-    },
-    loader: function* ({ params }) {
-      return yield* ProfileGateway.load(params);
-    },
-  }).pipe(withProviders(() => [provideAsyncLogger(), provideProfileGateway()]));
+import { withProviders } from '@craft-ts/core';
+
+const loadProfile = yield* asyncProcess('loadProfile', {
+  method: function* (userId: string) {
+    yield* AsyncLogger.log(`load:${userId}`);
+    return userId;
+  },
+  loader: function* ({ params }) {
+    return yield* ProfileGateway.load(params);
+  },
+}).pipe(withProviders(() => [provideAsyncLogger(), provideProfileGateway()]));
 ```
 
 :::

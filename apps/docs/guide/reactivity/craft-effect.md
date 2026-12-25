@@ -9,7 +9,7 @@ with `computed` instead of writing it from an effect.
 ## Import
 
 ```typescript
-import { craftEffect } from '@craft-ts/core';
+import { craftEffect, craftUse } from '@craft-ts/core';
 ```
 
 ```typescript
@@ -40,7 +40,16 @@ function* submit(term: string) {
 Imperative triggers from ordinary UI callbacks remain valid:
 
 ```typescript
-button({ click: () => saveMutation.mutate({ term: input() }) }, 'Save');
+import { button } from '@craft-ts/component';
+
+button(
+  {
+    click: function* () {
+      yield* saveMutation.mutate({ term: yield* input() });
+    },
+  },
+  'Save',
+);
 ```
 
 Do not use those triggers as dependencies of a `craftEffect`. Prefer a
@@ -49,12 +58,14 @@ declarative `params` signal, a `source$`, or a mutation/query insertion. The
 `craftGen`, so wrapping the call does not bypass the restriction:
 
 ```typescript
+import { craftEffect, craftGen, craftUse } from '@craft-ts/core';
+
 const triggerSearch = craftGen(function* (term: string) {
   yield* searchQuery.call(term);
 });
 
 craftUse(craftEffect('load', function* () {
-  yield* triggerSearch(input()); // forbidden: indirect imperative trigger
+  yield* triggerSearch(yield* input()); // forbidden: indirect imperative trigger
   return () => {};
 }));
 ```
@@ -62,10 +73,16 @@ craftUse(craftEffect('load', function* () {
 Use a reactive query instead when the data depends on a signal:
 
 ```typescript
+import { query } from '@craft-ts/core';
+
 const user = yield* query('user', {
-    params: userId,
-    loader: ({ params }) => fetchUser(params),
-  });
+  params: function* () {
+    return yield* userId();
+  },
+  loader: function* ({ params }) {
+    return yield* UserApi.get(params);
+  },
+});
 ```
 
 ## See Also

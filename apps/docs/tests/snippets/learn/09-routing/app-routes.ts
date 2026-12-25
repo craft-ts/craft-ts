@@ -1,6 +1,11 @@
 // #region app-routes
 import { loadCraftComponent } from '@craft-ts/component';
-import { craftRoutes } from '@craft-ts/core';
+import {
+  craftRoutes,
+  type AssertCraftRouteRegistry,
+  type CraftRouteRegistry,
+  type CraftRouteRegistryMismatch,
+} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
   {
@@ -12,12 +17,20 @@ export const { appRoutes } = craftRoutes('app', [
     ),
   },
 ]);
-// #endregion app-routes
 
-// The typed path registry the router helpers read. In a real application the
-// craft-ts Oxlint plugin writes this block for you.
+// The path registry the router helpers read. Write the paths out: inferred from
+// the routes, the list is circular as soon as a page uses `CraftRouterLink`.
+type AppRoutePath = 'tasks';
+type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;
+
+// Fails to compile when the registry and the routes disagree.
+type _RouteRegistryMismatches = AssertCraftRouteRegistry<
+  CraftRouteRegistryMismatch<AppRouteRegistry, typeof appRoutes.META_PATHS>
+>;
+
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    LearnRoutingRoutes: readonly [{ path: 'tasks' }, { path: 'tasks/:taskId' }];
+    LearnRoutingRoutes: AppRouteRegistry;
   }
 }
+// #endregion app-routes

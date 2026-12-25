@@ -8,10 +8,10 @@ async processes, mutations, URL state, forms, services, routing and testing.
 ## Installation
 
 ```bash
-npm install @craft-ts/core@beta
+npm install @craft-ts/core
 ```
 
-The current beta requires Node.js 24.11+ (current LTS). CraftTS has no
+CraftTS requires Node.js 24.11+ (current LTS). CraftTS has no
 framework runtime dependency: reactivity is built on
 [alien-signals](https://github.com/stackblitz/alien-signals).
 
@@ -60,7 +60,7 @@ or browse the [API reference](https://craft-ts.github.io/craft/reference/).
 Coding agents should start from
 [`llms.txt`](https://craft-ts.github.io/craft/llms.txt) and the
 [coding agents](https://craft-ts.github.io/craft/resources/ai-agents)
-guide (`npx -y @craft-ts/mcp@beta`).
+guide (`npx -y @craft-ts/mcp`).
 
 ## Related packages
 
@@ -73,7 +73,7 @@ guide (`npx -y @craft-ts/mcp@beta`).
 
 ## Status
 
-This package is currently in beta. APIs may change before a stable release.
+This package is pre-1.0. APIs may change between minor versions.
 
 ## License
 

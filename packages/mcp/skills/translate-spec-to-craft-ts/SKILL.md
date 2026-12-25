@@ -9,7 +9,7 @@ description: Translate functional specifications, user stories, page requirement
 
 Translate business wording into concrete `@craft-ts/core` APIs and default compositions.
 Prioritize documented public APIs from the installed `@craft-ts/core` package and
-the published docs (MCP `search_documentation`, or https://ng-angular-stack.github.io/craft/llms.txt).
+the published docs (MCP `search_documentation`, or https://craft-ts.github.io/craft/llms.txt).
 
 ## Workflow
 
@@ -37,16 +37,16 @@ the published docs (MCP `search_documentation`, or https://ng-angular-stack.gith
 - Match event buses, resets, refreshes, and hidden triggers to `source$` and `on$`.
 - Match list collection semantics to `insertEntities` and the entity helpers when the spec explicitly talks about add, remove, update, upsert, replace, or clear.
 - Match nested sub-state behavior to `insertSelect`.
-- Match forms to `insertForm`, `insertSelectFormTree`, `insertFormAttributes`, and `insertFormSubmit`.
+- Match forms to `insertForm`, `selectFormTree`, `formAttributes`, and `insertFormSubmit`: `insertForm(function* (form) { yield* selectFormTree(form, 'name', function* (name) { yield* formAttributes(name, { validators: [cRequired()] }); }); }, insertFormSubmit(save))`.
 - Treat `computedSource`, `toSource`, `signalSource`, `linkedSource`, `resourceById`, and other infra helpers as advanced choices. Do not choose them first unless the spec is about plumbing.
 
 ## Default Heuristics
 
 - An insertion is always a generator function of the primitive's context that exposes what it yields, like a `craftService` factory: `state('counter', 0, function* ({ update }) { yield* craftMethod('increment', () => update((c) => c + 1)); })`. It never returns an object: use `yield* craftMethod(...)`, `yield* craftComputed(...)`, `yield* source$<T, 'name$'>('name$')`, `yield* craftExpose('name', value)`, and `yield* on$(source, callback)` for listeners (never exposed).
-- A primitive accepts ONE insertion. When composing 2+ insertions on the same primitive, use the typed pipe of that primitive (`insertStatePipe`, `insertQueryPipe`, `insertMutationPipe`, `insertQueryParamsPipe`, `insertAsyncProcessPipe`, `insertStateMachinePipe`): `query(name, config, insertQueryPipe(insertion1, insertion2))`. Never generate the removed variadic form `primitive(config, insertion1, insertion2)`. For the nested insertions of `insertSelect`, use the universal `craftPipe` with an explicit context: `insertSelect('grid', function* (gridContext) { yield* craftPipe(gridContext, ...); })`. Exception: the form-tree helpers stay variadic.
+- A primitive accepts ONE insertion. When composing 2+ insertions on the same primitive, use `craftPipe` with an explicit context: `query(name, config, function* (context) { yield* craftPipe(context, insertion1, insertion2); })`. Same form for the nested insertions of `insertSelect`. The typed pipes (`insertQueryPipe`, …) still work, but on a `query` with an `identifier` they can reject valid code. Never generate the removed variadic form `primitive(config, insertion1, insertion2)`. `insertForm` is the exception: it takes the field generator and `insertFormSubmit` as separate arguments.
 - When a mutation affects data already visible in a `query`, add `insertReactOnMutation` on the `query`.
 - When the optimistic path is obvious, prefer `optimisticPatch` for shallow field edits and `optimisticUpdate` for array or structural changes.
-- When using optimistic update, enable `reload: { onMutationError: true }` by default unless the spec forbids a refetch.
+- When using optimistic update, enable `reload: { onMutationException: true }` by default unless the spec forbids a refetch.
 - When optimistic deletion can empty the current page, consider a second `insertReactOnMutation(..., { reload: { onMutationResolved: true } })`.
 - When the spec mentions pagination or page transitions, consider `identifier` on the `query` and `insertPaginationPlaceholderData`.
 - When the spec mentions remembered filters, remembered results, refresh survival, or lightweight cache, consider `insertQueryCache`.
@@ -74,7 +74,7 @@ Spec: `Creer une page qui affiche une liste d'utilisateurs.`
 Mapping: `query` for remote list loading. Add `queryParams` only if pagination, filters, sort, or shareable URL state are part of the spec.
 
 Spec: `Creer une page qui affiche une liste d'utilisateurs. On peut supprimer un utilisateur via un bouton, ou en selectionner plusieurs pour en supprimer plusieurs.`
-Mapping: `query` for the list, one `mutation` for single delete, one `mutation` for bulk delete, one selection `state` for selected ids, and `insertReactOnMutation` on the `query` with optimistic removal plus `reload.onMutationError = true`. Use `removeOne` and `removeMany` for the optimistic transforms.
+Mapping: `query` for the list, one `mutation` for single delete, one `mutation` for bulk delete, one selection `state` for selected ids, and `insertReactOnMutation` on the `query` with optimistic removal plus `reload.onMutationException = true`. Use `removeOne` and `removeMany` for the optimistic transforms.
 Baseline helper already covering this: `assertMutationHasReactOn` (and `assertHttpEndpointUnique` if the list HTTP is owned once). Do not add an architecture rule for the feature.
 
 Spec: `Creer une page de recherche avec filtres dans l'URL et pagination sans flicker.`

@@ -82,16 +82,24 @@ preserved. It does not prove that a matching branch will run or that a loop will
 be nonempty:
 
 ```ts
-import { craftTemplate, forNode, renderTemplate } from '@craft-ts/component';
+import {
+  craftTemplate,
+  forNode,
+  ifNode,
+  renderTemplate,
+} from '@craft-ts/component';
 
 const cardRow = craftTemplate((label: string) =>
   div({ 'data-slot': 'body' }, label),
 );
 
 const body = content(() => [
-  showIntro() ? div({ 'data-slot': 'body' }, 'Introduction') : undefined,
-  forNode(rows(), { track: (row) => row.id }, (row) =>
-    div({ 'data-slot': 'body' }, row.label),
+  // `showIntro` and `rows` are reactive values, for example two `state`s
+  ifNode(showIntro, () => div({ 'data-slot': 'body' }, 'Introduction')),
+  forNode(rows, { track: (row) => row.id }, (row) =>
+    div({ 'data-slot': 'body' }, function* () {
+      return (yield* row()).label;
+    }),
   ),
   renderTemplate(cardRow, 'Summary'),
 ]);
