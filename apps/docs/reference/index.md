@@ -20,17 +20,19 @@ Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 
 ## Primitives
 
-| Symbol              | What it does                                             | Page                                                               |
-| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
-| `state`             | Signal-based state you own                               | [Local state](/guide/state/local-state)                            |
-| `craftStateMachine` | Declarative finite-state workflow                        | [State machines](/guide/state/state-machines)                      |
-| `query`             | Server data, re-fetched from reactive `params`           | [query](/guide/state/server-state)                                 |
-| `mutation`          | Server write, triggered explicitly                       | [Mutations](/guide/state/mutations)                                |
-| `queryParams`       | State that lives in the URL query string                 | [queryParams](/guide/state/url-state)                              |
-| `pathParams`        | A typed, route-scoped dynamic path segment               | [Path parameters](/guide/state/url-state#path-parameters)          |
-| `asyncProcess`      | One-off async operation with lifecycle state             | [asyncProcess](/guide/state/async-process)                         |
-| `craftAwait`        | Await a third-party Promise in a generator loader        | [Promise-based SDKs](/guide/state/server-state#promise-based-sdks) |
-| `craftUse`          | Drives a primitive outside a generator (component field) | [Learn 1](/learn/01-first-state)                                   |
+| Symbol                                                                       | What it does                                                 | Page                                                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `state`                                                                      | Signal-based state you own                                   | [Local state](/guide/state/local-state)                                  |
+| `craftStateMachine`                                                          | Declarative finite-state workflow                            | [State machines](/guide/state/state-machines)                            |
+| `stepHeldFor` (`@craft-ts/stream`)                                           | Leaves a step once it has been held for a delay              | [State machines](/guide/state/state-machines#leave-a-step-after-a-delay) |
+| `CraftStepHeldRequest`, `CraftMachineHeldStepRequirement` (`@craft-ts/core`) | Carry the step a delay is tied to, and refuse an unknown one | [State machines](/guide/state/state-machines#leave-a-step-after-a-delay) |
+| `query`                                                                      | Server data, re-fetched from reactive `params`               | [query](/guide/state/server-state)                                       |
+| `mutation`                                                                   | Server write, triggered explicitly                           | [Mutations](/guide/state/mutations)                                      |
+| `queryParams`                                                                | State that lives in the URL query string                     | [queryParams](/guide/state/url-state)                                    |
+| `pathParams`                                                                 | A typed, route-scoped dynamic path segment                   | [Path parameters](/guide/state/url-state#path-parameters)                |
+| `asyncProcess`                                                               | One-off async operation with lifecycle state                 | [asyncProcess](/guide/state/async-process)                               |
+| `craftAwait`                                                                 | Await a third-party Promise in a generator loader            | [Promise-based SDKs](/guide/state/server-state#promise-based-sdks)       |
+| `craftUse`                                                                   | Drives a primitive outside a generator (component field)     | [Learn 1](/learn/01-first-state)                                         |
 
 Not sure which one: [Which primitive should I use?](/guide/concepts/choose-primitive)
 

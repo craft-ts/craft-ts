@@ -148,6 +148,7 @@ const requireListenerCleanup = require('./require-listener-cleanup.cjs');
 const noMutationBoundToState = require('./no-mutation-bound-to-state.cjs');
 const noAttemptParamsReplay = require('./no-attempt-params-replay.cjs');
 const noEventStartedTimer = require('./no-event-started-timer.cjs');
+const noDelayedTransition = require('./no-delayed-transition.cjs');
 const serverFunctionClientMatch = require('./server-function-client-match.cjs');
 const requireServerFunctionCodec = require('./require-server-function-codec.cjs');
 const noServerFunctionOutsideResource = require('./no-server-function-outside-resource.cjs');
@@ -338,6 +339,7 @@ const plugin = {
     'no-mutation-bound-to-state': noMutationBoundToState,
     'no-attempt-params-replay': noAttemptParamsReplay,
     'no-event-started-timer': noEventStartedTimer,
+    'no-delayed-transition': noDelayedTransition,
     'server-function-client-match': serverFunctionClientMatch,
     'require-server-function-codec': requireServerFunctionCodec,
     'no-server-function-outside-resource': noServerFunctionOutsideResource,

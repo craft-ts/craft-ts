@@ -1871,6 +1871,7 @@ it('enables lifecycle review and the right frontend boundary in generated apps',
     'craft-ts/require-listener-cleanup': 'warn',
     'craft-ts/no-mutation-bound-to-state': 'warn',
     'craft-ts/no-event-started-timer': 'warn',
+    'craft-ts/no-delayed-transition': 'warn',
   });
   expect(
     configs.plainFrontend.rules['craft-ts/no-effect-import-in-frontend'],

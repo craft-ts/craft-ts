@@ -1777,6 +1777,30 @@ const resumableTicks = toStream(running).pipe(
 );
 ```
 
+### `no-delayed-transition` {#no-delayed-transition}
+
+A warning. A delayed stream keeps running after the machine has left the step
+that was waiting for it, then moves the machine from wherever it is:
+
+```ts
+// Before: still fires if the user left `saved` in the meantime.
+yield* on$(context.saved$.pipe(delay(2_000)), () => transit());
+
+// After: cancelled as soon as the machine leaves `saved`.
+yield* on$(stepHeldFor('saved', 2_000), () => transit());
+```
+
+It reports an `on$` inside `transitionStep(...)` when its source goes through
+`.pipe(...)` with `delay`, `debounce`, `timer` or `interval` from
+`@craft-ts/stream`, and its reaction calls `transit`. A guard does not silence
+it. A delayed reaction that does not move the machine is accepted.
+
+If the delay does not depend on the step (debouncing what the user types, then
+moving), disable the rule on that line and say why. A delayed source built in the
+machine context or imported from another file is not seen. There is no autofix:
+only you know which step the delay is tied to. See
+[Leave a step after a delay](/guide/state/state-machines#leave-a-step-after-a-delay).
+
 ## Check the runtime boundary
 
 - **`server-function-client-match`** (`recommended`): in a `*.fn-client.ts`,

@@ -53,6 +53,8 @@ export {
   ɵinjectCraftPrimitiveRegistry,
   ɵisCraftExceptionMarker,
 } from './lib/craft-primitive-registry';
+export { ɵrequireMachineScope } from './lib/craft-state-machine-runtime';
+export { ɵinjectCraftPlatform } from './lib/craft-platform';
 export { ɵinjectCraftRuntimeMode } from './lib/craft-runtime-mode';
 export { ɵloopGuardOf } from './lib/loop-guard';
 export { ɵsetCraftReplayMode } from './lib/craft-replay';
