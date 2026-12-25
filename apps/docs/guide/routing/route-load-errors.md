@@ -20,6 +20,15 @@ trying to fetch the JavaScript needed to activate the route.
 Pass `withRouteLoadError(...)` to `provideCraftRouter(...)`, next to the router features and
 other craft loading features:
 
+::: warning The dedicated screen is not rendered yet
+The retry configuration applies, but the outlet does not render the `component` given to
+`withRouteLoadError(...)` or `provideRouteLoadErrorComponent(...)`: a failed load shows the
+component of [`withErrorComponent(...)`](/guide/routing/global-error-component). Until this is fixed,
+read `CraftRouteLoadError()` and `CraftRouteLoadRecovery()` from that screen:
+
+<<< @/tests/snippets/guide/routing/error-screens/error-screens.spec.ts#workaround
+:::
+
 ```ts
 import {
   provideCraftRouter,
@@ -50,7 +59,7 @@ failure case is precisely that lazy JavaScript may be unavailable.
 When a lazy route load fails, Craft:
 
 1. runs the configured retry strategy;
-2. converts the final failure to a `craftException` with code `CRAFT_ROUTE_LOAD_ERROR`;
+2. converts the final failure to a `craftException` with `_tag` `CRAFT_ROUTE_LOAD_ERROR`;
 3. renders the configured route-load error component;
 4. keeps the browser URL on the original target URL.
 
@@ -112,45 +121,9 @@ being statically discovered.
 
 ## Build the error component
 
-The component can inject both the active technical exception and the recovery API:
+The component receives no input. It reads the active technical exception and the recovery API:
 
-```ts
-import {
-  button,
-  craftComponent,
-  div,
-  h2,
-  p,
-} from '@craft-ts/component';
-import {
-  CraftRouteLoadError,
-  CraftRouteLoadRecovery,
-  provideHostName,
-  withProviders,
-} from '@craft-ts/core';
-// A sheet beside the screen: its frame, and the row of actions.
-import { loadError } from './route-load-error.style';
-
-export const MyRouteLoadErrorScreen = craftComponent(
-  'MyRouteLoadErrorScreen',
-  ({ error, recovery }) => {
-    const current = error();
-
-    return div({ class: loadError.root }, [
-      h2('Route could not be loaded'),
-      p(
-        current
-          ? `Failed to load ${current.payload.phase} for route "${current.payload.routePath}" after ${current.payload.attempt} attempts.`
-          : 'The requested route chunk could not be loaded.',
-      ),
-      div({ class: loadError.actions }, [
-        button({ click: () => void recovery.retry() }, 'Retry route load'),
-        button({ click: () => recovery.reload() }, 'Reload app'),
-      ]),
-    ]);
-  },
-).pipe(withProviders(() => [provideHostName('component:MyRouteLoadErrorScreen')]));
-```
+<<< @/tests/snippets/guide/routing/error-screens/error-screens.spec.ts#load-screen
 
 `CraftRouteLoadError()` yields a signal of the reserved `craftException`. Its payload includes:
 
@@ -160,7 +133,7 @@ export const MyRouteLoadErrorScreen = craftComponent(
 - `cause`: the final error thrown by the loader/retry strategy;
 - `attempt`: the number of load attempts made.
 
-`injectCraftRouteLoadRecovery().retry()` navigates back to `targetUrl`; `reload()` refreshes the
+`recovery.retry()` navigates back to `targetUrl`; `recovery.reload()` refreshes the
 browser.
 
 ## Configure retry globally
@@ -247,8 +220,8 @@ craftRoute('admin', {
 ]);
 ```
 
-The local component receives the same `injectCraftRouteLoadError()` and
-`injectCraftRouteLoadRecovery()` values, resolved through the failing route's injector.
+A local component reads the same `CraftRouteLoadError()` and `CraftRouteLoadRecovery()` values (see
+the warning above: its rendering is not wired yet).
 
 ## DI checks
 

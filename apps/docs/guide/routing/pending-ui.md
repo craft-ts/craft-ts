@@ -39,7 +39,7 @@ the route's [`handleExceptions`](/guide/concepts/exceptions) outcome.
 
 Lazy JavaScript load failures (`loadComponent` / `loadChildren`) happen before the outlet can mount
 the target route. Configure [`withRouteLoadError`](/guide/routing/route-load-errors) to retry those failures
-and render a recovery screen while keeping the browser URL on the intended route. A slow JavaScript
+while keeping the browser URL on the intended route (that page says which screen renders). A slow JavaScript
 download or retry does not currently activate this pending timeline; dedicated loading UI for that
 earlier phase is a planned evolution.
 
@@ -74,7 +74,7 @@ provideCraftRouter(
     retry: { attempts: 1, delayMs: 250 },
   }),
   withTransitionTimings({ stayMs: 300, blankMs: 300, pendingMinMs: 500 }),
-  withLoadingText(() => computed(() => translate('common.loading'))),
+  withLoadingText(() => craftSignal('Loading…')),
   withPendingComponent(MyBrandedSpinner),
 ),
 ```
@@ -86,7 +86,7 @@ registers a navigation error handler and an internal recovery route.
 ```ts
 provideCraftLoading(
   withTransitionTimings({ stayMs: 300, blankMs: 300, pendingMinMs: 500 }),
-  withLoadingText(() => computed(() => translate('common.loading'))),
+  withLoadingText(() => craftSignal('Loading…')),
   withPendingComponent(MyBrandedSpinner),
   withErrorComponent({
     component: MyGlobalErrorScreen,
@@ -134,7 +134,7 @@ loader becomes the captured "old" frame.
 `withCraftViewTransitions()` hands the morph to the **outlet** instead: it drives
 `document.startViewTransition()` around its **own** swaps (`previous page → skeleton → target`), so the
 morph survives even a slow chain. It guards `prefers-reduced-motion`, falls back to a plain swap when
-the API is missing, and is overridable in tests via the `CRAFT_START_VIEW_TRANSITION` seam.
+the API is missing, and is overridable in tests with `provideCraftStartViewTransition(...)`.
 
 ```ts
 provideCraftRouter(
@@ -207,19 +207,7 @@ a({}, 'Photo').pipe(
 The skeleton receives `photoId` as a route-bound input and reads the payload through the
 **route-generated typed helper**:
 
-```ts
-import { input } from '@angular/core';
-
-export default class PhotoSkeleton {
-  protected readonly photoId = input.required<string>();
-  // Signal<{ name: string; image: string | null } | null> — typed by the route.
-  private readonly viewTransition = injectPhotosPhotoIdViewTransition();
-  protected readonly image = computed(
-    () => this.viewTransition()?.image ?? null,
-  );
-  // template: <span [style.view-transition-name]="'photo-' + photoId()"> … </span>
-}
-```
+<<< @/tests/snippets/guide/routing/pending-ui/photo-skeleton.spec.ts#skeleton
 
 > The global, untyped `injectCraftViewTransition(): Signal<unknown>` still exists for ad-hoc reads, but
 > prefer the route-generated helper when you have a declared payload.
