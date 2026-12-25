@@ -5,7 +5,8 @@ import {
   provideCraftPublicOrigin,
   provideCraftRouter,
 } from '@craft-ts/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { signal } from './host-runtime';
 import {
   craftComponent,
   CraftRouterOutlet,
@@ -47,6 +48,108 @@ const { ssrHeadLazyRoutes } = craftRoutes('ssrHeadLazy', [
     },
   },
 ]);
+
+/** The page of a lazy child, and how many times it was asked for. */
+let childLoads = 0;
+const zooChild = () => {
+  childLoads += 1;
+  return new Promise<typeof AnimalPage>((resolve) =>
+    setTimeout(() => resolve(AnimalPage), 5),
+  );
+};
+const ZooPage = craftComponent('SsrRouteHeadZoo', () =>
+  div([p('zoo'), CraftRouterOutlet()]),
+);
+const zooLabel = signal('Zoo');
+const ZooWithoutOutlet = craftComponent('SsrRouteHeadClosedZoo', () =>
+  p('closed'),
+);
+
+/** Fresh routes each time: a lazy page stays on the route object once loaded. */
+function zooConfig(parent: 'eager' | 'lazy' | 'closed') {
+  const { zooChildRoutes } = craftRoutes('zooChild', [
+    {
+      path: ':id',
+      loadComponent: zooChild,
+      head: function* () {
+        const id = (yield* CraftActivatedRoute()).snapshot.params['id'];
+        return {
+          title: `Animal ${id}`,
+          description: `About ${id}`,
+          canonical: `/zoo/${id}`,
+          jsonLd: { name: id },
+        };
+      },
+    },
+  ]);
+  const page = parent === 'closed' ? ZooWithoutOutlet : ZooPage;
+  const { zooRoutes } = craftRoutes('zoo', [
+    {
+      path: 'zoo',
+      ...(parent === 'lazy'
+        ? {
+            loadComponent: () =>
+              new Promise<typeof page>((resolve) =>
+                setTimeout(() => resolve(page), 5),
+              ),
+          }
+        : { component: page }),
+      children: zooChildRoutes.toRoutes(),
+      head: function* () {
+        return {
+          title: zooLabel(),
+          description: 'All the animals',
+          canonical: '/zoo',
+          jsonLd: { name: 'zoo' },
+        };
+      },
+    },
+  ]);
+  return {
+    providers: [
+      provideCraftRootComponent(App),
+      provideCraftRouter(zooRoutes.toRoutes()),
+      provideCraftPublicOrigin('https://refuge.example'),
+    ],
+  };
+}
+
+/** Renders on the server, then hydrates while watching every change of `<head>`. */
+async function hydrateWatched(parent: 'eager' | 'lazy' | 'closed') {
+  const { html, headHtml } = await renderCraft({
+    config: zooConfig(parent),
+    url: '/zoo/7',
+  });
+  window.history.replaceState(null, '', '/zoo/7');
+  document.head.innerHTML = headHtml;
+  document.body.innerHTML = html;
+  const changes: MutationRecord[] = [];
+  const observer = new MutationObserver((records) => changes.push(...records));
+  observer.observe(document.head, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
+  const title = document.title;
+  childLoads = 0;
+  const hydrated = hydrateCraft({
+    config: zooConfig(parent),
+    host: document.querySelector('craft-root')!,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  return {
+    hydrated,
+    title,
+    changes: () => [...changes, ...observer.takeRecords()],
+    end() {
+      observer.disconnect();
+      hydrated.destroy();
+      window.history.replaceState(null, '', '/');
+      document.head.innerHTML = '';
+    },
+  };
+}
 
 const { ssrHeadHostileRoutes } = craftRoutes('ssrHeadHostile', [
   {
@@ -195,5 +298,31 @@ describe('SSR head of a route', () => {
     expect(hydrated.mismatches).toEqual([]);
     hydrated.destroy();
     window.history.replaceState(null, '', '/');
+  });
+
+  it.each(['eager', 'lazy'] as const)(
+    'keeps what the server wrote until the lazy child page is hydrated (%s parent)',
+    async (parent) => {
+      const page = await hydrateWatched(parent);
+
+      expect(childLoads).toBe(1);
+      expect(page.title).toBe('Animal 7');
+      expect(page.changes()).toEqual([]);
+      expect(page.hydrated.mismatches).toEqual([]);
+      page.end();
+    },
+  );
+
+  it('takes the head over even when the parent page has no child outlet', async () => {
+    zooLabel.set('Zoo');
+    const page = await hydrateWatched('closed');
+    expect(page.title).toBe('Zoo');
+    expect(page.changes()).toEqual([]);
+
+    zooLabel.set('Zoo, closed');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(document.title).toBe('Zoo, closed');
+    page.end();
   });
 });

@@ -404,6 +404,17 @@ export class ɵCraftHeadStore {
   /** The document holds a head rendered by the server, not taken over yet. */
   private adopting: boolean | undefined;
   private originalTitle: string | undefined;
+  /** The page is still claiming the server HTML: not all of it has published. */
+  private hydrating = false;
+
+  beginHydration(): void {
+    this.hydrating = true;
+  }
+
+  endHydration(): void {
+    this.hydrating = false;
+    this.schedule();
+  }
 
   register(key: object): void {
     this.entries.set(key, { contributions: [], values: [], watches: [] });
@@ -544,8 +555,14 @@ export class ɵCraftHeadStore {
     // Nothing on screen yet (or between two pages): what is there stays.
     if (shown.length === 0) return;
     this.adopting ??= !!document.head.querySelector(`[${MARKER}]`);
-    // What the server rendered stays until the browser knows as much.
-    if (this.adopting && shown.some(({ value }) => value.pending)) return;
+    // What the server rendered stays until the browser knows as much: an outer
+    // page publishes before a lazy page inside it has arrived.
+    if (
+      this.adopting &&
+      (this.hydrating || shown.some(({ value }) => value.pending))
+    ) {
+      return;
+    }
     const adopted = this.adopting;
     this.adopting = false;
 
