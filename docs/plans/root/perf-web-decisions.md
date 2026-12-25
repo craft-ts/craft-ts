@@ -703,3 +703,9 @@ Série ajoutée après lecture des résultats ci-dessus, faute d'un profil assez
 - **Borne = (`ref` − `plafond2`) − (`statique` − `statique2`), en part de `ref`, calculée par passe.** Médiane sous 5 % : W2 est clos pour le chargement. À 5 % ou plus : sortie écrite à la main.
 - Cette borne reste haute : elle suppose gratuits le code compilé, les trois liens, les deux boutons et la création des éléments par JavaScript.
 - Témoin à 1 % au plus dans chaque passe, sinon série jetée. Aucune autre série ne suivra pour cette question.
+
+Précisions du chef du chantier, ajoutées avant la mesure :
+
+- Les cinq versions sont mesurées dans les mêmes passes, en ordre alterné. La borne combine quatre mesures, donc leur bruit s'ajoute : la même différence est aussi donnée avec le témoin à la place de `ref`. La décision se lit sur `ref`.
+- Au-dessus de 5 %, la sortie écrite à la main garde son propre seuil : au moins 5 % réels dans chaque passe. La borne n'est pas un gain.
+- C'est la dernière série sur cette question, quel que soit le résultat.
