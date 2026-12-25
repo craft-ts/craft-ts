@@ -2708,7 +2708,7 @@ function ensureGitHistoryForSubtree(root: string): string {
   return gitRoot;
 }
 
-/** The repository a directory belongs to, `undefined` outside of any. */
+// The repository a directory belongs to, `undefined` outside of any.
 function repositoryOf(directory: string): string | undefined {
   let existing = directory;
   while (!existsSync(existing)) existing = dirname(existing);
@@ -2734,11 +2734,9 @@ function gitStatus(cwd: string, ...args: string[]): string {
   }).trimEnd();
 }
 
-/**
- * Refuses, before anything is written, a run that would fail halfway or lose
- * work: `git subtree` wants a clean tree, and what Git does not hold cannot be
- * brought back once overwritten.
- */
+// Refuses, before anything is written, a run that would fail halfway or lose
+// work: `git subtree` wants a clean tree, and what Git does not hold cannot be
+// brought back once overwritten.
 function assertSafeToWrite(
   directory: string,
   overwritten: readonly string[],
@@ -2767,7 +2765,7 @@ function assertSafeToWrite(
     );
 }
 
-/** Vendors the missing references and returns the revision of each. */
+// Vendors the missing references and returns the revision of each.
 function addReferenceSubtrees(
   root: string,
   config: StarterConfig,
@@ -2811,10 +2809,8 @@ function readReferenceManifest(root: string): ReferenceManifest {
     : {};
 }
 
-/**
- * Writes the revisions into the manifest just generated. A new one goes into
- * the subtree commit, with nothing else of what the run wrote.
- */
+// Writes the revisions into the manifest just generated. A new one goes into
+// the subtree commit, with nothing else of what the run wrote.
 function recordReferenceRevisions(
   root: string,
   previous: ReferenceManifest,
