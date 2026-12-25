@@ -34,6 +34,9 @@ import {
   createRouteLoadError,
   isCraftRouteLoadError,
   setActiveCraftRouteLoadError,
+  ɵinjectActiveCraftRouteLoadError,
+  ɵinjectCraftRouteLoadErrorConfig,
+  type CraftRouteLoadError,
 } from './craft-route-load-error';
 import { type CraftRouteMeta } from './craft-route-meta';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
@@ -196,7 +199,14 @@ export const ɵinjectCraftSyncTemplateFlush = (): (() => void) =>
 export type CraftRouterOutletControllerOptions = {
   /** Shown while a guard runs, when neither the route nor the application names a component. */
   readonly defaultPendingComponent?: CraftRouteTargetInput;
+  /**
+   * The component of a failed lazy load that the renderer's own provider
+   * names, read where the failing route runs.
+   */
+  readonly routeLoadErrorComponent?: () => CraftRouteTargetInput | null;
 };
+
+type CraftRouteLoadErrorComponentReader = () => CraftRouteTargetInput | null;
 
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
@@ -293,6 +303,10 @@ export class CraftRouterOutletController {
   private _pendingDeactivation = false;
   private _reactiveWatches: { destroy(): void }[] = [];
   private _matchWatch: { destroy(): void } | null = null;
+  private _loadErrorWatch: { destroy(): void } | null = null;
+  /** The screen of children that could not be loaded is on, in place of any route. */
+  private _showsChildrenLoadError = false;
+  private readonly namedRouteLoadErrorComponent: CraftRouteLoadErrorComponentReader;
   private _frozen = false;
   private _displayVersion = 0;
   private _routeNavigationId: number | undefined;
@@ -309,6 +323,8 @@ export class CraftRouterOutletController {
   }
 
   constructor(options: CraftRouterOutletControllerOptions = {}) {
+    this.namedRouteLoadErrorComponent =
+      options.routeLoadErrorComponent ?? (() => null);
     const configured = ɵinjectCraftPendingComponent();
     this.defaultPendingComponent =
       configured === ɵNO_CRAFT_PENDING_COMPONENT
@@ -351,6 +367,15 @@ export class CraftRouterOutletController {
         });
       });
     }
+    // Children that fail to load give no match to activate: the outlet of the
+    // top level learns about it from the error itself.
+    if (!childMatchSignal) {
+      const loadError = ɵinjectActiveCraftRouteLoadError();
+      this._loadErrorWatch = craftWatch(() => {
+        const active = loadError();
+        untracked(() => this.showChildrenLoadError(active?.exception ?? null));
+      });
+    }
     this.destroyRef.onDestroy(() => this.destroy());
     this.destroyRef.onDestroy(() => routerEventsSubscription?.unsubscribe());
   }
@@ -360,6 +385,11 @@ export class CraftRouterOutletController {
       () => {
         const watch = this._matchWatch;
         this._matchWatch = null;
+        watch?.destroy();
+      },
+      () => {
+        const watch = this._loadErrorWatch;
+        this._loadErrorWatch = null;
         watch?.destroy();
       },
       () => this.teardown(),
@@ -557,7 +587,14 @@ export class CraftRouterOutletController {
             });
         setActiveCraftRouteLoadError(exception, this.rootInjector);
         this.publishGlobalError(exception);
-        void this.showErrorComponent(this.errorComponentFor(), exception);
+        // Nothing was admitted: asking for this address again loads again.
+        this._admission = 'refused';
+        await this.showErrorComponent(
+          this.routeLoadErrorComponentFor(
+            this._scope?.injector ?? this.rootInjector,
+          ) ?? this.errorComponentFor(),
+          exception,
+        );
         return;
       }
     }
@@ -871,6 +908,52 @@ export class CraftRouterOutletController {
     return found?.meta?.errorComponent ?? this.defaultErrorComponent;
   }
 
+  /**
+   * The component the application names for a failed lazy load, read where the
+   * route runs so a route may provide its own.
+   */
+  private routeLoadErrorComponentFor(
+    injector: CraftInjector,
+  ): CraftExceptionComponentInput | null {
+    return runInCraftContext(injector, () => {
+      let described: CraftExceptionComponentInput | null = null;
+      try {
+        described = ɵinjectCraftRouteLoadErrorConfig();
+      } catch {
+        // No provider names one.
+      }
+      if (described) return described;
+      const component = this.namedRouteLoadErrorComponent();
+      return component ? { component } : null;
+    });
+  }
+
+  /**
+   * Replaces the page with the component of a failed `loadChildren`. Without
+   * such a component the page being left stays.
+   */
+  private showChildrenLoadError(exception: CraftRouteLoadError | null): void {
+    if (!exception) {
+      // Another navigation reached its routes, maybe none for this address.
+      if (this._showsChildrenLoadError) this.deactivate();
+      return;
+    }
+    if (exception.payload.phase !== 'children') return;
+    // Read from the top: the routes of the page being left have no say.
+    const component = this.routeLoadErrorComponentFor(this.rootInjector);
+    if (!component) return;
+    this.teardown();
+    this._match = null;
+    this._scope = null;
+    this._adoptedOutcome = null;
+    this._pendingDeactivation = false;
+    this._admission = 'refused';
+    this._showsChildrenLoadError = true;
+    this.publishGlobalError(exception);
+    this.routeActivationTracker.begin(this.router.url);
+    void this.showErrorComponent(component, exception, this.rootInjector);
+  }
+
   private showTarget(
     component: Type<unknown> | null,
     meta: DisplaySettings,
@@ -1180,6 +1263,7 @@ export class CraftRouterOutletController {
 
   private teardown(): void {
     this._navId++;
+    this._showsChildrenLoadError = false;
     this._admission = 'checking';
     this._redirectedFrom = null;
     const watches = this._reactiveWatches;

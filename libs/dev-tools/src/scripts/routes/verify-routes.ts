@@ -173,9 +173,19 @@ export async function runRouteVerification(
     }
 
     log('[route verify] 6/7 Compiling valid fixtures...');
+    // The project's tsconfig may only list its entry point, which never
+    // imports the fixtures: they are compiled through a config of their own.
+    const fixtureContext = {
+      ...context,
+      tsConfigFilePath: await writeFixtureTsConfig(
+        fixtureDirectory,
+        context.tsConfigFilePath,
+        positive,
+      ),
+    };
     const positiveCheck = await runTypeCheck(
       compiler,
-      context,
+      fixtureContext,
       log,
       'valid fixtures',
     );
@@ -201,9 +211,14 @@ export async function runRouteVerification(
       '[route verify] The compiler errors printed in this phase are intentional.',
     );
     await writeFixtures(fixtureDirectory, negative);
+    await writeFixtureTsConfig(
+      fixtureDirectory,
+      context.tsConfigFilePath,
+      fixtures,
+    );
     const negativeCheck = await runTypeCheck(
       compiler,
-      context,
+      fixtureContext,
       log,
       'invalid fixtures',
     );
@@ -354,6 +369,46 @@ async function writeFixtures(
   );
 }
 
+/** A config that extends the project's and compiles the fixtures. */
+async function writeFixtureTsConfig(
+  directory: string,
+  tsConfigFilePath: string,
+  fixtures: readonly RouteVerificationFixture[],
+): Promise<string> {
+  const target = join(directory, 'tsconfig.json');
+  await writeFile(
+    target,
+    JSON.stringify({
+      extends: relative(directory, tsConfigFilePath),
+      compilerOptions: { noEmit: true },
+      files: fixtures.map((fixture) => `./${fixture.fileName}`),
+    }),
+    'utf8',
+  );
+  return target;
+}
+
+/** The route rules alone: a project's own style rules say nothing of fixtures. */
+async function writeRouteLintConfig(): Promise<{
+  directory: string;
+  path: string;
+}> {
+  const directory = await mkdtemp(join(tmpdir(), 'craft-route-lint-'));
+  const path = join(directory, 'oxlint.json');
+  await writeFile(
+    path,
+    JSON.stringify({
+      categories: { correctness: 'off' },
+      jsPlugins: craftRules.configs.recommended.jsPlugins,
+      rules: Object.fromEntries(
+        projectRouteLintRules.map((rule) => [rule, 'error']),
+      ),
+    }),
+    'utf8',
+  );
+  return { directory, path };
+}
+
 async function runFixtureLint(
   rootDir: string,
   sourceRoot: string,
@@ -370,10 +425,13 @@ async function runFixtureLint(
     (file) => file.endsWith('.routes.ts') || file.endsWith('.component.ts'),
   );
   if (files.length === 0) return { status: 'skipped' };
-  try {
-    const { stdout, stderr } = await execFileAsync(
+  const config = await writeRouteLintConfig();
+  const fix = () =>
+    execFileAsync(
       oxlint,
       [
+        '--config',
+        config.path,
         '--fix',
         '--format',
         'json',
@@ -382,6 +440,11 @@ async function runFixtureLint(
       ],
       { cwd: sourceRoot, maxBuffer: 20 * 1024 * 1024 },
     );
+  try {
+    // One pass applies only one of two fixes that overlap: the verdict is the
+    // second one's.
+    await fix().catch(() => undefined);
+    const { stdout, stderr } = await fix();
     log('[route verify] Oxlint bookkeeping passed.');
     return {
       status: 'passed',
@@ -396,6 +459,8 @@ async function runFixtureLint(
       status: 'failed',
       output: commandOutput(error),
     };
+  } finally {
+    await rm(config.directory, { recursive: true, force: true });
   }
 }
 
@@ -428,22 +493,10 @@ async function runProjectRouteLint(
   }
 
   // The project may turn these rules off: a config of our own does not ask.
-  const configDirectory = await mkdtemp(join(tmpdir(), 'craft-route-lint-'));
-  const configPath = join(configDirectory, 'oxlint.json');
-  await writeFile(
-    configPath,
-    JSON.stringify({
-      categories: { correctness: 'off' },
-      jsPlugins: craftRules.configs.recommended.jsPlugins,
-      rules: Object.fromEntries(
-        projectRouteLintRules.map((rule) => [rule, 'error']),
-      ),
-    }),
-    'utf8',
-  );
+  const config = await writeRouteLintConfig();
   const args = [
     '--config',
-    configPath,
+    config.path,
     '--format',
     'json',
     '--no-error-on-unmatched-pattern',
@@ -484,7 +537,7 @@ async function runProjectRouteLint(
       output: commandOutput(error),
     };
   } finally {
-    await rm(configDirectory, { recursive: true, force: true });
+    await rm(config.directory, { recursive: true, force: true });
   }
 }
 
@@ -901,6 +954,7 @@ function failedResult(
 
 export function createRouteVerificationFixtures(): RouteVerificationFixture[] {
   const support = `
+import { craftComponent, p } from '@craft-ts/component';
 import { craftExpose, craftService, type GetDeps, type GetServiceDependencies } from '@craft-ts/core';
 
 export const { VerifyMissingService, provideVerifyMissingService } = craftService(
@@ -912,9 +966,8 @@ export const { VerifyMissingService, provideVerifyMissingService } = craftServic
 
 export type Router = { readonly __routeVerifierRouter: unique symbol };
 
-export class VerifyComponent {}
-export class VerifyPendingComponent {}
-export class VerifyErrorComponent {}
+export const VerifyComponent = craftComponent('VerifyComponent', () => p('verify'));
+export const VerifyErrorComponent = craftComponent('VerifyErrorComponent', () => p('error'));
 
 export type MissingDeps = GetDeps<{
   deps: { ${serviceName}: GetServiceDependencies<typeof VerifyMissingService> };
@@ -945,7 +998,7 @@ import {
   type CanRun,
   type ValidateCascadeRoutesFile,
 } from '@craft-ts/core';
-import { ProvidedDeps } from './support';
+import type { ProvidedDeps } from './support';
 
 export const { validRoutes } = craftRoutes('valid', [
   craftRoute('app-provider', {
@@ -982,7 +1035,7 @@ type _CanRunLazyParent = CanRun<_CheckLazyParentDI>;
   const routeProvider = `
 import type { Router } from './support';
 import { craftRoute, craftRoutes, type CanRun, type RouteCheckedDI } from '@craft-ts/core';
-import { MissingDeps, provideVerifyMissingService } from './support';
+import { provideVerifyMissingService, type MissingDeps } from './support';
 
 export const { routeProviderRoutes } = craftRoutes('routeProvider', [
   craftRoute('provided', {
@@ -1003,7 +1056,7 @@ type _CanRunRouteProvider = CanRun<_CheckRouteProviderDI>;
   const lazyChild = `
 import type { Router } from './support';
 import { craftRoute, craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-import { ProvidedDeps } from './support';
+import type { ProvidedDeps } from './support';
 
 export const { lazyChildRoutes } = craftRoutes('lazyChild', [
   craftRoute('page', {
@@ -1019,7 +1072,7 @@ type _CanRunLazyChild = CanRun<_CheckLazyChildDI>;
   const pending = `
 import type { Router } from './support';
 import { craftRoute, craftRoutes, type CanRun, type ComponentDepsOf, type RouteCheckedDI, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-import { ProvidedDeps } from './support';
+import type { ProvidedDeps } from './support';
 
 export const { pendingRoutes } = craftRoutes('pending', [
   craftRoute('page', {
@@ -1043,7 +1096,7 @@ type _CanRunPendingComponent = CanRun<_CheckPendingComponentDI>;
   const exceptionComponents = `
 import type { Router } from './support';
 import {
-  RouteExceptionComponentCheckedDI,
+  type RouteExceptionComponentCheckedDI,
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
@@ -1052,7 +1105,7 @@ import {
   type CanRun,
   type ValidateCascadeRoutesFile,
 } from '@craft-ts/core';
-import { ProvidedDeps, VerifyErrorComponent } from './support';
+import { VerifyErrorComponent, type ProvidedDeps } from './support';
 
 export const { exceptionRoutes } = craftRoutes('exception', [
   craftRoute('page', {
@@ -1128,7 +1181,7 @@ type _CanRunTemplate = CanRun<_CheckTemplateDI>;
   const missingProvider = `
 import type { Router } from './support';
 import { craftRoute, craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-import { MissingDeps } from './support';
+import type { MissingDeps } from './support';
 
 export const { missingProviderRoutes } = craftRoutes('missingProvider', [
   craftRoute('missing-provider', {
@@ -1144,7 +1197,7 @@ type _CanRunMissingProvider = CanRun<_CheckMissingProviderDI>;
   const missingInput = `
 import type { Router } from './support';
 import { craftRoute, craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-import { InputDeps } from './support';
+import type { InputDeps } from './support';
 
 export const { missingInputRoutes } = craftRoutes('missingInput', [
   craftRoute('missing-input', {
@@ -1160,7 +1213,7 @@ type _CanRunMissingInput = CanRun<_CheckMissingInputDI>;
   const pendingMissing = `
 import type { Router } from './support';
 import { craftRoute, craftRoutes, type CanRun, type ComponentDepsOf, type RouteCheckedDI, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-import { ProvidedDeps } from './support';
+import type { ProvidedDeps } from './support';
 
 export const { pendingMissingRoutes } = craftRoutes('pendingMissing', [
   craftRoute('pending-missing', {
@@ -1183,8 +1236,8 @@ type _CanRunPendingMissingComponent = CanRun<_CheckPendingMissingComponentDI>;
 
   const exceptionMissing = `
 import type { Router } from './support';
-import { RouteExceptionComponentCheckedDI, type CanRun } from '@craft-ts/core';
-import { MissingDeps } from './support';
+import type { RouteExceptionComponentCheckedDI, CanRun } from '@craft-ts/core';
+import type { MissingDeps } from './support';
 
 type _CheckExceptionComponentDI = RouteExceptionComponentCheckedDI<
   MissingDeps,
@@ -1198,7 +1251,7 @@ type _CanRunExceptionComponent = CanRun<_CheckExceptionComponentDI>;
   const exceptionMissingRoutes = `
 import type { Router } from './support';
 import { assertExhaustiveRouteExceptions, craftException, craftGen, craftRoute, craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-import { ProvidedDeps } from './support';
+import type { ProvidedDeps } from './support';
 
 const verifyFailure = craftGen(function* () {
   return craftException({ _tag: 'VERIFY_UNHANDLED' });
@@ -1222,7 +1275,7 @@ type _CanRunExceptionMissing = CanRun<_CheckExceptionMissingDI>;
   const exceptionExtraRoutes = `
 import type { Router } from './support';
 import { assertExhaustiveRouteExceptions, craftException, craftExceptionHandler, craftGen, craftRoute, craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-import { ProvidedDeps } from './support';
+import type { ProvidedDeps } from './support';
 
 const verifyFailure = craftGen(function* () {
   return craftException({ _tag: 'VERIFY_HANDLED' });

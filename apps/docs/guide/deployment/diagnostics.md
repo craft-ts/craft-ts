@@ -63,7 +63,7 @@ The deployment manifest could not be imported.
 
 No deployment manifest found.
 
-- **Cause** — No `craft.deploy.ts`, `craft.deploy.mjs`, `craft.deploy.js` or `craft.deploy.json` was found in the checked directory.
+- **Cause** — No `craft.deploy.ts`, `craft.deploy.mts`, `craft.deploy.mjs`, `craft.deploy.js` or `craft.deploy.json` was found in the checked directory.
 - **Fix** — Create a manifest with `defineCraftDeployment` or point the CLI at one with `--config`.
 
 ### `CRAFT_DEPLOY_CONFIG_NO_DEFAULT_EXPORT`
