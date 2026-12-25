@@ -3,7 +3,7 @@
 The Markdown pages of the `@craft-ts` documentation, and the tests that keep them true. The site
 that draws them is [`apps/docs-herbier`](../docs-herbier).
 
-The current beta requires Node.js 24.11+ (current LTS).
+CraftTS requires Node.js 24.11+ (current LTS).
 
 ## Development
 

@@ -15,16 +15,14 @@ Craft primitives, services, type-safe routes, and selectorless Craft Components.
 
 ```shell
 npm install @craft-ts/core
-npm install --save-dev @craft-ts/dev-tools@beta
+npm install --save-dev @craft-ts/dev-tools
 ```
 
-The migration binaries are available starting with `0.5.1-beta.0` and are
-currently published on the `beta` tag. The `latest` version and older beta
-versions do not include `craft-migrate`. If the package was installed before
-that release, update it and verify the resolved version:
+The migration binaries, such as `craft-migrate`, ship with
+`@craft-ts/dev-tools`. If the package was installed long ago, update it and
+verify the resolved version:
 
 ```shell
-npm install --save-dev @craft-ts/dev-tools@beta
 npm ls @craft-ts/dev-tools
 ```
 
