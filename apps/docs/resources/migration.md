@@ -339,7 +339,15 @@ apply the earlier entries first.
 `createServer({ functions })` used to serve over HTTP every function it
 received, including those left to the default `exposure: 'server'`. It now
 throws at start-up and names them. Check each one before changing it, since it
-was callable from the web until now. For a function a browser calls, declare it:
+was callable from the web until now.
+
+```typescript
+// Before: both functions were served over HTTP
+serverFunction('orders.list', inputSchema, { output: ordersSchema });
+createServer({ functions: [listOrders, purgeOrders] });
+```
+
+For a function a browser calls, declare it:
 
 ```typescript
 serverFunction('orders.list', inputSchema, {
@@ -362,6 +370,84 @@ createServer({
 ```
 
 See [What HTTP serves](/guide/app/server-functions#what-http-serves).
+
+### A route `title` is a string
+
+A function `title` no longer compiles, and is refused when the routes are
+declared. A computed title is now the `title` of the route `head`.
+
+```typescript
+// Before
+craftRoute('account', {
+  component: AccountPage,
+  title: () => accountTitle(),
+});
+```
+
+```typescript
+// After
+craftRoute('account', {
+  component: AccountPage,
+  head: craftRouteHead(function* () {
+    return { title: accountTitle() };
+  }),
+});
+```
+
+`head` is synchronous. An `async` title becomes a query of the route, which
+`head` reads: see [Head per route](/guide/routing/head). A server render writes
+what `head` declares in `headHtml`, to insert in the `<head>` of the document.
+
+### An abandoned `query` load aborts its requests
+
+When a `query` load is superseded, cancelled or destroyed, its server function
+call and its `GET` and `HEAD` requests made with `CraftHttpClient` are now
+aborted, and the load publishes nothing. A server function that writes must be
+called from a `mutation` or an `asyncProcess`, which do not abort it:
+
+```typescript
+// Before: a write inside a query
+query({
+  params: () => orderId(),
+  loader: function* ({ params }) {
+    return yield* markOrderAsRead({ id: params });
+  },
+});
+```
+
+```typescript
+// After
+mutation({
+  method: (id: string) => id,
+  loader: function* ({ params }) {
+    return yield* markOrderAsRead({ id: params });
+  },
+});
+```
+
+A load you abort no longer leaves an exception on the query, even when the
+request has `signal: abortSignal`. A custom server function transport receives
+the signal as a second argument and has to pass it on:
+
+```typescript
+// Before
+provideServerFunctionTransport((request) => send(request));
+
+// After
+provideServerFunctionTransport((request, signal) => send(request, signal));
+```
+
+See [Cancelling a load](/guide/state/server-state#cancelling-a-load).
+
+### Smaller changes
+
+- HTTP traces, recordings and replay reduce a file or binary value to its size
+  and declared type, mask its name and omit `FormData` values. Record again the
+  traces that hold such values.
+- `createHttpServer` logs a client that left as `http.request.aborted`, at the
+  `info` level, instead of `http.request.failed`. Update the alerts that count
+  on the second one.
+- The `maxHtmlBytes` limit of `renderCraft` now also counts `headHtml`.
 
 ## Upgrading to 0.19
 
