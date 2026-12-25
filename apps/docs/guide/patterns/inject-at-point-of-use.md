@@ -39,12 +39,12 @@ With Craft, the component declares the query directly, and the query yields
 exactly the API operation it needs. In this example, `TaskApi` is a crafted
 service (or a small boundary adapter):
 
-<<< ../../tests/snippets/guide/patterns/inject-at-point-of-use/tasks.spec.ts#tasks
+<<< @/tests/snippets/guide/patterns/inject-at-point-of-use/tasks.spec.ts#tasks
 
 `asyncStateNode` answers the loading state of the query, and needs a container
 that reserves room for the feedback:
 
-<<< ../../tests/snippets/guide/patterns/inject-at-point-of-use/tasks.style.ts#sheet
+<<< @/tests/snippets/guide/patterns/inject-at-point-of-use/tasks.style.ts#sheet
 
 `TaskApi.list()` is yielded directly from the `query` loader. The query owns the
 server state, while the template owns only the rendering of that state. There

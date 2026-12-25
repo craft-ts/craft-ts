@@ -238,7 +238,7 @@ With a query or mutation that declares a `method`, the validator calls it with
 the value of the field. `exceptionsOnSuccess` turns a successful response into a
 field exception.
 
-<<< ../../tests/snippets/guide/forms/async-validate/email-availability.spec.ts#email-availability
+<<< @/tests/snippets/guide/forms/async-validate/email-availability.spec.ts#email-availability
 
 ## See Also
 
