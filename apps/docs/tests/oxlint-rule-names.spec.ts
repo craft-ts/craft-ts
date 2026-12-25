@@ -17,8 +17,6 @@ const known = new Set([...rules, ...Object.keys(plugin.configs)]);
 const ALLOWED = new Set([
   // The migration guide names the rule a release removed.
   'apps/docs/resources/migration.md: prefer-inline-route-providers',
-  // Stale: to be replaced by `prefer-craft-http-transport`, then removed here.
-  'apps/docs/learn/04-compose.md: prefer-craft-http-client',
 ]);
 
 const markdownFiles = (directory: string): string[] =>

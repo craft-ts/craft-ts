@@ -5,13 +5,13 @@ own, derive the rest.** Everything below is a variation on it.
 
 ## Fill the gaps in what you built
 
-| You have                | Next thing worth adding                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------ |
-| A query and a mutation  | [Persistence](/guide/state/persistence) — storage persistence as an insertion (localStorage by default) |
-| A list                  | [Collections](/guide/state/collections) — entity storage, selectors, updates           |
-| A form                  | [Validation](/guide/forms/validation) — custom and async validators                    |
-| Routes                  | [Route guards](/guide/routing/guards) and [Route providers](/guide/routing/route-providers) |
-| A running app           | [Non-blocking navigation](/guide/routing/pending-ui) — pending UI instead of a freeze  |
+| You have               | Next thing worth adding                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| A query and a mutation | [Persistence](/guide/state/persistence) — storage persistence as an insertion (localStorage by default) |
+| A list                 | [Collections](/guide/state/collections) — entity storage, selectors, updates                            |
+| A form                 | [Validation](/guide/forms/validation) — custom and async validators                                     |
+| Routes                 | [Route guards](/guide/routing/guards) and [Route providers](/guide/routing/route-providers)             |
+| A running app          | [Non-blocking navigation](/guide/routing/pending-ui) — pending UI instead of a freeze                   |
 
 ## Concepts worth a dedicated read
 
@@ -33,10 +33,10 @@ up is a rule you can write. Nx still owns the workspace graph (imports,
 affected, cache); Craft judges the app. [Craft graph vs
 Nx](/guide/testing/craft-graph-vs-nx) is the split.
 
-Setup is in that guide. The demo suite already runs them:
+Setup is in that guide. The app you built already runs them:
 
 ```shell
-npx nx architecture demo
+npm run architecture
 ```
 
 ## When your app grows

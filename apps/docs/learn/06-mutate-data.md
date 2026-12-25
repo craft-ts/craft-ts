@@ -1,116 +1,76 @@
 # 6. Write server data
 
-**Goal:** create a task on the server, and make the list update before the
-request even comes back.
+**Goal:** add and toggle tasks on the server, and update the list before the
+request comes back.
 
-## The mutation primitive
+## Two writes on the pretend server
 
-`mutation` is `query`'s counterpart for writes. Same shape, triggered explicitly.
+`createTask` refuses a title that already exists. It returns a
+`craftException`, a failure you declared and expect to handle.
 
-<<< @/tests/snippets/learn/06-mutate-data/create-task.spec.ts#create-task
+`src/app/tasks/task-api.ts`:
 
-`method` is the entry point: it takes what the caller passes and returns what
-the loader receives as `params`. It is also where you can reject input before any
-request happens (see below).
+<<< @/tests/snippets/learn/06-mutate-data/src/app/tasks/task-api.ts
 
-## Making the list react
+## Mutations
 
-The interesting part is not the mutation, it's wiring it to the query. That's an
-insertion — `insertReactOnMutation`:
+`mutation` is `query`'s counterpart for writes, triggered with `mutate(...)`.
 
-<<< @/tests/snippets/learn/06-mutate-data/react-on-mutation.spec.ts#react-on-mutation
+`src/app/tasks/task-list.service.ts`:
 
-The query now reloads itself whenever `createTask` succeeds. No subscription, no
-event bus, no manual `refetch()` call at the call site.
+<<< @/tests/snippets/learn/06-mutate-data/src/app/tasks/task-list.service.ts
 
-## Optimistic updates
+- **`method`** takes what the caller passes and returns what the loader receives.
+  It can refuse input by returning a `craftException`: the loader then never runs.
+- **`insertReactOnMutation`** wires the query to each mutation. Once `addTask`
+  succeeds, the list reloads.
+- **`optimisticUpdate`** applies `toggleTask` to the cached list at once. If the
+  request fails, `reload.onMutationException` fetches the truth back.
 
-Reloading costs a round-trip. `optimisticPatch` applies the change immediately
-and reverts it if the mutation fails:
+## The page
 
-```typescript
-insertReactOnMutation(renameTask, {
-  optimisticPatch: {
-    title: ({ mutationParams }) => mutationParams.title,
-  },
-  reload: { onMutationException: true },
-});
+`src/app/tasks/tasks.ts`:
+
+<<< @/tests/snippets/learn/06-mutate-data/src/app/tasks/tasks.ts
+
+The page answers each state a mutation can be in: `busy` while it runs, and one
+message per declared exception code. Forget a code and it does not compile.
+
+Add a task and watch **Saving…**. Submit an empty title, then `Add a task`, to see
+both exceptions. Ticking a box updates immediately.
+
+Exceptions are split by origin: `exceptions().params` for what `method` refused,
+`exceptions().loader` for what the request returned. See
+[Exceptions](/guide/concepts/exceptions).
+
+## Optional: let a schema validate the input
+
+A schema is an alternative to the hand-written guard. It is not used in the rest
+of the tutorial; to try it, install Zod first (`npm i zod`). The difference is in
+`addTask`:
+
+`src/app/tasks/task-list.service.zod.ts`, an alternative version of `task-list.service.ts`:
+
+<<< @/tests/snippets/learn/06-mutate-data/src/app/tasks/task-list.service.zod.ts
+
+`methodSchema` validates what `mutate(...)` receives, and `method` receives the
+schema's output, `.trim()` included. Any library implementing Standard Schema
+works; see [Schema validation](/guide/state/schema-validation). Use a schema when
+the shape is the rule, and a `craftException` when the rule is business logic,
+such as "this title already exists".
+
+The page's `asyncStateNode` has no handler for a schema failure in this version of
+the library, so this variant is not plugged into the page.
+
+## Check it
+
+```shell
+npm run typecheck
+npm run lint
 ```
 
-While `renameTask` is in flight, `tasksQuery.value()` already shows the new
-title. If it throws, the query reloads to get the truth back.
-
-## Rejecting bad input
-
-You rarely want to send a request you know will fail. Return a `craftException`
-from `method` and the loader never runs:
-
-```typescript
-import { craftException } from '@craft-ts/core';
-
-const createTask = yield* mutation('createTask', {
-  method: (payload: { title: string }) =>
-    payload.title.trim().length === 0
-      ? craftException({ _tag: 'TITLE_REQUIRED' }, { received: payload.title })
-      : payload,
-  loader: /* … */,
-});
-
-yield* createTask.mutate({ title: '  ' });
-createTask.hasException(); // true
-createTask.exceptions().params?.TITLE_REQUIRED;
-```
-
-Note the shape: `exceptions()` is split by **origin** — `params` for what your
-`method` rejected, `loader` for what the request produced. Both are typed from
-the codes you declared, so the compiler knows `TITLE_REQUIRED` exists and that
-`TITLE_TOO_LONG` doesn't.
-
-### Or let a schema do it
-
-Hand-written guards get long as soon as there are several fields. Declare a
-schema instead and the primitive validates the argument for you:
-
-```typescript
-import { z } from 'zod';
-
-const CreateTaskSchema = z.object({
-  title: z.string().trim().min(1).max(80),
-});
-
-const createTask = yield* mutation('createTask', {
-  methodSchema: CreateTaskSchema,
-  method: (payload) => payload, // already validated and typed by the schema
-  loader: /* … */,
-});
-```
-
-`methodSchema` validates what `mutate(...)` receives, and `method` then gets the
-schema's **output** value — so a coercion or a `.trim()` in the schema is
-reflected in the type.
-
-Any library implementing `StandardSchemaV1` works — Zod, Valibot, ArkType, or
-a hand-written `{ '~standard': … }` object; Effect Schema works too, after one
-[`Schema.toStandardSchemaV1`](/guide/state/schema-validation#effect-schema)
-call. None of them becomes a dependency of `@craft-ts`. Queries have the same
-hooks for their reactive params (`paramsSchema`) and their result
-(`loaderSchema`).
-
-**Use a schema** when the shape itself is the rule, **a `craftException` from
-`method`** when the rule is business logic — "this title already exists in the
-current project" is not something a schema can know. See
-[Schema validation](/guide/state/schema-validation).
-
-::: tip Exceptions as values
-A craft _exception_ is a value you declared and expect to handle. An _error_ is
-the unexpected kind. Keeping the two apart is what makes the exhaustiveness
-checks later possible — see [Exceptions](/guide/concepts/exceptions).
-:::
-
-## What you gained
-
-A write path that owns its loading and failure state, and a declarative link
-between writes and reads.
+Both pass. `lint` prints three warnings that come from the generated app
+(`services-page.ts` and `app.routes.ts`), not from your code.
 
 <div style="display: flex; justify-content: space-between; margin-top: 2rem">
 

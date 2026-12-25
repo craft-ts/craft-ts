@@ -1,0 +1,15 @@
+import { craftComputed, craftService } from '@craft-ts/core';
+import { TaskList } from './task-list.service';
+
+export const { TaskStats, provideTaskStats } = craftService(
+  { name: 'TaskStats', providedIn: 'toProvide' },
+  function* () {
+    const { tasks } = yield* TaskList();
+
+    yield* craftComputed('progress', function* () {
+      const all = yield* tasks();
+      const done = all.filter((task) => task.done).length;
+      return all.length === 0 ? 0 : Math.round((done / all.length) * 100);
+    });
+  },
+);
