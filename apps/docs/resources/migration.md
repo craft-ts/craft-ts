@@ -329,6 +329,51 @@ both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
 
+## Upgrading to 0.19
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first. This release aligns the public types with what
+runs, so code that compiled by mistake can now be refused.
+
+### Members of a public form are read with `yield*`
+
+`form.value()`, `form.valid()`, `form.errors()` and the other members of a form
+exposed by a `state` or a service now return a reader, as their types already
+said. Inside a Craft generator, write:
+
+```typescript
+const value = yield* loginForm.form.value();
+const valid = yield* loginForm.form.valid();
+```
+
+A binding takes the member itself, uncalled: `disabled: loginForm.form.invalid`.
+A field returned by `selectEmail()` (or any `selectXxx()`) is still read
+directly: `email.errors()`.
+
+Check conditions that JavaScript or `any` hides from the compiler:
+`if (form.valid())` now tests a generator, which is always truthy.
+
+### `byValidator` uses the validator names
+
+`exceptions().byValidator.required` and `.email` become `.cRequired` and
+`.cEmail`. The old keys compiled but were always `undefined`. The `_tag` of the
+exceptions does not change.
+
+### An unknown key in `patch` or `optimisticPatch` is refused
+
+Each key given to `insertReactOnMutation` must be a property of the value.
+Correct the key, or add it to the type of the value.
+
+### A mocked route also asks for the requests of its children
+
+`mockHttpRequestForRoute` now knows the HTTP requests made by the components a
+route renders. Add an answer for each request the compiler names.
+
+### `require-route-heading-outline` follows more components
+
+The rule now follows components and factories named in the same file, so it can
+report pages it used to skip. Add the missing `heading()` to the page.
+
 ## Upgrading to 0.18
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,

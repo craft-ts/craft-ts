@@ -74,11 +74,11 @@ yield* query(
   function* (context) {
     yield* craftPipe(
       context,
-      insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
       insertQueryPrefetch<{ page: number }, ProjectPage>({
         next: ({ params, value }) =>
           value.hasMore ? { page: params.page + 1 } : undefined,
       }),
+      insertPaginationPlaceholderData({ initialValue: emptyProjectPage }),
     );
   },
 );
