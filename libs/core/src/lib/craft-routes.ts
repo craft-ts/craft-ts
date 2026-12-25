@@ -2840,11 +2840,9 @@ function assertRouteHead(
   title: unknown,
 ): void {
   const refused =
-    head !== undefined && typeof head.ɵengine !== 'function'
+    head && !head.ɵengine
       ? 'wrap head in craftRouteHead()'
-      : typeof title === 'function'
-        ? 'title must be a string, or use head'
-        : null;
+      : typeof title === 'function' && 'title must be a string, or use head';
   if (refused) {
     throw new Error(`Route "${routePath}": ${refused}.`);
   }
