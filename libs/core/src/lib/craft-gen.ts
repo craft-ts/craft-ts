@@ -252,12 +252,7 @@ export function craftGen<GenFn extends AnyGeneratorFactory>(
   const invoker = (...args: GeneratorFactoryArgs<GenFn>) =>
     ɵcreateCraftProgram(function* () {
       const result = generatorFn(...args);
-      if (!isGenerator(result) && typeof result === 'function') {
-        // Its body would never run and the function would pass for a success.
-        throw new Error(
-          'craftGen() was given a factory that returns a function, so nothing would run it. Pass the generator function itself, which receives the arguments: `craftGen(function* (...args) { ... })`, not `craftGen((...args) => function* () { ... })`.',
-        );
-      }
+      refuseFunctionResult(result);
       const output: unknown = isGenerator(result) ? yield* result : result;
 
       if (isCraftException(output)) {
@@ -271,4 +266,13 @@ export function craftGen<GenFn extends AnyGeneratorFactory>(
     GeneratorFactoryArgs<GenFn>,
     GenFn
   >;
+}
+
+/** Its body would never run, and the function would pass for a success. */
+function refuseFunctionResult(result: unknown): void {
+  // A program is callable and still a generator.
+  if (isGenerator(result) || typeof result !== 'function') return;
+  throw new Error(
+    'craftGen() was given a factory that returns a function, so nothing would run it. Pass the generator function itself, which receives the arguments: `craftGen(function* (...args) { ... })`, not `craftGen((...args) => function* () { ... })`.',
+  );
 }

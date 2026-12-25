@@ -2720,7 +2720,7 @@ function assertRouteStep(
   routePath: string,
   step: 'canActivate' | 'canMatch' | 'holdUntil',
   value: unknown,
-): asserts value is (...args: any[]) => unknown {
+): asserts value is (...args: unknown[]) => unknown {
   if (typeof value !== 'function') {
     throw new Error(
       `Route "${routePath}": ${step} must be a function that the route calls, such as \`${step}: function* () { ... }\`. Anything else, the result of a call included, would never run.`,

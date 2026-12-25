@@ -239,7 +239,7 @@ function routeLoadRetryProvider(
 export interface RouteLoadErrorFeature extends CraftLoadingFeature {
   readonly recoveryRoute: {
     readonly path: string;
-    readonly component: Type<unknown>;
+    readonly component: Type<unknown> | null;
   };
 }
 
@@ -260,7 +260,7 @@ export function withRouteLoadError(
     recoveryRoute: {
       path: CRAFT_ROUTE_LOAD_ERROR_PATH,
       // The outlet displays the failure in place, without a page of its own.
-      component: null as unknown as Type<unknown>,
+      component: null,
     },
   });
 
