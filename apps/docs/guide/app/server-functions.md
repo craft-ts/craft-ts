@@ -223,6 +223,14 @@ sends, or with `?craft-function=<id>` in the URL. For such a call:
   one receiving `503` with `Retry-After`;
 - reading and running it must fit in `uploads.timeoutMs` (60 s by default).
 
+::: warning
+A function with a raised limit and no permission lets four slow anonymous
+clients hold every upload slot (4 by default) for up to 60 s, during which the
+other large calls receive `503`. Give such a function a permission that your
+`checkPermission` refuses to anonymous callers, or put a rate limit in front of
+it.
+:::
+
 A call that names nothing keeps the global limit. A limit lower than the global
 one applies to every call of that function.
 
