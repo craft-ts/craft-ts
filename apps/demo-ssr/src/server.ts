@@ -29,6 +29,7 @@ const KNOWN_PATHS = new Set([
   '/data',
   '/fallback',
   '/client-only',
+  '/upload',
 ]);
 
 export async function renderPage(
@@ -102,6 +103,10 @@ const PAGE_METADATA: Readonly<
   '/client-only': {
     title: 'Client only · SSR lab',
     description: 'Une donnée disponible uniquement après hydratation.',
+  },
+  '/upload': {
+    title: 'Envoi de fichier · SSR lab',
+    description: 'Un fichier envoyé à une fonction serveur.',
   },
 };
 

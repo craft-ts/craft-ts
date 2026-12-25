@@ -2,8 +2,10 @@
 import { mountCraftComponent } from '@craft-ts/component';
 import {
   provideCraftRouter,
+  provideServerFunctionTransport,
   CraftInjector,
   runInCraftContext,
+  type ServerFunctionTransport,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { CraftTestBed } from '@craft-ts/core/testing';
@@ -16,11 +18,20 @@ describe('SSR lab pages', () => {
   let element: HTMLElement;
   let mounted: { destroy(): void };
 
+  const transport = vi.fn<ServerFunctionTransport>(async () => ({
+    storedAs: 'stored.png',
+    size: 3,
+    caption: '',
+  }));
+
   beforeEach(() => {
     CraftTestBed.resetTestingModule();
     document.body.replaceChildren();
     CraftTestBed.configureTestingModule({
-      providers: [provideCraftRouter(ssrRoutes.toRoutes())],
+      providers: [
+        provideCraftRouter(ssrRoutes.toRoutes()),
+        provideServerFunctionTransport(transport),
+      ],
     });
     element = document.createElement('div');
     document.body.append(element);
@@ -53,12 +64,39 @@ describe('SSR lab pages', () => {
     ['/data', 'Query résolue avant la réponse'],
     ['/fallback', 'Shell serveur, contenu différé'],
     ['/client-only', 'Contenu réservé au navigateur'],
+    ['/upload', 'Envoi de fichier vers une fonction serveur'],
     ['/nowhere', 'Page non trouvée'],
   ])('opens %s', async (url, title) => {
     open(url);
     await vi.waitFor(() =>
       expect(element.querySelector('h1')?.textContent).toContain(title),
     );
+  });
+
+  it('sends the chosen file to the server function and shows the stored name', async () => {
+    open('/upload');
+    await vi.waitFor(() =>
+      expect(element.querySelector('#photo')).not.toBeNull(),
+    );
+    const photo = new File(['png'], 'cat.png', { type: 'image/png' });
+    const picker = element.querySelector<HTMLInputElement>('#photo');
+    // jsdom cannot build a FileList: the input is given the chosen file.
+    Object.defineProperty(picker, 'files', {
+      value: { item: () => photo },
+    });
+    picker?.dispatchEvent(new Event('change'));
+    element
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    await vi.waitFor(() =>
+      expect(element.textContent).toContain('Enregistré sous stored.png'),
+    );
+    expect(element.textContent).toContain('depuis cette page : 1');
+    expect(transport.mock.calls[0]?.[0]).toMatchObject({
+      id: 'demo.upload-avatar',
+      input: { photo },
+    });
   });
 
   it('lists the local products on the overview', async () => {
