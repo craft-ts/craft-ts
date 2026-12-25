@@ -380,6 +380,68 @@ describe('craft-ts a11y', () => {
       );
       expect(found.some((message) => message.includes('heading('))).toBe(true);
     });
+
+    const titled = `const Page = craftComponent('Page', () => heading('Page'));`;
+    const untitled = `const Page = craftComponent('Page', () => div('Page'));`;
+    const routes = (entry: string) => `craftRoutes('demo', [${entry}]);`;
+
+    it.each([
+      [
+        'an async factory',
+        `${titled} ${routes(`craftRoute('x', { ...loadCraftComponent(async () => Page) })`)}`,
+      ],
+      [
+        'a synchronous loadComponent',
+        `${titled} ${routes(`{ path: 'x', loadComponent: () => Page }`)}`,
+      ],
+      [
+        'a block body',
+        `${titled} ${routes(`craftRoute('x', { ...loadCraftComponent(async () => { return Page; }) })`)}`,
+      ],
+      [
+        'a named factory',
+        `${titled} const load = async () => Page; ${routes(`craftRoute('x', { ...loadCraftComponent(load) })`)}`,
+      ],
+      [
+        'a factory declared as a function',
+        `${titled} function load() { return Page; } ${routes(`{ path: 'x', loadComponent: load }`)}`,
+      ],
+    ])('follows a local component through %s', async (_, code) => {
+      const [result] = await lint(code, 'require-route-heading-outline');
+      expect(result.messages).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a local component without heading()',
+        `${untitled} ${routes(`craftRoute('x', { ...loadCraftComponent(async () => Page) })`)}`,
+      ],
+      [
+        'a named factory without heading()',
+        `${untitled} const load = async () => Page; ${routes(`craftRoute('x', { ...loadCraftComponent(load) })`)}`,
+      ],
+      [
+        'a function factory without heading()',
+        `${untitled} function load() { return Page; } ${routes(`{ path: 'x', loadComponent: load }`)}`,
+      ],
+    ])('rejects %s', async (_, code) => {
+      const [result] = await lint(code, 'require-route-heading-outline');
+      expect(messages(result)[0]).toContain('heading(');
+    });
+
+    it('checks the module a named factory imports', async () => {
+      const found = await lintTree(
+        {
+          'app.routes.ts': `
+            const load = () => import('./page').then((m) => m.Page);
+            craftRoutes('demo', [craftRoute('x', { ...loadCraftComponent(load) })]);
+          `,
+          'page.ts': `export const Page = craftComponent('Page', () => div('page'));`,
+        },
+        'require-route-heading-outline',
+      );
+      expect(found.some((message) => message.includes('heading('))).toBe(true);
+    });
   });
 
   describe('require-outlet-heading-section', () => {
