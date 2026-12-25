@@ -23,6 +23,9 @@ const { StatusView, provideStatusView } = craftService(
 );
 
 const Status = craftComponent('Status', function* () {
+  // `locator({ content })` matches the name of a value read from the yielded
+  // service; the `StatusView.brandedStatus` shortcut does not carry it.
+  // oxlint-disable-next-line craft-ts/no-component-service-binding
   const { isAuth, brandedStatus } = yield* StatusView();
 
   return ifNode(

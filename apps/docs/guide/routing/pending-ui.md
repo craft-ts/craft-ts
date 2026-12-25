@@ -209,6 +209,10 @@ The skeleton receives `photoId` as a route-bound input and reads the payload thr
 
 <<< @/tests/snippets/guide/routing/pending-ui/photo-skeleton.spec.ts#skeleton
 
+The target page lives in its own file, so the route loads it lazily:
+
+<<< @/tests/snippets/guide/routing/pending-ui/photo-detail.ts
+
 > The global, untyped `injectCraftViewTransition(): Signal<unknown>` still exists for ad-hoc reads, but
 > prefer the route-generated helper when you have a declared payload.
 

@@ -31,18 +31,19 @@ import { ui } from './tasks.style';
 export const Tasks = craftComponent('Tasks', function* () {
   const tasks = yield* query('tasks', {
     params: () => true,
-    loader: function* () {
-      return yield* TaskApi.list();
-    },
+    loader: TaskApi.list,
   });
 
   return div({ class: ui.status }, [
     asyncStateNode(tasks, { loading: () => p('Loading…') }),
     ul(
-      forNode(tasks.settledValue, { track: (task) => task.id }, (task) =>
-        li(function* () {
-          return (yield* task()).title;
-        }),
+      forNode(
+        tasks.settledValue,
+        { track: (task) => task.id, empty: () => li('No tasks') },
+        (task) =>
+          li(function* () {
+            return (yield* task()).title;
+          }),
       ),
     ),
   ]);

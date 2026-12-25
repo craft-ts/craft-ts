@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { CraftRouterOutlet } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component/testing';
-import { provideCraftRouter } from '@craft-ts/core';
+import {
+  provideCraftRouter,
+  type CraftRouteExceptionType,
+} from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -53,30 +56,25 @@ import {
   span,
 } from '@craft-ts/component';
 import { withProviders } from '@craft-ts/core';
-import { asyncSlot, craftStyles, unit } from '@craft-ts/style';
+import { ui } from './lazy-services.style';
 
-const ui = craftStyles('lazySearch', {
-  status: [asyncSlot.reserved({ block: unit.rem(1.5) })],
-});
-
-export const SearchBox = craftComponent('SearchBox', function* () {
-  const { searchModule, searchResult } = yield* Search();
-
-  return div([
+export const SearchBox = craftComponent('SearchBox', () =>
+  div([
     button(
       'search',
       {
+        type: 'button',
         focus: function* () {
-          yield* searchModule.method(true);
+          yield* Search.searchModule.method(true);
         },
         click: function* () {
-          yield* searchResult.method('craft');
+          yield* Search.searchResult.method('craft');
         },
       },
       'Search',
     ),
     div({ class: ui.status }, [
-      asyncStateNode(searchResult, {
+      asyncStateNode(Search.searchResult, {
         idle: () => span('Type to search'),
         loading: () => span('Loading…'),
         exception: {
@@ -87,15 +85,15 @@ export const SearchBox = craftComponent('SearchBox', function* () {
       }),
     ]),
     forNode(
-      searchResult.settledValue,
-      { track: (result) => result.id },
+      Search.searchResult.settledValue,
+      { track: (result) => result.id, empty: () => span('No results') },
       (result) =>
         span(function* () {
           return (yield* result()).label;
         }),
     ),
-  ]);
-}).pipe(withProviders(() => [provideSearch()]));
+  ]),
+).pipe(withProviders(() => [provideSearch()]));
 // #endregion template
 
 // #region route
@@ -172,7 +170,8 @@ export const { Recovering, provideRecovering } = craftService(
         const { search } = yield* craftUntilSettled(searchModule);
         return yield* search(q).pipe(
           catchTag('E1', function* () {
-            return [] as Result[];
+            const none: Result[] = [];
+            return none;
           }),
           // E2 stays in searchResult.exception()
         );
@@ -218,3 +217,11 @@ describe('guide/app/lazy-services.md', () => {
     expect(document.body.textContent).toContain('Type to search');
   });
 });
+
+declare module '@craft-ts/core' {
+  interface CraftGlobalExceptionRegistry {
+    search: {
+      E2: CraftRouteExceptionType<typeof searchRoutes, 'search', 'E2'>;
+    };
+  }
+}

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { CraftRouterOutlet } from '@craft-ts/component';
 import { renderCraftComponent } from '@craft-ts/component/testing';
-import { craftUse, provideCraftRouter } from '@craft-ts/core';
+import {
+  craftUse,
+  provideCraftRouter,
+  type CraftRouteExceptionType,
+} from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSnippetHarness } from '../../../snippet-harness';
@@ -168,3 +172,20 @@ describe('guide/routing/exception-handling.md, full route', () => {
     expect(await app.signOut()).toBe('Login');
   });
 });
+
+declare module '@craft-ts/core' {
+  interface CraftGlobalExceptionRegistry {
+    'user/:userId': {
+      USER_DISABLED: CraftRouteExceptionType<
+        typeof userRoutes,
+        'user/:userId',
+        'USER_DISABLED'
+      >;
+      HttpError: CraftRouteExceptionType<
+        typeof userRoutes,
+        'user/:userId',
+        'HttpError'
+      >;
+    };
+  }
+}

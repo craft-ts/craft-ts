@@ -7,7 +7,6 @@ useSnippetHarness();
 // #region skeleton
 import {
   craftComponent,
-  heading,
   loadCraftComponent,
   span,
   type Input,
@@ -22,13 +21,13 @@ import {
   type CraftServiceInput,
 } from '@craft-ts/core';
 
-const PhotoDetail = craftComponent('PhotoDetail', () => heading('Photo'));
-
 export const { photosRoutes, injectPhotosPhotoIdViewTransition } = craftRoutes(
   'photos',
   [
     craftRoute(':photoId', {
-      ...loadCraftComponent(async () => PhotoDetail),
+      ...loadCraftComponent(
+        async () => (await import('./photo-detail')).default,
+      ),
       withLoaderViewTransitionImage: viewTransitionPayload<{
         name: string;
         image: string | null;

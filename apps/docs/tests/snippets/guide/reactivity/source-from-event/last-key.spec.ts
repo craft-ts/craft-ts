@@ -30,10 +30,12 @@ export const LastKey = craftComponent('LastKey', function* () {
   });
 
   return div([
-    asyncStateNode(report, { busy: noFeedback('The loader answers at once.') }),
-    p(() => key() ?? 'Press a key'),
+    asyncStateNode(report, {
+      idle: () => p('Press a key'), // nothing has been emitted yet
+      busy: noFeedback('The loader answers at once.'),
+    }),
     p(function* () {
-      return report.hasValue() ? ((yield* report.value())?.label ?? '') : '';
+      return (yield* report.settledValue())?.label ?? '';
     }),
   ]);
 });
@@ -49,10 +51,10 @@ describe('guide/reactivity/source-from-event.md #last-key', () => {
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
     await settle();
-    expect(document.body.textContent).toBe('aLast key: A');
+    expect(document.body.textContent).toBe('Last key: A');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
     await settle();
-    expect(document.body.textContent).toBe('bLast key: B');
+    expect(document.body.textContent).toBe('Last key: B');
   });
 });

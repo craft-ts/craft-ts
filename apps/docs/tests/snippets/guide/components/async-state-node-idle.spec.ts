@@ -20,16 +20,11 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
-import { CraftHttpClient, craftMethod, query, state } from '@craft-ts/core';
+import { asyncProcess, CraftHttpClient, query } from '@craft-ts/core';
 
 const Search = craftComponent('Search', function* () {
-  const term = yield* state('term', '', function* ({ set }) {
-    yield* craftMethod('change', (value: string) => set(value));
-  });
-  const search = yield* query('search', {
-    params: function* () {
-      return (yield* term()) || undefined; // idle while the box is empty
-    },
+  const search = yield* asyncProcess('search', {
+    method: (term: string) => term, // idle until someone searches
     loader: function* ({ params: q }) {
       return yield* CraftHttpClient.get(({ response }) => ({
         url: `/api/users?q=${q}`,
@@ -43,8 +38,9 @@ const Search = craftComponent('Search', function* () {
     button(
       'search-ada',
       {
+        type: 'button',
         click: function* () {
-          yield* term.change('ada');
+          yield* search.method('ada');
         },
       },
       'Search Ada',
@@ -53,15 +49,18 @@ const Search = craftComponent('Search', function* () {
       asyncStateNode(search, {
         loading: () => p('Loading…'),
         reloading: () => p('Refreshing…'),
-        idle: () => p('Type a name'),
+        idle: () => p('No search yet'),
         exception: { HttpError: () => p('The search failed') },
       }),
     ]),
     ul([
-      forNode(search.settledValue, { track: (user) => user.id }, (user) =>
-        li(function* () {
-          return (yield* user()).name;
-        }),
+      forNode(
+        search.settledValue,
+        { track: (user) => user.id, empty: () => li('No users') },
+        (user) =>
+          li(function* () {
+            return (yield* user()).name;
+          }),
       ),
     ]),
   ]);
@@ -69,12 +68,7 @@ const Search = craftComponent('Search', function* () {
 // #endregion idle
 
 // #region mutation
-import {
-  craftComputed,
-  insertReactOnMutation,
-  mutation,
-  settled,
-} from '@craft-ts/core';
+import { insertReactOnMutation, mutation } from '@craft-ts/core';
 
 const Users = craftComponent('Users', function* () {
   const save = yield* mutation('save', {
@@ -104,14 +98,12 @@ const Users = craftComponent('Users', function* () {
       update: ({ mutationValue }) => mutationValue,
     }),
   );
-  const label = yield* craftComputed('label', function* () {
-    return (yield* settled(users)).name;
-  });
 
   return div([
     button(
       'save',
       {
+        type: 'button',
         click: function* () {
           yield* save.mutate('Grace');
         },
@@ -129,7 +121,9 @@ const Users = craftComponent('Users', function* () {
         exception: { HttpError: () => p('Not loaded') },
       }),
     ]),
-    span(label).pipe(pendingNode()),
+    span(function* () {
+      return (yield* users.settledValue()).name;
+    }).pipe(pendingNode()),
   ]);
 });
 // #endregion mutation
@@ -143,13 +137,13 @@ const options = { providers: [provideAsyncTimings({ after: 0, minimum: 0 })] };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 describe('guide/components/async-state-node.md', () => {
-  it('says it is idle until a term is typed', async () => {
+  it('says it is idle until someone searches', async () => {
     vi.stubGlobal('fetch', async () =>
       Response.json([{ id: '1', name: 'Ada' }]),
     );
     const { element } = await renderCraftComponent(Search, options);
     await settle();
-    expect(element.textContent).toBe('Search AdaType a name');
+    expect(element.textContent).toBe('Search AdaNo search yet');
 
     element.querySelector('button')!.click();
     await settle();

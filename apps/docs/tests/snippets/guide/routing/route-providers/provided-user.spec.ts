@@ -30,10 +30,14 @@ const { CurrentUser, provideCurrentUser } = craftService(
 );
 
 // 2. The routed page reads the contract.
-const UserPage = craftComponent('UserPage', function* () {
-  const user = yield* CurrentUser();
-  return heading(`Hello ${user.name}`);
-});
+const UserPage = craftComponent('UserPage', () =>
+  heading([
+    'Hello ',
+    function* () {
+      return (yield* CurrentUser()).name;
+    },
+  ]),
+);
 
 export const { demoRoutes } = craftRoutes('demo', [
   craftRoute('query/:userId', {

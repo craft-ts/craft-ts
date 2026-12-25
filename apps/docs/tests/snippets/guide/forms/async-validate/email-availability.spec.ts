@@ -9,6 +9,7 @@ useSnippetHarness();
 import {
   cAsyncValidate,
   craftException,
+  craftGen,
   craftUse,
   insertForm,
   insertFormAttributes,
@@ -22,7 +23,7 @@ import {
 const isEmailAvailable = (email: string) =>
   Promise.resolve({ available: email !== 'taken@example.com' });
 
-function* signupForm() {
+const signupForm = craftGen(function* () {
   // The validator calls `method` with the value of the field it validates.
   const checkEmailQuery = yield* query('checkEmailQuery', {
     method: (email: string) => email,
@@ -50,7 +51,7 @@ function* signupForm() {
       ),
     ),
   );
-}
+});
 // #endregion email-availability
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));

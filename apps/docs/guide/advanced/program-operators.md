@@ -198,7 +198,7 @@ loaders can suspend on `craftUntilSettled` and compose programs:
 <<< @/tests/snippets/guide/advanced/program-operators/program-operators.spec.ts#loader
 
 An **uncaught** program exception does not crash the loader: it feeds the primitive's exception
-channel —
+channel, which a consuming service reads here —
 
 <<< @/tests/snippets/guide/advanced/program-operators/program-operators.spec.ts#read
 

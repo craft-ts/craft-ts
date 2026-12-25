@@ -86,6 +86,10 @@ event, such as the focus of the control that starts the search:
 
 <<< @/tests/snippets/guide/app/lazy-services/lazy-services.spec.ts#template
 
+The `ui` sheet reserves the room the loading feedback takes:
+
+<<< @/tests/snippets/guide/app/lazy-services/lazy-services.style.ts#sheet
+
 Mount `provideSearch()` on the component or route that owns this loading and
 search state. `toProvide` gives that owner one lazy instance. If its
 configuration comes from component inputs, pass it once with
