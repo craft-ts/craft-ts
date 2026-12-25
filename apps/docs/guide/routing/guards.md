@@ -25,23 +25,23 @@ A `craftRoutes` `canActivate` accepts a single function (or generator function).
 authorization rules — role, account state, feature flag… — you have to inline everything into one
 generator and hand-roll each rejection by returning a `createUrlTree(...)`:
 
-```ts
-canActivate: function* () {
-  const { createUrlTree } = yield* CraftRouter();
-  const { user } = yield* CraftAuth(undefined, ({ user }) => ({ user }));
-  if (!user()) {
-    return createUrlTree(['/auth/login']); // not authenticated
-  }
-  if (user()!.role !== 'admin') {
-    return createUrlTree(['/unauthorized']); // wrong role
-  }
-  const { pizzeria } = yield* CraftAuth(undefined, ({ pizzeria }) => ({ pizzeria }));
-  if (pizzeria()) {
-    return createUrlTree(['/dashboard']); // already onboarded
-  }
-  return true;
-}
-```
+The examples of this page share a `Session` service, which holds who is signed in:
+
+<<< @/tests/snippets/guide/routing/guards/session.ts#session
+
+and these imports, with `page(...)` standing in for your own pages:
+
+<<< @/tests/snippets/guide/routing/guards/guards.spec.ts#setup
+
+A guard reads the value with `yield*`:
+
+<<< @/tests/snippets/guide/routing/guards/guards.spec.ts#inline
+
+::: danger Always read with `yield*`
+`Session.user()` on its own is a generator, and a generator is always truthy:
+`const { user } = yield* Session(); if (!user()) …` never refuses anybody, and a
+visitor who is not signed in gets the page.
+:::
 
 The rules are not reusable, the redirect logic is tangled with the checks, and nothing forces you to
 handle every rejection.
@@ -81,107 +81,17 @@ Split the two concerns:
 For a focused overview of `craftGen` itself and why it is useful, see
 [`craftGen`](/guide/concepts/generators).
 
-```ts
-import {
-  craftException,
-  craftGen,
-  craftService,
-  CraftHttpClient,
-  query,
-  craftRoute,
-} from '@craft-ts/core';
-import { loadCraftComponent } from '@craft-ts/component';
+<<< @/tests/snippets/guide/routing/guards/guards.spec.ts#reusable
 
-// Reusable guards — each returns a success value | craftException(...)
-const roleGuard = craftGen(
-  (...roles: Role[]) =>
-    function* () {
-      const { user } = yield* CraftAuth(undefined, ({ user }) => ({
-        user,
-      }));
-      if (!user()) return craftException({ _tag: 'NOT_AUTHENTICATED' });
-      return roles.includes(user()!.role)
-        ? true
-        : craftException({ _tag: 'FORBIDDEN_ROLE' });
-    },
-);
+The route composes them, and names the query it waits for:
 
-const noPizzeriaGuard = craftGen(
-  () =>
-    function* () {
-      const { pizzeria } = yield* CraftAuth(undefined, ({ pizzeria }) => ({
-        pizzeria,
-      }));
-      return pizzeria() ? craftException({ _tag: 'HAS_PIZZERIA' }) : true;
-    },
-);
+<<< @/tests/snippets/guide/routing/guards/guards.spec.ts#compose
 
-// The draft is a query of a service: the route will NAME it, the page will read it.
-const { PizzeriaDraft } = craftService(
-  { name: 'PizzeriaDraft', providedIn: 'global' },
-  function* () {
-    yield* query('pizzeriaDraftQuery', {
-      params: () => true,
-      loader: function* () {
-        return yield* CraftHttpClient.get(({ response }) => ({
-          url: '/api/pizzerias/draft',
-          success: response<PizzeriaDraft>(),
-          exceptions: [
-            function* ({ status }) {
-              if (!(yield* status(404))) return;
-              return craftException({ _tag: 'PIZZERIA_DRAFT_UNAVAILABLE' });
-            },
-          ],
-        }));
-      },
-    });
-  },
-);
+`craftGen` takes the `function*` itself, with the parameters of the guard:
+`craftGen(function* (...roles) { … })`. Do not wrap it in a second function.
 
-craftRoute(
-  'new',
-  {
-    title: 'Create Pizzeria',
-    canActivate: function* () {
-      yield* roleGuard(ROLES.PIZZERIA_ADMIN); // short-circuits on exception
-      yield* noPizzeriaGuard();
-      return true;
-    },
-    // The route names the query it waits for — it does not await it itself.
-    holdUntil: function* () {
-      return (yield* PizzeriaDraft()).pizzeriaDraftQuery;
-    },
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(
-        import('./pages/admin-pizzeria-form-page/admin-pizzeria-form-page'),
-      ).then((m) => m.AdminPizzeriaFormPage),
-    ),
-  },
-  {
-    // Resolved centrally — exhaustive over canActivate ∪ canMatch ∪ holdUntil.
-    NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectTo }) {
-      return yield* redirectTo({ to: 'auth/login' });
-    }),
-    FORBIDDEN_ROLE: craftExceptionHandler(function* ({ redirectTo }) {
-      return yield* redirectTo({ to: 'unauthorized' });
-    }),
-    HAS_PIZZERIA: craftExceptionHandler(function* ({ redirectTo }) {
-      return yield* redirectTo({ to: 'pizzerias/admin' });
-    }),
-    PIZZERIA_DRAFT_UNAVAILABLE: craftExceptionHandler(function* ({
-      globalError,
-    }) {
-      return globalError();
-    }),
-    HttpError: craftExceptionHandler(function* ({ globalError }) {
-      return globalError();
-    }),
-  },
-);
-
-// After the collection is defined, assert every route handles exactly its codes:
-//   assertExhaustiveRouteExceptions(adminRoutes);
-```
+After the collection is defined, `assertExhaustiveRouteExceptions(adminRoutes)`
+asserts that every route handles exactly its codes.
 
 ## Hold a route until a query is settled: `holdUntil`
 
@@ -277,7 +187,7 @@ craftRoute(
   'admin',
   {
     canActivate: function* () {
-      yield* roleGuard(ROLES.ADMIN); // 1. protects every page below
+      yield* roleGuard('admin'); // 1. protects every page below
       return true;
     },
     loadChildren: () => import('./admin-routes').then((m) => m.adminRoutes),
@@ -348,7 +258,10 @@ An answer is about one address. When the address changes, the steps of a route r
   `state.url`.
 
 ```ts
-canActivate: function* (route) {
+canActivate: function* (route: {
+  params: Record<string, string>;
+  queryParams: Record<string, unknown>;
+}) {
   yield* shopAccess(route.params['shopId'], route.queryParams['preview']);
   return true;
 },
@@ -386,7 +299,7 @@ request of its own is therefore checked on entry only: read a query of a service
 
 `craftGen(factory)` returns a factory you invoke and delegate to with `yield*`:
 
-- The guard's **dependency yields** (`CraftAuth`, `CraftRouter`, …) flow up to the
+- The guard's **dependency yields** (`Session`, `CraftRouter`, …) flow up to the
   route exactly as in a plain generator guard, so [route DI tracking](/guide/routing/setup)
   still sees them.
 - As soon as a composed guard produces a `craftException`, the enclosing generator
@@ -400,7 +313,7 @@ Order matters: guards run top-to-bottom and the first exception wins (fail-fast)
 ## The handler context
 
 Each route exception handler receives the typed exception and payload, the navigation phase, the
-typed `Router` helpers, and the five outcome constructors. See
+typed `Router` helpers, and the six outcome constructors. See
 [Centralised Exception Handling](/guide/routing/exception-handling#handler-context) for the exhaustive list
 and examples.
 
@@ -434,7 +347,7 @@ craftRoute(
   'admin',
   {
     canActivate: function* () {
-      yield* roleGuard(ROLES.ADMIN);
+      yield* roleGuard('admin');
       return true;
     },
   },
@@ -478,72 +391,14 @@ When a `canActivate` guard returns an **object**, it becomes the route's
 `createUrlTree(...)` is never treated as data, and a string or a number is
 [not an answer](#what-lets-in): put it in an object.
 
-```ts
-const authGuard = craftGen(
-  () =>
-    function* () {
-      const user = yield* Auth();
-      const userValue = user.value();
-      return userValue
-        ? userValue
-        : craftException({ _tag: 'NOT_AUTHENTICATED' });
-    },
-);
-
-craftRoute(
-  'query/:userId',
-  {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./query')).then((m) => m.GlobalQuery),
-    ),
-    canActivate: function* () {
-      return yield* authGuard(); // success value = the user
-    },
-  },
-  {
-    NOT_AUTHENTICATED: craftExceptionHandler(function* ({ redirectUrl }) {
-      return redirectUrl('/login-form');
-    }),
-  },
-).withProviders(({ GuardedData }) => [
-  provideUser(function* () {
-    return (yield* GuardedData())(); // Signal<User> → User
-  }),
-]);
-```
+<<< @/tests/snippets/guide/routing/guards/guards.spec.ts#guarded-data
 
 ## `canMatch`
 
 `canMatch` is the sibling of `canActivate` — same composition and exhaustive resolution through
 `handleExceptions`. Unlike `canActivate`, a `canMatch` guard produces no guarded data.
 
-```ts
-const featureFlagGuard = craftGen(
-  (flag: string) =>
-    function* () {
-      const { flags } = yield* CraftConfig();
-      return flags[flag] ? true : craftException({ _tag: 'FLAG_DISABLED' });
-    },
-);
-
-craftRoute(
-  'beta',
-  {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./beta')).then((m) => m.Beta),
-    ),
-    canMatch: function* () {
-      yield* featureFlagGuard('beta');
-      return true;
-    },
-  },
-  {
-    FLAG_DISABLED: craftExceptionHandler(function* ({ redirectUrl }) {
-      return redirectUrl('/home');
-    }),
-  },
-);
-```
+<<< @/tests/snippets/guide/routing/guards/guards.spec.ts#can-match
 
 ## Async guards {#async-guards}
 
@@ -558,66 +413,18 @@ exhaustive `handleExceptions` map — the compiler still forces you to handle ev
 `craftUntilSettled` takes either a craft **resource** (`query` / `mutation` / `asyncProcess`) or a
 `CraftHttpClient.*` **call** and suspends until it settles, then returns its success value.
 
-```ts
-craftRoute(
-  'users/:userId',
-  {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./user')).then((m) => m.User),
-    ),
-    canActivate: function* (route) {
-      const userId = route.params['userId'];
+<<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#imports
 
-      // (a) Await an HTTP call directly — no named resource needed. Its declared
-      //     `exceptions` flow into the route's handleExceptions below.
-      const user = yield* craftUntilSettled(
-        CraftHttpClient.get(({ response }) => ({
-          url: `/api/users/${userId}`,
-          success: response<User>(),
-          exceptions: [
-            function* ({ status, code }) {
-              if (!(yield* status(400))) return;
-              if (!(yield* code('PASSWORD_REQUIRED'))) return;
-              return craftException({
-                _tag: 'PASSWORD_REQUIRED',
-                scope: 'UsersFeature',
-              });
-            },
-          ],
-        })),
-      );
+<<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#http
 
-      return user.active ? true : craftException({ _tag: 'INACTIVE_USER' });
-    },
-  },
-  {
-    // Both the guard's own exception AND the HTTP call's exception are required.
-    INACTIVE_USER: craftExceptionHandler(function* ({ redirectUrl }) {
-      return redirectUrl('/inactive');
-    }),
-    PASSWORD_REQUIRED: craftExceptionHandler(function* ({ redirectUrl }) {
-      return redirectUrl('/password');
-    }),
-  },
-);
-```
-
-The **resource** form is identical — pass the ref (an inline `query(name, ...)` works, though it is
+The **resource** form is identical: pass the query itself, the one `yield* query(...)` gives (it is
 reactive; prefer the HTTP form for one-shots):
 
-```ts
-const user =
-  yield* craftUntilSettled(
-    query('user', {
-      params: () => userId,
-      loader: ({ params }) => fetchUser(params),
-    }).user,
-  );
-```
+<<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#resource
 
 **Settle semantics & exception routing:**
 
-- A resource settles when its `status` reaches `'resolved'` or `'error'`. A loader `craftException`
+- A resource settles when its `status` reaches `'resolved'` or `'exception'`. A loader `craftException`
   **short-circuits** to `handleExceptions`; a thrown loader error is **rethrown**; otherwise the
   resolved value is returned.
 - An HTTP call's declared business `exceptions` short-circuit to `handleExceptions`. The generic
@@ -629,11 +436,11 @@ const user =
 ### `craftUntilDefined` — await a readiness signal
 
 `craftUntilDefined(signal)` suspends until `signal()` is no longer `undefined`, then returns its
-non-nullable value. There is no exception channel — use it to wait on a plain readiness signal.
+non-nullable value. There is no exception channel — use it to wait on a plain readiness signal, such
+as a `craftSignal`. Do not give it a `state` or another primitive: reading one gives a generator,
+which is never `undefined`.
 
-```ts
-const session = yield* craftUntilDefined(sessionService.current);
-```
+<<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#defined
 
 ### Notes
 
@@ -652,7 +459,7 @@ craftException({ _tag: 'FORBIDDEN_ROLE' });
 craftException({ _tag: 'RATE_LIMITED' }, { retryAfter: 30 }); // payload reaches the handler
 ```
 
-The `code` drives both the exhaustiveness check and the handler lookup; the optional payload is
+The `_tag` drives both the exhaustiveness check and the handler lookup; the optional payload is
 typed and forwarded to the handler.
 
 ## When to reach for it
