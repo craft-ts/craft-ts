@@ -30,7 +30,7 @@ primitive kinds:
 
 ```typescript
 const user = yield* query('User', { loader: loadUser });
-const selectedUser = yield* state('User', { initialValue: null });
+const selectedUser = yield* state('User', null as User | null);
 ```
 
 Give each entity a distinct name so a replay or restore can target it without
@@ -38,7 +38,7 @@ colliding with another entity:
 
 ```typescript
 const user = yield* query('currentUserQuery', { loader: loadUser });
-const selectedUser = yield* state('selectedUserState', { initialValue: null });
+const selectedUser = yield* state('selectedUserState', null as User | null);
 ```
 
 `assertRuntimeEntityNamesUnique` compares every service and primitive name,

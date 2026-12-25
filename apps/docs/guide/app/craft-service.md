@@ -187,7 +187,7 @@ generator and compose with `yield* X()`.
 
 ## Supported scopes
 
-`scope` determines where a service instance lives and how it receives
+`providedIn` determines where a service instance lives and how it receives
 configuration: `function`, `toProvide`, `global`, `manuallyProvidedAtRoot` or
 `abstract`. Choose `toProvide` for state/context owned by a component or route,
 and `function` for reusable per-call logic. The full decision guide is
@@ -243,7 +243,7 @@ single one. See **[Shaping a service's public API](/guide/app/expose-api)**.
 
 ## Contracts without an implementation
 
-`scope: 'abstract'` declares a contract that a provider must satisfy later. See
+`providedIn: 'abstract'` declares a contract that a provider must satisfy later. See
 **[Abstract services](/guide/app/abstract-services)**.
 
 ## Startup work
