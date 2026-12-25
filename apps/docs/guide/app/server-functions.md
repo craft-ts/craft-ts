@@ -56,6 +56,30 @@ The same normalization is applied to custom transports registered with
 `provideServerFunctionTransport(...)`. Business failures returned by the
 server keep their own typed tags and are not converted to `HttpError`.
 
+## Cancellation
+
+A server function called from a `query` loader is aborted with the load, with no
+option and nothing to write. From a `mutation` or an `asyncProcess` it is not.
+[Cancelling a load](/guide/state/server-state#cancelling-a-load) says when a
+load is aborted.
+
+A custom transport receives the signal as its second argument, and has to pass it
+on:
+
+```ts
+const send = createServerFunctionFetchTransport({ endpoint: '/functions' });
+
+provideServerFunctionTransport((request, signal) => {
+  trace(request.id);
+  return send(request, signal);
+});
+```
+
+On the server, a client that leaves aborts the handler's `signal`, provided the
+HTTP adapter aborts the `Request` it builds when the response closes before
+being written. Aborting does not stop code by itself: the handler has to pass
+`signal` to what it calls. What it has already written stays written.
+
 ## Public function
 
 ```ts

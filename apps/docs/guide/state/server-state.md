@@ -933,11 +933,45 @@ insertion callback. See
 - [Reacting to mutations](/guide/state/react-on-mutation)
 - [Anatomy of a primitive](/guide/concepts/primitive-anatomy)
 
+## Cancelling a load
+
+A `query` aborts its load when `params` change or become `undefined`, on
+`reload`, `cancelLoading()`, `set` or `update`, and when its owner is destroyed.
+The aborted load publishes nothing: no value, no exception, no error state.
+
+What that interrupts depends on what the loader calls:
+
+- A [server function](/guide/app/server-functions#cancellation): **automatic**,
+  its request is aborted and there is nothing to write.
+- `CraftHttpClient`: **not automatic**. Give the request the loader's signal.
+- A third-party SDK: give it the signal through [`craftAwait`](#promise-based-sdks).
+
+```ts
+loader: function* ({ params, abortSignal }) {
+  return yield* CraftHttpClient.get(({ response }) => ({
+    url: `/users/${params}`,
+    signal: abortSignal,
+    success: response<User>(),
+  }));
+},
+```
+
+A `mutation` and an `asyncProcess` do not interrupt their server functions: the
+server could stop in the middle of a write. Do not pass `abortSignal` to a
+request that writes. A server function that writes belongs in one of those two,
+never in a `query`.
+
 ## Promise-based SDKs
 
 Use `craftAwait` inside a generator loader to await a third-party SDK or browser
 API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
 `CRAFT_PROMISE_REJECTED` exceptions.
+
+```ts
+loader: function* ({ params, abortSignal }) {
+  return yield* craftAwait(() => sdk.search(params, { signal: abortSignal }));
+},
+```
 
 ## Releasing what a loader acquired
 
