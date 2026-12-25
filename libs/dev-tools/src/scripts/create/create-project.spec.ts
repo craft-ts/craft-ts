@@ -1982,3 +1982,55 @@ describe('craft add form in a generated app', () => {
     60_000,
   );
 });
+
+describe('the first minutes with a generated app', () => {
+  const starter = async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-ts-first-run-'));
+    temporaryDirectories.push(root);
+    const { directory } = await createCraftProject({
+      directory: 'starter',
+      rootDir: root,
+      agents: [],
+    });
+    return (path: string) => readFile(join(directory, path), 'utf8');
+  };
+
+  it('gives each command that keeps running its own block', async () => {
+    const read = await starter();
+    const readme = await read('README.md');
+    const start = readme.slice(
+      readme.indexOf('## Start'),
+      readme.indexOf('## MCP'),
+    );
+
+    expect(
+      [...start.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((match) => match[1]),
+    ).toEqual([
+      'npm install',
+      'npm run dev',
+      'npm run logs:server',
+      'npm run registry:mcp',
+    ]);
+  });
+
+  it('ships the icon its page asks for', async () => {
+    const read = await starter();
+
+    expect(await read('index.html')).toContain(
+      '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
+    );
+    expect(await read('public/favicon.svg')).toContain('<svg ');
+  });
+});
+
+describe('the dev-tools README', () => {
+  it('installs the latest release and offers no removed option', async () => {
+    const readme = await readFile(
+      new URL('../../../README.md', import.meta.url),
+      'utf8',
+    );
+
+    expect(readme).not.toContain('@craft-ts/dev-tools@');
+    expect(readme).not.toMatch(/typed[- ]CSS/i);
+  });
+});

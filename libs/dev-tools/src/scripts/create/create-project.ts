@@ -1170,6 +1170,12 @@ ${i18n ? '        // Visible text belongs to src/i18n, not to a template literal
 });
 `;
 
+const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#1f2937" />
+  <path d="M21 11a7 7 0 1 0 0 10" fill="none" stroke="#f9fafb" stroke-width="4" stroke-linecap="round" />
+</svg>
+`;
+
 function indexHtml(locale: string): string {
   return `<!doctype html>
 <html lang="${locale}" dir="${/^ar|he|fa|ur/.test(locale) ? 'rtl' : 'ltr'}">
@@ -1177,6 +1183,7 @@ function indexHtml(locale: string): string {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CraftTS starter</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <craft-root></craft-root>
@@ -3364,10 +3371,32 @@ function readme(context: TemplateContext): string {
     '',
     '## Start',
     '',
+    'Install once:',
+    '',
+    '```sh',
     'npm install',
-    'npm run logs:server',
-    'npm run registry:mcp',
+    '```',
+    '',
+    'Then give each of the next commands its own terminal: they keep running',
+    'until you stop them.',
+    '',
+    'The application:',
+    '',
+    '```sh',
     'npm run dev',
+    '```',
+    '',
+    'The log server:',
+    '',
+    '```sh',
+    'npm run logs:server',
+    '```',
+    '',
+    'The browser page surface:',
+    '',
+    '```sh',
+    'npm run registry:mcp',
+    '```',
     '',
     demoPages
       ? 'Before product development, run `npm run reset:starter` to remove the explanatory demo pages and keep the generated domain feature.'
@@ -3701,6 +3730,7 @@ function templates(context: TemplateContext): Record<string, string> {
     'oxlint.config.mts': oxlintConfig(context.config.i18n.enabled),
     'playwright.config.ts': playwrightConfig,
     'index.html': indexHtml(context.defaultLocale),
+    'public/favicon.svg': faviconSvg,
     '.mcp.json': mcpConfig,
     '.github/workflows/ci.yml': githubWorkflow(context),
     'README.md': readme(context),
