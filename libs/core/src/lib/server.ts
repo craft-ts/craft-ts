@@ -275,17 +275,22 @@ export function createServer(
     bodyLimits.set(id, limit);
   }
   /** Limit of a multipart call, derived from the `files` of its function. */
-  const fileLimits = new Map<string, number>();
+  const fileLimits = new Map<
+    string,
+    { readonly bytes: number; readonly parts: number }
+  >();
   for (const definition of options.functions) {
     const files = declaredFiles(definition);
     if (!files) continue;
     const { count, bytes } = serverFunctionFilesCapacity(files);
-    fileLimits.set(
-      definition.contract.id,
-      bytes +
+    fileLimits.set(definition.contract.id, {
+      bytes:
+        bytes +
         Math.min(maxBodyBytes, MULTIPART_JSON_ALLOWANCE) +
         count * MULTIPART_PART_ALLOWANCE,
-    );
+      // Every file, and the JSON part.
+      parts: count + 1,
+    });
   }
   const maxUploads = options.uploads?.maxConcurrent ?? 4;
   const uploadTimeoutMs = options.uploads?.timeoutMs ?? 60_000;
@@ -295,7 +300,7 @@ export function createServer(
     const id = announcedFunction(request).id ?? '';
     return (
       bodyLimits.get(id) ??
-      (isMultipart(request) ? fileLimits.get(id) : undefined) ??
+      (isMultipart(request) ? fileLimits.get(id)?.bytes : undefined) ??
       maxBodyBytes
     );
   };
@@ -400,7 +405,7 @@ export function createServer(
         options.security,
       );
       if (rejection) return refuseUnread(request, rejection);
-      if (multipart && !MULTIPART_BOUNDARY.test(contentTypeOf(request))) {
+      if (multipart && multipartBoundary(request) === undefined) {
         return refuseUnread(request, multipartInvalid());
       }
 
@@ -493,8 +498,21 @@ export function createServer(
       }
       let text: string;
       if (read.multipart) {
-        const form = await readLimitedForm(request, read.limit, read.signal);
+        const declared = fileLimits.get(read.announcedId ?? '');
+        const boundary = multipartBoundary(request);
+        if (!declared || boundary === undefined) return multipartInvalid();
+        const form = await readLimitedForm(
+          request,
+          boundary,
+          {
+            bytes: read.limit,
+            // Each part opens with a delimiter, and one more closes the body.
+            delimiters: declared.parts + MULTIPART_SPARE_PARTS + 1,
+          },
+          read.signal,
+        );
         if (form === BODY_TOO_LARGE) return bodyTooLarge();
+        if (form === TOO_MANY_PARTS) return multipartInvalid();
         const parts = splitMultipartRequest(form);
         if (!parts) return multipartInvalid();
         text = parts.json;
@@ -652,7 +670,13 @@ export function createServer(
 const MULTIPART_JSON_ALLOWANCE = 65_536;
 /** Room for the delimiter and headers of each file part. */
 const MULTIPART_PART_ALLOWANCE = 4_096;
-const MULTIPART_BOUNDARY = /;\s*boundary=(?:"[^"]+"|[^\s";]+)/i;
+/**
+ * Parts tolerated beyond what `files` allows, so that a file too many is still
+ * named as such rather than as an invalid body.
+ */
+const MULTIPART_SPARE_PARTS = 8;
+const MULTIPART_BOUNDARY_PARAMETER = /;\s*boundary=(?:"([^"]*)"|([^\s";]+))/i;
+const MULTIPART_BOUNDARY = /^[\w'()+,./:=?-]{1,70}$/;
 /** Name of the part that carries what a JSON call carries. */
 const MULTIPART_REQUEST_PART = 'craft-request';
 
@@ -728,19 +752,66 @@ function attachFileParts(
   };
 }
 
+/** The delimiter of a multipart body, `undefined` when it cannot be counted. */
+function multipartBoundary(request: Request): string | undefined {
+  const found = MULTIPART_BOUNDARY_PARAMETER.exec(contentTypeOf(request));
+  const boundary = found?.[1] ?? found?.[2];
+  return boundary !== undefined && MULTIPART_BOUNDARY.test(boundary)
+    ? boundary
+    : undefined;
+}
+
 /**
- * Parses a multipart body while counting it: the parser never receives more
- * than `maxBodyBytes`, whatever the sender announced.
+ * Counts `--boundary` in a stream, across chunks. Every delimiter a parser can
+ * accept holds these bytes, so this never counts fewer parts than it would see.
+ */
+function delimiterCounter(boundary: string): (chunk: Uint8Array) => number {
+  const needle = new TextEncoder().encode(`--${boundary}`);
+  // Knuth-Morris-Pratt: how much of the needle a mismatch keeps.
+  const kept = new Uint8Array(needle.length);
+  for (let index = 1, length = 0; index < needle.length; index += 1) {
+    while (length > 0 && needle[index] !== needle[length]) {
+      length = kept[length - 1] as number;
+    }
+    if (needle[index] === needle[length]) length += 1;
+    kept[index] = length;
+  }
+  let matched = 0;
+  let count = 0;
+  return (chunk) => {
+    for (let index = 0; index < chunk.length; index += 1) {
+      if (matched === 0) {
+        index = chunk.indexOf(needle[0] as number, index);
+        if (index < 0) break;
+      }
+      while (matched > 0 && chunk[index] !== needle[matched]) {
+        matched = kept[matched - 1] as number;
+      }
+      if (chunk[index] === needle[matched]) matched += 1;
+      if (matched === needle.length) {
+        count += 1;
+        matched = kept[matched - 1] as number;
+      }
+    }
+    return count;
+  };
+}
+
+/**
+ * Parses a multipart body while counting its bytes and delimiters: the parser
+ * never receives more than the limits, whatever the sender announced.
  */
 async function readLimitedForm(
   request: Request,
-  maxBodyBytes: number,
+  boundary: string,
+  limits: { readonly bytes: number; readonly delimiters: number },
   signal: AbortSignal | undefined,
-): Promise<FormData | typeof BODY_TOO_LARGE> {
+): Promise<FormData | typeof BODY_TOO_LARGE | typeof TOO_MANY_PARTS> {
   const reader = request.body?.getReader();
   if (!reader) throw new TypeError('No multipart body.');
+  const countDelimiters = delimiterCounter(boundary);
   let total = 0;
-  let exceeded = false;
+  let refused: typeof BODY_TOO_LARGE | typeof TOO_MANY_PARTS | undefined;
   const counted = new ReadableStream<Uint8Array>({
     async pull(controller) {
       const { done, value } = signal
@@ -748,17 +819,22 @@ async function readLimitedForm(
         : await reader.read();
       if (done) return controller.close();
       total += value.byteLength;
-      if (total <= maxBodyBytes) return controller.enqueue(value);
-      exceeded = true;
-      controller.error(new RangeError('Multipart body over its limit.'));
+      if (total > limits.bytes) refused = BODY_TOO_LARGE;
+      else if (countDelimiters(value) > limits.delimiters) {
+        refused = TOO_MANY_PARTS;
+      } else return controller.enqueue(value);
+      controller.error(new RangeError('Multipart body over its limits.'));
     },
   });
   try {
+    // The parser reads the very boundary that was counted.
     return await new Response(counted, {
-      headers: { 'content-type': contentTypeOf(request) },
+      headers: {
+        'content-type': `multipart/form-data; boundary="${boundary}"`,
+      },
     }).formData();
   } catch (error) {
-    if (exceeded) return BODY_TOO_LARGE;
+    if (refused) return refused;
     throw error;
   } finally {
     // Not awaited: one branch of a teed body only settles with the other one.
@@ -855,6 +931,7 @@ function secureJson(
 }
 
 const BODY_TOO_LARGE = Symbol('craft-body-too-large');
+const TOO_MANY_PARTS = Symbol('too many parts');
 
 /**
  * Lit le corps en le comptant au fil de l'eau. `request.text()` chargerait

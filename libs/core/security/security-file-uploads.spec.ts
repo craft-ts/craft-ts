@@ -407,6 +407,141 @@ describe('server functions: file uploads are limited while read (P2)', () => {
   });
 });
 
+describe('server functions: parts are counted before parsing', () => {
+  const MULTIPART_INVALID = 'CRAFT_SERVER_FUNCTION_MULTIPART_INVALID';
+  // Large enough for the byte limit to stay out of the way.
+  const roomy = () => registry({ bodyLimits: { 'animals.add': 1_000_000 } });
+  const jsonPart = part('craft-request', requestPart({ name: 'Ada' }));
+  const photoPart = part('photo', 'x', 'a.png');
+  const close = '--zz--\r\n';
+
+  /** The bytes of `text`, in chunks of `size`; counts what was asked for. */
+  function chunked(text: string, size: number) {
+    const bytes = new TextEncoder().encode(text);
+    const pulled = { bytes: 0, total: bytes.length };
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (pulled.bytes >= bytes.length) return controller.close();
+          const chunk = bytes.slice(pulled.bytes, pulled.bytes + size);
+          pulled.bytes += chunk.length;
+          controller.enqueue(chunk);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    return { body, pulled };
+  }
+
+  const multipartRequest = (
+    body: ReadableStream<Uint8Array>,
+    contentType = 'multipart/form-data; boundary=zz',
+  ) =>
+    upload(body, {
+      origin: 'https://craft.test',
+      'content-type': contentType,
+    });
+
+  it('refuses many small parts without reading the rest of the body', async () => {
+    const { body, pulled } = chunked(
+      jsonPart + part('a', 'x').repeat(5_000) + close,
+      1_024,
+    );
+    await expectRefusal(
+      await roomy().handle(multipartRequest(body)),
+      400,
+      MULTIPART_INVALID,
+    );
+    expect(pulled.bytes).toBeLessThan(pulled.total / 10);
+  });
+
+  it.each([1, 3, 7])(
+    'counts a delimiter cut across chunks of %i bytes',
+    async (size) => {
+      const { body } = chunked(
+        jsonPart + photoPart + part('a', 'x').repeat(20) + close,
+        size,
+      );
+      await expectRefusal(
+        await roomy().handle(multipartRequest(body)),
+        400,
+        MULTIPART_INVALID,
+      );
+    },
+  );
+
+  it.each([1, 3, 7])(
+    'accepts a valid body cut in chunks of %i bytes',
+    async (size) => {
+      const { body } = chunked(jsonPart + photoPart + close, size);
+      expect((await roomy().handle(multipartRequest(body))).status).toBe(200);
+    },
+  );
+
+  it('counts with a quoted boundary', async () => {
+    const quoted = 'multipart/form-data; boundary="zz"';
+    const valid = chunked(jsonPart + photoPart + close, 64);
+    expect(
+      (await roomy().handle(multipartRequest(valid.body, quoted))).status,
+    ).toBe(200);
+    const many = chunked(jsonPart + part('a', 'x').repeat(20) + close, 64);
+    await expectRefusal(
+      await roomy().handle(multipartRequest(many.body, quoted)),
+      400,
+      MULTIPART_INVALID,
+    );
+  });
+
+  it('refuses a boundary it cannot count', async () => {
+    const boundary = 'z'.repeat(71);
+    const text = `${jsonPart}${photoPart}${close}`.replaceAll('zz', boundary);
+    await expectRefusal(
+      await roomy().handle(
+        raw(text, `multipart/form-data; boundary=${boundary}`),
+      ),
+      400,
+      MULTIPART_INVALID,
+    );
+  });
+
+  it('accepts a call with every file the declaration allows', async () => {
+    const response = await registry().handle(
+      upload(valid(['extras', png(100)], ['extras', png(100)])),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it('accepts a file holding bytes close to the delimiter', async () => {
+    const boundary = '----craft-4f2a9c1e';
+    const near = `\r\n--${boundary.slice(0, -1)}\r\n-${boundary.slice(0, -1)}\r\n--`;
+    const text = (
+      jsonPart +
+      part('photo', near.repeat(10), 'a.png') +
+      close
+    ).replaceAll('--zz', `--${boundary}`);
+    const { body } = chunked(text, 5);
+    const contentType = `multipart/form-data; boundary=${boundary}`;
+    expect(
+      (await roomy().handle(multipartRequest(body, contentType))).status,
+    ).toBe(200);
+  });
+
+  it('counts with the boundary the parser is given', async () => {
+    // A second parameter cannot make the counter and the parser disagree.
+    const { body } = chunked(jsonPart + part('a', 'x').repeat(20) + close, 64);
+    await expectRefusal(
+      await roomy().handle(
+        multipartRequest(
+          body,
+          'multipart/form-data; note="; boundary=yy"; boundary=zz',
+        ),
+      ),
+      400,
+      MULTIPART_INVALID,
+    );
+  });
+});
+
 describe('server functions: file uploads are checked before reading (P1, P4)', () => {
   function watched() {
     const read = vi.fn();
