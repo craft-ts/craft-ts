@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { findPage, pageUrl, searchPages, type DocPage } from './catalog.js';
@@ -7,8 +8,13 @@ import {
   type CraftMcpResources,
 } from './resources.js';
 
+// Read at run time, one level above both `src` and the built `dist`.
+const { version } = createRequire(import.meta.url)('../package.json') as {
+  version: string;
+};
+
 export function createCraftMcpServer(resources: CraftMcpResources): McpServer {
-  const server = new McpServer({ name: 'craft-ts', version: '0.7.0' });
+  const server = new McpServer({ name: 'craft-ts', version });
 
   server.registerTool(
     'get_best_practices',
