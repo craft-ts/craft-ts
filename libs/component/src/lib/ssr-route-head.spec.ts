@@ -325,4 +325,39 @@ describe('SSR head of a route', () => {
     expect(document.title).toBe('Zoo, closed');
     page.end();
   });
+
+  it('evaluates head and function title once per server render, without a warning', async () => {
+    let heads = 0;
+    let titles = 0;
+    const { onceRoutes } = craftRoutes('once', [
+      {
+        path: 'once',
+        component: AnimalPage,
+        title: async () => {
+          titles += 1;
+          return 'Once';
+        },
+        head: function* () {
+          heads += 1;
+          return { description: 'once' };
+        },
+      },
+    ]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const { headHtml } = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(App),
+          provideCraftRouter(onceRoutes.toRoutes()),
+        ],
+      },
+      url: '/once',
+    });
+
+    expect(headHtml).toContain('>Once</title>');
+    expect({ heads, titles }).toEqual({ heads: 1, titles: 1 });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });

@@ -437,6 +437,9 @@ export class ɵCraftHeadStore {
     this.environment = environment;
     entry.contributions = contributions;
     entry.values = contributions.map(() => NOTHING);
+    // Without a document nothing follows the values: `render` reads them once,
+    // when the data of the request is there.
+    if (!environment.document) return;
     contributions.forEach((contribution, index) => {
       if (!isDynamic(contribution)) return;
       entry.watches.push(
