@@ -138,12 +138,16 @@ export type CraftProgramPumpOptions = {
   temporalRuntime?: CraftTemporalRuntime;
 };
 
+function isLoadBoundValue(value: unknown): value is ɵLoadBoundValue {
+  return typeof value === 'function' && ɵBIND_LOAD_SIGNAL in value;
+}
+
 function bindLoadSignal(
   value: unknown,
   loadSignal: AbortSignal | undefined,
 ): unknown {
-  return loadSignal && typeof value === 'function' && ɵBIND_LOAD_SIGNAL in value
-    ? (value as unknown as ɵLoadBoundValue)[ɵBIND_LOAD_SIGNAL](loadSignal)
+  return loadSignal && isLoadBoundValue(value)
+    ? value[ɵBIND_LOAD_SIGNAL](loadSignal)
     : value;
 }
 

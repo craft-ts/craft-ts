@@ -173,9 +173,12 @@ export class ServerFunctionNotFoundError extends Error {
   }
 }
 
+/** Any definition which chose its error exposure, whatever its contract. */
+type AnyExposedServerFunction = ExposedServerFunctionDefinition<any, any, any>;
+
 /** A function `createServer` accepts to serve over HTTP. */
 type ClientServerFunctionDefinition = Omit<
-  ExposedServerFunctionDefinition<any, any, any>,
+  AnyExposedServerFunction,
   // Replaced, not intersected: the `any` contract would absorb the intersection.
   'contract'
 > & {
@@ -184,7 +187,7 @@ type ClientServerFunctionDefinition = Omit<
 
 export type Server = {
   /** The functions served over HTTP. */
-  readonly functions: readonly ExposedServerFunctionDefinition<any, any, any>[];
+  readonly functions: readonly AnyExposedServerFunction[];
   readonly invoke: (
     id: string,
     input: unknown,
@@ -211,17 +214,10 @@ export function createServer(
      * Run by `invoke` only, for this process (SSR, jobs, tests): `handle`
      * answers for them as for an unknown id.
      */
-    readonly internalFunctions?: readonly ExposedServerFunctionDefinition<
-      any,
-      any,
-      any
-    >[];
+    readonly internalFunctions?: readonly AnyExposedServerFunction[];
   },
 ): Server {
-  const byId = new Map<
-    string,
-    ExposedServerFunctionDefinition<any, any, any>
-  >();
+  const byId = new Map<string, AnyExposedServerFunction>();
   for (const definition of [
     ...options.functions,
     ...(options.internalFunctions ?? []),
@@ -251,7 +247,7 @@ export function createServer(
   const served = new Map(
     options.functions.map((definition) => [
       definition.contract.id as string,
-      definition as ExposedServerFunctionDefinition<any, any, any>,
+      definition as AnyExposedServerFunction,
     ]),
   );
 
