@@ -41,6 +41,11 @@ import { ɵcraftDetachedEffect } from '__DEPOT__/libs/core/src/lib/host/craft-si
 /** `prepare.mjs <racine> coeur leger` : le pilote léger à la place du vrai. */
 const LIGHT: boolean = false;
 
+/** `prepare.mjs <racine> coeur descriptions` : les vraies descriptions (S3). */
+const DESCRIPTIONS: boolean = false;
+// Remplacée par les vrais imports avec `descriptions`.
+const normalizeChildren: any = null, CRAFT_COMPONENT: any = null;
+
 // -- Contexte ambiant ---------------------------------------------------------
 
 /** Un par injecteur : la racine, et chaque composant qui fournit des services. */
@@ -353,21 +358,39 @@ function mountElement(v: VElement, parent: any, before: any) {
   parent.insertBefore(el, before);
 }
 
-function mountComponent(v: VComponent, parent: any, before: any) {
-  const def = v.def;
-  if (def.providers === undefined) {
-    mount(def.body(v.props), parent, before);
+function mountComponent(v: any, parent: any, before: any) {
+  const def = DESCRIPTIONS ? v.component[CRAFT_COMPONENT] : v.def;
+  // S3 : une composition ou un service demanderait le moteur complet.
+  if (DESCRIPTIONS) {
+    if (def.composition !== undefined || def.service.length > 0)
+      throw new Error('sonde : composant composé non pris en charge');
+  }
+  if ((DESCRIPTIONS ? def.meta.providers : def.providers) === undefined) {
+    mount(
+      DESCRIPTIONS ? def.template(v.props) : def.body(v.props),
+      parent,
+      before,
+    );
     return;
   }
   const prev = curCtx;
   const injector = ɵcreateCraftChildInjector(
-    [...provideHostName(`component:${def.name}`), ...def.providers],
+    [
+      ...provideHostName(`component:${def.name}`),
+      ...(DESCRIPTIONS ? def.meta.providers : def.providers),
+    ],
     prev.injector,
     'CraftComponent',
   );
   curCtx = makeCtx(injector);
   try {
-    injector.run(() => mount(def.body(v.props), parent, before));
+    injector.run(() =>
+      mount(
+        DESCRIPTIONS ? def.template(v.props) : def.body(v.props),
+        parent,
+        before,
+      ),
+    );
   } finally {
     curCtx = prev;
   }
@@ -375,7 +398,40 @@ function mountComponent(v: VComponent, parent: any, before: any) {
   curScope.push(injector);
 }
 
+/** S3 : la liste passe par le vrai `normalizeChildren`, puis par `kind`. */
+function mountNodes(children: any, parent: any, before: any) {
+  const nodes = normalizeChildren(children);
+  for (let i = 0; i < nodes.length; i++) mountNode(nodes[i], parent, before);
+}
+
+function mountNode(node: any, parent: any, before: any) {
+  switch (node.kind) {
+    case 'text':
+      parent.insertBefore(document.createTextNode(node.value), before);
+      return;
+    case 'reactive-text': {
+      const text = document.createTextNode('');
+      bind(TEXT, text, null, node.binding);
+      parent.insertBefore(text, before);
+      return;
+    }
+    case 'element':
+      return mountElement(node, parent, before);
+    case 'component':
+      return mountComponent(node, parent, before);
+    case 'for':
+      return mountFor(node, parent, before);
+    case 'if':
+      return mountBranch(node, parent, before, pickIf);
+    case 'match':
+      return mountBranch(node, parent, before, pickMatch);
+    default:
+      throw new Error('sonde : nœud ' + node.kind + ' non pris en charge');
+  }
+}
+
 function mount(v: any, parent: any, before: any) {
+  if (DESCRIPTIONS) return mountNodes(v, parent, before);
   if (v === null || v === undefined || v === false || v === true) return;
   if (typeof v === 'string') {
     parent.insertBefore(document.createTextNode(v), before);
@@ -473,8 +529,10 @@ function structure<T>(
 
 const pickIf = (v: VIf, ctx: Ctx) =>
   evaluate(v.condition, ctx) ? v.whenTrue : v.whenFalse;
-const pickMatch = (v: VMatch, ctx: Ctx) =>
-  v.cases[evaluate(v.source, ctx)[v.field]];
+const pickMatch = (v: any, ctx: Ctx) =>
+  DESCRIPTIONS
+    ? v.handlers[evaluate(v.source, ctx)[v.key]]
+    : v.cases[evaluate(v.source, ctx)[v.field]];
 
 function mountBranch(v: any, parent: any, before: any, pick: any) {
   const end = document.createComment('');
@@ -508,19 +566,29 @@ type Row = Range & {
   index: any;
   scope: any[];
 };
-type Rows = { v: VFor; parent: any; end: any; rows: Map<any, Row>; order: Row[] };
+type Rows = { v: any; parent: any; end: any; rows: Map<any, Row>; order: Row[] };
 
-function mountFor(v: VFor, parent: any, before: any) {
+function mountFor(v: any, parent: any, before: any) {
+  if (DESCRIPTIONS) {
+    if (v.empty !== undefined || v.schedule !== undefined)
+      throw new Error('sonde : forNode avec empty ou schedule');
+  }
   const source = v.source;
-  const wantsIndex = v.render.length > 1;
+  const wantsIndex =
+    (DESCRIPTIONS ? v.itemTemplate.length : v.render.length) > 1;
   if (typeof source !== 'function') {
     // Liste fixe : rien à réconcilier, donc ni borne, ni signal, ni portée.
     for (let i = 0; i < source.length; i++)
       mount(
-        v.render(
-          ɵsettledValueReader(source[i]),
-          wantsIndex ? ɵsettledValueReader(i) : undefined,
-        ),
+        DESCRIPTIONS
+          ? v.itemTemplate(
+              ɵsettledValueReader(source[i]),
+              wantsIndex ? ɵsettledValueReader(i) : undefined,
+            )
+          : v.render(
+              ɵsettledValueReader(source[i]),
+              wantsIndex ? ɵsettledValueReader(i) : undefined,
+            ),
         parent,
         before,
       );
@@ -544,8 +612,9 @@ function mountFor(v: VFor, parent: any, before: any) {
 function reconcile(state: Rows, list: readonly any[], ctx: Ctx) {
   const { v, parent, end } = state;
   const old = state.rows;
-  const track = v.options.track;
-  const wantsIndex = v.render.length > 1;
+  const track = DESCRIPTIONS ? v.track : v.options.track;
+  const wantsIndex =
+    (DESCRIPTIONS ? v.itemTemplate.length : v.render.length) > 1;
   const length = list.length;
   const order: Row[] = new Array(length);
   const rows = new Map<any, Row>();
@@ -592,10 +661,15 @@ function reconcile(state: Rows, list: readonly any[], ctx: Ctx) {
       if (row.first !== null) continue;
       scoped(row.scope, ctx, () =>
         mountRange(
-          v.render(
-            ɵsettledReader(row.item),
-            row.index === null ? undefined : ɵsettledReader(row.index),
-          ),
+          DESCRIPTIONS
+            ? v.itemTemplate(
+                ɵsettledReader(row.item),
+                row.index === null ? undefined : ɵsettledReader(row.index),
+              )
+            : v.render(
+                ɵsettledReader(row.item),
+                row.index === null ? undefined : ɵsettledReader(row.index),
+              ),
           parent,
           anchors[i],
           row,
