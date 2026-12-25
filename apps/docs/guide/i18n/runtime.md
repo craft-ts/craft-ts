@@ -141,3 +141,6 @@ covered by the startup parity check. Keep it covered by `npm run i18n:check`,
 which reads the files rather than the runtime.
 
 ## Next
+
+- [Tokens](/guide/i18n/tokens) — put meaning rather than strings in your services.
+- [The catalogue](/guide/i18n/catalog) — the closed key union and locale parity.
