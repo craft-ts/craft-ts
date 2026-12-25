@@ -102,7 +102,7 @@ export function insertCumulativePages<
       Page,
       Params,
       Exceptions,
-      Previous,
+      NoInfer<Previous>,
       Name
     >,
   ): Generator<
