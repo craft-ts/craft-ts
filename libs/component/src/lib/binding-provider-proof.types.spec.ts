@@ -155,6 +155,7 @@ const T10 = craftComponent('T', () =>
     ),
   ]),
 );
+const T11 = craftComponent('T', () => div([ifNode(Page.on, () => p('x'))]));
 const T12 = craftComponent('T', () =>
   div([
     ifNode(Glob.title, () =>
@@ -163,6 +164,20 @@ const T12 = craftComponent('T', () =>
       }),
     ),
   ]),
+);
+const T13 = craftComponent('T', () =>
+  div([
+    forNode(
+      function* () {
+        return yield* Page.items();
+      },
+      { track: (i) => i },
+      () => p('x'),
+    ),
+  ]),
+);
+const T14 = craftComponent('T', () =>
+  div([forNode(Page.items, { track: (i) => i }, () => p('x'))]),
 );
 const T15 = craftComponent('T', () =>
   div([
@@ -175,6 +190,9 @@ const T15 = craftComponent('T', () =>
         }),
     ),
   ]),
+);
+const T16 = craftComponent('T', () =>
+  div([matchNode.exhaustive(Page.kind, { a: () => p('a'), b: () => p('b') })]),
 );
 const T17 = craftComponent('T', () =>
   div([
@@ -313,6 +331,13 @@ describe('a service read from a binding needs its provider', () => {
     expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
   });
 
+  it('T11: a shortcut condition of ifNode', () => {
+    const Provided = T11.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T11>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T11, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
   it('T12: a binding inside an ifNode branch', () => {
     const Provided = T12.pipe(withProviders(() => [providePage()]));
     expectTypeOf<Proof<typeof T12>>().toEqualTypeOf<NoPage>();
@@ -320,10 +345,31 @@ describe('a service read from a binding needs its provider', () => {
     expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
   });
 
+  it('T13: a generator source of forNode', () => {
+    const Provided = T13.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T13>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T13, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T14: a shortcut source of forNode', () => {
+    const Provided = T14.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T14>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T14, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
   it('T15: a binding inside a forNode row', () => {
     const Provided = T15.pipe(withProviders(() => [providePage()]));
     expectTypeOf<Proof<typeof T15>>().toEqualTypeOf<NoPage>();
     expectTypeOf<Proof<typeof T15, 'Page'>>().toEqualTypeOf<true>();
+    expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
+  });
+
+  it('T16: a shortcut source of matchNode', () => {
+    const Provided = T16.pipe(withProviders(() => [providePage()]));
+    expectTypeOf<Proof<typeof T16>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof T16, 'Page'>>().toEqualTypeOf<true>();
     expectTypeOf<Proof<typeof Provided>>().toEqualTypeOf<true>();
   });
 
@@ -555,6 +601,111 @@ describe('every branch keeps its own requirement', () => {
     );
     expectTypeOf<Proof<typeof EmptyOnly>>().toEqualTypeOf<NoPage>();
     expectTypeOf<Proof<typeof Both>>().toEqualTypeOf<NoOtherNorPage>();
+  });
+});
+
+describe('a source adds to what its branches read', () => {
+  it('ifNode: the condition and the branch', () => {
+    const Component = craftComponent('T', () =>
+      div([ifNode(Page.on, () => p(Other.title))]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoOtherNorPage>();
+  });
+
+  it('ifNode: a named shortcut condition', () => {
+    const Component = craftComponent('T', () =>
+      div([ifNode('c', Page.on, () => p('x'))]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoPage>();
+  });
+
+  it('forNode: the source, the rows and the empty state', () => {
+    const Rows = craftComponent('T', () =>
+      div([forNode(Page.items, { track: (i) => i }, () => p(Other.title))]),
+    );
+    const Empty = craftComponent('T', () =>
+      div([
+        forNode(
+          Page.items,
+          { track: (i) => i, empty: () => p(Other.title) },
+          () => p('x'),
+        ),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Rows>>().toEqualTypeOf<NoOtherNorPage>();
+    expectTypeOf<Proof<typeof Empty>>().toEqualTypeOf<NoOtherNorPage>();
+  });
+
+  it('matchNode: the source and a handler', () => {
+    const Component = craftComponent('T', () =>
+      div([
+        matchNode.exhaustive(Page.kind, {
+          a: () => p(Other.title),
+          b: () => p('b'),
+        }),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Component>>().toEqualTypeOf<NoOtherNorPage>();
+  });
+
+  it('matchNode: a source written as a function', () => {
+    const Generated = craftComponent('T', () =>
+      div([
+        matchNode.exhaustive(
+          function* () {
+            return yield* Page.kind();
+          },
+          { a: () => p('a'), b: () => p('b') },
+        ),
+      ]),
+    );
+    const Arrow = craftComponent('T', () =>
+      div([
+        matchNode.exhaustive(() => Page.kind(), {
+          a: () => p('a'),
+          b: () => p('b'),
+        }),
+      ]),
+    );
+    expectTypeOf<Proof<typeof Generated>>().toEqualTypeOf<NoPage>();
+    expectTypeOf<Proof<typeof Arrow>>().toEqualTypeOf<NoPage>();
+  });
+
+  it('as the whole template', () => {
+    const Condition = craftComponent('T', () =>
+      ifNode(Page.on, () => p(Other.title)),
+    );
+    const Rows = craftComponent('T', () =>
+      forNode(Page.items, { track: (i) => i }, () => p(Other.title)),
+    );
+    const Match = craftComponent('T', () =>
+      matchNode.exhaustive(Page.kind, {
+        a: () => p(Other.title),
+        b: () => p('b'),
+      }),
+    );
+    expectTypeOf<Proof<typeof Condition>>().toEqualTypeOf<NoOtherNorPage>();
+    expectTypeOf<Proof<typeof Rows>>().toEqualTypeOf<NoOtherNorPage>();
+    expectTypeOf<Proof<typeof Match>>().toEqualTypeOf<NoOtherNorPage>();
+  });
+
+  it('keeps matchNode exhaustive over every form of source', () => {
+    const one = { a: () => p('a') };
+    // Type checks only: none of these calls is made.
+    const _refused = () => [
+      // @ts-expect-error `b` has no handler (static value).
+      matchNode.exhaustive('a' as 'a' | 'b', one),
+      // @ts-expect-error `b` has no handler (function).
+      matchNode.exhaustive(() => 'a' as 'a' | 'b', one),
+      // @ts-expect-error `b` has no handler (reactive value).
+      matchNode.exhaustive(Page.kind, one),
+      matchNode.exhaustive(
+        { type: 'a' } as { type: 'a' } | { type: 'b' },
+        'type',
+        // @ts-expect-error `b` has no handler (discriminated value).
+        one,
+      ),
+    ];
   });
 });
 
