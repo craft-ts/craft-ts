@@ -246,12 +246,20 @@ export function createHttpServer<User = unknown, Services = unknown>(
         response = await withAbort(work, signal);
       } catch (error) {
         response = errorResponse(error);
-        logger.error('http.request.failed', {
+        // The first abort decides: a time budget that expired keeps its reason
+        // when the client leaves afterwards.
+        const clientLeft =
+          request.signal.aborted && signal.reason === request.signal.reason;
+        const entry = {
           method: request.method,
           path: new URL(request.url).pathname,
           durationMs: Date.now() - startedAt,
-          error: publicErrorMessage(error),
-        });
+          error: clientLeft
+            ? 'Client closed the request.'
+            : publicErrorMessage(error),
+        };
+        if (clientLeft) logger.info('http.request.aborted', entry);
+        else logger.error('http.request.failed', entry);
       }
 
       const responseWithHeaders = withResponseHeaders(response, {
