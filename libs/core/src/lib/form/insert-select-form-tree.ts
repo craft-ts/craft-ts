@@ -28,6 +28,7 @@ import {
   type ExposeRequestsOf,
   type ɵNestedInsertionYields,
 } from '../insertion-expose-record';
+import type { ɵOpaqueObject } from '../util/opaque-object.type';
 
 type EmptyFormOutputs = Record<never, never>;
 // Runtime dispatch erases the types proved by the public overloads above it.
@@ -65,11 +66,13 @@ type SelectedFormTreeTarget<
   Name extends string,
 > = StateType extends readonly (infer Item)[]
   ? Extract<Item, object>
-  : StateType extends Record<string, unknown>
-    ? Name extends keyof StateType
-      ? StateType[Name]
-      : never
-    : never;
+  : StateType extends ɵOpaqueObject
+    ? never
+    : StateType extends object
+      ? Name extends keyof StateType
+        ? StateType[Name]
+        : never
+      : never;
 
 type MaybeFormWithInsertions<Model, Insertions, Path extends string> = [
   Model,
@@ -118,11 +121,13 @@ type ObjectInsertSelectFormTreeOutput<
   [K in SelectFormTreeMethodName<Name>]: NonYieldableInsertionMethod<
     [],
     MaybeFormWithInsertions<
-      StateType extends Record<string, unknown>
-        ? Name extends keyof StateType
-          ? StateType[Name]
-          : never
-        : never,
+      StateType extends ɵOpaqueObject
+        ? never
+        : StateType extends object
+          ? Name extends keyof StateType
+            ? StateType[Name]
+            : never
+          : never,
       MergeInsertions<Insertions>,
       Name
     >
