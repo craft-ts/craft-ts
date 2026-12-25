@@ -457,12 +457,17 @@ export async function runRouteSplit(
   ensureTypeImport(target, 'ValidateCascadeRoutesFile');
   ensureTypeImport(target, 'CanRun');
   rewireMovedHelpers(project, parent.collection, target, helperRenames);
+  addMissingYields(target);
+  if (matches.some((element) => element.getText().includes('loadChildren'))) {
+    ensureChildMountCheck(target, routesName);
+  }
 
   const insertionIndex = Math.min(
     ...matches.map((element) =>
       parent.collection.routes.getElements().indexOf(element),
     ),
   );
+  const movedNames = new Set(matches.flatMap(readIdentifiers));
   const matchedIndexes = matches
     .map((element) => parent.collection.routes.getElements().indexOf(element))
     .sort((a, b) => b - a);
@@ -478,7 +483,12 @@ export async function runRouteSplit(
       moduleSpecifier,
     )})).then((m) => m.${routesName}) }`,
   );
+  removeUnusedImports(parent.collection.sourceFile, movedNames);
   ensureCollectionBookkeeping(parent.collection);
+  ensureChildMountCheck(
+    parent.collection.sourceFile,
+    parent.collection.routesName,
+  );
   listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
   target.organizeImports();
   target.formatText();
@@ -896,13 +906,48 @@ function ensureParentMount(
       )})).then((m) => m.${child.routesName}) }`,
     );
   }
-  ensureImport(parent.sourceFile, 'assertChildRouteMounts');
-  if (
-    !hasCall(parent.sourceFile, 'assertChildRouteMounts', parent.routesName)
-  ) {
-    parent.sourceFile.addStatements(
-      `assertChildRouteMounts(${parent.routesName});`,
-    );
+  ensureChildMountCheck(parent.sourceFile, parent.routesName);
+}
+
+function ensureChildMountCheck(
+  sourceFile: SourceFile,
+  routesName: string,
+): void {
+  ensureImport(sourceFile, 'assertChildRouteMounts');
+  if (!hasCall(sourceFile, 'assertChildRouteMounts', routesName)) {
+    sourceFile.addStatements(`assertChildRouteMounts(${routesName});`);
+  }
+}
+
+/**
+ * A route exception handler has to be a generator, even a synchronous one. The
+ * file a split creates has no header silencing `require-yield`, so each moved
+ * generator with a body and nothing to yield delegates to nothing first.
+ */
+function addMissingYields(sourceFile: SourceFile): void {
+  const silent = sourceFile
+    .getDescendantsOfKind(SyntaxKind.FunctionExpression)
+    .filter((fn) => fn.isGenerator())
+    .filter((fn) => {
+      const body = fn.getBody().asKindOrThrow(SyntaxKind.Block);
+      return (
+        body.getStatements().length > 0 &&
+        // A yield of a nested function does not count for this one.
+        !body
+          .getDescendantsOfKind(SyntaxKind.YieldExpression)
+          .some(
+            (expression) =>
+              expression.getFirstAncestor(
+                (node) =>
+                  Node.isFunctionLikeDeclaration(node) ||
+                  Node.isFunctionExpression(node),
+              ) === fn,
+          )
+      );
+    });
+  // Innermost first: inserting a statement forgets the nodes below its function.
+  for (const fn of silent.reverse()) {
+    fn.insertStatements(0, 'yield* [];');
   }
 }
 
@@ -1328,6 +1373,40 @@ function rewireMovedHelpers(
         declaration.remove();
       }
     }
+  }
+}
+
+function readIdentifiers(node: Node): string[] {
+  return node
+    .getDescendantsOfKind(SyntaxKind.Identifier)
+    .map((identifier) => identifier.getText());
+}
+
+/** Drops the named imports among `candidates` that the file no longer reads. */
+function removeUnusedImports(
+  sourceFile: SourceFile,
+  candidates: ReadonlySet<string>,
+): void {
+  const used = new Set(
+    sourceFile
+      .getStatements()
+      .filter((statement) => !Node.isImportDeclaration(statement))
+      .flatMap(readIdentifiers),
+  );
+  for (const declaration of sourceFile.getImportDeclarations()) {
+    const unused = declaration.getNamedImports().filter((specifier) => {
+      const name = (
+        specifier.getAliasNode() ?? specifier.getNameNode()
+      ).getText();
+      return candidates.has(name) && !used.has(name);
+    });
+    if (unused.length === 0) continue;
+    const emptied =
+      unused.length === declaration.getNamedImports().length &&
+      !declaration.getDefaultImport() &&
+      !declaration.getNamespaceImport();
+    if (emptied) declaration.remove();
+    else for (const specifier of unused) specifier.remove();
   }
 }
 

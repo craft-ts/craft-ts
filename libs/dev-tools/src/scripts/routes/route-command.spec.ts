@@ -450,6 +450,82 @@ describe('craft route commands', () => {
     expect(await listedPaths(root)).toEqual(['', 'users/:id', 'users']);
   });
 
+  it('writes split files that satisfy the yield and child mount rules', async () => {
+    const root = await fixture({
+      'src/app/app.routes.ts': `/* oxlint-disable require-yield -- Synchronous outcomes. */
+${listedRootRoutes(
+  `craftRoute('team', {}, {
+        Missing: craftExceptionHandler(function* ({ globalError }) {
+          return globalError();
+        }),
+        Denied: craftExceptionHandler(function* () {}),
+        Late: craftExceptionHandler(function* () {
+          yield 1;
+        }),
+      }),
+      craftRoute('team/archive', { loadChildren: () => import('./archive.routes').then((m) => m.archiveRoutes) }),`,
+  "'team'\n      | 'team/archive'",
+)}`,
+      'src/app/archive.routes.ts': `export const archiveRoutes = [];`,
+    });
+
+    const result = await runRouteSplit({
+      rootDir: root,
+      parent: 'src/app/app.routes.ts#appRoutes',
+      prefix: 'team',
+      target: 'src/app/team/team.routes.ts',
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+    expect(result.exitCode).toBe(0);
+    const target = await readFile(
+      join(root, 'src/app/team/team.routes.ts'),
+      'utf8',
+    );
+    const parent = await readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
+    // Only the handler with a body and nothing to yield gets one.
+    expect(target.match(/yield\* \[\];/g)).toHaveLength(1);
+    expect(target).toMatch(/yield\* \[\];\s+return globalError\(\);/);
+    expect(target).not.toContain('oxlint-disable');
+    expect(target).toContain('assertChildRouteMounts(teamRoutes);');
+    expect(parent).toContain('assertChildRouteMounts(appRoutes);');
+    expect(await listedPaths(root)).toEqual(['', 'team', 'team/archive']);
+  });
+
+  it('drops from the parent the imports only the moved routes used', async () => {
+    const root = await fixture({
+      'src/app/app.routes.ts': `
+        import { assertExhaustiveRouteExceptions, craftRoute, craftRoutes, type CraftRouteLazyLoadHelpers, type CraftRouteDefinition } from '@craft-ts/core';
+        type Kept = CraftRouteDefinition;
+        export const { appRoutes } = craftRoutes('app', [
+          craftRoute('', {}),
+          craftRoute('team', { data: ({ withRetry }: CraftRouteLazyLoadHelpers) => withRetry }),
+        ]);
+        assertExhaustiveRouteExceptions(appRoutes);
+      `,
+    });
+
+    const result = await runRouteSplit({
+      rootDir: root,
+      parent: 'src/app/app.routes.ts#appRoutes',
+      prefix: 'team',
+      target: 'src/app/team/team.routes.ts',
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+    expect(result.exitCode).toBe(0);
+    const parent = await readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
+    expect(parent).not.toContain('CraftRouteLazyLoadHelpers');
+    expect(parent).toContain('type CraftRouteDefinition');
+    expect(
+      await readFile(join(root, 'src/app/team/team.routes.ts'), 'utf8'),
+    ).toContain('CraftRouteLazyLoadHelpers');
+  });
+
   it('leaves a registry inferred from the routes as it is', async () => {
     const registry = `declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -586,9 +662,10 @@ function listedRootRoutes(route = '', listed?: string): string {
     assertExhaustiveRouteExceptions(appRoutes);
     type AppRoutePath =
       | ''${listed ? `\n      | ${listed}` : ''};
+    type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;
     declare module '@craft-ts/core' {
       interface CraftRouterRoutesRegistry {
-        App: readonly { [Path in AppRoutePath]: { path: Path } }[AppRoutePath][];
+        App: AppRouteRegistry;
       }
     }
   `;
