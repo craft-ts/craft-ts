@@ -122,6 +122,7 @@ const guideSidebar: readonly SidebarEntry[] = [
         link: '/guide/routing/exception-handling',
       },
       { text: 'Non-blocking navigation', link: '/guide/routing/pending-ui' },
+      { text: 'Head per route', link: '/guide/routing/head' },
       {
         text: 'Leaving a page, scroll and search params',
         link: '/guide/routing/navigation-behaviour',

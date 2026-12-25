@@ -34,6 +34,9 @@ never flashes a blank screen or a loader:
    changing;
 3. **pending** — the **pending component** (loader) is shown until the chain settles.
 
+While the chain runs, the [head](/guide/routing/head) stays the one of the page
+still on screen.
+
 On success the outlet writes the resolved data and mounts the **target**; on exception it applies
 the route's [`handleExceptions`](/guide/concepts/exceptions) outcome.
 

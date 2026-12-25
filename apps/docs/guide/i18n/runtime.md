@@ -118,6 +118,11 @@ from a template does. Pass the reader.
 that yields no request is still a `t` key — the type and the runtime draw the
 same line.
 
+## Alternate addresses
+
+`alternatesFor(runtime, { fr: '/fr/…', en: '/en/…' })` gives the `alternates`
+of a [route head](/guide/routing/head#languages), one path per declared language.
+
 ## Loading catalogues
 
 <<< @/tests/snippets/guide/i18n/runtime/runtime.spec.ts#loader
