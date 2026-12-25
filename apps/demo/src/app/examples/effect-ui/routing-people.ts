@@ -170,7 +170,7 @@ const EffectPeople = craftComponent('EffectPeople', () =>
                 CraftRouterLink(function* () {
                   return {
                     to: 'effect-ui/people/:personId',
-                    params: { personId: String((yield* person()).id) },
+                    params: { personId: (yield* person()).id },
                   };
                 }),
               ),
