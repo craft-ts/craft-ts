@@ -45,6 +45,7 @@ import {
   type RenderContext,
   childContext,
   activeSsrRoute,
+  isHydrating,
 } from './render-context';
 import { type RenderedNode, mountComment } from './rendered-children';
 import {
@@ -405,7 +406,12 @@ export class PendingRenderedNode implements RenderedNode {
     this.parent = parent;
     this.context = context;
     this.start = mountComment(parent, 'craft-pending:start', before, context);
+    const afterStart = context.renderer.nextOf(this.start);
     this.end = mountComment(parent, 'craft-pending:end', before, context);
+    // The server detaches a source it does not wait for, so its two markers
+    // come out side by side: there is nothing to claim, and creating the
+    // source is not a mismatch.
+    const leftOut = isHydrating(context) && afterStart === this.end;
 
     // The range is staked out EMPTY first. A binding below this boundary
     // suspends on its very first run, synchronously, from inside the range's
@@ -414,7 +420,7 @@ export class PendingRenderedNode implements RenderedNode {
     this.sourceView = createFragment(
       parent,
       this.end,
-      this.boundaryContext(),
+      this.boundaryContext(leftOut),
       [],
       'craft-pending-source',
     );
@@ -483,12 +489,13 @@ export class PendingRenderedNode implements RenderedNode {
     ]);
   }
 
-  private boundaryContext(): RenderContext {
+  private boundaryContext(leftOut: boolean): RenderContext {
     return childContext(this.context, {
       pendingBoundary: {
         suspend: (token, source, cause) => this.suspend(token, source, cause),
         resume: (token) => this.resume(token),
       },
+      ...(leftOut ? { mode: 'create', hydration: undefined } : {}),
     });
   }
 
