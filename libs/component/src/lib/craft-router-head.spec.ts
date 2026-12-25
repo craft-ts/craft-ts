@@ -60,7 +60,58 @@ const { docsRoutes } = craftRoutes('docs', [
   { path: 'bare', component: Plain },
 ]);
 
+const { nestRoutes } = craftRoutes('nest', [
+  {
+    path: 'open',
+    component: Animal,
+    head: function* () {
+      return { description: `Open ${label()}` };
+    },
+  },
+  {
+    path: 'shut',
+    component: Animal,
+    canActivate: function* () {
+      return craftException({ _tag: 'SHUT' });
+    },
+    handleExceptions: {
+      SHUT: craftExceptionHandler(function* ({ stay }) {
+        return stay();
+      }),
+    },
+  },
+]);
+
+/** How many times the guard of `twice` ran: its first answer differs. */
+let admissions = 0;
+
 const { headRoutes } = craftRoutes('head', [
+  {
+    path: 'nest',
+    component: Shell,
+    children: nestRoutes.toRoutes(),
+    head: function* () {
+      return { title: `Nest ${label()}` };
+    },
+  },
+  {
+    path: 'twice',
+    component: Animal,
+    canActivate: function* () {
+      admissions += 1;
+      if (admissions === 1) return craftException({ _tag: 'FIRST' });
+      return true;
+    },
+    head: function* () {
+      const id = (yield* CraftActivatedRoute()).snapshot.queryParams['id'];
+      return { title: `Twice ${id} ${label()}` };
+    },
+    handleExceptions: {
+      FIRST: craftExceptionHandler(function* ({ renderComponent }) {
+        return renderComponent({ component: Failed });
+      }),
+    },
+  },
   {
     path: 'docs',
     component: Shell,
@@ -229,6 +280,7 @@ beforeEach(() => {
     '<title>Shell</title><meta name="robots" content="index">';
   label.set('first');
   warnings = [];
+  admissions = 0;
   vi.spyOn(console, 'warn').mockImplementation((message: string) => {
     warnings.push(message);
   });
@@ -429,5 +481,62 @@ describe('head of a route', () => {
     await app.go('/guarded/stay');
     expect(document.title).toBe('Animal 1');
     expect(managed()).toHaveLength(5);
+  });
+
+  it('follows the values of the page again after stay()', async () => {
+    const app = await open('/both');
+    await app.go('/guarded/stay');
+    label.set('second');
+    await app.settle();
+    expect(document.title).toBe('Head second');
+  });
+
+  it('follows parent and child again after a child answers stay()', async () => {
+    const app = await open('/nest/open');
+    await app.go('/nest/shut');
+    label.set('second');
+    await app.settle();
+    expect(document.title).toBe('Nest second');
+    expect(attribute('description', 'content')).toBe('Open second');
+  });
+
+  it('keeps following an outlet that is not inside the one activating again', async () => {
+    const Twins = craftComponent('RouteHeadTWINS', () =>
+      div([CraftRouterOutlet({}), CraftRouterOutlet({})]),
+    );
+    window.history.replaceState(null, '', '/twice?id=1');
+    const rendered = await renderCraftComponent(Twins as never, {
+      providers: provideCraftRouter(headRoutes.toRoutes()) as never,
+    });
+    destroy = () => rendered.destroy();
+    const router = runInCraftContext(
+      rendered.injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    );
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await rendered.flush();
+    };
+    await settle();
+    // One outlet was refused, the other shows the page.
+    expect(rendered.element.textContent).toContain('FAILED');
+    expect(rendered.element.textContent).toContain('ANIMAL');
+    expect(document.title).toBe('Twice 1 first');
+
+    await router.navigateByUrl('/twice?id=2');
+    await settle();
+    label.set('second');
+    await settle();
+
+    expect(document.title).toBe('Twice 2 second');
+  });
+
+  it('stops following the outlets inside the page being left', async () => {
+    const app = await open('/nest/open');
+    await app.go('/held');
+    label.set('second');
+    await app.settle();
+    expect(document.title).toBe('Nest first');
+    expect(attribute('description', 'content')).toBe('Open first');
   });
 });

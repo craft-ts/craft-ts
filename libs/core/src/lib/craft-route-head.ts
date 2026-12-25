@@ -386,6 +386,10 @@ function reconcile(document: Document, tags: readonly CraftHeadTag[]): void {
 // --- store ------------------------------------------------------------------
 
 interface HeadEntry {
+  /** The child match of the route this outlet sits in, `null` at the top. */
+  readonly within: object | null;
+  /** Whether an outlet given this child match sits inside this one. */
+  readonly holds: (childMatch: object) => boolean;
   contributions: readonly CraftHeadContribution[];
   values: HeadValue[];
   watches: { destroy(): void }[];
@@ -416,8 +420,18 @@ export class ɵCraftHeadStore {
     this.schedule();
   }
 
-  register(key: object): void {
-    this.entries.set(key, { contributions: [], values: [], watches: [] });
+  register(
+    key: object,
+    within: HeadEntry['within'],
+    holds: HeadEntry['holds'],
+  ): void {
+    this.entries.set(key, {
+      within,
+      holds,
+      contributions: [],
+      values: [],
+      watches: [],
+    });
   }
 
   unregister(key: object): void {
@@ -472,13 +486,15 @@ export class ɵCraftHeadStore {
 
   /**
    * An outlet left its page: what it shows, and what the outlets inside it show,
-   * no longer follows the address until the next page appears.
+   * no longer follows the address until the next page appears. An outlet beside
+   * it may keep its page: it goes on following.
    */
-  freezeFrom(key: object): void {
-    let inside = false;
-    for (const other of this.entries.keys()) {
-      inside ||= other === key;
-      if (inside) this.freeze(other);
+  freezeWithin(key: object): void {
+    const outer = this.entries.get(key);
+    if (!outer) return;
+    this.freeze(key);
+    for (const [inner, { within }] of this.entries) {
+      if (within && outer.holds(within)) this.freezeWithin(inner);
     }
   }
 

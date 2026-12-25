@@ -358,9 +358,11 @@ export class CraftRouterOutletController {
     const abandon = () => this.abandonUnshownPage();
     addressLeft.add(abandon);
     this.destroyRef.onDestroy(() => addressLeft.delete(abandon));
-    // Registered in construction order: an outer outlet before those inside it.
-    this.headStore.register(this);
     const childMatchSignal = ɵinjectCraftChildMatch();
+    // Registered in construction order: an outer outlet before those inside it.
+    this.headStore.register(this, childMatchSignal, (childMatch) =>
+      [...this._heldScopes].some((scope) => scope.childMatch === childMatch),
+    );
     const matchSignal = childMatchSignal ?? ɵinjectCraftMatch();
     if (!childMatchSignal) {
       // The outlet of the top level: the router prepares a preloaded route under
@@ -518,7 +520,7 @@ export class CraftRouterOutletController {
     }
     this.teardown();
     // The page left stays on screen for now: its head stays as it is.
-    this.headStore.freezeFrom(this);
+    this.headStore.freezeWithin(this);
     this._match = activated;
     this._appeared = false;
     const parent = environmentInjector ?? this.rootInjector;
