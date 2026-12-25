@@ -123,7 +123,11 @@ yield* deleteUser.hasException(); // true
 (yield* deleteUser.exceptions()).params?.INVALID_ID;
 
 yield* deleteUser.mutate({ userId: '12345-12344_27365453-2625434357282827' });
-(yield* deleteUser.exceptions()).loader?.USER_ACCESS_FORBIDDEN;
+const failure = (yield* deleteUser.exceptions()).loader;
+// with CraftHttpClient the union also holds `HttpError`: narrow on `_tag`
+if (failure?._tag === 'USER_ACCESS_FORBIDDEN') {
+  failure.USER_ACCESS_FORBIDDEN; // the payload
+}
 ```
 
 Returning a `craftException` from `method` means the loader never runs.
