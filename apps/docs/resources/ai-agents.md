@@ -77,17 +77,21 @@ claude mcp add craft-ts -- npx -y @craft-ts/mcp
 
 ### Tools
 
-| Tool                        | Use it to                                                 |
-| --------------------------- | --------------------------------------------------------- |
-| `get_best_practices`        | Load the coding-agent guide and the `AGENTS.md` snippet   |
-| `search_documentation`      | Find a Guide / Learn / Reference page by API or task      |
-| `get_documentation_page`    | Read one page as markdown (`/guide/state/local-state`)    |
-| `find_examples`             | Find Learn + demo examples                                |
-| `list_skills` / `get_skill` | Load a workflow skill and its `references/*.md`           |
-| `get_llms_txt`              | Get the public `llms.txt` URLs and the bundled path index |
+| Tool                        | Use it to                                                  |
+| --------------------------- | ---------------------------------------------------------- |
+| `get_best_practices`        | Load the coding-agent guide and the `AGENTS.md` snippet    |
+| `search_documentation`      | Find a Guide / Learn / Reference page by API or task       |
+| `get_documentation_page`    | Read one page as markdown (`/guide/state/local-state`)     |
+| `find_examples`             | Find Learn + demo examples                                 |
+| `list_skills` / `get_skill` | Load a workflow skill and its `references/*.md`            |
+| `get_llms_txt`              | Get the public `llms.txt` URLs and the bundled path index  |
+| `style_impact`              | List the classes a custom property change can reach        |
+| `style_matrix`              | Cost of capturing the visual matrix                        |
+| `style_debt`                | Escape hatches, undischarged obligations, unread variables |
 
 The server is **read-only**. It searches documentation bundled at publish time,
-so it works offline. It is not the runtime registry MCP used to mutate a live
+so it works offline. The `style_*` tools are the exception: they read
+the style dump written by `craftStyle({ dumpPath })`. It is not the runtime registry MCP used to mutate a live
 demo tab, and it does not expose the `page` tool. Driving the open development
 tab is [Live page MCP](/guide/ai/dev-page) (dev only, function-registry MCP).
 
@@ -103,6 +107,8 @@ Skills follow the [Agent Skills](https://agentskills.io/specification) layout
 | `craft-ts-architecture-tests` | Scaffold or run `architecture/`, or freeze a graph smell                                |
 | `translate-spec-to-craft-ts`  | Spec / CRUD / filters / forms → primitives                                              |
 | `craft-ts-routes`             | `craftRoutes`, `loadCraftComponent`, `TS2589`                                           |
+| `craft-ts-style`              | Typed styles, themes, variants, visual tests                                            |
+| `craft-ts-i18n`               | Translations, locales, semantic tokens                                                  |
 | `craft-ts-service-migration`  | legacy services → `craftService`                                                        |
 | `migrate-to-craft-ts`         | `craft-migrate` then manual diagnostics                                                 |
 
