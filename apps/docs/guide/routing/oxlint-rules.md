@@ -1387,8 +1387,7 @@ checks exported arrow functions.
 - `craft-ts/require-craft-fields-in-submitted-forms`: rejects handwritten text draft bindings in a locally submitted form, when the rule can see the form, its `preventDefault()` submit handler, and the control's `value` + input handler in the same template. Use [a Craft field binding](/guide/forms/#local-submit-without-a-mutation). It does not infer a third-party form's behavior or follow children into other components. No autofix: the model and submit contract must be chosen by the author.
 - `craft-ts/template-element-name-unique`: requires named HTML helpers to use a static, unique local name within a component; use the object-first helper form for unnamed elements such as `p({ id: 'hint' }, ...)`
 - `craft-ts/no-craft-computed-side-effects`: forbids writes, asynchronous work and unproven service resolution inside `craftComputed`; only reactive reads, `settled(...)`, the synchronous core capabilities and proven i18n readers are allowed (see [Only provable reads go inside a `craftComputed`](#only-provable-reads-go-inside-a-craftcomputed)). The graph-wide counterpart is [`assertCraftComputedPure`](/guide/testing/architecture#assertcraftcomputedpure).
-- `craft-ts/prefer-craft-reactivity`: rejects authored signal/computed/effect/resource APIs, explicit `.subscribe()` calls, and RxJS `Subject`/`BehaviorSubject`/`ReplaySubject`; use `state`, `craftComputed`, `craftEffect`, `query`, and named `source$`/`on$` flows
-- `craft-ts/prefer-craft-service`: keeps services in the `craftService(...)` model
+- `craft-ts/no-direct-craft-reactivity`: rejects importing `craftSignal` or `ɵcomputed` from a Craft core module; use `state`, `craftComputed` and the other Craft primitives
 - `craft-ts/no-craft-service-component-same-file`: forbids declaring `craftService(...)` and `craftComponent(...)` in the same file; a route-level service provider combined with a lazy-loaded component can break lazy loading, so keep them in separate files
 - `craft-ts/max-craft-declarations-per-file`: reports the third and subsequent `craftComponent(...)`, `craftService(...)`, or `craftDirective(...)` declaration of the same kind in a file; keep Craft entities split across focused files
 - `craft-ts/max-craft-component-lines`: reports a file that declares a `craftComponent(...)` once it exceeds **700 non-import lines** (`import` statements and blank lines are not counted, so a component with many dependencies is not penalized for its import block). A file this long usually mixes business logic, view logic, and markup that could live in separate, independently testable units:
@@ -1453,7 +1452,6 @@ checks exported arrow functions.
   still too generous for your team.
 
 - `craft-ts/no-injection-token`: forbids authored `InjectionToken` contracts; declare them with `craftService({ name, providedIn: 'abstract' }, abstract<Contract>())`
-- `craft-ts/prefer-craft-http-client`: forbids direct transport usage in favor of `CraftHttpClient`
 - `craft-ts/prefer-craft-http-transport`: forbids direct `fetch()` and `XMLHttpRequest` because they bypass typed responses and exceptions, tracing, cancellation, and the architecture graph; use `query()` for reads or `mutation()` for writes with `CraftHttpClient`, or `CraftBinaryHttpClient` for raw binary bodies
 
 ### `require-server-function-codec`
@@ -1483,7 +1481,6 @@ is no automatic fix because choosing the correct schema is a domain decision.
 An opaque third-party protocol may set `codecExemption` to a specific reason
 and handling location; vague or empty exemptions fail lint.
 
-- `craft-ts/prefer-craft-input-output`: keeps component inputs and outputs in the `Input`/`Output` model used by `craftComponent(...)`
 - `craft-ts/require-primitive-derived-property`: requires a `computed`, `craftComputed`, or `craftMethod` that depends on one local primitive in the same component/service to be defined in that primitive's insertion, including directly yielded named values and methods. Simple computed cases are autofixed; methods require a manual refactor. For example, move `yield* craftMethod('increment', function* () { yield* count.increment(); })` into the `count` insertion and expose its method directly.
 - `craft-ts/no-reused-primitive-method`: requires an exposed primitive insertion method to have one call site per file, including unchanged aliases; naming an alias is not a call site, binding it is. Create a context-specific insertion method for each distinct use
 - `craft-ts/on-only-in-insertions`: rejects service-level `on$(...)` registrations and manual `.subscribe(...)` calls inside `craftService(...)`. Put each reaction in the owning primitive insertion as `yield* on$(source, callback)`. `transitionStep(...)` source registrations remain supported. There is no autofix because moving a reaction changes which primitive owns its state transition.
@@ -3024,6 +3021,93 @@ maintain by hand:
 | `prefer-direct-yieldable-destructuring`      | inlines a `yield*` result into its only object destructuring  |
 | `prefer-boundary-shortcut`                   | the boundary shortcut call, and removes the single-use handle |
 
+## Other rules of the plugin
+
+The **`recommended`** column gives the level the preset sets; `—` means the rule is not in it.
+
+### Names that match their declaration
+
+A primitive, service member, component or directive takes its name as a string. These rules keep that string equal to the variable it is bound to, so traces, the architecture graph and DI report the right name.
+
+| Rule                                      | What it asks                                                                                                        | `recommended` |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `craft-ts/craft-component-name-match`     | `craftComponent(name, …)` is named after its variable                                                               | `warn`        |
+| `craft-ts/craft-directive-name-match`     | `craftDirective(name, …)` is named after its variable                                                               | `warn`        |
+| `craft-ts/craft-state-name-match`         | `state(name, …)` is named after its variable: inside a `craftService`, it is the key the primitive is exposed under | `warn`        |
+| `craft-ts/craft-query-name-match`         | the same for `query(name, …)`                                                                                       | `warn`        |
+| `craft-ts/craft-mutation-name-match`      | the same for `mutation(name, …)`                                                                                    | `warn`        |
+| `craft-ts/craft-async-process-name-match` | the same for `asyncProcess(name, …)`                                                                                | `warn`        |
+| `craft-ts/craft-query-params-name-match`  | the same for `queryParams(name, …)`                                                                                 | `warn`        |
+| `craft-ts/craft-method-name-match`        | the same for `craftMethod(name, …)`                                                                                 | `warn`        |
+| `craft-ts/craft-computed-name-match`      | the same for `craftComputed(name, …)`                                                                               | `warn`        |
+| `craft-ts/craft-source-name-match`        | the same for `source$(name)`, and for its name type argument once `T` is written                                    | `warn`        |
+
+### Craft boundaries and runtime
+
+| Rule                                              | What it asks                                                                                                                            | `recommended` |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `craft-ts/require-primitive-generator-unwrap`     | a primitive call returns a generator: consume it with `yield*` in a generator factory, or `craftUse(...)` elsewhere                     | `warn`        |
+| `craft-ts/no-craft-use-in-template`               | no `craftUse(...)` while a component template is built; pass the reactive reader                                                        | —             |
+| `craft-ts/no-template-elements-in-craft-service`  | template nodes and blocks stay in `craftComponent`, not in `craftService`                                                               | `error`       |
+| `craft-ts/no-server-function-outside-resource`    | a server-function call is returned by a `query`, `mutation` or `asyncProcess` loader                                                    | `error`       |
+| `craft-ts/no-invalid-insertion-pipe`              | an insertion pipe has at least two insertions, none of them empty                                                                       | `error`       |
+| `craft-ts/no-redundant-primitive-insertion`       | an insertion does not re-declare a property the primitive already provides                                                              | `error`       |
+| `craft-ts/prefer-query-method-over-state-trigger` | a `state` that only feeds the `params` of a query, mutation or async process is replaced by its `method` option                         | `error`       |
+| `craft-ts/prefer-browser-boundaries`              | no direct browser global (`window`, `document`, `localStorage`, …) where a [browser boundary](/guide/testing/browser-boundaries) exists | `warn`        |
+| `craft-ts/no-direct-temporal-globals`             | no direct timer or clock read in a Craft module; use the Craft temporal runtime                                                         | `error`       |
+| `craft-ts/no-direct-random-globals`               | no `crypto.randomUUID()`, `crypto.getRandomValues()` or other direct randomness in a Craft module; use `CraftRandomRuntime`             | `error`       |
+| `craft-ts/app-start-registry-match`               | a `craftService` using `onAppStart` is registered in `CraftAppStartRegistry`                                                            | `warn`        |
+
+### Route DI checks
+
+| Rule                                         | What it asks                                                                                                 | `recommended` |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------- |
+| `craft-ts/require-cascade-route-di-check`    | every `craftRoutes` collection has a `ValidateCascadeRoutesFile` + `CanRun` check in the same file           | `off`         |
+| `craft-ts/no-manual-route-provider-list`     | the application provider names given to `RouteCheckedDI` are derived from the app config, not listed by hand | `error`       |
+| `craft-ts/no-widened-route-provider-context` | the provider names of `RouteCheckedDI` are not widened to `string` or `any`                                  | `error`       |
+
+### Security
+
+Also available on their own as `craftRules.configs.security`.
+
+| Rule                                       | What it asks                                                                                           | `recommended` |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------- |
+| `craft-ts/require-route-security-policy`   | every rendered route declares its `ssr` policy                                                         | `error`       |
+| `craft-ts/require-server-function-timeout` | `createServer` with server functions sets `runtimeOptions.timeoutMs` and `runtimeOptions.maxBodyBytes` | `error`       |
+| `craft-ts/no-auth-token-in-local-storage`  | no authentication material in `localStorage` or `sessionStorage`                                       | `error`       |
+| `craft-ts/no-raw-user-url`                 | a dynamic URL goes through `safeUrl()`, `safeResourceUrl()` or `safeUrlList()`                         | `error`       |
+| `craft-ts/no-unsafe-transfer-state`        | SSR transfer states its policy explicitly                                                              | `error`       |
+| `craft-ts/no-unsafe-html`                  | no raw HTML sink, `eval` or `document.write`; `unsafeHtml` needs an `allowUnsafe(...)` exception       | `error`       |
+| `craft-ts/no-trust-forwarded-headers`      | `x-forwarded-*` headers are read only in the proxy boundary module                                     | `error`       |
+
+### Tests
+
+`e2e-*` rules come with `craftRules.configs.e2e`.
+
+| Rule                                   | What it asks                                                                                          | `recommended` |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- |
+| `craft-ts/e2e-session-contract`        | a Playwright test imports the craft-session `test` fixture and declares its `craftSession` annotation | —             |
+| `craft-ts/e2e-user-facing-locators`    | locate by role, label or text, not by CSS class or id                                                 | —             |
+| `craft-ts/no-spy-on-system-under-test` | no spy on the system under test returned by the craft test helpers                                    | `error`       |
+
+### Translations and styles
+
+These are opt-in: `craftRules.configs.i18n` and `craftRules.configs.typedCss`.
+
+| Rule                           | What it asks                                                             | `recommended` |
+| ------------------------------ | ------------------------------------------------------------------------ | ------------- |
+| `craft-ts/require-i18n-text`   | user-visible text and labels come from the typed i18n runtime            | —             |
+| `craft-ts/no-i18n-composition` | a visible message is translated whole, with parameters, not concatenated | —             |
+| `craft-ts/prefer-hover-axis`   | use the `interaction.hover` axis instead of a hand-written `:hover`      | —             |
+
+### Framework and Angular sources
+
+| Rule                                         | What it asks                                                                               | `recommended` |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------- |
+| `craft-ts/provide-host-name-match-component` | an Angular `@Component` or `@Directive` provides `provideHostName('ClassName')`            | `warn`        |
+| `craft-ts/require-component-monitoring`      | an Angular `@Component` or `@Directive` declares `componentMonitoring()`                   | `warn`        |
+| `craft-ts/no-authored-craft-token`           | guards the `libs/core` and `libs/component` sources against the removed token architecture | `error`       |
+
 ## Adopting them progressively
 
 On an existing codebase, enable them in waves rather than all at once:
@@ -3031,8 +3115,8 @@ On an existing codebase, enable them in waves rather than all at once:
 1. **The route safety nets** — the `require-*` rules. Mostly autofixable. They
    generate the proofs; [architecture tests](/guide/testing/architecture#assertroutediproofs)
    (`assertRouteDiProofs`) fail CI if a proof is later removed or left unarmed.
-2. **The architecture rules last** — `prefer-craft-service`,
-   `no-craft-service-component-same-file`, `prefer-craft-http-client`,
+2. **The architecture rules last** —
+   `no-craft-service-component-same-file`, `prefer-craft-http-transport`,
    `require-yieldable-reactive-read`,
    `require-yieldable-template-method`, `require-yieldable-insertion-write`.
    These ask for real refactors.
