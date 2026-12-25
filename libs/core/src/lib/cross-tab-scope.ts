@@ -36,7 +36,7 @@ const CRAFT_CROSS_TAB_SCOPE = new CraftToken<CrossTabScope>(
  * they share a base path.
  *
  * ```ts
- * craftAppConfig().pipe(
+ * craftAppConfig({}).pipe(
  *   withProviders(() => [provideCraftCrossTabChannel('shop-back-office')]),
  * );
  * ```
