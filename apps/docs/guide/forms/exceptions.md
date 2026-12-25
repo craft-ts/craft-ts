@@ -10,19 +10,20 @@ locations, or validate a group of fields.
 ## Reading exceptions as values
 
 Validators do not throw. They keep the field and form invalid and expose their
-exceptions as signals:
+exceptions as signals. A field returned by `selectEmail()` is read directly:
 
 ```ts
-import { craftUse } from '@craft-ts/core';
-
 const email = loginForm.form.selectEmail();
 
-craftUse(email.errors());
-const { list } = craftUse(email.exceptions());
+email.errors();
+const { list } = email.exceptions();
 list.some((error) => error._tag === 'required');
-craftUse(email.firstLeftFailedValidation());
-craftUse(email.lastRightFailedValidation());
+email.firstLeftFailedValidation();
+email.lastRightFailedValidation();
 ```
+
+The members of the form tree itself, such as `loginForm.form.email`, are
+yieldable readers instead: `yield* loginForm.form.email.errors()`.
 
 Handling an exception only renders its message. It does not remove the
 exception or make the field valid.

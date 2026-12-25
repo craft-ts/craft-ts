@@ -90,9 +90,10 @@ If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the
   `insertFormAttributes` for validators/visibility, `insertFormSchema` for
   whole-form validation and `insertFormSubmit` for a mutation. Bind the selected
   field with `CraftFieldDirective`; expose `field.exceptions` through
-  `fieldErrorNode`, and bind submission state with the
-  member itself (`form.submitting`, `form.hasSubmitExceptions`) or read it with
-  `craftUse(...)`; do not `yield*` it, despite its type. Do not reach for native `FormData` as the
+  `fieldErrorNode`. Read the members of `form` and
+  `form.name` with `yield*` (`yield* form.valid()`), and give a binding the
+  member itself, uncalled (`disabled: form.submitting`). A field returned by
+  `selectName()` and `forms()` are raw reads. Do not reach for native `FormData` as the
   primary form model.
 - Use the same stable ID for `forNode` tracking and form writes. Use
   `insertForm({ identifier })` for a flat array and

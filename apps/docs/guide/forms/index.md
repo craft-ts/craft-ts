@@ -31,7 +31,7 @@ This map keeps the form tree, validation and mutation in one graph:
 | Whole-form validation           | `insertFormSchema`                     |
 | Submit to a mutation            | `insertFormSubmit`                     |
 | Field errors                    | `field.exceptions` or `fieldErrorNode` |
-| Submission state                | `form().submitting()`                  |
+| Submission state                | `form.submitting`                      |
 
 `insertNoopTypingAnchor` is only a type-inference anchor for a selected field;
 it adds no runtime behaviour. The common field shape is therefore:
@@ -375,17 +375,13 @@ const emailField = form.selectEmail();
 
 > Note: It only works with the `state` primitive from now.
 
-> Note: the types of the members of the form tree (`valid`, `value`, `errors`,
-> `submitting`, `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on
-> `form.name`, announce a yieldable reader, but at runtime they return the
-> value. Do not `yield*` them, and do not give them to `ifNode`: both throw.
-> To read one, write `craftUse(form.valid())`: it matches the types and the
-> runtime (`craft-ts/no-craft-use` warns about it). A plain `form.valid()` also
-> returns the value, but `craft-ts/require-yieldable-reactive-read` refuses it.
-> A binding can take the member itself, uncalled: `disabled: form.invalid`.
-> This does not concern `form.isValid`, the named `craftComputed` of an
-> insertion, `state` and `insertSelect`, or `mutation`: those are yieldable
-> readers.
+> Note: the members of the form tree (`valid`, `value`, `errors`, `submitting`,
+> `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on `form.name`,
+> are yieldable readers. Read them with `yield*` inside a Craft generator, for
+> example `yield* form.valid()`. A binding takes the member itself, uncalled:
+> `disabled: form.invalid`. A field returned by `selectName()` (or any
+> `selectXxx()`) and `forms()` are raw reads: `nameField.errors()` returns the
+> errors directly.
 
 > `insertNoopTypingAnchor` is a special insertion that does not add any logic but allows to anchor the typing of the form field. It is required for the form system to infer the correct types of fields and exceptions. (TS limitations...)
 
@@ -415,7 +411,7 @@ const formState = craftUse(
 // Access email field and its exceptions
 const form = formState.form;
 const emailField = form.selectEmail();
-const exceptions = craftUse(emailField.exceptions());
+const exceptions = emailField.exceptions(); // a selected field is read directly
 const errors = exceptions.list; // fully typed list of exceptions
 const emailError = errors.find((error) => error._tag === 'email');
 ```
@@ -557,18 +553,17 @@ matching fields by their schema path, while root and unmaterialized issues stay
 available through `schemaExceptions()`.
 
 ```ts
-const formState = craftUse(
-  state(
-    'formState',
-    { email: '' },
-    insertForm(insertFormSchema(userSchema), insertFormSubmit(saveUser)),
-  ),
+// Inside a Craft generator
+const formState = yield* state(
+  'formState',
+  { email: '' },
+  insertForm(insertFormSchema(userSchema), insertFormSubmit(saveUser)),
 );
 const form = formState.form;
 
-craftUse(form.email.errors());
-craftUse(form.hasSchemaExceptions());
-craftUse(form.schemaExceptions());
+yield* form.email.errors();
+yield* form.hasSchemaExceptions();
+yield* form.schemaExceptions();
 ```
 
 The form keeps the schema input value. Schema transformations belong at the

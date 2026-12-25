@@ -80,7 +80,7 @@ the group path on an enclosing `fieldErrorNode`. See
 Exposes a derived sub-form from a parent value through a lens. This is useful when the form field is not stored as a nested object in the state, but can still be read and written from the parent value.
 
 ```ts
-import { craftUse, state } from '@craft-ts/core';
+import { state } from '@craft-ts/core';
 import {
   insertForm,
   insertFormAttributes,
@@ -108,8 +108,8 @@ const form = appointmentFormState.form;
 const dateField = form.selectDate();
 const timeField = form.selectTime();
 
-console.log(craftUse(dateField.value())); // '2026-05-10'
-console.log(craftUse(timeField.value())); // '12:00'
+console.log(dateField.value()); // '2026-05-10'
+console.log(timeField.value()); // '12:00'
 
 dateField.set('2026-05-11');
 timeField.set('09:30');

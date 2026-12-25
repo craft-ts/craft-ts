@@ -45,9 +45,10 @@ const form = userFormState.form;
 Issues with a Standard Schema path are projected onto the matching field:
 
 ```ts
-craftUse(form.email.errors());
-craftUse(form.address.zip.errors());
-craftUse(form.schemaExceptions()); // also includes root/unmaterialized issues
+// Inside a Craft generator
+yield* form.email.errors();
+yield* form.address.zip.errors();
+yield* form.schemaExceptions(); // also includes root/unmaterialized issues
 ```
 
 Issues without a path remain on the form root. The form is invalid while any
@@ -155,8 +156,9 @@ an array of `craftException` values, or `undefined`. Put message text inside a
 tagged exception, not directly in `exception`; untyped invalid outputs throw
 instead of silently passing validation.
 
-Use `form.valid()` to read synchronously, and `yield* form.isValid()` inside a
-Craft generator (for example a transition guard). Both read the same validity.
+Read the validity of a form with `yield* form.valid()` inside a Craft
+generator. `yield* form.isValid()` reads the same validity, for example in a
+transition guard.
 
 ```ts
 insertFormAttributes(() => ({

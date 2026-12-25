@@ -69,10 +69,10 @@ const userFormState = yield* state(
 );
 
 // Submit the form
-userFormState.form.submit(); // Automatically triggers the mutation
+yield* userFormState.form.submit(); // Automatically triggers the mutation
 
 // Submit exceptions are inferred from the mutation and the `exceptions` rules.
-const submitErrors = craftUse(userFormState.form.submitExceptions());
+const submitErrors = yield* userFormState.form.submitExceptions();
 const firstSubmitError = submitErrors[0]?._tag; // 'EMAIL_NOT_AVAILABLE'
 ```
 
@@ -152,14 +152,14 @@ Returning a single `craftException(...)` adds it. The final inferred union is
 available through:
 
 ```ts
-const submitExceptions = craftUse(userFormState.form.submitExceptions());
-const aggregatedSubmitExceptions = craftUse(userFormState.form.exceptions())
+const submitExceptions = yield* userFormState.form.submitExceptions();
+const aggregatedSubmitExceptions = (yield* userFormState.form.exceptions())
   .submit;
 ```
 
-`submitExceptions()`, `hasSubmitExceptions()` and `submitting()` return the
-value at runtime, although their types announce a yieldable reader. Do not
-`yield*` them or give them to `ifNode`: read them with `craftUse(...)`. See
+`submitExceptions`, `hasSubmitExceptions` and `submitting` are yieldable
+readers: read them with `yield*`, and give the member itself, uncalled, to a
+binding (`disabled: userFormState.form.submitting`). See
 [insertForm](/guide/forms/#insertform).
 
 ## See Also
