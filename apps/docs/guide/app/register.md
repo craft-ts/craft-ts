@@ -273,8 +273,9 @@ const { RegisterForCounter } = craftRegisterFor('Counter', [
   CounterDebugDirective,
 ]);
 
-const debugEntries = yield* RegisterForCounter.CounterDebugDirective();
-debugEntries()?.forEach(({ hostName, ref }) => {
+const debugDirectives = yield* RegisterForCounter.CounterDebugDirective();
+const debugEntries = yield* debugDirectives();
+debugEntries?.forEach(({ hostName, ref }) => {
   console.debug('directive active', hostName, ref);
 });
 ```
