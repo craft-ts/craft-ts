@@ -2304,8 +2304,9 @@ export type CraftRoutesPathRegistry<
  * >;
  * ```
  *
- * Give a path declared by several routes a union of their extras. Always check
- * the result with {@link CraftRouteRegistryMismatch}.
+ * Give a path declared by several routes with different extras a union of them;
+ * a route with none adds nothing to it. Always check the result with
+ * {@link CraftRouteRegistryMismatch}.
  */
 export type CraftRouteRegistry<
   Paths extends string,
@@ -2358,17 +2359,34 @@ type UnmatchedRegistryPaths<Entries, Others> = Entries extends {
     : never
   : never;
 
+// A bare entry states nothing to check beyond its path: a lazy mount declares
+// one beside the page it loads at that same path.
+type UnmatchedDeclaredPaths<Entries, Others> = Entries extends {
+  path: infer Path extends string;
+}
+  ? [keyof Entries] extends ['path']
+    ? [Extract<Others, { path: Path }>] extends [never]
+      ? Path
+      : never
+    : UnmatchedRegistryPaths<Entries, Others>
+  : never;
+
 /**
  * The paths on which a written-out registry and `META_PATHS` disagree: a path
  * one side lacks, or an entry whose `queryParams`, `pathParams` or
  * `viewTransition` differ. `never` when they match.
+ *
+ * Every registry entry must be declared by a route. A declared entry holding
+ * only its path, such as a lazy mount beside the page it loads, is covered by
+ * any registry entry of that path. Keep the entry with the metadata: a union
+ * with `{}` would stop links from requiring the `viewTransition`.
  */
 export type CraftRouteRegistryMismatch<
   Registry extends readonly { path: string }[],
   Declared extends readonly { path: string }[],
 > =
   | UnmatchedRegistryPaths<Registry[number], Declared[number]>
-  | UnmatchedRegistryPaths<Declared[number], Registry[number]>;
+  | UnmatchedDeclaredPaths<Declared[number], Registry[number]>;
 
 /** Fails to compile on a mismatch, naming the faulty paths in the error. */
 export type AssertCraftRouteRegistry<Mismatch extends never> = Mismatch;
