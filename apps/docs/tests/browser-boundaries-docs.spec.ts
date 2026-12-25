@@ -251,9 +251,9 @@ describe('Browser Boundaries doc page', () => {
 
   it('documents the yield-based browser DSL examples', () => {
     expect(content).toContain("yield* Console.log('my service run');");
-    expect(content).toContain("yield* LocalStorage.setItem('token', token);");
+    expect(content).toContain("yield* LocalStorage.setItem('theme', theme);");
     expect(content).toContain(
-      "const persistedToken = yield* LocalStorage.getItem('token');",
+      "const persistedTheme = yield* LocalStorage.getItem('theme');",
     );
     expect(content).toContain('const href = yield* BrowserLocation.href();');
     expect(content).toContain(

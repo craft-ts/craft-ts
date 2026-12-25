@@ -68,7 +68,6 @@ export const MyRouteLoadErrorScreen = craftComponent(
 );
 // #endregion load-screen
 
-// #region register
 import {
   craftException,
   craftExceptionHandler,
@@ -114,7 +113,6 @@ export const providers = provideCraftRouter(
     retry: { attempts: 1, delayMs: 250 },
   }),
 );
-// #endregion register
 
 // #region workaround
 export const providersShowingLoadFailures = provideCraftRouter(

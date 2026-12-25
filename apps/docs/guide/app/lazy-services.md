@@ -70,7 +70,7 @@ may only _trigger_ the enclosing `asyncProcess`.
 
 The module to split — an exported `craftGen`:
 
-<<< @/tests/snippets/guide/app/lazy-services/search.ts
+<<< @/tests/snippets/guide/app/lazy-services/search.ts#module
 
 One `asyncProcess` owns the module, a second one awaits it with
 [`craftUntilSettled`](/guide/routing/guards) and calls the loaded function. Wrapping both in a
