@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { resolve, relative } from 'node:path';
 import { writeFileSync } from 'node:fs';
-const [, , label, configPath, prefix, ...rootFiles] = process.argv;
+const [, , label, configPath, prefix] = process.argv;
 const cfg = ts.getParsedCommandLineOfConfigFile(
   resolve(configPath),
   {},
@@ -97,8 +97,6 @@ const SAFE_LIB = new Set([
   'track',
   'cx',
 ]);
-const tagsFile = (d) =>
-  lib(d) && /component\/src\/lib\/(elements|vnode|tags|svg|dom)/.test(where(d));
 const comps = [];
 for (const f of files)
   (function walk(n) {
@@ -119,7 +117,6 @@ for (const f of files)
     }
     ts.forEachChild(n, walk);
   })(f);
-const elementKinds = new Map();
 function analyse(c) {
   const why = [];
   const no = (rule, text) => {
@@ -281,8 +278,7 @@ function analyse(c) {
       ts.forEachChild(n, w);
     })(body);
   function yieldKind(e) {
-    let x = strip(e.expression),
-      t = x;
+    let t = strip(e.expression);
     while (ts.isCallExpression(t) || ts.isPropertyAccessExpression(t))
       t = strip(t.expression);
     const params = fn.parameters[0]?.name.getText?.();
@@ -315,9 +311,10 @@ function analyse(c) {
       } else if (ts.isReturnStatement(s)) {
         returned++;
         if (s.expression) child(s.expression);
-      } else if (ts.isExpressionStatement(s))
-        (pure(s.expression, r), no(r, 'instruction à effet dans son corps'));
-      else no(r, 'corps avec branchement ou boucle');
+      } else if (ts.isExpressionStatement(s)) {
+        pure(s.expression, r);
+        no(r, 'instruction à effet dans son corps');
+      } else no(r, 'corps avec branchement ou boucle');
     }
     if (returned !== 1) no(r, 'corps sans retour unique');
   }
@@ -537,7 +534,7 @@ function analyse(c) {
       else no(5, 'branches de matchNode non visibles');
       return;
     }
-    let i = ts.isStringLiteralLike(strip(a[0])) ? 1 : 0;
+    const i = ts.isStringLiteralLike(strip(a[0])) ? 1 : 0;
     const src = strip(a[i]);
     if (!ts.isArrowFunction(src) && !ts.isFunctionExpression(src)) pure(src, 5);
     if (n === 'ifNode') {

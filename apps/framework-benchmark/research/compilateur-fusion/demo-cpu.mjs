@@ -5,7 +5,6 @@ import { createInterface } from 'node:readline';
 import { resolve, join } from 'node:path';
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { build, preview } from 'vite';
 if (process.env.NODE_ENV !== 'production')
@@ -105,7 +104,8 @@ async function one(v, route) {
     const page = await browser.newPage(),
       errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(v.url + '/favicon.ico').catch(() => {});
+    // Une page sans icône échoue ici : seul le processus de rendu compte.
+    await page.goto(v.url + '/favicon.ico').catch(() => undefined);
     const cdp = await browser.newBrowserCDPSession();
     const pidOf = async () =>
       (await cdp.send('SystemInfo.getProcessInfo')).processInfo
@@ -203,7 +203,8 @@ async function base1(v, fichier) {
   const browser = await chromium.launch({ args });
   try {
     const page = await browser.newPage();
-    await page.goto(v.url + '/favicon.ico').catch(() => {});
+    // Une page sans icône échoue ici : seul le processus de rendu compte.
+    await page.goto(v.url + '/favicon.ico').catch(() => undefined);
     const cdp = await browser.newBrowserCDPSession(),
       pid = (await cdp.send('SystemInfo.getProcessInfo')).processInfo
         .filter((p) => p.type === 'renderer')

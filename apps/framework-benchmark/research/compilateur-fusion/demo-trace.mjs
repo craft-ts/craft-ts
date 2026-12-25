@@ -125,7 +125,8 @@ for (const route of ['/counter', '/herbier']) {
     });
     try {
       const p = await b.newPage();
-      await p.goto(url + '/favicon.ico').catch(() => {});
+      // Une page sans icône échoue ici : seul le processus de rendu compte.
+      await p.goto(url + '/favicon.ico').catch(() => undefined);
       const cdp = await b.newBrowserCDPSession();
       acc.chargement.push(
         await trace(cdp, async () => {
