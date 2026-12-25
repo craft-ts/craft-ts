@@ -162,7 +162,7 @@ async function main(argv: string[]): Promise<number> {
             .join('\n') + '\n',
         );
         const selected = Number(
-          await readline.question('Angular project number: '),
+          await readline.question('Project number: '),
         );
         common.project = projects[selected - 1];
         if (!common.project) throw new Error('Invalid project selection.');
@@ -1228,7 +1228,7 @@ Options:
   --force                      Merge into a non-empty destination directory
   --json                       Emit the creation result as JSON
   --root <dir>                 Workspace root (defaults to cwd)
-  --project <name|tsconfig>    Angular project or tsconfig
+  --project <name|tsconfig>    Project or tsconfig
   --parent <file#collection>   Parent craftRoutes collection
   --component <file#Export>    Existing Craft component
   --feature-file <file>        Create/use an explicit lazy feature collection

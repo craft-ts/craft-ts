@@ -1526,7 +1526,13 @@ function listFilesOnDisk(rootDir: string): string[] {
   const result: string[] = [];
   const visit = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (['node_modules', 'dist', '.angular', '.git'].includes(entry.name)) {
+      // A hidden folder is not part of the app: `.references` vendors whole
+      // projects, each with its own tsconfig.app.json.
+      if (
+        entry.isDirectory() &&
+        (entry.name.startsWith('.') ||
+          ['node_modules', 'dist'].includes(entry.name))
+      ) {
         continue;
       }
       const filePath = join(directory, entry.name);

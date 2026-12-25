@@ -40,6 +40,15 @@ describe('craft route commands', () => {
     ]);
   });
 
+  it('does not take the vendored references of a generated app for projects', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'craft-route-references-'));
+    temporaryDirectories.push(root);
+    await write(root, 'tsconfig.app.json', '{}');
+    await write(root, '.references/craft-ts/apps/demo/tsconfig.app.json', '{}');
+
+    expect(listAngularProjects(root)).toEqual(['']);
+  });
+
   it('discovers every craftRoutes parent in the selected Angular project', async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-route-parents-'));
     temporaryDirectories.push(root);
