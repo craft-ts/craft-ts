@@ -28,10 +28,12 @@ const atoms = new Map<string, AtomicRule>();
 // not enough: a reset followed by as many additions leaves the size unchanged.
 const selfStateClassNames = new Map<SelfState, ReadonlySet<string>>();
 let slotPlacements: ReadonlyMap<string, AsyncSlotPlacement> | undefined;
+let attributeValues: ReadonlyMap<string, ReadonlySet<string>> | undefined;
 
 const dropCaches = (): void => {
   selfStateClassNames.clear();
   slotPlacements = undefined;
+  attributeValues = undefined;
 };
 
 /** A class already registered keeps its first rule. */
@@ -139,4 +141,26 @@ export function ɵasyncSlotPlacementOfClass(
     if (found) placement = found;
   }
   return placement;
+}
+
+/**
+ * The values the sheets' axes open on for an attribute, by its lowercase name,
+ * as HTML matches it. The renderer asks in development, to report a binding
+ * that can never match.
+ */
+export function ɵstyleValuesOfAttribute(
+  attribute: string,
+): ReadonlySet<string> | undefined {
+  if (!attributeValues) {
+    const values = new Map<string, Set<string>>();
+    for (const { conditions } of atoms.values()) {
+      for (const { driver } of conditions) {
+        if (driver.kind !== 'setAttribute') continue;
+        const name = driver.name.toLowerCase();
+        values.set(name, (values.get(name) ?? new Set()).add(driver.value));
+      }
+    }
+    attributeValues = values;
+  }
+  return attributeValues.get(attribute.toLowerCase());
 }

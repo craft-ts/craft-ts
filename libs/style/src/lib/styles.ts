@@ -334,6 +334,7 @@ export {
   CRAFT_REPLAY_STATE_ATTRIBUTES,
   ɵasyncSlotPlacementOfClass,
   ɵcraftStyleClassesForSelfState,
+  ɵstyleValuesOfAttribute,
   type AsyncSlotPlacement,
 } from './atom-registry.ts';
 
