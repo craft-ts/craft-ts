@@ -167,6 +167,8 @@ export const { ReplayBridge } = craftService(
         origin,
       );
       connection.started = true;
+      // The page may have reloaded: its new replay is not confirmed yet.
+      connection.frameReady = false;
       connection.status = 'ready';
       if (connection.resumeIndex > 0)
         updateGlobalProgress(participantId, connection.resumeIndex);

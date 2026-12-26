@@ -491,7 +491,10 @@ export const { ReplayPlayback } = craftService(
 
     function playReplay(): void {
       registers.playbackRequested = true;
-      send('play');
+      // A page still mounting would play ahead of its own delays: it gets the
+      // command when it says it is ready (`onFrameReady`).
+      for (const connection of frameConnections.values())
+        if (connection.frameReady) send('play', {}, connection.participantId);
       stopReplayVisibilityClock();
       const baseElapsedMs = registers.clockElapsedMs;
       registers.clockStartedAt = monotonicMs();
