@@ -948,6 +948,9 @@ function recordedStartupActivation(
   );
 }
 
+const isRouterOutletCreation = (event: SendContextEvent): boolean =>
+  event.name === 'create:CraftRouterOutlet';
+
 /**
  * The recorded instant at which the delays armed while the page mounted
  * started, to rebase the clock of a replay launch on. `undefined` when the
@@ -986,13 +989,24 @@ function recordedMountInstant(
         precedesActivation(event),
     )
     .at(-1);
-  const creation = before.find(
+  const creations = before.filter(
     (event) =>
       event.kind === 'component-lifecycle' &&
       event.name?.startsWith('create:') === true &&
       (load === undefined || event.sequence > load.sequence) &&
       precedesActivation(event),
   );
+  // A first load records no `route-load`: its page is what the innermost
+  // router outlet created, possibly long after the shell around it.
+  const creation =
+    creations
+      .filter(
+        (event, index) =>
+          !isRouterOutletCreation(event) &&
+          index > 0 &&
+          isRouterOutletCreation(creations[index - 1]),
+      )
+      .at(-1) ?? creations[0];
   const mount = creation ?? activation;
   return mount && timeOf(mount);
 }

@@ -7333,15 +7333,15 @@ describe('a replay launch whose page is not mounted yet', () => {
     }
   }
 
-  const created = (time: number): SendContextEvent => ({
-    id: 'create-page',
+  const created = (time: number, name = 'Page'): SendContextEvent => ({
+    id: `create-${name}`,
     sequence: 0,
     timestamp: time,
     elapsedMs: time,
     kind: 'component-lifecycle',
     phase: 'emitted',
-    name: 'create:Page',
-    payload: { transition: 'create', componentName: 'Page' },
+    name: `create:${name}`,
+    payload: { transition: 'create', componentName: name },
   });
   const routeTrace = (
     time: number,
@@ -7442,6 +7442,33 @@ describe('a replay launch whose page is not mounted yet', () => {
       expect(expiredAt).toEqual([1_039]);
       expect(clock.now()).toBe(1_200);
     });
+  });
+
+  it('starts the delays of a lazy page when the page was created, not its shell', async () => {
+    await launch(
+      [
+        created(3, 'Shell'),
+        created(15, 'CraftRouterOutlet'),
+        created(300),
+        created(302, 'PageChild'),
+        activationAt(308, '/', 1),
+        hoverAt(360),
+      ],
+      async ({ clock, replay, publish }) => {
+        // Armed as the page mounts: due at 600, after the first action.
+        const expiredAt: number[] = [];
+        clock.schedule(() => expiredAt.push(clock.now()), 300);
+        publish({ outcome: 'activated' });
+        const startup = follow(replay.advanceStartup());
+        await pump();
+
+        expect(startup).toEqual({ done: true });
+        expect(clock.now()).toBe(360);
+        expect(expiredAt).toEqual([]);
+        await clock.advanceTo(700);
+        expect(expiredAt).toEqual([600]);
+      },
+    );
   });
 
   it('runs the delay of a startup guard the page starts late, one task at a time', async () => {

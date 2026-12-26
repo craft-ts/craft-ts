@@ -308,13 +308,6 @@ function togglePick(
 export const { ShopUi } = craftService(
   { name: 'shopUi', providedIn: 'global' },
   function* () {
-    yield* state('categoryFilter', 'all', function* ({ set }) {
-      yield* craftMethod('choose', (categoryId: string) => set(categoryId));
-      yield* craftMethod('showAll', () => set('all'));
-    });
-    yield* state('searchTerm', '', function* ({ set }) {
-      yield* craftMethod('search', (value: string) => set(value));
-    });
     yield* state('formulaPicks', {} as FormulaPicks, function* ({ update }) {
       yield* craftMethod(
         'toggle',
