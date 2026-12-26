@@ -2,6 +2,7 @@ import {
   craftComputed,
   craftService,
   isCraftException,
+  mutation,
   query,
 } from '@craft-ts/core';
 import { catalog, placeOrder } from './api';
@@ -59,7 +60,7 @@ export const { StorefrontView, provideStorefrontView } = craftService(
         });
       },
     );
-    yield* query('placeOrderProcess', {
+    yield* mutation('placeOrderProcess', {
       method: (lines: readonly CartLine[]) => lines,
       loader: function* ({ params: lines }) {
         const order = yield* placeOrder({ lines });

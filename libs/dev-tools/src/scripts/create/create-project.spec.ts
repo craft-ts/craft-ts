@@ -9,6 +9,12 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { OxlintConfig } from 'oxlint';
@@ -1224,6 +1230,7 @@ describe('createCraftProject', () => {
     );
     expect(nodeHttp).toContain('new ReadableStream<Uint8Array>');
     expect(nodeHttp).not.toMatch(/\bas\s+/);
+    await expect(abortsWhenTheClientLeaves(nodeHttp)).resolves.toBe(true);
     expect(
       await readFile(join(result.directory, 'src/server/server.ts'), 'utf8'),
     ).not.toContain('IncomingMessage');
@@ -2083,3 +2090,54 @@ describe('the dev-tools README', () => {
     expect(readme).not.toMatch(/typed[- ]CSS/i);
   });
 });
+
+/**
+ * Runs the generated Node adapter behind a real server, with an application
+ * that never answers, then drops the client once the body has been read.
+ */
+async function abortsWhenTheClientLeaves(nodeHttp: string): Promise<boolean> {
+  let received: AbortSignal | undefined;
+  const application = {
+    async handle(request: Request) {
+      await request.text();
+      received = request.signal;
+      return new Promise<Response>(() => undefined);
+    },
+  };
+  const adapter = {} as {
+    handleRequest(
+      request: IncomingMessage,
+      response: ServerResponse,
+    ): Promise<void>;
+  };
+  new Function(
+    'require',
+    'exports',
+    ts.transpileModule(nodeHttp, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText,
+  )(() => ({ application }), adapter);
+  const server = createServer((request, response) => {
+    void adapter.handleRequest(request, response);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const client = new AbortController();
+  try {
+    const { port } = server.address() as AddressInfo;
+    void fetch(`http://127.0.0.1:${port}/__server-functions`, {
+      method: 'POST',
+      body: '{}',
+      signal: client.signal,
+    }).catch(() => undefined);
+    await vi.waitFor(() => expect(received).toBeDefined());
+    client.abort();
+    await vi.waitFor(() => expect(received?.aborted).toBe(true));
+    return true;
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}

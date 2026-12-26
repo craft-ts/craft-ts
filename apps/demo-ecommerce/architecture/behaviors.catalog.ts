@@ -3,24 +3,9 @@ export const behaviorCatalog = {
   "version": 1,
   "behaviors": [
     {
-      "id": "command:adminView.adminAction#success",
-      "kind": "command",
-      "file": "src/client/admin-page.ts"
-    },
-    {
       "id": "command:adminView.adminStore#success",
       "kind": "command",
       "file": "src/client/admin-page.ts"
-    },
-    {
-      "id": "command:session.signOutProcess#success",
-      "kind": "command",
-      "file": "src/client/shop-state.ts"
-    },
-    {
-      "id": "command:storefrontView.placeOrderProcess#success",
-      "kind": "command",
-      "file": "src/client/storefront-view.ts"
     },
     {
       "id": "method:cartLogsPageState.addProduct",
@@ -43,6 +28,11 @@ export const behaviorCatalog = {
       "file": "src/client/cart-logs-state.ts"
     },
     {
+      "id": "mutation:adminView.adminAction#success",
+      "kind": "mutation",
+      "file": "src/client/admin-page.ts"
+    },
+    {
       "id": "mutation:cart.syncServerCart#success",
       "kind": "mutation",
       "file": "src/client/shop-state.ts"
@@ -51,6 +41,16 @@ export const behaviorCatalog = {
       "id": "mutation:session.signInProcess#success",
       "kind": "mutation",
       "file": "src/client/shop-state.ts"
+    },
+    {
+      "id": "mutation:session.signOutProcess#success",
+      "kind": "mutation",
+      "file": "src/client/shop-state.ts"
+    },
+    {
+      "id": "mutation:storefrontView.placeOrderProcess#success",
+      "kind": "mutation",
+      "file": "src/client/storefront-view.ts"
     },
     {
       "id": "route:ecommerce:",

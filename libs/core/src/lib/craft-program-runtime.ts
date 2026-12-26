@@ -5,6 +5,7 @@ import type { AnyCraftException } from './craft-exception';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { CraftGenShortCircuit, isCraftGenShortCircuit } from './craft-gen';
 import {
+  CRAFT_PROMISE_AWAIT_REQUEST_MARKER,
   executeGeneratorCompatibleFactory,
   GUARD_AWAIT_REQUEST_MARKER,
   isGenerator,
@@ -15,6 +16,8 @@ import {
   type GuardAwaitResourceLike,
   type ResolveGeneratorResult,
   type RuntimeAwaitRequest,
+  ɵBIND_LOAD_SIGNAL,
+  type ɵLoadBoundValue,
 } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
 import {
@@ -129,9 +132,38 @@ export type CraftProgramPumpOptions = {
   appStartNotSupportedErrorMessage?: string;
   /** Abort signal for temporal awaits owned by the current async program. */
   abortSignal?: AbortSignal;
+  /** Aborts, while the program runs, the reads it yields: `GET` and `HEAD`. */
+  requestSignal?: AbortSignal;
   /** Clock captured by the owning runtime (for example, a stream context). */
   temporalRuntime?: CraftTemporalRuntime;
 };
+
+function isLoadBoundValue(value: unknown): value is ɵLoadBoundValue {
+  return typeof value === 'function' && ɵBIND_LOAD_SIGNAL in value;
+}
+
+function bindLoadSignal(
+  value: unknown,
+  loadSignal: AbortSignal | undefined,
+): unknown {
+  return loadSignal && isLoadBoundValue(value)
+    ? value[ɵBIND_LOAD_SIGNAL](loadSignal)
+    : value;
+}
+
+// The requests of a program follow its signal while it runs only: a load that
+// has settled is aborted too when the next one starts, and a request kept from
+// it must still be sendable.
+function followUntilReleased(source: AbortSignal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort(source.reason);
+  if (source.aborted) abort();
+  else source.addEventListener('abort', abort, { once: true });
+  return {
+    signal: controller.signal,
+    release: () => source.removeEventListener('abort', abort),
+  };
+}
 
 // Pumps `iterator` synchronously, resolving craft service yields, until it
 // completes, throws a `CraftGenShortCircuit` (caught and surfaced as the carried
@@ -161,6 +193,17 @@ export function pumpCraftProgramSync(
 
     while (!current.done) {
       const yielded = current.value;
+
+      // Started here, while the injection context of the program is current.
+      if (isPromiseAwaitRequest(yielded) && yielded.start) {
+        return {
+          kind: 'await',
+          request: {
+            [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
+            value: yielded.start(options.abortSignal),
+          },
+        };
+      }
 
       if (
         isGuardAwaitRequest(yielded) ||
@@ -207,7 +250,9 @@ export function pumpCraftProgramSync(
         throw new Error(options.invalidYieldErrorMessage);
       }
 
-      current = iterator.next(resolution.value as never);
+      current = iterator.next(
+        bindLoadSignal(resolution.value, options.requestSignal) as never,
+      );
     }
 
     return { kind: 'done', value: current.value };
@@ -394,10 +439,12 @@ export async function executeGeneratorCompatibleFactoryAsync<
   abortSignal?: AbortSignal;
 }): Promise<CraftProgramSettledStep> {
   const injector = getInjector();
+  const load = abortSignal && followUntilReleased(abortSignal);
   const options: CraftProgramPumpOptions = {
     invalidYieldErrorMessage,
     appStartNotSupportedErrorMessage,
     abortSignal,
+    requestSignal: load?.signal,
   };
   const wrappedFactory = runInCraftContext(injector, () =>
     injectFnWrapper()(factory),
@@ -408,23 +455,27 @@ export async function executeGeneratorCompatibleFactoryAsync<
     wrappedFactory.apply(thisArg, args),
   );
 
-  if (!isGenerator(result)) {
-    return { kind: 'done', value: await result };
+  try {
+    if (!isGenerator(result)) {
+      return { kind: 'done', value: await result };
+    }
+
+    const first = runInCraftContext(injector, () =>
+      pumpCraftProgramSync(result, injector, options),
+    );
+    const settled = await driveCraftProgramAsync(
+      result,
+      injector,
+      first,
+      options,
+    );
+
+    return settled.kind === 'done'
+      ? { kind: 'done', value: await settled.value }
+      : settled;
+  } finally {
+    load?.release();
   }
-
-  const first = runInCraftContext(injector, () =>
-    pumpCraftProgramSync(result, injector, options),
-  );
-  const settled = await driveCraftProgramAsync(
-    result,
-    injector,
-    first,
-    options,
-  );
-
-  return settled.kind === 'done'
-    ? { kind: 'done', value: await settled.value }
-    : settled;
 }
 
 /**

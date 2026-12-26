@@ -166,7 +166,10 @@ describe('generator server middleware', () => {
       .handler(() => 'unreachable')
       .exposeErrors({});
     await expect(
-      createServer({ functions: [fn] }).invoke('test.cycle', { filter: 'x' }),
+      createServer({ functions: [], internalFunctions: [fn] }).invoke(
+        'test.cycle',
+        { filter: 'x' },
+      ),
     ).rejects.toThrow('Cyclic middleware execution involving "test.self".');
   });
 });

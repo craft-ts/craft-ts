@@ -9,6 +9,8 @@ export type CraftHttpRequest = {
   /** JSON is the default; raw preserves BodyInit values such as File/Blob. */
   bodyMode?: 'json' | 'raw';
   signal?: AbortSignal;
+  /** The load the request belongs to: it aborts it as `signal` does. */
+  loadSignal?: AbortSignal;
   timeout?: number;
 };
 
@@ -28,15 +30,19 @@ const CRAFT_HTTP_RESPONSE_METADATA = Symbol('craft-http-response-metadata');
 export async function craftFetchTransport<T = unknown>(
   request: CraftHttpRequest,
 ): Promise<CraftHttpResponse<T>> {
+  const signals = [request.signal, request.loadSignal].filter(
+    (signal) => signal !== undefined,
+  );
   const controller =
-    request.timeout === undefined && request.signal === undefined
+    request.timeout === undefined && signals.length === 0
       ? undefined
       : new AbortController();
-  const abortFromRequest = () => controller?.abort(request.signal?.reason);
-  request.signal?.addEventListener('abort', abortFromRequest, { once: true });
-  if (request.signal?.aborted) {
-    abortFromRequest();
-  }
+  const releases = signals.map((signal) => {
+    const abort = () => controller?.abort(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+    return () => signal.removeEventListener('abort', abort);
+  });
 
   const timeoutId =
     request.timeout === undefined
@@ -91,7 +97,7 @@ export async function craftFetchTransport<T = unknown>(
     if (timeoutId !== undefined) {
       clearTimeout(timeoutId);
     }
-    request.signal?.removeEventListener('abort', abortFromRequest);
+    for (const release of releases) release();
   }
 }
 

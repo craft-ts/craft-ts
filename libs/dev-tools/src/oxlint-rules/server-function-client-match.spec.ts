@@ -36,6 +36,35 @@ describe('server-function-client-match', () => {
     expect(messages).toEqual([]);
   });
 
+  it.each(['animals.add', 'animals.other'])(
+    'checks the id of a definition that declares files (%s)',
+    async (clientId) => {
+      const messages = await lintFixture({
+        'animals/add.fn-serveur.ts': `
+          import { serverFunction, fileField } from '@craft-ts/core/server';
+          export const addAnimal = serverFunction('animals.add', schema, {
+            exposure: 'client',
+            files: { photo: fileField({ maxBytes: 10 }) },
+          }).handler(() => 'ok').exposeErrors({});
+        `,
+        'animals/add.fn-client.ts': `
+          import { craftUnique, createServerFunctionClient } from '@craft-ts/core';
+          import type { addAnimal as ServerAddAnimal } from './add.fn-serveur';
+          export const addAnimal = createServerFunctionClient<typeof ServerAddAnimal>(
+            craftUnique('${clientId}'),
+          );
+        `,
+      });
+      expect(messages).toEqual(
+        clientId === 'animals.add'
+          ? []
+          : [
+              'The client facade id "animals.other" does not match server definition id "animals.add".',
+            ],
+      );
+    },
+  );
+
   it.each(['users.list', 'users.other'])(
     'checks the id of a portable server definition (%s)',
     async (clientId) => {

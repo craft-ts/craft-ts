@@ -15,6 +15,7 @@ import type {
   ValidateFactoryScope,
 } from './craft-service/service-types';
 import type { CraftDecoder } from './craft-codec';
+import { ɵBIND_LOAD_SIGNAL } from './craft-generator-runtime';
 import {
   ɵresolveCraftHttpHeaders,
   type CraftHttpHeaders,
@@ -904,6 +905,7 @@ function createCraftHttpRequest<
   writtenConfig: Config,
   bodyMode: 'json' | 'raw',
   target: CraftHttpClientTarget,
+  loadSignal?: AbortSignal,
 ): CraftHttpRequestFromConfig<Uppercase<Method>, Config> {
   const resolvedUrl = resolveCraftHttpClientUrl(target, writtenConfig.url);
   const config: Config =
@@ -913,13 +915,25 @@ function createCraftHttpRequest<
   const normalizedMethod = normalizeMethod(method) as Uppercase<Method>;
   const exceptionDependencies =
     createCraftHttpClientExceptionDependenciesMetadata(config.exceptions);
+  // A load aborts its reads. The browser could drop a write the server has
+  // already processed: only its own `signal` cuts that one.
+  const readLoadSignal =
+    normalizedMethod === 'GET' || normalizedMethod === 'HEAD'
+      ? loadSignal
+      : undefined;
+  // A request that was cut rejects, so no exception rule or `HttpError` speaks
+  // for it. A write left alone answers as usual, to its rules and to traces.
+  const throwIfCut = () => {
+    if (readLoadSignal || config.signal?.aborted) loadSignal?.throwIfAborted();
+  };
   const request = async (): CraftHttpClientResult<
     ExtractCraftHttpClientSuccess<Config>,
     ExtractCraftHttpClientExceptions<Config>,
     ExtractCraftHttpClientResponseDecodeError<Config>
   > => {
+    throwIfCut();
     try {
-      return await executeCraftHttpTrace(
+      const resolved = await executeCraftHttpTrace(
         injector,
         {
           method: normalizedMethod,
@@ -939,6 +953,7 @@ function createCraftHttpRequest<
             }
             const response = await craftFetchTransport({
               ...toCraftFetchRequest(normalizedMethod, config, bodyMode),
+              loadSignal: readLoadSignal,
               commonHeaders:
                 target.headers &&
                 ɵresolveCraftHttpHeaders(
@@ -947,6 +962,7 @@ function createCraftHttpRequest<
                   target.headers,
                 ),
             });
+            throwIfCut();
             const responseBody = response.body;
 
             if (response.status < 200 || response.status >= 300) {
@@ -984,6 +1000,7 @@ function createCraftHttpRequest<
               ) as ExtractCraftHttpClientResponseDecodeError<Config>;
             }
           } catch (error) {
+            throwIfCut();
             return resolveCraftHttpClientError(
               normalizedMethod,
               config,
@@ -992,7 +1009,11 @@ function createCraftHttpRequest<
           }
         },
       );
+      // Whatever its method, nothing is published for an abandoned load.
+      loadSignal?.throwIfAborted();
+      return resolved;
     } catch (error) {
+      loadSignal?.throwIfAborted();
       // Replay trace adapters can supply a recorded transport failure before
       // the live transport callback runs. Normalize it through the same Craft
       // HTTP error path as a real fetch rejection.
@@ -1005,6 +1026,19 @@ function createCraftHttpRequest<
   };
 
   return Object.defineProperties(request, {
+    [ɵBIND_LOAD_SIGNAL]: {
+      value: (signal: AbortSignal) =>
+        createCraftHttpRequest(
+          injector,
+          method,
+          writtenConfig,
+          bodyMode,
+          target,
+          signal,
+        ),
+      enumerable: false,
+      configurable: false,
+    },
     method: {
       value: normalizedMethod,
       enumerable: false,

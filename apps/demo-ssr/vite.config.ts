@@ -64,6 +64,20 @@ function ssrDemoPlugin() {
 
         void (async () => {
           try {
+            if (url.pathname === '/__server-functions') {
+              const [{ developmentApplication }, { respondWithApplication }] =
+                await Promise.all([
+                  server.ssrLoadModule('/src/server-functions.ts'),
+                  server.ssrLoadModule('/src/node-adapter.ts'),
+                ]);
+              await respondWithApplication(
+                developmentApplication,
+                request,
+                response,
+              );
+              return;
+            }
+
             const renderer = await server.ssrLoadModule('/src/server.ts');
 
             if (url.pathname === '/api/deferred') {

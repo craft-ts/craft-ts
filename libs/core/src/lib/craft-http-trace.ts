@@ -61,6 +61,76 @@ let activeHttpReplay:
 let craftHttpTransportDepth = 0;
 let activeResumeBarrier: CraftHttpResumeBarrier | undefined;
 
+/**
+ * What a trace, a recording or a replay may see of a request: a file or binary
+ * value is reduced to its size and declared type, its name masked (it can be
+ * personal), and the values of a form are left out. The request itself is not
+ * touched.
+ */
+function withoutFileContents(
+  context: CraftHttpTraceContext,
+): CraftHttpTraceContext {
+  const params = describeFiles(context.params, new Map());
+  const payload = describeFiles(context.payload, new Map());
+  if (params === context.params && payload === context.payload) return context;
+  return {
+    ...context,
+    ...(context.params === undefined ? {} : { params }),
+    ...(context.payload === undefined ? {} : { payload }),
+  };
+}
+
+/** Returns `value` itself when it holds nothing to describe. */
+function describeFiles(value: unknown, seen: Map<object, unknown>): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  if (typeof Blob !== 'undefined' && value instanceof Blob) {
+    return {
+      craftFile: true,
+      ...('name' in value ? { declaredName: '[REDACTED]' } : {}),
+      declaredType: value.type,
+      size: value.size,
+    };
+  }
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
+    return { craftBinary: true, size: value.byteLength };
+  }
+  if (typeof FormData !== 'undefined' && value instanceof FormData) {
+    const fields: (readonly [string, unknown])[] = [];
+    value.forEach((entry, field) => {
+      fields.push([
+        field,
+        typeof entry === 'string'
+          ? { size: new TextEncoder().encode(entry).byteLength }
+          : describeFiles(entry, seen),
+      ]);
+    });
+    return { craftFormData: fields };
+  }
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  if (
+    !Array.isArray(value) &&
+    prototype !== Object.prototype &&
+    prototype !== null
+  ) {
+    return value;
+  }
+  const known = seen.get(value);
+  if (known !== undefined) return known;
+  // Registered before its entries, so that a cycle leads to the copy.
+  const copy: Record<string, unknown> | unknown[] = Array.isArray(value)
+    ? []
+    : {};
+  seen.set(value, copy);
+  let changed = false;
+  for (const [key, entry] of Object.entries(value)) {
+    const described = describeFiles(entry, seen);
+    changed ||= described !== entry;
+    Reflect.set(copy, key, described);
+  }
+  if (!changed) seen.set(value, value);
+  return changed ? copy : value;
+}
+
 /** Installs the outbound-call gate for a functional-resume launch. */
 export function ɵinstallCraftHttpResumeBarrier(
   barrier: CraftHttpResumeBarrier,
@@ -73,11 +143,12 @@ export function ɵinstallCraftHttpResumeBarrier(
 
 /** Apply the active resume barrier without installing HTTP trace capture. */
 export function ɵexecuteCraftHttpResumeBarrier<Result>(
-  context: CraftHttpTraceContext,
+  sent: CraftHttpTraceContext,
   next: () => Promise<Result>,
 ): Promise<Result> | undefined {
   const barrier = activeResumeBarrier;
   if (!barrier) return undefined;
+  const context = withoutFileContents(sent);
   return Promise.resolve(barrier.decide(context)).then((decision) => {
     switch (decision.kind) {
       case 'live':
@@ -249,9 +320,10 @@ export function provideCraftHttpTrace(
 
 export function executeCraftHttpTrace<Value>(
   injector: CraftInjector,
-  context: CraftHttpTraceContext,
+  sent: CraftHttpTraceContext,
   next: () => Promise<Value>,
 ): Promise<Value> {
+  const context = withoutFileContents(sent);
   const resumed = ɵexecuteCraftHttpResumeBarrier(context, next);
   if (resumed) return resumed;
   // Replay safety applies independently of the app's development mode. If a

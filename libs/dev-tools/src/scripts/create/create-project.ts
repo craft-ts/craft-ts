@@ -2429,49 +2429,106 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const abortController = new AbortController();
-  const abort = () => abortController.abort();
+  // Once the body is read, only the response tells that the client left.
   const close = () => {
-    if (!request.complete) abort();
+    if (!response.writableEnded) abortController.abort();
   };
-  request.once('aborted', abort);
-  request.once('close', close);
+  response.once('close', close);
+  const body = requestBody(request);
+  response.once('finish', () => {
+    if (!request.complete) body?.discard();
+  });
   return application
-    .handle(toWebRequest(request, abortController.signal))
+    .handle(toWebRequest(request, body, abortController.signal))
     .then((webResponse) => writeWebResponse(webResponse, response, request.method === 'HEAD'))
     .finally(() => {
-    request.off('aborted', abort);
-    request.off('close', close);
+      response.off('close', close);
     });
 }
 
-function toWebRequest(request: IncomingMessage, signal: AbortSignal): Request {
+type RequestBody = {
+  readonly stream: ReadableStream<Uint8Array>;
+  /** Stops handing the rest of the body to the application, and drops it. */
+  readonly discard: () => void;
+};
+
+// A refused body is not kept: a little is still read, so that a short one ends
+// and the connection stays usable, then the client is disconnected. Closing at
+// once would lose the response the client is waiting for.
+const DISCARDED_BYTES = 1_048_576;
+const DISCARD_MILLISECONDS = 1_000;
+
+function requestBody(request: IncomingMessage): RequestBody | undefined {
+  const method = request.method ?? 'GET';
+  if (method === 'GET' || method === 'HEAD') return undefined;
+  let detach = () => {};
+  let discarding = false;
+  const discard = () => {
+    if (discarding) return;
+    discarding = true;
+    detach();
+    let dropped = 0;
+    request.on('data', (chunk) => {
+      dropped += chunk.length;
+      if (dropped > DISCARDED_BYTES) request.pause();
+    });
+    request.resume();
+    const timer = setTimeout(() => {
+      if (!request.complete) request.socket.destroy();
+    }, DISCARD_MILLISECONDS);
+    request.once('end', () => clearTimeout(timer));
+    request.socket.once('close', () => clearTimeout(timer));
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      // One chunk at a time: the socket waits for the application to read.
+      const data = (chunk: Buffer | string) => {
+        controller.enqueue(
+          typeof chunk === 'string' ? new TextEncoder().encode(chunk) : new Uint8Array(chunk),
+        );
+        request.pause();
+      };
+      const end = () => controller.close();
+      const error = (cause: Error) => controller.error(cause);
+      detach = () => {
+        request.off('data', data);
+        request.off('end', end);
+        request.off('error', error);
+        // An error after the refusal has nobody left to tell.
+        request.on('error', () => {});
+      };
+      request.on('data', data);
+      request.once('end', end);
+      request.once('error', error);
+      request.pause();
+    },
+    pull() {
+      request.resume();
+    },
+    cancel() {
+      // The response is still to be written: nothing is read until it is.
+      detach();
+      request.pause();
+    },
+  });
+  return { stream, discard };
+}
+
+function toWebRequest(
+  request: IncomingMessage,
+  body: RequestBody | undefined,
+  signal: AbortSignal,
+): Request {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
     if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
   }
   const method = request.method ?? 'GET';
-  const hasBody = method !== 'GET' && method !== 'HEAD';
-  const body = hasBody
-    ? new ReadableStream<Uint8Array>({
-        start(controller) {
-          request.on('data', (chunk) => {
-            controller.enqueue(
-              typeof chunk === 'string' ? new TextEncoder().encode(chunk) : new Uint8Array(chunk),
-            );
-          });
-          request.once('end', () => controller.close());
-          request.once('error', (cause) => controller.error(cause));
-        },
-        cancel() {
-          request.destroy();
-        },
-      })
-    : undefined;
   const requestInit: RequestInit & { duplex?: 'half' } = {
     method,
     headers,
     signal,
-    ...(body ? { body, duplex: 'half' } : {}),
+    ...(body ? { body: body.stream, duplex: 'half' } : {}),
   };
   return new Request(
     'http://' + (request.headers.host ?? '127.0.0.1') + (request.url ?? '/'),
@@ -2485,7 +2542,12 @@ function writeWebResponse(
   head: boolean,
 ): Promise<void> {
   response.statusCode = webResponse.status;
-  webResponse.headers.forEach((value, name) => response.setHeader(name, value));
+  webResponse.headers.forEach((value, name) => {
+    if (name !== 'set-cookie') response.setHeader(name, value);
+  });
+  // Cookies cannot be joined into one header, nor set one after the other.
+  const cookies = webResponse.headers.getSetCookie();
+  if (cookies.length > 0) response.setHeader('set-cookie', cookies);
   if (head || webResponse.body === null) {
     response.end();
     return Promise.resolve();
@@ -2558,7 +2620,7 @@ describe('server function registry', () => {
   });
 
   it('rejects invalid output', async () => {
-    const server = createServer({ functions: [invalidOutput] });
+    const server = createServer({ functions: [], internalFunctions: [invalidOutput] });
     await expect(server.invoke('starter.invalid-output', undefined)).rejects.toThrow(
       'CRAFT_SERVER_FUNCTION_OUTPUT_INVALID',
     );

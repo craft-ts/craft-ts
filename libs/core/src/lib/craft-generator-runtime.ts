@@ -51,6 +51,12 @@ export type RuntimePromiseAwaitRequest = Readonly<{
    * without this hook a promise backed by a subscription would leak it.
    */
   cancel?: () => void;
+  /**
+   * Starts the producer with the signal of the program that awaits it, which a
+   * `query` loader has and a `mutation` or `asyncProcess` loader does not. Only
+   * the async program driver calls it; any other driver reads `value`.
+   */
+  start?: (abortSignal: AbortSignal | undefined) => PromiseLike<unknown>;
 }>;
 
 export function isPromiseAwaitRequest(
@@ -62,6 +68,17 @@ export function isPromiseAwaitRequest(
     CRAFT_PROMISE_AWAIT_REQUEST_MARKER in value
   );
 }
+
+/**
+ * Carried by a resolved yield, a `CraftHttpClient` request, to tie it to the
+ * load which yields it: that load aborts it if it only reads. Only the async program driver calls it, as with
+ * {@link RuntimePromiseAwaitRequest.start}.
+ */
+export const ɵBIND_LOAD_SIGNAL = Symbol('craft-bind-load-signal');
+
+export type ɵLoadBoundValue = Readonly<{
+  [ɵBIND_LOAD_SIGNAL]: (loadSignal: AbortSignal) => unknown;
+}>;
 
 // ---------------------------------------------------------------------------
 // Foreign SYNCHRONOUS yields.

@@ -37,6 +37,7 @@ import {
   CRAFT_PROMISE_AWAIT_REQUEST_MARKER,
   type RuntimePromiseAwaitRequest,
 } from './craft-generator-runtime';
+import { TemporalCancelledError } from './temporal-runtime';
 
 export type ServerFunctionRequest = {
   readonly id: string;
@@ -53,6 +54,12 @@ export type ServerFunctionRequest = {
 
 export type ServerFunctionTransport = (
   request: ServerFunctionRequest,
+  /**
+   * Aborts when the result is no longer wanted: the `query` load that made the
+   * call was superseded, cancelled or destroyed. Absent for a call that must
+   * not be interrupted, as in a `mutation` or an `asyncProcess`.
+   */
+  signal?: AbortSignal,
 ) => unknown | Promise<unknown>;
 
 export type ServerFunctionEndpoint =
@@ -97,13 +104,13 @@ export function provideDefaultServerFunctionTransport() {
 export function createServerFunctionFetchTransport(
   options: ServerFunctionFetchTransportOptions,
 ): ServerFunctionTransport {
-  return (request) => {
+  return (request, signal) => {
     try {
       const endpoint =
         typeof options.endpoint === 'function'
           ? options.endpoint(request.id)
           : options.endpoint;
-      return fetchServerFunctionRequest(request, endpoint, options);
+      return fetchServerFunctionRequest(request, endpoint, signal, options);
     } catch (error) {
       return toServerFunctionHttpError(request, error);
     }
@@ -325,9 +332,7 @@ function* invokeServerFunction(
   const middlewares = attachments.filter(isCraftClientMiddleware);
 
   if (middlewares.length === 0) {
-    return yield* awaitServerFunctionResult(
-      invokeServerFunctionRequest(transport, { id, input }),
-    );
+    return yield* awaitServerFunctionRequest(transport, { id, input });
   }
 
   // The injector must be captured while the invocation is being driven by its
@@ -341,22 +346,21 @@ function* invokeServerFunction(
   yield* awaitServerFunctionResult(
     validateClientContext(id, providedSchemas, context),
   );
-  return yield* awaitServerFunctionResult(
-    invokeServerFunctionRequest(transport, {
-      id,
-      input,
-      context,
-      protocolVersion: 1,
-    }),
-  );
+  return yield* awaitServerFunctionRequest(transport, {
+    id,
+    input,
+    context,
+    protocolVersion: 1,
+  });
 }
 
 function invokeServerFunctionTransport(
   transport: ServerFunctionTransport,
   request: ServerFunctionRequest,
+  signal: AbortSignal | undefined,
 ): Promise<unknown> {
   try {
-    return Promise.resolve(transport(request)).catch((error) =>
+    return Promise.resolve(transport(request, signal)).catch((error) =>
       toServerFunctionHttpError(request, error),
     );
   } catch (error) {
@@ -367,8 +371,10 @@ function invokeServerFunctionTransport(
 function invokeServerFunctionRequest(
   transport: ServerFunctionTransport,
   request: ServerFunctionRequest,
+  signal: AbortSignal | undefined,
 ): Promise<unknown> {
-  const next = () => invokeServerFunctionTransport(transport, request);
+  if (signal?.aborted) return Promise.reject(new TemporalCancelledError());
+  const next = () => invokeServerFunctionTransport(transport, request, signal);
   const result =
     ɵexecuteCraftHttpResumeBarrier(
       {
@@ -381,9 +387,26 @@ function invokeServerFunctionRequest(
   return result
     .catch((error) => toServerFunctionHttpError(request, error))
     .then((settled) => {
-      ɵrecordServerFunctionProof(request.id, settled);
+      // An aborted call proves nothing about the server function.
+      if (!signal?.aborted) ɵrecordServerFunctionProof(request.id, settled);
       return settled;
     });
+}
+
+function* awaitServerFunctionRequest(
+  transport: ServerFunctionTransport,
+  request: ServerFunctionRequest,
+): Generator<RuntimePromiseAwaitRequest, unknown, unknown> {
+  let started: Promise<unknown> | undefined;
+  const start = (signal?: AbortSignal) =>
+    (started ??= invokeServerFunctionRequest(transport, request, signal));
+  return yield {
+    [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
+    get value() {
+      return start();
+    },
+    start,
+  };
 }
 
 function* awaitServerFunctionResult<Result>(
@@ -409,13 +432,47 @@ type ServerFunctionDefinitionContract<
 
 async function defaultServerFunctionTransport(
   request: ServerFunctionRequest,
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  return fetchServerFunctionRequest(request, '/__server-functions');
+  return fetchServerFunctionRequest(request, '/__server-functions', signal);
+}
+
+const isFileValue = (value: unknown): boolean =>
+  typeof Blob === 'function' &&
+  (value instanceof Blob ||
+    (Array.isArray(value) && value.some((item) => item instanceof Blob)));
+
+/**
+ * The `multipart/form-data` form of a call whose input holds files: the request
+ * without them as a JSON part, then one part per file under its input key.
+ * `undefined` when the input holds none, and the call stays JSON.
+ */
+function multipartBody(request: ServerFunctionRequest): FormData | undefined {
+  const { input } = request;
+  if (typeof input !== 'object' || input === null) return undefined;
+  const entries = Object.entries(input);
+  if (!entries.some(([, value]) => isFileValue(value))) return undefined;
+  const body = new FormData();
+  body.append(
+    'craft-request',
+    JSON.stringify({
+      ...request,
+      input: Object.fromEntries(
+        entries.filter(([, value]) => !isFileValue(value)),
+      ),
+    }),
+  );
+  for (const [name, value] of entries) {
+    if (!isFileValue(value)) continue;
+    for (const file of [value].flat()) body.append(name, file as Blob);
+  }
+  return body;
 }
 
 async function fetchServerFunctionRequest(
   request: ServerFunctionRequest,
   endpoint: string | URL,
+  signal: AbortSignal | undefined,
   options: Pick<ServerFunctionFetchTransportOptions, 'fetch' | 'headers'> = {},
 ): Promise<unknown> {
   const fetcher = options.fetch ?? globalThis.fetch;
@@ -435,19 +492,28 @@ async function fetchServerFunctionRequest(
     );
   }
   try {
+    const multipart = multipartBody(request);
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      // Keep the operation visible to network inspectors when the browser
+      // transport cannot expose a Request object's streamed body.
+      'x-craft-function-id': request.id,
+      // En-tête non « simple » : il force un préflight CORS, donc un site
+      // tiers ne peut pas rejouer l'appel avec les cookies de l'utilisateur.
+      'x-craft-protocol': '1',
+      ...options.headers,
+    };
+    if (multipart) {
+      // Only the platform knows the delimiter it writes: it sets this header.
+      for (const name of Object.keys(headers)) {
+        if (name.toLowerCase() === 'content-type') delete headers[name];
+      }
+    }
     const response = await fetcher(endpoint, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        // Keep the operation visible to network inspectors when the browser
-        // transport cannot expose a Request object's streamed body.
-        'x-craft-function-id': request.id,
-        // En-tête non « simple » : il force un préflight CORS, donc un site
-        // tiers ne peut pas rejouer l'appel avec les cookies de l'utilisateur.
-        'x-craft-protocol': '1',
-        ...options.headers,
-      },
-      body: JSON.stringify(request),
+      headers,
+      body: multipart ?? JSON.stringify(request),
+      signal,
     });
 
     let body: unknown;

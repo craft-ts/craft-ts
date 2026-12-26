@@ -9,6 +9,17 @@
 export * from './lib/craft-request-context';
 export type { ServerFunctionDependency } from './lib/client-di-requirement';
 export * from './lib/server-function';
+export {
+  fileField,
+  ServerFunctionFileError,
+  type FileField,
+  type FileFieldOptions,
+  type ServerFunctionFile,
+  type ServerFunctionFileErrorCode,
+  type ServerFunctionFileInputs,
+  type ServerFunctionFiles,
+  type ServerFunctionReceivedFiles,
+} from './lib/server-function-files';
 export * from './lib/server-function-middleware';
 export * from './lib/server-layer';
 export * from './lib/portable-server-function';

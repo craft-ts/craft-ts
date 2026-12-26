@@ -3,7 +3,13 @@ import {
   serverFunctionContract,
   type ServerFunctionContract,
   type ServerFunctionExposure,
+  type ServerFunctionContractFileInputs,
+  type ServerFunctionDistinctFileKeys,
 } from './server-function-contract';
+import type {
+  ServerFunctionFiles,
+  ServerFunctionReceivedFiles,
+} from './server-function-files';
 import type {
   ServerFunctionPipe,
   ServerFunctionDependency,
@@ -98,7 +104,14 @@ export type ServerFunctionHandlerContext<
   readonly signal: AbortSignal;
   /** Stable correlation id; never contains request payload data. */
   readonly requestId?: string;
-};
+} & ServerFunctionFilesContext<Contract>;
+
+/** `files`, for the functions whose contract declares them. */
+type ServerFunctionFilesContext<Contract> = Contract extends {
+  readonly files: infer Files;
+}
+  ? { readonly files: ServerFunctionReceivedFiles<Files> }
+  : unknown;
 
 export type ServerFunctionHandler<
   Contract extends ServerFunctionContract<any, any, any>,
@@ -210,6 +223,8 @@ export type ServerFunctionDefinition<
     input: unknown,
     runtime?: ServerFunctionRuntime,
     clientContext?: Record<string, unknown>,
+    /** Checked files, for a function that declares `files`. */
+    files?: Readonly<Record<string, unknown>>,
   ) => Output | Promise<HandlerSuccess<Output>>;
 };
 
@@ -327,6 +342,34 @@ export function serverFunction<
   const Id extends string,
   Schema extends CraftSchema,
   Exposure extends ServerFunctionExposure,
+  const Files extends ServerFunctionFiles,
+  OutputSchema extends CraftSchema | undefined = undefined,
+  ClientContextSchema extends CraftSchema | undefined = undefined,
+>(
+  id: Id,
+  input: Schema,
+  options: {
+    readonly exposure: Exposure;
+    readonly output?: OutputSchema;
+    readonly clientContext?: ClientContextSchema;
+    readonly codecExemption?: string;
+    /** Files the function takes, next to the input schema. */
+    readonly files: Files & ServerFunctionDistinctFileKeys<Schema, Files>;
+  },
+): ServerFunctionBuilder<
+  ServerFunctionContract<
+    Schema,
+    Exposure,
+    OutputSchema,
+    Id,
+    ClientContextSchema
+  > & { readonly files: Files },
+  readonly []
+>;
+export function serverFunction<
+  const Id extends string,
+  Schema extends CraftSchema,
+  Exposure extends ServerFunctionExposure,
   OutputSchema extends CraftSchema | undefined = undefined,
   ClientContextSchema extends CraftSchema | undefined = undefined,
 >(
@@ -346,6 +389,30 @@ export function serverFunction<
     Id,
     ClientContextSchema
   >,
+  readonly []
+>;
+export function serverFunction<
+  Schema extends CraftSchema,
+  Exposure extends ServerFunctionExposure,
+  OutputSchema extends CraftSchema | undefined,
+  const Files extends ServerFunctionFiles,
+  ClientContextSchema extends CraftSchema | undefined = CraftSchema | undefined,
+>(
+  contract: ServerFunctionContract<
+    Schema,
+    Exposure,
+    OutputSchema,
+    string,
+    ClientContextSchema
+  > & { readonly files: Files },
+): ServerFunctionBuilder<
+  ServerFunctionContract<
+    Schema,
+    Exposure,
+    OutputSchema,
+    string,
+    ClientContextSchema
+  > & { readonly files: Files },
   readonly []
 >;
 export function serverFunction<
@@ -385,6 +452,7 @@ export function serverFunction<
     readonly output?: OutputSchema;
     readonly clientContext?: ClientContextSchema;
     readonly codecExemption?: string;
+    readonly files?: ServerFunctionFiles;
   },
 ): ServerFunctionBuilder<
   ServerFunctionContract<
@@ -405,6 +473,9 @@ export function serverFunction<
           output: options?.output,
           clientContext: options?.clientContext,
           codecExemption: options?.codecExemption,
+          ...(options?.files === undefined
+            ? {}
+            : { files: options.files as never }),
         })
       : contractOrId
   ) as ServerFunctionContract<
@@ -486,7 +557,7 @@ function createDefinition<
         Middlewares
       >;
     },
-    invoke(input, runtime, clientContext) {
+    invoke(input, runtime, clientContext, files) {
       const resolve: ServerFunctionResolver = (token) => {
         if (!runtime?.resolve) {
           throw new Error(
@@ -514,7 +585,8 @@ function createDefinition<
           pipes,
           signal: runtime?.signal ?? NEVER_ABORT_SIGNAL,
           ...(runtime?.requestId ? { requestId: runtime.requestId } : {}),
-        });
+          ...(files ? { files } : {}),
+        } as ServerFunctionHandlerContext<Contract, Pipes, Middlewares>);
 
       const program = runMiddlewareChain(
         middlewares,
@@ -545,7 +617,8 @@ export type ServerFunctionInput<
   >
     ? MergeSchemaInputs<
         readonly [Contract['input'], ...MiddlewareSchemasOfAll<Middlewares>]
-      >
+      > &
+        ServerFunctionContractFileInputs<Contract>
     : never;
 
 /** Ce que le navigateur doit produire pour cette fonction. */
@@ -615,6 +688,35 @@ export type ServerFunctionFactory<
     const Id extends string,
     Schema extends CraftSchema,
     Exposure extends ServerFunctionExposure,
+    const Files extends ServerFunctionFiles,
+    OutputSchema extends CraftSchema | undefined = undefined,
+    ClientContextSchema extends CraftSchema | undefined = undefined,
+  >(
+    id: Id,
+    input: Schema,
+    options: {
+      readonly exposure: Exposure;
+      readonly output?: OutputSchema;
+      readonly clientContext?: ClientContextSchema;
+      readonly codecExemption?: string;
+      readonly files: Files & ServerFunctionDistinctFileKeys<Schema, Files>;
+    },
+  ): ServerFunctionBuilder<
+    ServerFunctionContract<
+      Schema,
+      Exposure,
+      OutputSchema,
+      Id,
+      ClientContextSchema
+    > & { readonly files: Files },
+    readonly [],
+    Defaults,
+    readonly [Schema, ...MiddlewareSchemasOfAll<Defaults>]
+  >;
+  <
+    const Id extends string,
+    Schema extends CraftSchema,
+    Exposure extends ServerFunctionExposure,
     OutputSchema extends CraftSchema | undefined = undefined,
     ClientContextSchema extends CraftSchema | undefined = undefined,
   >(
@@ -651,6 +753,7 @@ export function createServerFunctionFactory<
       readonly output?: CraftSchema;
       readonly clientContext?: CraftSchema;
       readonly codecExemption?: string;
+      readonly files?: ServerFunctionFiles;
     },
   ) => {
     let builder = serverFunction(id, input, {
@@ -662,6 +765,9 @@ export function createServerFunctionFactory<
       ...(options?.codecExemption === undefined
         ? {}
         : { codecExemption: options.codecExemption }),
+      ...(options?.files === undefined
+        ? {}
+        : { files: options.files as never }),
     }) as unknown as {
       use: (middleware: AnyCraftMiddleware) => typeof builder;
     };

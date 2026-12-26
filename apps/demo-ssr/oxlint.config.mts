@@ -44,6 +44,7 @@ export default defineConfig({
       // boundaries; keep the assertion ban strict for the Craft application.
       files: [
         '**/src/production-server.ts',
+        '**/src/node-adapter.ts',
         '**/src/demo-typecheck-indicator.ts',
       ],
       rules: {

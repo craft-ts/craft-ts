@@ -29,7 +29,10 @@ import {
   craftService,
   executeGeneratorCompatibleFactoryAsync,
   getCurrentCraftInjector,
+  insertQueryPipe,
+  insertReactOnMutation,
   isCraftException,
+  mutation,
   query,
 } from '@craft-ts/core';
 import {
@@ -125,6 +128,45 @@ export const { AdminView, provideAdminView } = craftService(
       yield* session.sessionNotice.show(failure.message);
       return true;
     };
+    const adminAction = yield* mutation('adminAction', {
+      method: (action: AdminAction) => action,
+      loader: function* ({ params: action }) {
+        const token = yield* tokenOf();
+        let result: unknown;
+        switch (action.type) {
+          case 'category-save':
+            result = yield* categorySave({ token, category: action.category });
+            break;
+          case 'category-delete':
+            result = yield* categoryDelete({ token, id: action.id });
+            break;
+          case 'product-save':
+            result = yield* productSave({ token, product: action.product });
+            break;
+          case 'product-delete':
+            result = yield* productDelete({ token, id: action.id });
+            break;
+          case 'reset':
+            result = yield* reset({ token });
+            break;
+        }
+        if (yield* leaveOnAuthFailure(result)) return result;
+        const failure = failureOf(result);
+        if (failure) {
+          yield* desk.deskNotice.showFailure(failure.message);
+          return result;
+        }
+        yield* desk.deskNotice.show({
+          tone: 'success',
+          text: successText(action),
+        });
+        if (action.type === 'product-save' && !action.quiet)
+          yield* desk.productDraft.closeSaved();
+        if (action.type === 'category-save')
+          yield* desk.categoryDraft.closeSaved();
+        return result;
+      },
+    });
     const adminStore = yield* query(
       'adminStore',
       {
@@ -135,44 +177,49 @@ export const { AdminView, provideAdminView } = craftService(
           return result;
         },
       },
-      function* ({ resource }) {
-        yield* craftComputed('categories', function* () {
-          return storeOf(yield* resource.value())?.categories ?? [];
-        });
-        yield* craftComputed('products', function* () {
-          return storeOf(yield* resource.value())?.products ?? [];
-        });
-        yield* craftComputed('orders', function* () {
-          return [
-            ...(storeOf(yield* resource.value())?.orders ?? []),
-          ].reverse();
-        });
-        yield* craftComputed('productCountLabel', function* () {
-          return String(
-            (storeOf(yield* resource.value())?.products ?? []).length,
-          );
-        });
-        yield* craftComputed('lowStockCountLabel', function* () {
-          return String(
-            (storeOf(yield* resource.value())?.products ?? []).filter(
-              (product) => product.kind === 'simple' && product.stock <= 3,
-            ).length,
-          );
-        });
-        yield* craftComputed('orderCountLabel', function* () {
-          return String(
-            (storeOf(yield* resource.value())?.orders ?? []).length,
-          );
-        });
-        yield* craftComputed('revenueLabel', function* () {
-          return euros(
-            (storeOf(yield* resource.value())?.orders ?? []).reduce(
-              (sum, order) => sum + order.total,
-              0,
-            ),
-          );
-        });
-      },
+      insertQueryPipe(
+        function* ({ resource }) {
+          yield* craftComputed('categories', function* () {
+            return storeOf(yield* resource.value())?.categories ?? [];
+          });
+          yield* craftComputed('products', function* () {
+            return storeOf(yield* resource.value())?.products ?? [];
+          });
+          yield* craftComputed('orders', function* () {
+            return [
+              ...(storeOf(yield* resource.value())?.orders ?? []),
+            ].reverse();
+          });
+          yield* craftComputed('productCountLabel', function* () {
+            return String(
+              (storeOf(yield* resource.value())?.products ?? []).length,
+            );
+          });
+          yield* craftComputed('lowStockCountLabel', function* () {
+            return String(
+              (storeOf(yield* resource.value())?.products ?? []).filter(
+                (product) => product.kind === 'simple' && product.stock <= 3,
+              ).length,
+            );
+          });
+          yield* craftComputed('orderCountLabel', function* () {
+            return String(
+              (storeOf(yield* resource.value())?.orders ?? []).length,
+            );
+          });
+          yield* craftComputed('revenueLabel', function* () {
+            return euros(
+              (storeOf(yield* resource.value())?.orders ?? []).reduce(
+                (sum, order) => sum + order.total,
+                0,
+              ),
+            );
+          });
+        },
+        insertReactOnMutation(adminAction, {
+          reload: { onMutationResolved: true },
+        }),
+      ),
     );
     yield* adminStore.call(0);
     const injector = getCurrentCraftInjector();
@@ -210,47 +257,6 @@ export const { AdminView, provideAdminView } = craftService(
           controller.abort();
         });
       };
-    });
-    yield* query('adminAction', {
-      method: (action: AdminAction) => action,
-      loader: function* ({ params: action }) {
-        const token = yield* tokenOf();
-        let result: unknown;
-        switch (action.type) {
-          case 'category-save':
-            result = yield* categorySave({ token, category: action.category });
-            break;
-          case 'category-delete':
-            result = yield* categoryDelete({ token, id: action.id });
-            break;
-          case 'product-save':
-            result = yield* productSave({ token, product: action.product });
-            break;
-          case 'product-delete':
-            result = yield* productDelete({ token, id: action.id });
-            break;
-          case 'reset':
-            result = yield* reset({ token });
-            break;
-        }
-        if (yield* leaveOnAuthFailure(result)) return result;
-        const failure = failureOf(result);
-        if (failure) {
-          yield* desk.deskNotice.showFailure(failure.message);
-          return result;
-        }
-        yield* desk.deskNotice.show({
-          tone: 'success',
-          text: successText(action),
-        });
-        if (action.type === 'product-save' && !action.quiet)
-          yield* desk.productDraft.closeSaved();
-        if (action.type === 'category-save')
-          yield* desk.categoryDraft.closeSaved();
-        // Chaque appel relance le chargement, même avec la même révision.
-        yield* adminStore.call(0);
-        return result;
-      },
     });
   },
 );
@@ -393,7 +399,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                         *click() {
                           const value = yield* product();
                           if (value.kind === 'simple' && value.stock > 0)
-                            yield* adminAction.call({
+                            yield* adminAction.mutate({
                               type: 'product-save',
                               product: { ...value, stock: value.stock - 1 },
                               quiet: true,
@@ -418,7 +424,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                         *click() {
                           const value = yield* product();
                           if (value.kind === 'simple')
-                            yield* adminAction.call({
+                            yield* adminAction.mutate({
                               type: 'product-save',
                               product: { ...value, stock: value.stock + 1 },
                               quiet: true,
@@ -461,7 +467,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                         `Supprimer « ${value.name} » du catalogue ?`,
                       )
                     )
-                      yield* adminAction.call({
+                      yield* adminAction.mutate({
                         type: 'product-delete',
                         id: value.id,
                         label: value.name,
@@ -560,7 +566,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                           `Supprimer la catégorie « ${value.name} » ?`,
                         )
                       )
-                        yield* adminAction.call({
+                        yield* adminAction.mutate({
                           type: 'category-delete',
                           id: value.id,
                           label: value.name,
@@ -597,7 +603,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                     'categorie',
                   )
                 : current.id;
-              yield* adminAction.call({
+              yield* adminAction.mutate({
                 type: 'category-save',
                 category: {
                   id,
@@ -772,7 +778,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
               const product = productFromDraft(current, id);
               if (typeof product === 'string')
                 yield* desk.deskNotice.showInvalidProduct(product);
-              else yield* adminAction.call({ type: 'product-save', product });
+              else yield* adminAction.mutate({ type: 'product-save', product });
             },
           },
           [
@@ -1128,7 +1134,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   'Réinstaller le catalogue de démonstration et effacer les commandes ?',
                 )
               )
-                yield* adminAction.call({ type: 'reset' });
+                yield* adminAction.mutate({ type: 'reset' });
             },
           },
           'Réinitialiser la démo',
@@ -1140,7 +1146,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
             class: 'text-link',
             *click() {
               const current = yield* session.currentSession();
-              if (current) yield* session.signOutProcess.call(current.token);
+              if (current) yield* session.signOutProcess.mutate(current.token);
             },
           },
           'Se déconnecter',
@@ -1258,7 +1264,7 @@ const AdminPage = craftComponent('EcommerceAdminPage', function* () {
                     *click() {
                       const current = yield* session.currentSession();
                       if (current)
-                        yield* session.signOutProcess.call(current.token);
+                        yield* session.signOutProcess.mutate(current.token);
                     },
                   },
                   'Changer de compte',

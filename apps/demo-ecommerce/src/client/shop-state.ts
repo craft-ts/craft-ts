@@ -241,7 +241,7 @@ export const { Session } = craftService(
       },
       insertReactOnMutation(signInProcess, {}),
     );
-    yield* query('signOutProcess', {
+    yield* mutation('signOutProcess', {
       method: (token: string) => token,
       // Le serveur d'abord : fermer la session avant l'appel l'interrompait,
       // et le jeton restait valide côté serveur.

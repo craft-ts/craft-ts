@@ -20,6 +20,7 @@ import {
   mergeAgentDemoSwitches,
   type AgentDemoSwitches,
 } from './src/shared/agent-demo.ts';
+import { writeResponseHead } from './src/server/node-response.ts';
 import {
   isOverlayReport,
   linkReportToRecording,
@@ -195,10 +196,7 @@ function demoServerPlugin() {
           .ssrLoadModule('/src/server/server.ts')
           .then(({ handleDemoRequest }) => handleDemoRequest(webRequest))
           .then(async (result) => {
-            response.statusCode = result.status;
-            result.headers.forEach((value, key) =>
-              response.setHeader(key, value),
-            );
+            writeResponseHead(result, response);
             response.end(Buffer.from(await result.arrayBuffer()));
           })
           .catch((error: unknown) => {

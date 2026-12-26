@@ -3,6 +3,7 @@ import {
   withProviders,
   craftAppConfig,
   provideCraftRouter,
+  provideDefaultServerFunctionTransport,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { App } from './app';
@@ -16,5 +17,6 @@ export const appConfig = craftAppConfig().pipe(
     ...developmentProviders,
     provideCraftRootComponent(App),
     provideCraftRouter(ssrRoutes.toRoutes()),
+    provideDefaultServerFunctionTransport(),
   ]),
 );

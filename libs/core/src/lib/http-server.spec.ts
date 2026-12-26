@@ -121,6 +121,62 @@ describe('HTTP server runtime', () => {
     });
   });
 
+  // What the log says of a request that did not answer: the client that left
+  // is not a timeout, and not a failure of the server.
+  it.each([
+    ['the client leaves', 15_000],
+    ['the client leaves and no time budget is set', 0],
+  ])('logs an aborted request when %s', async (_, timeoutMs) => {
+    const logs: Record<string, unknown>[] = [];
+    const client = new AbortController();
+    const server = createHttpServer({
+      timeoutMs,
+      handler: () => {
+        queueMicrotask(() => client.abort());
+        return new Promise<Response>(() => undefined);
+      },
+      loggerSink: (entry) => logs.push({ ...entry }),
+    });
+
+    await server.handle(
+      new Request('https://example.test/slow', { signal: client.signal }),
+    );
+
+    expect(logs.map(({ level, event }) => [level, event])).toEqual([
+      ['info', 'http.request.aborted'],
+      ['info', 'http.request.completed'],
+    ]);
+    expect(logs[0]).toMatchObject({
+      method: 'GET',
+      path: '/slow',
+      durationMs: expect.any(Number),
+      error: 'Client closed the request.',
+    });
+  });
+
+  it('keeps logging a timeout as a failure, even if the client then leaves', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const client = new AbortController();
+    const server = createHttpServer({
+      timeoutMs: 5,
+      handler: (_request, context) => {
+        context.signal.addEventListener('abort', () => client.abort());
+        return new Promise<Response>(() => undefined);
+      },
+      loggerSink: (entry) => logs.push({ ...entry }),
+    });
+
+    await server.handle(
+      new Request('https://example.test/slow', { signal: client.signal }),
+    );
+
+    expect(logs[0]).toMatchObject({
+      level: 'error',
+      event: 'http.request.failed',
+      error: 'Request timed out.',
+    });
+  });
+
   it('enforces CSRF for cookie-backed mutations and handles CORS preflight', async () => {
     const server = createHttpServer({
       middleware: [

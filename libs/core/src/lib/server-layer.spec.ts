@@ -44,11 +44,17 @@ const taskChain: ServerProgramChain<Task<any>> = (program, continuation) => ({
 
 describe('server layers composed with .pipe(...)', () => {
   it('runs the handler when no layer is declared', async () => {
-    const fn = portableServerFunction('layer.empty', textSchema).handler(
-      async ({ input, context }) =>
-        `${input.value}:${Object.keys(context).length}`,
-    ).exposeErrors({});
-    const server = createServer({ functions: [fn], execute: (p) => p });
+    const fn = portableServerFunction('layer.empty', textSchema)
+      .handler(
+        async ({ input, context }) =>
+          `${input.value}:${Object.keys(context).length}`,
+      )
+      .exposeErrors({});
+    const server = createServer({
+      functions: [],
+      internalFunctions: [fn],
+      execute: (p) => p,
+    });
 
     await expect(server.invoke('layer.empty', { value: 'ada' })).resolves.toBe(
       'ada:0',
@@ -92,11 +98,15 @@ describe('server layers composed with .pipe(...)', () => {
       })
       .exposeErrors({});
 
-    const server = createServer({ functions: [fn], execute: (p) => p });
+    const server = createServer({
+      functions: [],
+      internalFunctions: [fn],
+      execute: (p) => p,
+    });
 
-    await expect(server.invoke('layer.enriched', { value: 'ada' })).resolves.toBe(
-      'audit-1/fr-FR/ada|AUDIT-1/FR-FR/ADA',
-    );
+    await expect(
+      server.invoke('layer.enriched', { value: 'ada' }),
+    ).resolves.toBe('audit-1/fr-FR/ada|AUDIT-1/FR-FR/ADA');
     expect(trace).toEqual([
       'audit:before',
       'locale:before:audit-1',
@@ -110,7 +120,11 @@ describe('server layers composed with .pipe(...)', () => {
       .pipe(mapContext(({ input }) => ({ echo: input.value })))
       .handler(async ({ context }) => context.echo)
       .exposeErrors({});
-    const server = createServer({ functions: [fn], execute: adapter.run });
+    const server = createServer({
+      functions: [],
+      internalFunctions: [fn],
+      execute: adapter.run,
+    });
 
     await expect(server.invoke('layer.opaque', { value: 'ada' })).resolves.toBe(
       'ada',
@@ -147,7 +161,8 @@ describe('server layers composed with .pipe(...)', () => {
       .exposeErrors({});
 
     const server = createServer({
-      functions: [fn],
+      functions: [],
+      internalFunctions: [fn],
       execute: (program) => (program as Task<unknown>).run(),
     });
 
@@ -176,7 +191,11 @@ describe('server layers composed with .pipe(...)', () => {
         throw failure;
       })
       .exposeErrors({});
-    const server = createServer({ functions: [fn], execute: (p) => p });
+    const server = createServer({
+      functions: [],
+      internalFunctions: [fn],
+      execute: (p) => p,
+    });
 
     await expect(
       server.invoke('layer.failing', { value: 'ada' }),
@@ -202,7 +221,11 @@ describe('server layers composed with .pipe(...)', () => {
       .pipe(withOuter, withGuard)
       .handler(handler)
       .exposeErrors({});
-    const server = createServer({ functions: [fn], execute: (p) => p });
+    const server = createServer({
+      functions: [],
+      internalFunctions: [fn],
+      execute: (p) => p,
+    });
 
     await expect(
       server.invoke('layer.short-circuit', { value: 'ada' }),
@@ -217,7 +240,11 @@ describe('server layers composed with .pipe(...)', () => {
       .pipe(mapContext(({ input }) => input.value as never))
       .handler(async () => 'unreachable')
       .exposeErrors({});
-    const server = createServer({ functions: [fn], execute: (p) => p });
+    const server = createServer({
+      functions: [],
+      internalFunctions: [fn],
+      execute: (p) => p,
+    });
 
     await expect(
       server.invoke('layer.scalar', { value: 'ada' }),
@@ -259,14 +286,22 @@ describe('server layers composed with .pipe(...)', () => {
 
   it('keeps .use(...) working alongside the new composition', async () => {
     const fn = portableServerFunction('layer.mixed', textSchema)
-      .pipe(serverLayer('layer.mixed-first', async ({ next }) =>
-        next({ context: { first: 1 } }),
-      ))
+      .pipe(
+        serverLayer('layer.mixed-first', async ({ next }) =>
+          next({ context: { first: 1 } }),
+        ),
+      )
       .handler(async ({ context }) => context.first)
       .exposeErrors({});
-    const server = createServer({ functions: [fn], execute: (p) => p });
+    const server = createServer({
+      functions: [],
+      internalFunctions: [fn],
+      execute: (p) => p,
+    });
 
-    await expect(server.invoke('layer.mixed', { value: 'ada' })).resolves.toBe(1);
+    await expect(server.invoke('layer.mixed', { value: 'ada' })).resolves.toBe(
+      1,
+    );
     expect(fn.layers?.map((layer) => layer.id)).toEqual(['layer.mixed-first']);
     expect(fn.middlewares).toEqual([]);
   });
@@ -279,8 +314,12 @@ describe('server layer typing', () => {
 
   it('refuses a layer that reads a context key produced later', () => {
     portableServerFunction('layer.too-early', textSchema)
-      // @ts-expect-error `user` is only produced by withUser, declared after.
-      .pipe(mapContext(({ context }) => ({ id: context.user.id })), withUser)
+      .pipe(
+        // @ts-expect-error `user` is only produced by withUser, declared after.
+        mapContext(({ context }) => ({ id: context.user.id })),
+        // @ts-expect-error the layer above asks for a key nothing produced yet.
+        withUser,
+      )
       .handler(async () => 'unreachable');
     expect(true).toBe(true);
   });

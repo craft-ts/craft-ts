@@ -295,6 +295,16 @@ export {
 } from './lib/schema-validation';
 export * from './lib/craft-handshake';
 export * from './lib/server-function-contract';
+// Declaration and types only: a shared contract declares its files.
+export {
+  fileField,
+  type FileField,
+  type FileFieldOptions,
+  type ServerFunctionFile,
+  type ServerFunctionFileInputs,
+  type ServerFunctionFiles,
+  type ServerFunctionReceivedFiles,
+} from './lib/server-function-files';
 export * from './lib/client-di-requirement';
 export {
   assertMiddlewareId,
