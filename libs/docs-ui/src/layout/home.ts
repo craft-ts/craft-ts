@@ -39,6 +39,8 @@ export interface HomeHero {
   readonly text: string;
   readonly tagline: string;
   readonly actions: readonly HomeAction[];
+  /** One quiet line under the calls to action: what a reader should know first. */
+  readonly note?: string;
   /** The caption under the mark, the way a figure of a book has one. Left out, the mark has none. */
   readonly plateCaption?: string;
 }
@@ -54,7 +56,8 @@ export interface HomeInput {
 }
 
 /**
- * The front page: a plate with the promise on the left and a drawing on the
+ * The front page: a plate with the promise on the left and a drawing (or an
+ * example) on the
  * right (the craft-ts mark when the site gives none), the forest along its foot,
  * then the features in cards. Only the first call to action is filled; the rest
  * are quiet, so one thing is asked.
@@ -118,6 +121,7 @@ export const DocHome = craftComponent('DocHome', function* (props: HomeInput) {
           heading({ class: homeUi.title }, hero.text),
           p({ class: homeUi.tagline }, hero.tagline),
           div({ class: homeUi.actions }, actions),
+          ...(hero.note ? [p({ class: homeUi.note }, hero.note)] : []),
         ]),
         figure({ class: homeUi.figure }, [
           props.drawing

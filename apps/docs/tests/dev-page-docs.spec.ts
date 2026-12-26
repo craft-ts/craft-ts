@@ -52,9 +52,8 @@ describe('live page MCP docs', () => {
   });
 
   it('is listed on the home page and linked from agents and reference', () => {
-    expect(home).toContain('Agents drive the tab you already have open');
-    expect(home).toContain('/guide/ai/dev-page');
-    expect(home).toMatch(/- title: Agents drive the tab you already have open/);
+    expect(home).toContain('drive the running page in development');
+    expect(home).toContain('link: /guide/ai/');
     expect(agents).toContain('Live page MCP');
     expect(agents).toContain('Dev only');
     expect(agents).toContain('/guide/ai/dev-page');

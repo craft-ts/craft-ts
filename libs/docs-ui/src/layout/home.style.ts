@@ -108,7 +108,8 @@ export const homeUi = craftStyles('docHome', {
     alignItems.center,
     when(bp.wide, [
       gridTemplateColumns(
-        tracks.list(tracks.minmax(space(0), tracks.fr(1)), unit.rem(23)),
+        // The wider column is the right one: what stands there may be code.
+        tracks.list(unit.rem(22), tracks.minmax(space(0), tracks.fr(1))),
       ),
       gap(space(12)),
     ]),
@@ -156,6 +157,12 @@ export const homeUi = craftStyles('docHome', {
       marginBlockStart(space(8)),
     ]),
   ],
+  note: [
+    marginBlockStart(space(4)),
+    fontFamily(sansFont),
+    ...font(text.sm),
+    color(theme.inkSubtle),
+  ],
   figure: [
     display.block,
     minInlineSize(space(0)),
@@ -165,7 +172,7 @@ export const homeUi = craftStyles('docHome', {
   // The mark alone is narrower than the single column on a small screen, so it sits in
   // the middle of it; what stands under it (the site's card) has the whole column.
   mark: [display.block, maxInlineSize(unit.rem(16.375)), marginInline.auto],
-  drawing: [display.block, maxInlineSize(unit.rem(26)), marginInline.auto],
+  drawing: [display.block, minInlineSize(space(0))],
   extra: [display.block, marginBlockStart(space(5))],
   caption: [
     display.block,

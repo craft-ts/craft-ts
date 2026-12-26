@@ -78,8 +78,8 @@ const track = (y: number) =>
   path({ class: sessionLoopUi.track, d: `M40 ${y} H320` });
 
 /**
- * What CraftTS does, in one drawing: three clicks, the session they leave, and
- * the agent that replays it after a change.
+ * The life of a recorded session: three clicks, the session they leave, and the
+ * agent that replays it after a change.
  */
 export const SessionLoop = craftComponent('SessionLoop', () =>
   div({ class: sessionLoopUi.root }, [
@@ -89,7 +89,7 @@ export const SessionLoop = craftComponent('SessionLoop', () =>
         viewBox: '0 0 360 324',
         role: 'img',
         'aria-label':
-          'Users click through an app, CraftTS records the session, and an AI agent replays it after each change.',
+          'A user clicks through an app, CraftTS records the session, and an AI agent can replay it after a change.',
       },
       [
         panel(8, 112),
@@ -156,7 +156,7 @@ export const SessionLoop = craftComponent('SessionLoop', () =>
             ],
           ),
         ),
-        caption(180, 304, '3. An agent replays it after each change'),
+        caption(180, 304, '3. An agent can replay it after a change'),
 
         path({
           class: sessionLoopUi.pointer,

@@ -57,6 +57,14 @@ CraftTS has four MCP servers, each with a different responsibility:
 See [MCP tools](/guide/ai/mcp-tools) for the complete tool inventory and the
 boundary between read-only and mutating operations.
 
+## From a click to a replay
+
+Recording is something you add to an application, with
+[`provideSendContextToAi`](/guide/ai/send-context-webhook). A replay runs when
+you or an agent ask for it.
+
+<SessionLoop />
+
 ## Context integrations
 
 This section is also the home for context providers and future agent-facing

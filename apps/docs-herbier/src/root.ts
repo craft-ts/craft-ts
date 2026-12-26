@@ -25,10 +25,7 @@ import {
 import type { Input } from '@craft-ts/component';
 import { AgentPrompt } from './components/agent-prompt.ts';
 import { AuthorNote } from './components/author-note.ts';
-import { CloudBanner } from './components/cloud-banner.ts';
-import { CloudTeaser } from './components/cloud-teaser.ts';
 import { CloudWaitlist } from './components/cloud-waitlist.ts';
-import { CLOUD_PAGE } from './cloud.ts';
 import { SessionLoop } from './components/session-loop.ts';
 import { TemplateMigrator } from './components/template-migrator.ts';
 import { LOCKED_DARK_PATH } from './locked.ts';
@@ -106,13 +103,8 @@ const components = (base: string): DocComponents => ({
       },
     }),
   CraftTemplateMigrator: () => TemplateMigrator({}),
-  CloudTeaser: () =>
-    CloudTeaser({
-      base: function* () {
-        return base;
-      },
-    }),
   CloudWaitlist: () => CloudWaitlist({}),
+  SessionLoop: () => SessionLoop({}),
 });
 
 const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
@@ -127,7 +119,10 @@ const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
       },
     });
   switch (page.kind) {
-    case 'home':
+    case 'home': {
+      // The Markdown of the home page: what stands before its first rule is the
+      // example beside the promise, the rest follows the cards.
+      const rule = page.blocks.findIndex((block) => block.t === 'rule');
       return div([
         DocHome({
           hero: function* () {
@@ -139,11 +134,12 @@ const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
           base: function* () {
             return site.base;
           },
-          drawing: content(() => SessionLoop({})),
+          drawing: content(() => read(page.blocks.slice(0, rule))),
           extra: content(() => AgentPrompt({})),
         }),
-        read(page.blocks),
+        read(page.blocks.slice(rule + 1)),
       ]);
+    }
     case 'notFound':
       return DocNotFound({
         eyebrow: function* () {
@@ -179,17 +175,6 @@ export const DocsRoot = craftComponent(
     const loaded = yield* input.page();
     // The page the server drew, until the reader moves to another without a load.
     const page = (yield* navigation.page()) ?? loaded;
-    // The cloud page is where the banner leads: it does not announce itself.
-    const children: CraftNodeChild[] =
-      page.route === CLOUD_PAGE
-        ? []
-        : [
-            CloudBanner({
-              href: function* () {
-                return withBase(site.base, CLOUD_PAGE);
-              },
-            }),
-          ];
     const layout = DocLayout({
       site: function* () {
         return site;
@@ -227,8 +212,7 @@ export const DocsRoot = craftComponent(
       },
       body: content(() => body(site, page)),
     });
-    children.push(layout);
-    return div(children);
+    return div([layout]);
   },
 ).pipe(
   withProviders(() => [provideDocsSearchIndex(), provideDocsNavigation()]),
