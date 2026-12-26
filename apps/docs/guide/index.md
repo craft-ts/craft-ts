@@ -53,7 +53,8 @@ non-interactive starters, configuration options, and first checks
 [Lazy services](/guide/app/lazy-services)
 
 [Server functions](/guide/app/server-functions) ·
-[File uploads](/guide/app/file-uploads)
+[File uploads](/guide/app/file-uploads) ·
+[Forms without JavaScript](/guide/app/forms-without-javascript)
 
 ### Recommended approaches
 

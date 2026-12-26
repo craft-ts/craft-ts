@@ -16,7 +16,11 @@ export default defineConfig({
     : {
         command: `npx vite --config apps/demo-ssr/vite.config.ts --port ${port} --strictPort`,
         // The canonical links the server writes start where it is reached.
-        env: { PUBLIC_ORIGIN: baseURL },
+        env: {
+          PUBLIC_ORIGIN: baseURL,
+          // A value for this local test server only.
+          FORM_SECRET: 'demo-ssr-e2e-only-secret-never-used-elsewhere',
+        },
         url: baseURL,
         reuseExistingServer: false,
         cwd: workspaceRoot,

@@ -10,6 +10,7 @@ import {
   type RouteCheckedDI,
 } from '@craft-ts/core';
 
+type AnimalPage = typeof import('./pages/animal-page').AnimalPage;
 type ClientOnlyPage = typeof import('./pages/client-only-page').ClientOnlyPage;
 type DataPage = typeof import('./pages/data-page').DataPage;
 type FallbackPage = typeof import('./pages/fallback-page').FallbackPage;
@@ -122,6 +123,19 @@ export const { ssrRoutes } = craftRoutes('ssr', [
     ssr: { mode: 'block' },
   },
   {
+    path: 'form-without-js',
+    head: headOf({
+      title: 'Formulaire sans JavaScript · SSR lab',
+      description: 'Un formulaire qui fonctionne avant l’hydratation.',
+      canonical: '/form-without-js',
+    }),
+    loadComponent: ({ withRetry }) =>
+      withRetry(import('./pages/animal-page')).then(
+        ({ AnimalPage }) => AnimalPage,
+      ),
+    ssr: { mode: 'block' },
+  },
+  {
     // An address that moved: only the head of the target is ever published.
     path: 'legacy-static',
     loadComponent: ({ withRetry }) =>
@@ -175,4 +189,7 @@ type _CanRunClientOnly = CanRun<
   SsrRouteCheckedDI<ClientOnlyPage, 'path: "client-only"'>
 >;
 type _CanRunUpload = CanRun<SsrRouteCheckedDI<UploadPage, 'path: "upload"'>>;
+type _CanRunAnimal = CanRun<
+  SsrRouteCheckedDI<AnimalPage, 'path: "form-without-js"'>
+>;
 type _CanRunNotFound = CanRun<SsrRouteCheckedDI<NotFoundPage, 'path: "**"'>>;

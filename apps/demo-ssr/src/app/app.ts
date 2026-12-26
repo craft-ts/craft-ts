@@ -22,6 +22,7 @@ const SCENARIOS = [
   ['04 · fallback SSR', { to: 'fallback' }],
   ['05 · client-only', { to: 'client-only' }],
   ['06 · envoi de fichier', { to: 'upload' }],
+  ['07 · formulaire sans JS', { to: 'form-without-js' }],
 ] satisfies readonly (readonly [string, { readonly to: string }])[];
 
 export const App = craftComponent('SsrLabApp', () =>

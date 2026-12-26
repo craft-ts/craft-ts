@@ -305,3 +305,10 @@ export type {
   YieldableInsertionMethodsOf as ɵYieldableInsertionMethodsOf,
 } from './lib/yieldable';
 export { PROVIDERS_CALLBACK as ɵPROVIDERS_CALLBACK } from './lib/with-providers';
+export {
+  ɵprovideCraftFormRender,
+  ɵCRAFT_FORM_ATTRIBUTE,
+  ɵCRAFT_FORM_RESULT_SCRIPT_ID,
+  ɵCRAFT_FORM_RESULT_SELECTOR,
+  ɵCRAFT_FORM_TOKEN_FIELD,
+} from './lib/server-form-client';

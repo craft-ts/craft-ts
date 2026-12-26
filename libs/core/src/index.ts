@@ -319,6 +319,15 @@ export {
 } from './lib/middleware-schema-shared';
 export * from './lib/client-function-middleware';
 export * from './lib/server-function-client';
+export {
+  CRAFT_FORM_ENDPOINT,
+  formProps,
+  formResult,
+  type CraftFormProps,
+  type CraftFormRender,
+  type CraftFormResult,
+  type CraftFormResultOf,
+} from './lib/server-form-client';
 export type { StandardSchemaV1 } from './lib/standard-schema';
 export {
   injectStateMethodRuntimeContext,

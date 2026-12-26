@@ -213,6 +213,42 @@ export type Server = {
   readonly bodyLimit: (request: Request) => number;
 };
 
+type Admission =
+  | {
+      readonly refused: 'overloaded' | 'failed' | ServerFunctionPermissionError;
+    }
+  | {
+      readonly signal: AbortSignal;
+      /** Receives the application work, which may outlive the response. */
+      readonly onWork: (work: Promise<unknown>) => void;
+      readonly done: () => void;
+    };
+
+/** What `createServerForms` reuses of a registry, without reading it twice. */
+type ServerFormAccess = {
+  readonly security: ServerFunctionSecurityOptions | undefined;
+  readonly maxBodyBytes: number;
+  readonly definition: (id: string) => AnyExposedServerFunction | undefined;
+  /** The `bodyLimits` entry of this function. */
+  readonly bodyLimit: (id: string) => number | undefined;
+  readonly fileLimit: (
+    id: string,
+  ) => { readonly bytes: number; readonly parts: number } | undefined;
+  readonly admit: (
+    request: Request,
+    definition: AnyExposedServerFunction,
+    large: boolean,
+  ) => Promise<Admission>;
+  readonly run: (
+    id: string,
+    input: unknown,
+    signal: AbortSignal,
+    onWork: (work: Promise<unknown>) => void,
+  ) => Promise<unknown>;
+};
+
+const formAccesses = new WeakMap<Server, ServerFormAccess>();
+
 export function createServer(
   options: ServerFunctionServerOptions & {
     /**
@@ -381,7 +417,56 @@ export function createServer(
     runtimeOptions = options.runtimeOptions ?? {},
   ) => run(byId, id, input, clientContext, runtimeOptions);
 
-  return {
+  /**
+   * Admits a call that is named before its body: an upload takes a slot and the
+   * upload deadline, and the permissions are checked before anything is read.
+   */
+  const admit = async (
+    request: Request,
+    definition: AnyExposedServerFunction,
+    large: boolean,
+  ): Promise<Admission> => {
+    if (large && uploads >= maxUploads) return { refused: 'overloaded' };
+    if (large) uploads += 1;
+    let work: Promise<unknown> | undefined;
+    const release = () => {
+      if (large) uploads -= 1;
+    };
+    const deadline = createInvocationSignal({
+      signal: request.signal,
+      timeoutMs: large
+        ? uploadTimeoutMs
+        : (options.runtimeOptions?.timeoutMs ?? 10_000),
+    });
+    const done = () => {
+      deadline.dispose();
+      // The slot is held until the application work settles, not only until
+      // the response: a timed-out function still holds what it received.
+      if (work) void work.then(release, release);
+      else release();
+    };
+    try {
+      await raceWithAbort(
+        checkServerFunctionPermissions(definition, options.checkPermission),
+        deadline.signal,
+      );
+    } catch (error) {
+      done();
+      return {
+        refused:
+          error instanceof ServerFunctionPermissionError ? error : 'failed',
+      };
+    }
+    return {
+      signal: deadline.signal,
+      onWork: (started) => {
+        work = started;
+      },
+      done,
+    };
+  };
+
+  const server: Server = {
     functions: options.functions,
     invoke,
     bodyLimit,
@@ -421,59 +506,53 @@ export function createServer(
       if (!definition) {
         return refuseUnread(request, invalidRequest());
       }
-      if (large && uploads >= maxUploads) {
+      const admission = await admit(request, definition, large);
+      if ('refused' in admission) {
+        const { refused } = admission;
         return refuseUnread(
           request,
-          secureJson(
-            { error: { code: 'CRAFT_SERVER_FUNCTION_OVERLOADED' } },
-            503,
-            { 'retry-after': '1' },
-          ),
+          refused === 'overloaded'
+            ? secureJson(
+                { error: { code: 'CRAFT_SERVER_FUNCTION_OVERLOADED' } },
+                503,
+                { 'retry-after': '1' },
+              )
+            : refused === 'failed'
+              ? internalFailure()
+              : secureJson({ error: { message: refused.message } }, 403),
         );
       }
-      if (large) uploads += 1;
-      let work: Promise<unknown> | undefined;
-      const release = () => {
-        if (large) uploads -= 1;
-      };
-      const deadline = createInvocationSignal({
-        signal: request.signal,
-        timeoutMs: large
-          ? uploadTimeoutMs
-          : (options.runtimeOptions?.timeoutMs ?? 10_000),
-      });
       try {
-        try {
-          await raceWithAbort(
-            checkServerFunctionPermissions(definition, options.checkPermission),
-            deadline.signal,
-          );
-        } catch (error) {
-          return refuseUnread(
-            request,
-            error instanceof ServerFunctionPermissionError
-              ? secureJson({ error: { message: error.message } }, 403)
-              : internalFailure(),
-          );
-        }
         return await respond(request, {
           limit,
-          signal: deadline.signal,
+          signal: admission.signal,
           announcedId: definition.contract.id,
           multipart,
-          onWork: (started) => {
-            work = started;
-          },
+          onWork: admission.onWork,
         });
       } finally {
-        deadline.dispose();
-        // The slot is held until the application work settles, not only until
-        // the response: a timed-out function still holds what it received.
-        if (work) void work.then(release, release);
-        else release();
+        admission.done();
       }
     },
   };
+  formAccesses.set(server, {
+    security: options.security,
+    maxBodyBytes,
+    definition: (id) => served.get(id),
+    bodyLimit: (id) => bodyLimits.get(id),
+    fileLimit: (id) => fileLimits.get(id),
+    admit,
+    run: (id, input, signal, onWork) =>
+      run(
+        served,
+        id,
+        input,
+        undefined,
+        { ...options.runtimeOptions, signal },
+        { permissionsChecked: true, onWork },
+      ),
+  });
+  return server;
 
   /** Reads the body of an accepted request and runs the function it names. */
   async function respond(
@@ -633,38 +712,65 @@ export function createServer(
       if (error instanceof ServerFunctionProtocolError) {
         return secureJson({ error: { message: error.message } }, 400);
       }
-      const failure = toServerFunctionFailure(error);
-      if (failure) {
-        const definition = served.get(body['id'] as string);
-        const errorExposure = definition?.errorExposure as
-          | Readonly<
-              Record<string, (payload: unknown) => ServerFunctionPublicError>
-            >
-          | undefined;
-        const handler = errorExposure?.[failure._tag];
-        if (handler) {
-          try {
-            const mapped = handler(serverFunctionErrorPayload(failure));
-            const exposed: Record<string, unknown> = {
-              _tag: failure._tag,
-              code: mapped.code,
-              message: mapped.message ?? 'The request could not be completed.',
-              ...(mapped.payload ?? {}),
-            };
-            return secureJson(
-              { error: exposed },
-              mapped.status ?? serverFunctionFailureStatus(failure),
-            );
-          } catch {
-            // A faulty public projection must not expose implementation
-            // details from the projection itself.
-          }
-        }
+      const exposed = exposedFailure(error, served.get(body['id'] as string));
+      if (exposed) {
+        return secureJson({ error: exposed.error }, exposed.status);
       }
       return internalFailure();
     }
   }
 }
+
+/** What an exposed error lets the caller see; `undefined` when it is not one. */
+function exposedFailure(
+  error: unknown,
+  definition: AnyExposedServerFunction | undefined,
+):
+  | {
+      readonly status: number;
+      readonly error: Readonly<Record<string, unknown>>;
+    }
+  | undefined {
+  const failure = toServerFunctionFailure(error);
+  if (!failure) return undefined;
+  const errorExposure = definition?.errorExposure as
+    | Readonly<Record<string, (payload: unknown) => ServerFunctionPublicError>>
+    | undefined;
+  const handler = errorExposure?.[failure._tag];
+  if (!handler) return undefined;
+  try {
+    const mapped = handler(serverFunctionErrorPayload(failure));
+    return {
+      status: mapped.status ?? serverFunctionFailureStatus(failure),
+      error: {
+        _tag: failure._tag,
+        code: mapped.code,
+        message: mapped.message ?? 'The request could not be completed.',
+        ...(mapped.payload ?? {}),
+      },
+    };
+  } catch {
+    // A faulty public projection must not expose implementation details from
+    // the projection itself.
+    return undefined;
+  }
+}
+
+const BODY_TOO_LARGE: unique symbol = Symbol('craft-body-too-large');
+const FRAMING_REFUSED: unique symbol = Symbol('multipart framing refused');
+
+/** @internal Shared with `server-form.ts`. */
+export const ɵserverForms = {
+  accessOf: (server: Server) => formAccesses.get(server),
+  exposedFailure,
+  multipartBoundary,
+  readLimitedBody,
+  readLimitedForm,
+  refuseUnread,
+  declaredFiles,
+  BODY_TOO_LARGE,
+  FRAMING_REFUSED,
+};
 
 /** Room the JSON part of a multipart call takes in the derived limit. */
 const MULTIPART_JSON_ALLOWANCE = 65_536;
@@ -963,9 +1069,6 @@ function secureJson(
     headers: { ...SECURE_RESPONSE_HEADERS, ...headers },
   });
 }
-
-const BODY_TOO_LARGE = Symbol('craft-body-too-large');
-const FRAMING_REFUSED = Symbol('multipart framing refused');
 
 /**
  * Lit le corps en le comptant au fil de l'eau. `request.text()` chargerait
