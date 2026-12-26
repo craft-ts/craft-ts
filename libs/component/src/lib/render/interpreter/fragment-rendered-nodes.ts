@@ -68,6 +68,7 @@ import {
   mountComment,
   patchRenderedChildren,
   mountNode,
+  abandonMount,
 } from './rendered-children';
 import { allocateCraftHostName } from './component-host';
 import { sameCraftDirectives } from './element-rendered-node';
@@ -147,36 +148,50 @@ export class CraftDirectiveRenderedNode implements RenderedNode {
         false,
       ),
     );
-    const transforms = node.directives.flatMap(
-      (directive) => directive[CRAFT_DIRECTIVE].service ?? [],
-    );
-    this.scopedInjector = transforms.length
-      ? createCraftChildInjector(
-          transforms,
-          context.injector as CraftInjector,
-          'CraftDirectiveServiceTransforms',
-        )
-      : undefined;
-    const scopedContext = this.scopedInjector
-      ? childContext(context, { injector: this.scopedInjector })
-      : context;
-    this.view = createFragment(
-      parent,
-      before,
-      scopedContext,
-      [],
-      'craft-directive',
-    );
-    this.effectRef = createRenderEffect(
-      scopedContext,
-      'craft-directive',
-      () => {
-        this.node = this.descriptor();
-        this.view.patchChildren(
-          renderCraftDirectiveNode(this.node, scopedContext),
-        );
-      },
-    );
+    let scopedInjector: CraftInjector | undefined;
+    let view: FragmentRenderedNode | undefined;
+    try {
+      const transforms = node.directives.flatMap(
+        (directive) => directive[CRAFT_DIRECTIVE].service ?? [],
+      );
+      scopedInjector = transforms.length
+        ? createCraftChildInjector(
+            transforms,
+            context.injector as CraftInjector,
+            'CraftDirectiveServiceTransforms',
+          )
+        : undefined;
+      this.scopedInjector = scopedInjector;
+      const scopedContext = scopedInjector
+        ? childContext(context, { injector: scopedInjector })
+        : context;
+      view = createFragment(
+        parent,
+        before,
+        scopedContext,
+        [],
+        'craft-directive',
+      );
+      this.view = view;
+      this.effectRef = createRenderEffect(
+        scopedContext,
+        'craft-directive',
+        () => {
+          this.node = this.descriptor();
+          this.view.patchChildren(
+            renderCraftDirectiveNode(this.node, scopedContext),
+          );
+        },
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) =>
+        ɵrunCraftCleanups([
+          () => ɵrunCraftCleanups(this.registrationReleases.splice(0)),
+          () => view?.destroy(detached),
+          () => scopedInjector?.destroy(),
+        ]),
+      );
+    }
   }
 
   firstNode(): NativeNode {
@@ -264,15 +279,19 @@ export class FragmentRenderedNode implements RenderedNode {
       this.pendingBefore = singleRoot.before;
       return;
     }
-    this.children = patchRenderedChildren(
-      parent,
-      this.children,
-      initialChildren,
-      end ?? null,
-      context,
-      false,
-      start,
-    );
+    try {
+      patchRenderedChildren(
+        parent,
+        this.children,
+        initialChildren,
+        end ?? null,
+        context,
+        false,
+        start,
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
@@ -488,15 +507,19 @@ export class ProjectionRenderedNode implements RenderedNode {
       [],
       'craft-projection',
     );
-    this.effectRef = createRenderEffect(
-      this.projectionContext,
-      'projection',
-      () => {
-        this.node = this.descriptor();
-        this.view.patchChildren(this.children());
-      },
-      () => this.view.patchChildren([]),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        this.projectionContext,
+        'projection',
+        () => {
+          this.node = this.descriptor();
+          this.view.patchChildren(this.children());
+        },
+        () => this.view.patchChildren([]),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.view.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
@@ -700,15 +723,19 @@ export class TemplateRenderedNode implements RenderedNode {
       [],
       'craft-template',
     );
-    this.effectRef = createRenderEffect(
-      this.declarationContext,
-      'template',
-      () => {
-        this.node = this.descriptor();
-        this.view.patchChildren(this.children());
-      },
-      () => this.view.patchChildren([]),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        this.declarationContext,
+        'template',
+        () => {
+          this.node = this.descriptor();
+          this.view.patchChildren(this.children());
+        },
+        () => this.view.patchChildren([]),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.view.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
