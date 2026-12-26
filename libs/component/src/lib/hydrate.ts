@@ -14,7 +14,7 @@ import {
   ɵCRAFT_HEAD_STORE,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftSecurityPolicy,
-  ɵCRAFT_FORM_RESULT_SCRIPT_ID,
+  ɵCRAFT_FORM_RESULT_SELECTOR,
 } from '@craft-ts/core/internal';
 import {
   type CraftAppRef,
@@ -47,6 +47,15 @@ export type HydratedCraftAppRef = CraftAppRef &
     mismatches: readonly HydrationMismatchError[];
   }>;
 
+/** A path such as `//site` names another origin: the address then stays. */
+function restoreAddress(win: Window, path: string): void {
+  try {
+    win.history.replaceState(win.history.state, '', path);
+  } catch {
+    // Refused by the browser; the application still has to start.
+  }
+}
+
 /**
  * Claims server DOM, restores state, then attaches bindings and listeners.
  *
@@ -62,9 +71,9 @@ export function hydrateCraft(
   // A refused post is answered at the form's endpoint: the router must find
   // the address of the page the server rendered.
   const formPath = host.ownerDocument
-    .getElementById(ɵCRAFT_FORM_RESULT_SCRIPT_ID)
+    .querySelector(ɵCRAFT_FORM_RESULT_SELECTOR)
     ?.getAttribute('data-path');
-  if (formPath) win.history.replaceState(win.history.state, '', formPath);
+  if (formPath) restoreAddress(win, formPath);
   const platform = createBrowserPlatform(win, { hydrating: true });
   const hydrationRuntime = createHydrationRuntime();
   const injector = ɵcreateCraftApplicationInjector(

@@ -13,6 +13,8 @@ export const ɵCRAFT_FORM_ATTRIBUTE = 'data-server-form';
 export const ɵCRAFT_FORM_TOKEN_FIELD = 'craft-token';
 /** Script holding the result of a refused form, for hydration. */
 export const ɵCRAFT_FORM_RESULT_SCRIPT_ID = '__CRAFT_FORM__';
+/** Only that script: any other element may carry the same id. */
+export const ɵCRAFT_FORM_RESULT_SELECTOR = `script[id="${ɵCRAFT_FORM_RESULT_SCRIPT_ID}"][type="application/json"]`;
 
 export type CraftFormResult = Readonly<{
   functionId: string;
@@ -171,10 +173,14 @@ function injectFormRender(): CraftFormRender | undefined {
 }
 
 function readResultScript(): CraftFormResult | undefined {
-  const script = globalThis.document?.getElementById?.(
-    ɵCRAFT_FORM_RESULT_SCRIPT_ID,
+  const script = globalThis.document?.querySelector?.(
+    ɵCRAFT_FORM_RESULT_SELECTOR,
   );
-  return script?.textContent
-    ? (JSON.parse(script.textContent) as CraftFormResult)
-    : undefined;
+  if (!script?.textContent) return undefined;
+  try {
+    return JSON.parse(script.textContent) as CraftFormResult;
+  } catch {
+    // Not what the server wrote: the page has no refused form.
+    return undefined;
+  }
 }
