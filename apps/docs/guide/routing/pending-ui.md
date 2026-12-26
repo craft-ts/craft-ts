@@ -169,6 +169,23 @@ loader becomes the captured "old" frame.
 morph survives even a slow chain. It guards `prefers-reduced-motion`, falls back to a plain swap when
 the API is missing, and is overridable in tests with `provideCraftStartViewTransition(...)`.
 
+The swap runs as the **update callback** of the transition: the browser first captures the page being
+left, then lets the outlet change the DOM, at a later frame than the one the outlet asked in. What
+follows from it:
+
+- **The first display of an outlet is a plain swap.** Nothing is on screen to animate from: this covers
+  the first page of the application, hydrated or not, its pending skeleton when it has one (the swap
+  from that skeleton to the page is then animated), and the outlet a new page mounts.
+- **Swaps asked for before the browser runs the callback share one transition** — a browser animates one
+  transition per document, and a second request would skip the first.
+- **A browser that does not run the callback within 500 ms gets a plain swap**: the outlet never waits
+  for it forever.
+- **A hidden tab swaps at once**: the browser would skip its transition anyway.
+- **Navigation focus (`withA11yNavigationFocus`) moves after the swap**, not when the transition is
+  requested, and not at all when the swap was overtaken by another navigation.
+- **A swap that throws is reported like any uncaught error** (`reportError`), and the browser skips the
+  animation.
+
 ```ts
 provideCraftRouter(
   appRoutes.toRoutes(),
