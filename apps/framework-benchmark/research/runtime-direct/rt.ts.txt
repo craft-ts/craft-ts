@@ -1,0 +1,1044 @@
+// Prototype « runtime direct » : la même écriture applicative que craft-ts
+// (générateurs, `yield*`, services, composants, balises, forNode/ifNode/
+// matchNode), exécutée par un moteur réécrit de zéro. Archive de recherche :
+// rien ici n'est publié. Voir README.md pour ce qui manque.
+//
+// Idées mesurées :
+//  1. Une lecture (`yield* lecteur()`) ne passe par aucun pilote : le lecteur
+//     lit, s'abonne par le contexte ambiant, puis rend un itérateur partagé
+//     déjà terminé. `yield*` rend la valeur sans suspendre ni allouer.
+//  2. `yield* Service.membre()` lit l'instance dans l'injecteur ambiant (une
+//     lecture de Map), sans requête à résoudre.
+//  3. Un composant est un appel de fonction : ni injecteur, ni cellule par
+//     entrée, ni Proxy, ni portée. L'injecteur n'existe que s'il fournit.
+//  4. Une liaison est un seul objet (nœud réactif + cible DOM). Sans
+//     dépendance après sa première passe, elle n'est pas gardée.
+//  5. La description (balises) reste : des objets simples, montés du parent
+//     vers l'enfant, sans contexte ni identité par nœud.
+
+/**
+ * `prepare.mjs` écrit `true` pour la variante « contrats » : chaque instance de
+ * composant garde une identité (définition, parent, numéro d'ordre) inscrite
+ * dans un registre, chaque liaison gardée et chaque balise nommée connaît son
+ * instance. Les adresses (`component:Nom#3 > … > cible`) ne sont calculées
+ * qu'à la demande.
+ */
+const CONTRACTS: boolean = false;
+
+// Trois coûts du moteur actuel, remis un par un pour savoir ce que chacun
+// pèse dans ce moteur-ci (`prepare.mjs <racine> cedees|injecteurs|cellules`) :
+/** Chaque lecture cède une requête à un pilote, comme aujourd'hui. */
+const YIELDS: boolean = false;
+/** Un injecteur et une portée par instance de composant. */
+const INJECTORS: boolean = false;
+/** Une cellule calculée par entrée de composant. */
+const CELLS: boolean = false;
+
+// -- Itérateur partagé -------------------------------------------------------
+
+const RES: { done: true; value: any } = { done: true, value: undefined };
+const IT: any = {
+  [Symbol.iterator]() {
+    return IT;
+  },
+  next() {
+    return RES;
+  },
+};
+const done = (value: any) => {
+  RES.value = value;
+  return IT;
+};
+
+/** Évalue un lecteur : fonction rendant l'itérateur partagé ou un générateur. */
+function read(fn: any): any {
+  const it = fn();
+  if (it === IT) return RES.value;
+  return drive(it);
+}
+function drive(it: any): any {
+  if (it === IT) return RES.value;
+  if (it === null || typeof it !== 'object' || typeof it.next !== 'function')
+    return it;
+  let step = it.next();
+  while (!step.done) {
+    const request = step.value;
+    // Seule la variante `cedees` cède des requêtes ; rien d'autre ne suspend.
+    if (request instanceof ReadRequest) step = it.next(get(request.node));
+    else if (request instanceof ServiceRequest)
+      step = it.next(curInj.get(request.def));
+    else step = it.next(request);
+  }
+  return step.value;
+}
+
+class ReadRequest {
+  constructor(
+    public node: RNode,
+    public identity: { name: string },
+  ) {}
+}
+class ServiceRequest {
+  constructor(public def: any) {}
+}
+
+/** Le lecteur d'un nœud : sans suspension, ou par requête cédée (`cedees`). */
+const readerOf = (node: RNode, name: string): any =>
+  YIELDS
+    ? function* () {
+        return yield new ReadRequest(node, { name });
+      }
+    : () => done(get(node));
+
+// -- Noyau réactif -----------------------------------------------------------
+
+const CLEAN = 0;
+const CHECK = 1;
+const DIRTY = 2;
+// Sortes de nœud
+const SIGNAL = 0;
+const COMPUTED = 1;
+const TEXT = 2;
+const ATTR = 3;
+const CLASS = 4;
+const STRUCT = 5;
+
+class RNode {
+  value: any = undefined;
+  fn: any = null;
+  kind: number;
+  state = CLEAN;
+  dead = false;
+  sources: RNode[] | null = null;
+  sourceSlots: number[] | null = null;
+  obs: RNode[] | null = null;
+  obsSlots: number[] | null = null;
+  inj: Injector | null = null;
+  // cible d'une liaison, ou état d'un nœud de structure
+  node: any = null;
+  key: any = null;
+  owner: Instance | null = null;
+  constructor(kind: number) {
+    this.kind = kind;
+  }
+}
+
+class Instance {
+  constructor(
+    public def: any,
+    public parent: Instance | null,
+    public ordinal: number,
+  ) {}
+}
+let curInstance: Instance | null = null;
+const registry = new Set<Instance>();
+const ordinals = new Map<any, number>();
+const targets = new WeakMap<object, { name: string; owner: Instance | null }>();
+
+/** Adresse d'une instance, calculée seulement quand un outil la demande. */
+function addressOf(instance: Instance | null): string {
+  const parts: string[] = [];
+  for (let at = instance; at !== null; at = at.parent)
+    parts.push(`component:${at.def.name}#${at.ordinal}`);
+  return parts.reverse().join(' > ');
+}
+const stats = { kept: 0, dropped: 0 };
+if (CONTRACTS)
+  (globalThis as any).__craftDirect = {
+    stats,
+    instances: () => [...registry].map(addressOf),
+    target: (el: object) => {
+      const target = targets.get(el);
+      return target && `${addressOf(target.owner)} > ${target.name}`;
+    },
+  };
+
+let listener: RNode | null = null;
+let curInj: Injector = null as any;
+let curScope: any[] = null as any;
+let batchDepth = 0;
+const structQueue: RNode[] = [];
+const bindQueue: RNode[] = [];
+
+function track(node: RNode) {
+  const l = listener!;
+  const slot = node.obs === null ? 0 : node.obs.length;
+  if (l.sources === null) {
+    l.sources = [node];
+    l.sourceSlots = [slot];
+  } else {
+    l.sources.push(node);
+    l.sourceSlots!.push(slot);
+  }
+  if (node.obs === null) {
+    node.obs = [l];
+    node.obsSlots = [l.sources.length - 1];
+  } else {
+    node.obs.push(l);
+    node.obsSlots!.push(l.sources.length - 1);
+  }
+}
+
+function get(node: RNode): any {
+  if (node.kind !== SIGNAL && node.state !== CLEAN) refresh(node);
+  if (listener !== null) track(node);
+  return node.value;
+}
+
+function unlink(node: RNode) {
+  const sources = node.sources;
+  if (sources === null) return;
+  const slots = node.sourceSlots!;
+  while (sources.length) {
+    const source = sources.pop()!;
+    const index = slots.pop()!;
+    const obs = source.obs!;
+    const last = obs.pop()!;
+    const lastSlot = source.obsSlots!.pop()!;
+    if (index < obs.length) {
+      obs[index] = last;
+      source.obsSlots![index] = lastSlot;
+      last.sourceSlots![lastSlot] = index;
+    }
+  }
+}
+
+function refresh(node: RNode) {
+  if (node.state === CHECK) {
+    const sources = node.sources!;
+    for (let i = 0; i < sources.length; i++) {
+      const source = sources[i];
+      if (source.kind !== SIGNAL && source.state !== CLEAN) refresh(source);
+      if ((node.state as number) === DIRTY) break;
+    }
+  }
+  if (node.state === DIRTY) run(node);
+  node.state = CLEAN;
+}
+
+function run(node: RNode) {
+  unlink(node);
+  const prevListener = listener;
+  const prevInj = curInj;
+  listener = node;
+  curInj = node.inj!;
+  try {
+    if (node.kind === COMPUTED) {
+      const value = read(node.fn);
+      if (value !== node.value) {
+        node.value = value;
+        const obs = node.obs;
+        if (obs !== null)
+          for (let i = 0; i < obs.length; i++) obs[i].state = DIRTY;
+      }
+    } else if (node.kind === STRUCT) {
+      node.fn(node);
+    } else {
+      apply(node, read(node.fn));
+    }
+  } finally {
+    listener = prevListener;
+    curInj = prevInj;
+  }
+}
+
+function mark(node: RNode, state: number) {
+  if (node.state >= state) return;
+  const was = node.state;
+  node.state = state;
+  if (was !== CLEAN) return;
+  if (node.kind === COMPUTED) {
+    const obs = node.obs;
+    if (obs !== null) for (let i = 0; i < obs.length; i++) mark(obs[i], CHECK);
+  } else if (node.kind === STRUCT) structQueue.push(node);
+  else bindQueue.push(node);
+}
+
+function set(node: RNode, value: any) {
+  if (node.value === value) return;
+  node.value = value;
+  const obs = node.obs;
+  if (obs !== null) for (let i = 0; i < obs.length; i++) mark(obs[i], DIRTY);
+  if (batchDepth === 0) flush();
+}
+
+function flush() {
+  batchDepth++;
+  try {
+    for (;;) {
+      // La structure d'abord : elle libère les liaisons qu'elle retire.
+      if (structQueue.length) {
+        for (let i = 0; i < structQueue.length; i++) {
+          const node = structQueue[i];
+          if (!node.dead && node.state !== CLEAN) refresh(node);
+        }
+        structQueue.length = 0;
+      } else if (bindQueue.length) {
+        for (let i = 0; i < bindQueue.length; i++) {
+          const node = bindQueue[i];
+          if (!node.dead && node.state !== CLEAN) refresh(node);
+          if (structQueue.length) {
+            bindQueue.splice(0, i + 1);
+            i = -1;
+            break;
+          }
+        }
+        if (!structQueue.length) bindQueue.length = 0;
+      } else break;
+    }
+  } finally {
+    batchDepth--;
+  }
+}
+
+function batch<T>(fn: () => T): T {
+  batchDepth++;
+  try {
+    return fn();
+  } finally {
+    if (--batchDepth === 0) flush();
+  }
+}
+
+function dispose(scope: any[]) {
+  for (let i = 0; i < scope.length; i++) {
+    const item = scope[i];
+    if (item instanceof Instance) registry.delete(item);
+    else if (item instanceof RNode) {
+      item.dead = true;
+      item.state = CLEAN;
+      unlink(item);
+      if (item.kind === STRUCT && item.key !== null) item.key(item);
+    } else dispose(item);
+  }
+  scope.length = 0;
+}
+
+// -- Injection ---------------------------------------------------------------
+
+class Injector {
+  parent: Injector | null;
+  provided: Set<any> | null = null;
+  cache = new Map<any, any>();
+  constructor(parent: Injector | null, providers: any[] | null) {
+    this.parent = parent;
+    if (providers !== null)
+      for (const provider of providers)
+        if (provider.service) (this.provided ??= new Set()).add(provider.service);
+  }
+  get(def: any): any {
+    const found = this.cache.get(def);
+    if (found !== undefined) return found;
+    let instance: any;
+    if (this.provided !== null && this.provided.has(def))
+      instance = instantiate(def, this);
+    else if (this.parent !== null) instance = this.parent.get(def);
+    else throw new Error(`No provider for ${def.name}`);
+    this.cache.set(def, instance);
+    return instance;
+  }
+}
+export { Injector as CraftInjector };
+export const ɵinject = (token: any) => {
+  if (token === Injector) return curInj;
+  throw new Error('prototype: only CraftInjector can be injected');
+};
+export function runInCraftContext<T>(injector: Injector, fn: () => T): T {
+  const prev = curInj;
+  curInj = injector;
+  try {
+    return fn();
+  } finally {
+    curInj = prev;
+  }
+}
+export const craftUse = (it: any) => drive(it);
+
+// -- Services ----------------------------------------------------------------
+
+let building: any = null; // membres en cours d'enregistrement
+
+function instantiate(def: any, injector: Injector) {
+  const instance: any = Object.create(null);
+  const prevBuilding = building;
+  const prevInj = curInj;
+  const prevListener = listener;
+  building = instance;
+  curInj = injector;
+  listener = null;
+  try {
+    drive(def.factory());
+  } finally {
+    building = prevBuilding;
+    curInj = prevInj;
+    listener = prevListener;
+  }
+  return instance;
+}
+
+export function* state(name: string, initial: any, extend?: any): any {
+  const node = new RNode(SIGNAL);
+  node.value = initial;
+  const reader: any = readerOf(node, name);
+  if (extend) {
+    const prev = building;
+    building = reader;
+    try {
+      drive(
+        extend({
+          set: (value: any) => set(node, value),
+          update: (fn: (previous: any) => any) => set(node, fn(node.value)),
+        }),
+      );
+    } finally {
+      building = prev;
+    }
+  }
+  building[name] = reader;
+  return reader;
+}
+
+export function* craftComputed(name: string, fn: any): any {
+  const node = new RNode(COMPUTED);
+  node.fn = fn;
+  node.state = DIRTY;
+  node.inj = curInj;
+  const reader = readerOf(node, name);
+  building[name] = reader;
+  return reader;
+}
+
+export function* craftMethod(name: string, fn: any): any {
+  const method = (...args: any[]) => done(batch(() => drive(fn(...args))));
+  building[name] = method;
+  return method;
+}
+
+const FUNCTION_KEYS = new Set(Object.getOwnPropertyNames(Function.prototype));
+
+/** Accès statique : `Service.membre` et `Service.membre.méthode`, créés au premier emploi. */
+function staticAccess(def: any, path: readonly string[]): any {
+  const proto = new Proxy(Function.prototype, {
+    get(target: any, key, receiver) {
+      if (typeof key !== 'string' || FUNCTION_KEYS.has(key))
+        return Reflect.get(target, key);
+      const next = [...path, key];
+      const accessor = YIELDS
+        ? function* (...args: any[]): any {
+            let member = yield new ServiceRequest(def);
+            for (let i = 0; i < next.length; i++) member = member[next[i]];
+            return yield* member(...args);
+          }
+        : next.length === 1
+          ? (...args: any[]) => curInj.get(def)[key](...args)
+          : (...args: any[]) => {
+              let member = curInj.get(def);
+              for (let i = 0; i < next.length; i++) member = member[next[i]];
+              return member(...args);
+            };
+      Object.setPrototypeOf(accessor, staticAccess(def, next));
+      Object.defineProperty(receiver, key, { value: accessor });
+      return accessor;
+    },
+  });
+  return proto;
+}
+
+export function craftService(options: { name: string }, factory: any): any {
+  const def = { name: options.name, factory };
+  const service = Object.create(staticAccess(def, []));
+  return {
+    [options.name]: service,
+    [`provide${options.name}`]: () => ({ service: def }),
+  };
+}
+
+// -- Configuration -----------------------------------------------------------
+
+export const withProviders = (providers: () => any[]) => ({ providers });
+const piped = (target: any, operators: any[]) => {
+  let providers = target.providers;
+  for (const operator of operators)
+    if (operator.providers) {
+      const before = providers;
+      providers = before
+        ? () => [...before(), ...operator.providers()]
+        : operator.providers;
+    }
+  return providers;
+};
+export const craftAppConfig = () => {
+  const make = (providers: any): any => ({
+    providers,
+    pipe: (...operators: any[]) => make(piped({ providers }, operators)),
+  });
+  return make(undefined);
+};
+export const provideCraftRootComponent = (root: any) => ({ root });
+
+// -- Description -------------------------------------------------------------
+
+class VElement {
+  constructor(
+    public tag: string,
+    public name: string | undefined,
+    public props: any,
+    public children: any,
+  ) {}
+}
+class VComponent {
+  constructor(
+    public def: any,
+    public props: any,
+  ) {}
+}
+class VFor {
+  constructor(
+    public source: any,
+    public options: any,
+    public render: any,
+  ) {}
+}
+class VIf {
+  constructor(
+    public condition: any,
+    public whenTrue: any,
+    public whenFalse: any,
+  ) {}
+}
+class VMatch {
+  constructor(
+    public source: any,
+    public field: string,
+    public cases: any,
+  ) {}
+}
+
+const isProps = (value: any) =>
+  value !== null && typeof value === 'object' && value.constructor === Object;
+
+const element = (tag: string) => (a?: any, b?: any, c?: any) =>
+  typeof a === 'string' && isProps(b)
+    ? new VElement(tag, a, b, c)
+    : isProps(a)
+      ? new VElement(tag, undefined, a, b)
+      : new VElement(tag, undefined, null, a);
+
+export const a = element('a');
+export const article = element('article');
+export const aside = element('aside');
+export const button = element('button');
+export const div = element('div');
+export const fieldset = element('fieldset');
+export const footer = element('footer');
+export const form = element('form');
+export const h1 = element('h1');
+export const h2 = element('h2');
+export const h3 = element('h3');
+export const h4 = element('h4');
+export const h5 = element('h5');
+export const h6 = element('h6');
+export const header = element('header');
+export const input = element('input');
+export const label = element('label');
+export const legend = element('legend');
+export const li = element('li');
+export const main = element('main');
+export const nav = element('nav');
+export const ol = element('ol');
+export const option = element('option');
+export const p = element('p');
+export const section = element('section');
+export const select = element('select');
+export const small = element('small');
+export const span = element('span');
+export const strong = element('strong');
+export const table = element('table');
+export const tbody = element('tbody');
+export const td = element('td');
+export const textarea = element('textarea');
+export const th = element('th');
+export const thead = element('thead');
+export const tr = element('tr');
+export const ul = element('ul');
+
+export function craftComponent(name: string, body: any): any {
+  const make = (providers: any): any => {
+    const def = { name, body, providers };
+    const component: any = (props: any) => new VComponent(def, props);
+    component.pipe = (...operators: any[]) => make(piped(def, operators));
+    return component;
+  };
+  return make(undefined);
+}
+
+export const forNode = (source: any, options: any, render: any) =>
+  new VFor(source, options, render);
+export const ifNode = (a: any, b: any, c?: any, d?: any) =>
+  typeof a === 'string' ? new VIf(b, c, d) : new VIf(a, b, c);
+export const matchNode = {
+  exhaustive: (source: any, field: string, cases: any) =>
+    new VMatch(source, field, cases),
+};
+
+// -- Montage -----------------------------------------------------------------
+
+const EVENTS = new Set(
+  'abort blur change click contextmenu dblclick error focus input keydown keypress keyup load mousedown mouseenter mouseleave mousemove mouseout mouseover mouseup paste pointerdown pointerenter pointerleave pointermove pointerup reset scroll submit touchend touchmove touchstart wheel focusin focusout toggle select'.split(
+    ' ',
+  ),
+);
+const PROPERTIES = new Set([
+  'checked',
+  'disabled',
+  'multiple',
+  'selected',
+  'value',
+]);
+const URLS = new Set(['href', 'src', 'action', 'formaction', 'poster']);
+const SAFE_URL = /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
+
+function setAttribute(el: any, key: string, value: any) {
+  if (PROPERTIES.has(key)) {
+    const next = value ?? false;
+    if (el[key] !== next) el[key] = next;
+    if (value === null || value === undefined || value === false)
+      el.removeAttribute(key);
+    return;
+  }
+  if (value === null || value === undefined) el.removeAttribute(key);
+  else if (typeof value === 'boolean' && key.startsWith('aria-'))
+    el.setAttribute(key, value ? 'true' : 'false');
+  else if (value === false) el.removeAttribute(key);
+  else {
+    const text = value === true ? '' : String(value);
+    if (URLS.has(key) && !SAFE_URL.test(text))
+      throw new Error(`Unsafe URL in "${key}"`);
+    if (key.startsWith('on')) throw new Error('Inline event attribute');
+    el.setAttribute(key, text);
+  }
+}
+
+function apply(node: RNode, value: any) {
+  if (node.kind === TEXT) {
+    const text = value === null || value === undefined ? '' : String(value);
+    if (node.node.data !== text) node.node.data = text;
+  } else if (node.kind === CLASS) node.node.className = value ?? '';
+  else setAttribute(node.node, node.key, value);
+}
+
+let spare: RNode | null = null;
+
+/** Une liaison : un seul objet. Sans dépendance, il sert à la suivante. */
+function bind(kind: number, target: any, key: any, fn: any) {
+  let node = spare;
+  if (node === null) node = new RNode(kind);
+  else {
+    spare = null;
+    node.kind = kind;
+  }
+  node.fn = fn;
+  node.node = target;
+  node.key = key;
+  node.inj = curInj;
+  if (CONTRACTS) node.owner = curInstance;
+  const prevListener = listener;
+  listener = node;
+  try {
+    apply(node, read(fn));
+  } finally {
+    listener = prevListener;
+  }
+  if (node.sources === null || node.sources.length === 0) {
+    node.fn = node.node = node.key = node.inj = node.owner = null;
+    spare = node;
+    if (CONTRACTS) stats.dropped++;
+  } else {
+    curScope.push(node);
+    if (CONTRACTS) stats.kept++;
+  }
+}
+
+function listen(el: any, name: string, handler: any) {
+  const injector = curInj;
+  el.addEventListener(name, (event: any) => {
+    const prev = curInj;
+    curInj = injector;
+    batchDepth++;
+    try {
+      drive(handler(event));
+    } finally {
+      curInj = prev;
+      if (--batchDepth === 0) flush();
+    }
+  });
+}
+
+function mountElement(v: VElement, parent: any, before: any) {
+  const el = document.createElement(v.tag);
+  if (CONTRACTS && v.name !== undefined)
+    targets.set(el, { name: v.name, owner: curInstance });
+  const props = v.props;
+  if (props !== null)
+    for (const key in props) {
+      const value = props[key];
+      if (key === 'class') {
+        if (typeof value === 'function') bind(CLASS, el, null, value);
+        else el.className = value;
+      } else if (typeof value === 'function') {
+        if (EVENTS.has(key)) listen(el, key, value);
+        else bind(ATTR, el, key, value);
+      } else if (key === 'attrs')
+        for (const name in value) setAttribute(el, name, value[name]);
+      else setAttribute(el, key, value);
+    }
+  const children = v.children;
+  if (children !== undefined && children !== null) mount(children, el, null);
+  parent.insertBefore(el, before);
+}
+
+function mountComponent(v: VComponent, parent: any, before: any) {
+  const def = v.def;
+  if (!CONTRACTS && !INJECTORS && !CELLS && def.providers === undefined) {
+    mount(def.body(v.props), parent, before);
+    return;
+  }
+  const prev = curInj;
+  const prevInstance = curInstance;
+  const prevScope = curScope;
+  if (CONTRACTS) {
+    const ordinal = (ordinals.get(def) ?? 0) + 1;
+    ordinals.set(def, ordinal);
+    const instance = new Instance(def, prevInstance, ordinal);
+    registry.add(instance);
+    curScope.push(instance);
+    curInstance = instance;
+  }
+  if (INJECTORS) {
+    const scope: any[] = [];
+    curScope.push(scope);
+    curScope = scope;
+    curInj = new Injector(
+      prev,
+      def.providers === undefined ? null : def.providers(),
+    );
+  } else if (def.providers !== undefined)
+    curInj = new Injector(prev, def.providers());
+  let inputs = v.props;
+  if (CELLS) {
+    inputs = {};
+    for (const key in v.props) {
+      const source = v.props[key];
+      if (typeof source !== 'function') {
+        inputs[key] = source;
+        continue;
+      }
+      const cell = new RNode(COMPUTED);
+      cell.fn = source;
+      cell.state = DIRTY;
+      cell.inj = prev;
+      curScope.push(cell);
+      inputs[key] = readerOf(cell, key);
+    }
+  }
+  try {
+    mount(def.body(inputs), parent, before);
+  } finally {
+    curInj = prev;
+    curInstance = prevInstance;
+    curScope = prevScope;
+  }
+}
+
+function mount(v: any, parent: any, before: any) {
+  if (v === null || v === undefined || v === false || v === true) return;
+  if (typeof v === 'string') {
+    parent.insertBefore(document.createTextNode(v), before);
+  } else if (typeof v === 'function') {
+    const text = document.createTextNode('');
+    bind(TEXT, text, null, v);
+    parent.insertBefore(text, before);
+  } else if (v instanceof VElement) mountElement(v, parent, before);
+  else if (v instanceof VComponent) mountComponent(v, parent, before);
+  else if (Array.isArray(v))
+    for (let i = 0; i < v.length; i++) mount(v[i], parent, before);
+  else if (v instanceof VFor) mountFor(v, parent, before);
+  else if (v instanceof VIf) mountBranch(v, parent, before, pickIf);
+  else if (v instanceof VMatch) mountBranch(v, parent, before, pickMatch);
+  else parent.insertBefore(document.createTextNode(String(v)), before);
+}
+
+type Range = { first: any; last: any };
+
+/** Monte `v` avant `before` et note une plage dont les deux bouts ne bougent plus. */
+function mountRange(v: any, parent: any, before: any, range: Range) {
+  const prev = before === null ? parent.lastChild : before.previousSibling;
+  mount(v, parent, before);
+  const first = prev === null ? parent.firstChild : prev.nextSibling;
+  const last = before === null ? parent.lastChild : before.previousSibling;
+  if (first === last && first !== null && first.nodeType === 1) {
+    range.first = range.last = first;
+    return;
+  }
+  // Plage vide, multiple ou commençant par une structure : le premier nœud
+  // peut changer, une borne de début le fixe. Le dernier ne change jamais.
+  const empty = first === before;
+  const start = document.createComment('');
+  parent.insertBefore(start, first);
+  range.first = start;
+  range.last = empty ? start : last;
+}
+
+function removeRange(parent: any, range: Range) {
+  let node = range.first;
+  const last = range.last;
+  for (;;) {
+    const next = node.nextSibling;
+    parent.removeChild(node);
+    if (node === last) break;
+    node = next;
+  }
+  range.first = range.last = null;
+}
+
+function moveRange(parent: any, range: Range, before: any) {
+  let node = range.first;
+  const last = range.last;
+  for (;;) {
+    const next = node.nextSibling;
+    parent.insertBefore(node, before);
+    if (node === last) break;
+    node = next;
+  }
+}
+
+function scoped(
+  scope: any[],
+  injector: Injector,
+  owner: Instance | null,
+  fn: () => void,
+) {
+  const prevScope = curScope;
+  const prevInj = curInj;
+  const prevListener = listener;
+  const prevInstance = curInstance;
+  curScope = scope;
+  curInj = injector;
+  curInstance = owner;
+  listener = null;
+  try {
+    fn();
+  } finally {
+    curScope = prevScope;
+    curInj = prevInj;
+    curInstance = prevInstance;
+    listener = prevListener;
+  }
+}
+
+// if / match : un nœud de structure, une branche à la fois.
+
+const pickIf = (v: VIf) => (read(v.condition) ? v.whenTrue : v.whenFalse);
+const pickMatch = (v: VMatch) => v.cases[read(v.source)[v.field]];
+
+type Branch = Range & {
+  v: any;
+  pick: any;
+  parent: any;
+  end: any;
+  current: any;
+  scope: any[];
+};
+
+function runBranch(node: RNode) {
+  const branch: Branch = node.node;
+  const next = branch.pick(branch.v);
+  if (next === branch.current) return;
+  branch.current = next;
+  if (branch.first !== null) {
+    dispose(branch.scope);
+    removeRange(branch.parent, branch);
+  }
+  if (next !== undefined && next !== null)
+    scoped(branch.scope, node.inj!, node.owner, () =>
+      mountRange(next(), branch.parent, branch.end, branch),
+    );
+}
+const disposeBranch = (node: RNode) => dispose(node.node.scope);
+
+function mountBranch(v: any, parent: any, before: any, pick: any) {
+  const end = document.createComment('');
+  parent.insertBefore(end, before);
+  const node = new RNode(STRUCT);
+  node.fn = runBranch;
+  node.key = disposeBranch;
+  node.inj = curInj;
+  node.owner = curInstance;
+  node.node = {
+    v,
+    pick,
+    parent,
+    end,
+    first: null,
+    last: null,
+    current: undefined,
+    scope: [],
+  } satisfies Branch;
+  curScope.push(node);
+  node.state = DIRTY;
+  refresh(node);
+}
+
+// for : lignes à clé, une portée et un signal d'élément par ligne.
+
+type Row = Range & {
+  key: any;
+  item: RNode;
+  index: RNode | null;
+  scope: any[];
+};
+type Rows = { v: VFor; parent: any; end: any; rows: Map<any, Row>; order: Row[] };
+
+function mountFor(v: VFor, parent: any, before: any) {
+  const source = v.source;
+  const wantsIndex = v.render.length > 1;
+  if (typeof source !== 'function') {
+    // Liste fixe : rien à réconcilier, donc ni borne, ni signal, ni portée.
+    for (let i = 0; i < source.length; i++) {
+      const item = source[i];
+      mount(
+        v.render(() => done(item), wantsIndex ? () => done(i) : undefined),
+        parent,
+        before,
+      );
+    }
+    return;
+  }
+  const end = document.createComment('');
+  parent.insertBefore(end, before);
+  const node = new RNode(STRUCT);
+  node.fn = runFor;
+  node.key = disposeFor;
+  node.inj = curInj;
+  node.owner = curInstance;
+  node.node = { v, parent, end, rows: new Map(), order: [] } satisfies Rows;
+  curScope.push(node);
+  node.state = DIRTY;
+  refresh(node);
+}
+
+function disposeFor(node: RNode) {
+  const order: Row[] = node.node.order;
+  for (let i = 0; i < order.length; i++) dispose(order[i].scope);
+}
+
+function runFor(node: RNode) {
+  const state: Rows = node.node;
+  const list: readonly any[] = read(state.v.source);
+  const prevListener = listener;
+  listener = null;
+  try {
+    reconcile(state, list, node.inj!, node.owner);
+  } finally {
+    listener = prevListener;
+  }
+}
+
+function reconcile(
+  state: Rows,
+  list: readonly any[],
+  injector: Injector,
+  owner: Instance | null,
+) {
+  const { v, parent, end } = state;
+  const old = state.rows;
+  const track = v.options.track;
+  const wantsIndex = v.render.length > 1;
+  const length = list.length;
+  const order: Row[] = new Array(length);
+  const rows = new Map<any, Row>();
+  let created = 0;
+  for (let i = 0; i < length; i++) {
+    const item = list[i];
+    const key = track(item, i);
+    let row = old.get(key);
+    if (row === undefined) {
+      const signal = new RNode(SIGNAL);
+      signal.value = item;
+      let index: RNode | null = null;
+      if (wantsIndex) {
+        index = new RNode(SIGNAL);
+        index.value = i;
+      }
+      row = { key, item: signal, index, first: null, last: null, scope: [] };
+      created++;
+    } else {
+      old.delete(key);
+      set(row.item, item);
+      if (row.index !== null) set(row.index, i);
+    }
+    rows.set(key, row);
+    order[i] = row;
+  }
+  // Ce qui reste dans `old` a quitté la liste.
+  for (const row of old.values()) {
+    dispose(row.scope);
+    removeRange(parent, row);
+  }
+  // Les nouvelles lignes sont montées dans l'ordre de la liste (les numéros
+  // d'ordre des instances suivent donc l'ordre du document), chacune avant la
+  // première ligne déjà montée qui la suit.
+  if (created > 0) {
+    const anchors: any[] = new Array(length);
+    let anchor = end;
+    for (let i = length - 1; i >= 0; i--) {
+      const row = order[i];
+      if (row.first === null) anchors[i] = anchor;
+      else anchor = row.first;
+    }
+    for (let i = 0; i < length; i++) {
+      const row = order[i];
+      if (row.first !== null) continue;
+      const signal = row.item;
+      const index = row.index;
+      scoped(row.scope, injector, owner, () =>
+        mountRange(
+          v.render(
+            readerOf(signal, 'item'),
+            index === null ? undefined : readerOf(index, 'index'),
+          ),
+          parent,
+          anchors[i],
+          row,
+        ),
+      );
+    }
+  }
+  // Puis chaque plage est remise à sa place, de la fin vers le début.
+  let next = end;
+  for (let i = length - 1; i >= 0; i--) {
+    const row = order[i];
+    if (row.last.nextSibling !== next) moveRange(parent, row, next);
+    next = row.first;
+  }
+  state.rows = rows;
+  state.order = order;
+}
+
+// -- Démarrage ---------------------------------------------------------------
+
+export function bootstrapCraft(options: { host: any; config: any }) {
+  const providers: any[] = options.config.providers?.() ?? [];
+  const root = providers.find((provider) => provider.root)?.root;
+  const injector = new Injector(null, providers);
+  const scope: any[] = [];
+  batch(() =>
+    scoped(scope, injector, null, () => mount(root({}), options.host, null)),
+  );
+  return {
+    destroy() {
+      dispose(scope);
+      options.host.textContent = '';
+    },
+  };
+}

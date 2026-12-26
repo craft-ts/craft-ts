@@ -1,0 +1,738 @@
+// Sonde « vrai cœur » : la couche de rendu du prototype `rt.ts.txt`, branchée
+// sur le vrai `@craft-ts/core` (signaux, services, injection, requêtes
+// cédées). Archive de recherche : rien ici n'est publié. Voir README.md.
+//
+// S1 : chaque liaison est évaluée par le pilote actuel (`executeYieldable`).
+// S2 (`leger`) : par un pilote qui ne sert que les lectures et les services, et
+// lève sur toute autre requête.
+
+import { getActiveSub } from 'alien-signals';
+import {
+  REACTIVE_READ_REQUEST,
+  SERVICE_YIELD_REQUEST_MARKER,
+  createBrowserPlatform,
+  createComponentRegister,
+  createCraftInjector,
+  craftUntracked,
+  executeYieldable,
+  injectFnWrapper,
+  isYieldableMethod,
+  isYieldableReactiveValue,
+  provideComponentRegister,
+  provideCraftPlatform,
+  provideCraftRuntimeMode,
+  provideHostName,
+  runInCraftContext,
+} from '@craft-ts/core';
+import {
+  ɵCRAFT_APP_START,
+  ɵPROVIDERS_CALLBACK,
+  ɵappStartCompletion,
+  ɵcraftBatch,
+  ɵcraftPrivateCell,
+  ɵcreateCraftChildInjector,
+  ɵgetCraftRootDefaultProviders,
+  ɵsettledReader,
+  ɵsettledValueReader,
+} from '@craft-ts/core/internal';
+// Pas exportée par le paquet : `prepare.mjs` écrit le chemin du dépôt.
+import { ɵcraftDetachedEffect } from '__DEPOT__/libs/core/src/lib/host/craft-signal.ts';
+
+/** `prepare.mjs <racine> coeur leger` : le pilote léger à la place du vrai. */
+const LIGHT: boolean = false;
+
+/** `prepare.mjs <racine> coeur descriptions` : les vraies descriptions (S3). */
+const DESCRIPTIONS: boolean = false;
+// Remplacée par les vrais imports avec `descriptions`.
+const normalizeChildren: any = null, CRAFT_COMPONENT: any = null;
+
+// -- Contexte ambiant ---------------------------------------------------------
+
+/** Un par injecteur : la racine, et chaque composant qui fournit des services. */
+type Ctx = {
+  injector: any;
+  adapter: any;
+  services: Map<object, unknown>;
+};
+let curCtx: Ctx = null as any;
+let curScope: any[] = null as any;
+
+const makeCtx = (injector: any): Ctx => ({
+  injector,
+  adapter: runInCraftContext(injector, injectFnWrapper),
+  services: new Map(),
+});
+
+// -- Évaluation ---------------------------------------------------------------
+
+const NO_ARGS: [] = [];
+
+/** Résout une requête de service ; l'instance est gardée par requête partagée. */
+function serviceOf(request: any, ctx: Ctx): unknown {
+  let instance = ctx.services.get(request);
+  if (instance !== undefined) return instance;
+  instance = craftUntracked(() => request.resolve(ctx.injector, 'function'));
+  if (request.exposure !== undefined && request.providedIn !== 'function')
+    ctx.services.set(request, instance);
+  return instance;
+}
+
+function drive(it: any, ctx: Ctx): any {
+  if (it === null || typeof it !== 'object' || typeof it.next !== 'function')
+    return it;
+  let step = it.next();
+  while (!step.done) {
+    const request = step.value;
+    if (REACTIVE_READ_REQUEST in request) step = it.next(request.read());
+    else if (SERVICE_YIELD_REQUEST_MARKER in request)
+      step = it.next(serviceOf(request, ctx));
+    else throw new Error('sonde : requête inconnue');
+  }
+  return step.value;
+}
+
+/** Appelle un rappel de gabarit, par le pilote de la variante. */
+const call = (fn: any, args: any[], ctx: Ctx): any =>
+  LIGHT
+    ? drive(fn(...args), ctx)
+    : executeYieldable(fn, args, ctx.injector, ctx.adapter);
+
+/** La valeur d'une liaison, second pas des raccourcis de service compris. */
+function evaluate(fn: any, ctx: Ctx): any {
+  const value = LIGHT
+    ? drive(fn(), ctx)
+    : executeYieldable(fn, NO_ARGS, ctx.injector, ctx.adapter);
+  return isYieldableReactiveValue(value)
+    ? call(value, NO_ARGS, ctx)
+    : value;
+}
+
+class VElement {
+  constructor(
+    public tag: string,
+    public name: string | undefined,
+    public props: any,
+    public children: any,
+  ) {}
+}
+class VComponent {
+  constructor(
+    public def: any,
+    public props: any,
+  ) {}
+}
+class VFor {
+  constructor(
+    public source: any,
+    public options: any,
+    public render: any,
+  ) {}
+}
+class VIf {
+  constructor(
+    public condition: any,
+    public whenTrue: any,
+    public whenFalse: any,
+  ) {}
+}
+class VMatch {
+  constructor(
+    public source: any,
+    public field: string,
+    public cases: any,
+  ) {}
+}
+
+const isProps = (value: any) =>
+  value !== null && typeof value === 'object' && value.constructor === Object;
+
+const element = (tag: string) => (a?: any, b?: any, c?: any) =>
+  typeof a === 'string' && isProps(b)
+    ? new VElement(tag, a, b, c)
+    : isProps(a)
+      ? new VElement(tag, undefined, a, b)
+      : new VElement(tag, undefined, null, a);
+
+export const a = element('a');
+export const article = element('article');
+export const aside = element('aside');
+export const button = element('button');
+export const div = element('div');
+export const fieldset = element('fieldset');
+export const footer = element('footer');
+export const form = element('form');
+export const h1 = element('h1');
+export const h2 = element('h2');
+export const h3 = element('h3');
+export const h4 = element('h4');
+export const h5 = element('h5');
+export const h6 = element('h6');
+export const header = element('header');
+export const input = element('input');
+export const label = element('label');
+export const legend = element('legend');
+export const li = element('li');
+export const main = element('main');
+export const nav = element('nav');
+export const ol = element('ol');
+export const option = element('option');
+export const p = element('p');
+export const section = element('section');
+export const select = element('select');
+export const small = element('small');
+export const span = element('span');
+export const strong = element('strong');
+export const table = element('table');
+export const tbody = element('tbody');
+export const td = element('td');
+export const textarea = element('textarea');
+export const th = element('th');
+export const thead = element('thead');
+export const tr = element('tr');
+export const ul = element('ul');
+
+/** Le vrai `withProviders` rend un rappel, lu ici une fois, au `pipe`. */
+function piped(providers: any[] | undefined, operators: any[]): any[] {
+  const all = providers === undefined ? [] : [...providers];
+  for (const operator of operators) {
+    const callback = operator?.[ɵPROVIDERS_CALLBACK as any];
+    if (typeof callback !== 'function' || callback.length !== 0)
+      throw new Error('sonde : opérateur inconnu');
+    all.push(...callback());
+  }
+  return all;
+}
+
+export function craftComponent(name: string, body: any): any {
+  const make = (providers: any[] | undefined): any => {
+    const def = { name, body, providers };
+    const component: any = (props: any) => new VComponent(def, props);
+    component.pipe = (...operators: any[]) =>
+      make(piped(providers, operators));
+    return component;
+  };
+  return make(undefined);
+}
+
+export const forNode = (source: any, options: any, render: any) =>
+  new VFor(source, options, render);
+export const ifNode = (a: any, b: any, c?: any, d?: any) =>
+  typeof a === 'string' ? new VIf(b, c, d) : new VIf(a, b, c);
+export const matchNode = {
+  exhaustive: (source: any, field: string, cases: any) =>
+    new VMatch(source, field, cases),
+};
+
+
+// -- Montage -----------------------------------------------------------------
+
+// -- Montage -----------------------------------------------------------------
+
+const EVENTS = new Set(
+  'abort blur change click contextmenu dblclick error focus input keydown keypress keyup load mousedown mouseenter mouseleave mousemove mouseout mouseover mouseup paste pointerdown pointerenter pointerleave pointermove pointerup reset scroll submit touchend touchmove touchstart wheel focusin focusout toggle select'.split(
+    ' ',
+  ),
+);
+const PROPERTIES = new Set([
+  'checked',
+  'disabled',
+  'multiple',
+  'selected',
+  'value',
+]);
+const URLS = new Set(['href', 'src', 'action', 'formaction', 'poster']);
+const SAFE_URL = /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
+
+function setAttribute(el: any, key: string, value: any) {
+  if (PROPERTIES.has(key)) {
+    const next = value ?? false;
+    if (el[key] !== next) el[key] = next;
+    if (value === null || value === undefined || value === false)
+      el.removeAttribute(key);
+    return;
+  }
+  if (value === null || value === undefined) el.removeAttribute(key);
+  else if (typeof value === 'boolean' && key.startsWith('aria-'))
+    el.setAttribute(key, value ? 'true' : 'false');
+  else if (value === false) el.removeAttribute(key);
+  else {
+    const text = value === true ? '' : String(value);
+    if (URLS.has(key) && !SAFE_URL.test(text))
+      throw new Error(`Unsafe URL in "${key}"`);
+    if (key.startsWith('on')) throw new Error('Inline event attribute');
+    el.setAttribute(key, text);
+  }
+}
+
+function apply(node: Binding, value: any) {
+  if (node.kind === TEXT) {
+    const text = value === null || value === undefined ? '' : String(value);
+    if (node.target.data !== text) node.target.data = text;
+  } else if (node.kind === CLASS) node.target.className = value ?? '';
+  else setAttribute(node.target, node.key, value);
+}
+const TEXT = 0;
+const ATTR = 1;
+const CLASS = 2;
+
+/** Une liaison : un effet du cœur et sa cible. Sans dépendance, rien n'est gardé. */
+class Binding {
+  stop: any = null;
+  kept = false;
+  constructor(
+    public kind: number,
+    public target: any,
+    public key: any,
+    public fn: any,
+    public ctx: Ctx,
+  ) {}
+}
+
+function bind(kind: number, target: any, key: any, fn: any) {
+  const binding = new Binding(kind, target, key, fn, curCtx);
+  let first = true;
+  const stop = ɵcraftDetachedEffect(() => {
+    apply(binding, evaluate(binding.fn, binding.ctx));
+    if (first) {
+      first = false;
+      binding.kept = getActiveSub()!.deps !== undefined;
+    }
+  });
+  if (binding.kept) {
+    binding.stop = stop;
+    curScope.push(binding);
+  }
+}
+
+/** Une structure : son effet, et ce qu'il faut libérer avec elle. */
+class Structure {
+  constructor(
+    public stop: () => void,
+    public release: () => void,
+  ) {}
+}
+
+function dispose(scope: any[]) {
+  for (let i = 0; i < scope.length; i++) {
+    const item = scope[i];
+    if (item instanceof Binding) item.stop();
+    else if (item instanceof Structure) {
+      item.stop();
+      item.release();
+    } else if (Array.isArray(item)) dispose(item);
+    else item.destroy(); // un injecteur de composant
+  }
+  scope.length = 0;
+}
+
+function listen(el: any, name: string, handler: any) {
+  const ctx = curCtx;
+  el.addEventListener(name, (event: any) => {
+    ɵcraftBatch(() =>
+      ctx.injector.run(() => {
+        const result = call(handler, [event], ctx);
+        if (isYieldableMethod(result)) call(result, [event], ctx);
+      }),
+    );
+  });
+}
+
+function mountElement(v: VElement, parent: any, before: any) {
+  const el = document.createElement(v.tag);
+  const props = v.props;
+  if (props !== null)
+    for (const key in props) {
+      const value = props[key];
+      if (key === 'class') {
+        if (typeof value === 'function') bind(CLASS, el, null, value);
+        else el.className = value;
+      } else if (typeof value === 'function') {
+        if (EVENTS.has(key)) listen(el, key, value);
+        else bind(ATTR, el, key, value);
+      } else if (key === 'attrs')
+        for (const name in value) setAttribute(el, name, value[name]);
+      else setAttribute(el, key, value);
+    }
+  const children = v.children;
+  if (children !== undefined && children !== null) mount(children, el, null);
+  parent.insertBefore(el, before);
+}
+
+function mountComponent(v: any, parent: any, before: any) {
+  const def = DESCRIPTIONS ? v.component[CRAFT_COMPONENT] : v.def;
+  // S3 : une composition ou un service demanderait le moteur complet.
+  if (DESCRIPTIONS) {
+    if (def.composition !== undefined || def.service.length > 0)
+      throw new Error('sonde : composant composé non pris en charge');
+  }
+  if ((DESCRIPTIONS ? def.meta.providers : def.providers) === undefined) {
+    mount(
+      DESCRIPTIONS ? def.template(v.props) : def.body(v.props),
+      parent,
+      before,
+    );
+    return;
+  }
+  const prev = curCtx;
+  const injector = ɵcreateCraftChildInjector(
+    [
+      ...provideHostName(`component:${def.name}`),
+      ...(DESCRIPTIONS ? def.meta.providers : def.providers),
+    ],
+    prev.injector,
+    'CraftComponent',
+  );
+  curCtx = makeCtx(injector);
+  try {
+    injector.run(() =>
+      mount(
+        DESCRIPTIONS ? def.template(v.props) : def.body(v.props),
+        parent,
+        before,
+      ),
+    );
+  } finally {
+    curCtx = prev;
+  }
+  // Après les enfants : `dispose` libère les liaisons avant l'injecteur.
+  curScope.push(injector);
+}
+
+/** S3 : la liste passe par le vrai `normalizeChildren`, puis par `kind`. */
+function mountNodes(children: any, parent: any, before: any) {
+  const nodes = normalizeChildren(children);
+  for (let i = 0; i < nodes.length; i++) mountNode(nodes[i], parent, before);
+}
+
+function mountNode(node: any, parent: any, before: any) {
+  switch (node.kind) {
+    case 'text':
+      parent.insertBefore(document.createTextNode(node.value), before);
+      return;
+    case 'reactive-text': {
+      const text = document.createTextNode('');
+      bind(TEXT, text, null, node.binding);
+      parent.insertBefore(text, before);
+      return;
+    }
+    case 'element':
+      return mountElement(node, parent, before);
+    case 'component':
+      return mountComponent(node, parent, before);
+    case 'for':
+      return mountFor(node, parent, before);
+    case 'if':
+      return mountBranch(node, parent, before, pickIf);
+    case 'match':
+      return mountBranch(node, parent, before, pickMatch);
+    default:
+      throw new Error('sonde : nœud ' + node.kind + ' non pris en charge');
+  }
+}
+
+function mount(v: any, parent: any, before: any) {
+  if (DESCRIPTIONS) return mountNodes(v, parent, before);
+  if (v === null || v === undefined || v === false || v === true) return;
+  if (typeof v === 'string') {
+    parent.insertBefore(document.createTextNode(v), before);
+  } else if (typeof v === 'function') {
+    const text = document.createTextNode('');
+    bind(TEXT, text, null, v);
+    parent.insertBefore(text, before);
+  } else if (v instanceof VElement) mountElement(v, parent, before);
+  else if (v instanceof VComponent) mountComponent(v, parent, before);
+  else if (Array.isArray(v))
+    for (let i = 0; i < v.length; i++) mount(v[i], parent, before);
+  else if (v instanceof VFor) mountFor(v, parent, before);
+  else if (v instanceof VIf) mountBranch(v, parent, before, pickIf);
+  else if (v instanceof VMatch) mountBranch(v, parent, before, pickMatch);
+  else parent.insertBefore(document.createTextNode(String(v)), before);
+}
+
+type Range = { first: any; last: any };
+
+/** Monte `v` avant `before` et note une plage dont les deux bouts ne bougent plus. */
+function mountRange(v: any, parent: any, before: any, range: Range) {
+  const prev = before === null ? parent.lastChild : before.previousSibling;
+  mount(v, parent, before);
+  const first = prev === null ? parent.firstChild : prev.nextSibling;
+  const last = before === null ? parent.lastChild : before.previousSibling;
+  if (first === last && first !== null && first.nodeType === 1) {
+    range.first = range.last = first;
+    return;
+  }
+  // Plage vide, multiple ou commençant par une structure : le premier nœud
+  // peut changer, une borne de début le fixe. Le dernier ne change jamais.
+  const empty = first === before;
+  const start = document.createComment('');
+  parent.insertBefore(start, first);
+  range.first = start;
+  range.last = empty ? start : last;
+}
+
+function removeRange(parent: any, range: Range) {
+  let node = range.first;
+  const last = range.last;
+  for (;;) {
+    const next = node.nextSibling;
+    parent.removeChild(node);
+    if (node === last) break;
+    node = next;
+  }
+  range.first = range.last = null;
+}
+
+function moveRange(parent: any, range: Range, before: any) {
+  let node = range.first;
+  const last = range.last;
+  for (;;) {
+    const next = node.nextSibling;
+    parent.insertBefore(node, before);
+    if (node === last) break;
+    node = next;
+  }
+}
+
+function scoped(scope: any[], ctx: Ctx, fn: () => void) {
+  const prevScope = curScope;
+  const prevCtx = curCtx;
+  curScope = scope;
+  curCtx = ctx;
+  try {
+    fn();
+  } finally {
+    curScope = prevScope;
+    curCtx = prevCtx;
+  }
+}
+
+/**
+ * Un effet de structure : `read` est suivie, `commit` ne l'est pas et ses
+ * écritures sont publiées d'un coup.
+ */
+function structure<T>(
+  ctx: Ctx,
+  read: () => T,
+  commit: (value: T) => void,
+  release: () => void,
+) {
+  const stop = ɵcraftDetachedEffect(() => {
+    const value = read();
+    ɵcraftBatch(() =>
+      craftUntracked(() => ctx.injector.run(() => commit(value))),
+    );
+  });
+  curScope.push(new Structure(stop, release));
+}
+
+// if / match : une branche à la fois.
+
+const pickIf = (v: VIf, ctx: Ctx) =>
+  evaluate(v.condition, ctx) ? v.whenTrue : v.whenFalse;
+const pickMatch = (v: any, ctx: Ctx) =>
+  DESCRIPTIONS
+    ? v.handlers[evaluate(v.source, ctx)[v.key]]
+    : v.cases[evaluate(v.source, ctx)[v.field]];
+
+function mountBranch(v: any, parent: any, before: any, pick: any) {
+  const end = document.createComment('');
+  parent.insertBefore(end, before);
+  const ctx = curCtx;
+  const range: Range = { first: null, last: null };
+  const scope: any[] = [];
+  let current: any;
+  structure(
+    ctx,
+    () => pick(v, ctx),
+    (next: any) => {
+      if (next === current) return;
+      current = next;
+      if (range.first !== null) {
+        dispose(scope);
+        removeRange(parent, range);
+      }
+      if (next !== undefined && next !== null)
+        scoped(scope, ctx, () => mountRange(next(), parent, end, range));
+    },
+    () => dispose(scope),
+  );
+}
+
+// for : lignes à clé, une portée et un signal d'élément par ligne.
+
+type Row = Range & {
+  key: any;
+  item: any;
+  index: any;
+  scope: any[];
+};
+type Rows = { v: any; parent: any; end: any; rows: Map<any, Row>; order: Row[] };
+
+function mountFor(v: any, parent: any, before: any) {
+  if (DESCRIPTIONS) {
+    if (v.empty !== undefined || v.schedule !== undefined)
+      throw new Error('sonde : forNode avec empty ou schedule');
+  }
+  const source = v.source;
+  const wantsIndex =
+    (DESCRIPTIONS ? v.itemTemplate.length : v.render.length) > 1;
+  if (typeof source !== 'function') {
+    // Liste fixe : rien à réconcilier, donc ni borne, ni signal, ni portée.
+    for (let i = 0; i < source.length; i++)
+      mount(
+        DESCRIPTIONS
+          ? v.itemTemplate(
+              ɵsettledValueReader(source[i]),
+              wantsIndex ? ɵsettledValueReader(i) : undefined,
+            )
+          : v.render(
+              ɵsettledValueReader(source[i]),
+              wantsIndex ? ɵsettledValueReader(i) : undefined,
+            ),
+        parent,
+        before,
+      );
+    return;
+  }
+  const end = document.createComment('');
+  parent.insertBefore(end, before);
+  const ctx = curCtx;
+  const state: Rows = { v, parent, end, rows: new Map(), order: [] };
+  structure(
+    ctx,
+    () => evaluate(source, ctx) as readonly any[],
+    (list) => reconcile(state, list, ctx),
+    () => {
+      for (let i = 0; i < state.order.length; i++)
+        dispose(state.order[i].scope);
+    },
+  );
+}
+
+function reconcile(state: Rows, list: readonly any[], ctx: Ctx) {
+  const { v, parent, end } = state;
+  const old = state.rows;
+  const track = DESCRIPTIONS ? v.track : v.options.track;
+  const wantsIndex =
+    (DESCRIPTIONS ? v.itemTemplate.length : v.render.length) > 1;
+  const length = list.length;
+  const order: Row[] = new Array(length);
+  const rows = new Map<any, Row>();
+  let created = 0;
+  for (let i = 0; i < length; i++) {
+    const item = list[i];
+    const key = track(item, i);
+    let row = old.get(key);
+    if (row === undefined) {
+      row = {
+        key,
+        item: ɵcraftPrivateCell(item),
+        index: wantsIndex ? ɵcraftPrivateCell(i) : null,
+        first: null,
+        last: null,
+        scope: [],
+      };
+      created++;
+    } else {
+      old.delete(key);
+      row.item.set(item);
+      if (row.index !== null) row.index.set(i);
+    }
+    rows.set(key, row);
+    order[i] = row;
+  }
+  // Ce qui reste dans `old` a quitté la liste.
+  for (const row of old.values()) {
+    dispose(row.scope);
+    removeRange(parent, row);
+  }
+  // Les nouvelles lignes sont montées dans l'ordre de la liste, chacune avant
+  // la première ligne déjà montée qui la suit.
+  if (created > 0) {
+    const anchors: any[] = new Array(length);
+    let anchor = end;
+    for (let i = length - 1; i >= 0; i--) {
+      const row = order[i];
+      if (row.first === null) anchors[i] = anchor;
+      else anchor = row.first;
+    }
+    for (let i = 0; i < length; i++) {
+      const row = order[i];
+      if (row.first !== null) continue;
+      scoped(row.scope, ctx, () =>
+        mountRange(
+          DESCRIPTIONS
+            ? v.itemTemplate(
+                ɵsettledReader(row.item),
+                row.index === null ? undefined : ɵsettledReader(row.index),
+              )
+            : v.render(
+                ɵsettledReader(row.item),
+                row.index === null ? undefined : ɵsettledReader(row.index),
+              ),
+          parent,
+          anchors[i],
+          row,
+        ),
+      );
+    }
+  }
+  // Puis chaque plage est remise à sa place, de la fin vers le début.
+  let next = end;
+  for (let i = length - 1; i >= 0; i--) {
+    const row = order[i];
+    if (row.last.nextSibling !== next) moveRange(parent, row, next);
+    next = row.first;
+  }
+  state.rows = rows;
+  state.order = order;
+}
+
+// -- Démarrage ---------------------------------------------------------------
+
+const ROOT = { debugName: 'ProbeRoot' };
+
+export const provideCraftRootComponent = (root: any) => ({
+  provide: ROOT,
+  useValue: root,
+});
+
+export function bootstrapCraft(options: {
+  host: any;
+  config: { providers: readonly any[] };
+  mode?: any;
+}) {
+  const platform = createBrowserPlatform(window);
+  // Recopie de `ɵcreateCraftApplicationInjector` (component/bootstrap.ts).
+  const injector: any = ɵcreateCraftChildInjector(
+    [
+      ...ɵgetCraftRootDefaultProviders(),
+      provideCraftRuntimeMode(options.mode ?? 'production'),
+      provideComponentRegister(createComponentRegister()),
+      ...options.config.providers,
+      provideCraftPlatform(platform),
+    ] as any,
+    createCraftInjector([]),
+    'CraftApp',
+  );
+  const started = injector
+    .get(ɵCRAFT_APP_START, [])
+    .map((initializer: any) => runInCraftContext(injector, initializer));
+  if (ɵappStartCompletion(started) !== undefined)
+    throw new Error('sonde : démarrage asynchrone non pris en charge');
+  const scope: any[] = [];
+  const root: any = injector.get(ROOT as any);
+  scoped(scope, makeCtx(injector), () =>
+    injector.run(() => mount(root({}), options.host, null)),
+  );
+  return {
+    injector,
+    ready: Promise.resolve(),
+    destroy() {
+      dispose(scope);
+      options.host.textContent = '';
+      platform.history.dispose();
+      injector.destroy();
+    },
+  };
+}

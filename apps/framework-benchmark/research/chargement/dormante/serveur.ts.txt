@@ -1,0 +1,25 @@
+// Rendu serveur des routes, par le vrai `renderCraft` et l'`appConfig` de la démo.
+// Copié par `preparer.mjs` sous `tmp/chargement/dormante-travail/` (d'où les chemins).
+import { renderCraft } from '@craft-ts/component';
+import { appConfig } from '../../../apps/demo/src/app/app.config';
+
+// Liste des valeurs transférées, écrite route par route. La forme sans le
+// dernier segment laisse l'instantané vide.
+const TRANSFERT: Record<string, readonly string[]> = {
+  '/slow-page': [
+    'service:SlowAccess / query:slowAccess / query:slowAccess',
+    'service:SlowReport / query:slowReport / query:slowReport',
+  ],
+};
+
+export const rendre = (url: string) =>
+  renderCraft({
+    config: appConfig,
+    url,
+    mode: 'production',
+    ...(TRANSFERT[url] && {
+      securityPolicy: {
+        transfer: { mode: 'allowlist' as const, allow: TRANSFERT[url] },
+      },
+    }),
+  });
