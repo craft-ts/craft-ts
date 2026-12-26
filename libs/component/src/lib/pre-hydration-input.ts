@@ -22,8 +22,14 @@ const NOT_ENTERED: ReadonlySet<string> = new Set([
 
 type Replay = () => void;
 
-/** Reads the fields the person changed; call the result after the mount. */
-export function capturePreHydrationInput(host: Element): Replay {
+/**
+ * Reads the fields the person changed; call the result after the mount.
+ * `released` ends it with the application, hydrated or not.
+ */
+export function capturePreHydrationInput(
+  host: Element,
+  released: AbortSignal,
+): Replay {
   // Portals render outside the host, under the same hydration identity.
   const rootKey = host.getAttribute('data-craft-hk');
   const replays: { field: Element; replay: Replay }[] = [];
@@ -53,8 +59,12 @@ export function capturePreHydrationInput(host: Element): Replay {
     const [target] = event.composedPath();
     if (target) entered.add(target);
   };
-  host.ownerDocument.addEventListener('input', note, true);
+  host.ownerDocument.addEventListener('input', note, {
+    capture: true,
+    signal: released,
+  });
   return () => {
+    if (released.aborted) return;
     host.ownerDocument.removeEventListener('input', note, true);
     // Decided before any replay: replaying sends `input` too.
     const due = replays.filter(

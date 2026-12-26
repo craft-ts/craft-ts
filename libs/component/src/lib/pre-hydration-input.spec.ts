@@ -11,7 +11,7 @@ import {
   state,
   withProviders,
 } from '@craft-ts/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   craftComponent,
   CraftRouterOutlet,
@@ -249,5 +249,90 @@ describe('input entered before hydration', () => {
     expect([field('z').checked, pick()]).toEqual([true, 'z']);
     app.destroy();
     window.history.replaceState(null, '', '/');
+  });
+
+  describe('stops listening to the page', () => {
+    const listening = () => {
+      const active = new Set<unknown>();
+      const { addEventListener } = document;
+      vi.spyOn(document, 'addEventListener').mockImplementation(
+        (type: string, listener: any, options?: any) => {
+          addEventListener.call(document, type, listener, options);
+          if (type !== 'input') return;
+          active.add(listener);
+          options?.signal?.addEventListener('abort', () =>
+            active.delete(listener),
+          );
+        },
+      );
+      const { removeEventListener } = document;
+      vi.spyOn(document, 'removeEventListener').mockImplementation(
+        (type: string, listener: any, options?: any) => {
+          removeEventListener.call(document, type, listener, options);
+          active.delete(listener);
+        },
+      );
+      return active;
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('when the hydration throws', async () => {
+      let broken = false;
+      const page = await served(() => {
+        if (broken) throw new Error('broken page');
+        return input({ value: 'server' });
+      });
+      page.field('input').value = 'typed';
+      broken = true;
+      const active = listening();
+
+      expect(() => page.hydrate()).toThrow('broken page');
+
+      expect(document.addEventListener).toHaveBeenCalledWith(
+        'input',
+        expect.any(Function),
+        expect.anything(),
+      );
+      expect(active.size).toBe(0);
+    });
+
+    it('when the application is destroyed while the hydration waits', async () => {
+      const Page = craftComponent('PreHydrationPendingPage', function* () {
+        return div('page');
+      });
+      const { preHydrationPendingPagesRoutes } = craftRoutes(
+        'preHydrationPendingPages',
+        [{ path: 'home', component: Page }],
+      );
+      let load = async () => preHydrationPendingPagesRoutes;
+      const { preHydrationPendingRoutes } = craftRoutes('preHydrationPending', [
+        { path: '', loadChildren: () => load() },
+      ]);
+      const heard = vi.fn();
+      const App = craftComponent('PreHydrationPendingRoot', () =>
+        div([input({ id: 'text', input: heard }), CraftRouterOutlet()]),
+      );
+      const config = {
+        providers: [
+          provideCraftRootComponent(App),
+          provideCraftRouter(preHydrationPendingRoutes.toRoutes()),
+        ],
+      };
+      const { html } = await renderCraft({ config, url: '/home' });
+      window.history.replaceState(null, '', '/home');
+      document.body.innerHTML = html;
+      const host = document.querySelector('craft-root') as HTMLElement;
+      (host.querySelector('#text') as HTMLInputElement).value = 'typed';
+      load = () => new Promise(() => undefined);
+      const active = listening();
+
+      const app = hydrateCraft({ config, host });
+      expect(active.size).toBe(1);
+      app.destroy();
+
+      expect(active.size).toBe(0);
+      expect(heard).not.toHaveBeenCalled();
+      window.history.replaceState(null, '', '/');
+    });
   });
 });

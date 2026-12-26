@@ -86,7 +86,9 @@ export function hydrateCraft(
     options.mode,
   );
   const mismatches: HydrationMismatchError[] = [];
+  const released = new AbortController();
   const release = [
+    () => released.abort(),
     () => platform.history.dispose(),
     () => (injector as { destroy?(): void }).destroy?.(),
   ];
@@ -136,7 +138,7 @@ export function hydrateCraft(
     );
     headStore.beginHydration();
     // Read before the bindings write the state over it.
-    const replayInput = capturePreHydrationInput(host);
+    const replayInput = capturePreHydrationInput(host, released.signal);
     const mounted: MountedCraftComponent<object> =
       mountInterpretedComponentWithOptions(
         root,
