@@ -238,6 +238,38 @@ export function parseReleaseArgument(argument) {
     : { bump: '', version: argument };
 }
 
+/** The published packages the demo sources import. */
+const demoCraftDependencies = [
+  '@craft-ts/ai',
+  '@craft-ts/component',
+  '@craft-ts/core',
+  '@craft-ts/dev-tools',
+  '@craft-ts/i18n',
+  '@craft-ts/stream',
+  '@craft-ts/style',
+  '@craft-ts/ui',
+];
+
+/**
+ * Pins every CraftTS package of the demo to the release, including one the
+ * list above does not name: the packages are peers of each other on the same
+ * release line, so a single one left behind makes `npm install` fail.
+ */
+function pinDemoCraftPackages(manifest, version) {
+  const pinned = (dependencies = {}, required = []) => ({
+    ...dependencies,
+    ...Object.fromEntries(
+      [...Object.keys(dependencies), ...required]
+        .filter((name) => name.startsWith('@craft-ts/'))
+        .map((name) => [name, version]),
+    ),
+  });
+  manifest.dependencies = pinned(manifest.dependencies, demoCraftDependencies);
+  manifest.devDependencies = pinned(manifest.devDependencies, [
+    '@craft-ts/style-testing',
+  ]);
+}
+
 export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   const targetManifestPath = join(targetDemoRoot, 'package.json');
   const targetManifest = readJson(targetManifestPath);
@@ -289,15 +321,7 @@ export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   }
   cpSync(standaloneTsConfig, join(targetDemoRoot, 'tsconfig.json'));
 
-  targetManifest.dependencies ??= {};
-  targetManifest.dependencies['@craft-ts/core'] = version;
-  targetManifest.dependencies['@craft-ts/component'] = version;
-  targetManifest.dependencies['@craft-ts/dev-tools'] = version;
-  targetManifest.dependencies['@craft-ts/i18n'] = version;
-  targetManifest.dependencies['@craft-ts/style'] = version;
-  targetManifest.dependencies['@craft-ts/ui'] = version;
-  targetManifest.devDependencies ??= {};
-  targetManifest.devDependencies['@craft-ts/style-testing'] = version;
+  pinDemoCraftPackages(targetManifest, version);
   dropNativeTypeScript(targetManifest);
   writeJson(targetManifestPath, targetManifest);
 
