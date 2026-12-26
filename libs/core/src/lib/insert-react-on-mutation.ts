@@ -78,6 +78,37 @@ type UnknownPatchKeys<Options, State> = {
     : unknown;
 };
 
+/**
+ * `crossTab: true` sends the mutation name and nothing else, so it only goes
+ * with the one reaction another tab can replay from that: a plain reload on
+ * success. The strings below are the compile errors.
+ */
+type CrossTabContract<Options, Reload, Grouped> =
+  'crossTab' extends keyof Options
+    ? [Grouped] extends [false]
+      ? {
+          [Key in Exclude<
+            keyof Options,
+            'crossTab' | 'reload'
+          >]: 'craft-ts: crossTab cannot be combined with this option. The other tab only receives the mutation name: keep crossTab with reload: { onMutationResolved: true } alone, and declare this reaction in a second insertReactOnMutation';
+        } & ([Reload] extends [PlainReloadOnSuccess]
+          ? [Exclude<keyof Reload, 'onMutationResolved'>] extends [never]
+            ? unknown
+            : { reload: CrossTabReloadError }
+          : { reload: CrossTabReloadError })
+      : {
+          // An object, not a string: `true & 'text'` would collapse to `never`.
+          crossTab: {
+            readonly error: 'craft-ts: crossTab is not available when the query or the mutation has an identifier. The other tab only receives the mutation name, not which entry changed';
+          };
+        }
+    : unknown;
+
+type PlainReloadOnSuccess = { readonly onMutationResolved: true };
+
+type CrossTabReloadError =
+  'craft-ts: crossTab requires reload: { onMutationResolved: true }, with no function and no other trigger';
+
 type PublicMutation = {
   readonly kind: 'mutation';
   readonly events$: ResourceAttemptEvents<any>;
@@ -139,6 +170,9 @@ type PublicMutationIdentifier<Mutation> = Mutation extends {
  *   - `patch`: Object mapping query fields to mutation values for final updates
  *   - `reload`: Configuration to reload the query when mutation reaches specific states
  *   - `filter`: Function to determine which query instances should react (required when using identifiers)
+ *   - `crossTab`: `true` also reloads the same query in the other tabs of the application when the mutation
+ *     succeeds here. Requires `reload: { onMutationResolved: true }` and nothing else, so it is not
+ *     available with identifiers. The only thing sent is `{ v: 1, mutation: '<name>' }`
  *
  * Success callbacks receive `mutationValue`, and exception reloads receive
  * `mutationError`. All callbacks see the original `mutationParams`, not a
@@ -383,12 +417,23 @@ export function insertReactOnMutation<
       NoInfer<MutationSourceParams>,
       NoInfer<MutationExceptions>
     >;
-  }> & { reload?: Reload } & Options &
+  }> & { reload?: Reload; crossTab?: true } & Options &
     Record<
-      Exclude<keyof Options, ReactionWrites | 'reload' | 'filter'>,
+      Exclude<keyof Options, ReactionWrites | 'reload' | 'filter' | 'crossTab'>,
       never
     > &
-    NoInfer<UnknownPatchKeys<Options, QueryResourceState>>,
+    NoInfer<UnknownPatchKeys<Options, QueryResourceState>> &
+    NoInfer<
+      CrossTabContract<
+        Options,
+        Reload,
+        [unknown] extends [QueryGroupIdentifier]
+          ? [unknown] extends [MutationGroupIdentifier]
+            ? false
+            : true
+          : true
+      >
+    >,
 ) {
   return function* (
     context:

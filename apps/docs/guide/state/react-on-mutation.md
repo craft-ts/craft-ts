@@ -192,6 +192,62 @@ const users = yield* query(
 
 Here `deleteUser` and `bulkDelete` both declare an `identifier`.
 
+## Telling the other tabs
+
+A reaction runs in the tab that wrote. Add `crossTab: true` for the other open
+tabs of the application to read the query again too:
+
+<<< @/tests/snippets/guide/state/cross-tab/animals.spec.ts#cross-tab
+
+Once `addAnimal` resolves, this tab sends
+`{ v: 1, mutation: 'addAnimal' }` on a `BroadcastChannel`: no parameters, no
+result, nothing of the user. A tab that receives it reads again the queries
+declaring `crossTab` for that mutation, with its own session and its own rights.
+A signed-out tab learns nothing from the signal. A failed mutation sends
+nothing, and a received signal is never sent again.
+
+`crossTab: true` goes with `reload: { onMutationResolved: true }` and nothing
+else. `filter`, `update`, `patch`, the optimistic options, a `reload` function
+and the other triggers do not compile next to it: the other tab does not have
+this attempt's parameters or result. Declare them in a second
+`insertReactOnMutation` on the same query.
+
+Signals are grouped: a burst of writes does not become a burst of reads, and a
+hidden tab reads once, when it is shown again. A query that never loaded stays
+idle, and one that is loading starts over.
+
+The channel is named after the application's `<base href>`, so two applications
+under different paths of one origin do not hear each other. Name it yourself
+when they share a path:
+
+```typescript
+import { craftAppConfig, provideCraftCrossTabChannel, withProviders } from '@craft-ts/core';
+
+export const appConfig = craftAppConfig({}).pipe(
+  withProviders(() => [provideCraftCrossTabChannel('shop-back-office')]),
+);
+```
+
+### Limits
+
+- The tab that writes must have the query and its reaction: the signal is sent
+  by the reaction. Declare the mutation and the query in the same service.
+- No `identifier`, on the query or on the mutation: the signal does not say
+  which entry changed. It does not compile.
+- Two mutations with the same name are the same signal. The cost is one read too
+  many.
+- Every visible tab reads at the same time. Count it in the load of your server.
+- Do not trigger a `crossTab` mutation from the data its own query returns: two
+  tabs would keep answering each other.
+- It is not a sign-out. Telling the other tabs that the session ended is a
+  different need.
+- Same browser and same origin only. Another device learns nothing.
+- Nothing is sent or received on the server, during the replay of a recorded
+  session, or where `BroadcastChannel` is missing or blocked. There is no
+  `localStorage` fallback.
+- The channel is downloaded when a reaction first asks for it: a signal sent in
+  that short moment is missed.
+
 ## Pitfalls
 
 **Optimistic without a fallback.** `optimisticPatch` / `optimisticUpdate` show a

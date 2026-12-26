@@ -2487,6 +2487,7 @@ function createMutationRef<
     {
       type: isUsingIdentifier ? 'resourceByGroupLike' : 'resourceLike',
       kind: 'mutation' as const,
+      ɵmutationName: name,
       ...(isUsingIdentifier
         ? {}
         : {

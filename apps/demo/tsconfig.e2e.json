@@ -4,5 +4,6 @@
     "outDir": "../../dist/out-tsc",
     "types": ["node", "vite/client", "@playwright/test"]
   },
-  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+  "include": ["e2e/**/*.ts", "playwright.config.ts"],
+  "exclude": ["e2e/cross-tab/**"]
 }
