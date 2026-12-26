@@ -8,6 +8,16 @@ export const behaviorCatalog = {
       "file": "apps/demo-ssr/src/app/app.routes.ts"
     },
     {
+      "id": "method:ssrAnimalPageView.chooseAnimalPhoto",
+      "kind": "method",
+      "file": "apps/demo-ssr/src/app/pages/animal-page.ts"
+    },
+    {
+      "id": "method:ssrAnimalPageView.submitAnimal",
+      "kind": "method",
+      "file": "apps/demo-ssr/src/app/pages/animal-page.ts"
+    },
+    {
       "id": "method:ssrUploadPageView.choosePhoto",
       "kind": "method",
       "file": "apps/demo-ssr/src/app/pages/upload-page.ts"
@@ -16,6 +26,11 @@ export const behaviorCatalog = {
       "id": "method:ssrUploadPageView.submit",
       "kind": "method",
       "file": "apps/demo-ssr/src/app/pages/upload-page.ts"
+    },
+    {
+      "id": "mutation:ssrAnimalPageView.addAnimal#success",
+      "kind": "mutation",
+      "file": "apps/demo-ssr/src/app/pages/animal-page.ts"
     },
     {
       "id": "mutation:ssrUploadPageView.upload#success",
@@ -48,6 +63,11 @@ export const behaviorCatalog = {
       "file": "apps/demo-ssr/src/app/app.routes.ts"
     },
     {
+      "id": "route:ssr:form-without-js",
+      "kind": "route",
+      "file": "apps/demo-ssr/src/app/app.routes.ts"
+    },
+    {
       "id": "route:ssr:legacy-static",
       "kind": "route",
       "file": "apps/demo-ssr/src/app/app.routes.ts"
@@ -66,6 +86,11 @@ export const behaviorCatalog = {
       "id": "route:ssr:upload",
       "kind": "route",
       "file": "apps/demo-ssr/src/app/app.routes.ts"
+    },
+    {
+      "id": "server-function:demo.add-animal",
+      "kind": "server-function",
+      "file": "apps/demo-ssr/src/app/animal/add-animal.fn-client.ts"
     },
     {
       "id": "server-function:demo.upload-avatar",

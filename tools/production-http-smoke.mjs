@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
@@ -8,7 +9,12 @@ import { resolve } from 'node:path';
 const serverEntry = resolve('dist/apps/demo-ssr/server/server.js');
 const port = await findFreePort();
 const child = spawn(process.execPath, [serverEntry], {
-  env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+  env: {
+    ...process.env,
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    FORM_SECRET: randomBytes(48).toString('base64'),
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 

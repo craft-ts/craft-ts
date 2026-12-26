@@ -28,6 +28,12 @@ export default defineCraftDeployment({
   },
   env: [
     {
+      name: 'FORM_SECRET',
+      required: true,
+      description:
+        'At least 32 random bytes that sign the tokens of the forms without JavaScript.',
+    },
+    {
       name: 'HOST',
       required: false,
       description: 'Interface the server binds to.',

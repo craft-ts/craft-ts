@@ -44,6 +44,11 @@ exports[`workspace demonstrators > resolves the SSR demo to a stable manifest 1`
   },
   "env": [
     {
+      "description": "At least 32 random bytes that sign the tokens of the forms without JavaScript.",
+      "name": "FORM_SECRET",
+      "required": true
+    },
+    {
       "description": "Interface the server binds to.",
       "name": "HOST",
       "required": false

@@ -1,5 +1,6 @@
 import { craftException, type StandardSchemaV1 } from '@craft-ts/core';
 import { fileField, serverFunction } from '@craft-ts/core/server';
+import { imageExtension } from './image-signature';
 
 type Input = { readonly caption: string };
 
@@ -19,11 +20,6 @@ const inputSchema: StandardSchemaV1<Input, Input> = {
   },
 };
 
-const SIGNATURES = [
-  { extension: 'png', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
-  { extension: 'jpg', bytes: [0xff, 0xd8, 0xff] },
-];
-
 export const uploadAvatar = serverFunction('demo.upload-avatar', inputSchema, {
   exposure: 'client',
   // `accept` only filters the type the browser announces: the handler still
@@ -36,15 +32,8 @@ export const uploadAvatar = serverFunction('demo.upload-avatar', inputSchema, {
   },
 })
   .handler(async ({ input, files }) => {
-    const head = new Uint8Array(
-      await files.photo.arrayBuffer(),
-      0,
-      Math.min(8, files.photo.size),
-    );
-    const format = SIGNATURES.find(({ bytes }) =>
-      bytes.every((byte, index) => head[index] === byte),
-    );
-    if (!format) {
+    const extension = await imageExtension(files.photo);
+    if (!extension) {
       return craftException(
         { _tag: 'NotAnImage', scope: 'ServerFunction' },
         undefined,
@@ -52,7 +41,7 @@ export const uploadAvatar = serverFunction('demo.upload-avatar', inputSchema, {
     }
     // The stored name is chosen here: `declaredName` never names anything.
     return {
-      storedAs: `${crypto.randomUUID()}.${format.extension}`,
+      storedAs: `${crypto.randomUUID()}.${extension}`,
       size: files.photo.size,
       caption: input.caption,
     };

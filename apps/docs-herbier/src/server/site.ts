@@ -106,6 +106,10 @@ const guideSidebar: readonly SidebarEntry[] = [
       { text: 'Lazy services', link: '/guide/app/lazy-services' },
       { text: 'Server functions', link: '/guide/app/server-functions' },
       { text: 'File uploads', link: '/guide/app/file-uploads' },
+      {
+        text: 'Forms without JavaScript',
+        link: '/guide/app/forms-without-javascript',
+      },
       { text: 'craftRegisterFor', link: '/guide/app/register' },
       { text: 'Target wrapper', link: '/guide/app/target-wrapper' },
     ],

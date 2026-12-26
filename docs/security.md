@@ -360,6 +360,50 @@ Le callback contrôle explicitement les propriétés qui franchissent la fronti�
 HTTP ; une erreur taguée absente de cette projection reste interne. La
 résolution directe et le SSR conservent l'erreur métier originale.
 
+## Formulaires sans JavaScript
+
+`createServerForms` n'expose que les fonctions déclarées par `serverForm`. Un
+post traverse, dans l'ordre : méthode, fonction connue, type de contenu, origine
+(`Origin` ou `Sec-Fetch-Site: same-origin` obligatoire), présence du cookie,
+taille annoncée, permissions et place libre, lecture bornée, jeton, champs
+déclarés.
+
+Avec `createHttpServer`, la route donne `refuseBeforeBody:
+forms.refuseBeforeBody`. L'ordre réel est alors : contrôles jusqu'à la taille
+annoncée (rien n'est lu, aucune place d'envoi prise), gardes du serveur (hôte,
+taille, origine, CSRF), identité pour un envoi, middlewares de l'application,
+puis `forms.handle`, qui refait les premiers contrôles. Sans
+`refuseBeforeBody`, le serveur lit le corps d'un formulaire ordinaire, ou prend
+une place d'envoi, avant que `handle` ne le refuse. Ces contrôles n'arrêtent
+pas un client qui forge un cookie et envoie lentement : limiter la durée et le
+nombre de requêtes par client au proxy.
+
+Le jeton est un HMAC-SHA-256 sur `JSON.stringify(['craft-form', 'v2', cookie,
+session ou null, fonction, chemin de retour, chemin de la page, expiration])`,
+vérifié en temps
+constant par Web Crypto avant toute exécution. Le cookie est
+`__Host-craft-form`, `HttpOnly; Secure; SameSite=Lax`. Le secret vient de
+l'application (32 octets au moins, sinon échec au démarrage) ;
+`previousSecrets` ne sert qu'à vérifier. `rotate()` change le cookie à la
+connexion. `sessionId` est obligatoire : une fonction, ou `'none'`, et dans ce
+cas un jeton pris avant la connexion reste valable après tant que le cookie n'a
+pas changé. Le jeton n'est pas à usage unique. Le jeton s'ajoute au contrôle d'origine ; `mode: 'off'` retire ce
+dernier, ni le jeton, ni les types de contenu, ni le chemin de retour.
+
+Le retour est un `303` vers le chemin de retour signé, et un refus rend la page
+signée. Les deux chemins suivent la même règle : un seul `/` initial, sans
+`\` ni caractère de contrôle, vérifié avant et après résolution. Une page qui
+porte un jeton sort en `private, no-store`. Le dépôt n'a ni cache SSR ni moteur
+de prérendu ; un rendu sans contexte de requête d'une telle page échoue avec
+`CRAFT_FORM_CONTEXT_MISSING`, et signer après `page.headers()` échoue avec
+`CRAFT_FORM_HEADERS_READ`. Fichiers et valeurs des champs `'password'` ne sont
+pas réaffichés ; un message qui cite un mot de passe, sans égard à la casse ni
+aux espaces, est remplacé, ce qui ne couvre pas toute transformation. Le jeton n'entre ni dans le snapshot de transfert ni dans les
+journaux. Un échec inattendu est journalisé (`craft.form.failed` : fonction et
+nom de l'erreur, jamais son message). Les textes refusés voyagent dans la page (`__CRAFT_FORM__`).
+
+Détails dans `apps/docs/guide/app/forms-without-javascript.md`.
+
 ## Serveur HTTP et adapters
 
 ```ts

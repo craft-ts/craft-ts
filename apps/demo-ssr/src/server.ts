@@ -1,4 +1,5 @@
 import { renderCraft } from '@craft-ts/component';
+import type { CraftFormRender } from '@craft-ts/core';
 import { appConfig } from './app/app.config';
 import { DEMO_SECURITY_POLICY } from './app/security-policy';
 
@@ -23,6 +24,7 @@ const KNOWN_PATHS = new Set([
   '/fallback',
   '/client-only',
   '/upload',
+  '/form-without-js',
   '/legacy-static',
 ]);
 
@@ -30,6 +32,7 @@ export async function renderPage(
   url: URL,
   assets: RenderAssets = DEVELOPMENT_ASSETS,
   cspNonce?: string,
+  form?: CraftFormRender,
 ): Promise<RenderResult> {
   const rendered = await renderCraft({
     config: appConfig,
@@ -38,6 +41,7 @@ export async function renderPage(
     // accepte de faire voyager jusqu'au navigateur, adresse par adresse.
     securityPolicy: DEMO_SECURITY_POLICY,
     ...(cspNonce ? { cspNonce } : {}),
+    ...(form ? { form } : {}),
   });
   const normalizedPath = url.pathname.replace(/\/$/, '') || '/';
 

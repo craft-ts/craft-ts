@@ -8,5 +8,6 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 4300
+      FORM_SECRET: ${FORM_SECRET:?set FORM_SECRET, for example with openssl rand -base64 48}
       GRACEFUL_SHUTDOWN_TIMEOUT_MS: 10000
     init: true
