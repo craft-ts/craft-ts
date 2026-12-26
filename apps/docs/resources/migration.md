@@ -441,6 +441,10 @@ See [Cancelling a load](/guide/state/server-state#cancelling-a-load).
 
 ### Smaller changes
 
+- The `graphHash` of an architecture catalogue no longer depends on the
+  directory of the checkout. Run your architecture tests once and commit the
+  regenerated `catalog.ts`. A folder layout approved with `craft attest` has to
+  be approved again.
 - HTTP traces, recordings and replay reduce a file or binary value to its size
   and declared type, mask its name and omit `FormData` values. Record again the
   traces that hold such values.
