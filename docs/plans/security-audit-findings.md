@@ -18,15 +18,13 @@ puis journal des corrections apportées.
 | 2 — renderer DOM | Sanitizer contournable | Sanitizer à parsing + sortie SSR validée |
 | 3 — cycle de vie SSR | Fait | Fait (+ limite de concurrence) |
 | 4 — server functions | Aucune protection CSRF | Origine, content-type, corps en flux, erreurs cataloguées |
-| 5 — CSP & Trusted Types | Nonce non branché | Nonce de bout en bout ; Trusted Types documenté, non implémenté |
+| 5 — CSP & Trusted Types | Nonce non branché | Nonce de bout en bout ; Trusted Types exigé par défaut |
 | 6 — outillage | Inutilisable | 8 règles testées et actives par défaut, `security check` configurable, CI |
 | 7 — exceptions | Fait | Fait (+ lint sur `unsafeHtml` sans exception) |
 | 8 — validation | 2 specs | 70 tests dédiés |
 
 ## Ce qui reste ouvert
 
-- **Trusted Types** n'est pas implémenté : la lib documente le point unique à
-  couvrir (`innerHTML` dans le renderer) mais ne pose pas de politique.
 - **Le timeout d'invocation n'interrompt pas un handler non coopératif** : il
   libère l'appelant et signale l'`AbortSignal`, rien de plus — c'est une
   limite de la plateforme, pas un oubli. `maxConcurrentRequests` borne les

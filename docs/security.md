@@ -480,9 +480,31 @@ Les styles SSR et les feuilles injectées par le renderer le portent, la CSP
 n'a donc pas besoin de `'unsafe-inline'`. `apps/demo-ssr/src/production-server.ts`
 montre le câblage complet.
 
-Trusted Types n'est pas implémenté par la lib. Les seules affectations de HTML
-brut passent par `innerHTML` dans le renderer : c'est le point unique à
-couvrir par une politique Trusted Types côté application.
+La politique de base exige Trusted Types : le navigateur refuse toute simple
+chaîne écrite comme HTML, ou comme texte ou adresse d'un script, d'où qu'elle
+vienne. La lib écrit par trois politiques, jamais exportées :
+
+| Politique          | Ce qu'elle écrit                                                  | Admise d'office |
+| ------------------ | ----------------------------------------------------------------- | --------------- |
+| `craft-ts`         | HTML de `sanitizedHtml`, adresse d'un `<script>` d'origine admise | oui             |
+| `craft-ts#json-ld` | JSON-LD de la page ; n'accepte que du JSON                        | oui             |
+| `craft-ts#unsafe`  | HTML de `unsafeHtml`                                              | non             |
+
+`directives` ajoute des sources, et `false` retire une directive :
+
+```ts
+contentSecurityPolicy(nonce, { 'trusted-types': ['craft-ts#unsafe'] });
+contentSecurityPolicy(nonce, {
+  'require-trusted-types-for': false,
+  'trusted-types': false,
+});
+```
+
+jsdom ignore Trusted Types : `apps/demo-ssr/e2e/trusted-types.spec.ts` vérifie
+dans Chromium que rien de ce que la lib écrit n'est refusé. Toute nouvelle
+écriture de HTML ou de texte de script doit passer par une de ces politiques.
+
+Détails dans `apps/docs/guide/app/content-security-policy.md`.
 
 ## Vérification
 

@@ -183,6 +183,7 @@ Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`
 | `ServerFunctionFileInputs`, `ServerFunctionContractFileInputs`, `ServerFunctionDistinctFileKeys`, `ServerFunctionReceivedFiles`                    | Types of the files on the caller and handler sides                   | [File uploads](/guide/app/file-uploads#call-it)                          |
 | `createServerForms`, `serverForm`, `ServerForms`, `ServerFormsOptions`, `ServerForm`, `ServerFormFieldKind`, `ServerFormPage`, `ServerFormOutcome` | Serves forms that work without JavaScript, with their signed token   | [Forms without JavaScript](/guide/app/forms-without-javascript)          |
 | `formProps`, `formResult`, `CraftFormProps`, `CraftFormResult`, `CraftFormResultOf`, `CraftFormRender`, `CRAFT_FORM_ENDPOINT` (`@craft-ts/core`)   | The attributes of such a form, and what the server refused           | [Forms without JavaScript](/guide/app/forms-without-javascript#the-form) |
+| `createSecurityMiddleware`, `SecurityMiddlewareOptions`, `contentSecurityPolicy`, `CspDirectives`, `createCspNonce`                                | Sends the CSP of the pages, Trusted Types included                   | [Content Security Policy](/guide/app/content-security-policy)            |
 
 ## Server rendering
 
