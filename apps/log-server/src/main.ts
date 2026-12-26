@@ -9,7 +9,10 @@ import { createPlaywrightCapturer } from './thumbnails/playwright-capturer.js';
 import { ThumbnailService } from './thumbnails/thumbnail-service.js';
 import { ThumbnailStore } from './thumbnails/thumbnail-store.js';
 import { createSuiteReplayer } from './suite-replay.js';
-import { createSessionsCheckAccess, findSessionsCheckRepository } from './sessions-check.js';
+import {
+  createSessionsCheckAccess,
+  findSessionsCheckRepository,
+} from './sessions-check.js';
 
 const host = process.env['LOG_SERVER_HOST'] ?? '127.0.0.1';
 const port = Number(process.env['LOG_SERVER_PORT'] ?? '4319');
@@ -35,9 +38,15 @@ const sessionRetentionDays = Number(
   process.env['DEBUG_SESSION_RETENTION_DAYS'] ?? '30',
 );
 const e2eSessionRoots = process.env['CRAFT_E2E_SESSION_STORE']
-  ?.split(delimiter).map((path) => path.trim()).filter(Boolean).map((path) => resolve(path));
+  ?.split(delimiter)
+  .map((path) => path.trim())
+  .filter(Boolean)
+  .map((path) => resolve(path));
 const behaviorApps = process.env['CRAFT_BEHAVIOR_APPS']
-  ?.split(delimiter).map((path) => path.trim()).filter(Boolean).map((path) => resolve(path));
+  ?.split(delimiter)
+  .map((path) => path.trim())
+  .filter(Boolean)
+  .map((path) => resolve(path));
 
 const store = new LogStore({ directory, maxFileSize, maxFiles });
 const sessionStore = new DebugSessionStore(sessionDirectory, {
@@ -52,7 +61,9 @@ const thumbnails = new ThumbnailService({
   sessions: sessionStore,
   ...(thumbnailsEnabled
     ? { capturer: createPlaywrightCapturer({ dashboardUrl }) }
-    : { unavailableReason: 'Aperçus désactivés (DEBUG_SESSION_THUMBNAILS=0).' }),
+    : {
+        unavailableReason: 'Aperçus désactivés (DEBUG_SESSION_THUMBNAILS=0).',
+      }),
   params: {
     maxPoints: Number(process.env['DEBUG_SESSION_THUMBNAIL_MAX'] ?? '20'),
     width: Number(process.env['DEBUG_SESSION_THUMBNAIL_WIDTH'] ?? '480'),
@@ -63,7 +74,8 @@ const thumbnails = new ThumbnailService({
 const sessionsCheckRepository =
   process.env['DEBUG_SESSION_CHECK'] === '0'
     ? undefined
-    : process.env['CRAFT_SESSIONS_CHECK_REPOSITORY'] ?? findSessionsCheckRepository(process.cwd());
+    : (process.env['CRAFT_SESSIONS_CHECK_REPOSITORY'] ??
+      findSessionsCheckRepository(process.cwd()));
 const server = createLogHttpServer({
   host,
   store,
@@ -72,9 +84,19 @@ const server = createLogHttpServer({
   ...(behaviorApps ? { behaviorApps } : {}),
   thumbnails,
   // Not tied to the thumbnails: an agent replays the sessions a change touches.
-  ...(process.env['DEBUG_SESSION_SUITE_REPLAY'] === '0' ? {} : { suiteReplay: createSuiteReplayer({ dashboardUrl }) }),
-  ...(sessionsCheckRepository ? { sessionsCheck: createSessionsCheckAccess({ repository: sessionsCheckRepository }) } : {}),
-  checkpoints: new ResumeCheckpointStore(resolve(sessionDirectory, 'checkpoints')),
+  ...(process.env['DEBUG_SESSION_SUITE_REPLAY'] === '0'
+    ? {}
+    : { suiteReplay: createSuiteReplayer({ dashboardUrl }) }),
+  ...(sessionsCheckRepository
+    ? {
+        sessionsCheck: createSessionsCheckAccess({
+          repository: sessionsCheckRepository,
+        }),
+      }
+    : {}),
+  checkpoints: new ResumeCheckpointStore(
+    resolve(sessionDirectory, 'checkpoints'),
+  ),
   recipes: new ResumeRecipeStore(resolve(sessionDirectory, 'recipes')),
   ...(allowedOrigins ? { allowedOrigins } : {}),
   onIngest: (count) => {
