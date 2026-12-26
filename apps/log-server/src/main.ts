@@ -65,6 +65,7 @@ const sessionsCheckRepository =
     ? undefined
     : process.env['CRAFT_SESSIONS_CHECK_REPOSITORY'] ?? findSessionsCheckRepository(process.cwd());
 const server = createLogHttpServer({
+  host,
   store,
   sessionStore,
   ...(e2eSessionRoots ? { e2eSessionRoots } : {}),

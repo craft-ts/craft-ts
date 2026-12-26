@@ -35,6 +35,9 @@ npm run logs:server
 envelope (what the demo sends), a bare array of entries, or a single entry.
 Entries missing a known `level` are dropped individually — one bad entry never
 rejects the whole batch. Browser access is limited to exact configured origins.
+A request whose `Host` is a domain name other than `localhost`, the configured
+host or the host of an allowed origin gets a 403, so that a web page cannot reach
+the server by pointing its own domain at `127.0.0.1`.
 Defaults cover the local demo, e-commerce demo, and dashboard on ports 4200,
 4204, 4210, and 4301; set `LOG_SERVER_ALLOWED_ORIGINS` to a comma-separated
 list when using other ports.

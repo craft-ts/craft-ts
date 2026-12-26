@@ -114,7 +114,15 @@ export function createLogHttpServer(options: LogHttpServerOptions): Server {
     ...options,
     resumeRequests: options.resumeRequests ?? new ResumeRequestBoard(),
   };
+  const allowedHosts = new Set([
+    ...[...allowedOrigins].map((origin) => new URL(origin).hostname),
+    ...(options.host ? [options.host] : []),
+  ]);
   const server = createServer((request, response) => {
+    if (!isLocalHost(request.headers.host, allowedHosts)) {
+      sendJson(response, 403, { error: 'Host is not allowed.' });
+      return;
+    }
     void handleRequest(
       request,
       response,
@@ -143,6 +151,7 @@ export function createLogHttpServer(options: LogHttpServerOptions): Server {
     if (
       url.pathname !== '/sessions/ws' ||
       !options.sessionStore ||
+      !isLocalHost(request.headers.host, allowedHosts) ||
       !isAllowedOrigin(request.headers.origin, allowedOrigins)
     ) {
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
@@ -1358,6 +1367,30 @@ function normalizeOrigin(origin: string): string {
     return new URL(origin).origin;
   } catch {
     throw new Error(`Invalid allowed origin: ${origin}`);
+  }
+}
+
+/**
+ * A page can point its own domain at 127.0.0.1 (DNS rebinding) and then read
+ * this server as its own origin, without any `Origin` header. It cannot choose
+ * the `Host` it sends: an IP address or `localhost` is not a rebound domain.
+ */
+function isLocalHost(
+  host: string | undefined,
+  allowedHosts: ReadonlySet<string>,
+): boolean {
+  if (!host) return false;
+  try {
+    const { hostname } = new URL(`http://${host}`);
+    return (
+      allowedHosts.has(hostname) ||
+      hostname === 'localhost' ||
+      hostname.endsWith('.localhost') ||
+      hostname.startsWith('[') ||
+      /^\d+\.\d+\.\d+\.\d+$/.test(hostname)
+    );
+  } catch {
+    return false;
   }
 }
 
