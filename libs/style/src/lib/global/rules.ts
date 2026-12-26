@@ -123,6 +123,11 @@ export interface GlobalStylesSpec {
 
 const globalRules = new Map<string, readonly GlobalRule[]>();
 
+/** For the dev server support only, see `dev-modules.ts`. */
+export const ɵglobalRegistries = (): readonly Map<string, unknown>[] => [
+  globalRules,
+];
+
 /** Every rule of the `craft.global` layer, in declaration order. */
 export const registeredGlobalRules = (): readonly GlobalRule[] =>
   [...globalRules.values()].flat();

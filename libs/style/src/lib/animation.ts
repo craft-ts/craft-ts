@@ -82,6 +82,11 @@ export interface RegisteredKeyframes {
 
 const registeredFrames = new Map<string, RegisteredKeyframes>();
 
+/** For the dev server support only, see `dev-modules.ts`. */
+export const ɵkeyframesRegistries = (): readonly Map<string, unknown>[] => [
+  registeredFrames,
+];
+
 export const registeredKeyframes = (): readonly RegisteredKeyframes[] => [
   ...registeredFrames.values(),
 ];
