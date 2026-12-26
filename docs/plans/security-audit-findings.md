@@ -11,17 +11,17 @@ puis journal des corrections apportées.
 
 ## État par phase du plan
 
-| Phase du plan | Avant | Après |
-| --- | --- | --- |
-| 0 — modèle de politique | Fait | Fait (+ `dom.allowedResourceOrigins`, `allowedUrlSchemes`) |
-| 1 — snapshot SSR | Allowlist inopérante | Fermé par défaut, 3 modes explicites |
-| 2 — renderer DOM | Sanitizer contournable | Sanitizer à parsing + sortie SSR validée |
-| 3 — cycle de vie SSR | Fait | Fait (+ limite de concurrence) |
-| 4 — server functions | Aucune protection CSRF | Origine, content-type, corps en flux, erreurs cataloguées |
-| 5 — CSP & Trusted Types | Nonce non branché | Nonce de bout en bout ; Trusted Types exigé par défaut |
-| 6 — outillage | Inutilisable | 8 règles testées et actives par défaut, `security check` configurable, CI |
-| 7 — exceptions | Fait | Fait (+ lint sur `unsafeHtml` sans exception) |
-| 8 — validation | 2 specs | 70 tests dédiés |
+| Phase du plan           | Avant                  | Après                                                                     |
+| ----------------------- | ---------------------- | ------------------------------------------------------------------------- |
+| 0 — modèle de politique | Fait                   | Fait (+ `dom.allowedResourceOrigins`, `allowedUrlSchemes`)                |
+| 1 — snapshot SSR        | Allowlist inopérante   | Fermé par défaut, 3 modes explicites                                      |
+| 2 — renderer DOM        | Sanitizer contournable | Sanitizer à parsing + sortie SSR validée                                  |
+| 3 — cycle de vie SSR    | Fait                   | Fait (+ limite de concurrence)                                            |
+| 4 — server functions    | Aucune protection CSRF | Origine, content-type, corps en flux, erreurs cataloguées                 |
+| 5 — CSP & Trusted Types | Nonce non branché      | Nonce de bout en bout ; Trusted Types exigé par défaut                    |
+| 6 — outillage           | Inutilisable           | 8 règles testées et actives par défaut, `security check` configurable, CI |
+| 7 — exceptions          | Fait                   | Fait (+ lint sur `unsafeHtml` sans exception)                             |
+| 8 — validation          | 2 specs                | 70 tests dédiés                                                           |
 
 ## Ce qui reste ouvert
 
@@ -38,35 +38,35 @@ puis journal des corrections apportées.
 
 ## Journal des corrections
 
-| # | Trou | Correction | Vérification |
-| --- | --- | --- | --- |
-| C1 | Noms d'attributs et de balises non validés à la sérialisation SSR | Validation dans `string-dom` à la pose **et** à la sérialisation, `'` échappé des deux côtés | `security-render.spec.ts` |
-| C2 | `sanitizedHtml` contournable, pouvait fabriquer un `<script>` | Sanitizer réécrit : tokenisation puis reconstruction, allowlist d'éléments/attributs, décodage d'entités avant validation, `id`/`name` refusés, `rel` forcé sur `_blank` | 24 payloads |
-| C3 | Aucune protection CSRF sur les server functions | `application/json` exigé (415), `Origin` et `Sec-Fetch-Site` vérifiés (403), en-tête `x-craft-protocol` posé par le client | `security-runtime.spec.ts` |
-| C4 | `route.csrf` ne comparait pas l'origine | `isSameSiteMutation` partagé par la route, le middleware et le guard d'entrée ; refus par défaut des mutations étrangères | `security-http.spec.ts` |
-| C5 | `Host` de confiance dans les adapters | `trustedHosts` sur `createHttpServer`, `createCraftLambdaFetch` et le serveur Node de la démo | `security-http.spec.ts` |
-| H1 | Transfert SSR ouvert malgré `mode: 'deny'` | Plus de `transfer: true` implicite ; modes `deny` / `allowlist` / `legacy` ; démo migrée vers une allowlist réelle | `security-runtime.spec.ts` |
-| H2 | `innerHTML` sérialisé en attribut | Nœud HTML approuvé dans le DOM string, émis verbatim | `security-render.spec.ts` |
-| H3 | Corps entièrement bufferisé avant contrôle | Lecture du flux avec compteur, abandon à la première tranche en excès | test de corps chunké |
-| H4 | Nonce CSP non branché | `createCspNonce`, `contentSecurityPolicy(nonce)`, `renderCraft({ cspNonce })`, CSP sans `unsafe-inline` + `form-action`, COOP/CORP | `csp-nonce.spec.ts`, `security-http.spec.ts` |
-| H5 | Session résolue avant les gardes, hors du `try` | `createIdentityMiddleware` dans le pipeline, après les gardes d'entrée | 2 tests |
-| H6 | Attributs d'URL incomplets, `safeResourceUrl` sans effet | `xlink:href`, `srcset`, `ping`, `data`, `manifest`… ; origines de ressources sur allowlist ; protocol-relative refusé ; `mailto:`/`tel:` acceptés | 3 tests |
-| M1 | Aucune limite de charge | `maxConcurrentRequests` → 503 + `Retry-After` | test de délestage |
-| M2 | Échec tagué sérialisé en entier | `exposeErrors` strict par server function : tag + projection de payload déclarée, sinon 500 | démo migrée, 1 test |
-| M3 | `requestId` client non validé | Validation du format dans `server.ts` | — |
-| M4 | Rate limit à clé constante | `key` obligatoire | typage + démo |
-| M5 | Réponses sans en-têtes de sécurité | `no-store`, `nosniff`, `Vary: Origin` | 1 test |
-| M6 | Fonction inconnue distinguable | Réponse identique à une requête invalide | 1 test |
-| M7 | CSS par denylist | `behavior`, `-moz-binding`, `@import` refusés ; chaque `url()` passe par `safeResourceUrl` | 1 test |
-| M8 | Timeout silencieusement absent sans `AbortSignal.any` | Repli manuel `AbortController` + `setTimeout`, libéré en fin de requête | — |
-| M9 | `Set-Cookie` fusionnés par l'adapter Lambda | Champ `cookies` séparé | 1 test |
-| M10 | Percent-encoding invalide → 500 | 400 explicite | 1 test |
-| M11 | `forceHttps` n'imposait rien | Redirection 308 + HSTS | — |
-| O1 | Règles ESLint à faux positifs | 8 règles réécrites (reconnaissance des helpers, exemption de la frontière proxy, `unsafeHtml` sans exception, `eval`, `document.write`) | 17 tests |
-| O1b | Préréglage sécurité en opt-in | Inclus dans `recommended` et `effect`, donc actif pour tout projet et pour `craft new` ; appliqué à tout `src/**` des apps et des libs (serveur compris) ; règles affinées pour rester sans faux positif | lint du dépôt inchangé |
-| O2 | `security check` incomplet et hors CI | Nouveaux contrôles, `craft-security.json`, `craft-security-ignore`, sévérités, branché en CI et preflight | vert sur le dépôt |
-| O3 | Validation symbolique | 70 tests de sécurité | `npm run security:test` |
-| O4 | Demos non migrées | Politique par adresse, nonce, catalogue d'erreurs, CSRF, `trustedHosts` | suites des demos |
+| #   | Trou                                                              | Correction                                                                                                                                                                                               | Vérification                                 |
+| --- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| C1  | Noms d'attributs et de balises non validés à la sérialisation SSR | Validation dans `string-dom` à la pose **et** à la sérialisation, `'` échappé des deux côtés                                                                                                             | `security-render.spec.ts`                    |
+| C2  | `sanitizedHtml` contournable, pouvait fabriquer un `<script>`     | Sanitizer réécrit : tokenisation puis reconstruction, allowlist d'éléments/attributs, décodage d'entités avant validation, `id`/`name` refusés, `rel` forcé sur `_blank`                                 | 24 payloads                                  |
+| C3  | Aucune protection CSRF sur les server functions                   | `application/json` exigé (415), `Origin` et `Sec-Fetch-Site` vérifiés (403), en-tête `x-craft-protocol` posé par le client                                                                               | `security-runtime.spec.ts`                   |
+| C4  | `route.csrf` ne comparait pas l'origine                           | `isSameSiteMutation` partagé par la route, le middleware et le guard d'entrée ; refus par défaut des mutations étrangères                                                                                | `security-http.spec.ts`                      |
+| C5  | `Host` de confiance dans les adapters                             | `trustedHosts` sur `createHttpServer`, `createCraftLambdaFetch` et le serveur Node de la démo                                                                                                            | `security-http.spec.ts`                      |
+| H1  | Transfert SSR ouvert malgré `mode: 'deny'`                        | Plus de `transfer: true` implicite ; modes `deny` / `allowlist` / `legacy` ; démo migrée vers une allowlist réelle                                                                                       | `security-runtime.spec.ts`                   |
+| H2  | `innerHTML` sérialisé en attribut                                 | Nœud HTML approuvé dans le DOM string, émis verbatim                                                                                                                                                     | `security-render.spec.ts`                    |
+| H3  | Corps entièrement bufferisé avant contrôle                        | Lecture du flux avec compteur, abandon à la première tranche en excès                                                                                                                                    | test de corps chunké                         |
+| H4  | Nonce CSP non branché                                             | `createCspNonce`, `contentSecurityPolicy(nonce)`, `renderCraft({ cspNonce })`, CSP sans `unsafe-inline` + `form-action`, COOP/CORP                                                                       | `csp-nonce.spec.ts`, `security-http.spec.ts` |
+| H5  | Session résolue avant les gardes, hors du `try`                   | `createIdentityMiddleware` dans le pipeline, après les gardes d'entrée                                                                                                                                   | 2 tests                                      |
+| H6  | Attributs d'URL incomplets, `safeResourceUrl` sans effet          | `xlink:href`, `srcset`, `ping`, `data`, `manifest`… ; origines de ressources sur allowlist ; protocol-relative refusé ; `mailto:`/`tel:` acceptés                                                        | 3 tests                                      |
+| M1  | Aucune limite de charge                                           | `maxConcurrentRequests` → 503 + `Retry-After`                                                                                                                                                            | test de délestage                            |
+| M2  | Échec tagué sérialisé en entier                                   | `exposeErrors` strict par server function : tag + projection de payload déclarée, sinon 500                                                                                                              | démo migrée, 1 test                          |
+| M3  | `requestId` client non validé                                     | Validation du format dans `server.ts`                                                                                                                                                                    | —                                            |
+| M4  | Rate limit à clé constante                                        | `key` obligatoire                                                                                                                                                                                        | typage + démo                                |
+| M5  | Réponses sans en-têtes de sécurité                                | `no-store`, `nosniff`, `Vary: Origin`                                                                                                                                                                    | 1 test                                       |
+| M6  | Fonction inconnue distinguable                                    | Réponse identique à une requête invalide                                                                                                                                                                 | 1 test                                       |
+| M7  | CSS par denylist                                                  | `behavior`, `-moz-binding`, `@import` refusés ; chaque `url()` passe par `safeResourceUrl`                                                                                                               | 1 test                                       |
+| M8  | Timeout silencieusement absent sans `AbortSignal.any`             | Repli manuel `AbortController` + `setTimeout`, libéré en fin de requête                                                                                                                                  | —                                            |
+| M9  | `Set-Cookie` fusionnés par l'adapter Lambda                       | Champ `cookies` séparé                                                                                                                                                                                   | 1 test                                       |
+| M10 | Percent-encoding invalide → 500                                   | 400 explicite                                                                                                                                                                                            | 1 test                                       |
+| M11 | `forceHttps` n'imposait rien                                      | Redirection 308 + HSTS                                                                                                                                                                                   | —                                            |
+| O1  | Règles ESLint à faux positifs                                     | 8 règles réécrites (reconnaissance des helpers, exemption de la frontière proxy, `unsafeHtml` sans exception, `eval`, `document.write`)                                                                  | 17 tests                                     |
+| O1b | Préréglage sécurité en opt-in                                     | Inclus dans `recommended` et `effect`, donc actif pour tout projet et pour `craft new` ; appliqué à tout `src/**` des apps et des libs (serveur compris) ; règles affinées pour rester sans faux positif | lint du dépôt inchangé                       |
+| O2  | `security check` incomplet et hors CI                             | Nouveaux contrôles, `craft-security.json`, `craft-security-ignore`, sévérités, branché en CI et preflight                                                                                                | vert sur le dépôt                            |
+| O3  | Validation symbolique                                             | 70 tests de sécurité                                                                                                                                                                                     | `npm run security:test`                      |
+| O4  | Demos non migrées                                                 | Politique par adresse, nonce, catalogue d'erreurs, CSRF, `trustedHosts`                                                                                                                                  | suites des demos                             |
 
 ---
 
@@ -102,11 +102,11 @@ passage `'` → `&#39;` dans `escapeAttribute`.
 [`security.ts:83`](../../libs/component/src/lib/security.ts) est un sanitizer à
 base de regex. Trois échecs mesurés :
 
-| Entrée | Sortie produite |
-| --- | --- |
-| `<svg/onload=alert(1)></svg>` | inchangée — le handler passe |
-| `<scr<script>ipt>alert(1)</scr</script>ipt>` | `<script>alert(1)</script>` |
-| `<img src="/logo.png">` | `<img href="/logo.png">` |
+| Entrée                                       | Sortie produite              |
+| -------------------------------------------- | ---------------------------- |
+| `<svg/onload=alert(1)></svg>`                | inchangée — le handler passe |
+| `<scr<script>ipt>alert(1)</scr</script>ipt>` | `<script>alert(1)</script>`  |
+| `<img src="/logo.png">`                      | `<img href="/logo.png">`     |
 
 Le premier cas vient de `\s+on[a-z]+` : `/` est un séparateur d'attribut valide
 en HTML, l'espace n'est pas requis. Le deuxième est le classique du filtrage par
@@ -116,6 +116,7 @@ d'URL en `href`. Ni le `style` (`url(javascript:)` conservé), ni `<form>`,
 `<base>`, `<meta http-equiv>`, ni les entités HTML ne sont traités.
 
 **Correction** — au choix, mais pas un troisième round de regex :
+
 1. **Recommandé** : supprimer `sanitizedHtml` de l'API publique. N'exposer que
    `unsafeHtml` + `allowUnsafe(...)`, et documenter que le sanitizing est
    délégué au projet (DOMPurify au navigateur, `parse5` + allowlist au serveur).
@@ -128,7 +129,7 @@ d'URL en `href`. Ni le `style` (`url(javascript:)` conservé), ni `<form>`,
 
 [`server.ts:213`](../../libs/core/src/lib/server.ts) `handle()` ne regarde ni
 `Origin`, ni `Sec-Fetch-Site`, ni `Content-Type`. Une page attaquante peut donc
-poster une *simple request* (`content-type: text/plain`, aucun préflight) vers
+poster une _simple request_ (`content-type: text/plain`, aucun préflight) vers
 `/__server-functions` avec les cookies de la victime :
 
 ```
@@ -141,6 +142,7 @@ l'authentification et au CSRF » ; il n'existe aucun hook sur ce chemin.
 
 **Correction** (le client envoie déjà `content-type: application/json`, donc
 le coût de migration est nul) :
+
 - exiger `content-type: application/json` → sinon 415 ;
 - exiger un header non simple (`x-craft-protocol: 1`) émis par
   `fetchServerFunctionRequest`, ce qui force le préflight CORS ;
@@ -238,6 +240,7 @@ première tranche qui dépasse.
 ### H4. Le nonce CSP n'est branché nulle part
 
 `provideCraftCspNonce` pose l'attribut `nonce` sur les `<style>`. Mais :
+
 - `createSecurityMiddleware` émet une CSP figée contenant `style-src 'unsafe-inline'` ;
 - aucun serveur, y compris `apps/demo-ssr/src/production-server.ts:402`, ne
   génère de nonce par requête ni ne l'injecte dans l'en-tête.
@@ -256,6 +259,7 @@ soit retirer la mention de la doc — aujourd'hui c'est une promesse non tenue.
 
 Dans `createHttpServer.handle`, `options.user(request)` et `options.services(request)`
 sont appelés **avant** la chaîne de middleware et **en dehors** du `try/catch` :
+
 - une exception de résolution de session ne produit pas une réponse d'erreur
   propre, elle rejette la promesse de `handle()` (500 non formaté, voire crash
   selon l'adapter) ;
@@ -266,8 +270,8 @@ sont appelés **avant** la chaîne de middleware et **en dehors** du `try/catch`
 
 - Non couverts : `xlink:href` (SVG), `srcset`, `ping`, `data` (`<object>`),
   `background`, `<base href>`, `<meta http-equiv="refresh">`.
-- `safeResourceUrl` est identique à `safeUrl` à un message près. Une *resource
-  URL* (`<script src>`, `<iframe src>`, `<object data>`) devrait exiger une
+- `safeResourceUrl` est identique à `safeUrl` à un message près. Une _resource
+  URL_ (`<script src>`, `<iframe src>`, `<object data>`) devrait exiger une
   allowlist d'origines : aujourd'hui `https://evil.test/x.js` est accepté.
 - `safeUrl('//evil.test/steal')` est accepté : les URLs protocol-relative
   héritent du schéma courant et pointent hors origine (redirection ouverte,
@@ -279,19 +283,19 @@ sont appelés **avant** la chaîne de middleware et **en dehors** du `try/catch`
 
 ## 3. Moyen
 
-| # | Point | Fichier |
-| --- | --- | --- |
-| M1 | Le timeout d'invocation gagne une course mais n'interrompt rien : le handler continue à consommer des ressources. Aucune limite de concurrence côté SSR ni server functions (annoncée « à documenter », jamais documentée). | `server.ts`, `server-render.ts` |
-| M2 | Sans projection `exposeErrors`, la failure taguée doit rester interne ; chaque server function doit déclarer explicitement le payload autorisé à franchir HTTP. | `server.ts` |
-| M3 | `requestId` lu depuis `x-request-id` sans validation dans `server.ts` (validé dans `http-server.ts` seulement) → corrélation de logs forgeable par le client. | `server.ts:236` |
-| M4 | Rate limit : clé par défaut constante (`'anonymous'`) → un seul client épuise le quota de tous. Store mémoire non partagé entre instances, purge seulement au-delà de 1024 entrées. Rendre `key` obligatoire. | `http-server.ts:251` |
-| M5 | Réponses server functions sans `cache-control: no-store`, `x-content-type-options: nosniff`, ni `Vary: Origin` (risque de cache poisoning sur les réponses CORS). | `server.ts`, `http-server.ts` |
-| M6 | Fonction inconnue → 404 avec code dédié : permet d'énumérer le catalogue de fonctions. Le plan demandait une réponse générique. | `server.ts:283` |
-| M7 | `assertSafeStyleValue` est une denylist regex (`expression(`, `url(javascript:`…), contournable par commentaires/échappements CSS ; et `applyStyles(next: string)` accepte une déclaration CSS entière, donc l'injection de propriétés arbitraires reste possible. Préférer une allowlist de propriétés + valeurs. | `interpreter.ts:1655` |
-| M8 | `timeoutSignal` : si `AbortSignal.any`/`timeout` manquent, **aucun** timeout n'est appliqué, silencieusement. Faire échouer ou polyfiller. | `http-server.ts` |
-| M9 | Adapter Lambda : `Object.fromEntries(response.headers)` écrase les `Set-Cookie` multiples ; le corps est décodé en UTF-8 avec `isBase64Encoded: false` → réponses binaires corrompues. | `lambda-adapter.ts` |
-| M10 | `matchPath` fait `decodeURIComponent` sans garde (`/a/%zz` → 500 au lieu de 400) et `normalizePathname` ne neutralise pas `..` : à documenter pour tout handler de fichiers statiques. | `http-server.ts` |
-| M11 | `forceHttps` ne force rien : il ajoute HSTS sans redirection. Nom trompeur. | `http-server.ts` |
+| #   | Point                                                                                                                                                                                                                                                                                                              | Fichier                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| M1  | Le timeout d'invocation gagne une course mais n'interrompt rien : le handler continue à consommer des ressources. Aucune limite de concurrence côté SSR ni server functions (annoncée « à documenter », jamais documentée).                                                                                        | `server.ts`, `server-render.ts` |
+| M2  | Sans projection `exposeErrors`, la failure taguée doit rester interne ; chaque server function doit déclarer explicitement le payload autorisé à franchir HTTP.                                                                                                                                                    | `server.ts`                     |
+| M3  | `requestId` lu depuis `x-request-id` sans validation dans `server.ts` (validé dans `http-server.ts` seulement) → corrélation de logs forgeable par le client.                                                                                                                                                      | `server.ts:236`                 |
+| M4  | Rate limit : clé par défaut constante (`'anonymous'`) → un seul client épuise le quota de tous. Store mémoire non partagé entre instances, purge seulement au-delà de 1024 entrées. Rendre `key` obligatoire.                                                                                                      | `http-server.ts:251`            |
+| M5  | Réponses server functions sans `cache-control: no-store`, `x-content-type-options: nosniff`, ni `Vary: Origin` (risque de cache poisoning sur les réponses CORS).                                                                                                                                                  | `server.ts`, `http-server.ts`   |
+| M6  | Fonction inconnue → 404 avec code dédié : permet d'énumérer le catalogue de fonctions. Le plan demandait une réponse générique.                                                                                                                                                                                    | `server.ts:283`                 |
+| M7  | `assertSafeStyleValue` est une denylist regex (`expression(`, `url(javascript:`…), contournable par commentaires/échappements CSS ; et `applyStyles(next: string)` accepte une déclaration CSS entière, donc l'injection de propriétés arbitraires reste possible. Préférer une allowlist de propriétés + valeurs. | `interpreter.ts:1655`           |
+| M8  | `timeoutSignal` : si `AbortSignal.any`/`timeout` manquent, **aucun** timeout n'est appliqué, silencieusement. Faire échouer ou polyfiller.                                                                                                                                                                         | `http-server.ts`                |
+| M9  | Adapter Lambda : `Object.fromEntries(response.headers)` écrase les `Set-Cookie` multiples ; le corps est décodé en UTF-8 avec `isBase64Encoded: false` → réponses binaires corrompues.                                                                                                                             | `lambda-adapter.ts`             |
+| M10 | `matchPath` fait `decodeURIComponent` sans garde (`/a/%zz` → 500 au lieu de 400) et `normalizePathname` ne neutralise pas `..` : à documenter pour tout handler de fichiers statiques.                                                                                                                             | `http-server.ts`                |
+| M11 | `forceHttps` ne force rien : il ajoute HSTS sans redirection. Nom trompeur.                                                                                                                                                                                                                                        | `http-server.ts`                |
 
 ---
 
