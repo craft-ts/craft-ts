@@ -111,76 +111,84 @@ export const DocNavbar = sealComponent(
             ),
     );
 
-    return header({ class: navbarUi.root }, [
-      a(
-        'docNavbarBrand',
-        { class: navbarUi.brand, href: withBase(base, '/') },
-        [
-          span({ class: navbarUi.mark }, [DocLogo({})]),
-          span({ class: navbarUi.name }, brand),
-        ],
-      ),
-      nav({ class: navbarUi.links, 'aria-label': 'Sections' }, entries),
-      div({ class: navbarUi.tools }, [
-        button(
-          'docSearchButton',
-          {
-            type: 'button',
-            class: navbarUi.search,
-            'aria-label': searchLabel,
-            'aria-keyshortcuts': 'Control+K Meta+K',
-            click: () => props.openSearch(),
-          },
+    return header(
+      {
+        class: navbarUi.root,
+        'data-open': function* () {
+          return (yield* props.navOpen()) ? 'true' : undefined;
+        },
+      },
+      [
+        a(
+          'docNavbarBrand',
+          { class: navbarUi.brand, href: withBase(base, '/') },
           [
-            span({ class: navbarUi.searchLabel }, [
-              glyph('search'),
-              span({ class: navbarUi.searchText }, searchLabel),
-            ]),
-            span({ class: navbarUi.searchKeys, 'aria-hidden': 'true' }, [
-              DocKbd({
-                keys: function* () {
-                  return '⌘K';
-                },
-              }),
-            ]),
+            span({ class: navbarUi.mark }, [DocLogo({})]),
+            span({ class: navbarUi.name }, brand),
           ],
         ),
-        ...(badge
-          ? [
-              span({ class: navbarUi.badge }, [
-                DocBadge({
-                  tone: function* () {
-                    return 'important' as const;
-                  },
-                  label: function* () {
-                    return badge;
+        nav({ class: navbarUi.links, 'aria-label': 'Sections' }, entries),
+        div({ class: navbarUi.tools }, [
+          button(
+            'docSearchButton',
+            {
+              type: 'button',
+              class: navbarUi.search,
+              'aria-label': searchLabel,
+              'aria-keyshortcuts': 'Control+K Meta+K',
+              click: () => props.openSearch(),
+            },
+            [
+              span({ class: navbarUi.searchLabel }, [
+                glyph('search'),
+                span({ class: navbarUi.searchText }, searchLabel),
+              ]),
+              span({ class: navbarUi.searchKeys, 'aria-hidden': 'true' }, [
+                DocKbd({
+                  keys: function* () {
+                    return '⌘K';
                   },
                 }),
               ]),
-            ]
-          : []),
-        DocSeasonPicker({
-          label: props.seasonLabel,
-          names: props.seasonNames,
-          menuId: function* () {
-            return 'season-menu';
-          },
-        }),
-        ...(modeLocked ? [] : [DocModeToggle({ label: props.modeLabel })]),
-        button(
-          'docNavToggle',
-          {
-            type: 'button',
-            class: navbarUi.menu,
-            'aria-label': props.menuLabel,
-            'aria-expanded': function* () {
-              return (yield* props.navOpen()) ? 'true' : 'false';
+            ],
+          ),
+          ...(badge
+            ? [
+                span({ class: navbarUi.badge }, [
+                  DocBadge({
+                    tone: function* () {
+                      return 'important' as const;
+                    },
+                    label: function* () {
+                      return badge;
+                    },
+                  }),
+                ]),
+              ]
+            : []),
+          DocSeasonPicker({
+            label: props.seasonLabel,
+            names: props.seasonNames,
+            menuId: function* () {
+              return 'season-menu';
             },
-            click: () => props.toggleNav(),
-          },
-          [glyph('menu')],
-        ),
-      ]),
-    ]);
+          }),
+          ...(modeLocked ? [] : [DocModeToggle({ label: props.modeLabel })]),
+          button(
+            'docNavToggle',
+            {
+              type: 'button',
+              class: navbarUi.menu,
+              'aria-label': props.menuLabel,
+              'aria-expanded': function* () {
+                return (yield* props.navOpen()) ? 'true' : 'false';
+              },
+              click: () => props.toggleNav(),
+            },
+            [glyph('menu')],
+          ),
+        ]),
+      ],
+    );
   }),
 );

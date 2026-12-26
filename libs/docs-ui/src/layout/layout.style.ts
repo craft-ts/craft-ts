@@ -1,7 +1,7 @@
 /**
  * The frame of a page: the bar, the sidebar, the column of text, the outline.
  *
- * One column on a phone, with the sidebar as a drawer; the sidebar from `md`;
+ * One column on a phone, with the sidebar as a drawer; the sidebar from `wide`;
  * the outline from `lg`. The root also carries the scope: a subtree that must
  * stay dark (the Effect lessons) or light whatever the page prefers is a class
  * of data attribute here, because the foundation's rules only reach `:root`.
@@ -45,7 +45,10 @@ import {
 } from '@craft-ts/ui/style';
 
 /** Whether the page has a sidebar. A home page and a 404 do not. */
-export const sidebarAxis = defineStateAxis('sidebar', ['with', 'without'] as const);
+export const sidebarAxis = defineStateAxis('sidebar', [
+  'with',
+  'without',
+] as const);
 
 export const layoutUi = craftStyles('docLayout', {
   root: [
@@ -62,11 +65,6 @@ export const layoutUi = craftStyles('docLayout', {
     display.grid,
     minInlineSize(space(0)),
     when(sidebarAxis.with, [
-      when(bp.medium, [
-        gridTemplateColumns(
-          tracks.list(unit.rem(15), tracks.minmax(space(0), tracks.fr(1))),
-        ),
-      ]),
       when(bp.wide, [
         gridTemplateColumns(
           tracks.list(
@@ -93,7 +91,12 @@ export const layoutUi = craftStyles('docLayout', {
     display.block,
     when(sidebarAxis.with, [maxInlineSize(unit.rem(48)), marginInline.auto]),
   ],
-  trail: [display.block, maxInlineSize(unit.rem(48)), marginInline.auto, marginBlockEnd(space(2))],
+  trail: [
+    display.block,
+    maxInlineSize(unit.rem(48)),
+    marginInline.auto,
+    marginBlockEnd(space(2)),
+  ],
   pager: [
     display.block,
     maxInlineSize(unit.rem(48)),

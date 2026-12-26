@@ -2,7 +2,7 @@
  * The bar across the top: the name, the sections, the search, the mode switch.
  *
  * It sticks to the top while a page scrolls under it, on the page's own colour
- * so nothing shows through. Below `md` the sections leave the bar (the drawer
+ * so nothing shows through. Below `wide` the sections leave the bar (the drawer
  * carries them) and the search shrinks to its glyph.
  */
 import {
@@ -66,6 +66,7 @@ import {
   theme,
   weight,
 } from '@craft-ts/ui/style';
+import { drawer } from './sidebar.style.ts';
 
 export const navbarUi = craftStyles('docNavbar', {
   root: [
@@ -84,7 +85,16 @@ export const navbarUi = craftStyles('docNavbar', {
     // The bar fits a 320 px phone: the brand, four buttons, and nothing else.
     when(bp.compact, [px(space(4)), gap(space(4))]),
     when(bp.medium, [px(space(8)), gap(space(8))]),
-    when(bp.wide, [px(unit.rem(2.75)), gap(space(10))]),
+    when(bp.xwide, [px(unit.rem(2.75)), gap(space(10))]),
+    // The drawer starts under a bar that stands at the top of the window. What the site
+    // puts above the bar would push it down over the drawer's first links, so the bar
+    // holds the top itself while the drawer is open.
+    when(drawer.true, [
+      position.fixed,
+      insetInlineStart(space(0)),
+      insetInlineEnd(space(0)),
+      when(bp.wide, [position.sticky]),
+    ]),
   ],
   brand: [
     display.flex,
@@ -111,14 +121,15 @@ export const navbarUi = craftStyles('docNavbar', {
     letterSpacing(unit.em(-0.015)),
     color(theme.ink),
   ],
-  // The sections: only from `md` up. The drawer carries them below.
+  // The sections: only from `wide` up, where the bar has room for them
+  // beside its tools. The drawer carries them below.
   links: [
     display.none,
     alignItems.center,
     gap(space(5)),
     flexShrink(num(0)),
-    when(bp.medium, [display.flex]),
-    when(bp.wide, [gap(space(6))]),
+    when(bp.wide, [display.flex]),
+    when(bp.xwide, [gap(space(6))]),
   ],
   link: [
     display.inlineBlock,
@@ -187,12 +198,15 @@ export const navbarUi = craftStyles('docNavbar', {
       paddingInlineStart(space(3)),
       paddingInlineEnd(unit.rem(0.625)),
     ]),
-    when(bp.xwide, [inlineSize(unit.rem(15.625)), paddingInlineStart(space(4))]),
+    when(bp.xwide, [
+      inlineSize(unit.rem(15.625)),
+      paddingInlineStart(space(4)),
+    ]),
   ],
   searchLabel: [display.flex, alignItems.center, gap(space(3))],
   searchText: [display.none, when(bp.xwide, [display.inline])],
   searchKeys: [display.none, when(bp.medium, [display.inline])],
-  // The drawer button: only below `md`.
+  // The drawer button: only below `wide`.
   menu: [
     display.inlineFlex,
     alignItems.center,
@@ -207,6 +221,6 @@ export const navbarUi = craftStyles('docNavbar', {
     color(theme.ink),
     cursor.pointer,
     set(theme.glyph, theme.ink),
-    when(bp.medium, [display.none]),
+    when(bp.wide, [display.none]),
   ],
 });

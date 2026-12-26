@@ -47,14 +47,17 @@ export interface HomeInput {
   readonly hero: Input<HomeHero>;
   readonly features: Input<readonly HomeFeature[]>;
   readonly base: Input<string>;
+  /** The plate itself. Left out, it is the craft-ts mark. */
+  readonly drawing?: ContentSlot;
   /** What stands under the plate: a card that is the site's, not the theme's. */
   readonly extra: ContentSlot;
 }
 
 /**
- * The front page: a plate with the promise on the left and the craft-ts mark on
- * the right, the forest along its foot, then the features in cards. Only the
- * first call to action is filled; the rest are quiet, so one thing is asked.
+ * The front page: a plate with the promise on the left and a drawing on the
+ * right (the craft-ts mark when the site gives none), the forest along its foot,
+ * then the features in cards. Only the first call to action is filled; the rest
+ * are quiet, so one thing is asked.
  */
 export const DocHome = craftComponent('DocHome', function* (props: HomeInput) {
   const hero = yield* props.hero();
@@ -117,7 +120,12 @@ export const DocHome = craftComponent('DocHome', function* (props: HomeInput) {
           div({ class: homeUi.actions }, actions),
         ]),
         figure({ class: homeUi.figure }, [
-          div({ class: homeUi.mark }, [DocLogo({})]),
+          props.drawing
+            ? div(
+                { class: homeUi.drawing },
+                renderContent('drawing', props.drawing),
+              )
+            : div({ class: homeUi.mark }, [DocLogo({})]),
           ...(hero.plateCaption
             ? [figcaption({ class: homeUi.caption }, hero.plateCaption)]
             : []),

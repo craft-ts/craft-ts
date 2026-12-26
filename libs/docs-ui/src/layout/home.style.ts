@@ -94,7 +94,7 @@ export const homeUi = craftStyles('docHome', {
     display.block,
     position.relative,
     px(space(4)),
-    py(space(12)),
+    py(space(8)),
     when(bp.medium, [px(space(8)), py(space(16))]),
     when(bp.wide, [px(unit.rem(2.75))]),
   ],
@@ -108,7 +108,7 @@ export const homeUi = craftStyles('docHome', {
     alignItems.center,
     when(bp.wide, [
       gridTemplateColumns(
-        tracks.list(tracks.minmax(space(0), tracks.fr(1)), unit.rem(16.375)),
+        tracks.list(tracks.minmax(space(0), tracks.fr(1)), unit.rem(23)),
       ),
       gap(space(12)),
     ]),
@@ -142,16 +142,30 @@ export const homeUi = craftStyles('docHome', {
     lineHeight(num(1.55)),
     color(theme.inkMuted),
   ],
+  // Two by two on a phone: four calls to action stacked would fill its screen.
   actions: [
-    display.flex,
-    flexWrap.wrap,
+    display.grid,
+    gridTemplateColumns(tracks.equal(2)),
     gap(space(3)),
-    marginBlockStart(space(8)),
+    maxInlineSize(unit.rem(22.25)),
+    marginBlockStart(space(6)),
+    when(bp.compact, [
+      display.flex,
+      flexWrap.wrap,
+      maxInlineSize.none,
+      marginBlockStart(space(8)),
+    ]),
   ],
-  figure: [display.block, minInlineSize(space(0)), marginInline.auto, inlineSize(unit.pct(100))],
+  figure: [
+    display.block,
+    minInlineSize(space(0)),
+    marginInline.auto,
+    inlineSize(unit.pct(100)),
+  ],
   // The mark alone is narrower than the single column on a small screen, so it sits in
   // the middle of it; what stands under it (the site's card) has the whole column.
   mark: [display.block, maxInlineSize(unit.rem(16.375)), marginInline.auto],
+  drawing: [display.block, maxInlineSize(unit.rem(26)), marginInline.auto],
   extra: [display.block, marginBlockStart(space(5))],
   caption: [
     display.block,
@@ -194,10 +208,13 @@ export const homeUi = craftStyles('docHome', {
     bgSize(unit.rem(3), unit.px(3)),
     color(theme.ink),
     textDecoration.none,
-    ...transitions([prop.boxShadow, prop.insetBlockStart, prop.backgroundSize], {
-      duration: duration.slow,
-      easing: ease,
-    }),
+    ...transitions(
+      [prop.boxShadow, prop.insetBlockStart, prop.backgroundSize],
+      {
+        duration: duration.slow,
+        easing: ease,
+      },
+    ),
     ...arrivingAfter(unit.ms(150)),
     when(interaction.hover, [
       insetBlockStart(unit.px(-2)),
@@ -218,7 +235,10 @@ export const homeUi = craftStyles('docHome', {
     maskPosition.right,
     maskSize(unit.rem(75)),
     maskImage(url(contourMask('strong'))),
-    ...transitions([prop.backgroundColor], { duration: duration.slow, easing: ease }),
+    ...transitions([prop.backgroundColor], {
+      duration: duration.slow,
+      easing: ease,
+    }),
   ],
   cardHead: [
     display.flex,

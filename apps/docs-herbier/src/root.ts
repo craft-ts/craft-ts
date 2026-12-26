@@ -29,6 +29,7 @@ import { CloudBanner } from './components/cloud-banner.ts';
 import { CloudTeaser } from './components/cloud-teaser.ts';
 import { CloudWaitlist } from './components/cloud-waitlist.ts';
 import { CLOUD_PAGE } from './cloud.ts';
+import { SessionLoop } from './components/session-loop.ts';
 import { TemplateMigrator } from './components/template-migrator.ts';
 import { LOCKED_DARK_PATH } from './locked.ts';
 import { DocsNavigation, provideDocsNavigation } from './navigation.ts';
@@ -138,6 +139,7 @@ const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
           base: function* () {
             return site.base;
           },
+          drawing: content(() => SessionLoop({})),
           extra: content(() => AgentPrompt({})),
         }),
         read(page.blocks),
