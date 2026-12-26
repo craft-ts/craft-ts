@@ -1,8 +1,5 @@
 import { getActiveSub, setActiveSub } from 'alien-signals';
-import {
-  createReactiveSystem,
-  type ReactiveNode,
-} from 'alien-signals/system';
+import { createReactiveSystem, type ReactiveNode } from 'alien-signals/system';
 
 // alien-signals subscribes a computed to its sources on its first read, and only
 // lets go when its LAST SUBSCRIBER leaves. A computed read outside any effect
@@ -45,9 +42,7 @@ const { link, unlink } = createReactiveSystem({
 function held(source: ReactiveNode): { readonly value: unknown } | undefined {
   if ('pendingValue' in source) return { value: source.pendingValue };
   const node: TrackedNode = source;
-  return 'value' in node && node.ɵrecord
-    ? { value: node.value }
-    : undefined;
+  return 'value' in node && node.ɵrecord ? { value: node.value } : undefined;
 }
 
 function detach(node: TrackedNode): void {

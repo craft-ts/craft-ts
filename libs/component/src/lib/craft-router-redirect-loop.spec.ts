@@ -103,7 +103,9 @@ describe('a redirection that never arrives', () => {
     }).routes;
 
   it('stops two guards that send to each other, and says why', async () => {
-    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reported = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     let calls = 0;
     // The hard stop keeps a failing run from looping for ever.
     const asked = () => ++calls < 200;

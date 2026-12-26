@@ -30,17 +30,26 @@ describe('a computed read outside any effect', () => {
   };
 
   it.each([
-    ['computed', (source: () => number, weight: object): void =>
-      void craftComputed((): number => (void weight, source()))()],
-    ['chain of computeds', (source: () => number, weight: object): void => {
-      const inner = craftComputed((): number => (void weight, source()));
-      craftComputed((): number => inner() + 1)();
-    }],
-    ['linked signal', (source: () => number, weight: object): void =>
-      void craftLinkedSignal({
-        source,
-        computation: (): number => (void weight, source()),
-      })()],
+    [
+      'computed',
+      (source: () => number, weight: object): void =>
+        void craftComputed((): number => (void weight, source()))(),
+    ],
+    [
+      'chain of computeds',
+      (source: () => number, weight: object): void => {
+        const inner = craftComputed((): number => (void weight, source()));
+        craftComputed((): number => inner() + 1)();
+      },
+    ],
+    [
+      'linked signal',
+      (source: () => number, weight: object): void =>
+        void craftLinkedSignal({
+          source,
+          computation: (): number => (void weight, source()),
+        })(),
+    ],
   ] as const)('is collected once abandoned: %s', async (_, make) => {
     const source = craftSignal(0);
     const first = abandoned((weight) => make(source, weight));
