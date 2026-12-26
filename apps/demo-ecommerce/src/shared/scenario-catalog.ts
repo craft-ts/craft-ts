@@ -2,6 +2,7 @@ import { Schema } from 'effect';
 import type {
   CartLine,
   Catalog,
+  CatalogPage,
   Category,
   Order,
   Product,
@@ -11,6 +12,7 @@ import type {
 import type { AccountSession } from './accounts.ts';
 import type { Promotion } from './promotion.ts';
 import { initialStore } from './model.ts';
+import { catalogPageOf } from './catalog-page.ts';
 
 /** A bidirectional contract between a business value and the JSON text this
  * demo's HTTP routes answer. A recorded or mocked response replaces the live
@@ -104,6 +106,12 @@ const catalog = Schema.Struct({
   products: Schema.Array(product),
   promotion: Schema.optional(promotion),
 }) satisfies Schema.Schema<Catalog>;
+const catalogPage = Schema.Struct({
+  items: Schema.Array(product),
+  page: Schema.Number,
+  pageCount: Schema.Number,
+  total: Schema.Number,
+}) satisfies Schema.Schema<CatalogPage>;
 const accountSession = Schema.Struct({
   token: Schema.String,
   user: Schema.Struct({
@@ -120,9 +128,7 @@ export const ecommerceInputSchemas = { category, product, cartLine } as const;
 
 export const ecommerceCodecs = {
   catalog: jsonTextCodec(catalog),
-  products: jsonTextCodec<Product[]>(
-    Schema.Array(product) as unknown as Schema.Schema<Product[]>,
-  ),
+  catalogPage: jsonTextCodec(catalogPage),
   cart: jsonTextCodec(serverCart),
   accountSession: jsonTextCodec(accountSession),
   okResult: jsonTextCodec(okResult),
@@ -181,10 +187,10 @@ export const ecommerceOperations = [
   {
     operationId: 'ecommerce.catalog.search',
     endpoint: 'GET /api/catalog/search',
-    title: 'Rechercher des produits',
+    title: 'Parcourir le catalogue page par page',
     route: '/catalogue',
     routes: ['/catalogue'],
-    codec: 'products',
+    codec: 'catalogPage',
     mutates: false,
     exposedErrors: ['StoreError'],
   },
@@ -429,9 +435,13 @@ export const ecommerceScenarios = [
     title: 'Recherche espresso',
     intent: 'La recherche « espresso » retourne le double espresso du jour.',
     category: 'success',
-    codec: 'products',
+    codec: 'catalogPage',
     build: () =>
-      catalogData.products.filter((product) => product.id === 'espresso'),
+      catalogPageOf(catalogData, {
+        query: 'espresso',
+        category: 'all',
+        page: 1,
+      }),
   },
   {
     operationId: 'ecommerce.catalog.search',
@@ -439,8 +449,8 @@ export const ecommerceScenarios = [
     title: 'Recherche sans résultat',
     intent: 'Une recherche sans correspondance affiche un état vide.',
     category: 'success',
-    codec: 'products',
-    build: () => [],
+    codec: 'catalogPage',
+    build: () => ({ items: [], page: 1, pageCount: 1, total: 0 }),
   },
   {
     operationId: 'ecommerce.cart.get',

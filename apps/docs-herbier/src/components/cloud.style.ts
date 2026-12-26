@@ -1,6 +1,5 @@
 /**
- * CraftTS Cloud, as the docs announce it: the banner above every page, the card of
- * the home page and the waitlist form of its own page.
+ * The waitlist form of the CraftTS Cloud page.
  */
 import {
   accentColor,
@@ -10,12 +9,8 @@ import {
   borderRadius,
   borderStyle,
   borderWidth,
-  borderBlockEndColor,
-  borderBlockEndStyle,
-  borderBlockEndWidth,
   color,
   craftStyles,
-  defineStateAxis,
   display,
   flexDirection,
   flexWrap,
@@ -24,129 +19,20 @@ import {
   fontSize,
   fontWeight,
   gap,
-  justifyContent,
-  letterSpacing,
-  lineHeight,
   lineWidth,
-  listStyleType,
   marginBlock,
   marginBlockEnd,
   marginBlockStart,
   marginInline,
-  maxInlineSize,
-  num,
   p,
-  paddingInlineStart,
   px,
   py,
   radii,
   space,
   text,
-  textDecorationLine,
-  textTransform,
   unit,
-  when,
 } from '@craft-ts/style';
-import {
-  bp,
-  displayFont,
-  sansFont,
-  theme,
-  weight,
-} from '@craft-ts/docs-ui/style';
-
-/** Whether the reader hid the banner. Hidden, it takes no room. */
-export const dismissedAxis = defineStateAxis('dismissed', ['true', 'false'] as const);
-
-const tag = [
-  display.inlineBlock,
-  px(space(2)),
-  borderRadius(radii.full),
-  bg(theme.action),
-  color(theme.onAction),
-  fontFamily(sansFont),
-  ...font(text.xs),
-  fontWeight(weight.semibold),
-  letterSpacing(unit.em(0.06)),
-  textTransform.uppercase,
-] as const;
-
-export const cloudBannerUi = craftStyles('cloudBanner', {
-  root: [
-    display.flex,
-    alignItems.center,
-    justifyContent.center,
-    gap(space(3)),
-    px(space(4)),
-    py(space(1)),
-    bg(theme.selected),
-    color(theme.ink),
-    borderBlockEndWidth(lineWidth.hairline),
-    borderBlockEndStyle.solid,
-    borderBlockEndColor(theme.line),
-    fontFamily(sansFont),
-    ...font(text.sm),
-    when(dismissedAxis.true, [display.none]),
-  ],
-  text: [
-    display.flex,
-    flexWrap.wrap,
-    alignItems.center,
-    gap(space(2)),
-    marginBlock(space(0)),
-  ],
-  tag: [...tag],
-  link: [
-    color(theme.link),
-    fontWeight(weight.semibold),
-    textDecorationLine.underline,
-  ],
-});
-
-export const cloudTeaserUi = craftStyles('cloudTeaser', {
-  root: [
-    display.grid,
-    gap(space(4)),
-    maxInlineSize(unit.rem(64)),
-    marginInline.auto,
-    marginBlock(space(12)),
-    px(space(6)),
-    py(space(8)),
-    borderRadius(radii.md),
-    borderWidth(lineWidth.hairline),
-    borderStyle.solid,
-    borderColor(theme.lineStrong),
-    bg(theme.raised),
-    when(bp.medium, [px(space(10))]),
-  ],
-  tag: [...tag, display.block],
-  head: [display.flex, flexDirection.column, alignItems.start, gap(space(3))],
-  heading: [
-    marginBlock(space(0)),
-    fontFamily(displayFont),
-    fontSize(unit.rem(1.75)),
-    lineHeight(num(1.2)),
-    color(theme.ink),
-  ],
-  lead: [marginBlock(space(0)), ...font(text.base), color(theme.inkMuted)],
-  list: [
-    display.grid,
-    gap(space(3)),
-    marginBlock(space(0)),
-    p(space(0)),
-    listStyleType.none,
-    when(bp.medium, [display.grid]),
-  ],
-  item: [
-    display.block,
-    paddingInlineStart(space(4)),
-    ...font(text.sm),
-    color(theme.ink),
-  ],
-  itemTitle: [fontWeight(weight.semibold)],
-  actions: [display.flex, flexWrap.wrap, alignItems.center, gap(space(3))],
-  note: [...font(text.sm), color(theme.inkMuted)],
-});
+import { displayFont, sansFont, theme, weight } from '@craft-ts/docs-ui/style';
 
 export const cloudWaitlistUi = craftStyles('cloudWaitlist', {
   root: [
@@ -163,7 +49,7 @@ export const cloudWaitlistUi = craftStyles('cloudWaitlist', {
     color(theme.ink),
     fontFamily(sansFont),
   ],
-  field:[display.flex, flexDirection.column, gap(space(1))],
+  field: [display.flex, flexDirection.column, gap(space(1))],
   group: [
     display.grid,
     gap(space(2)),

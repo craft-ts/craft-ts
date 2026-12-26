@@ -93,7 +93,9 @@ describe('e-commerce operation codecs and scenario catalog', () => {
     );
     expect(success.catalogVersion).toBe(ECOMMERCE_CATALOG_VERSION);
     expect(success.category).toBe('success');
-    expect('response' in success ? success.response : undefined).toBe('[]');
+    expect('response' in success ? success.response : undefined).toBe(
+      '{"items":[],"page":1,"pageCount":1,"total":0}',
+    );
 
     const denied = encodeEcommerceScenario(
       'ecommerce.product.save',

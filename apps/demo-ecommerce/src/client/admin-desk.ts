@@ -25,6 +25,8 @@ export interface ProductDraft {
   readonly price: string;
   readonly stock: string;
   readonly groups: readonly GroupDraft[];
+  /** Éditeur refermé sans décision : la saisie attend d'être reprise. */
+  readonly setAside?: boolean;
 }
 
 export interface CategoryDraft extends Category {
@@ -106,6 +108,36 @@ const emptyProductDraft = (categoryId: string): ProductDraft => ({
   groups: [],
 });
 
+/** Vrai dès que fermer l'éditeur ferait perdre quelque chose. */
+export function isDraftModified(
+  draft: ProductDraft,
+  products: readonly Product[],
+  defaultCategoryId: string,
+): boolean {
+  const original = products.find((product) => product.id === draft.id);
+  const untouched = draft.isNew
+    ? emptyProductDraft(defaultCategoryId)
+    : original && draftFromProduct(original);
+  // `setAside: undefined` disparaît de la comparaison.
+  return (
+    JSON.stringify({ ...draft, setAside: undefined }) !==
+    JSON.stringify(untouched)
+  );
+}
+
+// Une saisie mise de côté passe avant une nouvelle ouverture : rien ne
+// l'écrase sans « Abandonner » ou « Annuler ».
+const openUnlessSetAside = (
+  current: ProductDraft | undefined,
+  next: ProductDraft,
+): ProductDraft => (current?.setAside ? { ...current, setAside: false } : next);
+
+const setAsideIf = (
+  draft: ProductDraft | undefined,
+  modified: boolean,
+): ProductDraft | undefined =>
+  draft && modified ? { ...draft, setAside: true } : undefined;
+
 /** Brouillon → produit, ou le message qui explique pourquoi ce n'est pas encore possible. */
 export function productFromDraft(
   draft: ProductDraft,
@@ -162,10 +194,23 @@ export const { AdminDesk } = craftService(
       undefined as ProductDraft | undefined,
       function* ({ set, update }) {
         yield* craftMethod('create', (categoryId: string) =>
-          set(emptyProductDraft(categoryId)),
+          update((draft) =>
+            openUnlessSetAside(draft, emptyProductDraft(categoryId)),
+          ),
         );
-        yield* craftMethod('openExisting', (draft: ProductDraft) => set(draft));
-        yield* craftMethod('closeFromBackdrop', () => set(undefined));
+        yield* craftMethod('openExisting', (next: ProductDraft) =>
+          update((draft) => openUnlessSetAside(draft, next)),
+        );
+        yield* craftMethod('closeFromBackdrop', (modified: boolean) =>
+          update((draft) => setAsideIf(draft, modified)),
+        );
+        yield* craftMethod('closeFromEscape', (modified: boolean) =>
+          update((draft) => setAsideIf(draft, modified)),
+        );
+        yield* craftMethod('resume', () =>
+          update((draft) => draft && { ...draft, setAside: false }),
+        );
+        yield* craftMethod('discard', () => set(undefined));
         yield* craftMethod('closeFromHeader', () => set(undefined));
         yield* craftMethod('cancel', () => set(undefined));
         yield* craftMethod('closeSaved', () => set(undefined));
