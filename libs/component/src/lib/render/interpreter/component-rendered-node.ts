@@ -159,7 +159,11 @@ export class ComponentRenderedNode implements RenderedNode {
       declared !== undefined &&
       Object.keys(declared).every((key) => key === 'componentProviders');
     const composition = providerOnly ? undefined : declared;
-    const ownScope = scopeIdFor(definition.scopeDefinition, definition.name);
+    const ownScope = scopeIdFor(
+      definition.scopeDefinition,
+      definition.name,
+      context.ssr?.scopeNames,
+    );
     this.traceState = { renderCount: 0 };
     const componentRenderContext = childContext(context, {
       ownerScope: ownScope,
