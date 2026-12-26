@@ -14,6 +14,7 @@
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.app.json",
         "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/src/**/*.tsrx",
         "!{projectRoot}/src/**/*.spec.ts",
         "!{projectRoot}/src/**/*.test.ts"
       ],
@@ -123,6 +124,7 @@
       "executor": "nx:run-commands",
       "inputs": [
         "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/src/**/*.tsrx",
         "{projectRoot}/e2e/**/*.ts",
         "{projectRoot}/index.html",
         "{projectRoot}/vite.config.ts",
@@ -148,6 +150,7 @@
       "executor": "nx:run-commands",
       "inputs": [
         "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/src/**/*.tsrx",
         "{projectRoot}/architecture/**/*.ts",
         "{projectRoot}/tsconfig.graph.json",
         "{projectRoot}/tsconfig.architecture.json",
