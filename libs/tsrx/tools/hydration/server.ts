@@ -1,8 +1,9 @@
 // oxlint-disable @nx/enforce-module-boundaries
 import { renderCraft } from '@craft-ts/component';
-import { config } from './app';
+import { config, isPageName } from './app';
 
 export async function render(name: string): Promise<string> {
+  if (!isPageName(name)) throw new Error('Page inconnue');
   const rendered = await renderCraft({
     config: config(name),
     url: '/',

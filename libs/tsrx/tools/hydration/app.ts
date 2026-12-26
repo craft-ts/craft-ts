@@ -2,10 +2,7 @@
 // serveur et à l'hydratation, pour le `.tsrx` comme pour son hyperscript.
 /// <reference types="vite/client" />
 // oxlint-disable @nx/enforce-module-boundaries
-import {
-  provideCraftRootComponent,
-  type CraftComponent,
-} from '@craft-ts/component';
+import { provideCraftRootComponent } from '@craft-ts/component';
 import {
   craftAppConfig,
   provideAsyncTimings,
@@ -19,18 +16,24 @@ import TaskBoard from '../../../../apps/demo/src/app/examples/primitives/state-m
 import { loadingOrdersTsrx } from '../../../../apps/demo/src/app/examples/tsrx/loading-orders-tsrx.tsrx';
 import { taskBoardTsrx } from '../../../../apps/demo/src/app/examples/tsrx/task-board-tsrx.tsrx';
 
-export const pages: Readonly<Record<string, CraftComponent<object>>> = {
-  'orders-hyperscript': loadingOrders as CraftComponent<object>,
-  'orders-tsrx': loadingOrdersTsrx as CraftComponent<object>,
-  'tasks-hyperscript': TaskBoard as CraftComponent<object>,
-  'tasks-tsrx': taskBoardTsrx as CraftComponent<object>,
+export const pages = {
+  'orders-hyperscript': loadingOrders,
+  'orders-tsrx': loadingOrdersTsrx,
+  'tasks-hyperscript': TaskBoard,
+  'tasks-tsrx': taskBoardTsrx,
 };
 
-export const config = (name: string) =>
+export type PageName = keyof typeof pages;
+
+export const isPageName = (name: string): name is PageName =>
+  Object.hasOwn(pages, name);
+
+export const config = (name: PageName) =>
   craftAppConfig().pipe(
     withProviders(() => [
       provideCraftRootComponent(pages[name]),
       provideAsyncTimings({ after: 0, minimum: 0 }),
+      // Typé `unknown` dans le cœur : erreur de types connue, laissée visible.
       provideCraftSsrPolicy({ mode: 'block' }),
       provideStorageService(function* () {
         return yield* SessionStorageService();
