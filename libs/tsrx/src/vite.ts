@@ -9,6 +9,15 @@ export function craftTsrx(): Plugin {
   return {
     name: 'craft-tsrx',
     enforce: 'pre',
+    // Vite n'applique les `paths` d'un tsconfig qu'aux importateurs TypeScript :
+    // les imports d'un `.tsrx` sont résolus comme ceux d'un `.ts` voisin.
+    resolveId(source, importer, options) {
+      if (!importer?.endsWith('.tsrx')) return null;
+      return this.resolve(source, `${importer}.ts`, {
+        ...options,
+        skipSelf: true,
+      });
+    },
     async transform(source, id) {
       const [filename] = id.split('?');
       if (!filename.endsWith('.tsrx') || id.includes('?raw')) return null;
