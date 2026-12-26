@@ -7,7 +7,7 @@ import {
 import { ɵholdSettledRead } from '@craft-ts/core/internal';
 import type { CraftSettledReadNotice } from '@craft-ts/core';
 import { type EffectRef } from '../../host-runtime';
-import { ɵdestroyCraftOwner } from '@craft-ts/core/internal';
+import { ɵdestroyCraftOwner, ɵrunCraftCleanups } from '@craft-ts/core/internal';
 import type {
   AsyncStateHandlerSet,
   CraftNode,
@@ -16,7 +16,7 @@ import type {
 import { signal } from '../../host-runtime';
 import type { NativeNode, NativeParent } from './host-nodes';
 import type { RenderContext } from './render-context';
-import type { RenderedNode } from './rendered-children';
+import { abandonMount, type RenderedNode } from './rendered-children';
 import {
   createFragment,
   type FragmentRenderedNode,
@@ -175,16 +175,26 @@ export class AsyncStateRenderedNode implements RenderedNode {
       onHold: (holding) => this.hold(holding),
     });
     this.registration = this.adopt(node);
-    this.view = createFragment(
-      parent,
-      before,
-      context,
-      [],
-      'craft-async-state',
-    );
-    this.effect = createRenderEffect(context, 'async-state', () =>
-      this.render(),
-    );
+    try {
+      this.view = createFragment(
+        parent,
+        before,
+        context,
+        [],
+        'craft-async-state',
+      );
+      this.effect = createRenderEffect(context, 'async-state', () =>
+        this.render(),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) =>
+        ɵrunCraftCleanups([
+          () => this.registration?.release(),
+          () => this.presence.destroy(),
+          () => this.view?.destroy(detached),
+        ]),
+      );
+    }
   }
 
   /** Takes over what the vnode registered at creation, or registers now. */

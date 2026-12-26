@@ -104,8 +104,7 @@ yieldable callbacks.
 Call-site props are inferred from the branded members of the object the
 component's function takes: one parameter, one prop per key.
 
-Mount a root component imperatively with `mountCraftComponent`, or use the
-standalone `[craftComponentHost]` bridge directive from a host template.
+Mount a root component imperatively with `mountCraftComponent`.
 
 ## In-process application scenes
 

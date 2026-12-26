@@ -892,6 +892,36 @@ export class CraftRouterOutletController {
     }
   }
 
+  /**
+   * Internal: mounting what this outlet displays threw. The page gives way to
+   * the error component, once the failure has gone on to its caller. A server
+   * request, and a client taking over its HTML, only fail.
+   */
+  ɵdisplayFailed(): void {
+    if (this.platform?.kind === 'server' || this.platform?.hydrating) return;
+    const failed = untracked(this.displayedTarget);
+    // A pending component leaves the page still on its way.
+    if (!failed || failed === untracked(this.pendingTarget)) return;
+    // An error component that throws is not shown again.
+    const isErrorComponent = failed === untracked(this.errorTarget);
+    const navId = this._navId;
+    const displayVersion = this._displayVersion;
+    queueMicrotask(() => {
+      if (this._navId !== navId || this._displayVersion !== displayVersion) {
+        return;
+      }
+      this.clearTimers();
+      // Asking for this address again renders the page again.
+      this._admission = 'refused';
+      this._refusedRoute = undefined;
+      this.publishGlobalError(null);
+      this.showErrorComponent(
+        isErrorComponent ? null : this.errorComponentFor(),
+        null,
+      ).catch((error: unknown) => this.errorHandler.handleError(error));
+    });
+  }
+
   private showComponent(
     component: Type<unknown> | null,
     injector: CraftInjector | null,
@@ -994,8 +1024,10 @@ export class CraftRouterOutletController {
     const found = [
       ...levels.slice(0, own + 1).reverse(),
       ...levels.slice(own + 1),
-    ].find(({ meta }) => meta?.errorComponent);
-    return found?.meta?.errorComponent ?? this.defaultErrorComponent;
+    ]
+      .map(({ route, meta }) => meta?.errorComponent ?? route.ɵerrorComponent)
+      .find((component) => component);
+    return found ?? this.defaultErrorComponent;
   }
 
   /**

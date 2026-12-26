@@ -130,7 +130,7 @@ describe('fine-grained reactivity docs', () => {
   const guide = readDoc('../guide/components/fine-grained-reactivity.md');
 
   it('presents the feature on the home page and documents its contract', () => {
-    expect(home).toContain('Fine-grained reactivity');
+    expect(home).toContain('Only the binding that read it updates.');
     expect(home).toContain('/guide/components/fine-grained-reactivity');
     expect(guide).toContain('# Fine-grained reactivity');
     expect(guide).toContain('The binding is the reactive boundary');
@@ -138,8 +138,11 @@ describe('fine-grained reactivity docs', () => {
     expect(guide).toContain('component / update');
   });
 
-  it('closes the home page with a note from the author', () => {
-    expect(home.trimEnd().endsWith('<AuthorNote />')).toBe(true);
+  it('keeps the note from the author above the closing Cloud sentence', () => {
+    expect(home).toMatch(/<AuthorNote \/>\s+CraftTS is open source/);
+    expect(
+      home.trimEnd().endsWith('[Join the waitlist](/resources/cloud).'),
+    ).toBe(true);
   });
 });
 

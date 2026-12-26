@@ -28,9 +28,15 @@ of the way. The launcher stays within the viewport and keeps its position when
 the chat opens and closes. The grip also accepts arrow keys; double-click it to
 restore the application's default position.
 
-The minimal setup uses the default session recording behavior:
+The minimal setup uses the default session recording behavior: **recording
+starts with the application**, before anyone opens the panel. The
+`import.meta.env.DEV` guard, set by Vite, keeps the recorder out of a production
+run:
 
-<<< @/tests/snippets/guide/ai/send-context-webhook.spec.ts#minimal
+<<< @/tests/snippets/guide/ai/send-context-minimal-app-config.ts#minimal
+
+See [Recording and privacy](/guide/ai/recording-and-privacy) for what is
+recorded and where it goes.
 
 The two entry points are equivalent:
 

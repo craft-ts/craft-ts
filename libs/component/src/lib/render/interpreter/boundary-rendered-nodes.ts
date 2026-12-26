@@ -48,7 +48,11 @@ import {
   activeSsrRoute,
   isHydrating,
 } from './render-context';
-import { type RenderedNode, mountComment } from './rendered-children';
+import {
+  type RenderedNode,
+  mountComment,
+  abandonMount,
+} from './rendered-children';
 import {
   type FragmentRenderedNode,
   createFragment,
@@ -92,38 +96,42 @@ export class CatchRenderedNode implements RenderedNode {
     );
     this.end = mountComment(parent, 'craft-catch-node:end', before, context);
 
-    // The fallback renders in the OUTER context: an exception thrown by a
-    // fallback belongs to the next boundary up, never to this one.
-    const createFallback = () =>
-      createFragment(
-        parent,
-        this.end,
-        this.context,
-        [],
-        'craft-catch-fallback',
-      );
-    const createSource = () =>
-      createFragment(
-        parent,
-        this.end,
-        this.boundaryContext(),
-        [],
-        'craft-catch-source',
-      );
-
-    if (this.fallbackPosition === 'before') {
-      this.fallbackView = createFallback();
-      this.sourceView = createSource();
-    } else {
-      this.sourceView = createSource();
-      this.fallbackView = createFallback();
-    }
-
     try {
-      this.sourceView.patchChildren([this.node.source]);
+      // The fallback renders in the OUTER context: an exception thrown by a
+      // fallback belongs to the next boundary up, never to this one.
+      const createFallback = () =>
+        createFragment(
+          parent,
+          this.end,
+          this.context,
+          [],
+          'craft-catch-fallback',
+        );
+      const createSource = () =>
+        createFragment(
+          parent,
+          this.end,
+          this.boundaryContext(),
+          [],
+          'craft-catch-source',
+        );
+
+      if (this.fallbackPosition === 'before') {
+        this.fallbackView = createFallback();
+        this.sourceView = createSource();
+      } else {
+        this.sourceView = createSource();
+        this.fallbackView = createFallback();
+      }
+
+      try {
+        this.sourceView.patchChildren([this.node.source]);
+      } catch (error) {
+        if (!isCraftGenShortCircuit(error)) throw error;
+        this.handle(error.exception);
+      }
     } catch (error) {
-      if (!isCraftGenShortCircuit(error)) throw error;
-      this.handle(error.exception);
+      abandonMount(error, context, (detached) => this.destroy(detached));
     }
   }
 
@@ -261,10 +269,10 @@ export class CatchRenderedNode implements RenderedNode {
         if (!detached) this.restoreSource();
       },
       () => {
-        this.fallbackView.destroy(detached);
+        this.fallbackView?.destroy(detached);
       },
       () => {
-        this.sourceView.destroy(detached);
+        this.sourceView?.destroy(detached);
       },
       () => {
         if (!detached) removeNode(this.context.renderer, this.start);
@@ -418,15 +426,19 @@ export class PendingRenderedNode implements RenderedNode {
     // suspends on its very first run, synchronously, from inside the range's
     // own construction — so the range has to exist (and be complete) before
     // that first run happens.
-    this.sourceView = createFragment(
-      parent,
-      this.end,
-      this.boundaryContext(leftOut),
-      [],
-      'craft-pending-source',
-    );
+    try {
+      this.sourceView = createFragment(
+        parent,
+        this.end,
+        this.boundaryContext(leftOut),
+        [],
+        'craft-pending-source',
+      );
 
-    this.renderSource([node.source]);
+      this.renderSource([node.source]);
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.destroy(detached));
+    }
   }
 
   /**
@@ -479,7 +491,7 @@ export class PendingRenderedNode implements RenderedNode {
         if (!detached) this.restoreSource();
       },
       () => {
-        this.sourceView.destroy(detached);
+        this.sourceView?.destroy(detached);
       },
       () => {
         if (!detached) removeNode(this.context.renderer, this.start);

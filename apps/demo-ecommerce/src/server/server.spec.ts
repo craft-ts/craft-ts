@@ -24,6 +24,7 @@ import {
   signIn,
 } from '../client/api';
 import { createDemoApplication } from './server';
+import { initialStore } from '../shared/model';
 import type { CartLine, Product } from '../shared/model';
 
 const directories: string[] = [];
@@ -248,13 +249,40 @@ describe('e-commerce HTTP routes', () => {
   });
 
   it('searches the live catalog through the HTTP route', async () => {
-    expect(await invoke(searchCatalog, { query: 'croiss' })).toEqual([
-      expect.objectContaining({
-        id: 'croissant',
-        name: 'Croissant pur beurre',
-      }),
-    ]);
-    expect(await invoke(searchCatalog, { query: 'not-present' })).toEqual([]);
+    const all = { category: 'all', page: 1 };
+    expect(
+      await invoke(searchCatalog, { ...all, query: 'croiss' }),
+    ).toMatchObject({
+      items: [{ id: 'croissant', name: 'Croissant pur beurre' }],
+      page: 1,
+      pageCount: 1,
+      total: 1,
+    });
+    expect(
+      await invoke(searchCatalog, { ...all, query: 'not-present' }),
+    ).toEqual({ items: [], page: 1, pageCount: 1, total: 0 });
+  });
+
+  it('pages the filtered catalog, clamping a page out of range', async () => {
+    const ids = async (input: { category: string; page: number }) => {
+      const found = await invoke(searchCatalog, { ...input, query: '' });
+      if (isCraftException(found)) throw new Error(found._tag);
+      return { ...found, items: found.items.map(({ id }) => id) };
+    };
+    const first = await ids({ category: 'all', page: 1 });
+    const second = await ids({ category: 'all', page: 2 });
+    expect(first).toMatchObject({ page: 1, pageCount: 2, total: 6 });
+    expect(second).toMatchObject({ page: 2, pageCount: 2, total: 6 });
+    expect([...first.items, ...second.items].sort()).toEqual(
+      initialStore.products.map(({ id }) => id).sort(),
+    );
+    expect(await ids({ category: 'all', page: 99 })).toEqual(second);
+    expect(await ids({ category: 'all', page: 0 })).toEqual(first);
+    expect(await ids({ category: 'nowhere', page: 1 })).toEqual(first);
+    expect(await ids({ category: 'pastries', page: 1 })).toMatchObject({
+      items: ['croissant', 'cookie'],
+      pageCount: 1,
+    });
   });
 
   it('supports typed category and product CRUD with persistence and category protection', async () => {

@@ -4,12 +4,17 @@ import {
   craftService,
   craftUse,
   createCraftRouterOutletController,
+  isCraftException,
+  isCraftGenShortCircuit,
+  isCraftNotSettled,
   withProviders,
   type EmptyComponentDependencies,
 } from '@craft-ts/core';
+import { CraftUnhandledExceptionError } from './catch-node';
 import { craftComponent } from './component';
 import { DefaultCraftPendingComponent } from './craft-default-pending';
 import { ɵinjectCraftRouteLoadErrorComponent } from './craft-host-tokens';
+import { HydrationMismatchError } from './render/hydration';
 import type { CraftComponent } from './types';
 import type { ComponentNode } from './render/vnode';
 
@@ -21,6 +26,20 @@ import type { ComponentNode } from './render/vnode';
  * route-scoped injector supplied by the controller.
  */
 type CraftRouterOutletTemplate = () => unknown;
+
+/**
+ * A failure nothing else answers for: not a typed exception, not a value still
+ * settling, not server HTML that does not match.
+ */
+function isUnexpected(error: unknown): boolean {
+  return !(
+    isCraftException(error) ||
+    isCraftGenShortCircuit(error) ||
+    isCraftNotSettled(error) ||
+    error instanceof CraftUnhandledExceptionError ||
+    error instanceof HydrationMismatchError
+  );
+}
 
 /**
  * The outlet controller is the route's render lifetime: one per mounted outlet,
@@ -53,6 +72,9 @@ export const CraftRouterOutlet = craftComponent(
     ) as ComponentNode;
     return Object.assign(node, {
       injector: craftUse(outlet.displayedInjector()),
+      ɵonMountError: (error: unknown) => {
+        if (isUnexpected(error)) outlet.ɵdisplayFailed();
+      },
     });
   },
 ).pipe(

@@ -24,7 +24,7 @@ import {
 } from '../shared/promotion';
 import type { Category, Product } from '../shared/model';
 import type { Pricing, Read } from './pricing';
-import { isAvailable } from './storefront-view';
+import { isAvailable } from '../shared/model';
 
 function* goToProduct(product: Product) {
   if (product.kind === 'formule')

@@ -16,6 +16,7 @@ import {
   isCraftDevMode,
   runInCraftContext,
 } from '@craft-ts/core';
+import { ɵstyleValuesOfAttribute } from '@craft-ts/style';
 import type { AsyncTiming } from '../../async-presence';
 import { asyncPhaseBindings } from '../../async-phase';
 import type { EffectRef } from '../../host-runtime';
@@ -265,6 +266,23 @@ function reportRefusedResource(
   console.warn(message);
 }
 
+const reportedBooleans = new Set<string>();
+
+/**
+ * A boolean writes `data-x=""` or removes the attribute, so it never matches an
+ * axis that opens on `[data-x='true']` or `'false'`. The written value stays:
+ * applications rely on it.
+ */
+function reportUnmatchedBoolean(attribute: string, value: boolean): void {
+  if (!isCraftDevMode() || reportedBooleans.has(attribute)) return;
+  if (!ɵstyleValuesOfAttribute(attribute)?.has(String(value))) return;
+  reportedBooleans.add(attribute);
+  const written = value ? `writes ${attribute}=""` : 'removes the attribute';
+  console.warn(
+    `[craft style] "${attribute}" is bound to ${value}, which ${written}. A style axis expects ${attribute}="${value}", so its rules never apply. Bind '${value}' or undefined instead.`,
+  );
+}
+
 function setStyleValue(
   renderer: Renderer,
   element: NativeElement,
@@ -493,8 +511,10 @@ export function applyAttribute(
   } else if (key.startsWith('aria-') && typeof value === 'boolean') {
     renderer.setAttribute(element, key, value ? 'true' : 'false');
   } else if (value === false) {
+    reportUnmatchedBoolean(key, value);
     renderer.removeAttribute(element, key);
   } else {
+    if (value === true) reportUnmatchedBoolean(key, value);
     renderer.setAttribute(element, key, value === true ? '' : String(value));
   }
 }

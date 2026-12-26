@@ -38,7 +38,12 @@ interface Hero {
   readonly name?: string;
   readonly text?: string;
   readonly tagline?: string;
-  readonly actions?: readonly { theme?: string; text?: string; link?: string }[];
+  readonly note?: string;
+  readonly actions?: readonly {
+    theme?: string;
+    text?: string;
+    link?: string;
+  }[];
 }
 
 interface Feature {
@@ -47,7 +52,8 @@ interface Feature {
   readonly link?: string;
 }
 
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
 
 const exists = (file: string): boolean => {
   try {
@@ -77,23 +83,32 @@ export const createDocs = async (options: {
       if (!file) return undefined;
 
       const filePath = path.join(options.srcRoot, file);
-      const parsed: ParsedPage = await parsePage(readFileSync(filePath, 'utf8'), {
-        srcRoot: options.srcRoot,
-        filePath,
-        highlighter,
-      });
+      const parsed: ParsedPage = await parsePage(
+        readFileSync(filePath, 'utf8'),
+        {
+          srcRoot: options.srcRoot,
+          filePath,
+          highlighter,
+        },
+      );
       const entry = entryFromPage(route, parsed);
       const page = rebasePage(parsed, { route, base });
       const home = parsed.frontmatter['layout'] === 'home';
       const hero = parsed.frontmatter['hero'] as Hero | undefined;
-      const features = parsed.frontmatter['features'] as readonly Feature[] | undefined;
+      const features = parsed.frontmatter['features'] as
+        | readonly Feature[]
+        | undefined;
 
       const data: PageData = {
         kind: home ? 'home' : 'doc',
         route,
         // A page with no title of its own is titled by the site alone: the search entry
         // falls back to the route, and a route is not a title.
-        title: home ? text(hero?.name) || site.title : entry.title === route ? '' : entry.title,
+        title: home
+          ? text(hero?.name) || site.title
+          : entry.title === route
+            ? ''
+            : entry.title,
         ...(text(parsed.frontmatter['description'])
           ? { description: text(parsed.frontmatter['description']) }
           : {}),
@@ -105,9 +120,13 @@ export const createDocs = async (options: {
                 name: text(hero?.name),
                 text: text(hero?.text),
                 tagline: text(hero?.tagline),
+                note: text(hero?.note),
                 plateCaption: '',
                 actions: (hero?.actions ?? []).map((action) => ({
-                  theme: action.theme === 'brand' ? ('brand' as const) : ('alt' as const),
+                  theme:
+                    action.theme === 'brand'
+                      ? ('brand' as const)
+                      : ('alt' as const),
                   text: text(action.text),
                   link: text(action.link),
                 })),

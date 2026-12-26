@@ -57,6 +57,19 @@ attribute-_value_ form, rather than one attribute per state, is what makes the
 states mutually exclusive by construction: an element cannot be two of them at
 once, so the matrix does not have to be told.
 
+The attribute has to hold the point's name, as a string. A boolean does not:
+`true` writes `data-open=""` and `false` removes the attribute, so neither
+matches `[data-open='true']` or `[data-open='false']`. For an axis declared as
+`defineStateAxis('open', ['true'])`, bind `'true'` or `undefined`:
+
+```typescript
+div({ 'data-open': () => (isOpen() ? 'true' : undefined) });
+```
+
+In development, the renderer warns once per attribute when a boolean is bound to
+an attribute whose axis, used by a sheet, expects `'true'` or `'false'`. The
+value written does not change.
+
 ### `defineAxis` — a state axis with a write constraint
 
 <<< @/tests/snippets/guide/style/define/foundation.spec.ts#constrained-axis

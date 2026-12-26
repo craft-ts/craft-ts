@@ -9,7 +9,8 @@ import {
 } from './shop-format';
 import { productIdPathParam } from './product-id-path-params';
 import { ShopUi } from './shop-state';
-import { isAvailable, StorefrontView } from './storefront-view';
+import { isAvailable } from '../shared/model';
+import { StorefrontView } from './storefront-view';
 
 /** La fiche ouverte, suivie depuis l'URL : passer d'un produit à l'autre réutilise la même page. */
 export const { ProductView, provideProductView } = craftService(

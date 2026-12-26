@@ -8,8 +8,10 @@ import {
   type CraftHttpClientExceptionRule,
 } from '@craft-ts/core';
 import type { AccountSession } from '../shared/accounts';
+import type { CatalogPageRequest } from '../shared/catalog-page';
 import type {
   Catalog,
+  CatalogPage,
   CartLine,
   Category,
   Order,
@@ -92,17 +94,21 @@ export function* catalog(): Generator<unknown, Catalog, unknown> {
     ecommerceCodecs.catalog,
   );
 }
-export function* searchCatalog(input: {
-  readonly query: string;
-}): Generator<unknown, Product[], unknown> {
+export function* searchCatalog(
+  input: CatalogPageRequest,
+): Generator<unknown, CatalogPage, unknown> {
   return yield* outcome(
     yield* CraftHttpClient.get(({ response }) => ({
       url: '/api/catalog/search',
-      params: { query: input.query },
+      params: {
+        query: input.query,
+        category: input.category,
+        page: input.page,
+      },
       success: response<unknown>(),
       exceptions: [storeFailure],
     })),
-    ecommerceCodecs.products,
+    ecommerceCodecs.catalogPage,
   );
 }
 export function* createCart(): Generator<unknown, ServerCart, unknown> {
