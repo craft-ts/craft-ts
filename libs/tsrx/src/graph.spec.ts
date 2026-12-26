@@ -93,6 +93,7 @@ describe('graphe des fichiers .tsrx', () => {
   it.each([
     ['une erreur de syntaxe', '<div>', /closing tag/],
     ['une syntaxe refusée', '<style>.a{}</style>', /style/],
+    ['un nom manquant après un point', '<p>{window.}</p>', /après `.`/],
   ])('signale %s, avec le fichier', (_label, markup, message) => {
     write('page.tsrx', page.replace('<button node="go">Go</button>', markup));
 

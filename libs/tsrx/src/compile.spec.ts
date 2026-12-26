@@ -256,3 +256,40 @@ describe('positions', () => {
     expect(volar.mappings).toHaveLength(compiled.positions.length);
   });
 });
+
+describe('frappe en cours', () => {
+  const source = `function* f() {
+  const a = <p title={V.}>{ui.a}</p>;
+}
+`;
+
+  it('garde un code pour le serveur après un point sans nom, et l’erreur', () => {
+    const volar = compile_to_volar_mappings(source, 'x.tsrx');
+    const cursor = source.indexOf('V.') + 2;
+    expect(volar.errors).toEqual([
+      expect.objectContaining({
+        message: 'Un nom est attendu après `.`',
+        pos: cursor - 1,
+        end: cursor,
+      }),
+    ]);
+    // La position du curseur mène juste après le point du code produit.
+    const at = volar.mappings.find(
+      (m) =>
+        m.sourceOffsets[0] <= cursor &&
+        cursor <= m.sourceOffsets[0] + m.lengths[0],
+    )!;
+    const generated = at.generatedOffsets[0] + cursor - at.sourceOffsets[0];
+    expect(volar.code.slice(generated - 2, generated)).toBe('V.');
+    // Ce qui suit reste à sa place dans le `.tsrx`.
+    const after = volar.mappings.find(
+      (m) => m.sourceOffsets[0] === source.indexOf('ui.a'),
+    )!;
+    expect(volar.code.slice(after.generatedOffsets[0])).toMatch(/^ui\.a/);
+  });
+
+  it('refuse toujours les autres erreurs, et la compilation de production', () => {
+    expect(() => compile_to_volar_mappings('const a = ;', 'x.tsrx')).toThrow();
+    expect(() => compile(source, 'x.tsrx')).toThrow();
+  });
+});
