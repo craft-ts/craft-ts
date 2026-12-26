@@ -119,6 +119,13 @@ Call `app.destroy()` when the application host is removed. Pass `host`,
 Use `hydrateCraft` directly when the application needs to force hydration or
 pass hydration-specific options.
 
+## What the server HTML shows
+
+Before any script runs, the page shows the values and styles of the client
+render: the `value` of a `<textarea>` is written as its content, the `value` of
+a `<select>` marks the matching option as `selected`, and a camelCase style such
+as `backgroundColor` is written as `background-color`.
+
 ## Input entered before hydration
 
 The server HTML can be filled in before the page is hydrated. What the person
