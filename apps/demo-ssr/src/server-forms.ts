@@ -13,6 +13,8 @@ export function createDemoForms(secret: string | undefined): ServerForms {
     server: functions,
     forms: [serverForm(addAnimal, { name: 'text' })],
     secret,
+    // The demo signs nobody in.
+    sessionId: 'none',
     // Behind a proxy that ends TLS, the request does not carry this origin.
     ...(publicOrigin ? { allowedOrigins: [publicOrigin] } : {}),
   });

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from '../src/lib/server';
+import { createHttpServer } from '../src/lib/http-server';
 import { craftException } from '../src/lib/craft-exception';
 import { serverFunction } from '../src/lib/server-function';
 import { fileField } from '../src/lib/server-function-files';
@@ -212,17 +213,17 @@ describe('the form token (P8)', () => {
   it('refuses an absent, altered or garbage token', async () => {
     const forms = setup();
     const { token, cookie } = await visit(forms);
-    const [version, expires, path, mac] = token.split('.');
+    const [version, expires, path, page, mac] = token.split('.');
 
     await refused(forms, post({ cookie }));
     for (const altered of [
       '',
       'garbage',
-      `${version}.${expires}.${path}.${mac?.[0] === 'A' ? 'B' : 'A'}${mac?.slice(1)}`,
-      `${version}.${Number(expires) + 1}.${path}.${mac}`,
+      `${version}.${expires}.${path}.${page}.${mac?.[0] === 'A' ? 'B' : 'A'}${mac?.slice(1)}`,
+      `${version}.${Number(expires) + 1}.${path}.${page}.${mac}`,
       // Another return path under the same signature.
-      `${version}.${expires}.${btoa('/admin').replace(/=+$/, '')}.${mac}`,
-      `v0.${expires}.${path}.${mac}`,
+      `${version}.${expires}.${btoa('/admin').replace(/=+$/, '')}.${page}.${mac}`,
+      `v1.${expires}.${path}.${page}.${mac}`,
       `${token}.more`,
     ]) {
       await refused(forms, post({ cookie, token: altered }));
@@ -557,11 +558,11 @@ describe('a refused input', () => {
     });
     expect(JSON.stringify(outcome.page.form.result)).not.toContain(password);
     expect(JSON.stringify(outcome.page.form.result)).not.toContain(token);
+    // A token signed again keeps the path the first one carried.
+    const retry = await outcome.page.form.token('animals.add');
     expect(outcome.page.headers().get('cache-control')).toBe(
       'private, no-store',
     );
-    // A token signed again keeps the path the first one carried.
-    const retry = await outcome.page.form.token('animals.add');
     const again = await forms.handle(post({ token: retry, cookie }));
     expect(again.type).toBe('redirect');
     if (again.type !== 'redirect') return;
@@ -608,9 +609,317 @@ describe('caching (P10)', () => {
     expect(
       without.headers({ 'cache-control': 'public' }).get('cache-control'),
     ).toBe('public');
-    await without.form.token('animals.add');
+    const holding = await forms.page(new Request(ORIGIN));
+    await holding.form.token('animals.add');
     expect(
-      without.headers({ 'cache-control': 'public' }).get('cache-control'),
+      holding.headers({ 'cache-control': 'public' }).get('cache-control'),
     ).toBe('private, no-store');
+  });
+});
+
+describe('the headers of a page, read once it is rendered', () => {
+  it('refuses to sign a token after they were read', async () => {
+    const page = await setup().page(new Request(`${ORIGIN}/a`));
+    page.headers({ 'cache-control': 'public, max-age=600' });
+
+    await expect(page.form.token('animals.add')).rejects.toThrow(
+      /CRAFT_FORM_HEADERS_READ/,
+    );
+  });
+});
+
+describe('the page of a form and the path to return to', () => {
+  it('renders the page again on a refusal, and redirects to the return path', async () => {
+    const forms = setup();
+    const page = await forms.page(new Request(`${ORIGIN}/animals/new`), {
+      returnPath: '/animals?added=1',
+    });
+    const token = await page.form.token('animals.add');
+    const cookie = page.headers().get('set-cookie')?.split(';')[0] ?? '';
+
+    const refusal = await forms.handle(
+      post({ token, cookie, fields: { ...VALID, name: 'x' } }),
+    );
+    expect(refusal.type).toBe('invalid');
+    if (refusal.type !== 'invalid') return;
+    expect(refusal.path).toBe('/animals/new');
+
+    // The token signed again for that page carries both paths.
+    const retry = await refusal.page.form.token('animals.add');
+    const second = await forms.handle(
+      post({ token: retry, cookie, fields: { ...VALID, name: 'x' } }),
+    );
+    expect(second.type === 'invalid' && second.path).toBe('/animals/new');
+    const sent = await forms.handle(post({ token: retry, cookie }));
+    expect(
+      sent.type === 'redirect' && sent.response.headers.get('location'),
+    ).toBe('/animals?added=1');
+  });
+
+  it('refuses a token whose page path was changed', async () => {
+    const forms = setup();
+    const { token, cookie } = await visit(forms, '/a');
+    const parts = token.split('.');
+    parts[3] = btoa('/admin').replace(/=+$/, '');
+
+    await refused(forms, post({ cookie, token: parts.join('.') }));
+  });
+
+  it.each(['//site.test', '///site.test/a', '/.//site.test'])(
+    'signs the address %s of a page as a path of this origin',
+    async (path) => {
+      const forms = setup();
+      const { token, cookie } = await visit(forms, path);
+
+      const outcome = await forms.handle(post({ token, cookie }));
+
+      expect(outcome.type).toBe('redirect');
+      if (outcome.type !== 'redirect') return;
+      const location = outcome.response.headers.get('location') ?? '';
+      expect(location).toMatch(/^\/site\.test/);
+    },
+  );
+});
+
+describe('a password quoted by a message', () => {
+  const quoting = serverFunction(
+    'account.login',
+    {
+      '~standard': {
+        version: 1,
+        vendor: 'security-test',
+        types: undefined,
+        validate: (value) => {
+          const account = value as { name: string; password: string };
+          return account.name === 'schema'
+            ? {
+                issues: [
+                  {
+                    message: `"${account.password.trim().toLowerCase()}" is too common`,
+                    path: ['password'],
+                  },
+                ],
+              }
+            : { value: account };
+        },
+      },
+    } satisfies StandardSchemaV1<
+      { name: string; password: string },
+      { name: string; password: string }
+    >,
+    { exposure: 'client' },
+  )
+    .handler(({ input }) =>
+      craftException(
+        { _tag: 'Refused', scope: 'ServerFunction' },
+        input.password,
+      ),
+    )
+    .exposeErrors({
+      Refused: () => ({
+        code: 'REFUSED',
+        status: 422,
+        message: 'refused: HUNTER2-SECRET',
+      }),
+    });
+
+  it.each([
+    ['a schema that normalised it', 'schema', ' Hunter2 -Secret '],
+    ['an exposed business error', 'business', 'Hunter2-Secret'],
+  ])('does not come back through %s', async (_, name, password) => {
+    const forms = createServerForms({
+      server: createServer({ functions: [quoting] }),
+      forms: [serverForm(quoting, { name: 'text', password: 'password' })],
+      secret: SECRET,
+      sessionId: 'none',
+    });
+    const { token, cookie } = await visit(forms, '/a', 'account.login');
+
+    const outcome = await forms.handle(
+      post({ token, cookie, id: 'account.login', fields: { name, password } }),
+    );
+
+    expect(outcome.type).toBe('invalid');
+    if (outcome.type !== 'invalid') return;
+    const shown = JSON.stringify(outcome.page.form.result)
+      .toLowerCase()
+      .replaceAll(' ', '');
+    expect(shown).not.toContain('hunter2-secret');
+  });
+});
+
+describe('the session of a token', () => {
+  it('is an explicit choice', () => {
+    for (const sessionId of [undefined, 'anonymous']) {
+      expect(() =>
+        setup({ sessionId } as unknown as Partial<ServerFormsOptions>),
+      ).toThrow(/CRAFT_FORM_SESSION/);
+    }
+  });
+
+  it('is not bound with "none": the cookie is what retires a token', async () => {
+    const forms = setup({ sessionId: 'none' });
+    const { token, cookie } = await visit(forms);
+
+    const outcome = await forms.handle(
+      post({
+        token,
+        cookie,
+        headers: { origin: ORIGIN, 'x-test-session': 'bob' },
+      }),
+    );
+
+    expect(outcome.type).toBe('redirect');
+  });
+});
+
+describe('an unexpected failure', () => {
+  function served(forms: Forms, logs: unknown[]) {
+    return createHttpServer({
+      loggerSink: (entry) => logs.push(entry),
+      routes: [
+        {
+          method: 'POST',
+          path: forms.path,
+          handler: async (request) => {
+            const outcome = await forms.handle(request);
+            return outcome.type === 'invalid'
+              ? new Response(null, { status: outcome.status })
+              : outcome.response;
+          },
+        },
+      ],
+    });
+  }
+
+  it('is written to the log of the server, without what was sent', async () => {
+    const forms = setup();
+    const { token, cookie } = await visit(forms);
+    const logs: unknown[] = [];
+
+    const response = await served(forms, logs).handle(
+      post({ token, cookie, fields: { ...VALID, name: 'boom' } }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        event: 'craft.form.failed',
+        functionId: 'animals.add',
+        error: 'Error',
+      }),
+    );
+    const written = JSON.stringify(logs);
+    for (const value of [
+      token,
+      cookie.split('=')[1] as string,
+      VALID.password,
+      'secret internal',
+    ]) {
+      expect(written).not.toContain(value);
+    }
+  });
+
+  it('is written to the console without createHttpServer', async () => {
+    const written = vi
+      .spyOn(console, 'log')
+      .mockImplementation(() => undefined);
+    const errors = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const forms = setup();
+    const { token, cookie } = await visit(forms);
+
+    await forms.handle(
+      post({ token, cookie, fields: { ...VALID, name: 'boom' } }),
+    );
+
+    expect(
+      JSON.stringify([...written.mock.calls, ...errors.mock.calls]),
+    ).toContain('craft.form.failed');
+    written.mockRestore();
+    errors.mockRestore();
+  });
+});
+
+describe('a form mounted in createHttpServer', () => {
+  function upload(
+    signal: AbortSignal,
+    headers: Record<string, string> = { origin: ORIGIN },
+  ) {
+    return new Request(
+      `${ORIGIN}/__server-forms?craft-function=animals.photo`,
+      {
+        method: 'POST',
+        signal,
+        duplex: 'half',
+        headers: {
+          'content-type': 'multipart/form-data; boundary=x',
+          ...headers,
+        },
+        // A body that never ends.
+        body: new ReadableStream(),
+      } as RequestInit,
+    );
+  }
+
+  function served() {
+    const forms = setup({
+      server: createServer({
+        functions: [addAnimal, addPhoto],
+        bodyLimits: { 'animals.photo': 3_000_000 },
+      }),
+    });
+    const handled = vi.fn();
+    const app = createHttpServer({
+      loggerSink: () => undefined,
+      routes: [
+        {
+          method: 'POST',
+          path: forms.path,
+          maxBodyBytes: (request) => forms.bodyLimit(request),
+          refuseBeforeBody: forms.refuseBeforeBody,
+          handler: async (request) => {
+            handled();
+            const outcome = await forms.handle(request);
+            return outcome.type === 'invalid'
+              ? new Response(null, { status: outcome.status })
+              : outcome.response;
+          },
+        },
+      ],
+    });
+    return { app, handled };
+  }
+
+  const soon = (response: Promise<Response>) =>
+    Promise.race([
+      response.then(({ status }) => status),
+      new Promise((resolve) => setTimeout(() => resolve('waiting'), 200)),
+    ]);
+
+  it('refuses without a cookie before reading the body', async () => {
+    const { app, handled } = served();
+    const abort = new AbortController();
+
+    expect(await soon(app.handle(upload(abort.signal)))).toBe(403);
+    expect(handled).not.toHaveBeenCalled();
+    abort.abort();
+  });
+
+  it('gives no upload slot to what it refuses', async () => {
+    const { app } = served();
+    const abort = new AbortController();
+    const cookie = `__Host-craft-form=${'A'.repeat(43)}`;
+    const refusedUploads = [1, 2, 3, 4].map(() =>
+      app.handle(upload(abort.signal)),
+    );
+
+    expect(
+      await soon(app.handle(upload(abort.signal, { origin: ORIGIN, cookie }))),
+    ).toBe('waiting');
+    abort.abort();
+    await Promise.all(refusedUploads);
   });
 });

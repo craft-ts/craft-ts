@@ -102,6 +102,12 @@ export type ServerRoute<User = unknown, Services = unknown> = Readonly<{
    * JSON body must prove its origin with `Origin` or `Sec-Fetch-Site`.
    */
   maxBodyBytes?: number | ((request: Request) => number);
+  /**
+   * Answers from the URL and the headers alone: the request it receives has no
+   * body. A response refuses the request before its body is read and before it
+   * takes an upload slot. The handler still has to make its own checks.
+   */
+  refuseBeforeBody?: (request: Request) => Response | undefined;
 }>;
 
 export type ServerMiddleware<User = unknown, Services = unknown> = (
@@ -214,7 +220,23 @@ export function createHttpServer<User = unknown, Services = unknown>(
     } catch {
       // An unreadable path or header keeps the server limit; routing reports it.
     }
-    return { route, limit, upload: limit > serverLimit };
+    let refusal: (() => Response) | undefined;
+    try {
+      const response = route?.refuseBeforeBody?.(withoutBody(request));
+      if (response) refusal = () => response;
+    } catch (error) {
+      // Rethrown in the pipeline, where it is logged and answered with 500.
+      refusal = () => {
+        throw error;
+      };
+    }
+    // A refused request is planned as an upload, so that nothing reads it.
+    return {
+      route,
+      limit,
+      upload: refusal !== undefined || limit > serverLimit,
+      refusal,
+    };
   };
   const middleware: ServerMiddleware<User, Services>[] = [
     // L'ordre est une décision de sécurité : les gardes d'entrée (hôte,
@@ -239,9 +261,10 @@ export function createHttpServer<User = unknown, Services = unknown>(
       const startedAt = Date.now();
       const plan = planBody(request);
       plans.set(request, plan);
+      const takesSlot = plan.upload && !plan.refusal;
       if (
         (maxConcurrent > 0 && inFlight >= maxConcurrent) ||
-        (plan.upload && uploads >= maxUploads)
+        (takesSlot && uploads >= maxUploads)
       ) {
         cancelUnreadBody(request);
         metrics.record({
@@ -256,7 +279,7 @@ export function createHttpServer<User = unknown, Services = unknown>(
         );
       }
       inFlight += 1;
-      if (plan.upload) uploads += 1;
+      if (takesSlot) uploads += 1;
       const requestId = requestIdFrom(request);
       const timeout = timeoutSignal(
         request.signal,
@@ -267,6 +290,7 @@ export function createHttpServer<User = unknown, Services = unknown>(
       const signal = timeout.signal;
       const logger =
         options.logger ?? createJsonLogger(requestId, options.loggerSink);
+      requestLoggers.set(request, logger);
       const context: RequestContext<User, Services> = {
         request,
         requestId,
@@ -288,7 +312,7 @@ export function createHttpServer<User = unknown, Services = unknown>(
             );
           }
           return composeServerMiddleware(middleware, () =>
-            routeHandler(request, context),
+            plan.refusal ? plan.refusal() : routeHandler(request, context),
           )(request, context);
         })
         .then((response) => {
@@ -298,7 +322,7 @@ export function createHttpServer<User = unknown, Services = unknown>(
         })
         .finally(() => {
           inFlight -= 1;
-          if (plan.upload) uploads -= 1;
+          if (takesSlot) uploads -= 1;
           timeout.dispose();
         });
       let response: Response;
@@ -499,7 +523,34 @@ type BodyPlan<User, Services> = Readonly<{
   route: ServerRoute<User, Services> | undefined;
   limit: number;
   upload: boolean;
+  refusal: (() => Response) | undefined;
 }>;
+
+/** What a check made before the body may see: it cannot buffer any of it. */
+function withoutBody(request: Request): Request {
+  return new Request(request.url, {
+    method: request.method,
+    headers: request.headers,
+    signal: request.signal,
+  });
+}
+
+const requestLoggers = new WeakMap<Request, RequestLogger>();
+
+/**
+ * @internal A failure that a handler turned into a response: written to the
+ * logger of the server that received the request, or to the default one.
+ */
+export function ɵlogRequestFailure(
+  request: Request,
+  event: string,
+  data: Readonly<Record<string, unknown>>,
+): void {
+  (
+    requestLoggers.get(request) ??
+    createJsonLogger(requestIdFrom(request), undefined)
+  ).error(event, data);
+}
 
 function cancelUnreadBody(request: Request): void {
   if (request.body && !request.bodyUsed && !request.body.locked) {
@@ -521,15 +572,13 @@ function createUploadMiddleware<User, Services>(
   const identity = createIdentityMiddleware<User, Services>(options);
   return (request, context, next) => {
     const plan = planOf(request);
-    if (!plan?.upload) return identity(request, context, next);
+    // A request already refused has no caller to resolve and no body to read.
+    if (!plan?.upload || plan.refusal) {
+      return plan?.refusal ? next() : identity(request, context, next);
+    }
     // The resolvers see the headers only, so none of them can buffer the body
     // before its size is checked.
-    const headersOnly = new Request(request.url, {
-      method: request.method,
-      headers: request.headers,
-      signal: request.signal,
-    });
-    return identity(headersOnly, context, async () => {
+    return identity(withoutBody(request), context, async () => {
       if (plan.route?.auth === 'required' && context.user === undefined) {
         return jsonError(
           401,

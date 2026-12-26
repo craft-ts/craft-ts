@@ -4,6 +4,7 @@
  * The limits, the upload slots and the bounded reading are those of
  * `createServer`.
  */
+import { ɵlogRequestFailure } from './http-server';
 import {
   ServerFunctionInputError,
   ServerFunctionPermissionError,
@@ -73,10 +74,13 @@ export type ServerFormsOptions = Readonly<{
   secret: string | undefined;
   /** Accepted to verify tokens signed before a rotation, never to sign. */
   previousSecrets?: readonly string[];
-  /** The signed-in session of a request: its tokens are bound to it. */
-  sessionId?: (
-    request: Request,
-  ) => string | undefined | Promise<string | undefined>;
+  /**
+   * The signed-in session of a request: its tokens are bound to it. `'none'`
+   * says that no token is bound to a session.
+   */
+  sessionId:
+    | ((request: Request) => string | undefined | Promise<string | undefined>)
+    | 'none';
   /** Added to the registry's `security.allowedOrigins`. */
   allowedOrigins?: readonly string[];
   /** Default: one hour. */
@@ -87,9 +91,9 @@ export type ServerFormPage = Readonly<{
   /** Give it to `renderCraft({ form })`. */
   form: CraftFormRender;
   /**
-   * The headers of the page, after it was rendered: a page that holds a token
-   * or submitted texts is kept out of every cache, and a new visitor gets the
-   * cookie its token is bound to.
+   * The headers of the page, read after it was rendered: a page that holds a
+   * token or submitted texts is kept out of every cache, and a new visitor gets
+   * the cookie its token is bound to. No token is signed once they were read.
    */
   headers(init?: HeadersInit): Headers;
 }>;
@@ -112,7 +116,15 @@ export type ServerForms = Readonly<{
   path: string;
   /** For the `maxBodyBytes` of the route that mounts `handle`. */
   bodyLimit(request: Request): number;
-  /** The forms of one page. `returnPath` defaults to the request's own. */
+  /**
+   * For the `refuseBeforeBody` of that route: what the URL and the headers
+   * already refuse. `handle` checks it again.
+   */
+  refuseBeforeBody(request: Request): Response | undefined;
+  /**
+   * The forms of one page. A refused input renders this request's path again;
+   * `returnPath`, where a success goes, defaults to it.
+   */
   page(
     request: Request,
     options?: Readonly<{ returnPath?: string }>,
@@ -128,7 +140,7 @@ export type ServerForms = Readonly<{
 const COOKIE = '__Host-craft-form';
 const COOKIE_VALUE = /^[\w-]{43}$/;
 const MIN_SECRET_BYTES = 32;
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'private, no-store';
 /** Room for the headers and delimiter of one multipart part. */
 const PART_ALLOWANCE = 4_096;
@@ -192,15 +204,21 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
     ...(options.allowedOrigins ?? []),
   ];
 
+  const { sessionId } = options;
+  if (sessionId !== 'none' && typeof sessionId !== 'function') {
+    throw new Error(
+      `CRAFT_FORM_SESSION: createServerForms takes a sessionId function, or 'none' when no token is bound to a session.`,
+    );
+  }
   const sessionOf = async (request: Request): Promise<string | null> =>
-    (await options.sessionId?.(request)) ?? null;
+    sessionId === 'none' ? null : ((await sessionId(request)) ?? null);
 
   /** Every field is delimited by JSON: none can spill into its neighbour. */
   const signed = (
     cookie: string,
     session: string | null,
     functionId: string,
-    returnPath: string,
+    paths: FormPaths,
     expires: number,
   ) =>
     new TextEncoder().encode(
@@ -210,36 +228,40 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
         cookie,
         session,
         functionId,
-        returnPath,
+        paths.back,
+        paths.page,
         expires,
       ]),
     );
 
-  /** The return path of a token this request may use, else `undefined`. */
+  /** The paths of a token this request may use, else `undefined`. */
   const verify = async (
     token: string,
     cookie: string,
     session: string | null,
     functionId: string,
-  ): Promise<string | undefined> => {
-    const [version, expiry, path, mac, ...rest] = token.split('.');
+  ): Promise<FormPaths | undefined> => {
+    const [version, expiry, back, page, mac, ...rest] = token.split('.');
     if (version !== VERSION || rest.length > 0) return undefined;
-    if (!expiry || !/^\d{1,15}$/.test(expiry) || !path || !mac)
+    if (!expiry || !/^\d{1,15}$/.test(expiry) || !back || !page || !mac)
       return undefined;
     const expires = Number(expiry);
-    let returnPath: string;
+    let paths: FormPaths;
     let signature: Uint8Array<ArrayBuffer>;
     try {
-      returnPath = new TextDecoder().decode(fromBase64Url(path));
+      paths = {
+        back: new TextDecoder().decode(fromBase64Url(back)),
+        page: new TextDecoder().decode(fromBase64Url(page)),
+      };
       signature = fromBase64Url(mac);
     } catch {
       return undefined;
     }
-    const message = signed(cookie, session, functionId, returnPath, expires);
+    const message = signed(cookie, session, functionId, paths, expires);
     for (const key of await keys) {
       // `verify` compares in constant time.
       if (await crypto.subtle.verify('HMAC', key, signature, message)) {
-        return expires > Date.now() ? localPath(returnPath) : undefined;
+        return expires > Date.now() ? localPaths(paths) : undefined;
       }
     }
     return undefined;
@@ -248,11 +270,12 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
   const pageOf = (
     cookie: string | undefined,
     session: string | null,
-    returnPath: string,
+    requested: FormPaths,
     result?: CraftFormResult,
   ): ServerFormPage => {
     const value = cookie ?? randomCookie();
     let issued = false;
+    let read = false;
     return {
       form: {
         ...(result ? { result } : {}),
@@ -262,10 +285,15 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
               `CRAFT_FORM_UNKNOWN: "${functionId}" has a form on this page but no serverForm declaration.`,
             );
           }
-          const path = localPath(returnPath);
-          if (path === undefined) {
+          if (read) {
             throw new Error(
-              'CRAFT_FORM_RETURN_PATH: the path to return to must be a local path: one leading "/", no "\\" and no control character.',
+              'CRAFT_FORM_HEADERS_READ: page.headers() was read before the page was rendered: its token would go out without its cookie and stay in caches. Read the headers after the render.',
+            );
+          }
+          const paths = localPaths(requested);
+          if (paths === undefined) {
+            throw new Error(
+              'CRAFT_FORM_RETURN_PATH: the page and the path to return to must be local paths: one leading "/", no "\\" and no control character.',
             );
           }
           issued = true;
@@ -274,17 +302,19 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
           const mac = await crypto.subtle.sign(
             'HMAC',
             current as CryptoKey,
-            signed(value, session, functionId, path, expires),
+            signed(value, session, functionId, paths, expires),
           );
           return [
             VERSION,
             expires,
-            toBase64Url(new TextEncoder().encode(path)),
+            toBase64Url(new TextEncoder().encode(paths.back)),
+            toBase64Url(new TextEncoder().encode(paths.page)),
             toBase64Url(new Uint8Array(mac)),
           ].join('.');
         },
       },
       headers(init) {
+        read = true;
         const headers = new Headers(init);
         if (issued || result) headers.set('cache-control', CACHE);
         if (issued && cookie === undefined) {
@@ -318,40 +348,35 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
     );
   };
 
-  const receive = async (request: Request): Promise<ServerFormOutcome> => {
-    const refuse = (
-      status: number,
-      message: string,
-      headers: Record<string, string> = {},
-    ): ServerFormOutcome => ({
-      type: 'refused',
-      response: ɵserverForms.refuseUnread(
-        request,
-        new Response(message, {
-          status,
-          headers: {
-            'content-type': 'text/plain; charset=utf-8',
-            'cache-control': CACHE,
-            'x-content-type-options': 'nosniff',
-            ...headers,
-          },
-        }),
-      ),
+  const answer = (
+    status: number,
+    message: string,
+    headers: Record<string, string> = {},
+  ): Response =>
+    new Response(message, {
+      status,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': CACHE,
+        'x-content-type-options': 'nosniff',
+        ...headers,
+      },
     });
-    const invalidForm = () => refuse(400, 'The form could not be read.');
-    const tooLarge = () => refuse(413, 'The form is too large.');
-    const expired = () =>
-      refuse(403, 'The form has expired. Reload the page and send it again.');
+  const unreadable = () => answer(400, 'The form could not be read.');
+  const oversized = () => answer(413, 'The form is too large.');
+  const outdated = () =>
+    answer(403, 'The form has expired. Reload the page and send it again.');
+  const failed = () => answer(500, 'The form could not be processed.');
 
+  /** Everything the URL and the headers decide, before a byte of the body. */
+  const beforeBody = (request: Request) => {
     if (request.method !== 'POST') {
-      return refuse(405, 'Method not allowed.', { allow: 'POST' });
+      return answer(405, 'Method not allowed.', { allow: 'POST' });
     }
     const id = new URL(request.url).searchParams.get('craft-function') ?? '';
     const form = forms.get(id);
-    if (!form) return invalidForm();
-    const definition = form.definition;
-    const files = ɵserverForms.declaredFiles(definition);
-    const fileLimit = access.fileLimit(id);
+    if (!form) return unreadable();
+    const files = ɵserverForms.declaredFiles(form.definition);
     const type = request.headers.get('content-type') ?? '';
     const boundary = files
       ? ɵserverForms.multipartBoundary(request)
@@ -361,28 +386,56 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
         ? boundary === undefined || !/^\s*multipart\/form-data\s*;/i.test(type)
         : !/^\s*application\/x-www-form-urlencoded\s*(?:;|$)/i.test(type)
     ) {
-      return refuse(415, 'Unsupported content type.');
+      return answer(415, 'Unsupported content type.');
     }
     if (!originAllowed(request)) {
-      return refuse(403, 'The request origin is not allowed.');
+      return answer(403, 'The request origin is not allowed.');
     }
     // No cookie, no valid token: not worth reading the body.
     const cookie = cookieOf(request);
-    if (cookie === undefined) return expired();
+    if (cookie === undefined) return outdated();
     const limit = bodyLimit(id);
     if (Number(request.headers.get('content-length') ?? 0) > limit) {
-      return tooLarge();
+      return oversized();
     }
+    return { id, form, files, boundary, cookie, limit };
+  };
+
+  /** The log of the server: names only, never a message that may quote input. */
+  const report = (request: Request, functionId: string, error?: unknown) =>
+    ɵlogRequestFailure(request, 'craft.form.failed', {
+      ...(forms.has(functionId) ? { functionId } : {}),
+      ...(error instanceof Error ? { error: error.name } : {}),
+    });
+
+  const receive = async (request: Request): Promise<ServerFormOutcome> => {
+    const reject = (response: Response): ServerFormOutcome => ({
+      type: 'refused',
+      response: ɵserverForms.refuseUnread(request, response),
+    });
+    const invalidForm = () => reject(unreadable());
+    const tooLarge = () => reject(oversized());
+    const expired = () => reject(outdated());
+
+    const checked = beforeBody(request);
+    if (checked instanceof Response) return reject(checked);
+    const { id, form, files, boundary, cookie, limit } = checked;
+    const definition = form.definition;
+    const fileLimit = access.fileLimit(id);
 
     const large = files !== undefined || limit > access.maxBodyBytes;
     const admission = await access.admit(request, definition, large);
     if ('refused' in admission) {
       if (admission.refused === 'overloaded') {
-        return refuse(503, 'The server is busy.', { 'retry-after': '1' });
+        return reject(
+          answer(503, 'The server is busy.', { 'retry-after': '1' }),
+        );
       }
-      return admission.refused === 'failed'
-        ? refuse(500, 'The form could not be processed.')
-        : refuse(403, 'Not allowed.');
+      if (admission.refused !== 'failed') {
+        return reject(answer(403, 'Not allowed.'));
+      }
+      report(request, id);
+      return reject(failed());
     }
     try {
       let entries: [string, string | Blob][];
@@ -418,7 +471,7 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
         }
       } catch {
         return admission.signal.aborted
-          ? refuse(408, 'The form took too long to arrive.')
+          ? reject(answer(408, 'The form took too long to arrive.'))
           : invalidForm();
       }
 
@@ -426,11 +479,11 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
       if (tokens.length > 1) return invalidForm();
       const token = tokens[0]?.[1];
       const session = await sessionOf(request);
-      const returnPath =
+      const paths =
         typeof token === 'string'
           ? await verify(token, cookie, session, id)
           : undefined;
-      if (returnPath === undefined) return expired();
+      if (paths === undefined) return expired();
 
       const texts = new Map<string, string[]>();
       const received = new Map<string, Blob[]>();
@@ -491,15 +544,17 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
       } catch (error) {
         const failure = describe(error, form, texts);
         if (!failure) {
-          return error instanceof ServerFunctionPermissionError
-            ? refuse(403, 'Not allowed.')
-            : refuse(500, 'The form could not be processed.');
+          if (error instanceof ServerFunctionPermissionError) {
+            return reject(answer(403, 'Not allowed.'));
+          }
+          report(request, id, error);
+          return reject(failed());
         }
         return {
           type: 'invalid',
           status: failure.status,
-          path: returnPath,
-          page: pageOf(cookie, session, returnPath, {
+          path: paths.page,
+          page: pageOf(cookie, session, paths, {
             functionId: id,
             status: failure.status,
             errors: failure.errors,
@@ -518,7 +573,7 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
         type: 'redirect',
         response: new Response(null, {
           status: 303,
-          headers: { location: returnPath, 'cache-control': CACHE },
+          headers: { location: paths.back, 'cache-control': CACHE },
         }),
       };
     } finally {
@@ -532,30 +587,30 @@ export function createServerForms(options: ServerFormsOptions): ServerForms {
       bodyLimit(new URL(request.url).searchParams.get('craft-function') ?? ''),
     async page(request, pageOptions) {
       const url = new URL(request.url);
-      return pageOf(
-        cookieOf(request),
-        await sessionOf(request),
-        pageOptions?.returnPath ?? `${url.pathname}${url.search}`,
-      );
+      // A request for `//site` is for a path of this origin: never `//site`.
+      const page = `${url.pathname}${url.search}`.replace(/^\/+/, '/');
+      return pageOf(cookieOf(request), await sessionOf(request), {
+        page,
+        back: pageOptions?.returnPath ?? page,
+      });
+    },
+    refuseBeforeBody(request) {
+      const checked = beforeBody(request);
+      return checked instanceof Response ? checked : undefined;
     },
     async handle(request) {
       try {
         return await receive(request);
-      } catch {
+      } catch (error) {
         // Nothing of an unexpected failure reaches the sender.
+        report(
+          request,
+          new URL(request.url).searchParams.get('craft-function') ?? '',
+          error,
+        );
         return {
           type: 'refused',
-          response: ɵserverForms.refuseUnread(
-            request,
-            new Response('The form could not be processed.', {
-              status: 500,
-              headers: {
-                'content-type': 'text/plain; charset=utf-8',
-                'cache-control': CACHE,
-                'x-content-type-options': 'nosniff',
-              },
-            }),
-          ),
+          response: ɵserverForms.refuseUnread(request, failed()),
         };
       }
     },
@@ -575,22 +630,29 @@ function describe(
       error?: CraftFormResult['error'];
     }
   | undefined {
+  // A schema or a business error may quote what it received: a password does
+  // not come back, however its case or spaces were changed.
+  const fold = (text: string) => text.toLowerCase().replace(/\s+/g, '');
+  const passwords = [...texts]
+    .filter(([name]) => form.fields[name] === 'password')
+    .flatMap(([, list]) => list)
+    .flatMap((value) => [value, JSON.stringify(value).slice(1, -1)])
+    .map(fold)
+    .filter((value) => value !== '');
+  const shown = (message: string) => {
+    const folded = fold(message);
+    return passwords.some((value) => folded.includes(value))
+      ? 'Invalid value.'
+      : message;
+  };
   if (error instanceof ServerFunctionInputError) {
-    // A schema may quote what it received: a password does not come back.
-    const passwords = [...texts]
-      .filter(([name]) => form.fields[name] === 'password')
-      .flatMap(([, list]) => list)
-      .filter((value) => value !== '')
-      .flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]);
     const general: string[] = [];
     const fields = new Map<string, string[]>();
     for (const issue of error.issues as readonly {
       readonly message: string;
       readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[];
     }[]) {
-      const message = passwords.some((value) => issue.message.includes(value))
-        ? 'Invalid value.'
-        : issue.message;
+      const message = shown(issue.message);
       const [head] = issue.path ?? [];
       const key = typeof head === 'object' ? head.key : head;
       if (typeof key !== 'string') general.push(message);
@@ -602,11 +664,12 @@ function describe(
     };
   }
   if (error instanceof ServerFunctionFileError) {
+    const message = shown(error.message);
     return {
       status: 422,
       errors: error.field
-        ? { form: [], fields: { [error.field]: [error.message] } }
-        : { form: [error.message], fields: {} },
+        ? { form: [], fields: { [error.field]: [message] } }
+        : { form: [message], fields: {} },
     };
   }
   const exposed = ɵserverForms.exposedFailure(error, form.definition);
@@ -614,9 +677,19 @@ function describe(
   const { _tag, code, message } = exposed.error;
   return {
     status: exposed.status,
-    errors: { form: [String(message)], fields: {} },
+    errors: { form: [shown(String(message))], fields: {} },
     error: { _tag: String(_tag), code: String(code) },
   };
+}
+
+/** Where a success goes, and the page a refused input renders again. */
+type FormPaths = Readonly<{ back: string; page: string }>;
+
+/** Both paths as they resolve on this origin, or `undefined`. */
+function localPaths(paths: FormPaths): FormPaths | undefined {
+  const back = localPath(paths.back);
+  const page = localPath(paths.page);
+  return back === undefined || page === undefined ? undefined : { back, page };
 }
 
 /** `path` as it resolves on this origin, when it can only designate it. */

@@ -55,6 +55,8 @@ export const forms = createServerForms({
   // Every text field of the input; files come from the function.
   forms: [serverForm(addAnimal, { name: 'text' })],
   secret: process.env['FORM_SECRET'],
+  // Or `(request) => ...`, the identifier of its signed-in session.
+  sessionId: 'none',
 });
 // #endregion forms
 
@@ -170,6 +172,7 @@ export const application = createHttpServer({
       method: 'POST',
       path: forms.path,
       maxBodyBytes: (request) => forms.bodyLimit(request),
+      refuseBeforeBody: forms.refuseBeforeBody,
       async handler(request, context) {
         const outcome = await forms.handle(request);
         if (outcome.type !== 'invalid') return outcome.response;

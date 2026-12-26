@@ -48,6 +48,7 @@ const addAnimalClient = createServerFunctionClient<typeof addAnimal>(
 );
 
 const forms = createServerForms({
+  sessionId: 'none',
   server: createServer({ functions: [addAnimal] }),
   forms: [
     serverForm(addAnimal, {
