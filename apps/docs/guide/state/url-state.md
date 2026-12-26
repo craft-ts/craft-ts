@@ -239,6 +239,10 @@ and the page reads `'a/b'`. A codec receives and returns plain text: it has no
 `encodeURIComponent` or `decodeURIComponent` to call. A malformed escape such as
 `/files/100%` is read as written.
 
+Two values cannot be a path segment: `.` and `..`. Browsers resolve them as
+folders, even encoded, so `/files/..` opens `/`. Refuse them in the codec when
+the value comes from a person, or carry it in a query parameter.
+
 A static segment may hold any character: `{ path: 'café' }` matches the address
 `/caf%C3%A9` the browser shows. `navigateByUrl` and `redirectUrl` take an
 address, so write it encoded, as in a link.
