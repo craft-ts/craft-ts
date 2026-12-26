@@ -61,7 +61,8 @@ boundary between read-only and mutating operations.
 
 Recording is something you add to an application, with
 [`provideSendContextToAi`](/guide/ai/send-context-webhook). A replay runs when
-you or an agent ask for it.
+you or an agent ask for it. [Recording and privacy](/guide/ai/recording-and-privacy)
+says what is captured.
 
 <SessionLoop />
 
