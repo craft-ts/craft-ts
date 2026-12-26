@@ -63,6 +63,12 @@ test('replays independent user streams and their timeout deadlines', async ({
   await demo.close();
 
   const dashboard = await context.newPage();
+  // A slow machine: the replayed page is still mounting when play is pressed.
+  // The replay must wait for it, or its delays start after the recorded ones.
+  await dashboard.route('**/temporal-stream-replay.ts*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
   await dashboard.goto(`${DASHBOARD_ORIGIN}/#/sessions/${sessionId}`);
   await expect(dashboard.locator('[data-lab="detail-page"]')).toBeVisible();
   await expect(dashboard.locator('[data-lab="status"]').first()).toContainText(
