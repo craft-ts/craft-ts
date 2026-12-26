@@ -1294,11 +1294,12 @@ export const ui = craftStyles('dashboard', {
   ],
 
   /* ── playback bar ──────────────────────────────────────────────────────── */
+  // Everything starts from the left: the floating Report button covers the
+  // other end of this row.
   playbar: [
     display.flex,
     flexWrap.wrap,
     alignItems.center,
-    justifyContent.spaceBetween,
     gap(space(3)),
     py(space(3)),
     px(space(4)),
@@ -1306,13 +1307,6 @@ export const ui = craftStyles('dashboard', {
     when(bp.medium, [px(space(6))]),
   ],
   transport: [display.flex, flexWrap.wrap, alignItems.center, gap(space(2))],
-  // The assistant's button closes the row, on the side away from the transport.
-  playbarEnd: [
-    display.flex,
-    flexGrow(num(1)),
-    justifyContent.flexEnd,
-    gap(space(2)),
-  ],
 
   /* ── timeline ──────────────────────────────────────────────────────────── */
   // Under the pages, inside the player. Above them in the stacking order: a

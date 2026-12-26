@@ -211,14 +211,12 @@ export const ReplayPlaybar = craftComponent('ReplayPlaybar', function* () {
 
   return div({ class: ui.playbar }, [
     transport,
-    div({ class: ui.playbarEnd }, [
-      DocTooltip({
-        tip: lit(
-          'Ajoute une vérification des événements attendus : les écarts sont signalés, sans interrompre le replay.',
-        ),
-        tipId: lit('replay-diagnostic-mode-tip'),
-        body: content(() => diagnostic),
-      }),
-    ]),
+    DocTooltip({
+      tip: lit(
+        'Ajoute une vérification des événements attendus : les écarts sont signalés, sans interrompre le replay.',
+      ),
+      tipId: lit('replay-diagnostic-mode-tip'),
+      body: content(() => diagnostic),
+    }),
   ]);
 });
