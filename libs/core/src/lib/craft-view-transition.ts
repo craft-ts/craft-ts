@@ -197,8 +197,8 @@ const pendingViewTransitions = new WeakMap<object, PendingViewTransition>();
 
 /** A swap that throws stops no other one: its error reaches the page like any uncaught one. */
 function reportSwapError(error: unknown): void {
-  if (typeof reportError === 'function') {
-    reportError(error);
+  if (typeof globalThis.reportError === 'function') {
+    globalThis.reportError(error);
     return;
   }
   queueMicrotask(() => {
