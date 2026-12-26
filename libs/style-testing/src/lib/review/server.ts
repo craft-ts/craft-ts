@@ -26,6 +26,30 @@ import {
 } from './handoff.js';
 import { craftStyle, resolveStyleInclude } from '@craft-ts/style/vite';
 
+/**
+ * Whether a request may use this server, which writes files and starts agents.
+ *
+ * - `Host`: a page can point its own domain at 127.0.0.1 (DNS rebinding), but
+ *   cannot send another `Host` than that domain.
+ * - `Origin` / `Sec-Fetch-Site`: any page of the browser can post here without
+ *   reading the answer, which is enough to close a review.
+ */
+export function isTrustedReviewRequest(
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+): boolean {
+  const { host, origin } = headers;
+  if (typeof host !== 'string') return false;
+  let hostname: string;
+  try {
+    ({ hostname } = new URL(`http://${host}`));
+  } catch {
+    return false;
+  }
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return false;
+  if (origin !== undefined && origin !== `http://${host}`) return false;
+  return headers['sec-fetch-site'] !== 'cross-site';
+}
+
 export type AttestationReviewCard =
   | ReviewCard
   | TemplateReviewCard
@@ -535,6 +559,14 @@ export async function startReviewServer(
 
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
+
+    if (
+      url.pathname.startsWith('/api/') &&
+      !isTrustedReviewRequest(request.headers)
+    ) {
+      response.writeHead(403).end();
+      return;
+    }
 
     if (request.method === 'GET' && url.pathname === '/api/open-in-ide') {
       const root = options.iteration?.rootDir;
