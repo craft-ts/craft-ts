@@ -92,7 +92,14 @@ const RELATIVE_UNIT =
   /\d\s*(r?em|ex|ch|cap|ic|r?lh|[sld]?v(w|h|i|b|min|max))\b/i;
 
 const declared = new Map<string, CssVarDeclaration>();
-const prefixes = new Set<string>();
+/** The value only tells one declaration of a prefix from the next. */
+const prefixes = new Map<string, object>();
+
+/** For the dev server support only, see `dev-modules.ts`. */
+export const ɵvarRegistries = (): readonly Map<string, unknown>[] => [
+  declared,
+  prefixes,
+];
 
 /** Every custom property declared so far — the emitter's `@property` input. */
 export const registeredVars = (): readonly CssVarDeclaration[] => [
@@ -122,7 +129,7 @@ export function cssVars<const Specs extends Readonly<Record<string, AnySpec>>>(
       `cssVars: prefix '${prefix}' is already declared. Two sheets sharing a prefix would redefine each other's variables; pick a prefix per sheet.`,
     );
   }
-  prefixes.add(prefix);
+  prefixes.set(prefix, {});
   const { tokens, declarations } = defineVarTokens(prefix, specs);
   for (const declaration of declarations) {
     declared.set(declaration.name, declaration);

@@ -21,3 +21,4 @@ export * from './lib/animation.ts';
 export * from './lib/font.ts';
 export * from './lib/global/index.ts';
 export * from './lib/values.ts';
+export { ɵbeginStyleModule, ɵendStyleModule } from './lib/dev-modules.ts';

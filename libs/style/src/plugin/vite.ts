@@ -632,6 +632,26 @@ const renderTable = (
   return `export const prebuiltSelfStates = ${JSON.stringify(states)};\n`;
 };
 
+/** A module that can declare: a sheet, or one importing the engine's values. */
+const IMPORTS_ENGINE =
+  /^[ \t]*(?:import|export)\s+(?!type\b)[^;'"]*?\bfrom\s*['"]@craft-ts\/style['"]/m;
+
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+
+/**
+ * The calls that let a module evaluated again replace its own declarations (see
+ * `dev-modules.ts`). Kept on the existing lines, so that positions still match;
+ * a copy of the engine without them is left alone.
+ */
+const bracketed = (
+  code: string,
+  file: string,
+  gone: readonly string[],
+): string => {
+  const engine = '__craftStyleDev';
+  return `import * as ${engine} from '@craft-ts/style';${engine}.ɵbeginStyleModule?.(${JSON.stringify(file)}, ${JSON.stringify(gone)});${code}\n;${engine}.ɵendStyleModule?.();\n`;
+};
+
 /** What to serve for one evaluated sheet, or why its source stays. */
 type Decision =
   | { readonly code: string }
@@ -673,7 +693,11 @@ interface PrebuildHooks {
     code: string,
     id: string,
     options?: { readonly ssr?: boolean },
-  ): Promise<{ readonly moduleSideEffects: false } | undefined>;
+  ): Promise<
+    | { readonly moduleSideEffects: false }
+    | { readonly code: string; readonly map: null }
+    | undefined
+  >;
   buildEnd(this: HookContext, error?: Error): void;
 }
 
@@ -688,6 +712,8 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
   // A build whose output is final: not the dev server, not a watched build,
   // which would stop watching what a replaced module no longer imports.
   let productionBuild = false;
+  let devServer = false;
+  const bracketedFiles = new Set<string>();
   let log: (message: string) => void = () => undefined;
   // Promises, not results: `load` is called concurrently.
   let listed: Promise<readonly string[]> | undefined;
@@ -819,6 +845,24 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     return undefined;
   };
 
+  const reloadable = async (
+    context: HookContext,
+    code: string,
+    id: string,
+  ): Promise<string | undefined> => {
+    const [file, query] = splitQuery(id);
+    if (file.startsWith('\0') || !SCRIPT_FILE.test(file)) return undefined;
+    // `?raw` and its likes serve the source as a value, not as a module.
+    if (/[?&](raw|url)\b/.test(query)) return undefined;
+    const sheet = file.endsWith(options.suffix ?? '.style.ts');
+    if (!sheet && !IMPORTS_ENGINE.test(code)) return undefined;
+    if (await isEngineModule(file)) return undefined;
+    if (!(await context.resolve('@craft-ts/style', file))) return undefined;
+    const gone = [...bracketedFiles].filter((known) => !existsSync(known));
+    bracketedFiles.add(file);
+    return bracketed(code, file, gone);
+  };
+
   const report = ({ replaced, kept }: Prebuild): string => {
     const summary = `craft-style: prebuild replaced ${replaced.size} style module(s), kept ${kept.size}`;
     if (typeof options.prebuild !== 'object' || !options.prebuild.report) {
@@ -860,6 +904,7 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     }) {
       root = config.root;
       mode = config.mode ?? mode;
+      devServer = config.command === 'serve';
       productionBuild =
         config.command === 'build' &&
         config.isProduction === true &&
@@ -894,7 +939,11 @@ export function craftStyle(options: CraftStyleOptions = {}): CraftStylePlugin {
     },
     // A module kept only for what JSON cannot carry does nothing but register:
     // unused, it must not stay in the bundle, or the engine would stay with it.
-    async transform(_code, id, hook) {
+    async transform(code, id, hook) {
+      if (devServer) {
+        const served = await reloadable(this, code, id);
+        return served ? { code: served, map: null } : undefined;
+      }
       const build = prebuildOf(this, hook);
       const file = build && (await sheetOf(id));
       if (!build || !file) return undefined;

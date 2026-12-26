@@ -323,12 +323,18 @@ export interface RegisteredClass {
 const classes = new Map<string, RegisteredClass>();
 const byClassName = new Map<string, string>();
 
+/** For the dev server support only, see `dev-modules.ts`. */
+export const ɵclassRegistries = (): readonly Map<string, unknown>[] => [
+  classes,
+];
+
 // The atoms, and what the run time reads from them, live apart so that those
 // readers do not load this engine.
 export {
   CRAFT_REPLAY_STATE_ATTRIBUTES,
   ɵasyncSlotPlacementOfClass,
   ɵcraftStyleClassesForSelfState,
+  ɵstyleValuesOfAttribute,
   type AsyncSlotPlacement,
 } from './atom-registry.ts';
 
@@ -348,6 +354,16 @@ export const resetStyleRegistry = (): void => {
   classes.clear();
   resetAtomRegistry();
   byClassName.clear();
+};
+
+/** Classes are the only source of the atoms and of the reverse lookup. */
+export const ɵrebuildClassLookups = (): void => {
+  byClassName.clear();
+  resetAtomRegistry();
+  for (const { key, className, rules } of classes.values()) {
+    byClassName.set(className, key);
+    rules.forEach(registerAtom);
+  }
 };
 
 // ─── atomic class names ─────────────────────────────────────────────────────

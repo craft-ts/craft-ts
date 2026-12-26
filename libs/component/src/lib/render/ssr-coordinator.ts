@@ -6,6 +6,8 @@ import {
 } from '@craft-ts/core';
 
 export class CraftSsrCoordinator implements CraftSsrRuntime {
+  /** The component names this request has rendered, see `scopeIdFor`. */
+  readonly scopeNames = new Map<string, object>();
   private readonly pending = new Map<
     object,
     { readonly source: string; readonly timer?: ReturnType<typeof setTimeout> }
