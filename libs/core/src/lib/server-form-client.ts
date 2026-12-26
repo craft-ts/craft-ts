@@ -8,7 +8,7 @@ import { ɵcraftValueService } from './craft-service';
 /** The endpoint `createServerForms` answers on. */
 export const CRAFT_FORM_ENDPOINT = '/__server-forms';
 /** Attribute `renderCraft` reads to add the signed token to a form. */
-export const ɵCRAFT_FORM_ATTRIBUTE = 'data-craft-form';
+export const ɵCRAFT_FORM_ATTRIBUTE = 'data-server-form';
 /** Hidden field that carries the signed token. */
 export const ɵCRAFT_FORM_TOKEN_FIELD = 'craft-token';
 /** Script holding the result of a refused form, for hydration. */
@@ -86,7 +86,7 @@ export type CraftFormProps = {
   readonly action: string;
   readonly method: 'post';
   readonly enctype: 'application/x-www-form-urlencoded' | 'multipart/form-data';
-  readonly 'data-craft-form': string;
+  readonly 'data-server-form': string;
 };
 
 /**
@@ -107,7 +107,7 @@ export function* formProps<Input>(
     enctype: options?.files
       ? 'multipart/form-data'
       : 'application/x-www-form-urlencoded',
-    'data-craft-form': id,
+    'data-server-form': id,
   };
 }
 

@@ -13,6 +13,7 @@ import {
   type CraftSecurityPolicyInput,
   type CraftRuntimeMode,
   type CraftTransferSnapshot,
+  type CraftFormRender,
 } from '@craft-ts/core';
 import {
   ɵappStartCompletion,
@@ -22,6 +23,7 @@ import {
   ɵinjectCraftAppState,
   ɵinjectCraftPublicOrigin,
   ɵCRAFT_HEAD_STORE,
+  ɵprovideCraftFormRender,
   type ɵCraftHeadTag,
 } from '@craft-ts/core/internal';
 import {
@@ -43,6 +45,7 @@ import {
   escapeAttribute,
   escapeText,
 } from './render/string-dom';
+import { completeServerForms, formResultScript } from './server-render-forms';
 import { CRAFT_COMPONENT, type CraftComponent, type PropsOf } from './types';
 
 export const CRAFT_TRANSFER_SCRIPT_ID = '__CRAFT_TRANSFER__';
@@ -58,6 +61,11 @@ export type RenderCraftOptions = Readonly<{
   securityPolicy?: CraftSecurityPolicyInput;
   /** Nonce CSP de la requête, lisible par l'application via `CraftCspNonce`. */
   cspNonce?: string;
+  /**
+   * The forms of this request, from `createServerForms(...).page(request)` or
+   * from a refused post. Required by a page whose forms use `formProps`.
+   */
+  form?: CraftFormRender;
 }>;
 
 export type RenderCraftResult = Readonly<{
@@ -106,6 +114,7 @@ export async function renderCraft(
       provideCraftSsrRuntime(coordinator),
       ...(requestedPolicy ? [provideCraftSecurityPolicy(requestedPolicy)] : []),
       ...(options.cspNonce ? [provideCraftCspNonce(options.cspNonce)] : []),
+      ...(options.form ? [ɵprovideCraftFormRender(options.form)] : []),
     ],
     options.mode,
   );
@@ -151,6 +160,15 @@ export async function renderCraft(
     const snapshot = captureCraftTransferSnapshot(registry, {
       policy: securityPolicy.transfer,
     });
+    // After the snapshot: a token never travels in the hydration data.
+    await untilAborted(
+      completeServerForms(
+        [host, dom.document.body as unknown as Element],
+        dom.document,
+        options.form,
+      ),
+      controller.signal,
+    );
     const rootHtml = dom.serialize(host);
     const portalHtml = [...dom.document.body.childNodes]
       .map((node) => dom.serialize(node))
@@ -166,7 +184,12 @@ export async function renderCraft(
         nonce: options.cspNonce ?? null,
       }),
     );
-    const htmlSize = byteLength(rootHtml + portalHtml + headHtml);
+    // The browser reads it back for `formResult`, along with its snapshot.
+    const formHtml =
+      options.includeSnapshotScript === false
+        ? ''
+        : formResultScript(options.form?.result);
+    const htmlSize = byteLength(rootHtml + portalHtml + headHtml + formHtml);
     if (htmlSize > securityPolicy.ssr.maxHtmlBytes) {
       throw new Error(
         `CRAFT_SSR_HTML_TOO_LARGE: generated HTML exceeds ${securityPolicy.ssr.maxHtmlBytes} bytes.`,
@@ -177,7 +200,7 @@ export async function renderCraft(
         ? ''
         : `<script id="${CRAFT_TRANSFER_SCRIPT_ID}" type="application/json">${serializeCraftTransferSnapshot(snapshot, securityPolicy.transfer)}</script>`;
     return {
-      html: `${rootHtml}${portalHtml}${snapshotHtml}`,
+      html: `${rootHtml}${portalHtml}${formHtml}${snapshotHtml}`,
       rootHtml,
       portalHtml,
       headHtml,
