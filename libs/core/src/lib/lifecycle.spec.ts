@@ -61,7 +61,9 @@ describe('cleanup failures', () => {
     );
     expect(() => input.set(1)).toThrow(failure);
     expect(released).toHaveBeenCalledOnce();
-    expect(() => injector.destroy()).not.toThrow();
+    // The effect ran again: its new cleanups are released with the scope.
+    expect(() => injector.destroy()).toThrow(failure);
+    expect(released).toHaveBeenCalledTimes(2);
   });
 
   it('runs all DestroyRef callbacks once and preserves a single thrown value', () => {

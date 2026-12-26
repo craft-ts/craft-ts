@@ -433,14 +433,33 @@ function createEffect(
     const outer = activeRerun;
     if (rerun) activeRerun = reruns;
     try {
-      return fn();
+      const cleanup = fn();
+      return cleanup && isolateCleanup(cleanup);
     } finally {
       activeRerun = outer;
       if (rerun) flushedRuns--;
     }
   });
   drainHeldBatchEnds();
-  return stop;
+  return () => {
+    stop();
+    raiseWatcherFailures();
+  };
+}
+
+/**
+ * A cleanup runs inside the kernel's flush, where a throw abandons every effect
+ * still queued and leaves the faulty one unsubscribed. It is held like a body
+ * failure, and raised by the write (or `destroy()`) that ran the cleanup.
+ */
+function isolateCleanup(cleanup: () => void): () => void {
+  return () => {
+    try {
+      cleanup();
+    } catch (error) {
+      watcherFailures.push(error);
+    }
+  };
 }
 
 let closingBatch = false;
