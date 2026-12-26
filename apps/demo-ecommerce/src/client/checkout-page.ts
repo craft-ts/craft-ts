@@ -161,7 +161,7 @@ export const CheckoutPage = craftComponent(
                     disabled: checkout.confirmDisabled,
                     *click() {
                       const lines = yield* cart.cartLines();
-                      if (lines.length) yield* placeOrderProcess.call(lines);
+                      if (lines.length) yield* placeOrderProcess.mutate(lines);
                     },
                   },
                   checkout.confirmLabel,

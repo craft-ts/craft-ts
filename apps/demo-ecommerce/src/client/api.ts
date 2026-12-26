@@ -4,6 +4,7 @@ import {
   craftException,
   isCraftException,
   isCraftGenShortCircuit,
+  type AnyCraftException,
   type CraftHttpClientExceptionRule,
 } from '@craft-ts/core';
 import type { AccountSession } from '../shared/accounts';
@@ -250,7 +251,7 @@ export function* categoryDelete(
 }
 export function* placeOrder(input: {
   readonly lines: readonly CartLine[];
-}): Generator<unknown, Order, unknown> {
+}): Generator<unknown, Order | AnyCraftException, unknown> {
   return yield* outcome(
     yield* CraftHttpClient.post(({ response }) => ({
       url: '/api/orders',

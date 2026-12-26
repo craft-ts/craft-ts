@@ -1,6 +1,7 @@
 import { createHttpServer } from '@craft-ts/core/server';
 import { createServer } from 'node:http';
 import { createStoreRepository } from './database';
+import { writeResponseHead } from './node-response';
 import { createDemoRoutes } from './routes';
 
 export function createDemoApplication(path?: string) {
@@ -38,10 +39,7 @@ export function createDemoNodeServer() {
     void application
       .handle(webRequest)
       .then(async (webResponse) => {
-        response.statusCode = webResponse.status;
-        webResponse.headers.forEach((value, key) =>
-          response.setHeader(key, value),
-        );
+        writeResponseHead(webResponse, response);
         response.end(
           method === 'HEAD' || !webResponse.body
             ? undefined

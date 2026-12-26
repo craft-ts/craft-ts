@@ -160,12 +160,13 @@ already receive those methods as arguments — see
 
 Imported from `@craft-ts/core/server`; the client side stays in `@craft-ts/core`.
 
-| Symbol                                                    | What it does                                                         | Page                                            |
-| --------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
-| `serverFunction`, `portableServerFunction`                | Declares a server function and its transport contract                | [Server functions](/guide/app/server-functions) |
-| `craftMiddleware`, `craftRequestContext`, `clientContext` | Server middlewares and the request context they verify               | [Server functions](/guide/app/server-functions) |
-| `serverLayer`, `createServer`, `createHttpServer`         | Assembles the functions and serves them over HTTP, Lambda or Workers | [Server functions](/guide/app/server-functions) |
-| `createServerFunctionClient` (`@craft-ts/core`)           | Calls server functions from the browser with typed failures          | [Server functions](/guide/app/server-functions) |
+| Symbol                                                    | What it does                                                         | Page                                                                     |
+| --------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `serverFunction`, `portableServerFunction`                | Declares a server function and its transport contract                | [Server functions](/guide/app/server-functions)                          |
+| `craftMiddleware`, `craftRequestContext`, `clientContext` | Server middlewares and the request context they verify               | [Server functions](/guide/app/server-functions)                          |
+| `serverLayer`, `createServer`, `createHttpServer`         | Assembles the functions and serves them over HTTP, Lambda or Workers | [Server functions](/guide/app/server-functions)                          |
+| `createServerFunctionClient` (`@craft-ts/core`)           | Calls server functions from the browser with typed failures          | [Server functions](/guide/app/server-functions)                          |
+| `ServerFunctionUploadOptions`                             | Bounds the large request bodies a registry reads at once             | [Large request bodies](/guide/app/server-functions#large-request-bodies) |
 
 ## Server rendering
 

@@ -1006,11 +1006,74 @@ insertion callback. See
 - [Reacting to mutations](/guide/state/react-on-mutation)
 - [Anatomy of a primitive](/guide/concepts/primitive-anatomy)
 
+## Cancelling a load
+
+A `query` aborts its load when `params` change or become `undefined`, on
+`reload`, `cancelLoading()`, `set` or `update`, and when its owner is destroyed.
+The aborted load publishes nothing: no value, no exception, no error state.
+
+What that interrupts depends on what the loader calls:
+
+- A [server function](/guide/app/server-functions#cancellation): **automatic**,
+  its request is aborted and there is nothing to write.
+- `CraftHttpClient` and a client made by `craftHttpClient`: **automatic for
+  `GET` and `HEAD`**, nothing to write. Any other method is aborted only when
+  the request has `signal: abortSignal`.
+- A third-party SDK: give it the loader's signal through
+  [`craftAwait`](#promise-based-sdks).
+
+```ts
+loader: function* ({ params }) {
+  return yield* CraftHttpClient.get(({ response }) => ({
+    url: `/users/${params}`,
+    success: response<User>(),
+  }));
+},
+```
+
+A `POST`, `PUT`, `PATCH` or `DELETE` is left to finish: the browser could drop a
+write the server has already processed. Its answer still reaches its exception
+rules and the HTTP traces, but the abandoned load publishes nothing of it. When
+such a request only reads, a search sent as a `POST` for instance, say so:
+
+```ts
+loader: function* ({ params, abortSignal }) {
+  return yield* CraftHttpClient.post(({ response }) => ({
+    url: '/users/search',
+    payload: params,
+    signal: abortSignal,
+    success: response<User[]>(),
+  }));
+},
+```
+
+Aborting closes the connection, it does not undo what the server already did.
+
+A `signal` written in the request config still applies: the request is aborted
+by whichever of the two comes first. Your own signal, or a `timeout`, fails a
+load that is still wanted with an `HttpError`, as anywhere else. A request cut
+with its abandoned load answers nothing: it rejects, and no exception rule runs.
+
+A request is only tied to its load while the loader runs. One kept after the
+load succeeded can be sent later.
+
+A `mutation` and an `asyncProcess` do not interrupt their requests or their
+server functions: the server could stop in the middle of a write. Do not pass
+`abortSignal` to a request that writes. A server function called from a `query`
+is aborted with it, so one that writes belongs in a `mutation` or an
+`asyncProcess`.
+
 ## Promise-based SDKs
 
 Use `craftAwait` inside a generator loader to await a third-party SDK or browser
 API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
 `CRAFT_PROMISE_REJECTED` exceptions.
+
+```ts
+loader: function* ({ params, abortSignal }) {
+  return yield* craftAwait(() => sdk.search(params, { signal: abortSignal }));
+},
+```
 
 ## Releasing what a loader acquired
 

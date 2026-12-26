@@ -23,6 +23,7 @@ import {
   createSecurityMiddleware,
   type ServerRoute,
 } from '@craft-ts/core/server';
+import { respondWithApplication } from './node-adapter';
 import { renderDeferredApi, renderPage, type RenderAssets } from './server';
 
 type ViteManifestEntry = Readonly<{
@@ -208,8 +209,7 @@ async function handleRequest(
   const requestUrl = new URL(request.url ?? '/', `http://${host}`);
 
   if (isApiPath(requestUrl.pathname)) {
-    const webResponse = await apiApplication.handle(toWebRequest(request));
-    await writeWebResponse(webResponse, response, request.method === 'HEAD');
+    await respondWithApplication(apiApplication, request, response);
     return;
   }
 
@@ -356,43 +356,6 @@ function requestIdFromNode(request: IncomingMessage): string {
   return (
     globalThis.crypto?.randomUUID?.() ?? `request-${Date.now().toString(36)}`
   );
-}
-
-function toWebRequest(request: IncomingMessage): Request {
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(request.headers)) {
-    if (value !== undefined) {
-      headers.set(name, Array.isArray(value) ? value.join(', ') : value);
-    }
-  }
-  const method = request.method ?? 'GET';
-  const hasBody = method !== 'GET' && method !== 'HEAD';
-  return new Request(
-    `http://${request.headers.host ?? 'localhost'}${request.url ?? '/'}`,
-    {
-      method,
-      headers,
-      ...(hasBody
-        ? { body: request as unknown as BodyInit, duplex: 'half' }
-        : {}),
-    } as RequestInit,
-  );
-}
-
-async function writeWebResponse(
-  webResponse: Response,
-  response: ServerResponse,
-  head: boolean,
-): Promise<void> {
-  response.statusCode = webResponse.status;
-  for (const [name, value] of webResponse.headers) {
-    response.setHeader(name, value);
-  }
-  if (head || webResponse.body === null) {
-    response.end();
-    return;
-  }
-  response.end(Buffer.from(await webResponse.arrayBuffer()));
 }
 
 function applySecurityHeaders(

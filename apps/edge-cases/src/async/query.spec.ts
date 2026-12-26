@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
+  CraftHttpClient,
   craftException,
   craftGen,
   craftMethod,
@@ -14,6 +15,7 @@ import {
   insertQueryCache,
   insertReloadInterval,
   query,
+  response,
   retry,
   type QueryCacheOptions,
 } from '@craft-ts/core';
@@ -62,6 +64,64 @@ describe('[ASYNC] query : courses, annulation, déduplication', () => {
       await vi.advanceTimersByTimeAsync(10);
       expect(signals['a'].aborted).toBe(true);
       expect(signals['b'].aborted).toBe(false);
+    }));
+
+  function supersededRequest(method: 'GET' | 'POST') {
+    const sent: { signal?: AbortSignal | null; answer: () => void }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      (_: string, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const signal = init?.signal;
+          signal?.addEventListener('abort', () => reject(signal.reason));
+          const position = sent.length;
+          sent.push({
+            signal,
+            answer: () => resolve(new Response(JSON.stringify(position))),
+          });
+        }),
+    );
+    const id = craftSignal(1);
+    const q = craftUse(
+      query('supersededRequest', {
+        params: id,
+        loader: function* ({ params }) {
+          return yield* CraftHttpClient.request(() => ({
+            method,
+            url: `/users/${params}`,
+            success: response<number>(),
+          }));
+        },
+      }),
+    );
+    return { sent, id, q };
+  }
+
+  it('[ASYNC-21] annulation : un GET remplacé est interrompu sans signal écrit — TanStack query.test « should cancel the query when the signal is consumed »', () =>
+    inCraft(async () => {
+      const { sent, id } = supersededRequest('GET');
+      await settle();
+      id.set(2);
+      await settle();
+      expect(sent[0].signal?.aborted).toBe(true);
+      expect(sent[1].signal?.aborted).toBe(false);
+      vi.unstubAllGlobals();
+    }));
+
+  it('[ASYNC-22] annulation : un POST remplacé va au bout sans rien publier — TanStack query.test « should cancel the query when the signal is consumed »', () =>
+    inCraft(async () => {
+      const { sent, id, q } = supersededRequest('POST');
+      await settle();
+      id.set(2);
+      await settle();
+      expect(sent[0].signal?.aborted ?? false).toBe(false);
+      sent[0].answer();
+      await settle();
+      expect(craftUse(q.status())).toBe('loading');
+      sent[1].answer();
+      await settle();
+      expect(craftUse(q.value())).toBe(1);
+      vi.unstubAllGlobals();
     }));
 
   it('[ASYNC-03] déduplication : lire plusieurs fois et réécrire des paramètres égaux ne relance pas le chargement — TanStack queryClient.test « fetchQuery should dedupe »', () =>

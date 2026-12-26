@@ -299,8 +299,28 @@ Le protocole HTTP des server functions refuse par défaut :
 - une origine étrangère ou un `Sec-Fetch-Site` cross-site (403) ;
 - un corps plus grand que la limite, mesuré **au fil du flux** (413).
 
-Une fonction inconnue répond comme une requête invalide, pour que le catalogue
-ne s'énumère pas. Les erreurs ordinaires renvoient un 500 générique.
+Seules les fonctions déclarées `exposure: 'client'` sont servies en HTTP :
+`createServer` refuse au démarrage toute autre entrée de `functions`. Celles
+que seul le processus serveur appelle vont dans `internalFunctions`, que seul
+`invoke` exécute.
+
+Une fonction inconnue (ou interne) répond comme une requête invalide, pour que
+le catalogue ne s'énumère pas. Les erreurs ordinaires renvoient un 500 générique. Le
+`multipart/form-data` est refusé même avec `mode: 'off'`.
+
+Une limite plus grande se donne fonction par fonction (`bodyLimits`), jamais à
+tout le registre. Elle ne vaut que pour un appel qui désigne sa fonction avant
+la lecture (en-tête `x-craft-function-id` ou `?craft-function=`) : origine puis
+permissions sont vérifiées avant le premier octet, le corps doit désigner la
+même fonction, et ces appels sont bornés en nombre et en durée (`uploads`).
+Sur `createHttpServer`, une route dont `maxBodyBytes` dépasse la limite du
+serveur ne donne que les en-têtes à la résolution d'identité, exige `auth` et
+`csrf` avant la lecture, et refuse un corps non JSON sans `Origin` ni
+`Sec-Fetch-Site`. Le mode d'emploi est dans
+`apps/docs/guide/app/server-functions.md`.
+
+Les traces HTTP ne gardent d'un fichier ou d'un binaire que la taille et le
+type déclaré ; son nom est masqué. Les réponses binaires ne le sont pas.
 
 ```ts
 createServer({

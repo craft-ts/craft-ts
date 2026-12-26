@@ -67,7 +67,7 @@ export const LoginPage = craftComponent('EcommerceLoginPage', function* () {
                 *click() {
                   const current = yield* session.currentSession();
                   if (current)
-                    yield* session.signOutProcess.call(current.token);
+                    yield* session.signOutProcess.mutate(current.token);
                 },
               },
               'Se déconnecter',
