@@ -1551,6 +1551,15 @@ test('replays every recorded user action and targets the recorded user', async (
   const diagnosticMode = dashboard.getByRole('button', {
     name: 'Mode diagnostic du replay',
   });
+  // The floating Report button must leave the whole button free, whatever the
+  // width the fonts of the machine give them.
+  const diagnosticBounds = await diagnosticMode.boundingBox();
+  const launcherBounds = await dashboard
+    .locator('[data-ai-launcher]')
+    .boundingBox();
+  expect(diagnosticBounds!.x + diagnosticBounds!.width).toBeLessThan(
+    launcherBounds!.x,
+  );
   await diagnosticMode.click();
   await expect(diagnosticMode).toHaveAttribute('aria-pressed', 'true');
   expect(session.viewport).toBeDefined();

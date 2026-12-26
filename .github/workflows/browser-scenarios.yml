@@ -62,6 +62,7 @@ jobs:
           path: |
             dist/.playwright/
             apps/demo-ecommerce/tmp/test-results/
+            test-results/
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
@@ -95,6 +96,7 @@ jobs:
             dist/.playwright/
             apps/${{ matrix.app }}/tmp/test-results/
             apps/${{ matrix.app }}/test-results/
+            test-results/
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
