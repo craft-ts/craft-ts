@@ -225,6 +225,10 @@ export const { AdminView, provideAdminView } = craftService(
     );
     yield* adminStore.call(0);
     const injector = getCurrentCraftInjector();
+    // Volontairement écrit à la main : chaque attente part de la réponse
+    // précédente. `insertReloadInterval` appelle `reload()` à cadence fixe, et
+    // `reload()` annule la requête en vol : un serveur plus lent que
+    // l'intervalle ne livrerait jamais rien.
     yield* craftEffect('adminOverviewPoll', function* () {
       return (onCleanup) => {
         const controller = new AbortController();
