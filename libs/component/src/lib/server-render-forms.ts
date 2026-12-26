@@ -8,6 +8,7 @@ import {
   ɵCRAFT_FORM_RESULT_SCRIPT_ID,
   ɵCRAFT_FORM_TOKEN_FIELD,
 } from '@craft-ts/core/internal';
+import { escapeAttribute } from './render/string-dom';
 
 export async function completeServerForms(
   roots: readonly Element[],
@@ -59,9 +60,17 @@ function markSelected(select: Element): void {
   }
 }
 
-export function formResultScript(result: CraftFormResult | undefined): string {
+export function formResultScript(
+  result: CraftFormResult | undefined,
+  url: string | undefined,
+): string {
   if (!result) return '';
+  // The address of the page, for the browser: the post was answered elsewhere.
+  const page = url ? new URL(url, 'http://craft.invalid') : undefined;
+  const path = page
+    ? ` data-path="${escapeAttribute(`${page.pathname}${page.search}`)}"`
+    : '';
   // No "<" at all: nothing can close the script or open a comment in it.
   const json = JSON.stringify(result).replaceAll('<', '\\u003c');
-  return `<script id="${ɵCRAFT_FORM_RESULT_SCRIPT_ID}" type="application/json">${json}</script>`;
+  return `<script id="${ɵCRAFT_FORM_RESULT_SCRIPT_ID}" type="application/json"${path}>${json}</script>`;
 }

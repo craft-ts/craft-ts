@@ -14,6 +14,7 @@ import {
   ɵCRAFT_HEAD_STORE,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftSecurityPolicy,
+  ɵCRAFT_FORM_RESULT_SCRIPT_ID,
 } from '@craft-ts/core/internal';
 import {
   type CraftAppRef,
@@ -58,6 +59,12 @@ export function hydrateCraft(
   const host =
     options.host ?? document.querySelector('craft-root') ?? document.body;
   const win = host.ownerDocument.defaultView ?? window;
+  // A refused post is answered at the form's endpoint: the router must find
+  // the address of the page the server rendered.
+  const formPath = host.ownerDocument
+    .getElementById(ɵCRAFT_FORM_RESULT_SCRIPT_ID)
+    ?.getAttribute('data-path');
+  if (formPath) win.history.replaceState(win.history.state, '', formPath);
   const platform = createBrowserPlatform(win, { hydrating: true });
   const hydrationRuntime = createHydrationRuntime();
   const injector = ɵcreateCraftApplicationInjector(

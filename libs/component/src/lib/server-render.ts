@@ -188,7 +188,7 @@ export async function renderCraft(
     const formHtml =
       options.includeSnapshotScript === false
         ? ''
-        : formResultScript(options.form?.result);
+        : formResultScript(options.form?.result, options.url);
     const htmlSize = byteLength(rootHtml + portalHtml + headHtml + formHtml);
     if (htmlSize > securityPolicy.ssr.maxHtmlBytes) {
       throw new Error(

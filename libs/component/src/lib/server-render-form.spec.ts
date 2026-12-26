@@ -120,6 +120,7 @@ describe('server render of a form that works without JavaScript', () => {
     });
 
     expect(outcome.status).toBe(422);
+    expect(second.html).toContain('data-path="/animals"');
     expect(second.html).toContain('Name &lt;taken&gt;');
     expect(second.html).not.toContain('<script>alert');
     expect(second.html).not.toContain('</textarea><b>');
