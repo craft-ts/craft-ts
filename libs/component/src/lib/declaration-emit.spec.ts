@@ -130,3 +130,36 @@ describe.each(Object.keys(compilers) as (keyof typeof compilers)[])(
     }, 120_000);
   },
 );
+
+/**
+ * The package's own declarations. A relative import TypeScript writes there
+ * must name a file: `import("..")` gets no `.js` extension at publication and
+ * cannot be resolved under `moduleResolution: nodenext`.
+ */
+describe('declaration emit of @craft-ts/component', () => {
+  it('never imports a directory', () => {
+    mkdirSync(join(workspaceRoot, 'tmp'), { recursive: true });
+    const outDir = mkdtempSync(join(workspaceRoot, 'tmp', 'declaration-emit-'));
+    outputs.push(outDir);
+    execFileSync(
+      compilers.tsrs.command,
+      [
+        '-p',
+        `${fixture}/package/tsconfig.json`,
+        '--outDir',
+        outDir,
+        '--pretty',
+        'false',
+      ],
+      { cwd: workspaceRoot, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 },
+    );
+    const directoryImports = filesUnder(join(outDir, 'libs/component/src'))
+      .filter((file) => file.endsWith('.d.ts'))
+      .flatMap((file) =>
+        [
+          ...readFileSync(file, 'utf8').matchAll(/import\("(\.|\.\.)\/?"\)/g),
+        ].map(([found]) => `${relative(outDir, file)}: ${found}`),
+      );
+    expect(directoryImports).toEqual([]);
+  }, 120_000);
+});

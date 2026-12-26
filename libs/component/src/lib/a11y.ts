@@ -15,6 +15,7 @@ import {
   pipeCraftNode,
   type CraftNodeChildren,
   type CraftNodeChildrenDependencies,
+  type CraftNodeDependencies,
   type ElementNode,
   type HeadingNode,
   type HeadingSectionNode,
