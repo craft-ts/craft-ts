@@ -419,12 +419,13 @@ describe('craft route commands', () => {
     expect(
       await readFile(join(root, 'src/app/app.routes.ts'), 'utf8'),
     ).not.toMatch(/type AppRoutePath =[^;]*\n[ \t]*\n/);
+    // New members go above the line that ends the union.
     expect(await listedPaths(root)).toEqual([
-      '',
       'about',
       'users',
       'users/:userId',
       'users/settings',
+      '',
     ]);
   });
 
@@ -447,7 +448,7 @@ describe('craft route commands', () => {
     });
 
     expect(result.exitCode).toBe(0);
-    expect(await listedPaths(root)).toEqual(['', 'users/:id', 'users']);
+    expect(await listedPaths(root)).toEqual(['', 'users', 'users/:id']);
   });
 
   const YIELD_HEADER =
@@ -621,6 +622,161 @@ ${listedRootRoutes(
     expect(existsSync(join(root, 'src/app/users/users.routes.ts'))).toBe(false);
   });
 });
+
+describe('craft route add keeps the file as its author wrote it', () => {
+  const add = (root: string, path: string, redirectTo?: string) =>
+    runRouteAdd({
+      rootDir: root,
+      path,
+      ...(redirectTo
+        ? { redirectTo }
+        : { component: 'src/app/users/user-detail.ts#UserDetail' }),
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+  // Tabs, double quotes, comments, two routes on the same line.
+  const styled = [
+    '// The routes of the app.',
+    'import { assertExhaustiveRouteExceptions, craftRoute, craftRoutes } from "@craft-ts/core";',
+    '',
+    'export const { appRoutes } = craftRoutes("app", [',
+    '\t// The landing page.',
+    '\tcraftRoute("",    {}), // kept as is',
+    '\t{ path: "a" }, { path: "b" },',
+    ']);',
+    '',
+    'assertExhaustiveRouteExceptions(appRoutes);',
+    'type AppRoutePath =',
+    '\t| "" // root',
+    '\t| "a"',
+    '\t| "b";',
+    'type AppRouteRegistry = CraftRouteRegistry<AppRoutePath>;',
+    'declare module "@craft-ts/core" {',
+    '\tinterface CraftRouterRoutesRegistry {',
+    '\t\tApp: AppRouteRegistry;',
+    '\t}',
+    '}',
+    '',
+  ].join('\n');
+
+  const styledRoot = (routes = styled) =>
+    fixture({
+      'src/app/app.routes.ts': routes,
+      'src/app/users/user-detail.ts': component('UserDetail'),
+    });
+  const read = (root: string) =>
+    readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
+
+  it('changes no existing line when it mounts a new feature', async () => {
+    const root = await styledRoot();
+
+    const result = await add(root, '/users/:userId');
+
+    expect(result.exitCode).toBe(0);
+    const after = await read(root);
+    expect(addedLines(styled, after)).toEqual([
+      '\t{ path: "users", loadChildren: ({ withRetry }) => withRetry(import("./users/users.routes")).then((m) => m.usersRoutes) },',
+      '\t| "users"',
+      '\t| "users/:userId"',
+      '',
+      'assertChildRouteMounts(appRoutes);',
+      '',
+      "type _CheckAppDI = ValidateCascadeRoutesFile<'CraftRouter' | 'CraftActivatedRoute', never, typeof appRoutes>;",
+      'type _CanRunApp = CanRun<_CheckAppDI>;',
+    ]);
+    // The one line that gains the names it now imports.
+    expect(after).toContain(
+      'import { assertExhaustiveRouteExceptions, craftRoute, craftRoutes, assertChildRouteMounts, type ValidateCascadeRoutesFile, type CanRun } from "@craft-ts/core";',
+    );
+  });
+
+  it('adds only the new lines of a redirect', async () => {
+    const routes =
+      styled.replace(
+        'craftRoutes } from',
+        'craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from',
+      ) +
+      'type _CheckAppDI = ValidateCascadeRoutesFile<never, never, typeof appRoutes>;\n';
+    const root = await styledRoot(routes);
+
+    await add(root, '/old', '/a');
+
+    expect(addedLines(routes, await read(root))).toEqual([
+      '\t{ path: "old", redirectTo: "/a", pathMatch: "full" },',
+      '\t| "old"',
+    ]);
+  });
+
+  it('writes the component route with the indentation of the file', async () => {
+    const root = await styledRoot();
+
+    await add(root, '/detail', undefined);
+    await runRouteAdd({
+      rootDir: root,
+      path: '/inline',
+      parent: 'src/app/app.routes.ts#appRoutes',
+      component: 'src/app/users/user-detail.ts#UserDetail',
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+    expect(await read(root)).toContain(
+      [
+        '\t{ path: "a" }, { path: "b" },',
+        '\t{ path: "detail", loadChildren: ({ withRetry }) => withRetry(import("./detail/detail.routes")).then((m) => m.detailRoutes) },',
+        '\tcraftRoute("inline", {',
+        '\t\t...loadCraftComponent(({ withRetry }: CraftRouteLazyLoadHelpers) => withRetry(import("./users/user-detail")).then((m) => m.UserDetail)),',
+        '\t}),',
+        ']);',
+      ].join('\n'),
+    );
+  });
+
+  it.each([
+    ['[\n  { path: "a" } // a\n]', '[\n  { path: "a" }, // a\n  NEW\n]'],
+    ['[\n  { path: "a" }]', '[\n  { path: "a" },\n  NEW]'],
+    ['[{ path: "a" }]', '[{ path: "a" }, NEW]'],
+    ['[{ path: "a" },]', '[{ path: "a" }, NEW,]'],
+    ['[]', '[\n  NEW,\n]'],
+    ['[\n  // none yet\n]', '[\n  // none yet\n  NEW,\n]'],
+  ])('appends to %j without moving anything', async (before, expected) => {
+    const route = '{ path: "new", redirectTo: "/a", pathMatch: "full" }';
+    const crlf = (text: string) => text.replaceAll('\n', '\r\n');
+    const root = await styledRoot(
+      crlf(
+        `import { craftRoutes } from "@craft-ts/core";\nexport const { appRoutes } = craftRoutes("app", ${before});\n`,
+      ),
+    );
+
+    await add(root, '/new', '/a');
+
+    expect(await read(root)).toContain(
+      crlf(`craftRoutes("app", ${expected.replace('NEW', route)});`),
+    );
+  });
+});
+
+/** The lines of `after` that are not the ones of `before`, in their order. */
+function addedLines(before: string, after: string): string[] {
+  const kept = before.split('\n').slice(0, -1);
+  const added: string[] = [];
+  let next = 0;
+  for (const line of after.split('\n').slice(0, -1)) {
+    if (line === kept[next]) next += 1;
+    // The import line is the one that may gain names.
+    else if (
+      line.startsWith('import {') &&
+      kept[next]?.startsWith('import {')
+    ) {
+      next += 1;
+    } else added.push(line);
+  }
+  expect(kept.slice(next)).toEqual([]);
+  return added;
+}
 
 async function fixture(files: Record<string, string>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'craft-route-command-'));
