@@ -1,14 +1,11 @@
-import {
-  createHttpServer,
-  createServer,
-  type ServerRoute,
-} from '@craft-ts/core/server';
+import { createServer, type ServerRoute } from '@craft-ts/core/server';
+import { addAnimal } from './app/animal/add-animal.fn-serveur';
 import { uploadAvatar } from './app/upload/avatar.fn-serveur';
 
 export const SERVER_FUNCTIONS_PATH = '/__server-functions';
 
 export const functions = createServer({
-  functions: [uploadAvatar],
+  functions: [uploadAvatar, addAnimal],
   runtimeOptions: { maxBodyBytes: 65_536, timeoutMs: 10_000 },
 });
 
@@ -19,8 +16,3 @@ export const serverFunctionRoute = {
   maxBodyBytes: (request: Request) => functions.bodyLimit(request),
   handler: (request: Request) => functions.handle(request),
 } satisfies ServerRoute;
-
-/** The endpoint of the development server; production adds the route to its API. */
-export const developmentApplication = createHttpServer({
-  routes: [serverFunctionRoute],
-});

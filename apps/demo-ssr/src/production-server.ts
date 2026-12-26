@@ -23,7 +23,10 @@ import {
   createSecurityMiddleware,
   type ServerRoute,
 } from '@craft-ts/core/server';
+import { CRAFT_FORM_ENDPOINT } from '@craft-ts/core';
 import { respondWithApplication } from './node-adapter';
+import { FORM_PAGE_PATH, FORM_RETURN_PATH, formRoute } from './form-route';
+import { createDemoForms } from './server-forms';
 import { renderDeferredApi, renderPage, type RenderAssets } from './server';
 import { SERVER_FUNCTIONS_PATH, serverFunctionRoute } from './server-functions';
 
@@ -72,6 +75,8 @@ const contentTypes: Readonly<Record<string, string>> = {
 };
 
 const assets = await loadRenderAssets();
+// No default: without a secret the process does not start.
+const forms = createDemoForms(process.env.FORM_SECRET);
 let ready = false;
 let shuttingDown = false;
 const apiRoutes: readonly ServerRoute[] = [
@@ -99,6 +104,7 @@ const apiRoutes: readonly ServerRoute[] = [
     handler: async () => Response.json(await renderDeferredApi()),
   },
   serverFunctionRoute,
+  formRoute(forms, assets),
 ];
 const apiApplication = createHttpApplication({
   routes: apiRoutes,
@@ -226,9 +232,21 @@ async function handleRequest(
     return;
   }
 
-  const result = await renderPage(requestUrl, assets, cspNonce);
+  const page =
+    requestUrl.pathname === FORM_PAGE_PATH
+      ? await forms.page(
+          new Request(requestUrl, {
+            headers: { cookie: request.headers.cookie ?? '' },
+          }),
+          { returnPath: FORM_RETURN_PATH },
+        )
+      : undefined;
+  const result = await renderPage(requestUrl, assets, cspNonce, page?.form);
+  const headers = page?.headers({ 'cache-control': 'no-store' });
+  const cookies = headers?.getSetCookie() ?? [];
+  if (cookies.length > 0) response.setHeader('set-cookie', cookies);
   send(response, result.status, 'text/html; charset=utf-8', result.html, {
-    'cache-control': 'no-store',
+    'cache-control': headers?.get('cache-control') ?? 'no-store',
     'x-demo-rendered-by': 'ssr',
   });
 }
@@ -329,6 +347,7 @@ function isApiPath(pathname: string): boolean {
     pathname === '/health' ||
     pathname === '/ready' ||
     pathname === SERVER_FUNCTIONS_PATH ||
+    pathname === CRAFT_FORM_ENDPOINT ||
     pathname === '/api' ||
     pathname.startsWith('/api/')
   );

@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type ViteDevServer } from 'vite';
 import * as path from 'node:path';
@@ -47,6 +48,9 @@ function demoSsrTypecheckStatusPlugin() {
 }
 
 function ssrDemoPlugin() {
+  // The development server only: tokens do not survive its restart.
+  const formSecret =
+    process.env['FORM_SECRET'] ?? randomBytes(48).toString('base64');
   return {
     name: 'demo-ssr-renderer',
     configureServer(server: ViteDevServer) {
@@ -64,14 +68,24 @@ function ssrDemoPlugin() {
 
         void (async () => {
           try {
-            if (url.pathname === '/__server-functions') {
-              const [{ developmentApplication }, { respondWithApplication }] =
-                await Promise.all([
-                  server.ssrLoadModule('/src/server-functions.ts'),
-                  server.ssrLoadModule('/src/node-adapter.ts'),
-                ]);
+            const [
+              { serverFunctionRoute },
+              { createDemoForms },
+              { developmentApplication, FORM_PAGE_PATH, FORM_RETURN_PATH },
+              { respondWithApplication },
+            ] = await Promise.all([
+              server.ssrLoadModule('/src/server-functions.ts'),
+              server.ssrLoadModule('/src/server-forms.ts'),
+              server.ssrLoadModule('/src/form-route.ts'),
+              server.ssrLoadModule('/src/node-adapter.ts'),
+            ]);
+            const forms = createDemoForms(formSecret);
+            if (
+              url.pathname === serverFunctionRoute.path ||
+              url.pathname === forms.path
+            ) {
               await respondWithApplication(
-                developmentApplication,
+                developmentApplication(forms),
                 request,
                 response,
               );
@@ -92,8 +106,25 @@ function ssrDemoPlugin() {
               return;
             }
 
-            const result = await renderer.renderPage(url);
+            const page =
+              url.pathname === FORM_PAGE_PATH
+                ? await forms.page(
+                    new Request(url, {
+                      headers: { cookie: request.headers.cookie ?? '' },
+                    }),
+                    { returnPath: FORM_RETURN_PATH },
+                  )
+                : undefined;
+            const result = await renderer.renderPage(
+              url,
+              undefined,
+              undefined,
+              page?.form,
+            );
             response.statusCode = result.status;
+            for (const [name, value] of page?.headers() ?? []) {
+              response.setHeader(name, value);
+            }
             response.setHeader('content-type', 'text/html; charset=utf-8');
             response.setHeader('x-demo-rendered-by', 'ssr');
             response.end(result.html);
