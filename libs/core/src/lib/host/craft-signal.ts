@@ -2,11 +2,18 @@ import {
   computed,
   effect,
   endBatch,
+  getActiveSub,
   setActiveSub,
   signal,
   startBatch,
 } from 'alien-signals';
 import { RAW_REACTIVE_VALUE } from '../reactive-read';
+import {
+  ɵreattachComputed,
+  ɵreleaseIfUnwatched,
+  ɵtrackComputedNode,
+  type ɵReleasableComputed,
+} from './craft-computed-release';
 
 // alien-signals v3 flushes effects synchronously. Outlet view-transition
 // swaps also run CRAFT_SYNC_TEMPLATE_FLUSH inside startViewTransition.
@@ -219,6 +226,7 @@ export function craftComputed<T>(
   const equal = options?.equal ?? Object.is;
   let hasPrevious = false;
   const derived = computed<CraftSettlement<T>>((previous) => {
+    ɵtrackComputedNode(record);
     let next: CraftSettlement<T>;
     try {
       next = { ok: true, value: compute() };
@@ -237,8 +245,13 @@ export function craftComputed<T>(
     hasPrevious = true;
     return result;
   });
+  const record: ɵReleasableComputed = { derived, queued: false };
   const value = (() => {
+    if (record.sources) ɵreattachComputed(record);
     const settlement = derived();
+    if (!record.node?.subs && !record.queued && !getActiveSub()) {
+      ɵreleaseIfUnwatched(record);
+    }
     // A computed read from inside its own first evaluation has nothing settled
     // yet, and alien-signals hands back the node's still-unassigned value. That
     // is a cycle in the graph, and it stays the caller's to resolve — but it
@@ -266,6 +279,7 @@ export function craftLinkedSignal<T>(options: {
   let localValue!: T;
 
   const derived = computed<T>((previous) => {
+    ɵtrackComputedNode(record);
     revision();
     const source = options.source();
     if (!hasSource || !Object.is(previousSource, source)) {
@@ -282,7 +296,15 @@ export function craftLinkedSignal<T>(options: {
     hasComputedValue = true;
     return result;
   });
-  const value = (() => derived()) as CraftWritableSignal<T>;
+  const record: ɵReleasableComputed = { derived, queued: false };
+  const value = (() => {
+    if (record.sources) ɵreattachComputed(record);
+    const next = derived();
+    if (!record.node?.subs && !record.queued && !getActiveSub()) {
+      ɵreleaseIfUnwatched(record);
+    }
+    return next;
+  }) as CraftWritableSignal<T>;
   value.set = (next) => {
     if (!hasSource) {
       previousSource = untracked(options.source);
@@ -295,7 +317,7 @@ export function craftLinkedSignal<T>(options: {
     revision(untracked(() => revision()) + 1);
     raiseWatcherFailures();
   };
-  value.update = (update) => value.set(update(untracked(() => derived())));
+  value.update = (update) => value.set(update(untracked(value)));
   const branded = brand(value);
   branded.asReadonly = () => craftComputed(() => branded());
   return branded;

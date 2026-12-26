@@ -170,6 +170,10 @@ token.
 
 ## Caveats
 
+- A computed read outside any effect or template (in an event handler or a
+  loader) does not stay attached to its sources: it is released at the end of
+  the current turn, so dropping it frees it. Its cached value is kept, and is
+  computed again only when a source changed.
 - `craftComputed(...)` must be created inside an injection context.
 - Unknown yielded values are rejected with a `craftComputed`-specific error.
 - `onAppStart(...)` is not supported inside `craftComputed(...)`.
