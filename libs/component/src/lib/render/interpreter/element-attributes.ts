@@ -5,6 +5,11 @@
  */
 
 import {
+  trustedHtml,
+  trustedScriptUrl,
+  trustedUnsafeHtml,
+} from '../trusted-types';
+import {
   ɵrunCraftCleanups,
   ɵdestroyCraftOwner,
   ɵinjectCraftSecurityPolicy,
@@ -444,7 +449,7 @@ export function applyAttribute(
       return;
     }
     if (key === 'innerHTML') {
-      renderer.setProperty(element, key, '');
+      renderer.setProperty(element, key, trustedHtml(''));
       return;
     }
   }
@@ -486,9 +491,10 @@ export function applyAttribute(
       allowedSchemes: policy?.dom.allowedUrlSchemes ?? undefined,
     };
     const resourceOrigins = policy?.dom.allowedResourceOrigins ?? [];
-    const resource = isCraftResourceUrlAttribute(normalizedKey);
-    // The tag is read for resource attributes only.
-    const tag = resource ? renderer.tagOf(element) : '';
+    const tag = renderer.tagOf(element);
+    // An SVG script names its file with `href`: it loads code, not a page.
+    const resource =
+      isCraftResourceUrlAttribute(normalizedKey) || tag === 'script';
     const passive = resource && isPassiveResource(tag, normalizedKey);
     const resourceOptions = { ...urlOptions, originPatterns: passive };
     try {
@@ -504,6 +510,10 @@ export function applyAttribute(
       reportRefusedResource(context, tag, normalizedKey, error);
       // Removed, not left as it was: an update must not keep the former one.
       renderer.removeAttribute(element, key);
+      return;
+    }
+    if (tag === 'script' && value !== null) {
+      renderer.setAttribute(element, key, trustedScriptUrl(String(value)));
       return;
     }
   }
@@ -528,9 +538,9 @@ export function applyAttribute(
   if (key === 'innerHTML') {
     const security = securityPolicyOf(context);
     if (isCraftSafeHtml(value)) {
-      renderer.setProperty(element, key, value.value);
+      renderer.setProperty(element, key, trustedHtml(value.value));
     } else if (isCraftUnsafeHtml(value) && security?.dom.allowUnsafeHtml) {
-      renderer.setProperty(element, key, value.value);
+      renderer.setProperty(element, key, trustedUnsafeHtml(value.value));
     } else {
       throw new CraftDomSecurityError(
         'CRAFT_DOM_RAW_HTML_BLOCKED',

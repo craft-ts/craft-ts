@@ -772,14 +772,20 @@ export type SecurityMiddlewareOptions = Readonly<{
    * ce qui vide la CSP d'une partie de son intérêt.
    */
   readonly useNonce?: boolean;
-  /** Sources supplémentaires, par directive, ajoutées à la politique de base. */
-  readonly directives?: Readonly<Record<string, readonly string[]>>;
+  /** Voir `CspDirectives` : ajoute des sources, ou retire une directive. */
+  readonly directives?: CspDirectives;
   /**
    * Adds `blob:` to `img-src`. Set it with the `dom.allowLocalImages` option of
    * the security policy.
    */
   readonly allowLocalImages?: boolean;
 }>;
+
+/**
+ * Par directive : des sources ajoutées à la politique de base, ou `false` pour
+ * retirer la directive entière.
+ */
+export type CspDirectives = Readonly<Record<string, readonly string[] | false>>;
 
 export function createSecurityMiddleware(
   options: SecurityMiddlewareOptions = {},
@@ -825,10 +831,14 @@ export function createSecurityMiddleware(
 /**
  * Politique de base. Les domaines appartiennent au projet : `directives`
  * ajoute des sources, la lib ne décide que du socle restrictif.
+ *
+ * Trusted Types est exigé : le navigateur refuse une simple chaîne écrite comme
+ * HTML, d'où qu'elle vienne. Seules sont admises au départ la politique du HTML
+ * assaini par le renderer et celle du JSON-LD de la page.
  */
 export function contentSecurityPolicy(
   nonce?: string,
-  directives: Readonly<Record<string, readonly string[]>> = {},
+  directives: CspDirectives = {},
   options: Readonly<{ allowLocalImages?: boolean }> = {},
 ): string {
   const base: Record<string, string[]> = {
@@ -850,9 +860,12 @@ export function contentSecurityPolicy(
       ...(options.allowLocalImages === true ? ['blob:'] : []),
     ],
     'connect-src': ["'self'"],
+    'require-trusted-types-for': ["'script'"],
+    'trusted-types': ['craft-ts', 'craft-ts#json-ld'],
   };
   for (const [directive, sources] of Object.entries(directives)) {
-    base[directive] = [...(base[directive] ?? []), ...sources];
+    if (sources === false) delete base[directive];
+    else base[directive] = [...(base[directive] ?? []), ...sources];
   }
   return Object.entries(base)
     .map(([directive, sources]) => `${directive} ${sources.join(' ')}`)
