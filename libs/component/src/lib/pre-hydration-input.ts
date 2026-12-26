@@ -2,7 +2,9 @@
  * What the person entered into a server rendered field before the page was
  * hydrated. The bindings write the state over it, so it is read before the
  * mount and entered again once every listener is attached: the field keeps it
- * and the application hears it, as it would have a moment later.
+ * and the application hears it, as it would have a moment later. A field
+ * entered again since then, while the hydration was waiting, keeps the newer
+ * input.
  */
 
 /** A field Craft rendered: the only ones that can have a binding or a listener. */
@@ -24,7 +26,7 @@ type Replay = () => void;
 export function capturePreHydrationInput(host: Element): Replay {
   // Portals render outside the host, under the same hydration identity.
   const rootKey = host.getAttribute('data-craft-hk');
-  const replays: Replay[] = [];
+  const replays: { field: Element; replay: Replay }[] = [];
   for (const field of host.ownerDocument.querySelectorAll(FIELDS)) {
     const key = field.getAttribute('data-craft-hk') ?? '';
     if (!host.contains(field) && !key.startsWith(`${rootKey}/`)) continue;
@@ -42,12 +44,38 @@ export function capturePreHydrationInput(host: Element): Replay {
           : captureInput(field as HTMLInputElement);
     if (replay) {
       // A field the hydration replaced is not the one the person filled in.
-      replays.push(() => {
-        if (field.isConnected) replay();
-      });
+      replays.push({ field, replay });
     }
   }
-  return () => replays.forEach((replay) => replay());
+  if (!replays.length) return () => undefined;
+  const entered = new Set<EventTarget>();
+  const note = (event: Event) => {
+    const [target] = event.composedPath();
+    if (target) entered.add(target);
+  };
+  host.ownerDocument.addEventListener('input', note, true);
+  return () => {
+    host.ownerDocument.removeEventListener('input', note, true);
+    // Decided before any replay: replaying sends `input` too.
+    const due = replays.filter(
+      ({ field }) => field.isConnected && !enteredSince(field, entered),
+    );
+    due.forEach(({ replay }) => replay());
+  };
+}
+
+/** A radio is also answered by choosing another one of its group. */
+function enteredSince(field: Element, entered: ReadonlySet<EventTarget>) {
+  if (entered.has(field)) return true;
+  if (!isRadio(field)) return false;
+  return [...entered].some(
+    (other) =>
+      isRadio(other) && other.name === field.name && other.form === field.form,
+  );
+}
+
+function isRadio(target: EventTarget): target is HTMLInputElement {
+  return (target as Partial<HTMLInputElement>).type === 'radio';
 }
 
 function captureInput(field: HTMLInputElement): Replay | undefined {

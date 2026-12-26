@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
 import {
   CraftFieldDirective,
+  craftRoutes,
   craftService,
   craftSignal,
   craftUse,
   insertForm,
   insertFormAttributes,
+  provideCraftRouter,
   state,
   withProviders,
 } from '@craft-ts/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   craftComponent,
+  CraftRouterOutlet,
   div,
   hydrateCraft,
   input,
@@ -182,5 +185,69 @@ describe('input entered before hydration', () => {
     page.hydrate();
     await Promise.resolve();
     expect(seen).toEqual([]);
+  });
+
+  // A lazy route keeps the hydration open while its chunk loads: the listeners
+  // are attached by then, and the person keeps typing.
+  it('keeps what was typed while the hydration was still waiting', async () => {
+    const text = craftSignal('server');
+    const pick = craftSignal('x');
+    const Page = craftComponent('PreHydrationLazyPage', function* () {
+      return div('page');
+    });
+    const { preHydrationPagesRoutes } = craftRoutes('preHydrationPages', [
+      { path: 'home', component: Page },
+    ]);
+    const { preHydrationLazyRoutes } = craftRoutes('preHydrationLazy', [
+      { path: '', loadChildren: async () => preHydrationPagesRoutes },
+    ]);
+    const App = craftComponent('PreHydrationLazyRoot', () =>
+      div([
+        input({
+          id: 'text',
+          value: () => text(),
+          input: (event: Event) =>
+            text.set((event.target as HTMLInputElement).value),
+        }),
+        div(
+          ['x', 'y', 'z'].map((value) =>
+            input({
+              id: value,
+              type: 'radio',
+              name: 'g',
+              value,
+              checked: () => pick() === value,
+              change: () => pick.set(value),
+            }),
+          ),
+        ),
+        CraftRouterOutlet(),
+      ]),
+    );
+    const config = {
+      providers: [
+        provideCraftRootComponent(App),
+        provideCraftRouter(preHydrationLazyRoutes.toRoutes()),
+      ],
+    };
+    const { html } = await renderCraft({ config, url: '/home' });
+    window.history.replaceState(null, '', '/home');
+    document.body.innerHTML = html;
+    const host = document.querySelector('craft-root') as HTMLElement;
+    const field = (id: string) =>
+      host.querySelector(`#${id}`) as HTMLInputElement;
+    field('text').value = 'before';
+    field('y').click();
+
+    const app = hydrateCraft({ config, host });
+    field('text').value = 'after';
+    field('text').dispatchEvent(new Event('input', { bubbles: true }));
+    field('z').click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect([field('text').value, text()]).toEqual(['after', 'after']);
+    expect([field('z').checked, pick()]).toEqual([true, 'z']);
+    app.destroy();
+    window.history.replaceState(null, '', '/');
   });
 });
