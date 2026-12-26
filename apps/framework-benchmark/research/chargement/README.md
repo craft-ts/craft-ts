@@ -264,3 +264,143 @@ L'écart est presque entièrement du style. Sur l'aller-retour de `/counter` il 
 - `herbierSpin` tourne aussi dans la fenêtre de retour jusqu'au démontage.
 - Des ms CPU d'un conteneur partagé, navigateur sans affichage. Pas de témoin Solid.
 - Cause de la dispersion du témoin : non établie.
+
+# Page dormante (étape C2)
+
+La construction rend `/counter` et `/herbier` en HTML par le vrai `renderCraft` ; le navigateur ne reçoit qu'un écouteur en ligne. Au premier geste, il charge l'application, hydrate, puis rejoue l'événement. Rien n'est modifié dans `libs/` ni `apps/demo`. Séries du 26 décembre 2026, commit `40fe96e`, Chromium 159.0.8154.112, Node 24.24.0, conteneur partagé. Données : `mesures/c2.json`.
+
+**Décision, selon ma série : aucun des quatre cas d'abandon n'est atteint.** Le gain au chargement est de 61 à 63 % sur `/counter` et de 43 à 49 % sur `/herbier` (CPU du fil principal). Le coût est différé, pas supprimé : le premier clic passe de 4 à 6 ms à 71 à 94 ms en médiane. L'adoption est une décision de Romain.
+
+## Les quatre cas d'abandon
+
+| Cas                                          | Seuil d'abandon      | `/counter`     | `/herbier`      | Atteint |
+| -------------------------------------------- | -------------------- | -------------- | --------------- | ------- |
+| Gain au chargement, passe la moins favorable | moins de 35 %        | 60,7 %         | 42,8 %          | non     |
+| Écouteur compressé (gzip 9)                  | plus de 5 000 octets | 1 319          | 1 297           | non     |
+| Premier clic, **pire cas** de 31 (médiane)   | plus de 200 ms       | 83,8 (70,6) ms | 125,0 (93,7) ms | non     |
+| Divergence d'hydratation inévitable          | une seule            | aucune         | aucune          | non     |
+
+Le plan ne dit pas si 200 ms porte sur la médiane ou sur le pire cas. La lecture stricte (pire cas) a été fixée avant la mesure ; ici les deux lectures concluent de même.
+
+## Chargement (série 1 : 9 passes de 31 chargements)
+
+Grandeur de décision : `ThreadTime`, à la même fin que la référence (même contenu visible). Médiane des passes [min ; max], ms.
+
+| Route, grandeur         | référence             | dormante              | écart des médianes |
+| ----------------------- | --------------------- | --------------------- | ------------------ |
+| `/counter` `ThreadTime` | 75,1 [70,1 ; 85,2]    | 29,0 [26,5 ; 32,2]    | −61,4 %            |
+| `/counter` processus    | 127,0 [117,0 ; 156,8] | 63,4 [57,2 ; 72,0]    | −50,1 %            |
+| `/counter` repos        | 77,3 [72,5 ; 85,9]    | 29,5 [26,9 ; 32,7]    | −61,9 %            |
+| `/counter` horloge      | 143,7 [130,9 ; 182,9] | 125,7 [121,3 ; 129,2] | −12,5 %            |
+| `/herbier` `ThreadTime` | 124,8 [103,2 ; 133,9] | 66,8 [56,9 ; 73,1]    | −46,5 %            |
+| `/herbier` processus    | 189,2 [150,0 ; 208,8] | 105,1 [88,7 ; 116,0]  | −44,4 %            |
+| `/herbier` repos        | 161,7 [131,7 ; 176,5] | 103,7 [80,4 ; 115,3]  | −35,9 %            |
+| `/herbier` horloge      | 189,7 [153,4 ; 221,7] | 162,8 [149,0 ; 175,0] | −14,2 %            |
+
+Témoin A/A et gain, passe par passe (`ThreadTime`, %) :
+
+| Passe             | 1    | 2    | 3    | 4    | 5    | 6    | 7    | 8    | 9    |
+| ----------------- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
+| `/counter` témoin | −0,1 | +1,4 | +0,4 | −0,6 | +4,0 | −0,1 | +0,5 | −2,6 | +1,8 |
+| `/counter` gain   | 62,9 | 62,7 | 60,9 | 62,0 | 60,7 | 61,6 | 61,8 | 62,8 | 61,8 |
+| `/herbier` témoin | +0,8 | +1,9 | −0,5 | +1,1 | +0,9 | +3,0 | +2,7 | +0,6 | +4,9 |
+| `/herbier` gain   | 48,6 | 43,8 | 45,4 | 46,2 | 44,7 | 47,6 | 42,8 | 44,9 | 47,4 |
+
+- Règle de lecture : écart maximal du témoin E = 4,0 % (`/counter`) et 4,9 % (`/herbier`), soit un seuil 3 × E de 12,1 % et 14,6 %. Le gain de chaque passe le dépasse.
+- Le champ `verdict` de `route-lab.mjs` (« non mesurable ici ») applique le seuil de 3 % de C0 : ignoré ici.
+- **Sur l'horloge, rien n'est conclu** : la médiane des passes ne baisse que de 12,5 % et 14,2 %, alors que le témoin A/A de cette colonne s'écarte jusqu'à 29,1 % (`/counter`) et 11,5 % (`/herbier`). Le gain montré ici est du CPU ; qu'il fasse arriver l'écran plus tôt n'est pas établi.
+- La colonne « repos » (400 ms après la fin) de `/herbier` descend à 34,4 % et 34,7 % de gain sur deux passes. Ce n'est pas la grandeur de décision : l'animation de la page tourne aussi sans JavaScript et pèse dans les deux variantes.
+- Le témoin de la colonne « processus » monte à 14,1 % sur une passe de `/counter`.
+
+## Premier clic (série 2 : 31 répétitions, fichiers en cache, CPU non ralenti)
+
+Du `pointerdown` à la première mutation où l'état attendu est vrai (`counter-value` à « 1 », message « Saved to the herbarium. »). Médiane [min ; max], ms.
+
+| Route      | référence démarrée | dormante            | dormante, deux images après | dont réveil        |
+| ---------- | ------------------ | ------------------- | --------------------------- | ------------------ |
+| `/counter` | 3,6 [3,2 ; 5,8]    | 70,6 [57,5 ; 83,8]  | 75,3 [71,3 ; 88,4]          | 32,9 [28,3 ; 40,6] |
+| `/herbier` | 5,8 [5,1 ; 9,8]    | 93,7 [83,8 ; 125,0] | 102,0 [89,5 ; 130,9]        | 52,2 [45,0 ; 75,9] |
+
+Deux images après, la référence vaut 5,5 ms (`/counter`) et 19,8 ms (`/herbier`). « Réveil » va de l'appel de `reveiller()` à la fin de l'hydratation : le reste comprend le chargement des modules depuis le cache et leur évaluation. L'appui et le relâchement de la souris sont sans délai : cas défavorable, un humain laisse quelques dizaines de ms entre les deux.
+
+## Poids (octets, gzip 9)
+
+| Route      | écouteur (brut / gzip) | page dormante (brut / gzip) | surcoût des clés et marqueurs (brut / gzip) | JS chargé au réveil (fichiers, brut / gzip) | JS de la référence    |
+| ---------- | ---------------------- | --------------------------- | ------------------------------------------- | ------------------------------------------- | --------------------- |
+| `/counter` | 2 668 / 1 319          | 71 098 / 9 635              | 7 414 / 766                                 | 52, 459 225 / 156 041                       | 36, 448 374 / 147 549 |
+| `/herbier` | 2 622 / 1 297          | 259 831 / 19 050            | 54 150 / 3 735                              | 50, 473 548 / 158 381                       | 34, 462 654 / 149 840 |
+
+Le document de référence pèse 4 648 octets (1 367 gzip). La liste de préchargement est comprise dans l'écouteur. Les deux dernières colonnes sont compressées fichier par fichier, et ont été calculées après les séries : elles ne sont pas dans `c2.json`. Les bancs servent sans compression.
+
+## Équivalence
+
+`controle.mjs` : 119 contrôles, aucun échec (détail dans `mesures/c2.json`).
+
+- DOM normalisé identique à la référence avant le clic et 600 ms après (57 éléments ; 269 puis 274).
+- **Seule différence admise**, sur `/herbier` : `value=""` sur `#gallery-name` et `value="x"` sur `#gallery-invalid`. Le HTML ne porte la valeur que par l'attribut, le client écrit la propriété. Les propriétés sont égales.
+- Aucune divergence d'hydratation, aucune erreur de page, aucun 404 ; aucun JavaScript chargé avant le geste.
+- DOM repris et non recréé : une propriété posée sur le bouton et sur `main` avant le clic se retrouve après.
+- Contrôle négatif : un texte rendu modifié donne une divergence sur les deux routes. Sans le fichier d'entrée, l'échec de l'import apparaît en erreur de page.
+- Même état final (DOM, URL, focus, nombre d'éléments) pour : trois clics rapides sur `+1` (3) ; Entrée sur `+1` (1, pas 2) ; bouton de navigation (132 éléments) ; flèche bas sur ce bouton (focus sur le premier lien) ; onglet « Query » ; bascule clair/sombre ; lien d'évitement ; lien externe `target="_blank"`. Un témoin posé avant l'écouteur confirme que ces gestes ont été faits application endormie.
+
+## `preventDefault` synchrone
+
+| Cas                                      | Ce qui se passe                                                                                                                                                       | Vérifié                                                                                                                       |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Bouton                                   | action native annulée, refaite au rejeu                                                                                                                               | oui                                                                                                                           |
+| Lien sans `target`                       | retenu ; au rejeu, le routeur peut appeler `preventDefault` à temps (`libs/core/src/lib/craft-router.ts:756`), sinon le clic rejoué suit le lien. Il attend le réveil | suivi d'un lien vérifié (évitement) ; lien interne du routeur **non vérifié** (aucun n'est visible sans ouvrir la navigation) |
+| Lien d'évitement                         | mène à `/#main` dans les deux variantes, à cause de `<base href="/">` : pas un effet de la page dormante                                                              | oui                                                                                                                           |
+| Lien `a[target]`, clic avec modification | natif                                                                                                                                                                 | `a[target]` oui ; modification non vérifiée                                                                                   |
+| Formulaire                               | retenu, rejoué par `requestSubmit`                                                                                                                                    | **non vérifié** : aucun formulaire sur ces routes (ailleurs, par exemple `login-form.ts:94`)                                  |
+| `keydown`                                | jamais annulé : une flèche peut faire défiler la page avant le rejeu, alors que `apps/demo/src/app/app.ts:161`, `179`, `199`, `213` l'auraient empêché                | lu dans le code, défilement non mesuré                                                                                        |
+
+Non couverts : glisser, molette, tactile, saisie pendant le réveil (l'événement `input` n'est pas rejoué), API qui exigent une activation utilisateur récente.
+
+## Ce que voit l'utilisateur
+
+Le même écran avec moins de travail au chargement, puis un premier geste plus lent que sur la référence : environ 70 ms sur `/counter` et 95 ms sur `/herbier` en médiane, fichiers en cache. Les gestes suivants sont ceux de l'application ordinaire. Le coût est **différé, pas supprimé**, et la page charge au réveil un peu plus de JavaScript que la référence.
+
+## Limites
+
+- **La première visite au réseau réel n'est pas mesurée** : au premier geste, le JavaScript n'est pas en cache, et le délai dépendra du réseau (environ 156 ko compressés en une cinquantaine de fichiers).
+- L'état du cache de code compilé de V8 pendant la série 2 n'est pas vérifié.
+- Deux routes sans requête, sans minuterie au départ et sans paramètre.
+- Une page qui agit seule devrait se réveiller sans geste.
+- L'instantané est vide : le transfert d'état n'est pas éprouvé.
+- Un `pointerdown` suffit à réveiller : un défilement tactile le ferait sans doute (déduit, non vérifié).
+- Pas de comparaison à Solid. Des ms d'un conteneur partagé, navigateur sans affichage.
+
+## Commandes
+
+```sh
+cd /home/user/craft-ts
+export PATH=/opt/node24/bin:$PATH
+export PLAYWRIGHT_BROWSERS_PATH=/home/user/craft-ts/tmp/pw-browsers
+export NX_DAEMON=false NX_NO_CLOUD=true
+npx nx run demo:build:production --skipSync
+rm -rf tmp/chargement/ref tmp/chargement/aa tmp/chargement/dormante && mkdir -p tmp/chargement
+cp -a dist/apps/demo tmp/chargement/ref
+cp -a dist/apps/demo tmp/chargement/aa
+D=apps/framework-benchmark/research/chargement
+node $D/dormante/preparer.mjs
+node $D/dormante/controle.mjs          # doit passer avant toute série
+V=ref=tmp/chargement/ref,aa=tmp/chargement/aa,dormante=tmp/chargement/dormante
+# série 1, seule
+cat /proc/loadavg > tmp/chargement/c2-serie1.charge
+node $D/route-lab.mjs --variantes $V --dom-different dormante --chargements 31 --sortie tmp/chargement/c2-chargement.json
+cat /proc/loadavg >> tmp/chargement/c2-serie1.charge
+# série 2, seule
+cat /proc/loadavg > tmp/chargement/c2-serie2.charge
+node $D/dormante/premier-clic.mjs --sortie tmp/chargement/c2-clic.json
+cat /proc/loadavg >> tmp/chargement/c2-serie2.charge
+node $D/dormante/rapport.mjs
+```
+
+Chaque série a été lancée une fois, sans coupure. Charge à une minute : 0,41 puis 0,73 (série 1), 0,73 puis 0,58 (série 2).
+
+## Fichiers
+
+- `dormante/ecouteur.js.txt`, `reveil.ts.txt`, `serveur.ts.txt` : écouteur, entrée de réveil, rendu serveur.
+- `dormante/vite.client.ts.txt`, `vite.serveur.ts.txt` : constructions dérivées de celle de la démo.
+- `dormante/preparer.mjs`, `controle.mjs`, `premier-clic.mjs`, `rapport.mjs`, `commun.mjs`.
+- `mesures/c2.json` : empreintes, charge, décision, poids, contrôles, les deux séries brutes.

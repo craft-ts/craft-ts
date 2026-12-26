@@ -1,0 +1,7 @@
+// Rendu serveur des routes, par le vrai `renderCraft` et l'`appConfig` de la démo.
+// Copié par `preparer.mjs` sous `tmp/chargement/dormante-travail/` (d'où les chemins).
+import { renderCraft } from '@craft-ts/component';
+import { appConfig } from '../../../apps/demo/src/app/app.config';
+
+export const rendre = (url: string) =>
+  renderCraft({ config: appConfig, url, mode: 'production' });
