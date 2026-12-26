@@ -243,9 +243,11 @@ route `csrf` check run first, and `uploads` of `createHttpServer` bounds how
 many run at once and for how long. A custom `handler` for the whole server
 keeps reading bodies as before.
 
-`multipart/form-data` is refused (`415`) whatever the security mode: no server
-function declares a file yet. In HTTP traces and recordings, a file or binary
-value is reduced to its size and declared type, and its name is masked.
+`multipart/form-data` is accepted only by a function that declares `files`, and
+refused (`415`) for any other, whatever the security mode. The limit of such a
+call comes from the declaration, and `bodyLimits` wins over it: see
+[File uploads](/guide/app/file-uploads). In HTTP traces and recordings, a file or
+binary value is reduced to its size and declared type, and its name is masked.
 
 ## Find the pieces
 

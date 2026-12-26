@@ -86,6 +86,19 @@ describe('require-server-function-codec', () => {
     expect(result.messages).toEqual([]);
   });
 
+  it('asks a function that takes files for the same two schemas', async () => {
+    const [result] = await lint(
+      [
+        "import { serverFunction, fileField } from '@craft-ts/core/server';",
+        "serverFunction('animals.add', inputSchema, { exposure: 'client', output: outputSchema, files: { photo: fileField({ maxBytes: 10 }) } });",
+        "serverFunction('animals.bad', inputSchema, { exposure: 'client', files: { photo: fileField({ maxBytes: 10 }) } });",
+      ].join('\n'),
+    );
+    expect(result.messages.map((message) => message.messageId)).toEqual([
+      'output',
+    ]);
+  });
+
   it('is enabled as an error in the recommended preset', () => {
     expect(
       plugin.configs.recommended.rules[

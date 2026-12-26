@@ -3,6 +3,21 @@ export const behaviorCatalog = {
   "version": 1,
   "behaviors": [
     {
+      "id": "method:ssrUploadPageView.choosePhoto",
+      "kind": "method",
+      "file": "apps/demo-ssr/src/app/pages/upload-page.ts"
+    },
+    {
+      "id": "method:ssrUploadPageView.submit",
+      "kind": "method",
+      "file": "apps/demo-ssr/src/app/pages/upload-page.ts"
+    },
+    {
+      "id": "mutation:ssrUploadPageView.upload#success",
+      "kind": "mutation",
+      "file": "apps/demo-ssr/src/app/pages/upload-page.ts"
+    },
+    {
       "id": "route:ssr:",
       "kind": "route",
       "file": "apps/demo-ssr/src/app/app.routes.ts"
@@ -36,6 +51,16 @@ export const behaviorCatalog = {
       "id": "route:ssr:static",
       "kind": "route",
       "file": "apps/demo-ssr/src/app/app.routes.ts"
+    },
+    {
+      "id": "route:ssr:upload",
+      "kind": "route",
+      "file": "apps/demo-ssr/src/app/app.routes.ts"
+    },
+    {
+      "id": "server-function:demo.upload-avatar",
+      "kind": "server-function",
+      "file": "apps/demo-ssr/src/app/upload/avatar.fn-client.ts"
     }
   ]
 } as const;

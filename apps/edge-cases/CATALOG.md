@@ -377,14 +377,23 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 
 ## Fonctions serveur — protections (`SEC-*`)
 
-| Id     | Cas limite                                                                          | Source                                                      | Statut CraftTS                    |
-| ------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------- |
-| SEC-01 | limite propre à une fonction : elle seule accepte le corps plus lourd               | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
-| SEC-02 | un appel ne gagne pas la limite d’une autre fonction en la désignant dans l’en-tête | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
-| SEC-03 | origine étrangère : le gros corps n’est pas lu                                      | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
-| SEC-04 | envois lourds simultanés bornés : 503, les appels ordinaires passent                | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
-| SEC-05 | multipart refusé tant qu’aucune fonction ne déclare de fichier                      | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
-| SEC-06 | une trace HTTP ne garde ni le contenu ni le nom d’un fichier                        | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| Id     | Cas limite                                                                           | Source                                                      | Statut CraftTS                    |
+| ------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------- |
+| SEC-01 | limite propre à une fonction : elle seule accepte le corps plus lourd                | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-02 | un appel ne gagne pas la limite d’une autre fonction en la désignant dans l’en-tête  | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-03 | origine étrangère : le gros corps n’est pas lu                                       | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-04 | envois lourds simultanés bornés : 503, les appels ordinaires passent                 | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-05 | multipart refusé pour une fonction qui ne déclare aucun fichier                      | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-06 | une trace HTTP ne garde ni le contenu ni le nom d’un fichier                         | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-07 | envoi de fichier sans `Origin` ni `Sec-Fetch-Site` : refusé sans lire                | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-08 | la limite d’un envoi vient de `files` : un octet de plus que `maxBytes` est refusé   | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-09 | partie de fichier non déclarée : refusée sans reprendre le nom choisi par l’envoyeur | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-10 | partie JSON en double : envoi refusé                                                 | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-11 | type déclaré hors `accept` : refusé                                                  | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-12 | le nom déclaré parvient tel quel au code, qui choisit seul le nom stocké             | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-13 | envoi de très nombreuses petites parties : coupé avant l’analyse, sans lire le reste | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-14 | liste de fichiers vide envoyée avec un autre fichier : l’appel est accepté           | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
+| SEC-15 | fonction portable issue d’un contrat avec `files` : le handler reçoit les fichiers   | (sans source publique : cas dérivé du comportement attendu) | ✅ src/server/protections.spec.ts |
 
 ## Synthèse
 
@@ -415,5 +424,5 @@ Les liens de la colonne « Source » pointent vers l’arbre du dépôt au commi
 | Types — code interdit                         | 12  | 0   | 0   | 0   | 12    |
 | Port — Hacker News (SolidStart)               | 0   | 0   | 1   | 0   | 1     |
 | Ports — exemples effect/ui                    | 0   | 0   | 3   | 0   | 3     |
-| Fonctions serveur — protections               | 6   | 0   | 0   | 0   | 6     |
-| **Total**                                     | 216 | 0   | 10  | 9   | 235   |
+| Fonctions serveur — protections               | 15  | 0   | 0   | 0   | 15    |
+| **Total**                                     | 225 | 0   | 10  | 9   | 244   |

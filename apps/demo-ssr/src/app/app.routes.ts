@@ -13,6 +13,7 @@ type NotFoundPage = typeof import('./pages/not-found-page').NotFoundPage;
 type OverviewPage = typeof import('./pages/overview-page').OverviewPage;
 type RequestPage = typeof import('./pages/request-page').RequestPage;
 type StaticPage = typeof import('./pages/static-page').StaticPage;
+type UploadPage = typeof import('./pages/upload-page').UploadPage;
 
 export const { ssrRoutes } = craftRoutes('ssr', [
   {
@@ -62,6 +63,14 @@ export const { ssrRoutes } = craftRoutes('ssr', [
     ssr: { mode: 'client' },
   },
   {
+    path: 'upload',
+    loadComponent: ({ withRetry }) =>
+      withRetry(import('./pages/upload-page')).then(
+        ({ UploadPage }) => UploadPage,
+      ),
+    ssr: { mode: 'block' },
+  },
+  {
     path: '**',
     loadComponent: ({ withRetry }) =>
       withRetry(import('./pages/not-found-page')).then(
@@ -90,4 +99,5 @@ type _CanRunFallback = CanRun<
 type _CanRunClientOnly = CanRun<
   SsrRouteCheckedDI<ClientOnlyPage, 'path: "client-only"'>
 >;
+type _CanRunUpload = CanRun<SsrRouteCheckedDI<UploadPage, 'path: "upload"'>>;
 type _CanRunNotFound = CanRun<SsrRouteCheckedDI<NotFoundPage, 'path: "**"'>>;

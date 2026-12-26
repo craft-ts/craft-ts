@@ -306,7 +306,17 @@ que seul le processus serveur appelle vont dans `internalFunctions`, que seul
 
 Une fonction inconnue (ou interne) répond comme une requête invalide, pour que
 le catalogue ne s'énumère pas. Les erreurs ordinaires renvoient un 500 générique. Le
-`multipart/form-data` est refusé même avec `mode: 'off'`.
+`multipart/form-data` n'est accepté que par une fonction qui déclare des
+`files` ; les autres le refusent même avec `mode: 'off'`.
+
+Un envoi de fichier exige une origine : sans `Origin` ni `Sec-Fetch-Site`, il
+est refusé. Origine, permissions et place libre sont vérifiées avant le premier
+octet, puis les octets sont comptés au fil du flux. `mode: 'off'` retire le
+contrôle d'origine, pas les limites. `declaredName` et `declaredType` viennent de
+l'expéditeur : Craft n'en tire ni chemin, ni en-tête, ni décision, et `accept`
+n'est qu'un premier filtre. Le fichier est gardé en mémoire pendant l'appel (de
+l'ordre de trois à quatre fois sa taille au pic). Détails dans
+`apps/docs/guide/app/file-uploads.md`.
 
 Une limite plus grande se donne fonction par fonction (`bodyLimits`), jamais à
 tout le registre. Elle ne vaut que pour un appel qui désigne sa fonction avant

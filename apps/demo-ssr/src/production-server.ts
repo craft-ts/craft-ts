@@ -25,6 +25,7 @@ import {
 } from '@craft-ts/core/server';
 import { respondWithApplication } from './node-adapter';
 import { renderDeferredApi, renderPage, type RenderAssets } from './server';
+import { SERVER_FUNCTIONS_PATH, serverFunctionRoute } from './server-functions';
 
 type ViteManifestEntry = Readonly<{
   file: string;
@@ -97,6 +98,7 @@ const apiRoutes: readonly ServerRoute[] = [
     cache: 'no-store',
     handler: async () => Response.json(await renderDeferredApi()),
   },
+  serverFunctionRoute,
 ];
 const apiApplication = createHttpApplication({
   routes: apiRoutes,
@@ -326,6 +328,7 @@ function isApiPath(pathname: string): boolean {
   return (
     pathname === '/health' ||
     pathname === '/ready' ||
+    pathname === SERVER_FUNCTIONS_PATH ||
     pathname === '/api' ||
     pathname.startsWith('/api/')
   );

@@ -10,6 +10,12 @@ import {
 import type { CraftSchema } from './schema-validation';
 import { craftHandshakeName } from './craft-handshake';
 import { isCraftException } from './craft-exception';
+import {
+  receiveServerFunctionFiles,
+  serverFunctionFilesCapacity,
+  ServerFunctionFileError,
+  type ServerFunctionFiles,
+} from './server-function-files';
 
 export type ServerFunctionServerOptions = {
   readonly runtime?: ServerFunctionRuntime;
@@ -32,6 +38,10 @@ export type ServerFunctionServerOptions = {
    * functions keep `runtimeOptions.maxBodyBytes`.
    *
    * Every id must be one of `functions`, the ones served over HTTP.
+   *
+   * A function that declares `files` needs no entry: its limit for a
+   * `multipart/form-data` call comes from that declaration. An entry here
+   * replaces it, higher or lower.
    *
    * A limit above that global one only applies to a call that names its
    * function before the body, with the `x-craft-function-id` header (sent by
@@ -264,12 +274,36 @@ export function createServer(
     }
     bodyLimits.set(id, limit);
   }
+  /** Limit of a multipart call, derived from the `files` of its function. */
+  const fileLimits = new Map<
+    string,
+    { readonly bytes: number; readonly parts: number }
+  >();
+  for (const definition of options.functions) {
+    const files = declaredFiles(definition);
+    if (!files) continue;
+    const { count, bytes } = serverFunctionFilesCapacity(files);
+    fileLimits.set(definition.contract.id, {
+      bytes:
+        bytes +
+        Math.min(maxBodyBytes, MULTIPART_JSON_ALLOWANCE) +
+        count * MULTIPART_PART_ALLOWANCE,
+      // Every file, and the JSON part.
+      parts: count + 1,
+    });
+  }
   const maxUploads = options.uploads?.maxConcurrent ?? 4;
   const uploadTimeoutMs = options.uploads?.timeoutMs ?? 60_000;
   let uploads = 0;
 
-  const bodyLimit = (request: Request): number =>
-    bodyLimits.get(announcedFunction(request).id ?? '') ?? maxBodyBytes;
+  const bodyLimit = (request: Request): number => {
+    const id = announcedFunction(request).id ?? '';
+    return (
+      bodyLimits.get(id) ??
+      (isMultipart(request) ? fileLimits.get(id)?.bytes : undefined) ??
+      maxBodyBytes
+    );
+  };
 
   const run = async (
     /** What the caller may reach: `served` for HTTP, `byId` in process. */
@@ -305,8 +339,15 @@ export function createServer(
             options.checkPermission,
           );
         }
+        const declared = declaredFiles(definition);
+        const received = declared
+          ? receiveServerFunctionFiles(declared, input)
+          : undefined;
         const invoked = definition.invoke(
-          await parseServerFunctionInput(definition, input),
+          await parseServerFunctionInput(
+            definition,
+            received ? received.input : input,
+          ),
           {
             ...options.runtime,
             signal: invocation.signal,
@@ -315,6 +356,7 @@ export function createServer(
               : {}),
           },
           await parseServerFunctionClientContext(definition, clientContext),
+          received?.files,
         );
         // Portable definitions keep their opaque program intact until the
         // adapter sees it. Legacy definitions await the handler here.
@@ -351,15 +393,25 @@ export function createServer(
           { allow: 'POST' },
         );
       }
+      const announced = announcedFunction(request);
+      const multipart = isMultipart(request);
+      // Multipart is only read for a function that declares `files`, and that
+      // is named before the body. Even with checks off.
+      if (multipart && !fileLimits.has(announced.id ?? '')) {
+        return refuseUnread(request, unsupportedContentType());
+      }
       const rejection = checkServerFunctionRequestOrigin(
         request,
         options.security,
       );
       if (rejection) return refuseUnread(request, rejection);
+      if (multipart && multipartBoundary(request) === undefined) {
+        return refuseUnread(request, multipartInvalid());
+      }
 
-      const announced = announcedFunction(request);
       const limit = bodyLimit(request);
-      const large = limit > maxBodyBytes;
+      // An upload takes a slot and the upload deadline, whatever its size.
+      const large = multipart || limit > maxBodyBytes;
       // A raised limit and the URL form both name the function up front: what
       // can be refused without the body is refused before reading it.
       const known = large || announced.inUrl;
@@ -408,6 +460,7 @@ export function createServer(
           limit,
           signal: deadline.signal,
           announcedId: definition.contract.id,
+          multipart,
           onWork: (started) => {
             work = started;
           },
@@ -430,20 +483,51 @@ export function createServer(
       readonly signal?: AbortSignal;
       /** Set once the function was checked before reading. */
       readonly announcedId?: string;
+      /** A `multipart/form-data` body, for a function that declares `files`. */
+      readonly multipart?: boolean;
       readonly onWork?: (work: Promise<unknown>) => void;
     },
   ): Promise<Response> {
     let body: unknown;
     let bodyBytes = 0;
+    let fileParts: MultipartRequest['files'] | undefined;
     try {
       const contentLength = request.headers.get('content-length');
       if (contentLength && Number(contentLength) > read.limit) {
         return refuseUnread(request, bodyTooLarge());
       }
-      const received = await readLimitedBody(request, read.limit, read.signal);
-      if (received === BODY_TOO_LARGE) return bodyTooLarge();
-      bodyBytes = byteLength(received);
-      body = JSON.parse(received) as unknown;
+      let text: string;
+      if (read.multipart) {
+        const declared = fileLimits.get(read.announcedId ?? '');
+        const boundary = multipartBoundary(request);
+        if (!declared || boundary === undefined) return multipartInvalid();
+        const form = await readLimitedForm(
+          request,
+          boundary,
+          {
+            bytes: read.limit,
+            // Each part opens with a delimiter, and one more closes the body.
+            delimiters: declared.parts + MULTIPART_SPARE_PARTS + 1,
+          },
+          read.signal,
+        );
+        if (form === BODY_TOO_LARGE) return bodyTooLarge();
+        if (form === FRAMING_REFUSED) return multipartInvalid();
+        const parts = splitMultipartRequest(form);
+        if (!parts) return multipartInvalid();
+        text = parts.json;
+        fileParts = parts.files;
+      } else {
+        const received = await readLimitedBody(
+          request,
+          read.limit,
+          read.signal,
+        );
+        if (received === BODY_TOO_LARGE) return bodyTooLarge();
+        text = received;
+      }
+      bodyBytes = byteLength(text);
+      body = JSON.parse(text) as unknown;
     } catch {
       if (read.signal?.aborted) {
         return secureJson(
@@ -451,6 +535,7 @@ export function createServer(
           408,
         );
       }
+      if (read.multipart) return multipartInvalid();
       return secureJson(
         {
           error: {
@@ -468,16 +553,27 @@ export function createServer(
       return invalidRequest();
     }
     // A lower limit cannot be escaped by not naming the function up front.
-    if (bodyBytes > (bodyLimits.get(body['id']) ?? read.limit)) {
+    // Of a multipart body, this is the JSON part: it keeps the JSON limit.
+    const jsonLimit = read.multipart ? maxBodyBytes : read.limit;
+    if (bodyBytes > (bodyLimits.get(body['id']) ?? jsonLimit)) {
       return bodyTooLarge();
     }
     try {
       assertSupportedProtocol(body['protocolVersion']);
       const requestId = safeRequestId(request.headers.get('x-request-id'));
+      let input = body['input'];
+      if (fileParts) {
+        const definition = served.get(body['id']);
+        const declared = definition && declaredFiles(definition);
+        const attached =
+          declared && attachFileParts(declared, input, fileParts);
+        if (!attached) return multipartInvalid();
+        input = attached;
+      }
       const result = await run(
         served,
-        body['id'] as string,
-        body['input'],
+        body['id'],
+        input,
         body['context'],
         {
           ...options.runtimeOptions,
@@ -522,6 +618,18 @@ export function createServer(
           400,
         );
       }
+      if (error instanceof ServerFunctionFileError) {
+        return secureJson(
+          {
+            error: {
+              code: error.code,
+              message: error.message,
+              ...(error.field === undefined ? {} : { field: error.field }),
+            },
+          },
+          error.status,
+        );
+      }
       if (error instanceof ServerFunctionProtocolError) {
         return secureJson({ error: { message: error.message } }, 400);
       }
@@ -556,6 +664,228 @@ export function createServer(
       return internalFailure();
     }
   }
+}
+
+/** Room the JSON part of a multipart call takes in the derived limit. */
+const MULTIPART_JSON_ALLOWANCE = 65_536;
+/**
+ * Room for the delimiter and headers of each file part, and the most bytes
+ * accepted between a delimiter and the blank line that closes the headers.
+ */
+const MULTIPART_PART_ALLOWANCE = 4_096;
+/**
+ * Parts tolerated beyond what `files` allows, so that a file too many is still
+ * named as such rather than as an invalid body.
+ */
+const MULTIPART_SPARE_PARTS = 8;
+const MULTIPART_BOUNDARY_PARAMETER = /;\s*boundary=(?:"([^"]*)"|([^\s";]+))/i;
+const MULTIPART_BOUNDARY = /^[\w'()+,./:=?-]{1,70}$/;
+/** Name of the part that carries what a JSON call carries. */
+const MULTIPART_REQUEST_PART = 'craft-request';
+const CR = 13;
+const LF = 10;
+
+function declaredFiles(definition: {
+  readonly contract: object;
+}): ServerFunctionFiles | undefined {
+  const contract: { readonly files?: ServerFunctionFiles } =
+    definition.contract;
+  return contract.files;
+}
+
+function contentTypeOf(request: Request): string {
+  return request.headers.get('content-type') ?? '';
+}
+
+function isMultipart(request: Request): boolean {
+  return /^\s*multipart\//i.test(contentTypeOf(request));
+}
+
+type MultipartRequest = {
+  readonly json: string;
+  readonly files: readonly (readonly [string, FormDataEntryValue])[];
+};
+
+/** Exactly one text part for the request; every other part is a file field. */
+function splitMultipartRequest(form: FormData): MultipartRequest | undefined {
+  const json: FormDataEntryValue[] = [];
+  const files: (readonly [string, FormDataEntryValue])[] = [];
+  form.forEach((value, name) => {
+    if (name === MULTIPART_REQUEST_PART) json.push(value);
+    else files.push([name, value]);
+  });
+  const [request] = json;
+  return json.length === 1 && typeof request === 'string'
+    ? { json: request, files }
+    : undefined;
+}
+
+/**
+ * Puts the file parts where an in-process caller puts its files, so that one
+ * check applies to both. `undefined` when the input cannot take them.
+ */
+function attachFileParts(
+  declared: ServerFunctionFiles,
+  input: unknown,
+  parts: MultipartRequest['files'],
+): Record<string, unknown> | undefined {
+  const fields = input === undefined ? {} : input;
+  if (!isRecord(fields) || Array.isArray(fields)) return undefined;
+  // A declared file never comes from the JSON part. An empty list is not one:
+  // a caller writes there the `multiple` field it has no file for.
+  const smuggled = Object.entries(declared).some(([name, field]) => {
+    if (!Object.hasOwn(fields, name)) return false;
+    const value = fields[name];
+    return !(field.multiple && Array.isArray(value) && value.length === 0);
+  });
+  if (smuggled) return undefined;
+  const received = new Map<string, FormDataEntryValue[]>();
+  for (const [name, value] of parts) {
+    if (!Object.hasOwn(declared, name)) {
+      throw new ServerFunctionFileError(
+        'CRAFT_SERVER_FUNCTION_FILE_FIELD_UNKNOWN',
+      );
+    }
+    const list = received.get(name);
+    if (list) list.push(value);
+    else received.set(name, [value]);
+  }
+  return {
+    ...fields,
+    ...Object.fromEntries(
+      [...received].map(([name, list]) => [
+        name,
+        list.length === 1 ? list[0] : list,
+      ]),
+    ),
+  };
+}
+
+/** The delimiter of a multipart body, `undefined` when it cannot be counted. */
+function multipartBoundary(request: Request): string | undefined {
+  const found = MULTIPART_BOUNDARY_PARAMETER.exec(contentTypeOf(request));
+  const boundary = found?.[1] ?? found?.[2];
+  return boundary !== undefined && MULTIPART_BOUNDARY.test(boundary)
+    ? boundary
+    : undefined;
+}
+
+/**
+ * Follows the framing of a multipart body across chunks, and answers `false`
+ * once it holds too many delimiters or too long a header block.
+ *
+ * Every delimiter a parser can accept holds `--boundary`, so this never counts
+ * fewer parts than it would see. A parser reads headers only after a delimiter
+ * followed by CRLF, and ends them at the first CRLF CRLF: a bare LF is an error.
+ */
+function framingGuard(
+  boundary: string,
+  maxDelimiters: number,
+): (chunk: Uint8Array) => boolean {
+  const needle = new TextEncoder().encode(`--${boundary}`);
+  // Knuth-Morris-Pratt: how much of the needle a mismatch keeps.
+  const kept = new Uint8Array(needle.length);
+  for (let index = 1, length = 0; index < needle.length; index += 1) {
+    while (length > 0 && needle[index] !== needle[length]) {
+      length = kept[length - 1] as number;
+    }
+    if (needle[index] === needle[length]) length += 1;
+    kept[index] = length;
+  }
+  let matched = 0;
+  let count = 0;
+  // Bytes read since the delimiter whose headers are open, -1 when none are.
+  let header = -1;
+  // How much of CRLF CRLF the last of those bytes spell.
+  let blank = 0;
+  return (chunk) => {
+    for (let index = 0; index < chunk.length; index += 1) {
+      // Only file content is skipped through: headers are read byte by byte.
+      if (matched === 0 && header < 0) {
+        index = chunk.indexOf(needle[0] as number, index);
+        if (index < 0) break;
+      }
+      if (header >= 0) {
+        header += 1;
+        const byte = chunk[index];
+        if (byte === (blank % 2 === 0 ? CR : LF)) blank += 1;
+        else blank = byte === CR ? 1 : 0;
+        // Closed by the blank line, or never opened: no CRLF follows.
+        if (blank === 4 || (header <= 2 && blank !== header)) header = -1;
+        else if (header >= MULTIPART_PART_ALLOWANCE) return false;
+      }
+      while (matched > 0 && chunk[index] !== needle[matched]) {
+        matched = kept[matched - 1] as number;
+      }
+      if (chunk[index] === needle[matched]) matched += 1;
+      if (matched === needle.length) {
+        count += 1;
+        matched = kept[matched - 1] as number;
+        // A delimiter written inside headers does not give them more room.
+        if (header < 0) {
+          header = 0;
+          blank = 0;
+        }
+      }
+    }
+    return count <= maxDelimiters;
+  };
+}
+
+/**
+ * Parses a multipart body while checking its bytes and framing: the parser
+ * never receives more than the limits, whatever the sender announced.
+ */
+async function readLimitedForm(
+  request: Request,
+  boundary: string,
+  limits: { readonly bytes: number; readonly delimiters: number },
+  signal: AbortSignal | undefined,
+): Promise<FormData | typeof BODY_TOO_LARGE | typeof FRAMING_REFUSED> {
+  const reader = request.body?.getReader();
+  if (!reader) throw new TypeError('No multipart body.');
+  const followsFraming = framingGuard(boundary, limits.delimiters);
+  let total = 0;
+  let refused: typeof BODY_TOO_LARGE | typeof FRAMING_REFUSED | undefined;
+  const counted = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = signal
+        ? await raceWithAbort(reader.read(), signal)
+        : await reader.read();
+      if (done) return controller.close();
+      total += value.byteLength;
+      if (total > limits.bytes) refused = BODY_TOO_LARGE;
+      else if (!followsFraming(value)) refused = FRAMING_REFUSED;
+      else return controller.enqueue(value);
+      controller.error(new RangeError('Multipart body over its limits.'));
+    },
+  });
+  try {
+    // The parser reads the very boundary that was counted.
+    return await new Response(counted, {
+      headers: {
+        'content-type': `multipart/form-data; boundary="${boundary}"`,
+      },
+    }).formData();
+  } catch (error) {
+    if (refused) return refused;
+    throw error;
+  } finally {
+    // Not awaited: one branch of a teed body only settles with the other one.
+    void reader.cancel().catch(() => undefined);
+  }
+}
+
+function multipartInvalid(): Response {
+  return secureJson(
+    {
+      error: {
+        code: 'CRAFT_SERVER_FUNCTION_MULTIPART_INVALID',
+        message: 'Invalid multipart request body.',
+      },
+    },
+    400,
+  );
 }
 
 /** The function a request names before its body: in the URL, else in the header. */
@@ -635,6 +965,7 @@ function secureJson(
 }
 
 const BODY_TOO_LARGE = Symbol('craft-body-too-large');
+const FRAMING_REFUSED = Symbol('multipart framing refused');
 
 /**
  * Lit le corps en le comptant au fil de l'eau. `request.text()` chargerait
@@ -690,11 +1021,17 @@ function checkServerFunctionRequestOrigin(
   request: Request,
   security: ServerFunctionSecurityOptions | undefined,
 ): Response | undefined {
-  const contentType = request.headers.get('content-type') ?? '';
-  // No function takes a file, so multipart is refused even with checks off.
-  if (/^\s*multipart\//i.test(contentType)) return unsupportedContentType();
+  const contentType = contentTypeOf(request);
+  // The caller only lets multipart through for a function that takes files.
+  const multipart = isMultipart(request);
+  if (multipart && !/^\s*multipart\/form-data\s*(?:;|$)/i.test(contentType)) {
+    return unsupportedContentType();
+  }
   if (security?.mode === 'off') return undefined;
-  if (!/^application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i.test(contentType)) {
+  if (
+    !multipart &&
+    !/^application\/(?:[\w.+-]+\+)?json\s*(?:;|$)/i.test(contentType)
+  ) {
     return unsupportedContentType();
   }
   const site = request.headers.get('sec-fetch-site');
@@ -702,7 +1039,9 @@ function checkServerFunctionRequestOrigin(
     return forbiddenOrigin();
   }
   const origin = request.headers.get('origin');
-  if (!origin) return undefined;
+  // A form post is a "simple request": without either header, nothing says
+  // which page sent it.
+  if (!origin) return multipart && !site ? forbiddenOrigin() : undefined;
   let requestOrigin: string;
   try {
     requestOrigin = new URL(request.url).origin;
