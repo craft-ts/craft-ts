@@ -4,6 +4,8 @@ import {
   inject,
   runInCraftContext,
 } from '../host/craft-compat';
+import { isCraftReplaying } from '../craft-replay';
+import { ɵjoinCrossTab } from '../cross-tab-scope';
 import type { ResourceByIdRef } from '../resource-by-id';
 import type {
   ResourceAttemptEvent,
@@ -25,7 +27,11 @@ type Resource = CraftResourceRef<any, any> & {
 };
 // oxlint-disable-next-line @typescript-eslint/no-explicit-any
 type ResourceMap = ResourceByIdRef<string, any, any>;
-type Mutation = { events$: ResourceAttemptEvents } & (
+type Mutation = {
+  events$: ResourceAttemptEvents;
+  /** The name the mutation was declared with: all `crossTab` ever sends. */
+  ɵmutationName?: string;
+} & (
   | ({ type: 'resourceLike' } & Resource)
   | { type: 'resourceByGroupLike'; _resourceById: ResourceMap }
 );
@@ -39,6 +45,7 @@ type Context = {
   mutationResources: ResourceMap | undefined;
 };
 type Options = {
+  crossTab?: true;
   filter?: (context: Context) => boolean;
   optimisticUpdate?: (context: Context) => unknown;
   update?: (context: Context & { mutationValue: unknown }) => unknown;
@@ -147,7 +154,27 @@ export function reactOnMutationEffect(
     }
   }
 
+  const destroyRef = inject(DestroyRef);
+  // The types refuse `crossTab` next to an identifier.
+  const name = mutationTargeted.ɵmutationName;
+  const crossTab =
+    options.crossTab &&
+    name !== undefined &&
+    mutationTargeted.type === 'resourceLike' &&
+    'hasValue' in queryTargeted
+      ? ɵjoinCrossTab(
+          name,
+          () =>
+            runInCraftContext(injector, () => queryTargeted.reload('mutation')),
+          destroyRef,
+        )
+      : undefined;
+
   const subscription = mutationTargeted.events$.subscribe((event) => {
+    // Only a success of this tab is published: a received signal reloads a
+    // query, which is not a mutation, so it cannot travel back.
+    if (event.type === 'resolved' && crossTab && !isCraftReplaying())
+      void crossTab.then((link) => link?.publish(event));
     const deliver = () => {
       if (destroyed) return;
       const resource = lookup(event.identifier);
@@ -159,7 +186,7 @@ export function reactOnMutationEffect(
     // synchronous loader failure also arrives before the entry is installed.
     else queueMicrotask(deliver);
   });
-  inject(DestroyRef).onDestroy(() => {
+  destroyRef.onDestroy(() => {
     destroyed = true;
     subscription.unsubscribe();
   });

@@ -25,6 +25,8 @@ EXTRA = [
  ('ASYNC-17','Requêtes infinies (`useInfiniteQuery`, pages cumulées, `fetchNextPage`)','query `packages/query-core/src/tests/infiniteQueryBehavior.test.tsx`','❌','Pas de primitive ; on cumule à la main dans un `state`. Voir F-22.'),
  ('ASYNC-19','File de mutations hors ligne, reprise à la reconnexion (`networkMode`)','query `mutations.test.tsx` « paused »','❌','Voir F-23.'),
  ('ASYNC-20','Devtools de requêtes','query `packages/query-devtools`','➖','Hors périmètre du noyau ; `@craft-ts/core/devtools` existe mais n’est pas évalué ici.'),
+ ('MUT-13','`crossTab` sur une query ou une mutation avec identifiant','query `packages/query-broadcast-client-experimental`','❌','Refusé à la compilation : le signal ne porte que le nom de la mutation, pas l’entrée modifiée.'),
+ ('MUT-14','`crossTab` avec une mise à jour optimiste ou un patch dans l’autre onglet','query `packages/query-broadcast-client-experimental`','➖','Aucune donnée ne passe entre onglets : l’autre onglet relit avec ses propres droits.'),
  ('LIST-15','Variante non keyée (rendu par index) du benchmark','js-framework-benchmark `frameworks/non-keyed`','➖','`forNode` exige `track` : pas de mode non keyé, c’est voulu.'),
  ('LIST-16','Virtualisation de très longues listes','TanStack Virtual','➖','Hors périmètre d’un framework de rendu.'),
  ('EVENT-12','Délégation d’événements au niveau du document (perf. et ordre)','solid `dom-expressions` délégation','➖','CraftTS lie un écouteur par élément ; l’ordre de propagation est celui du DOM (EVENT-02).'),

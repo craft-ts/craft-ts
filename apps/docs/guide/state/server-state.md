@@ -527,7 +527,9 @@ const userQuery = yield* query(
 );
 ```
 
-Full options on [Reacting to mutations](/guide/state/react-on-mutation).
+Full options on [Reacting to mutations](/guide/state/react-on-mutation). A
+reaction acts in the tab that wrote; to have the other tabs read again, see
+[Telling the other tabs](/guide/state/react-on-mutation#telling-the-other-tabs).
 
 ## Sharing entities between queries
 

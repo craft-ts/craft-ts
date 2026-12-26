@@ -48,7 +48,8 @@
         "cwd": "apps/demo",
         "commands": [
           "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false",
-          "node ../../tools/tsc.mjs -p tsconfig.e2e.json --noEmit --pretty false"
+          "node ../../tools/tsc.mjs -p tsconfig.e2e.json --noEmit --pretty false",
+          "node ../../tools/tsc.mjs -p e2e/cross-tab/tsconfig.json --noEmit --pretty false"
         ],
         "parallel": false
       }
