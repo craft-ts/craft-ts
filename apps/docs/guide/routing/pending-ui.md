@@ -57,6 +57,36 @@ The previous page is kept **alive** (not re-created) during `stay`: the outlet r
 single component slot it leaves untouched until the phase changes, so the old component instance
 keeps its state for the duration of the window.
 
+## The link that was followed: `data-status="pending"`
+
+The pending component says that a page is loading; the link says which one.
+While a page is waited for, every `CraftRouterLink` leading to its URL (same
+path, search params and `#hash`) carries `data-status="pending"`. There is
+nothing to wire, only to style:
+
+```css
+a[data-status='pending'] {
+  opacity: 0.6;
+  text-decoration-style: dotted;
+}
+```
+
+- The attribute stays until the page is **on screen**: it covers the lazy
+  `loadComponent` / `loadChildren` download, the guards, `holdUntil` and the
+  pages of nested outlets.
+- A page shown at once never renders it, so nothing flickers.
+- It does not depend on who navigated: Back/Forward and `navigate` mark the
+  links to that URL too.
+- It goes away however the navigation ends: shown, replaced by another one,
+  redirected, refused by a guard, `stay()`, load failure. After a redirection,
+  only the links to the new URL can be pending.
+- A `data-status` your application sets on the link is kept as it is.
+- It is never rendered on the server.
+
+The link stays usable, and neither focus, `aria-current`, `aria-busy` nor
+`aria-disabled` change: announcing the wait is the job of the pending component.
+Do not rely on color alone to show the state.
+
 ## Configuration
 
 The loading and error features are plain feature objects. The recommended place

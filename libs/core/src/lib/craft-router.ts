@@ -64,6 +64,10 @@ import { executeYieldable } from './yieldable';
 import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
 import { ɵinjectCraftRouteActivationTracker } from './craft-route-activation';
 import {
+  ɵcraftPendingLinks,
+  type PendingLink,
+} from './craft-router-link-pending';
+import {
   installCraftScrollRestoration,
   isCraftScrollRestorationFeature,
 } from './craft-scroll-restoration';
@@ -689,7 +693,27 @@ export function CraftRouterLink(
       let currentInput: CraftRouterLinkInput | null | undefined;
       let currentUrlTree: CraftUrlTree | undefined;
 
+      // Nothing waits on a server: the attribute is for the browser alone.
+      const pendingLinks =
+        ɵinjectCraftPlatform()?.kind === 'server'
+          ? undefined
+          : ɵcraftPendingLinks(ɵinjectCraftRouteActivationTracker(), router);
+      const pendingLink: PendingLink = {
+        href: () => currentUrlTree?.toString(),
+        element: context.element,
+        set: (pending) =>
+          pending
+            ? context.renderer.setAttribute(
+                context.element,
+                'data-status',
+                'pending',
+              )
+            : context.renderer.removeAttribute(context.element, 'data-status'),
+      };
+      const removePendingLink = pendingLinks?.register(pendingLink);
+
       const syncAriaCurrent = () => {
+        pendingLinks?.sync(pendingLink);
         if (!currentUrlTree) {
           context.renderer.removeAttribute(context.element, 'aria-current');
           return;
@@ -788,6 +812,7 @@ export function CraftRouterLink(
       );
       return () => {
         cancelIntent();
+        removePendingLink?.();
         for (const remove of removeIntentListeners) remove();
         removeClickListener();
         navigation.unsubscribe();
@@ -1039,6 +1064,7 @@ function provideCraftRouterRuntime(
       const ssrRuntime = ɵinjectCraftSsrRuntime();
       const hydrationRuntime = ɵinjectCraftHydrationRuntime();
       const match = craftSignal<CraftMatch | null>(null);
+      const tracker = ɵinjectCraftRouteActivationTracker();
       const state = inject(CRAFT_ROUTER_MEMORY);
       state.match.set(match);
       const addressLeft = ɵinjectCraftAppState(CRAFT_ADDRESS_LEFT_LISTENERS);
@@ -1048,21 +1074,36 @@ function provideCraftRouterRuntime(
           for (const leave of addressLeft) leave();
         });
       let generation = 0;
+      // What a navigation awaits before its match is committed: the wait ends
+      // with its work, or as soon as another navigation replaces it.
+      let leaveNavigation: (() => void) | undefined;
+      const holdNavigation = (work: object) => {
+        const release = () => tracker.release(work);
+        tracker.hold(work);
+        leaveNavigation = release;
+        return release;
+      };
       craftWatch(() => {
         const nextLocation = location();
         const current = ++generation;
+        leaveNavigation?.();
         const syncMatch = matchCraftRoutes(compiled, nextLocation);
         if (typeof syncMatch?.route.redirectTo === 'function') {
           leaveAddress();
-          void resolveFunctionRedirectTo(syncMatch, environmentInjector).then(
-            (redirectUrl) => {
+          const redirection = resolveFunctionRedirectTo(
+            syncMatch,
+            environmentInjector,
+          );
+          const redirected = holdNavigation(redirection);
+          void redirection
+            .then((redirectUrl) => {
               if (current !== generation || !redirectUrl) return;
               const target = toAbsoluteRedirectUrl(redirectUrl);
               if (target !== serializeLocation(nextLocation)) {
                 history.replace(target, history.getState());
               }
-            },
-          );
+            })
+            .finally(redirected);
           return;
         }
         const pending = findUnresolvedLoadChildrenRoute(
@@ -1098,6 +1139,9 @@ function provideCraftRouterRuntime(
           );
           // The page needs these routes: a server answers once they are there,
           // or fails with their error; hydration keeps the server's DOM.
+          // After the commit above, where the outlet takes over the wait.
+          const loaded = holdNavigation(loading);
+          void loading.then(loaded, loaded);
           ssrRuntime?.track('route children', loading);
           hydrationRuntime?.track('route children', loading);
           loading.catch((error: unknown) => {
