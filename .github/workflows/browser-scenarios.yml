@@ -1,0 +1,100 @@
+# Browser scenarios: a real Chromium goes through the demo apps.
+#
+# - Every PR: a short set, on what only a browser proves — a whole purchase,
+#   two tabs, forms without JavaScript, file uploads, the document head, a page
+#   left before it is shown.
+# - Every night: every scenario of the demo apps and of the session dashboard.
+#
+# A workflow of its own: a failure is red on the PR without failing `CI` or
+# `Behaviours`. Do not add it to the required checks before it has proved
+# stable.
+name: Browser scenarios
+
+on:
+  pull_request:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-scenarios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NX_DAEMON: 'false'
+
+jobs:
+  pull-request:
+    if: github.event_name == \x27pull_request\x27
+    # Pinned: Playwright does not support ubuntu 26.04 (see behaviors.yml).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The log server of the shop imports this workspace package through its exports.
+      - run: npm run build --prefix packages/session-trace
+      - run: npx playwright install --with-deps chromium
+
+      - name: Forms without JavaScript, uploads and document head
+        run: npx playwright test --config apps/demo-ssr/playwright.config.ts
+      - name: Two tabs, pending link and abandoned page
+        if: ${{ !cancelled() }}
+        run: npx playwright test cross-tab.spec pending-link.spec abandoned-page.spec --config apps/demo/playwright.config.ts --project=chromium
+        env:
+          E2E_SERVER: vite
+      - name: A whole purchase in the shop
+        if: ${{ !cancelled() }}
+        run: npx playwright test checkout.spec --config apps/demo-ecommerce/playwright.config.ts
+
+      - name: Keep the traces of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-scenarios
+          path: |
+            dist/.playwright/
+            apps/demo-ecommerce/tmp/test-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  nightly:
+    if: github.event_name == \x27schedule\x27 || github.event_name == \x27workflow_dispatch\x27
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      # One app that fails does not hide the result of the others.
+      fail-fast: false
+      matrix:
+        app: [demo, demo-ssr, demo-ecommerce, debug-session-dashboard]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build --prefix packages/session-trace
+      - run: npx playwright install --with-deps chromium
+      # The dashboard runs its `chromium` project on the Google Chrome of the runner.
+      - run: npx playwright test --config apps/${{ matrix.app }}/playwright.config.ts --project=chromium
+      - name: Keep the traces of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-scenarios-${{ matrix.app }}
+          path: |
+            dist/.playwright/
+            apps/${{ matrix.app }}/tmp/test-results/
+            apps/${{ matrix.app }}/test-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
