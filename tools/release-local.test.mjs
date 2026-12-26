@@ -340,6 +340,8 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
           '@craft-ts/core': '^0.5.0-beta.1',
           '@craft-ts/component': '^0.5.0-beta.1',
           '@craft-ts/dev-tools': '^0.5.0-beta.1',
+          '@craft-ts/not-listed': '0.5.0',
+          rxjs: '~7.8.0',
         },
         devDependencies: {
           typescript: '6.0.3',
@@ -416,6 +418,33 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     assert.equal(manifest.dependencies['@craft-ts/style'], '0.6.0');
     assert.equal(manifest.dependencies['@craft-ts/ui'], '0.6.0');
     assert.equal(manifest.devDependencies['@craft-ts/style-testing'], '0.6.0');
+    // One package left on an older line makes `npm install` fail on its peers.
+    assert.equal(manifest.dependencies['@craft-ts/not-listed'], '0.6.0');
+    assert.equal(manifest.dependencies.rxjs, '~7.8.0');
+    // Every package the real demo imports is installed with the export.
+    const installed = {
+      ...manifest.dependencies,
+      ...manifest.devDependencies,
+    };
+    const demoSources = fileURLToPath(
+      new URL('../apps/demo/src', import.meta.url),
+    );
+    const imported = new Set(
+      readdirSync(demoSources, { recursive: true })
+        .filter((file) => /\.tsx?$/.test(file))
+        .flatMap((file) =>
+          [
+            ...readFileSync(join(demoSources, file), 'utf8').matchAll(
+              /from '(@craft-ts\/[a-z0-9-]+)/g,
+            ),
+          ].map(([, name]) => name),
+        ),
+    );
+    assert.ok(imported.size > 0);
+    assert.deepEqual(
+      [...imported].filter((name) => installed[name] !== '0.6.0'),
+      [],
+    );
     // Next to `typescript`, the native TS 7 would take over `tsc`, which does
     // not run in StackBlitz.
     assert.equal(manifest.devDependencies.typescript, '6.0.3');
