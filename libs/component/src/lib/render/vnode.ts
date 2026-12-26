@@ -915,6 +915,8 @@ export interface ComponentNode<
       | ComponentFieldExceptionsOf<Component>
       | ContentFieldExceptionsFromProps<Props>
     > {
+  /** Internal: told that mounting this node threw, before the failure goes on. */
+  readonly ɵonMountError?: (error: unknown) => void;
   readonly kind: 'component';
   readonly [CRAFT_NODE]: true;
   readonly component: Component;

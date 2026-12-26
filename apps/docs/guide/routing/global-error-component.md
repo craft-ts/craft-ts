@@ -79,9 +79,29 @@ The screen itself still needs an armed `RouteExceptionComponentCheckedDI` in
 `app.config.ts`. [Architecture tests](/guide/testing/architecture#assertroutediproofs)
 fail if that proof is missing.
 
+## A page that fails to render
+
+When a component of a page throws while it mounts, the page does not stay half built: everything it
+inserted is removed, and its effects, listeners and injectors are released. The outlet then shows
+the route's `errorComponent`, or else the global one.
+
+The failure is still reported: `navigateByUrl` rejects with the thrown error. It is not a typed
+exception, so `CraftGlobalError()` yields `null`.
+
+- If the error component throws too, the outlet stays empty. It does not try again.
+- A layout that mounts its nested page along with itself fails with it: the outer outlet shows the
+  error screen. A page that fails inside a layout already on screen replaces only that page.
+- The first page an application mounts has no navigation to reject: the mount itself fails, with no
+  error screen.
+- A server request still fails. Its status never becomes a `200` with an error screen. While the
+  client takes over server HTML, that HTML is left in place.
+
+The same clean-up applies outside the router: a failed `bootstrapCraft` or `mountCraftComponent`
+leaves the host as it found it.
+
 ## Default behaviour
 
-If no `withErrorComponent` is configured, `globalError()` and unhandled thrown errors leave the
+If no error component is configured, `globalError()` and unhandled thrown errors leave the
 outlet in its `error` state without a component. Provide a global error component to render a
 fallback UI.
 

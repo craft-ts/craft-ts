@@ -147,19 +147,24 @@ export function mountNode(
       );
     }
     case 'component':
-      return new ComponentRenderedNode(
-        node.component,
-        node.props,
-        parent,
-        before,
-        node.injector
-          ? childContext(context, { injector: node.injector })
-          : context,
-        undefined,
-        undefined,
-        [],
-        node.declarationContext as RenderContext | undefined,
-      );
+      try {
+        return new ComponentRenderedNode(
+          node.component,
+          node.props,
+          parent,
+          before,
+          node.injector
+            ? childContext(context, { injector: node.injector })
+            : context,
+          undefined,
+          undefined,
+          [],
+          node.declarationContext as RenderContext | undefined,
+        );
+      } catch (error) {
+        node.ɵonMountError?.(error);
+        throw error;
+      }
     case 'directive':
       return new CraftDirectiveRenderedNode(node, parent, before, context);
     case 'for': {

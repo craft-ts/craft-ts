@@ -71,6 +71,7 @@ import {
   type RenderedNode,
   keepCleanupError,
   throwCleanupErrors,
+  abandonMount,
 } from './rendered-children';
 import {
   inputKeys,
@@ -97,6 +98,33 @@ import {
   createFragment,
   createSingleRootFragment,
 } from './fragment-rendered-nodes';
+
+/**
+ * A `craftEffect` whose first run may throw. The kernel only hands back the
+ * stop of an effect once that run returns: the failure is held until then, the
+ * effect is stopped, and the failure rethrown.
+ */
+function startComponentEffect(
+  name: string,
+  body: (onCleanup: (cleanup: () => void) => void) => void,
+): EffectRef {
+  let initialRender = true;
+  let initialFailure: { readonly error: unknown } | undefined;
+  const effectRef = ɵcraftEffectRef(name, (onCleanup) => {
+    try {
+      body(onCleanup);
+    } catch (error) {
+      if (!initialRender) throw error;
+      initialFailure = { error };
+    }
+  });
+  initialRender = false;
+  if (initialFailure !== undefined) {
+    effectRef.destroy();
+    throw initialFailure.error;
+  }
+  return effectRef;
+}
 
 export class ComponentRenderedNode implements RenderedNode {
   readonly kind = 'component';
@@ -219,255 +247,259 @@ export class ComponentRenderedNode implements RenderedNode {
         ];
 
     this.templateArgs = args;
-    const componentProviders = declared?.componentProviders;
-    this.componentProviders = componentProviders
-      ? untracked(() => componentProviders(args[0] as object))
-      : undefined;
+    try {
+      const componentProviders = declared?.componentProviders;
+      this.componentProviders = componentProviders
+        ? untracked(() => componentProviders(args[0] as object))
+        : undefined;
 
-    let scopeInjector: CraftInjector | undefined;
-    let scope: ComponentScope | undefined;
-    if (!composition) {
-      const scopedProviders = this.componentProviders
-        ? [...additionalProviders, ...this.componentProviders]
-        : additionalProviders;
-      if (scopedProviders.length === 0) {
-        scope = new ComponentScope(
-          componentRenderContext.identity,
-          componentElement,
-        );
-      }
-      scopeInjector =
-        scope !== undefined
-          ? ɵcreatePreparedChildInjector(
-              preparedComponentProviders(definition),
-              parentInjector,
-              scope,
+      let scopeInjector: CraftInjector | undefined;
+      let scope: ComponentScope | undefined;
+      if (!composition) {
+        const scopedProviders = this.componentProviders
+          ? [...additionalProviders, ...this.componentProviders]
+          : additionalProviders;
+        if (scopedProviders.length === 0) {
+          scope = new ComponentScope(
+            componentRenderContext.identity,
+            componentElement,
+          );
+        }
+        scopeInjector =
+          scope !== undefined
+            ? ɵcreatePreparedChildInjector(
+                preparedComponentProviders(definition),
+                parentInjector,
+                scope,
+              )
+            : createCraftChildInjector(
+                [
+                  ...componentHostProviders(definition),
+                  provideCraftRenderIdentity(componentRenderContext.identity),
+                  ...(definition.meta.providers ?? []),
+                  {
+                    provide: HostElementRef,
+                    useValue: new HostElementRef(componentElement),
+                  },
+                  ...scopedProviders,
+                ],
+                parentInjector,
+                'CraftComponent',
+              );
+        // A service transform wraps what the scope above resolved, so it has to
+        // live one scope below the providers it decorates.
+        this.environmentInjector = definition.service.length
+          ? createCraftChildInjector(
+              [...definition.service],
+              scopeInjector,
+              'CraftComponentServiceTransforms',
             )
-          : createCraftChildInjector(
-              [
-                ...componentHostProviders(definition),
-                provideCraftRenderIdentity(componentRenderContext.identity),
-                ...(definition.meta.providers ?? []),
-                {
-                  provide: HostElementRef,
-                  useValue: new HostElementRef(componentElement),
-                },
-                ...scopedProviders,
-              ],
-              parentInjector,
-              'CraftComponent',
-            );
-      // A service transform wraps what the scope above resolved, so it has to
-      // live one scope below the providers it decorates.
-      this.environmentInjector = definition.service.length
-        ? createCraftChildInjector(
-            [...definition.service],
-            scopeInjector,
-            'CraftComponentServiceTransforms',
-          )
-        : scopeInjector;
-      // Nothing this component declares can change what its parent resolved.
-      const inheritsAmbient =
-        (definition.meta.providers?.length ?? 0) === 0 &&
-        scopedProviders.length === 0 &&
-        definition.service.length === 0;
-      this.ownAmbient = new RenderAmbient(
-        this.environmentInjector,
-        inheritsAmbient ? ambientOf(context) : undefined,
-      );
-      if (inheritsAmbient) {
-        this.ownAmbient.nameHost(definition.name, parentInjector);
-        if (scope) scope.ambient = this.ownAmbient;
-      }
-      this.traceCreated = true;
-      if (this.ownAmbient.development) {
-        traceComponentLifecycle(
+          : scopeInjector;
+        // Nothing this component declares can change what its parent resolved.
+        const inheritsAmbient =
+          (definition.meta.providers?.length ?? 0) === 0 &&
+          scopedProviders.length === 0 &&
+          definition.service.length === 0;
+        this.ownAmbient = new RenderAmbient(
           this.environmentInjector,
-          'create',
-          definition.name,
-          this.traceState.renderCount,
+          inheritsAmbient ? ambientOf(context) : undefined,
+        );
+        if (inheritsAmbient) {
+          this.ownAmbient.nameHost(definition.name, parentInjector);
+          if (scope) scope.ambient = this.ownAmbient;
+        }
+        this.traceCreated = true;
+        if (this.ownAmbient.development) {
+          traceComponentLifecycle(
+            this.environmentInjector,
+            'create',
+            definition.name,
+            this.traceState.renderCount,
+          );
+        }
+      }
+      if (!composition) {
+        this.registerRuntimeTargets(
+          definition,
+          undefined,
+          this.environmentInjector!,
         );
       }
-    }
-    if (!composition) {
-      this.registerRuntimeTargets(
-        definition,
-        undefined,
-        this.environmentInjector!,
-      );
-    }
 
-    // A plain component renders in its own injector from the start: the
-    // context built above, which nothing else holds yet, becomes the context
-    // of its view instead of being copied into it.
-    const viewContext = composition
-      ? childContext(componentRenderContext, {
-          injector: parentInjector,
-          componentContext: this.resolvedServices,
-          ambient: componentRenderContext.ambient,
-        })
-      : renderInOwnInjector(
-          componentRenderContext,
-          this.environmentInjector as CraftInjector,
-          this.resolvedServices,
-          this.ownAmbient,
-        );
-    this.view = composition
-      ? createFragment(parent, before, viewContext, [], 'craft-component')
-      : createSingleRootFragment(
-          parent,
-          before,
-          viewContext,
-          'craft-component',
-        );
+      // A plain component renders in its own injector from the start: the
+      // context built above, which nothing else holds yet, becomes the context
+      // of its view instead of being copied into it.
+      const viewContext = composition
+        ? childContext(componentRenderContext, {
+            injector: parentInjector,
+            componentContext: this.resolvedServices,
+            ambient: componentRenderContext.ambient,
+          })
+        : renderInOwnInjector(
+            componentRenderContext,
+            this.environmentInjector as CraftInjector,
+            this.resolvedServices,
+            this.ownAmbient,
+          );
+      this.view = composition
+        ? createFragment(parent, before, viewContext, [], 'craft-component')
+        : createSingleRootFragment(
+            parent,
+            before,
+            viewContext,
+            'craft-component',
+          );
 
-    if (composition) {
-      this.effectRef = untracked(() =>
-        runInCraftContext(parentInjector, () =>
-          ɵcraftEffectRef(
-            'component-render',
-            (onCleanup: (cleanup: () => void) => void) => {
-              // The scope is stable whatever the providers' form: template and
-              // host updates are tracked by the dedicated template effect below.
-              untracked(() =>
-                this.refreshComposedComponent(
+      if (composition) {
+        this.effectRef = untracked(() =>
+          runInCraftContext(parentInjector, () =>
+            startComponentEffect(
+              'component-render',
+              (onCleanup: (cleanup: () => void) => void) => {
+                // The scope is stable whatever the providers' form: template and
+                // host updates are tracked by the dedicated template effect below.
+                untracked(() =>
+                  this.refreshComposedComponent(
+                    definition,
+                    args,
+                    componentElement,
+                    parentInjector,
+                    additionalProviders,
+                    hostTarget,
+                    context,
+                    componentRenderContext,
+                    onCleanup,
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        return;
+      }
+
+      const environmentInjector = this.environmentInjector!;
+      // A first render that throws must not leave a live effect behind: the
+      // kernel hands back the stop only once that run returns, so its failure
+      // is held until then, the effect is stopped, and the failure rethrown.
+      let initialRender = true;
+      let initialFailure: { readonly error: unknown } | undefined;
+      let providersChecked =
+        this.componentProviders === undefined &&
+        definition.meta.providers === undefined;
+      // The same effect a binding gets: owned and destroyed by this node. Like
+      // `craftEffect`, it also stops with the injector it renders in.
+      const renderEffect = new ɵCraftRenderEffect(
+        'component-render',
+        () => {
+          // Releasing the component can write what its body reads: no new run
+          // starts in an injector that is going away.
+          if (environmentInjector.destroyed) return;
+          try {
+            if (!providersChecked) {
+              // An abstract service implemented with an exception is raised even
+              // when the template never reads it.
+              const providerException = eagerlyResolveBrandedProviders(
+                [
+                  ...(definition.meta.providers ?? []),
+                  ...(this.componentProviders ?? []),
+                ],
+                environmentInjector,
+              );
+              if (providerException) {
+                throw new CraftGenShortCircuit(providerException);
+              }
+              providersChecked = true;
+            }
+            const callSiteHostProps = this.hostPropsSource();
+            // A context of its own for each render: content declared by this
+            // render is told apart from the previous one by it.
+            const renderContext = childContext(componentRenderContext);
+            this.traceState.renderCount += 1;
+            const renderTemplate = (passInjector: CraftInjector) =>
+              withCraftRenderContext(renderContext, () => {
+                renderContext.asyncStates?.sweep();
+                this.resolvedServices.length = 0;
+                return renderCraftComponentTemplate(
                   definition,
                   args,
-                  componentElement,
-                  parentInjector,
-                  additionalProviders,
-                  hostTarget,
-                  context,
-                  componentRenderContext,
-                  onCleanup,
-                ),
-              );
-            },
-          ),
-        ),
-      );
-      return;
-    }
-
-    const environmentInjector = this.environmentInjector!;
-    // A first render that throws must not leave a live effect behind: the
-    // kernel hands back the stop only once that run returns, so its failure
-    // is held until then, the effect is stopped, and the failure rethrown.
-    let initialRender = true;
-    let initialFailure: { readonly error: unknown } | undefined;
-    let providersChecked =
-      this.componentProviders === undefined &&
-      definition.meta.providers === undefined;
-    // The same effect a binding gets: owned and destroyed by this node. Like
-    // `craftEffect`, it also stops with the injector it renders in.
-    const renderEffect = new ɵCraftRenderEffect(
-      'component-render',
-      () => {
-        // Releasing the component can write what its body reads: no new run
-        // starts in an injector that is going away.
-        if (environmentInjector.destroyed) return;
-        try {
-          if (!providersChecked) {
-            // An abstract service implemented with an exception is raised even
-            // when the template never reads it.
-            const providerException = eagerlyResolveBrandedProviders(
-              [
-                ...(definition.meta.providers ?? []),
-                ...(this.componentProviders ?? []),
-              ],
+                  callSiteHostProps,
+                  passInjector,
+                  (instance) => this.resolvedServices.push(instance),
+                  ambientOf(renderContext).fnAdapter,
+                );
+              });
+            this.bodyPasses.run(
               environmentInjector,
+              (passInjector) =>
+                ambientOf(renderContext).development
+                  ? executeTemplateTrace(
+                      renderContext.injector,
+                      traceContext(
+                        renderContext,
+                        'component',
+                        this.traceState.renderCount === 1
+                          ? 'initialRender'
+                          : 'update',
+                        definition.name,
+                      ),
+                      () => renderTemplate(passInjector),
+                    )
+                  : renderTemplate(passInjector),
+              (template) => {
+                this.latestTemplate = template;
+                this.view.patchChildren(template);
+              },
             );
-            if (providerException) {
-              throw new CraftGenShortCircuit(providerException);
+            if (this.hostBindings) {
+              this.hostBindings.patch(callSiteHostProps);
             }
-            providersChecked = true;
+            context.exceptionBoundaryResolved?.();
+          } catch (error) {
+            if (
+              isCraftGenShortCircuit(error) &&
+              context.exceptionBoundary?.(error.exception)
+            ) {
+              this.view.patchChildren([]);
+              return;
+            }
+            const failure = isCraftGenShortCircuit(error)
+              ? new CraftUnhandledExceptionError(error.exception)
+              : error;
+            if (!initialRender) throw failure;
+            initialFailure = { error: failure };
           }
-          const callSiteHostProps = this.hostPropsSource();
-          // A context of its own for each render: content declared by this
-          // render is told apart from the previous one by it.
-          const renderContext = childContext(componentRenderContext);
-          this.traceState.renderCount += 1;
-          const renderTemplate = (passInjector: CraftInjector) =>
-            withCraftRenderContext(renderContext, () => {
-              renderContext.asyncStates?.sweep();
-              this.resolvedServices.length = 0;
-              return renderCraftComponentTemplate(
-                definition,
-                args,
-                callSiteHostProps,
-                passInjector,
-                (instance) => this.resolvedServices.push(instance),
-                ambientOf(renderContext).fnAdapter,
-              );
-            });
-          this.bodyPasses.run(
-            environmentInjector,
-            (passInjector) =>
-              ambientOf(renderContext).development
-                ? executeTemplateTrace(
-                    renderContext.injector,
-                    traceContext(
-                      renderContext,
-                      'component',
-                      this.traceState.renderCount === 1
-                        ? 'initialRender'
-                        : 'update',
-                      definition.name,
-                    ),
-                    () => renderTemplate(passInjector),
-                  )
-                : renderTemplate(passInjector),
-            (template) => {
-              this.latestTemplate = template;
-              this.view.patchChildren(template);
-            },
-          );
-          if (this.hostBindings) {
-            this.hostBindings.patch(callSiteHostProps);
-          }
-          context.exceptionBoundaryResolved?.();
-        } catch (error) {
-          if (
-            isCraftGenShortCircuit(error) &&
-            context.exceptionBoundary?.(error.exception)
-          ) {
-            this.view.patchChildren([]);
-            return;
-          }
-          const failure = isCraftGenShortCircuit(error)
-            ? new CraftUnhandledExceptionError(error.exception)
-            : error;
-          if (!initialRender) throw failure;
-          initialFailure = { error: failure };
-        }
-      },
-      environmentInjector,
-      this.ownAmbient ?? new RenderAmbient(environmentInjector, undefined),
-    );
-    initialRender = false;
-    if (initialFailure !== undefined) {
-      renderEffect.destroy();
-      throw initialFailure.error;
-    }
-    if (
-      scope !== undefined &&
-      environmentInjector === scopeInjector &&
-      'ɵonDestroyFirst' in environmentInjector
-    ) {
-      // The injector tells its scope when it goes: nothing to register.
-      scope.effect = renderEffect;
-    } else {
-      const stopWithInjector = () => renderEffect.destroy();
-      const owner = environmentInjector as CraftInjector & {
-        ɵonDestroy?: (callback: () => void) => void;
-      };
-      if (typeof owner.ɵonDestroy === 'function') {
-        owner.ɵonDestroy(stopWithInjector);
-      } else {
-        environmentInjector.get(DestroyRef).onDestroy(stopWithInjector);
+        },
+        environmentInjector,
+        this.ownAmbient ?? new RenderAmbient(environmentInjector, undefined),
+      );
+      initialRender = false;
+      if (initialFailure !== undefined) {
+        renderEffect.destroy();
+        throw initialFailure.error;
       }
+      if (
+        scope !== undefined &&
+        environmentInjector === scopeInjector &&
+        'ɵonDestroyFirst' in environmentInjector
+      ) {
+        // The injector tells its scope when it goes: nothing to register.
+        scope.effect = renderEffect;
+      } else {
+        const stopWithInjector = () => renderEffect.destroy();
+        const owner = environmentInjector as CraftInjector & {
+          ɵonDestroy?: (callback: () => void) => void;
+        };
+        if (typeof owner.ɵonDestroy === 'function') {
+          owner.ɵonDestroy(stopWithInjector);
+        } else {
+          environmentInjector.get(DestroyRef).onDestroy(stopWithInjector);
+        }
+      }
+      this.effectRef = renderEffect;
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.destroy(detached));
     }
-    this.effectRef = renderEffect;
   }
 
   firstNode(): NativeNode {
@@ -671,7 +703,7 @@ export class ComponentRenderedNode implements RenderedNode {
 
     this.composedTemplateEffect = untracked(() =>
       runInCraftContext(renderInjector, () =>
-        ɵcraftEffectRef('component-template', () => {
+        startComponentEffect('component-template', () => {
           this.renderComposedTemplate(
             definition,
             args,
@@ -1140,7 +1172,7 @@ export class ComponentRenderedNode implements RenderedNode {
       }
     }
     try {
-      this.effectRef.destroy();
+      this.effectRef?.destroy();
     } catch (error) {
       errors = keepCleanupError(errors, error);
     }
@@ -1152,7 +1184,7 @@ export class ComponentRenderedNode implements RenderedNode {
       }
     }
     try {
-      this.view.destroy(detached);
+      this.view?.destroy(detached);
     } catch (error) {
       errors = keepCleanupError(errors, error);
     }

@@ -3562,6 +3562,10 @@ export function craftRoutes<
           : undefined,
       // Marks user providers apart from the wiring: see `ɵownProviders` in host/craft-router-runtime.ts.
       ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
+      // A route with no steps has no meta, yet its page can fail to render.
+      ...(errorComponent && !craftMeta
+        ? { ɵerrorComponent: errorComponent }
+        : {}),
     } as CraftCompiledRoute;
   }
 

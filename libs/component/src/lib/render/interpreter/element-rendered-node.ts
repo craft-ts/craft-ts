@@ -83,6 +83,7 @@ import {
   throwCleanupErrors,
   destroyRenderedChildren,
   patchRenderedChildren,
+  abandonMount,
 } from './rendered-children';
 import {
   NO_EVENT_NAMES,
@@ -152,11 +153,21 @@ class CraftNodeDirectiveMount {
       ),
       false,
     );
-    const cleanup = untracked(() =>
-      runInCraftContext(this.environmentInjector, () =>
-        definition.mount(nodeContext),
-      ),
-    );
+    let cleanup: ReturnType<typeof definition.mount>;
+    try {
+      cleanup = untracked(() =>
+        runInCraftContext(this.environmentInjector, () =>
+          definition.mount(nodeContext),
+        ),
+      );
+    } catch (error) {
+      abandonMount(error, context, () =>
+        ɵrunCraftCleanups([
+          this.registrationRelease,
+          () => this.environmentInjector.destroy(),
+        ]),
+      );
+    }
     this.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
   }
 
@@ -359,7 +370,13 @@ export class ReactiveTextRenderedNode implements RenderedNode {
     this.node = node;
     this.context = context;
     this.binding = binding;
-    this.effectRef = this.createEffect();
+    try {
+      this.effectRef = this.createEffect();
+    } catch (error) {
+      abandonMount(error, context, (detached) => {
+        if (!detached) removeNode(context.renderer, node);
+      });
+    }
   }
 
   firstNode(): NativeNode {
@@ -456,30 +473,34 @@ export class ElementRenderedNode implements RenderedNode {
       context.replayTargetStable !== false,
       context.replayTargets,
     );
-    this.adoptPhase(initial);
-    this.patchProperties(initial);
-    this.installDialog(initial);
-    const slot = this.slotPlacement();
-    const nested =
-      this.tag === 'dialog'
-        ? childContext(context, {
-            rootScope: undefined,
-            headingLevel: 1,
-            ...(slot ? { asyncSlotPlacement: slot } : {}),
-          })
-        : slot
-          ? childContext(context, { asyncSlotPlacement: slot })
-          : context;
-    this.children = patchRenderedChildren(
-      this.node,
-      this.children,
-      initial.children,
-      null,
-      nested,
-      nested.rootScope !== undefined,
-    );
-    this.reapplySelectValue(initial);
-    this.openDialog(initial);
+    try {
+      this.adoptPhase(initial);
+      this.patchProperties(initial);
+      this.installDialog(initial);
+      const slot = this.slotPlacement();
+      const nested =
+        this.tag === 'dialog'
+          ? childContext(context, {
+              rootScope: undefined,
+              headingLevel: 1,
+              ...(slot ? { asyncSlotPlacement: slot } : {}),
+            })
+          : slot
+            ? childContext(context, { asyncSlotPlacement: slot })
+            : context;
+      this.children = patchRenderedChildren(
+        this.node,
+        this.children,
+        initial.children,
+        null,
+        nested,
+        nested.rootScope !== undefined,
+      );
+      this.reapplySelectValue(initial);
+      this.openDialog(initial);
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.destroy(detached));
+    }
   }
 
   /**
@@ -745,10 +766,12 @@ export class ElementRenderedNode implements RenderedNode {
       ɵrunCraftCleanups(
         this.craftNodeDirectiveMounts.map((mount) => () => mount.destroy()),
       );
-      this.craftNodeDirectiveMounts = craftNodeDirectives.map(
-        (descriptor) =>
+      this.craftNodeDirectiveMounts = [];
+      for (const descriptor of craftNodeDirectives) {
+        this.craftNodeDirectiveMounts.push(
           new CraftNodeDirectiveMount(descriptor, this.node, this.context),
-      );
+        );
+      }
     } else {
       this.craftNodeDirectiveMounts.forEach((mount, index) =>
         mount.update(craftNodeDirectives[index]!),
