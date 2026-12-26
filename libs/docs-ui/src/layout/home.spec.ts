@@ -36,4 +36,16 @@ describe('the plate of DocHome', () => {
     expect(figure?.textContent).toBe('The drawingUnder the plate');
     rendered.destroy();
   });
+
+  it('writes the rest of the page after the figure, only when there is one', async () => {
+    const without = await home({});
+    const rendered = await home({ rest: content(() => p('Below the cards')) });
+    expect(without.element.textContent).not.toContain('Below the cards');
+    expect(rendered.element.textContent).toMatch(/Below the cards$/);
+    expect(rendered.element.querySelector('figure')?.textContent).not.toContain(
+      'Below the cards',
+    );
+    without.destroy();
+    rendered.destroy();
+  });
 });

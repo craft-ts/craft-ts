@@ -193,6 +193,9 @@ export const homeUi = craftStyles('docHome', {
     when(bp.medium, [px(space(8))]),
     when(bp.wide, [px(unit.rem(2.75))]),
   ],
+  // What the page writes under the cards. The column has no padding on a page without a
+  // sidebar, so the text would touch the edges of a phone.
+  rest: [display.block, px(space(4)), when(bp.medium, [px(space(8))])],
   // A card is a small plate of its own: the contour lines of the season in its corner, a
   // rule in the two colours of the season along its top edge that runs the whole width
   // under the pointer, an index and an emblem in its head. Every colour is a theme

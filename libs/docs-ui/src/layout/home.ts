@@ -53,6 +53,8 @@ export interface HomeInput {
   readonly drawing?: ContentSlot;
   /** What stands under the plate: a card that is the site's, not the theme's. */
   readonly extra: ContentSlot;
+  /** What the page writes under the cards. */
+  readonly rest?: ContentSlot;
 }
 
 /**
@@ -139,6 +141,9 @@ export const DocHome = craftComponent('DocHome', function* (props: HomeInput) {
       div({ class: homeUi.forest }, [DocForest({})]),
     ]),
     div({ class: homeUi.features }, cards),
+    ...(props.rest
+      ? [div({ class: homeUi.rest }, renderContent('rest', props.rest))]
+      : []),
   ]);
 });
 

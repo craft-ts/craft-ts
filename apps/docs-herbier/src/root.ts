@@ -123,22 +123,20 @@ const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
       // The Markdown of the home page: what stands before its first rule is the
       // example beside the promise, the rest follows the cards.
       const rule = page.blocks.findIndex((block) => block.t === 'rule');
-      return div([
-        DocHome({
-          hero: function* () {
-            return page.hero as NonNullable<PageData['hero']>;
-          },
-          features: function* () {
-            return page.features ?? [];
-          },
-          base: function* () {
-            return site.base;
-          },
-          drawing: content(() => read(page.blocks.slice(0, rule))),
-          extra: content(() => AgentPrompt({})),
-        }),
-        read(page.blocks.slice(rule + 1)),
-      ]);
+      return DocHome({
+        hero: function* () {
+          return page.hero as NonNullable<PageData['hero']>;
+        },
+        features: function* () {
+          return page.features ?? [];
+        },
+        base: function* () {
+          return site.base;
+        },
+        drawing: content(() => read(page.blocks.slice(0, rule))),
+        extra: content(() => AgentPrompt({})),
+        rest: content(() => read(page.blocks.slice(rule + 1))),
+      });
     }
     case 'notFound':
       return DocNotFound({
