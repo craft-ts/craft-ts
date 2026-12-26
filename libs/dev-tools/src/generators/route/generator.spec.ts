@@ -241,8 +241,8 @@ describe('Craft route generators', () => {
     });
     expect(prompts).toEqual([
       'Target: [e]xisting component, [c]reate component, [r]edirect? ',
-      'Angular component path (relative to apps/demo/src/app): ',
-      'Angular component name: ',
+      'Craft component path (relative to apps/demo/src/app): ',
+      'Craft component name: ',
     ]);
   });
 
@@ -273,6 +273,27 @@ describe('Craft route generators', () => {
 
     expect(parent).toBe('apps/demo/src/app/users/users.routes.ts#usersRoutes');
     expect(prompts).toEqual(['Parent number [0]: ']);
+  });
+
+  it.each(['schema.json', 'split-schema.json'])(
+    'describes the options of %s for a CraftTS application',
+    (file) => {
+      const schema: unknown = JSON.parse(
+        readFileSync(new URL(file, import.meta.url), 'utf8'),
+      );
+
+      expect(JSON.stringify(schema)).not.toContain('Angular');
+    },
+  );
+
+  it('does not name a framework when no application can be selected', async () => {
+    await expect(
+      routeGenerator(createTreeWithEmptyWorkspace(), {
+        path: '/users',
+        redirectTo: '/',
+        yes: true,
+      }),
+    ).rejects.toThrow('does not contain exactly one application.');
   });
 });
 

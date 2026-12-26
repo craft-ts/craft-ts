@@ -12,7 +12,7 @@
     },
     "project": {
       "type": "string",
-      "description": "Angular application project.",
+      "description": "Application project that receives the route.",
       "x-dropdown": "projects"
     },
     "parent": {
@@ -25,7 +25,7 @@
     },
     "createComponent": {
       "type": "string",
-      "description": "Create an Angular component using workspace conventions."
+      "description": "Create a Craft component for the route, as path/Name relative to the app folder of the project (users/UserDetail). Its style sheet is written beside it."
     },
     "featureFile": {
       "type": "string",
@@ -38,7 +38,7 @@
     "skipValidation": {
       "type": "boolean",
       "default": false,
-      "description": "Skip post-write Oxlint and Angular diagnostics."
+      "description": "Skip the Oxlint check and the build run after the files are written."
     },
     "yes": {
       "type": "boolean",
