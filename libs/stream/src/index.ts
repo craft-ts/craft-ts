@@ -34,6 +34,7 @@ export {
   timer,
   type EventSourceOptions,
 } from './lib/sources-timed';
+export { stepHeldFor } from './lib/step-held-for';
 export {
   bindCallback,
   bindNodeCallback,

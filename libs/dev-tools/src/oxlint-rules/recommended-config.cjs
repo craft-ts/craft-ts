@@ -79,6 +79,7 @@ module.exports = {
   'craft-ts/require-listener-cleanup': 'warn',
   'craft-ts/no-mutation-bound-to-state': 'warn',
   'craft-ts/no-event-started-timer': 'warn',
+  'craft-ts/no-delayed-transition': 'warn',
   'craft-ts/require-server-function-codec': 'error',
   'craft-ts/no-craft-service-component-same-file': 'warn',
   'craft-ts/no-template-elements-in-craft-service': 'error',
