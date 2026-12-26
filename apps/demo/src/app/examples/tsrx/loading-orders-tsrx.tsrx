@@ -55,7 +55,10 @@ export const loadingOrdersTsrx = craftComponent('loadingOrdersTsrx', function* (
             <div class={ui.customer}>
               <span class={ui.name}>{(yield* order()).customer}</span>
               <span class={ui.detail}>
-                {`N° ${(yield* order()).id} · ${(yield* order()).city}`}
+                {function* () {
+                  const item = yield* order();
+                  return 'N° ' + item.id + ' · ' + item.city;
+                }}
               </span>
             </div>
             <span class={ui.amount}>{(yield* order()).amount}</span>

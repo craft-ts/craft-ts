@@ -28,7 +28,7 @@ const cases = [
     '(yield* order()).custmer',
     'custmer',
   ],
-  ['dans un gabarit', '(yield* order()).city', '(yield* order()).cty', 'cty'],
+  ['dans un générateur', 'item.city', 'item.cty', 'cty'],
   ['clé de @for', 'key order.id)', 'key order.idd)', 'idd'],
   [
     'source de @for',
