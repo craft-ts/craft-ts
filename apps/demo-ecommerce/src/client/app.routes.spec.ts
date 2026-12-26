@@ -354,14 +354,14 @@ describe('demo e-commerce pages', () => {
     );
 
     open('/catalogue?q=croissant');
-    await shows('La recherche n’a pas abouti.');
-    expect(element.textContent).not.toContain('Rien dans cette catégorie');
+    await shows('Le catalogue n’a pas répondu.');
+    expect(element.textContent).not.toContain('Aucun produit ne correspond.');
 
     down = false;
     (await button('Réessayer')).click();
     CraftTestBed.tick();
     await shows('Croissant pur beurre');
-    expect(element.textContent).not.toContain('La recherche n’a pas abouti.');
+    expect(element.textContent).not.toContain('Le catalogue n’a pas répondu.');
   }, 20_000);
 
   it('tells a lost connection from an empty search', async () => {
@@ -372,6 +372,50 @@ describe('demo e-commerce pages', () => {
       return serverFetch(input, init);
     });
     open('/catalogue?q=croissant');
-    await shows('La recherche n’a pas abouti.');
+    await shows('Le catalogue n’a pas répondu.');
   }, 20_000);
+
+  it('pages through the catalogue, the page living in the URL', async () => {
+    open('/catalogue');
+    await shows('Page 1 sur 2 · 6 produits');
+    expect(cardTitles()).toHaveLength(4);
+    const previous = await button('← Précédente');
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
+    const entries = window.history.length;
+    previous.click();
+
+    (await button('Suivante →')).click();
+    CraftTestBed.tick();
+    await shows('Page 2 sur 2');
+    expect(window.location.search).toBe('?page=2');
+    expect(window.history.length).toBe(entries + 1);
+    expect(cardTitles()).toHaveLength(2);
+
+    window.history.back();
+    await shows('Page 1 sur 2');
+    expect(window.location.search).toBe('');
+  });
+
+  it('goes back to the first page when a filter changes', async () => {
+    open('/catalogue?page=2');
+    await shows('Page 2 sur 2');
+    type('e');
+    await shows('Page 1 sur');
+    expect(window.location.search).toBe('?q=e');
+
+    open('/catalogue?page=2');
+    await shows('Page 2 sur 2');
+    [...element.querySelectorAll<HTMLButtonElement>('.chip')][1].click();
+    CraftTestBed.tick();
+    await shows('Page 1 sur 1');
+    expect(window.location.search).toMatch(/^\?category=[^&]+$/);
+  });
+
+  it.each(['99', '0', '-3', 'deux'])(
+    'keeps a page on screen for ?page=%s',
+    async (page) => {
+      open(`/catalogue?page=${page}`);
+      await shows(page === '99' ? 'Page 2 sur 2' : 'Page 1 sur 2');
+    },
+  );
 });

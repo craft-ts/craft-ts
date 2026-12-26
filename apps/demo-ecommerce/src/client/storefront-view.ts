@@ -7,15 +7,7 @@ import {
 } from '@craft-ts/core';
 import { catalog, placeOrder } from './api';
 import { Cart } from './shop-state';
-import {
-  initialStore,
-  type CartLine,
-  type Catalog,
-  type Product,
-} from '../shared/model';
-
-export const isAvailable = (product: Product) =>
-  product.kind === 'formule' || product.stock > 0;
+import { initialStore, type CartLine, type Catalog } from '../shared/model';
 
 const loadStore = function* (): Generator<unknown, Catalog, unknown> {
   try {

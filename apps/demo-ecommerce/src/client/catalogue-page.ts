@@ -8,6 +8,7 @@ import {
   ifNode,
   input,
   main,
+  nav,
   noFeedback,
   p,
   span,
@@ -25,18 +26,13 @@ import {
 import { searchCatalog } from './api';
 import { Cart, PromoClock } from './shop-state';
 import { catalogueQueryParams } from './catalogue-query-params';
-import type { Product } from '../shared/model';
 import { pricingOf } from './pricing';
-import {
-  isAvailable,
-  StorefrontView,
-  provideStorefrontView,
-} from './storefront-view';
+import { StorefrontView, provideStorefrontView } from './storefront-view';
 import { productCard, promoBanner } from './storefront-parts';
 
-/** La recherche n'a pas répondu : ce n'est pas « aucun résultat ». */
-const searchUnavailable = () =>
-  craftException({ _tag: 'CatalogSearchUnavailable' });
+/** Le catalogue n'a pas répondu : ce n'est pas « aucun résultat ». */
+const catalogUnavailable = () =>
+  craftException({ _tag: 'CatalogPageUnavailable' });
 
 export const { SearchView, provideSearchView } = craftService(
   { name: 'searchView', providedIn: 'toProvide' },
@@ -45,22 +41,34 @@ export const { SearchView, provideSearchView } = craftService(
       'searchQuery',
       {
         params: function* () {
-          return (yield* (yield* catalogueQueryParams()).q()).trim();
+          const { q, category, page } =
+            yield* (yield* catalogueQueryParams())();
+          return { query: q.trim(), category, page: page + 1 };
         },
-        loader: function* ({ params: search }) {
-          if (!search) return [] as Product[];
-          yield* craftSleep(300, { owner: 'catalog-search' });
+        loader: function* ({ params }) {
+          // La frappe ne lance pas une requête par lettre.
+          if (params.query) yield* craftSleep(300, { owner: 'catalog-search' });
           try {
-            const found = yield* searchCatalog({ query: search });
+            const found = yield* searchCatalog(params);
             // Les refus typés du serveur reviennent comme des valeurs.
-            return isCraftException(found) ? searchUnavailable() : found;
+            return isCraftException(found) ? catalogUnavailable() : found;
           } catch {
-            return searchUnavailable();
+            return catalogUnavailable();
           }
         },
       },
-      function* ({ reload }) {
+      function* ({ reload, resource }) {
         yield* craftMethod('retry', () => reload());
+        // Lu sur la valeur brute : `settledValue()` reste suspendu le temps
+        // minimal de l'indicateur, et un clic sur la page affichée y échouerait.
+        yield* craftComputed('shownPage', function* () {
+          const found = yield* resource.value();
+          return {
+            page: found?.page ?? 1,
+            pageCount: found?.pageCount ?? 1,
+            total: found?.total ?? 0,
+          };
+        });
       },
     );
   },
@@ -90,24 +98,14 @@ export const CataloguePage = craftComponent(
     const visibleProducts = yield* craftComputed(
       'visibleProducts',
       function* () {
-        const filter = yield* activeCategory();
-        const search = (yield* filters.q()).trim();
-        const source = search
-          ? yield* searchQuery.settledValue()
-          : yield* storeQuery.products();
-        const products = source.filter(
-          (product) => filter === 'all' || product.categoryId === filter,
-        );
-        // Les produits épuisés restent visibles, en fin de liste, pour qu'on sache qu'ils reviendront.
-        return [
-          ...products.filter(isAvailable),
-          ...products.filter((product) => !isAvailable(product)),
-        ];
+        return (yield* searchQuery.settledValue()).items;
       },
     );
-    const searchFailed = yield* craftComputed('searchFailed', function* () {
-      const search = (yield* filters.q()).trim();
-      return search !== '' && (yield* searchQuery.hasException());
+    const firstLoad = yield* craftComputed('firstLoad', function* () {
+      return (yield* searchQuery.status()) === 'loading';
+    });
+    const loadFailed = yield* craftComputed('loadFailed', function* () {
+      return yield* searchQuery.hasException();
     });
     return main([
       div({ class: 'page-head' }, [
@@ -180,53 +178,108 @@ export const CataloguePage = craftComponent(
         ],
       ),
       asyncStateNode(searchQuery, {
-        loading: noFeedback(
-          'La grille reste vide jusqu’à la première réponse.',
-        ),
+        loading: noFeedback('Des cartes fantômes occupent la grille.'),
         reloading: noFeedback(
-          'Les résultats précédents restent affichés pendant la recherche.',
+          'La page précédente reste affichée pendant le chargement.',
         ),
         exception: {
-          CatalogSearchUnavailable: () =>
+          CatalogPageUnavailable: () =>
             div({ class: 'notice error' }, [
-              p('La recherche n’a pas abouti. Vérifiez la connexion.'),
+              p('Le catalogue n’a pas répondu. Vérifiez la connexion.'),
               button(
                 'retry-search',
-                { type: 'button', class: 'chip', click: searchQuery.retry },
+                {
+                  type: 'button',
+                  class: 'chip',
+                  click: searchQuery.retry,
+                },
                 'Réessayer',
               ),
             ]),
         },
       }),
       ifNode(
-        searchFailed,
-        () => [],
+        firstLoad,
+        () =>
+          div({ class: 'grid' }, [
+            div({ class: 'card skeleton' }),
+            div({ class: 'card skeleton' }),
+            div({ class: 'card skeleton' }),
+          ]),
         () =>
           ifNode(
-            storeQuery.isLoading,
+            loadFailed,
+            () => [],
             () =>
-              div({ class: 'grid' }, [
-                div({ class: 'card skeleton' }),
-                div({ class: 'card skeleton' }),
-                div({ class: 'card skeleton' }),
-              ]),
-            () =>
-              div(
-                { class: 'grid' },
-                forNode(
-                  visibleProducts,
-                  {
-                    track: (product) => product.id,
-                    empty: () =>
-                      p(
-                        { class: 'empty-note' },
-                        'Rien dans cette catégorie pour le moment.',
+              div([
+                div(
+                  { class: 'grid' },
+                  forNode(
+                    visibleProducts,
+                    {
+                      track: (product) => product.id,
+                      empty: () =>
+                        p(
+                          { class: 'empty-note' },
+                          'Aucun produit ne correspond.',
+                        ),
+                    },
+                    (product) =>
+                      productCard(
+                        cart,
+                        pricing,
+                        storeQuery.categories,
+                        product,
                       ),
-                  },
-                  (product) =>
-                    productCard(cart, pricing, storeQuery.categories, product),
+                  ),
                 ),
-              ),
+                nav(
+                  { class: 'pager', 'aria-label': 'Pagination du catalogue' },
+                  [
+                    button(
+                      'previous-page',
+                      {
+                        type: 'button',
+                        class: 'chip',
+                        'aria-disabled': function* () {
+                          return (yield* searchQuery.shownPage()).page <= 1
+                            ? 'true'
+                            : 'false';
+                        },
+                        *click() {
+                          const { page } = yield* searchQuery.shownPage();
+                          // `page` compte à partir de 1, l'URL à partir de 0.
+                          if (page > 1) yield* filters.goToPage(page - 2);
+                        },
+                      },
+                      '← Précédente',
+                    ),
+                    span({ 'aria-live': 'polite' }, function* () {
+                      const { page, pageCount, total } =
+                        yield* searchQuery.shownPage();
+                      return `Page ${page} sur ${pageCount} · ${total} produit${total > 1 ? 's' : ''}`;
+                    }),
+                    button(
+                      'next-page',
+                      {
+                        type: 'button',
+                        class: 'chip',
+                        'aria-disabled': function* () {
+                          const { page, pageCount } =
+                            yield* searchQuery.shownPage();
+                          return page >= pageCount ? 'true' : 'false';
+                        },
+                        *click() {
+                          const { page, pageCount } =
+                            yield* searchQuery.shownPage();
+                          if (page < pageCount) yield* filters.goToPage(page);
+                        },
+                      },
+                      'Suivante →',
+                    ),
+                  ],
+                ),
+              ]),
           ),
       ),
     ]);

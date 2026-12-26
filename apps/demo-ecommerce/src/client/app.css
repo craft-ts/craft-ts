@@ -313,6 +313,18 @@ button { font: inherit; color: inherit; }
 .editor-card { display: grid; gap: 14px; position: sticky; top: 96px; }
 .editor-title { font: 600 20px 'Playfair Display', serif; color: var(--forest); }
 .editor-actions, .drawer-foot { display: flex; justify-content: flex-end; gap: 10px; }
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-block-start: 1.5rem;
+}
+.pager .chip[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
 .drawer-layer { position: fixed; inset: 0; z-index: 50; }
 .drawer-backdrop { position: absolute; inset: 0; background: rgba(41, 39, 31, 0.35); animation: fade 0.2s ease; }
 .drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--cream); box-shadow: -12px 0 40px rgba(41, 39, 31, 0.18); display: flex; flex-direction: column; animation: slide 0.25s ease; }

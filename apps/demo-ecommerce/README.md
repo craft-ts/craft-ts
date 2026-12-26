@@ -20,15 +20,15 @@ La capture et le pont de replay sont actifs en développement. La capture d’en
 
 Le client appelle ces routes avec `CraftHttpClient` (`src/client/api.ts`) ; le jeton de session voyage dans `Authorization: Bearer <jeton>`, jamais dans un corps. Une erreur métier répond `{ code, message }` : `STORE_ERROR` (400), `AUTH_REQUIRED` (401) ou `FORBIDDEN` (403), que le client rend en exception typée (`StoreError`, `AuthError`).
 
-| Route                                                                | Rôle                               |
-| -------------------------------------------------------------------- | ---------------------------------- |
-| `GET /api/catalog`, `GET /api/catalog/search`                        | Catalogue public et recherche      |
-| `POST /api/carts`, `POST /api/carts/:id/lines`, `GET /api/carts/:id` | Panier serveur                     |
-| `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`  | Session                            |
-| `GET /api/admin/overview`, `POST /api/admin/reset`                   | Administration et réinitialisation |
-| `PUT /api/products/:id`, `DELETE /api/products/:id`                  | Produits (admins)                  |
-| `PUT /api/categories/:id`, `DELETE /api/categories/:id`              | Catégories (admins)                |
-| `POST /api/orders`                                                   | Commande fictive                   |
+| Route                                                                | Rôle                                 |
+| -------------------------------------------------------------------- | ------------------------------------ |
+| `GET /api/catalog`, `GET /api/catalog/search`                        | Catalogue public ; recherche paginée |
+| `POST /api/carts`, `POST /api/carts/:id/lines`, `GET /api/carts/:id` | Panier serveur                       |
+| `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`  | Session                              |
+| `GET /api/admin/overview`, `POST /api/admin/reset`                   | Administration et réinitialisation   |
+| `PUT /api/products/:id`, `DELETE /api/products/:id`                  | Produits (admins)                    |
+| `PUT /api/categories/:id`, `DELETE /api/categories/:id`              | Catégories (admins)                  |
+| `POST /api/orders`                                                   | Commande fictive                     |
 
 ## Contrats codec et scénarios
 

@@ -27,7 +27,7 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
     },
     {
       // La page affiche elle-même la panne et propose de réessayer : rester.
-      CatalogSearchUnavailable: craftExceptionHandler(function* ({ noop }) {
+      CatalogPageUnavailable: craftExceptionHandler(function* ({ noop }) {
         return noop();
       }),
     },
