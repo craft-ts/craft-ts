@@ -315,12 +315,12 @@ describe('demo architecture', () => {
     assertCraftEffectNoImperativeSync(graph.graph);
   });
 
-  // `loading-orders-tsrx.tsrx` rewrites `loading-orders.ts` to compare the two
-  // syntaxes: same service, same controls, on a route of its own. The two rules
-  // that count call sites and control names read the graph without this copy.
+  // The `.tsrx` pages rewrite a hyperscript page to compare the two syntaxes:
+  // same service, same controls, on a route of its own. The two rules that count
+  // call sites and control names read the graph without these copies.
   const withoutTsrxTwin = () => {
     const nodes = graph.graph.nodes.filter(
-      (node) => !node.filePath?.endsWith('/loading-orders-tsrx.tsrx'),
+      (node) => !node.filePath?.endsWith('.tsrx'),
     );
     const ids = new Set(nodes.map((node) => node.id));
     return {
