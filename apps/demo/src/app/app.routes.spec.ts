@@ -153,6 +153,7 @@ describe('demo pages', () => {
     ['control-room', 'demo:control-room'],
     ['pixel-art', 'demo:pixel-art'],
     ['loading-lab', 'demo:loading-lab'],
+    ['tsrx-orders', 'demo:tsrx-orders'],
     ['pending-node', 'demo:pending-node'],
     ['pending-node/exception', 'demo:pending-node/exception'],
     ['css-vars', 'demo:css-vars'],

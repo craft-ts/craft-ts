@@ -14,7 +14,8 @@ import { orderUi as ui } from '../component/loading-orders.style';
 
 const skeletonRow = () => <div class={ui.row}><div class={ui.skeleton} /></div>;
 
-export const loadingOrders = craftComponent('loadingOrders', function* () {
+// Un autre nom que l'original : deux composants ne peuvent pas partager le leur.
+export const loadingOrdersTsrx = craftComponent('loadingOrdersTsrx', function* () {
   return <section class={ui.panel}>
     <div class={ui.header}>
       <heading class={ui.title}>Commandes récentes</heading>
@@ -85,4 +86,4 @@ export const loadingOrders = craftComponent('loadingOrders', function* () {
   </section>;
 }).pipe(withProviders(() => [provideLoadingOrdersView()]));
 
-export default loadingOrders;
+export default loadingOrdersTsrx;
