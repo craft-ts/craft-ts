@@ -2431,7 +2431,8 @@ export function query<
  * `asyncProcess` run is resumed.
  *
  * **Caching & Performance:**
- * - Use `preservePreviousValue: () => true` to prevent flickering by keeping previous data while loading
+ * - A `query` keeps its previous value while it reloads: `preservePreviousValue` is on by default
+ *   (a `mutation` and an `asyncProcess` default to off). Return `false` to drop the value
  * - Use `equalParams` to control when a query re-executes based on params comparison (without `identifier`: a function, on a query driven by `params`; by default those are compared by content)
  *
  * @param name - The query name. Used for host tagging and reactive branding
@@ -2445,7 +2446,7 @@ export function query<
  *   - `stream` (optional): Async function that returns a signal for streaming results
  *   - `identifier` (optional): Function to derive a unique ID from params for grouping queries
  *   - `fromResourceById` (optional): Bind to another ResourceByIdRef for derived queries
- *   - `preservePreviousValue` (optional): Function returning boolean to keep previous value while reloading
+ *   - `preservePreviousValue` (optional): Function returning boolean to keep previous value while reloading (default: true)
  *   - `equalParams` (optional): Controls params comparison ('useIdentifier' (default) | 'default' | custom function). Without `identifier`, only a custom function is accepted, on a query driven by `params`; without it, params equal by content do not reload
  *   - Additional ResourceOptions like `equal`, `injector`, etc.
  * @param insertion1 - Optional single insertion factory to add custom methods, computed values or side effects to the query.

@@ -60,15 +60,9 @@ import {
   textTransform,
   defineStateAxis,
 } from '@craft-ts/style';
-import {
-  bp,
-  displayFont,
-  sansFont,
-  theme,
-  weight,
-} from '@craft-ts/ui/style';
+import { bp, displayFont, sansFont, theme, weight } from '@craft-ts/ui/style';
 
-/** The drawer is open. Below `md` the sidebar is a drawer; from `md` it is always there. */
+/** The drawer is open. Below `wide` the sidebar is a drawer; from `wide` it is always there. */
 export const drawer = defineStateAxis('open', ['true'] as const);
 
 export const sidebarUi = craftStyles('docSidebar', {
@@ -91,16 +85,16 @@ export const sidebarUi = craftStyles('docSidebar', {
       insetInlineEnd(space(0)),
       zIndex(int(20)),
       provides(scrollPort.block),
-      // Left open and then widened past `md`, the drawer goes back to being the column:
+      // Left open and then widened past `wide`, the drawer goes back to being the column:
       // the state attribute outweighs a bare media rule, so the undoing is said here.
-      when(bp.medium, [
+      when(bp.wide, [
         position.sticky,
         insetBlockEnd.auto,
         insetInlineStart.auto,
         insetInlineEnd.auto,
       ]),
     ]),
-    when(bp.medium, [
+    when(bp.wide, [
       display.block,
       position.sticky,
       insetBlockStart(unit.rem(4.5)),
@@ -177,8 +171,12 @@ export const sidebarUi = craftStyles('docSidebar', {
     color(theme.ink),
     when(interaction.hover, [bg(theme.navHover)]),
   ],
-  // The links a phone carries into the drawer; the bar has them from `md` up.
-  mobile: [display.block, marginBlockEnd(space(6)), when(bp.medium, [display.none])],
+  // The links a phone carries into the drawer; the bar has them from `wide` up.
+  mobile: [
+    display.block,
+    marginBlockEnd(space(6)),
+    when(bp.wide, [display.none]),
+  ],
   rule: [
     marginBlockEnd(space(6)),
     borderBlockEndWidth(lineWidth.hairline),

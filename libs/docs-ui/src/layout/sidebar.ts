@@ -32,7 +32,7 @@ export interface SidebarInput {
   readonly base: Input<string>;
   /** Names the landmark. */
   readonly label: Input<string>;
-  /** The drawer is open. Below `md` the sidebar shows only then. */
+  /** The drawer is open. Below `wide` the sidebar shows only then. */
   readonly open: Input<boolean>;
 }
 

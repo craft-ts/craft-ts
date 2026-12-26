@@ -1,8 +1,8 @@
-# Agent demo: from a user's report to a proven fix
+# Agent demo: from a user's report to a checked fix
 
 This demo shows, on the e-commerce example (`apps/demo-ecommerce`), what
-CraftTS gives an AI agent that other stacks cannot: a bug a person met in the
-browser, found down to its line and proven fixed **without asking the person
+CraftTS gives an AI agent: a bug a person met in the
+browser, found down to its line and checked against their own recording **without asking the person
 anything after their report**.
 
 It works because every piece speaks the same language — the name of a
@@ -22,8 +22,9 @@ primitive:
 Everything the agent does goes through the MCP tools of
 `@craft-ts/log-mcp` and `@craft-ts/graph-mcp`. The demo ships a **scripted
 agent** that calls them in the order a model would and decides with plain
-rules, so the whole story runs without a model, in CI. The last section
-plugs a real agent in its place.
+rules, so the whole story runs without a model. In CI it runs every night or on
+demand, not on each pull request. The last section plugs a real agent in its
+place.
 
 ## The story
 
@@ -41,9 +42,10 @@ plugs a real agent in its place.
    and opens a resume request on it, with her words as its note — the same
    entry point as « Reprendre ici » in the debug-session dashboard.
 4. **The agent finds the cause.** See [the investigation](#the-investigation).
-5. **The fix is applied.** In the demo, the bug is a switch of the dev server;
-   turning it off is the fix a real agent would write.
-6. **Her recording proves the fix.** Replayed on the fixed code, her journey
+5. **The bug is switched off.** In the demo, the bug is a switch of the dev
+   server. The scripted agent turns it off in place of a fix: it modifies no
+   code.
+6. **Her recording checks the result.** Replayed with the switch off, her journey
    still goes through, and the checkout screen of the replay now shows
    4,80 € — the amount the server charged.
 
@@ -62,7 +64,7 @@ promoted product taken more than once.
 | Measure the impact                | `graph.search`, `graph.node`                    | `cartPageView / craftComputed:subtotalLabel` calls the same helper: the cart shows the same wrong amount.                                                 |
 | Read the cause                    | (the file at the graph's location, its import)  | `pricingOf().total` in `src/client/pricing.ts`, and in it the line that gives `promotedPrice` a value it already produced.                                |
 | Answer in the session's thread    | `resume.say`                                    | The diagnosis appears beside the replay in the dashboard.                                                                                                 |
-| Check the fix on her recording    | `sessions.replay` (+ the suite's runner)        | The journey replays with every click proven; the replayed checkout screen shows 4,80 €, never 3,84 €.                                                     |
+| Check her recording, switch off   | `sessions.replay` (+ the suite's runner)        | The journey replays with every click proven; the replayed checkout screen shows 4,80 €, never 3,84 €.                                                     |
 
 Computed values are not recorded — only the state they are computed from. The
 agent does not need them: the recorded state and the recorded server answer
@@ -89,8 +91,8 @@ launcher. Then let the scripted agent investigate the latest report:
 npx nx run demo-ecommerce:agent-demo
 ```
 
-It prints each step and the diagnosis. `--fix` then turns the bug off and
-replays the recording to prove the fix:
+It prints each step and the diagnosis. `--fix` then turns the bug's switch off,
+without editing any code, and replays the recording to check the total:
 
 ```bash
 npx nx run demo-ecommerce:agent-demo --fix
@@ -110,7 +112,7 @@ runs the code as it is now.
 ## Run it as a test
 
 The end-to-end test plays the whole story — the person in a browser of her
-own, the report, the scripted agent, the fix and both replays:
+own, the report, the scripted agent, the switch and both replays:
 
 ```bash
 npx playwright test --config apps/demo-ecommerce/playwright.config.ts agent-demo

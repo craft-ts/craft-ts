@@ -434,6 +434,10 @@ const aiAgentsSidebar: readonly SidebarEntry[] = [
         link: '/guide/ai/send-context-webhook',
       },
       { text: 'Agent demo', link: '/guide/ai/agent-demo' },
+      {
+        text: 'Recording and privacy',
+        link: '/guide/ai/recording-and-privacy',
+      },
     ],
   },
 ];

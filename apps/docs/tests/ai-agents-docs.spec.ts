@@ -59,8 +59,8 @@ describe('coding agents docs', () => {
     expect(aiOverview).toContain('@craft-ts/graph-mcp');
     expect(mcpTools).toContain('graph.impact');
     expect(mcpTools).toContain('CRAFT_GRAPH_READONLY');
-    expect(aiOverview).toContain('Lucene');
-    expect(aiOverview).toContain('Context Workbook');
+    expect(aiOverview).not.toContain('Lucene');
+    expect(aiOverview).not.toContain('Context Workbook');
     expect(mcpTools).toContain('registry.resource');
     expect(mcpTools).toContain('logs.search');
     expect(docsConfig).toContain("'/guide/ai/': aiAgentsSidebar");
