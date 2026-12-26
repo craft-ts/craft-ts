@@ -22,7 +22,7 @@ function defaultStartViewTransition(cb: () => void): void {
 - **Ce qui se perd** : `withCraftViewTransitions()` ne tient plus sa promesse. À écrire dans `apps/docs/guide/routing/pending-ui.md:125-137` et le commentaire de `withCraftViewTransitions`. La phase « blank » resterait sautée pour un morphing qui n'a pas lieu.
 - **Test** : `startViewTransition` simulée n'est jamais appelée, `cb` est appelée une fois, de façon synchrone. Les tests `craft-view-transition.spec.ts:132` et `:166` sont à réécrire.
 - **Risques** : la validation devient synchrone au lieu d'attendre une microtâche. Une page qui lève au rendu (`craft-router-outlet.ts:803-804`) lèverait alors chez l'appelant. Ce chemin synchrone existe déjà quand l'API manque ou que le mouvement est réduit.
-- **Ce que la mesure permet d'en attendre** : la condition `sansVT` la borne, soit au plus environ 20,9 % de l'aller-retour de `/counter` et 10,9 % de `/herbier` (mode c, série de l'exécuteur, non définitif). C'est une borne, pas un gain mesuré sur une construction corrigée.
+- **Ce que la mesure permet d'en attendre** : la condition `sansVT` la borne, soit de l'ordre de 21 à 22 % de l'aller-retour de `/counter` (20,9 % puis 22,2 % à la relecture) et 10,9 % de `/herbier` (une seule série), en mode c. C'est une borne, pas un gain mesuré sur une construction corrigée.
 
 ## Voie 2 : laisser la transition se jouer, repli à délai
 
@@ -56,6 +56,8 @@ Le délai de 500 ms est une proposition : bien au-dessus de l'attente observée 
   - le focus d'accessibilité est mis en microtâche (`craft-router-outlet.ts:835-860`) et passerait **avant** le changement de DOM, alors qu'il passe aujourd'hui après : à corriger en le déclenchant à la validation ;
   - navigations rapprochées : la garde `:795-801` écarte une validation périmée, à couvrir par un test ;
   - l'état `loaded` et l'événement d'activation (`:884-890`) arrivent plus tard ; les tests et le code qui les supposent proches de la microtâche sont à revoir ;
+  - une erreur levée pendant le rendu d'une page deviendrait silencieuse : aujourd'hui elle part de la microtâche et atteint la page ; avec le délai, elle partirait dans la fonction appelée par le navigateur, et les `catch` vides de `:215-221` l'avaleraient. Vérifié à la relecture sur une page minimale (mode b) : une erreur signalée avec le code actuel, aucune avec le délai. Il faut la relancer ou la rapporter ;
+  - le premier affichage de l'application s'animerait aussi (la contre-épreuve le montre sur les deux routes) : à accepter ou à exclure ;
   - pendant l'animation, les clics peuvent être gênés : **non vérifié**.
 - **Son poids ne se mesure pas sans modifier `libs/`.** La contre-épreuve montre un comportement, pas un coût. Une animation réellement jouée peut coûter autant ou plus que le saut actuel : ne rien en attendre côté vitesse.
 

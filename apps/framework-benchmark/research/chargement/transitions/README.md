@@ -2,7 +2,7 @@
 
 26 décembre 2026, commit `6a53fa8`, Chromium 159.0.8154.112, Node 24.24.0, conteneur Linux partagé. Règles : `docs/plans/2026-12-25-moteur-2.md`, « Suite demandée par Romain ». Données : `../mesures/t0.json`.
 
-**En bref.** Dans les trois modes de Chromium observés, la transition du routeur est toujours sautée. Le repli en microtâche (`libs/core/src/lib/craft-view-transition.ts:222-228`) passe avant que le navigateur appelle la fonction de mise à jour. **Défaut confirmé.** Aucune animation n'est jouée, et la demander puis la sauter coûte 20,9 % de l'aller-retour de `/counter` et 10,9 % de `/herbier` (Chromium complet avec affichage, série de l'exécuteur seule : poids non définitif). Proposition, non appliquée : [correctif.md](./correctif.md).
+**En bref.** Dans les trois modes de Chromium observés, la transition du routeur est toujours sautée. Le repli en microtâche (`libs/core/src/lib/craft-view-transition.ts:222-228`) passe avant que le navigateur appelle la fonction de mise à jour. **Défaut confirmé.** Aucune animation n'est jouée, et la demander puis la sauter coûte 20,9 % puis 22,2 % de l'aller-retour de `/counter` (deux séries, toutes deux au-dessus de leur témoin) et 10,9 % de `/herbier` (une seule série), en Chromium complet avec affichage. Proposition, non appliquée : [correctif.md](./correctif.md).
 
 ## Méthode
 
@@ -107,6 +107,8 @@ Mode c choisi parce que Xvfb fonctionne et que c'est le plus proche d'un utilisa
 
 La règle du plan porte sur l'aller-retour. La différence est presque entièrement du calcul de style : 3,3 ms sur 3,4 pour `/counter`, et plus que la différence totale pour `/herbier` (3,6 sur 3,2). La mise en page ne bouge pas.
 
+Série du relecteur (`/counter` seul, mêmes options, 14:20 à 14:36 UTC, dans `mesures/t0.json`) : aller-retour 18,6 ms contre 14,8 ms, soit **22,2 %** [17,2 ; 23,9], témoin 4,0 %. Le poids de `/counter` dépasse donc le témoin dans les deux séries, comme la règle le demande ; là encore la différence est du calcul de style (3,5 ms sur 3,9). Celui de `/herbier` ne repose que sur la série de l'exécuteur.
+
 Contrôles de la même série (espion `espionVT`, plus léger que la sonde) : 10 appels par séance avec `ref` et `aa`, tous `AbortError` ; 0 avec `sansVT`.
 
 ## Décision
@@ -117,7 +119,7 @@ Choisir un correctif est une décision de Romain.
 
 ## Limites
 
-- **Le poids n'est pas définitif** : il manque la série du relecteur (5 passes sur `/counter`).
+- Le poids de `/herbier` (10,9 %) n'a qu'une série : il dépasse son témoin, mais sans seconde série pour le confirmer.
 - Ce poids est celui d'un appel suivi d'un saut, **pas d'une animation**. Le coût d'une transition jouée n'est pas mesuré.
 - Ne pas comparer les millisecondes à N0 : autre navigateur, autre mode.
 - `ThreadTime` ne voit que le fil principal ; compositeur et processus graphique ne sont pas comptés.
