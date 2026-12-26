@@ -1,3 +1,5 @@
+import type { CraftExceptionComponentInput } from '../craft-route-exceptions';
+
 export type CraftLocation = {
   pathname: string;
   search: string;
@@ -81,6 +83,8 @@ export type CraftCompiledRoute = {
    * Keep both paths; `craft-route-preload.spec.ts` covers each.
    */
   ɵownProviders?: boolean;
+  /** Set by `craftRoutes` on a route with an `errorComponent` and no steps. */
+  ɵerrorComponent?: CraftExceptionComponentInput;
   title?: string;
   canActivate?: unknown[];
   canMatch?: unknown[];

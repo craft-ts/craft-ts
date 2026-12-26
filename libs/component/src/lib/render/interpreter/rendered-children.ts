@@ -94,6 +94,25 @@ export function destroyRenderedChildren(
   return errors;
 }
 
+/**
+ * A mount that throws leaves nothing behind: nobody else holds what it built,
+ * so `release` takes it back before the failure of the mount surfaces. While
+ * hydrating, the server DOM stays where it is (`detached`).
+ */
+export function abandonMount(
+  error: unknown,
+  context: RenderContext,
+  release: (detached: boolean) => void,
+): never {
+  try {
+    release(isHydrating(context));
+  } catch (releaseError) {
+    // Reported apart: the failure of the mount is the one the caller handles.
+    console.error(releaseError);
+  }
+  throw error;
+}
+
 export function mountComment(
   parent: NativeParent,
   value: string,

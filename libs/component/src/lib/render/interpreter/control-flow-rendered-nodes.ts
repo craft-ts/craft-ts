@@ -64,6 +64,7 @@ import {
   type RenderedNode,
   keepCleanupError,
   throwCleanupErrors,
+  abandonMount,
 } from './rendered-children';
 import {
   type FragmentRenderedNode,
@@ -167,34 +168,38 @@ export class ForRenderedNode implements RenderedNode {
     });
     this.configureScheduler(node.schedule);
     this.descriptor = signal(node);
-    this.effectRef = createRenderEffect(
-      context,
-      'for-node',
-      () => {
-        const previousItemTemplate = this.node.itemTemplate;
-        this.node = this.descriptor();
-        this.configureScheduler(this.node.schedule);
-        let itemTemplateChanged =
-          this.node.itemTemplate !== previousItemTemplate;
-        let items = this.readSource();
-        // Publish positions and commit DOM order before dependent effects flush.
-        // The batch closes inside this effect, so it flushes the effects already
-        // queued; one of them may publish a new source (a service shortcut's
-        // reader) while this effect still runs, and that change does not run it
-        // again. Read the source once more and reconcile until it holds still.
-        for (let pass = 0; pass < MAX_FOR_SOURCE_PASSES; pass++) {
-          const current = items;
-          const templateChanged = itemTemplateChanged;
-          ɵcraftBatch(() => this.reconcile(current, templateChanged));
-          const next = this.readSource();
-          if (sameForItems(next, current)) break;
-          items = next;
-          itemTemplateChanged = false;
-        }
-      },
-      // A suspended collection is not a successful empty result.
-      () => this.reconcile([], false, true),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        context,
+        'for-node',
+        () => {
+          const previousItemTemplate = this.node.itemTemplate;
+          this.node = this.descriptor();
+          this.configureScheduler(this.node.schedule);
+          let itemTemplateChanged =
+            this.node.itemTemplate !== previousItemTemplate;
+          let items = this.readSource();
+          // Publish positions and commit DOM order before dependent effects flush.
+          // The batch closes inside this effect, so it flushes the effects already
+          // queued; one of them may publish a new source (a service shortcut's
+          // reader) while this effect still runs, and that change does not run it
+          // again. Read the source once more and reconcile until it holds still.
+          for (let pass = 0; pass < MAX_FOR_SOURCE_PASSES; pass++) {
+            const current = items;
+            const templateChanged = itemTemplateChanged;
+            ɵcraftBatch(() => this.reconcile(current, templateChanged));
+            const next = this.readSource();
+            if (sameForItems(next, current)) break;
+            items = next;
+            itemTemplateChanged = false;
+          }
+        },
+        // A suspended collection is not a successful empty result.
+        () => this.reconcile([], false, true),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
@@ -503,7 +508,7 @@ export class ForRenderedNode implements RenderedNode {
   destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
-        this.effectRef.destroy();
+        this.effectRef?.destroy();
       },
       () => {
         this.reconcileVersion += 1;
@@ -569,16 +574,20 @@ export class IfRenderedNode implements RenderedNode {
       [],
       `craft-if:${node.conditionName}`,
     );
-    this.effectRef = createRenderEffect(
-      context,
-      'if-node',
-      () => {
-        this.node = this.descriptor();
-        this.active = this.isTrue();
-        this.view.patchChildren(this.children());
-      },
-      () => this.view.patchChildren([]),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        context,
+        'if-node',
+        () => {
+          this.node = this.descriptor();
+          this.active = this.isTrue();
+          this.view.patchChildren(this.children());
+        },
+        () => this.view.patchChildren([]),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.view.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
@@ -649,15 +658,19 @@ export class MatchRenderedNode implements RenderedNode {
     this.context = context;
     this.descriptor = signal(node);
     this.view = createFragment(parent, before, context, [], 'craft-match-node');
-    this.effectRef = createRenderEffect(
-      context,
-      'match-node',
-      () => {
-        this.node = this.descriptor();
-        this.view.patchChildren(this.children());
-      },
-      () => this.view.patchChildren([]),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        context,
+        'match-node',
+        () => {
+          this.node = this.descriptor();
+          this.view.patchChildren(this.children());
+        },
+        () => this.view.patchChildren([]),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.view.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
