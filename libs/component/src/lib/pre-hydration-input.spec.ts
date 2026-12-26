@@ -50,12 +50,13 @@ describe('input entered before hydration', () => {
     'keeps the text of a bound %s and gives it to the state',
     async (tag) => {
       const text = craftSignal('server');
+      const props = {
+        value: () => text(),
+        input: (event: Event) =>
+          text.set((event.target as HTMLInputElement).value),
+      };
       const page = await served(() =>
-        (tag === 'input' ? input : textarea)({
-          value: () => text(),
-          input: (event: Event) =>
-            text.set((event.target as HTMLInputElement).value),
-        } as never),
+        tag === 'input' ? input(props) : textarea(props),
       );
       page.field(tag).value = 'typed';
       page.hydrate();
@@ -96,15 +97,17 @@ describe('input entered before hydration', () => {
     const choice = craftSignal('a');
     const page = await served(() =>
       div([
-        ...['x', 'y'].map((value) =>
-          input({
-            id: value,
-            type: 'radio',
-            name: 'g',
-            value,
-            checked: () => radio() === value,
-            change: () => radio.set(value),
-          }),
+        div(
+          ['x', 'y'].map((value) =>
+            input({
+              id: value,
+              type: 'radio',
+              name: 'g',
+              value,
+              checked: () => radio() === value,
+              change: () => radio.set(value),
+            }),
+          ),
         ),
         select(
           {
@@ -157,7 +160,12 @@ describe('input entered before hydration', () => {
       div([
         input({ value: 'a', input: listen('text') }),
         input({ type: 'number', value: '1.50', input: listen('number') }),
-        input({ type: 'range', max: '200', value: '150', input: listen('range') }),
+        input({
+          type: 'range',
+          max: '200',
+          value: '150',
+          input: listen('range'),
+        }),
         input({ type: 'color', input: listen('color') }),
         input({ type: 'checkbox', checked: true, change: listen('box') }),
         textarea({ value: 'a\nb', input: listen('area') }),
