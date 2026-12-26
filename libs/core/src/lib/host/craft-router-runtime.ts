@@ -138,6 +138,18 @@ export function toExternalCraftRouterUrl(
   return `/#${internalUrl.startsWith('/') ? internalUrl : `/${internalUrl}`}`;
 }
 
+/**
+ * Decodes a part of an address, which anyone can write in a link. A malformed
+ * `%` stays as written: throwing would leave the visitor without a page.
+ */
+export function decodeUrlPart(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function parseSearchParams(search: string): CraftQueryParams {
   const params: CraftQueryParams = {};
   const raw = search.startsWith('?') ? search.slice(1) : search;
@@ -149,8 +161,8 @@ export function parseSearchParams(search: string): CraftQueryParams {
       continue;
     }
     const eq = pair.indexOf('=');
-    const key = decodeURIComponent(eq === -1 ? pair : pair.slice(0, eq));
-    const value = decodeURIComponent(eq === -1 ? '' : pair.slice(eq + 1));
+    const key = decodeUrlPart(eq === -1 ? pair : pair.slice(0, eq));
+    const value = decodeUrlPart(eq === -1 ? '' : pair.slice(eq + 1));
     const previous = Object.hasOwn(params, key) ? params[key] : undefined;
     if (Array.isArray(previous)) previous.push(value);
     else

@@ -245,6 +245,19 @@ describe('Craft transfer redaction', () => {
     expect(JSON.stringify(values)).not.toContain('ada@example.com');
   });
 
+  it('keeps a `__proto__` key as data, never as a prototype — devalue, seroval', () => {
+    const registry = holding({
+      'component:App#1 / state:user#1': JSON.parse(
+        '{"__proto__":{"admin":true},"name":"Ada"}',
+      ),
+    });
+
+    const [value] = Object.values(capture(registry)) as object[];
+
+    expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+    expect(Object.keys(value)).toEqual(['__proto__', 'name']);
+  });
+
   it('redacts every instance of a declaration and tells them apart', () => {
     const registry = holding({
       'component:Row#2 / state:note#1': 'private 2',

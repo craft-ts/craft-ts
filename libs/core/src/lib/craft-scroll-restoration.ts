@@ -1,3 +1,4 @@
+import { decodeUrlPart } from './host/craft-router-runtime';
 import type { CraftRouter } from './craft-router';
 import type { CraftRouteActivationEvent } from './craft-route-activation';
 
@@ -98,7 +99,7 @@ export function installCraftScrollRestoration(
       }
       return;
     }
-    const hash = url.includes('#') ? decodeURIComponent(url.split('#')[1]!) : '';
+    const hash = url.includes('#') ? decodeUrlPart(url.split('#')[1]!) : '';
     if (hash) doc.getElementById(hash)?.scrollIntoView();
     else win.scrollTo(0, 0);
   };
