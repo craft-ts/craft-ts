@@ -22,11 +22,11 @@ export async function completeServerForms(
     const id = form.getAttribute(ɵCRAFT_FORM_ATTRIBUTE) as string;
     if (!render) {
       throw new Error(
-        `CRAFT_FORM_CONTEXT_MISSING: the form of "${id}" needs the token of a request. Pass renderCraft({ form: (await serverForms.page(request)).form }). A prerendered page cannot hold such a form.`,
+        `CRAFT_FORM_CONTEXT_MISSING: the form of "${id}" needs the token of a request. Give the render the form of serverForms.page(request). A prerendered page cannot hold such a form.`,
       );
     }
     for (const textarea of form.querySelectorAll('textarea')) {
-      writeText(textarea, document);
+      writeText(textarea);
     }
     for (const select of form.querySelectorAll('select')) markSelected(select);
     const token = document.createElement('input');
@@ -39,7 +39,7 @@ export async function completeServerForms(
 }
 
 /** A textarea shows its content, not a `value` attribute. */
-function writeText(textarea: Element, document: Document): void {
+function writeText(textarea: Element): void {
   const value = textarea.getAttribute('value');
   if (value === null) return;
   textarea.removeAttribute('value');

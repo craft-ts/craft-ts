@@ -163,7 +163,7 @@ export async function renderCraft(
     // After the snapshot: a token never travels in the hydration data.
     await untilAborted(
       completeServerForms(
-        [host, dom.document.body as unknown as Element],
+        [host, dom.document.body],
         dom.document,
         options.form,
       ),

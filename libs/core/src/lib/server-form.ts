@@ -61,7 +61,7 @@ export function serverForm<Definition extends AnyFormDefinition>(
 ): ServerForm {
   return Object.freeze({
     definition,
-    fields: fields as unknown as ServerForm['fields'],
+    fields: fields as ServerForm['fields'],
   });
 }
 

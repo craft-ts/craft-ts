@@ -37,7 +37,7 @@ type FormRenderHelper = () => Generator<unknown, CraftFormRender, unknown>;
 const craftFormRenderService = ɵcraftValueService(
   { name: 'CraftFormRender', providedIn: 'manuallyProvidedAtRoot' },
   (inputs: { $provided: CraftFormRender }) => inputs.$provided,
-) as unknown as {
+) as {
   CraftFormRender: FormRenderHelper;
   provideCraftFormRender: (value: CraftFormRender) => unknown;
   CRAFT_FORM_RENDER_META_DATA: { inject(): CraftFormRender };
@@ -141,7 +141,7 @@ export function* formResult<Input>(
   const id = serverFunctionIdOf(client);
   const result = injectFormRender()?.result ?? readResultScript();
   return result?.functionId === id
-    ? (result as unknown as CraftFormResultOf<Input>)
+    ? (result as CraftFormResultOf<Input>)
     : undefined;
 }
 

@@ -31,7 +31,7 @@ const animalSchema: StandardSchemaV1<Animal, Animal> = {
   '~standard': {
     version: 1,
     vendor: 'test',
-    validate: (value) => ({
+    validate: () => ({
       issues: [{ message: 'Name <taken>', path: ['name'] }],
     }),
   },
