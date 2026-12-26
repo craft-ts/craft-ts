@@ -7,9 +7,12 @@
 //     [--routes …] [--passes 9] [--ecartes 20] [--allers 20] [--sans-transitions]
 //     [--repartition] [--reprise] [--essai] [--sortie <fichier.json>]
 //     [--navigateur shell|complet|complet-affiche] [--serie-courte]
+//     [--pause-en-plus <ms>]
 // --navigateur : headless shell (défaut), Chromium complet sans affichage, ou
 // Chromium complet avec affichage (à lancer sous xvfb-run). --serie-courte :
 // accepte 5 passes au lieu de 9 en navigation, et le JSON le dit (étape T0).
+// --pause-en-plus : allonge la pause après chaque trajet, pour qu'une
+// transition de vue jouée soit finie avant le trajet suivant. Le JSON le dit.
 // --telechargement <nom>[,<nom>] (chargement, étape D1) : variantes qui
 // téléchargent leur JS au repos. Trois colonnes de plus, relevées quand tous les
 // fichiers sont livrés (`threadTelecharge`, `processusTelecharge`,
@@ -122,6 +125,7 @@ const { values: opt } = parseArgs({
     reprise: { type: 'boolean', default: false },
     navigateur: { type: 'string', default: 'shell' },
     'serie-courte': { type: 'boolean', default: false },
+    'pause-en-plus': { type: 'string', default: '0' },
     routes: { type: 'string', default: '/counter,/herbier' },
     passes: { type: 'string', default: '9' },
     chargements: { type: 'string', default: '15' },
@@ -147,6 +151,9 @@ const allers = Number(opt.allers);
 const routes = opt.routes.split(',');
 const navigateur = opt.navigateur;
 const serieCourte = opt['serie-courte'];
+const pauseEnPlus = Number(opt['pause-en-plus']);
+const pauseAller = (route) => PAUSE_ALLER_MS[route] + pauseEnPlus;
+const pauseRetour = PAUSE_RETOUR_MS + pauseEnPlus;
 const domDifferent = opt['dom-different'].split(',').filter(Boolean);
 const telechargement = opt.telechargement.split(',').filter(Boolean);
 const variantes = (opt.variantes ?? '')
@@ -167,6 +174,12 @@ exiger(
 exiger(
   opt.mode !== 'navigation' || (ecartes >= 0 && allers >= 1),
   '--ecartes >= 0 et --allers >= 1',
+);
+exiger(
+  Number.isFinite(pauseEnPlus) &&
+    pauseEnPlus >= 0 &&
+    (!pauseEnPlus || opt.mode === 'navigation'),
+  '--pause-en-plus : un nombre de millisecondes, en mode navigation',
 );
 exiger(
   variantes.length && variantes.every((v) => v.nom),
@@ -1080,8 +1093,8 @@ async function seanceNavigation(
     };
     // L'historique est [départ, cible] : le tour commence par le retour.
     const tour = async (marquer = false) => {
-      const retour = await trajet(-1, DEPART.chemin, PAUSE_RETOUR_MS, marquer);
-      const aller = await trajet(1, route, PAUSE_ALLER_MS[route], marquer);
+      const retour = await trajet(-1, DEPART.chemin, pauseRetour, marquer);
+      const aller = await trajet(1, route, pauseAller(route), marquer);
       return { aller, retour };
     };
     const compteurs = async () => {
@@ -1117,11 +1130,11 @@ async function seanceNavigation(
       session.removeAllListeners('Tracing.dataCollected');
     }
     // Socle du protocole : fenêtres sans navigation, sur la route de départ.
-    await trajet(-1, DEPART.chemin, PAUSE_RETOUR_MS);
+    await trajet(-1, DEPART.chemin, pauseRetour);
     const vides = [];
     for (let i = 0; i < 5; i++)
-      vides.push((await fenetre(0, DEPART.chemin, PAUSE_RETOUR_MS)).v);
-    await trajet(1, route, PAUSE_ALLER_MS[route]);
+      vides.push((await fenetre(0, DEPART.chemin, pauseRetour)).v);
+    await trajet(1, route, pauseAller(route));
     const fin = await compteurs();
     exiger((await rendu(session)) === pid, `${ou} : processus de rendu changé`);
     sain();
@@ -1560,6 +1573,7 @@ async function principalNavigation() {
     // deux navigateurs ne se mélangent pas dans une série.
     ...(navigateur === 'shell' ? {} : { navigateur }),
     ...(serieCourte ? { serieCourte } : {}),
+    ...(pauseEnPlus ? { pauseEnPlus } : {}),
   };
   const { partiel, final } = lireReprise(options);
   if (final && (final.repartition || !opt.repartition)) {
@@ -1654,7 +1668,11 @@ async function principalNavigation() {
     essai: opt.essai,
     options,
     depart: DEPART.chemin,
-    pausesMs: { aller: PAUSE_ALLER_MS, retour: PAUSE_RETOUR_MS },
+    pausesMs: {
+      aller: PAUSE_ALLER_MS,
+      retour: PAUSE_RETOUR_MS,
+      ...(pauseEnPlus ? { enPlus: pauseEnPlus } : {}),
+    },
     variantes: variantes.map((v) => ({
       nom: v.nom,
       dossier: relative(process.cwd(), v.dossier),

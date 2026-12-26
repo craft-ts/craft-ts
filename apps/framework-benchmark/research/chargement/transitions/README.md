@@ -127,3 +127,66 @@ Choisir un correctif est une décision de Romain.
 - La boucle d'images et `getAnimations()` de la sonde ajoutent du travail ; les délais en ms de la sonde sont indicatifs. Le saut est confirmé sans eux par `espionVT`.
 - « Visible par l'utilisateur » est déduit des animations du document, pas de captures d'écran.
 - **Motif d'origine du repli non vérifié** : le clone est superficiel, `git blame` s'arrête à `6df0972`, inscrit dans `.git/shallow`.
+
+# Coût d'une transition jouée (étape T1)
+
+Mesure faite après le correctif ([craft-ts/craft-ts#202](https://github.com/craft-ts/craft-ts/pull/202), fusionnée dans `main`). Série du 26 décembre 2026, 19:38 à 21:25 UTC, par le coordinateur, une seule série. Charge à une minute : 0,16 avant, 0,29 après. Données : `mesures/t1.json`.
+
+## Ce qui est comparé
+
+Trois constructions de production de la démo, servies par le banc :
+
+- `ref` : `main` sans le correctif (`bca1af7e`). La transition est demandée, puis sautée.
+- `aa` : une copie de `ref`, pour le témoin.
+- `fix` : la même base avec le correctif (`03b717c3`). La transition est jouée. Le commit de suivi `bde95d1e` n'y est pas ; il ne change que la lecture de `reportError`.
+- `sansVT` : `ref`, avec `document.startViewTransition` retiré de la page. Aucune transition n'est demandée.
+
+Protocole de N0 : Chromium complet avec affichage sous Xvfb, 5 passes, 20 allers-retours écartés puis 20 comptés par séance.
+
+Le banc a reçu une option, `--pause-en-plus <ms>`. Sans elle, la pause de 250 ms après un trajet finit au moment où l'animation se termine (275 à 328 ms après la demande, relevé par l'espion), et le trajet suivant peut partir pendant l'animation. Un essai sans cette option relevait 5 nœuds de plus en fin de séance : les pseudo-éléments de la transition encore en vie. Avec 250 ms de plus, aucun avertissement.
+
+Deux fenêtres :
+
+- **courte** : du geste à la deuxième image après l'affichage de la route. C'est la grandeur de N0.
+- **longue** : jusqu'à la fin de la pause qui suit, animation comprise.
+
+## Résultat
+
+Fil principal sur un aller-retour (`ThreadTime`), médiane des 5 passes, en ms. « Jouée / sautée » et « Écart » : médiane [min ; max] des passes.
+
+| Route      | Fenêtre | Sans transition | Sautée (`ref`) | Jouée (`fix`) | Jouée / sautée       | Écart, ms           | Témoin, % |
+| ---------- | ------- | --------------: | -------------: | ------------: | -------------------- | ------------------- | --------: |
+| `/counter` | courte  |            15,2 |           18,8 |          42,0 | +124 % [+96 ; +127]  | +23,2 [20,3 ; 23,5] |       7,2 |
+| `/counter` | longue  |            19,6 |           23,1 |          78,0 | +238 % [+201 ; +249] | +54,9 [51,0 ; 56,3] |       4,0 |
+| `/herbier` | courte  |            30,6 |           34,6 |          69,7 | +105 % [+83 ; +114]  | +36,7 [30,4 ; 39,3] |       8,9 |
+| `/herbier` | longue  |           163,5 |          160,8 |         225,8 | +40 % [+40 ; +45]    | +65,9 [63,7 ; 67,7] |      10,5 |
+
+- **Une transition jouée coûte plus cher que la transition sautée d'avant** : sur une navigation, environ 11 à 19 ms de fil principal de plus dans la fenêtre courte, et 25 à 35 ms de plus animation comprise. L'écart dépasse trois fois le témoin à chaque passe.
+- **C'est surtout du calcul de style** : 4,1 puis 19,3 ms sur `/counter`, 6,1 puis 29,9 ms sur `/herbier` (aller-retour, fenêtre courte). Le JavaScript bouge peu : 6,7 puis 7,7 ms, et 14,8 puis 16,4 ms.
+- **La nouvelle page s'affiche environ deux images plus tard** : sur l'horloge, de la demande à la deuxième image après l'affichage, une navigation passe de 17 à 28 ms à 48 à 61 ms. Le navigateur capture d'abord l'ancienne page, puis appelle la mise à jour.
+- **Pendant l'animation, le fil principal travaille à chaque image** : environ 16 ms de plus par animation sur `/counter` entre les deux fenêtres.
+- Processus de rendu entier, fenêtre courte : 34,3 puis 73,8 ms sur `/counter`, 44,9 puis 96,1 ms sur `/herbier`.
+- La transition sautée pèse ici 21,1 % [17,6 ; 28,0] de l'aller-retour de `/counter` (témoin 7,2 %), comme dans T0. Sur `/herbier`, 8,8 % pour un témoin de 8,9 % : non lisible.
+
+Contrôles de la série : 9 appels par séance avec `fix`, tous joués, finis en 275 à 328 ms ; 10 avec `ref` et `aa`, tous `AbortError` ; aucun avec `sansVT`. Le premier affichage n'est plus une transition, d'où 9 appels au lieu de 10.
+
+## Commande
+
+```sh
+cd /home/user/craft-ts
+export PATH=/opt/node24/bin:$PATH
+export PLAYWRIGHT_BROWSERS_PATH=/home/user/craft-ts/tmp/pw-browsers
+D=apps/framework-benchmark/research/chargement
+# tmp/vt/ref-main, tmp/vt/aa-main (copie) et tmp/vt/fix : dist/apps/demo de chaque base
+xvfb-run -a -s "-screen 0 1280x1024x24" node $D/route-lab.mjs --mode navigation \
+  --navigateur complet-affiche --serie-courte --passes 5 --pause-en-plus 250 --sans-transitions \
+  --variantes ref=tmp/vt/ref-main,aa=tmp/vt/aa-main,fix=tmp/vt/fix --sortie tmp/vt/cout/serie.json
+```
+
+## Limites de T1
+
+- Une seule série, sans relecteur.
+- Xvfb n'a pas de carte graphique : le dessin et la composition sont logiciels, et ne sont pas dans `ThreadTime`. Sur un écran réel, le coût peut être différent. Non vérifié.
+- La durée de l'animation est celle du navigateur par défaut (250 ms). Une application qui la change déplace le coût de la fenêtre longue.
+- Firefox et Safari : non vérifiés.
+- Ne pas comparer ces millisecondes à N0 : autre navigateur, autre mode, pauses plus longues.
