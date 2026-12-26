@@ -3,6 +3,7 @@
  * their node directives) and headings.
  */
 
+import { CRAFT_NODE } from '../vnode';
 import type { AsyncTiming } from '../../async-presence';
 import { adoptAsyncPhase, asyncPhaseBindings } from '../../async-phase';
 import type { AsyncStateRegistration } from './async-state-notice';
@@ -1010,6 +1011,7 @@ export class HeadingRenderedNode implements RenderedNode {
       created.context,
       {
         kind: 'element',
+        [CRAFT_NODE]: true,
         tag: this.tag,
         props: node.props,
         children: node.children,
@@ -1029,6 +1031,7 @@ export class HeadingRenderedNode implements RenderedNode {
     if (node.kind !== 'heading') return false;
     return this.elementView.patch({
       kind: 'element',
+      [CRAFT_NODE]: true,
       tag: this.tag,
       props: node.props,
       children: node.children,

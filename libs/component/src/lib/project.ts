@@ -5,7 +5,7 @@ import type {
   ProjectionNode,
 } from './render/vnode';
 import { isGeneratorFunction, isYieldableValue } from '@craft-ts/core';
-import { currentCraftRenderContext } from './render/vnode';
+import { CRAFT_NODE, currentCraftRenderContext } from './render/vnode';
 import {
   CONTENT_DECLARATION_CONTEXT,
   CONTENT_OUTPUT,
@@ -114,6 +114,7 @@ export function renderContent(
 
   return {
     kind: 'projection',
+    [CRAFT_NODE]: true,
     render: () =>
       (isComponentUnit(value) || isYieldableReader ? value : value()) as
         | ProjectedComponentNode

@@ -105,6 +105,16 @@ type CraftHostType<T> = Function & {
   new (...args: any[]): T;
 };
 
+/**
+ * What tells a node from data. Every factory sets it, and nothing else is
+ * rendered as a node: an object read from a response can spell
+ * `{ kind: 'element', tag: 'script' }`, but JSON cannot carry a symbol.
+ *
+ * Registered (`Symbol.for`) so that two copies of the package on one page still
+ * read each other's nodes.
+ */
+export const CRAFT_NODE: unique symbol = Symbol.for('craft-ts.node');
+
 export declare const CRAFT_NODE_DEPS: unique symbol;
 export const CRAFT_NODE_DIRECTIVES = Symbol('craft-node-directives');
 declare const CRAFT_NODE_EXCEPTIONS: unique symbol;
@@ -507,6 +517,7 @@ export interface ElementNodeBase<
       FieldExceptions | CraftNodeChildrenRawFieldExceptions<Children>
     > {
   readonly kind: 'element';
+  readonly [CRAFT_NODE]: true;
   readonly tag: Tag;
   readonly localName?: LocalName;
   readonly props: Props;
@@ -832,6 +843,7 @@ export interface CraftDirectiveNode<
   readonly [CRAFT_NODE_EXCEPTIONS]: Exceptions;
   readonly [CRAFT_NODE_FIELD_EXCEPTIONS]: FieldExceptions;
   readonly kind: 'directive';
+  readonly [CRAFT_NODE]: true;
   readonly node: CraftNode;
   readonly directives: readonly CraftDirective[];
   readonly pipe: CraftNodePipe<
@@ -904,6 +916,7 @@ export interface ComponentNode<
       | ContentFieldExceptionsFromProps<Props>
     > {
   readonly kind: 'component';
+  readonly [CRAFT_NODE]: true;
   readonly component: Component;
   readonly props: Props;
   /** Optional route/feature injector used as this component's DI parent. */
@@ -943,6 +956,7 @@ export interface CatchNode<
     CraftNodeSettledExceptionsCarrier<SettledExceptions>,
     CraftNodeFieldExceptionsCarrier<FieldExceptions> {
   readonly kind: 'catch';
+  readonly [CRAFT_NODE]: true;
   readonly source: CraftNode;
   readonly handlers: Handlers;
   readonly position: Position;
@@ -964,6 +978,7 @@ export interface FieldErrorNode<
     CraftNodeSettledExceptionsCarrier<SettledExceptions>,
     CraftNodeFieldExceptionsCarrier<FieldExceptions> {
   readonly kind: 'field-error';
+  readonly [CRAFT_NODE]: true;
   readonly [CRAFT_NODE_FIELD_EXCEPTIONS]: FieldExceptions;
   readonly source: Source;
   readonly handlers: Handlers;
@@ -995,6 +1010,7 @@ export interface MatchNode<
       CraftNodeChildrenSettledExceptions<Children>
     > {
   readonly kind: 'match';
+  readonly [CRAFT_NODE]: true;
   readonly source: Source;
   readonly key: PropertyKey;
   readonly handlers: Record<string, (exception: AnyCraftException) => Children>;
@@ -1035,6 +1051,7 @@ export interface ForNode<
       | CraftNodeChildrenRawFieldExceptions<EmptyChildren>
     > {
   readonly kind: 'for';
+  readonly [CRAFT_NODE]: true;
   readonly source:
     | readonly Item[]
     | null
@@ -1104,6 +1121,7 @@ export interface IfNode<
       | CraftNodeChildrenRawFieldExceptions<FalseChildren>
     > {
   readonly kind: 'if';
+  readonly [CRAFT_NODE]: true;
   readonly condition: () => boolean;
   readonly conditionName: ConditionName;
   readonly whenTrue: () => TrueChildren;
@@ -1130,6 +1148,7 @@ export interface HeadingNode<
       CraftNodeChildrenRawFieldExceptions<Children>
     > {
   readonly kind: 'heading';
+  readonly [CRAFT_NODE]: true;
   readonly props: Props;
   readonly children: Children;
   readonly pipe: CraftNodePipe<
@@ -1162,6 +1181,7 @@ export interface HeadingSectionNode<
       CraftNodeChildrenRawFieldExceptions<Children>
     > {
   readonly kind: 'heading-section';
+  readonly [CRAFT_NODE]: true;
   readonly reset?: boolean;
   readonly children: Children;
 }
@@ -1181,6 +1201,7 @@ export interface DeferNode<
       CraftNodeChildrenRawFieldExceptions<Children>
     > {
   readonly kind: 'defer';
+  readonly [CRAFT_NODE]: true;
   readonly loader: (helpers: CraftLazyLoadHelpers) => Promise<Loaded>;
   readonly resolve: (loaded: Loaded) => CraftNodeChildren;
   readonly trigger: DeferTrigger;
@@ -1208,6 +1229,7 @@ export interface PendingNode<
     CraftNodeFieldExceptionsCarrier<FieldExceptions> {
   readonly [CRAFT_NODE_EXCEPTIONS]: Exceptions;
   readonly kind: 'pending';
+  readonly [CRAFT_NODE]: true;
   readonly source: CraftNode;
   readonly ssr: SsrMode | undefined;
   readonly pipe: CraftNodePipe<
@@ -1241,6 +1263,7 @@ export interface AsyncStateNode<
     CraftNodeFieldExceptionsCarrier<FieldExceptions> {
   readonly [CRAFT_NODE_EXCEPTIONS]: Exceptions;
   readonly kind: 'async-state';
+  readonly [CRAFT_NODE]: true;
   readonly mode: 'component' | 'observe';
   /** Direct resource references, preserving instance identity even for identical names. */
   readonly targets: readonly AsyncStateTarget[];
@@ -1317,7 +1340,7 @@ export type CraftNodeChild =
   | CraftNode
   // Keep generic node specialisations assignable even when their type-only
   // carriers contain narrower contracts than the broad CraftNode union.
-  | { readonly kind: CraftNode['kind'] }
+  | { readonly kind: CraftNode['kind']; readonly [CRAFT_NODE]: true }
   | CraftTextValue
   | CraftTextBinding
   | CraftTextServiceShortcut
@@ -1438,6 +1461,7 @@ export interface SealedTemplateOutput<
     CraftNodeHeadingNeedCarrier<HeadingNeed>,
     CraftNodeHandledExceptionsCarrier<HandledExceptions> {
   readonly kind: 'element';
+  readonly [CRAFT_NODE]: true;
 }
 
 export type ComponentHeadingNeedOf<Component> =
@@ -1473,6 +1497,7 @@ export interface ProjectionNode<
       CraftNodeChildrenRawFieldExceptions<Output>
     > {
   readonly kind: 'projection';
+  readonly [CRAFT_NODE]: true;
   readonly render: () => Output;
   readonly slotName?: string;
   readonly declarationContext?: unknown;
@@ -1491,6 +1516,7 @@ export interface PortalNode<
       CraftNodeChildrenRawFieldExceptions<Output>
     > {
   readonly kind: 'portal';
+  readonly [CRAFT_NODE]: true;
   readonly target: PortalTarget;
   readonly render: () => Output;
   readonly declarationContext?: unknown;
@@ -1506,6 +1532,7 @@ export interface TemplateNode<
     CraftNodeSettledExceptionsCarrier<ConditionalCodes<Output>> {
   readonly [CRAFT_NODE_FIELD_EXCEPTIONS]?: CraftNodeChildrenRawFieldExceptions<Output>;
   readonly kind: 'template';
+  readonly [CRAFT_NODE]: true;
   readonly template: CraftTemplate<Context, Output>;
   readonly context: Context;
   readonly declarationContext?: unknown;
@@ -1820,42 +1847,26 @@ export type RequireCaughtComponentExceptions<
   RequireHandledComponentFieldExceptions<Children>;
 
 export function isCraftNode(value: unknown): value is CraftNode {
-  if (typeof value !== 'object' || value === null || !('kind' in value)) {
-    return false;
-  }
-
   return (
-    value.kind === 'element' ||
-    value.kind === 'text' ||
-    value.kind === 'service-shortcut-text' ||
-    value.kind === 'component' ||
-    value.kind === 'directive' ||
-    value.kind === 'for' ||
-    value.kind === 'if' ||
-    value.kind === 'heading' ||
-    value.kind === 'heading-section' ||
-    value.kind === 'defer' ||
-    value.kind === 'catch' ||
-    value.kind === 'pending' ||
-    value.kind === 'async-state' ||
-    value.kind === 'field-error' ||
-    value.kind === 'match' ||
-    value.kind === 'projection' ||
-    value.kind === 'portal' ||
-    value.kind === 'template'
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { readonly [CRAFT_NODE]?: unknown })[CRAFT_NODE] === true
   );
 }
 
 function withPipe(node: any): any {
+  // A node class carries the mark on its prototype, which a spread drops.
+  const marked = { ...node, [CRAFT_NODE]: true };
   return {
-    ...node,
+    ...marked,
+    // The next directive wraps this node: it must be a marked one too.
     pipe: ((
       directive:
         | CraftDirective
         | CraftNodeDirective<any>
         | ScheduleForDirective
         | CraftHostType<unknown>,
-    ) => pipeCraftNode(node as CraftNode, directive)) as CraftNodePipe,
+    ) => pipeCraftNode(marked as CraftNode, directive)) as CraftNodePipe,
   };
 }
 
@@ -1865,6 +1876,8 @@ function withPipe(node: any): any {
  * `pipe` is not enumerable and is not carried over by a spread.
  */
 export class ɵPipeableNode {
+  declare readonly [CRAFT_NODE]: true;
+
   pipe(
     directive:
       | CraftDirective
@@ -1875,6 +1888,9 @@ export class ɵPipeableNode {
     return pipeCraftNode(this as unknown as CraftNode, directive);
   }
 }
+
+// On the prototype: a node pays nothing for its mark.
+Object.defineProperty(ɵPipeableNode.prototype, CRAFT_NODE, { value: true });
 
 /** The element node `h()` builds. */
 export class ɵElementVNode extends ɵPipeableNode {
@@ -1963,6 +1979,7 @@ export function pipeCraftNode(
     };
     return {
       kind: 'catch',
+      [CRAFT_NODE]: true,
       source: node,
       handlers: definition.handlers,
       position: definition.position,
@@ -2228,6 +2245,7 @@ function addHostPropsToNode(
     applied.value = true;
     return {
       ...node,
+      [CRAFT_NODE]: true,
       props: mergeHostProps(node.props, props),
     } as ComponentNode;
   }
@@ -2288,7 +2306,7 @@ function collectChildNodes(child: CraftNodeChild, result: CraftNode[]): void {
     result.push({
       kind: 'reactive-text',
       binding: child,
-    });
+    } as CraftNode);
     return;
   }
 
@@ -2296,12 +2314,12 @@ function collectChildNodes(child: CraftNodeChild, result: CraftNode[]): void {
     result.push({
       kind: 'service-shortcut-text',
       shortcut: child as CraftTextServiceShortcut,
-    } as unknown as CraftNode);
+    } as CraftNode);
     return;
   }
 
   result.push({
     kind: 'text',
     value: String(child),
-  });
+  } as CraftNode);
 }

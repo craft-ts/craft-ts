@@ -1,3 +1,4 @@
+import { CRAFT_NODE } from './render/vnode';
 import type { AnyCraftException, YieldableReactiveValue } from '@craft-ts/core';
 import { isGenerator } from '@craft-ts/core';
 import type {
@@ -157,6 +158,7 @@ function exhaustive(
 
     return {
       kind: 'match' as const,
+      [CRAFT_NODE]: true,
       source: scalarSource,
       key: 'value',
       handlers: Object.fromEntries(
@@ -170,6 +172,7 @@ function exhaustive(
 
   return {
     kind: 'match' as const,
+    [CRAFT_NODE]: true,
     source,
     key: keyOrHandlers,
     handlers: maybeHandlers,

@@ -4,6 +4,7 @@
  * providers in step across updates.
  */
 
+import { CRAFT_NODE } from '../vnode';
 import {
   ɵrunCraftCleanups,
   ɵcraftEffectRef,
@@ -928,6 +929,7 @@ export class ComponentRenderedNode implements RenderedNode {
     if (!handlers || !options) return children;
     return {
       kind: 'field-error',
+      [CRAFT_NODE]: true,
       source: children,
       handlers,
       options,

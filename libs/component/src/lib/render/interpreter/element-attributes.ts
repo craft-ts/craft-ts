@@ -24,6 +24,7 @@ import {
   isCraftResourceUrlAttribute,
   isCraftSafeHtml,
   isCraftUnsafeHtml,
+  isCraftBlockedAnimationTarget,
   isCraftUrlAttribute,
   safeUrl,
   safeUrlList,
@@ -401,6 +402,21 @@ export function applyAttribute(
     throw new CraftDomSecurityError(
       'CRAFT_DOM_EVENT_ATTRIBUTE_BLOCKED',
       `Inline event attribute "${key}" is not allowed.`,
+    );
+  }
+  if (normalizedKey === 'http-equiv' && value !== null && value !== undefined) {
+    throw new CraftDomSecurityError(
+      'CRAFT_DOM_HTTP_EQUIV_BLOCKED',
+      'http-equiv is not allowed in a template: it can navigate or change the policy of the page. Send an HTTP header instead.',
+    );
+  }
+  if (
+    normalizedKey === 'attributename' &&
+    isCraftBlockedAnimationTarget(renderer.tagOf(element), value)
+  ) {
+    throw new CraftDomSecurityError(
+      'CRAFT_DOM_ANIMATED_URL_BLOCKED',
+      `An SVG animation cannot write "${String(value)}": the URL it sets would not be checked.`,
     );
   }
   if (

@@ -250,6 +250,21 @@ secrets : la mise à jour ne réécrit rien.
   (DOMPurify au navigateur, pipeline à parseur au serveur) derrière une
   exception `unsafeHtml` auditée.
 
+### Ce qu'un template ne peut pas écrire
+
+- **Un nœud vient toujours d'une fabrique** (`div`, `h`, `ifNode`…). Un objet
+  écrit à la main, `{ kind: 'element', tag: 'script' }`, est refusé à la
+  compilation et affiché comme du texte à l'exécution : la même forme peut
+  arriver dans une réponse JSON, alors que la marque posée par les fabriques
+  est un symbole, que JSON ne transporte pas.
+- `<base>` : erreur `CRAFT_DOM_BASE_BLOCKED`. Il redirigerait toutes les URLs
+  relatives de la page.
+- `http-equiv` : erreur `CRAFT_DOM_HTTP_EQUIV_BLOCKED`. Ces réglages passent par
+  les en-têtes de la réponse.
+- `animate` et `set` SVG dont `attributeName` vise une URL ou un attribut `on*` :
+  erreur `CRAFT_DOM_ANIMATED_URL_BLOCKED`. L'animation écrirait la valeur après
+  le contrôle des URLs.
+
 ### Origines des ressources : une seule déclaration
 
 L'origine d'une ressource distante se déclare **une fois**, là où l'application
@@ -461,6 +476,11 @@ le mode de transfert `legacy` et les exceptions expirées. Un `craft-security.js
 à la racine permet d'exclure des chemins et de rétrograder un code en
 avertissement ; une occurrence isolée s'exempte avec
 `// craft-security-ignore <CODE>` sur la ligne concernée ou juste au-dessus.
+
+Les fichiers `security-other-frameworks.spec.ts` (`libs/component/security`) et
+`security-navigation.spec.ts` (`libs/core/security`) rejouent des attaques
+couvertes par les suites publiques d'autres frameworks ; chaque titre cite sa
+source.
 
 Les deux commandes tournent dans `production-readiness.yml` et dans
 `npm run release:preflight`.

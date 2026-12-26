@@ -12,29 +12,32 @@ npm run logs:server
 
 ## Endpoints
 
-| Method   | Path            | Description                                     |
-| -------- | --------------- | ----------------------------------------------- |
-| `POST`   | `/logs`         | Ingest a batch. Answers `202 {"accepted": n}`.  |
-| `DELETE` | `/logs`         | Delete the active and rotated log files.        |
-| `GET`    | `/health`       | Target file and its current size.               |
-| `GET`    | `/sessions`     | List archived sessions, newest update first.    |
-| `GET`    | `/sessions/:id` | Load one session in replay export format.       |
-| `DELETE` | `/sessions/:id` | Delete one archived session and its event file. |
-| `GET`    | `/sessions/:id/thumbnails` | Manifest of the session's replay thumbnails.   |
-| `POST`   | `/sessions/:id/thumbnails` | Prepare them (`?force=1` to start over).        |
-| `GET`    | `/sessions/:id/thumbnails/:file` | One thumbnail, WebP.                      |
-| `DELETE` | `/sessions/:id/thumbnails` | Cancel the preparation, drop the pictures.      |
-| `POST`   | `/sessions/:id/suite-replay` | Replay as the regression suite does (actions dispatched, state recomputed); answers when it ends. |
-| `WS`     | `/sessions/ws`  | Stream session start, events, and finish.       |
-| `POST`   | `/sessions/golden-set` | Propose an app's golden set (`{ origin, app?, maxSessions?, previous?, priorityUnits? }`); read-only. |
-| `GET`    | `/e2e-sessions` | List histories under explicitly configured roots (`?root=0` selects one). |
-| `GET`    | `/e2e-sessions/:testId/:project/:file` | Read a referenced gzip history session (`?decompress=1` returns JSON). |
-| `GET`    | `/e2e-sessions/compare?test=<id>&project=<project>&run=<sessionId>` | Return the observed session and its green references for the dashboard. |
+| Method   | Path                                                                | Description                                                                                           |
+| -------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `POST`   | `/logs`                                                             | Ingest a batch. Answers `202 {"accepted": n}`.                                                        |
+| `DELETE` | `/logs`                                                             | Delete the active and rotated log files.                                                              |
+| `GET`    | `/health`                                                           | Target file and its current size.                                                                     |
+| `GET`    | `/sessions`                                                         | List archived sessions, newest update first.                                                          |
+| `GET`    | `/sessions/:id`                                                     | Load one session in replay export format.                                                             |
+| `DELETE` | `/sessions/:id`                                                     | Delete one archived session and its event file.                                                       |
+| `GET`    | `/sessions/:id/thumbnails`                                          | Manifest of the session's replay thumbnails.                                                          |
+| `POST`   | `/sessions/:id/thumbnails`                                          | Prepare them (`?force=1` to start over).                                                              |
+| `GET`    | `/sessions/:id/thumbnails/:file`                                    | One thumbnail, WebP.                                                                                  |
+| `DELETE` | `/sessions/:id/thumbnails`                                          | Cancel the preparation, drop the pictures.                                                            |
+| `POST`   | `/sessions/:id/suite-replay`                                        | Replay as the regression suite does (actions dispatched, state recomputed); answers when it ends.     |
+| `WS`     | `/sessions/ws`                                                      | Stream session start, events, and finish.                                                             |
+| `POST`   | `/sessions/golden-set`                                              | Propose an app's golden set (`{ origin, app?, maxSessions?, previous?, priorityUnits? }`); read-only. |
+| `GET`    | `/e2e-sessions`                                                     | List histories under explicitly configured roots (`?root=0` selects one).                             |
+| `GET`    | `/e2e-sessions/:testId/:project/:file`                              | Read a referenced gzip history session (`?decompress=1` returns JSON).                                |
+| `GET`    | `/e2e-sessions/compare?test=<id>&project=<project>&run=<sessionId>` | Return the observed session and its green references for the dashboard.                               |
 
 `POST /logs` accepts three body shapes: a `{ clientId, entries: [...] }`
 envelope (what the demo sends), a bare array of entries, or a single entry.
 Entries missing a known `level` are dropped individually — one bad entry never
 rejects the whole batch. Browser access is limited to exact configured origins.
+A request whose `Host` is a domain name other than `localhost`, the configured
+host or the host of an allowed origin gets a 403, so that a web page cannot reach
+the server by pointing its own domain at `127.0.0.1`.
 Defaults cover the local demo, e-commerce demo, and dashboard on ports 4200,
 4204, 4210, and 4301; set `LOG_SERVER_ALLOWED_ORIGINS` to a comma-separated
 list when using other ports.
@@ -50,22 +53,22 @@ anything past `LOG_SERVER_MAX_FILES` is dropped.
 
 ## Environment
 
-| Variable                       | Default                      | Description                                         |
-| ------------------------------ | ---------------------------- | --------------------------------------------------- |
-| `LOG_SERVER_HOST`              | `127.0.0.1`                  | Listen address                                      |
-| `LOG_SERVER_PORT`              | `4319`                       | Listen port                                         |
-| `LOG_SERVER_DIR`               | `./.logs`                    | Storage directory                                   |
-| `LOG_SERVER_MAX_FILE_SIZE`     | `5242880`                    | Rotation threshold, in bytes                        |
-| `LOG_SERVER_MAX_FILES`         | `5`                          | Rotated files kept                                  |
-| `LOG_SERVER_QUIET`             | unset                        | Set to `1` to silence ingest echo                   |
-| `LOG_SERVER_ALLOWED_ORIGINS`   | local demo/dashboard origins | Exact browser origins allowed to access the server. |
-| `DEBUG_SESSION_MAX_SESSIONS`   | `100`                        | Maximum archived sessions retained.                 |
-| `DEBUG_SESSION_RETENTION_DAYS` | `30`                         | Delete sessions older than this many days.          |
-| `DEBUG_SESSION_DASHBOARD_URL`  | `http://localhost:4210/`     | Dashboard the thumbnail worker opens to replay.     |
-| `DEBUG_SESSION_THUMBNAILS`     | enabled                      | Set to `0` to disable the thumbnail worker.         |
-| `DEBUG_SESSION_THUMBNAIL_MAX`  | `20`                         | Most thumbnails kept per session.                   |
-| `DEBUG_SESSION_THUMBNAIL_WIDTH`| `480`                        | Thumbnail width, in pixels.                         |
-| `DEBUG_SESSION_SUITE_REPLAY`   | enabled                      | Set to `0` to disable `POST /sessions/:id/suite-replay`. |
+| Variable                        | Default                      | Description                                              |
+| ------------------------------- | ---------------------------- | -------------------------------------------------------- |
+| `LOG_SERVER_HOST`               | `127.0.0.1`                  | Listen address                                           |
+| `LOG_SERVER_PORT`               | `4319`                       | Listen port                                              |
+| `LOG_SERVER_DIR`                | `./.logs`                    | Storage directory                                        |
+| `LOG_SERVER_MAX_FILE_SIZE`      | `5242880`                    | Rotation threshold, in bytes                             |
+| `LOG_SERVER_MAX_FILES`          | `5`                          | Rotated files kept                                       |
+| `LOG_SERVER_QUIET`              | unset                        | Set to `1` to silence ingest echo                        |
+| `LOG_SERVER_ALLOWED_ORIGINS`    | local demo/dashboard origins | Exact browser origins allowed to access the server.      |
+| `DEBUG_SESSION_MAX_SESSIONS`    | `100`                        | Maximum archived sessions retained.                      |
+| `DEBUG_SESSION_RETENTION_DAYS`  | `30`                         | Delete sessions older than this many days.               |
+| `DEBUG_SESSION_DASHBOARD_URL`   | `http://localhost:4210/`     | Dashboard the thumbnail worker opens to replay.          |
+| `DEBUG_SESSION_THUMBNAILS`      | enabled                      | Set to `0` to disable the thumbnail worker.              |
+| `DEBUG_SESSION_THUMBNAIL_MAX`   | `20`                         | Most thumbnails kept per session.                        |
+| `DEBUG_SESSION_THUMBNAIL_WIDTH` | `480`                        | Thumbnail width, in pixels.                              |
+| `DEBUG_SESSION_SUITE_REPLAY`    | enabled                      | Set to `0` to disable `POST /sessions/:id/suite-replay`. |
 
 `LOG_SERVER_DIR` and `LOG_SERVER_MAX_FILES` must match what the MCP server uses,
 otherwise it reads a different set of files.

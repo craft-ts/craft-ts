@@ -140,6 +140,20 @@ export function ɵsafeResourceUrlWithin(
   return sanitizeUrl(value, true, options, allowedOrigins);
 }
 
+/**
+ * What a URL parser keeps of a value before it looks for a scheme: it strips
+ * control characters and spaces around it, and tabs and newlines anywhere.
+ * `\x01https:host` is not relative: on an http page it leaves for `host`.
+ */
+function asUrlParserReads(value: string): string {
+  return (
+    value
+      // oxlint-disable-next-line no-control-regex -- what a URL parser strips
+      .replace(/^[\u0000-\u0020]+/, '')
+      .replace(/[\t\n\r]/g, '')
+  );
+}
+
 function sanitizeUrl(
   value: unknown,
   resource: boolean,
@@ -168,7 +182,7 @@ function sanitizeUrl(
   } catch {
     throw new CraftDomSecurityError('CRAFT_DOM_URL_INVALID', 'Invalid URL.');
   }
-  const explicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(normalized);
+  const explicitScheme = /^[a-z][a-z0-9+.-]*:/i.test(asUrlParserReads(value));
   // Browsers read `\` as `/` and drop tabs and newlines, so `/\host`, `\\host`
   // or `/<tab>/host` are protocol-relative too: without a scheme, an URL that
   // still leaves the placeholder origin is a network-path reference.
@@ -674,6 +688,28 @@ export function isCraftResourceUrlAttribute(name: string): boolean {
 
 export function isCraftMultiUrlAttribute(name: string): boolean {
   return MULTI_URL_ATTRIBUTES.has(name.toLowerCase());
+}
+
+/** SVG elements that write another attribute of their target over time. */
+const SVG_ANIMATION_ELEMENTS = new Set([
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'set',
+]);
+
+/**
+ * `<animate attributeName="href" to="javascript:…">` writes a URL no check of
+ * the attribute sees. The target decides, not the values: they may be written
+ * before `attributeName`.
+ */
+export function isCraftBlockedAnimationTarget(
+  tag: string,
+  target: unknown,
+): boolean {
+  if (!SVG_ANIMATION_ELEMENTS.has(tag.toLowerCase())) return false;
+  const name = String(target).trim().toLowerCase();
+  return URL_ATTRIBUTES.has(name) || name.startsWith('on');
 }
 
 export function isCraftBlockedElement(name: string): boolean {

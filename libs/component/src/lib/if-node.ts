@@ -1,3 +1,4 @@
+import { CRAFT_NODE } from './render/vnode';
 import { YIELDABLE_VALUE, type NamedYieldableValue } from '@craft-ts/core';
 import type { Yieldable } from '@craft-ts/core';
 import type {
@@ -80,6 +81,7 @@ export function ifNode(
 
   return {
     kind: 'if',
+    [CRAFT_NODE]: true,
     condition: condition as () => boolean,
     conditionName,
     whenTrue: whenTrue as () => CraftNodeChildren,

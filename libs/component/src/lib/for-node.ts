@@ -5,7 +5,7 @@ import type {
   CraftNodeChildren,
   ForNode,
 } from './render/vnode';
-import { pipeCraftNode } from './render/vnode';
+import { CRAFT_NODE, pipeCraftNode } from './render/vnode';
 import type { InputValue } from './types';
 import {
   YIELDABLE_VALUE,
@@ -157,6 +157,7 @@ export function forNode<
 
   const node = {
     kind: 'for' as const,
+    [CRAFT_NODE]: true,
     source: source as ForNode<ForItem<Source>, Key>['source'],
     sourceName: sourceName as SourceName<Source> | undefined,
     track: options.track,

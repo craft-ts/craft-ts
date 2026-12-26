@@ -267,7 +267,13 @@ function copyWithoutSensitiveKeys(
         report(key);
         continue;
       }
-      result[key] = copyWithoutSensitiveKeys(child, seen, report);
+      // Defined, not assigned: `__proto__` read from JSON is a key like others.
+      Object.defineProperty(result, key, {
+        value: copyWithoutSensitiveKeys(child, seen, report),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     seen.delete(value);
     return result;

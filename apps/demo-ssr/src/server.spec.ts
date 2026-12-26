@@ -164,6 +164,30 @@ describe('CraftTS SSR demo', () => {
     );
   });
 
+  // The production policy has no `'unsafe-inline'`: a browser refuses whatever
+  // this test finds. Next.js and SvelteKit check the same thing in theirs.
+  it.each(['/', '/data', '/static', '/fallback'])(
+    'writes nothing on %s that a strict CSP refuses — next.js app-csp, sveltekit csp',
+    async (path) => {
+      const url = new URL(path, 'http://localhost');
+      const { html } = await renderPage(url, undefined, 'n0nce-A');
+      const next = await renderPage(url, undefined, 'n0nce-B');
+      const tags = html.match(/<(?:script|style)\b[^>]*>/g) ?? [];
+
+      expect(tags).not.toEqual([]);
+      expect(
+        tags.filter(
+          (tag) =>
+            !tag.includes('nonce="n0nce-A"') &&
+            // Data blocks and same-origin files do not need one.
+            !/type="application\/json"| src="\//.test(tag),
+        ),
+      ).toEqual([]);
+      expect(html).not.toMatch(/<[^>]+\s(?:on[a-z]+|style)=/);
+      expect(next.html).not.toContain('n0nce-A');
+    },
+  );
+
   it('serves the deferred client payload separately', async () => {
     await expect(renderDeferredApi()).resolves.toMatchObject({
       message: expect.stringContaining('bloc différé'),

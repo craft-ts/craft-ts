@@ -1,3 +1,4 @@
+import { CRAFT_NODE } from './render/vnode';
 import type {
   CraftSettledBrand,
   MergeChannelUnion,
@@ -403,6 +404,7 @@ function createAsyncStateNode(
   const context = currentCraftRenderContext() as RenderContext | undefined;
   const node: Record<PropertyKey, unknown> = {
     kind: 'async-state',
+    [CRAFT_NODE]: true,
     mode,
     targets,
     declarationContext: context,

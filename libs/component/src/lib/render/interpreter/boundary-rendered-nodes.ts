@@ -3,6 +3,7 @@
  * when it throws, and `pending`, which shows a fallback while it settles.
  */
 
+import { CRAFT_NODE } from '../vnode';
 import {
   ɵdestroyCraftOwner,
   ɵinjectDebugSessionRecorder,
@@ -281,7 +282,7 @@ function a11yElement(
   props: Readonly<Record<string, unknown>>,
   children: CraftNodeChildren = [],
 ): ElementNodeBase {
-  return { kind: 'element', tag, props, children };
+  return { kind: 'element', [CRAFT_NODE]: true, tag, props, children };
 }
 
 /** A status indicator announced politely, `busy` while something is in flight. */

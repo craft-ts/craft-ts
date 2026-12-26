@@ -1,3 +1,4 @@
+import { decodeUrlPart } from './host/craft-router-runtime';
 import type { CraftRouter } from './craft-router';
 import type { CraftRouteActivationEvent } from './craft-route-activation';
 
@@ -30,12 +31,17 @@ export function isCraftScrollRestorationFeature(
   return (
     typeof value === 'object' &&
     value !== null &&
-    (value as Record<symbol, unknown>)[CRAFT_SCROLL_RESTORATION_FEATURE] === true
+    (value as Record<symbol, unknown>)[CRAFT_SCROLL_RESTORATION_FEATURE] ===
+      true
   );
 }
 
 type Position = { readonly x: number; readonly y: number };
-type Pending = { readonly key: string; readonly history: boolean; readonly url: string };
+type Pending = {
+  readonly key: string;
+  readonly history: boolean;
+  readonly url: string;
+};
 
 const WINDOW = 'window';
 const ID_ATTRIBUTE = 'data-scroll-restoration-id';
@@ -46,7 +52,9 @@ const pathOf = (url: string): string => keyOf(url).split('?')[0] ?? url;
 export function installCraftScrollRestoration(
   router: CraftRouter,
   win: Window,
-  onActivation: (listener: (event: CraftRouteActivationEvent) => void) => () => void,
+  onActivation: (
+    listener: (event: CraftRouteActivationEvent) => void,
+  ) => () => void,
 ): () => void {
   const doc = win.document;
   const positions = new Map<string, Map<string, Position>>();
@@ -73,7 +81,8 @@ export function installCraftScrollRestoration(
     }
   };
 
-  const onScroll = (event: Event): void => remember(keyOf(router.url), event.target);
+  const onScroll = (event: Event): void =>
+    remember(keyOf(router.url), event.target);
   win.addEventListener('scroll', onScroll, { capture: true, passive: true });
   const previousMode = win.history.scrollRestoration;
   try {
@@ -98,7 +107,7 @@ export function installCraftScrollRestoration(
       }
       return;
     }
-    const hash = url.includes('#') ? decodeURIComponent(url.split('#')[1]!) : '';
+    const hash = url.includes('#') ? decodeUrlPart(url.split('#')[1]!) : '';
     if (hash) doc.getElementById(hash)?.scrollIntoView();
     else win.scrollTo(0, 0);
   };
@@ -114,9 +123,10 @@ export function installCraftScrollRestoration(
     const samePath = pathOf(event.url) === pathOf(lastUrl);
     lastUrl = event.url;
     // A change of search params alone keeps the window where it is.
-    pending = history || !samePath || event.url.includes('#')
-      ? { key, history, url: event.url }
-      : null;
+    pending =
+      history || !samePath || event.url.includes('#')
+        ? { key, history, url: event.url }
+        : null;
     // The activation of a route is published once its page is in the DOM:
     // that is the moment to restore, whether it came before or after the end
     // of the navigation. Without a new page (same path), the DOM is already

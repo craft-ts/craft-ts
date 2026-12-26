@@ -35,7 +35,7 @@ import { craftDirective } from './directive';
 import { deferNode } from './defer-node';
 import { ifNode } from './if-node';
 import { forNode, scheduleFor } from './for-node';
-import { button, div, h2, input, li, p, section, span } from './hyperscript';
+import { button, div, h, h2, input, li, p, section, span } from './hyperscript';
 import { content, renderContent } from './project';
 import { craftTemplate, renderTemplate } from './template';
 import type { ComponentNode } from './render/vnode';
@@ -1118,22 +1118,20 @@ it('propagates component-carried dependencies from a reader used as text', () =>
   >;
 });
 
-it('accepts manually described element children without a pipe method', () => {
-  const descriptor: CraftNodeChild = {
+it('refuses a hand-written element: only a factory makes a node', () => {
+  // The same object can come from a JSON response, with any `tag` in it.
+  const written = {
     kind: 'element',
     tag: 'dl',
     props: {},
-    children: [
-      {
-        kind: 'element',
-        tag: 'dt',
-        props: {},
-        children: 'Report generated at',
-      },
-    ],
-  };
+    children: [],
+  } as const;
 
-  expectTypeOf(descriptor).toMatchTypeOf<CraftNodeChild>();
+  // @ts-expect-error a node carries the mark its factory gives it
+  const child: CraftNodeChild = written;
+
+  expectTypeOf(h('dl', {}, [])).toExtend<CraftNodeChild>();
+  void child;
 });
 
 it('resolves registered child templates without a runtime test harness', () => {
