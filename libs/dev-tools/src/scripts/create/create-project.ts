@@ -3367,10 +3367,24 @@ test('loads the API page and navigates to About', async ({ page }) => {
   await page.getByRole('link', { name: 'About' }).click();
   await expect(page.getByRole('heading', { name: 'About this starter' })).toBeVisible();
 });
+`;
+}
+
+/** Written in every app, so `npm run e2e` has a test to run without demo pages. */
+function notFoundE2eTestTs(context: TemplateContext): string {
+  const hasI18n = context.config.i18n.enabled;
+  const { notFoundTitle } = starterUiCopy(
+    context,
+    hasI18n && context.defaultLocale.toLowerCase().startsWith('fr'),
+  );
+  const address = hasI18n
+    ? `/no-such-page?locale=${context.defaultLocale}`
+    : '/no-such-page';
+  return `import { expect, test } from '@playwright/test';
 
 test('shows the not-found page for an unknown address', async ({ page }) => {
-  await page.goto('/no-such-page');
-  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await page.goto('${address}');
+  await expect(page.getByRole('heading', { name: ${JSON.stringify(notFoundTitle)} })).toBeVisible();
 });
 `;
 }
@@ -3613,7 +3627,7 @@ function readme(context: TemplateContext): string {
     'npm test',
     'npm run architecture',
     'npm run typecheck-architecture',
-    ...(demoPages ? ['npm run e2e'] : []),
+    'npm run e2e',
     'npm run build',
     '',
     ...(i18n
@@ -3906,8 +3920,9 @@ function templates(context: TemplateContext): Record<string, string> {
     'src/app/app.ts': appTs(context),
     'src/app/app.config.ts': plainAppConfig(context),
     'src/app/app.routes.ts': routesTs(context),
-    // Both models keep it, so reset-starter neither removes nor rewrites it.
+    // Both models keep these two, so reset-starter leaves them alone.
     'src/app/not-found-page.ts': notFoundPageTs(context),
+    'e2e/not-found.spec.ts': notFoundE2eTestTs(context),
     ...(demoPages
       ? {
           ...(hasServer ? {} : { 'src/app/api.ts': apiTs(context) }),
@@ -4041,8 +4056,12 @@ export function normalizeCreateOptions(
   options: CreateProjectOptions,
 ): StarterConfig {
   const requestedRootDir = resolve(options.rootDir ?? process.cwd());
+  // An absolute path inside the current folder names the same app as the
+  // relative one, so it keeps the same workspace root (its `nx.json`).
   const rootDir =
-    !options.rootDir && isAbsolute(options.directory)
+    !options.rootDir &&
+    isAbsolute(options.directory) &&
+    !resolve(options.directory).startsWith(join(requestedRootDir, sep))
       ? dirname(resolve(options.directory))
       : requestedRootDir;
   const backendRuntime = options.backendRuntime ?? 'none';

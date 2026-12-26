@@ -265,6 +265,11 @@ describe('createCraftProject', () => {
           'utf8',
         ),
       ).toContain('export const NotFoundPage');
+      // Without demo pages it is the only browser test: `npm run e2e` would
+      // otherwise fail with "No tests found".
+      expect(
+        await readFile(join(result.directory, 'e2e/not-found.spec.ts'), 'utf8'),
+      ).toContain('{ name: "Page not found" }');
       // A registry inferred from the routes would depend on the pages, which
       // read it through CraftRouterLink.
       expect(routes).toContain(
@@ -1087,7 +1092,7 @@ describe('createCraftProject', () => {
 
       // Every root script runs a script the app really has.
       for (const command of Object.values(rootScripts)) {
-        const match = /^npm --prefix (\S+) run (\S+)$/.exec(command);
+        const match = /^npm --prefix (\S+) run (\S+)(?: --)?$/.exec(command);
         if (!match) continue;
         expect(match[1]).toBe(target);
         expect(app.scripts).toHaveProperty([match[2].replaceAll('\\', '')]);
@@ -1122,6 +1127,25 @@ describe('createCraftProject', () => {
     },
     60_000,
   );
+
+  it('reads an absolute path inside the current folder like the relative one', () => {
+    const here = process.cwd();
+    const workspaceOf = (directory: string) =>
+      normalizeCreateOptions({ directory, workspace: 'nx' }).workspace;
+
+    expect(workspaceOf(join(here, 'apps/shop'))).toEqual(
+      workspaceOf('apps/shop'),
+    );
+    expect(workspaceOf(join(here, 'apps/shop'))).toMatchObject({
+      rootDir: here,
+      projectPath: 'apps/shop',
+    });
+    // A sibling whose name starts the same is outside the current folder.
+    expect(workspaceOf(`${here}-other/shop`)).toMatchObject({
+      rootDir: `${here}-other`,
+      projectPath: 'shop',
+    });
+  });
 
   it('points the agents of a one-level Nx app at the workspace references', async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-nx-'));
@@ -1557,6 +1581,12 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, '.craft/starter.json'), 'utf8'),
     ).toContain('"status": "domain"');
+    await expect(
+      readFile(join(result.directory, 'e2e/starter.spec.ts'), 'utf8'),
+    ).rejects.toThrow();
+    expect(
+      await readFile(join(result.directory, 'e2e/not-found.spec.ts'), 'utf8'),
+    ).toContain('/no-such-page');
 
     const secondOutput = execFileSync(
       process.execPath,

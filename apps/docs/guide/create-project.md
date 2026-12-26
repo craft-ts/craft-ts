@@ -182,7 +182,8 @@ The main configuration options are:
 
 With `--yes`, the defaults are: frontend only, `strict` i18n, the `basic` design
 system, no attestation, the CraftTS reference and the Codex integration. The
-workspace is Nx when an `nx.json` sits next to the app, standalone otherwise.
+workspace is Nx when the folder you run the command from has an `nx.json`,
+standalone otherwise.
 
 Every project styles through `@craft-ts/style`, whatever the options: there is
 no plain-CSS starter and no `src/styles.css`. The element defaults and the app
