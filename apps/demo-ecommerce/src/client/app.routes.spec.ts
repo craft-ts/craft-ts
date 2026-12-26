@@ -278,4 +278,66 @@ describe('demo e-commerce pages', () => {
     expect(orderStatus).toBe(201);
     expect(orderSignal?.aborted ?? false).toBe(false);
   }, 20_000);
+
+  const search = () =>
+    element.querySelector<HTMLInputElement>(
+      '[aria-label="Rechercher un produit"]',
+    )!;
+  const type = (value: string) => {
+    search().value = value;
+    search().dispatchEvent(new Event('input', { bubbles: true }));
+    CraftTestBed.tick();
+  };
+  const cardTitles = () =>
+    [...element.querySelectorAll('.card')].map(
+      (card) => card.textContent ?? '',
+    );
+  const pressed = () =>
+    element.querySelector('.chip[aria-pressed="true"]')?.textContent?.trim();
+
+  it('restores the catalogue filters of a shared link', async () => {
+    open('/catalogue?q=croissant&category=pastries');
+    await vi.waitFor(() => expect(search().value).toBe('croissant'));
+    await vi.waitFor(() => expect(cardTitles()).toHaveLength(1), {
+      timeout: 5_000,
+    });
+    expect(cardTitles()[0]).toContain('Croissant pur beurre');
+    expect(pressed()).toBe('Pâtisseries');
+  });
+
+  it('shows the whole shop for a category the URL made up', async () => {
+    open('/catalogue?category=nulle-part&q=a&q=b');
+    await shows('Espresso');
+    expect(pressed()).toBe('Tout');
+    expect(search().value).toBe('');
+  });
+
+  it('writes the filters to the URL: typing replaces the entry, a category adds one', async () => {
+    open('/catalogue');
+    await shows('Espresso');
+    const entries = window.history.length;
+
+    type('cro');
+    type('croi');
+    await vi.waitFor(() => expect(window.location.search).toBe('?q=croi'));
+    expect(window.history.length).toBe(entries);
+
+    type('');
+    await vi.waitFor(() => expect(window.location.search).toBe(''));
+    const drinks = [...element.querySelectorAll<HTMLButtonElement>('.chip')][1];
+    drinks.click();
+    CraftTestBed.tick();
+    await vi.waitFor(() =>
+      expect(window.location.search).toMatch(/^\?category=/),
+    );
+    expect(window.history.length).toBe(entries + 1);
+    drinks.click();
+    CraftTestBed.tick();
+    await Promise.resolve();
+    expect(window.history.length).toBe(entries + 1);
+
+    window.history.back();
+    await vi.waitFor(() => expect(pressed()).toBe('Tout'));
+    expect(window.location.search).toBe('');
+  });
 });

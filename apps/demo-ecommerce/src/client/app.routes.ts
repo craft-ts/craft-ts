@@ -4,6 +4,7 @@ import {
   craftRoute,
   craftRoutes,
 } from '@craft-ts/core';
+import { catalogueQueryParams } from './catalogue-query-params';
 import { productIdPathParam } from './product-id-path-params';
 import { provideCartLogsPageState } from './cart-logs-state';
 
@@ -19,6 +20,7 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
         (module) => module.CataloguePage,
       ),
     ),
+    queryParams: [catalogueQueryParams],
   }),
   craftRoute('produit/:productId', {
     ...loadCraftComponent(({ withRetry }) =>

@@ -18,7 +18,8 @@ import {
   query,
 } from '@craft-ts/core';
 import { searchCatalog } from './api';
-import { Cart, PromoClock, ShopUi } from './shop-state';
+import { Cart, PromoClock } from './shop-state';
+import { catalogueQueryParams } from './catalogue-query-params';
 import type { Product } from '../shared/model';
 import { pricingOf } from './pricing';
 import {
@@ -33,7 +34,7 @@ export const { SearchView, provideSearchView } = craftService(
   function* () {
     yield* query('searchQuery', {
       params: function* () {
-        return (yield* (yield* ShopUi()).searchTerm()).trim();
+        return (yield* (yield* catalogueQueryParams()).q()).trim();
       },
       loader: function* ({ params: search }) {
         if (!search) return [] as Product[];
@@ -54,18 +55,26 @@ export const CataloguePage = craftComponent(
     const { storeQuery } = yield* StorefrontView();
     const { searchQuery } = yield* SearchView();
     const cart = yield* Cart();
-    const shopUi = yield* ShopUi();
+    const filters = yield* catalogueQueryParams();
     const { promoNow } = yield* PromoClock();
     const pricing = pricingOf(
       storeQuery.promotion,
       storeQuery.products,
       promoNow,
     );
+    // Une catégorie inconnue dans l'URL revient à « Tout ».
+    const activeCategory = yield* craftComputed('activeCategory', function* () {
+      const wanted = yield* filters.category();
+      const categories = yield* storeQuery.categories();
+      return categories.some((category) => category.id === wanted)
+        ? wanted
+        : 'all';
+    });
     const visibleProducts = yield* craftComputed(
       'visibleProducts',
       function* () {
-        const filter = yield* shopUi.categoryFilter();
-        const search = (yield* shopUi.searchTerm()).trim();
+        const filter = yield* activeCategory();
+        const search = (yield* filters.q()).trim();
         const source = search
           ? ((yield* searchQuery.value()) ?? [])
           : yield* storeQuery.products();
@@ -94,11 +103,11 @@ export const CataloguePage = craftComponent(
           'aria-label': 'Rechercher un produit',
           placeholder: 'Rechercher un produit',
           value: function* () {
-            return yield* shopUi.searchTerm();
+            return yield* filters.q();
           },
           input(event) {
             const value = event.currentTarget.value;
-            return shopUi.searchTerm.search(value);
+            return filters.search(value);
           },
         }),
       ]),
@@ -116,12 +125,10 @@ export const CataloguePage = craftComponent(
               type: 'button',
               class: 'chip',
               'aria-pressed': function* () {
-                return (yield* shopUi.categoryFilter()) === 'all'
-                  ? 'true'
-                  : 'false';
+                return (yield* activeCategory()) === 'all' ? 'true' : 'false';
               },
               *click() {
-                yield* shopUi.categoryFilter.showAll();
+                yield* filters.choose('all');
               },
             },
             'Tout',
@@ -136,13 +143,12 @@ export const CataloguePage = craftComponent(
                   type: 'button',
                   class: 'chip',
                   'aria-pressed': function* () {
-                    return (yield* shopUi.categoryFilter()) ===
-                      (yield* category()).id
+                    return (yield* activeCategory()) === (yield* category()).id
                       ? 'true'
                       : 'false';
                   },
                   *click() {
-                    yield* shopUi.categoryFilter.choose((yield* category()).id);
+                    yield* filters.choose((yield* category()).id);
                   },
                 },
                 function* () {
