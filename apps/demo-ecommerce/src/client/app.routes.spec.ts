@@ -172,6 +172,40 @@ describe('demo e-commerce pages', () => {
     });
   });
 
+  it('keeps the cart of the server in step with the one on screen', async () => {
+    const serverFetch = globalThis.fetch;
+    let cartId: string | undefined;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const response = await serverFetch(input, init);
+      if (input === '/api/carts') cartId = (await response.clone().json()).id;
+      return response;
+    });
+    const serverLines = async () => {
+      expect(cartId).toBeDefined();
+      const response = await serverFetch(`/api/carts/${cartId}`);
+      return (await response.json()).lines;
+    };
+
+    open('/produit/croissant');
+    const add = await vi.waitFor(() => {
+      const found = [...element.querySelectorAll('button')].find((candidate) =>
+        candidate.textContent?.trim().startsWith('Ajouter au panier'),
+      );
+      expect(found).toBeDefined();
+      return found!;
+    });
+    add.click();
+    CraftTestBed.tick();
+
+    await vi.waitFor(
+      async () =>
+        expect(await serverLines()).toEqual([
+          expect.objectContaining({ productId: 'croissant', quantity: 1 }),
+        ]),
+      { timeout: 5_000 },
+    );
+  }, 20_000);
+
   it('says why an order was refused, and keeps the cart', async () => {
     const serverFetch = globalThis.fetch;
     vi.stubGlobal('fetch', async (input: string, init?: RequestInit) =>
