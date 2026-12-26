@@ -24,6 +24,16 @@ export * from './lib/server-function-middleware';
 export * from './lib/server-layer';
 export * from './lib/portable-server-function';
 export * from './lib/server';
+export {
+  createServerForms,
+  serverForm,
+  type ServerForm,
+  type ServerFormFieldKind,
+  type ServerFormOutcome,
+  type ServerFormPage,
+  type ServerForms,
+  type ServerFormsOptions,
+} from './lib/server-form';
 export * from './lib/http-server';
 export * from './lib/lambda-adapter';
 export * from './lib/worker-adapter';

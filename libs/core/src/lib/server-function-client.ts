@@ -38,6 +38,7 @@ import {
   type RuntimePromiseAwaitRequest,
 } from './craft-generator-runtime';
 import { TemporalCancelledError } from './temporal-runtime';
+import { ɵSERVER_FUNCTION_ID } from './server-form-client';
 
 export type ServerFunctionRequest = {
   readonly id: string;
@@ -308,11 +309,17 @@ export function createServerFunctionClient<
   const makeClient = (
     attachments: readonly ServerFunctionClientAttachment[],
   ): ServerFunctionClient<Definition, ClientOutput> => {
-    return ((input: ServerFunctionContractInput<typeof contract>) =>
+    const client = ((input: ServerFunctionContractInput<typeof contract>) =>
       invokeServerFunction(id, input, attachments)) as ServerFunctionClient<
       Definition,
       ClientOutput
     >;
+    // `formProps` reads it. A form posted without JavaScript runs no client
+    // middleware, so a function that needs one has no form.
+    if (attachments.length === 0) {
+      Object.defineProperty(client, ɵSERVER_FUNCTION_ID, { value: id });
+    }
+    return client;
   };
 
   const client = makeClient([]);
