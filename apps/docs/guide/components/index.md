@@ -145,6 +145,18 @@ deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
 );
 ```
 
+## Bound fields
+
+A field bound with `value` or `checked` is controlled: the state is the truth,
+and a change the state did not follow is undone.
+
+A number field is the one case where the screen can say more than `value`: while
+the person types `-` or `1.`, the browser reports an empty string. Craft leaves
+the field alone as long as it is focused and its text is not a number yet, or
+already says the number the state holds (`1.0`, `1e3`). Note that
+`Number('')` is `0`: keep the raw string, or ignore the empty value, when an
+empty field must not mean zero.
+
 ## The component's own providers
 
 ```typescript
