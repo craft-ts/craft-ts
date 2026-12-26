@@ -21,7 +21,7 @@ Only a declared function can be reached by a form.
 <<< @/tests/snippets/guide/app/forms-without-javascript/forms.spec.ts#forms
 
 A field is `'text'`, `'password'` or `'list'`. A field that is not declared is
-refused, and a password is never written back into a page.
+refused. The value of a `'password'` field is never written back into a page.
 
 | Option            | Meaning                                                         |
 | ----------------- | --------------------------------------------------------------- |
@@ -29,13 +29,23 @@ refused, and a password is never written back into a page.
 | `forms`           | The `serverForm` declarations.                                  |
 | `secret`          | At least 32 bytes. Without it, the process does not start.      |
 | `previousSecrets` | Still accepted to verify, never to sign.                        |
-| `sessionId`       | The signed-in session of a request: its tokens are bound to it. |
+| `sessionId`       | Required: the signed-in session of a request, or `'none'`.      |
 | `allowedOrigins`  | Added to `security.allowedOrigins`.                             |
 | `tokenTtlMs`      | Life of a token. One hour by default.                           |
 
 Generate a secret with `openssl rand -base64 48`. To rotate it, move the current
 value to `previousSecrets` and set a new `secret`; drop the old one once its
 tokens have expired.
+
+With a function, a token is bound to the session it returns: it stops working
+when the visitor signs in, out or as someone else. With `'none'` nothing is bound
+to a session, so a token taken before signing in still works afterwards: send
+[`forms.rotate()`](#the-token) when the session changes.
+
+A message of your schema or of an exposed error that holds the submitted
+password, whatever its case or spaces, is replaced with `Invalid value.`. That
+comparison cannot see a hashed, truncated or otherwise transformed password:
+never quote a password in a message.
 
 ## The form
 
@@ -63,7 +73,9 @@ Render the page with the forms of its request, then send its headers:
 <<< @/tests/snippets/guide/app/forms-without-javascript/forms.spec.ts#page
 
 `page.headers` adds `Cache-Control: private, no-store` to a page that holds a
-token, and the cookie of a new visitor. Never put such a page in a cache.
+token, and the cookie of a new visitor. Never put such a page in a cache. Call it
+**after** the render, as above: once the headers were read no token can be signed,
+and the render fails with `CRAFT_FORM_HEADERS_READ`.
 Without `form`, rendering a page that uses `formProps` fails with
 `CRAFT_FORM_CONTEXT_MISSING`, which covers prerendering.
 
@@ -77,10 +89,16 @@ Mount the post on `forms.path` (`/__server-forms`):
 | `invalid`      | The input was refused.     | Render `outcome.path` again.   |
 | `refused`      | Nothing ran, or it failed. | A short text, with its status. |
 
-The post is redirected to the path of the page that held the form. To go
-elsewhere, or to add a marker the page reads, give `returnPath` to `forms.page`:
-it must be a local path, and it is signed in the token. `Referer` and posted
-values never choose it.
+A refused input renders the page that held the form again (`outcome.path`), and a
+success is redirected to it. To go elsewhere after a success, or to add a marker
+the page reads, give `returnPath` to `forms.page`: it must be a local path. Both
+paths are signed in the token; `Referer` and posted values never choose them.
+Leading slashes of the request's own path are collapsed into one.
+
+`refuseBeforeBody` answers what the URL and the headers already refuse (form,
+content type, origin, missing cookie, announced size) before `createHttpServer`
+reads the body or gives the post an upload slot. `forms.handle` makes the same
+checks again, and on its own too.
 
 The `422` answer has the address of the endpoint. `hydrateCraft` puts the
 address of the page back before the application starts.
@@ -89,7 +107,8 @@ address of the page back before the application starts.
 
 The cookie is `__Host-craft-form`: 32 random bytes, `HttpOnly`, `Secure`,
 `SameSite=Lax`. The token is an HMAC-SHA-256 of the version, that cookie, the
-session identifier, the function identifier, the return path and the expiry. It
+session identifier, the function identifier, the return path, the page path and
+the expiry. It
 is checked before the function runs, in constant time. It adds to the origin
 check, and `security: { mode: 'off' }` does not remove it.
 
@@ -109,7 +128,9 @@ out: the tokens of the previous cookie stop working.
 | 503    | No upload slot left.                                              |
 
 An exposed business error keeps its own status. An unexpected error answers
-`500` and says nothing.
+`500` and says nothing to the sender; `craft.form.failed`, with the function and
+the name of the error, is written to the logger of `createHttpServer`, or to the
+console without it.
 
 ## Behind a proxy, or on Lambda
 
@@ -121,6 +142,7 @@ createServerForms({
   server: functions,
   forms: [serverForm(addAnimal, { name: 'text' })],
   secret: process.env.FORM_SECRET,
+  sessionId: 'none',
   allowedOrigins: ['https://app.example.com'],
 });
 ```
@@ -138,6 +160,17 @@ address other than `localhost` never receives the cookie.
 
 ## Limits
 
+- Anyone can send a well-formed cookie, and a visitor with one can upload
+  slowly and hold the upload slots: limit the duration and the number of
+  concurrent requests per client at your proxy.
+- A list in a multipart form holds about 64 values: above 64 parts beyond one per
+  declared field and file, the post answers `400`.
+- A token is not single-use, so a form sent twice runs the function twice: make
+  the function idempotent.
+- When a visitor without a cookie opens two tabs at the same time, the second
+  cookie invalidates the token of the first.
+- A `Referrer-Policy: no-referrer` added by your application makes browsers send
+  `Origin: null`, and the post can answer `403`.
 - A token lasts an hour by default. A form left open longer answers `403`, and
   what was typed is lost unless the browser's back button restores it.
 - Refusals other than `422` are plain texts, not pages.
