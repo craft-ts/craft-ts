@@ -1164,3 +1164,14 @@ export {
   withQueryParamsDefaults,
   type QueryParamsDefaults,
 } from './lib/query-params-defaults';
+export {
+  craftRouteHead,
+  provideCraftPublicOrigin,
+} from './lib/craft-route-head';
+export type {
+  CraftJsonObject,
+  CraftJsonValue,
+  CraftRouteHead,
+  CraftRouteHeadDefinition,
+  CraftRouteHeadFactory,
+} from './lib/craft-route-head-host';

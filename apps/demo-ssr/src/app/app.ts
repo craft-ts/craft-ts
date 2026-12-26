@@ -57,6 +57,9 @@ export const App = craftComponent('SsrLabApp', () =>
     footer({ class: shell.footer }, [
       span('SSR lab'),
       span('Chaque route documente sa stratégie de rendu.'),
+      a('legacyLink', { class: shell.navLink }, 'Ancienne adresse').pipe(
+        CraftRouterLink({ to: 'legacy-static' }),
+      ),
     ]),
   ]),
 );

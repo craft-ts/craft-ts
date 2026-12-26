@@ -79,7 +79,11 @@ export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
   const above = incoming.routes
     .slice(0, Math.max(index, 0))
     .map((route) => ({ route, meta: own(route), position: 'above' as const }))
-    .filter(({ route, meta }) => hasSteps(meta) || route.ɵownProviders);
+    .filter(
+      ({ route, meta }) =>
+        // A `head` is read with the injector of its route.
+        hasSteps(meta) || route.ɵownProviders || meta?.head,
+    );
   const below = child
     ? []
     : incoming.routes
@@ -89,7 +93,7 @@ export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
           meta: own(route),
           position: 'below' as const,
         }))
-        .filter(({ meta }) => hasSteps(meta));
+        .filter(({ meta }) => hasSteps(meta) || meta?.head);
   let meta = own(activated.route);
   if (!activated.route.data) {
     // A route without `data` answers for what the match merged, unless the

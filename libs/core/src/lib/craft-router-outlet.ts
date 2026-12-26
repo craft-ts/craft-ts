@@ -39,6 +39,7 @@ import {
   type CraftRouteLoadError,
 } from './craft-route-load-error';
 import { type CraftRouteMeta } from './craft-route-meta';
+import { ɵCRAFT_HEAD_STORE } from './craft-route-head-host';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
   canReuseScope,
@@ -279,6 +280,11 @@ export class CraftRouterOutletController {
   readonly errorTarget: CraftWritableSignal<CraftRouteTarget | null> =
     craftSignal<CraftRouteTarget | null>(null);
 
+  private readonly headStore = ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE);
+  /** The scope whose head is followed: released, its values are only kept. */
+  private _headScope: CraftRouteScope | null = null;
+  /** The route that refused: its head, and those below, are not published. */
+  private _refusedRoute: CraftCompiledRoute | undefined;
   private _match: CraftMatch | null = null;
   private _scope: CraftRouteScope | null = null;
   /** The scopes built or adopted here and not released yet: see {@link releaseLeftScopes}. */
@@ -346,6 +352,10 @@ export class CraftRouterOutletController {
     addressLeft.add(abandon);
     this.destroyRef.onDestroy(() => addressLeft.delete(abandon));
     const childMatchSignal = ɵinjectCraftChildMatch();
+    // Registered in construction order: an outer outlet before those inside it.
+    this.headStore.register(this, childMatchSignal, (childMatch) =>
+      [...this._heldScopes].some((scope) => scope.childMatch === childMatch),
+    );
     const matchSignal = childMatchSignal ?? ɵinjectCraftMatch();
     if (!childMatchSignal) {
       // The outlet of the top level: the router prepares a preloaded route under
@@ -401,6 +411,7 @@ export class CraftRouterOutletController {
         watch?.destroy();
       },
       () => this.teardown(),
+      () => this.headStore.unregister(this),
       () => {
         this._scope = null;
         const held = [...this._heldScopes];
@@ -418,6 +429,7 @@ export class CraftRouterOutletController {
 
   deactivate(): void {
     this.teardown();
+    this.headStore.remove(this);
     this._match = null;
     this._scope = null;
     this._adoptedOutcome = null;
@@ -500,6 +512,8 @@ export class CraftRouterOutletController {
       this._previousUrl = serializeLocation(this._match);
     }
     this.teardown();
+    // The page left stays on screen for now: its head stays as it is.
+    this.headStore.freezeWithin(this);
     this._match = activated;
     this._appeared = false;
     const parent = environmentInjector ?? this.rootInjector;
@@ -631,6 +645,7 @@ export class CraftRouterOutletController {
         this.publishGlobalError(exception);
         // Nothing was admitted: asking for this address again loads again.
         this._admission = 'refused';
+        this._refusedRoute = match.route;
         await this.showErrorComponent(
           this.routeLoadErrorComponentFor(
             this._scope?.injector ?? this.rootInjector,
@@ -653,6 +668,7 @@ export class CraftRouterOutletController {
             this.state.set('loaded');
           });
           this._admission = 'admitted';
+          this.publishHead();
           this.publishRouteActivation('activated');
         },
         this._page,
@@ -784,6 +800,7 @@ export class CraftRouterOutletController {
     // A live guard whose exception is ignored: the page is already there.
     if (outcome.kind === 'data' || outcome.kind === 'noop') return;
     this._admission = 'refused';
+    this._refusedRoute = level.route;
 
     switch (outcome.kind) {
       case 'redirect':
@@ -1018,6 +1035,7 @@ export class CraftRouterOutletController {
             this.state.set('loaded');
           });
           this._admission = 'admitted';
+          this.publishHead();
           this.publishRouteActivation('activated');
         },
         this._page,
@@ -1067,12 +1085,32 @@ export class CraftRouterOutletController {
     this.showComponent(component, injector, target, () => {
       this.state.set('error');
       this._frozen = true;
+      // A failed `loadChildren` shows no route at all.
+      if (this._match) this.publishHead(this._refusedRoute);
+      else this.headStore.remove(this);
       this.publishRouteActivation(
         'failed',
         _exception?._tag ?? 'Route activation failed.',
         component ? renderedException : undefined,
       );
     });
+  }
+
+  /** The page of this outlet is on screen: what the head may say of it. */
+  private publishHead(refused?: CraftCompiledRoute): void {
+    const scope = this._scope;
+    if (!scope) return;
+    this._headScope = scope;
+    this.headStore.publish(
+      this,
+      {
+        match: untracked(scope.incoming),
+        levels: scope.levels,
+        refused,
+        injector: this.rootInjector,
+      },
+      this.platform?.kind === 'server' ? null : this.document,
+    );
   }
 
   private publishRouteActivation(
@@ -1162,6 +1200,7 @@ export class CraftRouterOutletController {
   }
 
   private clearTarget(): void {
+    this.headStore.remove(this);
     craftBatch(() => {
       this.state.set('idle');
       this.emptyDisplay();
@@ -1201,6 +1240,10 @@ export class CraftRouterOutletController {
           continue;
         }
         this._heldScopes.delete(scope);
+        if (scope === this._headScope) {
+          this._headScope = null;
+          this.headStore.freeze(this);
+        }
         // The page is already left: a cleanup that fails stops nothing else.
         try {
           scope.root.destroy();

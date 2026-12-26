@@ -10,6 +10,8 @@ import {
 } from '@craft-ts/core';
 import {
   ɵrunCraftCleanups,
+  ɵinjectCraftAppState,
+  ɵCRAFT_HEAD_STORE,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftSecurityPolicy,
 } from '@craft-ts/core/internal';
@@ -112,6 +114,10 @@ export function hydrateCraft(
       },
       identity.hydrationKey,
     );
+    const headStore = runInCraftContext(injector, () =>
+      ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE),
+    );
+    headStore.beginHydration();
     const mounted: MountedCraftComponent<object> =
       mountInterpretedComponentWithOptions(
         root,
@@ -129,6 +135,7 @@ export function hydrateCraft(
     const finishHydration = () => {
       cursor.finish();
       (platform as { hydrating: boolean }).hydrating = false;
+      headStore.endHydration();
       if (options.removeTransferScript !== false) {
         host.ownerDocument.getElementById(CRAFT_TRANSFER_SCRIPT_ID)?.remove();
       }

@@ -8,6 +8,9 @@ export {
   destroyCraftOwner as ɵdestroyCraftOwner,
   createCraftCleanup as ɵcreateCraftCleanup,
 } from './lib/lifecycle';
+export { ɵCRAFT_HEAD_STORE } from './lib/craft-route-head-host';
+export { ɵinjectCraftPublicOrigin } from './lib/craft-route-head';
+export type { CraftHeadTag as ɵCraftHeadTag } from './lib/craft-route-head-host';
 export {
   STREAM_RUN as ɵSTREAM_RUN,
   Teardown as ɵTeardown,

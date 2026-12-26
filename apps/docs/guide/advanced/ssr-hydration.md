@@ -42,6 +42,10 @@ rejects pending SSR work with the signal reason. A blocking render that exceeds
 `timeoutMs` rejects with `CraftSsrTimeoutError` and lists the pending sources.
 A route policy may set a shorter `timeoutMs` for the sources it blocks.
 
+The title, description, canonical link and JSON-LD of the matched routes are not
+part of `html`: write `rendered.headHtml` inside `<head>`. See
+[Head per route](/guide/routing/head).
+
 ## Per-request state
 
 One Node process renders many requests, often at the same time. Everything a
