@@ -410,7 +410,9 @@ Chaque série a été lancée une fois, sans coupure. Charge à une minute : 0,4
 
 La variante candidate est la page dormante **avec téléchargement au repos** : après `load`, puis `requestIdleCallback`, si aucun geste n'a commencé, un Worker en ligne fait `fetch` (priorité basse) des fichiers de l'application, sans les exécuter. La page dormante de `C2`, sans ce téléchargement, est mesurée à côté. Rien n'est modifié dans `libs/` ni `apps/demo`. Séries du 26 décembre 2026, commit `9d12436` plus les fichiers de recherche non commités, Chromium 159.0.8154.112, Node 24.24.0, conteneur partagé. Données : `mesures/d1.json`.
 
-**Décision selon la règle du plan, sur ma série : abandon.** Sur `/herbier`, le gain au chargement, compté jusqu'à la fin du téléchargement, tombe à **33,9 % sur la passe 3**, sous le seuil de 35 %. Les huit autres passes vont de 36,0 à 41,9 %. Aucun autre cas d'abandon n'est atteint, et la réserve est signalée. La décision finale revient au relecteur, sur la moins favorable des deux séries.
+**Décision selon la règle du plan, sur les deux séries : abandon.** Sur `/herbier`, le gain au chargement, compté jusqu'à la fin du téléchargement, tombe sous le seuil de 35 % : **33,9 % sur une passe de l'exécuteur, puis 32,9 %, 33,9 % et 34,0 % sur trois passes du relecteur**. Les autres passes vont de 36,0 à 41,9 % chez l'exécuteur. `/counter` reste au-dessus de 51 %. Aucun autre cas d'abandon n'est atteint, et la réserve est signalée dans les deux séries.
+
+Les tableaux ci-dessous sont ceux de l'exécuteur, sauf mention. La série du relecteur est résumée dans « Série du relecteur », et ses données sont dans `mesures/d1.json`, clé `relecteur`.
 
 ## Les cas d'abandon et la réserve
 
@@ -418,7 +420,7 @@ La variante candidate est la page dormante **avec téléchargement au repos** : 
 | ------------------------------------------------------------------------------- | -------------- | -------------------------- | ---------------- | --------------------- |
 | Gain au chargement, passe la moins favorable                                    | moins de 35 %  | 53,2 %                     | **33,9 %**       | **oui, `/herbier`**   |
 | Clic 5 s après l'affichage, pire cas (médiane)                                  | plus de 200 ms | 119,4 (84,5) ms            | 157,4 (105,6) ms | non                   |
-| Geste perdu ou qui change de sens, sans correctif                               | un seul        | aucun                      | aucun            | non (voir les gestes) |
+| Geste perdu ou qui change de sens, sans correctif                               | un seul        | aucun sans correctif       | aucun            | non (voir les gestes) |
 | Divergence sur la route avec requête, sans correctif                            | une seule      | (`/slow-page`, `/query/1`) |                  | non                   |
 | Réserve : clic immédiat, début → DOM, écart à la référence (médiane / pire cas) | plus de 20 %   | +45,6 / +45,8 %            | +47,9 / +47,3 %  | **signalée**          |
 
@@ -516,6 +518,43 @@ Demandes et octets de corps compressés, comptés par le serveur et coupés au g
 - Le ralentissement atteint bien le Worker : ses demandes s'étalent sur environ 1,6 s vues du serveur.
 - La dormante demande 52 et 50 fichiers, la référence 36 et 34. Que cela explique la réserve n'est pas isolé.
 
+## Série du relecteur
+
+Mêmes commandes, mêmes fichiers servis, lancées seules et sans coupure (charge à une minute : 0,15 puis 0,85 pour B1, 0,31 puis 0,11 pour B2). `E` est la série de l'exécuteur, `R` celle du relecteur.
+
+| Grandeur                                              | `/counter` E | `/counter` R | `/herbier` E | `/herbier` R |
+| ----------------------------------------------------- | -----------: | -----------: | -----------: | -----------: |
+| Gain, fin du téléchargement, pire passe (décide), %   |         53,2 |         51,5 |     **33,9** |     **32,9** |
+| Gain à l'affichage, pire passe, %                     |         55,9 |         56,2 |         40,3 |         38,5 |
+| Gain de la dormante de `C2`, pire passe, %            |         59,9 |         58,6 |         41,8 |         40,7 |
+| Écart maximal du témoin, %                            |          5,1 |         11,0 |          4,2 |          6,5 |
+| Référence, médiane, ms                                |         97,3 |         90,7 |        158,7 |        144,7 |
+| Dormante de `C2`, médiane, ms                         |         38,6 |         35,6 |         88,6 |         81,9 |
+| Candidate, fin du téléchargement, médiane, ms         |         45,1 |         41,9 |        101,4 |         92,4 |
+| Clic à 5 s, geste → DOM, candidate, médiane [pire]    |     85 [119] |      74 [90] |    106 [157] |    103 [142] |
+| Clic à 5 s, geste → DOM, dormante de `C2`             |  1787 [1794] |  1784 [1789] |  1741 [1753] |  1738 [1744] |
+| Clic immédiat, début → DOM, référence                 |  2082 [2104] |  2080 [2098] |  2132 [2152] |  2137 [2167] |
+| Clic immédiat, début → DOM, candidate                 |  3031 [3068] |  3038 [3061] |  3153 [3171] |  3138 [3169] |
+| Réserve : écart à la référence, médiane / pire cas, % |  45,6 / 45,8 |  46,1 / 45,9 |  47,9 / 47,3 |  46,9 / 46,3 |
+| Contenu visible, référence puis candidate, ms         |   2056 → 928 |   2055 → 933 |   2115 → 966 |   2117 → 962 |
+
+- Le relecteur a recalculé les gains depuis les échantillons bruts : ils concordent avec `mesures/d1.json`.
+- Trois fois l'écart maximal du témoin est dépassé à chaque passe, dans les deux séries (seuil de lecture de 32,9 % sur `/counter` chez le relecteur, pour un gain minimal de 51,5 %).
+- Demandes et octets : identiques dans les deux séries.
+
+## Gestes trouvés par le relecteur
+
+18 gestes hors de la liste prévue, plus un lien externe ouvert dans le même onglet. Sur la candidate, 14 sont identiques à la référence : liens externes, clic du milieu, Ctrl ou Maj + clic sur un lien, Entrée, Espace, deux ou cinq clics rapprochés. Quatre diffèrent, pour deux défauts :
+
+1. **Clic avec Ctrl ou Maj sur un bouton** (`+1` de `/counter`) : rien ne se passe, la référence compte 1. Cause : `dormante/ecouteur-repos.js.txt:130` et `dormante/ecouteur.js.txt:45`. Alt et Méta sont lus dans le code, non essayés. Les deux dormantes sont touchées.
+2. **Deux tâches ajoutées à la suite pendant le réveil** (`/full-demo`) : une seule est créée. Cause : `dormante/ecouteur-repos.js.txt:59` et suivantes rejoue la file sans rendre la main. La référence perd aussi la seconde tâche si les gestes lui sont rejoués de façon synchrone, et la garde avec un délai de 0 ms. La dormante de `C2` perd les deux tâches.
+
+**Correctif identifié, essayé hors des sources** (copie sous `tmp/chargement/relecture-d1/`) : ne laisser passer un clic modifié que sur un lien, et attendre un `setTimeout(0)` entre deux gestes rejoués. 18 gestes sur 18 identiques à la référence, écouteur d'au plus 2 178 octets gzip. Il n'est pas appliqué à `ecouteur-repos.js.txt`, n'est pas passé par `gestes.mjs` et n'a pas été mesuré en série. Le cas d'abandon « geste perdu sans correctif identifié » n'est donc pas atteint.
+
+**Clic fait avant le premier affichage** : sur `/counter`, 500 ms après la présence du bouton dans le DOM, 4 clics sur 50 (candidate) et 7 sur 50 (dormante de `C2`) sont perdus. L'écouteur n'est probablement pas encore posé, car le script en ligne attend la feuille CSS. Dans les 11 cas, le clic précède `first-contentful-paint` : rien n'est encore visible, donc hors de la règle du plan. Au contenu visible, l'écouteur est posé dans toutes les visites des deux séries B2.
+
+**Clic pendant le téléchargement au repos**, réseau ralenti, sonde de 4 visites par cas, médiane sur `/counter` puis `/herbier` : 1 434 et 1 511 ms à 1 s après l'affichage, 443 et 515 ms à 2 s, 80 et 100 ms à 3 s. Aucun geste perdu.
+
 ## Poids de l'écouteur et de la page (gzip 9)
 
 | Route      | écouteur `C2` | écouteur candidat (brut / gzip) | page dormante | page candidate |
@@ -531,12 +570,16 @@ Sous les 5 000 octets exigés.
 2. `libs/core/src/lib/local-storage-persister.ts:132` et `:165` : différer la restauration tant que la plateforme hydrate (indicateur remis à faux en `libs/component/src/lib/hydrate.ts:131`). Correctif lu dans le code, ni appliqué, ni compilé, ni testé.
 3. Les routes qui agissent seules sont listées à la main (`AGIT_SEULE`, `preparer.mjs`) : un mode de construction devrait détecter une requête non résolue au rendu.
 4. La liste de transfert d'état est écrite route par route (`serveur.ts.txt`).
+5. `dormante/ecouteur-repos.js.txt:130` : clic avec touche de modification perdu sur un bouton. Correctif essayé sous `tmp/`, non appliqué.
+6. `dormante/ecouteur-repos.js.txt:59` et suivantes : second de deux ajouts rapprochés perdu. Correctif essayé sous `tmp/`, non appliqué.
 
 ## Limites
 
-- Une seule série par mesure. La passe qui fait tomber `/herbier` est à 1,1 point du seuil : une autre série peut donner un autre minimum, mais la règle retient la moins favorable.
+- Deux séries par mesure, une par agent. Les passes qui font tomber `/herbier` sont à 1 à 2 points du seuil ; la règle retient la moins favorable, et le cas se répète (une passe sur neuf, puis trois sur neuf).
 - Le réseau ralenti est celui du protocole de débogage : il n'imite pas l'ouverture des connexions.
-- Seuls deux moments de clic sont mesurés. Un clic fait pendant le téléchargement ne l'est pas (une sonde de l'orchestrateur, une visite, donnait environ 1,4 s à 1 s après l'affichage sur `/herbier` : non mesuré ici).
+- Seuls deux moments de clic sont mesurés en série. Un clic fait pendant le téléchargement n'a qu'une sonde de 4 visites par cas (voir « Gestes trouvés par le relecteur »).
+- Un clic fait avant le premier affichage peut être perdu (voir la même partie).
+- Relancer `dormante/rapport-d1.mjs` réécrit `mesures/d1.json` et effacerait la clé `relecteur`.
 - Le Worker suppose une CSP avec `worker-src blob:` et des fichiers en cache long. Sinon, chargement au geste ; ce repli n'est pas testé.
 - Non exercés : cases, radios, `textarea`, listes multiples. Ignorés : `type=file`, `contenteditable`, glisser-déposer. `selectOption` émet des événements non fiables : une sélection faite à la main n'est pas rejouée.
 - Firefox, Safari, vrai appareil tactile, vrai réseau : non vérifiés. Le choix du Worker contre `prefetch` repose sur des sondes non publiées.
