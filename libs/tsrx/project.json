@@ -18,6 +18,13 @@
         "forwardAllArgs": true
       }
     },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["setup"],
+      "options": {
+        "command": "node tools/tsc.mjs -p libs/tsrx/tsconfig.json --noEmit --pretty false"
+      }
+    },
     "typecheck-spec": {
       "executor": "nx:run-commands",
       "dependsOn": ["setup"],
