@@ -3,6 +3,7 @@ import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
 import { ɵinjectCraftAppState } from './host/craft-app-state';
 import {
+  CraftErrorHandler,
   DestroyRef,
   CraftInjector,
   CraftToken,
@@ -12,6 +13,10 @@ import {
   type CraftProviders,
   type Provider,
 } from './host/craft-compat';
+import {
+  ɵCRAFT_MAX_REDIRECTS,
+  ɵredirectLoopError,
+} from './craft-redirect-limit';
 import {
   isCraftLoadingFeature,
   provideCraftLoading,
@@ -1072,6 +1077,9 @@ function provideCraftRouterRuntime(
       const compiled = injectCraftCompiledRoutes();
       const history = injectCraftHistory();
       const environmentInjector = inject(CraftInjector);
+      const errorHandler =
+        inject(CraftErrorHandler, { optional: true }) ??
+        new CraftErrorHandler();
       const titleStrategy = createCraftTitleStrategy();
       const headStore = ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE);
       const ssrRuntime = ɵinjectCraftSsrRuntime();
@@ -1096,11 +1104,21 @@ function provideCraftRouterRuntime(
         leaveNavigation = release;
         return release;
       };
+      // The addresses redirected by a `redirectTo` function since a page was
+      // last reached, and where the latest one led.
+      let redirections: string[] = [];
+      let redirectedTo: string | undefined;
       craftWatch(() => {
         const nextLocation = location();
         const current = ++generation;
         leaveNavigation?.();
         const syncMatch = matchCraftRoutes(compiled, nextLocation);
+        if (
+          typeof syncMatch?.route.redirectTo !== 'function' ||
+          serializeLocation(nextLocation) !== redirectedTo
+        ) {
+          redirections = [];
+        }
         if (typeof syncMatch?.route.redirectTo === 'function') {
           leaveAddress();
           const redirection = resolveFunctionRedirectTo(
@@ -1113,6 +1131,13 @@ function provideCraftRouterRuntime(
               if (current !== generation || !redirectUrl) return;
               const target = toAbsoluteRedirectUrl(redirectUrl);
               if (target !== serializeLocation(nextLocation)) {
+                redirections.push(serializeLocation(nextLocation));
+                if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
+                  errorHandler.handleError(ɵredirectLoopError(redirections));
+                  redirections = [];
+                  return;
+                }
+                redirectedTo = target;
                 history.replace(target, history.getState());
               }
             })

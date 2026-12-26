@@ -279,6 +279,11 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
 - A change of fragment (`#part`) never checks again. A route that only decodes its params with
   `pathParams` keeps its page.
 - A guard that redirects to the address it refuses stops there, and shows nothing.
+- Redirections that lead to one another, through guards or through a `redirectTo`
+  function, stop after 20 in a row without reaching a page. The error goes to
+  `CraftErrorHandler` with the last addresses, so a loop between two routes does
+  not freeze the application. The count starts again when a page is shown or
+  when something else navigates.
 
 ::: warning Read the query params from the arguments of the guard
 Craft follows what a step reads from `route` and `state`. It does not follow a query param read
