@@ -182,7 +182,8 @@ The main configuration options are:
 
 With `--yes`, the defaults are: frontend only, `strict` i18n, the `basic` design
 system, no attestation, the CraftTS reference and the Codex integration. The
-workspace is Nx when an `nx.json` sits next to the app, standalone otherwise.
+workspace is Nx when the folder you run the command from has an `nx.json`,
+standalone otherwise.
 
 Every project styles through `@craft-ts/style`, whatever the options: there is
 no plain-CSS starter and no `src/styles.css`. The element defaults and the app
@@ -195,6 +196,11 @@ Use `craft create --help` to see the complete list:
 ```bash
 npx --yes --package @craft-ts/dev-tools craft create --help
 ```
+
+Every app ends its routes with a catch-all (`path: '**'`) that shows
+`src/app/not-found-page.ts` for any other address. Keep it last: `craft route
+add` writes new routes before it. The app is a client application, so the server
+still answers `200` for such an address.
 
 For a domain-first starting point, omit the explanatory home/services/about
 pages and name the feature explicitly:
@@ -240,6 +246,14 @@ command is prefixed with the app name:
 ```bash
 npm install
 npm run my-app:dev
+```
+
+The app listens on port 4173. Options given after `--` go to Vite, so another
+port is one of them:
+
+```bash
+npm run dev -- --port 4000          # standalone
+npm run my-app:dev -- --port 4000   # Nx workspace root
 ```
 
 The generated project also includes the following checks:

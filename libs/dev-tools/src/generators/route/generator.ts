@@ -271,12 +271,12 @@ export async function resolveRouteTargetOptions(
   if (selection === 'c' || selection === 'create') {
     const path = await askForRequiredValue(
       ask,
-      `Angular component path (relative to ${interactive.componentBase}): `,
+      `Craft component path (relative to ${interactive.componentBase}): `,
     );
     return {
       createComponent: {
         path,
-        name: await askForRequiredValue(ask, 'Angular component name: '),
+        name: await askForRequiredValue(ask, 'Craft component name: '),
       },
     };
   }
@@ -366,7 +366,7 @@ function selectAngularProject(
     );
     if (applications.length !== 1) {
       throw new Error(
-        'Choose a project with --project when the workspace does not contain exactly one Angular application.',
+        'Choose a project with --project when the workspace does not contain exactly one application.',
       );
     }
     name = applications[0][0];
@@ -375,7 +375,9 @@ function selectAngularProject(
   const configuration = readProjectConfiguration(tree, name);
   const tsConfig = findAngularApplicationTsConfig(tree, configuration);
   if (!tsConfig) {
-    throw new Error(`Project ${name} is not an Angular application.`);
+    throw new Error(
+      `Project ${name} is not an application with a TypeScript config.`,
+    );
   }
   return { configuration, name, tsConfig };
 }
@@ -588,7 +590,7 @@ function createValidationCallback(
     const runner = findLocalBinary(root, hasNx ? 'nx' : 'ng');
     if (!runner) {
       throw new Error(
-        `Could not find the local ${hasNx ? 'Nx' : 'Angular'} CLI.`,
+        `Could not find the local ${hasNx ? 'nx' : 'ng'} command.`,
       );
     }
     const args = hasNx

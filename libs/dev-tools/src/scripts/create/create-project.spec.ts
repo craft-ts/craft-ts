@@ -234,8 +234,8 @@ describe('createCraftProject', () => {
   );
 
   it.each([
-    { demoPages: true, paths: ['', 'about', 'services'] },
-    { demoPages: false, paths: ['', 'animal'] },
+    { demoPages: true, paths: ['', 'about', 'services', '**'] },
+    { demoPages: false, paths: ['', 'animal', '**'] },
   ])(
     'writes the registered route paths out and checks them (demo pages $demoPages)',
     async ({ demoPages, paths }) => {
@@ -255,6 +255,21 @@ describe('createCraftProject', () => {
         'utf8',
       );
 
+      // The catch-all is the last route, on a page of the app.
+      expect(routes.lastIndexOf('craftRoute(')).toBe(
+        routes.indexOf("craftRoute('**'"),
+      );
+      expect(
+        await readFile(
+          join(result.directory, 'src/app/not-found-page.ts'),
+          'utf8',
+        ),
+      ).toContain('export const NotFoundPage');
+      // Without demo pages it is the only browser test: `npm run e2e` would
+      // otherwise fail with "No tests found".
+      expect(
+        await readFile(join(result.directory, 'e2e/not-found.spec.ts'), 'utf8'),
+      ).toContain('{ name: "Page not found" }');
       // A registry inferred from the routes would depend on the pages, which
       // read it through CraftRouterLink.
       expect(routes).toContain(
@@ -1077,7 +1092,7 @@ describe('createCraftProject', () => {
 
       // Every root script runs a script the app really has.
       for (const command of Object.values(rootScripts)) {
-        const match = /^npm --prefix (\S+) run (\S+)$/.exec(command);
+        const match = /^npm --prefix (\S+) run (\S+)(?: --)?$/.exec(command);
         if (!match) continue;
         expect(match[1]).toBe(target);
         expect(app.scripts).toHaveProperty([match[2].replaceAll('\\', '')]);
@@ -1112,6 +1127,25 @@ describe('createCraftProject', () => {
     },
     60_000,
   );
+
+  it('reads an absolute path inside the current folder like the relative one', () => {
+    const here = process.cwd();
+    const workspaceOf = (directory: string) =>
+      normalizeCreateOptions({ directory, workspace: 'nx' }).workspace;
+
+    expect(workspaceOf(join(here, 'apps/shop'))).toEqual(
+      workspaceOf('apps/shop'),
+    );
+    expect(workspaceOf(join(here, 'apps/shop'))).toMatchObject({
+      rootDir: here,
+      projectPath: 'apps/shop',
+    });
+    // A sibling whose name starts the same is outside the current folder.
+    expect(workspaceOf(`${here}-other/shop`)).toMatchObject({
+      rootDir: `${here}-other`,
+      projectPath: 'shop',
+    });
+  });
 
   it('points the agents of a one-level Nx app at the workspace references', async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-ts-create-nx-'));
@@ -1547,6 +1581,12 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, '.craft/starter.json'), 'utf8'),
     ).toContain('"status": "domain"');
+    await expect(
+      readFile(join(result.directory, 'e2e/starter.spec.ts'), 'utf8'),
+    ).rejects.toThrow();
+    expect(
+      await readFile(join(result.directory, 'e2e/not-found.spec.ts'), 'utf8'),
+    ).toContain('/no-such-page');
 
     const secondOutput = execFileSync(
       process.execPath,
@@ -2041,6 +2081,47 @@ describe('craft add form in a generated app', () => {
 });
 
 describe('the first minutes with a generated app', () => {
+  it.each(['standalone', 'nx'] as const)(
+    'gives Vite the options of npm run dev, after its own (%s)',
+    async (workspace) => {
+      const root = await mkdtemp(join(tmpdir(), 'craft-create-dev-'));
+      temporaryDirectories.push(root);
+      const result = await createCraftProject({
+        directory: join(root, 'app'),
+        workspace,
+        rootDir: root,
+      });
+      // A Vite that records its arguments, and a type-check that does nothing.
+      const vite = join(result.directory, 'node_modules/vite');
+      await mkdir(join(vite, 'bin'), { recursive: true });
+      await writeFile(join(vite, 'package.json'), '{"name":"vite"}');
+      await writeFile(
+        join(vite, 'bin/vite.js'),
+        "require('node:fs').writeFileSync('vite-args.json', JSON.stringify(process.argv.slice(2)));",
+      );
+      await writeFile(join(result.directory, 'scripts/typecheck.mjs'), '');
+
+      const run = spawnSync(
+        process.execPath,
+        ['scripts/dev.mjs', '--port', '4600', '--host', '0.0.0.0'],
+        { cwd: result.directory, encoding: 'utf8' },
+      );
+
+      expect(run.stderr).toBe('');
+      expect(
+        JSON.parse(
+          await readFile(join(result.directory, 'vite-args.json'), 'utf8'),
+        ),
+      ).toEqual(['--host', '127.0.0.1', '--port', '4600', '--host', '0.0.0.0']);
+      if (workspace === 'nx') {
+        const { scripts } = JSON.parse(
+          await readFile(join(root, 'package.json'), 'utf8'),
+        ) as { scripts: Record<string, string> };
+        expect(scripts['app:dev']).toBe('npm --prefix app run dev --');
+      }
+    },
+  );
+
   const starter = async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-ts-first-run-'));
     temporaryDirectories.push(root);

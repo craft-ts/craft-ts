@@ -6,7 +6,7 @@
   "properties": {
     "project": {
       "type": "string",
-      "description": "Angular application project.",
+      "description": "Application project that owns the routes.",
       "$default": { "$source": "projectName" },
       "x-dropdown": "projects"
     },

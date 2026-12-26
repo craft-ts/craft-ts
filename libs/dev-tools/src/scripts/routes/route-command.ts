@@ -25,6 +25,14 @@ import {
 import { findLocalBinary, findTypeChecker } from '../local-binary.js';
 import { parseOxlintReport, type OxlintMessage } from '../oxlint-report.js';
 import { findAngularDecoratedClass } from './angular-class-detection.js';
+import {
+  addNamedImport,
+  appendStatements,
+  appendUnionMembers,
+  insertArrayElement,
+  quoted,
+  sourceStyle,
+} from './source-splice.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -268,31 +276,39 @@ export async function runRouteAdd(
     );
   }
 
+  // From here on the files are edited, and nodes read before an edit are
+  // forgotten: only the file and the names of a collection stay usable.
+  const targetFile = targetCollection.sourceFile;
+  const style = sourceStyle(targetFile);
   if (options.redirectTo) {
-    targetCollection.routes.addElement(
-      `{ path: ${quote(featureDecision.localRoutePath)}, redirectTo: ${quote(
+    insertRoute(
+      targetFile,
+      targetCollection.routes,
+      `{ path: ${quoted(featureDecision.localRoutePath, style)}, redirectTo: ${quoted(
         options.redirectTo,
-      )}, pathMatch: 'full' }`,
+        style,
+      )}, pathMatch: ${quoted('full', style)} }`,
     );
   } else if (componentTarget) {
     const moduleSpecifier = relativeModuleSpecifier(
-      targetCollection.sourceFile.getFilePath(),
+      targetFile.getFilePath(),
       componentTarget.filePath,
     );
-    targetCollection.routes.addElement(
-      `craftRoute(${quote(featureDecision.localRoutePath)}, {
-        ...loadCraftComponent(({ withRetry }: CraftRouteLazyLoadHelpers) => withRetry(import(${quote(
+    insertRoute(
+      targetFile,
+      targetCollection.routes,
+      [
+        `craftRoute(${quoted(featureDecision.localRoutePath, style)}, {`,
+        `${style.indent}...loadCraftComponent(({ withRetry }: CraftRouteLazyLoadHelpers) => withRetry(import(${quoted(
           moduleSpecifier,
-        )})).then((m) => m.${componentTarget.className})),
-      })`,
+          style,
+        )})).then((m) => m.${componentTarget.className})),`,
+        '})',
+      ].join('\n'),
     );
-    ensureImport(targetCollection.sourceFile, 'craftRoute');
-    ensureImport(
-      targetCollection.sourceFile,
-      'loadCraftComponent',
-      '@craft-ts/component',
-    );
-    ensureTypeImport(targetCollection.sourceFile, 'CraftRouteLazyLoadHelpers');
+    ensureImport(targetFile, 'craftRoute');
+    ensureImport(targetFile, 'loadCraftComponent', '@craft-ts/component');
+    ensureTypeImport(targetFile, 'CraftRouteLazyLoadHelpers');
   }
 
   ensureCollectionBookkeeping(targetCollection);
@@ -305,12 +321,6 @@ export async function runRouteAdd(
     ensureCollectionBookkeeping(parent.collection);
   }
   listNewRoutePaths(project, sourceRoot, pathList, declaredBefore);
-  for (const file of new Set([
-    targetCollection.sourceFile,
-    parent.collection.sourceFile,
-  ])) {
-    file.formatText();
-  }
 
   const changedFiles = [...touched].filter((filePath) =>
     sourceChanged(project, initialTexts, filePath),
@@ -891,7 +901,8 @@ function ensureParentMount(
   mountPath: string,
   child: RouteCollection,
 ): void {
-  const alreadyMounted = parent.routes
+  const routes = currentRoutes(parent);
+  const alreadyMounted = routes
     .getElements()
     .some(
       (element) =>
@@ -903,13 +914,46 @@ function ensureParentMount(
       parent.sourceFile.getFilePath(),
       child.sourceFile.getFilePath(),
     );
-    parent.routes.addElement(
-      `{ path: ${quote(mountPath)}, loadChildren: ({ withRetry }) => withRetry(import(${quote(
+    const style = sourceStyle(parent.sourceFile);
+    insertRoute(
+      parent.sourceFile,
+      routes,
+      `{ path: ${quoted(mountPath, style)}, loadChildren: ({ withRetry }) => withRetry(import(${quoted(
         moduleSpecifier,
+        style,
       )})).then((m) => m.${child.routesName}) }`,
     );
   }
   ensureChildMountCheck(parent.sourceFile, parent.routesName);
+}
+
+/** A route after a catch-all is never reached: the new one goes before it. */
+function insertRoute(
+  sourceFile: SourceFile,
+  routes: ArrayLiteralExpression,
+  route: string,
+): void {
+  insertArrayElement(
+    sourceFile,
+    routes,
+    route,
+    routes.getElements().find((element) => readRoutePath(element) === '**'),
+  );
+}
+
+/** The array of a collection, read again after the edits of its file. */
+function currentRoutes(collection: RouteCollection): ArrayLiteralExpression {
+  const current = discoverRouteCollections(
+    collection.sourceFile.getProject(),
+    dirname(collection.sourceFile.getFilePath()),
+  ).find(
+    (candidate) =>
+      candidate.sourceFile === collection.sourceFile &&
+      candidate.routesName === collection.routesName,
+  );
+  if (!current)
+    throw new Error(`Lost route collection ${collection.routesName}.`);
+  return current.routes;
 }
 
 function ensureChildMountCheck(
@@ -918,7 +962,7 @@ function ensureChildMountCheck(
 ): void {
   ensureImport(sourceFile, 'assertChildRouteMounts');
   if (!hasCall(sourceFile, 'assertChildRouteMounts', routesName)) {
-    sourceFile.addStatements(`assertChildRouteMounts(${routesName});`);
+    appendStatements(sourceFile, [`assertChildRouteMounts(${routesName});`]);
   }
 }
 
@@ -971,17 +1015,18 @@ function ensureCollectionBookkeeping(collection: RouteCollection): void {
       collection.routesName,
     )
   ) {
-    collection.sourceFile.addStatements(
+    appendStatements(collection.sourceFile, [
       `assertExhaustiveRouteExceptions(${collection.routesName});`,
-    );
+    ]);
   }
   if (!hasCascadeCheck(collection)) {
     ensureTypeImport(collection.sourceFile, 'ValidateCascadeRoutesFile');
     ensureTypeImport(collection.sourceFile, 'CanRun');
     const suffix = toPascalCase(collection.collectionName);
-    collection.sourceFile.addStatements(
-      `type _Check${suffix}DI = ValidateCascadeRoutesFile<${ROUTER_NAMES}, never, typeof ${collection.routesName}>;\ntype _CanRun${suffix} = CanRun<_Check${suffix}DI>;`,
-    );
+    appendStatements(collection.sourceFile, [
+      `type _Check${suffix}DI = ValidateCascadeRoutesFile<${ROUTER_NAMES}, never, typeof ${collection.routesName}>;`,
+      `type _CanRun${suffix} = CanRun<_Check${suffix}DI>;`,
+    ]);
   }
 }
 
@@ -1017,7 +1062,6 @@ function readCascadeContext(collection: RouteCollection): {
 
 type RoutePathList = {
   collection: RouteCollection;
-  alias: TypeAliasDeclaration;
 };
 
 /**
@@ -1036,7 +1080,7 @@ function findRoutePathList(
     const alias = sourceFile.getTypeAlias(
       `${toPascalCase(collection.collectionName)}RoutePath`,
     );
-    if (alias && readPathUnion(alias)) return { collection, alias };
+    if (alias && readPathUnion(alias)) return { collection };
   }
   return undefined;
 }
@@ -1120,14 +1164,17 @@ function listNewRoutePaths(
   declaredBefore: string[],
 ): void {
   if (!pathList) return;
-  const listed = readPathUnion(pathList.alias) ?? [];
+  // The alias held by `pathList` may have been forgotten by an edit of its file.
+  const { sourceFile, collectionName } = pathList.collection;
+  const alias = sourceFile.getTypeAliasOrThrow(
+    `${toPascalCase(collectionName)}RoutePath`,
+  );
+  const listed = readPathUnion(alias) ?? [];
   const added = readDeclaredRoutePaths(project, sourceRoot, pathList).filter(
     (path) => !declaredBefore.includes(path) && !listed.includes(path),
   );
   if (added.length === 0) return;
-  pathList.alias.setType(
-    [...listed, ...added].map((path) => `| ${quote(path)}`).join('\n  '),
-  );
+  appendUnionMembers(sourceFile, alias, added);
 }
 
 function parseComponentTarget(
@@ -1534,9 +1581,7 @@ function ensureImport(
   ) {
     return;
   }
-  if (declarations[0]) declarations[0].addNamedImport(name);
-  else
-    sourceFile.addImportDeclaration({ moduleSpecifier, namedImports: [name] });
+  addNamedImport(sourceFile, { name, isTypeOnly: false, moduleSpecifier });
 }
 
 function ensureTypeImport(
@@ -1555,20 +1600,7 @@ function ensureTypeImport(
   ) {
     return;
   }
-  const valueImport = sourceFile
-    .getImportDeclarations()
-    .find(
-      (item) =>
-        item.getModuleSpecifierValue() === moduleSpecifier &&
-        !item.isTypeOnly(),
-    );
-  if (valueImport) valueImport.addNamedImport({ name, isTypeOnly: true });
-  else
-    sourceFile.addImportDeclaration({
-      moduleSpecifier,
-      isTypeOnly: true,
-      namedImports: [name],
-    });
+  addNamedImport(sourceFile, { name, isTypeOnly: true, moduleSpecifier });
 }
 
 function hasCall(

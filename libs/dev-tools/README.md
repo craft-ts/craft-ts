@@ -147,6 +147,8 @@ Use `--dry-run`, `--yes`, and `--json` for scripted workflows. The generator
 adds the lazy loader, parent-mount assertions, and the file-level route DI
 proof where applicable. Route targets must be Craft components; their dependency
 contract travels through `loadCraftComponent(...)`.
+`route add` leaves the existing lines as they are and writes a new route before
+the catch-all (`**`) when there is one.
 
 ## Static dependency graph
 
