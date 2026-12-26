@@ -1,3 +1,4 @@
+import { CRAFT_NODE } from './render/vnode';
 import type { Yieldable } from '@craft-ts/core';
 // Named here so the emitted declaration of `skipLink` imports them from the
 // package; without a name in scope TypeScript spells the type with a path into
@@ -89,6 +90,7 @@ export function heading(
     : maybeChildren;
   const node = {
     kind: 'heading' as const,
+    [CRAFT_NODE]: true,
     props,
     children: children ?? [],
   };
@@ -125,6 +127,7 @@ export function headingSection<const Children extends CraftNodeChildren>(
 ): HeadingSectionNode<CraftNodeChildrenDependencies<Children>, Children> {
   return {
     kind: 'heading-section',
+    [CRAFT_NODE]: true,
     children: (children ?? []) as Children,
   };
 }
@@ -145,6 +148,7 @@ export function headingRoot<const Children extends CraftNodeChildren>(
 ): HeadingSectionNode<CraftNodeChildrenDependencies<Children>, Children> {
   return {
     kind: 'heading-section',
+    [CRAFT_NODE]: true,
     reset: true,
     children: (children ?? []) as Children,
   };

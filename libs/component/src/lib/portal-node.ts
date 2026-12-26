@@ -4,7 +4,7 @@ import type {
   PortalNode,
   PortalTarget,
 } from './render/vnode';
-import { currentCraftRenderContext } from './render/vnode';
+import { CRAFT_NODE, currentCraftRenderContext } from './render/vnode';
 
 /**
  * Renders children in another element, owned by the declaring template.
@@ -16,6 +16,7 @@ export function portalNode<Output extends CraftNodeChildren>(
 ): PortalNode<CraftNodeChildrenDependencies<Output>, Output> {
   return {
     kind: 'portal',
+    [CRAFT_NODE]: true,
     target,
     render:
       typeof children === 'function'

@@ -4,6 +4,7 @@
  * rendered nodes perform through the host.
  */
 
+import { CraftDomSecurityError } from '../../security';
 import {
   CraftHostElementError,
   type CraftDomAdapter,
@@ -152,6 +153,12 @@ export function createNativeElement(
 ): NativeElement {
   if (renderer.elements && !renderer.elements.has(tag)) {
     throw new CraftHostElementError(tag, renderer.elements);
+  }
+  if (tag.length === 4 && tag.toLowerCase() === 'base') {
+    throw new CraftDomSecurityError(
+      'CRAFT_DOM_BASE_BLOCKED',
+      '<base> is not allowed in a template: it moves every relative URL of the page, scripts included.',
+    );
   }
   const parentElement = parent as NativeElement;
   const svg =

@@ -3,6 +3,7 @@
  * component and links them to their controls for assistive technologies.
  */
 
+import { CRAFT_NODE } from '../vnode';
 import {
   ɵrunCraftCleanups,
   ɵdestroyCraftOwner,
@@ -136,6 +137,7 @@ function fieldExceptionMessageNode(
 ): ElementNodeBase {
   return {
     kind: 'element',
+    [CRAFT_NODE]: true,
     tag: 'div',
     props: {
       id,

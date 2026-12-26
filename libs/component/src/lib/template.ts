@@ -4,7 +4,7 @@ import type {
   TemplateNode,
 } from './render/vnode';
 import { CRAFT_TEMPLATE, type CraftTemplate, type InputValue } from './types';
-import { currentCraftRenderContext } from './render/vnode';
+import { CRAFT_NODE, currentCraftRenderContext } from './render/vnode';
 
 type TemplateContextInput<Context> = Context extends object
   ? {
@@ -35,6 +35,7 @@ export function renderTemplate<Context, Output extends CraftNodeChildren>(
 ): TemplateNode<Context, Output, CraftNodeChildrenDependencies<Output>> {
   return {
     kind: 'template',
+    [CRAFT_NODE]: true,
     template,
     context: context as Context,
     declarationContext: currentCraftRenderContext(),
