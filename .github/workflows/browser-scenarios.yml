@@ -28,7 +28,7 @@ env:
 
 jobs:
   pull-request:
-    if: github.event_name == \x27pull_request\x27
+    if: github.event_name == 'pull_request'
     # Pinned: Playwright does not support ubuntu 26.04 (see behaviors.yml).
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -67,7 +67,7 @@ jobs:
           retention-days: 14
 
   nightly:
-    if: github.event_name == \x27schedule\x27 || github.event_name == \x27workflow_dispatch\x27
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
