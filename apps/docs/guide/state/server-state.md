@@ -870,6 +870,11 @@ connections or timers. A loader that acquires something has
 **No value is available yet.** Check `hasValue()` or handle the `undefined`
 result while the query is loading or in exception.
 
+**Two queries do not share a request.** Each `query` declaration owns its own
+resource, so two queries with the same params both run their loader, even while
+one of them is in flight. To load once, declare the query in one
+[service](/guide/app/craft-service) and read it from both places.
+
 **`params` must be cheap and pure.** It runs inside a reactive computation; side
 effects belong in the loader.
 
@@ -1059,9 +1064,11 @@ with its abandoned load answers nothing: it rejects, and no exception rule runs.
 A request is only tied to its load while the loader runs. One kept after the
 load succeeded can be sent later.
 
-A `mutation` and an `asyncProcess` do not interrupt their requests or their
-server functions: the server could stop in the middle of a write. Do not pass
-`abortSignal` to a request that writes. A server function called from a `query`
+A `mutation` and an `asyncProcess` do not interrupt their HTTP requests unless
+you pass them a signal: a superseded run, or a destroyed owner, leaves the
+request to finish. Their server functions are not interrupted either: the server
+could stop in the middle of a write. Do not pass `abortSignal` to a request that
+writes. A server function called from a `query`
 is aborted with it, so one that writes belongs in a `mutation` or an
 `asyncProcess`.
 

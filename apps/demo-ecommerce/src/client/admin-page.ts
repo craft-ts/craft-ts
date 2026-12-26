@@ -1,8 +1,8 @@
 import {
   a,
-  aside,
   button,
   craftComponent,
+  dialog,
   div,
   forNode,
   form,
@@ -38,9 +38,11 @@ import {
 import {
   AdminDesk,
   draftFromProduct,
+  isDraftModified,
   productFromDraft,
   type AdminTab,
 } from './admin-desk';
+import { closeOnRemove } from './close-on-remove';
 import { LoginPanel } from './login-panel';
 import {
   adminOverview,
@@ -223,6 +225,10 @@ export const { AdminView, provideAdminView } = craftService(
     );
     yield* adminStore.call(0);
     const injector = getCurrentCraftInjector();
+    // Volontairement écrit à la main : chaque attente part de la réponse
+    // précédente. `insertReloadInterval` appelle `reload()` à cadence fixe, et
+    // `reload()` annule la requête en vol : un serveur plus lent que
+    // l'intervalle ne livrerait jamais rien.
     yield* craftEffect('adminOverviewPoll', function* () {
       return (onCleanup) => {
         const controller = new AbortController();
@@ -709,404 +715,413 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
     ),
   ]);
 
-  const productEditor = div({ class: 'drawer-layer' }, [
-    div('product-editor-backdrop', {
-      class: 'drawer-backdrop',
-      *click() {
-        yield* draft.closeFromBackdrop();
+  const draftModified = function* () {
+    const current = yield* draft();
+    if (!current) return false;
+    return isDraftModified(
+      current,
+      yield* adminStore.products(),
+      (yield* adminStore.categories())[0]?.id ?? '',
+    );
+  };
+
+  // Échap, ✕, « Annuler » et le clic hors du panneau : le `<dialog>` natif
+  // gère le modal ; un retrait sans décision ne perd jamais une saisie.
+  const productEditor = dialog(
+    'product-editor-backdrop',
+    {
+      class: 'drawer',
+      open: true,
+      label: 'Éditeur de produit',
+      *click(event) {
+        // Seul le voile cible le dialogue lui-même : son contenu le couvre.
+        if (event.target !== event.currentTarget) return;
+        yield* draft.closeFromBackdrop(yield* draftModified());
       },
-    }),
-    aside(
-      {
-        class: 'drawer',
-        role: 'dialog',
-        'aria-modal': 'true',
-        'aria-label': 'Éditeur de produit',
+      *onClose() {
+        yield* draft.closeFromEscape(yield* draftModified());
       },
-      [
-        div({ class: 'drawer-head' }, [
-          div(
-            {
-              class: 'visual',
-              'data-size': 'mini',
-              'data-tone': function* () {
-                return categoryTone((yield* draft())?.categoryId ?? '');
-              },
-            },
-            span(
-              { class: 'visual-emoji', 'aria-hidden': 'true' },
-              function* () {
-                const current = yield* draft();
-                return current ? productEmoji(current) : '';
-              },
-            ),
-          ),
-          strong({ class: 'editor-title' }, function* () {
-            const current = yield* draft();
-            return current?.isNew
-              ? 'Nouveau produit'
-              : `Modifier « ${current?.name ?? ''} »`;
-          }),
-          button(
-            'close-editor',
-            {
-              type: 'button',
-              class: 'icon-button',
-              'aria-label': 'Fermer l’éditeur',
-              *click() {
-                yield* draft.closeFromHeader();
-              },
-            },
-            '✕',
-          ),
-        ]),
-        form(
-          'product-form',
+    },
+    [
+      div({ class: 'drawer-head' }, [
+        div(
           {
-            class: 'drawer-body',
-            *submit(event) {
-              event.preventDefault();
-              const current = yield* draft();
-              if (!current) return;
-              const id = current.isNew
-                ? slugFrom(
-                    current.name,
-                    (yield* adminStore.products()).map((product) => product.id),
-                    'produit',
-                  )
-                : current.id;
-              const product = productFromDraft(current, id);
-              if (typeof product === 'string')
-                yield* desk.deskNotice.showInvalidProduct(product);
-              else yield* adminAction.mutate({ type: 'product-save', product });
+            class: 'visual',
+            'data-size': 'mini',
+            'data-tone': function* () {
+              return categoryTone((yield* draft())?.categoryId ?? '');
             },
           },
-          [
-            div(
-              {
-                class: 'segmented',
-                role: 'group',
-                'aria-label': 'Type de produit',
-              },
-              [
-                button(
-                  'kind-simple',
-                  {
-                    type: 'button',
-                    'aria-pressed': function* () {
-                      return (yield* draft())?.kind === 'simple'
-                        ? 'true'
-                        : 'false';
-                    },
-                    *click() {
-                      yield* draft.chooseSimple();
-                    },
+          span({ class: 'visual-emoji', 'aria-hidden': 'true' }, function* () {
+            const current = yield* draft();
+            return current ? productEmoji(current) : '';
+          }),
+        ),
+        strong({ class: 'editor-title' }, function* () {
+          const current = yield* draft();
+          return current?.isNew
+            ? 'Nouveau produit'
+            : `Modifier « ${current?.name ?? ''} »`;
+        }),
+        button(
+          'close-editor',
+          {
+            type: 'button',
+            class: 'icon-button',
+            'aria-label': 'Fermer l’éditeur',
+            *click() {
+              yield* draft.closeFromHeader();
+            },
+          },
+          '✕',
+        ),
+      ]),
+      form(
+        'product-form',
+        {
+          class: 'drawer-body',
+          *submit(event) {
+            event.preventDefault();
+            const current = yield* draft();
+            if (!current) return;
+            const id = current.isNew
+              ? slugFrom(
+                  current.name,
+                  (yield* adminStore.products()).map((product) => product.id),
+                  'produit',
+                )
+              : current.id;
+            const product = productFromDraft(current, id);
+            if (typeof product === 'string')
+              yield* desk.deskNotice.showInvalidProduct(product);
+            else yield* adminAction.mutate({ type: 'product-save', product });
+          },
+        },
+        [
+          div(
+            {
+              class: 'segmented',
+              role: 'group',
+              'aria-label': 'Type de produit',
+            },
+            [
+              button(
+                'kind-simple',
+                {
+                  type: 'button',
+                  'aria-pressed': function* () {
+                    return (yield* draft())?.kind === 'simple'
+                      ? 'true'
+                      : 'false';
                   },
-                  'Produit simple',
+                  *click() {
+                    yield* draft.chooseSimple();
+                  },
+                },
+                'Produit simple',
+              ),
+              button(
+                'kind-formula',
+                {
+                  type: 'button',
+                  'aria-pressed': function* () {
+                    return (yield* draft())?.kind === 'formule'
+                      ? 'true'
+                      : 'false';
+                  },
+                  *click() {
+                    yield* draft.chooseFormula(
+                      (yield* adminStore.categories())[0]?.id ?? '',
+                    );
+                  },
+                },
+                'Formule à composer',
+              ),
+            ],
+          ),
+          div({ class: 'form-grid' }, [
+            label({ class: 'field' }, [
+              'Nom',
+              input('product-name', {
+                name: 'name',
+                required: true,
+                placeholder: 'Pain au chocolat',
+                value: function* () {
+                  return (yield* draft())?.name ?? '';
+                },
+                *input(event) {
+                  yield* draft.rename(event.currentTarget.value);
+                },
+              }),
+            ]),
+            label({ class: 'field' }, [
+              'Visuel (emoji)',
+              input('product-emoji', {
+                name: 'emoji',
+                placeholder: '🥐',
+                maxLength: 4,
+                value: function* () {
+                  return (yield* draft())?.emoji ?? '';
+                },
+                *input(event) {
+                  yield* draft.changeEmoji(event.currentTarget.value);
+                },
+              }),
+            ]),
+          ]),
+          label({ class: 'field' }, [
+            'Description',
+            textarea('product-description', {
+              name: 'description',
+              placeholder: 'Ce qui le rend bon, en une phrase.',
+              value: function* () {
+                return (yield* draft())?.description ?? '';
+              },
+              *input(event) {
+                yield* draft.describe(event.currentTarget.value);
+              },
+            }),
+          ]),
+          div({ class: 'form-grid' }, [
+            label({ class: 'field' }, [
+              'Catégorie',
+              select(
+                'product-category',
+                {
+                  name: 'categoryId',
+                  value: function* () {
+                    return (yield* draft())?.categoryId ?? '';
+                  },
+                  *change(event) {
+                    yield* draft.changeCategory(event.currentTarget.value);
+                  },
+                },
+                forNode(
+                  adminStore.categories,
+                  { track: (category) => category.id },
+                  (category) =>
+                    option(
+                      {
+                        value: function* () {
+                          return (yield* category()).id;
+                        },
+                        selected: function* () {
+                          return (
+                            (yield* draft())?.categoryId ===
+                            (yield* category()).id
+                          );
+                        },
+                      },
+                      function* () {
+                        return (yield* category()).name;
+                      },
+                    ),
+                ),
+              ),
+            ]),
+            label({ class: 'field' }, [
+              'Prix (€)',
+              input('product-price', {
+                name: 'price',
+                type: 'number',
+                min: '0',
+                step: '0.1',
+                inputMode: 'decimal',
+                required: true,
+                value: function* () {
+                  return (yield* draft())?.price ?? '';
+                },
+                *input(event) {
+                  yield* draft.changePrice(event.currentTarget.value);
+                },
+              }),
+            ]),
+          ]),
+          ifNode(
+            'draft-simple',
+            function* () {
+              return (yield* draft())?.kind === 'simple';
+            },
+            () =>
+              label({ class: 'field' }, [
+                'Stock disponible',
+                input('product-stock', {
+                  name: 'stock',
+                  type: 'number',
+                  min: '0',
+                  step: '1',
+                  value: function* () {
+                    return (yield* draft())?.stock ?? '0';
+                  },
+                  *input(event) {
+                    yield* draft.changeStock(event.currentTarget.value);
+                  },
+                }),
+              ]),
+            () =>
+              div({ class: 'groups-editor' }, [
+                div([
+                  strong('Groupes de choix'),
+                  p(
+                    { class: 'muted' },
+                    'Pour chaque groupe, le client choisit entre min et max produits de la catégorie. Les éléments sont inclus dans le prix.',
+                  ),
+                ]),
+                forNode(
+                  draftGroups,
+                  {
+                    track: (group) => group.id,
+                    empty: () =>
+                      p(
+                        { class: 'empty-note' },
+                        'Aucun groupe pour l’instant.',
+                      ),
+                  },
+                  (group) =>
+                    div({ class: 'group-row' }, [
+                      label({ class: 'field' }, [
+                        'Catégorie',
+                        select(
+                          'group-category',
+                          {
+                            value: function* () {
+                              return (yield* group()).categoryId;
+                            },
+                            *change(event) {
+                              yield* draft.changeGroupCategory(
+                                (yield* group()).id,
+                                event.currentTarget.value,
+                              );
+                            },
+                          },
+                          forNode(
+                            adminStore.categories,
+                            { track: (category) => category.id },
+                            (category) =>
+                              option(
+                                {
+                                  value: function* () {
+                                    return (yield* category()).id;
+                                  },
+                                  selected: function* () {
+                                    return (
+                                      (yield* group()).categoryId ===
+                                      (yield* category()).id
+                                    );
+                                  },
+                                },
+                                function* () {
+                                  return (yield* category()).name;
+                                },
+                              ),
+                          ),
+                        ),
+                      ]),
+                      label({ class: 'field' }, [
+                        'Min',
+                        input('group-min', {
+                          type: 'number',
+                          min: '0',
+                          step: '1',
+                          value: function* () {
+                            return (yield* group()).min;
+                          },
+                          *input(event) {
+                            yield* draft.changeGroupMin(
+                              (yield* group()).id,
+                              event.currentTarget.value,
+                            );
+                          },
+                        }),
+                      ]),
+                      label({ class: 'field' }, [
+                        'Max',
+                        input('group-max', {
+                          type: 'number',
+                          min: '1',
+                          step: '1',
+                          value: function* () {
+                            return (yield* group()).max;
+                          },
+                          *input(event) {
+                            yield* draft.changeGroupMax(
+                              (yield* group()).id,
+                              event.currentTarget.value,
+                            );
+                          },
+                        }),
+                      ]),
+                      button(
+                        'remove-group',
+                        {
+                          type: 'button',
+                          class: 'icon-button danger',
+                          'aria-label': 'Retirer ce groupe',
+                          *click() {
+                            yield* draft.removeGroup((yield* group()).id);
+                          },
+                        },
+                        '✕',
+                      ),
+                    ]),
                 ),
                 button(
-                  'kind-formula',
+                  'add-group',
                   {
                     type: 'button',
-                    'aria-pressed': function* () {
-                      return (yield* draft())?.kind === 'formule'
-                        ? 'true'
-                        : 'false';
-                    },
+                    class: 'button button-soft small',
                     *click() {
-                      yield* draft.chooseFormula(
+                      yield* draft.addGroup(
                         (yield* adminStore.categories())[0]?.id ?? '',
                       );
                     },
                   },
-                  'Formule à composer',
+                  '＋ Ajouter un groupe',
                 ),
-              ],
-            ),
-            div({ class: 'form-grid' }, [
-              label({ class: 'field' }, [
-                'Nom',
-                input('product-name', {
-                  name: 'name',
-                  required: true,
-                  placeholder: 'Pain au chocolat',
-                  value: function* () {
-                    return (yield* draft())?.name ?? '';
-                  },
-                  *input(event) {
-                    yield* draft.rename(event.currentTarget.value);
-                  },
-                }),
               ]),
-              label({ class: 'field' }, [
-                'Visuel (emoji)',
-                input('product-emoji', {
-                  name: 'emoji',
-                  placeholder: '🥐',
-                  maxLength: 4,
-                  value: function* () {
-                    return (yield* draft())?.emoji ?? '';
-                  },
-                  *input(event) {
-                    yield* draft.changeEmoji(event.currentTarget.value);
-                  },
-                }),
-              ]),
-            ]),
-            label({ class: 'field' }, [
-              'Description',
-              textarea('product-description', {
-                name: 'description',
-                placeholder: 'Ce qui le rend bon, en une phrase.',
-                value: function* () {
-                  return (yield* draft())?.description ?? '';
-                },
-                *input(event) {
-                  yield* draft.describe(event.currentTarget.value);
-                },
+          ),
+          ifNode(
+            'editor-error',
+            function* () {
+              return (yield* desk.deskNotice())?.tone === 'error';
+            },
+            () =>
+              p({ class: 'notice error', role: 'alert' }, function* () {
+                return (yield* desk.deskNotice())?.text ?? '';
               }),
-            ]),
-            div({ class: 'form-grid' }, [
-              label({ class: 'field' }, [
-                'Catégorie',
-                select(
-                  'product-category',
-                  {
-                    name: 'categoryId',
-                    value: function* () {
-                      return (yield* draft())?.categoryId ?? '';
-                    },
-                    *change(event) {
-                      yield* draft.changeCategory(event.currentTarget.value);
-                    },
-                  },
-                  forNode(
-                    adminStore.categories,
-                    { track: (category) => category.id },
-                    (category) =>
-                      option(
-                        {
-                          value: function* () {
-                            return (yield* category()).id;
-                          },
-                          selected: function* () {
-                            return (
-                              (yield* draft())?.categoryId ===
-                              (yield* category()).id
-                            );
-                          },
-                        },
-                        function* () {
-                          return (yield* category()).name;
-                        },
-                      ),
-                  ),
-                ),
-              ]),
-              label({ class: 'field' }, [
-                'Prix (€)',
-                input('product-price', {
-                  name: 'price',
-                  type: 'number',
-                  min: '0',
-                  step: '0.1',
-                  inputMode: 'decimal',
-                  required: true,
-                  value: function* () {
-                    return (yield* draft())?.price ?? '';
-                  },
-                  *input(event) {
-                    yield* draft.changePrice(event.currentTarget.value);
-                  },
-                }),
-              ]),
-            ]),
-            ifNode(
-              'draft-simple',
-              function* () {
-                return (yield* draft())?.kind === 'simple';
+          ),
+          div({ class: 'drawer-foot' }, [
+            button(
+              'cancel-product',
+              {
+                type: 'button',
+                class: 'button button-soft',
+                *click() {
+                  yield* draft.cancel();
+                },
               },
-              () =>
-                label({ class: 'field' }, [
-                  'Stock disponible',
-                  input('product-stock', {
-                    name: 'stock',
-                    type: 'number',
-                    min: '0',
-                    step: '1',
-                    value: function* () {
-                      return (yield* draft())?.stock ?? '0';
-                    },
-                    *input(event) {
-                      yield* draft.changeStock(event.currentTarget.value);
-                    },
-                  }),
-                ]),
-              () =>
-                div({ class: 'groups-editor' }, [
-                  div([
-                    strong('Groupes de choix'),
-                    p(
-                      { class: 'muted' },
-                      'Pour chaque groupe, le client choisit entre min et max produits de la catégorie. Les éléments sont inclus dans le prix.',
-                    ),
-                  ]),
-                  forNode(
-                    draftGroups,
-                    {
-                      track: (group) => group.id,
-                      empty: () =>
-                        p(
-                          { class: 'empty-note' },
-                          'Aucun groupe pour l’instant.',
-                        ),
-                    },
-                    (group) =>
-                      div({ class: 'group-row' }, [
-                        label({ class: 'field' }, [
-                          'Catégorie',
-                          select(
-                            'group-category',
-                            {
-                              value: function* () {
-                                return (yield* group()).categoryId;
-                              },
-                              *change(event) {
-                                yield* draft.changeGroupCategory(
-                                  (yield* group()).id,
-                                  event.currentTarget.value,
-                                );
-                              },
-                            },
-                            forNode(
-                              adminStore.categories,
-                              { track: (category) => category.id },
-                              (category) =>
-                                option(
-                                  {
-                                    value: function* () {
-                                      return (yield* category()).id;
-                                    },
-                                    selected: function* () {
-                                      return (
-                                        (yield* group()).categoryId ===
-                                        (yield* category()).id
-                                      );
-                                    },
-                                  },
-                                  function* () {
-                                    return (yield* category()).name;
-                                  },
-                                ),
-                            ),
-                          ),
-                        ]),
-                        label({ class: 'field' }, [
-                          'Min',
-                          input('group-min', {
-                            type: 'number',
-                            min: '0',
-                            step: '1',
-                            value: function* () {
-                              return (yield* group()).min;
-                            },
-                            *input(event) {
-                              yield* draft.changeGroupMin(
-                                (yield* group()).id,
-                                event.currentTarget.value,
-                              );
-                            },
-                          }),
-                        ]),
-                        label({ class: 'field' }, [
-                          'Max',
-                          input('group-max', {
-                            type: 'number',
-                            min: '1',
-                            step: '1',
-                            value: function* () {
-                              return (yield* group()).max;
-                            },
-                            *input(event) {
-                              yield* draft.changeGroupMax(
-                                (yield* group()).id,
-                                event.currentTarget.value,
-                              );
-                            },
-                          }),
-                        ]),
-                        button(
-                          'remove-group',
-                          {
-                            type: 'button',
-                            class: 'icon-button danger',
-                            'aria-label': 'Retirer ce groupe',
-                            *click() {
-                              yield* draft.removeGroup((yield* group()).id);
-                            },
-                          },
-                          '✕',
-                        ),
-                      ]),
-                  ),
-                  button(
-                    'add-group',
-                    {
-                      type: 'button',
-                      class: 'button button-soft small',
-                      *click() {
-                        yield* draft.addGroup(
-                          (yield* adminStore.categories())[0]?.id ?? '',
-                        );
-                      },
-                    },
-                    '＋ Ajouter un groupe',
-                  ),
-                ]),
+              'Annuler',
             ),
-            ifNode(
-              'editor-error',
-              function* () {
-                return (yield* desk.deskNotice())?.tone === 'error';
+            button(
+              'save-product',
+              {
+                type: 'submit',
+                class: 'button',
+                disabled: adminAction.isLoading,
               },
-              () =>
-                p({ class: 'notice error', role: 'alert' }, function* () {
-                  return (yield* desk.deskNotice())?.text ?? '';
-                }),
+              function* () {
+                return (yield* adminAction.isLoading())
+                  ? 'Enregistrement…'
+                  : (yield* draft())?.isNew
+                    ? 'Créer le produit'
+                    : 'Enregistrer';
+              },
             ),
-            div({ class: 'drawer-foot' }, [
-              button(
-                'cancel-product',
-                {
-                  type: 'button',
-                  class: 'button button-soft',
-                  *click() {
-                    yield* draft.cancel();
-                  },
-                },
-                'Annuler',
-              ),
-              button(
-                'save-product',
-                {
-                  type: 'submit',
-                  class: 'button',
-                  disabled: adminAction.isLoading,
-                },
-                function* () {
-                  return (yield* adminAction.isLoading())
-                    ? 'Enregistrement…'
-                    : (yield* draft())?.isNew
-                      ? 'Créer le produit'
-                      : 'Enregistrer';
-                },
-              ),
-            ]),
-          ],
-        ),
-      ],
-    ),
-  ]);
+          ]),
+        ],
+      ),
+    ],
+  ).pipe(closeOnRemove);
 
   return div({ class: 'admin' }, [
     div({ class: 'admin-head' }, [
@@ -1184,11 +1199,48 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
         ]),
     ),
     ifNode(
+      'pending-draft',
+      function* () {
+        return (yield* draft())?.setAside === true;
+      },
+      () =>
+        div({ class: 'notice pending-draft', role: 'status' }, [
+          span(function* () {
+            const name = (yield* draft())?.name.trim();
+            return name
+              ? `Brouillon de « ${name} » non enregistré.`
+              : 'Brouillon non enregistré.';
+          }),
+          button(
+            'resume-draft',
+            {
+              type: 'button',
+              class: 'button button-soft small',
+              *click() {
+                yield* draft.resume();
+              },
+            },
+            'Reprendre',
+          ),
+          button(
+            'discard-draft',
+            {
+              type: 'button',
+              class: 'button button-soft small',
+              *click() {
+                yield* draft.discard();
+              },
+            },
+            'Abandonner',
+          ),
+        ]),
+    ),
+    ifNode(
       'desk-error',
       function* () {
         return (
           (yield* desk.deskNotice())?.tone === 'error' &&
-          (yield* draft()) === undefined
+          ((yield* draft())?.setAside ?? (yield* draft()) === undefined)
         );
       },
       () =>
@@ -1226,7 +1278,8 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
     ifNode(
       'product-editor',
       function* () {
-        return (yield* draft()) !== undefined;
+        const current = yield* draft();
+        return current !== undefined && !current.setAside;
       },
       () => productEditor,
     ),

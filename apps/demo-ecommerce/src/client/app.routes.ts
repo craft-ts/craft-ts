@@ -1,9 +1,11 @@
 import { loadCraftComponent } from '@craft-ts/component';
 import {
   assertExhaustiveRouteExceptions,
+  craftExceptionHandler,
   craftRoute,
   craftRoutes,
 } from '@craft-ts/core';
+import { catalogueQueryParams } from './catalogue-query-params';
 import { productIdPathParam } from './product-id-path-params';
 import { provideCartLogsPageState } from './cart-logs-state';
 
@@ -13,13 +15,23 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
       withRetry(import('./home-page')).then((module) => module.HomePage),
     ),
   }),
-  craftRoute('catalogue', {
-    ...loadCraftComponent(({ withRetry }) =>
-      withRetry(import('./catalogue-page')).then(
-        (module) => module.CataloguePage,
+  craftRoute(
+    'catalogue',
+    {
+      ...loadCraftComponent(({ withRetry }) =>
+        withRetry(import('./catalogue-page')).then(
+          (module) => module.CataloguePage,
+        ),
       ),
-    ),
-  }),
+      queryParams: [catalogueQueryParams],
+    },
+    {
+      // La page affiche elle-même la panne et propose de réessayer : rester.
+      CatalogPageUnavailable: craftExceptionHandler(function* ({ noop }) {
+        return noop();
+      }),
+    },
+  ),
   craftRoute('produit/:productId', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./product-page')).then((module) => module.ProductPage),

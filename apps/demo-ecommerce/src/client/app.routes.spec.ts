@@ -278,4 +278,144 @@ describe('demo e-commerce pages', () => {
     expect(orderStatus).toBe(201);
     expect(orderSignal?.aborted ?? false).toBe(false);
   }, 20_000);
+
+  const search = () =>
+    element.querySelector<HTMLInputElement>(
+      '[aria-label="Rechercher un produit"]',
+    )!;
+  const type = (value: string) => {
+    search().value = value;
+    search().dispatchEvent(new Event('input', { bubbles: true }));
+    CraftTestBed.tick();
+  };
+  const cardTitles = () =>
+    [...element.querySelectorAll('.card')].map(
+      (card) => card.textContent ?? '',
+    );
+  const pressed = () =>
+    element.querySelector('.chip[aria-pressed="true"]')?.textContent?.trim();
+
+  it('restores the catalogue filters of a shared link', async () => {
+    open('/catalogue?q=croissant&category=pastries');
+    await vi.waitFor(() => expect(search().value).toBe('croissant'));
+    await vi.waitFor(() => expect(cardTitles()).toHaveLength(1), {
+      timeout: 5_000,
+    });
+    expect(cardTitles()[0]).toContain('Croissant pur beurre');
+    expect(pressed()).toBe('Pâtisseries');
+  });
+
+  it('shows the whole shop for a category the URL made up', async () => {
+    open('/catalogue?category=nulle-part&q=a&q=b');
+    await shows('Espresso');
+    expect(pressed()).toBe('Tout');
+    expect(search().value).toBe('');
+  });
+
+  it('writes the filters to the URL: typing replaces the entry, a category adds one', async () => {
+    open('/catalogue');
+    await shows('Espresso');
+    const entries = window.history.length;
+
+    type('cro');
+    type('croi');
+    await vi.waitFor(() => expect(window.location.search).toBe('?q=croi'));
+    expect(window.history.length).toBe(entries);
+
+    type('');
+    await vi.waitFor(() => expect(window.location.search).toBe(''));
+    const drinks = [...element.querySelectorAll<HTMLButtonElement>('.chip')][1];
+    drinks.click();
+    CraftTestBed.tick();
+    await vi.waitFor(() =>
+      expect(window.location.search).toMatch(/^\?category=/),
+    );
+    expect(window.history.length).toBe(entries + 1);
+    drinks.click();
+    CraftTestBed.tick();
+    await Promise.resolve();
+    expect(window.history.length).toBe(entries + 1);
+
+    window.history.back();
+    await vi.waitFor(() => expect(pressed()).toBe('Tout'));
+    expect(window.location.search).toBe('');
+  });
+
+  it('tells a failed search from an empty one, and retries it', async () => {
+    const serverFetch = globalThis.fetch;
+    let down = true;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) =>
+      down && input.startsWith('/api/catalog/search')
+        ? Response.json(
+            { code: 'STORE_ERROR', message: 'Base indisponible.' },
+            { status: 500 },
+          )
+        : serverFetch(input, init),
+    );
+
+    open('/catalogue?q=croissant');
+    await shows('Le catalogue n’a pas répondu.');
+    expect(element.textContent).not.toContain('Aucun produit ne correspond.');
+
+    down = false;
+    (await button('Réessayer')).click();
+    CraftTestBed.tick();
+    await shows('Croissant pur beurre');
+    expect(element.textContent).not.toContain('Le catalogue n’a pas répondu.');
+  }, 20_000);
+
+  it('tells a lost connection from an empty search', async () => {
+    const serverFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input.startsWith('/api/catalog/search'))
+        throw new TypeError('Failed to fetch');
+      return serverFetch(input, init);
+    });
+    open('/catalogue?q=croissant');
+    await shows('Le catalogue n’a pas répondu.');
+  }, 20_000);
+
+  it('pages through the catalogue, the page living in the URL', async () => {
+    open('/catalogue');
+    await shows('Page 1 sur 2 · 6 produits');
+    expect(cardTitles()).toHaveLength(4);
+    const previous = await button('← Précédente');
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
+    const entries = window.history.length;
+    previous.click();
+
+    (await button('Suivante →')).click();
+    CraftTestBed.tick();
+    await shows('Page 2 sur 2');
+    expect(window.location.search).toBe('?page=2');
+    expect(window.history.length).toBe(entries + 1);
+    expect(cardTitles()).toHaveLength(2);
+
+    window.history.back();
+    await shows('Page 1 sur 2');
+    expect(window.location.search).toBe('');
+  });
+
+  it('goes back to the first page when a filter changes', async () => {
+    open('/catalogue?page=2');
+    await shows('Page 2 sur 2');
+    type('e');
+    await shows('Page 1 sur');
+    expect(window.location.search).toBe('?q=e');
+
+    open('/catalogue?page=2');
+    await shows('Page 2 sur 2');
+    [...element.querySelectorAll<HTMLButtonElement>('.chip')][1].click();
+    CraftTestBed.tick();
+    await shows('Page 1 sur 1');
+    expect(window.location.search).toMatch(/^\?category=[^&]+$/);
+  });
+
+  it.each(['99', '0', '-3', 'deux'])(
+    'keeps a page on screen for ?page=%s',
+    async (page) => {
+      open(`/catalogue?page=${page}`);
+      await shows(page === '99' ? 'Page 2 sur 2' : 'Page 1 sur 2');
+    },
+  );
 });

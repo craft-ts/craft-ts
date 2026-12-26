@@ -248,6 +248,9 @@ npm install
 npm run my-app:dev
 ```
 
+CraftTS has no hot module replacement. Saving a component, a service or a style
+file reloads the whole page, so state held in memory starts again.
+
 The app listens on port 4173. Options given after `--` go to Vite, so another
 port is one of them:
 

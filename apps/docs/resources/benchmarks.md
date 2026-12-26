@@ -188,10 +188,10 @@ top of the November renderer work. What was kept and why the rest was not:
 | Scalar binding fusion, fixed root ranges, windowing, collection layouts, parser costs | Measurements and ablations only                                                          | Kept as research reports in `docs/benchmarks/` on that branch                                     |
 | Imperative tables with Craft islands                                                  | Prototype                                                                                | Retired by its own campaign                                                                       |
 
-One fix found on that branch is not about performance and is not integrated
-here: a binding that throws on its first render stays subscribed to the
-signals it read (reproduced on the current renderer for attribute and style
-bindings). It belongs in its own change.
+One finding on that branch was not about performance: a binding that threw on
+its first render stayed subscribed to the signals it read. It has since been
+fixed, and a renderer test (`initial-binding-error.spec.ts`) covers attribute
+and style bindings.
 
 WebAssembly was also considered and set aside without a prototype: DOM
 operations weigh less than 10 % of a mount, the reactive core 2 to 3 %, and the
