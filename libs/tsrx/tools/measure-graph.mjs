@@ -1,8 +1,8 @@
 // Critère C : le graphe statique avec la page en hyperscript, en `.tsrx`, puis
 // avec le TypeScript que le compilateur produit, posé comme un fichier `.ts`.
-// `dependency-graph.ts` n'est pas modifié.
+// Les `.tsrx` entrent par le mappeur que tsconfig.graph.json déclare.
 // Usage : npx tsx --tsconfig tsconfig.base.json libs/tsrx/tools/measure-graph.mjs
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { analyzeDependencyGraph } from '../../dev-tools/src/scripts/dependency-graph.ts';
 import { compile } from '../src/compile.ts';
 
@@ -16,6 +16,7 @@ const graph = () =>
   analyzeDependencyGraph({
     rootDir: process.cwd(),
     tsConfigFilePath: 'apps/demo/tsconfig.graph.json',
+    runExternalCode: true,
   });
 
 /** Ce qui touche la page : ses nœuds, et les arêtes qui partent ou arrivent. */
@@ -34,14 +35,30 @@ const aroundPage = ({ nodes, edges }) => {
     ]
       // Les helpers sont identifiés par leur décalage dans le fichier.
       .map((line) =>
-        line.replaceAll(process.cwd() + '/', '').replace(/#\d+/g, '#…'),
+        line
+          .replaceAll(process.cwd() + '/', '')
+          .replace(/#\d+/g, '#…')
+          .replaceAll('loading-orders-tsrx.tsrx', 'loading-orders-tsrx.ts'),
       )
       .sort()
   );
 };
 
+/** Chaque nœud de la page, avec la ligne du `.tsrx` qu'il désigne. */
+const showPositions = ({ nodes }) => {
+  const written = readFileSync(page, 'utf8').split('\n');
+  for (const node of nodes) {
+    if (!node.filePath?.endsWith('loading-orders-tsrx.tsrx')) continue;
+    console.log(
+      `  ${node.kind} ${node.label} l.${node.line} : ${written[node.line - 1]?.trim()}`,
+    );
+  }
+};
+
 const measure = (label, code) => {
   if (code !== undefined) {
+    // Sinon le composant serait compté deux fois.
+    renameSync(page, `${page}.hors-mesure`);
     writeFileSync(copy, code);
     writeFileSync(
       routes,
@@ -50,6 +67,7 @@ const measure = (label, code) => {
   }
   try {
     const result = graph();
+    if (code === undefined) showPositions(result);
     const lines = aroundPage(result);
     console.log(
       `${label} : ${result.nodes.length} nœuds, ${result.edges.length} arêtes, ${result.diagnostics.length} diagnostics ; autour de la page : ${lines.length} lignes`,
@@ -57,7 +75,10 @@ const measure = (label, code) => {
     return lines;
   } finally {
     writeFileSync(routes, original);
-    rmSync(copy, { force: true });
+    if (code !== undefined) {
+      rmSync(copy, { force: true });
+      renameSync(`${page}.hors-mesure`, page);
+    }
   }
 };
 
@@ -75,10 +96,8 @@ const hyperscript = measure(
     ) + '\nexport default loadingOrdersTsrx;\n',
 );
 const tsrx = measure('.tsrx tel quel');
-const compiled = measure(
-  'TypeScript compilé',
-  compile(readFileSync(page, 'utf8'), page).code,
-);
+const compiledCode = compile(readFileSync(page, 'utf8'), page).code;
+const compiled = measure('TypeScript compilé', compiledCode);
 
 const diff = (label, lines) => {
   const missing = hyperscript.filter((line) => !lines.includes(line));
