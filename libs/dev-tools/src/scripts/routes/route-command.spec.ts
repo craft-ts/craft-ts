@@ -759,6 +759,79 @@ describe('craft route add keeps the file as its author wrote it', () => {
   });
 });
 
+describe('craft route add and a catch-all route', () => {
+  const routes = `import { assertExhaustiveRouteExceptions, craftRoute, craftRoutes } from '@craft-ts/core';
+
+export const { appRoutes } = craftRoutes('app', [
+  craftRoute('', {}),
+  // Any other address. Keep it last.
+  craftRoute('**', {}),
+]);
+
+assertExhaustiveRouteExceptions(appRoutes);
+`;
+
+  it.each([
+    { path: '/users/:userId', added: "{ path: 'users'," },
+    { path: '/detail', added: "{ path: 'detail'," },
+    { path: '/old', redirectTo: '/', added: "{ path: 'old', redirectTo" },
+  ])('adds $path before it', async ({ path, redirectTo, added }) => {
+    const root = await fixture({
+      'src/app/app.routes.ts': routes,
+      'src/app/users/user-detail.ts': component('UserDetail'),
+    });
+
+    const result = await runRouteAdd({
+      rootDir: root,
+      path,
+      ...(redirectTo
+        ? { redirectTo }
+        : { component: 'src/app/users/user-detail.ts#UserDetail' }),
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+    expect(result.exitCode).toBe(0);
+    const after = await readFile(join(root, 'src/app/app.routes.ts'), 'utf8');
+    expect(after).toContain(`  craftRoute('', {}),\n  ${added}`);
+    expect(after).toContain(
+      "\n  // Any other address. Keep it last.\n  craftRoute('**', {}),\n]);",
+    );
+  });
+
+  it.each([
+    ["[{ path: '**' }]", "[NEW, { path: '**' }]"],
+    [
+      "[\n  { path: 'a' }, { path: '**' },\n]",
+      "[\n  { path: 'a' }, NEW, { path: '**' },\n]",
+    ],
+    [
+      "[\n  { path: 'a' }, // a\n  { path: '**' }\n]",
+      "[\n  { path: 'a' }, // a\n  NEW,\n  { path: '**' }\n]",
+    ],
+  ])('inserts before the catch-all of %j', async (before, expected) => {
+    const root = await fixture({
+      'src/app/app.routes.ts': `import { craftRoutes } from '@craft-ts/core';\nexport const { appRoutes } = craftRoutes('app', ${before});\n`,
+    });
+
+    await runRouteAdd({
+      rootDir: root,
+      path: '/new',
+      redirectTo: '/a',
+      yes: true,
+      validate: false,
+      log: () => undefined,
+    });
+
+    expect(
+      await readFile(join(root, 'src/app/app.routes.ts'), 'utf8'),
+    ).toContain(
+      `craftRoutes('app', ${expected.replace('NEW', "{ path: 'new', redirectTo: '/a', pathMatch: 'full' }")});`,
+    );
+  });
+});
+
 /** The lines of `after` that are not the ones of `before`, in their order. */
 function addedLines(before: string, after: string): string[] {
   const kept = before.split('\n').slice(0, -1);

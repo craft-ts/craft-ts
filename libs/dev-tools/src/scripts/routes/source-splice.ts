@@ -63,18 +63,21 @@ export function quoted(value: string, { quote }: SourceStyle): string {
 
 /**
  * Adds an element to an array. `element` is written without indentation of its
- * own: the one of its siblings is put before each of its lines.
+ * own: the one of its siblings is put before each of its lines. It goes at the
+ * end, or before the element `before` with the comments written above it.
  */
 export function insertArrayElement(
   sourceFile: SourceFile,
   array: ArrayLiteralExpression,
   element: string,
+  before?: Node,
 ): void {
   insertInList(sourceFile, {
     open: array.getStart(),
     close: array.getEnd() - 1,
     items: array.getElements(),
     item: element,
+    before,
   });
 }
 
@@ -180,11 +183,13 @@ function insertInList(
     close,
     items,
     item,
+    before,
   }: {
     open: number;
     close: number;
     items: readonly Node[];
     item: string;
+    before?: Node;
   },
 ): void {
   const { eol, indent } = editStyle(sourceFile);
@@ -195,6 +200,21 @@ function insertInList(
       .map((line) => `${base}${line}`)
       .join(eol);
   const last = items.at(-1);
+
+  if (before) {
+    const start =
+      before.getLeadingCommentRanges()[0]?.getPos() ?? before.getStart();
+    const line = lineStart(text, start);
+    if (text.slice(line, start).trim() === '') {
+      sourceFile.insertText(line, `${block(leadingBlank(text, start))},${eol}`);
+    } else {
+      sourceFile.insertText(
+        before.getStart(),
+        `${block(leadingBlank(text, open)).trimStart()}, `,
+      );
+    }
+    return;
+  }
 
   if (!last) {
     const base = leadingBlank(text, open);

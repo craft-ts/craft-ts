@@ -196,6 +196,11 @@ Use `craft create --help` to see the complete list:
 npx --yes --package @craft-ts/dev-tools craft create --help
 ```
 
+Every app ends its routes with a catch-all (`path: '**'`) that shows
+`src/app/not-found-page.ts` for any other address. Keep it last: `craft route
+add` writes new routes before it. The app is a client application, so the server
+still answers `200` for such an address.
+
 For a domain-first starting point, omit the explanatory home/services/about
 pages and name the feature explicitly:
 

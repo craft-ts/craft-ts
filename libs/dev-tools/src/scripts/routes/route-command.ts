@@ -281,7 +281,7 @@ export async function runRouteAdd(
   const targetFile = targetCollection.sourceFile;
   const style = sourceStyle(targetFile);
   if (options.redirectTo) {
-    insertArrayElement(
+    insertRoute(
       targetFile,
       targetCollection.routes,
       `{ path: ${quoted(featureDecision.localRoutePath, style)}, redirectTo: ${quoted(
@@ -294,7 +294,7 @@ export async function runRouteAdd(
       targetFile.getFilePath(),
       componentTarget.filePath,
     );
-    insertArrayElement(
+    insertRoute(
       targetFile,
       targetCollection.routes,
       [
@@ -915,7 +915,7 @@ function ensureParentMount(
       child.sourceFile.getFilePath(),
     );
     const style = sourceStyle(parent.sourceFile);
-    insertArrayElement(
+    insertRoute(
       parent.sourceFile,
       routes,
       `{ path: ${quoted(mountPath, style)}, loadChildren: ({ withRetry }) => withRetry(import(${quoted(
@@ -925,6 +925,20 @@ function ensureParentMount(
     );
   }
   ensureChildMountCheck(parent.sourceFile, parent.routesName);
+}
+
+/** A route after a catch-all is never reached: the new one goes before it. */
+function insertRoute(
+  sourceFile: SourceFile,
+  routes: ArrayLiteralExpression,
+  route: string,
+): void {
+  insertArrayElement(
+    sourceFile,
+    routes,
+    route,
+    routes.getElements().find((element) => readRoutePath(element) === '**'),
+  );
 }
 
 /** The array of a collection, read again after the edits of its file. */

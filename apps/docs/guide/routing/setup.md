@@ -79,6 +79,10 @@ check, then runs Oxlint and TypeScript diagnostics. Use `--dry-run` to inspect t
 `--yes` for non-interactive scripts and `--json` for machine-readable output. Route targets must
 already be Craft components.
 
+It adds only the new lines, in the quotes and indentation of the file. When the collection has a
+catch-all route (`path: '**'`), the new route goes before it: a route written after the catch-all
+is never reached.
+
 Static redirects stay in the selected collection:
 
 ```bash

@@ -234,8 +234,8 @@ describe('createCraftProject', () => {
   );
 
   it.each([
-    { demoPages: true, paths: ['', 'about', 'services'] },
-    { demoPages: false, paths: ['', 'animal'] },
+    { demoPages: true, paths: ['', 'about', 'services', '**'] },
+    { demoPages: false, paths: ['', 'animal', '**'] },
   ])(
     'writes the registered route paths out and checks them (demo pages $demoPages)',
     async ({ demoPages, paths }) => {
@@ -255,6 +255,16 @@ describe('createCraftProject', () => {
         'utf8',
       );
 
+      // The catch-all is the last route, on a page of the app.
+      expect(routes.lastIndexOf('craftRoute(')).toBe(
+        routes.indexOf("craftRoute('**'"),
+      );
+      expect(
+        await readFile(
+          join(result.directory, 'src/app/not-found-page.ts'),
+          'utf8',
+        ),
+      ).toContain('export const NotFoundPage');
       // A registry inferred from the routes would depend on the pages, which
       // read it through CraftRouterLink.
       expect(routes).toContain(

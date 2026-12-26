@@ -1568,6 +1568,8 @@ function starterUiCopy(context: TemplateContext, french: boolean) {
         domainBody: `Voici la frontière du domaine ${domain}. Ajoutez-y le flux métier.`,
         componentsContinue: 'Continuer',
         componentsAlert: 'Alerte',
+        notFoundTitle: 'Page introuvable',
+        notFoundBody: 'Aucune page ne répond à cette adresse.',
       }
     : {
         navHome: 'Home',
@@ -1591,6 +1593,8 @@ function starterUiCopy(context: TemplateContext, french: boolean) {
         domainBody: `This is the ${domain} feature boundary. Add the domain flow here.`,
         componentsContinue: 'Continue',
         componentsAlert: 'Alert',
+        notFoundTitle: 'Page not found',
+        notFoundBody: 'No page answers this address.',
       };
 }
 
@@ -1646,6 +1650,10 @@ ${localeLabels}    nav: {
     domain: {
       title: msg\`${type}\`,
       body: msg\`${copy.domainBody}\`,
+    },
+    notFound: {
+      title: msg\`${copy.notFoundTitle}\`,
+      body: msg\`${copy.notFoundBody}\`,
     },
     components: {
       continue: msg\`${copy.componentsContinue}\`,
@@ -2159,6 +2167,24 @@ type _RouteRegistryMismatches = AssertCraftRouteRegistry<
 >;`;
 }
 
+/** The catch-all route. It stays last: `craft route add` inserts before it. */
+const NOT_FOUND_ROUTE = `  // Any other address. Keep it last: a route written after it is never reached.
+  craftRoute('**', {
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./not-found-page')).then(
+        (module: typeof import('./not-found-page')) => module.default,
+      ),
+    ),
+  }, {}),`;
+
+const NOT_FOUND_PROOF = `type _CheckNotFoundPageDI = RouteCheckedDI<
+  ComponentDepsOf<(typeof import('./not-found-page'))['default']>,
+  'CraftRouter',
+  never,
+  'component: not-found-page'
+>;
+type _CanRunNotFoundPage = CanRun<_CheckNotFoundPageDI>;`;
+
 function routesTs(context: TemplateContext): string {
   if (!context.config.demoPages) return domainRoutesTs(context);
   const httpErrorHandler =
@@ -2223,6 +2249,7 @@ ${httpErrorHandler}  }),
       return globalError();
     }),
   }),
+${NOT_FOUND_ROUTE}
 ]);
 
 assertExhaustiveRouteExceptions(appRoutes);
@@ -2251,7 +2278,9 @@ type _CheckServicesPageDI = RouteCheckedDI<
 >;
 type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
 
-${routePathList(['', 'about', 'services'])}
+${NOT_FOUND_PROOF}
+
+${routePathList(['', 'about', 'services', '**'])}
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -2295,6 +2324,7 @@ export const { appRoutes } = craftRoutes('app', [
       ),
     ),
   }, {}),
+${NOT_FOUND_ROUTE}
 ]);
 
 assertExhaustiveRouteExceptions(appRoutes);
@@ -2307,7 +2337,9 @@ type _Check${type}PageDI = RouteCheckedDI<
 >;
 type _CanRun${type}Page = CanRun<_Check${type}PageDI>;
 
-${routePathList(['', domain])}
+${NOT_FOUND_PROOF}
+
+${routePathList(['', domain, '**'])}
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -3010,6 +3042,33 @@ export default AboutPage;
 `;
 }
 
+function notFoundPageTs(context: TemplateContext): string {
+  const designSystem = context.config.designSystem !== 'none';
+  const styleImport = designSystem
+    ? "import { surface } from './ui/ui.style';\n"
+    : "import { shell } from './app.style';\n";
+  const card = designSystem ? 'surface.card' : 'shell.content';
+  const i18n = context.config.i18n.enabled;
+  const i18nImport = i18n ? "import { I18n } from '../i18n';\n" : '';
+  const title = i18n
+    ? "I18n.translate('ui.notFound.title')"
+    : "'Page not found'";
+  const body = i18n
+    ? "I18n.translate('ui.notFound.body')"
+    : "'No page answers this address.'";
+  return `import { craftComponent, div, heading, p } from '@craft-ts/component';
+${styleImport}${i18nImport}
+export const NotFoundPage = craftComponent('NotFoundPage', () =>
+  div({ class: ${card} }, [
+    heading({ 'aria-label': ${title} }, ${title}),
+    p(${body}),
+  ]),
+);
+
+export default NotFoundPage;
+`;
+}
+
 function domainPageTs(context: TemplateContext): string {
   const domain = context.config.domain;
   const type = typeNameForTemplate(domain);
@@ -3308,6 +3367,11 @@ test('loads the API page and navigates to About', async ({ page }) => {
   await page.getByRole('link', { name: 'About' }).click();
   await expect(page.getByRole('heading', { name: 'About this starter' })).toBeVisible();
 });
+
+test('shows the not-found page for an unknown address', async ({ page }) => {
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+});
 `;
 }
 
@@ -3439,6 +3503,7 @@ function readme(context: TemplateContext): string {
           `- one lazy route: ${'`'}/${context.config.domain}${'`'};`,
           '- no explanatory demo pages; add a form with `craft add form <name>`.',
         ]),
+    '- a not-found page for any other address, on the last route (`**`);',
     ...(designSystem ? ['- a typed-CSS design-system composition;'] : []),
     '- development logs forwarded from Craft Console.* to a local JSONL server;',
     '- MCP configuration for Craft guidance, logs and the browser page surface;',
@@ -3841,6 +3906,8 @@ function templates(context: TemplateContext): Record<string, string> {
     'src/app/app.ts': appTs(context),
     'src/app/app.config.ts': plainAppConfig(context),
     'src/app/app.routes.ts': routesTs(context),
+    // Both models keep it, so reset-starter neither removes nor rewrites it.
+    'src/app/not-found-page.ts': notFoundPageTs(context),
     ...(demoPages
       ? {
           ...(hasServer ? {} : { 'src/app/api.ts': apiTs(context) }),
