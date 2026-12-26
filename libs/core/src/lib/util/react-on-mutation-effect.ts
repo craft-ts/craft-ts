@@ -211,6 +211,9 @@ function patchQuery<C extends Context>(
     const state = context.queryResource.hasValue()
       ? context.queryResource.value()
       : undefined;
+    // No value yet (first load, or in error): there is nothing to patch, and
+    // making up a partial value would be worse. The write goes on.
+    if (state === undefined || state === null) return;
     const keysPath = path.split('.');
     const value = compute({
       ...context,

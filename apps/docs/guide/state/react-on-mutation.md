@@ -255,6 +255,11 @@ change that has not happened yet. Pair them with
 `reload: { onMutationException: true }` so a failed write is corrected rather
 than silently left on screen.
 
+**Writing before the first response.** While the query has no value yet,
+`optimisticPatch` and `patch` are skipped: there is nothing to patch, and the
+mutation is sent as usual. The first read may have left before the write, so add
+`reload: { onMutationResolved: true }` when its response must include it.
+
 **Forgetting `filter` on parallel queries.** Without it, a mutation on one entity
 patches every cached instance.
 
