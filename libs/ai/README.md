@@ -34,6 +34,10 @@ export const appConfig = craftAppConfig().pipe(
 );
 ```
 
+The private texts and values of the page are replaced by `[REDACTED]` in what is
+copied or sent. Set `captureTextContent: true` to send them; sensitive areas,
+email addresses and secrets stay masked.
+
 ## Record, replay and resume debug sessions
 
 - `provideCraftDebugSessionCapture()` records a session without the overlay.

@@ -78,6 +78,49 @@ The AI panel's **Copy prompt** action produces the context for an assistant.
 To keep portable sessions for replay, record them with
 `provideCraftDebugSessionCapture` and open them in the debug-session dashboard.
 
+## What is masked
+
+**Send** and **Copy prompt** replace the private texts of the page with
+`[REDACTED]`, and the prompt tells the agent that some texts were withheld.
+
+Kept, because the agent needs them to find the element:
+
+- tags and structure, `data-craft-name`, `data-testid`, `id`, classes, roles,
+  types and computed styles;
+- the text of buttons, headings, field labels, tabs and menu entries, and the
+  `aria-label`, `title` and `alt` of controls;
+- the path of a URL, with the values of its parameters masked;
+- numbers and booleans in recorded data and app snapshots.
+
+Masked: every other text, field values, `placeholder`, `title`, `alt` and
+`aria-label` outside controls, unknown attributes such as `data-*`, `srcdoc`,
+typed characters, and the texts of HTTP responses, states and snapshots. Email
+addresses and secrets that the built-in rules recognise are also masked inside
+the kept texts. These rules do not recognise every secret, and a heading or a
+button that holds a person's name is kept.
+
+In a sensitive field, or under `data-craft-sensitive`, nothing is kept, not even
+the texts of buttons and headings. Craft templates refuse `data-craft-*`
+attributes in development mode, so this mark is for markup that Craft does not
+render.
+
+When your pages hold nothing private, you can send the texts and values:
+
+```ts
+provideSendContextToAi({
+  recording: true,
+  captureTextContent: true, // false by default
+});
+```
+
+Sensitive areas and fields, email addresses and secrets stay masked.
+
+Neither action takes a screenshot. This masking applies to what **Send** and
+**Copy prompt** produce. It does not change the recording itself, so a
+recorded debug session follows its own redaction rules.
+A custom renderer still receives the unmasked events, and the fields added by an
+event enricher are sent as they are.
+
 ## Match the application's colours
 
 Pass partial light and dark palettes with `theme`. Each colour accepts a CSS

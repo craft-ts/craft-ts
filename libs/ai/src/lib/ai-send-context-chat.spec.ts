@@ -776,7 +776,7 @@ describe('AiSendContextChat', () => {
 
   it('includes the full page without capturing the AI panel itself', async () => {
     const page = document.createElement('main');
-    page.textContent = 'Application page content';
+    page.innerHTML = '<h1>Application page content</h1>';
     const overlay = document.createElement('div');
     overlay.dataset['craftAiOverlay'] = 'true';
     overlay.textContent = 'AI overlay content';

@@ -36,11 +36,13 @@ import type {
   Output,
 } from '@craft-ts/component';
 import { captureAiDomStyles } from './ai-dom-capture';
+import { withMaskingNotice } from './send-context-mask';
 import { aiTheme } from './ai-overlay.style';
 import { aiDialog } from './ai-send-dialog.style';
 
 type AiDialogPayload = SendContextPayload & {
   readonly captureElement?: Element;
+  readonly captureTextContent?: boolean;
 };
 
 type PromptOptions = {
@@ -138,7 +140,7 @@ function formatPrompt(
     );
   }
 
-  return sections.join('\n');
+  return withMaskingNotice(sections.join('\n'));
 }
 
 /**
@@ -259,10 +261,14 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
           const componentCapture = options.includeDomStyles
             ? currentPayload.captureElement === undefined
               ? undefined
-              : captureAiDomStyles(currentPayload.captureElement)
+              : captureAiDomStyles(currentPayload.captureElement, {
+                  captureTextContent: currentPayload.captureTextContent,
+                })
             : undefined;
           const pageCapture = options.includePageDomStyles
-            ? captureAiDomStyles(document.documentElement)
+            ? captureAiDomStyles(document.documentElement, {
+                captureTextContent: currentPayload.captureTextContent,
+              })
             : undefined;
           const content = formatPrompt(
             { ...currentPayload, instruction: text },

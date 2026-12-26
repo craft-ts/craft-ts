@@ -445,12 +445,13 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       const text = readInstruction().trim();
       const options = readOptions();
       const ui = readContext();
+      const mask = { captureTextContent: ui.captureTextContent };
       const componentCapture =
         options.includeDomStyles && ui.captureElement
-          ? captureAiDomStyles(ui.captureElement)
+          ? captureAiDomStyles(ui.captureElement, mask)
           : undefined;
       const pageCapture = options.includePageDomStyles
-        ? captureAiDomStyles(document.documentElement)
+        ? captureAiDomStyles(document.documentElement, mask)
         : undefined;
       const performance = options.includeTimeline
         ? summarizePerformance(ui.events.filter(isPerformanceEvent))
@@ -463,6 +464,7 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
           ...(performance ? { performance } : {}),
           payload: ui.payload,
           captures: { component: componentCapture, page: pageCapture },
+          captureTextContent: ui.captureTextContent,
         },
         options,
       );
