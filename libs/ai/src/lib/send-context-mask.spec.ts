@@ -179,6 +179,21 @@ describe('what the AI tools send of the selected element', () => {
     chat.destroy();
   });
 
+  it('copies exactly the preview shown to the person', async () => {
+    const chat = selectOrderCard();
+    await chat.type('Fix it');
+    chat.click('aiPreview');
+    const preview = () =>
+      document.querySelector<HTMLElement>('[data-ai-preview]')!;
+    await vi.waitFor(() =>
+      expect(preview().textContent).toContain('# Instruction'),
+    );
+    const shown = preview().textContent;
+
+    expect(await chat.copy()).toBe(shown);
+    chat.destroy();
+  });
+
   it('keeps two elements apart when masking makes their markup identical', async () => {
     const chat = selectOrderCard();
     const [first, second] = chat.host.querySelectorAll('.twin');

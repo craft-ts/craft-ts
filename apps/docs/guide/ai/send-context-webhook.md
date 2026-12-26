@@ -115,6 +115,11 @@ provideSendContextToAi({
 
 Sensitive areas and fields, email addresses and secrets stay masked.
 
+**Preview** shows exactly what leaves: the prompt, or the whole JSON payload when
+an `endpoint` is configured. **Send** and **Copy prompt** then use that content,
+until you change the instruction, the options or the selected elements, or
+clear the timeline.
+
 Neither action takes a screenshot. This masking applies to what **Send** and
 **Copy prompt** produce. It does not change the recording itself, so a
 recorded debug session follows its own redaction rules.

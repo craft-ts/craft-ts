@@ -801,4 +801,51 @@ describe('AiSendContextChat', () => {
     expect(writeText.mock.calls[0][0]).not.toContain('AI overlay content');
     rendered.destroy();
   });
+
+  it('posts to the webhook exactly the report shown in the preview', async () => {
+    const session = createSendContextSession();
+    session.capture('custom', 'emitted', { name: 'shown-event' });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const rendered = await renderChat(createUiContext(session, [], '/context'));
+    rendered.nativeElement
+      .querySelector<HTMLButtonElement>('[data-craft-name="aiPreview"]')!
+      .click();
+    await rendered.flush();
+    const shown =
+      rendered.nativeElement.querySelector('[data-ai-preview]')!.textContent!;
+    // What happens after the preview is not slipped into the report.
+    session.capture('custom', 'emitted', { name: 'later-event' });
+    await rendered.flush();
+    rendered.nativeElement
+      .querySelector<HTMLButtonElement>('[data-craft-name="aiSendContext"]')!
+      .click();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toEqual(JSON.parse(shown));
+    expect(body.prompt).not.toContain('later-event');
+    rendered.destroy();
+    session.destroy();
+  });
+
+  it('drops the preview when the timeline is cleared', async () => {
+    const session = createSendContextSession();
+    session.capture('custom', 'emitted', { name: 'cleared-event' });
+    const rendered = await renderChat(createUiContext(session, []));
+    const click = (name: string) =>
+      rendered.nativeElement
+        .querySelector<HTMLButtonElement>(`[data-craft-name="${name}"]`)!
+        .click();
+    click('aiPreview');
+    await rendered.flush();
+    click('aiClearTimeline');
+    await rendered.flush();
+    click('aiCopyPrompt');
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    expect(writeText.mock.calls[0][0]).not.toContain('cleared-event');
+    rendered.destroy();
+    session.destroy();
+  });
 });

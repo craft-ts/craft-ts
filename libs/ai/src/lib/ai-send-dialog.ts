@@ -23,6 +23,7 @@ import {
   header,
   input,
   label,
+  pre,
   legend,
   section,
   span,
@@ -44,6 +45,13 @@ type AiDialogPayload = SendContextPayload & {
   readonly captureElement?: Element;
   readonly captureTextContent?: boolean;
 };
+
+/** A prepared prompt and what it was built from: it goes as it is shown. */
+type Preview = Readonly<{
+  content: string;
+  instruction: string;
+  options: PromptOptions;
+}>;
 
 type PromptOptions = {
   readonly includeClickedElement: boolean;
@@ -215,6 +223,17 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
       }),
     )) as unknown as ErrorState;
 
+    const preview = yield* craftPrivate(
+      state('sendDialogPreview', null as Preview | null, function* ({ set }) {
+        yield* craftMethod('setPreview', (value: Preview | null) => set(value));
+      }),
+    );
+    const setPreview: (value: Preview | null) => void = yield* craftPrivate(
+      craftMethod('setPreview', function* (value: Preview | null) {
+        yield* preview.setPreview(value);
+      }),
+    );
+
     const setCopied: (value: boolean) => void = yield* craftPrivate(
       craftMethod('setCopied', function* (value: boolean) {
         yield* copied.setCopied(value);
@@ -247,6 +266,58 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
       },
     );
 
+    const preparePrompt = (text: string, options: PromptOptions): string => {
+      const currentPayload = craftUse(payload());
+      const mask = {
+        captureTextContent: currentPayload.captureTextContent,
+      };
+      const componentCapture = options.includeDomStyles
+        ? currentPayload.captureElement === undefined
+          ? undefined
+          : captureAiDomStyles(currentPayload.captureElement, mask)
+        : undefined;
+      const pageCapture = options.includePageDomStyles
+        ? captureAiDomStyles(document.documentElement, mask)
+        : undefined;
+      return formatPrompt({ ...currentPayload, instruction: text }, options, {
+        component: componentCapture,
+        page: pageCapture,
+      });
+    };
+
+    /** The preview, as long as nothing it was built from has changed. */
+    const shownPreview = (): Preview | undefined => {
+      const shown = craftUse(preview());
+      return shown &&
+        shown.instruction === readInstruction().trim() &&
+        shown.options === readPromptOptions()
+        ? shown
+        : undefined;
+    };
+    const previewText = (): string => shownPreview()?.content ?? '';
+    const togglePreview = (): void => {
+      setCaptureError('');
+      if (shownPreview()) {
+        setPreview(null);
+        return;
+      }
+      const instruction = readInstruction().trim();
+      const options = readPromptOptions();
+      try {
+        setPreview({
+          content: preparePrompt(instruction, options),
+          instruction,
+          options,
+        });
+      } catch (error) {
+        setCaptureError(
+          error instanceof Error
+            ? error.message
+            : 'Impossible de préparer l’aperçu.',
+        );
+      }
+    };
+
     const copy = () => {
       const text = readInstruction().trim();
       if (!text || readCaptureInProgress()) return;
@@ -257,24 +328,8 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
       setCaptureInProgress(true);
       setTimeout(() => {
         try {
-          const currentPayload = craftUse(payload());
-          const componentCapture = options.includeDomStyles
-            ? currentPayload.captureElement === undefined
-              ? undefined
-              : captureAiDomStyles(currentPayload.captureElement, {
-                  captureTextContent: currentPayload.captureTextContent,
-                })
-            : undefined;
-          const pageCapture = options.includePageDomStyles
-            ? captureAiDomStyles(document.documentElement, {
-                captureTextContent: currentPayload.captureTextContent,
-              })
-            : undefined;
-          const content = formatPrompt(
-            { ...currentPayload, instruction: text },
-            options,
-            { component: componentCapture, page: pageCapture },
-          );
+          const content =
+            shownPreview()?.content ?? preparePrompt(text, options);
           void navigator.clipboard
             .writeText(content)
             .then(() => {
@@ -318,6 +373,8 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
     yield* craftExpose('captureInProgress', readCaptureInProgress);
     yield* craftExpose('captureError', readCaptureError);
     yield* craftExpose('copy', copy);
+    yield* craftExpose('previewText', previewText);
+    yield* craftExpose('togglePreview', togglePreview);
   },
 );
 
@@ -342,6 +399,8 @@ export const AiSendDialog = craftComponent(
       captureInProgress,
       captureError,
       copy,
+      previewText,
+      togglePreview,
     } = yield* AiSendDialogState();
     return dialog(
       {
@@ -500,6 +559,21 @@ export const AiSendDialog = craftComponent(
             },
           }),
 
+          div(
+            { class: aiDialog.warning },
+            'Les textes et valeurs privés sont remplacés par [REDACTED] (sauf choix contraire de l’application). Aucune capture d’écran n’est prise.',
+          ),
+          pre(
+            {
+              class: aiDialog.preview,
+              'data-ai-preview': '',
+              'aria-label': 'Exactement ce qui sera copié',
+              tabindex: 0,
+              hidden: () => !previewText(),
+            },
+            previewText,
+          ),
+
           // Toggled by `hidden` rather than `ifNode`, which needs a *named*
           // craft value and would leak the same internal symbols into the type.
           liveRegion(
@@ -532,6 +606,16 @@ export const AiSendDialog = craftComponent(
                 click: () => onClose(),
               },
               'Fermer',
+            ),
+            button(
+              'aiDialogPreview',
+              {
+                type: 'button',
+                class: aiDialog.cancel,
+                'aria-expanded': () => !!previewText(),
+                click: togglePreview,
+              },
+              () => (previewText() ? 'Masquer l’aperçu' : 'Aperçu'),
             ),
             button(
               'aiDialogCopy',
