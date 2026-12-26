@@ -1,7 +1,7 @@
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:
-[0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
+[0.21](#upgrading-to-0-21), [0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
 [0.16](#upgrading-to-0-16), [0.15](#upgrading-to-0-15) or
 [0.14](#upgrading-to-0-14).
 
@@ -328,6 +328,20 @@ Services and primitives are identified by their runtime name, so two views canno
 both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+
+## Upgrading to 0.21
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### A cancelled mutation takes its optimistic change back
+
+`insertReactOnMutation` used to leave the optimistic value on screen when the
+mutation was cancelled (`cancelLoading()`, destroyed mutation, aborted
+request). It now [restores the previous
+value](/guide/state/react-on-mutation#when-the-mutation-is-cancelled). Remove
+any code that put the old value back by hand. If the write may have reached the
+server before the cancellation, reload the query.
 
 ## Upgrading to 0.20
 
