@@ -1,4 +1,5 @@
 import {
+  asyncStateNode,
   button,
   craftComponent,
   div,
@@ -7,14 +8,18 @@ import {
   ifNode,
   input,
   main,
+  noFeedback,
   p,
   span,
 } from '@craft-ts/component';
 import {
   withProviders,
   craftComputed,
+  craftException,
+  craftMethod,
   craftService,
   craftSleep,
+  isCraftException,
   query,
 } from '@craft-ts/core';
 import { searchCatalog } from './api';
@@ -29,23 +34,35 @@ import {
 } from './storefront-view';
 import { productCard, promoBanner } from './storefront-parts';
 
+/** La recherche n'a pas répondu : ce n'est pas « aucun résultat ». */
+const searchUnavailable = () =>
+  craftException({ _tag: 'CatalogSearchUnavailable' });
+
 export const { SearchView, provideSearchView } = craftService(
   { name: 'searchView', providedIn: 'toProvide' },
   function* () {
-    yield* query('searchQuery', {
-      params: function* () {
-        return (yield* (yield* catalogueQueryParams()).q()).trim();
+    yield* query(
+      'searchQuery',
+      {
+        params: function* () {
+          return (yield* (yield* catalogueQueryParams()).q()).trim();
+        },
+        loader: function* ({ params: search }) {
+          if (!search) return [] as Product[];
+          yield* craftSleep(300, { owner: 'catalog-search' });
+          try {
+            const found = yield* searchCatalog({ query: search });
+            // Les refus typés du serveur reviennent comme des valeurs.
+            return isCraftException(found) ? searchUnavailable() : found;
+          } catch {
+            return searchUnavailable();
+          }
+        },
       },
-      loader: function* ({ params: search }) {
-        if (!search) return [] as Product[];
-        yield* craftSleep(300, { owner: 'catalog-search' });
-        try {
-          return yield* searchCatalog({ query: search });
-        } catch {
-          return [] as Product[];
-        }
+      function* ({ reload }) {
+        yield* craftMethod('retry', () => reload());
       },
-    });
+    );
   },
 );
 
@@ -76,7 +93,7 @@ export const CataloguePage = craftComponent(
         const filter = yield* activeCategory();
         const search = (yield* filters.q()).trim();
         const source = search
-          ? ((yield* searchQuery.value()) ?? [])
+          ? yield* searchQuery.settledValue()
           : yield* storeQuery.products();
         const products = source.filter(
           (product) => filter === 'all' || product.categoryId === filter,
@@ -88,6 +105,10 @@ export const CataloguePage = craftComponent(
         ];
       },
     );
+    const searchFailed = yield* craftComputed('searchFailed', function* () {
+      const search = (yield* filters.q()).trim();
+      return search !== '' && (yield* searchQuery.hasException());
+    });
     return main([
       div({ class: 'page-head' }, [
         div([
@@ -158,30 +179,54 @@ export const CataloguePage = craftComponent(
           ),
         ],
       ),
+      asyncStateNode(searchQuery, {
+        loading: noFeedback(
+          'La grille reste vide jusqu’à la première réponse.',
+        ),
+        reloading: noFeedback(
+          'Les résultats précédents restent affichés pendant la recherche.',
+        ),
+        exception: {
+          CatalogSearchUnavailable: () =>
+            div({ class: 'notice error' }, [
+              p('La recherche n’a pas abouti. Vérifiez la connexion.'),
+              button(
+                'retry-search',
+                { type: 'button', class: 'chip', click: searchQuery.retry },
+                'Réessayer',
+              ),
+            ]),
+        },
+      }),
       ifNode(
-        storeQuery.isLoading,
+        searchFailed,
+        () => [],
         () =>
-          div({ class: 'grid' }, [
-            div({ class: 'card skeleton' }),
-            div({ class: 'card skeleton' }),
-            div({ class: 'card skeleton' }),
-          ]),
-        () =>
-          div(
-            { class: 'grid' },
-            forNode(
-              visibleProducts,
-              {
-                track: (product) => product.id,
-                empty: () =>
-                  p(
-                    { class: 'empty-note' },
-                    'Rien dans cette catégorie pour le moment.',
-                  ),
-              },
-              (product) =>
-                productCard(cart, pricing, storeQuery.categories, product),
-            ),
+          ifNode(
+            storeQuery.isLoading,
+            () =>
+              div({ class: 'grid' }, [
+                div({ class: 'card skeleton' }),
+                div({ class: 'card skeleton' }),
+                div({ class: 'card skeleton' }),
+              ]),
+            () =>
+              div(
+                { class: 'grid' },
+                forNode(
+                  visibleProducts,
+                  {
+                    track: (product) => product.id,
+                    empty: () =>
+                      p(
+                        { class: 'empty-note' },
+                        'Rien dans cette catégorie pour le moment.',
+                      ),
+                  },
+                  (product) =>
+                    productCard(cart, pricing, storeQuery.categories, product),
+                ),
+              ),
           ),
       ),
     ]);

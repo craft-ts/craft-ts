@@ -340,4 +340,38 @@ describe('demo e-commerce pages', () => {
     await vi.waitFor(() => expect(pressed()).toBe('Tout'));
     expect(window.location.search).toBe('');
   });
+
+  it('tells a failed search from an empty one, and retries it', async () => {
+    const serverFetch = globalThis.fetch;
+    let down = true;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) =>
+      down && input.startsWith('/api/catalog/search')
+        ? Response.json(
+            { code: 'STORE_ERROR', message: 'Base indisponible.' },
+            { status: 500 },
+          )
+        : serverFetch(input, init),
+    );
+
+    open('/catalogue?q=croissant');
+    await shows('La recherche n’a pas abouti.');
+    expect(element.textContent).not.toContain('Rien dans cette catégorie');
+
+    down = false;
+    (await button('Réessayer')).click();
+    CraftTestBed.tick();
+    await shows('Croissant pur beurre');
+    expect(element.textContent).not.toContain('La recherche n’a pas abouti.');
+  }, 20_000);
+
+  it('tells a lost connection from an empty search', async () => {
+    const serverFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input.startsWith('/api/catalog/search'))
+        throw new TypeError('Failed to fetch');
+      return serverFetch(input, init);
+    });
+    open('/catalogue?q=croissant');
+    await shows('La recherche n’a pas abouti.');
+  }, 20_000);
 });
