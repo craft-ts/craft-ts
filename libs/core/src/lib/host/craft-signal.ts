@@ -278,8 +278,7 @@ export function craftLinkedSignal<T>(options: {
   let localOverride = false;
   let localValue!: T;
 
-  const derived = computed<T>((previous) => {
-    ɵtrackComputedNode(record);
+  const settle = (previous: CraftSettlement<T> | undefined): T => {
     revision();
     const source = options.source();
     if (!hasSource || !Object.is(previousSource, source)) {
@@ -292,18 +291,37 @@ export function craftLinkedSignal<T>(options: {
     }
     const next = options.computation();
     const result =
-      hasComputedValue && equal(previous as T, next) ? (previous as T) : next;
+      hasComputedValue && previous?.ok && equal(previous.value, next)
+        ? previous.value
+        : next;
     hasComputedValue = true;
     return result;
+  };
+  // Settled like `craftComputed`: a computation that threw must raise again on
+  // every read, not hand back the value it had before.
+  const derived = computed<CraftSettlement<T>>((previous) => {
+    ɵtrackComputedNode(record);
+    let value: T;
+    try {
+      value = settle(previous);
+    } catch (error) {
+      return { ok: false, error };
+    }
+    // The same value keeps the same settlement: nobody downstream is woken.
+    return previous?.ok && Object.is(previous.value, value)
+      ? previous
+      : { ok: true, value };
   });
   const record: ɵReleasableComputed = { derived, queued: false };
   const value = (() => {
     if (record.sources) ɵreattachComputed(record);
-    const next = derived();
+    const settlement = derived();
     if (!record.node?.subs && !record.queued && !getActiveSub()) {
       ɵreleaseIfUnwatched(record);
     }
-    return next;
+    if (settlement === undefined) return undefined as T;
+    if (!settlement.ok) throw settlement.error;
+    return settlement.value;
   }) as CraftWritableSignal<T>;
   value.set = (next) => {
     if (!hasSource) {
