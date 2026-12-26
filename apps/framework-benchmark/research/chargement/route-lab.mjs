@@ -6,6 +6,10 @@
 //   node route-lab.mjs --mode navigation --variantes ref=<dossier>,aa=<dossier>
 //     [--routes …] [--passes 9] [--ecartes 20] [--allers 20] [--sans-transitions]
 //     [--repartition] [--reprise] [--essai] [--sortie <fichier.json>]
+//     [--navigateur shell|complet|complet-affiche] [--serie-courte]
+// --navigateur : headless shell (défaut), Chromium complet sans affichage, ou
+// Chromium complet avec affichage (à lancer sous xvfb-run). --serie-courte :
+// accepte 5 passes au lieu de 9 en navigation, et le JSON le dit (étape T0).
 // Après chaque passe de navigation, <sortie>.partiel garde les passes finies ;
 // --reprise continue une série coupée (ou ne refait que la trace).
 import { execFileSync } from 'node:child_process';
@@ -15,6 +19,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
@@ -110,6 +115,8 @@ const { values: opt } = parseArgs({
     'sans-transitions': { type: 'boolean', default: false },
     repartition: { type: 'boolean', default: false },
     reprise: { type: 'boolean', default: false },
+    navigateur: { type: 'string', default: 'shell' },
+    'serie-courte': { type: 'boolean', default: false },
     routes: { type: 'string', default: '/counter,/herbier' },
     passes: { type: 'string', default: '9' },
     chargements: { type: 'string', default: '15' },
@@ -132,6 +139,8 @@ const ralenti = Number(opt.ralenti);
 const ecartes = Number(opt.ecartes);
 const allers = Number(opt.allers);
 const routes = opt.routes.split(',');
+const navigateur = opt.navigateur;
+const serieCourte = opt['serie-courte'];
 const domDifferent = opt['dom-different'].split(',').filter(Boolean);
 const variantes = (opt.variantes ?? '')
   .split(',')
@@ -143,6 +152,10 @@ const variantes = (opt.variantes ?? '')
 exiger(
   ['chargement', 'navigation'].includes(opt.mode),
   `mode inconnu : ${opt.mode}`,
+);
+exiger(
+  ['shell', 'complet', 'complet-affiche'].includes(navigateur),
+  `navigateur inconnu : ${navigateur}`,
 );
 exiger(
   opt.mode !== 'navigation' || (ecartes >= 0 && allers >= 1),
@@ -162,8 +175,10 @@ exiger(
   `route inconnue : ${opt.routes}`,
 );
 exiger(
-  opt.essai || (passes >= 9 && chargements >= 3),
-  '--passes >= 9 et --chargements >= 3, sauf avec --essai',
+  opt.essai ||
+    (passes >= (opt.mode === 'navigation' && serieCourte ? 5 : 9) &&
+      chargements >= 3),
+  '--passes >= 9 et --chargements >= 3, sauf avec --essai ou --serie-courte (navigation, 5 passes au moins)',
 );
 
 // ---------------------------------------------------------------- fichiers, serveurs
@@ -241,8 +256,25 @@ const lancer = () =>
     args: [
       '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
       '--js-flags=--single-threaded',
+      // Chromium complet : pas de processus de rendu de réserve en plus.
+      ...(navigateur === 'shell' ? [] : ['--renderer-process-limit=1']),
     ],
+    ...(navigateur === 'shell'
+      ? {}
+      : { channel: 'chromium', headless: navigateur === 'complet' }),
   });
+
+// Le Chromium complet rend aussi des pages de son interface (omnibox), que le
+// banc ne mesure pas. Un processus peut mourir entre la liste et la lecture.
+const rendDeLInterface = (id) => {
+  try {
+    return readFileSync(`/proc/${id}/cmdline`, 'utf8').includes(
+      '--top-chrome-webui',
+    );
+  } catch {
+    return true;
+  }
+};
 
 // Exécuté dans la page avant tout script : signale la fin une seule fois.
 function guetteur(selecteur) {
@@ -296,7 +328,11 @@ async function rendu(sessionNavigateur) {
     const { processInfo } = await sessionNavigateur.send(
       'SystemInfo.getProcessInfo',
     );
-    const l = processInfo.filter((p) => p.type === 'renderer');
+    const l = processInfo.filter(
+      (p) =>
+        p.type === 'renderer' &&
+        (navigateur === 'shell' || !rendDeLInterface(p.id)),
+    );
     if (l.length === 1) return l[0].id;
     exiger(essai < 200, `${l.length} processus de rendu au lieu d'un`);
     await new Promise((d) => setTimeout(d, 10));
@@ -1423,6 +1459,10 @@ async function principalNavigation() {
     allers,
     sansTransitions: opt['sans-transitions'],
     repartition: opt.repartition,
+    // Absents par défaut : la reprise des anciens fichiers reste valide, et
+    // deux navigateurs ne se mélangent pas dans une série.
+    ...(navigateur === 'shell' ? {} : { navigateur }),
+    ...(serieCourte ? { serieCourte } : {}),
   };
   const { partiel, final } = lireReprise(options);
   if (final && (final.repartition || !opt.repartition)) {
@@ -1434,8 +1474,19 @@ async function principalNavigation() {
   const froid = {};
   const controles = {};
   let versionChromium;
+  let preuveNavigateur;
   await avecNavigateur(async (browser, session, version) => {
     versionChromium = version;
+    // Hors défaut : quel binaire a réellement tourné (la version ne le dit pas).
+    if (options.navigateur || options.serieCourte) {
+      const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+      const { id } = processInfo.find((p) => p.type === 'browser');
+      preuveNavigateur = {
+        executable: readlinkSync(`/proc/${id}/exe`),
+        userAgent: (await session.send('Browser.getVersion')).userAgent,
+        display: process.env.DISPLAY ?? null,
+      };
+    }
     for (const c of cibles) {
       for (const route of toutes) {
         const etat = await etatAFroid(browser, c, route);
@@ -1500,6 +1551,8 @@ async function principalNavigation() {
       .toString()
       .trim(),
     chromium: versionChromium,
+    ...(preuveNavigateur ? { preuveNavigateur } : {}),
+    ...(serieCourte ? { serieCourte } : {}),
     node: process.version,
     essai: opt.essai,
     options,

@@ -117,6 +117,7 @@ Si un gain sur la grandeur de décision s'accompagne d'une hausse du CPU du proc
 - `route-lab.mjs` : serveur, contrôles, mesure, postes, rapport.
 - `mesures/c0.json` : les deux séries brutes (par route, variante, passe et chargement), agrégats, empreintes, charge, verdicts. La série 2 est celle de référence.
 - `mesures/n0.json` : navigation interne (étape N0) : séries brutes, agrégats, témoin, transitions, répartition par la trace, contrôles.
+- `transitions/` : transitions de vue du routeur (étape T0), sonde, résultats et correctif proposé ([transitions/README.md](./transitions/README.md)) ; données : `mesures/t0.json`.
 
 # Navigation interne (étape N0)
 
