@@ -1,6 +1,7 @@
-// Prépare la page dormante de `/counter` et `/herbier`, sans modifier `libs/` ni
-// `apps/demo` : copie les sources sous `tmp/`, construit le client et le rendu
-// serveur, rend les pages, écrit `tmp/chargement/dormante/` et `poids.json`.
+// Prépare la page dormante, sans modifier `libs/` ni `apps/demo` : copie les
+// sources sous `tmp/`, construit le client et le rendu serveur, rend les pages,
+// écrit `tmp/chargement/dormante/` (écouteur de C2), `dormante-repos/` (écouteur
+// candidat de D1) et `poids.json`.
 // Suppose `npx nx run demo:build:production --skipSync` déjà fait.
 //
 //   node apps/framework-benchmark/research/chargement/dormante/preparer.mjs
@@ -23,11 +24,37 @@ const ICI = import.meta.dirname;
 const RACINE = resolve(ICI, '../../../../..');
 const TRAVAIL = join(RACINE, 'tmp/chargement/dormante-travail');
 const DEMO = join(RACINE, 'dist/apps/demo');
-const SORTIE = join(RACINE, 'tmp/chargement/dormante');
-const ROUTES = {
-  '/counter': 'src/app/examples/primitives/counter/counter.ts',
-  '/herbier': 'src/app/examples/herbier/herbier-gallery.ts',
+const EXEMPLES = 'src/app/examples';
+// Les variantes ne diffèrent que par l'écouteur en ligne.
+const VARIANTES = {
+  dormante: { source: 'ecouteur.js.txt', cle: 'ecouteur' },
+  'dormante-repos': {
+    source: 'ecouteur-repos.js.txt',
+    cle: 'ecouteurRepos',
+  },
 };
+// Clés du manifeste de chaque route : ses modules paresseux.
+const ROUTES = {
+  '/counter': ['primitives/counter/counter.ts'],
+  '/herbier': ['herbier/herbier-gallery.ts'],
+  '/css-vars': ['component/css-vars-demo.ts'],
+  '/view-transitions': [
+    'routes/view-transitions/view-transitions.routes.ts',
+    'routes/view-transitions/gallery.ts',
+  ],
+  '/slow-page': [
+    'routes/slow-page/slow-page.routes.ts',
+    'routes/slow-page/slow-page.ts',
+  ],
+  '/login-form': ['primitives/forms/login-form.ts'],
+  '/full-demo': ['primitives/full-demo/full-demo.ts'],
+  '/list-with-pagination': [
+    'primitives/list-with-pagination/list-with-pagination.ts',
+  ],
+  '/query/1': ['primitives/query/query.ts'],
+};
+// Liste manuelle des routes qui agissent sans geste : réveil au repos.
+const AGIT_SEULE = ['/query/1'];
 
 const exiger = (condition, message) => {
   if (!condition) throw new Error(message);
@@ -55,24 +82,30 @@ for (const nom of readdirSync(ICI))
 await build({ configFile: join(TRAVAIL, 'vite.client.ts') });
 await build({ configFile: join(TRAVAIL, 'vite.serveur.ts') });
 
-// 3. La variante : toute la construction de référence, plus les fichiers du client.
+// 3. Les variantes : toute la construction de référence, plus les fichiers du
+// client.
 const CLIENT = join(TRAVAIL, 'client');
-rmSync(SORTIE, { recursive: true, force: true });
-cpSync(DEMO, SORTIE, { recursive: true });
+const sortie = (variante) => join(RACINE, 'tmp/chargement', variante);
 let communs = 0;
-for (const nom of lister(CLIENT)) {
-  if (nom.startsWith('.vite')) continue;
-  const cible = join(SORTIE, nom);
-  if (existsSync(cible)) {
-    exiger(
-      readFileSync(cible).equals(readFileSync(join(CLIENT, nom))),
-      `même nom, contenu différent : ${nom}`,
-    );
-    communs++;
-    continue;
+for (const variante of Object.keys(VARIANTES)) {
+  const SORTIE = sortie(variante);
+  rmSync(SORTIE, { recursive: true, force: true });
+  cpSync(DEMO, SORTIE, { recursive: true });
+  communs = 0;
+  for (const nom of lister(CLIENT)) {
+    if (nom.startsWith('.vite')) continue;
+    const cible = join(SORTIE, nom);
+    if (existsSync(cible)) {
+      exiger(
+        readFileSync(cible).equals(readFileSync(join(CLIENT, nom))),
+        `même nom, contenu différent : ${nom}`,
+      );
+      communs++;
+      continue;
+    }
+    mkdirSync(dirname(cible), { recursive: true });
+    cpSync(join(CLIENT, nom), cible);
   }
-  mkdirSync(dirname(cible), { recursive: true });
-  cpSync(join(CLIENT, nom), cible);
 }
 
 const manifeste = JSON.parse(
@@ -117,55 +150,91 @@ const remplacer = (texte, motif, valeur) => {
 };
 
 // 4. Les pages.
+// Défaut de `libs/` : sur `/slow-page`, le rendu serveur lève hors promesse
+// (`craft-router-outlet.ts`, `getElementById` absent du document serveur). Seul ce
+// message est avalé, et compté dans `poids.json` : c'est une condition.
+const DEFAUT_SERVEUR = 'this.document.getElementById is not a function';
+let defautsServeur = 0;
+process.on('uncaughtException', (erreur) => {
+  if (erreur?.message !== DEFAUT_SERVEUR) {
+    console.error(erreur);
+    process.exit(1);
+  }
+  defautsServeur++;
+});
+
 const { rendre } = await import(
   pathToFileURL(join(TRAVAIL, 'serveur/serveur.mjs')).href
 );
-const source = readFileSync(join(ICI, 'ecouteur.js.txt'), 'utf8');
 const poids = { index: taille(index), cssIdentique: true, communs, routes: {} };
 
-for (const [route, fichierRoute] of Object.entries(ROUTES)) {
+for (const [route, modules] of Object.entries(ROUTES)) {
   const rendu = await rendre(route);
   const precharge = [
-    ...new Set([...fermeture(entree), ...fermeture(fichierRoute)]),
+    ...new Set(
+      [entree, ...modules.map((m) => `${EXEMPLES}/${m}`)].flatMap((cle) => [
+        ...fermeture(cle),
+      ]),
+    ),
   ].map((k) => `/${manifeste[k].file}`);
-  let code = remplacer(
-    source,
-    /PRECHARGE\) \{/,
-    `${JSON.stringify(precharge)}) {`,
-  );
-  code = remplacer(
-    code,
-    'import(ENTREE)',
-    `import(${JSON.stringify(`/${manifeste[entree].file}`)})`,
-  );
-  const ecouteur = minifySync('ecouteur.js', code).code.trim();
-  exiger(!/PRECHARGE|ENTREE/.test(ecouteur), 'jeton non remplacé');
-
-  let html = index.replace(/\s*<script type="module"[^>]*><\/script>/g, '');
-  html = html.replace(/\s*<link rel="modulepreload"[^>]*>/g, '');
-  exiger(!/type="module"|modulepreload/.test(html), 'module encore présent');
-  html = remplacer(html, `/${feuilles[0]}`, `/${feuillesClient[0]}`);
-  html = remplacer(
-    html,
-    '<craft-root></craft-root>',
-    `${rendu.html}<script>${ecouteur.replace(/<\/script/g, '<\\/script')}</script>`,
-  );
-  mkdirSync(join(SORTIE, route), { recursive: true });
-  writeFileSync(join(SORTIE, route, 'index.html'), html);
-
   const sansCles = rendu.html
     .replace(/ data-craft-hk="[^"]*"/g, '')
     .replace(/<!--[\s\S]*?-->/g, '');
-  poids.routes[route] = {
-    ecouteur: taille(ecouteur),
+  const mesure = {
     fichiersPrecharges: precharge.length,
-    page: taille(html),
     rendu: taille(rendu.html),
     renduSansClesNiMarqueurs: taille(sansCles),
     instantane: rendu.snapshot,
+    agitSeule: AGIT_SEULE.includes(route),
   };
-  console.log(route, JSON.stringify(poids.routes[route]));
+
+  for (const [variante, { source, cle }] of Object.entries(VARIANTES)) {
+    let code = readFileSync(join(ICI, source), 'utf8');
+    const liste = JSON.stringify(precharge);
+    if (variante === 'dormante')
+      code = remplacer(code, /PRECHARGE\) \{/, `${liste}) {`);
+    else {
+      code = remplacer(code, '= PRECHARGE;', `= ${liste};`);
+      code = remplacer(code, '= AUTO;', `= ${mesure.agitSeule};`);
+    }
+    code = remplacer(
+      code,
+      'import(ENTREE)',
+      `import(${JSON.stringify(`/${manifeste[entree].file}`)})`,
+    );
+    const ecouteur = minifySync('ecouteur.js', code).code.trim();
+    exiger(!/PRECHARGE|ENTREE|\bAUTO\b/.test(ecouteur), 'jeton non remplacé');
+    exiger(
+      gz(ecouteur) < 5000,
+      `écouteur ${variante} de ${route} : ${gz(ecouteur)} octets gzip`,
+    );
+
+    let html = index.replace(/\s*<script type="module"[^>]*><\/script>/g, '');
+    html = html.replace(/\s*<link rel="modulepreload"[^>]*>/g, '');
+    exiger(!/type="module"|modulepreload/.test(html), 'module encore présent');
+    html = remplacer(html, `/${feuilles[0]}`, `/${feuillesClient[0]}`);
+    html = remplacer(
+      html,
+      '<craft-root></craft-root>',
+      `${rendu.html}<script>${ecouteur.replace(/<\/script/g, '<\\/script')}</script>`,
+    );
+    mkdirSync(join(sortie(variante), route), { recursive: true });
+    writeFileSync(join(sortie(variante), route, 'index.html'), html);
+
+    mesure[cle] = taille(ecouteur);
+    // `page` reste celle de la dormante de C2, lue par `rapport.mjs`.
+    mesure[variante === 'dormante' ? 'page' : 'pageRepos'] = taille(html);
+  }
+  poids.routes[route] = mesure;
+  console.log(route, JSON.stringify(mesure));
 }
-writeFileSync(join(SORTIE, '..', 'poids.json'), JSON.stringify(poids, null, 2));
+// Le défaut est levé dans une microtâche ou une minuterie : lui laisser le temps.
+await new Promise((d) => setTimeout(d, 200));
+poids.defautServeur = { message: DEFAUT_SERVEUR, fois: defautsServeur };
+console.log('défaut du rendu serveur avalé', defautsServeur, 'fois');
+writeFileSync(
+  join(RACINE, 'tmp/chargement/poids.json'),
+  JSON.stringify(poids, null, 2),
+);
 // `appConfig` laisse des minuteries ouvertes dans Node.
 process.exit(0);

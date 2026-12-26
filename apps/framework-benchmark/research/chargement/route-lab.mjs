@@ -10,6 +10,11 @@
 // --navigateur : headless shell (défaut), Chromium complet sans affichage, ou
 // Chromium complet avec affichage (à lancer sous xvfb-run). --serie-courte :
 // accepte 5 passes au lieu de 9 en navigation, et le JSON le dit (étape T0).
+// --telechargement <nom>[,<nom>] (chargement, étape D1) : variantes qui
+// téléchargent leur JS au repos. Trois colonnes de plus, relevées quand tous les
+// fichiers sont livrés (`threadTelecharge`, `processusTelecharge`,
+// `attenteTelecharge` ; copie de l'arrivée pour les autres), et reprise par
+// passe avec --reprise. Sans l'option, colonnes et JSON inchangés.
 // Après chaque passe de navigation, <sortie>.partiel garde les passes finies ;
 // --reprise continue une série coupée (ou ne refait que la trace).
 import { execFileSync } from 'node:child_process';
@@ -124,6 +129,7 @@ const { values: opt } = parseArgs({
     postes: { type: 'boolean', default: false },
     essai: { type: 'boolean', default: false },
     'dom-different': { type: 'string', default: '' },
+    telechargement: { type: 'string', default: '' },
     sortie: { type: 'string', default: 'tmp/chargement/rapport.json' },
   },
 });
@@ -142,6 +148,7 @@ const routes = opt.routes.split(',');
 const navigateur = opt.navigateur;
 const serieCourte = opt['serie-courte'];
 const domDifferent = opt['dom-different'].split(',').filter(Boolean);
+const telechargement = opt.telechargement.split(',').filter(Boolean);
 const variantes = (opt.variantes ?? '')
   .split(',')
   .filter(Boolean)
@@ -181,6 +188,18 @@ exiger(
   '--passes >= 9 et --chargements >= 3, sauf avec --essai ou --serie-courte (navigation, 5 passes au moins)',
 );
 
+if (telechargement.length) {
+  exiger(
+    opt.mode === 'chargement' && !opt.postes,
+    '--telechargement : mode chargement, sans --postes',
+  );
+  exiger(
+    telechargement.every((n) => variantes.some((v) => v.nom === n)),
+    `--telechargement : variante inconnue : ${opt.telechargement}`,
+  );
+  COLONNES.push('threadTelecharge', 'processusTelecharge', 'attenteTelecharge');
+}
+
 // ---------------------------------------------------------------- fichiers, serveurs
 
 function lire(dossier) {
@@ -215,10 +234,13 @@ async function servir(
 ) {
   const manquants = [];
   const servi = {};
+  // Nombre de `.js` livrés depuis le début du chargement en cours.
+  const livres = { js: 0 };
   const serveur = createServer((requete, reponse) => {
     const chemin = decodeURIComponent(
       new URL(requete.url, 'http://x').pathname,
     );
+    if (chemin.endsWith('.js')) reponse.on('finish', () => livres.js++);
     reponse.setHeader('cache-control', 'no-store');
     let type = MIME[extname(chemin)] ?? 'application/octet-stream';
     let corps = remplacements.get(chemin) ?? fichiers.get(chemin);
@@ -242,6 +264,7 @@ async function servir(
     url: `http://127.0.0.1:${serveur.address().port}`,
     manquants,
     servi,
+    livres,
     fermer: () => {
       serveur.closeAllConnections();
       serveur.close();
@@ -368,14 +391,51 @@ const etatPage = ([selecteur, titre]) => {
   };
 };
 
+const dormir = (ms) => new Promise((d) => setTimeout(d, ms));
+const GARDE_TELECHARGEMENT_MS = 5000;
+
+/**
+ * Attend la fin du téléchargement au repos. `attendu` : nombre de `.js` ; `null`
+ * au contrôle, où la fin est 400 ms sans nouveau `.js` après le premier.
+ */
+async function attendreTelechargement(serveur, attendu, ou) {
+  const debut = performance.now();
+  let vus = serveur.livres.js;
+  let depuis = debut;
+  while (
+    attendu === null
+      ? !vus || performance.now() - depuis < REPOS_MS
+      : serveur.livres.js < attendu
+  ) {
+    exiger(
+      performance.now() - debut < GARDE_TELECHARGEMENT_MS,
+      `téléchargement non fini en ${GARDE_TELECHARGEMENT_MS / 1000} s : ${ou} : ${serveur.livres.js} JS sur ${attendu ?? '?'}`,
+    );
+    await dormir(5);
+    if (serveur.livres.js !== vus) {
+      vus = serveur.livres.js;
+      depuis = performance.now();
+    }
+  }
+}
+
 /**
  * Charge `route` dans un contexte neuf. Avec `controle`, relève aussi le DOM ;
  * les valeurs de ce chargement ne sont alors pas comptées.
  */
-async function charger(browser, sessionNavigateur, serveur, route, controle) {
+async function charger(
+  browser,
+  sessionNavigateur,
+  serveur,
+  route,
+  controle,
+  // Nombre de `.js` à attendre (`null` : au contrôle) ; absent : pas d'attente.
+  jsAttendus,
+) {
   const r = ROUTES[route];
   const ou = `${serveur.url}${route}`;
   serveur.manquants.length = 0;
+  serveur.livres.js = 0;
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
   });
@@ -411,7 +471,18 @@ async function charger(browser, sessionNavigateur, serveur, route, controle) {
     const signal = await fin;
     const arrivee = await releve(cdp, pid);
     const aLaFin = controle ? await page.evaluate(nombreElements) : undefined;
-    await new Promise((d) => setTimeout(d, REPOS_MS));
+    let telecharge = arrivee;
+    let attente = 0;
+    if (jsAttendus !== undefined) {
+      const debut = performance.now();
+      await attendreTelechargement(serveur, jsAttendus, ou);
+      // Le Worker lit le corps puis se ferme.
+      await dormir(30);
+      telecharge = await releve(cdp, pid);
+      attente = performance.now() - debut;
+    }
+    // `repos` reste pris 400 ms après l'arrivée.
+    await new Promise((d) => setTimeout(d, Math.max(0, REPOS_MS - attente)));
     const repos = await releve(cdp, pid);
     exiger(
       (await rendu(sessionNavigateur)) === pid,
@@ -436,8 +507,19 @@ async function charger(browser, sessionNavigateur, serveur, route, controle) {
       style: delta(arrivee, 'RecalcStyleDuration'),
       tache: delta(arrivee, 'TaskDuration'),
       horloge: signal.t,
+      ...(telechargement.length && {
+        threadTelecharge: delta(telecharge, 'ThreadTime'),
+        processusTelecharge: telecharge.processus - depart.processus,
+        attenteTelecharge: attente,
+      }),
     };
-    return { valeurs, etat, aLaFin, jsALaFin: signal.js };
+    return {
+      valeurs,
+      etat,
+      aLaFin,
+      jsALaFin: signal.js,
+      jsLivres: serveur.livres.js,
+    };
   } finally {
     clearTimeout(garde);
     await context.close();
@@ -466,8 +548,9 @@ const arrondi = (x) => Math.round(x * 1000) / 1000;
  * cibles alternent chargement par chargement (a b, b a, …) ; l'ordre de départ
  * s'inverse une passe sur deux.
  */
-async function serie(cibles, attendus) {
-  const charge = [loadavg()];
+async function serie(cibles, attendus, jsAttendus = {}, reprise) {
+  const faites = reprise?.partiel?.passes ?? 0;
+  const charge = [reprise?.partiel?.chargeDebut ?? loadavg()];
   const echantillons = {};
   for (const route of routes) {
     echantillons[route] = {};
@@ -476,7 +559,11 @@ async function serie(cibles, attendus) {
         COLONNES.map((k) => [k, []]),
       );
   }
-  for (let p = 0; p <= passes; p++) {
+  if (faites) Object.assign(echantillons, reprise.partiel.echantillons);
+  // La chauffe (p = 0) est refaite à chaque processus ; les passes finies, non.
+  const restantes = [];
+  for (let p = faites + 1; p <= passes; p++) restantes.push(p);
+  for (const p of restantes.length ? [0, ...restantes] : []) {
     await avecNavigateur(async (browser, session) => {
       for (const route of routes) {
         if (p)
@@ -484,12 +571,18 @@ async function serie(cibles, attendus) {
             for (const k of COLONNES) echantillons[route][c.nom][k].push([]);
         for (let i = 0; i < chargements; i++) {
           for (const c of (i + p) % 2 ? [...cibles].reverse() : cibles) {
-            const { valeurs, etat } = await charger(
+            const attenduJs = jsAttendus[route]?.[c.nom];
+            const { valeurs, etat, jsLivres } = await charger(
               browser,
               session,
               c.serveur,
               route,
               false,
+              attenduJs,
+            );
+            exiger(
+              attenduJs === undefined || jsLivres === attenduJs,
+              `${c.nom} ${route} : ${jsLivres} JS livrés au lieu de ${attenduJs}`,
             );
             const attendu = attendus[route][c.nom];
             exiger(
@@ -503,6 +596,7 @@ async function serie(cibles, attendus) {
         }
       }
     });
+    if (p) reprise?.sauver({ passes: p, chargeDebut: charge[0], echantillons });
     console.log(
       `  passe ${p || 'de chauffe'} faite, charge ${loadavg()[0].toFixed(2)}`,
     );
@@ -1123,7 +1217,10 @@ function lireReprise(options) {
     return { partiel };
   }
   const final = lireJson(opt.sortie);
-  if (final?.etape === 'N0' && final.seances) {
+  if (
+    (final?.etape === 'N0' && final.seances) ||
+    (telechargement.length && final?.temoin)
+  ) {
     verifier(final, opt.sortie);
     return { final };
   }
@@ -1647,6 +1744,21 @@ async function principal() {
   );
   if (opt.mode === 'navigation') return principalNavigation();
 
+  const options = {
+    routes,
+    passes,
+    chargements,
+    ralenti,
+    postes: opt.postes,
+    ...(telechargement.length && { telechargement }),
+  };
+  const { partiel, final } = telechargement.length ? lireReprise(options) : {};
+  if (final) {
+    console.log(`série déjà faite : ${opt.sortie}`);
+    return;
+  }
+  const jsAttendus = {};
+
   // Contrôles : un chargement non compté par variante et par route.
   const avertissements = [];
   let versionChromium;
@@ -1656,14 +1768,21 @@ async function principal() {
     for (const route of routes) {
       attendus[route] = {};
       for (const v of variantes) {
-        const { etat, aLaFin, jsALaFin } = await charger(
+        const auRepos = telechargement.includes(v.nom);
+        const { etat, aLaFin, jsALaFin, jsLivres } = await charger(
           browser,
           session,
           v.serveur,
           route,
           true,
+          auRepos ? null : undefined,
         );
         const ou = `${v.nom} ${route}`;
+        if (auRepos) {
+          exiger(jsLivres > 0, `${ou} : aucun JS téléchargé au repos`);
+          (jsAttendus[route] ??= {})[v.nom] = jsLivres;
+          console.log(`contrôle ${ou} : ${jsLivres} JS téléchargés au repos`);
+        }
         exiger(
           aLaFin === etat.elements,
           `${ou} : ${aLaFin} éléments à la fin, ${etat.elements} au repos`,
@@ -1696,7 +1815,8 @@ async function principal() {
     chromium: versionChromium,
     node: process.version,
     essai: opt.essai,
-    options: { routes, passes, chargements, ralenti, postes: opt.postes },
+    options,
+    ...(telechargement.length && { jsAttendus }),
     variantes: variantes.map((v) => ({
       nom: v.nom,
       dossier: relative(process.cwd(), v.dossier),
@@ -1710,7 +1830,30 @@ async function principal() {
   };
 
   console.log('\nsérie témoin');
-  const s = await serie(variantes, attendus);
+  let reprise;
+  if (telechargement.length) {
+    const reprises = partiel?.reprises ?? [];
+    if (partiel) {
+      reprises.push({
+        heure: new Date().toISOString(),
+        passe: partiel.passes + 1,
+      });
+      console.log(`reprise : ${partiel.passes} passes finies gardées`);
+    }
+    rapport.reprises = reprises;
+    reprise = {
+      partiel,
+      sauver: (etat) =>
+        ecrireAtomique(fichierPartiel(), {
+          options,
+          essai: opt.essai,
+          variantes: variantes.map(({ nom, sha256 }) => ({ nom, sha256 })),
+          reprises,
+          ...etat,
+        }),
+    };
+  }
+  const s = await serie(variantes, attendus, jsAttendus, reprise);
   const agregats = agreger(variantes, s.echantillons);
   afficher(variantes, agregats);
   rapport.variantes.forEach((r, i) => (r.servi = variantes[i].serveur.servi));
@@ -1730,6 +1873,7 @@ async function principal() {
     `\nécart A/A maximal sur une passe : ${maximum.toFixed(2)} % ; verdict : ${rapport.verdict ?? 'aucun (essai ou route manquante)'}`,
   );
   ecrire();
+  if (telechargement.length) rmSync(fichierPartiel(), { force: true });
 
   if (opt.postes) {
     console.log('\nsérie des postes');

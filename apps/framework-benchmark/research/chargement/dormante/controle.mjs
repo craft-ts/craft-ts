@@ -2,8 +2,14 @@
 // code 1 si un contrôle échoue. Après `preparer.mjs` :
 //
 //   node apps/framework-benchmark/research/chargement/dormante/controle.mjs
+//
+// `--variante dormante-repos` passe les mêmes contrôles sur la variante de D1,
+// désignée « dormante » dans les libellés. Seul « aucun JS avant le geste » est
+// alors omis : elle télécharge au repos, et `gestes.mjs` prouve que rien n'est
+// évalué.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import {
   ARGUMENTS_CHROMIUM,
@@ -13,6 +19,11 @@ import {
   ecouterErreurs,
   servir,
 } from './commun.mjs';
+
+const { variante: DORMANTE } = parseArgs({
+  options: { variante: { type: 'string', default: 'dormante' } },
+}).values;
+if (!DOSSIERS[DORMANTE]) throw new Error(`variante inconnue : ${DORMANTE}`);
 
 const resultats = [];
 const controler = (quoi, ok, detail = '') => {
@@ -24,7 +35,7 @@ const controler = (quoi, ok, detail = '') => {
 
 const serveurs = {
   ref: await servir(DOSSIERS.ref),
-  dormante: await servir(DOSSIERS.dormante),
+  dormante: await servir(DOSSIERS[DORMANTE]),
 };
 const navigateur = await chromium.launch({ args: ARGUMENTS_CHROMIUM });
 
@@ -149,7 +160,7 @@ for (const [route, r] of Object.entries(ROUTES)) {
   for (const variante of ['ref', 'dormante']) {
     const { contexte, page, erreurs, scripts } = await ouvrir(variante, route);
     const nom = `${route} ${variante}`;
-    if (variante === 'dormante')
+    if (variante === 'dormante' && DORMANTE === 'dormante')
       controler(
         `${nom} : aucun JS avant le geste`,
         scripts.length === 0,
@@ -214,7 +225,7 @@ for (const [route, texte] of [
     `${route} négatif : texte présent dans la page`,
     page0.includes(texte),
   );
-  const serveur = await servir(DOSSIERS.dormante, {
+  const serveur = await servir(DOSSIERS[DORMANTE], {
     pages: {},
   });
   serveur.fichiers.set(
@@ -242,7 +253,7 @@ for (const [route, texte] of [
 
 // Un réveil qui ne peut pas charger l'application doit se voir.
 {
-  const serveur = await servir(DOSSIERS.dormante);
+  const serveur = await servir(DOSSIERS[DORMANTE]);
   for (const nom of serveur.fichiers.keys())
     if (/^\/assets\/reveil-.*\.js$/.test(nom)) serveur.fichiers.delete(nom);
   const { contexte, page, erreurs } = await ouvrir(
@@ -381,7 +392,12 @@ await navigateur.close();
 for (const s of Object.values(serveurs)) s.fermer();
 const echecs = resultats.filter((r) => !r.ok).length;
 writeFileSync(
-  join(RACINE, 'tmp/chargement/c2-controle.json'),
+  join(
+    RACINE,
+    DORMANTE === 'dormante'
+      ? 'tmp/chargement/c2-controle.json'
+      : `tmp/chargement/d1-controle-${DORMANTE}.json`,
+  ),
   JSON.stringify(
     { date: new Date().toISOString(), echecs, resultats, gestes },
     null,

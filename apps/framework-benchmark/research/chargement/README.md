@@ -405,3 +405,174 @@ Chaque série a été lancée une fois, sans coupure. Charge à une minute : 0,4
 - `dormante/vite.client.ts.txt`, `vite.serveur.ts.txt` : constructions dérivées de celle de la démo.
 - `dormante/preparer.mjs`, `controle.mjs`, `premier-clic.mjs`, `rapport.mjs`, `commun.mjs`.
 - `mesures/c2.json` : empreintes, charge, décision, poids, contrôles, les deux séries brutes.
+
+# Page dormante, suite (étape D1)
+
+La variante candidate est la page dormante **avec téléchargement au repos** : après `load`, puis `requestIdleCallback`, si aucun geste n'a commencé, un Worker en ligne fait `fetch` (priorité basse) des fichiers de l'application, sans les exécuter. La page dormante de `C2`, sans ce téléchargement, est mesurée à côté. Rien n'est modifié dans `libs/` ni `apps/demo`. Séries du 26 décembre 2026, commit `9d12436` plus les fichiers de recherche non commités, Chromium 159.0.8154.112, Node 24.24.0, conteneur partagé. Données : `mesures/d1.json`.
+
+**Décision selon la règle du plan, sur ma série : abandon.** Sur `/herbier`, le gain au chargement, compté jusqu'à la fin du téléchargement, tombe à **33,9 % sur la passe 3**, sous le seuil de 35 %. Les huit autres passes vont de 36,0 à 41,9 %. Aucun autre cas d'abandon n'est atteint, et la réserve est signalée. La décision finale revient au relecteur, sur la moins favorable des deux séries.
+
+## Les cas d'abandon et la réserve
+
+| Cas                                                                             | Seuil          | `/counter`                 | `/herbier`       | Atteint               |
+| ------------------------------------------------------------------------------- | -------------- | -------------------------- | ---------------- | --------------------- |
+| Gain au chargement, passe la moins favorable                                    | moins de 35 %  | 53,2 %                     | **33,9 %**       | **oui, `/herbier`**   |
+| Clic 5 s après l'affichage, pire cas (médiane)                                  | plus de 200 ms | 119,4 (84,5) ms            | 157,4 (105,6) ms | non                   |
+| Geste perdu ou qui change de sens, sans correctif                               | un seul        | aucun                      | aucun            | non (voir les gestes) |
+| Divergence sur la route avec requête, sans correctif                            | une seule      | (`/slow-page`, `/query/1`) |                  | non                   |
+| Réserve : clic immédiat, début → DOM, écart à la référence (médiane / pire cas) | plus de 20 %   | +45,6 / +45,8 %            | +47,9 / +47,3 %  | **signalée**          |
+
+## Gestes faits application endormie
+
+`dormante/gestes.mjs` compare à la référence, après le même geste : URL, titre, DOM normalisé, propriétés des champs, focus, `history.length`, documents chargés, divergences, erreurs. Passe rejouée avant les séries : aucun écart non prévu pour la candidate. Les différences avec `controle.mjs` : classes CSS triées avant comparaison, marge de 20 px sur le défilement, fichiers `.js` retenus 1 à 1,5 s pour que le geste tombe application endormie.
+
+| Geste                                                                        | Dormante `C2`                                    | Candidate                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| A1 liens internes `/css-vars`, `/view-transitions`, `/slow-page` ; Précédent | identique                                        | identique                                                  |
+| A2 formulaire vide soumis                                                    | identique                                        | identique                                                  |
+| A2 `/login-form` rempli, clic ou Entrée                                      | **perdu** : champs vidés                         | identique, corrigé dans l'écouteur                         |
+| A2 tâche ajoutée par Entrée (`/full-demo`)                                   | **perdu**                                        | identique, corrigé                                         |
+| A3 texte posé sans focus, puis clic ailleurs                                 | **perdu** : effacé                               | identique, corrigé                                         |
+| A3 frappe pendant le réveil (deux retards)                                   | **tronqué** (10 ou 9 lettres sur 20)             | identique, corrigé                                         |
+| A3 `selectOption` (`/list-with-pagination`)                                  | **perdu**, page restée endormie                  | identique, corrigé                                         |
+| A4 tap sur `+1`, tap sur un lien interne                                     | identique                                        | identique                                                  |
+| A4 défilement tactile `/herbier`                                             | identique ; le défilement **réveille**           | identique ; réveille aussi                                 |
+| A5 `/slow-page`                                                              | identique, 0 divergence, heure du serveur gardée | identique                                                  |
+| A5 `/query/1` sans geste                                                     | **reste « Loading »**                            | identique (réveil au repos)                                |
+| A5 `/query/1`, clic « Next user »                                            | identique                                        | identique (page déjà réveillée seule)                      |
+| A5 `/query/1`, deuxième visite (cache localStorage)                          | 1 divergence, DOM final identique                | 1 divergence, DOM final identique ; correctif dans `libs/` |
+
+**Route avec requête.** Aucune route de la démo ne fait de requête HTTP au départ avec transfert d'état : **une requête HTTP n'est donc pas vérifiée**. `/slow-page` (garde et requête `craftSleep` de 1,5 s) est la plus proche. La référence les exécute dans le navigateur ; la dormante affiche le résultat du serveur, transféré grâce à la liste ajoutée dans `serveur.ts.txt`, et ne le recalcule pas. Contrôle négatif, instantané vidé : 3 divergences et heure changée, sur les deux dormantes. `/query/1` a un instantané vide : le client exécute la requête au réveil.
+
+**Rien n'est évalué avant le geste** (`Debugger.scriptParsed` sur `/assets/`) :
+
+| Route      | `.js` livrés avant le geste | Modules analysés avant | Analysés après le clic | Nouvelles demandes `.js` après le clic |
+| ---------- | --------------------------: | ---------------------: | ---------------------: | -------------------------------------: |
+| `/counter` |                          52 |                      0 |                     52 |                                      0 |
+| `/herbier` |                          50 |                      0 |                     50 |                                      0 |
+
+## B1 : gain au chargement (9 passes de 31 chargements, réseau non ralenti)
+
+Même mesure que `C2` (`route-lab.mjs`, `ThreadTime`), avec `--telechargement dormante-repos`. Médiane des passes [min ; max], ms. Pour la candidate, « fin du téléchargement » est la valeur qui décide.
+
+| Route, grandeur                      | référence             | dormante              | candidate                |
+| ------------------------------------ | --------------------- | --------------------- | ------------------------ |
+| `/counter` à l'affichage             | 97,3 [93,5 ; 106,7]   | 38,6 [35,9 ; 40,4]    | 42,1 [40,0 ; 42,8]       |
+| `/counter` fin du téléchargement     | (affichage)           | (affichage)           | **45,1 [42,4 ; 45,8]**   |
+| `/counter` processus, fin du téléch. | 173,7 [165,4 ; 190,1] | 78,6 [74,5 ; 83,7]    | 90,4 [87,7 ; 92,2]       |
+| `/herbier` à l'affichage             | 158,7 [153,3 ; 164,6] | 88,6 [83,7 ; 94,4]    | 90,8 [83,5 ; 92,3]       |
+| `/herbier` fin du téléchargement     | (affichage)           | (affichage)           | **101,4 [91,4 ; 103,6]** |
+| `/herbier` processus, fin du téléch. | 234,7 [226,5 ; 251,8] | 139,3 [131,6 ; 145,4] | 159,4 [144,9 ; 163,5]    |
+
+L'attente du téléchargement vaut 43 ms (`/counter`) et 47 ms (`/herbier`) en médiane.
+
+Gain par passe (%), référence prise à son affichage :
+
+| Passe                    | 1    | 2    | 3        | 4    | 5    | 6    | 7    | 8    | 9    |
+| ------------------------ | ---- | ---- | -------- | ---- | ---- | ---- | ---- | ---- | ---- |
+| `/counter` témoin A/A    | +5,1 | −0,3 | −1,2     | +2,9 | −1,2 | −1,7 | −3,7 | +1,3 | +3,0 |
+| `/counter` gain (décide) | 54,7 | 55,0 | 54,7     | 55,3 | 54,3 | 54,1 | 57,6 | 53,5 | 53,2 |
+| `/herbier` témoin A/A    | +1,5 | +1,5 | +0,1     | −3,3 | −3,4 | +3,3 | −3,5 | −0,7 | −4,2 |
+| `/herbier` gain (décide) | 36,9 | 36,6 | **33,9** | 41,9 | 38,9 | 36,0 | 37,2 | 36,1 | 37,1 |
+
+- Seuil de lecture (3 × écart maximal du témoin) : 15,4 % (`/counter`) et 12,6 % (`/herbier`). Toutes les passes le dépassent.
+- À côté, médiane [min ; max] du gain sur `/herbier` : à l'affichage 43,2 % [40,3 ; 46,9] ; dormante sans téléchargement 44,7 % [41,8 ; 45,8] ; fenêtre égale de 400 ms 32,6 % [30,5 ; 35,1] ; processus entier 30,8 % [29,7 ; 38,8].
+- Le travail du Worker n'entre pas dans `ThreadTime` : il apparaît dans « processus ». Le téléchargement n'est pas gratuit.
+- `/herbier` est animée : une part du coût compté pendant l'attente est probablement de l'animation. Elle n'est pas isolée, et la règle compte le tout.
+- Le champ `verdict` de `route-lab.mjs` (seuil de 3 % de `C0`) est ignoré.
+
+## B2 : première visite (15 répétitions par cas, cache vide, gzip 9, réseau ralenti)
+
+`dormante/premiere-visite.mjs` : contexte neuf et cache vidé à chaque visite, `Network.emulateNetworkConditions` (150 ms, 200 000 et 93 750 octets/s), même gzip pour les quatre variantes. Temps depuis le début de la navigation ; le « contenu visible » est le bouton présent, puis deux images. 240 visites, aucun geste perdu, aucune divergence, erreur ni 404. Médiane [pire cas], ms.
+
+| Route, grandeur                       | référence   | témoin `aa` | dormante    | candidate     |
+| ------------------------------------- | ----------- | ----------- | ----------- | ------------- |
+| `/counter` contenu visible            | 2056 [2080] | 2056 [2071] | 932 [936]   | 928 [938]     |
+| `/counter` clic immédiat, début → DOM | 2082 [2104] | 2081 [2096] | 3039 [3061] | 3031 [3068]   |
+| `/counter` clic immédiat, geste → DOM | 4 [4]       | 4 [6]       | 2098 [2108] | 2092 [2118]   |
+| `/counter` clic à 5 s, geste → DOM    | 4 [9]       | 4 [5]       | 1787 [1794] | **85 [119]**  |
+| `/herbier` contenu visible            | 2115 [2135] | 2127 [2143] | 966 [975]   | 966 [982]     |
+| `/herbier` clic immédiat, début → DOM | 2132 [2152] | 2147 [2167] | 3148 [3168] | 3153 [3171]   |
+| `/herbier` clic immédiat, geste → DOM | 6 [7]       | 6 [8]       | 2174 [2185] | 2174 [2197]   |
+| `/herbier` clic à 5 s, geste → DOM    | 7 [9]       | 7 [9]       | 1741 [1753] | **106 [157]** |
+
+Témoin (plus grand écart `aa`/`ref` des 3 blocs) : contenu visible et début → DOM, moins de 0,7 % ; geste → DOM, 4,6 à 11,1 %. Les écarts des deux dormantes à la référence, sur ces grandeurs, se lisent tous.
+
+Demandes et octets de corps compressés, comptés par le serveur et coupés au geste :
+
+| Cas                             | référence    | dormante     | candidate    |
+| ------------------------------- | ------------ | ------------ | ------------ |
+| `/counter` clic immédiat, avant | 38 / 260 176 | 2 / 120 895  | 2 / 121 717  |
+| `/counter` clic immédiat, après | 0            | 52 / 155 876 | 52 / 155 876 |
+| `/counter` clic à 5 s, avant    | 38 / 260 176 | 2 / 120 895  | 54 / 277 593 |
+| `/counter` clic à 5 s, après    | 0            | 52 / 155 876 | 0            |
+| `/herbier` clic immédiat, avant | 36 / 262 467 | 2 / 130 310  | 2 / 131 159  |
+| `/herbier` clic immédiat, après | 0            | 50 / 158 223 | 50 / 158 223 |
+| `/herbier` clic à 5 s, avant    | 36 / 262 467 | 2 / 130 310  | 52 / 289 382 |
+| `/herbier` clic à 5 s, après    | 0            | 50 / 158 223 | 0            |
+
+- **Le contenu arrive environ 1,1 s plus tôt ; le premier geste fait tout de suite aboutit environ 1 s plus tard que sur la référence.** Un clic immédiat précède le téléchargement au repos : la candidate se comporte alors comme la dormante.
+- 5 s après, les fichiers viennent du cache (0 demande) : 85 et 106 ms contre 4 et 7 ms.
+- Le ralentissement atteint bien le Worker : ses demandes s'étalent sur environ 1,6 s vues du serveur.
+- La dormante demande 52 et 50 fichiers, la référence 36 et 34. Que cela explique la réserve n'est pas isolé.
+
+## Poids de l'écouteur et de la page (gzip 9)
+
+| Route      | écouteur `C2` | écouteur candidat (brut / gzip) | page dormante | page candidate |
+| ---------- | ------------: | ------------------------------- | ------------: | -------------: |
+| `/counter` |         1 319 | 4 346 / 2 091                   |         9 635 |         10 457 |
+| `/herbier` |         1 297 | 4 300 / 2 067                   |        19 050 |         19 899 |
+
+Sous les 5 000 octets exigés.
+
+## Conditions, à lever même sans l'abandon
+
+1. `libs/core/src/lib/craft-router-outlet.ts:847-848` : le rendu serveur de `/slow-page` lève hors promesse `getElementById is not a function`. `preparer.mjs` avale ce seul message.
+2. `libs/core/src/lib/local-storage-persister.ts:132` et `:165` : différer la restauration tant que la plateforme hydrate (indicateur remis à faux en `libs/component/src/lib/hydrate.ts:131`). Correctif lu dans le code, ni appliqué, ni compilé, ni testé.
+3. Les routes qui agissent seules sont listées à la main (`AGIT_SEULE`, `preparer.mjs`) : un mode de construction devrait détecter une requête non résolue au rendu.
+4. La liste de transfert d'état est écrite route par route (`serveur.ts.txt`).
+
+## Limites
+
+- Une seule série par mesure. La passe qui fait tomber `/herbier` est à 1,1 point du seuil : une autre série peut donner un autre minimum, mais la règle retient la moins favorable.
+- Le réseau ralenti est celui du protocole de débogage : il n'imite pas l'ouverture des connexions.
+- Seuls deux moments de clic sont mesurés. Un clic fait pendant le téléchargement ne l'est pas (une sonde de l'orchestrateur, une visite, donnait environ 1,4 s à 1 s après l'affichage sur `/herbier` : non mesuré ici).
+- Le Worker suppose une CSP avec `worker-src blob:` et des fichiers en cache long. Sinon, chargement au geste ; ce repli n'est pas testé.
+- Non exercés : cases, radios, `textarea`, listes multiples. Ignorés : `type=file`, `contenteditable`, glisser-déposer. `selectOption` émet des événements non fiables : une sélection faite à la main n'est pas rejouée.
+- Firefox, Safari, vrai appareil tactile, vrai réseau : non vérifiés. Le choix du Worker contre `prefetch` repose sur des sondes non publiées.
+
+## Commandes
+
+```sh
+cd /home/user/craft-ts
+export PATH=/opt/node24/bin:$PATH
+export PLAYWRIGHT_BROWSERS_PATH=/home/user/craft-ts/tmp/pw-browsers
+export NX_DAEMON=false NX_NO_CLOUD=true
+# après la préparation de ref et aa (voir l'étape C2)
+D=apps/framework-benchmark/research/chargement
+node $D/dormante/preparer.mjs
+mkdir -p tmp/chargement/d1-exec2
+node $D/dormante/controle.mjs > tmp/chargement/d1-exec2/controle-c2.log
+node $D/dormante/controle.mjs --variante dormante-repos > tmp/chargement/d1-exec2/controle-repos.log
+node $D/dormante/gestes.mjs --neuf > tmp/chargement/d1-exec2/gestes.log
+V=ref=tmp/chargement/ref,aa=tmp/chargement/aa,dormante=tmp/chargement/dormante,dormante-repos=tmp/chargement/dormante-repos
+# série B1, seule (--reprise après une coupure)
+{ date -u +%FT%TZ; cat /proc/loadavg; } > tmp/chargement/d1-serie1.charge
+node $D/route-lab.mjs --variantes $V --dom-different dormante,dormante-repos \
+  --telechargement dormante-repos --passes 9 --chargements 31 --sortie tmp/chargement/d1-chargement.json
+{ date -u +%FT%TZ; cat /proc/loadavg; } >> tmp/chargement/d1-serie1.charge
+# série B2, seule (--reprise après une coupure)
+{ date -u +%FT%TZ; cat /proc/loadavg; } > tmp/chargement/d1-serie2.charge
+node $D/dormante/premiere-visite.mjs --repetitions 15 --sortie tmp/chargement/d1-visite.json
+{ date -u +%FT%TZ; cat /proc/loadavg; } >> tmp/chargement/d1-serie2.charge
+node $D/dormante/rapport-d1.mjs
+```
+
+Chaque série a été lancée une fois, sans coupure, après des essais de fonctionnement non comptés. Charge à une minute, début puis fin : 1,13 puis 1,39 (B1), 0,05 puis 0,36 (B2).
+
+## Fichiers
+
+- `dormante/ecouteur-repos.js.txt` : écouteur candidat ; `ecouteur.js.txt` reste celui de `C2`.
+- `dormante/gestes.mjs`, `premiere-visite.mjs`, `rapport-d1.mjs`.
+- `dormante/preparer.mjs`, `commun.mjs`, `controle.mjs`, `serveur.ts.txt` : étendus. `route-lab.mjs` : option `--telechargement`.
+- `mesures/d1.json` : empreintes, charge, décision, gains, première visite, poids, gestes (chaînes longues coupées), les deux séries brutes.
