@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/session-trace",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "description": "Normalize and compare CraftTS debug sessions as deterministic traces",
   "homepage": "https://craft-ts.github.io/craft/",
   "bugs": {

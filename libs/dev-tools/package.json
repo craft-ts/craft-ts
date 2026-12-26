@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/dev-tools",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "description": "Development tools for craft-ts: Oxlint rules and presets, and codemods",
   "sideEffects": true,
   "author": "Romain Geffrault",

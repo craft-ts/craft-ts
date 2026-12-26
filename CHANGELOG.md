@@ -1,3 +1,69 @@
+## 0.20.0 (2026-12-26)
+
+### 🚀 Features
+
+- **component:** insérer le jeton des formulaires au rendu serveur et réafficher une saisie refusée ([49f225ef9](https://github.com/craft-ts/craft-ts/commit/49f225ef9))
+- **core:** interrompre l'appel de fonction serveur d'une query dont le chargement est abandonné ([0c7920e7c](https://github.com/craft-ts/craft-ts/commit/0c7920e7c))
+- **core:** marquer `data-status="pending"` sur les liens dont la page est attendue ([559d76547](https://github.com/craft-ts/craft-ts/commit/559d76547))
+- **core:** interrompre le GET ou HEAD CraftHttpClient d'une query au chargement abandonné ([f4c603143](https://github.com/craft-ts/craft-ts/commit/f4c603143))
+- **core:** protéger le chemin des fonctions serveur avant d'accepter des fichiers ([3461b9b36](https://github.com/craft-ts/craft-ts/commit/3461b9b36))
+- ⚠️ **core:** refuser au démarrage de servir en HTTP une fonction serveur non exposée au client ([d66b525c4](https://github.com/craft-ts/craft-ts/commit/d66b525c4))
+- **core:** recevoir des fichiers dans une fonction serveur ([19a2d32c0](https://github.com/craft-ts/craft-ts/commit/19a2d32c0))
+- **core:** recharger la query des autres onglets avec crossTab sur insertReactOnMutation ([49b99f943](https://github.com/craft-ts/craft-ts/commit/49b99f943))
+- **core:** accepter des formulaires sans JavaScript, avec jeton signé, retour local et aucun cache ([eae56f3c6](https://github.com/craft-ts/craft-ts/commit/eae56f3c6))
+- **demo-ssr:** déclarer le head par route et le vérifier dans Chromium ([afde0f1bb](https://github.com/craft-ts/craft-ts/commit/afde0f1bb))
+- **demo-ssr:** envoyer un fichier à une fonction serveur ([4981e928c](https://github.com/craft-ts/craft-ts/commit/4981e928c))
+- **demo-ssr:** ajouter un formulaire avec photo qui fonctionne sans JavaScript ([3a2d2f48c](https://github.com/craft-ts/craft-ts/commit/3a2d2f48c))
+- **dev-tools:** signaler les délais qui survivent au pas avec no-delayed-transition ([fb4289d62](https://github.com/craft-ts/craft-ts/commit/fb4289d62))
+- **i18n:** ajouter alternatesFor, un chemin par langue déclarée ([beb33f957](https://github.com/craft-ts/craft-ts/commit/beb33f957))
+- **router:** donner à chaque route son head (titre, description, canonical, alternates, JSON-LD) ([99d65b52c](https://github.com/craft-ts/craft-ts/commit/99d65b52c))
+- **router:** Open Graph dans le head d'une route ([6b5cef1b8](https://github.com/craft-ts/craft-ts/commit/6b5cef1b8))
+- **stream:** délai lié à un pas de machine avec stepHeldFor ([eab5331b3](https://github.com/craft-ts/craft-ts/commit/eab5331b3))
+
+### 🩹 Fixes
+
+- **component:** rétablir l'adresse de la page avant d'hydrater une saisie refusée ([6b9b96937](https://github.com/craft-ts/craft-ts/commit/6b9b96937))
+- **component:** ne lire le résultat de formulaire que dans son script ([e9c738406](https://github.com/craft-ts/craft-ts/commit/e9c738406))
+- **core:** ne plus journaliser comme un délai dépassé le client qui abandonne sa requête ([67322a50e](https://github.com/craft-ts/craft-ts/commit/67322a50e))
+- **core:** terminer l'attente d'un lien quand sa navigation est remplacée ([013861347](https://github.com/craft-ts/craft-ts/commit/013861347))
+- **core:** n'interrompre automatiquement que les GET et HEAD d'une query abandonnée ([31ab34053](https://github.com/craft-ts/craft-ts/commit/31ab34053))
+- **core:** borner le nombre de parties d'un envoi avant de l'analyser ([9b4388061](https://github.com/craft-ts/craft-ts/commit/9b4388061))
+- **core:** accepter une liste de fichiers vide envoyée avec un autre fichier ([973375ee3](https://github.com/craft-ts/craft-ts/commit/973375ee3))
+- **core:** donner les fichiers au handler d'une fonction portable ([bf161c4ff](https://github.com/craft-ts/craft-ts/commit/bf161c4ff))
+- **core:** garder les types des fichiers d'un contrat donné à serverFunction ([330a443ae](https://github.com/craft-ts/craft-ts/commit/330a443ae))
+- **core:** borner les en-têtes de chaque partie d'un envoi avant de l'analyser ([116793b3a](https://github.com/craft-ts/craft-ts/commit/116793b3a))
+- **core:** durcir les formulaires sans JavaScript après relecture de sécurité ([f5256116a](https://github.com/craft-ts/craft-ts/commit/f5256116a))
+- **demo-ecommerce:** écrire la commande, la déconnexion et l'administration dans des mutations ([61adc990f](https://github.com/craft-ts/craft-ts/commit/61adc990f))
+- **demo-ssr:** signaler au serveur de production le client qui abandonne sa requête ([ee975b8d8](https://github.com/craft-ts/craft-ts/commit/ee975b8d8))
+- **demo-ssr:** contexte de formulaire avec barre finale et page rendue après un refus ([d9d6758e4](https://github.com/craft-ts/craft-ts/commit/d9d6758e4))
+- **demo-ssr, demo-ecommerce:** transmettre tous les en-têtes Set-Cookie ([e8e28d6e2](https://github.com/craft-ts/craft-ts/commit/e8e28d6e2))
+- **dev-tools:** interrompre le serveur généré quand le client abandonne un POST déjà reçu ([0e361038c](https://github.com/craft-ts/craft-ts/commit/0e361038c))
+- **dev-tools:** lire le corps à la demande dans l'adaptateur Node généré ([4626034b1](https://github.com/craft-ts/craft-ts/commit/4626034b1))
+- **dev-tools:** nommer le pas à quitter et rendre les minuteurs sans transition à leur règle ([577a0c111](https://github.com/craft-ts/craft-ts/commit/577a0c111))
+- **dev-tools:** retirer le chemin du dossier de l'empreinte d'architecture ([a196304d2](https://github.com/craft-ts/craft-ts/commit/a196304d2))
+- **router:** garder le head du serveur jusqu'à la fin de l'hydratation ([bfc3e5403](https://github.com/craft-ts/craft-ts/commit/bfc3e5403))
+- **router:** n'évaluer le head qu'une fois par rendu serveur ([7ec970b0a](https://github.com/craft-ts/craft-ts/commit/7ec970b0a))
+- **router:** ne figer que le head des outlets placés dans la page quittée ([6ad0b963e](https://github.com/craft-ts/craft-ts/commit/6ad0b963e))
+
+### 🔥 Performance
+
+- **core:** le moteur de head arrive par craftRouteHead, et title redevient une chaîne ([0441ea298](https://github.com/craft-ts/craft-ts/commit/0441ea298))
+- **core:** raccourcir la validation de head à la déclaration des routes ([68fa01ed2](https://github.com/craft-ts/craft-ts/commit/68fa01ed2))
+- **core:** garder le canal entre onglets hors des bundles qui n'utilisent pas crossTab ([916ffeab8](https://github.com/craft-ts/craft-ts/commit/916ffeab8))
+
+### ⚠️ Breaking Changes
+
+- **core:** refuser au démarrage de servir en HTTP une fonction serveur non exposée au client ([d66b525c4](https://github.com/craft-ts/craft-ts/commit/d66b525c4))
+  createServer refuse dans functions toute fonction sans
+  exposure: 'client'. Pour une fonction appelée par le navigateur, ajouter
+  { exposure: 'client' } à ses options, par exemple
+  serverFunction(id, input, { exposure: 'client' }). Déplacer les autres dans
+  createServer({ functions, internalFunctions: [...] }).
+
+### ❤️ Thank You
+
+- Romain
+
 ## 0.19.1 (2026-12-25)
 
 ### 🩹 Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/style-testing",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "description": "Visual scenario matrix and drivers for @craft-ts/style",
   "keywords": [
     "craft-ts",
@@ -19,11 +19,11 @@
     "url": "https://github.com/craft-ts/craft-ts.git"
   },
   "peerDependencies": {
-    "@craft-ts/ai": "^0.19.1",
-    "@craft-ts/component": "^0.19.1",
-    "@craft-ts/core": "^0.19.1",
-    "@craft-ts/style": "^0.19.1",
-    "@craft-ts/dev-tools": "^0.19.1",
+    "@craft-ts/ai": "^0.20.0",
+    "@craft-ts/component": "^0.20.0",
+    "@craft-ts/core": "^0.20.0",
+    "@craft-ts/style": "^0.20.0",
+    "@craft-ts/dev-tools": "^0.20.0",
     "effect": ">=4.0.0-rc.112 || >=4.0.0",
     "tslib": "^2.3.0",
     "vite": "^8.2.2",
