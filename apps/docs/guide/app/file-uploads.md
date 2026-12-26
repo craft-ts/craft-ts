@@ -197,7 +197,8 @@ Plan for three to four times the accepted size per simultaneous upload, and keep
   browser can be compared. Lambda caps the request payload (about 6 MB, binary
   bodies being base64-encoded), whatever `maxBytes` says.
 
-Forms posted without JavaScript are not supported.
+To post the same function from a form without JavaScript, see
+[Forms without JavaScript](/guide/app/forms-without-javascript).
 
 A complete example, with its browser test, is in `apps/demo-ssr` under
 `src/app/upload`.

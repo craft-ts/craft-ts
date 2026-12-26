@@ -360,6 +360,32 @@ Le callback contrôle explicitement les propriétés qui franchissent la fronti�
 HTTP ; une erreur taguée absente de cette projection reste interne. La
 résolution directe et le SSR conservent l'erreur métier originale.
 
+## Formulaires sans JavaScript
+
+`createServerForms` n'expose que les fonctions déclarées par `serverForm`. Un
+post traverse, dans l'ordre : méthode, fonction connue, type de contenu, origine
+(`Origin` ou `Sec-Fetch-Site: same-origin` obligatoire), présence du cookie,
+permissions et place libre, lecture bornée, jeton, champs déclarés.
+
+Le jeton est un HMAC-SHA-256 sur `JSON.stringify(['craft-form', 'v1', cookie,
+session ou null, fonction, chemin de retour, expiration])`, vérifié en temps
+constant par Web Crypto avant toute exécution. Le cookie est
+`__Host-craft-form`, `HttpOnly; Secure; SameSite=Lax`. Le secret vient de
+l'application (32 octets au moins, sinon échec au démarrage) ;
+`previousSecrets` ne sert qu'à vérifier. `rotate()` change le cookie à la
+connexion. Le jeton s'ajoute au contrôle d'origine ; `mode: 'off'` retire ce
+dernier, ni le jeton, ni les types de contenu, ni le chemin de retour.
+
+Le retour est un `303` vers le chemin signé seulement : un seul `/` initial, sans
+`\` ni caractère de contrôle, vérifié avant et après résolution. Une page qui
+porte un jeton sort en `private, no-store`. Le dépôt n'a ni cache SSR ni moteur
+de prérendu ; un rendu sans contexte de requête d'une telle page échoue avec
+`CRAFT_FORM_CONTEXT_MISSING`. Mots de passe et fichiers ne sont jamais
+réaffichés, et le jeton n'entre ni dans le snapshot de transfert ni dans les
+journaux. Les textes refusés voyagent dans la page (`__CRAFT_FORM__`).
+
+Détails dans `apps/docs/guide/app/forms-without-javascript.md`.
+
 ## Serveur HTTP et adapters
 
 ```ts
