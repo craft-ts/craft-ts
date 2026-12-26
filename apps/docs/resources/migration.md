@@ -343,6 +343,14 @@ value](/guide/state/react-on-mutation#when-the-mutation-is-cancelled). Remove
 any code that put the old value back by hand. If the write may have reached the
 server before the cancellation, reload the query.
 
+### `window.history.state` carries the position of the entry
+
+To undo a Back or Forward refused by `router.block` without rewriting the
+history, the router now adds a `ɵcraftIndex` key to the entries it writes (a
+state that is not a plain object is wrapped). `getCurrentNavigation()` and the
+router's own state are unchanged. Code that compares `window.history.state` as a
+whole must compare its own keys only.
+
 ## Upgrading to 0.20
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,

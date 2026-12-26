@@ -203,6 +203,42 @@ export function readWindowLocation(
   };
 }
 
+// The position of an entry travels in its state, so that a refused Back or
+// Forward can be undone by traversing back instead of rewriting the history.
+// A plain object keeps its own keys; any other state is wrapped.
+const HISTORY_INDEX_KEY = 'ɵcraftIndex';
+const HISTORY_STATE_KEY = 'ɵcraftState';
+
+function withHistoryIndex(state: unknown, index: number | undefined): unknown {
+  if (index === undefined) return state;
+  if (state === null) return { [HISTORY_INDEX_KEY]: index };
+  if (Object.getPrototypeOf(state) === Object.prototype) {
+    return Object.assign({}, state, { [HISTORY_INDEX_KEY]: index });
+  }
+  return { [HISTORY_STATE_KEY]: state, [HISTORY_INDEX_KEY]: index };
+}
+
+function readHistoryState(raw: unknown): {
+  state: unknown;
+  index: number | undefined;
+} {
+  if (typeof raw !== 'object' || raw === null || !(HISTORY_INDEX_KEY in raw)) {
+    return { state: raw ?? null, index: undefined };
+  }
+  const { [HISTORY_INDEX_KEY]: index, ...rest }: Record<string, unknown> =
+    Object.fromEntries(Object.entries(raw));
+  const state =
+    HISTORY_STATE_KEY in rest
+      ? rest[HISTORY_STATE_KEY]
+      : Object.keys(rest).length
+        ? rest
+        : null;
+  return {
+    state,
+    index: typeof index === 'number' ? index : undefined,
+  };
+}
+
 export function createBrowserHistory(
   win: Window,
   options: { useHashLocation?: boolean } = {},
@@ -214,16 +250,40 @@ export function createBrowserHistory(
   const interceptors = new Set<(next: CraftLocation) => boolean>();
   let disposed = false;
   let current = readWindowLocation(win, useHashLocation);
-  let currentState: unknown = win.history.state ?? null;
+  let { state: currentState, index: currentIndex } = readHistoryState(
+    win.history.state,
+  );
+  // Set while a refused move is being undone: the index being traversed back
+  // to, and the writes waiting for the browser to be there.
+  let restoring: number | undefined;
+  let waiting: Array<() => void> = [];
+  const restored = (): void => {
+    restoring = undefined;
+    const writes = waiting;
+    waiting = [];
+    for (const apply of writes) apply();
+  };
 
   // The browser has already moved: ask the interceptors, and if one refuses,
-  // put the entry the user was on back instead of applying the move.
+  // go back to the entry the user was on instead of applying the move.
   const allowed = (next: CraftLocation): boolean => {
+    const { index } = readHistoryState(win.history.state);
+    const delta =
+      index !== undefined && currentIndex !== undefined
+        ? currentIndex - index
+        : 0;
+    // Claimed before asking: an interceptor may navigate right away.
+    if (delta) restoring = currentIndex;
     let refused = false;
     for (const allow of interceptors) refused = !allow(next) || refused;
-    if (refused) {
+    if (!refused) {
+      if (delta) restored();
+    } else if (delta) {
+      win.history.go(delta);
+    } else {
+      // An entry the router did not write has no known position.
       win.history.pushState(
-        currentState,
+        withHistoryIndex(currentState, currentIndex),
         '',
         toExternalCraftRouterUrl(serializeLocation(current), useHashLocation),
       );
@@ -240,43 +300,76 @@ export function createBrowserHistory(
     }
   };
 
+  const writeEntry = (
+    mode: 'push' | 'replace',
+    url: string,
+    state: unknown,
+  ): void => {
+    if (mode === 'push') {
+      if (currentIndex === undefined) {
+        currentIndex = 0;
+        win.history.replaceState(
+          withHistoryIndex(win.history.state ?? null, currentIndex),
+          '',
+        );
+      }
+      currentIndex += 1;
+      win.history.pushState(
+        withHistoryIndex(state, currentIndex),
+        '',
+        toExternalCraftRouterUrl(url, useHashLocation),
+      );
+    } else {
+      win.history.replaceState(
+        withHistoryIndex(state, currentIndex),
+        '',
+        toExternalCraftRouterUrl(url, useHashLocation),
+      );
+    }
+  };
+
   const write = (
     mode: 'push' | 'replace',
     url: string,
     state: unknown,
   ): void => {
     const nextState = state === undefined ? null : state;
-    if (mode === 'push') {
-      win.history.pushState(
-        nextState,
-        '',
-        toExternalCraftRouterUrl(url, useHashLocation),
-      );
-    } else {
-      win.history.replaceState(
-        nextState,
-        '',
-        toExternalCraftRouterUrl(url, useHashLocation),
-      );
-    }
     currentState = nextState;
-    current = readWindowLocation(win, useHashLocation);
+    if (restoring === undefined) {
+      writeEntry(mode, url, nextState);
+      current = readWindowLocation(win, useHashLocation);
+    } else {
+      // The application moves now, the address once the browser is back.
+      waiting.push(() => writeEntry(mode, url, nextState));
+      current = parseUrl(url);
+    }
     notify('programmatic');
   };
 
   const onPopState = (event: PopStateEvent): void => {
+    const arrived = readHistoryState(event.state ?? win.history.state);
+    if (restoring !== undefined) {
+      const back = arrived.index === restoring;
+      restored();
+      // Back where the user was: nothing moved for the application.
+      if (back) return;
+    }
     if (!allowed(readWindowLocation(win, useHashLocation))) return;
     current = readWindowLocation(win, useHashLocation);
-    currentState = event.state ?? win.history.state ?? null;
+    ({ state: currentState, index: currentIndex } = arrived);
     notify('browser');
   };
   win.addEventListener('popstate', onPopState);
   const onHashChange = (): void => {
+    // Fired for the refused move itself while it is being undone.
+    if (restoring !== undefined) return;
     const next = readWindowLocation(win, useHashLocation);
     if (serializeLocation(next) === serializeLocation(current)) return;
     if (!allowed(next)) return;
     current = next;
-    currentState = win.history.state ?? null;
+    ({ state: currentState, index: currentIndex } = readHistoryState(
+      win.history.state,
+    ));
     notify('browser');
   };
   if (useHashLocation) win.addEventListener('hashchange', onHashChange);
