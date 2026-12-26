@@ -1,7 +1,7 @@
 // Le serveur de langage de TypeScript 7 (`tsrs --lsp`), piloté sur une vraie
 // page : erreurs en direct, survol, complétion, définition, renommage. Rien
 // n'est écrit sur le disque : les modifications ne vivent que dans le serveur.
-// Usage : node libs/tsrx/tools/measure-editor.mjs [orders]
+// Usage : node libs/tsrx/tools/measure-editor.mjs [orders|tasks]
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,7 +76,7 @@ for (const { needle, offset, expect } of hovers) {
   );
 }
 
-for (const { label, from, to, after, expect } of completions) {
+for (const { label, from, to, after, expect, max = 100 } of completions) {
   const text = from ? original.replace(from, to) : original;
   lsp.change(page, text);
   const result = await lsp
@@ -87,7 +87,8 @@ for (const { label, from, to, after, expect } of completions) {
     .catch((error) => ({ error: error.message }));
   const labels = (result?.items ?? result ?? []).map?.((i) => i.label) ?? [];
   check(
-    expect.every((wanted) => labels.includes(wanted)) && labels.length < 100,
+    // Une borne écarte la liste de tous les noms globaux.
+    expect.every((wanted) => labels.includes(wanted)) && labels.length < max,
     `complétion, ${label}`,
     result?.error ?? `${labels.length} propositions : ${labels.slice(0, 8)}`,
   );
@@ -117,7 +118,8 @@ for (const { from = page, needle, offset, expect } of definitions) {
   );
 }
 
-for (const { needle, offset, word, to, files, count } of renames) {
+for (const { needle, offset, word, to, files, count, open = [] } of renames) {
+  for (const other of open) lsp.open(other);
   const result = await lsp
     .request('textDocument/rename', {
       ...document(page),

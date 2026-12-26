@@ -54,9 +54,8 @@ export async function start(initializationOptions) {
       );
       pending.set(id, (m) => {
         clearTimeout(timer);
-        m.error
-          ? fail(new Error(`${method}: ${m.error.message}`))
-          : done(m.result);
+        if (m.error) fail(new Error(`${method}: ${m.error.message}`));
+        else done(m.result);
       });
       send({ id, method, params });
     });
@@ -93,6 +92,7 @@ export async function start(initializationOptions) {
       text = readFileSync(path, 'utf8'),
       languageId = path.endsWith('.tsrx') ? 'tsrx' : 'typescript',
     ) {
+      if (versions.has(path)) return;
       versions.set(path, 1);
       notify('textDocument/didOpen', {
         textDocument: { uri: uri(path), languageId, version: 1, text },
@@ -106,7 +106,8 @@ export async function start(initializationOptions) {
       });
     },
     async stop() {
-      await request('shutdown', null).catch(() => {});
+      // Le serveur est tué ensuite : un refus de `shutdown` n'importe pas.
+      await request('shutdown', null).catch(() => undefined);
       notify('exit', null);
       server.kill();
     },
