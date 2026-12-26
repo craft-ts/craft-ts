@@ -249,6 +249,12 @@ export type AnalyzeDependencyGraphOptions = {
   collectors?: readonly DependencyGraphCollector[];
   /** Repository-declared middleware capabilities used by security rules. */
   middlewareCapabilities?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Reads the files of the `contentMappers` the tsconfig declares (`.tsrx`, for
+   * instance), as `tsc --runExternalCode` does. It runs code of the analysed
+   * project, hence off by default: the graph then reports what it left out.
+   */
+  runExternalCode?: boolean;
 };
 
 export type DependencyGraphCollectorContext = {
@@ -538,6 +544,7 @@ export function prepareDependencyGraph(
     project: new Project({
       tsConfigFilePath,
       ...(observer ? { observer } : {}),
+      ...(options.runExternalCode ? { runExternalCode: true } : {}),
     }),
   };
 }
@@ -681,6 +688,8 @@ function analyzePreparedGraph(
     builder.graph.edges = [...builder.edges.values()];
   }
 
+  reportUnreadableSources(builder, sourceFiles);
+
   builder.graph.nodes = [...builder.nodes.values()].sort((left, right) =>
     left.id.localeCompare(right.id),
   );
@@ -703,6 +712,43 @@ function analyzePreparedGraph(
     builder.graph.diagnostics = [...builder.diagnostics];
   }
   return builder.graph;
+}
+
+/**
+ * A source the graph could not read is missing from it with everything it
+ * declares. It has to be said: an absent component looks exactly like none.
+ */
+function reportUnreadableSources(
+  builder: GraphBuilder,
+  sourceFiles: readonly SourceFile[],
+): void {
+  const unreadable = (
+    message: string,
+    filePath?: string,
+    line?: number,
+  ): void => {
+    builder.diagnostics.push({
+      code: 'unreadable-source',
+      message,
+      ...(filePath
+        ? { proof: { filePath, ...(line === undefined ? {} : { line }) } }
+        : {}),
+    });
+  };
+  for (const failure of builder.project.getContentMappingFailures()) {
+    unreadable(failure.message, failure.filePath, failure.line);
+  }
+  // With no mapper declared, nothing above knows that `.tsrx` files exist.
+  for (const sourceFile of sourceFiles) {
+    for (const { specifier, line } of sourceFile.getUnresolvedImports()) {
+      if (!specifier.endsWith('.tsrx')) continue;
+      unreadable(
+        `Cannot read ${specifier}: the tsconfig declares no content mapper for it, or the file does not exist.`,
+        sourceFile.getFilePath(),
+        line,
+      );
+    }
+  }
 }
 
 export async function writeDependencyGraph(

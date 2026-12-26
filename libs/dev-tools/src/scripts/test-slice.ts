@@ -131,6 +131,8 @@ export interface TestSliceOptions {
   /** Globs added on top of the tsconfig, since specs are usually excluded. */
   readonly specGlobs?: readonly string[];
   readonly nameSeparator?: string;
+  /** Runs the content mappers the tsconfig declares, as `tsc` does with the flag. */
+  readonly runExternalCode?: boolean;
   /** Injected by tests that already hold a graph. */
   readonly graph?: DependencyGraph;
 }
@@ -168,10 +170,14 @@ export function createTestSliceIndex(
     analyzeDependencyGraph({
       rootDir,
       tsConfigFilePath: options.tsConfigFilePath,
+      runExternalCode: options.runExternalCode,
     });
   const slices = createSliceIndex(graph);
 
-  const project = new Project({ tsConfigFilePath });
+  const project = new Project({
+    tsConfigFilePath,
+    runExternalCode: options.runExternalCode,
+  });
   const specGlobs = options.specGlobs ?? DEFAULT_SPEC_GLOBS;
   project.addSourceFiles(
     filesUnder(rootDir)

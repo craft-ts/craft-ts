@@ -510,6 +510,21 @@ Bootstrap with `npx craft-graph --project apps/your-app/tsconfig.graph.json --ro
 Rename the generated `catalog.architecture.ts` to `catalog.ts`. After that,
 loading the graph keeps it current.
 
+#### Sources read through a content mapper
+
+A tsconfig can declare TypeScript `contentMappers`, which turn another file
+format into TypeScript (`.tsrx` for instance). The graph reads those files
+through the same mappers, and reports positions in the file you wrote.
+
+A mapper is code of your project, so it only runs when you ask for it, as with
+`tsc --runExternalCode`: pass `--runExternalCode` to `craft-graph` and
+`craft-architecture-check`, or `runExternalCode: true` to the graph options.
+Without it, or when a file cannot be compiled, the graph carries an
+`unreadable-source` diagnostic naming the file.
+
+Add the extension to the `include` of the graph tsconfig and to the `inputs` of
+the Nx target.
+
 ### 5. Nx target
 
 ```json
