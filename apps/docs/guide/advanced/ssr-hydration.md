@@ -126,6 +126,11 @@ render: the `value` of a `<textarea>` is written as its content, the `value` of
 a `<select>` marks the matching option as `selected`, and a camelCase style such
 as `backgroundColor` is written as `background-color`.
 
+Rows written directly in a `<table>`, without a `tbody`, hydrate as they render
+on the client: the `<tbody>` the HTML parser adds around them is removed at
+hydration (as is the `<colgroup>` it adds around a `<col>`). A rule such as
+`tbody > tr` therefore matches only a `tbody` your template writes.
+
 ## Input entered before hydration
 
 The server HTML can be filled in before the page is hydrated. What the person
