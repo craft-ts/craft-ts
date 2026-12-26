@@ -19,7 +19,7 @@
   },
   "@craft-ts/component": {
     "any": 744,
-    "asUnknownAs": 76,
+    "asUnknownAs": 75,
     "tsIgnore": 0,
     "tsExpectError": 0
   },

@@ -858,7 +858,6 @@ export interface CraftDirectiveNode<
 
 export interface TextNode {
   readonly kind: 'text';
-  readonly [CRAFT_NODE]: true;
   readonly value: string;
 }
 
@@ -869,13 +868,11 @@ export interface TextNode {
  */
 export interface ReactiveTextNode {
   readonly kind: 'reactive-text';
-  readonly [CRAFT_NODE]: true;
   readonly binding: CraftTextBinding;
 }
 
 export interface ServiceShortcutTextNode {
   readonly kind: 'service-shortcut-text';
-  readonly [CRAFT_NODE]: true;
   readonly shortcut: CraftTextServiceShortcut;
 }
 
@@ -2309,7 +2306,7 @@ function collectChildNodes(child: CraftNodeChild, result: CraftNode[]): void {
     result.push({
       kind: 'reactive-text',
       binding: child,
-    } as unknown as CraftNode);
+    } as CraftNode);
     return;
   }
 
@@ -2317,12 +2314,12 @@ function collectChildNodes(child: CraftNodeChild, result: CraftNode[]): void {
     result.push({
       kind: 'service-shortcut-text',
       shortcut: child as CraftTextServiceShortcut,
-    } as unknown as CraftNode);
+    } as CraftNode);
     return;
   }
 
   result.push({
     kind: 'text',
     value: String(child),
-  } as unknown as CraftNode);
+  } as CraftNode);
 }
