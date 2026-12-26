@@ -73,6 +73,20 @@ console.log(
   `clic « Actualiser » : ligne conservée dans le DOM : ${(await rows().nth(0).getAttribute('data-probe')) === 'kept'}`,
 );
 
+// Sans recharger : les deux pages cohabitent dans la même application.
+const before = problems.length;
+for (const name of ['Loading Lab', 'Commandes (.tsrx)']) {
+  await page.locator('[data-testid="nav-toggle"]').click();
+  await page.locator('[data-testid="nav-link"]', { hasText: name }).click();
+  await page.waitForURL(name === 'Loading Lab' ? /loading-lab/ : /tsrx-orders/);
+  await loaded();
+}
+console.log(
+  `navigation /loading-lab → /tsrx-orders sans recharger : ${problems.length - before} nouveau(x) message(s)`,
+);
+for (const problem of problems.slice(before))
+  console.log(`  ${problem.slice(0, 160)}`);
+
 if (process.argv.includes('--hmr')) {
   const file = 'apps/demo/src/app/examples/tsrx/loading-orders-tsrx.tsrx';
   const original = readFileSync(file, 'utf8');
