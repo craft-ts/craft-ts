@@ -325,9 +325,10 @@ button { font: inherit; color: inherit; }
   opacity: 0.45;
   cursor: default;
 }
-.drawer-layer { position: fixed; inset: 0; z-index: 50; }
-.drawer-backdrop { position: absolute; inset: 0; background: rgba(41, 39, 31, 0.35); animation: fade 0.2s ease; }
-.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--cream); box-shadow: -12px 0 40px rgba(41, 39, 31, 0.18); display: flex; flex-direction: column; animation: slide 0.25s ease; }
+.drawer { position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; border: 0; width: min(520px, 100%); max-width: 100%; height: 100%; max-height: none; color: var(--ink); background: var(--cream); box-shadow: -12px 0 40px rgba(41, 39, 31, 0.18); animation: slide 0.25s ease; }
+.drawer[open] { display: flex; flex-direction: column; }
+.drawer::backdrop { background: rgba(41, 39, 31, 0.35); animation: fade 0.2s ease; }
+.pending-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
 .drawer-head { display: flex; align-items: center; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line); background: var(--paper); }
