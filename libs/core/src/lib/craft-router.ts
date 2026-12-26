@@ -108,6 +108,7 @@ import {
   parseUrl,
   serializeLocation,
   splitPath,
+  ɵnormalizePathname,
   toCraftRouterUrl,
   toExternalCraftRouterUrl,
   type CraftCompiledRoute,
@@ -1512,11 +1513,12 @@ function createNativeCraftRouter(
         toCraftRouterUrl(String(tree), useHashLocation)
           .split('?')[0]
           ?.split('#')[0] ?? '';
-      const current = location().pathname;
+      const current = ɵnormalizePathname(location().pathname);
+      const normalized = ɵnormalizePathname(target);
       if (extras?.paths === 'subset') {
-        return current === target || current.startsWith(`${target}/`);
+        return current === normalized || current.startsWith(`${normalized}/`);
       }
-      return current === target;
+      return current === normalized;
     },
     events: {
       subscribe(fn) {
@@ -1677,7 +1679,7 @@ function resolveRouteParamValue(
     );
   }
 
-  return String(value);
+  return encodeURIComponent(String(value));
 }
 
 function getNavigationBehaviorOptions(

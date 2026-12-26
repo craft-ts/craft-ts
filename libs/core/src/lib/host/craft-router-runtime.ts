@@ -154,6 +154,17 @@ export function decodeUrlPart(value: string): string {
   }
 }
 
+/**
+ * A pathname spelled one way, so that `/café`, `/caf%C3%A9` compare equal while
+ * an encoded `/` stays inside its segment.
+ */
+export function ɵnormalizePathname(pathname: string): string {
+  return pathname
+    .split('/')
+    .map((segment) => encodeURIComponent(decodeUrlPart(segment)))
+    .join('/');
+}
+
 export function parseSearchParams(search: string): CraftQueryParams {
   const params: CraftQueryParams = {};
   const raw = search.startsWith('?') ? search.slice(1) : search;
@@ -499,7 +510,7 @@ function matchSegments(
     }
     if (isOptionalParam(segment)) {
       if (index < remaining.length) {
-        params[paramName(segment)] = remaining[index];
+        params[paramName(segment)] = decodeUrlPart(remaining[index]);
         index += 1;
       }
       continue;
@@ -508,11 +519,11 @@ function matchSegments(
       return null;
     }
     if (segment.startsWith(':')) {
-      params[paramName(segment)] = remaining[index];
+      params[paramName(segment)] = decodeUrlPart(remaining[index]);
       index += 1;
       continue;
     }
-    if (segment !== remaining[index]) {
+    if (decodeUrlPart(segment) !== decodeUrlPart(remaining[index])) {
       return null;
     }
     index += 1;
@@ -886,7 +897,7 @@ export function buildPathFromTemplate(
     .filter(Boolean)
     .map((segment) => {
       if (!segment.startsWith(':')) {
-        return segment;
+        return encodeURI(decodeUrlPart(segment));
       }
       const name = paramName(segment);
       const value = params?.[name];
@@ -898,7 +909,7 @@ export function buildPathFromTemplate(
           `Missing route param "${name}" for route "${template}".`,
         );
       }
-      return value;
+      return encodeURIComponent(value);
     });
   return `/${segments.filter((segment): segment is string => segment !== null).join('/')}`;
 }

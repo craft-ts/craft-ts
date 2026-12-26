@@ -351,6 +351,20 @@ state that is not a plain object is wrapped). `getCurrentNavigation()` and the
 router's own state are unchanged. Code that compares `window.history.state` as a
 whole must compare its own keys only.
 
+### Path parameters are decoded by the router
+
+**Breaking.** A path parameter used to reach the application as written in the
+address (`a%20b`), and `navigate` wrote it without encoding it. The router now
+[encodes on write and decodes once on read](/guide/state/url-state#path-encoding).
+
+- Remove `decodeURIComponent` applied to a path parameter, in a codec or in the
+  page: decoding twice turns `100%25` into an error or another value.
+- Remove `encodeURIComponent` applied to a value given to `navigate`,
+  `createUrlTree`, `redirectTo`, a router link or `pathParams.set`: it would be
+  encoded twice.
+- A `/` in a value is now written `%2F` and stays in its parameter.
+- Server functions and query parameters are unchanged.
+
 ## Upgrading to 0.20
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,
