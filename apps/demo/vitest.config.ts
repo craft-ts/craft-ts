@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { craftTextLoaderPlugin } from '../../tools/vite-text-loader-plugin.mjs';
+import { craftTsrx } from '../../libs/tsrx/src/vite.ts';
 import { behaviorProofReporter } from '../../libs/dev-tools/src/scripts/behavior-proof-index.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -11,7 +12,7 @@ const workspaceRoot = path.resolve(root, '../..');
 export default defineConfig({
   root,
   cacheDir: '../../node_modules/.vite/apps/demo-test',
-  plugins: [craftTextLoaderPlugin()],
+  plugins: [craftTextLoaderPlugin(), craftTsrx()],
   resolve: {
     tsconfigPaths: true,
     alias: {

@@ -95,6 +95,22 @@ function hasMarkup(node: Node): boolean {
   return MARKUP.has(node.type) || childNodes(node).some(hasMarkup);
 }
 
+/** Un `yield` écrit dans la préparation, hors balisage et fonctions imbriquées. */
+function yieldsOutsideMarkup(node: Node): boolean {
+  return (
+    node.type === 'YieldExpression' ||
+    (!FUNCTIONS.has(node.type) &&
+      !MARKUP.has(node.type) &&
+      childNodes(node).some(yieldsOutsideMarkup))
+  );
+}
+
+/** Un `yield` écrit dans le balisage, hors fonctions imbriquées. */
+function yieldsInMarkup(node: Node): boolean {
+  if (MARKUP.has(node.type)) return yields(node);
+  return !FUNCTIONS.has(node.type) && childNodes(node).some(yieldsInMarkup);
+}
+
 /** Règle des blancs de JSX ; les espaces insécables sont gardées. */
 function textValue(value: string): string {
   const lines = value.split(/\r\n|\n|\r/);
@@ -176,11 +192,58 @@ export function compile(source: string, filename: string): CompileResult {
         cursor = current.end;
         return;
       }
+      const factory = grammarOnlyFactory(current);
+      if (factory) {
+        parts.push(copy(cursor, factory.node.start), ...arrow(factory));
+        cursor = factory.node.end;
+        return;
+      }
       scoped(current, () => childNodes(current).forEach(walk));
     };
     walk(node);
     parts.push(copy(cursor, node.end));
     return parts;
+  }
+
+  interface Factory {
+    readonly node: Node;
+    readonly body: Node;
+  }
+
+  /**
+   * La fabrique d'un composant écrite `function*` pour la seule grammaire :
+   * `yield*` n'est admis dans le balisage que dans un générateur. Une fois les
+   * lectures enveloppées, il n'en reste aucune, et la fabrique redevient la
+   * fonction fléchée qu'écrit l'hyperscript, avec le même type.
+   */
+  function grammarOnlyFactory(node: Node): Factory | undefined {
+    if (node.type !== 'CallExpression') return undefined;
+    const callee = child(node, 'callee');
+    if (!callee || prop(callee, 'name') !== 'craftComponent') return undefined;
+    if (!needed.has('craftComponent')) return undefined;
+    const factory = list(node, 'arguments')[1];
+    const body = factory ? child(factory, 'body') : undefined;
+    if (
+      factory?.type !== 'FunctionExpression' ||
+      prop(factory, 'generator') !== true ||
+      child(factory, 'id') ||
+      child(factory, 'returnType') ||
+      child(factory, 'typeParameters') ||
+      !body ||
+      yieldsOutsideMarkup(body) ||
+      !yieldsInMarkup(body)
+    )
+      return undefined;
+    return { node: factory, body };
+  }
+
+  function arrow({ node, body }: Factory): Part[] {
+    return scoped(node, () => [
+      gen('('),
+      ...join(list(node, 'params').map(code), ', '),
+      gen(') => '),
+      ...code(body),
+    ]);
   }
 
   /** Une valeur de balisage : rendue réactive si elle lit avec `yield*`. */

@@ -1,17 +1,13 @@
 {
   "extends": "./tsconfig.json",
+  "contentMappers": [
+    { "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }
+  ],
+  "tsrx": { "compiler": "@craft-ts/tsrx" },
   "compilerOptions": {
     "outDir": "../../dist/out-tsc",
-    "types": [
-      "vitest/globals",
-      "node"
-    ]
+    "types": ["vitest/globals", "node"]
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.d.ts"
-  ],
-  "exclude": [
-    "src/main.ts"
-  ]
+  "include": ["src/**/*.ts", "src/**/*.d.ts"],
+  "exclude": ["src/main.ts"]
 }

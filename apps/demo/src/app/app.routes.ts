@@ -165,6 +165,16 @@ export const { demoRoutes } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: tsrx-orders */
+  {
+    path: 'tsrx-orders',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/tsrx/loading-orders-tsrx.tsrx')).then(
+        ({ default: component }) => component,
+      ),
+    ),
+  },
+
   /* demo-route-end */ /* demo-route: loading-lab */
   craftRoute('loading-lab', {
     ...loadCraftComponent(({ withRetry }) =>
@@ -550,6 +560,7 @@ type DemoRoutePath =
   | 'component-composition'
   | 'content-projection'
   | 'loading-lab'
+  | 'tsrx-orders'
   | 'pending-node'
   | 'pending-node/exception'
   | 'css-vars'

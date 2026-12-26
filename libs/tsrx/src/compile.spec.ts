@@ -99,6 +99,30 @@ describe('éléments', () => {
   });
 });
 
+describe('fabrique d’un composant', () => {
+  const component = (factory: string): string =>
+    body(
+      "import { craftComponent } from '@craft-ts/component';\nconst C = craftComponent('C', " +
+        factory +
+        ');',
+    );
+
+  it('redevient une fonction fléchée quand `yield*` n’est que dans le balisage', () => {
+    expect(
+      component('function* (props: P) { return <p>{yield* x()}</p>; }'),
+    ).toContain(
+      "craftComponent('C', (props: P) => { return p(function* () { return yield* x(); }); });",
+    );
+  });
+
+  it.each([
+    'function* () { const a = yield* A(); return <p>{yield* a.x()}</p>; }',
+    'function* () { return <p>fixe</p>; }',
+  ])('reste un générateur : %s', (factory) => {
+    expect(component(factory)).toContain("craftComponent('C', function* () {");
+  });
+});
+
 describe('@if et @for', () => {
   it('garde le nom écrit, jusque dans `@else if`', () => {
     expect(
