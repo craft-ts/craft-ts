@@ -1954,9 +1954,7 @@ const sessionTraceCache = new Map<
   }
 >();
 
-function storedSessionTraces(
-  store: DebugSessionStore,
-): {
+function storedSessionTraces(store: DebugSessionStore): {
   summary: ReturnType<DebugSessionStore['list']>[number];
   trace: Pick<SessionTrace, 'steps' | 'hash'>;
   launchedByTooling: boolean;
