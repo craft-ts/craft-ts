@@ -25,7 +25,7 @@ import {
 } from '@craft-ts/core/server';
 import { CRAFT_FORM_ENDPOINT } from '@craft-ts/core';
 import { respondWithApplication } from './node-adapter';
-import { FORM_PAGE_PATH, FORM_RETURN_PATH, formRoute } from './form-route';
+import { formPageOf, formRoute } from './form-route';
 import { createDemoForms } from './server-forms';
 import { renderDeferredApi, renderPage, type RenderAssets } from './server';
 import { SERVER_FUNCTIONS_PATH, serverFunctionRoute } from './server-functions';
@@ -232,15 +232,11 @@ async function handleRequest(
     return;
   }
 
-  const page =
-    requestUrl.pathname === FORM_PAGE_PATH
-      ? await forms.page(
-          new Request(requestUrl, {
-            headers: { cookie: request.headers.cookie ?? '' },
-          }),
-          { returnPath: FORM_RETURN_PATH },
-        )
-      : undefined;
+  const page = await formPageOf(
+    forms,
+    requestUrl,
+    request.headers.cookie ?? '',
+  );
   const result = await renderPage(requestUrl, assets, cspNonce, page?.form);
   const headers = page?.headers({ 'cache-control': 'no-store' });
   const cookies = headers?.getSetCookie() ?? [];

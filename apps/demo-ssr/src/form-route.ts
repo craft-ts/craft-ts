@@ -1,5 +1,6 @@
 import {
   createHttpServer,
+  type ServerFormPage,
   type ServerForms,
   type ServerRoute,
 } from '@craft-ts/core/server';
@@ -12,11 +13,25 @@ export const FORM_PAGE_PATH = '/form-without-js';
 /** Where the form sends the visitor once the function ran. */
 export const FORM_RETURN_PATH = `${FORM_PAGE_PATH}?envoye=1`;
 
+/** The form of a page, the same in development and in production. */
+export async function formPageOf(
+  forms: ServerForms,
+  url: URL,
+  cookie: string,
+): Promise<ServerFormPage | undefined> {
+  // `renderPage` serves the page with a final slash too.
+  if (url.pathname.replace(/\/$/, '') !== FORM_PAGE_PATH) return undefined;
+  return forms.page(new Request(url, { headers: { cookie } }), {
+    returnPath: FORM_RETURN_PATH,
+  });
+}
+
 export function formRoute(forms: ServerForms, assets?: RenderAssets) {
   return {
     method: 'POST',
     path: forms.path,
     maxBodyBytes: (request) => forms.bodyLimit(request),
+    refuseBeforeBody: forms.refuseBeforeBody,
     handler: async (request, context) => {
       const outcome = await forms.handle(request);
       if (outcome.type !== 'invalid') return outcome.response;

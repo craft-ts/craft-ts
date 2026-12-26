@@ -127,10 +127,12 @@ test.describe('avec JavaScript', () => {
     release();
     await page.waitForLoadState('networkidle');
 
-    await expect(page).toHaveURL('/form-without-js?envoye=1');
+    // The address put back is the page's, not the one a success goes to.
+    await expect(page).toHaveURL('/form-without-js');
     await expect(page.getByTestId('animal-error')).toContainText(
       'Le nom doit faire de 2 à 60 caractères.',
     );
+    await expect(page.getByText('Votre animal est ajouté.')).toHaveCount(0);
     await expect(page.getByLabel('Nom')).toHaveValue('M');
     expect(errors).toEqual([]);
 

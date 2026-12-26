@@ -71,7 +71,7 @@ function ssrDemoPlugin() {
             const [
               { serverFunctionRoute },
               { createDemoForms },
-              { developmentApplication, FORM_PAGE_PATH, FORM_RETURN_PATH },
+              { developmentApplication, formPageOf },
               { respondWithApplication },
             ] = await Promise.all([
               server.ssrLoadModule('/src/server-functions.ts'),
@@ -106,15 +106,11 @@ function ssrDemoPlugin() {
               return;
             }
 
-            const page =
-              url.pathname === FORM_PAGE_PATH
-                ? await forms.page(
-                    new Request(url, {
-                      headers: { cookie: request.headers.cookie ?? '' },
-                    }),
-                    { returnPath: FORM_RETURN_PATH },
-                  )
-                : undefined;
+            const page = await formPageOf(
+              forms,
+              url,
+              request.headers.cookie ?? '',
+            );
             const result = await renderer.renderPage(
               url,
               undefined,
