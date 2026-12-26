@@ -160,13 +160,19 @@ const graphByNode = new WeakMap<
   DependencyGraph
 >();
 
+/**
+ * Ids hold absolute file paths: the checkout directory is left out, so that the
+ * same code has the same hash on every machine.
+ */
 export function graphHash(graph: DependencyGraph): string {
+  const root = `${graph.rootDir.split('\\').join('/').replace(/\/+$/, '')}/`;
+  const portable = (id: string) => id.replaceAll(root, '');
   return createHash('sha256')
     .update(
       JSON.stringify({
-        nodes: graph.nodes.map((node) => node.id),
+        nodes: graph.nodes.map((node) => portable(node.id)),
         edges: graph.edges.map(
-          (edge) => `${edge.from}:${edge.kind}:${edge.to}`,
+          (edge) => `${portable(edge.from)}:${edge.kind}:${portable(edge.to)}`,
         ),
       }),
     )

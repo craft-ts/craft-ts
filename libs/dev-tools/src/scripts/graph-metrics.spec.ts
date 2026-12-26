@@ -279,6 +279,32 @@ describe('analyzeDependencyGraph metrics', () => {
     );
     expect(graphHash(graph)).toBe(graphHash(withoutMetrics));
   });
+
+  it('gives the same graphHash whatever the checkout directory', async () => {
+    const files = {
+      'panel.ts': `
+        ${CRAFT_STUBS}
+        const Panel = craftComponent('Panel', function* () {
+          const filter = yield* state('filter', 'all');
+          return div([span('x')]);
+        });
+      `,
+    };
+    const analyze = async () => {
+      const rootDir = await fixture(files);
+      return analyzeDependencyGraph({
+        rootDir,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+    };
+    const [first, second] = [await analyze(), await analyze()];
+
+    expect(first.rootDir).not.toBe(second.rootDir);
+    expect(first.nodes.map(({ id }) => id)).not.toEqual(
+      second.nodes.map(({ id }) => id),
+    );
+    expect(graphHash(first)).toBe(graphHash(second));
+  });
 });
 
 describe('rankings', () => {
