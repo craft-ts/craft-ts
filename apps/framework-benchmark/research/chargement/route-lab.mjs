@@ -2,12 +2,21 @@
 //   node route-lab.mjs --variantes ref=<dossier>,aa=<dossier>[,c1=<dossier>…]
 //     [--routes /counter,/herbier] [--passes 9] [--chargements 15] [--ralenti 1]
 //     [--postes] [--essai] [--dom-different <nom>[,<nom>]] [--sortie <fichier.json>]
+// Navigation interne, sans rechargement (étape N0) :
+//   node route-lab.mjs --mode navigation --variantes ref=<dossier>,aa=<dossier>
+//     [--routes …] [--passes 9] [--ecartes 20] [--allers 20] [--sans-transitions]
+//     [--repartition] [--reprise] [--essai] [--sortie <fichier.json>]
+// Après chaque passe de navigation, <sortie>.partiel garde les passes finies ;
+// --reprise continue une série coupée (ou ne refait que la trace).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -33,6 +42,16 @@ const ROUTES = {
     marque: 'Herbier design system',
   },
 };
+// Route de départ de la navigation interne. Hors de ROUTES : ce n'est pas une cible.
+const DEPART = {
+  chemin: '/craft-service/counter',
+  selecteur: 'main h1',
+  titre: 'main h1',
+  texte: 'craftService Counter · provideFnWrapper',
+};
+// Pause après un aller. /herbier : ses animations d'entrée finissent à 900 ms.
+const PAUSE_ALLER_MS = { '/counter': 250, '/herbier': 1000 };
+const PAUSE_RETOUR_MS = 250;
 const SEUIL = 0.03;
 const REPOS_MS = 400;
 const GARDE_MS = 15_000;
@@ -65,10 +84,32 @@ const COLONNES = [
   'tache',
   'horloge',
 ];
+const TRAJETS = ['aller', 'retour', 'allerRetour'];
+const COLONNES_NAV = [
+  'thread',
+  'script',
+  'style',
+  'layout',
+  'reste',
+  'tache',
+  'processus',
+  'horloge',
+  'repos',
+  'partScript',
+  'partStyle',
+  'partLayout',
+  'partReste',
+];
 
 const { values: opt } = parseArgs({
   options: {
     variantes: { type: 'string' },
+    mode: { type: 'string', default: 'chargement' },
+    ecartes: { type: 'string', default: '20' },
+    allers: { type: 'string', default: '20' },
+    'sans-transitions': { type: 'boolean', default: false },
+    repartition: { type: 'boolean', default: false },
+    reprise: { type: 'boolean', default: false },
     routes: { type: 'string', default: '/counter,/herbier' },
     passes: { type: 'string', default: '9' },
     chargements: { type: 'string', default: '15' },
@@ -88,6 +129,8 @@ const exiger = (condition, message) => {
 const passes = Number(opt.passes);
 const chargements = Number(opt.chargements);
 const ralenti = Number(opt.ralenti);
+const ecartes = Number(opt.ecartes);
+const allers = Number(opt.allers);
 const routes = opt.routes.split(',');
 const domDifferent = opt['dom-different'].split(',').filter(Boolean);
 const variantes = (opt.variantes ?? '')
@@ -97,6 +140,14 @@ const variantes = (opt.variantes ?? '')
     const i = v.indexOf('=');
     return { nom: v.slice(0, i), dossier: resolve(v.slice(i + 1)) };
   });
+exiger(
+  ['chargement', 'navigation'].includes(opt.mode),
+  `mode inconnu : ${opt.mode}`,
+);
+exiger(
+  opt.mode !== 'navigation' || (ecartes >= 0 && allers >= 1),
+  '--ecartes >= 0 et --allers >= 1',
+);
 exiger(
   variantes.length && variantes.every((v) => v.nom),
   '--variantes nom=dossier[,nom=dossier] est obligatoire',
@@ -430,7 +481,7 @@ const resume = (l) => ({
   max: arrondi(Math.max(...l)),
 });
 
-function agreger(cibles, echantillons) {
+function agreger(cibles, echantillons, colonnes = COLONNES) {
   const reference = cibles[0].nom;
   return Object.fromEntries(
     routes.map((route) => {
@@ -441,7 +492,7 @@ function agreger(cibles, echantillons) {
           cibles.map(({ nom }) => [
             nom,
             Object.fromEntries(
-              COLONNES.map((k) => {
+              colonnes.map((k) => {
                 const v = parPasse(nom, k);
                 const ref = parPasse(reference, k);
                 return [
@@ -470,7 +521,12 @@ function agreger(cibles, echantillons) {
 
 const signe = (x) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(1)}`;
 
-function afficher(cibles, agregats) {
+function afficher(
+  cibles,
+  agregats,
+  colonnes = COLONNES,
+  suivies = ['thread', 'processus', 'repos'],
+) {
   for (const route of routes) {
     console.log(`\n${route}`);
     console.table(
@@ -478,7 +534,7 @@ function afficher(cibles, agregats) {
         cibles.map(({ nom }) => [
           nom,
           Object.fromEntries(
-            COLONNES.map((k) => {
+            colonnes.map((k) => {
               const a = agregats[route][nom][k];
               return [
                 k,
@@ -490,7 +546,7 @@ function afficher(cibles, agregats) {
       ),
     );
     for (const { nom } of cibles.slice(1)) {
-      for (const k of ['thread', 'processus', 'repos']) {
+      for (const k of suivies) {
         const a = agregats[route][nom][k];
         console.log(
           `${nom} ${k} écart par passe (%) : ${a.ecartParPasse.map(signe).join(' / ')} ; des médianes : ${signe(a.ecartDesMedianes)}`,
@@ -665,6 +721,863 @@ async function mesurerPostes(reference) {
   }
 }
 
+// ---------------------------------------------------------------- navigation interne
+
+const normal = (s) => s.replace(/\d{4,}/g, '#');
+const attendre = (ms) => new Promise((d) => setTimeout(d, ms));
+const definition = (route) =>
+  route === DEPART.chemin ? DEPART : ROUTES[route];
+
+/**
+ * Exécuté dans la page. Fait `history.go(delta)`, attend le titre exact de la
+ * route visée puis deux images. `delta` nul : fenêtre vide (deux images).
+ */
+const agir = ([delta, texte, gardeMs, marquer]) =>
+  new Promise((ok) => {
+    const t0 = performance.now();
+    let garde;
+    const finir = () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (marquer) performance.mark('n0-fin');
+          clearTimeout(garde);
+          ok({
+            horloge: performance.now() - t0,
+            elements: document.querySelectorAll('*:not(script):not(link)')
+              .length,
+          });
+        }),
+      );
+    if (!delta) return finir();
+    const observateur = new MutationObserver(() => {
+      if (document.querySelector('main h1')?.textContent.trim() !== texte)
+        return;
+      observateur.disconnect();
+      finir();
+    });
+    observateur.observe(document.querySelector('main'), {
+      childList: true,
+      subtree: true,
+    });
+    garde = setTimeout(() => {
+      observateur.disconnect();
+      ok({ erreur: document.querySelector('main h1')?.textContent.trim() });
+    }, gardeMs);
+    if (marquer) performance.mark('n0-debut');
+    history.go(delta);
+  });
+
+// Attend le titre exact de la route (chargement à froid et premier clic).
+const titrePresent = (page, route) =>
+  page.waitForFunction(
+    (texte) =>
+      document.readyState === 'complete' &&
+      document.querySelector('main h1')?.textContent.trim() === texte,
+    definition(route).texte,
+    { timeout: GARDE_MS, polling: 'raf' },
+  );
+
+async function etatDe(page, route) {
+  const def = definition(route);
+  const etat = await page.evaluate(etatPage, [def.selecteur, def.titre]);
+  return { ...etat, chemin: await page.evaluate(() => location.pathname) };
+}
+
+/** Même corps, même nombre d'éléments, titre et URL exacts. */
+function exigerEtat(etat, attendu, route, ou) {
+  exiger(etat.present, `${ou} : sélecteur absent`);
+  exiger(
+    etat.chemin === route,
+    `${ou} : URL ${etat.chemin} au lieu de ${route}`,
+  );
+  exiger(
+    etat.titre === definition(route).texte,
+    `${ou} : titre « ${etat.titre} »`,
+  );
+  exiger(
+    etat.elements === attendu.elements,
+    `${ou} : ${etat.elements} éléments au lieu de ${attendu.elements}`,
+  );
+  exiger(normal(etat.corps) === attendu.corps, `${ou} : corps différent`);
+}
+
+// Contrôles seulement : compte les appels de transition et leur issue.
+const espionVT = () => {
+  const origine = document.startViewTransition;
+  if (!origine) return;
+  window.__vt = [];
+  document.startViewTransition = function (cb) {
+    const appel = {};
+    window.__vt.push(appel);
+    const t0 = performance.now();
+    const t = origine.call(document, cb);
+    t.ready.then(
+      () => (appel.ready = 'tenue'),
+      (e) => (appel.ready = e.name),
+    );
+    t.finished.then(
+      () => (appel.finiMs = performance.now() - t0),
+      (e) => (appel.finiMs = e.name),
+    );
+    return t;
+  };
+};
+const sansTransition = () => {
+  document.startViewTransition = undefined;
+};
+
+/** État au chargement à froid d'une route, dans un contexte neuf. */
+async function etatAFroid(browser, cible, route) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+  });
+  try {
+    const page = await context.newPage();
+    const erreurs = [];
+    page.on('pageerror', (e) => erreurs.push(e.message));
+    if (cible.sansVT) await page.addInitScript(sansTransition);
+    cible.serveur.manquants.length = 0;
+    const ou = `à froid ${cible.nom} ${route}`;
+    await page.goto(`${cible.serveur.url}${route}`);
+    await titrePresent(page, route).catch(() => {
+      throw new Arret(
+        `${ou} : titre non atteint ; erreurs : ${erreurs.join(' | ') || 'aucune'} ; 404 : ${cible.serveur.manquants.join(', ') || 'aucun'}`,
+      );
+    });
+    await attendre(1200);
+    const etat = await etatDe(page, route);
+    exiger(!erreurs.length, `${ou} : ${erreurs.join(' | ')}`);
+    exiger(
+      !cible.serveur.manquants.length,
+      `${ou} : 404 : ${cible.serveur.manquants.join(', ')}`,
+    );
+    return etat;
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Une page chargée une fois sur la route de départ, la première visite de
+ * `route` par son lien, puis des allers-retours par l'historique.
+ */
+async function seanceNavigation(
+  browser,
+  session,
+  cible,
+  route,
+  froid,
+  { ecartes, allers, espion = false, tracer = false },
+) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+  });
+  const ou = `${cible.nom} ${route}`;
+  try {
+    const page = await context.newPage();
+    const erreurs = [];
+    page.on('pageerror', (e) => erreurs.push(e.message));
+    if (cible.sansVT) await page.addInitScript(sansTransition);
+    if (espion) await page.addInitScript(espionVT);
+    const { manquants } = cible.serveur;
+    manquants.length = 0;
+    const sain = () => {
+      exiger(!erreurs.length, `${ou} : erreur : ${erreurs.join(' | ')}`);
+      exiger(!manquants.length, `${ou} : 404 : ${manquants.join(', ')}`);
+    };
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
+    await page.goto(`${cible.serveur.url}${DEPART.chemin}`);
+    await titrePresent(page, DEPART.chemin);
+    await attendre(700);
+    const pid = await rendu(session);
+    exigerEtat(
+      await etatDe(page, DEPART.chemin),
+      froid[DEPART.chemin],
+      DEPART.chemin,
+      `${ou} départ`,
+    );
+    // Première visite par le vrai lien du panneau, hors mesure.
+    await page.click('[data-testid=nav-toggle]');
+    await page.mouse.move(1279, 719);
+    const lien = `a[data-testid=nav-link][href="${route}"]`;
+    await page.waitForSelector(lien);
+    exiger((await page.$$(lien)).length === 1, `${ou} : lien non unique`);
+    await page.$eval(lien, (a) => a.click());
+    await titrePresent(page, route);
+    await attendre(1200);
+    exigerEtat(await etatDe(page, route), froid[route], route, `${ou} lien`);
+    sain();
+
+    const fenetre = async (delta, destination, pause, marquer) => {
+      const a = await releve(cdp, pid);
+      const r = await page.evaluate(agir, [
+        delta,
+        definition(destination).texte,
+        GARDE_MS,
+        marquer,
+      ]);
+      exiger(
+        r.erreur === undefined,
+        `${ou} : ${destination} non atteinte en ${GARDE_MS / 1000} s (titre « ${r.erreur} »)`,
+      );
+      const z = await releve(cdp, pid);
+      await attendre(pause);
+      const y = await releve(cdp, pid);
+      const d = (b, nom) => (b.m[nom] - a.m[nom]) * 1000;
+      const v = {
+        thread: d(z, 'ThreadTime'),
+        script: d(z, 'ScriptDuration'),
+        style: d(z, 'RecalcStyleDuration'),
+        layout: d(z, 'LayoutDuration'),
+        tache: d(z, 'TaskDuration'),
+        processus: z.processus - a.processus,
+        horloge: r.horloge,
+        repos: d(y, 'ThreadTime'),
+      };
+      return { v, elements: r.elements };
+    };
+    const trajet = async (delta, destination, pause, marquer) => {
+      const f = await fenetre(delta, destination, pause, marquer);
+      const etat = await etatDe(page, destination);
+      exigerEtat(etat, froid[destination], destination, `${ou} après trajet`);
+      exiger(
+        f.elements === etat.elements,
+        `${ou} : ${f.elements} éléments à la fin, ${etat.elements} après la pause`,
+      );
+      sain();
+      return f.v;
+    };
+    // L'historique est [départ, cible] : le tour commence par le retour.
+    const tour = async (marquer = false) => {
+      const retour = await trajet(-1, DEPART.chemin, PAUSE_RETOUR_MS, marquer);
+      const aller = await trajet(1, route, PAUSE_ALLER_MS[route], marquer);
+      return { aller, retour };
+    };
+    const compteurs = async () => {
+      await cdp.send('HeapProfiler.collectGarbage');
+      const { metrics } = await cdp.send('Performance.getMetrics');
+      const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]));
+      return {
+        noeuds: m.Nodes,
+        ecouteurs: m.JSEventListeners,
+        tasOctets: m.JSHeapUsedSize,
+      };
+    };
+
+    const toursEcartes = [];
+    for (let i = 0; i < ecartes; i++) toursEcartes.push(await tour());
+    const debut = await compteurs();
+    const evenements = [];
+    if (tracer) {
+      session.on('Tracing.dataCollected', (e) => evenements.push(...e.value));
+      await session.send('Tracing.start', {
+        transferMode: 'ReportEvents',
+        traceConfig: { includedCategories: CATEGORIES_TRACE },
+      });
+    }
+    const tours = [];
+    for (let i = 0; i < allers; i++) tours.push(await tour(tracer));
+    if (tracer) {
+      const fini = new Promise((d) =>
+        session.once('Tracing.tracingComplete', d),
+      );
+      await session.send('Tracing.end');
+      await fini;
+      session.removeAllListeners('Tracing.dataCollected');
+    }
+    // Socle du protocole : fenêtres sans navigation, sur la route de départ.
+    await trajet(-1, DEPART.chemin, PAUSE_RETOUR_MS);
+    const vides = [];
+    for (let i = 0; i < 5; i++)
+      vides.push((await fenetre(0, DEPART.chemin, PAUSE_RETOUR_MS)).v);
+    await trajet(1, route, PAUSE_ALLER_MS[route]);
+    const fin = await compteurs();
+    exiger((await rendu(session)) === pid, `${ou} : processus de rendu changé`);
+    sain();
+    const transitions = espion
+      ? await page.evaluate(() => window.__vt ?? null)
+      : undefined;
+    const sansVTEffectif = await page.evaluate(
+      () => document.startViewTransition === undefined,
+    );
+    exiger(sansVTEffectif === !!cible.sansVT, `${ou} : startViewTransition`);
+    return {
+      toursEcartes,
+      tours,
+      vides,
+      debut,
+      fin,
+      transitions,
+      evenements,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+/** Colonnes d'un tour pour les trois trajets, avec le reste et les parts. */
+function colonnesDuTour({ aller, retour }) {
+  const somme = Object.fromEntries(
+    Object.keys(aller).map((k) => [k, aller[k] + retour[k]]),
+  );
+  return Object.fromEntries(
+    Object.entries({ aller, retour, allerRetour: somme }).map(([nom, v]) => {
+      const reste = v.thread - v.script - v.style - v.layout;
+      const part = (x) => (x / v.thread) * 100;
+      return [
+        nom,
+        {
+          ...v,
+          reste,
+          partScript: part(v.script),
+          partStyle: part(v.style),
+          partLayout: part(v.layout),
+          partReste: part(reste),
+        },
+      ];
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- reprise
+
+/** Écriture atomique : fichier temporaire puis renommage. */
+function ecrireAtomique(fichier, objet) {
+  mkdirSync(dirname(resolve(fichier)), { recursive: true });
+  writeFileSync(`${fichier}.tmp`, JSON.stringify(objet) + '\n');
+  renameSync(`${fichier}.tmp`, fichier);
+}
+
+const fichierPartiel = () => `${opt.sortie}.partiel`;
+
+const loadavgTexte = () => readFileSync('/proc/loadavg', 'utf8').trim();
+
+/** Ce qui doit être identique pour continuer une série. */
+const signature = (options, essai, liste) =>
+  JSON.stringify({
+    options,
+    essai,
+    variantes: liste.map((v) => [v.nom, v.sha256]),
+  });
+
+/**
+ * Sans `--reprise` : série neuve (refus si un fichier partiel serait écrasé).
+ * Avec : reprend `<sortie>.partiel`, sinon un JSON final dont la série est faite.
+ */
+function lireReprise(options) {
+  const lireJson = (f) =>
+    existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  if (!opt.reprise) {
+    exiger(
+      !existsSync(fichierPartiel()),
+      `${fichierPartiel()} existe : ajouter --reprise, ou le déplacer`,
+    );
+    return {};
+  }
+  const attendue = signature(options, opt.essai, variantes);
+  const verifier = (x, fichier) =>
+    exiger(
+      signature(x.options, x.essai, x.variantes) === attendue,
+      `reprise refusée : options ou empreintes différentes de celles de ${fichier}`,
+    );
+  const partiel = lireJson(fichierPartiel());
+  if (partiel) {
+    verifier(partiel, fichierPartiel());
+    return { partiel };
+  }
+  const final = lireJson(opt.sortie);
+  if (final?.etape === 'N0' && final.seances) {
+    verifier(final, opt.sortie);
+    return { final };
+  }
+  return {};
+}
+
+/** Échantillons de toute la série, reconstruits depuis les passes finies. */
+function rassembler(cibles, faites) {
+  return Object.fromEntries(
+    TRAJETS.map((t) => [
+      t,
+      Object.fromEntries(
+        routes.map((route) => [
+          route,
+          Object.fromEntries(
+            cibles.map((c) => [
+              c.nom,
+              Object.fromEntries(
+                COLONNES_NAV.map((k) => [
+                  k,
+                  faites.map((x) => x.echantillons[t][route][c.nom][k]),
+                ]),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    ]),
+  );
+}
+
+async function serieNavigation(cibles, froid, partiel, options) {
+  const etat = partiel ?? {
+    options,
+    essai: opt.essai,
+    variantes: variantes.map(({ nom, sha256 }) => ({ nom, sha256 })),
+    chargeDebut: loadavg(),
+    reprises: [],
+    passesFaites: [],
+  };
+  const faites = etat.passesFaites;
+  if (partiel) {
+    const passe = faites.length < passes ? faites.length + 1 : null;
+    etat.reprises.push({ heure: new Date().toISOString(), passe });
+    ecrireAtomique(fichierPartiel(), etat);
+    console.log(
+      `reprise : ${faites.length} passes finies gardées, suite à la passe ${passe ?? '(aucune)'}`,
+    );
+  }
+  const arrondir = (o) =>
+    Object.fromEntries(Object.entries(o).map(([k, v]) => [k, arrondi(v)]));
+  // La chauffe (p = 0) est refaite à chaque processus ; les passes finies, non.
+  // L'ordre en miroir dépend du numéro `p` de la passe.
+  const restantes = [];
+  for (let p = faites.length + 1; p <= passes; p++) restantes.push(p);
+  for (const p of restantes.length ? [0, ...restantes] : []) {
+    const echantillons = Object.fromEntries(
+      TRAJETS.map((t) => [
+        t,
+        Object.fromEntries(
+          routes.map((route) => [
+            route,
+            Object.fromEntries(
+              cibles.map((c) => [
+                c.nom,
+                Object.fromEntries(COLONNES_NAV.map((k) => [k, []])),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    );
+    const seances = [];
+    const debutPasse = {
+      heure: new Date().toISOString(),
+      loadavg: loadavgTexte(),
+    };
+    await avecNavigateur(async (browser, session) => {
+      for (const route of routes) {
+        // Ordre en miroir, départ inversé une passe sur deux.
+        const tete =
+          p % 2 || cibles.length < 2
+            ? cibles
+            : [cibles[1], cibles[0], ...cibles.slice(2)];
+        for (const [rang, c] of [...tete, ...[...tete].reverse()].entries()) {
+          const s = await seanceNavigation(browser, session, c, route, froid, {
+            ecartes,
+            allers,
+          });
+          if (!p) continue;
+          for (const tour of s.tours) {
+            const colonnes = colonnesDuTour(tour);
+            for (const t of TRAJETS)
+              for (const k of COLONNES_NAV)
+                echantillons[t][route][c.nom][k].push(colonnes[t][k]);
+          }
+          const brut = (tours, sens) => ({
+            ...Object.fromEntries(
+              Object.keys(tours[0]?.[sens] ?? {}).map((k) => [
+                k,
+                tours.map((x) => arrondi(x[sens][k])),
+              ]),
+            ),
+          });
+          seances.push({
+            passe: p,
+            route,
+            cible: c.nom,
+            rang,
+            ecartesThread: {
+              aller: s.toursEcartes.map((x) => arrondi(x.aller.thread)),
+              retour: s.toursEcartes.map((x) => arrondi(x.retour.thread)),
+            },
+            aller: brut(s.tours, 'aller'),
+            retour: brut(s.tours, 'retour'),
+            vides: s.vides.map(arrondir),
+            debut: s.debut,
+            fin: s.fin,
+          });
+        }
+      }
+    });
+    if (p) {
+      faites.push({
+        passe: p,
+        debut: debutPasse,
+        fin: { heure: new Date().toISOString(), loadavg: loadavgTexte() },
+        echantillons,
+        seances,
+      });
+      ecrireAtomique(fichierPartiel(), etat);
+    }
+    console.log(
+      `  passe ${p || 'de chauffe'} faite, charge ${loadavg()[0].toFixed(2)}`,
+    );
+  }
+  return {
+    charge: [etat.chargeDebut, loadavg()],
+    reprises: etat.reprises,
+    passes: faites.map(({ passe, debut, fin }) => ({ passe, debut, fin })),
+    echantillons: rassembler(cibles, faites),
+    seances: faites.flatMap((x) => x.seances),
+  };
+}
+
+// Trace : temps propre du fil principal entre les marques, par poste.
+const CATEGORIES_TRACE = [
+  'devtools.timeline',
+  'disabled-by-default-devtools.timeline',
+  'v8',
+  'v8.execute',
+  'toplevel',
+  'blink.user_timing',
+];
+const POSTES_TRACE = [
+  [
+    'compilation',
+    /^(v8\.compile|v8\.parse|V8\.Compile|V8\.Parse|v8\.produce|V8\.Preparse|v8\.wasm)|CompileModule|CompileCode/i,
+  ],
+  ['ramasse-miettes', /GC|Scaveng|BlinkGC/],
+  [
+    'javascript',
+    /^(v8\.callFunction|FunctionCall|RunMicrotasks|EvaluateScript|TimerFire|FireAnimationFrame|EventDispatch)$/,
+  ],
+  ['style', /^UpdateLayoutTree$/],
+  ['miseEnPage', /^(Layout|HitTest)$/],
+  ['dessin', /^(PrePaint|Paint|PaintImage|Layerize|UpdateLayer|Commit)$/],
+];
+const NOMS_POSTES = [...POSTES_TRACE.map(([n]) => n), 'reste'];
+
+/** Une entrée par fenêtre, dans l'ordre : retour, aller, retour, aller… */
+function fenetresDeTrace(evenements) {
+  const marques = evenements
+    .filter((e) => e.name === 'n0-debut' || e.name === 'n0-fin')
+    .sort((a, b) => a.ts - b.ts);
+  exiger(
+    marques.length && !(marques.length % 2),
+    `${marques.length} marques dans la trace`,
+  );
+  exiger(
+    marques.every((m) => m.tts !== undefined),
+    'marques sans horloge de fil (tts)',
+  );
+  const fil = `${marques[0].pid}:${marques[0].tid}`;
+  const duFil = evenements
+    .filter(
+      (e) =>
+        e.ph === 'X' &&
+        `${e.pid}:${e.tid}` === fil &&
+        e.tts !== undefined &&
+        e.tdur !== undefined,
+    )
+    .sort((a, b) => a.ts - b.ts || b.dur - a.dur);
+  const fenetres = [];
+  for (let i = 0; i < marques.length; i += 2) {
+    exiger(
+      marques[i].name === 'n0-debut' && marques[i + 1].name === 'n0-fin',
+      'marques mal appariées',
+    );
+    const A = marques[i].tts;
+    const Z = marques[i + 1].tts;
+    const postes = Object.fromEntries(NOMS_POSTES.map((n) => [n, 0]));
+    const noms = {};
+    const pile = [];
+    for (const e of duFil) {
+      // Durée coupée aux marques, sur l'horloge du fil.
+      const d = Math.min(e.tts + e.tdur, Z) - Math.max(e.tts, A);
+      if (d <= 0) continue;
+      while (pile.length && pile.at(-1).e.ts + pile.at(-1).e.dur <= e.ts)
+        pile.pop();
+      const parent = pile.at(-1);
+      let poste =
+        POSTES_TRACE.find(([, re]) => re.test(e.name))?.[0] ?? 'reste';
+      // Un événement non classé prend le poste de son parent.
+      if (poste === 'reste' && parent) poste = parent.poste;
+      if (parent) {
+        postes[parent.poste] -= d / 1000;
+        noms[parent.e.name] -= d / 1000;
+      }
+      postes[poste] += d / 1000;
+      noms[e.name] = (noms[e.name] ?? 0) + d / 1000;
+      pile.push({ e, poste });
+    }
+    fenetres.push({ postes, noms });
+  }
+  return fenetres;
+}
+
+const moyenne = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+
+/** 5 séances de la référence par route, sous trace, hors décision. */
+async function repartition(cible, froid, nombre) {
+  const resultat = {};
+  for (const route of routes) {
+    const seancesTrace = [];
+    await avecNavigateur(async (browser, session) => {
+      for (let n = 0; n < nombre; n++) {
+        const s = await seanceNavigation(
+          browser,
+          session,
+          cible,
+          route,
+          froid,
+          { ecartes, allers, tracer: true },
+        );
+        const fenetres = fenetresDeTrace(s.evenements);
+        exiger(
+          fenetres.length === 2 * allers,
+          `${fenetres.length} fenêtres tracées au lieu de ${2 * allers}`,
+        );
+        const parTrajet = {};
+        const noms = {};
+        for (const t of TRAJETS) {
+          const par = s.tours.map((tour, i) => {
+            const f = {
+              retour: [fenetres[2 * i]],
+              aller: [fenetres[2 * i + 1]],
+              allerRetour: [fenetres[2 * i], fenetres[2 * i + 1]],
+            }[t];
+            return {
+              postes: Object.fromEntries(
+                NOMS_POSTES.map((k) => [
+                  k,
+                  f.reduce((q, x) => q + x.postes[k], 0),
+                ]),
+              ),
+              thread: colonnesDuTour(tour)[t].thread,
+            };
+          });
+          const somme = (x) => NOMS_POSTES.reduce((q, k) => q + x.postes[k], 0);
+          parTrajet[t] = {
+            thread: moyenne(par.map((x) => x.thread)),
+            trace: moyenne(par.map(somme)),
+            postes: Object.fromEntries(
+              NOMS_POSTES.map((k) => [k, moyenne(par.map((x) => x.postes[k]))]),
+            ),
+          };
+        }
+        for (const f of fenetres)
+          for (const [k, v] of Object.entries(f.noms))
+            noms[k] = (noms[k] ?? 0) + v / allers;
+        seancesTrace.push({ ...parTrajet, noms });
+      }
+    });
+    resultat[route] = { seances: seancesTrace };
+    for (const t of TRAJETS) {
+      const l = seancesTrace.map((s) => s[t]);
+      resultat[route][t] = {
+        ms: Object.fromEntries(
+          NOMS_POSTES.map((k) => [k, resume(l.map((x) => x.postes[k]))]),
+        ),
+        partPourcent: Object.fromEntries(
+          NOMS_POSTES.map((k) => [
+            k,
+            resume(l.map((x) => (x.postes[k] / x.trace) * 100)),
+          ]),
+        ),
+        traceMs: resume(l.map((x) => x.trace)),
+        threadMs: resume(l.map((x) => x.thread)),
+        traceSurThread: resume(l.map((x) => x.trace / x.thread)),
+      };
+      const a = resultat[route][t];
+      console.log(
+        `\ntrace ${route} ${t} : trace ${a.traceMs.mediane} ms, ThreadTime ${a.threadMs.mediane} ms, rapport ${a.traceSurThread.mediane}${a.traceSurThread.mediane < 0.9 ? ' (SOUS 0,9)' : ''}`,
+      );
+      console.table(
+        Object.fromEntries(
+          NOMS_POSTES.map((k) => [
+            k,
+            {
+              ms: a.ms[k].mediane,
+              part: `${a.partPourcent[k].mediane} [${a.partPourcent[k].min} ; ${a.partPourcent[k].max}]`,
+            },
+          ]),
+        ),
+      );
+    }
+    console.log(`  trace ${route} faite, charge ${loadavg()[0].toFixed(2)}`);
+  }
+  return resultat;
+}
+
+async function principalNavigation() {
+  const [ref] = variantes;
+  const cibles = variantes.map((v) => ({ nom: v.nom, serveur: v.serveur }));
+  if (opt['sans-transitions'])
+    cibles.push({ nom: 'sansVT', serveur: ref.serveur, sansVT: true });
+  const toutes = [DEPART.chemin, ...routes];
+  const options = {
+    routes,
+    passes,
+    ecartes,
+    allers,
+    sansTransitions: opt['sans-transitions'],
+    repartition: opt.repartition,
+  };
+  const { partiel, final } = lireReprise(options);
+  if (final && (final.repartition || !opt.repartition)) {
+    console.log(`rien à faire : ${opt.sortie} est complet`);
+    return;
+  }
+
+  // Contrôles avant tout chronométrage.
+  const froid = {};
+  const controles = {};
+  let versionChromium;
+  await avecNavigateur(async (browser, session, version) => {
+    versionChromium = version;
+    for (const c of cibles) {
+      for (const route of toutes) {
+        const etat = await etatAFroid(browser, c, route);
+        const attendu = { elements: etat.elements, corps: normal(etat.corps) };
+        froid[route] ??= attendu;
+        exigerEtat(etat, froid[route], route, `à froid ${c.nom} ${route}`);
+      }
+      for (const route of routes) {
+        const s = await seanceNavigation(browser, session, c, route, froid, {
+          ecartes: 0,
+          allers: 3,
+          espion: true,
+        });
+        const appels = s.transitions;
+        (controles[c.nom] ??= {})[route] = {
+          elements: froid[route].elements,
+          elementsDepart: froid[DEPART.chemin].elements,
+          debut: s.debut,
+          fin: s.fin,
+          transitions: appels && {
+            appels: appels.length,
+            ready: [...new Set(appels.map((a) => a.ready))],
+            finiMs: appels.map((a) =>
+              typeof a.finiMs === 'number' ? arrondi(a.finiMs) : a.finiMs,
+            ),
+          },
+        };
+        console.log(
+          `contrôle ${c.nom} ${route} : ${froid[route].elements} / ${froid[DEPART.chemin].elements} éléments, ${appels ? appels.length : 0} appels de transition`,
+        );
+      }
+    }
+  });
+
+  let rapport;
+  const ecrire = () => ecrireAtomique(opt.sortie, rapport);
+  const tracer = async () => {
+    console.log('\nrépartition par la trace');
+    rapport.repartition = await repartition(
+      cibles[0],
+      froid,
+      opt.essai ? 1 : 5,
+    );
+    rapport.chargeApresTrace = loadavg();
+  };
+  if (final) {
+    // La série est faite : seule la trace manque.
+    rapport = final;
+    rapport.reprises.push({ heure: new Date().toISOString(), passe: 'trace' });
+    await tracer();
+    ecrire();
+    console.log(`\nrapport : ${opt.sortie}`);
+    return;
+  }
+
+  rapport = {
+    etape: 'N0',
+    date: new Date().toISOString(),
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: dirname(new URL(import.meta.url).pathname),
+    })
+      .toString()
+      .trim(),
+    chromium: versionChromium,
+    node: process.version,
+    essai: opt.essai,
+    options,
+    depart: DEPART.chemin,
+    pausesMs: { aller: PAUSE_ALLER_MS, retour: PAUSE_RETOUR_MS },
+    variantes: variantes.map((v) => ({
+      nom: v.nom,
+      dossier: relative(process.cwd(), v.dossier),
+      sha256: v.sha256,
+    })),
+    controles,
+    avertissements: [],
+  };
+  console.log('\nsérie de navigation');
+  const s = await serieNavigation(cibles, froid, partiel, options);
+  rapport.reprises = s.reprises;
+  rapport.passes = s.passes;
+  rapport.charge = s.charge;
+  rapport.seances = s.seances;
+  for (const x of s.seances)
+    for (const k of ['noeuds', 'ecouteurs'])
+      if (x.debut[k] !== x.fin[k])
+        rapport.avertissements.push(
+          `passe ${x.passe} ${x.cible} ${x.route} : ${k} ${x.debut[k]} puis ${x.fin[k]}`,
+        );
+  rapport.agregats = {};
+  rapport.temoin = {};
+  rapport.transitions = {};
+  for (const t of TRAJETS) {
+    const agregats = agreger(cibles, s.echantillons[t], COLONNES_NAV);
+    rapport.agregats[t] = agregats;
+    console.log(`\n=== ${t}`);
+    afficher(cibles, agregats, COLONNES_NAV, ['thread']);
+    for (const route of routes) {
+      const aa = agregats[route].aa.thread;
+      const maximum = Math.max(...aa.ecartParPasse.map(Math.abs));
+      (rapport.temoin[route] ??= {})[t] = {
+        ecartParPassePourcent: aa.ecartParPasse,
+        maximumAbsoluPourcent: maximum,
+        ecartDesMedianesPourcent: aa.ecartDesMedianes,
+      };
+      console.log(
+        `témoin ${route} ${t} : maximum ${maximum} %, des médianes ${aa.ecartDesMedianes} %`,
+      );
+      if (!opt['sans-transitions']) continue;
+      const a = agregats[route].ref;
+      const b = agregats[route].sansVT;
+      const poids = a.thread.passes.map((x, i) =>
+        arrondi((1 - b.thread.passes[i] / x) * 100),
+      );
+      (rapport.transitions[route] ??= {})[t] = {
+        poidsParPassePourcent: poids,
+        ...resume(poids),
+        temoinMaximumPourcent: maximum,
+        distingueDuBruit: median(poids) > maximum,
+        differencesDesMedianesMs: Object.fromEntries(
+          ['thread', 'script', 'style', 'layout', 'reste'].map((k) => [
+            k,
+            arrondi(a[k].mediane - b[k].mediane),
+          ]),
+        ),
+      };
+      console.log(
+        `transitions ${route} ${t} : ${median(poids).toFixed(1)} % [${Math.min(...poids)} ; ${Math.max(...poids)}], témoin ${maximum} %`,
+      );
+    }
+  }
+  for (const a of rapport.avertissements) console.warn('AVERTISSEMENT', a);
+  ecrire();
+  rmSync(fichierPartiel(), { force: true });
+
+  if (opt.repartition) {
+    await tracer();
+    ecrire();
+  }
+  console.log(`\nrapport : ${opt.sortie}`);
+}
+
 // ---------------------------------------------------------------- programme
 
 async function principal() {
@@ -679,6 +1592,7 @@ async function principal() {
     ref.sha256 === aa.sha256,
     `${ref.nom} et aa ne sont pas identiques à l'octet`,
   );
+  if (opt.mode === 'navigation') return principalNavigation();
 
   // Contrôles : un chargement non compté par variante et par route.
   const avertissements = [];
