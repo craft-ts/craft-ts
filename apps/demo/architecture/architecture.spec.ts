@@ -315,6 +315,23 @@ describe('demo architecture', () => {
     assertCraftEffectNoImperativeSync(graph.graph);
   });
 
+  // `loading-orders-tsrx.tsrx` rewrites `loading-orders.ts` to compare the two
+  // syntaxes: same service, same controls, on a route of its own. The two rules
+  // that count call sites and control names read the graph without this copy.
+  const withoutTsrxTwin = () => {
+    const nodes = graph.graph.nodes.filter(
+      (node) => !node.filePath?.endsWith('/loading-orders-tsrx.tsrx'),
+    );
+    const ids = new Set(nodes.map((node) => node.id));
+    return {
+      ...graph.graph,
+      nodes,
+      edges: graph.graph.edges.filter(
+        (edge) => ids.has(edge.from) && ids.has(edge.to),
+      ),
+    };
+  };
+
   it('requires a unique literal data-craft-name on every interactive element', () => {
     const duplicatesAllowedAcrossIndependentDemos = new Set([
       'reload',
@@ -338,7 +355,9 @@ describe('demo architecture', () => {
       'success',
       'color',
     ]);
-    const violations = interactiveElementNamedViolations(graph.graph).filter(
+    const violations = interactiveElementNamedViolations(
+      withoutTsrxTwin(),
+    ).filter(
       (violation) =>
         violation.kind !== 'duplicate' ||
         !duplicatesAllowedAcrossIndependentDemos.has(violation.label),
@@ -347,7 +366,7 @@ describe('demo architecture', () => {
   });
 
   it('keeps the app declarative', () => {
-    assertDeclarativeArchitecture(graph.graph, {
+    assertDeclarativeArchitecture(withoutTsrxTwin(), {
       waivers: architectureWaiverList,
       allow: [
         'addTodo',

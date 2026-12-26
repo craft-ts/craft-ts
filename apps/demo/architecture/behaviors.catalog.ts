@@ -518,6 +518,11 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/app.routes.ts"
     },
     {
+      "id": "route:demo:tsrx-orders",
+      "kind": "route",
+      "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
       "id": "route:effectUi:",
       "kind": "route",
       "file": "apps/demo/src/app/examples/effect-ui/effect-ui.routes.ts"
