@@ -22,6 +22,7 @@ import {
   insertFormSubmit,
   insertNoopTypingAnchor,
   insertSelectFormTree,
+  insertStateReactOnMutation,
   mutation,
   state,
   withProviders,
@@ -61,6 +62,16 @@ export const { SsrAnimalPageView, provideSsrAnimalPageView } = craftService(
         return yield* addAnimal({ name, photo });
       },
     });
+    // What this page knows of the server: how many animals it added.
+    const addedAnimals = yield* state(
+      'addedAnimals',
+      0,
+      insertStateReactOnMutation(add, {
+        update: ({ mutationValue, stateValue }) =>
+          mutationValue ? stateValue + 1 : stateValue,
+      }),
+    );
+    yield* craftExpose('animalCount', addedAnimals);
     const animalForm = yield* state(
       'animalForm',
       {
@@ -73,11 +84,14 @@ export const { SsrAnimalPageView, provideSsrAnimalPageView } = craftService(
       ),
     );
     yield* craftExpose('nameField', animalForm.form.selectName());
-    yield* craftMethod('choosePhoto', (event: Event) =>
+    yield* craftMethod('chooseAnimalPhoto', (event: Event) =>
       animalForm.form.photo.set(eventFile(event)),
     );
-    yield* craftMethod('submit', () => animalForm.form.submit());
-    yield* craftComputed('phase', function* (): Generator<unknown, Phase> {
+    yield* craftMethod('submitAnimal', () => animalForm.form.submit());
+    yield* craftComputed('animalPhase', function* (): Generator<
+      unknown,
+      Phase
+    > {
       if (yield* add.isLoading()) return { phase: 'Sending' };
       const failure = (yield* add.exceptions.list())[0];
       if (failure) return { phase: 'Refused', message: refusal(failure._tag) };
@@ -121,7 +135,7 @@ export const AnimalPage = craftComponent('SsrAnimalPage', function* () {
           class: pageStyle.form,
           *submit(event) {
             event.preventDefault();
-            yield* SsrAnimalPageView.submit();
+            yield* SsrAnimalPageView.submitAnimal();
           },
         },
         [
@@ -134,18 +148,22 @@ export const AnimalPage = craftComponent('SsrAnimalPage', function* () {
           label({ htmlFor: 'photo', class: pageStyle.label }, [
             'Photo (PNG ou JPEG, 200 Ko au plus)',
           ]),
-          input('photo', {
+          input('animalPhoto', {
             class: pageStyle.input,
             id: 'photo',
             name: 'photo',
             type: 'file',
             accept: 'image/png,image/jpeg',
-            change: SsrAnimalPageView.choosePhoto,
+            change: SsrAnimalPageView.chooseAnimalPhoto,
           }),
           button('add', { class: pageStyle.button, type: 'submit' }, 'Ajouter'),
         ],
       ),
-      matchNode.exhaustive(SsrAnimalPageView.phase, 'phase', {
+      p({ class: pageStyle.text }, [
+        'Animaux ajoutés ici : ',
+        SsrAnimalPageView.animalCount,
+      ]),
+      matchNode.exhaustive(SsrAnimalPageView.animalPhase, 'phase', {
         Idle: () => p({ class: pageStyle.text }, 'Aucun envoi.'),
         Sending: () => p({ class: pageStyle.text }, 'Envoi en cours…'),
         Added: (added) =>

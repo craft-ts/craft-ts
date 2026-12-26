@@ -116,7 +116,7 @@ test.describe('avec JavaScript', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     // The post leaves before the application started: scripts held back.
-    let release = () => {};
+    let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/src/main.ts*', async (route) => {
       await held;

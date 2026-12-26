@@ -65,6 +65,7 @@ describe('SSR lab pages', () => {
     ['/fallback', 'Shell serveur, contenu différé'],
     ['/client-only', 'Contenu réservé au navigateur'],
     ['/upload', 'Envoi de fichier vers une fonction serveur'],
+    ['/form-without-js', 'Ajouter un animal'],
     ['/nowhere', 'Page non trouvée'],
   ])('opens %s', async (url, title) => {
     open(url);
@@ -95,6 +96,30 @@ describe('SSR lab pages', () => {
     expect(element.textContent).toContain('depuis cette page : 1');
     expect(transport.mock.calls[0]?.[0]).toMatchObject({
       id: 'demo.upload-avatar',
+      input: { photo },
+    });
+  });
+
+  it('adds an animal through the same server function once hydrated', async () => {
+    open('/form-without-js');
+    await vi.waitFor(() =>
+      expect(element.querySelector('#photo')).not.toBeNull(),
+    );
+    const photo = new File(['png'], 'cat.png', { type: 'image/png' });
+    const picker = element.querySelector<HTMLInputElement>('#photo');
+    Object.defineProperty(picker, 'files', {
+      value: { item: () => photo },
+    });
+    picker?.dispatchEvent(new Event('change'));
+    element
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    await vi.waitFor(() =>
+      expect(element.textContent).toContain('Animaux ajoutés ici : 1'),
+    );
+    expect(transport.mock.lastCall?.[0]).toMatchObject({
+      id: 'demo.add-animal',
       input: { photo },
     });
   });
