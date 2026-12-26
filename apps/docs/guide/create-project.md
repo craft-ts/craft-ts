@@ -242,6 +242,14 @@ npm install
 npm run my-app:dev
 ```
 
+The app listens on port 4173. Options given after `--` go to Vite, so another
+port is one of them:
+
+```bash
+npm run dev -- --port 4000          # standalone
+npm run my-app:dev -- --port 4000   # Nx workspace root
+```
+
 The generated project also includes the following checks:
 
 ```bash

@@ -2041,6 +2041,47 @@ describe('craft add form in a generated app', () => {
 });
 
 describe('the first minutes with a generated app', () => {
+  it.each(['standalone', 'nx'] as const)(
+    'gives Vite the options of npm run dev, after its own (%s)',
+    async (workspace) => {
+      const root = await mkdtemp(join(tmpdir(), 'craft-create-dev-'));
+      temporaryDirectories.push(root);
+      const result = await createCraftProject({
+        directory: join(root, 'app'),
+        workspace,
+        rootDir: root,
+      });
+      // A Vite that records its arguments, and a type-check that does nothing.
+      const vite = join(result.directory, 'node_modules/vite');
+      await mkdir(join(vite, 'bin'), { recursive: true });
+      await writeFile(join(vite, 'package.json'), '{"name":"vite"}');
+      await writeFile(
+        join(vite, 'bin/vite.js'),
+        "require('node:fs').writeFileSync('vite-args.json', JSON.stringify(process.argv.slice(2)));",
+      );
+      await writeFile(join(result.directory, 'scripts/typecheck.mjs'), '');
+
+      const run = spawnSync(
+        process.execPath,
+        ['scripts/dev.mjs', '--port', '4600', '--host', '0.0.0.0'],
+        { cwd: result.directory, encoding: 'utf8' },
+      );
+
+      expect(run.stderr).toBe('');
+      expect(
+        JSON.parse(
+          await readFile(join(result.directory, 'vite-args.json'), 'utf8'),
+        ),
+      ).toEqual(['--host', '127.0.0.1', '--port', '4600', '--host', '0.0.0.0']);
+      if (workspace === 'nx') {
+        const { scripts } = JSON.parse(
+          await readFile(join(root, 'package.json'), 'utf8'),
+        ) as { scripts: Record<string, string> };
+        expect(scripts['app:dev']).toBe('npm --prefix app run dev --');
+      }
+    },
+  );
+
   const starter = async () => {
     const root = await mkdtemp(join(tmpdir(), 'craft-ts-first-run-'));
     temporaryDirectories.push(root);

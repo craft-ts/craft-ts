@@ -1023,8 +1023,9 @@ import { dirname, resolve } from 'node:path';
 const projectRoot = resolve(import.meta.dirname, '..');
 // Resolved like an import: an Nx workspace installs at its root.
 const vite = resolve(dirname(createRequire(import.meta.url).resolve('vite/package.json')), 'bin/vite.js');
+// The options given to \`npm run dev --\` come last, so that they win.
 const processes = [
-  spawn(process.execPath, [vite, '--host', '127.0.0.1'], {
+  spawn(process.execPath, [vite, '--host', '127.0.0.1', ...process.argv.slice(2)], {
     cwd: projectRoot,
     stdio: 'inherit',
   }),
@@ -4223,7 +4224,9 @@ export async function createCraftProject(
       ...Object.fromEntries(
         Object.entries(generatedPackage.scripts ?? {}).map(([name]) => [
           `${config.workspace.projectName}:${name}`,
-          `npm --prefix ${config.workspace.projectPath} run ${name.replace(/:/g, '\\:')}`,
+          // Without the trailing \`--\`, the inner npm keeps the dev server's
+          // options (\`--port\`) for itself.
+          `npm --prefix ${config.workspace.projectPath} run ${name.replace(/:/g, '\\:')}${name === 'dev' ? ' --' : ''}`,
         ]),
       ),
     };
