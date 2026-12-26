@@ -251,6 +251,13 @@ export class CraftRouterOutletController {
   private readonly routeActivationTracker =
     ɵinjectCraftRouteActivationTracker();
   private a11yHasCompletedInitialActivation = false;
+  /**
+   * Set by the first component shown, a pending one included. Before it there
+   * is nothing to animate from: the first display of an application, hydrated
+   * or not, and the one of an outlet a new page mounts, are plain swaps even
+   * with View Transitions.
+   */
+  private _hasDisplayed = false;
   /** Taken now: the exception sinks are cleared while the application is being destroyed. */
   private readonly sinkOf = ɵinjectCraftAppState(CRAFT_ROUTE_SINKS);
   /** Shared by every outlet of a nested activation: see {@link prepareRouteChains}. */
@@ -801,6 +808,19 @@ export class CraftRouterOutletController {
     if (outcome.kind === 'data' || outcome.kind === 'noop') return;
     this._admission = 'refused';
     this._refusedRoute = level.route;
+    // The page of a refused activation must not appear: with View Transitions
+    // its swap may still wait for the browser when a live guard refuses. A
+    // handler that answered `stay()` with nowhere to go back to keeps the page,
+    // on screen or about to be.
+    if (
+      !(
+        outcome.kind === 'stay' &&
+        keepsPage &&
+        this._previousUrl === this.router.url
+      )
+    ) {
+      this._displayVersion++;
+    }
 
     switch (outcome.kind) {
       case 'redirect':
@@ -884,7 +904,8 @@ export class CraftRouterOutletController {
   ): void {
     const activationId = this._navId;
     const displayVersion = ++this._displayVersion;
-    const commit = () => {
+    /** Whether the swap was made: one that was overtaken does nothing. */
+    const commit = (): boolean => {
       // The browser may invoke a View Transition callback after a newer
       // activation or swap has already been requested. Such a callback must
       // not resurrect its old component. Within one activation the props are
@@ -893,12 +914,14 @@ export class CraftRouterOutletController {
         this._navId !== activationId ||
         this._displayVersion !== displayVersion
       ) {
-        return;
+        return false;
       }
       // Scheduled first: a page that fails to render throws from here.
       this.releaseLeftScopes();
       // Before rendering: a page may navigate while it is being drawn.
       if (onCommit) this._appeared = true;
+      // A pending component is shown through its target alone.
+      if (component || target) this._hasDisplayed = true;
       // One publication: CraftRouterOutlet reads the target, its inputs and its
       // injector in one template, so a reader woken between two of these writes
       // would draw the page being left with the next page's inputs, or hand it the
@@ -922,18 +945,21 @@ export class CraftRouterOutletController {
         if (page) page.state = 'rendered';
       }
       onCommit?.();
+      return true;
     };
 
-    if (!this.viewTransitionsEnabled) {
+    if (!this.viewTransitionsEnabled || !this._hasDisplayed) {
       commit();
       this.scheduleA11yNavigationFocus();
       return;
     }
 
+    // The browser runs this at a later frame, after it captured the page being
+    // left: the focus has to follow the swap, not the request, and stays where
+    // it is when the swap was overtaken meanwhile.
     this.startViewTransition(() => {
-      commit();
+      if (commit()) this.scheduleA11yNavigationFocus();
     });
-    this.scheduleA11yNavigationFocus();
   }
 
   private scheduleA11yNavigationFocus(): void {
@@ -1210,6 +1236,9 @@ export class CraftRouterOutletController {
   }
 
   private emptyDisplay(): void {
+    // A swap that a View Transition has not run yet must not fill the display
+    // again: what emptied it came after.
+    this._displayVersion++;
     this.displayedComponent.set(null);
     this.displayedTarget.set(null);
     this.displayedInjector.set(undefined);

@@ -388,7 +388,8 @@ describe('the services of the route being left', () => {
         provideCraftStartViewTransition((swap) => void swaps.push(swap)),
       ],
     );
-    swaps.shift()!();
+    // The first page is not a swap: nothing was on screen before it.
+    expect(swaps).toEqual([]);
     await settle();
     expect(text()).toBe('PageA:ReleaseA1');
 

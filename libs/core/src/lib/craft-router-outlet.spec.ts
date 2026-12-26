@@ -5,6 +5,7 @@ import {
   inject,
   CraftToken,
   runInCraftContext,
+  signal,
 } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import {
@@ -16,6 +17,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { provideCraftA11yNavigationFocus } from './craft-a11y';
 import { craftException } from './craft-exception';
 import type { RouteChainOutcome } from './craft-guard-runtime';
 import { ɵinjectCraftGlobalError } from './craft-route-exceptions';
@@ -1645,7 +1647,11 @@ describe('CraftRouterOutlet (view transitions)', () => {
   let vtCalls: Array<() => void>;
 
   function setup(
-    opts: { delayTransitions?: boolean; skipBlank?: boolean } = {},
+    opts: {
+      delayTransitions?: boolean;
+      skipBlank?: boolean;
+      a11yFocus?: boolean;
+    } = {},
   ): {
     outlet: CraftRouterOutletController;
   } {
@@ -1658,6 +1664,7 @@ describe('CraftRouterOutlet (view transitions)', () => {
       providers: [
         ...provideCraftRouter([]),
         provideCraftRouterRuntimeValue(stubRouter()),
+        ...(opts.a11yFocus ? [provideCraftA11yNavigationFocus(true)] : []),
         serviceRuntimeOverrides({
           CraftRouteChainRunner: () => deferred.promise,
           CraftViewTransitionsEnabled: true,
@@ -1693,8 +1700,31 @@ describe('CraftRouterOutlet (view transitions)', () => {
     vi.useRealTimers();
   });
 
-  it('routes the target swap through CRAFT_START_VIEW_TRANSITION', async () => {
+  it('shows the first page without a view transition: nothing is on screen to animate from', async () => {
     const { outlet } = setup();
+    activate(outlet, makeMeta());
+    deferred.resolve({
+      kind: 'data',
+      guardData: undefined,
+    });
+    await flush();
+
+    expect(outlet.state()).toBe('loaded');
+    expect(outlet.targetComponent()).toBe(TargetCmp);
+    expect(outlet.displayedComponent()).toBe(TargetCmp);
+    expect(vtCalls).toHaveLength(0);
+  });
+
+  it('routes the swap of a displayed page through CRAFT_START_VIEW_TRANSITION', async () => {
+    const { outlet } = setup();
+    outlet.activateMatch(
+      makeMatch(undefined, ParentCmp, { path: '' }),
+      CraftTestBed.inject(CraftInjector),
+    );
+    await flush();
+    expect(outlet.displayedComponent()).toBe(ParentCmp);
+    expect(vtCalls).toHaveLength(0);
+
     activate(outlet, makeMeta());
     deferred.resolve({
       kind: 'data',
@@ -1708,6 +1738,38 @@ describe('CraftRouterOutlet (view transitions)', () => {
     expect(vtCalls.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('moves the focus after the swap, not when the transition is requested', async () => {
+    const main = document.createElement('main');
+    document.body.appendChild(main);
+    const { outlet } = setup({ delayTransitions: true, a11yFocus: true });
+    try {
+      outlet.activateMatch(
+        makeMatch(undefined, ParentCmp, { path: '' }),
+        CraftTestBed.inject(CraftInjector),
+      );
+      await flush();
+      // The first activation never moves the focus.
+      expect(document.activeElement).not.toBe(main);
+
+      outlet.activateMatch(
+        makeMatch(undefined, TargetCmp),
+        CraftTestBed.inject(CraftInjector),
+      );
+      await flush();
+      // The browser has not swapped the page yet.
+      expect(vtCalls).toHaveLength(1);
+      expect(outlet.displayedComponent()).toBe(ParentCmp);
+      expect(document.activeElement).not.toBe(main);
+
+      vtCalls[0]!();
+      await flush();
+      expect(outlet.displayedComponent()).toBe(TargetCmp);
+      expect(document.activeElement).toBe(main);
+    } finally {
+      main.remove();
+    }
+  });
+
   it('ignores a delayed swap from an activation that navigation already replaced', async () => {
     const { outlet } = setup({ delayTransitions: true });
     const first = {
@@ -1715,6 +1777,14 @@ describe('CraftRouterOutlet (view transitions)', () => {
       params: { photoId: 'aurora' },
     };
     const second = makeMatch(undefined, ParentCmp, { path: '' });
+
+    // The first display is not a swap: it does not go through the seam.
+    outlet.activateMatch(
+      makeMatch(undefined, ChildCmp, { path: 'start' }),
+      CraftTestBed.inject(CraftInjector),
+    );
+    await flush();
+    expect(vtCalls).toHaveLength(0);
 
     outlet.activateMatch(first, CraftTestBed.inject(CraftInjector));
     await flush();
@@ -1728,6 +1798,135 @@ describe('CraftRouterOutlet (view transitions)', () => {
     expect(outlet.targetComponent()).toBe(ParentCmp);
     expect(outlet.displayedComponent()).toBe(ParentCmp);
     expect(outlet.displayedProps()).toEqual({});
+  });
+
+  it('animates the swap from the pending component of a first activation to its page', async () => {
+    const pending = { name: 'FunctionalPending' };
+    const { outlet } = setup();
+    activate(
+      outlet,
+      makeMeta({
+        stayMs: 0,
+        blankMs: 0,
+        pendingComponent: craftRouteTarget(pending),
+      }),
+    );
+    await flush();
+    vi.advanceTimersByTime(0);
+    // Nothing was on screen before the pending component: a plain swap.
+    expect(outlet.displayedTarget()).toEqual({
+      kind: 'craft',
+      component: pending,
+    });
+    expect(vtCalls).toHaveLength(0);
+
+    deferred.resolve({ kind: 'data', guardData: undefined });
+    await flush();
+    expect(outlet.displayedComponent()).toBe(TargetCmp);
+    expect(vtCalls).toHaveLength(1);
+  });
+
+  it('does not show a page whose live guard refuses before the browser swaps it in', async () => {
+    const allowed = signal(true);
+    const login = { __craftUrlTree: true as const, toString: () => '/login' };
+    const { outlet } = setup({ delayTransitions: true });
+    outlet.activateMatch(
+      makeMatch(undefined, ParentCmp, { path: '' }),
+      CraftTestBed.inject(CraftInjector),
+    );
+    await flush();
+
+    activate(
+      outlet,
+      makeMeta({
+        reactiveGuards: true,
+        guard: function* () {
+          return allowed() ? true : login;
+        },
+      }),
+    );
+    deferred.resolve({ kind: 'data', guardData: undefined });
+    await flush();
+    // Admitted, and waiting for the browser to swap it in.
+    expect(vtCalls).toHaveLength(1);
+    expect(outlet.displayedComponent()).toBe(ParentCmp);
+
+    allowed.set(false);
+    await flush();
+
+    vtCalls[0]!();
+    expect(outlet.displayedComponent()).toBe(ParentCmp);
+    expect(outlet.state()).not.toBe('loaded');
+  });
+
+  it('leaves the focus where it is when the swap was overtaken', async () => {
+    const main = document.createElement('main');
+    const field = document.createElement('input');
+    document.body.append(main, field);
+    const { outlet } = setup({ delayTransitions: true, a11yFocus: true });
+    try {
+      outlet.activateMatch(
+        makeMatch(undefined, ParentCmp, { path: '' }),
+        CraftTestBed.inject(CraftInjector),
+      );
+      await flush();
+      outlet.activateMatch(
+        makeMatch(undefined, TargetCmp),
+        CraftTestBed.inject(CraftInjector),
+      );
+      await flush();
+      expect(vtCalls).toHaveLength(1);
+
+      // The outlet is left before the browser swaps the page in.
+      outlet.deactivate();
+      await flush();
+      field.focus();
+
+      vtCalls[0]!();
+      await flush();
+      expect(outlet.displayedComponent()).toBeNull();
+      expect(document.activeElement).toBe(field);
+    } finally {
+      main.remove();
+      field.remove();
+    }
+  });
+
+  it('does not run the swap of a pending component once the activation was refused', async () => {
+    const pending = { name: 'FunctionalPending' };
+    const { outlet } = setup({ delayTransitions: true });
+    // At the address of the router: the refusal below has nowhere to go back to.
+    outlet.activateMatch(
+      makeMatch(undefined, ParentCmp, { path: '' }, { pathname: '/' }),
+      CraftTestBed.inject(CraftInjector),
+    );
+    await flush();
+    expect(outlet.displayedComponent()).toBe(ParentCmp);
+
+    activate(
+      outlet,
+      makeMeta({
+        stayMs: 0,
+        blankMs: 0,
+        pendingComponent: craftRouteTarget(pending),
+      }),
+    );
+    await flush();
+    vi.advanceTimersByTime(0);
+    // The browser has not swapped the pending component in yet.
+    expect(outlet.state()).toBe('pending');
+    expect(vtCalls).toHaveLength(1);
+
+    // Refused with nowhere to go back to: the outlet is left empty.
+    deferred.resolve({ kind: 'stay' });
+    await flush();
+    expect(outlet.state()).toBe('idle');
+    expect(outlet.displayedTarget()).toBeNull();
+
+    vtCalls[0]!();
+    expect(outlet.displayedTarget()).toBeNull();
+    expect(outlet.displayedComponent()).toBeNull();
+    expect(outlet.state()).toBe('idle');
   });
 
   it('skips the blank phase for a withLoaderViewTransitionImage route (stay → pending)', () => {
@@ -1772,6 +1971,7 @@ describe('CraftRouterOutlet (view transitions)', () => {
     document.body.appendChild(host);
     // oxlint-disable-next-line prefer-const -- the provider callback closes over the controller before it is created.
     let outlet!: CraftRouterOutletController;
+    let swaps = 0;
 
     CraftTestBed.configureTestingModule({
       providers: [
@@ -1780,10 +1980,13 @@ describe('CraftRouterOutlet (view transitions)', () => {
         serviceRuntimeOverrides({
           CraftViewTransitionsEnabled: true,
           CraftSyncTemplateFlush: () => {
-            host.textContent = outlet.displayedComponent() ? 'target' : '';
+            host.textContent =
+              outlet.displayedComponent() === TargetCmp ? 'target' : 'before';
           },
           CraftStartViewTransition: (cb: () => void) => {
+            expect(host.textContent).toBe('before');
             cb();
+            swaps += 1;
             expect(host.textContent).toBe('target');
           },
         }),
@@ -1793,10 +1996,19 @@ describe('CraftRouterOutlet (view transitions)', () => {
     outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
+    // The first display is a plain swap: only the next one is a transition.
+    outlet.activateMatch(
+      makeMatch(undefined, ParentCmp, { path: '' }),
+      CraftTestBed.inject(CraftInjector),
+    );
+    expect(host.textContent).toBe('before');
+    expect(swaps).toBe(0);
+
     outlet.activateMatch(
       makeMatch(undefined),
       CraftTestBed.inject(CraftInjector),
     );
+    expect(swaps).toBe(1);
     expect(host.textContent).toBe('target');
     host.remove();
   });

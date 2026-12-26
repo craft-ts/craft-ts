@@ -168,7 +168,10 @@ afterEach(() => {
 
 async function mount(routes: unknown[], viewTransitions = false) {
   // A transition that runs its callback later, as a browser does.
-  if (viewTransitions) vtDocument.startViewTransition = () => undefined;
+  if (viewTransitions) {
+    vtDocument.startViewTransition = (swap: () => void) =>
+      void setTimeout(swap);
+  }
   const view = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: provideCraftRouter(
       [

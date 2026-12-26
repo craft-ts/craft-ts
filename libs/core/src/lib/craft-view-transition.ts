@@ -143,12 +143,15 @@ export type CraftStartViewTransition = (cb: () => void) => void;
 
 interface ViewTransitionDocument {
   startViewTransition?: (cb: () => void) => unknown;
+  visibilityState?: string;
 }
 
 /**
  * The function the outlet uses to bracket a swap in a view transition. The
- * default wraps `document.startViewTransition()`, but falls back to running
- * `cb` directly when the API is missing or the user prefers reduced motion.
+ * default wraps `document.startViewTransition()` and lets the browser run
+ * `cb` as the update callback of the transition, so `cb` may run a frame
+ * later. It runs `cb` directly when the API is missing, the user prefers
+ * reduced motion or the page is hidden.
  * Overridable in tests to capture the callback deterministically.
  */
 const craftStartViewTransitionService = ɵcraftValueService(
@@ -175,6 +178,34 @@ export const provideCraftStartViewTransition = (
 export const ɵinjectCraftStartViewTransition = (): CraftStartViewTransition =>
   craftStartViewTransitionService.CRAFT_START_VIEW_TRANSITION_META_DATA.inject();
 
+/**
+ * How long the browser has to run the update callback of a transition before
+ * its swaps are committed without it.
+ */
+const VIEW_TRANSITION_FALLBACK_MS = 500;
+
+/** The transition a document was asked for and whose update callback has not returned yet. */
+interface PendingViewTransition {
+  readonly swaps: Array<() => void>;
+  /** Set once the swaps start being committed, and never cleared. */
+  committing: boolean;
+  /** Commits the swaps when the browser does not run the update callback. */
+  fallback?: ReturnType<typeof setTimeout>;
+}
+
+const pendingViewTransitions = new WeakMap<object, PendingViewTransition>();
+
+/** A swap that throws stops no other one: its error reaches the page like any uncaught one. */
+function reportSwapError(error: unknown): void {
+  if (typeof globalThis.reportError === 'function') {
+    globalThis.reportError(error);
+    return;
+  }
+  queueMicrotask(() => {
+    throw error;
+  });
+}
+
 function defaultStartViewTransition(cb: () => void): void {
   const doc =
     typeof document !== 'undefined'
@@ -185,26 +216,59 @@ function defaultStartViewTransition(cb: () => void): void {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (!doc?.startViewTransition || prefersReducedMotion) {
+  // A hidden page is never animated: the browser skips its transitions.
+  if (
+    !doc?.startViewTransition ||
+    prefersReducedMotion ||
+    doc.visibilityState === 'hidden'
+  ) {
     cb();
     return;
   }
 
-  // Chromium can expose the API while failing to invoke the update callback
-  // when a transition is started during router activation. Never leave the
-  // outlet waiting forever for that callback: the fallback still commits the
-  // new DOM, while the idempotent wrapper prevents a later native callback
-  // from committing twice.
-  let callbackCalled = false;
-  const runOnce = () => {
-    if (callbackCalled) {
-      return;
+  // A document animates one transition at a time: asking for a second one
+  // before the first has swapped the DOM would skip the first. Swaps asked for
+  // meanwhile join it instead, and those asked for while it commits (an outlet
+  // the new page mounts) are part of the DOM it captures.
+  const joined = pendingViewTransitions.get(doc);
+  if (joined) {
+    if (joined.committing) {
+      cb();
+    } else {
+      joined.swaps.push(cb);
     }
-    callbackCalled = true;
-    cb();
+    return;
+  }
+
+  const pending: PendingViewTransition = { swaps: [cb], committing: false };
+  pendingViewTransitions.set(doc, pending);
+
+  /** Commits every swap once; returns the first error, already reported. */
+  const commit = (): { error: unknown } | undefined => {
+    if (pending.committing) {
+      return undefined;
+    }
+    pending.committing = true;
+    clearTimeout(pending.fallback);
+    let failure: { error: unknown } | undefined;
+    try {
+      for (const swap of pending.swaps) {
+        try {
+          swap();
+        } catch (error) {
+          failure ??= { error };
+          reportSwapError(error);
+        }
+      }
+    } finally {
+      pendingViewTransitions.delete(doc);
+    }
+    return failure;
   };
 
-  const transition = doc.startViewTransition(runOnce) as
+  // The browser captures the page on screen, then runs the update callback, at
+  // a later frame: the swap has to wait for it, or nothing is animated.
+  let transition:
     | {
         skipTransition?: () => void;
         ready?: Promise<unknown>;
@@ -212,6 +276,24 @@ function defaultStartViewTransition(cb: () => void): void {
         finished?: Promise<unknown>;
       }
     | undefined;
+  try {
+    transition = doc.startViewTransition(() => {
+      const failure = commit();
+      // Thrown again so that the browser skips the animation of a broken swap.
+      if (failure) {
+        throw failure.error;
+      }
+    }) as typeof transition;
+  } catch (error) {
+    // An implementation that throws must not hold back these swaps, nor those
+    // that would join them. One that ran the callback at once and threw the
+    // error of a swap has it reported already.
+    if (!pending.committing) {
+      reportSwapError(error);
+      commit();
+    }
+    return;
+  }
   for (const promise of [
     transition?.ready,
     transition?.updateCallbackDone,
@@ -219,13 +301,19 @@ function defaultStartViewTransition(cb: () => void): void {
   ]) {
     void promise?.catch(() => undefined);
   }
-  queueMicrotask(() => {
-    if (callbackCalled) {
+  if (pending.committing) {
+    return;
+  }
+  // Never leave the outlet waiting forever for a browser that exposes the API
+  // and does not run the update callback: past the delay the swaps are
+  // committed without a transition, and the callback, if it comes, does nothing.
+  pending.fallback = setTimeout(() => {
+    if (pending.committing) {
       return;
     }
-    runOnce();
+    commit();
     transition?.skipTransition?.();
-  });
+  }, VIEW_TRANSITION_FALLBACK_MS);
 }
 
 /**
