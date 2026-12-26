@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createCraftChildInjector,
   DestroyRef,
@@ -22,6 +22,7 @@ import { CRAFT_SIGNAL } from './craft-signal';
 describe('isCraftDevMode', () => {
   afterEach(() => {
     ɵsetCraftDevMode(undefined);
+    vi.unstubAllGlobals();
   });
 
   it('is not hardcoded to true', () => {
@@ -29,6 +30,28 @@ describe('isCraftDevMode', () => {
     expect(isCraftDevMode()).toBe(false);
     ɵsetCraftDevMode(true);
     expect(isCraftDevMode()).toBe(true);
+  });
+
+  // A browser has no `process`: only a bundler can say "development" there, by
+  // writing the value of `process.env.NODE_ENV` into the code.
+  it('is production where nothing names the mode', () => {
+    vi.stubGlobal('process', undefined);
+    const isDev = isCraftDevMode();
+    vi.unstubAllGlobals();
+
+    expect(isDev).toBe(false);
+  });
+
+  it.each([
+    ['production', false],
+    ['development', true],
+    [undefined, true],
+  ])('reads NODE_ENV %s from the runtime', (mode, expected) => {
+    vi.stubGlobal('process', { env: { NODE_ENV: mode } });
+    const isDev = isCraftDevMode();
+    vi.unstubAllGlobals();
+
+    expect(isDev).toBe(expected);
   });
 
   it('follows an explicit production override', () => {

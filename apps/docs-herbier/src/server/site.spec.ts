@@ -92,6 +92,7 @@ describe('the pages of apps/docs, as the site model sees them', () => {
   const KNOWN_ORPHANS = [
     // The migration notes sit in the Resources sidebar, not under /guide.
     '/guide/migration/insertions-yield',
+    '/guide/migration/production-mode',
     '/guide/migration/wave-1-tag-and-provided-in',
     '/guide/routing/hash-location',
     '/guide/testing/architecture/primitive-method-usage',

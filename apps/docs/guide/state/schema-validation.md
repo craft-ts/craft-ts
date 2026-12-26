@@ -181,7 +181,10 @@ the last valid value is retained or the new value is accepted.
 ## Policy and exceptions
 
 The default policy rejects invalid values in development and accepts them in
-production. It can be replaced globally or locally:
+production. The mode is `process.env.NODE_ENV`, which your bundler replaces when
+it builds; a browser given no mode is in production
+([0.21 changes this](/guide/migration/production-mode)). The policy can be
+replaced globally or locally:
 
 ```typescript
 import {

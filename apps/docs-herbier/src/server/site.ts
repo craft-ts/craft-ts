@@ -413,6 +413,10 @@ const resourcesSidebar: readonly SidebarEntry[] = [
         text: 'Insertions expose what they yield',
         link: '/guide/migration/insertions-yield',
       },
+      {
+        text: '0.21: production mode',
+        link: '/guide/migration/production-mode',
+      },
       { text: 'Benchmarks', link: '/resources/benchmarks' },
       { text: 'Press kit', link: '/resources/press-kit' },
       { text: 'Backlog', link: '/resources/backlog' },

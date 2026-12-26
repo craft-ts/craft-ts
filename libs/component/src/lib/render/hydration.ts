@@ -1,3 +1,5 @@
+import { isCraftDevMode } from '@craft-ts/core';
+
 export type HydrationMismatchReason =
   | 'element-absent'
   | 'tag-mismatch'
@@ -241,7 +243,7 @@ export function createHydrationCursor(
       for (const comment of boundaries.values()) {
         if (!claimed.has(comment) && comment.parentNode) comment.remove();
       }
-      if (mismatches.length > 0 && isDevelopment()) {
+      if (mismatches.length > 0 && isCraftDevMode()) {
         console.warn(
           `Craft hydrated with ${mismatches.length} local remount${mismatches.length === 1 ? '' : 's'}.`,
           mismatches,
@@ -317,13 +319,4 @@ function parseMarker(value: string): { label: string; key: string } | null {
 
 function boundaryAddress(key: string, label: string): string {
   return `${key}\u0000${label}`;
-}
-
-function isDevelopment(): boolean {
-  const processRef = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process;
-  return (
-    processRef === undefined || processRef.env?.['NODE_ENV'] !== 'production'
-  );
 }
