@@ -119,6 +119,18 @@ Call `app.destroy()` when the application host is removed. Pass `host`,
 Use `hydrateCraft` directly when the application needs to force hydration or
 pass hydration-specific options.
 
+## Input entered before hydration
+
+The server HTML can be filled in before the page is hydrated. What the person
+typed, checked or chose is kept: once the listeners are attached, Craft enters
+it again, so the application hears it. A text field or a list receives `input`
+then `change`; a checkbox or a radio is clicked, which also fires `click`. A
+field nobody touched receives no event.
+
+This also covers the values a browser restores by itself after a reload. When
+hydration waits for pending work, the field gets its events at the end of that
+wait.
+
 ## Choose what SSR does with pending data
 
 The boundary that detaches the pending subtree owns its SSR policy; the
