@@ -18,6 +18,9 @@ const typecheckStatusPath = path.resolve(
 function readTypecheckStatus(): {
   status: 'running' | 'passed' | 'failed';
 } {
+  // No type check runs next to this server (the browser scenarios): without a
+  // status file the page would ask for one every 250 ms, forever.
+  if (process.env['DEMO_SSR_TYPECHECK'] === 'off') return { status: 'passed' };
   try {
     const status = JSON.parse(readFileSync(typecheckStatusPath, 'utf8'));
     if (
