@@ -1,7 +1,7 @@
 import { craftException } from './craft-exception';
 import { craftGen, type CraftGenInvocation } from './craft-gen';
 import {
-  CRAFT_PROMISE_AWAIT_REQUEST_MARKER,
+  ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER,
   type RuntimePromiseAwaitRequest,
 } from './craft-generator-runtime';
 
@@ -42,7 +42,7 @@ export function craftAwait<T>(
         (cause) => promiseRejected(cause),
       );
     return (yield {
-      [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
+      [ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
       value: settled,
       ...(options.cancel ? { cancel: options.cancel } : {}),
     }) as T | CraftPromiseRejected;

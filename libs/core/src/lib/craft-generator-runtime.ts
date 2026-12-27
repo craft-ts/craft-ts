@@ -39,12 +39,12 @@ import {
 } from './craft-generator-markers';
 
 /** Marker for an asynchronous promise yielded by a Craft resource loader. */
-export const CRAFT_PROMISE_AWAIT_REQUEST_MARKER = Symbol(
+export const ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER = Symbol(
   'craft-promise-await-request-marker',
 );
 
 export type RuntimePromiseAwaitRequest = Readonly<{
-  [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true;
+  [ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true;
   value: PromiseLike<unknown>;
   /**
    * Releases whatever produces `value`. Called when the awaiting program is
@@ -66,7 +66,7 @@ export function isPromiseAwaitRequest(
   return (
     typeof value === 'object' &&
     value !== null &&
-    CRAFT_PROMISE_AWAIT_REQUEST_MARKER in value
+    ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER in value
   );
 }
 

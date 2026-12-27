@@ -38,6 +38,9 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
     alias: {
+      '@craft-ts/ai': lib('libs/ai/src/index.ts'),
+      '@craft-ts/browser/element': lib('libs/browser/src/element.ts'),
+      '@craft-ts/browser': lib('libs/browser/src/index.ts'),
       '@craft-ts/core/testing': lib('libs/core/src/testing.ts'),
       '@craft-ts/core/devtools': lib('libs/core/src/devtools.ts'),
       '@craft-ts/core/internal': lib('libs/core/src/internal.ts'),

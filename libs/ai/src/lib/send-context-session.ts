@@ -44,6 +44,7 @@ import {
   ɵsetDebugSessionRecorderLookup,
   ɵstableReplaySelector,
   ɵwasReplayDomEventCaptured,
+  type ɵDebugSessionRecorder,
 } from '@craft-ts/core/internal';
 import { DestroyRef, inject, untracked } from './host-runtime';
 
@@ -367,26 +368,42 @@ const sendContextEventFilterService = ɵcraftValueService(
     inputs.$provided ? [inputs.$provided] : [],
 );
 
+/** Told apart from a missing provider, which only makes the session absent. */
+class SendContextSessionConstructionError extends Error {
+  constructor(cause: unknown) {
+    super('SendContextSession could not be created.', { cause });
+    this.name = 'SendContextSessionConstructionError';
+  }
+}
+
 const sendContextSessionService = ɵcraftValueService(
   { name: 'SendContextSession', providedIn: 'toProvide' },
   function* () {
-    const session = createSendContextSession({
-      retentionPolicy: yield* SendContextRetentionPolicy(),
-      redactor: yield* SendContextRedactor(),
-      serializer: yield* SendContextValueSerializer(),
-      enrichers: yield* SendContextEventEnrichers(),
-      filters: yield* SendContextEventFilters(),
-    });
-    for (const source of yield* SendContextEventSources()) {
-      const cleanup =
-        typeof source === 'function'
-          ? source(session)
-          : source.connect(session);
-      if (cleanup)
-        (session as SendContextSessionWithInternals).addCleanup(cleanup);
+    let session: SendContextSession | undefined;
+    try {
+      session = createSendContextSession({
+        retentionPolicy: yield* SendContextRetentionPolicy(),
+        redactor: yield* SendContextRedactor(),
+        serializer: yield* SendContextValueSerializer(),
+        enrichers: yield* SendContextEventEnrichers(),
+        filters: yield* SendContextEventFilters(),
+      });
+      for (const source of yield* SendContextEventSources()) {
+        const cleanup =
+          typeof source === 'function'
+            ? source(session)
+            : source.connect(session);
+        if (cleanup)
+          (session as SendContextSessionWithInternals).addCleanup(cleanup);
+      }
+      const created = session;
+      inject(DestroyRef).onDestroy(() => created.destroy());
+      return created;
+    } catch (error) {
+      // What earlier sources installed must not outlive the failed session.
+      session?.destroy();
+      throw new SendContextSessionConstructionError(error);
     }
-    inject(DestroyRef).onDestroy(() => session.destroy());
-    return session;
   },
 );
 const sendContextRecordControllerService = ɵcraftValueService(
@@ -494,7 +511,8 @@ export const SendContextSession = session.helper;
 export const ɵinjectSendContextSession = (): SendContextSession | null => {
   try {
     return session.metadata.inject();
-  } catch {
+  } catch (error) {
+    if (error instanceof SendContextSessionConstructionError) throw error;
     return null;
   }
 };
@@ -503,7 +521,8 @@ export const ɵinjectSendContextRecordController =
   (): SendContextRecordController | null => {
     try {
       return recordController.metadata.inject();
-    } catch {
+    } catch (error) {
+      if (error instanceof SendContextSessionConstructionError) throw error;
       return null;
     }
   };
@@ -728,6 +747,7 @@ export function createSendContextSession(
   // A wrapper someone else wrapped over cannot be removed: it must find a
   // session that records nothing.
   let destroyed = false;
+  const recordingStartListeners = new Set<() => void>();
 
   const publish = (): void => {
     eventsSubject.next(eventList);
@@ -776,7 +796,8 @@ export function createSendContextSession(
     }
   };
 
-  const session: SendContextSession = {
+  const session: SendContextSession &
+    Pick<ɵDebugSessionRecorder, 'ɵonRecordingStart'> = {
     events$: eventsSubject.asSubscribable(),
     snapshot$: snapshotSubject.asSubscribable(),
     get events() {
@@ -913,7 +934,25 @@ export function createSendContextSession(
       clipList = [...clipList, clip];
       activeClipId = clip.id;
       publish();
+      for (const listener of [...recordingStartListeners]) {
+        try {
+          listener();
+        } catch (error) {
+          // One producer must not keep the others, or the recording, out.
+          console.warn(
+            'Craft debug session: a value could not be recorded again.',
+            error,
+          );
+        }
+      }
       return clip;
+    },
+    ɵonRecordingStart(listener) {
+      const subscription = () => listener();
+      if (!destroyed) recordingStartListeners.add(subscription);
+      return () => {
+        recordingStartListeners.delete(subscription);
+      };
     },
     stopRecord() {
       const active = clipList.find((clip) => clip.id === activeClipId);
@@ -1040,6 +1079,7 @@ export function createSendContextSession(
         ...cleanups.splice(0).reverse(),
         () => {
           destroyed = true;
+          recordingStartListeners.clear();
         },
         () => eventsSubject.complete(),
         () => snapshotSubject.complete(),
@@ -1146,10 +1186,14 @@ export function provideSendContextSession(
       });
     }),
     provideSendContextEventSource((createdSession) =>
-      connectCraftReplayTransportCapture(
-        createdSession,
-        injectCraftReplayTransports(),
-      ),
+      // It replaces `fetch`, `WebSocket` and `Worker` for the whole process,
+      // which a server shares between its requests.
+      typeof window === 'undefined'
+        ? undefined
+        : connectCraftReplayTransportCapture(
+            createdSession,
+            injectCraftReplayTransports(),
+          ),
     ),
     provideSendContextEventSource((createdSession) =>
       ɵinjectCraftRouteActivationTracker().subscribe((event) => {

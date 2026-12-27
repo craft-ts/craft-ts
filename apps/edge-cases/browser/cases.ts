@@ -1,6 +1,10 @@
 // The pages of the browser tests, rendered by the server then hydrated by the
 // browser. Both sides import this file; each one gets its own state.
 import {
+  provideCraftDebugReplayBridge,
+  provideCraftDebugSessionCapture,
+} from '@craft-ts/ai';
+import {
   button,
   craftComponent,
   div,
@@ -20,14 +24,25 @@ import {
   ul,
 } from '@craft-ts/component';
 import {
+  copyText,
+  mediaQuery,
+  preferredColorScheme,
+  provideCraftBrowser,
+  windowSize,
+} from '@craft-ts/browser';
+import {
   CraftFieldDirective,
+  craftComputed,
+  craftGen,
   craftService,
   craftSignal,
   insertForm,
   insertFormAttributes,
+  mutation,
   state,
   withProviders,
 } from '@craft-ts/core';
+import { ELEMENT_CASES } from './element-cases';
 import { NOTE } from './values';
 
 const text = craftSignal(NOTE);
@@ -154,12 +169,107 @@ const Numbers = craftComponent('BrowserNumbers', function* () {
   ]);
 }).pipe(withProviders(() => [provideAmountForm()]));
 
+const Media = craftComponent('BrowserMedia', function* () {
+  const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+  const isNarrow = yield* mediaQuery('isNarrow', '(max-width: 600px)', {
+    server: false,
+  });
+  return div([
+    p({ id: 'scheme' }, function* () {
+      return yield* scheme();
+    }),
+    p({ id: 'narrow' }, function* () {
+      return String(yield* isNarrow());
+    }),
+  ]);
+});
+
+const taps = craftSignal(0);
+
+/** Recorded and replayed: the button gives the replay steps to move by. */
+const Replayed = craftComponent('BrowserReplayed', function* () {
+  const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+  const isNarrow = yield* mediaQuery('isNarrow', '(max-width: 600px)', {
+    server: false,
+  });
+  const size = yield* windowSize('size', {
+    server: { width: 1280, height: 800 },
+  });
+  return div([
+    p({ id: 'scheme' }, function* () {
+      return yield* scheme();
+    }),
+    p({ id: 'narrow' }, function* () {
+      return String(yield* isNarrow());
+    }),
+    p({ id: 'size' }, function* () {
+      const { width, height } = yield* size();
+      return `${width}x${height}`;
+    }),
+    button({ id: 'tap', click: () => taps.set(taps() + 1) }, function* () {
+      return `tap ${taps()}`;
+    }),
+  ]);
+});
+
+const Copy = craftComponent('BrowserCopy', function* () {
+  const copy = yield* mutation('copy', {
+    method: (snippet: string) => ({ snippet }),
+    loader: craftGen(function* ({ params }) {
+      return yield* copyText(params.snippet);
+    }),
+  });
+  const outcome = yield* craftComputed('outcome', function* () {
+    const failure = (yield* copy.exceptions()).loader?._tag;
+    return failure ?? (yield* copy.status());
+  });
+  return div([
+    button(
+      {
+        id: 'copy',
+        click: function* () {
+          yield* copy.mutate('copied in a browser');
+        },
+      },
+      'copy',
+    ),
+    p({ id: 'outcome' }, function* () {
+      return yield* outcome();
+    }),
+  ]);
+});
+
+/**
+ * Recording and replay, driven by the page that embeds the case. The browser
+ * only: with the capture on the server, a primitive there throws
+ * `SendContextSession is not provided`.
+ */
+const replayable = () => [
+  ...(typeof window === 'undefined'
+    ? []
+    : [
+        ...provideCraftDebugSessionCapture(),
+        ...provideCraftDebugReplayBridge({ parentOrigins: [location.origin] }),
+      ]),
+  ...provideCraftBrowser(),
+];
+
 export const CASES = {
+  ...ELEMENT_CASES,
   markup: () => ({ providers: [provideCraftRootComponent(Markup)] }),
   texts: () => ({ providers: [provideCraftRootComponent(Texts)] }),
   early: () => ({ providers: [provideCraftRootComponent(Early)] }),
   rows: () => ({ providers: [provideCraftRootComponent(Rows)] }),
   numbers: () => ({ providers: [provideCraftRootComponent(Numbers)] }),
+  media: () => ({
+    providers: [provideCraftRootComponent(Media), ...provideCraftBrowser()],
+  }),
+  replayed: () => ({
+    providers: [provideCraftRootComponent(Replayed), ...replayable()],
+  }),
+  copy: () => ({
+    providers: [provideCraftRootComponent(Copy), ...replayable()],
+  }),
 } as const;
 
 export type CaseName = keyof typeof CASES;
