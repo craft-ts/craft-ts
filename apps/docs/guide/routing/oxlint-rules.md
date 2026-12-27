@@ -735,6 +735,25 @@ inferred type and `sealComponent(...)`. An annotation written directly on a
 `craftComponent(...)` call (piped or sealed) is still removed by `--fix`. See
 [Composition boundaries](/guide/components/composition-boundaries).
 
+## Ambient `.tsrx` modules {#ambient-tsrx-modules}
+
+`craft-ts/no-ambient-tsrx-module` is an error in the `recommended` preset. An
+ambient declaration types every `.tsrx` import `any` as soon as the content
+mapper is missing: the compiler then reports nothing, not even the proofs made
+on the routes.
+
+```ts
+// ✗ a broken .tsrx now compiles silently
+declare module '*.tsrx';
+```
+
+There is no replacement to write: remove the declaration and declare the
+content mapper in the tsconfig (see [`.tsrx` files](/guide/components/tsrx)).
+
+The rule covers any pattern a `.tsrx` path would match, `'*'` included.
+`loadCraftComponent` also refuses a component typed `any`, whatever left it
+untyped.
+
 ## Generic component templates {#generic-component-templates}
 
 `craft-ts/no-generic-craft-component` is an error in the `recommended` preset.
@@ -1004,6 +1023,7 @@ export default defineConfig({
     'craft-ts/no-extracted-craft-component-parts': 'error',
     'craft-ts/require-direct-craft-component-template': 'error',
     'craft-ts/no-generic-craft-component': 'error',
+    'craft-ts/no-ambient-tsrx-module': 'error',
     'craft-ts/no-ephemeral-template-form-state': 'error',
     'craft-ts/require-form-for-input-action': 'error',
     'craft-ts/require-craft-fields-in-submitted-forms': 'error',
