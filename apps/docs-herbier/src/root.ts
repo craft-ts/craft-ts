@@ -26,6 +26,7 @@ import type { Input } from '@craft-ts/component';
 import { AgentPrompt } from './components/agent-prompt.ts';
 import { AuthorNote } from './components/author-note.ts';
 import { CloudWaitlist } from './components/cloud-waitlist.ts';
+import { HomeFilm } from './components/home-film.ts';
 import { SessionLoop } from './components/session-loop.ts';
 import { TemplateMigrator } from './components/template-migrator.ts';
 import { LOCKED_DARK_PATH } from './locked.ts';
@@ -121,7 +122,8 @@ const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
   switch (page.kind) {
     case 'home': {
       // The Markdown of the home page: what stands before its first rule is the
-      // example beside the promise, the rest follows the cards.
+      // example beside the promise, the rest follows the cards. The film stands
+      // between the two, wider than a column of text: its words are small.
       const rule = page.blocks.findIndex((block) => block.t === 'rule');
       return DocHome({
         hero: function* () {
@@ -135,7 +137,14 @@ const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
         },
         drawing: content(() => read(page.blocks.slice(0, rule))),
         extra: content(() => AgentPrompt({})),
-        rest: content(() => read(page.blocks.slice(rule + 1))),
+        rest: content(() => [
+          HomeFilm({
+            base: function* () {
+              return site.base;
+            },
+          }),
+          read(page.blocks.slice(rule + 1)),
+        ]),
       });
     }
     case 'notFound':
