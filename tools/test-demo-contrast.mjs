@@ -35,6 +35,7 @@ const check = run(
     'tmp/craft-style-graph.json',
     '--project',
     'apps/demo/tsconfig.graph.json',
+    '--runExternalCode',
     '--allow-indeterminate',
     '--json',
   ],

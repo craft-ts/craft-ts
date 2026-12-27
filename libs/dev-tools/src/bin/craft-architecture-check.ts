@@ -13,6 +13,7 @@ import {
   type ArchitectureWaiver,
 } from '../scripts/architecture-waivers.js';
 import { mergeStyleDump, type StyleDump } from '../scripts/style-graph.js';
+import { assertReadableTsrx } from '../scripts/unreadable-tsrx.js';
 
 export type ArchitectureCheckOptions = {
   rootDir: string;
@@ -104,6 +105,7 @@ export function runArchitectureCheck(options: ArchitectureCheckOptions): void {
     sourcePaths: options.include,
     ...(options.runExternalCode ? { runExternalCode: true } : {}),
   });
+  assertReadableTsrx(analyzed);
   const graph = options.styleDumpPath
     ? mergeStyleDump(
         analyzed,

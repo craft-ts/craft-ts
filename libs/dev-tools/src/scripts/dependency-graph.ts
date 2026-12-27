@@ -739,8 +739,18 @@ function reportUnreadableSources(
         : {}),
     });
   };
+  const mapped = sourceFiles
+    .map((sourceFile) => sourceFile.getFilePath())
+    .filter((path) => path.endsWith('.tsrx'));
   for (const failure of builder.project.getContentMappingFailures()) {
-    unreadable(failure.message, failure.filePath, failure.line);
+    // A mapper that did not run names no file: every `.tsrx` it left empty is one.
+    if (failure.filePath || mapped.length === 0) {
+      unreadable(failure.message, failure.filePath, failure.line);
+      continue;
+    }
+    for (const path of mapped) {
+      unreadable(failure.message, path);
+    }
   }
   // With no mapper declared, nothing above knows that `.tsrx` files exist.
   for (const sourceFile of sourceFiles) {

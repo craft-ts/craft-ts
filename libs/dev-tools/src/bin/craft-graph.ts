@@ -25,6 +25,7 @@ import {
   textContrastExitCode,
   textContrastReport,
 } from '../scripts/style-contrast.js';
+import { assertReadableTsrx } from '../scripts/unreadable-tsrx.js';
 
 const DEFAULT_STYLE_DUMP = 'tmp/craft-style-graph.json';
 
@@ -159,17 +160,16 @@ function parseContrastRun(argv: string[]): ContrastRun | undefined {
 
 function runContrast(run: ContrastRun): number {
   const dump = readDump(run.dumpPath);
-  const graph = mergeStyleDump(
-    analyzeDependencyGraph({
-      rootDir: run.graph.rootDir,
-      ...(run.graph.tsConfigFilePath
-        ? { tsConfigFilePath: run.graph.tsConfigFilePath }
-        : {}),
-      ...(run.graph.include ? { include: run.graph.include } : {}),
-      ...(run.graph.runExternalCode ? { runExternalCode: true } : {}),
-    }),
-    dump,
-  );
+  const analyzed = analyzeDependencyGraph({
+    rootDir: run.graph.rootDir,
+    ...(run.graph.tsConfigFilePath
+      ? { tsConfigFilePath: run.graph.tsConfigFilePath }
+      : {}),
+    ...(run.graph.include ? { include: run.graph.include } : {}),
+    ...(run.graph.runExternalCode ? { runExternalCode: true } : {}),
+  });
+  assertReadableTsrx(analyzed);
+  const graph = mergeStyleDump(analyzed, dump);
   const report = textContrastReport(analyzeTextContrast(graph, dump), {
     allowIndeterminate: run.allowIndeterminate,
   });
@@ -419,6 +419,8 @@ if (contrast) {
       const { graph, cache } = await loadDependencyGraphForCommand(options, {
         enabled: cacheEnabled,
       });
+      // Before writing: an incomplete graph must not replace a complete one.
+      assertReadableTsrx(graph);
       return { graph: await writeDependencyGraph(outputOptions, graph), cache };
     })
     .then(({ graph, cache }) => {

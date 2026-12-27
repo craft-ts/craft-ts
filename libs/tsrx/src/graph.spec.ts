@@ -8,6 +8,8 @@ import {
   analyzeDependencyGraph,
   type AnalyzeDependencyGraphOptions,
 } from '../../dev-tools/src/scripts/dependency-graph';
+import { runArchitectureCheck } from '../../dev-tools/src/bin/craft-architecture-check';
+import { assertReadableTsrx } from '../../dev-tools/src/scripts/unreadable-tsrx';
 import { loadDependencyGraphForCommand } from '../../dev-tools/src/scripts/dependency-graph-cache';
 import { Project } from '../../dev-tools/src/scripts/graph-ast';
 
@@ -207,5 +209,42 @@ exports.compile_to_volar_mappings = (source, filename) => {
     } finally {
       rmSync(cacheDirectory, { recursive: true, force: true });
     }
+  });
+});
+
+describe('commandes devant un .tsrx illisible', () => {
+  const check = (runExternalCode: boolean) =>
+    runArchitectureCheck({
+      rootDir: workspace,
+      tsConfigFilePath: join(folder, 'tsconfig.json'),
+      target: 'development',
+      ...(runExternalCode ? { runExternalCode } : {}),
+    });
+
+  it('échoue sans l’option, en nommant le fichier et l’option', () => {
+    expect(() => check(false)).toThrow(/page\.tsrx[\s\S]*--runExternalCode/);
+  });
+
+  it('échoue sans mappeur, en nommant l’import et l’option', () => {
+    config(false);
+
+    expect(() => check(false)).toThrow(
+      /\.\/page\.tsrx[\s\S]*--runExternalCode/,
+    );
+  });
+
+  it('échoue quand le fichier ne compile pas', () => {
+    write('page.tsrx', 'export default <style />;\n');
+
+    expect(() => check(true)).toThrow(/page\.tsrx:1 /);
+  });
+
+  it('laisse passer un projet sans .tsrx, mappeur déclaré ou non', () => {
+    rmSync(join(folder, 'page.tsrx'));
+    write('consumer.ts', 'export const used = 1;\n');
+
+    const graph = analyzeDependencyGraph(options({ runExternalCode: false }));
+
+    expect(() => assertReadableTsrx(graph)).not.toThrow();
   });
 });
