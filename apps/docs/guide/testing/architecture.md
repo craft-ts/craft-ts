@@ -959,6 +959,25 @@ a `'*'` waiver also excuses every finding the rule will report later. Two things
 reason** is refused, and a waiver that no longer waives anything is **stale**
 and fails the check. Review Attest lists every waiver for a decision.
 
+The waivers are read by `assertArchitecture`, `assertDeclarativeArchitecture`
+and `architectureReport`. A single-rule helper such as `assertCraftUnique(graph)`
+takes only the graph and **ignores `waivers.ts`**. To check one rule with its
+waivers, filter the report:
+
+```typescript
+import { architectureReport } from '@craft-ts/dev-tools';
+
+const { violations } = architectureReport(graph.graph, {
+  waivers: architectureWaiverList,
+});
+
+expect(
+  violations.filter(({ rule }) => rule === 'craft-unique'),
+).toEqual([]);
+```
+
+Stale or invalid waivers are reported under the rule `architecture-waivers`.
+
 `craft-architecture-check` reads the same file (statically, without running the
 app) and takes the dump the build wrote with `--style-dump <path>`. When a
 TypeScript project resolves workspace libraries, restrict collection to the
