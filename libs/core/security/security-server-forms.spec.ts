@@ -682,33 +682,33 @@ describe('the page of a form and the path to return to', () => {
 });
 
 describe('a password quoted by a message', () => {
-  const quoting = serverFunction(
-    'account.login',
-    {
-      '~standard': {
-        version: 1,
-        vendor: 'security-test',
-        types: undefined,
-        validate: (value) => {
-          const account = value as { name: string; password: string };
-          return account.name === 'schema'
-            ? {
-                issues: [
-                  {
-                    message: `"${account.password.trim().toLowerCase()}" is too common`,
-                    path: ['password'],
-                  },
-                ],
-              }
-            : { value: account };
-        },
+  // Annoté et non `satisfies` : un littéral `types: undefined` ferait inférer
+  // `never` pour l'entrée de la fonction serveur.
+  const accountSchema: StandardSchemaV1<
+    { name: string; password: string },
+    { name: string; password: string }
+  > = {
+    '~standard': {
+      version: 1,
+      vendor: 'security-test',
+      validate: (value) => {
+        const account = value as { name: string; password: string };
+        return account.name === 'schema'
+          ? {
+              issues: [
+                {
+                  message: `"${account.password.trim().toLowerCase()}" is too common`,
+                  path: ['password'],
+                },
+              ],
+            }
+          : { value: account };
       },
-    } satisfies StandardSchemaV1<
-      { name: string; password: string },
-      { name: string; password: string }
-    >,
-    { exposure: 'client' },
-  )
+    },
+  };
+  const quoting = serverFunction('account.login', accountSchema, {
+    exposure: 'client',
+  })
     .handler(({ input }) =>
       craftException(
         { _tag: 'Refused', scope: 'ServerFunction' },

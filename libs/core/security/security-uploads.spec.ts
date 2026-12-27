@@ -417,10 +417,11 @@ describe('HTTP server: routes with a larger limit', () => {
       );
       expect(response.status).toBe(403);
       expect(body.read).not.toHaveBeenCalled();
-      for (const headers of [
+      const trustedHeaders: Record<string, string>[] = [
         { origin: 'https://app.test' },
         { 'sec-fetch-site': 'same-origin' },
-      ]) {
+      ];
+      for (const headers of trustedHeaders) {
         const trusted = await application().handle(
           upload('x', { 'content-type': contentType, ...headers }),
         );
