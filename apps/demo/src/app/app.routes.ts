@@ -479,6 +479,15 @@ export const { demoRoutes } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: cart */
+  {
+    path: 'cart',
+    loadChildren: ({ withRetry }) =>
+      withRetry(import('./examples/cart/cart.routes')).then(
+        (module) => module.cartRoutes,
+      ),
+  },
+
   /* demo-route-end */ /* demo-route: playground */
   {
     path: 'playground',
@@ -606,6 +615,7 @@ type DemoRoutePath =
   | 'craft-service/register-for'
   | 'craft-service/user-detail'
   | 'demo-send-context'
+  | 'cart'
   | 'playground'
   | 'interaction-replay'
   | 'query-params'

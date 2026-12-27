@@ -17,7 +17,7 @@ hero:
       link: /guide/create-project
     - theme: alt
       text: Try online
-      link: https://stackblitz.com/fork/github/craft-ts/craft-ts-demo/tree/main?file=src%2Fapp%2Fexamples%2Fplayground%2Fplayground.ts&initialpath=%2Fplayground
+      link: https://stackblitz.com/fork/github/craft-ts/craft-ts-demo/tree/main?file=src%2Fapp%2Fexamples%2Fcart%2Fcart-page.ts&initialpath=%2Fcart
     - theme: alt
       text: GitHub
       link: https://github.com/craft-ts/craft-ts
