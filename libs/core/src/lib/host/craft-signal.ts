@@ -448,6 +448,7 @@ function createEffect(
   naming?: ɵEffectNaming,
 ): () => void {
   let first = true;
+  let stopped = false;
   // Created at the first re-run: an effect that never re-runs pays nothing.
   let reruns: EffectReruns | undefined;
   const stop = effect(() => {
@@ -474,6 +475,12 @@ function createEffect(
     if (rerun) activeRerun = reruns;
     try {
       const cleanup = fn();
+      if (cleanup && stopped) {
+        // Stopped by its own run: the kernel looked for a cleanup when it
+        // stopped the effect, and will not look again.
+        untracked(isolateCleanup(cleanup));
+        return;
+      }
       return cleanup && isolateCleanup(cleanup);
     } finally {
       activeRerun = outer;
@@ -482,6 +489,7 @@ function createEffect(
   });
   drainHeldBatchEnds();
   return () => {
+    stopped = true;
     stop();
     raiseWatcherFailures();
   };

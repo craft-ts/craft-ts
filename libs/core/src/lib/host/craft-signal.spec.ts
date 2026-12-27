@@ -278,3 +278,55 @@ describe('a cleanup that throws', () => {
     second.destroy();
   });
 });
+
+describe('a watcher destroyed during its own run', () => {
+  it('runs the cleanup of that run once, after its body', () => {
+    const source = craftSignal(0);
+    const relay = craftSignal(0);
+    const log: string[] = [];
+    const watch = craftWatch(() => {
+      const current = source();
+      log.push(`run ${current}`);
+      relay.set(current);
+      log.push(`end ${current}`);
+      return () => log.push(`cleanup ${current}`);
+    });
+    const destroyer = craftWatch(() => {
+      if (relay() === 1) watch.destroy();
+    });
+
+    source.set(1);
+    expect(log).toEqual([
+      'run 0',
+      'end 0',
+      'cleanup 0',
+      'run 1',
+      'end 1',
+      'cleanup 1',
+    ]);
+
+    source.set(2);
+    watch.destroy();
+    expect(log).toHaveLength(6);
+    destroyer.destroy();
+  });
+
+  it('raises the failure of that cleanup at the write, after the neighbours ran', () => {
+    const source = craftSignal(0);
+    const neighbour: number[] = [];
+    const watch = craftWatch(() => {
+      const current = source();
+      if (current === 1) watch.destroy();
+      return () => {
+        if (current === 1) throw new Error('cleanup');
+      };
+    });
+    const second = craftWatch(() => void neighbour.push(source()));
+
+    expect(() => source.set(1)).toThrow('cleanup');
+    expect(neighbour).toEqual([0, 1]);
+    expect(() => source.set(2)).not.toThrow();
+    expect(neighbour).toEqual([0, 1, 2]);
+    second.destroy();
+  });
+});
