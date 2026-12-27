@@ -62,6 +62,11 @@ export const UNCHECKED_FILES = [
     reason: 'Orphan file, its imports are missing: to delete or restore.',
   },
   {
+    files: /^tools\/packed-app\/fixture\/src\//,
+    reason:
+      'Compiled against the installed packages by tools/packed-app/check.mjs, in a workflow of its own.',
+  },
+  {
     files: /^tools\/sessions-check\//,
     reason:
       'Manual session check run by Playwright; tools/ has no TypeScript project.',
