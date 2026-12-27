@@ -166,7 +166,11 @@ describe('the DI proof still refuses what is not provided', () => {
         AppValues,
         Routes<{ B: GetServiceDependencies<typeof B> }>
       >
-    >().toEqualTypeOf<['The B service is not provided in path: "page"']>();
+    >().toEqualTypeOf<
+      [
+        'Missing provider for the B service in path: "page". Fix: withProviders(() => [provideB()])',
+      ]
+    >();
   });
 
   it('keeps a service an ancestor route provides', () => {
@@ -176,7 +180,11 @@ describe('the DI proof still refuses what is not provided', () => {
     };
     expectTypeOf<
       ValidateCascadeRoutesFile<AppNames, never, Routes<Needs>>
-    >().toEqualTypeOf<['The B service is not provided in path: "page"']>();
+    >().toEqualTypeOf<
+      [
+        'Missing provider for the B service in path: "page". Fix: withProviders(() => [provideB()])',
+      ]
+    >();
     expectTypeOf<
       ValidateCascadeRoutesFile<AppNames | 'B', never, Routes<Needs>>
     >().toEqualTypeOf<true>();

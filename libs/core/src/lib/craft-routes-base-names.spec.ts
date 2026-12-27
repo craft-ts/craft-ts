@@ -77,7 +77,7 @@ describe('a service that only shares its name with a route helper', () => {
       typeof baseNamesRoutes
     >;
     expectTypeOf<Proof>().toEqualTypeOf<
-      ['The UserIdParams service is not provided in path: "users/:userId"']
+      ['Missing provider for the UserIdParams service in path: "users/:userId"']
     >();
   });
 });

@@ -54,6 +54,10 @@ const only = onlyIndex >= 0 ? args[onlyIndex + 1] : undefined;
 // Fixture generation
 // -----------------------------------------------------------------------------
 
+/** The message the route check gives for a service a component can provide. */
+const missingProvider = (name) =>
+  `Missing provider for the ${name} service in this component. Fix: withProviders(() => [provide${name}()])`;
+
 const PREAMBLE = `import { craftComputed, craftService, state, withProviders, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
 import { craftComponent, div, forNode, p, section, sealComponent, type Input } from '../../libs/component/src/index';
 
@@ -65,7 +69,7 @@ const { Counter } = craftService({ name: 'Counter', providedIn: 'toProvide' }, f
 });
 `;
 
-const MISSING_COUNTER = `['The Counter service is not provided in this component']`;
+const MISSING_COUNTER = `['${missingProvider('Counter')}']`;
 
 /** A chain of `depth` components; the leaf yields `Counter`. */
 function chain(depth, { sealed, prefix = 'C' }) {
@@ -260,9 +264,7 @@ function manyDependencies(count) {
       `const { Dep${index} } = craftService({ name: 'Dep${index}', providedIn: 'toProvide' }, function* () { yield* craftComputed('v', () => ${index}); });`,
     );
     yields.push(`  yield* Dep${index}();`);
-    messages.push(
-      `'The Dep${index} service is not provided in this component'`,
-    );
+    messages.push(`'${missingProvider(`Dep${index}`)}'`);
   }
   lines.push(`const { Hub } = craftService({ name: 'Hub', providedIn: 'toProvide' }, function* () {
 ${yields.join('\n')}
@@ -337,7 +339,7 @@ export const { appRoutes } = craftRoutes('app', [
 ]);
 type Proof = ValidateCascadeRoutesFile<AppProvidedServiceNamesOf<typeof app>, AppProvidedDependencyValuesOf<typeof app>, typeof appRoutes>;
 ${EXACT}
-export const refuses: Exact<Proof, ['The Missing service is not provided in path: "page"']> = true;`;
+export const refuses: Exact<Proof, ['Missing provider for the Missing service in path: "page". Fix: withProviders(() => [provideMissing()])']> = true;`;
 }
 
 /** Typed constants that only compile while the DI proof is exact. */

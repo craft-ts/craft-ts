@@ -658,7 +658,9 @@ it('carries inferred dependencies from the component through the lazy route frag
         'this component',
         'label'
       >,
-      ['The TypeSpecService service is not provided in this component']
+      [
+        'Missing provider for the TypeSpecService service in this component. Fix: withProviders(() => [provideTypeSpecService()])',
+      ]
     >
   >;
   type _ProvidedDependencyPasses = Expect<
@@ -816,7 +818,7 @@ it('propagates a service used by state-machine transitions into the component DI
         'StateMachineTransitionDependency'
       >,
       [
-        'The TransitionPolicy service is not provided in StateMachineTransitionDependency',
+        'Missing provider for the TransitionPolicy service in StateMachineTransitionDependency. Fix: withProviders(() => [provideTransitionPolicy()])',
       ]
     >
   >;
@@ -872,7 +874,9 @@ it('does not treat unbranded objects as Craft service providers', () => {
   type _MissingProviderFailsRouteCheck = Expect<
     Equal<
       RouteCheckedDI<ComponentDependencies, never, never, 'this component'>,
-      ['The MissingProvider service is not provided in this component']
+      [
+        'Missing provider for the MissingProvider service in this component. Fix: withProviders(() => [provideMissingProvider()])',
+      ]
     >
   >;
 });

@@ -133,6 +133,7 @@ const NAV_GROUPS = [
   {
     label: 'Other',
     links: [
+      ['Cart (home page example)', { to: 'cart' }],
       ['Demo Send Context', { to: 'demo-send-context' }],
       ['Guard demo', { to: 'guard-demo' }],
     ],

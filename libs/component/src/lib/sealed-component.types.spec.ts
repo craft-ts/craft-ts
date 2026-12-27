@@ -44,7 +44,9 @@ const Leaf = craftComponent('Leaf', function* () {
 });
 const SealedLeaf = sealComponent(Leaf);
 
-type MissingCounter = ['The Counter service is not provided in this component'];
+type MissingCounter = [
+  'Missing provider for the Counter service in this component. Fix: withProviders(() => [provideCounter()])',
+];
 
 describe('sealComponent', () => {
   it('returns the component itself', () => {

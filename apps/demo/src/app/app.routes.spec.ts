@@ -180,6 +180,7 @@ describe('demo pages', () => {
     ['craft-service/user-detail', 'demo:craft-service/user-detail'],
     ['demo-send-context', 'demo:demo-send-context'],
     ['playground', 'demo:playground'],
+    ['cart', 'cart:'],
     ['interaction-replay', 'demo:interaction-replay'],
     ['query-params', 'demo:query-params'],
     ['view-transitions', 'viewTransitions:'],

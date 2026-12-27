@@ -185,7 +185,9 @@ describe('the DI proof of a route file', () => {
     type Check = ValidateCascadeRoutesFile<never, never, typeof unprovenRoutes>;
 
     expectTypeOf<Check>().toEqualTypeOf<
-      ['The Counter service is not provided in path: "page"']
+      [
+        'Missing provider for the Counter service in path: "page". Fix: withProviders(() => [provideCounter()])',
+      ]
     >();
     // @ts-expect-error - Counter is not provided: the route cannot run.
     type _CanRun = CanRun<Check>;

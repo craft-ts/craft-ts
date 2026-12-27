@@ -459,7 +459,9 @@ describe('withProviders', () => {
       typeof _unrelatedRoutes
     >;
     expectTypeOf<MissingDI>().toEqualTypeOf<
-      ['The Dependency service is not provided in path: "profile"']
+      [
+        'Missing provider for the Dependency service in path: "profile". Fix: withProviders(() => [provideDependency()])',
+      ]
     >();
     // @ts-expect-error unrelated app providers cannot discharge Dependency.
     type _CannotRun = CanRun<MissingDI>;
@@ -733,7 +735,9 @@ describe('withProviders', () => {
         typeof _routes.conditional
       >;
       expectTypeOf<ConditionalCheck>().toEqualTypeOf<
-        ['The Dep service is not provided in path: "page"']
+        [
+          'Missing provider for the Dep service in path: "page". Fix: withProviders(() => [provideDep()])',
+        ]
       >();
       // @ts-expect-error a conditional list leaves Dep unprovided for the route.
       type _CannotRun = CanRun<ConditionalCheck>;

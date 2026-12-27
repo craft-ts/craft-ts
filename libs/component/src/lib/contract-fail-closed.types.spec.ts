@@ -45,7 +45,9 @@ describe('DI proofs fail closed when the contract is lost', () => {
     expectTypeOf<
       RouteCheckedDI<ComponentDepsOf<typeof Leaf>, 'Other'>
     >().toEqualTypeOf<
-      ['The Counter service is not provided in this component']
+      [
+        'Missing provider for the Counter service in this component. Fix: withProviders(() => [provideCounter()])',
+      ]
     >();
   });
 

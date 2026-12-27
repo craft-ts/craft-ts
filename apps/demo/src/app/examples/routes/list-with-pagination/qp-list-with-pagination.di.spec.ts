@@ -37,7 +37,7 @@ describe('query params route DI', () => {
     expectTypeOf<QueryParamsRouteProviderNames>().toEqualTypeOf<'RoutePaginationQueryParams'>();
     expectTypeOf<WithoutRouteProvider>().toEqualTypeOf<
       [
-        'The RoutePaginationQueryParams service is not provided in path: "query-params"',
+        'Missing provider for the RoutePaginationQueryParams service in path: "query-params"',
       ]
     >();
     expectTypeOf<WithRouteProvider>().toEqualTypeOf<true>();

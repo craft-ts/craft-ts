@@ -449,7 +449,14 @@ type AbstractHelper<Name extends string, Contract> = {
     ServiceYieldRequest<
       'toProvide',
       Contract,
-      ServiceTrackingMetadata<Name, 'toProvide', Contract, never>
+      ServiceTrackingMetadata<
+        Name,
+        'toProvide',
+        Contract,
+        never,
+        undefined,
+        AbstractProvideFactory<Contract>
+      >
     >,
     Contract,
     unknown

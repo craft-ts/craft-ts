@@ -479,6 +479,15 @@ export const { demoRoutes } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: cart */
+  {
+    path: 'cart',
+    loadChildren: ({ withRetry }) =>
+      withRetry(import('./examples/cart/cart.routes')).then(
+        (module) => module.cartRoutes,
+      ),
+  },
+
   /* demo-route-end */ /* demo-route: playground */
   {
     path: 'playground',
@@ -606,6 +615,7 @@ type DemoRoutePath =
   | 'craft-service/register-for'
   | 'craft-service/user-detail'
   | 'demo-send-context'
+  | 'cart'
   | 'playground'
   | 'interaction-replay'
   | 'query-params'
@@ -673,7 +683,7 @@ declare module '@craft-ts/core' {
 // what its mount point provides (the app config, plus the router services) and
 // what the route itself provides: its `.withProviders(...)`, its path params and
 // its data. A broken route is named in the error, e.g.
-//   'The craftServiceUserDetailView service is not provided in path: "craft-service/user-detail"'.
+//   'Missing provider for the craftServiceUserDetailView service in path: "craft-service/user-detail". Fix: withProviders(() => [provideCraftServiceUserDetailView()])'.
 type _CanRunDemoRoutes = CanRun<
   ValidateCascadeRoutesFile<
     AppProvidedNames | 'CraftRouter' | 'CraftActivatedRoute',

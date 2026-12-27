@@ -166,6 +166,7 @@ function syncDemoOxlint(sourceDemoRoot, targetDemoRoot, targetManifest) {
     'eslint.config.js',
     'eslint.config.mjs',
     'craft-eslint-rules.mjs',
+    'eslint.config.standalone.mjs',
   ]) {
     rmSync(join(targetDemoRoot, file), { force: true });
   }
@@ -321,6 +322,15 @@ export function syncDemoWorkspace(sourceDemoRoot, targetDemoRoot, version) {
   }
   cpSync(standaloneTsConfig, join(targetDemoRoot, 'tsconfig.json'));
 
+  // A stray copy the public repository carried.
+  rmSync(join(targetDemoRoot, 'README copy.md'), { force: true });
+  // The demo cannot promise more Node versions than the packages it installs.
+  targetManifest.engines = readJson(
+    join(workspaceRoot, 'package.json'),
+  ).engines;
+  // Limited to the home page example: the whole demo takes too long to check
+  // in a browser. StackBlitz has no other checker than `tsc`.
+  targetManifest.scripts.typecheck = 'tsc -p src/app/examples/cart';
   pinDemoCraftPackages(targetManifest, version);
   dropNativeTypeScript(targetManifest);
   writeJson(targetManifestPath, targetManifest);
@@ -1153,8 +1163,10 @@ async function main(args) {
 
   process.stdout.write('\nPushing release commits before npm publication...\n');
   if (workspaceChanged) git(workspaceRoot, ['push', 'origin', 'main']);
-  if (docsChanged) git(docsRepo, ['push', 'origin', 'main']);
+  // The demo before the documentation: a page of the documentation links to
+  // files of the demo, so it must never be online ahead of them.
   if (demoChanged) git(demoRepo, ['push', 'origin', 'main']);
+  if (docsChanged) git(docsRepo, ['push', 'origin', 'main']);
 
   const plan = parseMetadata(
     run(

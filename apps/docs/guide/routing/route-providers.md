@@ -96,7 +96,7 @@ definition in `pathParams: { userId: definition }`, read with `yield* definition
 - **The route creates the state for its own URL** and provides it to the page it renders. There is
   no abstract service to declare and no `.withProviders(...)` bridge to copy.
 - **`RouteCheckedDI` and `ValidateCascadeRoutesFile` know it.** A page that reads a definition its
-  route does not list is refused: `The ContactsQueryParams service is not provided in path:
+  route does not list is refused: `Missing provider for the ContactsQueryParams service in path:
 "contacts/:userId"`. For a hand-written per-route proof, `RouteProvidedNamesOf<typeof route>`
   is the union of the names a route provides.
 - **The keys type the navigation.** `navigate({ to: 'contacts', queryParams: { page } })` is checked
@@ -183,7 +183,7 @@ route's dependency graph used by [`RouteCheckedDI`](/guide/routing/setup):
   surfaces as a missing-provider error, e.g.:
 
   ```
-  The SomeService service is not provided in path: "query/:userId"
+  Missing provider for the SomeService service in path: "query/:userId". Fix: withProviders(() => [provideSomeService()])
   ```
 
 - The provider's own name (`User` above) is registered as **self-provided**, so a component on that

@@ -75,12 +75,21 @@ type WithServiceNodeFlags<
   Derived,
   BrowserBoundary extends boolean,
   AppStart extends boolean,
+  ProviderNeedsArgument extends boolean = false,
 > = Simplify<
   {
     browserBoundary: BrowserBoundary;
     appStart: AppStart;
-  } & ([Derived] extends [undefined] ? {} : Derived)
+  } & ([Derived] extends [undefined] ? {} : Derived) &
+    // Only set when true, so the node of an ordinary service is unchanged.
+    (true extends ProviderNeedsArgument ? { providerNeedsArgument: true } : {})
 >;
+
+type DependencyProviderNeedsArgument<Node> = Node extends {
+  providerNeedsArgument: true;
+}
+  ? true
+  : false;
 
 type DependencyBrowserBoundary<Node> = Node extends {
   browserBoundary: infer BrowserBoundary extends boolean;
@@ -188,7 +197,11 @@ type MergeDependencyNodesOf<Left, Right> = ServiceDependencies<
       NodeDerivedProperties<Right>
     >,
     DependencyBrowserBoundary<Left> & DependencyBrowserBoundary<Right>,
-    OrBoolean<DependencyAppStart<Left>, DependencyAppStart<Right>>
+    OrBoolean<DependencyAppStart<Left>, DependencyAppStart<Right>>,
+    OrBoolean<
+      DependencyProviderNeedsArgument<Left>,
+      DependencyProviderNeedsArgument<Right>
+    >
   >
 >;
 
@@ -239,6 +252,12 @@ type TrackedDepsMapFromYielded<Yielded> = MergeAllDependencyNodeMaps<
     : []
 >;
 
+// `provideX` takes an argument exactly when the service declares an input the
+// provider supplies (`$provided`, an implementation, a route value).
+type ProviderNeedsArgumentOf<ProvidedInput> = [ProvidedInput] extends [never]
+  ? false
+  : true;
+
 export type ResolveServiceTrackingMetadata<Metadata> =
   Metadata extends ServiceTrackingMetadata<
     infer Name extends string,
@@ -246,7 +265,7 @@ export type ResolveServiceTrackingMetadata<Metadata> =
     infer Output,
     infer Yielded,
     infer Derived,
-    any,
+    infer ProvidedInput,
     infer BrowserBoundary extends boolean,
     infer AppStart extends boolean
   >
@@ -256,7 +275,12 @@ export type ResolveServiceTrackingMetadata<Metadata> =
           BuildDependencyMapFromUnion<DependencyRequestUnion<Yielded>>,
           TrackedDepsMapFromYielded<Yielded>
         >,
-        WithServiceNodeFlags<Derived, BrowserBoundary, AppStart>
+        WithServiceNodeFlags<
+          Derived,
+          BrowserBoundary,
+          AppStart,
+          ProviderNeedsArgumentOf<ProvidedInput>
+        >
       >
     : never;
 
@@ -452,7 +476,11 @@ type MergeTrackedDependencyNodesOf<Left, Right> = Simplify<
       TrackedNodeUsage<Right>
     >,
     DependencyBrowserBoundary<Left> & DependencyBrowserBoundary<Right>,
-    OrBoolean<DependencyAppStart<Left>, DependencyAppStart<Right>>
+    OrBoolean<DependencyAppStart<Left>, DependencyAppStart<Right>>,
+    OrBoolean<
+      DependencyProviderNeedsArgument<Left>,
+      DependencyProviderNeedsArgument<Right>
+    >
   >
 >;
 
@@ -476,7 +504,7 @@ type ResolveTrackedDependencyMetadata<Metadata> =
     infer Output,
     infer Yielded,
     infer Derived,
-    any,
+    infer ProvidedInput,
     infer BrowserBoundary extends boolean,
     infer AppStart extends boolean
   >
@@ -487,7 +515,8 @@ type ResolveTrackedDependencyMetadata<Metadata> =
         } & WithServiceNodeFlags<
           NormalizeWholeServiceUsage<Derived>,
           BrowserBoundary,
-          AppStart
+          AppStart,
+          ProviderNeedsArgumentOf<ProvidedInput>
         >
       >
     : never;

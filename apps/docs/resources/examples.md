@@ -7,6 +7,10 @@ The demo groups them the way you would meet them: **components** first, then
 **primitives**, **services**, **routing** and the rest.
 
 ::: tip Just want to poke at something?
+The [Cart](https://stackblitz.com/fork/github/craft-ts/craft-ts-demo/tree/main?file=src%2Fapp%2Fexamples%2Fcart%2Fcart-page.ts&initialpath=%2Fcart)
+is the example of the home page. Remove `provideCart()`, then run
+`npm run typecheck` to read the error.
+
 The [Playground](https://stackblitz.com/fork/github/craft-ts/craft-ts-demo/tree/main?file=src%2Fapp%2Fexamples%2Fplayground%2Fplayground.ts&initialpath=%2Fplayground)
 is a shareable sandbox with a small todo flow — the fastest way to try an idea.
 :::
