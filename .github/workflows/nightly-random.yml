@@ -1,5 +1,5 @@
 # The unit suites of core and component, every night, in a new order and with
-# new random cases. A red run is not an alert and blocks nothing.
+# new random cases. A red run blocks nothing: nightly-alert.yml opens an issue.
 #
 # The seed is printed by each job. To draw the same order and cases again, start
 # the workflow by hand with that seed; a failing property also prints the local
