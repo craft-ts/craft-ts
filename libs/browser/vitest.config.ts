@@ -32,6 +32,10 @@ export default defineConfig({
         'libs/core/src/server.ts',
       ),
       '@craft-ts/core': path.join(workspaceRoot, 'libs/core/src/index.ts'),
+      '@craft-ts/browser/element': path.join(
+        workspaceRoot,
+        'libs/browser/src/element.ts',
+      ),
       '@craft-ts/browser/testing': path.join(
         workspaceRoot,
         'libs/browser/src/testing.ts',

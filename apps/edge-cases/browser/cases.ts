@@ -33,6 +33,7 @@ import {
   state,
   withProviders,
 } from '@craft-ts/core';
+import { ELEMENT_CASES } from './element-cases';
 import { NOTE } from './values';
 
 const text = craftSignal(NOTE);
@@ -175,6 +176,7 @@ const Media = craftComponent('BrowserMedia', function* () {
 });
 
 export const CASES = {
+  ...ELEMENT_CASES,
   markup: () => ({ providers: [provideCraftRootComponent(Markup)] }),
   texts: () => ({ providers: [provideCraftRootComponent(Texts)] }),
   early: () => ({ providers: [provideCraftRootComponent(Early)] }),

@@ -40,6 +40,10 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
+    "./element": {
+      "types": "./src/element.d.ts",
+      "default": "./src/element.js"
+    },
     "./testing": {
       "types": "./src/testing.d.ts",
       "default": "./src/testing.js"
