@@ -291,7 +291,7 @@ type _CanRunPending = CanRun<_CheckPendingDI>;
 ```
 
 A service the skeleton injects but nothing provides becomes a TypeScript error on `_CanRunPending`
-(`The X service is not provided in pending component: photos/:photoId`). The
+(`Missing provider for the X service in pending component: photos/:photoId`). The
 `craft-ts/require-pending-component-di-check` Oxlint rule **generates and refreshes this whole block**
 from `pendingComponent` on `--fix` — resolving the skeleton's dependency metadata and deriving the
 auto-provided service names from the route's path params + payload.

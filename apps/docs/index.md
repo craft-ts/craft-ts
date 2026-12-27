@@ -48,7 +48,7 @@ features:
 Remove `provideCart()` and the route check fails:
 
 ```text
-Type '["The cart service is not provided in component: cart"]'
+Type '["Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])"]'
 does not satisfy the constraint 'true'.
 ```
 

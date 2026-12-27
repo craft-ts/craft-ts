@@ -42,7 +42,9 @@ describe('deferNode(loader).pick(name, options)', () => {
     expectTypeOf<
       RouteCheckedDI<ComponentDepsOf<typeof Parent>, 'Other'>
     >().toEqualTypeOf<
-      ['The DeferPickCounter service is not provided in this component']
+      [
+        'Missing provider for the DeferPickCounter service in this component. Fix: withProviders(() => [provideDeferPickCounter()])',
+      ]
     >();
     expectTypeOf<
       RouteCheckedDI<ComponentDepsOf<typeof ProvidingParent>, 'Other'>

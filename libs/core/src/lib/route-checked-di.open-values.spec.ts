@@ -46,7 +46,9 @@ type Routes<Needs extends object> = {
   ];
 };
 
-type Refused = ['The Target service is not provided in path: "page"'];
+type Refused = [
+  'Missing provider for the Target service in path: "page". Fix: withProviders(() => [provideTarget()])',
+];
 type WithOutput<Output> = NamedBrandedServiceProvider<
   'Open',
   'toProvide',
