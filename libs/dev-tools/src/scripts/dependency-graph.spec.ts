@@ -1111,6 +1111,8 @@ describe('analyzeDependencyGraph architecture facts', () => {
                 url: 'https://api.example.com/v1/carts',
               })),
               upload: yield* Http.putBinary(() => ({ url: '/photo' })),
+              add: yield* Http.postBinary(() => ({ url: '/photos' })),
+              fix: yield* Http.patchBinary(() => ({ url: '/photo' })),
             };
           },
         );
@@ -1132,6 +1134,8 @@ describe('analyzeDependencyGraph architecture facts', () => {
     expect(edgeLabels(graph, 'Shop', 'calls').sort()).toEqual([
       'calls->GET https://api.example.com/v1/carts',
       'calls->GET https://api.example.com/v1/products',
+      'calls->PATCH https://api.example.com/v1/photo',
+      'calls->POST https://api.example.com/v1/photos',
       'calls->PUT https://api.example.com/v1/photo',
     ]);
     expect(edgeLabels(graph, 'Shop', 'depends-on')).toEqual([

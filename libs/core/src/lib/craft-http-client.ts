@@ -26,6 +26,7 @@ import { executeCraftHttpTrace } from './craft-http-trace';
 import {
   craftFetchTransport,
   type CraftHttpResponse,
+  type CraftHttpResponseType,
   ɵgetCraftHttpResponseMetadata,
 } from './host/craft-http';
 
@@ -360,8 +361,44 @@ type CraftHttpNonJsonBodyConfig = CraftHttpClientBaseConfig & {
 
 /** What a JSON method returns for a binary payload: not a request to yield. */
 export type CraftHttpPayloadNotJson<
-  Reason = 'payload is sent as JSON, so FormData, Blob, ArrayBuffer, URLSearchParams and streams arrive empty: use CraftBinaryHttpClient.put, or putBinary on a named client',
+  Reason = 'payload is sent as JSON, so FormData, Blob, ArrayBuffer, URLSearchParams and streams arrive empty: use CraftBinaryHttpClient.put, .post or .patch, or putBinary, postBinary and patchBinary on a named client',
 > = { readonly error: Reason };
+
+/**
+ * Whether `Value` holds a binary body somewhere. The walk stops after four
+ * levels, so that a recursive type ends and the check stays cheap.
+ */
+type CraftHttpHoldsBinary<
+  Value,
+  Depth extends readonly unknown[] = [],
+> = 0 extends 1 & Value
+  ? false
+  : Value extends CraftHttpNonJsonBody
+    ? true
+    : Value extends (...args: any[]) => unknown
+      ? false
+      : Depth['length'] extends 4
+        ? false
+        : Value extends readonly (infer Item)[]
+          ? CraftHttpHoldsBinary<Item, [...Depth, 0]>
+          : Value extends object
+            ? {
+                [Key in keyof Value]-?: CraftHttpHoldsBinary<
+                  Value[Key],
+                  [...Depth, 0]
+                >;
+              }[keyof Value]
+            : false;
+
+/**
+ * `Call`, made impossible to `yield*` when its JSON payload holds a binary
+ * value. An intersection rather than a choice between the two types: while the
+ * payload is a type parameter of a helper, the call stays usable.
+ */
+type CraftHttpJsonPayloadCall<Payload, Call> = Call &
+  (true extends CraftHttpHoldsBinary<Payload>
+    ? CraftHttpPayloadNotJson & { readonly [Symbol.iterator]: never }
+    : unknown);
 
 /**
  * `Call` for the payloads the binary overload catches without being binary
@@ -541,6 +578,8 @@ type CraftHttpRequestFromRequestConfig<
 
 type CraftHttpClientBuilderHelpers = {
   response: typeof response;
+  responseBlob: typeof responseBlob;
+  responseArrayBuffer: typeof responseArrayBuffer;
 };
 
 /** The URL a named client calls: `baseUrl` in front of a path, else as written. */
@@ -602,10 +641,13 @@ export type CraftHttpClientDsl<
     >;
     <const Config extends CraftHttpClientBodyConfig>(
       build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-    ): CraftHttpClientCall<
-      CraftHttpRequestFromConfig<'POST', WithFullUrl<BaseUrl, Config>>,
-      ClientName,
-      Yielded
+    ): CraftHttpJsonPayloadCall<
+      Config['payload'],
+      CraftHttpClientCall<
+        CraftHttpRequestFromConfig<'POST', WithFullUrl<BaseUrl, Config>>,
+        ClientName,
+        Yielded
+      >
     >;
   };
   put: {
@@ -621,10 +663,13 @@ export type CraftHttpClientDsl<
     >;
     <const Config extends CraftHttpClientBodyConfig>(
       build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-    ): CraftHttpClientCall<
-      CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
-      ClientName,
-      Yielded
+    ): CraftHttpJsonPayloadCall<
+      Config['payload'],
+      CraftHttpClientCall<
+        CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
+        ClientName,
+        Yielded
+      >
     >;
   };
   patch: {
@@ -640,29 +685,36 @@ export type CraftHttpClientDsl<
     >;
     <const Config extends CraftHttpClientBodyConfig>(
       build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-    ): CraftHttpClientCall<
-      CraftHttpRequestFromConfig<'PATCH', WithFullUrl<BaseUrl, Config>>,
-      ClientName,
-      Yielded
+    ): CraftHttpJsonPayloadCall<
+      Config['payload'],
+      CraftHttpClientCall<
+        CraftHttpRequestFromConfig<'PATCH', WithFullUrl<BaseUrl, Config>>,
+        ClientName,
+        Yielded
+      >
     >;
   };
   request: <const Config extends CraftHttpClientRequestConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => CraftHttpClientCall<
-    CraftHttpRequestFromRequestConfig<WithFullUrl<BaseUrl, Config>>,
-    ClientName,
-    Yielded
+  ) => CraftHttpJsonPayloadCall<
+    Config['payload'],
+    CraftHttpClientCall<
+      CraftHttpRequestFromRequestConfig<WithFullUrl<BaseUrl, Config>>,
+      ClientName,
+      Yielded
+    >
   >;
 };
 
-type CraftBinaryPut<
+type CraftBinaryMethod<
+  Method extends 'PUT' | 'POST' | 'PATCH',
   ClientName extends string,
   BaseUrl extends string = '',
   Yielded = never,
 > = <const Config extends CraftBinaryHttpClientBodyConfig>(
   build: (helpers: CraftHttpClientBuilderHelpers) => Config,
 ) => CraftHttpClientCall<
-  CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
+  CraftHttpRequestFromConfig<Method, WithFullUrl<BaseUrl, Config>>,
   ClientName,
   Yielded
 >;
@@ -674,11 +726,17 @@ export type CraftNamedHttpClient<
   Yielded = never,
 > = CraftHttpClientDsl<ClientName, BaseUrl, Yielded> & {
   /** `put` whose `payload` goes to `fetch` as is, like `CraftBinaryHttpClient`. */
-  putBinary: CraftBinaryPut<ClientName, BaseUrl, Yielded>;
+  putBinary: CraftBinaryMethod<'PUT', ClientName, BaseUrl, Yielded>;
+  /** `post` with a raw body. */
+  postBinary: CraftBinaryMethod<'POST', ClientName, BaseUrl, Yielded>;
+  /** `patch` with a raw body. */
+  patchBinary: CraftBinaryMethod<'PATCH', ClientName, BaseUrl, Yielded>;
 };
 
 const craftHttpClientBuilderHelpers: CraftHttpClientBuilderHelpers = {
   response,
+  responseBlob,
+  responseArrayBuffer,
 };
 
 /** What a client adds to the requests written on it. */
@@ -731,6 +789,8 @@ function createCraftHttpClient(target: CraftHttpClientTarget): unknown {
     patch: createCraftHttpClientMethod(target, 'PATCH'),
     request: createCraftHttpClientMethod(target),
     putBinary: createCraftHttpClientMethod(target, 'PUT', 'raw'),
+    postBinary: createCraftHttpClientMethod(target, 'POST', 'raw'),
+    patchBinary: createCraftHttpClientMethod(target, 'PATCH', 'raw'),
   };
 }
 
@@ -748,12 +808,21 @@ export const CraftHttpClient: CraftHttpClientDsl = createCraftHttpClient<
  * passes `payload` directly to `fetch` as a `BodyInit`.
  */
 export const CraftBinaryHttpClient: {
-  put: CraftBinaryPut<'CraftBinaryHttpClient'>;
-} = {
-  put: createCraftHttpClient<'CraftBinaryHttpClient', '', never>({
+  put: CraftBinaryMethod<'PUT', 'CraftBinaryHttpClient'>;
+  post: CraftBinaryMethod<'POST', 'CraftBinaryHttpClient'>;
+  patch: CraftBinaryMethod<'PATCH', 'CraftBinaryHttpClient'>;
+} = createCraftBinaryHttpClient();
+
+function createCraftBinaryHttpClient() {
+  const client = createCraftHttpClient<'CraftBinaryHttpClient', '', never>({
     clientName: 'CraftBinaryHttpClient',
-  }).putBinary,
-};
+  });
+  return {
+    put: client.putBinary,
+    post: client.postBinary,
+    patch: client.patchBinary,
+  };
+}
 
 type CraftHttpClientHeadersFactory = () => Generator<
   unknown,
@@ -782,7 +851,7 @@ type CraftHttpClientHeadersFactory = () => Generator<
  * ```
  *
  * It has the methods, options and exceptions of `CraftHttpClient`, plus
- * `putBinary` for a raw body.
+ * `putBinary`, `postBinary` and `patchBinary` for a raw body.
  *
  * - `url` is a path that starts with one `/`, added to `baseUrl`. A complete
  *   URL is accepted on the origin of `baseUrl` only, for a next page announced
@@ -910,6 +979,21 @@ export function response<Success>(decoder?: CraftDecoder<Success>) {
   return decoder === undefined
     ? (undefined as unknown as CraftHttpClientSuccessToken<Success>)
     : { decoder };
+}
+
+type CraftHttpClientBinarySuccessToken<Success> =
+  CraftHttpClientSuccessToken<Success> & {
+    readonly responseType: CraftHttpResponseType;
+  };
+
+/** A successful response read as a `Blob`: a file, an image, a document. */
+export function responseBlob(): CraftHttpClientBinarySuccessToken<Blob> {
+  return { responseType: 'blob' };
+}
+
+/** A successful response read as an `ArrayBuffer`. */
+export function responseArrayBuffer(): CraftHttpClientBinarySuccessToken<ArrayBuffer> {
+  return { responseType: 'arrayBuffer' };
 }
 
 export function getCraftHttpRequestExceptionDependencies(
@@ -1168,6 +1252,11 @@ function toCraftFetchRequest(
     config.params instanceof URLSearchParams ? config.params : undefined;
 
   return {
+    responseType: (
+      config.success as
+        | Partial<CraftHttpClientBinarySuccessToken<unknown>>
+        | undefined
+    )?.responseType,
     url:
       urlSearchParams === undefined
         ? config.url

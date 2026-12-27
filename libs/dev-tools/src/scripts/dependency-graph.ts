@@ -360,6 +360,8 @@ const CRAFT_HTTP_CLIENT_METHODS = new Set([
   'patch',
   'request',
   'putBinary',
+  'postBinary',
+  'patchBinary',
 ]);
 const CRAFT_TEMPORAL_FUNCTIONS = new Set([
   'craftSleep',
@@ -7970,7 +7972,7 @@ function findCraftHttpClientUsage(
   );
   return {
     method: (
-      configuredMethod ?? (methodName === 'putBinary' ? 'put' : methodName)
+      configuredMethod ?? methodName.replace(/Binary$/, '')
     ).toUpperCase(),
     url:
       url ??

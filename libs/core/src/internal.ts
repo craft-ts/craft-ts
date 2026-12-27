@@ -133,6 +133,7 @@ export {
   ɵinstallCraftHttpReplay,
   ɵadvanceCraftHttpReplay,
   ɵinvokeCraftHttpTransport,
+  ɵdescribeCraftHttpResponse,
 } from './lib/craft-http-trace';
 export {
   ɵchildCraftRenderIdentity,

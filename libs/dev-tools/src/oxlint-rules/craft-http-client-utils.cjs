@@ -6,6 +6,8 @@ const HTTP_CLIENT_METHODS = new Set([
   'patch',
   'request',
   'putBinary',
+  'postBinary',
+  'patchBinary',
 ]);
 
 /**

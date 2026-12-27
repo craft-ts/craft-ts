@@ -2439,7 +2439,8 @@ return (
 );
 ```
 
-For a raw binary body, use `CraftBinaryHttpClient.put(...)`; do not use a type
+For a raw binary body, use `CraftBinaryHttpClient.put(...)`, `.post(...)` or
+`.patch(...)`; do not use a type
 assertion to force `CraftHttpClient` to accept a `Blob`. An assertion only
 silences TypeScript — it does not change the runtime value or transport.
 That is why `prefer-craft-http-transport` and
