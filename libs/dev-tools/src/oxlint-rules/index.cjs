@@ -112,6 +112,7 @@ const preferQueryParamsForFilterState = require('./prefer-query-params-for-filte
 const noImperativeStorageInCraftMethod = require('./no-imperative-storage-in-craft-method.cjs');
 const noTransitionActions = require('./no-transition-actions.cjs');
 const requireCraftResourceTriggerYield = require('./require-craft-resource-trigger-yield.cjs');
+const requireEmitOutput = require('./require-emit-output.cjs');
 const noDirectTemporalGlobals = require('./no-direct-temporal-globals.cjs');
 const noRecursiveCraftSchedule = require('./no-recursive-craft-schedule.cjs');
 const noDirectRandomGlobals = require('./no-direct-random-globals.cjs');
@@ -302,6 +303,7 @@ const plugin = {
     'no-imperative-storage-in-craft-method': noImperativeStorageInCraftMethod,
     'no-transition-actions': noTransitionActions,
     'require-craft-resource-trigger-yield': requireCraftResourceTriggerYield,
+    'require-emit-output': requireEmitOutput,
     'no-direct-temporal-globals': noDirectTemporalGlobals,
     'no-recursive-craft-schedule': noRecursiveCraftSchedule,
     'no-direct-random-globals': noDirectRandomGlobals,

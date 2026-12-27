@@ -116,6 +116,7 @@ module.exports = {
   'craft-ts/no-imperative-storage-in-craft-method': 'error',
   'craft-ts/no-transition-actions': 'error',
   'craft-ts/require-craft-resource-trigger-yield': 'error',
+  'craft-ts/require-emit-output': 'error',
   'craft-ts/prefer-browser-boundaries': 'warn',
   'craft-ts/prefer-boundary-shortcut': 'error',
   'craft-ts/app-start-registry-match': 'warn',

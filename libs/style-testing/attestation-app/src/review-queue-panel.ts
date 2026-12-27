@@ -28,6 +28,7 @@ import {
   craftService,
   craftExpose,
   craftPrivate,
+  emitOutput,
 } from '@craft-ts/core';
 import type { DevtoolView } from './devtool-view-state';
 import type { Messages } from './messages';
@@ -151,7 +152,8 @@ export const { ReviewQueuePanelView, provideReviewQueuePanelView } =
               verdict: entry.decision.verdict,
               reopen: function* () {
                 const selected = (yield* inputs.sessionHistory())[index];
-                if (selected) inputs.reopenDecision(selected);
+                if (selected)
+                  yield* emitOutput(inputs.reopenDecision, selected);
               },
             }));
           }),
@@ -402,7 +404,7 @@ export const ReviewQueuePanel = craftComponent(
                     return String((yield* index()) === (yield* activeIndex()));
                   },
                   *click() {
-                    selectCard(yield* index());
+                    yield* emitOutput(selectCard, yield* index());
                   },
                 },
                 [

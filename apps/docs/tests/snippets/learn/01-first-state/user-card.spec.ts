@@ -12,7 +12,7 @@ import {
   div,
   span,
 } from '@craft-ts/component';
-import { deepYieldable } from '@craft-ts/core';
+import { deepYieldable, emitOutput } from '@craft-ts/core';
 
 type User = { name: string };
 
@@ -32,7 +32,7 @@ const UserCard = craftComponent(
         {
           type: 'button',
           *click() {
-            onRemove(yield* user());
+            yield* emitOutput(onRemove, yield* user());
           },
         },
         'Remove',

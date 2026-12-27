@@ -9,6 +9,7 @@ import {
   craftPrivate,
   craftExpose,
   type CraftServiceInput,
+  emitOutput,
 } from '@craft-ts/core';
 import { type SendContextPayload } from './send-context-session';
 import { craftService } from '@craft-ts/core';
@@ -264,7 +265,7 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
     fromEventToSource$<KeyboardEvent>(document, 'keydown').subscribe(
       (event) => {
         if (event.key === 'Escape') {
-          onClose();
+          craftUse(emitOutput(onClose));
         }
       },
     );
