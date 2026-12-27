@@ -9,7 +9,8 @@ function parseArgs(argv: string[]): MigratePersistedOptions {
   const options: MigratePersistedOptions = {};
   const files: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
+    const argument = argv[index] ?? '';
+    const next = argv[index + 1];
     switch (argument) {
       case '--project':
       case '--tsconfig':
@@ -28,8 +29,7 @@ function parseArgs(argv: string[]): MigratePersistedOptions {
         options.check = true;
         break;
       case '--json':
-        if (argv[index + 1] && !argv[index + 1]!.startsWith('-'))
-          options.jsonFilePath = argv[++index];
+        if (next && !next.startsWith('-')) options.jsonFilePath = argv[++index];
         else options.json = true;
         break;
       case '--fail-on-manual':

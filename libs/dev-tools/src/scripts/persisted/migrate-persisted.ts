@@ -407,8 +407,9 @@ function migrateSourceFile(
     });
 
   // A name already taken by something else would be shadowed or clash.
+  const [first] = migrating;
   if (
-    migrating.length > 0 &&
+    first &&
     !existing &&
     sourceFile
       .getDescendantsOfKind(SyntaxKind.Identifier)
@@ -420,7 +421,7 @@ function migrateSourceFile(
       )
   ) {
     report(
-      migrating[0]!.binding,
+      first.binding,
       'PERSISTED_MANUAL',
       `The name ${NEW} is already used in this file: rename it, then run the migration again.`,
     );
@@ -456,7 +457,7 @@ function migrateSourceFile(
       const after = /^\s*,/.exec(text.slice(end));
       if (after) {
         end += after[0].length;
-        end += /^[ \t]*\n?[ \t]*/.exec(text.slice(end))![0].length;
+        end += /^[ \t]*\n?[ \t]*/.exec(text.slice(end))?.[0].length ?? 0;
       } else {
         start -= /,\s*$/.exec(text.slice(0, start))?.[0].length ?? 0;
       }
