@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { RuleLinter } from './rule-linter';
+import { withComponentImports } from './with-component-imports';
 
 const require = createRequire(import.meta.url);
 const plugin = require('./index.cjs');
@@ -10,7 +11,7 @@ async function lint(code: string) {
     plugins: { 'craft-ts': plugin },
     rules: { 'craft-ts/prefer-craft-router-link': 'error' },
   });
-  const [result] = linter.lintText(code, 'fixture.ts');
+  const [result] = linter.lintText(withComponentImports(code), 'fixture.ts');
   return result.messages;
 }
 

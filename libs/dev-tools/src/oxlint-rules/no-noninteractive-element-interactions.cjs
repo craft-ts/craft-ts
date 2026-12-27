@@ -7,11 +7,11 @@ const {
   COMPOSITE_ROLES,
 } = require('./html-helpers.cjs');
 const {
-  parseHyperscriptCall,
   hasProp,
   staticPropString,
   property,
   walk,
+  hyperscriptOf,
 } = require('./hyperscript-walk.cjs');
 
 const INTERACTION_PROPS = new Set([
@@ -50,7 +50,7 @@ function isFocusable(call) {
 }
 
 /** A focusable element written inside `children`, rows and blocks included. */
-function hasFocusableDescendant(children, sourceCode) {
+function hasFocusableDescendant(children, sourceCode, parseHyperscriptCall) {
   let found = false;
   walk(children, sourceCode, (node) => {
     if (found) return 'skip';
@@ -76,6 +76,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);
@@ -87,7 +88,11 @@ module.exports = {
           if (
             COMPOSITE_ROLES.has(role) &&
             (hasProp(call.props, 'aria-activedescendant') ||
-              hasFocusableDescendant(call.children, context.sourceCode))
+              hasFocusableDescendant(
+                call.children,
+                context.sourceCode,
+                parseHyperscriptCall,
+              ))
           ) {
             return;
           }

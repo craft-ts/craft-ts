@@ -23,6 +23,7 @@
     "src/**/*.test.jsx",
     "src/**/*.spec.jsx",
     "src/oxlint-rules/rule-linter.ts",
+    "src/oxlint-rules/with-component-imports.ts",
     "src/**/*.cjs",
     "src/**/*.mjs"
   ]

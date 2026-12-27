@@ -2526,8 +2526,15 @@ Spread `craftRules.configs.a11y.rules` to enable the WCAG 2.2 AA preset as
 `error`. The rules walk **all** hyperscript in the file (`craftTemplate`,
 extracted factories, `h('tag')`), not only `craftComponent` argument 3.
 
+A call counts as an element only when its helper is imported from
+`@craft-ts/component`, under its own name or an alias. A parameter named
+`label`, or a `select` function of your domain, is not one. The rules also
+follow a re-export published by a file of your project (`export * from
+'@craft-ts/component'`), through relative and `tsconfig` path imports. They do
+not follow a re-export published by another package.
+
 - `prefer-named-html-helpers`: forbids `h('img')` / `h('button')` when a named helper exists
-- `require-interactive-local-name`: requires a string-literal first argument on interactive helpers; the local name is the third segment of `data-craft-name="${component}:${tag}:${localName}"` It resolves the import from `@craft-ts/component` (including aliases and namespace imports), so a domain function called `select` is not treated as an HTML control.
+- `require-interactive-local-name`: requires a string-literal first argument on interactive helpers; the local name is the third segment of `data-craft-name="${component}:${tag}:${localName}"` It also reads namespace imports (`html.button(...)`).
 - `img-has-alt`, `iframe-has-title`, `button-has-type`, `anchor-has-href`
 - `control-has-accessible-name`, `label-has-associated-control`, `heading-has-content`
   — a label is associated with any HTML labelable element (`button`, `input`

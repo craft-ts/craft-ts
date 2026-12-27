@@ -2,9 +2,9 @@
 
 const ariaQuery = require('aria-query');
 const {
-  parseHyperscriptCall,
   hasProp,
   staticPropString,
+  hyperscriptOf,
 } = require('./hyperscript-walk.cjs');
 
 /**
@@ -35,6 +35,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);

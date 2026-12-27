@@ -1,9 +1,9 @@
 'use strict';
 
 const {
-  parseHyperscriptCall,
   property,
   stringLiteralValue,
+  hyperscriptOf,
 } = require('./hyperscript-walk.cjs');
 
 function tabIndexValue(props) {
@@ -38,6 +38,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);

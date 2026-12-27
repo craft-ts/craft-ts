@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseHyperscriptCall } = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 module.exports = {
   meta: {
@@ -106,7 +106,7 @@ module.exports = {
 function returnsCraftNodeDirectly(functionNode, context) {
   if (functionNode.type === 'ArrowFunctionExpression') {
     if (functionNode.body.type !== 'BlockStatement') {
-      return isCraftNodeCall(unwrap(functionNode.body));
+      return isCraftNodeCall(unwrap(functionNode.body), context);
     }
   }
 
@@ -120,7 +120,7 @@ function returnsCraftNodeDirectly(functionNode, context) {
       if (node !== functionNode.body && isFunction(node)) return 'skip';
       if (
         node.type === 'ReturnStatement' &&
-        isCraftNodeCall(unwrap(node.argument))
+        isCraftNodeCall(unwrap(node.argument), context)
       ) {
         result = true;
       }
@@ -129,8 +129,8 @@ function returnsCraftNodeDirectly(functionNode, context) {
   return result;
 }
 
-function isCraftNodeCall(node) {
-  return Boolean(parseHyperscriptCall(node));
+function isCraftNodeCall(node, context) {
+  return Boolean(hyperscriptOf(context).parseHyperscriptCall(node));
 }
 
 function isFunction(node) {

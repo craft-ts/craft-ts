@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseHyperscriptCall, property } = require('./hyperscript-walk.cjs');
+const { property, hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 // These are the positions where a literal becomes text that a user can read.
 // Keep the list deliberately small: business values and technical strings are
@@ -363,6 +363,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     // `context.getFilename()` was removed in Oxlint 10; `context.filename` is
     // the supported reader and already exists in 9.
     if (isIgnoredFile(context.filename ?? context.getFilename())) return {};

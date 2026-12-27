@@ -1,5 +1,6 @@
 'use strict';
 
+const { componentExport } = require('./hyperscript-binding.cjs');
 const { NAMED_HTML_HELPER_SET } = require('./html-helpers.cjs');
 
 function isStringLiteral(node) {
@@ -131,9 +132,9 @@ function parseHelperArgs(args) {
 
 /**
  * Recognise a Craft hyperscript call: named helpers, `h('tag', …)`, and
- * `customElement('tag', …)`.
+ * `customElement('tag', …)`, when the callee comes from `@craft-ts/component`.
  */
-function parseHyperscriptCall(node) {
+function parseHyperscriptCall(node, context) {
   if (
     !node ||
     node.type !== 'CallExpression' ||
@@ -141,7 +142,8 @@ function parseHyperscriptCall(node) {
   ) {
     return null;
   }
-  const callee = node.callee.name;
+  const callee = componentExport(node.callee, context);
+  if (!callee) return null;
   if (callee === 'h' || callee === 'customElement') {
     const tagNode = node.arguments[0];
     const tag = stringLiteralValue(tagNode);
@@ -212,17 +214,17 @@ function walk(node, sourceCode, visit) {
  * Text a subtree contributes to an accessible name. `exclude` skips one node
  * (and its subtree), e.g. the control nested inside the label that names it.
  */
-function staticTextContent(node, exclude) {
+function staticTextContent(node, context, exclude) {
   if (!node || node === exclude) return '';
   if (isStringLiteral(node)) return stringLiteralValue(node) ?? '';
   if (node.type === 'ArrayExpression') {
     return node.elements
-      .map((element) => staticTextContent(element, exclude))
+      .map((element) => staticTextContent(element, context, exclude))
       .join('');
   }
   if (node.type === 'CallExpression') {
-    const call = parseHyperscriptCall(node);
-    if (call) return staticTextContent(call.children, exclude);
+    const call = parseHyperscriptCall(node, context);
+    if (call) return staticTextContent(call.children, context, exclude);
     if (
       node.callee.type === 'MemberExpression' &&
       !node.callee.computed &&
@@ -235,6 +237,7 @@ function staticTextContent(node, exclude) {
     if (node.callee.type === 'Identifier' && node.arguments.length > 0) {
       return staticTextContent(
         node.arguments[node.arguments.length - 1],
+        context,
         exclude,
       );
     }
@@ -274,7 +277,7 @@ function hasDynamicAccessibleName(children, exclude) {
   return false;
 }
 
-function hasAccessibleName(call) {
+function hasAccessibleName(call, context) {
   if (!call) return false;
   if (
     hasProp(call.props, 'aria-label') ||
@@ -297,11 +300,21 @@ function hasAccessibleName(call) {
     }
     return false;
   }
-  const text = staticTextContent(call.children).trim();
+  const text = staticTextContent(call.children, context).trim();
   if (text.length > 0) return true;
   if (hasDynamicAccessibleName(call.children)) return true;
   if (hasProp(call.props, 'title')) return true;
   return false;
+}
+
+/** The readers that resolve elements, bound to the file being linted. */
+function hyperscriptOf(context) {
+  return {
+    parseHyperscriptCall: (node) => parseHyperscriptCall(node, context),
+    staticTextContent: (node, exclude) =>
+      staticTextContent(node, context, exclude),
+    hasAccessibleName: (call) => hasAccessibleName(call, context),
+  };
 }
 
 module.exports = {
@@ -313,9 +326,7 @@ module.exports = {
   hasProp,
   hasCraftRouterLinkPipe,
   parseHelperArgs,
-  parseHyperscriptCall,
   walk,
-  staticTextContent,
   hasDynamicAccessibleName,
-  hasAccessibleName,
+  hyperscriptOf,
 };
