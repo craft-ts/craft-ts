@@ -1,3 +1,4 @@
+import { looksLikeChildren } from './looks-like-children';
 import type { AsyncTiming } from './async-presence';
 import { registerAsyncPhase, type AsyncPhaseSource } from './async-phase';
 import type { HostEventName, HostPropertyName } from './render/host-properties';
@@ -186,18 +187,6 @@ export type ElementProps<Tag extends ElementTagName> = PrimitiveElementProps<
   ElementPropsContext<Tag> & {
     readonly [property: string]: unknown;
   };
-
-function looksLikeChildren(value: unknown): boolean {
-  return (
-    value === null ||
-    value === undefined ||
-    Array.isArray(value) ||
-    typeof value !== 'object' ||
-    ('next' in value &&
-      typeof (value as { next?: unknown }).next === 'function') ||
-    ('kind' in value && typeof (value as { kind?: unknown }).kind === 'string')
-  );
-}
 
 type HChildren<_Tag extends ElementTagName, PropsOrChildren, MaybeChildren> = (
   PropsOrChildren extends CraftNodeChildren ? PropsOrChildren : MaybeChildren

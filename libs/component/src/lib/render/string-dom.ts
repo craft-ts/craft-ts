@@ -418,6 +418,8 @@ function setStringProperty(
     );
     return;
   }
+  // A state of the live control only: HTML has no such attribute.
+  if (name === 'indeterminate') return;
   Reflect.set(element, name, value);
   const attribute = REFLECTED_ATTRIBUTES.get(name) ?? name;
   if (typeof value === 'boolean') {

@@ -830,8 +830,18 @@ export type PublicComponentProps<Props extends object> = {
     : Props[Key];
 };
 
+/**
+ * A directive does nothing on a component call: the key is refused, unless the
+ * component declares an input of that name.
+ */
+type RefuseDirectives<Props extends object> = 'directives' extends keyof Props
+  ? unknown
+  : {
+      readonly directives?: 'ERROR: `directives` does not apply to a component. Give it what the directive needs as an input, and pipe the directive on the element inside.';
+    };
+
 export type ComponentCallProps<Props extends object> =
-  PublicComponentProps<Props> & HostProps;
+  PublicComponentProps<Props> & HostProps & RefuseDirectives<Props>;
 
 type CraftInputExceptionsOf<Value> =
   Value extends CraftInputExceptionsCarrier<infer Exceptions extends string>

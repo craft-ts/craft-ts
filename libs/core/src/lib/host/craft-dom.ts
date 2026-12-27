@@ -227,7 +227,20 @@ export function createBrowserDomAdapter(document: Document): CraftDomAdapter {
       reassertSelectValue(selectValues, parent);
     },
     insertBefore: (parent, child, before) => {
-      parent.insertBefore(child, before);
+      // A reorder, where the browser can do it: taken out and put back, the row
+      // that holds the focus loses it.
+      const holder = parent as Node & {
+        moveBefore?: (node: Node, child: Node | null) => void;
+      };
+      if (
+        holder.moveBefore &&
+        child.parentNode === parent &&
+        parent.isConnected
+      ) {
+        holder.moveBefore(child, before);
+      } else {
+        parent.insertBefore(child, before);
+      }
       reassertSelectValue(selectValues, parent);
     },
     removeChild: (parent, child) => parent.removeChild(child),

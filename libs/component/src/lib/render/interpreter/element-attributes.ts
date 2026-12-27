@@ -8,6 +8,7 @@ import {
   ɵrunCraftCleanups,
   ɵdestroyCraftOwner,
   ɵinjectCraftSecurityPolicy,
+  ɵkeepTemplateFieldState,
 } from '@craft-ts/core/internal';
 import {
   isGenerator,
@@ -46,6 +47,7 @@ import { createRenderEffect, resolveTemplateValue } from './template-bindings';
 const PROPERTY_NAMES = new Set([
   'checked',
   'disabled',
+  'indeterminate',
   'multiple',
   'selected',
   'value',
@@ -115,6 +117,25 @@ export function inputKeys(props: object): string[] {
     }
   }
   return keys;
+}
+
+/** The inputs `props` gives a value to that the instance does not have. */
+export function newInputKeys(
+  props: Readonly<Record<string, unknown>>,
+  mounted: readonly string[],
+): readonly string[] | undefined {
+  let added: string[] | undefined;
+  for (const key in props) {
+    if (
+      props[key] !== undefined &&
+      !mounted.includes(key) &&
+      Object.prototype.hasOwnProperty.call(props, key) &&
+      !isHostProperty(key)
+    ) {
+      (added ??= []).push(key);
+    }
+  }
+  return added;
 }
 
 export function hostPropsFromComponentProps(
@@ -477,6 +498,8 @@ export function applyAttribute(
       );
     }
   }
+  // A bound field may be imposing its own on this attribute.
+  if (ɵkeepTemplateFieldState(element, normalizedKey, value)) return;
   if (key === 'htmlFor') {
     renderer.setProperty(element, key, value ?? '');
     if (value === null || value === undefined || value === false) {
@@ -582,6 +605,7 @@ export function attributeNames(key: string): {
 const CONTROLLED_PROPERTIES: ReadonlySet<string> = new Set([
   'value',
   'checked',
+  'indeterminate',
 ]);
 
 /**
@@ -615,7 +639,7 @@ function textOf(event: Event): unknown {
  * An attribute bound to a template value: its effect resolves the value and
  * writes the attribute when it changed.
  *
- * A bound `value` / `checked` is a *controlled* property: the state, not the
+ * A bound `value` / `checked` / `indeterminate` is a *controlled* property: the state, not the
  * DOM, is the truth. {@link resync} puts it back after an event the state did
  * not follow (a refused keystroke, an unchecked box), and a text control keeps
  * the user's text untouched while an IME composition is under way.

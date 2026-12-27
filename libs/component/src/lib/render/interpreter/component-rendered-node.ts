@@ -75,6 +75,7 @@ import {
 } from './rendered-children';
 import {
   inputKeys,
+  newInputKeys,
   hostPropsFromComponentProps,
   sameHostProps,
   HostPropertyBindings,
@@ -134,6 +135,7 @@ export class ComponentRenderedNode implements RenderedNode {
   // Renderer-private cells: application code receives the values they hold
   // through the input shells, never the cells themselves.
   private readonly propSources: ɵCraftPrivateCell<unknown>[];
+  private inputsHandler: ComponentInputsHandler | undefined;
   private readonly hostPropsSource: ɵCraftPrivateCell<
     ReturnType<typeof hostPropsFromComponentProps>
   >;
@@ -241,12 +243,12 @@ export class ComponentRenderedNode implements RenderedNode {
               (inputShell(0) as (...args: unknown[]) => unknown)(
                 ...callbackArgs,
               )) as (...args: unknown[]) => unknown,
-            new ComponentInputsHandler(
+            (this.inputsHandler = new ComponentInputsHandler(
               this.propKeys,
               this.propSources,
               inputShell,
               declarationContext ?? context,
-            ),
+            )),
           ),
         ];
 
@@ -1069,6 +1071,28 @@ export class ComponentRenderedNode implements RenderedNode {
     }
 
     const props = node.props as Record<string, unknown>;
+    if (!this.templateOnly && !this.addInputs(props)) return false;
+    this.publishProps(props);
+    return true;
+  }
+
+  /**
+   * Gives the instance the inputs it was mounted without. One it already looked
+   * for cannot be added: what it built from the absence would stay, so another
+   * instance takes its place.
+   */
+  private addInputs(props: Record<string, unknown>): boolean {
+    const added = newInputKeys(props, this.propKeys);
+    if (added === undefined) return true;
+    if (added.some((key) => this.inputsHandler?.lookedFor(key))) return false;
+    for (const key of added) {
+      this.propKeys.push(key);
+      this.propSources.push(ɵcraftPrivateCell<unknown>(undefined));
+    }
+    return true;
+  }
+
+  private publishProps(props: Record<string, unknown>): void {
     // One update, not one per input: effects run synchronously, so each separate write
     // would run the component's template again with the others still the old value, and
     // a component with twelve inputs would be drawn thirteen times for one change —
@@ -1087,7 +1111,6 @@ export class ComponentRenderedNode implements RenderedNode {
         this.hostPropsSource.set(hostProps);
       }
     });
-    return true;
   }
 
   updateProps(props: object): void {
@@ -1095,11 +1118,8 @@ export class ComponentRenderedNode implements RenderedNode {
       return;
     }
 
-    this.patch({
-      kind: 'component',
-      component: this.component,
-      props,
-    } as unknown as CraftNode);
+    // Asked of this instance: nothing can replace it here.
+    this.publishProps(props as Record<string, unknown>);
   }
 
   updateContext(context: unknown): void {

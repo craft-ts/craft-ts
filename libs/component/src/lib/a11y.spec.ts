@@ -1,4 +1,4 @@
-import { withProviders, craftService } from '@craft-ts/core';
+import { withProviders, craftService, craftExpose } from '@craft-ts/core';
 // @vitest-environment jsdom
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
@@ -50,6 +50,27 @@ describe('heading outline', () => {
       destroy,
     } = await renderCraftComponent(root);
     expect(element.querySelector('h1')?.textContent).toBe('Liste des tâches');
+  });
+
+  it('renders a title given as a reader, as other tags do', async () => {
+    const { HeadingReaderTexts, provideHeadingReaderTexts } = craftService(
+      { name: 'headingReaderTexts', providedIn: 'toProvide' },
+      function* () {
+        yield* craftExpose(
+          'translate',
+          (key: string) =>
+            function* () {
+              return `text:${key}`;
+            },
+        );
+      },
+    );
+    const root = craftComponent('headingReader', () =>
+      div([heading(HeadingReaderTexts.translate('k'))]),
+    ).pipe(withProviders(() => [provideHeadingReaderTexts()]));
+    const { nativeElement, destroy } = await renderCraftComponent(root);
+    expect(nativeElement.querySelector('h1')?.textContent).toBe('text:k');
+    destroy();
   });
 
   it('increments the rank inside headingSection', async () => {

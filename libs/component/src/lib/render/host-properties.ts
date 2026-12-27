@@ -158,7 +158,6 @@ export const HOST_PROPERTY_NAME_LIST = [
   'title',
   'translate',
   'attrs',
-  'directives',
 ] as const;
 
 /** A property a component call forwards to its root element. */
