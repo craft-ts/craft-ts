@@ -15,8 +15,11 @@ const { Cart, provideCart } = craftService(
   function* () {
     yield* state('quantity', 1, function* ({ state, update }) {
       yield* craftMethod('add', () => update((count) => count + 1));
-      yield* craftComputed('total', function* () {
+      const total = yield* craftComputed('total', function* () {
         return (yield* state()) * 12;
+      });
+      yield* craftComputed('summary', function* () {
+        return `${yield* state()} items: €${yield* total()}`;
       });
     });
   },
@@ -24,9 +27,7 @@ const { Cart, provideCart } = craftService(
 
 export const CartPage = craftComponent('CartPage', () =>
   div([
-    p(function* () {
-      return `${yield* Cart.quantity()} items: €${yield* Cart.quantity.total()}`;
-    }),
+    p(Cart.quantity.summary),
     button('add', { type: 'button', click: Cart.quantity.add }, 'Add one'),
   ]),
 ).pipe(withProviders(() => [provideCart()]));
