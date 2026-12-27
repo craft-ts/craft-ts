@@ -173,6 +173,7 @@ export {
 export { ɵregisterCraftTarget } from './lib/craft-register-for-runtime';
 export { ɵcraftTargetWrappers } from './lib/craft-target-runtime';
 export { ɵinjectCraftNodeEffectFactoryIn } from './lib/craft-node-directive';
+export { runCraftReplayTrigger as ɵrunCraftReplayTrigger } from './lib/craft-replay-trigger';
 export {
   ɵisOutsideBehaviorProof,
   ɵbehaviorTarget,

@@ -27,3 +27,25 @@ test('focusOnMount leaves a focus taken before the page is resumed', async ({
 
   await expect(page.locator('#other')).toBeFocused();
 });
+
+test('elementSize follows a size its own handler changes, without looping', async ({
+  page,
+}) => {
+  await openCase(page, 'size');
+  // A ResizeObserver loop is reported to `error`, not thrown in the page.
+  const errors = await page.evaluateHandle(() => {
+    const messages: string[] = [];
+    window.addEventListener('error', (event) => messages.push(event.message));
+    return messages;
+  });
+  await expect(page.locator('#measured')).toHaveText('none');
+
+  await hydrate(page);
+
+  await expect(page.locator('#measured')).toHaveText('260x20');
+  await page.locator('#box').evaluate((box) => {
+    box.style.width = '50px';
+  });
+  await expect(page.locator('#measured')).toHaveText('260x20');
+  expect(await errors.jsonValue()).toEqual([]);
+});
