@@ -1,62 +1,14 @@
-import { expect, type FrameLocator, type Page } from '@playwright/test';
-import { openCase, test } from './open';
-
-type Message = Readonly<Record<string, unknown>> & { type: string };
-
-declare global {
-  interface Window {
-    received: Message[];
-    matchMediaCalls: number;
-  }
-}
-
-/** A dashboard page holding the application in an iframe, as the real one. */
-async function embed(page: Page, query: string): Promise<FrameLocator> {
-  await openCase(page, 'markup');
-  await page.evaluate((src) => {
-    window.received = [];
-    window.addEventListener('message', (event) => {
-      if (event.data?.channel === 'craft-debug-replay')
-        window.received.push(event.data);
-    });
-    const frame = document.createElement('iframe');
-    frame.id = 'app';
-    frame.style.cssText = 'width:100%;height:400px;border:0';
-    frame.src = src;
-    document.body.replaceChildren(frame);
-  }, `/case/replayed${query}`);
-  const handle = await page.locator('#app').elementHandle();
-  const frame = await handle?.contentFrame();
-  if (!frame) throw new Error('The application frame did not load.');
-  await frame.waitForFunction(() => typeof window.hydrate === 'function');
-  expect(await frame.evaluate(() => window.hydrate())).toBe(0);
-  return page.frameLocator('#app');
-}
-
-const send = (page: Page, data: Record<string, unknown>) =>
-  page.evaluate((message) => {
-    document
-      .querySelector('iframe')
-      ?.contentWindow?.postMessage(
-        { channel: 'craft-debug-replay', ...message },
-        location.origin,
-      );
-  }, data);
-
-const received = (page: Page, type: string) =>
-  page.evaluate(
-    (kind) => window.received.filter((message) => message.type === kind),
-    type,
-  );
-
-async function step(page: Page): Promise<void> {
-  const before = (await received(page, 'step')).length;
-  await send(page, { type: 'step' });
-  await expect
-    .poll(async () => (await received(page, 'step')).length)
-    .toBe(before + 1);
-  expect(await received(page, 'error')).toEqual([]);
-}
+import { expect } from '@playwright/test';
+import { test } from './open';
+import {
+  embed,
+  exportSession,
+  received,
+  resizeFrame,
+  startReplay,
+  step,
+  stepThrough,
+} from './replay-dashboard';
 
 test('media queries recorded in a browser replay against one that disagrees', async ({
   page,
@@ -72,8 +24,8 @@ test('media queries recorded in a browser replay against one that disagrees', as
 
   // Record: dark and narrow, then light, then dark again.
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.setViewportSize({ width: 400, height: 600 });
-  let app = await embed(page, '');
+  await page.setViewportSize({ width: 1000, height: 700 });
+  let app = await embed(page, 'replayed');
   const scheme = () => app.locator('#scheme');
   const narrow = () => app.locator('#narrow');
   await expect(scheme()).toHaveText('dark');
@@ -85,26 +37,18 @@ test('media queries recorded in a browser replay against one that disagrees', as
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(scheme()).toHaveText('dark');
   await app.locator('#tap').click();
-  await send(page, { type: 'export' });
-  await expect
-    .poll(async () => (await received(page, 'export')).length)
-    .toBe(1);
-  const [exported] = await received(page, 'export');
-  const session = String(exported?.['session']);
+  const session = await exportSession(page);
   expect(session).toContain('craft-browser');
 
-  // Replay: this browser is light and wide.
+  // Replay: this browser is light, and the frame is wide.
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.setViewportSize({ width: 1000, height: 600 });
-  app = await embed(page, '?craft-debug-replay=1');
+  app = await embed(page, 'replayed?craft-debug-replay=1', {
+    width: 900,
+    height: 500,
+  });
   await expect(scheme()).toHaveText('light');
   await expect(narrow()).toHaveText('false');
-  await send(page, { type: 'start', session });
-  await expect
-    .poll(async () =>
-      (await received(page, 'status')).map((message) => message['status']),
-    )
-    .toContain('ready');
+  await startReplay(page, session);
 
   await step(page);
   await expect(scheme()).toHaveText('dark');
@@ -112,9 +56,48 @@ test('media queries recorded in a browser replay against one that disagrees', as
   await step(page);
   await expect(scheme()).toHaveText('light');
   await expect(narrow()).toHaveText('true');
-  const frame = page.frames()[1];
-  expect(await frame?.evaluate(() => window.matchMediaCalls)).toBe(0);
+  expect(await page.frames()[1]?.evaluate(() => window.matchMediaCalls)).toBe(
+    0,
+  );
   await step(page);
   await expect(scheme()).toHaveText('dark');
+  expect(await received(page, 'difference')).toEqual([]);
+});
+
+test('the window size replays along the viewport steps, and agrees with them', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  const first = { width: 400, height: 500 };
+  let app = await embed(page, 'replayed', first);
+  const size = () => app.locator('#size');
+  await expect(size()).toHaveText('400x500');
+  await app.locator('#tap').click();
+  await resizeFrame(page, { width: 700, height: 300 });
+  await expect(size()).toHaveText('700x300');
+  await app.locator('#tap').click();
+  const session = await exportSession(page);
+  expect(session).toContain('window-size');
+
+  // The replayed page opens at another size, which it must not keep showing.
+  app = await embed(page, 'replayed?craft-debug-replay=1', {
+    width: 900,
+    height: 600,
+  });
+  await startReplay(page, session);
+  // Steps are interactions and viewport changes: what each one shows depends
+  // on the recording, so keep the sizes in the order they appeared.
+  const sizes = await stepThrough(page, () => size().textContent());
+  expect([...new Set(sizes)]).toEqual(['400x500', '700x300']);
+  await expect(size()).toHaveText('700x300');
+  // The recorded value and the window the dashboard resized say the same.
+  await expect
+    .poll(() =>
+      page
+        .frames()[1]
+        ?.evaluate(() => `${window.innerWidth}x${window.innerHeight}`),
+    )
+    .toBe('700x300');
+  expect(await received(page, 'viewport-step')).not.toEqual([]);
   expect(await received(page, 'difference')).toEqual([]);
 });

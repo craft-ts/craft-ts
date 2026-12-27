@@ -24,16 +24,21 @@ import {
   ul,
 } from '@craft-ts/component';
 import {
+  copyText,
   mediaQuery,
   preferredColorScheme,
   provideCraftBrowser,
+  windowSize,
 } from '@craft-ts/browser';
 import {
   CraftFieldDirective,
+  craftComputed,
+  craftGen,
   craftService,
   craftSignal,
   insertForm,
   insertFormAttributes,
+  mutation,
   state,
   withProviders,
 } from '@craft-ts/core';
@@ -186,6 +191,9 @@ const Replayed = craftComponent('BrowserReplayed', function* () {
   const isNarrow = yield* mediaQuery('isNarrow', '(max-width: 600px)', {
     server: false,
   });
+  const size = yield* windowSize('size', {
+    server: { width: 1280, height: 800 },
+  });
   return div([
     p({ id: 'scheme' }, function* () {
       return yield* scheme();
@@ -193,15 +201,57 @@ const Replayed = craftComponent('BrowserReplayed', function* () {
     p({ id: 'narrow' }, function* () {
       return String(yield* isNarrow());
     }),
+    p({ id: 'size' }, function* () {
+      const { width, height } = yield* size();
+      return `${width}x${height}`;
+    }),
     button({ id: 'tap', click: () => taps.set(taps() + 1) }, function* () {
       return `tap ${taps()}`;
     }),
   ]);
 });
 
-/** The test page that embeds the replayed one is on the same server. */
-const dashboardOrigin = () =>
-  typeof location === 'undefined' ? 'http://localhost' : location.origin;
+const Copy = craftComponent('BrowserCopy', function* () {
+  const copy = yield* mutation('copy', {
+    method: (snippet: string) => ({ snippet }),
+    loader: craftGen(function* ({ params }) {
+      return yield* copyText(params.snippet);
+    }),
+  });
+  const outcome = yield* craftComputed('outcome', function* () {
+    const failure = (yield* copy.exceptions()).loader?._tag;
+    return failure ?? (yield* copy.status());
+  });
+  return div([
+    button(
+      {
+        id: 'copy',
+        click: function* () {
+          yield* copy.mutate('copied in a browser');
+        },
+      },
+      'copy',
+    ),
+    p({ id: 'outcome' }, function* () {
+      return yield* outcome();
+    }),
+  ]);
+});
+
+/**
+ * Recording and replay, driven by the page that embeds the case. The browser
+ * only: with the capture on the server, a primitive there throws
+ * `SendContextSession is not provided`.
+ */
+const replayable = () => [
+  ...(typeof window === 'undefined'
+    ? []
+    : [
+        ...provideCraftDebugSessionCapture(),
+        ...provideCraftDebugReplayBridge({ parentOrigins: [location.origin] }),
+      ]),
+  ...provideCraftBrowser(),
+];
 
 export const CASES = {
   markup: () => ({ providers: [provideCraftRootComponent(Markup)] }),
@@ -213,12 +263,10 @@ export const CASES = {
     providers: [provideCraftRootComponent(Media), ...provideCraftBrowser()],
   }),
   replayed: () => ({
-    providers: [
-      provideCraftRootComponent(Replayed),
-      ...provideCraftDebugSessionCapture(),
-      ...provideCraftDebugReplayBridge({ parentOrigins: [dashboardOrigin()] }),
-      ...provideCraftBrowser(),
-    ],
+    providers: [provideCraftRootComponent(Replayed), ...replayable()],
+  }),
+  copy: () => ({
+    providers: [provideCraftRootComponent(Copy), ...replayable()],
   }),
 } as const;
 
