@@ -18,6 +18,7 @@ import {
   p,
   provideCraftRootComponent,
   startCraft,
+  type CraftComponent,
 } from '@craft-ts/component';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,6 +27,8 @@ import {
   provideCraftBrowser,
 } from '../index';
 import { createFakeBrowser } from '../testing';
+import { ɵcraftBrowserSource } from './browser-source';
+import { ɵmediaChannel, ɵselectMatches } from './media-query';
 
 const DARK = '(prefers-color-scheme: dark)';
 /**
@@ -46,7 +49,10 @@ const App = craftComponent('ReplayedScheme', function* () {
 const cleanups: (() => void)[] = [];
 
 /** Boots an application driven by a fake dashboard, as in the replay iframe. */
-function start(browser: ReturnType<typeof createFakeBrowser>) {
+function start(
+  browser: ReturnType<typeof createFakeBrowser>,
+  root: CraftComponent<object> = App,
+) {
   document.body.innerHTML = '<craft-root></craft-root>';
   const origin = `http://dashboard-${++dashboards}.test`;
   const posted: PostedMessage[] = [];
@@ -57,7 +63,7 @@ function start(browser: ReturnType<typeof createFakeBrowser>) {
   const app = startCraft({
     config: {
       providers: [
-        provideCraftRootComponent(App),
+        provideCraftRootComponent(root),
         ...provideCraftDebugSessionCapture(),
         ...provideCraftDebugReplayBridge({
           parentOrigins: [origin],
@@ -138,6 +144,25 @@ afterEach(() => {
 });
 
 describe('record then replay', () => {
+  it('never records a channel that carries personal data', async () => {
+    const browser = createFakeBrowser({ media: { [DARK]: true } });
+    const Personal = craftComponent('Personal', function* () {
+      const position = yield* ɵcraftBrowserSource('position', {
+        server: false,
+        channel: { ...ɵmediaChannel(DARK), record: false },
+        select: ɵselectMatches,
+      });
+      return p(function* () {
+        return String(yield* position());
+      });
+    });
+    const page = start(browser, Personal);
+    browser.setMedia(DARK, false);
+    await vi.waitFor(() => expect(text()).toBe('false'));
+
+    expect(page.exportSession()).not.toContain('craft-browser');
+  });
+
   it('records the value and each change once, though two sources read it', async () => {
     const events = JSON.parse(await record()).events as {
       kind: string;

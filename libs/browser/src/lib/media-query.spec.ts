@@ -5,6 +5,7 @@ import {
   state,
   type Provider,
 } from '@craft-ts/core';
+import { ɵinjectCraftHydrationRuntime } from '@craft-ts/core/internal';
 import {
   button,
   craftComponent,
@@ -218,5 +219,36 @@ describe('server rendering and hydration', () => {
     await vi.waitFor(() => expect(host.textContent).toBe('true'));
     expect(app).toMatchObject({ mismatches: [] });
     expect(host.querySelector('p')).toBe(serverParagraph);
+  });
+});
+
+describe('hydration with pending work', () => {
+  it('keeps the server value until the pending work has settled', async () => {
+    const browser = createFakeBrowser({ media: { [WIDE]: true } });
+    let settle: () => void = () => undefined;
+    const pending: Promise<void>[] = [];
+    const Waiting = craftComponent('Waiting', function* () {
+      const isWide = yield* mediaQuery('isWide', WIDE, { server: false });
+      for (const work of pending)
+        ɵinjectCraftHydrationRuntime()?.track('test', work);
+      return p(function* () {
+        return String(yield* isWide());
+      });
+    });
+    const appConfig = config(
+      Waiting,
+      provideCraftBrowser({ environment: browser.environment }),
+    );
+    const rendered = await renderCraft({ config: appConfig });
+    document.body.innerHTML = rendered.html;
+    const host = document.querySelector('craft-root')!;
+    pending.push(new Promise((resolve) => (settle = resolve)));
+
+    apps.push(startCraft({ config: appConfig, host }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(host.textContent).toBe('false');
+
+    settle();
+    await vi.waitFor(() => expect(host.textContent).toBe('true'));
   });
 });
