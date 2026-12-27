@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CraftTS — from a prompt to production</title>
+<!--
+  The film of the documentation's front page: one feature request, followed from the chat
+  to production. Everything on screen is a pure function of the time `t` (seconds), so the
+  same page plays live in a browser and renders frame by frame (see render.mjs).
+
+    index.html             plays, in English
+    index.html?lang=fr     plays, in French
+    index.html?t=41        starts at 41 s          (space: pause, ← →: one second)
+    index.html?capture=1   no clock, no controls: render.mjs drives window.__render(t)
+
+  The colours and the three fonts are those of the Herbier theme (libs/ui/src/foundation).
+-->
+<style>
+  @font-face{font-family:"Newsreader";font-style:normal;font-weight:200 800;src:url(assets/fonts/newsreader-latin-opsz-normal.woff2) format("woff2")}
+  @font-face{font-family:"Newsreader";font-style:italic;font-weight:200 800;src:url(assets/fonts/newsreader-latin-opsz-italic.woff2) format("woff2")}
+  @font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;src:url(assets/fonts/hanken-grotesk-latin-wght-normal.woff2) format("woff2")}
+  @font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;src:url(assets/fonts/geist-mono-latin-wght-normal.woff2) format("woff2")}
+
+  :root{
+    --paper:#F2EEE3; --raised:#FAF7EF; --sage:#DDE5D2; --sage2:#C1CFBC; --line:#CFC9B6; --line2:#B5AE98;
+    --ink:#1E2B24; --muted:#46544B; --subtle:#6B786E;
+    --go:#2F5D46; --on-go:#F7F4EA; --go-soft:#8FC3A0;
+    --bad:#8E2F3C; --bad-bg:#F2DCDD; --bad-line:#CC9AA0; --bad-soft:#EC9AA3;
+    --ochre:#7C5A0B; --ochre-bg:#F3E7C4; --ochre-line:#C6B17E; --ochre-soft:#E0B65A;
+    --code:#17261F; --code-line:#2A3731; --code-add:#243529; --code-node:#1F3129;
+    --c-plain:#E6E4D6; --c-kw:#A9C98F; --c-fn:#E8D6A0; --c-str:#BFD6C2; --c-pn:#B5C2B6; --c-cm:#8DA093;
+    --serif:"Newsreader",ui-serif,Georgia,serif;
+    --sans:"Hanken Grotesk",system-ui,sans-serif;
+    --mono:"Geist Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--paper);overflow:hidden}
+  body{font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+  #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:var(--paper);transform-origin:0 0}
+  .abs{position:absolute}
+  svg.i{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  i{font-style:normal}
+
+  /* ---------- intro and outro ---------- */
+  .card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .card img{width:150px;height:150px}
+  .card h1{margin-top:34px;font-family:var(--serif);font-weight:500;font-size:104px;letter-spacing:-2.5px;line-height:1.02}
+  .card h1 em{font-style:italic;color:var(--go)}
+  .card p{margin-top:26px;font-size:36px;color:var(--muted)}
+  #outro h1{font-size:112px}
+  #outro p{font-family:var(--serif);font-style:italic;font-size:48px;color:var(--ink);margin-top:14px}
+  #outro code{margin-top:54px;font-family:var(--mono);font-size:27px;color:var(--c-plain);background:var(--code);padding:22px 34px;border-radius:18px}
+  #outro code b{color:var(--c-kw);font-weight:500}
+
+  /* ---------- frame: header, steps, progress ---------- */
+  #brand{left:72px;top:26px;height:60px;display:flex;align-items:center;gap:16px;font-family:var(--serif);font-weight:500;font-size:38px;letter-spacing:-.6px}
+  #brand img{width:54px;height:54px}
+  #steps{right:72px;top:32px;height:48px;display:flex;gap:10px}
+  .step{position:relative;height:48px;padding:0 20px;border-radius:24px;display:flex;align-items:center;gap:12px;font-size:22px;font-weight:600;letter-spacing:.4px;color:var(--subtle)}
+  .step::before{content:"";position:absolute;inset:0;border-radius:24px;background:var(--sage);opacity:var(--on,0)}
+  .step > *{position:relative}
+  .step i{font-family:var(--mono);font-size:18px;font-weight:500;opacity:.75}
+  #rule{left:72px;top:100px;width:1776px;height:3px;border-radius:2px;background:var(--line)}
+  #rule i{position:absolute;left:0;top:0;height:3px;border-radius:2px;background:var(--go);width:0}
+
+  /* ---------- chat ---------- */
+  #chat{left:72px;top:126px;width:560px;height:744px;border-radius:28px;background:var(--raised);border:1.5px solid var(--line);box-shadow:0 26px 60px -30px rgba(30,43,36,.28);overflow:hidden}
+  #chat-head{left:0;top:0;right:0;height:76px;display:flex;align-items:center;gap:14px;padding:0 26px;border-bottom:1.5px solid var(--line)}
+  .mark{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--paper);padding:9px;flex:none}
+  .mark svg{stroke:none;fill:currentColor}
+  #chat-head b{font-size:25px;font-weight:600}
+  #chat-head .live{margin-left:auto;width:12px;height:12px;border-radius:50%;background:var(--go)}
+  #chat-view{left:0;right:0;top:76px;height:560px;overflow:hidden}
+  #chat-list{left:26px;right:26px;top:22px}
+  #chat-view::after{content:"";position:absolute;left:0;right:0;top:0;height:30px;background:linear-gradient(180deg,var(--raised),rgba(250,247,239,0))}
+  .msg{position:absolute;left:0;right:0;display:flex}
+  .msg.dev{justify-content:flex-end}
+  .bub{max-width:420px;padding:15px 21px 16px;border-radius:22px;font-size:25px;line-height:1.3;font-weight:500}
+  .dev .bub{background:var(--go);color:var(--on-go);border-bottom-right-radius:7px}
+  .ag .bub{max-width:440px;background:var(--paper);border:1.5px solid var(--line);border-bottom-left-radius:7px}
+  .act{align-items:center;gap:12px;height:40px;font-family:var(--mono);font-size:21px;padding-left:4px}
+  .act b{font-weight:500}
+  .act .det{position:relative;flex:1;height:40px;color:var(--subtle);font-size:19.5px}
+  .act .det i{position:absolute;left:0;top:0;line-height:40px;white-space:nowrap}
+  .act .det i[data-s=err]{color:var(--bad)} .act .det i[data-s=ok]{color:var(--go)}
+  #composer{left:22px;right:22px;bottom:22px;height:64px;border-radius:32px;background:var(--paper);border:1.5px solid var(--line2);display:flex;align-items:center;padding:0 10px 0 26px;font-size:24px}
+  #composer .ph{color:var(--subtle)}
+  #composer .tx{white-space:pre}
+  #composer .caret{width:2.5px;height:30px;background:var(--ink);margin-left:2px}
+  #send{margin-left:auto;width:46px;height:46px;border-radius:50%;background:var(--go);color:var(--on-go);padding:11px;flex:none}
+
+  /* state icon: running ring, passed, failed */
+  .st{position:relative;width:30px;height:30px;flex:none}
+  .st i{position:absolute;inset:0;border-radius:50%}
+  .st .ring{border:3px solid var(--line);border-top-color:var(--go)}
+  .st .ok{background:var(--go);color:var(--on-go);padding:6px}
+  .st .err{background:var(--bad);color:var(--on-go);padding:7px}
+  .st svg{stroke-width:3.4}
+  .st.s{width:24px;height:24px} .st.s .ok{padding:5px} .st.s .ring{border-width:2.5px}
+  .st.l{width:42px;height:42px} .st.l .ok{padding:9px} .st.l .err{padding:10px} .st.l .ring{border-width:4px}
+
+  /* ---------- work: the three scenes ---------- */
+  #work{left:672px;top:126px;width:1176px;height:744px}
+  .scene{position:absolute;inset:0}
+  .panel{position:absolute;border-radius:24px;background:var(--raised);border:1.5px solid var(--line);box-shadow:0 26px 60px -30px rgba(30,43,36,.28)}
+
+  /* scene 1: editor and gates */
+  #editor{position:absolute;left:0;top:0;width:1176px;height:444px;border-radius:24px;background:var(--code);overflow:hidden;box-shadow:0 26px 60px -28px rgba(15,25,20,.55)}
+  #tabs{left:0;top:0;right:0;height:56px;border-bottom:1.5px solid var(--code-line);font-family:var(--mono);font-size:20px;color:var(--c-pn)}
+  #tabs span{position:absolute;left:28px;top:0;line-height:56px;display:flex;align-items:center;gap:12px}
+  #tabs span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--go-soft)}
+  #code{left:0;right:0;top:68px;height:368px;font-family:var(--mono);font-size:24px;color:var(--c-plain)}
+  .ln{position:absolute;left:0;right:0;height:40px;line-height:40px;white-space:pre}
+  .ln .no{position:absolute;left:0;width:52px;text-align:right;color:#55685C;font-size:19px}
+  .ln .src{position:absolute;left:78px}
+  .ln.new::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:var(--code-add);border-left:4px solid var(--go-soft);opacity:var(--tint,0)}
+  .ty{display:inline-block;overflow:hidden;vertical-align:top;white-space:pre;height:40px}
+  .k{color:var(--c-kw)} .f{color:var(--c-fn)} .s{color:var(--c-str)} .p{color:var(--c-pn)} .c{color:var(--c-cm)}
+  .plist{position:relative}
+  .plist .glow{position:absolute;left:-7px;right:-7px;top:3px;bottom:3px;border:2px solid var(--ochre-soft);border-radius:9px;opacity:0}
+  .fix{background:var(--code-add);box-shadow:0 0 0 0 var(--code-add)}
+  #scan{left:0;right:0;height:40px;background:linear-gradient(180deg,rgba(143,195,160,0),rgba(143,195,160,.16));border-bottom:2px solid var(--go-soft)}
+  #graph{left:0;top:56px;width:1176px;height:388px}
+  #graph text{font-family:var(--mono);font-size:20px;fill:var(--c-plain);text-anchor:middle;dominant-baseline:central}
+  #graph .col{font-family:var(--sans);font-size:17px;font-weight:600;letter-spacing:2.2px;fill:var(--c-cm)}
+  #graph .node rect{fill:var(--code-node);stroke:#3F5348;stroke-width:1.5}
+  #graph .node .hi{fill:#27402F;stroke:var(--go-soft);stroke-width:2}
+  #graph .edge{fill:none;stroke:#6F8A7A;stroke-width:2.2}
+  #graph .dot{fill:var(--go-soft)}
+  #graph .ban{fill:none;stroke:var(--bad-soft);stroke-width:2.5;stroke-dasharray:9 9}
+  #graph .x circle{fill:var(--code);stroke:var(--bad-soft);stroke-width:2.5}
+  #graph .x path{stroke:var(--bad-soft);stroke-width:3;stroke-linecap:round}
+
+  .gate{top:464px;height:280px;overflow:hidden}
+  .gh{left:26px;top:22px;height:56px;display:flex;align-items:center;gap:16px;white-space:nowrap}
+  .gh b{display:block;font-size:28px;font-weight:600;line-height:1.1}
+  .gh small{display:block;font-family:var(--mono);font-size:18px;color:var(--subtle);margin-top:3px}
+  .sweep{left:0;right:0;top:96px;height:3px;background:var(--line)}
+  .sweep i{position:absolute;left:0;top:0;height:3px;background:var(--go);width:0}
+  .ticks{left:26px;top:118px;right:20px}
+  .tick{display:flex;align-items:center;gap:11px;height:46px;font-family:var(--mono);font-size:19px;white-space:nowrap}
+  .big{left:0;top:99px;width:1176px;height:181px}
+  .errbox{left:30px;top:20px;right:30px;font-family:var(--mono);white-space:nowrap}
+  .errbox .where{font-size:20px;color:var(--subtle)}
+  .errbox .what{margin-top:10px;font-size:26px;font-weight:500;color:var(--bad)}
+  .errbox .how{margin-top:12px;font-size:26px;display:flex;align-items:center;gap:16px}
+  .errbox .how u{position:relative;text-decoration:none;font-family:var(--sans);font-size:20px;font-weight:700;letter-spacing:1.2px;color:var(--ochre);background:var(--ochre-bg);border:1.5px solid var(--ochre-line);border-radius:10px;padding:4px 12px}
+  .errbox .how span{position:relative;padding:4px 10px;margin-left:-10px;border-radius:9px}
+  .errbox .how span::before{content:"";position:absolute;inset:0;border-radius:9px;background:var(--ochre-bg);opacity:var(--pulse,0)}
+  .errbox .how span em{position:relative;font-style:normal}
+  .idlebox{left:30px;top:62px;font-family:var(--mono);font-size:22px;color:var(--subtle)}
+  .okbox{left:30px;top:44px;display:flex;align-items:center;gap:22px}
+  .okbox b{display:block;font-size:36px;font-weight:600;color:var(--go);line-height:1.1}
+  .okbox small{display:block;font-family:var(--mono);font-size:20px;color:var(--subtle);margin-top:6px}
+
+  /* scene 2: the app, and the session it leaves */
+  #browser{left:0;top:0;width:1176px;height:420px;overflow:hidden;background:#FFFDF8}
+  #bar{left:0;top:0;right:0;height:52px;background:#ECE7D8;border-bottom:1.5px solid var(--line);display:flex;align-items:center;gap:9px;padding:0 22px}
+  #bar > i{width:12px;height:12px;border-radius:50%;background:var(--line2)}
+  #bar span{margin-left:16px;height:32px;line-height:32px;padding:0 18px;border-radius:16px;background:var(--raised);font-family:var(--mono);font-size:18px;color:var(--muted)}
+  #page{left:0;top:52px;width:1176px;height:368px}
+  #page h2{left:64px;top:22px;font-family:var(--serif);font-weight:500;font-size:42px;letter-spacing:-.6px;line-height:1.1}
+  .row{left:64px;right:64px;display:flex;justify-content:space-between;align-items:baseline;font-size:28px;font-variant-numeric:tabular-nums}
+  .row span:last-child{font-weight:600}
+  #r-items{top:96px;font-weight:600}
+  #r-disc{top:232px;color:var(--go);font-weight:600;font-size:26px}
+  #r-line{left:64px;right:64px;top:282px;height:1.5px;background:var(--line)}
+  #r-total{top:296px;font-size:32px;font-weight:700}
+  #r-total span:last-child{position:relative;font-size:36px;font-weight:700}
+  #sum{position:relative;display:inline-block}
+  #ring{left:-16px;right:-16px;top:-4px;bottom:-4px;border-radius:14px;border:3px solid var(--ochre-soft)}
+  #field{left:64px;top:152px;width:360px;height:60px;border-radius:14px;border:1.5px solid var(--line2);background:var(--raised);display:flex;align-items:center;padding:0 20px;font-family:var(--mono);font-size:23px;letter-spacing:1px}
+  #field .ph{font-family:var(--sans);letter-spacing:0;color:var(--subtle)}
+  #field .caret{width:2px;height:28px;background:var(--ink);margin-left:2px}
+  .btn{height:60px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;overflow:hidden}
+  .btn::after{content:"";position:absolute;inset:0;background:var(--ink);opacity:var(--hit,0)}
+  #apply{left:440px;top:152px;width:156px;border:1.5px solid var(--go);color:var(--go)}
+  #add{right:64px;top:152px;width:190px;background:var(--go);color:var(--on-go)}
+  #cursor{left:0;top:0;width:34px;height:34px;filter:drop-shadow(0 3px 5px rgba(30,43,36,.35))}
+  #ripple{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:3px solid var(--go)}
+
+  #session{left:0;top:440px;width:1176px;height:304px;overflow:hidden}
+  #s-head{left:34px;top:24px;height:40px;display:flex;align-items:center;gap:14px}
+  #s-head b{font-size:26px;font-weight:600}
+  #s-head small{font-family:var(--mono);font-size:19px;color:var(--subtle)}
+  #chip{right:34px;top:24px;height:40px;width:190px}
+  #chip span{position:absolute;right:0;top:0;height:40px;padding:0 18px;border-radius:20px;display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:1.6px;white-space:nowrap}
+  #chip span::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+  #chip .rec{color:var(--bad);border:1.5px solid var(--bad-line);background:var(--bad-bg)}
+  #chip .rep{color:var(--ochre);border:1.5px solid var(--ochre-line);background:var(--ochre-bg)}
+  #chip .won{color:var(--go);border:1.5px solid var(--sage2);background:var(--sage)}
+  #lane{left:0;top:0;width:1176px;height:210px}
+  #track{left:96px;top:127px;width:984px;height:3px;border-radius:2px;background:var(--line2)}
+  .ev{width:0;height:0;top:128px}
+  .ev .pin{left:-15px;top:-15px;width:30px;height:30px}
+  .ev .pin > i{position:absolute;inset:0;border-radius:50%}
+  .ev .pin .raw{background:var(--ink)}
+  .ev .pin .ok{background:var(--go);color:var(--on-go);padding:6px}
+  .ev .pin .err{background:var(--bad);color:var(--on-go);padding:7px}
+  .ev .pin svg{stroke-width:3.4}
+  .ev label{left:-150px;width:300px;top:28px;text-align:center;font-family:var(--mono);font-size:20px;color:var(--muted);white-space:nowrap}
+  .ev small{left:-150px;width:300px;top:58px;text-align:center;font-family:var(--mono);font-size:17.5px;color:var(--subtle);white-space:nowrap}
+  .ev .tag{left:-110px;width:220px;top:-66px;display:flex;justify-content:center}
+  .ev .tag span{position:absolute;top:0;height:36px;line-height:36px;padding:0 14px;border-radius:10px;font-family:var(--mono);font-size:19px;font-weight:500;white-space:nowrap}
+  .ev .tag .bad{color:var(--bad);background:var(--bad-bg);border:1.5px solid var(--bad-line);line-height:33px}
+  .ev .tag .good{color:var(--go);background:var(--sage);border:1.5px solid var(--sage2);line-height:33px}
+  #head{top:84px;width:3px;height:26px;margin-left:-1.5px;border-radius:2px;background:var(--ochre)}
+  #head::before{content:"";position:absolute;left:-7.5px;top:-10px;border:9px solid transparent;border-top:12px solid var(--ochre);border-bottom:0}
+  #patch{left:34px;right:34px;top:202px;height:86px;border-radius:14px;background:var(--code);font-family:var(--mono);font-size:20px;color:var(--c-plain);overflow:hidden}
+  #patch div{position:absolute;left:0;right:0;height:38px;line-height:38px;padding-left:20px;white-space:pre}
+  #patch .del{top:5px;color:var(--bad-soft)}
+  #patch .ins{top:43px;color:var(--c-kw);background:var(--code-add)}
+  #patch small{position:absolute;right:18px;top:6px;line-height:38px;font-size:17px;color:var(--c-cm)}
+
+  /* scene 3: production, and the hosts */
+  #mode{left:0;top:0;width:1176px;height:230px}
+  #switch{left:348px;top:0;width:480px;height:76px;border-radius:38px;background:#E6E1D1;border:1.5px solid var(--line)}
+  #knob{left:5px;top:5px;width:233px;height:63px;border-radius:32px;background:var(--ink)}
+  #switch span{position:absolute;top:0;width:240px;height:73px;line-height:73px;text-align:center;font-size:24px;font-weight:600}
+  #switch .dev{left:0} #switch .prod{left:237px}
+  #tools{left:0;top:116px;width:1176px;display:flex;justify-content:center;gap:14px}
+  .tool{position:relative;height:52px;padding:0 22px 0 18px;border-radius:26px;display:flex;align-items:center;gap:11px;font-family:var(--mono);font-size:20px;white-space:nowrap;border:1.5px solid var(--line)}
+  .tool::before{content:"";position:absolute;inset:-1.5px;border-radius:26px;background:var(--sage);border:1.5px solid var(--sage2);opacity:var(--on,1)}
+  .tool > *{position:relative}
+  .tool i{width:10px;height:10px;border-radius:50%;background:var(--go);opacity:var(--on,1)}
+  .tool s{text-decoration:none;position:relative}
+  .tool s::after{content:"";position:absolute;left:0;top:52%;height:2px;background:var(--subtle);width:calc((1 - var(--on,1)) * 100%)}
+  #hosts{left:0;top:0;width:1176px;height:744px}
+  #app{left:373px;top:196px;width:430px;height:100px;display:flex;align-items:center;gap:18px;padding:0 26px}
+  #app img{width:50px;height:50px}
+  #app b{display:block;font-size:27px;font-weight:600;line-height:1.1}
+  #app small{display:block;font-family:var(--mono);font-size:17px;color:var(--subtle);margin-top:5px;white-space:nowrap}
+  #fan{left:0;top:0;width:1176px;height:744px}
+  #fan path{fill:none;stroke:var(--line2);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  #via{left:488px;top:330px;width:200px;height:40px;border-radius:20px;background:var(--paper);border:1.5px solid var(--line2);text-align:center;line-height:37px;font-family:var(--mono);font-size:19px;color:var(--muted)}
+  .host{top:440px;width:258px;height:206px;padding:28px 0 0 28px}
+  .host .ic{width:54px;height:54px;color:var(--muted)}
+  .host .ic svg{stroke-width:1.9}
+  .host b{display:block;margin-top:22px;font-size:29px;font-weight:600;line-height:1.1}
+  .host small{display:block;margin-top:8px;font-family:var(--mono);font-size:19px;color:var(--subtle)}
+  .host.new{background:var(--sage);border-color:var(--go)}
+  .host.new .ic{color:var(--go)} .host.new small{color:var(--go)}
+  #same{left:0;top:682px;width:1176px;text-align:center;font-size:25px;color:var(--muted)}
+
+  /* ---------- caption ---------- */
+  .cap{left:72px;top:912px;width:1776px;text-align:center}
+  .cap h3{font-family:var(--serif);font-weight:500;font-size:50px;letter-spacing:-.9px;line-height:1.1}
+  .cap p{margin-top:12px;font-size:27px;line-height:1.3;color:var(--muted)}
+
+  /* ---------- live controls (never in a capture) ---------- */
+  #ctl{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:14px;background:rgba(23,38,31,.86);color:#E6E4D6;font:13px var(--mono);z-index:9}
+  #ctl button{all:unset;cursor:pointer;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.12)}
+  #ctl input{width:44vw}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.5c.9 5.6 3.3 8.3 9.5 10.500-6.200 2.200-8.600 4.900-9.500 10.500-.9-5.600-3.300-8.300-9.500-10.500 6.200-2.200 8.600-4.900 9.500-10.500z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5.500M6 11.500l6-6 6 6"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="M2.500 9h19M6 6.500h.01M9 6.500h.01"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3.500" width="18" height="7" rx="2.200"/><rect x="3" y="13.500" width="18" height="7" rx="2.200"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="M7 10l3 2.500-3 2.500M12.500 15H17"/></symbol>
+  <symbol id="i-engine" viewBox="0 0 24 24"><path d="M12 2.500l8.200 4.750v9.500L12 21.500l-8.200-4.750v-9.500z"/><path d="M13 7.500l-3.500 5h5l-3.500 5"/></symbol>
+</svg>
+
+<div id="stage">
+
+  <section class="card" id="intro">
+    <img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <h1 data-t="introTitle"></h1>
+    <p data-t="introSub"></p>
+  </section>
+
+  <div class="abs" id="frame" style="inset:0">
+    <div class="abs" id="brand"><img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />CraftTS</div>
+    <div class="abs" id="steps"></div>
+    <div class="abs" id="rule"><i></i></div>
+
+    <aside class="abs" id="chat">
+      <div class="abs" id="chat-head"><span class="mark"><svg class="i"><use href="#i-spark"/></svg></span><b data-t="agent"></b><span class="live"></span></div>
+      <div class="abs" id="chat-view"><div class="abs" id="chat-list"></div></div>
+      <div class="abs" id="composer"><span class="ph" data-t="placeholder"></span><span class="tx"></span><span class="caret"></span><span id="send"><svg class="i"><use href="#i-up"/></svg></span></div>
+    </aside>
+
+    <main class="abs" id="work">
+
+      <!-- the editor, then the three gates -->
+      <section class="scene" id="sc-code">
+        <div id="editor">
+          <div class="abs" id="tabs"><span id="tab-file">cart-page.ts</span><span id="tab-graph" data-t="graphTab"></span></div>
+          <div class="abs" id="code"><div class="abs" id="scan"></div></div>
+          <svg class="abs" id="graph" viewBox="0 0 1176 388"></svg>
+        </div>
+
+        <div class="panel gate" id="g1">
+          <div class="abs gh"><span class="st l"></span><div><b>typecheck</b><small data-t="g1Tool"></small></div></div>
+          <div class="abs sweep"><i></i></div>
+          <div class="abs big">
+            <div class="abs errbox">
+              <div class="where">app.routes.ts · TS2344</div>
+              <div class="what">Missing provider for the promo service in component: cart.</div>
+              <div class="how"><u>FIX</u><span><em>withProviders(() =&gt; [providePromo()])</em></span></div>
+            </div>
+            <div class="abs idlebox" data-t="g1Idle"></div>
+            <div class="abs okbox"><span class="st l"></span><div><b data-t="g1Ok"></b><small data-t="g1OkSub"></small></div></div>
+          </div>
+          <div class="abs ticks"></div>
+        </div>
+        <div class="panel gate" id="g2">
+          <div class="abs gh"><span class="st l"></span><div><b>lint</b><small data-t="g2Tool"></small></div></div>
+          <div class="abs sweep"><i></i></div>
+          <div class="abs ticks"></div>
+        </div>
+        <div class="panel gate" id="g3">
+          <div class="abs gh"><span class="st l"></span><div><b>architecture</b><small data-t="g3Tool"></small></div></div>
+          <div class="abs sweep"><i></i></div>
+          <div class="abs ticks"></div>
+        </div>
+      </section>
+
+      <!-- the app in a browser, and the session it leaves -->
+      <section class="scene" id="sc-play">
+        <div class="panel" id="browser">
+          <div class="abs" id="bar"><i></i><i></i><i></i><span>localhost:4200/cart</span></div>
+          <div class="abs" id="page">
+            <h2 class="abs" data-t="uiCart"></h2>
+            <div class="abs row" id="r-items"><span id="v-items"></span><span id="v-sub"></span></div>
+            <div class="abs" id="field"><span class="ph" data-t="uiPromo"></span><span class="tx"></span><span class="caret"></span></div>
+            <div class="abs btn" id="apply" data-t="uiApply"></div>
+            <div class="abs btn" id="add" data-t="uiAdd"></div>
+            <div class="abs row" id="r-disc"><span data-t="uiDiscount"></span><span id="v-disc"></span></div>
+            <div class="abs" id="r-line"></div>
+            <div class="abs row" id="r-total"><span data-t="uiTotal"></span><span><span id="sum"><i class="abs" id="ring"></i><span id="v-total"></span></span></span></div>
+          </div>
+          <div class="abs" id="ripple"></div>
+          <svg class="abs" id="cursor" viewBox="0 0 34 34"><path d="M5 3l22 13.500-9.800 2.300L12 28z" fill="#1E2B24" stroke="#FAF7EF" stroke-width="2.200" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="panel" id="session">
+          <div class="abs" id="s-head"><b data-t="session"></b><small data-t="sessionSub"></small></div>
+          <div class="abs" id="chip"><span class="rec" data-t="chipRec"></span><span class="rep" data-t="chipReplay"></span><span class="won" data-t="chipWon"></span></div>
+          <div class="abs" id="lane">
+            <div class="abs" id="track"></div>
+            <div class="abs" id="head"></div>
+          </div>
+          <div class="abs" id="patch">
+            <div class="del">-  return (yield* quantity()) * 12;</div>
+            <div class="ins"><span class="ty">+  return (yield* quantity()) * 12 * (1 - (yield* promo.rate()));</span></div>
+            <small>cart.ts</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- production mode, then the hosts -->
+      <section class="scene" id="sc-ship">
+        <div class="abs" id="hosts">
+          <svg class="abs" id="fan" viewBox="0 0 1176 744">
+            <path d="M588 296V392"/>
+            <path d="M588 392H141V440"/><path d="M588 392H439V440"/><path d="M588 392H737V440"/><path d="M588 392H1035V440"/>
+          </svg>
+          <div class="panel" id="app"><img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" /><div><b data-t="yourApp"></b><small data-t="yourAppSub"></small></div></div>
+          <div class="abs" id="via" data-t="via"></div>
+          <div class="panel host" style="left:12px"><div class="ic"><svg class="i"><use href="#i-browser"/></svg></div><b data-t="h1"></b><small>DOM</small></div>
+          <div class="panel host" style="left:310px"><div class="ic"><svg class="i"><use href="#i-server"/></svg></div><b data-t="h2"></b><small>SSR</small></div>
+          <div class="panel host" style="left:608px"><div class="ic"><svg class="i"><use href="#i-term"/></svg></div><b data-t="h3"></b><small>ANSI</small></div>
+          <div class="panel host new" style="left:906px"><div class="ic"><svg class="i"><use href="#i-engine"/></svg></div><b>Blood</b><small data-t="h4Sub"></small></div>
+          <div class="abs" id="same" data-t="same"></div>
+        </div>
+        <div class="abs" id="mode">
+          <div class="abs" id="switch"><div class="abs" id="knob"></div><span class="dev">development</span><span class="prod">production</span></div>
+          <div class="abs" id="tools"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="caps"></div>
+  </div>
+
+  <section class="card" id="outro">
+    <img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <h1>CraftTS</h1>
+    <p data-t="tagline"></p>
+    <code><b>npx</b> --yes --package @craft-ts/dev-tools craft create my-app</code>
+  </section>
+</div>
+
+<div id="ctl"><button id="pp">pause</button><input id="seek" type="range" min="0" step="0.01" value="0" /><span id="clock">0.0</span></div>
+
+<script>
+/* =========================================================================
+   Words. `?lang=fr` plays the French film.
+   ========================================================================= */
+const WORDS = {
+  en: {
+    introTitle: 'From a prompt<br/>to <em>production</em>',
+    introSub: 'One feature request, followed through CraftTS.',
+    tagline: 'The frontend framework your compiler understands.',
+    steps: ['Ask', 'Types', 'Rules', 'Replay', 'Ship'],
+    agent: 'Coding agent', placeholder: 'Ask for a change',
+    caps: [
+      ['It starts with a request.', 'A developer asks a coding agent for a feature.'],
+      ['A mistake? The compiler catches it at once.', 'Every CraftTS project type-checks with tsrs, TypeScript 7 ported to Rust. The error names its own fix.'],
+      ['Then the rules.', 'Oxlint rules guard the code. Vitest assertions on the static graph of the app guard its architecture.'],
+      ['The developer tries it.', 'CraftTS records the session: every interaction, every change of state.'],
+      ['The agent replays that exact session.', 'It finds where the state went wrong, fixes it, and proves the fix on the same recording.'],
+      ['Then ship it lean.', 'Production mode switches the dev tooling off. The renderer targets a host, so CraftTS is not tied to one engine.'],
+    ],
+    chat: {
+      ask: 'Add a promo code to the cart.',
+      onIt: 'On it. A promo service, wired into the cart page.',
+      ready: 'Ready. Try it in the preview.',
+      feedback: 'The total loses the discount when I add an item.',
+      replaying: 'Replaying your session.',
+      found: 'Found it: add recomputes the total without the promo.',
+      fixed: 'Fixed. Your session replays green, and stays as a test.',
+      ship: 'Ship it.',
+    },
+    acts: {
+      aEdit: ['edit', { run: 'cart-page.ts', ok: 'cart-page.ts' }],
+      aTypes: ['typecheck', { run: 'tsrs', err: 'missing provider', ok: 'no errors' }],
+      aLint: ['lint', { run: 'oxlint', ok: 'no problems' }],
+      aArch: ['architecture', { run: 'vitest', ok: 'rules hold' }],
+      aReplay: ['replay', { run: '3 events', err: 'wrong total, step 3' }],
+      aFix: ['edit', { run: 'cart.ts', ok: 'cart.ts' }],
+      aReplay2: ['replay', { run: '3 events', ok: 'passed' }],
+      aBuild: ['build', { run: 'production mode', ok: 'production mode' }],
+    },
+    graphTab: 'static graph of the app',
+    g1Tool: 'tsrs · TypeScript in Rust', g2Tool: 'oxlint · craft-ts rules', g3Tool: 'vitest · static graph',
+    g1Ok: 'No type errors', g1OkSub: 'the whole project, checked again', g1Idle: 'watching the project',
+    ticks: [
+      ['providers proven', 'failures handled', 'routes typed'],
+      ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
+      ['no dependency cycles', 'routes prove providers', 'checkout kept off admin'],
+    ],
+    cols: ['ROUTES', 'COMPONENTS', 'SERVICES'],
+    uiCart: 'Cart', uiItems: n => `${n} items`, uiPromo: 'Promo code', uiApply: 'Apply', uiAdd: 'Add one',
+    uiDiscount: 'Discount −10 %', uiTotal: 'Total', money: v => `€${v.toFixed(2)}`,
+    session: 'Session', sessionSub: 'recorded by CraftTS',
+    chipRec: 'REC', chipReplay: 'REPLAY', chipWon: 'REPLAY PASSED',
+    events: ['type promoCode', 'click applyPromo', 'click addToCart'], total: 'total',
+    tools: ['tracing', 'session recording', 'replay bridge', 'dev-only checks'],
+    yourApp: 'Your app', yourAppSub: 'components · services · routes', via: 'renderer → host',
+    h1: 'Browser', h2: 'Server', h3: 'Terminal', h4Sub: 'another engine',
+    same: 'Same components, same services. Only the host changes.',
+  },
+  fr: {
+    introTitle: 'D’une demande<br/>à la <em>production</em>',
+    introSub: 'Une fonctionnalité, suivie de bout en bout avec CraftTS.',
+    tagline: 'Le framework front que votre compilateur comprend.',
+    steps: ['Demander', 'Types', 'Règles', 'Rejouer', 'Livrer'],
+    agent: 'Agent de code', placeholder: 'Demander un changement',
+    caps: [
+      ['Tout part d’une demande.', 'Un développeur demande une fonctionnalité à un agent de code.'],
+      ['Une erreur ? Le compilateur l’attrape aussitôt.', 'Chaque projet CraftTS vérifie ses types avec tsrs, TypeScript 7 porté en Rust. L’erreur donne elle-même son correctif.'],
+      ['Puis les règles.', 'Les règles Oxlint gardent le code. Des assertions Vitest sur le graphe statique de l’app gardent son architecture.'],
+      ['Le développeur essaie.', 'CraftTS enregistre la session : chaque interaction, chaque changement d’état.'],
+      ['L’agent rejoue cette session, à l’identique.', 'Il trouve où l’état a déraillé, corrige, puis prouve le correctif sur le même enregistrement.'],
+      ['Puis on livre, léger.', 'Le mode production coupe l’outillage de dev. Le moteur de rendu vise un hôte : CraftTS n’est pas lié à un seul moteur.'],
+    ],
+    chat: {
+      ask: 'Ajoute un code promo au panier.',
+      onIt: 'C’est parti. Un service promo, branché sur la page panier.',
+      ready: 'Prêt. Essayez dans l’aperçu.',
+      feedback: 'Le total perd la remise quand j’ajoute un article.',
+      replaying: 'Je rejoue votre session.',
+      found: 'Trouvé : add recalcule le total sans la promo.',
+      fixed: 'Corrigé. Votre session rejoue au vert, et reste comme test.',
+      ship: 'On livre.',
+    },
+    acts: {
+      aEdit: ['edit', { run: 'cart-page.ts', ok: 'cart-page.ts' }],
+      aTypes: ['typecheck', { run: 'tsrs', err: 'provider manquant', ok: 'aucune erreur' }],
+      aLint: ['lint', { run: 'oxlint', ok: 'aucun problème' }],
+      aArch: ['architecture', { run: 'vitest', ok: 'règles tenues' }],
+      aReplay: ['replay', { run: '3 événements', err: 'total faux, étape 3' }],
+      aFix: ['edit', { run: 'cart.ts', ok: 'cart.ts' }],
+      aReplay2: ['replay', { run: '3 événements', ok: 'réussi' }],
+      aBuild: ['build', { run: 'mode production', ok: 'mode production' }],
+    },
+    graphTab: 'graphe statique de l’app',
+    g1Tool: 'tsrs · TypeScript en Rust', g2Tool: 'oxlint · règles craft-ts', g3Tool: 'vitest · graphe statique',
+    g1Ok: 'Aucune erreur de type', g1OkSub: 'tout le projet, vérifié à nouveau', g1Idle: 'surveille le projet',
+    ticks: [
+      ['providers prouvés', 'échecs gérés', 'routes typées'],
+      ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
+      ['aucun cycle', 'providers prouvés', 'checkout isolé d’admin'],
+    ],
+    cols: ['ROUTES', 'COMPOSANTS', 'SERVICES'],
+    uiCart: 'Panier', uiItems: n => `${n} articles`, uiPromo: 'Code promo', uiApply: 'Appliquer', uiAdd: 'Ajouter',
+    uiDiscount: 'Remise −10 %', uiTotal: 'Total', money: v => `${v.toFixed(2).replace('.', ',')} €`,
+    session: 'Session', sessionSub: 'enregistrée par CraftTS',
+    chipRec: 'REC', chipReplay: 'REJEU', chipWon: 'REJEU RÉUSSI',
+    events: ['saisie promoCode', 'clic applyPromo', 'clic addToCart'], total: 'total',
+    tools: ['traces', 'enregistrement', 'pont de rejeu', 'contrôles de dev'],
+    yourApp: 'Votre app', yourAppSub: 'composants · services · routes', via: 'rendu → hôte',
+    h1: 'Navigateur', h2: 'Serveur', h3: 'Terminal', h4Sub: 'un autre moteur',
+    same: 'Mêmes composants, mêmes services. Seul l’hôte change.',
+  },
+};
+const query = new URLSearchParams(location.search);
+const L = WORDS[query.get('lang')] ?? WORDS.en;
+document.documentElement.lang = query.get('lang') === 'fr' ? 'fr' : 'en';
+
+/* =========================================================================
+   The clock. One table: retime the film here.
+   ========================================================================= */
+const T = {
+  frame: 3.3,                                           // the intro leaves, the frame comes
+  ask:      { type: [4.4, 6.2], at: 6.5 },
+  onIt: 7.3, wake: 7.6, edit: [8.3, 11.8],
+  line1: [9.2, 10.6], line2: [10.9, 11.6],              // the agent types two lines
+  check1: [12.0, 12.4], hint: 15.2, fix: [16.6, 17.4], check2: [17.7, 18.1],
+  rules: 20.0,
+  lint: { run: 20.9, ticks: [21.4, 21.9, 22.4], ok: 22.8 },
+  arch: { run: 23.3, ticks: [25.4, 26.4, 27.6], ok: 28.2 },
+  ready: 29.3,
+  play: 30.5,                                           // the developer tries the app
+  rec:  { field: 32.1, type: [32.3, 33.2], e: [33.3, 34.0, 35.4], doubt: 36.0 },
+  feedback: { type: [37.4, 40.0], at: 40.3 },
+  replaying: 41.0,
+  replay1: { start: 41.5, e: [42.3, 42.9, 43.5], end: 43.7 },
+  found: 44.3, patch: { at: 45.0, type: [45.6, 46.9], done: 47.0 },
+  replay2: { start: 47.3, e: [48.1, 48.7, 49.3], end: 49.5 },
+  fixed: 50.0,
+  ship: { type: [51.9, 52.5], at: 52.8 },
+  build: [53.4, 56.4], flip: 54.2, off: [55.0, 55.3, 55.6, 55.9],
+  hosts: 56.6, host: [57.5, 57.9, 58.3, 58.7], same: 59.4,
+  end: 62.0, last: 67.0,
+};
+const DURATION = 67.5;
+/** When each step, and each caption, starts. */
+const STEP_AT = [4.0, 8.6, T.rules, T.play, T.ship.at, T.end];
+const CAP_AT = [4.0, 8.6, T.rules, T.play, T.feedback.at, T.ship.at, T.end];
+
+/* =========================================================================
+   Tools: everything below reads `t` and writes styles, nothing else.
+   ========================================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const E = {
+  lin: x => x,
+  out: x => 1 - (1 - x) ** 3,
+  io: x => (x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2),
+  back: x => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2,
+};
+/** Progress from 0 to 1, starting at `a` and lasting `d`. */
+const P = (t, a, d, e = E.out) => e(clamp((t - a) / d));
+/** Opacity of something shown from `a` to `b`. */
+const win = (t, a, b, fi = .5, fo = .4) => Math.min(clamp((t - a) / fi), clamp((b - t) / fo));
+const put = (el, o, tr = '') => {
+  el.style.opacity = o.toFixed(3);
+  el.style.visibility = o < .004 ? 'hidden' : 'visible';
+  el.style.transform = tr;
+};
+const rise = (el, p, dy = 16) => put(el, p, `translateY(${((1 - p) * dy).toFixed(2)}px)`);
+const pop = (el, t, at, d = .4) => put(el, clamp((t - at) / .12), `scale(${lerp(.5, 1, P(t, at, d, E.back)).toFixed(3)})`);
+const el = (tag, cls, html = '') => { const n = document.createElement(tag); n.className = cls; n.innerHTML = html; return n; };
+const icon = name => `<svg class="i"><use href="#i-${name}"/></svg>`;
+const ST = `<i class="ring"></i><i class="ok">${icon('check')}</i><i class="err">${icon('cross')}</i>`;
+/** A state icon: `run` spins, `ok` and `err` pop in at `since`. */
+const setState = (node, state, t, since) => {
+  const [ring, ok, err] = node.children;
+  put(ring, state === 'run' || state === 'idle' ? 1 : 0, `rotate(${((t * 480) % 360).toFixed(1)}deg)`);
+  ring.style.borderTopColor = state === 'idle' ? 'var(--line)' : 'var(--go)';
+  state === 'ok' ? pop(ok, t, since) : put(ok, 0);
+  state === 'err' ? pop(err, t, since) : put(err, 0);
+};
+/** The state a list of `[time, state]` gives at `t`, and since when. */
+const stateAt = (t, list) => {
+  let now = ['idle', 0];
+  for (const step of list) if (t >= step[0]) now = [step[1], step[0]];
+  return now;
+};
+/** How many characters of a typed text are out. */
+const typed = (t, [a, b], length) => Math.round(clamp((t - a) / (b - a)) * length);
+const blink = t => (Math.floor(t * 2.2) % 2 === 0 ? 1 : 0);
+
+/* =========================================================================
+   Build what the words and the tables decide.
+   ========================================================================= */
+for (const node of $$('[data-t]')) node.innerHTML = L[node.dataset.t];
+for (const node of $$('.st')) node.innerHTML = ST;
+
+const steps = L.steps.map((name, index) => $('#steps').appendChild(el('div', 'step', `<i>0${index + 1}</i><span>${name}</span>`)));
+const caps = L.caps.map(([title, text]) => $('#caps').appendChild(el('div', 'abs cap', `<h3>${title}</h3><p>${text}</p>`)));
+
+/* ---- chat ---- */
+const CHAT = [
+  { kind: 'dev', say: 'ask', type: T.ask.type, at: T.ask.at },
+  { kind: 'ag', say: 'onIt', at: T.onIt },
+  { kind: 'act', say: 'aEdit', at: T.edit[0], states: [[T.edit[0], 'run'], [T.edit[1], 'ok']] },
+  { kind: 'act', say: 'aTypes', at: T.check1[0], states: [[T.check1[0], 'run'], [T.check1[1], 'err'], [T.check2[0], 'run'], [T.check2[1], 'ok']] },
+  { kind: 'act', say: 'aLint', at: T.lint.run, states: [[T.lint.run, 'run'], [T.lint.ok, 'ok']] },
+  { kind: 'act', say: 'aArch', at: T.arch.run, states: [[T.arch.run, 'run'], [T.arch.ok, 'ok']] },
+  { kind: 'ag', say: 'ready', at: T.ready },
+  { kind: 'dev', say: 'feedback', type: T.feedback.type, at: T.feedback.at },
+  { kind: 'ag', say: 'replaying', at: T.replaying },
+  { kind: 'act', say: 'aReplay', at: T.replay1.start, states: [[T.replay1.start, 'run'], [T.replay1.end, 'err']] },
+  { kind: 'ag', say: 'found', at: T.found },
+  { kind: 'act', say: 'aFix', at: T.patch.at, states: [[T.patch.at, 'run'], [T.patch.done, 'ok']] },
+  { kind: 'act', say: 'aReplay2', at: T.replay2.start, states: [[T.replay2.start, 'run'], [T.replay2.end, 'ok']] },
+  { kind: 'ag', say: 'fixed', at: T.fixed },
+  { kind: 'dev', say: 'ship', type: T.ship.type, at: T.ship.at },
+  { kind: 'act', say: 'aBuild', at: T.build[0], states: [[T.build[0], 'run'], [T.build[1], 'ok']] },
+];
+for (const item of CHAT) {
+  if (item.kind === 'act') {
+    const [name, details] = L.acts[item.say];
+    item.node = el('div', 'msg act', `<span class="st">${ST}</span><b>${name}</b><span class="det">${Object.entries(details).map(([state, text]) => `<i data-s="${state}">${text}</i>`).join('')}</span>`);
+  } else {
+    item.text = L.chat[item.say];
+    item.node = el('div', `msg ${item.kind}`, `<div class="bub">${item.text}</div>`);
+  }
+  $('#chat-list').appendChild(item.node);
+}
+
+/* ---- code ---- */
+const k = s => `<span class="k">${s}</span>`, f = s => `<span class="f">${s}</span>`, s = x => `<span class="s">${x}</span>`, p = x => `<span class="p">${x}</span>`;
+const CODE = [
+  { src: `${k('export const')} CartPage ${p('=')} ${f('craftComponent')}(${s("'CartPage'")}, () ${p('=>')}` },
+  { src: `  ${f('div')}([` },
+  { src: `    ${f('heading')}(${s("'Cart'")}),` },
+  { src: `    ${f('p')}(Cart.quantity.summary),` },
+  { src: `    ${f('input')}(${s("'promoCode'")}, { change: Promo.code.apply }),`, typed: T.line1, length: 53 },
+  { src: `    ${f('p')}(Promo.code.discount),`, typed: T.line2, length: 27 },
+  { src: `    ${f('button')}(${s("'addToCart'")}, { click: Cart.quantity.add }, ${s("'Add one'")}),` },
+  { src: `  ]),` },
+  { src: `).${f('pipe')}(${f('withProviders')}(() ${p('=>')} <span class="plist"><i class="glow"></i>[${f('provideCart')}()<span class="ty fix">, ${f('providePromo')}()</span>]</span>));` },
+];
+CODE.forEach((line, index) => {
+  line.node = el('div', `ln${line.typed ? ' new' : ''}`, `<span class="no">${index + 1}</span><span class="src">${line.typed ? `<span class="ty">${line.src}</span>` : line.src}</span>`);
+  $('#code').appendChild(line.node);
+});
+const fixSpan = $('.fix'), glow = $('.plist .glow');
+
+/* ---- graph ---- */
+const NODES = [
+  ['/cart', 212, 96, 180], ['/checkout', 212, 208, 180], ['/admin', 212, 320, 180],
+  ['CartPage', 580, 96, 220], ['CheckoutPage', 580, 208, 220], ['AdminPage', 580, 320, 220],
+  ['cart', 964, 66, 170], ['promo', 964, 130, 170], ['orders', 964, 224, 170], ['users', 964, 320, 170],
+].map(([name, x, y, w]) => ({ name, x, y, w }));
+const EDGES = [[0, 3], [1, 4], [2, 5], [3, 6], [3, 7], [4, 6], [4, 8], [5, 9]];
+const svgNS = 'http://www.w3.org/2000/svg';
+const draw = (tag, attrs, parent) => { const n = document.createElementNS(svgNS, tag); for (const key in attrs) n.setAttribute(key, attrs[key]); parent.appendChild(n); return n; };
+const curve = (a, b) => { const x1 = a.x + a.w / 2, x2 = b.x - b.w / 2, mid = (x2 - x1) * .5; return `M${x1} ${a.y}C${x1 + mid} ${a.y} ${x2 - mid} ${b.y} ${x2} ${b.y}`; };
+const graph = $('#graph');
+L.cols.forEach((name, index) => { draw('text', { class: 'col', x: [212, 580, 964][index], y: 30 }, graph).textContent = name; });
+const edges = EDGES.map(([from, to]) => {
+  const path = draw('path', { class: 'edge', d: curve(NODES[from], NODES[to]) }, graph);
+  const length = path.getTotalLength();
+  path.style.strokeDasharray = length;
+  return { path, length, dot: draw('circle', { class: 'dot', r: 5 }, graph), late: from > 2 };
+});
+const ban = draw('path', { class: 'ban', d: curve(NODES[4], NODES[9]) }, graph);
+const banMid = ban.getPointAtLength(ban.getTotalLength() * .5);
+const banX = draw('g', { class: 'x', transform: `translate(${banMid.x} ${banMid.y})` }, graph);
+const banMark = draw('g', {}, banX);
+draw('circle', { r: 16 }, banMark); draw('path', { d: 'M-6 -6L6 6M6 -6L-6 6' }, banMark);
+for (const node of NODES) {
+  node.g = draw('g', { class: 'node' }, graph);
+  node.box = draw('g', {}, node.g);
+  node.box.style.transformOrigin = `${node.x}px ${node.y}px`;
+  const shape = { x: node.x - node.w / 2, y: node.y - 23, width: node.w, height: 46, rx: 23 };
+  draw('rect', shape, node.box);
+  node.hi = draw('rect', { ...shape, class: 'hi' }, node.box);
+  draw('text', { x: node.x, y: node.y + 1 }, node.box).textContent = node.name;
+}
+
+/* ---- gates ---- */
+const gates = ['#g1', '#g2', '#g3'].map((id, index) => {
+  const root = $(id);
+  const ticks = L.ticks[index].map(text => $('.ticks', root).appendChild(el('div', 'tick', `<span class="st s">${ST}</span>${text}`)));
+  return { root, state: $('.gh .st', root), sweep: $('.sweep i', root), ticks };
+});
+
+/* ---- session ---- */
+const EVENT_X = [270, 540, 810];
+const STATE = ['promo.code = "WELCOME10"', 'promo.rate = 0.1', 'quantity = 3'];
+const events = L.events.map((name, index) => {
+  const node = $('#lane').appendChild(el('div', 'abs ev', `<div class="abs pin"><i class="raw"></i><i class="ok">${icon('check')}</i><i class="err">${icon('cross')}</i></div><label class="abs">${name}</label><small class="abs">${STATE[index]}</small>${index === 2 ? `<div class="abs tag"><span class="bad">${L.total} ${L.money(36)}</span><span class="good">${L.total} ${L.money(32.4)}</span></div>` : ''}`));
+  node.style.left = `${EVENT_X[index]}px`;
+  return node;
+});
+const patchTyped = $('#patch .ty');
+
+/* ---- production ---- */
+const tools = L.tools.map(name => $('#tools').appendChild(el('div', 'tool', `<i></i><s>${name}</s>`)));
+const hosts = $$('.host');
+const fan = $$('#fan path').map(path => { const length = path.getTotalLength(); path.style.strokeDasharray = length; return { path, length }; });
+
+/* =========================================================================
+   The film.
+   ========================================================================= */
+function frame(t) {
+  put($('#intro'), win(t, .15, T.frame, .7, .5), `translateY(${(-P(t, T.frame - .5, .5, E.io) * 24).toFixed(1)}px)`);
+  const shown = win(t, T.frame, T.end + .7, .8, .7);
+  put($('#frame'), shown);
+  put($('#outro'), win(t, T.end + .7, T.last + .5, .8, .5), `translateY(${((1 - P(t, T.end + .7, .8)) * 18).toFixed(1)}px)`);
+  if (shown === 0) return false;
+
+  const step = STEP_AT.findLastIndex(at => t >= at);
+  steps.forEach((node, index) => {
+    const on = index === step && step < 5 ? P(t, STEP_AT[index], .4) : 1 - P(t, STEP_AT[index + 1], .4);
+    node.style.setProperty('--on', (t >= STEP_AT[index] ? on : 0).toFixed(3));
+    node.style.color = index === step ? 'var(--ink)' : index < step ? 'var(--go)' : 'var(--subtle)';
+  });
+  $('#rule i').style.width = `${(clamp((t - STEP_AT[0]) / (T.end - STEP_AT[0])) * 100).toFixed(2)}%`;
+
+  caps.forEach((node, index) => {
+    const from = CAP_AT[index], to = CAP_AT[index + 1];
+    const o = win(t, from + .15, to, .5, .3);
+    put(node, o, `translateY(${(t < (from + to) / 2 ? (1 - P(t, from + .15, .6)) * 14 : -P(t, to - .3, .3, E.lin) * 8).toFixed(1)}px)`);
+  });
+  return true;
+}
+
+function chat(t) {
+  let bottom = 0, top = 0, last = null;
+  for (const item of CHAT) {
+    const gap = last === null ? 0 : item.kind === 'act' && last === 'act' ? 4 : 16;
+    const shown = P(t, item.at, .42);
+    top += gap;
+    item.node.style.top = `${top}px`;
+    put(item.node, clamp((t - item.at) / .25), `translateY(${((1 - shown) * 22).toFixed(1)}px)`);
+    top += item.height;
+    bottom += (gap + item.height) * shown;
+    last = item.kind;
+    if (item.kind === 'act') {
+      const [state, since] = stateAt(t, item.states);
+      setState(item.node.firstChild, state, t, since);
+      for (const detail of $$('.det i', item.node)) put(detail, detail.dataset.s === state ? P(t, since, .25) : 0);
+    }
+  }
+  $('#chat-list').style.transform = `translateY(${(-Math.max(0, bottom - 516)).toFixed(1)}px)`;
+
+  // The composer: the developer types, then sends.
+  const writing = CHAT.find(item => item.type && t >= item.type[0] - .5 && t < item.at);
+  const text = writing ? writing.text.slice(0, typed(t, writing.type, writing.text.length)) : '';
+  $('#composer .tx').textContent = text;
+  put($('#composer .ph'), text ? 0 : 1);
+  $('#composer .ph').style.position = text ? 'absolute' : 'static';
+  put($('#composer .caret'), writing ? blink(t) || (t < writing.type[1] ? 1 : 0) : 0);
+  const sent = CHAT.filter(item => item.type).map(item => item.at).findLast(at => t >= at) ?? -9;
+  $('#send').style.transform = `scale(${(1 + Math.sin(clamp((t - sent) / .35) * Math.PI) * .22).toFixed(3)})`;
+  $('#send').style.opacity = text ? 1 : .45;
+  const busy = CHAT.some(item => item.kind === 'act' && stateAt(t, item.states)[0] === 'run');
+  $('#chat-head .live').style.opacity = busy ? (.45 + .55 * Math.abs(Math.sin(t * 4))).toFixed(2) : .25;
+}
+
+function code(t) {
+  const out = win(t, T.frame, T.play + .4, .6, .4);
+  put($('#sc-code'), out, `translateY(${(-P(t, T.play, .4, E.io) * 14).toFixed(1)}px)`);
+  if (out === 0) return;
+
+  // The editor sleeps until the agent opens the file; it becomes the graph for the architecture.
+  const toGraph = P(t, T.arch.run, .55, E.io);
+  $('#code').style.opacity = (lerp(.42, 1, P(t, T.wake, .5)) * (1 - toGraph)).toFixed(3);
+  put($('#tab-file'), 1 - toGraph); put($('#tab-graph'), toGraph);
+  const grow = [P(t, T.line1[0] - .3, .32, E.io), P(t, T.line2[0] - .3, .32, E.io)];
+  CODE.forEach((line, index) => {
+    const row = index < 4 ? index : index === 4 ? 4 : index === 5 ? 5 : index - 2 + grow[0] + grow[1];
+    line.node.style.top = `${(row * 40).toFixed(1)}px`;
+    if (line.typed) {
+      const count = typed(t, line.typed, line.length);
+      put(line.node, t >= line.typed[0] - .1 ? 1 : 0);
+      line.node.style.setProperty('--tint', P(t, line.typed[0] - .1, .3).toFixed(3));
+      $('.ty', line.node).style.width = `${count}ch`;
+    }
+    $('.no', line.node).textContent = Math.round(row) + 1;
+  });
+  fixSpan.style.width = `${typed(t, T.fix, 16)}ch`;
+  glow.style.opacity = (win(t, T.hint, T.check2[1], .3, .5) * (.55 + .45 * Math.abs(Math.sin((t - T.hint) * 3.2)))).toFixed(3);
+
+  // Lint reads the file from top to bottom.
+  const scan = clamp((t - T.lint.run) / (T.lint.ok - T.lint.run - .3));
+  put($('#scan'), win(t, T.lint.run, T.lint.ok, .2, .3) * (1 - toGraph), `translateY(${(E.io(scan) * 320).toFixed(1)}px)`);
+
+  // The graph: nodes by column, then edges, then the three rules.
+  put(graph, toGraph);
+  const drawn = T.arch.run + .35;
+  NODES.forEach((node, index) => {
+    const at = drawn + Math.floor(index / 3 > 2 ? 2 : index / 3) * .28 + (index % 3) * .05;
+    node.g.style.opacity = clamp((t - at) / .2).toFixed(3);
+    node.box.style.transform = `scale(${lerp(.86, 1, P(t, at, .4, E.back)).toFixed(3)})`;
+    const proves = index < 3 || index > 5;
+    node.hi.style.opacity = proves ? win(t, T.arch.ticks[1] - .5, T.arch.ticks[1] + 1.0, .3, .5).toFixed(3) : 0;
+  });
+  edges.forEach(({ path, length, dot, late }) => {
+    const at = drawn + (late ? .75 : .4);
+    path.style.strokeDashoffset = (length * (1 - P(t, at, .55, E.io))).toFixed(1);
+    const run = clamp((t - (T.arch.ticks[0] - .9 + (late ? .3 : 0))) / .6);
+    const point = path.getPointAtLength(length * E.io(run));
+    dot.setAttribute('cx', point.x.toFixed(1)); dot.setAttribute('cy', point.y.toFixed(1));
+    dot.style.opacity = run > 0 && run < 1 ? 1 : 0;
+  });
+  const banAt = T.arch.ticks[2] - .8;
+  ban.style.opacity = (clamp((t - banAt) / .3) * lerp(1, .55, P(t, T.arch.ticks[2] + .5, .6))).toFixed(3);
+  ban.style.strokeDashoffset = (-(t - banAt) * 16).toFixed(1);
+  banX.style.opacity = clamp((t - (banAt + .35)) / .12).toFixed(3);
+  banMark.style.transform = `scale(${lerp(.4, 1, P(t, banAt + .35, .4, E.back)).toFixed(3)})`;
+
+  // The gates. The type check has the whole row to itself, then makes room for the two others.
+  const fold = P(t, T.rules, .7, E.io);
+  const [g1, g2, g3] = gates;
+  g1.root.style.width = `${lerp(1176, 376, fold).toFixed(1)}px`;
+  const [state1, since1] = stateAt(t, [[T.check1[0], 'run'], [T.check1[1], 'err'], [T.check2[0], 'run'], [T.check2[1], 'ok']]);
+  setState(g1.state, state1, t, since1);
+  const sweep = Math.max(win(t, T.check1[0], T.check1[1] + .25, .05, .25), win(t, T.check2[0], T.check2[1] + .25, .05, .25));
+  g1.sweep.style.width = `${((t < T.check2[0] ? P(t, T.check1[0], T.check1[1] - T.check1[0], E.io) : P(t, T.check2[0], T.check2[1] - T.check2[0], E.io)) * 100).toFixed(1)}%`;
+  g1.sweep.style.opacity = sweep.toFixed(3);
+  put($('.idlebox'), win(t, T.frame, T.check1[0] + .2, .5, .2) * (.55 + .45 * Math.abs(Math.cos(t * 1.6))));
+  rise($('.errbox'), win(t, T.check1[1], T.check2[0], .35, .3), 12);
+  $('.errbox .how span').style.setProperty('--pulse', (win(t, T.hint, T.check2[0], .3, .3) * (.6 + .4 * Math.abs(Math.sin((t - T.hint) * 3.2)))).toFixed(3));
+  rise($('.okbox'), win(t, T.check2[1], T.rules + .25, .35, .25), 12);
+  setState($('.okbox .st'), 'ok', t, T.check2[1]);
+  put($('.big'), 1 - P(t, T.rules, .3, E.lin));
+  g1.ticks.forEach((tick, index) => tickAt(tick, t, T.rules + .5 + index * .16));
+
+  [[g2, T.lint, 400], [g3, T.arch, 800]].forEach(([gate, time, left], index) => {
+    gate.root.style.left = `${left}px`; gate.root.style.width = '376px';
+    put(gate.root, P(t, T.rules + .4 + index * .14, .45), `translateX(${((1 - P(t, T.rules + .4 + index * .14, .55)) * 40).toFixed(1)}px)`);
+    const [state, since] = stateAt(t, [[time.run, 'run'], [time.ok, 'ok']]);
+    setState(gate.state, state, t, since);
+    gate.sweep.style.width = `${(clamp((t - time.run) / (time.ok - time.run)) * 100).toFixed(1)}%`;
+    gate.sweep.style.opacity = win(t, time.run, time.ok + .3, .05, .3).toFixed(3);
+    gate.ticks.forEach((tick, row) => tickAt(tick, t, time.ticks[row]));
+  });
+}
+function tickAt(tick, t, at) {
+  put(tick, clamp((t - at) / .2), `translateX(${((1 - P(t, at, .35)) * -10).toFixed(1)}px)`);
+  setState(tick.firstChild, 'ok', t, at);
+}
+
+/** The cart page at a moment of a run: how much is typed, applied, added. */
+function cart(t) {
+  const run = t >= T.replay2.start ? T.replay2 : t >= T.replay1.start ? T.replay1 : null;
+  const e = run ? run.e : T.rec.e;
+  const chars = run ? (t >= e[0] ? 9 : 0) : typed(t, T.rec.type, 9);
+  const applied = t >= e[1], added = t >= e[2], mended = run === T.replay2;
+  const items = added ? 3 : 2, sub = items * 12;
+  return { run, e, chars, applied, added, mended, items, sub, total: added && !mended ? sub : applied ? sub * .9 : sub };
+}
+
+function play(t) {
+  const shown = win(t, T.play + .4, T.ship.at + .5, .6, .4);
+  put($('#sc-play'), shown, `translateY(${((1 - P(t, T.play + .4, .6)) * 16 - P(t, T.ship.at + .1, .4, E.io) * 14).toFixed(1)}px)`);
+  if (shown === 0) return;
+  const c = cart(t);
+
+  // The page.
+  $('#v-items').textContent = L.uiItems(c.items);
+  $('#v-sub').textContent = L.money(c.sub);
+  $('#field .tx').textContent = 'WELCOME10'.slice(0, c.chars);
+  put($('#field .ph'), c.chars ? 0 : 1);
+  $('#field .ph').style.position = c.chars ? 'absolute' : 'static';
+  const focused = !c.run && t >= T.rec.field && t < T.rec.e[1];
+  put($('#field .caret'), focused ? blink(t) || (t < T.rec.type[1] ? 1 : 0) : 0);
+  $('#field').style.borderColor = focused ? 'var(--go)' : 'var(--line2)';
+  $('#field').style.boxShadow = focused ? '0 0 0 4px var(--sage)' : 'none';
+  rise($('#r-disc'), P(t, c.e[1], .35) * (c.applied ? 1 : 0), 10);
+  $('#v-disc').textContent = `−${L.money(c.sub * .1)}`;
+  $('#v-total').textContent = L.money(c.total);
+  const changed = [c.e[2], c.e[1]].find(at => t >= at) ?? -9;
+  $('#v-total').style.transform = `scale(${(1 + Math.sin(clamp((t - changed) / .3) * Math.PI) * .08).toFixed(3)})`;
+  $('#v-total').style.display = 'inline-block';
+  $('#apply').style.setProperty('--hit', (.16 * win(t, c.e[1] - .02, c.e[1] + .3, .04, .25)).toFixed(3));
+  $('#add').style.setProperty('--hit', (.28 * win(t, c.e[2] - .02, c.e[2] + .3, .04, .25)).toFixed(3));
+
+  // The total the developer doubts, then the one each replay reaches.
+  const doubt = win(t, T.rec.doubt, T.replay1.start, .3, .2) * (.5 + .5 * Math.abs(Math.cos((t - T.rec.doubt) * 2.6)));
+  const wrong = win(t, T.replay1.e[2] + .1, T.replay2.start, .25, .2);
+  const right = clamp((t - T.replay2.e[2] - .1) / .25);
+  $('#ring').style.borderColor = right ? 'var(--go)' : wrong ? 'var(--bad)' : 'var(--ochre-soft)';
+  put($('#ring'), Math.max(doubt, wrong, right));
+  $('#v-total').style.color = right ? 'var(--go)' : wrong ? 'var(--bad)' : 'var(--ink)';
+
+  // The pointer is the developer's: a replay needs none.
+  const path = [[31.2, 1010, 330], [T.rec.field, 250, 236], [T.rec.e[0] + .1, 250, 236], [T.rec.e[1], 524, 240], [T.rec.e[1] + .6, 524, 240], [T.rec.e[2], 1020, 240], [T.rec.e[2] + .4, 1020, 240], [T.rec.doubt + .5, 968, 392]];
+  let at = path.findLastIndex(point => t >= point[0]);
+  const a = path[Math.max(0, at)], b = path[Math.min(path.length - 1, at + 1)];
+  const move = a === b ? 1 : E.io(clamp((t - a[0]) / (b[0] - a[0])));
+  const x = lerp(a[1], b[1], move), y = lerp(a[2], b[2], move);
+  put($('#cursor'), win(t, 31.2, T.replay1.start - .2, .3, .3), `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`);
+  const click = [T.rec.field, T.rec.e[1], T.rec.e[2]].findLast(moment => t >= moment) ?? -9;
+  const ring = clamp((t - click) / .45);
+  put($('#ripple'), ring > 0 && ring < 1 && !c.run ? 1 - ring : 0, `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(.3 + ring * .9).toFixed(3)})`);
+
+  // The session: three events land while recording, and a replay judges them again.
+  const lift = lerp(34, 0, P(t, T.patch.at - .2, .6, E.io));
+  $('#lane').style.transform = `translateY(${lift.toFixed(1)}px)`;
+  events.forEach((node, index) => {
+    const [raw, ok, err] = $('.pin', node).children;
+    const landed = T.rec.e[index];
+    put(node, clamp((t - landed) / .15), `translateY(${((1 - P(t, landed, .45, E.back)) * -26).toFixed(1)}px)`);
+    const judged = c.run && t >= c.e[index] ? (index === 2 && !c.mended ? 'err' : 'ok') : 'raw';
+    put(raw, judged === 'raw' ? 1 : 0);
+    judged === 'ok' ? pop(ok, t, c.e[index], .35) : put(ok, 0);
+    judged === 'err' ? pop(err, t, c.e[index], .35) : put(err, 0);
+    put($('small', node), P(t, landed + .25, .4) * (1 - P(t, T.patch.at - .3, .3, E.lin)));
+    if (index === 2) {
+      const [bad, good] = $('.tag', node).children;
+      rise(bad, win(t, T.replay1.e[2] + .1, T.replay2.start, .3, .2), 8);
+      rise(good, clamp((t - T.replay2.e[2] - .1) / .3), 8);
+    }
+  });
+  const head = c.run ? [[c.run.start + .25, 96], [c.e[0], EVENT_X[0]], [c.e[1], EVENT_X[1]], [c.e[2], EVENT_X[2]]] : null;
+  if (head) {
+    const i = Math.max(0, head.findLastIndex(point => t >= point[0]));
+    const from = head[i], to = head[Math.min(3, i + 1)];
+    const hx = from === to ? from[1] : lerp(from[1], to[1], E.io(clamp((t - from[0]) / (to[0] - from[0]))));
+    put($('#head'), win(t, c.run.start + .1, c.run.end + .5, .2, .4), `translateX(${hx.toFixed(1)}px)`);
+  } else put($('#head'), 0);
+
+  const [rec, rep, won] = $('#chip').children;
+  put(rec, win(t, T.play + .6, T.replay1.start, .3, .2) * (.55 + .45 * Math.abs(Math.cos(t * 2.4))));
+  put(rep, Math.max(win(t, T.replay1.start, T.replay1.end + .3, .2, .3), win(t, T.replay2.start, T.replay2.end, .2, .2)));
+  pop(won, t, T.replay2.end);
+
+  rise($('#patch'), P(t, T.patch.at, .5), 20);
+  put($('#patch .del'), clamp((t - T.patch.at - .2) / .25));
+  put($('#patch .ins'), t >= T.patch.type[0] ? 1 : 0);
+  patchTyped.style.width = `${typed(t, T.patch.type, 67)}ch`;
+}
+
+function ship(t) {
+  const shown = win(t, T.ship.at + .5, T.end + .7, .6, .5);
+  put($('#sc-ship'), shown, `translateY(${((1 - P(t, T.ship.at + .5, .6)) * 16).toFixed(1)}px)`);
+  if (shown === 0) return;
+
+  // Production mode first, alone in the middle; then it moves up and the hosts come.
+  const up = P(t, T.hosts, .8, E.io);
+  $('#mode').style.transform = `translateY(${lerp(250, 4, up).toFixed(1)}px) scale(${lerp(1.12, .9, up).toFixed(3)})`;
+  const flip = P(t, T.flip, .55, E.io);
+  $('#knob').style.transform = `translateX(${(flip * 237).toFixed(1)}px)`;
+  $('#knob').style.background = flip > .5 ? 'var(--go)' : 'var(--ink)';
+  $('#switch .dev').style.color = flip < .5 ? 'var(--on-go)' : 'var(--subtle)';
+  $('#switch .prod').style.color = flip > .5 ? 'var(--on-go)' : 'var(--subtle)';
+  tools.forEach((node, index) => {
+    const off = P(t, T.off[index], .4, E.io);
+    node.style.setProperty('--on', (1 - off).toFixed(3));
+    node.style.color = off > .5 ? 'var(--subtle)' : 'var(--ink)';
+    node.style.opacity = lerp(1, .62, off).toFixed(3);
+  });
+
+  put($('#hosts'), clamp((t - T.hosts) / .3));
+  rise($('#app'), P(t, T.hosts + .25, .5));
+  fan.forEach(({ path, length }, index) => {
+    const at = index === 0 ? T.hosts + .6 : T.host[index - 1] - .45;
+    path.style.strokeDashoffset = (length * (1 - P(t, at, .5, E.io))).toFixed(1);
+  });
+  pop($('#via'), t, T.hosts + .9);
+  hosts.forEach((node, index) => put(node, clamp((t - T.host[index]) / .2), `translateY(${((1 - P(t, T.host[index], .5, E.back)) * 26).toFixed(1)}px)`));
+  rise($('#same'), P(t, T.same, .6), 10);
+}
+
+function render(t) {
+  t = clamp(t, 0, DURATION);
+  if (!frame(t)) return;
+  chat(t); code(t); play(t); ship(t);
+}
+
+/* =========================================================================
+   Start: measure the chat once the fonts are in, then play (or wait to be driven).
+   ========================================================================= */
+window.DURATION = DURATION;
+window.__render = render;
+window.__ready = document.fonts.ready
+  .then(() => Promise.all(['500 40px Newsreader', 'italic 500 40px Newsreader', '500 20px "Hanken Grotesk"', '500 20px "Geist Mono"'].map(font => document.fonts.load(font))))
+  .then(() => Promise.all($$('img').map(image => image.decode().catch(() => undefined))))
+  .then(() => {
+    for (const item of CHAT) item.height = item.node.offsetHeight;
+    render(0);
+  });
+
+const capture = query.has('capture');
+$('#ctl').style.display = capture ? 'none' : 'flex';
+if (!capture) {
+  const stage = $('#stage');
+  const fit = () => {
+    const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(${((innerWidth - 1920 * scale) / 2).toFixed(1)}px,${((innerHeight - 1080 * scale) / 2).toFixed(1)}px) scale(${scale})`;
+  };
+  addEventListener('resize', fit); fit();
+  const seek = $('#seek'); seek.max = DURATION;
+  let now = Number(query.get('t') ?? 0), paused = query.has('paused'), before = null;
+  const show = () => { render(now); seek.value = now; $('#clock').textContent = now.toFixed(1); $('#pp').textContent = paused ? 'play' : 'pause'; };
+  const toggle = () => { paused = !paused; before = null; show(); };
+  $('#pp').onclick = toggle;
+  seek.oninput = () => { now = Number(seek.value); show(); };
+  addEventListener('keydown', event => {
+    if (event.key === ' ') { event.preventDefault(); toggle(); }
+    if (event.key === 'ArrowRight') { now = Math.min(DURATION, now + 1); show(); }
+    if (event.key === 'ArrowLeft') { now = Math.max(0, now - 1); show(); }
+  });
+  window.__ready.then(() => {
+    const loop = stamp => {
+      if (!paused) { if (before !== null) now = (now + (stamp - before) / 1000) % DURATION; before = stamp; show(); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+}
+</script>
+</body>
+</html>
