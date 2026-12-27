@@ -73,12 +73,8 @@ export const TasksPage = craftComponent('TasksPage', () =>
         },
         'Done',
       ),
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskStats.visible,

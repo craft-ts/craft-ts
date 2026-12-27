@@ -15,6 +15,8 @@ A service is the same shape as a component without the nodes. It has a **name**,
 a **scope** and no `return`: every named primitive it yields is exposed under its
 name, so `TaskList` exposes `tasks`. `remaining` is a `craftComputed`: a value
 derived from the state, which yields `state()` so the read is recorded on it.
+`remainingLabel` is a second one. It reads `remaining` and builds the text to
+show, so the page does not build it.
 
 ## Using it
 
@@ -27,7 +29,7 @@ derived from the state, which yields `state()` so the read is recorded on it.
 (`.pipe(withProviders(...))`).
 
 The component is now a plain function: it binds `TaskList.tasks` and its methods
-directly. Items are read with `yield* task()`, then destructured.
+directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. Items are read with `yield* task()`, then destructured.
 
 ## Picking a scope
 

@@ -14,8 +14,11 @@ export const { TaskList, provideTaskList } = craftService(
         },
       },
       function* ({ settledState }) {
-        yield* craftComputed('remaining', function* () {
+        const remaining = yield* craftComputed('remaining', function* () {
           return (yield* settledState()).filter((task) => !task.done).length;
+        });
+        yield* craftComputed('remainingLabel', function* () {
+          return `${yield* remaining()} left`;
         });
       },
     );
