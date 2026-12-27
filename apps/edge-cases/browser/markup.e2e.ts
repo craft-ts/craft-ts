@@ -52,6 +52,28 @@ test('a row added after hydration lands between the parsed rows', async ({
   await expect(page.locator('tbody')).toHaveCount(0);
 });
 
+test('text written in a textarea and a style is read as text, then stays live', async ({
+  page,
+}) => {
+  await openCase(page, 'texts');
+  const area = page.locator('#text-area');
+  const content = () =>
+    page
+      .locator('#styled-child > b')
+      .evaluate((b) => getComputedStyle(b, '::after').content);
+
+  // No marker in the field, and a selector the parser did not escape.
+  await expect(area).toHaveValue('a > b');
+  expect(await content()).toBe('"a > b"');
+
+  expect(await hydrate(page)).toBe(0);
+  await expect(area).toHaveValue('a > b');
+  await page.locator('#edit').click();
+
+  await expect(area).toHaveValue('c > d');
+  await expect.poll(content).toBe('"c > d"');
+});
+
 test('what was typed before hydration stays and reaches the state', async ({
   page,
 }) => {
