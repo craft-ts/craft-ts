@@ -89,7 +89,7 @@ export function insertPersisted<
 ): PersistedInsertion<false>;
 export function insertPersisted(
   identity: CraftUnique<QueryCacheIdentity>,
-  options?: PersistedOptions<any>,
-): any {
+  options?: PersistedOptions,
+): ReturnType<typeof ɵcacheInsertion> {
   return ɵcacheInsertion('insertPersisted', identity, options ?? {});
 }

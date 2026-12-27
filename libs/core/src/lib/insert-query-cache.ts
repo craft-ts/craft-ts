@@ -209,12 +209,12 @@ export function insertQueryCache(
     | CraftUnique<QueryCacheIdentity>
     | QueryCacheOptions
     | undefined,
-  persistOptions?: QueryCachePersistOptions<any>,
-): any {
+  persistOptions?: QueryCachePersistOptions,
+): ReturnType<typeof ɵcacheInsertion> {
   const identity = isCraftUnique(identityOrOptions)
     ? (identityOrOptions as CraftUnique<QueryCacheIdentity>)
     : undefined;
-  const options: QueryCachePersistOptions<any> =
+  const options: QueryCachePersistOptions =
     (identity ? persistOptions : (identityOrOptions as QueryCacheOptions)) ??
     {};
   return ɵcacheInsertion('insertQueryCache', identity, options);
@@ -229,8 +229,8 @@ export function insertQueryCache(
 export function ɵcacheInsertion(
   name: 'insertQueryCache' | 'insertPersisted',
   identity: CraftUnique<QueryCacheIdentity> | undefined,
-  options: QueryCachePersistOptions<any>,
-): any {
+  options: QueryCachePersistOptions,
+): (context: never) => Generator<unknown, void, unknown> {
   const { staleTime = Infinity, gcTime = Infinity } = options;
   const isFreshAt = (at: number | undefined) =>
     at !== undefined && Date.now() - at < staleTime;

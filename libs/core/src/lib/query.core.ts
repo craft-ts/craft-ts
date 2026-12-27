@@ -449,6 +449,8 @@ export type YieldableInsertionWrite<Args extends unknown[], Result> = {
  * parameter of the context, never an intersection with it: TypeScript infers
  * the exception codes of a generic insertion by matching the context alias, and
  * an intersection has none, so the codes would silently widen to `unknown`.
+ * A context without a brand must be assignable to a branded one and back, which
+ * only `any` allows: `unknown` breaks the insertions shared between primitives.
  */
 type BrandOf<ContextBrand, Key extends symbol> = Key extends keyof ContextBrand
   ? ContextBrand[Key]

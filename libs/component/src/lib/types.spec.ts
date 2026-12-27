@@ -62,7 +62,7 @@ type TextReader = () => Generator<unknown, string, unknown>;
 type CallSiteTextInput =
   | TextReader
   | string
-  | Generator<any, TextReader | string, any>;
+  | Generator<unknown, TextReader | string, never>;
 
 it('rejects a configuration argument before the template', () => {
   if (false) {

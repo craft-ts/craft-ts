@@ -682,7 +682,7 @@ type CallSiteInput<T> = 0 extends 1 & T
         | InputValue<T>
         | T
         | ([T] extends [CraftTextValue | null | undefined]
-            ? Generator<any, InputValue<T> | T, any>
+            ? Generator<unknown, InputValue<T> | T, never>
             : never)
     : InputValue<T>;
 

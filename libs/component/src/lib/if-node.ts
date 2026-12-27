@@ -63,7 +63,7 @@ export function ifNode<
  * signature has no name of its own.
  */
 export function ifNode(
-  condition: Yieldable<[], unknown, any> & {
+  condition: Yieldable<[], unknown, unknown> & {
     readonly ERROR_ifNode_condition_has_no_name: "give it one as the first argument: ifNode('name', condition, whenTrue, whenFalse)";
   },
   whenTrue: () => CraftNodeChildren,
@@ -71,7 +71,7 @@ export function ifNode(
 ): never;
 
 export function ifNode(
-  conditionOrName: Condition<string> | Yieldable<[], unknown, any> | string,
+  conditionOrName: Condition<string> | Yieldable<[], unknown, unknown> | string,
   conditionOrWhenTrue: Yieldable<[], unknown, any> | (() => CraftNodeChildren),
   whenTrueOrFalse:
     | (() => CraftNodeChildren)

@@ -375,7 +375,7 @@ type CraftHttpHoldsBinary<
   ? false
   : Value extends CraftHttpNonJsonBody
     ? true
-    : Value extends (...args: any[]) => unknown
+    : Value extends (...args: never[]) => unknown
       ? false
       : Depth['length'] extends 4
         ? false
