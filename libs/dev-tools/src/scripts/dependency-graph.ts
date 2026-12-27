@@ -304,11 +304,12 @@ const HOST_PRIMITIVES = new Set([
   'craftStateMachine',
 ]);
 /**
- * `insertQueryCache` persists only when the call carries an identity
- * (`insertQueryCache(craftUnique({ storeName, key }), options)`); without one
- * it is an in-memory cache and persists nothing. See `persistedIdentityOf`.
+ * The persisting insertions. `insertPersisted` (state, mutation, asyncProcess)
+ * always carries an identity; `insertQueryCache` (query) persists only when the
+ * call does (`insertQueryCache(craftUnique({ storeName, key }), options)`), and
+ * is an in-memory cache otherwise. See `persistedIdentityOf`.
  */
-const QUERY_CACHE_INSERTIONS = new Set(['insertQueryCache']);
+const QUERY_CACHE_INSERTIONS = new Set(['insertQueryCache', 'insertPersisted']);
 const INSERTION_PIPES = new Set([
   'insertAsyncProcessPipe',
   'insertMutationPipe',
@@ -4898,7 +4899,8 @@ function addPersistedQueryCache(
 }
 
 /**
- * Whether an `insertQueryCache(...)` call persists, read from its arguments:
+ * Whether an `insertQueryCache(...)` or `insertPersisted(...)` call persists,
+ * read from its arguments:
  * the same insertion is an in-memory cache `insertQueryCache(options?)` or a
  * persisted one `insertQueryCache(identity, options?)`, so the name alone says
  * nothing.

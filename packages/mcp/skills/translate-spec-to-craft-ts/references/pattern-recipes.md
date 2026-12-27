@@ -17,7 +17,7 @@ Use:
 - `query` for the remote collection.
 - `queryParams` when pagination, sort, search, filters, or tabs live in the URL.
 - `insertPaginationPlaceholderData` when page transitions should keep old data visible.
-- `insertQueryCache` when results or params should survive a refresh.
+- `insertQueryCache` when the results of a query should survive a refresh, `insertPersisted` for params held in a `state`.
 
 Default policy:
 
@@ -134,7 +134,7 @@ Default policy:
 
 Use:
 
-- `insertQueryCache` when a specific state or query should survive refreshes.
+- `insertPersisted` when a specific state should survive refreshes, `insertQueryCache` for a query.
 - `GlobalPersisterHandlerService` when the requirement says logout, account switch, or privacy reset must clear persisted cache.
 
 Default policy:

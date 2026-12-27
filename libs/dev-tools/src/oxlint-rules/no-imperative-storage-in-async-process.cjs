@@ -15,7 +15,7 @@ module.exports = {
     schema: [],
     messages: {
       storage:
-        'This asyncProcess loader writes browser storage itself. Use insertQueryCache(craftUnique({ storeName, key }), ...) to persist reactive state, or inject a storage adapter in a craftService for explicit storage operations.',
+        'This asyncProcess loader writes browser storage itself. Use insertPersisted(craftUnique({ storeName, key }), ...) to persist reactive state, or inject a storage adapter in a craftService for explicit storage operations.',
     },
   },
 

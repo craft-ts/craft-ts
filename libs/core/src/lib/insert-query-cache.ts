@@ -23,7 +23,11 @@ import {
   type NonYieldableInsertionMethod,
 } from './yieldable';
 import { ɵdeclareFiniteGcTime } from './query-cache-policy';
-import type { BeforeReloadPolicies } from './reload-policy';
+import type {
+  BeforeReloadPolicies,
+  REFUSES_PERSISTED,
+  REFUSES_QUERY_CACHE,
+} from './reload-policy';
 
 type StoragePersisterServiceYield =
   ReturnType<typeof StoragePersister> extends Generator<infer Yielded, any, any>
@@ -34,6 +38,18 @@ type StoragePersisterServiceYield =
 export type QueryCacheIdentity = {
   storeName: string;
   key: string;
+};
+
+/** @internal What a context must not carry to be accepted by `insertQueryCache`. */
+type NotForQueryCache = {
+  readonly insertions?: unknown;
+  readonly [REFUSES_QUERY_CACHE]?: never;
+};
+
+/** @internal What a context must not carry to be accepted by `insertPersisted`. */
+export type NotForPersisted = {
+  readonly insertions?: unknown;
+  readonly [REFUSES_PERSISTED]?: never;
 };
 
 /** The options of the in-memory policy, available with or without persistence. */
@@ -71,8 +87,7 @@ export type QueryCachePersistOptions<
   readonly waitForParamsSrcToBeEqualToPreviousValue?: boolean;
   /**
    * Time in ms a stored value is kept. A stored value older than this is
-   * dropped and never restored. Defaults to 300000 (5 minutes), and to no
-   * expiry for a `state`.
+   * dropped and never restored. Defaults to 300000 (5 minutes).
    */
   readonly keepStoredFor?: number;
   readonly validate?: (value: unknown) => value is ResourceState;
@@ -93,7 +108,7 @@ export type QueryCacheIsFresh = NonYieldableInsertionMethod<
   boolean
 >;
 
-type PersisterRequest<Persisted extends boolean> = Persisted extends true
+export type PersisterRequest<Persisted extends boolean> = Persisted extends true
   ?
       | StoragePersisterServiceYield
       | CraftExposeRequest<'persister', QueriesPersister>
@@ -101,14 +116,16 @@ type PersisterRequest<Persisted extends boolean> = Persisted extends true
 
 /**
  * The insertion built by {@link insertQueryCache}: it publishes `isFresh` only
- * when `staleTime` is given (`Fresh`) and, when persisted, `persister`. Its context is untyped, as it is for every
- * primitive it can be added to (query, mutation, async process, state).
+ * when `staleTime` is given (`Fresh`) and, when persisted, `persister`. It is
+ * for a query: a `state`, a `mutation` and an `asyncProcess` refuse it.
  */
 export type QueryCacheInsertion<
   Persisted extends boolean,
   Fresh extends boolean,
 > = (
-  context: Fresh extends true ? BeforeReloadPolicies : unknown,
+  context: Fresh extends true
+    ? BeforeReloadPolicies & NotForQueryCache
+    : NotForQueryCache,
 ) => Generator<
   | PersisterRequest<Persisted>
   | (Fresh extends true
@@ -126,9 +143,11 @@ export type QueryCacheJudgesFreshness<StaleTime extends number | undefined> = [
   : false;
 
 /**
- * Cache policy of a query, a mutation, an async process or a state: one
- * `staleTime`, one `gcTime`, and an optional persistence in the storage
- * selected by the current Craft injector.
+ * Cache policy of a query: one `staleTime`, one `gcTime`, and an optional
+ * persistence in the storage selected by the current Craft injector.
+ *
+ * To persist a `state`, a `mutation` or an `asyncProcess`, use
+ * `insertPersisted`.
  *
  * - `staleTime`: how long the data is fresh. Past it, it is shown then
  *   reloaded — an in-memory entry that is selected again as well as a value
@@ -141,11 +160,7 @@ export type QueryCacheJudgesFreshness<StaleTime extends number | undefined> = [
  * Without an identity the cache lives in memory only. With one, built with
  * `craftUnique({ storeName, key })` so the static graph can guarantee it
  * appears only once in the project, the data is also persisted and restored,
- * and the primitive exposes the selected `persister`.
- *
- * A `mutation` and an `asyncProcess` with a `method` are actions: reopening
- * restores their last successful result and runs nothing. They, and a `state`,
- * reload nothing, so the types refuse a `staleTime` there.
+ * and the query exposes the selected `persister`.
  *
  * With a `staleTime`, it publishes `isFresh` for the insertions added after it
  * (`insertions.isFresh()`, or `insertions.isFresh(id)` for a query with an
@@ -202,6 +217,20 @@ export function insertQueryCache(
   const options: QueryCachePersistOptions<any> =
     (identity ? persistOptions : (identityOrOptions as QueryCacheOptions)) ??
     {};
+  return ɵcacheInsertion('insertQueryCache', identity, options);
+}
+
+/**
+ * The engine behind `insertQueryCache` (query) and `insertPersisted` (state,
+ * mutation, asyncProcess).
+ *
+ * @internal
+ */
+export function ɵcacheInsertion(
+  name: 'insertQueryCache' | 'insertPersisted',
+  identity: CraftUnique<QueryCacheIdentity> | undefined,
+  options: QueryCachePersistOptions<any>,
+): any {
   const { staleTime = Infinity, gcTime = Infinity } = options;
   const isFreshAt = (at: number | undefined) =>
     at !== undefined && Date.now() - at < staleTime;
@@ -223,6 +252,17 @@ export function insertQueryCache(
       __hasParams?: boolean;
     };
     const isQuery = kind === 'query';
+    // The types refuse the wrong one; a composition that loses the brand of the
+    // context (a shared pipe) is caught here.
+    if (isQuery !== (name === 'insertQueryCache')) {
+      throw new TypeError(
+        isQuery
+          ? 'insertPersisted is for state, mutation and asyncProcess. On a ' +
+            'query, use insertQueryCache(craftUnique({ storeName, key }), options).'
+          : 'insertQueryCache is for query only. On a state, a mutation or an ' +
+            'asyncProcess, use insertPersisted(craftUnique({ storeName, key }), options).',
+      );
+    }
     // An action runs when it is called, never on its own: what is stored is its
     // last result, restored as is.
     const isAction =
@@ -230,7 +270,7 @@ export function insertQueryCache(
 
     if (gcTime !== Infinity && !(isQuery && hasResourceById)) {
       throw new TypeError(
-        'insertQueryCache: `gcTime` needs a query with an `identifier`: ' +
+        `${name}: \`gcTime\` needs a query with an \`identifier\`: ` +
           'without one there is a single entry, so nothing to drop. ' +
           'Add `identifier: (params) => key` to the query, or remove `gcTime` ' +
           '(keep `staleTime` to reload stale data).',

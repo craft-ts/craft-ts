@@ -8,6 +8,7 @@ import {
   insertQueryCache,
   type QueryCachePersistOptions,
 } from './insert-query-cache';
+import { insertPersisted } from './insert-persisted';
 import { insertCumulativePages } from './insert-cumulative-pages';
 import { insertQueryPipe } from './insert-typed-pipes';
 import { mutation } from './mutation';
@@ -172,7 +173,7 @@ describe('insertQueryCache', () => {
               return { data: params };
             },
           },
-          insertQueryCache(
+          insertPersisted(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myMutation',
@@ -192,7 +193,7 @@ describe('insertQueryCache', () => {
               return { data: params };
             },
           },
-          insertQueryCache(
+          insertPersisted(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myMutationById',
@@ -239,7 +240,7 @@ describe('insertQueryCache', () => {
               return { data: params };
             },
           },
-          insertQueryCache(
+          insertPersisted(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myAsyncProcess',
@@ -259,7 +260,7 @@ describe('insertQueryCache', () => {
               return { data: params };
             },
           },
-          insertQueryCache(
+          insertPersisted(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myAsyncProcessById',
@@ -643,7 +644,7 @@ describe('insertQueryCache', () => {
             function* ({ set }) {
               yield* craftMethod('setValue', (value: number) => set(value));
             },
-            insertQueryCache(
+            insertPersisted(
               craftUnique({
                 storeName: 'myTestStore',
                 key: 'myState',
@@ -683,7 +684,7 @@ describe('insertQueryCache', () => {
         state(
           'restoredState',
           0,
-          insertQueryCache(
+          insertPersisted(
             craftUnique({
               storeName: 'myTestStore',
               key: 'myStateRestored',
@@ -941,7 +942,7 @@ describe('insertQueryCache: what a reopening restores', () => {
         mutation(
           'save',
           { method: (id: string) => id, loader },
-          insertQueryCache(identity('mutation')),
+          insertPersisted(identity('mutation')),
         ),
       );
       return { ref, call: (id: string) => ref.mutate(id) };
@@ -951,7 +952,7 @@ describe('insertQueryCache: what a reopening restores', () => {
         asyncProcess(
           'compute',
           { method: (id: string) => id, loader },
-          insertQueryCache(identity('process')),
+          insertPersisted(identity('process')),
         ),
       );
       return { ref, call: (id: string) => ref.method(id) };
@@ -968,7 +969,7 @@ describe('insertQueryCache: what a reopening restores', () => {
             identifier: (id: string) => id,
             loader,
           },
-          insertQueryCache(identity('mutationById')),
+          insertPersisted(identity('mutationById')),
         ),
       );
       return {
@@ -985,7 +986,7 @@ describe('insertQueryCache: what a reopening restores', () => {
             identifier: (id: string) => id,
             loader,
           },
-          insertQueryCache(identity('processById')),
+          insertPersisted(identity('processById')),
         ),
       );
       return {
@@ -1093,7 +1094,7 @@ describe('insertQueryCache: what a reopening restores', () => {
         keepStoredFor: Infinity,
       };
       const value = craftUse(
-        state('stale', 1, insertQueryCache(identity('stale'), options)),
+        state('stale', 1, insertPersisted(identity('stale'), options)),
       );
       expect(craftUse(value())).toBe(2);
       expect(error).not.toHaveBeenCalled();
@@ -1101,13 +1102,13 @@ describe('insertQueryCache: what a reopening restores', () => {
 
   it('keeps a state without expiry by default, and honours keepStoredFor', async () => {
     const draft = () =>
-      craftUse(state('draft', '', insertQueryCache(identity('draft'))));
+      craftUse(state('draft', '', insertPersisted(identity('draft'))));
     const short = () =>
       craftUse(
         state(
           'short',
           '',
-          insertQueryCache(identity('short'), { keepStoredFor: 1000 }),
+          insertPersisted(identity('short'), { keepStoredFor: 1000 }),
         ),
       );
     await CraftTestBed.runInCraftContext(async () => {

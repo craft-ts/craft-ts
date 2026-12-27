@@ -1,56 +1,69 @@
 # Persistence and cache
 
-`insertQueryCache` is the one insertion that decides how long a primitive's
-value is **fresh**, how long an unused entry is **kept in memory**, and — when
-you give it an identity — whether the value is **saved to the configured
-storage backend** and restored on the next visit, with expiry, background
-revalidation and a validation hook, so stale or corrupt entries don't leak into
-your app.
+Two insertions, one engine:
 
-**Use it when** a value should be served again instead of fetched again (in
-memory), or should survive a reload (persisted): a draft, a preference, a list
-you'd rather show instantly than fetch again.
+| Primitive                           | Insertion          | What it does                                                             |
+| ----------------------------------- | ------------------ | ------------------------------------------------------------------------ |
+| `query`                             | `insertQueryCache` | A cache: freshness, memory lifetime and, with an identity, storage.      |
+| `state`, `mutation`, `asyncProcess` | `insertPersisted`  | Saves the value to the storage backend and restores it on the next visit |
+
+Persisted values are restored with expiry and a validation hook, so stale or
+corrupt entries don't leak into your app.
+
+**Use it when** a value should be served again instead of fetched again (a
+query), or should survive a reload: a draft, a preference, a list you'd rather
+show instantly than fetch again.
 **Not when** the value is sensitive, or when it must be correct rather than fast
 — a restored value is by definition a value from the past.
 
-Works with `state()`, `query()`, `mutation()` and `asyncProcess()`.
+Each insertion refuses the primitives of the other one, with a type error that
+names the right one.
 
 ```typescript
-import { craftUnique, insertQueryCache } from '@craft-ts/core';
+import { craftUnique, insertPersisted, insertQueryCache } from '@craft-ts/core';
 ```
 
-## Two forms, one vocabulary
+## The forms
 
 ```typescript
-// In memory only: no identity, no storage.
+// A query, in memory only: no identity, no storage.
 insertQueryCache({ staleTime: 60_000, gcTime: 300_000 });
 
-// In memory and persisted: the identity comes first, wrapped in craftUnique.
+// A query, in memory and persisted: the identity comes first, wrapped in craftUnique.
 insertQueryCache(craftUnique({ storeName: 'app', key: 'users' }), {
   staleTime: 60_000,
   gcTime: 300_000,
   keepStoredFor: 600_000,
   validate,
 });
+
+// A state, a mutation or an asyncProcess: always persisted.
+insertPersisted(craftUnique({ storeName: 'app', key: 'draft' }), {
+  keepStoredFor: 600_000,
+  validate,
+});
 ```
 
-The persistence is optional. The identity (`storeName` + `key`) is required
-**only** when you persist, and the static graph requires it to be wrapped in
-`craftUnique`. A call without identity persists nothing and needs no storage
-backend.
+The identity (`storeName` + `key`) is required to persist, and the static graph
+requires it to be wrapped in `craftUnique`. An `insertQueryCache` call without
+identity persists nothing and needs no storage backend.
 
-::: warning No backward compatibility
-`insertStoragePersister` no longer exists: it was merged into `insertQueryCache`,
-which is now the only cache insertion. There is no alias and no deprecated
-re-export. Two names that both said « stale » with different meanings made it
-possible to declare two contradictory `staleTime` on one query; there is now one
-`staleTime`, with one meaning.
-:::
+## Migrating from `insertQueryCache` on a state, a mutation or an asyncProcess
+
+Run the codemod, then check what it reports:
+
+```bash
+craft-migrate-persisted --project tsconfig.app.json --root src --write
+```
+
+It renames the call and the import. A `query` keeps `insertQueryCache`. Stored
+data needs no migration: the keys and the format are the same.
 
 ## Migrating from `insertStoragePersister`
 
-Rename the insertion, and rename `cacheTime` to `keepStoredFor`. Nothing else
-changes for a persisted call.
+`insertStoragePersister` no longer exists. On a `query`, use
+`insertQueryCache`; on the other primitives, `insertPersisted`. Rename
+`cacheTime` to `keepStoredFor`.
 
 **Before**
 
@@ -72,7 +85,7 @@ insertQueryCache(craftUnique({ storeName: 'myApp', key: 'user' }), {
 
 | Before                                             | After                                                        |
 | -------------------------------------------------- | ------------------------------------------------------------ |
-| `insertStoragePersister(identity, opts)`           | `insertQueryCache(identity, opts)`                           |
+| `insertStoragePersister(identity, opts)`           | `insertQueryCache` (query) or `insertPersisted`              |
 | `cacheTime` (drop the stored value)                | `keepStoredFor`                                              |
 | `staleTime` (restored value only)                  | `staleTime` — same meaning, now also for the in-memory entry |
 | `insertQueryCache({ staleTime, gcTime })` (memory) | unchanged                                                    |
@@ -144,12 +157,18 @@ Page.pipe(
 ## The common case
 
 ```typescript
-import { craftUnique, insertQueryCache, query, state } from '@craft-ts/core';
+import {
+  craftUnique,
+  insertPersisted,
+  insertQueryCache,
+  query,
+  state,
+} from '@craft-ts/core';
 
 const myState = yield* state(
   'myState',
   0,
-  insertQueryCache(craftUnique({
+  insertPersisted(craftUnique({
     storeName: 'myApp',
     key: 'myState',
   })),
@@ -213,17 +232,17 @@ can find independent read–modify–write paths, including outside Web Storage.
 
 ## Options
 
-Without identity, the options are the first (and only) argument. With an
-identity, it is the first argument and the options are the second.
+The identity is the first argument and the options are the second. Only
+`insertQueryCache` also takes the options alone, without identity.
 
 | Option                                     | Type                          | Default                    | Description                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------ | ----------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `staleTime`                                | `number`                      | `Infinity`                 | Time in ms during which the data is **fresh**. Past it, the data is still shown and a background `reload()` is triggered (SWR). It applies to an in-memory entry that is selected again **and** to a value restored from the storage. Only for `query` and `asyncProcess` with `params`: the types refuse it elsewhere. |
-| `gcTime`                                   | `number`                      | `Infinity`                 | Time in ms an entry may stay **unselected** before it is dropped from memory. Needs a query with an `identifier`; without one it throws a `TypeError` at mount.                                                                                                                                                         |
+| `gcTime`                                   | `number`                      | `Infinity`                 | Time in ms an entry may stay **unselected** before it is dropped from memory. `insertQueryCache` only. Needs a query with an `identifier`; without one it throws a `TypeError` at mount.                                                                                                                                |
 | `keepStoredFor`                            | `number`                      | `300000`, none for `state` | _Persisted only._ Time in ms a stored value is kept. A stored value older than this is deleted from the backend and never restored. Set to `0` to disable expiration. Formerly `cacheTime`.                                                                                                                             |
-| `enabled`                                  | `boolean`                     | `true`                     | _Persisted only._ When `false`, nothing is restored or saved. The in-memory policy (`staleTime`, `gcTime`) still applies.                                                                                                                                                                                               |
+| `enabled`                                  | `boolean`                     | `true`                     | _Persisted only._ When `false`, nothing is restored or saved. The freshness policy still applies.                                                                                                                                                                                                                       |
 | `validate`                                 | `(value: unknown) => boolean` | `undefined`                | _Persisted only._ Called on the deserialized value before restoring it. Return `false` to discard the entry and load fresh. Useful when the data model has changed.                                                                                                                                                     |
-| `waitForParamsSrcToBeEqualToPreviousValue` | `boolean`                     | `true`                     | _Persisted only._ If `true`, waits for the params signal to stabilize before trying to restore the cache. Useful when params start as `undefined`. Not applicable to `state()`.                                                                                                                                         |
+| `waitForParamsSrcToBeEqualToPreviousValue` | `boolean`                     | `true`                     | _Persisted only._ If `true`, waits for the params signal to stabilize before trying to restore the cache. Useful when params start as `undefined`. Only for `query` and `asyncProcess` with `params`.                                                                                                                   |
 
 ## keepStoredFor vs staleTime vs gcTime
 
@@ -262,6 +281,9 @@ none.
 
 It is a plain read of the clock, not a reactive value: call it at the moment
 you decide whether to reload, not inside a `craftComputed`.
+
+An `asyncProcess` with `params` gets it from
+`insertPersisted(identity, { staleTime })`.
 
 Another insertion added **after** `insertQueryCache` reads it through
 `insertions`:

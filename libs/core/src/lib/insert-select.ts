@@ -1063,7 +1063,7 @@ type IsArray<T> = T extends any[] ? true : false;
  * @example
  * ```ts
  * state(initialCells, insertStatePipe(
- *     insertQueryCache(craftUnique({
+ *     insertPersisted(craftUnique({
  *       storeName: 'app',
  *       key: 'cells',
  *     })),
