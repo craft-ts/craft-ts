@@ -449,7 +449,7 @@ import { button } from '@craft-ts/component';
       const Table = craftGenericComponent('Table', <T,>(inputs) => {
         count.set(1);
         return div();
-      }, callProps());
+      }, callProps);
     `,
     messages: ['action'],
   },
@@ -457,7 +457,7 @@ import { button } from '@craft-ts/component';
     rule: 'craft-component-name-match',
     code: `
       import { craftGenericComponent, callProps } from '@craft-ts/component';
-      const Table = craftGenericComponent('Grid', <T,>(inputs) => div(), callProps());
+      const Table = craftGenericComponent('Grid', <T,>(inputs) => div(), callProps);
     `,
     messages: ['mismatchedName'],
   },
@@ -479,7 +479,7 @@ import { button } from '@craft-ts/component';
       import { craftGenericComponent, callProps } from '@craft-ts/component';
       const Table = craftGenericComponent('Table', <T,>(inputs) => {
         return div();
-      }, callProps());
+      }, callProps);
     `,
     messages: ['direct'],
   },
@@ -490,7 +490,7 @@ import { button } from '@craft-ts/component';
       const Table = craftGenericComponent('Table', <T,>(inputs) => {
         window.addEventListener('resize', onResize);
         return div();
-      }, callProps());
+      }, callProps);
     `,
     messages: ['notRemoved'],
   },
@@ -502,7 +502,7 @@ import { button } from '@craft-ts/component';
       const Table = craftGenericComponent('Table', function* <T>(inputs) {
         const count = yield* state('count', 0);
         return div(count);
-      }, callProps());
+      }, callProps);
       const orphan = state('orphan', 0);
     `,
     messages: ['primitiveContext'],
@@ -513,7 +513,7 @@ import { button } from '@craft-ts/component';
       import { craftGenericComponent, callProps } from '@craft-ts/component';
       import { CartView } from './cart-view';
       const Table = craftGenericComponent('Table', <T,>(inputs) =>
-        button({ *click() { yield* CartView.items.add('one'); } }, 'Add'), callProps());
+        button({ *click() { yield* CartView.items.add('one'); } }, 'Add'), callProps);
     `,
     messages: [],
   },
@@ -521,7 +521,7 @@ import { button } from '@craft-ts/component';
     rule: 'require-fixed-component-provider-list',
     code: `
       import { craftGenericComponent, callProps } from '@craft-ts/component';
-      const Table = craftGenericComponent('Table', <T,>(inputs) => div(), callProps(), {
+      const Table = craftGenericComponent('Table', <T,>(inputs) => div(), callProps, {
         providers: (inputs) => (inputs.compact ? [provideCompact()] : []),
       });
     `,
@@ -544,7 +544,7 @@ describe('the providers option of a generic component', () => {
           import { craftGenericComponent, callProps } from '@craft-ts/component';
           import { craftService } from '@craft-ts/core';
           const { DemoView, provideDemoView } = craftService({ name: 'demoView', providedIn: 'toProvide' }, function* () {});
-          const Table = craftGenericComponent('Table', <T,>(inputs) => div(), callProps(), {
+          const Table = craftGenericComponent('Table', <T,>(inputs) => div(), callProps, {
             providers: () => [provideDemoView()],
           });
         `,
@@ -565,7 +565,7 @@ describe('the providers option of a generic component', () => {
           const pagination = queryParams('pagination', {}, function* ({ patch }) {
             yield* craftMethod('nextPage', () => patch({ page: 2 }));
           });
-          craftGenericComponent('Table', <T,>(inputs) => ({ next: pagination.nextPage }), callProps());
+          craftGenericComponent('Table', <T,>(inputs) => ({ next: pagination.nextPage }), callProps);
           button({ click: pagination.nextPage });
         `,
         messages: [],
@@ -582,7 +582,7 @@ describe('the providers option of a generic component', () => {
           rule,
           code: `
             import { craftGenericComponent, callProps } from '@craft-ts/component';
-            craftGenericComponent('Table', <T,>(inputs) => div(), callProps(), ${options});
+            craftGenericComponent('Table', <T,>(inputs) => div(), callProps, ${options});
           `,
           messages: [],
         }),

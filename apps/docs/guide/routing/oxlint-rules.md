@@ -735,6 +735,41 @@ inferred type and `sealComponent(...)`. An annotation written directly on a
 `craftComponent(...)` call (piped or sealed) is still removed by `--fix`. See
 [Composition boundaries](/guide/components/composition-boundaries).
 
+## Generic component templates {#generic-component-templates}
+
+`craft-ts/no-generic-craft-component` is an error in the `recommended` preset.
+`craftComponent` reads the contract of its template once, so a type parameter
+becomes `unknown` at every call.
+
+Before — a row of any type is accepted:
+
+```ts
+// ✗ Row is unknown at each call
+const Table = craftComponent('Table', <Row,>(inputs: TableProps<Row>) =>
+  table([]),
+);
+```
+
+After — the type parameters are inferred again at each call:
+
+```ts
+// ✓ Row follows the rows given to the table
+const Table = craftGenericComponent(
+  'Table',
+  <Row,>(inputs: TableProps<Row>) => table([]),
+  callProps,
+);
+```
+
+The rule also reads a template declared as a `const` or a `function` in the same
+file. It does not follow an imported template.
+
+`oxlint --fix` only rewrites a component that is not exported and that its file
+only calls. An exported component, a piped one or a sealed one is reported
+without a fix: its consumers have to be read first, because a generic component
+is a bare function, with no `.pipe(...)`. Declare its providers with the
+`providers` option.
+
 ## Lazily loaded components in `deferNode`
 
 `craft-ts/prefer-defer-node-pick` is an error in the `recommended` and
@@ -968,6 +1003,7 @@ export default defineConfig({
     'craft-ts/no-explicit-craft-template-return-type': 'error',
     'craft-ts/no-extracted-craft-component-parts': 'error',
     'craft-ts/require-direct-craft-component-template': 'error',
+    'craft-ts/no-generic-craft-component': 'error',
     'craft-ts/no-ephemeral-template-form-state': 'error',
     'craft-ts/require-form-for-input-action': 'error',
     'craft-ts/require-craft-fields-in-submitted-forms': 'error',
