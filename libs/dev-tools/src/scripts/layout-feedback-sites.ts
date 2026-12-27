@@ -36,6 +36,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
+import { isComponentDeclarationCallee } from './component-declarations.ts';
 
 export type LayoutFeedbackSite = {
   readonly id: string;
@@ -134,7 +135,7 @@ function slotStrategyAbove(
     if (
       ts.isCallExpression(parent) &&
       ts.isIdentifier(parent.expression) &&
-      parent.expression.text === 'craftComponent'
+      isComponentDeclarationCallee(parent.expression.text)
     )
       return undefined;
     if (!ts.isCallExpression(parent)) continue;
@@ -311,7 +312,7 @@ function enclosingComponent(node: ts.Node, fallback: string): string {
     if (
       ts.isCallExpression(parent) &&
       ts.isIdentifier(parent.expression) &&
-      parent.expression.text === 'craftComponent'
+      isComponentDeclarationCallee(parent.expression.text)
     ) {
       const [name] = parent.arguments;
       if (name && ts.isStringLiteralLike(name)) return name.text;

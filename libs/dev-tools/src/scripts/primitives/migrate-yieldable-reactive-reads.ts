@@ -9,12 +9,13 @@ import {
   SourceFile,
   SyntaxKind,
 } from 'ts-morph';
+import { COMPONENT_DECLARATION_FACTORIES } from '../component-declarations.js';
 import { dirname, relative, resolve } from 'node:path';
 
 const CRAFT_USE = 'craftUse';
 const GENERATOR_HOSTS = new Set([
   'asyncProcess',
-  'craftComponent',
+  ...COMPONENT_DECLARATION_FACTORIES,
   'craftComputed',
   'craftService',
   'query',

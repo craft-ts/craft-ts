@@ -1,3 +1,4 @@
+import { COMPONENT_DECLARATION_FACTORIES } from '../component-declarations.js';
 import { relative } from 'node:path';
 import {
   CallExpression,
@@ -271,7 +272,11 @@ type BindingTarget =
       appendPropertyRead: (recordKey: string) => void;
     };
 
-const HOST_FACTORIES = new Set(['craftService', 'craftComponent', 'craftGen']);
+const HOST_FACTORIES = new Set([
+  'craftService',
+  ...COMPONENT_DECLARATION_FACTORIES,
+  'craftGen',
+]);
 
 /**
  * Walks up from the creation call through the consumption wrappers (`yield*`,
