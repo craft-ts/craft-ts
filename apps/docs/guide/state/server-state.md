@@ -464,6 +464,11 @@ The same pattern supports selecting a nested object property with
 visible until the new one resolves, so a paginated list never blanks out
 mid-navigation.
 
+A failed reload keeps the value too, as long as `params` did not change:
+`status()` is `'error'` and `value()` still returns the last result. When the
+load for new `params` fails, `value()` is `undefined`, because the old result
+does not belong to them.
+
 You only touch the option to turn it **off**:
 
 ```typescript
