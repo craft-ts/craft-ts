@@ -413,6 +413,11 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/app.routes.ts"
     },
     {
+      "id": "route:demo:generic-table",
+      "kind": "route",
+      "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
       "id": "route:demo:granular-mutation",
       "kind": "route",
       "file": "apps/demo/src/app/app.routes.ts"
