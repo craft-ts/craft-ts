@@ -12,6 +12,12 @@ import {
 } from './reactive-read';
 import type { CraftNavigationExtras } from './craft-router-tokens';
 
+/** The attempt to leave that {@link CraftNavigationBlockerOptions.when} is asked about. */
+export interface CraftNavigationAttempt {
+  /** The address aimed at; absent when the tab is closed or reloaded. */
+  readonly url?: string;
+}
+
 /** What {@link CraftRouter.block} needs to know to keep the user on the page. */
 export interface CraftNavigationBlockerOptions {
   /**
@@ -20,7 +26,9 @@ export interface CraftNavigationBlockerOptions {
    * or reloading the tab). `true` blocks it. It may read signals, or be the
    * reader of a `state` or a `craftComputed`.
    */
-  readonly when: (() => boolean) | YieldableReactiveValue<boolean>;
+  readonly when:
+    | ((attempt: CraftNavigationAttempt) => boolean)
+    | YieldableReactiveValue<boolean>;
   /** Also ask the browser to confirm closing or reloading the tab while `when()` holds (default `true`). */
   readonly beforeUnload?: boolean;
 }
@@ -47,8 +55,13 @@ export interface CraftNavigationBlocker {
   dispose(): void;
 }
 
-function asks({ when }: CraftNavigationBlockerOptions): boolean {
-  return isYieldableReactiveValue(when) ? rawReactiveValue(when)() : when();
+function asks(
+  { when }: CraftNavigationBlockerOptions,
+  attempt: CraftNavigationAttempt,
+): boolean {
+  return isYieldableReactiveValue(when)
+    ? rawReactiveValue(when)()
+    : when(attempt);
 }
 
 type Held = {
@@ -85,7 +98,7 @@ export function createCraftNavigationGate(
 
   const onBeforeUnload = (event: BeforeUnloadEvent): void => {
     for (const { options } of entries) {
-      if (options.beforeUnload !== false && asks(options)) {
+      if (options.beforeUnload !== false && asks(options, {})) {
         event.preventDefault();
         // Legacy browsers only show their prompt when `returnValue` is set.
         event.returnValue = '';
@@ -104,7 +117,9 @@ export function createCraftNavigationGate(
       held.set(null);
     },
     hold(url, extras) {
-      const by = new Set([...entries].filter(({ options }) => asks(options)));
+      const by = new Set(
+        [...entries].filter(({ options }) => asks(options, { url })),
+      );
       if (by.size === 0) return false;
       held.set({ url, extras, by });
       return true;
@@ -119,7 +134,8 @@ export function createCraftNavigationGate(
           if (!mine() || !current) return Promise.resolve(false);
           const others = new Set(
             [...current.by].filter(
-              (other) => other !== entry && asks(other.options),
+              (other) =>
+                other !== entry && asks(other.options, { url: current.url }),
             ),
           );
           if (others.size > 0) {

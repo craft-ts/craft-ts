@@ -300,3 +300,37 @@ describe('several blockers', () => {
     expect(router.url).toBe('/form');
   });
 });
+
+describe('router.block, the address aimed at', () => {
+  beforeEach(() => {
+    CraftTestBed.resetTestingModule();
+    window.history.replaceState(null, '', '/form');
+  });
+
+  it('is given to when(), and absent when the tab closes', async () => {
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftRouter(
+          ['form', 'other', 'third'].map((path) => ({ path, component: Page })),
+        ),
+      ],
+    });
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
+    const asked: (string | undefined)[] = [];
+    const blocker = router.block({
+      when: ({ url }) => {
+        asked.push(url);
+        return url !== '/third';
+      },
+    });
+
+    await expect(router.navigateByUrl('/third')).resolves.toBe(true);
+    await router.navigateByUrl('/other?tab=1');
+    expect(blocker.status()).toBe('blocked');
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    expect(asked).toEqual(['/third', '/other?tab=1', undefined]);
+  });
+});

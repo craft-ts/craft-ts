@@ -50,6 +50,17 @@ of them must call `proceed()`. One `reset()` keeps the user on the page, and
 `dispose()` withdraws its own hold only. A redirect or `stay()` from a route guard
 passes all of them.
 
+A function given as `when` receives the address aimed at, `{ url }`, to let
+some destinations through:
+
+```ts
+const leave = router.block({
+  when: ({ url }) => !url?.startsWith('/checkout'),
+});
+```
+
+`url` is absent when the tab is closed or reloaded. A reader is given nothing.
+
 ## Restore the scroll on Back/Forward: `withScrollRestoration`
 
 ```ts

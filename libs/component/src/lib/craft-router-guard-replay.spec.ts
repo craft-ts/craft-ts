@@ -684,9 +684,7 @@ describe('craftUntilDefined given a reader', () => {
             path: 'home',
             component: Home,
             *canActivate() {
-              waited = yield* craftUntilDefined(
-                (yield* GuardReplayWho()).user,
-              );
+              waited = yield* craftUntilDefined((yield* GuardReplayWho()).user);
               return true;
             },
           }).routes as never,

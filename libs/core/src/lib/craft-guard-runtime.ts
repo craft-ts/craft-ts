@@ -20,10 +20,7 @@ import {
   type CraftExceptionOutcome,
   type CraftRoutePhase,
 } from './craft-route-exceptions';
-import {
-  isGenerator,
-  isGuardAwaitRequest,
-} from './craft-generator-runtime';
+import { isGenerator, isGuardAwaitRequest } from './craft-generator-runtime';
 import { CraftNotSettled } from './craft-settled';
 import {
   driveCraftProgramAsync,
