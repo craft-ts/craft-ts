@@ -2,9 +2,10 @@
 /**
  * What a user of the published packages gets: built, packed, installed outside
  * the repository without downloading anything, type-checked, then built for
- * production and used in Chromium.
+ * production and used in Chromium; and what an application pays for it.
  *
  *   node tools/packed-app/check.mjs
+ *   node tools/packed-app/check.mjs --update-size-budget
  *
  * Everything happens in one temporary folder, removed on success and failure.
  */
@@ -15,8 +16,10 @@ import process from 'node:process';
 
 import { buildApp, checkPage } from './page.mjs';
 import { buildInCopy, packAndInstall } from './packages.mjs';
+import { checkSize } from './size.mjs';
 import { checkTypes } from './types.mjs';
 
+const updateBudget = process.argv.includes('--update-size-budget');
 const root = resolve(import.meta.dirname, '../..');
 const fixture = join(import.meta.dirname, 'fixture');
 
@@ -49,6 +52,7 @@ try {
   await step('types', () => checkTypes({ root, consumer, packages, env }));
   await step('app build', () => buildApp({ root, consumer, env }));
   await step('page', () => checkPage({ consumer }));
+  await step('size', () => checkSize({ consumer, packages, updateBudget }));
   console.log('packed app: ok');
 } finally {
   rmSync(scratch, { recursive: true, force: true });

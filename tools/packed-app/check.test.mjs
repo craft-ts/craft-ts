@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import { assertCraftOrigin } from './origin.mjs';
 import { exportTargets, externalDependencies } from './packages.mjs';
+import { sizeCases, sizeProblems } from './size.mjs';
 import { entryImports, typeProblems } from './types.mjs';
 
 describe('the installed packages', () => {
@@ -105,5 +106,52 @@ describe('the origin of what was read', () => {
       () => assertCraftOrigin([], consumer, ['@craft-ts/core'], 'x'),
       /never read/,
     );
+  });
+});
+
+describe('the size budget', () => {
+  const cases = sizeCases(['@craft-ts/core']);
+  const budget = {
+    tolerance: 0.03,
+    cases: Object.fromEntries(
+      cases
+        .filter(({ unused }) => !unused)
+        .map(({ name }) => [name, { minified: 0, gzip: 1000 }]),
+    ),
+  };
+  const measures = (gzip, unused) =>
+    Object.fromEntries(
+      cases.map((item) => [
+        item.name,
+        item.unused
+          ? { minified: unused, gzip: unused }
+          : { minified: gzip, gzip },
+      ]),
+    );
+
+  it('accepts growth up to 3 %', () => {
+    assert.deepEqual(sizeProblems(cases, measures(1030, 0), budget), []);
+  });
+
+  it('gives the value, the reference and how to update it', () => {
+    const [first] = sizeProblems(cases, measures(1031, 0), budget);
+    assert.match(first, /1031 bytes gzip, reference 1000/);
+    assert.match(first, /--update-size-budget/);
+  });
+
+  it('wants an unused import to cost nothing', () => {
+    assert.match(
+      sizeProblems(cases, measures(1000, 12), budget)[0],
+      /12 bytes minified, expected 0/,
+    );
+  });
+
+  it('refuses a missing or a stale reference', () => {
+    const problems = sizeProblems(cases, measures(1000, 0), {
+      tolerance: 0.03,
+      cases: { gone: { gzip: 1 } },
+    });
+    assert.match(problems[0], /no reference value/);
+    assert.match(problems.at(-1), /gone: in the budget/);
   });
 });
