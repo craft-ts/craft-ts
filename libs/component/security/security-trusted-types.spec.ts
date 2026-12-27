@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 /** jsdom has no Trusted Types: this records what a browser would be asked. */
 const createPolicy = vi.fn((name: string) => ({
@@ -7,6 +15,8 @@ const createPolicy = vi.fn((name: string) => ({
   createScriptURL: (value: string) => ({ toString: () => value, name }),
 }));
 
+// The first load compiles the package: not on the time of the first test.
+beforeAll(() => import('./trusted-types.fixture'), 60_000);
 beforeEach(() => {
   vi.resetModules();
   createPolicy.mockClear();
@@ -15,28 +25,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 let count = 0;
-async function render(tag: string, props: (lib: Lib) => object) {
-  // Loaded again for each test, with the policies it holds: all of them.
-  const { provideCraftSecurityPolicy } = await import('@craft-ts/core');
-  const lib = await import('../src/lib/security');
-  const { craftComponent } = await import('../src/lib/component');
-  const { h } = await import('../src/lib/hyperscript');
-  const { renderCraftComponent } = await import('../src/lib/testing');
-  const component = craftComponent(`Trusted${++count}`, () =>
-    h(tag as 'div', props(lib), []),
-  );
-  return renderCraftComponent(component, {
-    providers: [
-      provideCraftSecurityPolicy({
-        dom: {
-          allowUnsafeHtml: true,
-          allowedResourceOrigins: ['https://cdn.test'],
-        },
-      }),
-    ],
-  });
+async function render(
+  tag: string,
+  props: Parameters<Fixture['renderElement']>[2],
+) {
+  // Loaded again for each test, with the policies its modules hold.
+  const { renderElement } = await import('./trusted-types.fixture');
+  return renderElement(`Trusted${++count}`, tag, props);
 }
-type Lib = typeof import('../src/lib/security');
+type Fixture = typeof import('./trusted-types.fixture');
 
 describe('Trusted Types — angular trusted_types_policies, react trustedTypes', () => {
   it('asks for no policy when a page writes no HTML', async () => {
