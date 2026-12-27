@@ -34,7 +34,7 @@ import { craftException, type CraftExceptionResult } from './craft-exception';
 import { ɵexecuteCraftHttpResumeBarrier } from './craft-http-trace';
 import { ɵrecordServerFunctionProof } from './behavior-proof-recorder';
 import {
-  CRAFT_PROMISE_AWAIT_REQUEST_MARKER,
+  ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER,
   type RuntimePromiseAwaitRequest,
 } from './craft-generator-runtime';
 import { TemporalCancelledError } from './temporal-runtime';
@@ -408,7 +408,7 @@ function* awaitServerFunctionRequest(
   const start = (signal?: AbortSignal) =>
     (started ??= invokeServerFunctionRequest(transport, request, signal));
   return yield {
-    [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
+    [ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
     get value() {
       return start();
     },
@@ -420,7 +420,7 @@ function* awaitServerFunctionResult<Result>(
   value: Result | PromiseLike<Result>,
 ): Generator<RuntimePromiseAwaitRequest, Result, unknown> {
   return (yield {
-    [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
+    [ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
     value: Promise.resolve(value),
   }) as Result;
 }

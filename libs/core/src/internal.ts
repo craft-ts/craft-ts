@@ -321,4 +321,4 @@ export {
 } from './lib/server-form-client';
 export { ɵkeepTemplateFieldState } from './lib/form/field-state-attributes';
 // Named by the declarations of a package that exports a `craftAwait` program.
-export { CRAFT_PROMISE_AWAIT_REQUEST_MARKER } from './lib/craft-generator-runtime';
+export { ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER } from './lib/craft-generator-runtime';

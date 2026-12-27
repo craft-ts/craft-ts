@@ -6,7 +6,7 @@ import {
 // Named by the emitted declaration of `copyText`, which cannot be written
 // without it.
 // oxlint-disable-next-line no-unused-vars
-import type { CRAFT_PROMISE_AWAIT_REQUEST_MARKER } from '@craft-ts/core/internal';
+import type { ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER } from '@craft-ts/core/internal';
 import { ɵinjectCraftBrowserEnvironment } from './browser-source';
 
 // A service, so that the operation reaches the environment from a loader.
