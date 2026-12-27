@@ -2,8 +2,9 @@
 #
 # - Every PR: a short set, on what only a browser proves — a whole purchase,
 #   two tabs, forms without JavaScript, file uploads, the document head, a page
-#   left before it is shown.
-# - Every night: every scenario of the demo apps and of the session dashboard.
+#   left before it is shown, server HTML and typing (apps/edge-cases/browser).
+# - Every night: every scenario of the demo apps and of the session dashboard
+#   in Chromium; server HTML, typing and the SSR demo in Firefox and WebKit.
 #
 # A workflow of its own: a failure is red on the PR without failing `CI` or
 # `Behaviours`. Do not add it to the required checks before it has proved
@@ -43,8 +44,11 @@ jobs:
       - run: npm run build --prefix packages/session-trace
       - run: npx playwright install --with-deps chromium
 
+      - name: Server HTML read by the browser, and real typing
+        run: npx nx run edge-cases:browser -- --project=chromium
       - name: Forms without JavaScript, uploads and document head
-        run: npx playwright test --config apps/demo-ssr/playwright.config.ts
+        if: ${{ !cancelled() }}
+        run: npx playwright test --config apps/demo-ssr/playwright.config.ts --project=chromium
       - name: Two tabs, pending link and abandoned page
         if: ${{ !cancelled() }}
         run: npx playwright test cross-tab.spec pending-link.spec abandoned-page.spec --config apps/demo/playwright.config.ts --project=chromium
@@ -97,6 +101,39 @@ jobs:
             apps/${{ matrix.app }}/tmp/test-results/
             apps/${{ matrix.app }}/test-results/
             test-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # What engines do differently: parsing, typing, moving a node. The scenarios
+  # an engine cannot run are named, with their reason, next to the tests.
+  engines:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Server HTML read by the browser, and real typing
+        run: npx nx run edge-cases:browser -- --project=${{ matrix.engine }}
+      - name: Forms without JavaScript, uploads and document head
+        if: ${{ !cancelled() }}
+        run: npx playwright test --config apps/demo-ssr/playwright.config.ts --project=${{ matrix.engine }} --retries=0 --trace=retain-on-failure
+      - name: Keep the traces of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-scenarios-${{ matrix.engine }}
+          path: dist/.playwright/
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14

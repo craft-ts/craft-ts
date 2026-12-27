@@ -9,6 +9,7 @@ import {
 
 test('matchMockHttpRequestForRoute should expose ignore and unusedOrThrow decisions in Playwright', async ({
   page,
+  baseURL,
 }) => {
   const routeHttpMock = mockHttpRequestForRoute(
     'DemoApp',
@@ -60,7 +61,6 @@ test('matchMockHttpRequestForRoute should expose ignore and unusedOrThrow decisi
   expect(decisions).toHaveLength(1);
   expect(decisions[0]).toEqual({
     kind: 'unusedOrThrow',
-    message:
-      'Route HTTP request "GET http://localhost:3000/users" matched endpoint "GET users" for app "DemoApp" route "craft/lazy-layout/:teamId/users/:userId", but that endpoint is marked as unusedOrThrow.',
+    message: `Route HTTP request "GET ${new URL('/users', baseURL)}" matched endpoint "GET users" for app "DemoApp" route "craft/lazy-layout/:teamId/users/:userId", but that endpoint is marked as unusedOrThrow.`,
   });
 });
