@@ -30,7 +30,16 @@ describe('a service member named reload or refresh', () => {
       type _Reload = Expect<Equal<typeof service.reload, () => 'reloaded'>>;
       type _Location = Expect<Equal<typeof location.reload, () => void>>;
       type _Refresh = Expect<
-        Equal<ReturnType<typeof service.refresh> extends Generator<never, Generator, unknown> ? true : false, false>
+        Equal<
+          ReturnType<typeof service.refresh> extends Generator<
+            never,
+            Generator,
+            unknown
+          >
+            ? true
+            : false,
+          false
+        >
       >;
     }
     void consumer;

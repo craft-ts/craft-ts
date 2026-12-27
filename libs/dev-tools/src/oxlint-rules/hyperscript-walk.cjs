@@ -1,10 +1,7 @@
 'use strict';
 
 const { componentExport } = require('./hyperscript-binding.cjs');
-const {
-  NAMED_HTML_HELPER_SET,
-  tagOfHelper,
-} = require('./html-helpers.cjs');
+const { NAMED_HTML_HELPER_SET, tagOfHelper } = require('./html-helpers.cjs');
 
 function isStringLiteral(node) {
   return (
