@@ -82,6 +82,11 @@ UserCard({ user: currentUser, onRemove: removeUser });
 | Component call         | `UserCard({ user: u, onRemove: fn })`     |
 | Missing required input | **compile error**                         |
 
+An input given as `undefined` is absent: `inputs.title` is `undefined`, as when
+the key is left out. An input that gets a value on a later render reaches the
+instance already on screen. If the component had looked for it while it was
+absent, the instance is mounted again instead, and its local state starts over.
+
 ## What it returns
 
 Nodes are built with hyperscript helpers — `div`, `ul`, `button`, and `h(tag, …)`
@@ -120,6 +125,11 @@ synchronous call.
 See [Fine-grained reactivity](/guide/components/fine-grained-reactivity) for
 the complete rendering model, structural scopes, observability expectations,
 and migration checklist.
+
+A checkbox takes `indeterminate`. It is a property of the live control: the
+server HTML does not carry it, so style it with `:indeterminate`, not with
+`[indeterminate]`. On a control that handles `input` or `change`, a click that
+changes nothing in your state gives the value back.
 
 See [Progressive `forNode` rendering](/guide/components/schedule-for) when a
 large collection needs frame-based scheduling.
@@ -249,7 +259,8 @@ when `Row` declares `position: Input<number>`. Its identity stays stable for the
 lifetime of the key. `renderTemplate(row, { index })` also accepts the reader;
 it resolves that context field reactively before calling the template.
 
-Reordering moves existing DOM and updates index consumers. A row template that
+Reordering moves existing DOM and updates index consumers. Where the browser has
+`moveBefore`, a moved row keeps the focus it holds. A row template that
 does not read its index does not rerun solely because its position changed.
 An item replacement or a changed render callback still updates the row.
 
