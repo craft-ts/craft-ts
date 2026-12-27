@@ -3,4 +3,9 @@
  * server, released with the node, silent during a replay session.
  */
 export { elementSize, type CraftElementSize } from './lib/element/element-size';
+export {
+  elementVisibility,
+  type CraftElementVisibility,
+  type CraftVisibilityOptions,
+} from './lib/element/element-visibility';
 export { focusOnMount } from './lib/element/focus-on-mount';

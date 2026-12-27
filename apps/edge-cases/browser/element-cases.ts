@@ -1,5 +1,9 @@
 // The pages of `element.e2e.ts`: one per directive of `@craft-ts/browser/element`.
-import { elementSize, focusOnMount } from '@craft-ts/browser/element';
+import {
+  elementSize,
+  elementVisibility,
+  focusOnMount,
+} from '@craft-ts/browser/element';
 import { craftSignal } from '@craft-ts/core';
 import {
   craftComponent,
@@ -38,7 +42,31 @@ const Size = craftComponent('BrowserSize', function* () {
   ]);
 });
 
+const seen = craftSignal('none');
+
+/** A sentinel below the fold of its own scroll box. */
+const Visibility = craftComponent('BrowserVisibility', function* () {
+  return div([
+    p({ id: 'seen' }, () => seen()),
+    div(
+      { id: 'scroller', style: { height: '100px', overflow: 'auto' } },
+      div({ style: { height: '600px', position: 'relative' } }, [
+        div({ style: { height: '300px' } }),
+        div({ id: 'sentinel', style: { height: '20px' } }).pipe(
+          elementVisibility({
+            rootSelector: '#scroller',
+            onElementVisibility: ({ isVisible }) => seen.set(String(isVisible)),
+          }),
+        ),
+      ]),
+    ),
+  ]);
+});
+
 export const ELEMENT_CASES = {
+  visibility: () => ({
+    providers: [provideCraftRootComponent(Visibility)],
+  }),
   size: () => ({ providers: [provideCraftRootComponent(Size)] }),
   focus: () => ({ providers: [provideCraftRootComponent(Focus)] }),
 } as const;

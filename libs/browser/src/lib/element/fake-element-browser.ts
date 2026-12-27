@@ -1,6 +1,16 @@
 import type { CraftBrowserEnvironment } from '../browser-config';
 
 type FakeSize = Readonly<{ width: number; height: number }>;
+type FakeIntersection = Readonly<{
+  isIntersecting: boolean;
+  intersectionRatio: number;
+}>;
+/** What an `IntersectionObserver` was created with. */
+export type CraftFakeIntersectionOptions = Readonly<{
+  root?: Element | null;
+  rootMargin?: string;
+  threshold?: number | number[];
+}>;
 
 export type CraftFakeElementBrowser = Readonly<{
   /** Pass it to `provideCraftBrowser({ environment })`. */
@@ -9,6 +19,12 @@ export type CraftFakeElementBrowser = Readonly<{
   resize(element: Element, size: FakeSize): void;
   /** Resize observers currently watching an element. */
   resizeObserverCount(element: Element): number;
+  /** Makes an element enter or leave the view. */
+  intersect(element: Element, isVisible: boolean, ratio?: number): void;
+  /** Intersection observers currently watching an element. */
+  intersectionObserverCount(element: Element): number;
+  /** What each intersection observer was created with, in order. */
+  readonly intersectionOptions: readonly CraftFakeIntersectionOptions[];
   /** Every `observe` call since the fake was created. */
   readonly observationCount: number;
 }>;
@@ -68,16 +84,52 @@ export function createFakeElementBrowser(): CraftFakeElementBrowser {
     }
   }
 
+  const intersections = createRegistry<FakeIntersection>();
+  const intersectionOptions: CraftFakeIntersectionOptions[] = [];
+
+  class FakeIntersectionObserver {
+    private readonly watched = new Map<
+      Element,
+      (state: FakeIntersection) => void
+    >();
+    private readonly callback: (entries: FakeIntersection[]) => void;
+    constructor(
+      callback: (entries: FakeIntersection[]) => void,
+      options: CraftFakeIntersectionOptions = {},
+    ) {
+      this.callback = callback;
+      intersectionOptions.push(options);
+    }
+    observe(element: Element) {
+      const watcher = (state: FakeIntersection) => this.callback([state]);
+      this.watched.set(element, watcher);
+      intersections.watch(element, watcher);
+    }
+    disconnect() {
+      for (const [element, watcher] of this.watched)
+        intersections.unwatch(element, watcher);
+      this.watched.clear();
+    }
+  }
+
   // `matchMedia` is named so the fake is a browser environment without it.
   const environment = {
     matchMedia: undefined,
     ResizeObserver: FakeResizeObserver,
+    IntersectionObserver: FakeIntersectionObserver,
   };
   return {
     environment,
     get observationCount() {
-      return sizes.observations();
+      return sizes.observations() + intersections.observations();
     },
+    intersectionOptions,
+    intersect: (element, isVisible, ratio = isVisible ? 1 : 0) =>
+      intersections.set(element, {
+        isIntersecting: isVisible,
+        intersectionRatio: ratio,
+      }),
+    intersectionObserverCount: intersections.count,
     resize: sizes.set,
     resizeObserverCount: sizes.count,
   };

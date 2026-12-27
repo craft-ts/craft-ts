@@ -49,3 +49,23 @@ test('elementSize follows a size its own handler changes, without looping', asyn
   await expect(page.locator('#measured')).toHaveText('260x20');
   expect(await errors.jsonValue()).toEqual([]);
 });
+
+test('elementVisibility follows an element inside its scroll box', async ({
+  page,
+}) => {
+  await openCase(page, 'visibility');
+  const seen = page.locator('#seen');
+  const scrollTo = (top: number) =>
+    page.locator('#scroller').evaluate((box, value) => {
+      box.scrollTop = value;
+    }, top);
+  await expect(seen).toHaveText('none');
+
+  await hydrate(page);
+
+  await expect(seen).toHaveText('false');
+  await scrollTo(250);
+  await expect(seen).toHaveText('true');
+  await scrollTo(0);
+  await expect(seen).toHaveText('false');
+});
