@@ -15,6 +15,7 @@ import {
   pipeCraftNode,
   type CraftNodeChildren,
   type CraftNodeChildrenDependencies,
+  // oxlint-disable-next-line no-unused-vars -- named for the emitted declaration
   type CraftNodeDependencies,
   type ElementNode,
   type HeadingNode,

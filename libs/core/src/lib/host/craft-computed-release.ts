@@ -52,12 +52,15 @@ function detach(node: TrackedNode): void {
   if (node.flags & (HAS_CHILD_EFFECT | RECURSED_CHECK)) return;
   const sources: ReactiveNode[] = [];
   const seen: unknown[] = [];
-  for (let current = node.deps; current; current = current.nextDep!) {
+  for (
+    let current: TrackedNode['deps'] = node.deps;
+    current;
+    current = current.nextDep
+  ) {
     const source = held(current.dep);
     if (!source) return;
     sources.push(current.dep);
     seen.push(source.value);
-    if (!current.nextDep) break;
   }
   // A source already changed: nothing to remember, the next read computes.
   if (!(node.flags & (DIRTY | PENDING))) {
@@ -74,7 +77,8 @@ export function ɵreattachComputed(record: ɵReleasableComputed): void {
   if (!node || !sources || !seen) return;
   record.sources = record.seen = undefined;
   for (let index = 0; index < sources.length; index++) {
-    const source: TrackedNode = sources[index]!;
+    const source: TrackedNode | undefined = sources[index];
+    if (!source) return;
     const upstream = source.ɵrecord;
     if (upstream) {
       ɵreattachComputed(upstream);

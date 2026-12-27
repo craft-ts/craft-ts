@@ -33,12 +33,12 @@ describe('a computed read outside any effect', () => {
     [
       'computed',
       (source: () => number, weight: object): void =>
-        void craftComputed((): number => (void weight, source()))(),
+        void craftComputed((): number => weight && source())(),
     ],
     [
       'chain of computeds',
       (source: () => number, weight: object): void => {
-        const inner = craftComputed((): number => (void weight, source()));
+        const inner = craftComputed((): number => weight && source());
         craftComputed((): number => inner() + 1)();
       },
     ],
@@ -47,7 +47,7 @@ describe('a computed read outside any effect', () => {
       (source: () => number, weight: object): void =>
         void craftLinkedSignal({
           source,
-          computation: (): number => (void weight, source()),
+          computation: (): number => weight && source(),
         })(),
     ],
   ] as const)('is collected once abandoned: %s', async (_, make) => {
