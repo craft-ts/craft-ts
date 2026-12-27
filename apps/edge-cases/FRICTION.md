@@ -140,7 +140,7 @@ Pistes : `post` se réalise avec une file vidée à la fin de `closeCraftBatch` 
 
 ## Surprises (comportements corrects mais à connaître)
 
-- Le format persisté de `insertQueryCache(craftUnique(...))` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
+- Le format persisté de `insertPersisted(craftUnique(...))` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
 - `ifNode` n’accepte pas un simple `() => boolean`, il faut un générateur (voir « Choix assumés »).
 - Certains noms d’inputs sont réservés (`id`) : utiliser `userId` (voir « Choix assumés »).
 - Les noms de composants doivent être uniques par processus : les helpers de test mémorisent leurs composants.
