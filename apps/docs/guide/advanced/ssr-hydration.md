@@ -131,6 +131,13 @@ on the client: the `<tbody>` the HTML parser adds around them is removed at
 hydration (as is the `<colgroup>` it adds around a `<col>`). A rule such as
 `tbody > tr` therefore matches only a `tbody` your template writes.
 
+The text children of `<style>`, `<script>`, `<textarea>` and `<title>` are
+written as plain text: the parser reads no comment inside these elements, so none
+of the hydration markers go there, and hydration renders their children again.
+What could close the element early is neutralised: `</style`, `</script` and
+`<!--` are rewritten inside the two raw text elements, and the text of the two
+others is escaped.
+
 ## Input entered before hydration
 
 The server HTML can be filled in before the page is hydrated. What the person
