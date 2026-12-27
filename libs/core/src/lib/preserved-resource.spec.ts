@@ -43,6 +43,83 @@ describe('Preserved Resource', () => {
     });
   });
 
+  describe('failed load', () => {
+    const failingAfterFirst = () => {
+      let loads = 0;
+      return async ({ params }: { params: string }) => {
+        if (loads++) throw new Error('down');
+        return params;
+      };
+    };
+
+    it('keeps the previous value when a reload fails on the same params', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const resource = preservedResource({
+          params: signal('first'),
+          loader: failingAfterFirst(),
+        });
+        await vi.runAllTimersAsync();
+
+        resource.reload();
+        await vi.runAllTimersAsync();
+
+        expect(resource.status()).toBe('error');
+        expect(resource.value()).toBe('first');
+        expect(resource.hasValue()).toBe(true);
+
+        resource.reload();
+        expect(resource.status()).toBe('reloading');
+        await vi.runAllTimersAsync();
+
+        expect(resource.value()).toBe('first');
+      });
+    });
+
+    it('drops the previous value when the params changed', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const params = signal('first');
+        const resource = preservedResource({
+          params,
+          loader: failingAfterFirst(),
+        });
+        await vi.runAllTimersAsync();
+
+        params.set('second');
+        await vi.runAllTimersAsync();
+
+        expect(resource.status()).toBe('error');
+        expect(resource.value()).toBeUndefined();
+
+        // A retry on the new params has nothing to bring back.
+        resource.reload();
+        await vi.runAllTimersAsync();
+
+        expect(resource.value()).toBeUndefined();
+      });
+    });
+
+    it('keeps a restored value when its first reload fails', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const resource = preservedResource({
+          params: signal('first'),
+          loader: async (): Promise<string> => {
+            throw new Error('down');
+          },
+        });
+        (resource as unknown as { restore: (value: string) => void }).restore(
+          'restored',
+        );
+        await vi.runAllTimersAsync();
+
+        resource.reload();
+        await vi.runAllTimersAsync();
+
+        expect(resource.status()).toBe('error');
+        expect(resource.value()).toBe('restored');
+      });
+    });
+  });
+
   it('reads a restored value as soon as the status says resolved', async () => {
     await CraftTestBed.runInCraftContext(async () => {
       const resource = preservedResource({

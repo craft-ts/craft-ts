@@ -781,3 +781,47 @@ describe('insertSelectFormTree with generator insertions', () => {
     });
   });
 });
+
+// Names a field handle answers itself: a model may use any of them.
+describe.each([
+  ...['value', 'set', 'patch', 'reset', 'dirty', 'touched', 'errors'],
+  ...['min', 'max', 'required', 'pattern', 'hidden', 'disabled', 'readonly'],
+  ...['valid', 'invalid', 'pending', 'length', 'minLength', 'maxLength'],
+  ...['constructor', 'toString', 'item'],
+])('a model property named %s', (name) => {
+  type Handle = { value(): string; set(next: string): void };
+  const methodName = `select${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  const select = (form: unknown) =>
+    (form as Record<string, () => Handle>)[methodName]!();
+
+  it('is selected as a field of its own by insertSelectFormTree', () => {
+    runInCraftContext(() => {
+      const box = craftUse(
+        state(
+          'box',
+          { [name]: 'x' },
+          insertForm(insertSelectFormTree(name, insertNoopTypingAnchor)),
+        ),
+      );
+      const field = select(box.form);
+      expect(field.value()).toBe('x');
+      field.set('y');
+      expect(craftUse(box())).toEqual({ [name]: 'y' });
+    });
+  });
+
+  it('is selected as a field of its own by selectFormTree', () => {
+    runInCraftContext(() => {
+      const box = craftUse(
+        state(
+          'box',
+          { [name]: 'x' },
+          insertForm(function* (context) {
+            return yield* selectFormTree(context, name, insertNoopTypingAnchor);
+          }),
+        ),
+      );
+      expect(select(box.form).value()).toBe('x');
+    });
+  });
+});

@@ -5,13 +5,13 @@ type ResourceExceptionScope = 'params' | 'loader';
 
 type ResourceExceptionsNoId = {
   list: AnyCraftException[];
-  params: AnyCraftException | {};
-  loader: AnyCraftException | {};
+  params: AnyCraftException | undefined;
+  loader: AnyCraftException | undefined;
 };
 
 type ResourceExceptionsById = {
   list: AnyCraftException[];
-  params: AnyCraftException | {};
+  params: AnyCraftException | undefined;
   loader: Record<string, AnyCraftException>;
 };
 
@@ -93,7 +93,7 @@ export function createResourceExceptionsRuntime({
             ...(paramsExceptionValue ? [paramsExceptionValue] : []),
             ...Object.values(loaderExceptionsByIdValue),
           ],
-          params: (paramsExceptionValue ?? {}) as AnyCraftException | {},
+          params: paramsExceptionValue,
           loader: loaderExceptionsByIdValue,
         };
       }
@@ -103,8 +103,8 @@ export function createResourceExceptionsRuntime({
         list: [paramsExceptionValue, loaderExceptionValue].filter(
           Boolean,
         ) as AnyCraftException[],
-        params: (paramsExceptionValue ?? {}) as AnyCraftException | {},
-        loader: (loaderExceptionValue ?? {}) as AnyCraftException | {},
+        params: paramsExceptionValue,
+        loader: loaderExceptionValue,
       };
     },
   );
@@ -130,8 +130,8 @@ export function createResourceExceptionsRuntime({
         list: [paramsExceptionValue, loaderExceptionValue].filter(
           Boolean,
         ) as AnyCraftException[],
-        params: (paramsExceptionValue ?? {}) as AnyCraftException | {},
-        loader: (loaderExceptionValue ?? {}) as AnyCraftException | {},
+        params: paramsExceptionValue,
+        loader: loaderExceptionValue,
       };
     });
 

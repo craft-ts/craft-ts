@@ -19,7 +19,18 @@ module.exports = {
     if (filename.startsWith('<') || TEST_FILE.test(filename)) return {};
 
     const craftUseNames = new Set();
+    const emitOutputNames = new Set();
     const calls = [];
+
+    // A listener or a subscriber cannot be a generator: this is the only way it
+    // can run an output whose handler may be one.
+    function runsOutput(argument) {
+      return (
+        argument?.type === 'CallExpression' &&
+        argument.callee.type === 'Identifier' &&
+        emitOutputNames.has(argument.callee.name)
+      );
+    }
 
     return {
       ImportDeclaration(node) {
@@ -38,12 +49,16 @@ module.exports = {
           ) {
             craftUseNames.add(specifier.local.name);
           }
+          if (specifier.imported?.name === 'emitOutput') {
+            emitOutputNames.add(specifier.local.name);
+          }
         }
       },
       CallExpression(node) {
         if (
           node.callee.type === 'Identifier' &&
-          craftUseNames.has(node.callee.name)
+          craftUseNames.has(node.callee.name) &&
+          !runsOutput(node.arguments[0])
         ) {
           calls.push(node);
         }

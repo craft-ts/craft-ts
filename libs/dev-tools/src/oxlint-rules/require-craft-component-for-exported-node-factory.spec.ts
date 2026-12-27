@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RuleLinter } from './rule-linter';
 import { createRequire } from 'node:module';
+import { withComponentImports } from './with-component-imports';
 
 const require = createRequire(import.meta.url);
 const plugin = require('./index.cjs');
@@ -16,7 +17,7 @@ async function lint(code: string) {
     },
     rules: { 'local/exported-node-factory': 'error' },
   });
-  return linter.lintText(code, 'fixture.ts');
+  return linter.lintText(withComponentImports(code), 'fixture.ts');
 }
 
 describe('require-craft-component-for-exported-node-factory', () => {

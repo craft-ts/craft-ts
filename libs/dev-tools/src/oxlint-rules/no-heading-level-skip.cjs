@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseHyperscriptCall } = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 const TRANSPARENT = new Set([
   'ifNode',
@@ -32,6 +32,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     const sourceCode = context.sourceCode ?? context.getSourceCode();
 
     function visitTemplate(templateNode) {

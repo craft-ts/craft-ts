@@ -1,4 +1,5 @@
 import { expectTypeOf } from 'vitest';
+import { asyncProcess } from './async-process';
 import { craftUse } from './craft-use';
 import { signal } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
@@ -233,6 +234,7 @@ describe('insertQueryCache (memory)', () => {
               method: (n: number) => n,
               loader: async ({ params }) => ({ saved: params }),
             },
+            // @ts-expect-error refused by the types; `isFresh` stays at runtime
             insertQueryCache({ staleTime: 1000 }),
           ),
         );
@@ -257,6 +259,7 @@ describe('insertQueryCache (memory)', () => {
               identifier: (id: string) => id,
               loader: run,
             },
+            // @ts-expect-error refused by the types; `isFresh` stays at runtime
             insertQueryCache({ staleTime: 100 }),
           ),
         );
@@ -271,15 +274,6 @@ describe('insertQueryCache (memory)', () => {
         m.mutate('c');
         await vi.advanceTimersByTimeAsync(10);
         expect(m.isFresh('c')).toBe(true);
-      }));
-
-    it('is accepted by a state, which never needs a reload', () =>
-      CraftTestBed.runInCraftContext(() => {
-        const s = craftUse(
-          state('s', 1, insertQueryCache({ staleTime: 1000 })),
-        );
-        expect(craftUse(s())).toBe(1);
-        expect(s.isFresh()).toBe(true);
       }));
   });
 
@@ -384,5 +378,30 @@ describe('insertQueryCache isFresh typing', () => {
     expectTypeOf(fresh.isFresh).toBeFunction();
     // @ts-expect-error without staleTime the cache publishes no isFresh
     plain.isFresh;
+  });
+});
+
+describe('insertQueryCache staleTime typing', () => {
+  const stale = () => insertQueryCache({ staleTime: 1000 });
+  const loader = async () => ({ v: 1 });
+
+  it('is refused where nothing is ever reloaded', () => {
+    // never called: types only
+    () => {
+      // @ts-expect-error state
+      state('s', 1, stale());
+      // @ts-expect-error mutation
+      mutation('m', { method: (id: string) => id, loader }, stale());
+      // @ts-expect-error asyncProcess with a method
+      asyncProcess('a', { method: (id: string) => id, loader }, stale());
+      asyncProcess('p', { params: () => 'a', loader }, stale());
+      query('q', { params: () => 'a', loader }, stale());
+      state('s', 1, insertQueryCache({ gcTime: 1000 }));
+      mutation(
+        'm',
+        { method: (id: string) => id, loader },
+        insertQueryCache({ gcTime: 1000 }),
+      );
+    };
   });
 });

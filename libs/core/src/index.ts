@@ -971,6 +971,7 @@ export {
   type CraftScrollRestorationFeature,
 } from './lib/craft-scroll-restoration';
 export type {
+  CraftNavigationAttempt,
   CraftNavigationBlocker,
   CraftNavigationBlockerOptions,
 } from './lib/craft-navigation-blocker';

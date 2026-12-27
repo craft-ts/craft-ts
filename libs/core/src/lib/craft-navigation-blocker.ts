@@ -5,16 +5,30 @@ import {
   craftSignal,
   type CraftSignal,
 } from './host/craft-signal';
+import {
+  isYieldableReactiveValue,
+  rawReactiveValue,
+  type YieldableReactiveValue,
+} from './reactive-read';
 import type { CraftNavigationExtras } from './craft-router-tokens';
+
+/** The attempt to leave that {@link CraftNavigationBlockerOptions.when} is asked about. */
+export interface CraftNavigationAttempt {
+  /** The address aimed at; absent when the tab is closed or reloaded. */
+  readonly url?: string;
+}
 
 /** What {@link CraftRouter.block} needs to know to keep the user on the page. */
 export interface CraftNavigationBlockerOptions {
   /**
    * Asked on every attempt to leave the current page (a link, `navigate`, the
    * browser Back/Forward buttons and, unless `beforeUnload` is `false`, closing
-   * or reloading the tab). `true` blocks it. It may read signals.
+   * or reloading the tab). `true` blocks it. It may read signals, or be the
+   * reader of a `state` or a `craftComputed`.
    */
-  readonly when: () => boolean;
+  readonly when:
+    | ((attempt: CraftNavigationAttempt) => boolean)
+    | YieldableReactiveValue<boolean>;
   /** Also ask the browser to confirm closing or reloading the tab while `when()` holds (default `true`). */
   readonly beforeUnload?: boolean;
 }
@@ -29,12 +43,25 @@ export interface CraftNavigationBlocker {
   readonly status: CraftSignal<'idle' | 'blocked'>;
   /** The URL the held navigation was heading to. */
   readonly next: CraftSignal<string | null>;
-  /** Let the held navigation through. Resolves like the navigation would have. */
+  /**
+   * Agree to leave. The held navigation goes through once every blocker holding
+   * it has agreed, and resolves like the navigation would have; `false` while
+   * another one still holds it.
+   */
   proceed(): Promise<boolean>;
   /** Drop the held navigation and stay on the page. */
   reset(): void;
-  /** Stop blocking. */
+  /** Stop blocking. The other blockers keep holding. */
   dispose(): void;
+}
+
+function asks(
+  { when }: CraftNavigationBlockerOptions,
+  attempt: CraftNavigationAttempt,
+): boolean {
+  return isYieldableReactiveValue(when)
+    ? rawReactiveValue(when)()
+    : when(attempt);
 }
 
 type Held = {
@@ -52,6 +79,8 @@ export interface CraftNavigationGate {
   block(options: CraftNavigationBlockerOptions): CraftNavigationBlocker;
   /** Whether a navigation to `url` is held (and recorded) rather than allowed. */
   hold(url: string, extras?: CraftNavigationExtras): boolean;
+  /** Drops the held navigation, whoever holds it. */
+  release(): void;
   dispose(): void;
 }
 
@@ -69,7 +98,7 @@ export function createCraftNavigationGate(
 
   const onBeforeUnload = (event: BeforeUnloadEvent): void => {
     for (const { options } of entries) {
-      if (options.beforeUnload !== false && options.when()) {
+      if (options.beforeUnload !== false && asks(options, {})) {
         event.preventDefault();
         // Legacy browsers only show their prompt when `returnValue` is set.
         event.returnValue = '';
@@ -84,8 +113,13 @@ export function createCraftNavigationGate(
       win?.removeEventListener('beforeunload', onBeforeUnload);
       entries.clear();
     },
+    release() {
+      held.set(null);
+    },
     hold(url, extras) {
-      const by = new Set([...entries].filter(({ options }) => options.when()));
+      const by = new Set(
+        [...entries].filter(({ options }) => asks(options, { url })),
+      );
       if (by.size === 0) return false;
       held.set({ url, extras, by });
       return true;
@@ -98,6 +132,16 @@ export function createCraftNavigationGate(
         proceed() {
           const current = held();
           if (!mine() || !current) return Promise.resolve(false);
+          const others = new Set(
+            [...current.by].filter(
+              (other) =>
+                other !== entry && asks(other.options, { url: current.url }),
+            ),
+          );
+          if (others.size > 0) {
+            held.set({ ...current, by: others });
+            return Promise.resolve(false);
+          }
           held.set(null);
           return go(current.url, current.extras);
         },
@@ -106,8 +150,13 @@ export function createCraftNavigationGate(
         },
         dispose() {
           craftBatch(() => {
-            blocker.reset();
             entries.delete(entry);
+            const current = held();
+            if (!current?.by.has(entry)) return;
+            const others = new Set(
+              [...current.by].filter((other) => other !== entry),
+            );
+            held.set(others.size > 0 ? { ...current, by: others } : null);
           });
         },
       };

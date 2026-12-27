@@ -10,6 +10,7 @@ import {
 import type { DevtoolView } from './devtool-view-state';
 import type { Messages } from './messages';
 import { viewTabs } from './view-tabs.style';
+import { emitOutput } from '@craft-ts/core';
 
 /** The tabs that switch which devtool view is on screen. */
 export const ViewTabs = craftComponent(
@@ -43,7 +44,7 @@ export const ViewTabs = craftComponent(
             return String((yield* devtoolView()) === 'application');
           },
           *click() {
-            chooseDevtoolView('application');
+            yield* emitOutput(chooseDevtoolView, 'application');
           },
         },
         [
@@ -70,7 +71,7 @@ export const ViewTabs = craftComponent(
             return String((yield* devtoolView()) === 'visual');
           },
           *click() {
-            chooseDevtoolView('visual');
+            yield* emitOutput(chooseDevtoolView, 'visual');
           },
         },
         [
@@ -107,7 +108,7 @@ export const ViewTabs = craftComponent(
             return String((yield* devtoolView()) === 'template');
           },
           *click() {
-            chooseDevtoolView('template');
+            yield* emitOutput(chooseDevtoolView, 'template');
           },
         },
         [
@@ -144,7 +145,7 @@ export const ViewTabs = craftComponent(
             return String((yield* devtoolView()) === 'review');
           },
           *click() {
-            chooseDevtoolView('review');
+            yield* emitOutput(chooseDevtoolView, 'review');
           },
         },
         [
@@ -181,7 +182,7 @@ export const ViewTabs = craftComponent(
             return String((yield* devtoolView()) === 'folder-layout');
           },
           *click() {
-            chooseDevtoolView('folder-layout');
+            yield* emitOutput(chooseDevtoolView, 'folder-layout');
           },
         },
         [
@@ -218,7 +219,7 @@ export const ViewTabs = craftComponent(
             return String((yield* devtoolView()) === 'bypasses');
           },
           *click() {
-            chooseDevtoolView('bypasses');
+            yield* emitOutput(chooseDevtoolView, 'bypasses');
           },
         },
         [

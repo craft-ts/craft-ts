@@ -1,7 +1,7 @@
 'use strict';
 
 const ariaQuery = require('aria-query');
-const { parseHyperscriptCall } = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 module.exports = {
   meta: {
@@ -16,6 +16,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);

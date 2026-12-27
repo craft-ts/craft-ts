@@ -19,13 +19,17 @@ export function preservedResource<T, R>(
   const raw = original as unknown as {
     __craftRawValue: Signal<T | undefined>;
     __craftRawStatus: Signal<string>;
+    __craftCaptureParams: () => () => boolean;
   };
   const preserved = craftSignal<T | undefined>(config.defaultValue);
   // True once a real value (resolved, local, or set by the user) is kept. The
   // initial `defaultValue` is not a previous value: the first load stays
   // `'loading'`.
   const keepsPrevious = craftSignal(false);
+  // Whether the params in force are still those of the kept value.
+  let isForSameParams = (): boolean => true;
   const publish = (value: T | undefined, real = true): void => {
+    isForSameParams = raw.__craftCaptureParams();
     craftBatch(() => {
       preserved.set(value);
       keepsPrevious.set(real && value !== undefined);
@@ -33,11 +37,12 @@ export function preservedResource<T, R>(
   };
   const preserveWatch = craftWatch(() => {
     const status = raw.__craftRawStatus();
-    if (status !== 'loading' && status !== 'reloading') {
-      publish(
-        status === 'error' ? undefined : raw.__craftRawValue(),
-        status !== 'idle',
-      );
+    if (status === 'error') {
+      // A failed reload keeps what it was refreshing. A failed load for other
+      // params has nothing of its own to show.
+      if (!untracked(isForSameParams)) publish(undefined);
+    } else if (status !== 'loading' && status !== 'reloading') {
+      publish(raw.__craftRawValue(), status !== 'idle');
     }
   });
   const value = (() => {

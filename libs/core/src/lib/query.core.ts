@@ -1,3 +1,4 @@
+import type { REFUSES_STALE_TIME, RefusesStaleTime } from './reload-policy';
 import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { Signal, WritableSignal } from './host/craft-compat';
 import type { CraftResourceStatus } from './util/craft-resource-status';
@@ -664,6 +665,9 @@ export type InsertionStateFactoryContext<StateType, PreviousInsertionsOutputs> =
     insertions: keyof PreviousInsertionsOutputs extends string | symbol
       ? YieldableInsertionMethods<PreviousInsertionsOutputs>
       : never;
+    // In the object, not intersected: an intersection makes TypeScript refuse
+    // an insertion typed ahead for `T | undefined`.
+    readonly [REFUSES_STALE_TIME]?: RefusesStaleTime[typeof REFUSES_STALE_TIME];
   };
 
 export type QueryParamsMethods<QueryParamsState> = {
@@ -772,6 +776,7 @@ export type InsertionsResourcesFactory<
   Idle extends string = string extends PrimitiveName
     ? string
     : ResourceIdleSources<PrimitiveName, ResourceParams>,
+  ContextBrand = unknown,
 > = (
   context: InsertionResourceFactoryContext<
     GroupIdentifier,
@@ -781,7 +786,8 @@ export type InsertionsResourcesFactory<
     PreviousInsertionsOutputs,
     PrimitiveName,
     Idle
-  >,
+  > &
+    ContextBrand,
 ) => Generator<Yielded, void, unknown>;
 
 export type InsertionsStateFactory<

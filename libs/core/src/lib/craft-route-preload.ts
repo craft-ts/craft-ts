@@ -240,7 +240,11 @@ export function takePreparedChain(
     // which may not be over, keeps its own notes.
     const scope = {
       ...prepared.scope,
-      levels: levels.map((level) => ({ ...level, reads: new Set<string>() })),
+      levels: levels.map((level) => ({
+        ...level,
+        reads: new Set<string>(),
+        awaited: new Set<object>(),
+      })),
     };
     return {
       outcome: null,

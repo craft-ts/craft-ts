@@ -880,6 +880,253 @@ describe('insertQueryCache', () => {
   });
 });
 
+describe('insertQueryCache: what a reopening restores', () => {
+  const store: Record<string, string> = {};
+  const storage = {
+    getItem: (key: string) => store[key] ?? null,
+    setItem: (key: string, value: string) => {
+      store[key] = value;
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => Object.keys(store).forEach((key) => delete store[key]),
+    key: (index: number) => Object.keys(store)[index] ?? null,
+    get length() {
+      return Object.keys(store).length;
+    },
+  } as unknown as Storage;
+
+  /** A new application on the same storage. */
+  const open = () => {
+    CraftTestBed.resetTestingModule();
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideLocalStoragePersister(),
+        provideStoragePersister(function* () {
+          return yield* LocalStoragePersister();
+        }),
+      ],
+    });
+  };
+
+  beforeEach(() => {
+    Object.keys(store).forEach((key) => delete store[key]);
+    vi.stubGlobal('localStorage', storage);
+    vi.spyOn(window, 'localStorage', 'get').mockReturnValue(storage);
+    vi.useFakeTimers();
+    open();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  let version = 1;
+  const run = vi.fn();
+  const loader = async ({ params }: { params: string }) => {
+    run(params);
+    const current = version;
+    await wait(100);
+    if (params === 'boom') throw new Error('boom');
+    return { saved: `${params}:${current}` };
+  };
+  const identity = (key: string) => craftUnique({ storeName: 'reopen', key });
+
+  const actions = {
+    mutation: () => {
+      const ref = craftUse(
+        mutation(
+          'save',
+          { method: (id: string) => id, loader },
+          insertQueryCache(identity('mutation')),
+        ),
+      );
+      return { ref, call: (id: string) => ref.mutate(id) };
+    },
+    asyncProcess: () => {
+      const ref = craftUse(
+        asyncProcess(
+          'compute',
+          { method: (id: string) => id, loader },
+          insertQueryCache(identity('process')),
+        ),
+      );
+      return { ref, call: (id: string) => ref.method(id) };
+    },
+  };
+
+  const byId = {
+    mutation: () => {
+      const ref = craftUse(
+        mutation(
+          'saveById',
+          {
+            method: (id: string) => id,
+            identifier: (id: string) => id,
+            loader,
+          },
+          insertQueryCache(identity('mutationById')),
+        ),
+      );
+      return {
+        entry: (id: string) => ref.select(id),
+        call: (id: string) => ref.mutate(id),
+      };
+    },
+    asyncProcess: () => {
+      const ref = craftUse(
+        asyncProcess(
+          'computeById',
+          {
+            method: (id: string) => id,
+            identifier: (id: string) => id,
+            loader,
+          },
+          insertQueryCache(identity('processById')),
+        ),
+      );
+      return {
+        entry: (id: string) => ref.select(id),
+        call: (id: string) => ref.method(id),
+      };
+    },
+  };
+
+  describe.each(['mutation', 'asyncProcess'] as const)('%s', (kind) => {
+    beforeEach(() => {
+      version = 1;
+      run.mockClear();
+    });
+
+    it('restores the last result at opening and runs the next call', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        actions[kind]().call('a');
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      version = 2;
+      open();
+      await CraftTestBed.runInCraftContext(async () => {
+        const { ref, call } = actions[kind]();
+        expect(craftUse(ref.value())).toEqual({ saved: 'a:1' });
+        expect(craftUse(ref.status())).toBe('local');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(run).toHaveBeenCalledTimes(1);
+
+        call('a');
+        await vi.advanceTimersByTimeAsync(10);
+        expect(craftUse(ref.status())).toBe('loading');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(craftUse(ref.value())).toEqual({ saved: 'a:2' });
+        expect(run).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('keeps the last success after an interrupted or failed run', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const { call } = actions[kind]();
+        call('a');
+        await vi.advanceTimersByTimeAsync(200);
+        call('boom');
+        await vi.advanceTimersByTimeAsync(200);
+        call('b'); // the app closes while it runs
+        await vi.advanceTimersByTimeAsync(10);
+      });
+
+      run.mockClear();
+      open();
+      await CraftTestBed.runInCraftContext(async () => {
+        const { ref } = actions[kind]();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(craftUse(ref.value())).toEqual({ saved: 'a:1' });
+        expect(run).not.toHaveBeenCalled();
+      });
+    });
+
+    it('with identifier, never relaunches an interrupted, failed or old entry', async () => {
+      await CraftTestBed.runInCraftContext(async () => {
+        const { call } = byId[kind]();
+        call('a');
+        call('boom');
+        await vi.advanceTimersByTimeAsync(200);
+        call('b'); // the app closes while it runs
+        await vi.advanceTimersByTimeAsync(10);
+      });
+
+      version = 2;
+      run.mockClear();
+      open();
+      await vi.advanceTimersByTimeAsync(60_000);
+      await CraftTestBed.runInCraftContext(async () => {
+        const { entry, call } = byId[kind]();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(run).not.toHaveBeenCalled();
+        const restored = entry('a');
+        expect(restored && craftUse(restored.value())).toEqual({
+          saved: 'a:1',
+        });
+        expect(entry('b')).toBeUndefined();
+        expect(entry('boom')).toBeUndefined();
+
+        call('a');
+        await vi.advanceTimersByTimeAsync(200);
+        const rerun = entry('a');
+        expect(rerun && craftUse(rerun.value())).toEqual({ saved: 'a:2' });
+        expect(run).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+
+  it('ignores staleTime on a state, which is never reloaded', () =>
+    CraftTestBed.runInCraftContext(() => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      localStorage.setItem(
+        'craft-ts-reopen-resource-stale',
+        JSON.stringify({ queryValue: 2, timestamp: 0 }),
+      );
+      // A widened `staleTime` passes the types: it must still do nothing.
+      const options: QueryCachePersistOptions = {
+        staleTime: 1000,
+        keepStoredFor: Infinity,
+      };
+      const value = craftUse(
+        state('stale', 1, insertQueryCache(identity('stale'), options)),
+      );
+      expect(craftUse(value())).toBe(2);
+      expect(error).not.toHaveBeenCalled();
+    }));
+
+  it('keeps a state without expiry by default, and honours keepStoredFor', async () => {
+    const draft = () =>
+      craftUse(state('draft', '', insertQueryCache(identity('draft'))));
+    const short = () =>
+      craftUse(
+        state(
+          'short',
+          '',
+          insertQueryCache(identity('short'), { keepStoredFor: 1000 }),
+        ),
+      );
+    await CraftTestBed.runInCraftContext(async () => {
+      for (const key of ['draft', 'short']) {
+        localStorage.setItem(
+          `craft-ts-reopen-resource-${key}`,
+          JSON.stringify({ queryValue: 'typed', timestamp: Date.now() }),
+        );
+      }
+    });
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+    open();
+    await CraftTestBed.runInCraftContext(async () => {
+      expect(craftUse(draft()())).toBe('typed');
+      expect(craftUse(short()())).toBe('');
+    });
+  });
+});
+
 function wait(ms: number) {
   return new Promise<void>((resolve) => {
     setTimeout(resolve, ms);

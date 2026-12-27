@@ -1,10 +1,10 @@
 'use strict';
 
 const {
-  parseHyperscriptCall,
   hasProp,
   staticPropString,
   hasCraftRouterLinkPipe,
+  hyperscriptOf,
 } = require('./hyperscript-walk.cjs');
 
 const URL_SCHEME = /^[a-z][a-z\d+.-]*:/i;
@@ -39,6 +39,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);

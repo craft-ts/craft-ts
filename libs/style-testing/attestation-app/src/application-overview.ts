@@ -23,6 +23,7 @@ import {
   state,
   craftService,
   craftPrivate,
+  emitOutput,
 } from '@craft-ts/core';
 import type { ApplicationCaptureInventoryItem } from '@craft-ts/dev-tools/attestation-review';
 import { applicationOverview } from './application-overview.style';
@@ -54,6 +55,7 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
       );
       const pageFilter = yield* state('pageFilter', '', function* ({ set }) {
         yield* craftMethod('choose', (value: string) => set(value));
+        yield* craftMethod('chooseFromProgress', (name: string) => set(name));
       });
       const scenarioFilter = yield* state(
         'scenarioFilter',
@@ -206,14 +208,14 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
         const written = yield* note();
         if (!subjects.length || (verdict === 'rejected' && !written.trim()))
           return;
-        decide({ subjects, verdict, note: written });
+        yield* emitOutput(decide, { subjects, verdict, note: written });
         yield* selected.clear();
       });
       yield* craftMethod('next', function* () {
         const capture = (yield* visible()).find(
           (c) => c.image && !c.error && ['review', 'missing'].includes(c.state),
         );
-        if (capture) inspect(capture.subject);
+        if (capture) yield* emitOutput(inspect, capture.subject);
       });
     },
   );
@@ -250,7 +252,7 @@ export const ApplicationOverview = craftComponent(
                 type: 'button',
                 class: applicationOverview.button,
                 *click() {
-                  yield* (yield* ApplicationOverviewView()).pageFilter.choose(
+                  yield* (yield* ApplicationOverviewView()).pageFilter.chooseFromProgress(
                     (yield* page()).name,
                   );
                 },
@@ -552,7 +554,7 @@ export const ApplicationOverview = craftComponent(
                       return (yield* row()).disabled;
                     },
                     *click() {
-                      inputs.inspect((yield* row()).subject);
+                      yield* emitOutput(inputs.inspect, (yield* row()).subject);
                     },
                   },
                   'Examiner et donner un verdict',

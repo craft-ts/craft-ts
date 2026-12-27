@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseHyperscriptCall } = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 const {
   STYLE_PACKAGE,
   bindingOf,
@@ -42,6 +42,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     const sourceCode = context.sourceCode ?? context.getSourceCode();
 
     const isAssignCall = (node) => {

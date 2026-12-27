@@ -307,6 +307,11 @@ sends a raw body with `putBinary(...)`. `CraftBinaryHttpClient` currently expose
 `PUT` for raw bodies; use `CraftHttpClient.post(...)`, `.put(...)`, or
 `.patch(...)` when the server expects a JSON payload.
 
+`post`, `put` and `patch` send `payload` as JSON. A `FormData`, `Blob`,
+`ArrayBuffer`, `URLSearchParams` or stream would arrive empty, so passing one as
+the payload does not type-check. The check looks at the payload itself: it does
+not see a file kept inside an object or a list, nor a call to `request(...)`.
+
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.
 
@@ -458,6 +463,11 @@ The same pattern supports selecting a nested object property with
 **This is already the default.** When `params` change, the previous value stays
 visible until the new one resolves, so a paginated list never blanks out
 mid-navigation.
+
+A failed reload keeps the value too, as long as `params` did not change:
+`status()` is `'error'` and `value()` still returns the last result. When the
+load for new `params` fails, `value()` is `undefined`, because the old result
+does not belong to them.
 
 You only touch the option to turn it **off**:
 
@@ -858,6 +868,10 @@ yield* userQuery.call('forbidden');
 Returning a `craftException` from `method` means the loader never runs — you
 don't send a request you already know will fail.
 
+`params` and `loader` are `undefined` when nothing failed there. With an
+`identifier`, `loader` is a record of exceptions by identifier, empty when
+nothing failed.
+
 ## Pitfalls
 
 **Return `undefined` from `params` to disable the query.** This cancels the
@@ -1157,7 +1171,9 @@ loader: function* () {
   aborts nothing, and the resources are released with the owner.
 - The loader of a retriggered `mutation` or `asyncProcess` run **is** resumed,
   because the work it started stays valid: there, reading `abortSignal.aborted`
-  after `yield*` does work. Destroying the owner still drops it while it is
+  after `yield*` does work. One exception for `asyncProcess`: a retriggered run
+  stops at its `craftSleep`, the one in progress and any it would reach later,
+  so a debounce runs once. Destroying the owner still drops it while it is
   suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
 
 The [`no-dead-abort-check-in-query-loader`](/guide/routing/oxlint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)

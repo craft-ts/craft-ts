@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "0b10df948949e345",
+  "graphHash": "3cae0d70936a7021",
   "routes": [
     "",
     ":recipeId",
@@ -263,6 +263,7 @@ export const architectureCatalog = {
     "playLabel",
     "prepareThumbnails",
     "presentation",
+    "preview",
     "previousDisabled",
     "problemEventsState",
     "problemHidden",
@@ -326,6 +327,7 @@ export const architectureCatalog = {
     "sendContextToAi",
     "sendDialogCopied",
     "sendDialogInstruction",
+    "sendDialogPreview",
     "sendDialogPromptOptions",
     "session",
     "sessionFacts",
@@ -344,7 +346,9 @@ export const architectureCatalog = {
     "setOpen",
     "setOptions",
     "setPanelOffset",
+    "setPreview",
     "setPromptOptions",
+    "setSendDialogPreview",
     "setStatus",
     "setTimelineExpanded",
     "severalApps",
@@ -493,7 +497,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:266>"
+      "url": "<unresolved:ai-send-context-chat.ts:286>"
     }
   ],
   "uniques": [],

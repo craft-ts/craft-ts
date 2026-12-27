@@ -346,6 +346,33 @@ type CraftHttpClientBodyConfig = CraftHttpClientBaseConfig & {
   payload: unknown | null;
 };
 
+/** Bodies `JSON.stringify` empties: they reach the server as `{}`. */
+type CraftHttpNonJsonBody =
+  | FormData
+  | Blob
+  | ArrayBuffer
+  | URLSearchParams
+  | ReadableStream;
+
+type CraftHttpNonJsonBodyConfig = CraftHttpClientBaseConfig & {
+  payload: CraftHttpNonJsonBody | null | undefined;
+};
+
+/** What a JSON method returns for a binary payload: not a request to yield. */
+export type CraftHttpPayloadNotJson<
+  Reason = 'payload is sent as JSON, so FormData, Blob, ArrayBuffer, URLSearchParams and streams arrive empty: use CraftBinaryHttpClient.put, or putBinary on a named client',
+> = { readonly error: Reason };
+
+/**
+ * `Call` for the payloads the binary overload catches without being binary
+ * (`any`, `null`), else the refusal.
+ */
+type CraftHttpBinaryPayloadCall<Payload, Call> = 0 extends 1 & Payload
+  ? Call
+  : [Extract<Payload, CraftHttpNonJsonBody>] extends [never]
+    ? Call
+    : CraftHttpPayloadNotJson;
+
 type CraftBinaryHttpClientBodyConfig = CraftHttpClientBaseConfig & {
   payload: BodyInit | null;
 };
@@ -562,27 +589,63 @@ export type CraftHttpClientDsl<
     ClientName,
     Yielded
   >;
-  post: <const Config extends CraftHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => CraftHttpClientCall<
-    CraftHttpRequestFromConfig<'POST', WithFullUrl<BaseUrl, Config>>,
-    ClientName,
-    Yielded
-  >;
-  put: <const Config extends CraftHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => CraftHttpClientCall<
-    CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
-    ClientName,
-    Yielded
-  >;
-  patch: <const Config extends CraftHttpClientBodyConfig>(
-    build: (helpers: CraftHttpClientBuilderHelpers) => Config,
-  ) => CraftHttpClientCall<
-    CraftHttpRequestFromConfig<'PATCH', WithFullUrl<BaseUrl, Config>>,
-    ClientName,
-    Yielded
-  >;
+  post: {
+    <const Config extends CraftHttpNonJsonBodyConfig>(
+      build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+    ): CraftHttpBinaryPayloadCall<
+      Config['payload'],
+      CraftHttpClientCall<
+        CraftHttpRequestFromConfig<'POST', WithFullUrl<BaseUrl, Config>>,
+        ClientName,
+        Yielded
+      >
+    >;
+    <const Config extends CraftHttpClientBodyConfig>(
+      build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+    ): CraftHttpClientCall<
+      CraftHttpRequestFromConfig<'POST', WithFullUrl<BaseUrl, Config>>,
+      ClientName,
+      Yielded
+    >;
+  };
+  put: {
+    <const Config extends CraftHttpNonJsonBodyConfig>(
+      build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+    ): CraftHttpBinaryPayloadCall<
+      Config['payload'],
+      CraftHttpClientCall<
+        CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
+        ClientName,
+        Yielded
+      >
+    >;
+    <const Config extends CraftHttpClientBodyConfig>(
+      build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+    ): CraftHttpClientCall<
+      CraftHttpRequestFromConfig<'PUT', WithFullUrl<BaseUrl, Config>>,
+      ClientName,
+      Yielded
+    >;
+  };
+  patch: {
+    <const Config extends CraftHttpNonJsonBodyConfig>(
+      build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+    ): CraftHttpBinaryPayloadCall<
+      Config['payload'],
+      CraftHttpClientCall<
+        CraftHttpRequestFromConfig<'PATCH', WithFullUrl<BaseUrl, Config>>,
+        ClientName,
+        Yielded
+      >
+    >;
+    <const Config extends CraftHttpClientBodyConfig>(
+      build: (helpers: CraftHttpClientBuilderHelpers) => Config,
+    ): CraftHttpClientCall<
+      CraftHttpRequestFromConfig<'PATCH', WithFullUrl<BaseUrl, Config>>,
+      ClientName,
+      Yielded
+    >;
+  };
   request: <const Config extends CraftHttpClientRequestConfig>(
     build: (helpers: CraftHttpClientBuilderHelpers) => Config,
   ) => CraftHttpClientCall<

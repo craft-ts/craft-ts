@@ -20,6 +20,24 @@ describe('prefer-query-params-for-filter-state', () => {
     ]);
   });
 
+  it('says nothing for an asyncProcess whose loader saves to storage', async () => {
+    const messages = await lint(`
+      import { asyncProcess, state } from '@craft-ts/core';
+
+      const open = state('open', false);
+      asyncProcess('save', {
+        params: open,
+        loader: async ({ params }) => localStorage.setItem('panel', params),
+      });
+      asyncProcess('restore', {
+        params: open,
+        loader: async () => localStorage.getItem('panel'),
+      });
+    `);
+
+    expect(messages).toHaveLength(1);
+  });
+
   it('reports a combination of state values through a local computed', async () => {
     const messages = await lint(`
       import { craftComputed, query, state } from '@craft-ts/core';

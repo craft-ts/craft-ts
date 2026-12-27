@@ -365,3 +365,120 @@ describe('releasing what a query loader only uses', () => {
     },
   );
 });
+
+describe('a superseded run and craftSleep', () => {
+  const sleeping = (done: string[]) =>
+    function* ({ params }: { params: string }) {
+      yield* craftSleep(20);
+      done.push(params);
+      return params;
+    };
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+  it('asyncProcess with params stops there, as a query does', async () => {
+    const done: string[] = [];
+    const params = craftSignal<string | undefined>('a');
+    CraftTestBed.runInCraftContext(() =>
+      craftUse(asyncProcess('slept', { params, loader: sleeping(done) })),
+    );
+    await macrotask();
+
+    params.set('b');
+    await settle();
+
+    expect(done).toEqual(['b']);
+  });
+
+  it('asyncProcess with a method stops there: a debounce runs once', async () => {
+    const done: string[] = [];
+    const ref = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        asyncProcess('debounced', {
+          method: (term: string) => term,
+          loader: sleeping(done),
+        }),
+      ),
+    );
+
+    craftUse(ref.method('a'));
+    await macrotask();
+    craftUse(ref.method('b'));
+    await settle();
+
+    expect(done).toEqual(['b']);
+    expect(craftUse(ref.value())).toBe('b');
+  });
+
+  it('asyncProcess with an identifier only stops the same entry', async () => {
+    const done: string[] = [];
+    const ref = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        asyncProcess('perId', {
+          method: (search: { id: string; term: string }) => search,
+          identifier: (search) => search.id,
+          loader: function* ({ params }) {
+            yield* craftSleep(20);
+            done.push(params.term);
+            return params.term;
+          },
+        }),
+      ),
+    );
+
+    craftUse(ref.method({ id: '1', term: 'a' }));
+    craftUse(ref.method({ id: '2', term: 'other' }));
+    await macrotask();
+    craftUse(ref.method({ id: '1', term: 'ab' }));
+    await settle();
+
+    expect(done).toEqual(['other', 'ab']);
+  });
+
+  it('asyncProcess stops at a craftSleep reached after the abort', async () => {
+    const { requests, loader } = tracedLoader();
+    const steps: string[] = [];
+    const ref = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        asyncProcess('late', {
+          method: (id: string) => id,
+          loader: function* (context) {
+            const value = yield* loader(context);
+            steps.push('after await');
+            yield* craftSleep(1);
+            steps.push('after sleep');
+            return value;
+          },
+        }),
+      ),
+    );
+    craftUse(ref.method('first'));
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    craftUse(ref.method('second'));
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+
+    requests[0].resolve('late');
+    await settle();
+
+    expect(steps).toEqual(['after await']);
+  });
+
+  it('mutation is not stopped', async () => {
+    const done: string[] = [];
+    const ref = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        mutation('slow', {
+          method: (id: string) => id,
+          loader: sleeping(done),
+        }),
+      ),
+    );
+
+    craftUse(ref.mutate('a'));
+    await macrotask();
+    craftUse(ref.mutate('b'));
+    await settle();
+
+    expect(done).toEqual(['a', 'b']);
+  });
+});

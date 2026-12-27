@@ -18,10 +18,9 @@
 const {
   hasDynamicAccessibleName,
   hasProp,
-  parseHyperscriptCall,
   staticPropString,
-  staticTextContent,
   walk,
+  hyperscriptOf,
 } = require('./hyperscript-walk.cjs');
 
 const LABELABLE_TAGS = new Set([
@@ -59,24 +58,6 @@ function labelFor(labelCall) {
   return { present, value };
 }
 
-/**
- * The first labelable descendant of a label's children in source order —
- * the control a label without a `for` attribute labels.
- */
-function firstLabelableDescendant(children, sourceCode) {
-  let found;
-  if (!children) return found;
-  walk(children, sourceCode, (candidate) => {
-    if (found) return 'skip';
-    const call = parseHyperscriptCall(candidate);
-    if (call && isLabelableCall(call)) {
-      found = call;
-      return 'skip';
-    }
-  });
-  return found;
-}
-
 function contains(outer, inner) {
   return (
     !!outer &&
@@ -86,35 +67,58 @@ function contains(outer, inner) {
   );
 }
 
-/** The nearest `label` call whose children contain `node`, if any. */
-function wrappingLabel(node) {
-  for (let current = node.parent; current; current = current.parent) {
-    if (current.type !== 'CallExpression') continue;
-    const call = parseHyperscriptCall(current);
-    if (call && call.tag === 'label') {
-      return contains(call.children, node) ? call : undefined;
-    }
-  }
-  return undefined;
-}
+/** The helpers that read hyperscript calls, bound to the linted file. */
+function labelableOf(context) {
+  const { parseHyperscriptCall, staticTextContent } = hyperscriptOf(context);
 
-/**
- * Whether the label's content provides an accessible name, ignoring the
- * labelled control's own subtree. Text follows the same notion as
- * `hasAccessibleName`: static text, i18n `t(...)`/`translate(...)` calls, or a
- * dynamic child.
- */
-function labelProvidesName(labelCall, controlNode) {
-  const text = staticTextContent(labelCall.children, controlNode).trim();
-  if (text.length > 0) return true;
-  return hasDynamicAccessibleName(labelCall.children, controlNode);
+  /**
+   * The first labelable descendant of a label's children in source order —
+   * the control a label without a `for` attribute labels.
+   */
+  function firstLabelableDescendant(children, sourceCode) {
+    let found;
+    if (!children) return found;
+    walk(children, sourceCode, (candidate) => {
+      if (found) return 'skip';
+      const call = parseHyperscriptCall(candidate);
+      if (call && isLabelableCall(call)) {
+        found = call;
+        return 'skip';
+      }
+    });
+    return found;
+  }
+
+  /** The nearest `label` call whose children contain `node`, if any. */
+  function wrappingLabel(node) {
+    for (let current = node.parent; current; current = current.parent) {
+      if (current.type !== 'CallExpression') continue;
+      const call = parseHyperscriptCall(current);
+      if (call && call.tag === 'label') {
+        return contains(call.children, node) ? call : undefined;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Whether the label's content provides an accessible name, ignoring the
+   * labelled control's own subtree. Text follows the same notion as
+   * `hasAccessibleName`: static text, i18n `t(...)`/`translate(...)` calls, or a
+   * dynamic child.
+   */
+  function labelProvidesName(labelCall, controlNode) {
+    const text = staticTextContent(labelCall.children, controlNode).trim();
+    if (text.length > 0) return true;
+    return hasDynamicAccessibleName(labelCall.children, controlNode);
+  }
+
+  return { firstLabelableDescendant, wrappingLabel, labelProvidesName };
 }
 
 module.exports = {
   LABELABLE_TAGS,
   isLabelableCall,
   labelFor,
-  firstLabelableDescendant,
-  wrappingLabel,
-  labelProvidesName,
+  labelableOf,
 };

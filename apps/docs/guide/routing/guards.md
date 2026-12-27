@@ -300,9 +300,17 @@ the guard re-evaluates synchronously and applies [`handleExceptions`](/guide/con
 never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuards: false`.
 
 [The same answers](#what-lets-in) let the visitor stay. `false`, the result of `createUrlTree(...)`
-and an error close the page too. A guard that has to **wait** when it runs again, with
-`craftUntilSettled` or `craftUntilDefined`, keeps the page meanwhile. A guard that waits for a
-request of its own is therefore checked on entry only: read a query of a service instead.
+and an error close the page too.
+
+A live guard goes on past `craftUntilSettled` or `craftUntilDefined` when what it waits for is
+**shared**, such as a query of a service: the same one it waited for on entry. It follows the query
+and everything read after it. While the query loads again, the page stays; it closes only if the new
+answer says so.
+
+What the guard creates itself, a query or an HTTP call, is new at each run. The guard stops there
+and keeps the page: that part is checked on entry only. So read a query of a service when access can
+be lost. A shared wait placed before it now lets the guard reach it again on each change, which
+sends its request again.
 
 ## How composition works
 
@@ -446,10 +454,9 @@ reactive; prefer the HTTP form for one-shots):
 
 ### `craftUntilDefined` — await a readiness signal
 
-`craftUntilDefined(signal)` suspends until `signal()` is no longer `undefined`, then returns its
-non-nullable value. There is no exception channel — use it to wait on a plain readiness signal, such
-as a `craftSignal`. Do not give it a `state` or another primitive: reading one gives a generator,
-which is never `undefined`.
+`craftUntilDefined(value)` suspends until the value is no longer `undefined`, then returns it,
+non-nullable. It takes a signal, such as a `craftSignal`, or the reader of a `state` or a
+`craftComputed`. There is no exception channel — use it to wait on a plain readiness value.
 
 <<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#defined
 

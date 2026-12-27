@@ -879,6 +879,21 @@ export function ɵgetCraftFieldInternals<T>(
 
 /**
  * @internal
+ * The child field of one property of the model. `field[key]` answers the field's
+ * own members first, so it cannot read a property named `value` or `length`.
+ */
+export function ɵgetCraftFieldChild<T>(
+  field: CraftField<T>,
+  key: string,
+): CraftFieldTree<unknown> {
+  return getOrCreateChild(
+    ɵgetCraftFieldInternals(field) as CraftFieldInternals<unknown>,
+    /^\d+$/.test(key) ? Number(key) : key,
+  );
+}
+
+/**
+ * @internal
  * Create (or return a cached) child field whose value is **derived** from the
  * parent via an arbitrary lens (read + write functions), rather than indexed
  * by an object key or array index.

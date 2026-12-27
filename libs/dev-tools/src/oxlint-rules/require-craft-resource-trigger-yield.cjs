@@ -1,3 +1,6 @@
+const { findVariable } = require('./craft-handle-utils.cjs');
+const { withTypes } = require('./rule-types.cjs');
+
 const PRIMITIVE_METHODS = {
   query: new Set(['call']),
   mutation: new Set(['mutate']),
@@ -6,17 +9,27 @@ const PRIMITIVE_METHODS = {
 
 const CORE_PACKAGE = '@craft-ts/core';
 
-module.exports = {
+// `reload`/`refresh` of the public face of a resource is a generator: calling
+// it without `yield*` runs nothing. The receiver must be proven to be one, so
+// that `location.reload()` or `page.reload()` are left alone.
+const LAZY_ACTIONS = new Set(['reload', 'refresh']);
+// The brand `YieldableReactiveAction` puts on those actions, read from types.
+const ACTION_BRAND = 'RAW_REACTIVE_ACTION';
+const BOUNDARY_DECLARATIONS = /[\\/]browser-boundaries(\.d)?\.ts$/;
+
+module.exports = withTypes({
   meta: {
     type: 'problem',
     docs: {
       description:
-        'Require query, mutation, and asyncProcess triggers to be consumed with yield* inside generator functions.',
+        'Require query, mutation, and asyncProcess triggers to be consumed with yield* inside generator functions, and resource reload()/refresh() actions wherever their result is dropped.',
     },
     schema: [],
     messages: {
       requireYield:
         '{{primitive}}.{{method}}(...) must be consumed with `yield*` inside a generator function.',
+      lazyAction:
+        '{{method}}() does nothing until it is consumed: write `yield* {{receiver}}.{{method}}()` inside a generator function.',
     },
   },
 
@@ -26,6 +39,8 @@ module.exports = {
     const primitiveNames = new Map();
     const primitiveRefs = new Map();
     const calls = [];
+    // Lazy: typed services are only built for a receiver syntax cannot prove.
+    let typeServices;
 
     return {
       ImportDeclaration(node) {
@@ -97,6 +112,17 @@ module.exports = {
         }
 
         for (const node of calls) {
+          if (isDroppedLazyAction(node)) {
+            context.report({
+              node,
+              messageId: 'lazyAction',
+              data: {
+                method: node.callee.property.name,
+                receiver: sourceCode.getText(node.callee.object),
+              },
+            });
+            continue;
+          }
           if (!isInsideGeneratorFunction(node)) continue;
           const trigger = getTrigger(node);
           if (!trigger || isYieldStarConsumed(node)) continue;
@@ -109,6 +135,64 @@ module.exports = {
         }
       },
     };
+
+    function isDroppedLazyAction(node) {
+      const callee = node.callee;
+      return (
+        callee.type === 'MemberExpression' &&
+        !callee.computed &&
+        LAZY_ACTIONS.has(callee.property.name) &&
+        isDropped(node) &&
+        (isLocalResource(callee.object) || hasActionType(callee))
+      );
+    }
+
+    /**
+     * A resource this file creates, or the `resource` an insertion of one
+     * receives. The `reload` of the insertion context itself runs at once.
+     */
+    function isLocalResource(receiver) {
+      if (receiver.type !== 'Identifier') return false;
+      const definition = findVariable(receiver, sourceCode)?.defs[0];
+      if (definition?.type === 'Variable') {
+        return Boolean(findPrimitiveCreation(definition.node.init));
+      }
+      if (definition?.type !== 'Parameter') return false;
+      const insertion = definition.name.parent;
+      return (
+        insertion?.type === 'Property' &&
+        insertion.key.name === 'resource' &&
+        definition.node.params[0] === insertion.parent &&
+        definition.node.parent?.type === 'CallExpression' &&
+        Boolean(findPrimitiveCreation(definition.node.parent))
+      );
+    }
+
+    function hasActionType(callee) {
+      typeServices ??= sourceCode.parserServices ?? {};
+      const checker = typeServices.program?.getTypeChecker?.();
+      const tsNode = typeServices.esTreeNodeToTSNodeMap?.get(callee);
+      if (!checker || !tsNode) return false;
+      if (isBrowserBoundaryMember(checker, callee)) return false;
+      return checker
+        .getTypeAtLocation(tsNode)
+        .getProperties()
+        .some((property) => property.getName().includes(ACTION_BRAND));
+    }
+
+    /**
+     * The `reload` of a browser boundary (`BrowserLocationService`) is branded
+     * by its service type but runs at once: consuming it would throw.
+     */
+    function isBrowserBoundaryMember(checker, callee) {
+      const receiver = typeServices.esTreeNodeToTSNodeMap.get(callee.object);
+      const member = receiver
+        ? checker.getTypeAtLocation(receiver).getProperty(callee.property.name)
+        : undefined;
+      return (member?.getDeclarations?.() ?? []).some((declaration) =>
+        BOUNDARY_DECLARATIONS.test(declaration.getSourceFile().fileName),
+      );
+    }
 
     function getTrigger(node) {
       if (node.callee.type !== 'MemberExpression') return null;
@@ -164,7 +248,7 @@ module.exports = {
       return undefined;
     }
   },
-};
+});
 
 function isInsideGeneratorFunction(node) {
   let current = node.parent;
@@ -177,6 +261,36 @@ function isInsideGeneratorFunction(node) {
       return current.generator === true;
     }
     current = current.parent;
+  }
+  return false;
+}
+
+/** Whether nothing receives the value of `node`. */
+function isDropped(node) {
+  let current = node;
+  for (let parent = current.parent; parent; parent = current.parent) {
+    switch (parent.type) {
+      case 'ExpressionStatement':
+        return true;
+      case 'YieldExpression':
+        return !parent.delegate;
+      case 'AwaitExpression':
+      case 'ChainExpression':
+      case 'ParenthesizedExpression':
+        break;
+      case 'UnaryExpression':
+        if (parent.operator !== 'void') return false;
+        break;
+      case 'LogicalExpression':
+        if (parent.right !== current) return false;
+        break;
+      case 'ConditionalExpression':
+        if (parent.test === current) return false;
+        break;
+      default:
+        return false;
+    }
+    current = parent;
   }
   return false;
 }

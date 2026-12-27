@@ -718,7 +718,7 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         'depends-on->craftComputed:text',
       ]);
       expect(readsOf(graph, 'craftComputed:summary')).toContain(
-        'calls->craftComputed:text',
+        'depends-on->craftComputed:text',
       );
       expect(readsOf(graph, 'craftComputed:initial')).toEqual(
         expect.arrayContaining([
@@ -729,6 +729,59 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         expect.arrayContaining([
           expect.stringMatching(/->craftComputed:text$/),
         ]),
+      );
+    });
+
+    it('reads the same members through the instance as through a local', async () => {
+      const root = await fixture({
+        'board.ts': `
+          ${TYPED_STUBS}
+          export const { Board } = craftService(
+            { name: 'Board', providedIn: 'global' },
+            function* () {
+              const machine = yield* state('machine', '', function* () {
+                yield* craftComputed('step', function* () { return 'todo'; });
+                yield* craftMethod('finish', () => undefined);
+              });
+              const save = yield* craftMethod('save', () => undefined);
+              return { machine, save };
+            },
+          );
+          export const { Panel } = craftService(
+            { name: 'Panel', providedIn: 'global' },
+            function* () {
+              yield* craftComputed('direct', function* () {
+                return yield* (yield* Board()).machine.step();
+              });
+              yield* craftComputed('local', function* () {
+                const { machine } = yield* Board();
+                return yield* machine.step();
+              });
+              yield* craftMethod('finishDirect', function* () {
+                yield* (yield* Board()).machine.finish();
+              });
+              yield* craftMethod('saveDirect', function* () {
+                yield* (yield* Board()).save();
+              });
+              return {};
+            },
+          );
+        `,
+      });
+
+      const graph = analyze(root);
+
+      expect(readsOf(graph, 'craftComputed:local')).toContain(
+        'depends-on->craftComputed:step',
+      );
+      expect(readsOf(graph, 'craftComputed:direct')).toContain(
+        'depends-on->craftComputed:step',
+      );
+      expect(readsOf(graph, 'craftMethod:finishDirect')).toContain(
+        'calls->craftMethod:finish',
+      );
+      expect(readsOf(graph, 'craftMethod:saveDirect')).toContain(
+        'calls->craftMethod:save',
       );
     });
 

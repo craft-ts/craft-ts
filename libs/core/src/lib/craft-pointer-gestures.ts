@@ -82,12 +82,7 @@ export function drag(
     const onPointerDown = (event: Event) => {
       const pointer = event as PointerEvent;
       if (pointer.button !== 0 || pointer.isPrimary === false) return;
-      const target = pointer.target;
-      if (
-        target instanceof Element &&
-        target !== context.element &&
-        target.closest(ignoreSelector())
-      )
+      if (isIgnoredTarget(pointer.target, context.element, ignoreSelector()))
         return;
       active = {
         pointerId: pointer.pointerId,
@@ -384,7 +379,9 @@ function isIgnoredTarget(
   host: Element,
   selector: string,
 ): boolean {
-  return (
-    target instanceof Element && target !== host && !!target.closest(selector)
-  );
+  if (!(target instanceof Element) || target === host) return false;
+  // Only what sits inside the host counts: `closest` also walks up to the host
+  // itself and above it, and a `button` host would ignore its own icon.
+  const ignored = target.closest(selector);
+  return ignored !== null && ignored !== host && host.contains(ignored);
 }

@@ -29,6 +29,7 @@ export {
   GUARD_AWAIT_REQUEST_MARKER,
 } from './craft-generator-markers';
 import {
+  isIteratorLike,
   SERVICE_YIELD_REQUEST_MARKER,
   SERVICE_DEPENDENCY_ACCESS_MARKER,
   SERVICE_APP_START_REQUEST_MARKER,
@@ -252,6 +253,11 @@ export type RuntimeGuardAwaitRequest =
       [GUARD_AWAIT_REQUEST_MARKER]: true;
       kind: 'settle';
       resource: GuardAwaitResourceLike;
+      /**
+       * The same from one run of the program to the next as long as the awaited
+       * resource is: what a live guard may go on past.
+       */
+      key: object;
       /** Name of the awaited query, which a server render starts on demand. */
       source?: string;
     }>
@@ -480,7 +486,7 @@ export function isGenerator(
   ) {
     return true;
   }
-  return typeof (value as { next?: unknown }).next === 'function';
+  return isIteratorLike(value);
 }
 
 const GENERATOR_PROTOTYPE: unknown = Object.getPrototypeOf(

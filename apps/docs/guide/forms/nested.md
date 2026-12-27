@@ -36,6 +36,10 @@ The root form then exposes `selectLines()`, and that sub-form exposes
 
 The older `insertSelectFormTree(name, ...)` insertion still works.
 
+A model property may have any name, `value` or `length` included: select it
+with its method (`selectValue()`). Do not read it as `form.value`, which is the
+value of the form itself.
+
 Selection is lazy: calling `selectLines()`, `selectLine(...)`, `items()`, or an object
 selector such as `selectEmail()` materializes the selected branch and registers
 its insertions. Pass that selected field to DOM bindings; accessing the raw
