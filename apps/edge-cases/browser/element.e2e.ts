@@ -69,3 +69,40 @@ test('elementVisibility follows an element inside its scroll box', async ({
   await scrollTo(0);
   await expect(seen).toHaveText('false');
 });
+
+test('reachEnd loads once, waits, then fills only while the end is in view', async ({
+  page,
+}) => {
+  await openCase(page, 'reachEnd');
+  const calls = page.locator('#calls');
+  const settle = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+
+  await hydrate(page);
+
+  // Two rows do not fill the box: the end is in view, once.
+  await expect(calls).toHaveText('1');
+  await settle();
+  await expect(calls).toHaveText('1');
+
+  // Four rows still do not: the next load is asked for.
+  await page.locator('#arrive').click();
+  await expect(calls).toHaveText('2');
+
+  // Eight rows overflow it: the end left the view, no further load.
+  await page.locator('#arrive').click();
+  await expect(page.locator('.row')).toHaveCount(8);
+  await settle();
+  await settle();
+  await expect(calls).toHaveText('2');
+
+  await page.locator('#scroller').evaluate((box) => {
+    box.scrollTop = box.scrollHeight;
+  });
+  await expect(calls).toHaveText('3');
+});

@@ -3,11 +3,14 @@ import {
   elementSize,
   elementVisibility,
   focusOnMount,
+  reachEnd,
 } from '@craft-ts/browser/element';
 import { craftSignal } from '@craft-ts/core';
 import {
+  button,
   craftComponent,
   div,
+  forNode,
   input,
   p,
   provideCraftRootComponent,
@@ -63,7 +66,47 @@ const Visibility = craftComponent('BrowserVisibility', function* () {
   ]);
 });
 
+const rows = craftSignal<readonly number[]>([1, 2]);
+const loading = craftSignal(false);
+const calls = craftSignal(0);
+
+/**
+ * A list still too short after one load. The test ends each load, so it
+ * can see that nothing else starts meanwhile.
+ */
+const ReachEnd = craftComponent('BrowserReachEnd', function* () {
+  return div([
+    p({ id: 'calls' }, () => String(calls())),
+    button(
+      {
+        id: 'arrive',
+        click: () => {
+          rows.set([...rows(), ...rows().map((row) => row + rows().length)]);
+          loading.set(false);
+        },
+      },
+      'arrive',
+    ),
+    div({ id: 'scroller', style: { height: '200px', overflow: 'auto' } }, [
+      forNode(rows, { track: (row) => row }, () =>
+        div({ class: 'row', style: { height: '30px' } }),
+      ),
+      div({ style: { height: '1px' } }).pipe(
+        reachEnd({
+          rootSelector: '#scroller',
+          reachEndEnabled: () => !loading() && rows().length < 40,
+          onReachEnd: () => {
+            loading.set(true);
+            calls.set(calls() + 1);
+          },
+        }),
+      ),
+    ]),
+  ]);
+});
+
 export const ELEMENT_CASES = {
+  reachEnd: () => ({ providers: [provideCraftRootComponent(ReachEnd)] }),
   visibility: () => ({
     providers: [provideCraftRootComponent(Visibility)],
   }),

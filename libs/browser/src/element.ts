@@ -9,3 +9,4 @@ export {
   type CraftVisibilityOptions,
 } from './lib/element/element-visibility';
 export { focusOnMount } from './lib/element/focus-on-mount';
+export { reachEnd } from './lib/element/reach-end';
