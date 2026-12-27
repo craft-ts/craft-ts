@@ -701,7 +701,9 @@ export function ɵinjectorInstance(injector: CraftInjector): unknown {
 
 /**
  * Runs `fn` when the application starts, before it renders. The application
- * waits for a returned promise or stream to settle. A service that owns its
+ * waits for a returned promise or stream to settle. The returned value only
+ * serves that wait: a returned function is never called, so clean up through
+ * `inject(DestroyRef).onDestroy(...)`. A service that owns its
  * start work declares it with `onAppStart` instead.
  */
 export function provideAppStart(fn: () => unknown): Provider {

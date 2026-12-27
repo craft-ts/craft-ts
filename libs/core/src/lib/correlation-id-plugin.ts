@@ -1,4 +1,5 @@
 import {
+  DestroyRef,
   inject,
   CraftInjector,
   provideAppStart,
@@ -54,7 +55,7 @@ function initPopstateTracking(injector: CraftInjector): void {
 
   let lastCounter = initialCounter;
 
-  window.addEventListener('popstate', (event) => {
+  const onPopState = (event: PopStateEvent) => {
     const state = event.state ?? {};
     const newCounter = (state[POPSTATE_COUNTER_KEY] as number) ?? 0;
 
@@ -67,7 +68,11 @@ function initPopstateTracking(injector: CraftInjector): void {
     });
 
     lastCounter = newCounter;
-  });
+  };
+  window.addEventListener('popstate', onPopState);
+  inject(DestroyRef).onDestroy(() =>
+    window.removeEventListener('popstate', onPopState),
+  );
 }
 
 // FnWrapper that captures lastCorrelationId at generator invocation time
