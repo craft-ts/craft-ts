@@ -1,4 +1,8 @@
 const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
+const {
   getPropertyName,
   isEventProperty,
 } = require('./template-event-utils.cjs');
@@ -26,7 +30,7 @@ module.exports = {
 
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
-    const componentNames = new Set(['craftComponent']);
+    const componentNames = new Set([...COMPONENT_FACTORIES]);
 
     return {
       ImportDeclaration(node) {
@@ -39,7 +43,7 @@ module.exports = {
             continue;
           }
           const imported = specifier.imported.name;
-          if (imported === 'craftComponent') {
+          if (isComponentFactory(imported)) {
             componentNames.add(specifier.local.name);
           }
         }
@@ -103,7 +107,7 @@ function isNestedCraftComponent(node) {
   return (
     node.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
-    node.callee.name === 'craftComponent'
+    isComponentFactory(node.callee.name)
   );
 }
 

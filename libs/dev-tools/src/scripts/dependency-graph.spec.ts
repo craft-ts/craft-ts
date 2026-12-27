@@ -2327,3 +2327,58 @@ describe('analyzeDependencyGraph service access', () => {
     });
   });
 });
+
+describe('analyzeDependencyGraph generic components', () => {
+  const app = (declaration: string) => `
+    const { Rows, provideRows } = craftService(
+      { name: 'Rows', providedIn: 'toProvide' },
+      function* () {},
+    );
+    import { withProviders } from '@craft-ts/core';
+    declare function craftGenericComponent(...args: unknown[]): unknown;
+    declare function callProps(props: unknown): unknown;
+    export const Table = ${declaration};
+    export const Page = craftComponent('Page', () => div([Table({})]));
+  `;
+  const template = `function* () {
+    const rows = yield* Rows();
+    return div([button('open', { click: () => rows.open() })]);
+  }`;
+
+  const graphOf = async (declaration: string) => {
+    const root = await fixture({
+      'app.ts': CRAFT_STUBS + app(declaration),
+    });
+    const graph = analyzeDependencyGraph({
+      tsConfigFilePath: join(root, 'tsconfig.json'),
+    });
+    // What differs between two roots, or between two spellings of the same
+    // declaration, is left out.
+    const relativeId = (id: string) => id.split(root).join('');
+    return {
+      nodes: graph.nodes
+        .map((node) => `${node.kind} ${node.label} ${relativeId(node.id)}`)
+        .sort(),
+      edges: graph.edges
+        .map(
+          (edge) =>
+            `${relativeId(edge.from)} ${edge.kind} ${relativeId(edge.to)}`,
+        )
+        .sort(),
+    };
+  };
+
+  it('reads a generic table as it reads the plain one, providers included', async () => {
+    const plain = await graphOf(
+      `craftComponent('Table', ${template}).pipe(withProviders(() => [provideRows()]))`,
+    );
+    const generic = await graphOf(
+      `craftGenericComponent('Table', ${template}, callProps, { providers: () => [provideRows()] })`,
+    );
+
+    expect(plain.edges.some((edge) => / provides .*Rows/.test(edge))).toBe(
+      true,
+    );
+    expect(generic).toEqual(plain);
+  });
+});

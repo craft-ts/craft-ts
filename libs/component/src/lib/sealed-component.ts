@@ -2,11 +2,14 @@ import type { CraftChannels } from '@craft-ts/core';
 import {
   type ComponentFactory,
   type ComponentMeta,
+  type ComponentCallNode,
   type ComponentTemplate,
   type CraftComponent,
+  type PropsOf,
   type TemplateChildren,
 } from './types';
 import type {
+  ComponentNode,
   ComponentTemplateChannels,
   CraftNodeChildrenHandledExceptionCodes,
   CraftNodeChildrenHeadingNeed,
@@ -183,6 +186,35 @@ export type SealedCraftComponent<
     : never;
 
 /**
+ * The node one call of a sealed generic component renders: the same contract,
+ * with the component it names sealed.
+ */
+export type SealedGenericNode<Node> =
+  Node extends ComponentNode<
+    infer Props,
+    infer ComponentDeps,
+    infer Component,
+    infer _Template,
+    infer _Inputs,
+    infer _Requirements,
+    infer _Output,
+    infer Channels
+  >
+    ? SealedComponent<Component> extends infer Sealed extends CraftComponent<
+        PropsOf<Component>,
+        ComponentDeps
+      >
+      ? ComponentCallNode<
+          Props,
+          ComponentDeps,
+          Sealed,
+          PropsOf<Component>,
+          Channels
+        >
+      : never
+    : never;
+
+/**
  * Seals a component at a composition boundary (see {@link SealedComponent}).
  *
  * The component itself is returned untouched: sealing only changes what its
@@ -234,6 +266,17 @@ export function sealComponent<
   InitializationExceptions,
   ContentRequirements,
   FieldExceptions
-> {
-  return component as never;
+>;
+/**
+ * A generic component is one call signature: its type parameters are kept, and
+ * each call is sealed.
+ */
+export function sealComponent<
+  CallProps,
+  Node extends { readonly component: object },
+>(
+  component: (props: CallProps) => Node,
+): (props: CallProps) => SealedGenericNode<Node>;
+export function sealComponent(component: unknown): unknown {
+  return component;
 }

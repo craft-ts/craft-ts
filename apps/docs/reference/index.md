@@ -74,6 +74,8 @@ already receive those methods as arguments — see
 | `ProvidedServiceNames` (`@craft-ts/core`)                   | Service names guaranteed by a fixed provider list          | [Service providers](/guide/app/craft-service)              |
 | `CraftComponentMissingProviders` (`@craft-ts/component`)    | Services a test still needs to provide for a component     | [Customization](/guide/components/customization)           |
 | `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                | [Content projection](/guide/components/content-projection) |
+| `craftGenericComponent`, `callProps`                        | A component with type parameters, such as a table          | [Generic components](/guide/components/generic-components) |
+| `GenericComponentScope`, `SealedGenericNode`                | Types behind `providers` and sealed generic components     | [Generic components](/guide/components/generic-components) |
 
 ## Insertions
 

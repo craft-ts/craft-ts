@@ -1,3 +1,7 @@
+const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const {
   getPropertyName,
@@ -38,7 +42,7 @@ module.exports = withTypes({
 
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
-    const componentNames = new Set(['craftComponent']);
+    const componentNames = new Set([...COMPONENT_FACTORIES]);
     // Type information tells a reactive read from an action: both are
     // `yield* View.member()`. Without it the rule only knows the generic
     // action names, as it always did.
@@ -52,7 +56,7 @@ module.exports = withTypes({
         for (const specifier of node.specifiers) {
           if (
             specifier.type === 'ImportSpecifier' &&
-            getIdentifierName(specifier.imported) === 'craftComponent'
+            isComponentFactory(getIdentifierName(specifier.imported))
           ) {
             componentNames.add(specifier.local.name);
           }
@@ -217,7 +221,7 @@ function isNestedCraftComponent(node) {
   return (
     node.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
-    node.callee.name === 'craftComponent'
+    isComponentFactory(node.callee.name)
   );
 }
 

@@ -23,6 +23,7 @@ import {
 } from './architecture-graph.js';
 
 import providerOperators from '../oxlint-rules/component-provider-operators.cjs';
+import { isComponentDeclarationCallee } from './component-declarations.js';
 import { descendantsOfKind } from './descendants-of-kind.js';
 import { collectDataFlowGraph } from './data-flow-graph.js';
 import { collectClientStorageGraph } from './client-storage-graph.js';
@@ -2159,6 +2160,7 @@ function linkServiceReferences(builder: GraphBuilder): void {
     service.node.details['unownedAccessSites'] = sites.slice(0, 5);
   }
   linkPipedProviders(builder);
+  linkGenericComponentProviders(builder);
 }
 
 /**
@@ -2353,6 +2355,21 @@ function linkPipedProviders(builder: GraphBuilder): void {
   }
 }
 
+/**
+ * A generic component has no `.pipe(...)`: its providers are the `providers`
+ * option of the declaration, and mean what `withProviders` means.
+ */
+function linkGenericComponentProviders(builder: GraphBuilder): void {
+  for (const { call, node } of builder.components) {
+    if (call.getExpression().getText() !== 'craftGenericComponent') continue;
+    const providers = call
+      .getArguments()[3]
+      ?.asKind(SyntaxKind.ObjectLiteralExpression)
+      ?.getProperty('providers');
+    collectProviderCalls(builder, node.id, providers, 'withProviders');
+  }
+}
+
 function pipedProviderOwner(
   builder: GraphBuilder,
   hosts: ReadonlyMap<Node, DependencyGraphNode>,
@@ -2498,7 +2515,8 @@ function collectComponents(
       sourceFile,
       SyntaxKind.CallExpression,
     )) {
-      if (call.getExpression().getText() !== 'craftComponent') continue;
+      if (!isComponentDeclarationCallee(call.getExpression().getText()))
+        continue;
       const explicitLabel = getStringArgument(call, 0);
       // An anonymous component used to be named after its line, which renamed
       // it on every edit above it. The owner path plus an ordinal names the
@@ -3669,7 +3687,8 @@ function collectInteractiveTemplateElements(builder: GraphBuilder): void {
     for (const templatePart of templateImplementationParts(template))
       walkTemplate(templatePart, (node) => {
         if (!Node.isCallExpression(node)) return;
-        if (node.getExpression().getText() === 'craftComponent') return 'skip';
+        if (isComponentDeclarationCallee(node.getExpression().getText()))
+          return 'skip';
         const parsed = parseCraftHyperscript(node);
         if (!parsed || !isInteractiveElement(parsed)) return undefined;
         const filePath = node.getSourceFile().getFilePath();
@@ -4258,7 +4277,7 @@ function walkStyledElements(
 
   if (Node.isCallExpression(node)) {
     const callee = node.getExpression().getText();
-    if (callee === 'craftComponent') return;
+    if (isComponentDeclarationCallee(callee)) return;
 
     const child = findComponentForCall(builder, node);
     if (child && child !== component) {
@@ -8558,7 +8577,12 @@ function stableOwnerSegment(node: Node): string | undefined {
     const callee = node.getExpression();
     if (!Node.isIdentifier(callee)) return undefined;
     const label = getStringArgument(node, 0);
-    return label ? `${callee.getText()}(${label})` : `${callee.getText()}()`;
+    // One segment for both factories: a component that gains a type parameter
+    // keeps the ids of what it declares, and so its attestations.
+    const factory = isComponentDeclarationCallee(callee.getText())
+      ? 'craftComponent'
+      : callee.getText();
+    return label ? `${factory}(${label})` : `${factory}()`;
   }
   return undefined;
 }
@@ -8590,7 +8614,7 @@ function stableFamilyKey(
       return `${owner}/${creator}:${getStringArgument(call, 0) ?? creator}`;
     }
     case 'component':
-      return callee === 'craftComponent'
+      return isComponentDeclarationCallee(callee)
         ? `${owner}/craftComponent`
         : undefined;
     case 'template-element': {

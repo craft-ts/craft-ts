@@ -1,5 +1,6 @@
 'use strict';
 
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const { hostPropertyKind } = require('./component-host-properties.cjs');
 
@@ -226,7 +227,7 @@ function isCraftComponent(callee, sourceCode) {
     node?.type === 'MemberExpression' &&
     !node.computed &&
     node.object.type === 'Identifier' &&
-    propertyName(node.property) === 'craftComponent' &&
+    isComponentFactory(propertyName(node.property)) &&
     importedBinding(node.object, sourceCode, 'ImportNamespaceSpecifier')
   );
 }
@@ -250,7 +251,7 @@ function importedBinding(identifier, sourceCode, importKind) {
         return (
           (moduleName === COMPONENT_MODULE || moduleName.startsWith('.')) &&
           (importKind === 'ImportNamespaceSpecifier' ||
-            imported === 'craftComponent')
+            isComponentFactory(imported))
         );
       });
     }

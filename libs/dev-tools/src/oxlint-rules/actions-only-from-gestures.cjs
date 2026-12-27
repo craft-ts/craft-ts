@@ -26,6 +26,7 @@
  * API), effects (they write to the outside world) and templates (their calls
  * produce bindings).
  */
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { insertionYields } = require('./craft-insertion-utils.cjs');
 const {
   calleeName,
@@ -325,7 +326,7 @@ module.exports = {
       if (name === 'craftComputed') return 'computed';
       if (name === 'on$') return 'reaction';
       if (name === 'craftService') return 'service';
-      if (name === 'craftComponent') return 'render';
+      if (isComponentFactory(name)) return 'render';
       if (PRIMITIVES.has(name) && parent.arguments.indexOf(fn) >= 2)
         return 'insertion';
       if (name.startsWith('insert')) return 'insertion';
@@ -352,7 +353,7 @@ module.exports = {
       for (let current = node; current; current = current.parent) {
         if (
           current.type === 'CallExpression' &&
-          resolve(current) === 'craftComponent'
+          isComponentFactory(resolve(current))
         ) {
           return true;
         }

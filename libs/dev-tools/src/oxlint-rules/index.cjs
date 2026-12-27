@@ -63,6 +63,7 @@ const noComponentPrimitiveRead = require('./no-component-primitive-read.cjs');
 const noComponentServiceBinding = require('./no-component-service-binding.cjs');
 const noExplicitCraftTemplateReturnType = require('./no-explicit-craft-template-return-type.cjs');
 const noExtractedCraftComponentParts = require('./no-extracted-craft-component-parts.cjs');
+const noGenericCraftComponent = require('./no-generic-craft-component.cjs');
 const requireDirectCraftComponentTemplate = require('./require-direct-craft-component-template.cjs');
 const requireFixedComponentProviderList = require('./require-fixed-component-provider-list.cjs');
 const preferStableDynamicProviders = require('./prefer-stable-dynamic-providers.cjs');
@@ -267,6 +268,7 @@ const plugin = {
     'require-direct-craft-component-template':
       requireDirectCraftComponentTemplate,
     'require-fixed-component-provider-list': requireFixedComponentProviderList,
+    'no-generic-craft-component': noGenericCraftComponent,
     'prefer-stable-dynamic-providers': preferStableDynamicProviders,
     'no-type-assertions-in-craft-code': noTypeAssertionsInCraftCode,
     'no-ephemeral-template-form-state': noEphemeralTemplateFormState,

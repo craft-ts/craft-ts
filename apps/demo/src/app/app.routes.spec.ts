@@ -149,6 +149,7 @@ describe('demo pages', () => {
     ['design-system/scroll', 'demo:design-system/scroll'],
     ['herbier', 'demo:herbier'],
     ['component-composition', 'demo:component-composition'],
+    ['generic-table', 'demo:generic-table'],
     ['content-projection', 'demo:content-projection'],
     ['control-room', 'demo:control-room'],
     ['pixel-art', 'demo:pixel-art'],

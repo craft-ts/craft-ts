@@ -155,6 +155,16 @@ export const { demoRoutes } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: generic-table */
+  {
+    path: 'generic-table',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/component/generic-table-demo')).then(
+        ({ genericTableDemo }) => genericTableDemo,
+      ),
+    ),
+  },
+
   /* demo-route-end */ /* demo-route: content-projection */
   {
     path: 'content-projection',
@@ -548,6 +558,7 @@ type DemoRoutePath =
   | 'view-transitions'
   | 'view-transitions/:photoId'
   | 'component-composition'
+  | 'generic-table'
   | 'content-projection'
   | 'loading-lab'
   | 'pending-node'

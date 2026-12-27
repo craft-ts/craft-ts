@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { NAMED_HTML_HELPER_SET: HTML_HELPERS } = require('./html-helpers.cjs');
 const { componentExport } = require('./hyperscript-binding.cjs');
 
@@ -24,7 +25,7 @@ module.exports = {
       CallExpression(node) {
         if (
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;
@@ -38,7 +39,7 @@ module.exports = {
             candidate !== template &&
             candidate.type === 'CallExpression' &&
             candidate.callee.type === 'Identifier' &&
-            candidate.callee.name === 'craftComponent'
+            isComponentFactory(candidate.callee.name)
           ) {
             return 'skip';
           }

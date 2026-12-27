@@ -1,4 +1,4 @@
-const CRAFT_COMPONENT = 'craftComponent';
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const FOR_NODE = 'forNode';
 
 module.exports = {
@@ -20,7 +20,7 @@ module.exports = {
 
     return {
       CallExpression(node) {
-        if (!isNamedCall(node, CRAFT_COMPONENT) || node.arguments.length < 2) {
+        if (!isComponentCall(node) || node.arguments.length < 2) {
           return;
         }
 
@@ -30,7 +30,7 @@ module.exports = {
 
     function inspectTemplate(template) {
       walk(template, (node) => {
-        if (node !== template && isNamedCall(node, CRAFT_COMPONENT)) {
+        if (node !== template && isComponentCall(node)) {
           return 'skip';
         }
 
@@ -52,7 +52,7 @@ module.exports = {
 
       const reads = new Map();
       walk(itemTemplate.body, (candidate) => {
-        if (isNamedCall(candidate, CRAFT_COMPONENT)) return 'skip';
+        if (isComponentCall(candidate)) return 'skip';
         if (isNamedCall(candidate, FOR_NODE)) {
           inspectForNode(candidate);
           return 'skip';
@@ -124,6 +124,14 @@ module.exports = {
         node?.type === 'CallExpression' &&
         node.callee.type === 'Identifier' &&
         node.callee.name === name
+      );
+    }
+
+    function isComponentCall(node) {
+      return (
+        node?.type === 'CallExpression' &&
+        node.callee.type === 'Identifier' &&
+        isComponentFactory(node.callee.name)
       );
     }
 
