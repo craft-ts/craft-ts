@@ -25,6 +25,7 @@ import { ɵoutsideBehaviorProof } from './behavior-proof-recorder';
 import { ɵnotifyQueryMethodInvocation } from './query-method-invocation';
 import {
   InsertionsResourcesFactory,
+  QueryInsertionsFactory,
   InsertionByIdParams,
   GlobalQueryInsertionOutput,
   type ResourceReloadSources,
@@ -1661,7 +1662,7 @@ export function query<
       ParamsSchema,
       LoaderSchema
     >,
-  insertion1: InsertionsResourcesFactory<
+  insertion1: QueryInsertionsFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<QueryState>>,
     NoInfer<StripCraftException<QueryParams>>,
@@ -2350,7 +2351,7 @@ export function query<
     StreamYielded
   > &
     ɵDeclaredSchemas<MethodSchema, ParamsSchema, LoaderSchema>,
-  insertion1: InsertionsResourcesFactory<
+  insertion1: QueryInsertionsFactory<
     NoInfer<GroupIdentifier>,
     NoInfer<StripCraftException<QueryState>>,
     NoInfer<StripCraftException<QueryParams>>,
@@ -2750,7 +2751,7 @@ export function query<
     providers?: never;
     [key: string]: unknown;
   },
-  insertion: InsertionsResourcesFactory<
+  insertion: QueryInsertionsFactory<
     GroupIdentifier,
     NoInfer<StripCraftException<Awaited<State>>>,
     NoInfer<StripCraftException<Params>>,

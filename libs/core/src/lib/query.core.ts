@@ -1,4 +1,10 @@
-import type { REFUSES_STALE_TIME, RefusesStaleTime } from './reload-policy';
+import type {
+  REFUSES_QUERY_CACHE,
+  REFUSES_STALE_TIME,
+  RefusesPersisted,
+  RefusesQueryCache,
+  RefusesStaleTime,
+} from './reload-policy';
 import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { Signal, WritableSignal } from './host/craft-compat';
 import type { CraftResourceStatus } from './util/craft-resource-status';
@@ -289,7 +295,7 @@ export type IdentifierQueryInsertionFactory<
 ) => Generator<
   CraftInsertionMarkerRequest<IdentifierQueryInsertionOutput<Outputs>>,
   void,
-  unknown
+  RefusesPersisted
 >) & {
   readonly [ɵIDENTIFIER_QUERY_INSERTION]: {
     readonly factories: readonly ((
@@ -668,6 +674,7 @@ export type InsertionStateFactoryContext<StateType, PreviousInsertionsOutputs> =
     // In the object, not intersected: an intersection makes TypeScript refuse
     // an insertion typed ahead for `T | undefined`.
     readonly [REFUSES_STALE_TIME]?: RefusesStaleTime[typeof REFUSES_STALE_TIME];
+    readonly [REFUSES_QUERY_CACHE]?: RefusesQueryCache[typeof REFUSES_QUERY_CACHE];
   };
 
 export type QueryParamsMethods<QueryParamsState> = {
@@ -790,6 +797,32 @@ export type InsertionsResourcesFactory<
     ContextBrand,
 ) => Generator<Yielded, void, unknown>;
 
+/** An insertion attached directly to a `query`: `insertPersisted` is refused. */
+export type QueryInsertionsFactory<
+  GroupIdentifier,
+  ResourceState extends object | undefined,
+  ResourceParams,
+  Exceptions extends ResourceExceptionConstraints,
+  InsertionsOutputs,
+  PreviousInsertionsOutputs = {},
+  Yielded = never,
+  PrimitiveName extends string = string,
+  Idle extends string = string extends PrimitiveName
+    ? string
+    : ResourceIdleSources<PrimitiveName, ResourceParams>,
+> = InsertionsResourcesFactory<
+  GroupIdentifier,
+  ResourceState,
+  ResourceParams,
+  Exceptions,
+  InsertionsOutputs,
+  PreviousInsertionsOutputs,
+  Yielded,
+  PrimitiveName,
+  Idle,
+  RefusesPersisted
+>;
+
 export type InsertionsStateFactory<
   State,
   InsertionsOutputs,
@@ -823,5 +856,5 @@ export type DefaultInsertionParams = InsertionParams<
   {},
   unknown,
   ResourceExceptionConstraints,
-  unknown
+  RefusesPersisted
 >;

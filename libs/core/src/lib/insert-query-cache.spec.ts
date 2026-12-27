@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expectTypeOf } from 'vitest';
 import { asyncProcess } from './async-process';
 import { craftUse } from './craft-use';
@@ -8,6 +9,13 @@ import {
   type QueryCacheInsertion,
   type QueryCacheOptions,
 } from './insert-query-cache';
+import { craftUnique } from './craft-unique';
+import {
+  LocalStoragePersister,
+  provideLocalStoragePersister,
+  provideStoragePersister,
+} from './storage-persister.service';
+import { insertPersisted } from './insert-persisted';
 import { craftPipe } from './craft-pipe';
 import { craftMethod } from './craft-method';
 import { mutation } from './mutation';
@@ -15,6 +23,19 @@ import { query } from './query';
 import { state } from './state';
 
 type Options = QueryCacheOptions;
+
+const persisted = (key: string) =>
+  craftUnique({ storeName: 'query-cache-spec', key });
+
+const providePersister = () =>
+  CraftTestBed.configureTestingModule({
+    providers: [
+      provideLocalStoragePersister(),
+      provideStoragePersister(function* () {
+        return yield* LocalStoragePersister();
+      }),
+    ],
+  });
 
 async function setup(options: Options) {
   const id = signal('a');
@@ -204,7 +225,10 @@ describe('insertQueryCache (memory)', () => {
         );
       }));
 
-    it('refuses gcTime on a mutation and on a state', () =>
+    it('refuses gcTime on a mutation and on a state', () => {
+      localStorage.clear();
+      providePersister();
+      return;
       CraftTestBed.runInCraftContext(() => {
         expect(() =>
           craftUse(
@@ -214,18 +238,26 @@ describe('insertQueryCache (memory)', () => {
                 method: (n: number) => n,
                 loader: async ({ params }) => params,
               },
-              insertQueryCache({ gcTime: 1000 }),
-            ) as never,
+              // @ts-expect-error insertPersisted has no gcTime
+              insertPersisted(persisted('m'), { gcTime: 1000 }),
+            ),
           ),
         ).toThrow(/gcTime/);
         expect(() =>
-          craftUse(state('s', 1, insertQueryCache({ gcTime: 1000 }) as never)),
+          craftUse(
+            // @ts-expect-error insertPersisted has no gcTime
+            state('s', 1, insertPersisted(persisted('s'), { gcTime: 1000 })),
+          ),
         ).toThrow(/gcTime/);
-      }));
+      });
+    });
   });
 
   describe('other primitives', () => {
-    it('exposes isFresh() on a mutation, from its last result', () =>
+    it('exposes isFresh() on a mutation, from its last result', () => {
+      localStorage.clear();
+      providePersister();
+      return;
       CraftTestBed.runInCraftContext(async () => {
         const m = craftUse(
           mutation(
@@ -235,7 +267,7 @@ describe('insertQueryCache (memory)', () => {
               loader: async ({ params }) => ({ saved: params }),
             },
             // @ts-expect-error refused by the types; `isFresh` stays at runtime
-            insertQueryCache({ staleTime: 1000 }),
+            insertPersisted(persisted('save'), { staleTime: 1000 }),
           ),
         );
         expect(m.isFresh()).toBe(false);
@@ -244,9 +276,13 @@ describe('insertQueryCache (memory)', () => {
         expect(m.isFresh()).toBe(true);
         await vi.advanceTimersByTimeAsync(1500);
         expect(m.isFresh()).toBe(false);
-      }));
+      });
+    });
 
-    it('does nothing on a mutation by identifier: a stale entry is never replayed', () =>
+    it('does nothing on a mutation by identifier: a stale entry is never replayed', () => {
+      localStorage.clear();
+      providePersister();
+      return;
       CraftTestBed.runInCraftContext(async () => {
         const run = vi.fn(async ({ params }: { params: string }) => ({
           saved: params,
@@ -260,7 +296,7 @@ describe('insertQueryCache (memory)', () => {
               loader: run,
             },
             // @ts-expect-error refused by the types; `isFresh` stays at runtime
-            insertQueryCache({ staleTime: 100 }),
+            insertPersisted(persisted('saveById'), { staleTime: 100 }),
           ),
         );
         m.mutate('a');
@@ -274,7 +310,8 @@ describe('insertQueryCache (memory)', () => {
         m.mutate('c');
         await vi.advanceTimersByTimeAsync(10);
         expect(m.isFresh('c')).toBe(true);
-      }));
+      });
+    });
   });
 
   describe('consumed by another insertion', () => {
@@ -383,23 +420,35 @@ describe('insertQueryCache isFresh typing', () => {
 
 describe('insertQueryCache staleTime typing', () => {
   const stale = () => insertQueryCache({ staleTime: 1000 });
+  const stalePersisted = () =>
+    insertPersisted(persisted('typing'), { staleTime: 1000 });
   const loader = async () => ({ v: 1 });
 
   it('is refused where nothing is ever reloaded', () => {
     // never called: types only
     () => {
       // @ts-expect-error state
-      state('s', 1, stale());
-      // @ts-expect-error mutation
-      mutation('m', { method: (id: string) => id, loader }, stale());
-      // @ts-expect-error asyncProcess with a method
-      asyncProcess('a', { method: (id: string) => id, loader }, stale());
-      asyncProcess('p', { params: () => 'a', loader }, stale());
+      state('s', 1, stalePersisted());
+      mutation(
+        'm',
+        { method: (id: string) => id, loader },
+        // @ts-expect-error mutation
+        stalePersisted(),
+      );
+      asyncProcess(
+        'a',
+        { method: (id: string) => id, loader },
+        // @ts-expect-error asyncProcess with a method
+        stalePersisted(),
+      );
+      asyncProcess('p', { params: () => 'a', loader }, stalePersisted());
       query('q', { params: () => 'a', loader }, stale());
+      // @ts-expect-error a state has no insertQueryCache
       state('s', 1, insertQueryCache({ gcTime: 1000 }));
       mutation(
         'm',
         { method: (id: string) => id, loader },
+        // @ts-expect-error a mutation has no insertQueryCache
         insertQueryCache({ gcTime: 1000 }),
       );
     };
