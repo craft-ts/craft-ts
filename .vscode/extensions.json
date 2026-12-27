@@ -3,6 +3,7 @@
     "nrwl.angular-console",
     "esbenp.prettier-vscode",
     "oxc.oxc-vscode",
-    "ms-playwright.playwright"
+    "ms-playwright.playwright",
+    "TSRX.tsrx-vscode-plugin"
   ]
 }

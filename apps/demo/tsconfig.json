@@ -1,6 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // .tsrx dans l’éditeur (TypeScript 6) : voir docs/guide/components/tsrx.
+    "jsx": "preserve",
+    "rewriteRelativeImportExtensions": false,
     "strict": true,
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
