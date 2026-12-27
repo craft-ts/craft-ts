@@ -1,0 +1,39 @@
+{
+  "name": "craft-ts-browser",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/browser/src",
+  "prefix": "craft",
+  "projectType": "library",
+  "tags": ["type:lib"],
+  "targets": {
+    "build": {
+      "executor": "./tools/tsc7:build",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/libs/browser",
+        "main": "libs/browser/src/index.ts",
+        "tsConfig": "libs/browser/tsconfig.lib.prod.json",
+        "assets": ["libs/browser/README.md", "libs/browser/LICENSE"]
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/run-lib-vitest.mjs libs/browser/vitest.config.ts",
+        "forwardAllArgs": true
+      }
+    },
+    "typecheck-spec": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "{workspaceRoot}/tsconfig.base.json",
+        "{projectRoot}/tsconfig.spec.json",
+        "{projectRoot}/src/**/*.ts"
+      ],
+      "cache": true,
+      "options": {
+        "command": "node tools/tsc.mjs -p libs/browser/tsconfig.spec.json --noEmit --pretty false"
+      }
+    }
+  }
+}

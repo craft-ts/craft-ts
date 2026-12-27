@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+/**
+ * Record with one application, replay in another, through the real debug
+ * session capture and replay bridge: nothing of the pipeline is faked.
+ */
+import {
+  provideCraftDebugReplayBridge,
+  provideCraftDebugSessionCapture,
+} from '@craft-ts/ai';
+import { runInCraftContext } from '@craft-ts/core';
+import {
+  ɵinjectDebugSessionRecorder,
+  ɵsetCraftReplayMode,
+  type ɵDebugSessionRecorder,
+} from '@craft-ts/core/internal';
+import {
+  craftComponent,
+  p,
+  provideCraftRootComponent,
+  startCraft,
+} from '@craft-ts/component';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  mediaQuery,
+  preferredColorScheme,
+  provideCraftBrowser,
+} from '../index';
+import { createFakeBrowser } from '../testing';
+
+const DARK = '(prefers-color-scheme: dark)';
+/**
+ * One origin per application: the bridge of a destroyed one may still be
+ * listening on the window, and must not answer for the next.
+ */
+let dashboards = 0;
+type PostedMessage = Readonly<Record<string, unknown>> & { type: string };
+
+const App = craftComponent('ReplayedScheme', function* () {
+  const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+  const isDark = yield* mediaQuery('isDark', DARK, { server: false });
+  return p(function* () {
+    return `${yield* scheme()} ${yield* isDark()}`;
+  });
+});
+
+const cleanups: (() => void)[] = [];
+
+/** Boots an application driven by a fake dashboard, as in the replay iframe. */
+function start(browser: ReturnType<typeof createFakeBrowser>) {
+  document.body.innerHTML = '<craft-root></craft-root>';
+  const origin = `http://dashboard-${++dashboards}.test`;
+  const posted: PostedMessage[] = [];
+  const dashboard = Object.assign(Object.create(window), {
+    postMessage: (message: PostedMessage) => posted.push(message),
+  });
+  vi.spyOn(window, 'parent', 'get').mockReturnValue(dashboard);
+  const app = startCraft({
+    config: {
+      providers: [
+        provideCraftRootComponent(App),
+        ...provideCraftDebugSessionCapture(),
+        ...provideCraftDebugReplayBridge({
+          parentOrigins: [origin],
+        }),
+        ...provideCraftBrowser({ environment: browser.environment }),
+      ],
+    },
+  });
+  cleanups.push(() => app.destroy());
+
+  const send = (data: Readonly<Record<string, unknown>>) => {
+    const event = new MessageEvent('message', {
+      data: { channel: 'craft-debug-replay', ...data },
+      origin,
+    });
+    Object.defineProperty(event, 'source', { value: dashboard });
+    window.dispatchEvent(event);
+  };
+  const errors = () => posted.filter((message) => message.type === 'error');
+  return {
+    app,
+    posted,
+    send,
+    errors,
+    exportSession(): string {
+      send({ type: 'export' });
+      const message = posted.find(({ type }) => type === 'export');
+      return String(message?.['session']);
+    },
+    async step(): Promise<void> {
+      const steps = () => posted.filter(({ type }) => type === 'step').length;
+      const before = steps();
+      send({ type: 'step' });
+      await vi.waitFor(() => {
+        expect(errors()).toEqual([]);
+        expect(steps()).toBe(before + 1);
+      });
+    },
+  };
+}
+
+const text = () => document.querySelector('craft-root')?.textContent;
+
+/** A recorded interaction: what one replay step moves the timeline to. */
+async function interaction(recorder: ɵDebugSessionRecorder): Promise<void> {
+  // Two events in the same millisecond would have no order of time.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  recorder.capture('hover', 'emitted', {
+    name: 'hover:enter',
+    payload: { action: 'enter', selector: 'body', clientX: 1, clientY: 1 },
+  });
+}
+
+async function record(): Promise<string> {
+  const browser = createFakeBrowser({ media: { [DARK]: true } });
+  const page = start(browser);
+  const recorder = runInCraftContext(page.app.injector, () =>
+    ɵinjectDebugSessionRecorder(),
+  );
+  if (!recorder) throw new Error('The debug session capture is not enabled.');
+  expect(text()).toBe('dark true');
+  await interaction(recorder);
+  browser.setMedia(DARK, false);
+  await vi.waitFor(() => expect(text()).toBe('light false'));
+  await interaction(recorder);
+  browser.setMedia(DARK, true);
+  await vi.waitFor(() => expect(text()).toBe('dark true'));
+  await interaction(recorder);
+  const archive = page.exportSession();
+  page.app.destroy();
+  return archive;
+}
+
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+  ɵsetCraftReplayMode(false);
+  vi.restoreAllMocks();
+});
+
+describe('record then replay', () => {
+  it('records the value and each change once, though two sources read it', async () => {
+    const events = JSON.parse(await record()).events as {
+      kind: string;
+      payload: { transportId: string; instanceId: string; data: unknown };
+    }[];
+
+    expect(
+      events
+        .filter((event) => event.kind === 'transport')
+        .map(({ payload }) => [
+          payload.transportId,
+          payload.instanceId,
+          payload.data,
+        ]),
+    ).toEqual(
+      [true, false, true].map((matches) => [
+        'craft-browser',
+        `media:${DARK}`,
+        { codec: 'json', value: { matches } },
+      ]),
+    );
+  });
+
+  it('replays the recorded values without ever calling matchMedia', async () => {
+    const archive = await record();
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    const originalUrl = location.href;
+    cleanups.push(() => history.replaceState(null, '', originalUrl));
+    history.replaceState(null, '', '/?craft-debug-replay=1');
+    // A browser that answers the opposite of the recording.
+    const browser = createFakeBrowser({ media: { [DARK]: false } });
+
+    const target = start(browser);
+    expect(text()).toBe('light false');
+    target.send({ type: 'start', session: archive });
+    await vi.waitFor(() =>
+      expect(target.posted).toContainEqual(
+        expect.objectContaining({ type: 'status', status: 'ready' }),
+      ),
+    );
+
+    await target.step();
+    await vi.waitFor(() => expect(text()).toBe('dark true'));
+    await target.step();
+    await vi.waitFor(() => expect(text()).toBe('light false'));
+    expect(browser.matchMediaCalls).toEqual([]);
+    await target.step();
+    // The replay is over: the page keeps what it ended on.
+    await vi.waitFor(() => expect(text()).toBe('dark true'));
+
+    expect(target.errors()).toEqual([]);
+    expect(target.posted.filter(({ type }) => type === 'difference')).toEqual(
+      [],
+    );
+    // One call, made when the replay ended and the source went live again.
+    expect(browser.matchMediaCalls).toEqual([DARK]);
+  });
+
+  it('detaches a live listener when a replay starts, and attaches it again after', async () => {
+    const browser = createFakeBrowser({ media: { [DARK]: true } });
+    start(browser);
+    expect(browser.listenerCount(DARK)).toBe(1);
+
+    ɵsetCraftReplayMode(true);
+    expect(browser.listenerCount(DARK)).toBe(0);
+    // Nothing recorded yet: the server value.
+    await vi.waitFor(() => expect(text()).toBe('light false'));
+
+    ɵsetCraftReplayMode(false);
+    expect(browser.listenerCount(DARK)).toBe(1);
+    await vi.waitFor(() => expect(text()).toBe('dark true'));
+  });
+});

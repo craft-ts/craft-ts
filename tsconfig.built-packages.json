@@ -12,6 +12,7 @@
   "compilerOptions": {
     "paths": {
       "@craft-ts/*": ["./dist/libs/*/src/index.d.ts"],
+      "@craft-ts/browser/testing": ["./dist/libs/browser/src/testing.d.ts"],
       "@craft-ts/core/testing": ["./dist/libs/core/src/testing.d.ts"],
       "@craft-ts/core/devtools": ["./dist/libs/core/src/devtools.d.ts"],
       "@craft-ts/core/internal": ["./dist/libs/core/src/internal.d.ts"],
