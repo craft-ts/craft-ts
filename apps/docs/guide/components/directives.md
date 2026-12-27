@@ -351,6 +351,30 @@ input('query', { type: 'search' }).pipe(autofocus);
 The cleanup runs when the element is removed. A node directive is piped onto an
 element, not onto a component call: `Search({}).pipe(autofocus)` throws.
 
+## Binding a form field through a component
+
+A node directive goes on an element. A component call does not take one:
+`directives` is refused there. Give the component the field as an input, through
+a reader, and pipe the directive inside:
+
+```ts
+const Field = craftComponent(
+  'Field',
+  function* (inputs: { readonly field: Input<CraftFieldTree<string>> }) {
+    const field = yield* inputs.field();
+    return input('control', { type: 'text' }).pipe(CraftFieldDirective(field));
+  },
+);
+
+Field({
+  field: function* () {
+    return form.selectA();
+  },
+});
+```
+
+The input is typed: a number field is refused here.
+
 ## Composition rules
 
 - Create a configurable directive with `craftDirective(...)`, then pass it to

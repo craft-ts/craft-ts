@@ -67,7 +67,6 @@ const HOST_PROPERTY_NAMES = new Set([
   'title',
   'translate',
   'attrs',
-  'directives',
 ]);
 
 const HOST_ATTRIBUTE_PREFIXES = ['data-', 'aria-'];
