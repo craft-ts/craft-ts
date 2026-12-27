@@ -198,6 +198,20 @@ const scenarios: readonly RouteScenario[] = [
       expect(page.getByText('Last action: Direct action')).toBeVisible(),
   },
   {
+    title: 'generic table: pick a row in each typed table',
+    path: '/generic-table',
+    content: 'craftGenericComponent: one table, two row types',
+    renders: 'in-place',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Grace', exact: true }).click();
+      await page.getByRole('button', { name: 'Punched card' }).click();
+    },
+    verify: async (page) => {
+      await expect(page.getByTestId('picked-role')).toHaveText('Rear admiral');
+      await expect(page.getByTestId('picked-price')).toHaveText('2');
+    },
+  },
+  {
     title: 'loading lab: refresh the dashboard',
     path: '/loading-lab',
     content: 'Activité du jour',
