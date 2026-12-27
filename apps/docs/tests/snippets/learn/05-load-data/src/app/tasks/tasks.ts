@@ -25,12 +25,8 @@ export const TasksPage = craftComponent('TasksPage', () =>
       }),
     ]),
     div([
-      p(function* () {
-        return `${yield* TaskList.tasks.remaining()} left`;
-      }),
-      p(function* () {
-        return `${yield* TaskStats.progress()}% done`;
-      }),
+      p(TaskList.tasks.remainingLabel),
+      p(TaskStats.progressLabel),
       ul(
         forNode(
           TaskList.tasks.settledValue,

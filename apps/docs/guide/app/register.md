@@ -128,12 +128,13 @@ const CounterBoard = craftComponent(
     const childCount = yield* craftComputed('childCount', function* () {
       return (yield* children())?.length ?? 0;
     });
+    const childCountLabel = yield* craftComputed('childCountLabel', function* () {
+      return `Active children: ${yield* childCount()}`;
+    });
 
     return section([
       button({ click: incrementAll }, 'Increment every child'),
-      p(function* () {
-        return `Active children: ${yield* childCount()}`;
-      }),
+      p(childCountLabel),
       forNode([1, 2, 3], () => CounterChild({})),
     ]);
   },
@@ -249,14 +250,16 @@ yield* childComponents.incrementAllChildCounter();
 yield* childComponents.decrementAllChildCounter();
 ```
 
-In a Craft template, pass a method straight to an event and call signals inside
-a reactive callback:
+In a Craft template, pass a method straight to an event. For a text, build it in
+a named `craftComputed` and pass that to the node:
 
 ```ts
-button({ click: childComponents.incrementAllChildCounter }, 'Increment all');
-span(function* () {
+const childrenLabel = yield* craftComputed('childrenLabel', function* () {
   return `Children: ${yield* childComponents.total()}`;
 });
+
+button({ click: childComponents.incrementAllChildCounter }, 'Increment all');
+span(childrenLabel);
 ```
 
 The main group, the additional groups and the derived properties can all be used

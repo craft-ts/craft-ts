@@ -104,14 +104,16 @@ absent, the instance is mounted again instead, and its local state starts over.
 
 Nodes are built with hyperscript helpers — `div`, `ul`, `button`, `video`,
 `source`, `canvas`, `kbd`… — and `h(tag, …)` for anything without one.
-Pass a yieldable reader to a binding. Use a generator when the binding must format
-or call a method:
+Pass a yieldable reader to a binding. When a text needs formatting, build it in a
+named `craftComputed` and pass that reader:
 
 ```typescript
+const title = yield* craftComputed('title', function* () {
+  return `Tasks — ${yield* tasks.remaining()} left`;
+});
+
 return [
-  h1(function* () {
-    return `Tasks — ${yield* tasks.remaining()} left`;
-  }),
+  h1(title),
   h1(`Tasks — static`), // static text needs no reader
 ];
 ```

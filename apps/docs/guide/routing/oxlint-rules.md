@@ -2738,13 +2738,16 @@ div({ class: { active: isActive() } });
 ```
 
 Keep each read inside the callback owned by its DOM binding. Pass a yieldable
-reader, or use a generator when the binding must format:
+reader. When a text needs formatting, build it in a named `craftComputed` and
+pass that reader:
 
 ```ts
-p(count);
-p(function* () {
+const countLabel = yield* craftComputed('countLabel', function* () {
   return `Count: ${yield* count()}`;
 });
+
+p(count);
+p(countLabel);
 button({ disabled: isDisabled }, 'Save');
 div({ class: isActiveClass });
 ```
