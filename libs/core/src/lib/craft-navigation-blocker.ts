@@ -151,8 +151,8 @@ export function createCraftNavigationGate(
         dispose() {
           craftBatch(() => {
             entries.delete(entry);
-            if (!mine()) return;
-            const current = held()!;
+            const current = held();
+            if (!current?.by.has(entry)) return;
             const others = new Set(
               [...current.by].filter((other) => other !== entry),
             );

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import {
-  asyncProcess,
   craftException,
   craftExceptionHandler,
   craftMethod,
@@ -846,7 +845,7 @@ describe('a live guard that waited first', () => {
           'profile',
           {
             params: () => true,
-            loader: () => new Promise<{ name: string }>(() => {}),
+            loader: () => new Promise<{ name: string }>(() => undefined),
           },
           function* ({ set }) {
             yield* craftMethod('restore', () => set({ name: 'cached' }));
