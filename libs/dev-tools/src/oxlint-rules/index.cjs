@@ -113,6 +113,7 @@ const noImperativeStorageInCraftMethod = require('./no-imperative-storage-in-cra
 const noImperativeStorageInAsyncProcess = require('./no-imperative-storage-in-async-process.cjs');
 const noTransitionActions = require('./no-transition-actions.cjs');
 const requireCraftResourceTriggerYield = require('./require-craft-resource-trigger-yield.cjs');
+const noEarlyReadInComponentInputs = require('./no-early-read-in-component-inputs.cjs');
 const requireEmitOutput = require('./require-emit-output.cjs');
 const noDirectTemporalGlobals = require('./no-direct-temporal-globals.cjs');
 const noRecursiveCraftSchedule = require('./no-recursive-craft-schedule.cjs');
@@ -305,6 +306,7 @@ const plugin = {
     'no-imperative-storage-in-async-process': noImperativeStorageInAsyncProcess,
     'no-transition-actions': noTransitionActions,
     'require-craft-resource-trigger-yield': requireCraftResourceTriggerYield,
+    'no-early-read-in-component-inputs': noEarlyReadInComponentInputs,
     'require-emit-output': requireEmitOutput,
     'no-direct-temporal-globals': noDirectTemporalGlobals,
     'no-recursive-craft-schedule': noRecursiveCraftSchedule,

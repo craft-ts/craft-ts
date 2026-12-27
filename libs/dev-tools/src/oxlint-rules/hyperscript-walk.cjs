@@ -1,7 +1,10 @@
 'use strict';
 
 const { componentExport } = require('./hyperscript-binding.cjs');
-const { NAMED_HTML_HELPER_SET } = require('./html-helpers.cjs');
+const {
+  NAMED_HTML_HELPER_SET,
+  tagOfHelper,
+} = require('./html-helpers.cjs');
 
 function isStringLiteral(node) {
   return (
@@ -184,7 +187,7 @@ function parseHyperscriptCall(node, context) {
         ? 'heading'
         : callee === 'liveRegion'
           ? 'liveRegion'
-          : callee,
+          : tagOfHelper(callee),
     tagNode: node.callee,
     props: parsed.props,
     children: parsed.children,

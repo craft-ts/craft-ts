@@ -105,8 +105,10 @@ describe('[TYPE] code qui ne doit pas compiler', () => {
         return 'Ada';
       },
     });
-    // @ts-expect-error une valeur littérale n'est pas un Yieldable (voir FRICTION F-17)
+    // Une valeur littérale est acceptée pour une primitive (voir FRICTION F-17).
     Greeting({ name: 'Ada' });
+    // @ts-expect-error le type de la valeur reste vérifié
+    Greeting({ name: 42 });
     // @ts-expect-error `name` est requis
     Greeting({});
   });

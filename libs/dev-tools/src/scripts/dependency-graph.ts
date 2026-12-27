@@ -3577,6 +3577,7 @@ const NAMED_HTML_HELPERS = new Set([
   'article',
   'aside',
   'button',
+  'canvas',
   'caption',
   'dialog',
   'div',
@@ -3595,9 +3596,11 @@ const NAMED_HTML_HELPERS = new Set([
   'iframe',
   'img',
   'input',
+  'kbd',
   'label',
   'legend',
   'li',
+  'linearGradient',
   'main',
   'nav',
   'ol',
@@ -3607,9 +3610,12 @@ const NAMED_HTML_HELPERS = new Set([
   'section',
   'select',
   'small',
+  'source',
   'span',
+  'stop',
   'strong',
   'svg',
+  'svgText',
   'table',
   'tbody',
   'td',
@@ -3617,7 +3623,9 @@ const NAMED_HTML_HELPERS = new Set([
   'th',
   'thead',
   'tr',
+  'tspan',
   'ul',
+  'video',
 ]);
 
 const INTERACTIVE_ELEMENT_TAGS = new Set([
@@ -3721,7 +3729,7 @@ export function parseCraftHyperscript(
       second?.getKind() === SyntaxKind.NullKeyword)
   ) {
     return {
-      tag: callee,
+      tag: callee === 'svgText' ? 'text' : callee,
       name: first.asKind(SyntaxKind.StringLiteral)?.getLiteralValue(),
       nameKind: 'literal',
       props: second.asKind(SyntaxKind.ObjectLiteralExpression),
@@ -3729,7 +3737,12 @@ export function parseCraftHyperscript(
     };
   }
   if (first && Node.isObjectLiteralExpression(first)) {
-    return { tag: callee, nameKind: 'missing', props: first, childrenStart: 1 };
+    return {
+      tag: callee === 'svgText' ? 'text' : callee,
+      nameKind: 'missing',
+      props: first,
+      childrenStart: 1,
+    };
   }
   if (
     first &&
@@ -3738,13 +3751,17 @@ export function parseCraftHyperscript(
     !first.asKind(SyntaxKind.StringLiteral)
   ) {
     return {
-      tag: callee,
+      tag: callee === 'svgText' ? 'text' : callee,
       nameKind: 'non-static',
       props: second?.asKind(SyntaxKind.ObjectLiteralExpression),
       childrenStart: 2,
     };
   }
-  return { tag: callee, nameKind: 'missing', childrenStart: 0 };
+  return {
+    tag: callee === 'svgText' ? 'text' : callee,
+    nameKind: 'missing',
+    childrenStart: 0,
+  };
 }
 
 export function isInteractiveElement(parsed: ParsedHyperscript): boolean {
