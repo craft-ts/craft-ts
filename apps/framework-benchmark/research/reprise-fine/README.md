@@ -2,7 +2,9 @@
 
 ## Résultat
 
-**Décision : « passe », sous réserve du contrôle** (le relecteur n'a pas encore classé l'échantillon).
+**Décision : « passe ».** Contrôle du relecteur fait : 0 erreur sur 50 liaisons et 0 sur 50 gestionnaires classés à la main, cinq fichiers comptés à la main identiques au script, routes recalculées par un autre script sans écart (clé `relecteur` de `mesures/f0.json`).
+
+**Ce « passe » dépend d'une règle posée avant le comptage** : un service lu par son nom est de classe A. Presque tous les services de la démo sont fournis par leur composant. Si recréer un tel service obligeait à réveiller son composant, les trois seuils tomberaient : 17,7 % des liaisons, 2,4 % des gestionnaires, 9 routes sur 63. Relancer `compter.mjs` réécrit `mesures/f0.json` et efface la clé `relecteur`.
 
 | Seuil du journal                | Mesuré                    | Abandon si | Verdict |
 | ------------------------------- | ------------------------- | ---------- | ------- |

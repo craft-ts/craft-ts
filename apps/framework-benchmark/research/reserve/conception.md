@@ -22,7 +22,7 @@ Note de conception. Rien n'est appliqué. Elle part de la variante de recherche
 
 - Points de départ et de retour : `IfRenderedNode`
   (`libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts:524`,
-  destruction par `patchChildren([])` à la ligne 558) et `ForRenderedNode` (même
+  vue détruite à la ligne 556, par `patchChildren` avec une liste vide ; la ligne 558 est le nettoyage de l'effet) et `ForRenderedNode` (même
   fichier, ligne 110 ; liste vide à la ligne 225, clés parties à la ligne 331).
 - Détacher et rattacher existe déjà : `host-nodes.ts:176` et `:197`, utilisés par
   les frontières (`boundary-rendered-nodes.ts:231` et `:240`). Les vues d'une
