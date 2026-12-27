@@ -24,17 +24,6 @@ example, do so when they minify.
 
 ## What changes in a build that is now in production
 
-- **A value your schema refuses is accepted.** This is the default
-  [schema validation policy](/guide/state/schema-validation#policy-and-exceptions):
-  no `SCHEMA_VALIDATION_ERROR` is produced and its handler is not rendered. To
-  keep refusing, provide a policy:
-
-  ```typescript
-  import { provideCraftSchemaValidationPolicy } from '@craft-ts/core';
-
-  provideCraftSchemaValidationPolicy(() => ({ action: 'reject' }));
-  ```
-
 - Writing a `data-craft-*` attribute no longer throws.
 - Two components or directives with the same style scope name no longer throw.
 - These warnings are no longer logged: a hydration that remounted nodes, app
@@ -43,3 +32,17 @@ example, do so when they minify.
   axis.
 - Your own `isCraftDevMode()` branches now take the production side. A loop guard
   provided only in development, for example, is no longer installed.
+
+## A schema refuses in production too
+
+The browser keeps refusing the values your schemas refuse, as before. The
+default [schema validation policy](/guide/state/schema-validation#policy-and-exceptions)
+no longer depends on the mode, so this changes **on a server** running with
+`NODE_ENV=production`: it used to accept those values, and now refuses them like
+the browser. To accept them again, provide a policy:
+
+```typescript
+import { provideCraftSchemaValidationPolicy } from '@craft-ts/core';
+
+provideCraftSchemaValidationPolicy(() => ({ action: 'accept' }));
+```

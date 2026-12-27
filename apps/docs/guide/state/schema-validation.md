@@ -180,11 +180,9 @@ the last valid value is retained or the new value is accepted.
 
 ## Policy and exceptions
 
-The default policy rejects invalid values in development and accepts them in
-production. The mode is `process.env.NODE_ENV`, which your bundler replaces when
-it builds; a browser given no mode is in production
-([0.21 changes this](/guide/migration/production-mode)). The policy can be
-replaced globally or locally:
+The default policy rejects invalid values, in development and in production.
+The policy can be replaced globally or locally, for example to report each
+refusal, or to let production run on with the value received:
 
 ```typescript
 import {
@@ -220,8 +218,7 @@ source's own exception codes: it is listed under `exceptions().params`
 `exceptions().loader` (`loaderSchema`, with `scope: 'loader'`).
 `asyncStateNode` therefore requires a `SCHEMA_VALIDATION_ERROR` handler in
 `exception` for a source that declares a schema. With `accept`, the refusal
-never occurs and the handler is never rendered; this is the default in
-production.
+never occurs and the handler is never rendered.
 
 `state`, `query`, `mutation` and `asyncProcess` expose `hasSchema()`, a reader
 that is `true` when at least one schema is configured.
