@@ -82,6 +82,18 @@ UserCard({ user: currentUser, onRemove: removeUser });
 | Component call         | `UserCard({ user: u, onRemove: fn })`     |
 | Missing required input | **compile error**                         |
 
+When the value never changes, an input typed with a primitive also takes the
+value itself, and a text input takes what a text child does:
+
+```typescript
+UserBadge({ size: 'sm', label: I18nService.translate('badge') });
+```
+
+The component reads them like any other input. A function, an object or a list
+is still given as a reader, and so is each input: there is no way to pass the
+whole inputs object. A value read in the component factory is read once, so pass
+the reader rather than the value (`craft-ts/no-early-read-in-component-inputs`).
+
 An input given as `undefined` is absent: `inputs.title` is `undefined`, as when
 the key is left out. An input that gets a value on a later render reaches the
 instance already on screen. If the component had looked for it while it was

@@ -15,6 +15,7 @@ import {
 } from '@craft-ts/core';
 import { CONTENT_DECLARATION_CONTEXT } from '../../types';
 import type { RenderContext } from './render-context';
+import { resolveTemplateValue } from './template-bindings';
 
 function preserveContentDeclarationContext(
   value: unknown,
@@ -43,6 +44,8 @@ function shouldUseInputShell(value: unknown): boolean {
   return (
     (typeof value === 'function' &&
       (isGeneratorFunction(value) || isYieldableValue(value))) ||
+    // A service member read in the template, such as a translated text.
+    isGenerator(value) ||
     // `undefined` is handed back as is: wrapped, an absent input would look
     // given to the component it is forwarded to.
     (value !== undefined &&
@@ -59,9 +62,18 @@ function shouldUseInputShell(value: unknown): boolean {
  * object's properties — the factory can use `content.header` without eagerly
  * evaluating a slot.
  */
-export function createInputShell(source: ɵCraftPrivateCell<unknown>): unknown {
+export function createInputShell(
+  source: ɵCraftPrivateCell<unknown>,
+  lexicalContext: RenderContext,
+): unknown {
   const input = (...callbackArgs: unknown[]) => {
     const current = source();
+    // Driven where the call was written; the generator is resolved once.
+    if (isGenerator(current)) {
+      return yieldableInvocation<unknown, unknown>(
+        resolveTemplateValue(current, lexicalContext),
+      );
+    }
     if (callbackArgs.length > 0 && typeof current === 'function') {
       return (current as (...args: unknown[]) => unknown)(...callbackArgs);
     }

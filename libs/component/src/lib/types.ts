@@ -49,6 +49,7 @@ import type {
   ComponentNode,
   ComponentTemplateChannels,
   ContentDependenciesFromProps,
+  CraftTextValue,
   ElementNodeBase,
 } from './render/vnode';
 import type {
@@ -651,6 +652,33 @@ type IsContentContextValue<Value> = [NonNullable<Value>] extends [never]
     ? true
     : false;
 
+type PlainInputValue =
+  | string
+  | number
+  | bigint
+  | boolean
+  | symbol
+  | null
+  | undefined;
+
+/**
+ * What a call site may give an input of type `T`: a reader, and for a
+ * primitive the value itself. A function, an object or a list stays a reader:
+ * given plain, nothing would tell it apart from content or from a reader. A
+ * text input also takes what a text child does, such as the translation a
+ * service member hands back.
+ */
+type CallSiteInput<T> = 0 extends 1 & T
+  ? InputValue<T>
+  : [T] extends [PlainInputValue]
+    ?
+        | InputValue<T>
+        | T
+        | ([T] extends [CraftTextValue | null | undefined]
+            ? Generator<any, InputValue<T> | T, any>
+            : never)
+    : InputValue<T>;
+
 // A call site writes its props as a fresh object, so the readonly modifiers the
 // input declaration carries have nothing to say there.
 export type PropsFromContext<Context> = Simplify<{
@@ -665,7 +693,7 @@ export type PropsFromContext<Context> = Simplify<{
           ? Key
           : never
         : Key]: IsInputContextValue<Context[Key]> extends true
-    ? InputValue<InputValueOfContextValue<Context[Key]>>
+    ? CallSiteInput<InputValueOfContextValue<Context[Key]>>
     : IsContentContextValue<Context[Key]> extends true
       ? Context[Key]
       : ContentRequirementOf<Context[Key]> extends never

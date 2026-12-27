@@ -238,7 +238,10 @@ export class ComponentRenderedNode implements RenderedNode {
     // the template never reads costs nothing.
     const inputShells: unknown[] = [];
     const inputShell = (index: number): unknown =>
-      (inputShells[index] ??= createInputShell(this.propSources[index]));
+      (inputShells[index] ??= createInputShell(
+        this.propSources[index],
+        declarationContext ?? context,
+      ));
 
     // A component takes its inputs as one object. The callable shell keeps the
     // historical Input<T> invocation while exposing the object's properties.
