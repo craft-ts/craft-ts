@@ -96,7 +96,7 @@ describe('AppCheckedDI with a provided value that has an open output', () => {
     readonly __craftAppProvidedServiceNames__?: Names;
     readonly __craftAppProvidedDependencyValues__?: Values;
   };
-  type AppRefused = ['The Target service is not provided in AppComponent'];
+  type AppRefused = ['Missing provider for the Target service in AppComponent'];
   type Check<Values, Names extends string = never> = AppCheckedDI<
     AppComponent,
     AppRoutes<Values, Names>

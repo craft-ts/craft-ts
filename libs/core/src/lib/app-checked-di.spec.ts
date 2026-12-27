@@ -4,7 +4,7 @@ import type { AppCheckedDI, CanRun } from './app-checked-di';
 
 describe('AppCheckedDI', () => {
   it('should return true if all missingProvider and routing inputs are provided', () => {
-        class AppComponent {}
+    class AppComponent {}
 
     type TestDeps_AppComponent = GetDeps<{
       deps: {};
@@ -70,9 +70,7 @@ describe('AppCheckedDI', () => {
     type APP_CHECKED_DI = AppCheckedDI<TestDeps_AppComponent, APP_ROUTES>;
 
     expectTypeOf<APP_CHECKED_DI>().toEqualTypeOf<
-      [
-        'The Counter service is not provided in path: "some-path"',
-      ]
+      ['Missing provider for the Counter service in path: "some-path"']
     >();
   });
 
@@ -195,7 +193,7 @@ describe('AppCheckedDI', () => {
       [
         'Input "userId" is not provided in AppComponent',
         'Input "userId" is not provided in path: "some-path"',
-        'The Counter service is not provided in path: "query/:userId"',
+        'Missing provider for the Counter service in path: "query/:userId"',
       ]
     >();
   });
@@ -237,11 +235,10 @@ describe('AppCheckedDI', () => {
     expectTypeOf<APP_CHECKED_DI>().toEqualTypeOf<
       [
         'Input "userId" is not provided in path: "lazy-parent/child"',
-        'The Counter service is not provided in path: "lazy-parent/child"',
+        'Missing provider for the Counter service in path: "lazy-parent/child"',
       ]
     >();
   });
-
 });
 
 describe('CanRun', () => {
