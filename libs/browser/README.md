@@ -33,6 +33,10 @@ With `provideCraftBrowser()`, a debug session records the value and each change,
 and a replay feeds them back without calling `matchMedia`. Without it the
 sources work, but are neither recorded nor replayed.
 
+Accessibility preferences (`prefers-reduced-motion`, `prefers-contrast`,
+`forced-colors`, `inverted-colors`…) can reveal a disability. They are never
+recorded: a replay shows their `server` value.
+
 ## Testing
 
 ```ts

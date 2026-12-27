@@ -163,6 +163,35 @@ describe('record then replay', () => {
     expect(page.exportSession()).not.toContain('craft-browser');
   });
 
+  it('never records an accessibility preference', async () => {
+    const motion = '(prefers-reduced-motion: reduce)';
+    const contrast = '(prefers-contrast: more)';
+    const forced = '(min-width: 40rem) and (FORCED-COLORS: active)';
+    const inverted = '(inverted-colors: inverted)';
+    const queries = [motion, contrast, forced, inverted];
+    const browser = createFakeBrowser({
+      media: Object.fromEntries(queries.map((query) => [query, true])),
+    });
+    const server = { server: false };
+    const Preferences = craftComponent('Preferences', function* () {
+      const reduced = yield* mediaQuery('reduced', motion, server);
+      const contrasted = yield* mediaQuery('contrasted', contrast, server);
+      const colors = yield* mediaQuery('colors', forced, server);
+      const flipped = yield* mediaQuery('flipped', inverted, server);
+      return p(function* () {
+        return `${yield* reduced()} ${yield* contrasted()} ${yield* colors()} ${yield* flipped()}`;
+      });
+    });
+    const page = start(browser, Preferences);
+    expect(text()).toBe('true true true true');
+    for (const query of queries) browser.setMedia(query, false);
+    await vi.waitFor(() => expect(text()).toBe('false false false false'));
+
+    const archive = page.exportSession();
+    for (const query of queries)
+      expect(archive).not.toContain(`media:${query}`);
+  });
+
   it('records the value and each change once, though two sources read it', async () => {
     const {
       events,

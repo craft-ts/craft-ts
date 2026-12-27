@@ -3,11 +3,18 @@ import type { ɵTrackedCraftComputed } from '@craft-ts/core/internal';
 import type { CraftBrowserChannel } from './browser-source';
 import { ɵcraftBrowserSource } from './browser-source';
 
+/**
+ * Preferences that can reveal a disability (contrast, reduced motion, forced
+ * colors…). `prefers-color-scheme` is a matter of taste and stays recorded.
+ */
+const PERSONAL_PREFERENCE =
+  /prefers-(?!color-scheme)|forced-colors|inverted-colors/i;
+
 /** @internal */
 export function ɵmediaChannel(query: string): CraftBrowserChannel {
   return {
     key: `media:${query}`,
-    record: true,
+    record: !PERSONAL_PREFERENCE.test(query),
     open: (environment) => {
       const list = environment.matchMedia?.(query);
       if (!list) return null;
@@ -44,6 +51,9 @@ export function ɵselectMatches(data: unknown): boolean | undefined {
  *
  * `server` is rendered on the server, during the first hydration pass, and
  * whenever the browser cannot answer (no `matchMedia`, unparsable query).
+ *
+ * Accessibility preferences such as `prefers-reduced-motion` are never recorded
+ * in a debug session: a replay shows their `server` value.
  *
  * ```ts
  * const isWide = yield* mediaQuery('isWide', '(min-width: 1024px)', {
