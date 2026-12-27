@@ -118,10 +118,35 @@ function addProvidedNames(list, names) {
 }
 
 /**
+ * The provider array of the `providers` option of
+ * `craftGenericComponent(name, template, callProps, options)`, which has no
+ * `.pipe(withProviders(...))`.
+ */
+function genericOptionProviders(componentCall, sourceCode) {
+  if (
+    importedCallee(componentCall.callee, sourceCode)?.name !==
+    'craftGenericComponent'
+  ) {
+    return undefined;
+  }
+  const options = unwrap(componentCall.arguments[3]);
+  const property = options?.properties?.find(
+    (entry) =>
+      entry.type === 'Property' &&
+      !entry.computed &&
+      (entry.key.name ?? entry.key.value) === 'providers',
+  );
+  const returned = returnedBy(property?.value);
+  return returned?.type === 'ArrayExpression' ? returned : undefined;
+}
+
+/**
  * Adds to `names` the services a `craftComponent(...)` call provides itself,
  * through the operators piped on it.
  */
 function collectProvidedServices(componentCall, names, sourceCode) {
+  const options = genericOptionProviders(componentCall, sourceCode);
+  if (options) addProvidedNames(options, names);
   let current = componentCall;
   for (;;) {
     const access = current.parent;

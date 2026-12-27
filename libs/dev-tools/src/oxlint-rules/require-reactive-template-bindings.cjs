@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const REACTIVE_BRANDS = ['SIGNAL', 'YIELDABLE_VALUE', 'INPUT_BRAND'];
 const { NAMED_HTML_HELPERS } = require('./html-helpers.cjs');
@@ -127,7 +128,7 @@ module.exports = withTypes({
           !checker ||
           !esTreeNodeToTSNodeMap ||
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;
@@ -492,7 +493,7 @@ module.exports = withTypes({
       return (
         node.type === 'CallExpression' &&
         node.callee.type === 'Identifier' &&
-        node.callee.name === 'craftComponent'
+        isComponentFactory(node.callee.name)
       );
     }
 

@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { isConstAssertion } = require('./const-assertion.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
 
@@ -22,7 +23,7 @@ module.exports = {
       CallExpression(node) {
         if (
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;
@@ -196,7 +197,7 @@ function isNestedCraftComponent(node) {
   return (
     node.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
-    node.callee.name === 'craftComponent'
+    isComponentFactory(node.callee.name)
   );
 }
 

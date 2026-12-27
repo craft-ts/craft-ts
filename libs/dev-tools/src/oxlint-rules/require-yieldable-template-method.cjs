@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
 
@@ -42,7 +43,7 @@ module.exports = withTypes({
           !checker ||
           !esTreeNodeToTSNodeMap ||
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;
@@ -423,7 +424,7 @@ module.exports = withTypes({
       return (
         node.type === 'CallExpression' &&
         node.callee.type === 'Identifier' &&
-        node.callee.name === 'craftComponent'
+        isComponentFactory(node.callee.name)
       );
     }
 

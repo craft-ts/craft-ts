@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const COMPONENT_MODULE = '@craft-ts/component';
 const CORE_MODULE = '@craft-ts/core';
 const STREAM_MODULE = '@craft-ts/stream';
@@ -53,7 +54,7 @@ module.exports = {
       },
 
       CallExpression(node) {
-        if (imported(node, COMPONENT_MODULE) !== 'craftComponent') return;
+        if (!isComponentFactory(imported(node, COMPONENT_MODULE))) return;
         const factory = node.arguments[1];
         if (!factory || !isFunction(factory)) return;
 

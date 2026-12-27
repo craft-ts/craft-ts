@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const WRITE_METHODS = new Set(['set', 'update', 'mutate']);
 const DOM_EVENTS = new Set([
   'change',
@@ -37,7 +38,7 @@ module.exports = {
       CallExpression(node) {
         if (
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2 ||
           !isFunctionNode(node.arguments[1])
         ) {
@@ -85,7 +86,7 @@ module.exports = {
       return (
         node.type === 'CallExpression' &&
         node.callee.type === 'Identifier' &&
-        node.callee.name === 'craftComponent'
+        isComponentFactory(node.callee.name)
       );
     }
 

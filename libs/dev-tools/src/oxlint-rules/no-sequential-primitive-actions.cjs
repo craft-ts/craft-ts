@@ -1,3 +1,5 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
+
 // A method that performs two actions in a row on primitives is orchestrating by
 // hand what the primitives can declare. The rule follows how each receiver was
 // obtained, never a method name: any `yield* handle.action()` counts.
@@ -265,7 +267,7 @@ module.exports = {
         const binding = importedCall(ancestor, code);
         if (
           binding?.pkg === '@craft-ts/component' &&
-          binding.name === 'craftComponent'
+          isComponentFactory(binding.name)
         ) {
           inTemplate = true;
           break;

@@ -9,6 +9,7 @@
  * type-aware answer would need `parserOptions.project` in every consumer, and a
  * rule that silently does nothing without it is a rule nobody notices is off.
  */
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 
 const STYLE_PACKAGE = '@craft-ts/style';
 
@@ -137,7 +138,7 @@ function metaObjectsOf(node) {
   if (
     node.type !== 'CallExpression' ||
     node.callee.type !== 'Identifier' ||
-    (node.callee.name !== 'craftComponent' &&
+    (!isComponentFactory(node.callee.name) &&
       node.callee.name !== 'craftDirective')
   ) {
     return [];

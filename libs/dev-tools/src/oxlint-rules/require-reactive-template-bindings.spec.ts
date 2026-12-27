@@ -19,6 +19,23 @@ describe('require-reactive-template-bindings', () => {
     );
   });
 
+  it('reports a direct read in a generic component', async () => {
+    const result = await lintFixture(`
+      declare const SIGNAL: unique symbol;
+      type Signal<T> = (() => T) & { readonly [SIGNAL]: true };
+      declare const count: Signal<number>;
+      declare function craftGenericComponent(...args: unknown[]): unknown;
+
+      craftGenericComponent('Table', <T,>(inputs: T) =>
+        p(\`Count: \${count()}\`),
+      );
+    `);
+
+    expect(result).toEqual([
+      'Do not read a reactive value directly while building a Craft template. Wrap the rendered expression in a binding callback, for example `() => value()`.',
+    ]);
+  });
+
   it('is enabled as an error by the recommended preset', () => {
     expect(
       plugin.configs.recommended.rules[

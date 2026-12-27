@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const COMPONENT_MODULE = '@craft-ts/component';
 
 module.exports = {
@@ -26,7 +27,7 @@ module.exports = {
         for (const specifier of node.specifiers) {
           if (
             specifier.type === 'ImportSpecifier' &&
-            importedName(specifier.imported) === 'craftComponent'
+            isComponentFactory(importedName(specifier.imported))
           ) {
             componentNames.add(specifier.local.name);
           } else if (specifier.type === 'ImportNamespaceSpecifier') {
@@ -70,7 +71,7 @@ module.exports = {
         callee.object.type === 'Identifier' &&
         componentNamespaces.has(callee.object.name) &&
         callee.property.type === 'Identifier' &&
-        callee.property.name === 'craftComponent'
+        isComponentFactory(callee.property.name)
       );
     }
   },

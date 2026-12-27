@@ -18,6 +18,26 @@ describe('require-craft-method-for-yieldable-callback', () => {
     );
   });
 
+  it('reports a bound callback in a generic component', async () => {
+    const result = await lintFixture(`
+      declare const YIELDABLE_METHOD: unique symbol;
+      type YieldableMethod = (() => Generator<void, void, unknown>) & {
+        readonly [YIELDABLE_METHOD]: true;
+      };
+      declare const action: YieldableMethod;
+      declare function craftGenericComponent(...args: unknown[]): unknown;
+      declare function button(...args: unknown[]): unknown;
+
+      craftGenericComponent('Table', function* <T,>(inputs: T) {
+        return button({ click: () => action() });
+      });
+    `);
+
+    expect(result.messages).toEqual([
+      "Callback 'click' calls a yieldable Craft method and must be created with `craftMethod(...)`.",
+    ]);
+  });
+
   it('reports a bound callback that calls a yieldable method', async () => {
     const result = await lintFixture(`
       declare const YIELDABLE_METHOD: unique symbol;

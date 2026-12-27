@@ -1,3 +1,7 @@
+const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
 const PRIMITIVES = new Set([
   'asyncProcess',
   'craftPipe',
@@ -9,7 +13,7 @@ const PRIMITIVES = new Set([
 ]);
 
 const ALLOWED_HOSTS = new Set([
-  'craftComponent',
+  ...COMPONENT_FACTORIES,
   'craftGen',
   'craftRoute',
   'craftRoutes',
@@ -41,7 +45,7 @@ const PRIMITIVES_WITH_INSERTIONS = new Set([
 const FIRST_INSERTION_INDEX = 2;
 const INSERTION_MEMBERS = new Set(['state', 'craftPipe']);
 
-const COMPONENT_IMPORTS = new Set(['craftComponent']);
+const COMPONENT_IMPORTS = new Set([...COMPONENT_FACTORIES]);
 const CORE_MODULES = new Set(['@craft-ts/core']);
 const COMPONENT_MODULES = new Set(['@craft-ts/component']);
 
@@ -223,10 +227,12 @@ function isInsertionArgument(call, argument, sourceCode) {
 }
 
 function isAllowedHostImport(identifier, sourceCode) {
-  const allowedNames =
-    identifier.name === 'craftComponent' ? COMPONENT_IMPORTS : CORE_IMPORTS;
-  const allowedModules =
-    identifier.name === 'craftComponent' ? COMPONENT_MODULES : CORE_MODULES;
+  const allowedNames = isComponentFactory(identifier.name)
+    ? COMPONENT_IMPORTS
+    : CORE_IMPORTS;
+  const allowedModules = isComponentFactory(identifier.name)
+    ? COMPONENT_MODULES
+    : CORE_MODULES;
   return (
     ALLOWED_HOSTS.has(identifier.name) &&
     resolvesToImportedName(identifier, sourceCode, allowedNames, allowedModules)

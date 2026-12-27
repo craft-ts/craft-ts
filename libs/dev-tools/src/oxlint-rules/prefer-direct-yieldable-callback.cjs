@@ -1,3 +1,5 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
+
 module.exports = {
   meta: {
     type: 'suggestion',
@@ -20,7 +22,7 @@ module.exports = {
       CallExpression(node) {
         if (
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;
@@ -129,7 +131,7 @@ module.exports = {
       return (
         node.type === 'CallExpression' &&
         node.callee.type === 'Identifier' &&
-        node.callee.name === 'craftComponent'
+        isComponentFactory(node.callee.name)
       );
     }
 

@@ -4,6 +4,8 @@
  * references only: wrapping a method in a new function is a different method
  * and is outside this equivalence relation.
  */
+const { isComponentFactory } = require('./component-factory-utils.cjs');
+
 function collectPrimitiveMethodUsages(program, primitiveBindings, sourceCode) {
   const primitiveVariables = collectPrimitiveVariables(
     program,
@@ -49,7 +51,7 @@ function collectPrimitiveMethodUsages(program, primitiveBindings, sourceCode) {
       if (
         node.type !== 'CallExpression' ||
         node.callee.type !== 'Identifier' ||
-        node.callee.name !== 'craftComponent'
+        !isComponentFactory(node.callee.name)
       ) {
         return;
       }
