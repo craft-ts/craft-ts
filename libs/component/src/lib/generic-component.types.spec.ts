@@ -513,6 +513,32 @@ describe('a call of a generic component carries its contract', () => {
     // @ts-expect-error the content is required.
     Panel({ rows: users });
   });
+
+  it('keeps the row type and the dependencies through a nested generic component', () => {
+    const Inner = craftGenericComponent(
+      'NestedInner',
+      function* <T extends Row>(
+        inputs: Rows<T> & { pick: Output<(row: T) => void> },
+      ) {
+        yield* Counter();
+        return div([rowsOf(inputs)]);
+      },
+      callProps,
+    );
+    const Outer = craftGenericComponent(
+      'NestedOuter',
+      <T extends Row>(inputs: Rows<T> & { pick: Output<(row: T) => void> }) =>
+        div([Inner({ rows: inputs.rows, pick: inputs.pick })]),
+      callProps,
+    );
+    const node = Outer({ rows: users, pick: (row: User) => void row.name });
+    expectTypeOf<
+      MissingOf<(typeof node)['component']>
+    >().toEqualTypeOf<'Counter'>();
+
+    // @ts-expect-error a row of User has no `age`.
+    Outer({ rows: users, pick: (row: User & { age: number }) => void row.age });
+  });
 });
 
 const raise = () => craftException({ _tag: 'DENIED' });

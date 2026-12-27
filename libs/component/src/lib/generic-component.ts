@@ -18,6 +18,7 @@ import type {
   ComponentMeta,
   ContentConditionsCheck,
   ContentRequirementsOfContext,
+  CraftComponent,
   FactoryYielded,
   PropsFromContext,
   PropsFromFactory,
@@ -74,13 +75,26 @@ type GenericCallNode<
   Inputs extends object,
   Rendered,
   Providers extends readonly CraftServiceProvider[],
-> = ComponentCallNode<
-  CallProps,
-  GenericComponentDependencies<Inputs, Rendered, Providers>,
-  GenericComponentOf<Name, Inputs, Rendered, Providers>,
-  PropsFromContext<Inputs>,
-  ComponentTemplateChannels<GenericTemplate<Inputs, Rendered>>
->;
+> =
+  // Inferred rather than written in place: TypeScript 6 cannot compare the
+  // contract with its own dependencies while the template is still generic.
+  GenericComponentOf<
+    Name,
+    Inputs,
+    Rendered,
+    Providers
+  > extends infer Component extends CraftComponent<
+    PropsFromFactory<GenericTemplate<Inputs, Rendered>>,
+    GenericComponentDependencies<Inputs, Rendered, Providers>
+  >
+    ? ComponentCallNode<
+        CallProps,
+        GenericComponentDependencies<Inputs, Rendered, Providers>,
+        Component,
+        PropsFromContext<Inputs>,
+        ComponentTemplateChannels<GenericTemplate<Inputs, Rendered>>
+      >
+    : unknown;
 
 type GenericComponentDependencies<
   Inputs extends object,
