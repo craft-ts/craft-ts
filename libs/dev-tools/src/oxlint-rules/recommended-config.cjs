@@ -114,6 +114,7 @@ module.exports = {
   'craft-ts/no-dom-closest-in-template-handler': 'error',
   'craft-ts/prefer-query-params-for-filter-state': 'warn',
   'craft-ts/no-imperative-storage-in-craft-method': 'error',
+  'craft-ts/no-imperative-storage-in-async-process': 'warn',
   'craft-ts/no-transition-actions': 'error',
   'craft-ts/require-craft-resource-trigger-yield': 'error',
   'craft-ts/require-emit-output': 'error',
