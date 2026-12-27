@@ -64,7 +64,6 @@ test('agent review persists authorized decisions and leaves human obligations fo
         return decision
           ? {
               ...card,
-              state: 'current',
               previousDecision: {
                 verdict: 'ok-with-note',
                 by: decision.agentReview!.name,

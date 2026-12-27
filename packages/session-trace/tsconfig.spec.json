@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // Specs run in Node, which brings the host globals the sources declare by hand.
+    "lib": ["ES2022", "dom"],
+    "composite": false,
+    "rootDir": "../..",
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/globals.d.ts"]
+}

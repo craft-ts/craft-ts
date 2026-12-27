@@ -24,5 +24,5 @@
       "test-type": ["../../libs/test-type/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "security/**/*.ts"]
 }

@@ -56,6 +56,29 @@
     "tags": [
       "type:lib",
       "publish:public"
-    ]
+    ],
+    "targets": {
+      "typecheck": {
+        "outputs": [
+          "{projectRoot}/dist/**/*.d.ts",
+          "{projectRoot}/tsconfig.tsbuildinfo"
+        ]
+      },
+      "typecheck-spec": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "options": {
+          "command": "node tools/tsc.mjs -p packages/session-trace/tsconfig.spec.json --noEmit --pretty false",
+          "cwd": "{workspaceRoot}"
+        },
+        "inputs": [
+          "{workspaceRoot}/tsconfig.base.json",
+          "{projectRoot}/tsconfig.json",
+          "{projectRoot}/tsconfig.spec.json",
+          "{projectRoot}/src/**/*.ts",
+          "^production"
+        ]
+      }
+    }
   }
 }

@@ -26,6 +26,22 @@
       "options": {
         "packageRoot": "{projectRoot}"
       }
+    },
+    "typecheck-spec": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "options": {
+        "command": "node tools/tsc.mjs -p packages/mcp/tsconfig.spec.json --noEmit --pretty false",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "{workspaceRoot}/tsconfig.base.json",
+        "{projectRoot}/tsconfig.json",
+        "{projectRoot}/tsconfig.spec.json",
+        "{projectRoot}/src/**/*.ts",
+        "^production"
+      ]
     }
   }
 }

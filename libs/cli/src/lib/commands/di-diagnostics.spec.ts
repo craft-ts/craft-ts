@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { CRAFT_CLI_HELP, runCraftCli } from '../run.js';
 import { captureIo } from '../testing.fixture.js';
 
@@ -7,6 +7,10 @@ import { captureIo } from '../testing.fixture.js';
 const loadCatalogue = () => import('@craft-ts/core');
 
 describe('craft-ts di-diagnostics', () => {
+  // Importing the core sources costs most of the first test on a loaded
+  // machine: it gets its own budget instead of raising the suite's.
+  beforeAll(loadCatalogue, 60_000);
+
   it('lists every dependency-injection diagnostic of the core catalogue', async () => {
     const { CRAFT_DI_DIAGNOSTIC_CODES, CRAFT_DI_DIAGNOSTICS } =
       await loadCatalogue();
