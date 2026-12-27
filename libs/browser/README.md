@@ -76,7 +76,14 @@ import {
   type CraftElementSize,
   type CraftElementVisibility,
 } from '@craft-ts/browser/element';
-import { craftComputed, on$, source$, state } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  on$,
+  source$,
+  state,
+  withProviders,
+} from '@craft-ts/core';
 import {
   button,
   craftComponent,
@@ -85,58 +92,63 @@ import {
   p,
 } from '@craft-ts/component';
 
-export const Panel = craftComponent('Panel', function* () {
-  const resized$ = yield* source$<CraftElementSize, 'resized$'>('resized$');
-  const visibility$ = yield* source$<CraftElementVisibility, 'visibility$'>(
-    'visibility$',
-  );
-  const reachedEnd$ = yield* source$('reachedEnd$');
-  const dismissed$ = yield* source$('dismissed$');
+const { PanelView, providePanelView } = craftService(
+  { name: 'panelView', providedIn: 'toProvide' },
+  function* () {
+    const resized$ = yield* source$<CraftElementSize, 'resized$'>('resized$');
+    const visibility$ = yield* source$<CraftElementVisibility, 'visibility$'>(
+      'visibility$',
+    );
+    const reachedEnd$ = yield* source$('reachedEnd$');
+    const dismissed$ = yield* source$('dismissed$');
 
-  const width = yield* state('width', 0, function* ({ set }) {
-    yield* on$(resized$, (size) => set(size.width));
-  });
-  const seen = yield* state('seen', false, function* ({ set }) {
-    yield* on$(visibility$, ({ isVisible }) => set(isVisible));
-  });
-  const rows = yield* state('rows', 20, function* ({ update }) {
-    yield* on$(reachedEnd$, () => update((count) => count + 20));
-  });
-  const open = yield* state('open', true, function* ({ set }) {
-    yield* on$(dismissed$, () => set(false));
-  });
-  const more = yield* craftComputed('more', function* () {
-    return (yield* rows()) < 100;
-  });
-
-  return div([
-    input({ name: 'search' }).pipe(focusOnMount),
-    p(function* () {
-      return `${yield* width()}px, seen: ${yield* seen()}`;
-    })
-      .pipe(elementSize({ onElementSize: (size) => resized$.emit(size) }))
-      .pipe(
-        elementVisibility({
-          onElementVisibility: (visibility) => visibility$.emit(visibility),
-        }),
-      ),
-    p(function* () {
+    const width = yield* state('width', 0, function* ({ set }) {
+      yield* on$(resized$, (size) => set(size.width));
+    });
+    const seen = yield* state('seen', false, function* ({ set }) {
+      yield* on$(visibility$, ({ isVisible }) => set(isVisible));
+    });
+    const rows = yield* state('rows', 20, function* ({ update }) {
+      yield* on$(reachedEnd$, () => update((count) => count + 20));
+    });
+    yield* state('open', true, function* ({ set }) {
+      yield* on$(dismissed$, () => set(false));
+    });
+    yield* craftComputed('more', function* () {
+      return (yield* rows()) < 100;
+    });
+    yield* craftComputed('summary', function* () {
+      return `${yield* width()}px, ${(yield* seen()) ? 'in view' : 'hidden'}`;
+    });
+    yield* craftComputed('rowCount', function* () {
       return `${yield* rows()} rows`;
-    }),
+    });
+  },
+);
+
+export const Panel = craftComponent('Panel', () =>
+  div([
+    input({ name: 'search' }).pipe(focusOnMount),
+    p(PanelView.summary)
+      .pipe(elementSize({ onElementSize: PanelView.resized$.emit }))
+      .pipe(
+        elementVisibility({ onElementVisibility: PanelView.visibility$.emit }),
+      ),
+    p(PanelView.rowCount),
     div({}).pipe(
       reachEnd({
-        reachEndEnabled: more,
-        onReachEnd: () => reachedEnd$.emit(),
+        reachEndEnabled: PanelView.more,
+        onReachEnd: () => PanelView.reachedEnd$.emit(),
       }),
     ),
     div([button({}, 'Menu')]).pipe(
       dismissable({
-        dismissEnabled: open,
-        onDismiss: () => dismissed$.emit(),
+        dismissEnabled: PanelView.open,
+        onDismiss: () => PanelView.dismissed$.emit(),
       }),
     ),
-  ]);
-});
+  ]),
+).pipe(withProviders(() => [providePanelView()]));
 ```
 
 - `focusOnMount` focuses the element once it is in the page. When a server

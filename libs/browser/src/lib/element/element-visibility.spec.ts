@@ -104,34 +104,27 @@ describe('elementVisibility', () => {
 
   it('observes nothing on the server', async () => {
     const browser = createFakeElementBrowser();
-
-    await renderCraft({
-      config: {
-        providers: [
-          provideCraftRootComponent(Watched),
-          ...provideCraftBrowser({ environment: browser.environment }),
-        ],
+    // Reading the constructor is already too much: a server has none.
+    const reads = vi.fn();
+    const environment = new Proxy(browser.environment, {
+      get(target, key, receiver) {
+        reads(key);
+        return Reflect.get(target, key, receiver);
       },
     });
-    await tick();
-
-    expect(browser.observationCount).toBe(0);
-  });
-
-  it('observes nothing on the server', async () => {
-    const browser = createFakeElementBrowser();
 
     const { rootHtml } = await renderCraft({
       config: {
         providers: [
           provideCraftRootComponent(Watched),
-          ...provideCraftBrowser({ environment: browser.environment }),
+          ...provideCraftBrowser({ environment }),
         ],
       },
     });
     await tick();
 
     expect(rootHtml).toContain('id="box"');
+    expect(reads).not.toHaveBeenCalledWith('IntersectionObserver');
     expect(browser.observationCount).toBe(0);
   });
 });
