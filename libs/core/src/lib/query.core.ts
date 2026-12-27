@@ -1,3 +1,4 @@
+import type { RefusesStaleTime } from './reload-policy';
 import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { Signal, WritableSignal } from './host/craft-compat';
 import type { CraftResourceStatus } from './util/craft-resource-status';
@@ -664,7 +665,7 @@ export type InsertionStateFactoryContext<StateType, PreviousInsertionsOutputs> =
     insertions: keyof PreviousInsertionsOutputs extends string | symbol
       ? YieldableInsertionMethods<PreviousInsertionsOutputs>
       : never;
-  };
+  } & RefusesStaleTime;
 
 export type QueryParamsMethods<QueryParamsState> = {
   patch: {
@@ -772,6 +773,7 @@ export type InsertionsResourcesFactory<
   Idle extends string = string extends PrimitiveName
     ? string
     : ResourceIdleSources<PrimitiveName, ResourceParams>,
+  ContextBrand = unknown,
 > = (
   context: InsertionResourceFactoryContext<
     GroupIdentifier,
@@ -781,7 +783,8 @@ export type InsertionsResourcesFactory<
     PreviousInsertionsOutputs,
     PrimitiveName,
     Idle
-  >,
+  > &
+    ContextBrand,
 ) => Generator<Yielded, void, unknown>;
 
 export type InsertionsStateFactory<

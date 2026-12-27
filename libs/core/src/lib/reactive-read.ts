@@ -1,3 +1,4 @@
+import { isIteratorLike } from './craft-generator-markers';
 import { isCraftSignal, type CraftSignal as Signal } from './host/craft-signal';
 import { inject, type CraftToken, type Provider } from './host/craft-compat';
 import type { SourceBranded } from './util/util';
@@ -795,6 +796,14 @@ export function deepYieldable<Reader>(
         return Reflect.get(target, property, receiver);
       }
       if (property === '__craftDeepYieldable') return true;
+      // A wrapper running the reader with `reader.apply(…)` must reach the
+      // function's own method, not a projected data field.
+      if (
+        typeof target === 'function' &&
+        (property === 'apply' || property === 'call' || property === 'bind')
+      ) {
+        return Reflect.get(target, property, receiver);
+      }
       if (
         property !== 'name' &&
         rawSourceOf(root) &&
@@ -825,10 +834,8 @@ export function deepYieldable<Reader>(
       );
     },
   });
-  Object.defineProperty(facade, '__craftDeepYieldable', {
-    value: true,
-    enumerable: false,
-  });
+  // Nothing is written on the source: it may be shared with a plain reader, and
+  // the `get` and `has` traps already answer for the deep facade.
   deepYieldableRoots.add(facade);
   return facade as Reader extends object
     ? DeepYieldableReaderOf<Reader>
@@ -884,13 +891,15 @@ function createFacade(
   // the original instance. Proxying one (for example, the invocation returned
   // by an insertion method named `select`) makes `yield*` call `.next` with the
   // proxy as receiver and throws "incompatible receiver".
+  if (isIteratorLike(value)) return value;
+  // A resource's own status signals carry the reader brands themselves (their
+  // raw source is the signal): they still have to be turned into readers.
   if (
-    'next' in value &&
-    typeof (value as { next?: unknown }).next === 'function'
+    isDeepYieldable(value) ||
+    (isYieldableReactiveValue(value) && rawReactiveValue(value) !== value)
   ) {
     return value;
   }
-  if (isDeepYieldable(value) || isYieldableReactiveValue(value)) return value;
 
   const cacheKey = `${identity.primitive ?? ''}|${identity.computed ?? ''}|${path}`;
   const cachedByPath = facadeCache.get(value as object);

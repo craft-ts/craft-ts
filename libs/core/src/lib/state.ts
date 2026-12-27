@@ -92,6 +92,7 @@ import {
   DEEP_YIELDABLE_INSERTION,
   DEEP_YIELDABLE_PROPERTY_INSERTION,
   isYieldableReactiveValue,
+  rawReactiveValue,
   nameInsertedReactiveValue,
   type DeepYieldableReactiveValue,
   type DeepYieldableReaderOf,
@@ -571,9 +572,14 @@ function createStateRef<StateType>(
     ]);
     return injector;
   };
-  const resolvedStateConfig = isGeneratorFunction(rawConfig)
-    ? executeStateFactory(rawConfig, undefined, getInjector)
-    : rawConfig;
+  // A Craft reader is a generator function too, but it is a source to follow,
+  // not a factory to run once. Followed read-only: the state never writes into
+  // what it was derived from.
+  const resolvedStateConfig = isYieldableReactiveValue(rawConfig)
+    ? craftComputed(() => rawReactiveValue(rawConfig)())
+    : isGeneratorFunction(rawConfig)
+      ? executeStateFactory(rawConfig, undefined, getInjector)
+      : rawConfig;
   const isSignalState =
     isCraftSignal(resolvedStateConfig) || isSignal(resolvedStateConfig);
   const isCraftWritableState =

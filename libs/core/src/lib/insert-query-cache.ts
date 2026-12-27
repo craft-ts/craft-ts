@@ -71,7 +71,8 @@ export type QueryCachePersistOptions<
   readonly waitForParamsSrcToBeEqualToPreviousValue?: boolean;
   /**
    * Time in ms a stored value is kept. A stored value older than this is
-   * dropped and never restored. Defaults to 300000 (5 minutes).
+   * dropped and never restored. Defaults to 300000 (5 minutes), and to no
+   * expiry for a `state`.
    */
   readonly keepStoredFor?: number;
   readonly validate?: (value: unknown) => value is ResourceState;
@@ -85,8 +86,7 @@ export type QueryCachePersistOptions<
  *   the entry currently selected by the query params.
  * - `isFresh(id)`: one entry of a query with an `identifier`.
  *
- * `false` while nothing was loaded (or restored) yet. A `state` is never
- * reloaded: `isFresh()` is always `true` there.
+ * `false` while nothing was loaded (or restored) yet.
  */
 export type QueryCacheIsFresh = NonYieldableInsertionMethod<
   [id?: string],
@@ -142,6 +142,10 @@ export type QueryCacheJudgesFreshness<StaleTime extends number | undefined> = [
  * `craftUnique({ storeName, key })` so the static graph can guarantee it
  * appears only once in the project, the data is also persisted and restored,
  * and the primitive exposes the selected `persister`.
+ *
+ * A `mutation` and an `asyncProcess` with a `method` are actions: reopening
+ * restores their last successful result and runs nothing. They, and a `state`,
+ * reload nothing, so the types refuse a `staleTime` there.
  *
  * With a `staleTime`, it publishes `isFresh` for the insertions added after it
  * (`insertions.isFresh()`, or `insertions.isFresh(id)` for a query with an
@@ -214,8 +218,15 @@ export function insertQueryCache(
       hasResourceById ||
       ('identifier' in context &&
         typeof (context as { identifier?: unknown }).identifier === 'function');
-    const isQuery =
-      (context as { __primitiveKind?: string }).__primitiveKind === 'query';
+    const { __primitiveKind: kind, __hasParams: hasParams } = context as {
+      __primitiveKind?: string;
+      __hasParams?: boolean;
+    };
+    const isQuery = kind === 'query';
+    // An action runs when it is called, never on its own: what is stored is its
+    // last result, restored as is.
+    const isAction =
+      kind === 'mutation' || (kind === 'asyncProcess' && !hasParams);
 
     if (gcTime !== Infinity && !(isQuery && hasResourceById)) {
       throw new TypeError(
@@ -293,7 +304,9 @@ export function insertQueryCache(
     (yield* PersistedStorageSnapshotRegistry()).register(persister);
     yield* craftExpose('persister', persister as QueriesPersister);
     if (options.enabled === false) return;
-    const cacheTime = options.keepStoredFor ?? 300000;
+    // A state is what the user typed, not a copy of server data: it has no
+    // expiry unless one is asked for.
+    const cacheTime = options.keepStoredFor ?? (hasState ? Infinity : 300000);
     // A restored value is as fresh as it was when it was stored.
     const onRestored = ({
       resourceId,
@@ -305,7 +318,8 @@ export function insertQueryCache(
       if (resourceId === undefined) loadedOnce = timestamp;
       else loadedAt.set(resourceId, timestamp);
     };
-    const persistedStaleTime = staleTime === Infinity ? undefined : staleTime;
+    const persistedStaleTime =
+      staleTime === Infinity || hasState || isAction ? undefined : staleTime;
     if (isUsingIdentifier) {
       persister.addQueryByIdToPersist({
         key: identity.key,
@@ -320,6 +334,7 @@ export function insertQueryCache(
         staleTime: persistedStaleTime,
         validate: options.validate,
         onRestored,
+        restoreOnly: isAction,
       });
     } else {
       persister.addQueryToPersist({
@@ -328,9 +343,12 @@ export function insertQueryCache(
         cacheTime,
         queryResource: resourceTarget as unknown as ResourceRef<unknown>,
         queryResourceParamsSrc: resourceParamsSrc as any,
-        waitForParamsSrcToBeEqualToPreviousValue: hasState
-          ? false
-          : (options.waitForParamsSrcToBeEqualToPreviousValue ?? true),
+        // Neither has params to wait for: waiting would restore on the first
+        // call of an action, over the run it just started.
+        waitForParamsSrcToBeEqualToPreviousValue:
+          hasState || isAction
+            ? false
+            : (options.waitForParamsSrcToBeEqualToPreviousValue ?? true),
         staleTime: persistedStaleTime,
         validate: options.validate,
         onRestored,
