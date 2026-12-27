@@ -21,3 +21,15 @@ export const SERVICE_TRACKED_DEPS_REQUEST_MARKER = Symbol(
  */
 export const CRAFT_EXPOSE_MARKER = Symbol('craft-expose-marker');
 export const GUARD_AWAIT_REQUEST_MARKER = Symbol('guard-await-request-marker');
+
+/**
+ * A running generator or a hand written iterator. A `next` method alone is not
+ * enough: a state or a service may name one of its members `next`.
+ */
+export function isIteratorLike(value: object): boolean {
+  return (
+    'next' in value &&
+    typeof (value as { next?: unknown }).next === 'function' &&
+    (Symbol.iterator in value || Symbol.asyncIterator in value)
+  );
+}
