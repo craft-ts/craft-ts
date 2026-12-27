@@ -145,6 +145,9 @@ export class ComponentInputsHandler implements ProxyHandler<object> {
   private readonly propSources: readonly ɵCraftPrivateCell<unknown>[];
   private readonly inputShell: (index: number) => unknown;
   private readonly lexicalContext: RenderContext;
+  /** Names asked for while the instance had no such input. */
+  private missed: Set<string> | undefined;
+  private enumerated = false;
 
   constructor(
     propKeys: readonly string[],
@@ -165,20 +168,33 @@ export class ComponentInputsHandler implements ProxyHandler<object> {
       : preserveContentDeclarationContext(value, this.lexicalContext);
   }
 
+  /**
+   * Did the instance look for `name` and find nothing? It may have drawn or
+   * built something from that absence, so the input cannot be added to it.
+   */
+  lookedFor(name: string): boolean {
+    return this.enumerated || this.missed?.has(name) === true;
+  }
+
+  private miss(property: string | symbol): void {
+    if (typeof property === 'string') (this.missed ??= new Set()).add(property);
+  }
+
   get(target: object, property: string | symbol, receiver: unknown): unknown {
     const index = this.propKeys.indexOf(String(property));
-    return index !== -1
-      ? this.read(index)
-      : Reflect.get(target, property, receiver);
+    if (index !== -1) return this.read(index);
+    this.miss(property);
+    return Reflect.get(target, property, receiver);
   }
 
   has(target: object, property: string | symbol): boolean {
-    return (
-      this.propKeys.includes(String(property)) || Reflect.has(target, property)
-    );
+    if (this.propKeys.includes(String(property))) return true;
+    this.miss(property);
+    return Reflect.has(target, property);
   }
 
   ownKeys(target: object): (string | symbol)[] {
+    this.enumerated = true;
     return [...new Set([...Reflect.ownKeys(target), ...this.propKeys])];
   }
 
@@ -187,6 +203,7 @@ export class ComponentInputsHandler implements ProxyHandler<object> {
     property: string | symbol,
   ): PropertyDescriptor | undefined {
     const index = this.propKeys.indexOf(String(property));
+    if (index === -1) this.miss(property);
     return index === -1
       ? Reflect.getOwnPropertyDescriptor(target, property)
       : {

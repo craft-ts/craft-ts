@@ -118,6 +118,25 @@ export function inputKeys(props: object): string[] {
   return keys;
 }
 
+/** The inputs `props` gives a value to that the instance does not have. */
+export function newInputKeys(
+  props: Readonly<Record<string, unknown>>,
+  mounted: readonly string[],
+): readonly string[] | undefined {
+  let added: string[] | undefined;
+  for (const key in props) {
+    if (
+      props[key] !== undefined &&
+      !mounted.includes(key) &&
+      Object.prototype.hasOwnProperty.call(props, key) &&
+      !isHostProperty(key)
+    ) {
+      (added ??= []).push(key);
+    }
+  }
+  return added;
+}
+
 export function hostPropsFromComponentProps(
   props: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> {
