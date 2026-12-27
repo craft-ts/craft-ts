@@ -148,6 +148,9 @@ const Numbers = craftComponent('BrowserNumbers', function* () {
     span({ id: 'field-state' }, function* () {
       return String(yield* form.amount.form.value());
     }),
+    span({ id: 'field-type' }, function* () {
+      return typeof (yield* form.amount.form.value());
+    }),
   ]);
 }).pipe(withProviders(() => [provideAmountForm()]));
 
