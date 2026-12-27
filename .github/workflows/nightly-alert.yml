@@ -1,0 +1,59 @@
+# A nightly run blocks no pull request, so nobody would see it fail. This opens
+# one issue per workflow, and comments on it while the failures go on. Closing
+# the issue is up to whoever fixed the cause: the next failure opens a new one.
+#
+# It only runs from the default branch, on scheduled runs, and never checks out
+# code: the token that writes issues is given to nothing else.
+name: Nightly alert
+
+on:
+  workflow_run:
+    workflows: [Behaviours, Browser scenarios, Nightly random]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  issues: write
+
+# Two failures at once must not open the same issue twice.
+concurrency:
+  group: nightly-alert-${{ github.event.workflow_run.name }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: >-
+      github.event.workflow_run.event == 'schedule' &&
+      contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Open the issue, or comment on the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          title="Nightly failure: $WORKFLOW"
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- [\(.name)](\(.html_url))"')
+          {
+            echo "The nightly run of **$WORKFLOW** failed on $SHA."
+            echo
+            echo "${jobs:-No failed job is listed.}"
+            echo
+            echo "Run: $RUN_URL"
+          } > body.md
+          # Issues of anybody else with this title are not ours to comment on.
+          number=$(gh api --paginate "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.pull_request | not) | [.number, .title] | @tsv' \
+            | awk -F '\t' -v title="$title" '$2 == title && !found { print $1; found = 1 }')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi
