@@ -4,6 +4,7 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { CraftRouter, provideCraftRouter } from './craft-router';
 import { craftSignal } from './host/craft-signal';
+import { createYieldableReactiveValue } from './reactive-read';
 
 class Page {}
 
@@ -200,5 +201,34 @@ describe('router.block (F-11)', () => {
       expect(blocker.status()).toBe('idle');
       expect(window.history.state).toMatchObject({ from: 'list' });
     });
+  });
+});
+
+describe('router.block given a reader', () => {
+  beforeEach(() => {
+    CraftTestBed.resetTestingModule();
+    window.history.replaceState(null, '', '/form');
+  });
+
+  it('reads the value instead of blocking on the reader itself', async () => {
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftRouter(
+          ['form', 'other'].map((path) => ({ path, component: Page })),
+        ),
+      ],
+    });
+    const dirty = craftSignal(false);
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
+    const blocker = router.block({
+      when: createYieldableReactiveValue(dirty, 'dirty'),
+    });
+
+    await expect(router.navigateByUrl('/other')).resolves.toBe(true);
+    dirty.set(true);
+    await expect(router.navigateByUrl('/form')).resolves.toBe(false);
+    expect(blocker.status()).toBe('blocked');
   });
 });

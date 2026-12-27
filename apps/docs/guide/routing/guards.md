@@ -446,10 +446,9 @@ reactive; prefer the HTTP form for one-shots):
 
 ### `craftUntilDefined` — await a readiness signal
 
-`craftUntilDefined(signal)` suspends until `signal()` is no longer `undefined`, then returns its
-non-nullable value. There is no exception channel — use it to wait on a plain readiness signal, such
-as a `craftSignal`. Do not give it a `state` or another primitive: reading one gives a generator,
-which is never `undefined`.
+`craftUntilDefined(value)` suspends until the value is no longer `undefined`, then returns it,
+non-nullable. It takes a signal, such as a `craftSignal`, or the reader of a `state` or a
+`craftComputed`. There is no exception channel — use it to wait on a plain readiness value.
 
 <<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#defined
 

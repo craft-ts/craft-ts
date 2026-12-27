@@ -17,15 +17,14 @@ signals.
 
 ```ts
 const router = yield* CraftRouter();
-const leave = router.block({
-  when: () => rawReactiveFacade(profile.form.dirty)(),
-});
+const leave = router.block({ when: profile.form.dirty });
 ```
 
-`when` is a plain function that returns a boolean. A member of a public form,
-such as `profile.form.dirty`, is a yieldable reader, so read it there through
-`rawReactiveFacade` from `@craft-ts/core`. Calling `profile.form.dirty()`
-returns a generator, which is always truthy and would block every navigation.
+`when` is the reader of a boolean, such as `profile.form.dirty`, or a plain
+function that returns one. Inside a function, do not call a reader:
+`profile.form.dirty()` returns a generator, not the value, and the type refuses
+it. `when` cannot be asynchronous: answer `true`, ask the question, then call
+`proceed()` or `reset()`.
 
 The returned `CraftNavigationBlocker` is what the view renders a « Stay / Leave »
 confirmation from:

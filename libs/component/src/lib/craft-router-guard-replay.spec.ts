@@ -5,6 +5,7 @@ import {
   craftMethod,
   craftRoutes,
   craftService,
+  craftUntilDefined,
   pathParams,
   provideCraftRouter,
   state,
@@ -648,5 +649,60 @@ describe('going down to a child address with its own param', () => {
 
     expect(parentMounts).toBe(1);
     expect(asked).toHaveLength(before);
+  });
+});
+
+describe('craftUntilDefined given a reader', () => {
+  it('waits for the value of a state, then hands it to the guard', async () => {
+    const { GuardReplayWho } = craftService(
+      { name: 'GuardReplayWho', providedIn: 'global' },
+      function* () {
+        yield* state(
+          'user',
+          undefined as string | undefined,
+          function* ({ set }) {
+            yield* craftMethod('signIn', () => set('romain'));
+          },
+        );
+      },
+    );
+    let waited: string | undefined;
+    const view = await renderCraftComponent(
+      craftComponent('GuardReplayWhoApp', () =>
+        div([
+          button('in', { click: GuardReplayWho.user.signIn }, 'in'),
+          CraftRouterOutlet(),
+        ]),
+      ) as never,
+      {
+        providers: provideCraftRouter(
+          collect({
+            path: 'home',
+            component: Home,
+            *canActivate() {
+              waited = yield* craftUntilDefined(
+                (yield* GuardReplayWho()).user,
+              );
+              return true;
+            },
+          }).routes as never,
+        ) as never,
+      },
+    );
+    destroy = () => view.destroy();
+    const settle = async () => {
+      for (let turn = 0; turn < 6; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        await view.flush();
+      }
+    };
+    await settle();
+    expect(view.element.textContent).toBe('in');
+
+    view.element.querySelector('button')!.click();
+    await settle();
+
+    expect(view.element.textContent).toBe('inHOME');
+    expect(waited).toBe('romain');
   });
 });

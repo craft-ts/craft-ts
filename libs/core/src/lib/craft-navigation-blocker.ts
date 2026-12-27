@@ -5,6 +5,11 @@ import {
   craftSignal,
   type CraftSignal,
 } from './host/craft-signal';
+import {
+  isYieldableReactiveValue,
+  rawReactiveValue,
+  type YieldableReactiveValue,
+} from './reactive-read';
 import type { CraftNavigationExtras } from './craft-router-tokens';
 
 /** What {@link CraftRouter.block} needs to know to keep the user on the page. */
@@ -12,9 +17,10 @@ export interface CraftNavigationBlockerOptions {
   /**
    * Asked on every attempt to leave the current page (a link, `navigate`, the
    * browser Back/Forward buttons and, unless `beforeUnload` is `false`, closing
-   * or reloading the tab). `true` blocks it. It may read signals.
+   * or reloading the tab). `true` blocks it. It may read signals, or be the
+   * reader of a `state` or a `craftComputed`.
    */
-  readonly when: () => boolean;
+  readonly when: (() => boolean) | YieldableReactiveValue<boolean>;
   /** Also ask the browser to confirm closing or reloading the tab while `when()` holds (default `true`). */
   readonly beforeUnload?: boolean;
 }
@@ -35,6 +41,10 @@ export interface CraftNavigationBlocker {
   reset(): void;
   /** Stop blocking. */
   dispose(): void;
+}
+
+function asks({ when }: CraftNavigationBlockerOptions): boolean {
+  return isYieldableReactiveValue(when) ? rawReactiveValue(when)() : when();
 }
 
 type Held = {
@@ -69,7 +79,7 @@ export function createCraftNavigationGate(
 
   const onBeforeUnload = (event: BeforeUnloadEvent): void => {
     for (const { options } of entries) {
-      if (options.beforeUnload !== false && options.when()) {
+      if (options.beforeUnload !== false && asks(options)) {
         event.preventDefault();
         // Legacy browsers only show their prompt when `returnValue` is set.
         event.returnValue = '';
@@ -85,7 +95,7 @@ export function createCraftNavigationGate(
       entries.clear();
     },
     hold(url, extras) {
-      const by = new Set([...entries].filter(({ options }) => options.when()));
+      const by = new Set([...entries].filter(({ options }) => asks(options)));
       if (by.size === 0) return false;
       held.set({ url, extras, by });
       return true;
