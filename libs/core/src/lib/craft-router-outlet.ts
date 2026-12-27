@@ -1268,7 +1268,11 @@ export class CraftRouterOutletController {
           }
           if (result.kind !== 'exception') return;
 
-          void this.handleReactiveException(result.exception, level);
+          // As above: what the handling reads, the address first, is not what
+          // the guard depends on.
+          untracked(
+            () => void this.handleReactiveException(result.exception, level),
+          );
         }),
       );
       this._reactiveWatches.push(watch);

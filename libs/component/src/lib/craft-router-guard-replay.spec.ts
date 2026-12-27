@@ -2,16 +2,19 @@
 import {
   craftException,
   craftExceptionHandler,
+  craftMethod,
   craftRoutes,
+  craftService,
   pathParams,
   provideCraftRouter,
+  state,
 } from '@craft-ts/core';
 import {
   ɵinjectCraftRouteActivationTracker,
   ɵinjectCraftRouterRuntime,
 } from '@craft-ts/core/internal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { craftComponent, CraftRouterOutlet, div, p } from '../index';
+import { button, craftComponent, CraftRouterOutlet, div, p } from '../index';
 import type { Input } from './types';
 import { runInCraftContext } from './host-runtime';
 import { renderCraftComponent } from './testing';
@@ -519,4 +522,131 @@ it('announces an address as activated only once its guard let it in', async () =
   await settle();
 
   expect(activated).toEqual(['/page/2']);
+});
+
+describe('a live guard redirects once', () => {
+  const { GuardReplayDoor: Door } = craftService(
+    { name: 'GuardReplayDoor', providedIn: 'global' },
+    function* () {
+      yield* state('open', true, function* ({ set }) {
+        yield* craftMethod('close', () => set(false));
+        yield* craftMethod('reopen', () => set(true));
+      });
+    },
+  );
+  const Panel = craftComponent('GuardReplayPanel', () => p('PANEL'));
+
+  it.each<[string, () => object]>([
+    ['with no child route', () => ({ component: Panel })],
+    [
+      'with a child displayed by a nested outlet, without data of its own',
+      () => ({
+        component: Shell,
+        children: collect({ path: '', component: Panel }).routes,
+      }),
+    ],
+    [
+      'with a child and a lazy redirection target',
+      () => ({
+        component: Shell,
+        children: collect({ path: '', component: Panel }).routes,
+        target: 'lazy',
+      }),
+    ],
+  ])('%s', async (_, form) => {
+    const { target, ...route } = form() as { target?: string };
+    const attempted: string[] = [];
+    let asked = 0;
+    const view = await renderCraftComponent(
+      craftComponent(`GuardReplayDoorApp${collections++}`, () =>
+        div([
+          button('shut', { click: Door.open.close }, 'shut'),
+          button('reopen', { click: Door.open.reopen }, 'reopen'),
+          CraftRouterOutlet(),
+        ]),
+      ) as never,
+      {
+        providers: provideCraftRouter(
+          collect(
+            target
+              ? {
+                  path: 'login',
+                  loadComponent: () =>
+                    new Promise((resolve) =>
+                      setTimeout(() => resolve(Login), 20),
+                    ),
+                }
+              : { path: 'login', component: Login },
+            {
+              path: 'home',
+              ...route,
+              *canActivate() {
+                asked++;
+                return (yield* Door.open()) ? true : denied();
+              },
+              handleExceptions: {
+                Denied: craftExceptionHandler(function* ({
+                  attemptedUrl,
+                  redirectUrl,
+                }) {
+                  attempted.push(attemptedUrl);
+                  if (attempted.length > 10) throw new Error('loops');
+                  return redirectUrl('/login');
+                }),
+              },
+            },
+          ).routes as never,
+        ) as never,
+      },
+    );
+    destroy = () => view.destroy();
+    const settle = async () => {
+      for (let turn = 0; turn < 12; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        await view.flush();
+      }
+    };
+    await settle();
+    const before = asked;
+
+    view.element.querySelector('button')!.click();
+    await settle();
+
+    expect(view.element.textContent).toBe('shutreopenLOGIN');
+    expect(attempted).toEqual(['/home']);
+    // Once for the change, and no more: the child does not run it again.
+    expect(asked).toBe(before + 1);
+    view.element.querySelectorAll('button')[1]!.click();
+    await settle();
+  });
+});
+
+describe('going down to a child address with its own param', () => {
+  it('keeps the guarded parent mounted and does not ask it again', async () => {
+    let parentMounts = 0;
+    const Items = craftComponent('GuardReplayItems', function* () {
+      parentMounts++;
+      return div([p('ITEMS'), CraftRouterOutlet()]);
+    });
+    const Edit = craftComponent('GuardReplayEdit', () => p('EDIT'));
+    const { asked, canActivate } = spy(() => true);
+    const { go } = await mount(
+      collect({
+        path: 'items',
+        component: Items,
+        canActivate,
+        children: collect({ path: ':itemId/edit', component: Edit }).routes,
+      }).routes,
+    );
+    expect(await go('/items')).toBe('ITEMS');
+    const before = asked.length;
+
+    expect(await go('/items/1/edit')).toBe('ITEMSEDIT');
+    expect(await go('/items/2/edit')).toBe('ITEMSEDIT');
+    expect(await go('/items')).toBe('ITEMS');
+    expect(await go('/items/3/edit')).toBe('ITEMSEDIT');
+
+    expect(parentMounts).toBe(1);
+    expect(asked).toHaveLength(before);
+  });
 });

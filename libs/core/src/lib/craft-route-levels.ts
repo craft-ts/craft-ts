@@ -70,6 +70,28 @@ function hasSteps(meta: CraftRouteMeta | null | undefined): boolean {
   return !!(meta && (meta.match || meta.guard || meta.holdUntil));
 }
 
+function displayOnly({
+  pendingComponent,
+  errorComponent,
+  stayMs,
+  blankMs,
+  pendingMinMs,
+  withLoaderViewTransitionImage,
+}: CraftRouteMeta): CraftRouteMeta {
+  return {
+    pendingComponent,
+    errorComponent,
+    stayMs,
+    blankMs,
+    pendingMinMs,
+    withLoaderViewTransitionImage,
+    handleExceptions: {},
+    guardDataSink: null,
+    exceptionSinks: {},
+    reactiveGuards: false,
+  };
+}
+
 /** The levels an outlet runs for `incoming`: a pure function of the match. */
 export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
   const { activated, child } = sliceCraftMatchForOutlet(incoming);
@@ -103,7 +125,9 @@ export function planRouteLevels(incoming: CraftMatch): readonly LevelPlan[] {
       ![...above, ...below].some((level) => level.meta === merged) &&
       !child?.routes.some((route) => own(route) === merged)
     ) {
-      meta = merged;
+      // Only how to wait and fail is inherited. The steps of an ancestor the
+      // outlet does not see have already run in the outlet above.
+      meta = merged && displayOnly(merged);
     }
   }
   return [
