@@ -29,13 +29,13 @@ it. `when` cannot be asynchronous: answer `true`, ask the question, then call
 The returned `CraftNavigationBlocker` is what the view renders a « Stay / Leave »
 confirmation from:
 
-| Member      | Meaning                                                                     |
-| ----------- | --------------------------------------------------------------------------- |
-| `status()`  | `'blocked'` while a navigation is held, `'idle'` otherwise                  |
-| `next()`    | The URL the held navigation was heading to, `null` when nothing is held     |
-| `proceed()` | Lets the held navigation through; resolves like the navigation would have   |
-| `reset()`   | Drops the held navigation and stays on the page                             |
-| `dispose()` | Stops blocking; also called when the component or service that made it dies |
+| Member      | Meaning                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `status()`  | `'blocked'` while a navigation is held, `'idle'` otherwise                                |
+| `next()`    | The URL the held navigation was heading to, `null` when nothing is held                   |
+| `proceed()` | Agrees to leave; the navigation goes through once every holder agreed, `false` until then |
+| `reset()`   | Drops the held navigation and stays on the page                                           |
+| `dispose()` | Stops blocking; also called when the component or service that made it dies               |
 
 Back/Forward cannot be paused: the browser's move is undone, and `proceed()`
 then navigates to the held URL as a **new** history entry. The move is undone by
@@ -45,7 +45,10 @@ keeps the position of each entry it writes in `history.state`, under
 
 `CraftNavigationBlockerOptions` is the shape of the argument (`when`,
 `beforeUnload`); `CraftNavigationBlocker` is the handle above. Several blockers
-can coexist: a navigation is held as long as one of them says `when() === true`.
+can coexist: a navigation is held by every one whose `when()` is `true`, and each
+of them must call `proceed()`. One `reset()` keeps the user on the page, and
+`dispose()` withdraws its own hold only. A redirect or `stay()` from a route guard
+passes all of them.
 
 ## Restore the scroll on Back/Forward: `withScrollRestoration`
 

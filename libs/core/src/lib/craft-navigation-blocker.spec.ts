@@ -232,3 +232,71 @@ describe('router.block given a reader', () => {
     expect(blocker.status()).toBe('blocked');
   });
 });
+
+describe('several blockers', () => {
+  beforeEach(() => {
+    CraftTestBed.resetTestingModule();
+    window.history.replaceState(null, '', '/form');
+  });
+
+  const setup = () => {
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftRouter(
+          ['form', 'other'].map((path) => ({ path, component: Page })),
+        ),
+      ],
+    });
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
+    const dirty = craftSignal(true);
+    const first = router.block({ when: () => true });
+    const second = router.block({ when: () => dirty() });
+    return { router, first, second, dirty };
+  };
+
+  it('needs the agreement of each one', async () => {
+    const { router, first, second } = setup();
+    await router.navigateByUrl('/other');
+
+    await expect(first.proceed()).resolves.toBe(false);
+    expect(router.url).toBe('/form');
+    expect(first.status()).toBe('idle');
+    expect(second.status()).toBe('blocked');
+    expect(second.next()).toBe('/other');
+
+    await expect(second.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/other');
+  });
+
+  it('does not wait for a blocker whose when() no longer holds', async () => {
+    const { router, first, dirty } = setup();
+    await router.navigateByUrl('/other');
+    dirty.set(false);
+
+    await expect(first.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/other');
+  });
+
+  it('dispose() withdraws only its own hold', async () => {
+    const { router, first, second } = setup();
+    await router.navigateByUrl('/other');
+
+    first.dispose();
+
+    expect(second.status()).toBe('blocked');
+    expect(router.url).toBe('/form');
+    await expect(second.proceed()).resolves.toBe(true);
+  });
+
+  it('reset() of one keeps the user on the page', async () => {
+    const { router, first, second } = setup();
+    await router.navigateByUrl('/other');
+
+    first.reset();
+
+    expect(second.status()).toBe('idle');
+    expect(router.url).toBe('/form');
+  });
+});

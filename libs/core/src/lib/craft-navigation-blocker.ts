@@ -35,11 +35,15 @@ export interface CraftNavigationBlocker {
   readonly status: CraftSignal<'idle' | 'blocked'>;
   /** The URL the held navigation was heading to. */
   readonly next: CraftSignal<string | null>;
-  /** Let the held navigation through. Resolves like the navigation would have. */
+  /**
+   * Agree to leave. The held navigation goes through once every blocker holding
+   * it has agreed, and resolves like the navigation would have; `false` while
+   * another one still holds it.
+   */
   proceed(): Promise<boolean>;
   /** Drop the held navigation and stay on the page. */
   reset(): void;
-  /** Stop blocking. */
+  /** Stop blocking. The other blockers keep holding. */
   dispose(): void;
 }
 
@@ -113,6 +117,15 @@ export function createCraftNavigationGate(
         proceed() {
           const current = held();
           if (!mine() || !current) return Promise.resolve(false);
+          const others = new Set(
+            [...current.by].filter(
+              (other) => other !== entry && asks(other.options),
+            ),
+          );
+          if (others.size > 0) {
+            held.set({ ...current, by: others });
+            return Promise.resolve(false);
+          }
           held.set(null);
           return go(current.url, current.extras);
         },
@@ -121,8 +134,13 @@ export function createCraftNavigationGate(
         },
         dispose() {
           craftBatch(() => {
-            blocker.reset();
             entries.delete(entry);
+            if (!mine()) return;
+            const current = held()!;
+            const others = new Set(
+              [...current.by].filter((other) => other !== entry),
+            );
+            held.set(others.size > 0 ? { ...current, by: others } : null);
           });
         },
       };
