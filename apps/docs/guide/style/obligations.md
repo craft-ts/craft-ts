@@ -41,6 +41,15 @@ discharge in the same object: since `overflow` is not in the property table,
 this is the only road to `overflow-block: auto`. Claiming to provide without
 laying the CSS is not something anyone can write.
 
+## Looking for `overflow`?
+
+There is no `overflow` helper, on purpose. Pick by intent:
+
+- the area scrolls: `provides(scrollPort.block)` on the component that owns it;
+- content must be cut off, without scrolling: `clipOverflow`, see
+  [without Craft](./without-craft.md);
+- the scroll port is owned by code outside the app: `unsafeAssume`, below.
+
 ## Where it becomes an error
 
 Put `assertContextSatisfied(...)` around the subtree whose layout owns the

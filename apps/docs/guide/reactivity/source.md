@@ -290,7 +290,7 @@ const counter = yield* state('counter', 0, function* ({ set, update }) {
 
 ```typescript
 import { button, craftComponent, p } from '@craft-ts/component';
-import { on$, source$, state, craftMethod } from '@craft-ts/core';
+import { craftComputed, on$, source$, state, craftMethod } from '@craft-ts/core';
 
 export const Counter = craftComponent('Counter', function* () {
   // a source for reset events
@@ -304,10 +304,12 @@ export const Counter = craftComponent('Counter', function* () {
     yield* on$(reset$, () => set(0));
   });
 
+  const countLabel = yield* craftComputed('countLabel', function* () {
+    return `Count: ${yield* counter()}`;
+  });
+
   return [
-    p(function* () {
-      return `Count: ${yield* counter()}`;
-    }),
+    p(countLabel),
     button({ click: counter.increment }, '+1'),
     button({ click: counter.decrement }, '-1'),
     button({ click: () => reset$.emit() }, 'Reset'),

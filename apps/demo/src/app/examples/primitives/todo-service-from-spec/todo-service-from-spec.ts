@@ -16,6 +16,7 @@ import {
   insertReactOnMutation,
   insertSelectFormTree,
   insertQueryCache,
+  insertPersisted,
   mutation,
   query,
   insertStatePipe,
@@ -124,7 +125,7 @@ export const { TodoService, provideTodoService } = craftService(
           update: ({ queryValue, insertions }) =>
             insertions.form.reset(queryValue),
         }),
-        insertQueryCache(
+        insertPersisted(
           craftUnique({ storeName: 'todo-example', key: 'todo-form-draft' }),
         ),
       ),

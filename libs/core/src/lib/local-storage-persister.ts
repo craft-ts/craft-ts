@@ -246,6 +246,11 @@ export function createStoragePersister(
 
             const isStable =
               data.status() === 'resolved' || data.status() === 'local';
+            const restoreOnly = untracked(
+              () => queriesByIdMap().get(newKey)?.restoreOnly,
+            );
+            // A run that is pending or failed leaves the last success stored.
+            if (restoreOnly && !isStable) return;
             const dataValue = data.hasValue() ? data.value() : undefined;
             untracked(() => {
               storedValue = {
@@ -463,6 +468,7 @@ export function createStoragePersister(
         cacheTime,
         staleTime,
         validate,
+        restoreOnly,
       } = data;
 
       const storageKey = getStorageKey(
@@ -495,8 +501,15 @@ export function createStoragePersister(
                 !validate ||
                 resourceValue.value === undefined ||
                 validate(resourceValue.value);
+              // An action has nothing to show for a run without a result.
+              if (
+                restoreOnly &&
+                (!isValueValid || resourceValue.value === undefined)
+              ) {
+                return;
+              }
               const resourceRef = queryByIdResource.addById(resourceKey, {
-                defaultParam: resourceValue.params,
+                ...(restoreOnly ? {} : { defaultParam: resourceValue.params }),
                 defaultValue: isValueValid ? resourceValue.value : undefined,
               });
               if (isValueValid && resourceValue.value !== undefined) {
@@ -524,7 +537,10 @@ export function createStoragePersister(
                 resourceValue.timestamp &&
                 isValueExpired(resourceValue.timestamp, staleTime);
               // The reload strategy can be improved to prioritize the current displayed resource
-              if (resourceValue.reloadOnMount || (isValueValid && isStale)) {
+              if (
+                !restoreOnly &&
+                (resourceValue.reloadOnMount || (isValueValid && isStale))
+              ) {
                 resourceRef.reload();
               }
             },
@@ -541,6 +557,7 @@ export function createStoragePersister(
           staleTime,
           validate,
           onRestored: data.onRestored,
+          restoreOnly,
           key,
         });
         return map;

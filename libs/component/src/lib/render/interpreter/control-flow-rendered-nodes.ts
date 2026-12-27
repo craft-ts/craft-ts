@@ -20,7 +20,6 @@ import {
   type ɵCraftPrivateCell,
 } from '@craft-ts/core/internal';
 import {
-  executeTemplateTrace,
   isDeepYieldable,
   SHORTCUT_MEMBER,
   deepYieldable,
@@ -56,8 +55,6 @@ import {
   type RenderContext,
   type TemplateTraceState,
   childContext,
-  tracePhase,
-  traceContext,
   isHydrating,
 } from './render-context';
 import {
@@ -111,6 +108,12 @@ interface ForRenderedEntry {
   /** Context of a view the ordering pass has yet to create. */
   pendingContext: RenderContext | undefined;
   readonly traceState: TemplateTraceState;
+  /**
+   * The context the item template runs in. One for the life of the row: the
+   * content it declares captures it, and a projection keeps what it mounted only
+   * while that context is the same.
+   */
+  itemContext: RenderContext | undefined;
   renderEffect?: EffectRef;
   rendered: boolean;
   /** Only for a row of a list with `keepAlive`: what holds it in reserve. */
@@ -348,6 +351,7 @@ export class ForRenderedNode implements RenderedNode {
           indexSignal,
           indexReader,
           traceState,
+          itemContext: undefined,
           rendered: false,
           pendingContext: undefined,
           view: undefined as unknown as FragmentRenderedNode,
@@ -545,15 +549,7 @@ export class ForRenderedNode implements RenderedNode {
     const context = entry.kept?.context ?? this.context;
     const render = () =>
       createRenderEffect(context, 'for-item', () =>
-        entry.view.patchChildren(
-          this.renderItem(
-            context,
-            entry.traceState,
-            entry.item,
-            entry.indexReader,
-            entry.key,
-          ),
-        ),
+        entry.view.patchChildren(this.renderItem(entry, context)),
       );
     // A scheduled task runs outside every reserve: enter the row's own. The
     // row's effect guards its content, and keeps that place when created again.
@@ -576,12 +572,10 @@ export class ForRenderedNode implements RenderedNode {
   }
 
   private renderItem(
+    entry: ForRenderedEntry,
     context: RenderContext,
-    traceState: TemplateTraceState,
-    item: unknown,
-    index: InputValue<number>,
-    key: unknown,
   ): CraftNodeChildren {
+    const { item, indexReader: index, traceState, key } = entry;
     traceState.renderCount += 1;
     // The item is known: reading it hands the value back, without a
     // generator object at each read.
@@ -604,13 +598,13 @@ export class ForRenderedNode implements RenderedNode {
       : itemReader;
 
     return renderBlockChildren(
-      childContext(context, {
+      (entry.itemContext ??= childContext(context, {
         traceState,
         identity: ɵchildCraftRenderIdentity(
           this.context.identity,
           `item:${String(key)}`,
         ),
-      }),
+      })),
       'for',
       this.node.itemTemplate,
       [itemInput, index],
@@ -836,16 +830,11 @@ export class MatchRenderedNode implements RenderedNode {
     }
     this.handledExceptionCode = String(code);
     this.context.handledResourceExceptionCodes?.add(this.handledExceptionCode);
-    return executeTemplateTrace(
-      this.context.injector,
-      traceContext(
-        this.context,
-        'block',
-        tracePhase(this.context),
-        String(this.node.key),
-      ),
-      () => handler(exception as AnyCraftException),
-    );
+    // In the context of this node: what the handler declares (`content()`) is
+    // resolved from here, and stays the same from one run to the next.
+    return renderBlockChildren(this.context, String(this.node.key), handler, [
+      exception,
+    ]);
   }
 
   destroy(detached?: boolean): void {

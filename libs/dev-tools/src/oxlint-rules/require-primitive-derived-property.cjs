@@ -1,3 +1,7 @@
+const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
 const PRIMITIVE_IMPORTS = new Map([
   [
     '@craft-ts/core',
@@ -11,7 +15,7 @@ const PRIMITIVE_IMPORTS = new Map([
   ],
 ]);
 
-const HOSTS = new Set(['craftComponent', 'craftGen', 'craftService']);
+const HOSTS = new Set([...COMPONENT_FACTORIES, 'craftGen', 'craftService']);
 
 module.exports = {
   meta: {
@@ -332,7 +336,7 @@ function isEntityFactory(name, call, fn) {
   if (!HOSTS.has(name)) {
     return false;
   }
-  if (name === 'craftComponent') {
+  if (isComponentFactory(name)) {
     return call.arguments[1] === fn;
   }
   if (name === 'craftGen') {

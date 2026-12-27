@@ -9,6 +9,7 @@ import {
   type Output,
 } from '@craft-ts/component';
 import { ThemeView } from './theme.ts';
+import { emitOutput } from '@craft-ts/core';
 
 export interface ThemeToggleInput {
   readonly label: Input<string>;
@@ -30,7 +31,7 @@ export const ThemeToggle = craftComponent(
       },
       *click() {
         view.toggle();
-        props.toggled(yield* view.mode());
+        yield* emitOutput(props.toggled, yield* view.mode());
       },
     });
   },

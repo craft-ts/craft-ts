@@ -52,6 +52,8 @@ export type CraftNavigationExtras = {
   queryParamsHandling?: 'merge' | 'preserve' | '';
   fragment?: string | null;
   preserveFragment?: boolean;
+  /** Internal: the answer of a guard, which no navigation blocker may hold. */
+  ɵignoreBlockers?: true;
 };
 
 export type CraftNavigation = { extras?: CraftNavigationExtras };

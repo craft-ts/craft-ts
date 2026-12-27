@@ -1,7 +1,7 @@
-// The example of the home page. The page imports the region below, so what a
-// visitor reads is what `cart-page.spec.ts` compiles and runs.
+// The example of the CraftTS home page, and `/cart` in the online demo. The two
+// copies of this file are kept identical by `tools/release-local.test.mjs`.
 // #region home-cart
-import { button, craftComponent, div, p } from '@craft-ts/component';
+import { button, craftComponent, div, heading, p } from '@craft-ts/component';
 import {
   craftComputed,
   craftMethod,
@@ -15,8 +15,11 @@ const { Cart, provideCart } = craftService(
   function* () {
     yield* state('quantity', 1, function* ({ state, update }) {
       yield* craftMethod('add', () => update((count) => count + 1));
-      yield* craftComputed('total', function* () {
+      const total = yield* craftComputed('total', function* () {
         return (yield* state()) * 12;
+      });
+      yield* craftComputed('summary', function* () {
+        return `${yield* state()} items: €${yield* total()}`;
       });
     });
   },
@@ -24,10 +27,13 @@ const { Cart, provideCart } = craftService(
 
 export const CartPage = craftComponent('CartPage', () =>
   div([
-    p(function* () {
-      return `${yield* Cart.quantity()} items: €${yield* Cart.quantity.total()}`;
-    }),
-    button('add', { type: 'button', click: Cart.quantity.add }, 'Add one'),
+    heading('Cart'),
+    p(Cart.quantity.summary),
+    button(
+      'addToCart',
+      { type: 'button', click: Cart.quantity.add },
+      'Add one',
+    ),
   ]),
 ).pipe(withProviders(() => [provideCart()]));
 // #endregion home-cart

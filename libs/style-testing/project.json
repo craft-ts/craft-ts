@@ -47,7 +47,8 @@
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.spec.json",
-        "{projectRoot}/src/**/*.ts"
+        "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/e2e/**/*.ts"
       ],
       "cache": true,
       "options": {

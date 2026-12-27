@@ -75,10 +75,16 @@ export function mustReplay(
   if (!meta.guard && !meta.holdUntil && (!meta.match || meta.parsesOnly)) {
     return false;
   }
+  // A param of a route below, left or about to be entered, is not this one's.
   const below = new Set(
-    current.routes
-      .slice(current.routes.indexOf(route) + 1)
-      .flatMap(({ path }) => paramNamesForPath(path)),
+    [current, next].flatMap(({ routes }) => {
+      const index = routes.indexOf(route);
+      return index < 0
+        ? []
+        : routes
+            .slice(index + 1)
+            .flatMap(({ path }) => paramNamesForPath(path));
+    }),
   );
   const own = new Set(paramNamesForPath(route.path));
   const names = Object.keys({ ...current.params, ...next.params });

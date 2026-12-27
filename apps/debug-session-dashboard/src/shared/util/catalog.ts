@@ -4,6 +4,7 @@ import {
   defineLocale,
   defineToken,
   msg,
+  plural,
 } from '@craft-ts/i18n';
 
 const transportId = defineToken({
@@ -136,6 +137,12 @@ const count = defineToken({
   name: 'count',
   kind: 'text',
   format: (value: unknown) => String(value),
+});
+// `plural` selects its branch from a number, unlike the text `count` above.
+const quantity = defineToken({
+  name: 'count',
+  kind: 'number',
+  format: (value: number) => String(value),
 });
 const total = defineToken({
   name: 'total',
@@ -515,6 +522,44 @@ const englishCatalog = defineCatalog({
     copy202: msg`Couverture`,
     copy203: msg`Écrire l’e2e`,
   },
+  stepCount: plural(quantity, {
+    one: msg`${quantity} étape`,
+    other: msg`${quantity} étapes`,
+  }),
+  runCount: plural(quantity, {
+    one: msg`${quantity} exécution`,
+    other: msg`${quantity} exécutions`,
+  }),
+  eventCount: plural(quantity, {
+    one: msg`${quantity} événement`,
+    other: msg`${quantity} événements`,
+  }),
+  tabCount: plural(quantity, {
+    one: msg`${quantity} onglet`,
+    other: msg`${quantity} onglets`,
+  }),
+  checkpointCount: plural(quantity, {
+    one: msg`${quantity} point de reprise`,
+    other: msg`${quantity} points de reprise`,
+  }),
+  recipeCount: plural(quantity, {
+    one: msg`${quantity} recette`,
+    other: msg`${quantity} recettes`,
+  }),
+  recordedSessionCount: plural(quantity, {
+    one: msg`${quantity} session enregistrée par cette recette`,
+    other: msg`${quantity} sessions enregistrées par cette recette`,
+  }),
+  derivedSessionCount: plural(quantity, {
+    one: msg`${quantity} session issue`,
+    other: msg`${quantity} sessions issues`,
+  }),
+  derivedFromThisCount: plural(quantity, {
+    one: msg`${quantity} session issue de celle-ci`,
+    other: msg`${quantity} sessions issues de celle-ci`,
+  }),
+  archiveUnreachable: msg`serveur d’archive injoignable`,
+  importedSession: msg`Session importée`,
 });
 
 const englishLocale = defineLocale('en-US', englishCatalog);

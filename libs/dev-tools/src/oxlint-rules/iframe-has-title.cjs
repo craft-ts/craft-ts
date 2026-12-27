@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseHyperscriptCall, hasProp } = require('./hyperscript-walk.cjs');
+const { hasProp, hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 module.exports = {
   meta: {
@@ -15,6 +15,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);

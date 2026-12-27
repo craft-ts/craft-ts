@@ -27,7 +27,6 @@ import {
 import { ui } from '../../shared/ui/dashboard.style';
 import { i18n } from '../../shared/util/catalog';
 import { sessionDate } from '../../shared/util/replay-labels';
-import { plural } from '../../shared/util/replay-model';
 import {
   RECIPE_VALIDATION_LABEL,
   recipeName,
@@ -65,7 +64,8 @@ function* recipeLoadMessage(): Generator<unknown, string, unknown> {
   return !route.snapshot.params['recipeId']
     ? i18n.t('copy.copy030')
     : failure
-      ? i18n.t('copy.copy031') + httpFailureReason(failure)
+      ? // oxlint-disable-next-line craft-ts/require-i18n-text -- the helper translates its own text
+        i18n.t('copy.copy031') + httpFailureReason(failure)
       : i18n.t('copy.copy032');
 }
 
@@ -124,6 +124,7 @@ function* recipeRuns(): Generator<
 }
 
 function* recipeIssues(): Generator<unknown, string, unknown> {
+  // oxlint-disable-next-line craft-ts/require-i18n-text -- the helper translates its own text
   return recipeValidationIssues(yield* recipeDetail());
 }
 
@@ -203,6 +204,7 @@ export const RecipeDetailPage = craftComponent(
         heading({ class: ui.title }, function* () {
           const _recipeValue = yield* recipeDetail();
           const item = _recipeValue;
+          // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeName is the name or goal the user typed
           return item ? recipeName(item) : i18n.t('copy.copy035');
         }),
         span(
@@ -396,7 +398,7 @@ export const RecipeDetailPage = craftComponent(
     const stepList = div({ class: ui.recipeCard }, [
       heading({ class: ui.sideSectionTitle }, function* () {
         const stepsItem = yield* recipeSteps();
-        return plural(stepsItem.length, 'étape');
+        return i18n.t('stepCount', { count: stepsItem.length });
       }),
       ol(
         { class: ui.recipeSteps, 'data-lab': 'recipe-steps' },
@@ -432,7 +434,7 @@ export const RecipeDetailPage = craftComponent(
       [
         heading({ class: ui.sideSectionTitle }, function* () {
           const runsItem = yield* recipeRuns();
-          return plural(runsItem.length, 'exécution');
+          return i18n.t('runCount', { count: runsItem.length });
         }),
         ul(
           { class: ui.events, 'data-lab': 'recipe-runs' },
@@ -467,11 +469,9 @@ export const RecipeDetailPage = craftComponent(
       [
         heading({ class: ui.sideSectionTitle }, function* () {
           const _recordedValue = yield* recipeRecordedSessions();
-          return plural(
-            _recordedValue.length,
-            'session enregistrée par cette recette',
-            'sessions enregistrées par cette recette',
-          );
+          return i18n.t('recordedSessionCount', {
+            count: _recordedValue.length,
+          });
         }),
         ul(
           { class: ui.events },
@@ -503,7 +503,7 @@ export const RecipeDetailPage = craftComponent(
                     span({ class: ui.eventMeta }, function* () {
                       const saved = yield* item();
                       return [
-                        plural(saved.eventCount, 'événement'),
+                        i18n.t('eventCount', { count: saved.eventCount }),
                         ...(saved.status === 'interrupted'
                           ? [i18n.t('resumeInterrupted')]
                           : []),

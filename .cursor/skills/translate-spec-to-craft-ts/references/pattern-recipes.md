@@ -18,7 +18,7 @@ Use:
 - `query` for the remote collection.
 - `queryParams` when pagination, sort, search, filters, or tabs live in the URL.
 - `insertPaginationPlaceholderData` when page transitions should keep old data visible.
-- `insertQueryCache` when results or params should survive a refresh.
+- `insertQueryCache` when the results of a query should survive a refresh, `insertPersisted` for params held in a `state`.
 
 Default policy:
 
@@ -54,7 +54,7 @@ Default policy:
 
 - For single delete, prefer `optimisticUpdate` with `removeOne`.
 - For bulk delete, prefer `optimisticUpdate` with `removeMany`.
-- Enable `reload: { onMutationError: true }` on both optimistic reactions by default.
+- Enable `reload: { onMutationException: true }` on both optimistic reactions by default.
 - Add a second `insertReactOnMutation(..., { reload: { onMutationResolved: true } })` when optimistic delete can empty the current page and the next page should be reloaded; compose all the reactions on the list `query` with `insertQueryPipe(...)`.
 - Add `mutation.identifier` when row-level loading or cancel buttons matter.
 
@@ -135,7 +135,7 @@ Default policy:
 
 Use:
 
-- `insertQueryCache` when a specific state or query should survive refreshes.
+- `insertPersisted` when a specific state should survive refreshes, `insertQueryCache` for a query.
 - `GlobalPersisterHandlerService` when the requirement says logout, account switch, or privacy reset must clear persisted cache.
 
 Default policy:

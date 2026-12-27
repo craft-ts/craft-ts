@@ -99,6 +99,13 @@ export function craftResource<Value, Params>(
   });
   let currentParams: Params | undefined;
   let hasCurrentParams = false;
+  // What a value kept from before any claim (a restored one) belongs to.
+  let firstParams: { params: Params | undefined } | undefined;
+  const claimParams = (params: Params | undefined): void => {
+    currentParams = params;
+    hasCurrentParams = true;
+    firstParams ??= { params };
+  };
   let destroyed = false;
   const destruction = new AbortController();
   let requestVersion = 0;
@@ -335,8 +342,7 @@ export function craftResource<Value, Params>(
     if (destroyed) return;
     if (hasCurrentParams && isCurrentParams(params)) return;
     const adoptInitialParams = !hasCurrentParams && options.initialValueIsLocal;
-    currentParams = params;
-    hasCurrentParams = true;
+    claimParams(params);
     if (adoptInitialParams) return;
     // A replay restores a parameter and the value that belongs to it as one
     // pair. Claiming the parameter without loading is what `set` already does
@@ -475,8 +481,7 @@ export function craftResource<Value, Params>(
     // params in force, so the watch must not read the write back as a new
     // request and reload over it.
     if (options.params) {
-      currentParams = untracked(() => options.params!());
-      hasCurrentParams = true;
+      claimParams(untracked(() => options.params!()));
     }
     craftBatch(() => {
       valueState.set(next);
@@ -500,8 +505,7 @@ export function craftResource<Value, Params>(
     stopStream = undefined;
     ++requestVersion;
     if (options.params) {
-      currentParams = untracked(() => options.params!());
-      hasCurrentParams = true;
+      claimParams(untracked(() => options.params!()));
     }
     craftBatch(() => {
       valueState.set(undefined);
@@ -560,6 +564,17 @@ export function craftResource<Value, Params>(
     state: value,
   };
   Object.defineProperties(resourceRef, {
+    __craftCaptureParams: {
+      value: (): (() => boolean) => {
+        const captured = hasCurrentParams
+          ? { params: currentParams }
+          : undefined;
+        return () => {
+          const kept = captured ?? firstParams;
+          return !kept || isCurrentParams(kept.params);
+        };
+      },
+    },
     __craftRawValue: {
       value: valueState,
       enumerable: false,

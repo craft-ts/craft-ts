@@ -50,6 +50,13 @@ export type CraftSecurityPolicy = Readonly<{
     allowUnsafeHtml: boolean;
     allowStyleValues: boolean;
     /**
+     * Lets `<img src>`, and nothing else, take a `blob:` URL or a base64
+     * `data:` URL of a raster image (png, jpeg, gif, webp, avif). Closed by
+     * default. What a `blob:` URL holds cannot be checked: only create one
+     * from a file whose type you accepted.
+     */
+    allowLocalImages: boolean;
+    /**
      * Origins a resource URL (src, poster, srcset…) may point to, compared
      * exactly. `https://*.example.com[:port]` covers every subdomain, not
      * `example.com` itself, and only for passive resources (images, media,
@@ -84,6 +91,7 @@ export const DEFAULT_CRAFT_SECURITY_POLICY: CraftSecurityPolicy = Object.freeze(
     dom: Object.freeze({
       allowUnsafeHtml: false,
       allowStyleValues: false,
+      allowLocalImages: false,
       allowedResourceOrigins: Object.freeze([]) as readonly string[],
       allowedUrlSchemes: Object.freeze([
         'http:',

@@ -25,7 +25,8 @@ function comparisonSummary(
       i18n.t('copy.copy006') +
       (typeof exception === 'string'
         ? exception
-        : httpFailureReason(exception)) +
+        : // oxlint-disable-next-line craft-ts/require-i18n-text -- the helper translates its own text
+          httpFailureReason(exception)) +
       i18n.t('copy.copy007')
     );
   if (!result) return i18n.t('copy.copy008');
@@ -109,7 +110,9 @@ export const { E2eComparisonPageViewModel } = craftService(
     yield* craftComputed('firstDivergenceLabel', function* () {
       const result = yield* report();
       const first =
-        result && !('error' in result) ? result.comparison.firstDivergence : undefined;
+        result && !('error' in result)
+          ? result.comparison.firstDivergence
+          : undefined;
       return first
         ? i18n.t('findingHeading', {
             findingLabel: sessionTraceFindingLabel(first),
@@ -119,7 +122,9 @@ export const { E2eComparisonPageViewModel } = craftService(
     yield* craftComputed('firstDivergenceText', function* () {
       const result = yield* report();
       const first =
-        result && !('error' in result) ? result.comparison.firstDivergence : undefined;
+        result && !('error' in result)
+          ? result.comparison.firstDivergence
+          : undefined;
       return first
         ? i18n.t('findingDetails', {
             findingDetails: describeSessionTraceFinding(first),
@@ -128,7 +133,8 @@ export const { E2eComparisonPageViewModel } = craftService(
     });
     yield* craftComputed('reportText', function* () {
       const result = yield* report();
-      const current = result && !('error' in result) ? result.comparison : undefined;
+      const current =
+        result && !('error' in result) ? result.comparison : undefined;
       return current
         ? JSON.stringify(current, null, 2)
         : i18n.t('copy.copy018');
@@ -138,7 +144,8 @@ export const { E2eComparisonPageViewModel } = craftService(
     });
     yield* craftComputed('findings', function* () {
       const result = yield* report();
-      const current = result && !('error' in result) ? result.comparison : undefined;
+      const current =
+        result && !('error' in result) ? result.comparison : undefined;
       const first = current?.firstDivergence
         ? JSON.stringify(current.firstDivergence)
         : undefined;
@@ -154,12 +161,9 @@ export const { E2eComparisonPageViewModel } = craftService(
         first: index === firstIndex ? 'true' : 'false',
       }));
     });
-    yield* craftComputed(
-      'hiddenFirstDivergence',
-      function* () {
-        const result = yield* report();
-        return !result || 'error' in result;
-      },
-    );
+    yield* craftComputed('hiddenFirstDivergence', function* () {
+      const result = yield* report();
+      return !result || 'error' in result;
+    });
   },
 );

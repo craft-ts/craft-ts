@@ -2,16 +2,23 @@
 import {
   craftException,
   craftExceptionHandler,
+  craftMethod,
   craftRoutes,
+  craftService,
+  craftUntilDefined,
+  craftUntilSettled,
+  type CraftRouter,
   pathParams,
   provideCraftRouter,
+  query,
+  state,
 } from '@craft-ts/core';
 import {
   ɵinjectCraftRouteActivationTracker,
   ɵinjectCraftRouterRuntime,
 } from '@craft-ts/core/internal';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { craftComponent, CraftRouterOutlet, div, p } from '../index';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { button, craftComponent, CraftRouterOutlet, div, p } from '../index';
 import type { Input } from './types';
 import { runInCraftContext } from './host-runtime';
 import { renderCraftComponent } from './testing';
@@ -519,4 +526,405 @@ it('announces an address as activated only once its guard let it in', async () =
   await settle();
 
   expect(activated).toEqual(['/page/2']);
+});
+
+describe('a live guard redirects once', () => {
+  const { GuardReplayDoor: Door } = craftService(
+    { name: 'GuardReplayDoor', providedIn: 'global' },
+    function* () {
+      yield* state('open', true, function* ({ set }) {
+        yield* craftMethod('close', () => set(false));
+        yield* craftMethod('reopen', () => set(true));
+      });
+    },
+  );
+  const Panel = craftComponent('GuardReplayPanel', () => p('PANEL'));
+
+  it.each<[string, () => object]>([
+    ['with no child route', () => ({ component: Panel })],
+    [
+      'with a child displayed by a nested outlet, without data of its own',
+      () => ({
+        component: Shell,
+        children: collect({ path: '', component: Panel }).routes,
+      }),
+    ],
+    [
+      'with a child and a lazy redirection target',
+      () => ({
+        component: Shell,
+        children: collect({ path: '', component: Panel }).routes,
+        target: 'lazy',
+      }),
+    ],
+  ])('%s', async (_, form) => {
+    const { target, ...route } = form() as { target?: string };
+    const attempted: string[] = [];
+    let asked = 0;
+    const view = await renderCraftComponent(
+      craftComponent(`GuardReplayDoorApp${collections++}`, () =>
+        div([
+          button('shut', { click: Door.open.close }, 'shut'),
+          button('reopen', { click: Door.open.reopen }, 'reopen'),
+          CraftRouterOutlet(),
+        ]),
+      ) as never,
+      {
+        providers: provideCraftRouter(
+          collect(
+            target
+              ? {
+                  path: 'login',
+                  loadComponent: () =>
+                    new Promise((resolve) =>
+                      setTimeout(() => resolve(Login), 20),
+                    ),
+                }
+              : { path: 'login', component: Login },
+            {
+              path: 'home',
+              ...route,
+              *canActivate() {
+                asked++;
+                return (yield* Door.open()) ? true : denied();
+              },
+              handleExceptions: {
+                Denied: craftExceptionHandler(function* ({
+                  attemptedUrl,
+                  redirectUrl,
+                }) {
+                  attempted.push(attemptedUrl);
+                  if (attempted.length > 10) throw new Error('loops');
+                  return redirectUrl('/login');
+                }),
+              },
+            },
+          ).routes as never,
+        ) as never,
+      },
+    );
+    destroy = () => view.destroy();
+    const settle = async () => {
+      for (let turn = 0; turn < 12; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        await view.flush();
+      }
+    };
+    await settle();
+    const before = asked;
+
+    view.element.querySelector('button')!.click();
+    await settle();
+
+    expect(view.element.textContent).toBe('shutreopenLOGIN');
+    expect(attempted).toEqual(['/home']);
+    // Once for the change, and no more: the child does not run it again.
+    expect(asked).toBe(before + 1);
+    view.element.querySelectorAll('button')[1]!.click();
+    await settle();
+  });
+});
+
+describe('going down to a child address with its own param', () => {
+  it('keeps the guarded parent mounted and does not ask it again', async () => {
+    let parentMounts = 0;
+    const Items = craftComponent('GuardReplayItems', function* () {
+      parentMounts++;
+      return div([p('ITEMS'), CraftRouterOutlet()]);
+    });
+    const Edit = craftComponent('GuardReplayEdit', () => p('EDIT'));
+    const { asked, canActivate } = spy(() => true);
+    const { go } = await mount(
+      collect({
+        path: 'items',
+        component: Items,
+        canActivate,
+        children: collect({ path: ':itemId/edit', component: Edit }).routes,
+      }).routes,
+    );
+    expect(await go('/items')).toBe('ITEMS');
+    const before = asked.length;
+
+    expect(await go('/items/1/edit')).toBe('ITEMSEDIT');
+    expect(await go('/items/2/edit')).toBe('ITEMSEDIT');
+    expect(await go('/items')).toBe('ITEMS');
+    expect(await go('/items/3/edit')).toBe('ITEMSEDIT');
+
+    expect(parentMounts).toBe(1);
+    expect(asked).toHaveLength(before);
+  });
+});
+
+describe('craftUntilDefined given a reader', () => {
+  it('waits for the value of a state, then hands it to the guard', async () => {
+    const { GuardReplayWho } = craftService(
+      { name: 'GuardReplayWho', providedIn: 'global' },
+      function* () {
+        yield* state(
+          'user',
+          undefined as string | undefined,
+          function* ({ set }) {
+            yield* craftMethod('signIn', () => set('romain'));
+          },
+        );
+      },
+    );
+    let waited: string | undefined;
+    const view = await renderCraftComponent(
+      craftComponent('GuardReplayWhoApp', () =>
+        div([
+          button('in', { click: GuardReplayWho.user.signIn }, 'in'),
+          CraftRouterOutlet(),
+        ]),
+      ) as never,
+      {
+        providers: provideCraftRouter(
+          collect({
+            path: 'home',
+            component: Home,
+            *canActivate() {
+              waited = yield* craftUntilDefined((yield* GuardReplayWho()).user);
+              return true;
+            },
+          }).routes as never,
+        ) as never,
+      },
+    );
+    destroy = () => view.destroy();
+    const settle = async () => {
+      for (let turn = 0; turn < 6; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        await view.flush();
+      }
+    };
+    await settle();
+    expect(view.element.textContent).toBe('in');
+
+    view.element.querySelector('button')!.click();
+    await settle();
+
+    expect(view.element.textContent).toBe('inHOME');
+    expect(waited).toBe('romain');
+  });
+});
+
+describe('a live guard that waited first', () => {
+  async function open(canActivate: () => unknown, app: () => unknown[]) {
+    const view = await renderCraftComponent(
+      craftComponent(`GuardReplayWaited${collections++}`, () =>
+        div([...app(), CraftRouterOutlet()] as never),
+      ) as never,
+      {
+        providers: provideCraftRouter(
+          collect(
+            { path: 'login', component: Login },
+            {
+              path: 'home',
+              component: Home,
+              canActivate,
+              ...redirecting('/login'),
+            },
+          ).routes as never,
+        ) as never,
+      },
+    );
+    destroy = () => view.destroy();
+    const settle = async () => {
+      for (let turn = 0; turn < 12; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 3));
+        await view.flush();
+      }
+    };
+    await settle();
+    const click = async (index: number) => {
+      view.element.querySelectorAll('button')[index]!.click();
+      await settle();
+    };
+    const page = () => view.element.querySelector('p')?.textContent;
+    return { click, page };
+  }
+
+  let restored = 0;
+  let answer = 'ok';
+  const { GuardReplayAccount: Account } = craftService(
+    { name: 'GuardReplayAccount', providedIn: 'global' },
+    function* () {
+      yield* query(
+        'restore',
+        {
+          params: () => true,
+          loader: async () => {
+            restored++;
+            return { answer };
+          },
+        },
+        function* ({ reload }) {
+          yield* craftMethod('again', () => reload());
+        },
+      );
+      yield* state('signedIn', true, function* ({ set }) {
+        yield* craftMethod('signOut', () => set(false));
+        yield* craftMethod('signIn', () => set(true));
+      });
+    },
+  );
+  beforeEach(() => {
+    restored = 0;
+    answer = 'ok';
+  });
+  const controls = () => [
+    button('out', { click: Account.signedIn.signOut }, ''),
+  ];
+
+  it('still follows what it reads after a shared resource', async () => {
+    const { click, page } = await open(function* () {
+      yield* craftUntilSettled((yield* Account()).restore);
+      return (yield* Account.signedIn()) ? true : denied();
+    }, controls);
+    expect(page()).toBe('HOME');
+
+    await click(0);
+
+    expect(page()).toBe('LOGIN');
+  });
+
+  it('follows the shared resource itself when it reloads', async () => {
+    const { click, page } = await open(
+      function* () {
+        const account = yield* Account();
+        const restored = yield* craftUntilSettled(account.restore);
+        return restored.answer === 'ok' ? true : denied();
+      },
+      () => [button('reload', { click: Account.restore.again }, '')],
+    );
+    await click(0);
+    expect(page()).toBe('HOME');
+    expect(restored).toBe(2);
+
+    answer = 'revoked';
+    await click(0);
+    expect(page()).toBe('LOGIN');
+  });
+
+  it('never loops on a query of its own, waited for after a shared one', async () => {
+    let own = 0;
+    const { click, page } = await open(
+      function* () {
+        yield* craftUntilSettled((yield* Account()).restore);
+        const signedIn = yield* Account.signedIn();
+        yield* craftUntilSettled(
+          query('guardReplayOwn', {
+            params: () => signedIn,
+            loader: async () => ++own,
+          }),
+        );
+        return true;
+      },
+      () => [
+        ...controls(),
+        button('in', { click: Account.signedIn.signIn }, ''),
+      ],
+    );
+    expect(page()).toBe('HOME');
+    const before = own;
+    expect(before).toBeLessThanOrEqual(2);
+
+    await click(0);
+    await click(1);
+
+    expect(page()).toBe('HOME');
+    // At most one more request per change, then it stops.
+    expect(own).toBeLessThanOrEqual(before + 2);
+  });
+
+  it('goes on once a resource holds a value set by hand', async () => {
+    const { GuardReplayLocal: Local } = craftService(
+      { name: 'GuardReplayLocal', providedIn: 'global' },
+      function* () {
+        yield* query(
+          'profile',
+          {
+            params: () => true,
+            loader: () => new Promise<{ name: string }>(() => undefined),
+          },
+          function* ({ set }) {
+            yield* craftMethod('restore', () => set({ name: 'cached' }));
+          },
+        );
+      },
+    );
+    const { click, page } = await open(
+      function* () {
+        const profile = yield* craftUntilSettled((yield* Local()).profile);
+        return profile.name === 'cached' ? true : denied();
+      },
+      () => [button('restore', { click: Local.profile.restore }, '')],
+    );
+    expect(page()).toBeUndefined();
+
+    await click(0);
+
+    expect(page()).toBe('HOME');
+  });
+});
+
+describe('what a refusal does to the history', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(['redirect', 'stay'])(
+    '%s replaces the refused entry instead of adding one',
+    async (kind) => {
+      const { go, router } = await mount(
+        collect({
+          path: 'closed',
+          component: Page,
+          *canActivate() {
+            return denied();
+          },
+          handleExceptions: {
+            Denied: craftExceptionHandler(function* ({ redirectUrl, stay }) {
+              return kind === 'stay' ? stay() : redirectUrl('/login');
+            }),
+          },
+        }).routes,
+      );
+      await go('/home');
+      const push = vi.spyOn(window.history, 'pushState');
+
+      await go('/closed');
+
+      expect(router.url).toBe(kind === 'stay' ? '/home' : '/login');
+      // Only the navigation that was asked for adds an entry.
+      expect(push).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('redirects past a blocker, so that no blank page is left', async () => {
+    const { go, settle, router, injector } = await mount(
+      collect({
+        path: 'closed',
+        component: Page,
+        *canActivate() {
+          return denied();
+        },
+        ...redirecting('/login'),
+      }).routes,
+    );
+    await go('/home');
+    const blocker = runInCraftContext(
+      injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    ) as unknown as Pick<CraftRouter, 'block'>;
+    const leave = blocker.block({ when: () => true, beforeUnload: false });
+    await go('/closed');
+    await leave.proceed();
+    // Read once the redirection had time to run, with no other navigation.
+    for (let turn = 0; turn < 6; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+
+    expect(router.url).toBe('/login');
+    expect(leave.status()).toBe('idle');
+    expect(await settle()).toBe('LOGIN');
+  });
 });

@@ -5,7 +5,7 @@
  * parses each Markdown page once, draws it with the same root component the
  * browser hydrates, and writes the page, the 404 and the search index next to the
  * bundle. For a coding agent it also writes the Markdown of every page (`guide/a.md`),
- * `llms.txt` and `llms-full.txt`.
+ * `llms.txt` and `llms-full.txt`. For crawlers, `sitemap.xml` and `robots.txt`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
@@ -22,6 +22,7 @@ import { createDocs, docsSource } from './docs.ts';
 import type { Assets } from './document.ts';
 import { markdownFileOfRoute, pageDataFile } from '../page-data.ts';
 import { renderPage } from './render.ts';
+import { renderRobotsTxt, renderSitemap } from './sharing.ts';
 import { LLMS_INTRO, siteAt } from './site.ts';
 
 /** `/` is `index.html`, `/guide/` is `guide/index.html`, `/guide/a` is `guide/a.html`. */
@@ -48,7 +49,8 @@ const assetsOf = (outDir: string, base: string): Assets => {
   const url = (file: string) => `${base}${file}`;
   // With one stylesheet for the whole bundle the build lists it under its own key,
   // not under the entry that imports it.
-  const styles = entry.css ?? (manifest['style.css'] ? [manifest['style.css'].file] : []);
+  const styles =
+    entry.css ?? (manifest['style.css'] ? [manifest['style.css'].file] : []);
   return { scripts: [url(entry.file)], styles: styles.map(url) };
 };
 
@@ -60,7 +62,10 @@ const write = (outDir: string, file: string, content: string): void => {
 
 const main = async (): Promise<void> => {
   const base = process.env['DOCS_BASE'] ?? '/craft/';
-  const outDir = path.resolve(process.cwd(), process.env['DOCS_OUT'] ?? 'dist/apps/docs-herbier');
+  const outDir = path.resolve(
+    process.cwd(),
+    process.env['DOCS_OUT'] ?? 'dist/apps/docs-herbier',
+  );
   const origin = process.env['DOCS_ORIGIN'] ?? 'https://craft-ts.github.io';
   const srcRoot = docsSource();
   const assets = assetsOf(outDir, base);
@@ -73,7 +78,11 @@ const main = async (): Promise<void> => {
     const loaded = await docs.load(route);
     if (!loaded) throw new Error(`No page for ${route}.`);
     entries.push(loaded.entry);
-    write(outDir, fileOfRoute(route), await renderPage(docs.site, loaded.data, assets, true));
+    write(
+      outDir,
+      fileOfRoute(route),
+      await renderPage(docs.site, loaded.data, assets, true, origin),
+    );
     // What a press on a link to this page fetches instead of the document.
     write(outDir, pageDataFile(route), JSON.stringify(loaded.data));
     const markdownFile = markdownFileOfRoute(route);
@@ -88,21 +97,40 @@ const main = async (): Promise<void> => {
       write(outDir, markdownFile, source);
     }
   }
-  write(outDir, '404.html', await renderPage(docs.site, docs.notFound(), assets));
+  write(
+    outDir,
+    '404.html',
+    await renderPage(docs.site, docs.notFound(), assets),
+  );
   write(outDir, SEARCH_INDEX, JSON.stringify(entries));
+  const routes = pages.map(({ route }) => route);
+  write(outDir, 'sitemap.xml', renderSitemap({ origin, base, routes }));
+  write(outDir, 'robots.txt', renderRobotsTxt({ origin, base }));
   // A page is linked as its Markdown, where there is one: the agent reads it, not the layout.
   const markdownLink = (page: SearchEntry): string | undefined => {
     const file = markdownFileOfRoute(page.href);
     return file ? withBase(base, `/${file}`) : undefined;
   };
-  write(outDir, 'llms.txt', renderLlmsTxt(docs.site, entries, { origin, ...LLMS_INTRO, linkOf: markdownLink }));
+  write(
+    outDir,
+    'llms.txt',
+    renderLlmsTxt(docs.site, entries, {
+      origin,
+      ...LLMS_INTRO,
+      linkOf: markdownLink,
+    }),
+  );
   write(
     outDir,
     'llms-full.txt',
-    renderLlmsFullTxt(docs.site, entries, (page) => markdown.get(normalizePath(page.href, base))),
+    renderLlmsFullTxt(docs.site, entries, (page) =>
+      markdown.get(normalizePath(page.href, base)),
+    ),
   );
   docs.close();
-  console.log(`docs-herbier: ${pages.length} pages written to ${path.relative(process.cwd(), outDir)}`);
+  console.log(
+    `docs-herbier: ${pages.length} pages written to ${path.relative(process.cwd(), outDir)}`,
+  );
 };
 
 await main();

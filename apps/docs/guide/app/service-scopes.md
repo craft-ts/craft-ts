@@ -52,6 +52,25 @@ service context. Use `global` only for an app-wide singleton.
 - declares a contract without implementation
 - exposes a requirement token to force a concrete implementation later
 
+## Reading the router from a `global` service
+
+`CraftRouter` is `toProvide`, so the factory of a `global` service cannot yield
+it: the type error reads
+`ERROR_global_service_depends_on_a_toProvide_service`. Read it where the work
+happens instead, in a `craftMethod` or in a query loader:
+
+```ts
+craftService({ name: 'Breadcrumb', providedIn: 'global' }, function* () {
+  yield* craftMethod('currentUrl', function* () {
+    const router = yield* CraftRouter();
+    return router.url;
+  });
+});
+```
+
+When the factory itself needs the router, declare the service
+`manuallyProvidedAtRoot` and mount its provider after the router.
+
 ## Recommendations For Choosing a Scope
 
 A component or route injector owns its child scopes. Destroying a scope also

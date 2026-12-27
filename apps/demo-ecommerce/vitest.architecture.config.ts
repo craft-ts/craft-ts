@@ -33,5 +33,11 @@ export default defineConfig({
       '@craft-ts/dev-tools': workspace('libs/dev-tools/src/index.ts'),
     },
   },
-  test: { environment: 'node', include: ['architecture/**/*.spec.ts'] },
+  test: {
+    environment: 'node',
+    include: ['architecture/**/*.spec.ts'],
+    // Ces tests analysent le programme TypeScript : leur durée suit la charge
+    // de la machine, et n'est pas une mesure de performance.
+    testTimeout: 180_000,
+  },
 });

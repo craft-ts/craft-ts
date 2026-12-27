@@ -149,7 +149,7 @@ export function mountNode(
     }
     case 'component':
       try {
-        return new ComponentRenderedNode(
+        const instance = new ComponentRenderedNode(
           node.component,
           node.props,
           parent,
@@ -162,6 +162,12 @@ export function mountNode(
           [],
           node.declarationContext as RenderContext | undefined,
         );
+        // Only what a template writes: a forwarded inputs object and the page
+        // an outlet mounts are given more than they have to read.
+        if (typeof node.props === 'object' && !node.ɵroutedInputs) {
+          instance.reportUnreadInputs();
+        }
+        return instance;
       } catch (error) {
         node.ɵonMountError?.(error);
         throw error;

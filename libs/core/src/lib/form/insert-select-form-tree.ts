@@ -12,6 +12,7 @@ import { markNonYieldableInsertionMethod } from '../yieldable';
 import {
   ɵgetOrCreateDerivedChild,
   ɵevictDerivedChild,
+  ɵgetCraftFieldChild,
   type CraftFieldTree,
 } from './craft-field';
 import {
@@ -184,10 +185,10 @@ function createObjectRuntime(
     let cachedSubFieldKey: object | undefined;
 
     const buildIfNeeded = () => {
-      const subField = (context.field as unknown as Record<string, unknown>)[
-        propertyKey
-      ] as CraftFieldTree<unknown> | undefined;
-      if (!subField) return undefined;
+      const subField = ɵgetCraftFieldChild(
+        context.field as unknown as CraftFieldTree<unknown>,
+        propertyKey,
+      );
       if (cachedSubFieldKey === (subField as unknown as object))
         return cachedForm;
 

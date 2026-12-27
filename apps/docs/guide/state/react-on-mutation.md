@@ -192,6 +192,29 @@ const users = yield* query(
 
 Here `deleteUser` and `bulkDelete` both declare an `identifier`.
 
+## Inside a hand-written insertion
+
+When an insertion receives the context and does more than one thing, pass the
+context to [`craftPipe`](/guide/concepts/insertion-pipes) and let it apply the
+reaction:
+
+```typescript
+(context) =>
+  craftPipe(
+    context,
+    insertReactOnMutation(updateUser, {
+      filter: ({ queryIdentifier, mutationParams }) =>
+        mutationParams.id === queryIdentifier,
+      optimisticUpdate: ({ mutationParams }) => mutationParams,
+    }),
+  );
+```
+
+In a generator insertion, write `yield* craftPipe(context, …)`.
+
+Do not call `insertReactOnMutation(updateUser, {…})(context)`: the query type
+then arrives too late to type the callbacks, and they see `object`.
+
 ## When the mutation is cancelled
 
 A cancelled write takes its optimistic change back. This covers

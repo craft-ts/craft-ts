@@ -65,7 +65,9 @@ const _Provided1 = craftComponent('Provided1', () =>
   div([p('title'), section([Provided2()])]),
 );
 
-type MissingCounter = ['The Counter service is not provided in this component'];
+type MissingCounter = [
+  'Missing provider for the Counter service in this component. Fix: withProviders(() => [provideCounter()])',
+];
 
 describe('deeply nested component dependency contracts (#40)', () => {
   it('keeps the missing provider of a leaf eight components down', () => {
@@ -79,7 +81,7 @@ describe('deeply nested component dependency contracts (#40)', () => {
     expectTypeOf<CheckL1>().toEqualTypeOf<MissingCounter>();
 
     const l1: CheckL1 = [
-      'The Counter service is not provided in this component',
+      'Missing provider for the Counter service in this component. Fix: withProviders(() => [provideCounter()])',
     ];
     // @ts-expect-error a missing provider must not be accepted as proven.
     const l1Proof: CheckL1 = true;

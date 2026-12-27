@@ -22,7 +22,8 @@ resolves it and records it. In practice the whole rule is:
 > each one records **its** dependencies with `yield*`.
 
 `progress` does not own `tasks`, so it yields it, inside the computed, so that the
-read is recorded on `progress` and not on the factory.
+read is recorded on `progress` and not on the factory. `progressLabel` yields
+`progress` in the same way, and adds the text around the number.
 
 ::: warning A primitive is single-use
 Each `state(...)` or `query(...)` call produces one generator, consumed exactly
@@ -31,7 +32,7 @@ once. Do not store one and `yield*` it twice.
 
 ## Show it
 
-Provide the new service on the page, next to the first one, and display the value:
+Provide the new service on the page, next to the first one, and bind the label:
 
 `src/app/tasks/tasks.ts`:
 

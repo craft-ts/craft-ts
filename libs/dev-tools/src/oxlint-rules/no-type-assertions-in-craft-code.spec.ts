@@ -6,14 +6,33 @@ const require = createRequire(import.meta.url);
 const rule = require('./no-type-assertions-in-craft-code.cjs');
 
 const MESSAGE =
-  'Do not use a TypeScript type assertion here. Fix the value or API typing and let TypeScript infer the contract; use `satisfies` when you need to validate a shape without changing the value type. The only exception is an empty initial value declared as `undefined as T | undefined` or `null as T | null`.';
+  'Do not use a TypeScript type assertion here. Fix the value or API typing and let TypeScript infer the contract; use `satisfies` when you need to validate a shape without changing the value type. The only exceptions are `as const` and an empty initial value declared as `undefined as T | undefined` or `null as T | null`.';
 
 describe('no-type-assertions-in-craft-code', () => {
-  it('reports all TypeScript assertion forms, including as const', async () => {
+  it('accepts as const, which only narrows a literal', async () => {
+    const messages = await lint(`
+      const literal = 'all' as const;
+      const angle = <const>['a', 'b'];
+      const seed = state('filter', { kind: 'all' as const });
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('keeps refusing an assertion that wraps or follows as const', async () => {
+    const messages = await lint(`
+      const a = ('all' as const) as Filter;
+      const b = value as Const;
+    `);
+
+    expect(messages).toEqual([MESSAGE, MESSAGE]);
+  });
+
+  it('reports all other TypeScript assertion forms', async () => {
     const messages = await lint(`
       const user = value as User;
       const users = <User[]>value;
-      const literal = 'all' as const;
+      const literal = 'all' as Filter;
     `);
 
     expect(messages).toEqual([MESSAGE, MESSAGE, MESSAGE]);

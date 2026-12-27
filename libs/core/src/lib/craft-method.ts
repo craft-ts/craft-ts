@@ -1,3 +1,5 @@
+import type { RuntimePromiseAwaitRequest } from './craft-generator-runtime';
+import type { RuntimeTemporalAwaitRequest } from './temporal-runtime';
 import {
   assertInCraftContext,
   inject,
@@ -47,6 +49,22 @@ export type CraftMethodWithReceiver<This, Args extends unknown[], Result> = (
 export type CraftMethodWithoutReceiver<Args extends unknown[], Result> = (
   ...args: Args
 ) => Result;
+
+/**
+ * A `craftMethod` body runs to its end at once: a wait in it (`craftAwait`,
+ * `craftSleep`, or a helper that waits) would only fail when called.
+ */
+type RefuseWait<Yielded> = 0 extends 1 & Yielded
+  ? // Untyped yields prove nothing either way.
+    unknown
+  : [
+        Extract<
+          Yielded,
+          RuntimePromiseAwaitRequest | RuntimeTemporalAwaitRequest
+        >,
+      ] extends [never]
+    ? unknown
+    : 'ERROR: a craftMethod is synchronous — move craftAwait / craftSleep into a craftGen';
 
 type CraftMethodNameConfig<Name extends string> = Name;
 
@@ -114,7 +132,8 @@ export function craftMethod<
   Config extends CraftMethodNameConfig<Name> = Name,
 >(
   name: Config,
-  factory: CraftMethodGenerator<This, Args, Yielded, Result>,
+  factory: CraftMethodGenerator<This, Args, Yielded, Result> &
+    RefuseWait<Yielded>,
 ): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<
@@ -133,7 +152,8 @@ export function craftMethod<
 >(
   name: Config,
   self: This,
-  factory: CraftMethodGenerator<This, Args, Yielded, Result>,
+  factory: CraftMethodGenerator<This, Args, Yielded, Result> &
+    RefuseWait<Yielded>,
 ): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, Yielded, Config>
@@ -150,7 +170,12 @@ export function craftMethod<
   Config extends CraftMethodNameConfig<Name> = Name,
 >(
   name: Config,
-  method: (...args: Args) => Result,
+  method: ((...args: Args) => Result) &
+    // A generator that waits is refused above; without this it would be taken
+    // here for a plain method returning its generator.
+    RefuseWait<
+      Result extends Generator<infer Wait, unknown, unknown> ? Wait : never
+    >,
 ): PipeableNamedCraftPrimitiveGen<
   CraftMethodConfigName<Config>,
   TrackedCraftMethod<CraftMethodWithoutReceiver<Args, Result>, never, Config>

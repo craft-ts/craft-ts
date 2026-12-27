@@ -5,8 +5,7 @@
 <h1 align="center">@craft-ts/core</h1>
 
 <p align="center">
-  Type-safe, declarative building blocks for applications.<br />
-  <strong>Declare. Yield. Derive. Compile — no surprises.</strong>
+  <strong>The frontend framework your compiler understands</strong>
 </p>
 
 <p align="center">
@@ -73,8 +72,11 @@ const { CounterView, provideCounterView } = craftService(
     yield* state('counter', 0, function* ({ state, update, set }) {
       yield* craftMethod('increment', () => update((value) => value + 1));
       yield* craftMethod('reset', () => set(0));
-      yield* craftComputed('doubled', function* () {
+      const doubled = yield* craftComputed('doubled', function* () {
         return (yield* state()) * 2;
+      });
+      yield* craftComputed('summary', function* () {
+        return `Count: ${yield* state()} (doubled: ${yield* doubled()})`;
       });
     });
   },
@@ -83,10 +85,7 @@ const { CounterView, provideCounterView } = craftService(
 export const Counter = craftComponent(
   'Counter',
   () => [
-    p(function* () {
-      const { counter } = CounterView;
-      return `Count: ${yield* counter()} (doubled: ${yield* counter.doubled()})`;
-    }),
+    p(CounterView.counter.summary),
     button(
       'increment',
       { type: 'button', click: CounterView.counter.increment },

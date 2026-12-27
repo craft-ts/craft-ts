@@ -57,7 +57,12 @@ export { ɵrequireMachineScope } from './lib/craft-state-machine-runtime';
 export { ɵinjectCraftPlatform } from './lib/craft-platform';
 export { ɵinjectCraftRuntimeMode } from './lib/craft-runtime-mode';
 export { ɵloopGuardOf } from './lib/loop-guard';
-export { ɵsetCraftReplayMode } from './lib/craft-replay';
+export {
+  ɵsetCraftReplayMode,
+  ɵonCraftReplayModeChange,
+  ɵisCraftReplaySession,
+} from './lib/craft-replay';
+export { ɵinjectCraftHydrationRuntime } from './lib/craft-hydration';
 export {
   ɵcraftEffectRef,
   ɵeffectOwnerTags,
@@ -142,6 +147,7 @@ export {
   ɵinstallCraftHttpReplay,
   ɵadvanceCraftHttpReplay,
   ɵinvokeCraftHttpTransport,
+  ɵdescribeCraftHttpResponse,
 } from './lib/craft-http-trace';
 export {
   ɵchildCraftRenderIdentity,
@@ -176,6 +182,7 @@ export {
 export { ɵregisterCraftTarget } from './lib/craft-register-for-runtime';
 export { ɵcraftTargetWrappers } from './lib/craft-target-runtime';
 export { ɵinjectCraftNodeEffectFactoryIn } from './lib/craft-node-directive';
+export { runCraftReplayTrigger as ɵrunCraftReplayTrigger } from './lib/craft-replay-trigger';
 export {
   ɵisOutsideBehaviorProof,
   ɵbehaviorTarget,
@@ -321,3 +328,6 @@ export {
   ɵCRAFT_FORM_RESULT_SELECTOR,
   ɵCRAFT_FORM_TOKEN_FIELD,
 } from './lib/server-form-client';
+export { ɵkeepTemplateFieldState } from './lib/form/field-state-attributes';
+// Named by the declarations of a package that exports a `craftAwait` program.
+export { ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER } from './lib/craft-generator-runtime';

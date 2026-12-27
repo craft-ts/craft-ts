@@ -65,5 +65,8 @@ jobs:
       # a count above tools/lint-warnings-baseline.json fails.
       - run: node --test tools/check-lint-warnings.test.mjs tools/build-local-types.test.mjs
       - run: npm run lint:warnings
+      # A .ts file no type check reads lets its type errors through unseen.
+      - run: node --test tools/check-typed-files.test.mjs
+      - run: node tools/check-typed-files.mjs
       - run: npx nx format:check --base="$NX_BASE" --head="$NX_HEAD"
       - run: npx nx affected -t lint typecheck typecheck-spec test build catalog-check --parallel=2 --outputStyle=stream

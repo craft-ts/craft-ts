@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
 const { HOST_EVENT_NAMES } = require('./component-host-properties.cjs');
@@ -55,7 +56,7 @@ module.exports = withTypes({
           !checker ||
           !esTreeNodeToTSNodeMap ||
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;

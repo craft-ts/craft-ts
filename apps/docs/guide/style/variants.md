@@ -70,6 +70,18 @@ and `applyScenario` honours it by asking the page to move a pointer — a
 dispatched `mouseover` sets no pseudo-class and would capture the base state
 while looking correct.
 
+## Open and indeterminate
+
+```ts
+when(disclosure.open, [set(v.bg, palette.accent.info)]); // &[open]
+when(interaction.indeterminate, [set(v.bg, palette.accent.info)]); // &:indeterminate
+```
+
+`disclosure.open` is for `details` and `dialog`. `interaction.indeterminate` is
+the "some, not all" checkbox: the template writes `input({ indeterminate })`, and
+`applyScenario` sets the same DOM property because no attribute produces it.
+Both are axes, so each one you declare doubles the matrix.
+
 ## The budget
 
 ```ts

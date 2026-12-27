@@ -6,6 +6,9 @@ import {
   assertCraftTagName as assertTagName,
   CraftDomSecurityError,
 } from '../security';
+import { holdsTextOnly } from './text-only-elements';
+import { serializeTextContent, type TextPart } from './serialize-text-content';
+import { escapeText } from './escape-text';
 
 abstract class StringNode {
   abstract readonly nodeType: number;
@@ -418,6 +421,8 @@ function setStringProperty(
     );
     return;
   }
+  // A state of the live control only: HTML has no such attribute.
+  if (name === 'indeterminate') return;
   Reflect.set(element, name, value);
   const attribute = REFLECTED_ATTRIBUTES.get(name) ?? name;
   if (typeof value === 'boolean') {
@@ -535,7 +540,10 @@ function serializeNode(node: StringNode): string {
       .join('');
     const open = `<${assertTagName(node.localName)}${attributes}>`;
     if (VOID_ELEMENTS.has(node.localName)) return open;
-    return `${open}${node.childNodes.map(serializeNode).join('')}</${node.localName}>`;
+    const content = holdsTextOnly(node.namespaceURI, node.localName)
+      ? serializeTextContent(node.localName, textPartsOf(node))
+      : node.childNodes.map(serializeNode).join('');
+    return `${open}${content}</${node.localName}>`;
   }
   if (node instanceof StringParentNode) {
     return node.childNodes.map(serializeNode).join('');
@@ -543,12 +551,16 @@ function serializeNode(node: StringNode): string {
   return '';
 }
 
-export function escapeText(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+/** The text and the approved markup below `parent`, in order, without comments. */
+function textPartsOf(parent: StringParentNode): TextPart[] {
+  return parent.childNodes.flatMap((child): TextPart[] => {
+    if (child instanceof StringRawHtml) return [{ html: child.html }];
+    if (child instanceof StringText) return [{ text: child.nodeValue }];
+    return child instanceof StringParentNode ? textPartsOf(child) : [];
+  });
 }
+
+export { escapeText };
 
 export function escapeAttribute(value: string): string {
   return escapeText(value).replaceAll('"', '&quot;').replaceAll("'", '&#39;');

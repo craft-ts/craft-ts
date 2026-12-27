@@ -6,6 +6,7 @@ import {
   h2,
   li,
   p,
+  sanitizedHtml,
   section,
   span,
   ul,
@@ -41,10 +42,12 @@ export const StaticPage = craftComponent('SsrStaticPage', () =>
           { class: pageStyle.text },
           'Ce titre, ce texte et le compteur ont été produits dans le HTML serveur.',
         ),
-        div(
-          { class: pageStyle.quote },
-          'La première peinture ne dépend pas du JavaScript.',
-        ),
+        div({
+          class: pageStyle.quote,
+          innerHTML: sanitizedHtml(
+            'La première peinture <strong>ne dépend pas</strong> du JavaScript.',
+          ),
+        }),
         button(
           'staticCounterButton',
           {

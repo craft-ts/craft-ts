@@ -239,6 +239,28 @@ secrets : la mise à jour ne réécrit rien.
   des tiers.** Craft ne connaît pas la liste des suffixes publics : il accepte
   donc `https://*.co.uk` ou `https://*.github.io`, à ne pas utiliser.
 
+- **Images locales** (aperçu d'un fichier choisi, image déjà en base64) :
+  fermé par défaut, ouvert par la politique.
+
+  ```ts
+  provideCraftSecurityPolicy({ dom: { allowLocalImages: true } });
+  // côté serveur, pour que la CSP laisse charger `blob:`
+  createSecurityMiddleware({ allowLocalImages: true });
+  ```
+
+  Seul `<img src>` change : il accepte une URL `blob:` et une URL
+  `data:image/(png|jpeg|gif|webp|avif);base64,…`. SVG, autre type `data:`,
+  `data:` sans base64 ou avec des paramètres : toujours refusés. `srcset`,
+  `source`, `video`, `input`, `iframe`, `object`, `embed`, `a[href]`,
+  `use[href]`, `url()` d'un style, `safeResourceUrl` et `sanitizedHtml` ne
+  changent pas.
+
+  **Le contenu d'une URL `blob:` ne peut pas être vérifié.** Il peut s'agir
+  d'un SVG : dans `<img>` il n'exécute rien, mais ouvert seul dans un onglet il
+  exécute ses scripts avec l'origine de l'application. Ne créer une URL que pour
+  un fichier dont le type a été accepté (`file.type` dans la liste ci-dessus),
+  et la libérer avec `URL.revokeObjectURL`.
+
 - `safeUrlList(value, resource, options?)` — `srcset`, `ping`. Comme
   `safeResourceUrl`, une liste de ressources laisse la politique juger l'origine.
 - `sanitizedHtml(value, options?)` — fragment de présentation, allowlist fixe
@@ -458,9 +480,31 @@ Les styles SSR et les feuilles injectées par le renderer le portent, la CSP
 n'a donc pas besoin de `'unsafe-inline'`. `apps/demo-ssr/src/production-server.ts`
 montre le câblage complet.
 
-Trusted Types n'est pas implémenté par la lib. Les seules affectations de HTML
-brut passent par `innerHTML` dans le renderer : c'est le point unique à
-couvrir par une politique Trusted Types côté application.
+La politique de base exige Trusted Types : le navigateur refuse toute simple
+chaîne écrite comme HTML, ou comme texte ou adresse d'un script, d'où qu'elle
+vienne. La lib écrit par trois politiques, jamais exportées :
+
+| Politique          | Ce qu'elle écrit                                                  | Admise d'office |
+| ------------------ | ----------------------------------------------------------------- | --------------- |
+| `craft-ts`         | HTML de `sanitizedHtml`, adresse d'un `<script>` d'origine admise | oui             |
+| `craft-ts#json-ld` | JSON-LD de la page ; n'accepte que du JSON                        | oui             |
+| `craft-ts#unsafe`  | HTML de `unsafeHtml`                                              | non             |
+
+`directives` ajoute des sources, et `false` retire une directive :
+
+```ts
+contentSecurityPolicy(nonce, { 'trusted-types': ['craft-ts#unsafe'] });
+contentSecurityPolicy(nonce, {
+  'require-trusted-types-for': false,
+  'trusted-types': false,
+});
+```
+
+jsdom ignore Trusted Types : `apps/demo-ssr/e2e/trusted-types.spec.ts` vérifie
+dans Chromium que rien de ce que la lib écrit n'est refusé. Toute nouvelle
+écriture de HTML ou de texte de script doit passer par une de ces politiques.
+
+Détails dans `apps/docs/guide/app/content-security-policy.md`.
 
 ## Vérification
 

@@ -89,7 +89,12 @@ type HttpCallSuccess<G> = Exclude<HttpResolved<G>, AnyCraftException>;
 
 function guardAwaitRequest(
   request:
-    | { kind: 'settle'; resource: GuardAwaitResourceLike; source?: string }
+    | {
+        kind: 'settle';
+        resource: GuardAwaitResourceLike;
+        key: object;
+        source?: string;
+      }
     | { kind: 'promise'; value: PromiseLike<unknown> },
 ): RuntimeGuardAwaitRequest {
   return {
@@ -111,6 +116,7 @@ function* craftUntilSettledResource(
   yield guardAwaitRequest({
     kind: 'settle',
     resource: adapter,
+    key: identityOf(resource.status),
     source: ɵsourceNameOf(resource.status),
   });
 
@@ -125,6 +131,10 @@ function* craftUntilSettledResource(
   }
 
   return adapter.value();
+}
+
+function identityOf<T>(value: ReactiveResourceValue<T>): Signal<T> {
+  return isYieldableReactiveValue(value) ? rawReactiveValue(value) : value;
 }
 
 function readResourceValue<T>(value: ReactiveResourceValue<T>): T {
@@ -209,10 +219,13 @@ export function craftUntilSettled(
   ) as CraftPipeableProgram<unknown, unknown>;
 }
 
-function signalSettleAdapter<T>(signal: Signal<T>): GuardAwaitResourceLike {
+function signalSettleAdapter<T>(
+  source: ReactiveResourceValue<T>,
+): GuardAwaitResourceLike {
   return {
-    status: () => (signal() !== undefined ? 'resolved' : 'loading'),
-    value: () => signal(),
+    status: () =>
+      readResourceValue(source) !== undefined ? 'resolved' : 'loading',
+    value: () => readResourceValue(source),
     error: () => undefined,
     hasException: () => false,
     exceptions: () => ({ list: [] }),
@@ -220,19 +233,27 @@ function signalSettleAdapter<T>(signal: Signal<T>): GuardAwaitResourceLike {
 }
 
 /**
- * Suspends a composing route guard until `signal()` is no longer `undefined`,
- * then returns its (non-nullable) value. Unlike {@link craftUntilSettled} there is no
- * exception channel — use it to wait on a plain readiness signal.
+ * Suspends a composing route guard until the signal or the reader (a `state`, a
+ * `craftComputed`...) is no longer `undefined`, then returns its (non-nullable)
+ * value. Unlike {@link craftUntilSettled} there is no exception channel — use it
+ * to wait on a plain readiness value.
  */
 export function craftUntilDefined<T>(
+  reader: YieldableReactiveValue<T>,
+): CraftPipeableProgram<never, NonNullable<T>>;
+export function craftUntilDefined<T>(
   signal: Signal<T>,
+): CraftPipeableProgram<never, NonNullable<T>>;
+export function craftUntilDefined<T>(
+  source: ReactiveResourceValue<T>,
 ): CraftPipeableProgram<never, NonNullable<T>> {
   return ɵcreateCraftProgram(function* () {
     yield guardAwaitRequest({
       kind: 'settle',
-      resource: signalSettleAdapter(signal),
+      resource: signalSettleAdapter(source),
+      key: identityOf(source),
     });
 
-    return signal();
+    return readResourceValue(source);
   }) as unknown as CraftPipeableProgram<never, NonNullable<T>>;
 }

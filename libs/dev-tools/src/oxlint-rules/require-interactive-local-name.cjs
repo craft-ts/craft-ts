@@ -1,5 +1,6 @@
 'use strict';
 
+const { componentExport } = require('./hyperscript-binding.cjs');
 const { importedCall } = require('./craft-resource-read-utils.cjs');
 const { NAMED_HTML_HELPER_SET } = require('./html-helpers.cjs');
 const {
@@ -66,9 +67,11 @@ module.exports = {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     return {
       CallExpression(node) {
-        const binding = importedCall(node, sourceCode);
-        if (binding?.pkg !== '@craft-ts/component') return;
-        const tag = binding.name;
+        // `componentExport` follows re-exports; `importedCall` reads `ns.a()`.
+        const member = importedCall(node, sourceCode);
+        const tag =
+          componentExport(node.callee, context) ??
+          (member?.pkg === '@craft-ts/component' ? member.name : undefined);
         if (!NAMED_HTML_HELPER_SET.has(tag) || EXEMPT_HELPERS.has(tag)) return;
 
         const call = parseHelperArgs(node.arguments);

@@ -51,8 +51,8 @@ type _MissingTranslationProviderIsReported = Expect<
       'the i18n demo without its local providers'
     >,
     [
-      'The ClientCurrency service is not provided in the i18n demo without its local providers',
-      'The ClientUnits service is not provided in the i18n demo without its local providers',
+      'Missing provider for the ClientCurrency service in the i18n demo without its local providers. Fix: withProviders(() => [provideClientCurrency()])',
+      'Missing provider for the ClientUnits service in the i18n demo without its local providers. Fix: withProviders(() => [provideClientUnits()])',
     ]
   >
 >;
@@ -75,8 +75,8 @@ type _MissingProviderIsReportedFromAnAttribute = Expect<
       'an attribute binding'
     >,
     [
-      'The ClientCurrency service is not provided in an attribute binding',
-      'The ClientUnits service is not provided in an attribute binding',
+      'Missing provider for the ClientCurrency service in an attribute binding. Fix: withProviders(() => [provideClientCurrency()])',
+      'Missing provider for the ClientUnits service in an attribute binding. Fix: withProviders(() => [provideClientUnits()])',
     ]
   >
 >;

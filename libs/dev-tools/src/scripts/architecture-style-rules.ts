@@ -15,6 +15,7 @@
 import ts from 'typescript';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { COMPONENT_DECLARATION_FACTORIES } from './component-declarations.ts';
 import type { DependencyGraph } from './dependency-graph.ts';
 import { danglingVars, undischargedObligations } from './style-architecture.ts';
 
@@ -29,7 +30,10 @@ export interface ArchitectureFinding {
 
 const EMITTED_SHEET = 'virtual:craft-style.css';
 const CSS_IMPORT = /\.css(\?.*)?$/;
-const COMPONENT_FACTORIES = new Set(['craftComponent', 'craftDirective']);
+const COMPONENT_FACTORIES = new Set([
+  ...COMPONENT_DECLARATION_FACTORIES,
+  'craftDirective',
+]);
 
 const location = (graph: DependencyGraph, filePath?: string, line?: number) =>
   filePath

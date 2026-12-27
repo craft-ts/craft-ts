@@ -1349,7 +1349,7 @@ export default craftComponent('VerifyPendingMissingComponent', function* () {
       'template.routes.ts',
       templateRoutes,
       [
-        `The ${serviceName} service is not provided in path: "missing-template-provider"`,
+        `Missing provider for the ${serviceName} service in path: "missing-template-provider". Fix: withProviders(() => [provide${serviceName}()])`,
       ],
       'negative',
       true,
@@ -1358,7 +1358,9 @@ export default craftComponent('VerifyPendingMissingComponent', function* () {
       'missing-provider',
       'missing-provider.routes.ts',
       missingProvider,
-      [`The ${serviceName} service is not provided in ${routeContext}`],
+      [
+        `Missing provider for the ${serviceName} service in ${routeContext}. Fix: withProviders(() => [provide${serviceName}()])`,
+      ],
       'negative',
     ),
     fixture(
@@ -1373,7 +1375,7 @@ export default craftComponent('VerifyPendingMissingComponent', function* () {
       'pending-missing.routes.ts',
       pendingMissing,
       [
-        `The ${serviceName} service is not provided in pending component: pending-missing`,
+        `Missing provider for the ${serviceName} service in pending component: pending-missing. Fix: withProviders(() => [provide${serviceName}()])`,
       ],
       'negative',
     ),
@@ -1382,7 +1384,7 @@ export default craftComponent('VerifyPendingMissingComponent', function* () {
       'exception-component-missing.routes.ts',
       exceptionMissing,
       [
-        `The ${serviceName} service is not provided in exception component: missing-render`,
+        `Missing provider for the ${serviceName} service in exception component: missing-render. Fix: withProviders(() => [provide${serviceName}()])`,
       ],
       'negative',
     ),

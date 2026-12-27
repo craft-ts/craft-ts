@@ -891,6 +891,82 @@ export function insertForm<
   PreviousInsertionsOutputs
 >;
 
+/** Nine insertions or more: says how to combine them. */
+export function insertForm<StateType, PreviousInsertionsOutputs = {}>(
+  ...insertions: [
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >,
+    ...InsertionsFormFactory<
+      StateType,
+      unknown,
+      {},
+      PreviousInsertionsOutputs,
+      unknown
+    >[],
+  ]
+): 'ERROR: insertForm takes 8 insertions at most — combine them with several yield* selectFormTree(context, …) in one insertion';
+
 // =====================================================================
 //  Implementation
 // =====================================================================

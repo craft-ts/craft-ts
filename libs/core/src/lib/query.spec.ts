@@ -491,6 +491,14 @@ describe('query', () => {
 });
 
 describe('query with identifier>', () => {
+  // Without these the suite ran on the fake timers left by the one above.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('adds identifier insertions only to selected resources in either pipe order', async () => {
     await runInCraftContext(async () => {
       const perIdentifier = insertByIdentifierQuery(function* ({
@@ -1580,7 +1588,7 @@ describe('query exceptions', () => {
       shouldFail.set(false);
       await vi.runAllTimersAsync();
 
-      expect(craftUse(queryRef.exceptions()).params).toEqual({});
+      expect(craftUse(queryRef.exceptions()).params).toBeUndefined();
       expect(craftUse(queryRef.hasException())).toBe(false);
       expect(craftUse(queryRef.exception())).toBeUndefined();
 

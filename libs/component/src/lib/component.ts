@@ -76,7 +76,7 @@ type IsAny<Value> = 0 extends 1 & Value ? true : false;
  * Keep generator adapters typed for teaching examples that intentionally opt
  * out of the rule.
  */
-type ValidDirectComponentTemplate<Template extends ComponentFactory> =
+export type ValidDirectComponentTemplate<Template extends ComponentFactory> =
   ReturnType<Template> extends CraftNodeChildren | Generator<any, any, any>
     ? unknown
     : never;
@@ -89,7 +89,7 @@ type ValidDirectComponentTemplate<Template extends ComponentFactory> =
  * fails here, on the template argument, naming the sources that have nowhere to
  * show that state.
  */
-type ValidPendingSources<Template> =
+export type ValidPendingSources<Template> =
   IsAny<TemplateAsyncSources<Template>> extends true
     ? unknown
     : // `string` means the template's children were not narrowed at all (a
@@ -190,7 +190,7 @@ type ValidateAsyncSlots<
  * handlers of an `asyncStateNode`. Anything left uncovered fails here, on the
  * template argument, naming the codes with nowhere to be handled.
  */
-type ValidSettledExceptions<Template> =
+export type ValidSettledExceptions<Template> =
   IsAny<TemplateSettledExceptions<Template>> extends true
     ? unknown
     : string extends TemplateSettledExceptions<Template>
@@ -248,7 +248,7 @@ type ValidateAsyncExceptions<
  * the need bubbles. The *parent* that calls that child must wrap the call in
  * `headingSection` (same DNA as `pendingNode` on the parent, not the child).
  */
-type ValidHeadingNeed<Template> =
+export type ValidHeadingNeed<Template> =
   IsAny<TemplateHeadingNeed<Template>> extends true
     ? unknown
     : string extends TemplateHeadingNeed<Template>
@@ -285,7 +285,7 @@ export type ComponentSlotErrors<Template> = ValidAsyncSlots<NoInfer<Template>>;
  * obligation travels the style channel; anything still open at the component
  * root has no slot.
  */
-type ValidAsyncSlots<Template> = [
+export type ValidAsyncSlots<Template> = [
   Extract<
     CraftNodeChildrenChannels<TemplateChildren<Template>> extends {
       obligations: infer O;
@@ -360,7 +360,7 @@ export function craftComponent<
   });
 }
 
-function createCraftComponent<
+export function createCraftComponent<
   const Name extends string,
   const Meta extends ComponentMeta,
   Template extends ComponentFactory,

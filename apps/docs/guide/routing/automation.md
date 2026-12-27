@@ -101,6 +101,11 @@ npx craft-migrate-routes src/app/admin/admin.routes.ts \
 
 ## Review diagnostics
 
+`craft-migrate` does not convert Angular classes. Each `@Component`,
+`@Directive` and `@Pipe` it finds is reported as a manual diagnostic
+(`ANGULAR_DECORATOR_MANUAL`) with its file and line, so `--fail-on-manual` fails
+while some remain.
+
 Write the complete report to a JSON file:
 
 ```shell

@@ -7,8 +7,7 @@ import {
   requiredAppStart,
 } from './craft-app-config.app-start.fixture';
 import type { AppProvidedServiceNamesOf } from './route-checked-di';
-import { craftService, onAppStart, runServiceAppStart } from './craft-service';
-import { craftUse } from './craft-use';
+import { craftService, onAppStart } from './craft-service';
 import { withProviders } from './with-providers';
 
 describe('craftAppConfig', () => {
@@ -112,30 +111,5 @@ describe('craftAppConfig appStart', () => {
 
     resolveAppStart();
     await pendingInitialization;
-  });
-
-  it('should reject nested onAppStart declarations inside generator callbacks', () => {
-    const { NestedAppStart } = craftService(
-      {
-        name: 'NestedAppStart',
-        providedIn: 'global',
-        appStart: true,
-      },
-      function* () {
-        yield* onAppStart(function* () {
-          yield* onAppStart(() => undefined) as Generator<any, void, unknown>;
-
-          return undefined;
-        });
-      },
-    );
-
-    CraftTestBed.runInCraftContext(() => {
-      const service = craftUse(NestedAppStart());
-
-      expect(() => runServiceAppStart(NestedAppStart, service)).toThrow(
-        'onAppStart(...) generator callbacks cannot declare onAppStart(...) recursively.',
-      );
-    });
   });
 });

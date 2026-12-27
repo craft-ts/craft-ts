@@ -1,3 +1,4 @@
+import type { RefusesQueryCache, RefusesStaleTime } from './reload-policy';
 import {
   createResourceAttemptEvents,
   type ResourceAttemptEvents,
@@ -755,7 +756,8 @@ export function asyncProcess<
     {},
     InsertionYielded,
     Name,
-    Name
+    Name,
+    RefusesStaleTime & RefusesQueryCache
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
@@ -1434,7 +1436,13 @@ export function asyncProcess<
     PreservedReload<Preserve>,
     Insertion1Yielded,
     Name,
-    Name
+    Name,
+    // Only the `params` form reloads on its own.
+    [unknown] extends [NoInfer<AsyncProcessArgsParams>]
+      ? [unknown] extends [NoInfer<SourceParams>]
+        ? RefusesQueryCache
+        : RefusesStaleTime & RefusesQueryCache
+      : RefusesStaleTime & RefusesQueryCache
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
@@ -1806,6 +1814,9 @@ function createAsyncProcessRef<
                 ASYNC_PROCESS_INVALID_YIELD_ERROR_MESSAGE,
               appStartNotSupportedErrorMessage:
                 ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
+              // A superseded run stops at its craftSleep (a debounce runs
+              // once); the work it awaits still completes.
+              sleepSignal: param.abortSignal,
             });
 
             if (step.kind === 'shortCircuit') {
@@ -2531,6 +2542,7 @@ function createAsyncProcessRef<
                 : () => yieldableInvocation(rawResourceCancelLoading()),
               events$: attempts.events,
               __primitiveKind: 'asyncProcess',
+              __hasParams: hasParamsFn,
             } as any,
           ],
           insertionInjector,

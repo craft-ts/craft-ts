@@ -9,14 +9,11 @@ import home from '../../../index.md?raw';
 useSnippetHarness();
 
 /** What the home page shows as the error. The type test below freezes it. */
-const MESSAGE = 'The cart service is not provided in component: cart';
+const MESSAGE =
+  'Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])';
 
 /** The same page, without `provideCart()`. */
-const Unprovided = craftComponent('CartPage', () =>
-  p(function* () {
-    return `${yield* Cart.quantity()} items: €${yield* Cart.quantity.total()}`;
-  }),
-);
+const Unprovided = craftComponent('CartPage', () => p(Cart.quantity.summary));
 
 describe('the example of the home page', () => {
   it('renders the cart and adds one', async () => {
@@ -38,7 +35,9 @@ describe('the example of the home page', () => {
       'component: cart'
     >;
     expectTypeOf<Proof>().toEqualTypeOf<
-      ['The cart service is not provided in component: cart']
+      [
+        'Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])',
+      ]
     >();
     // @ts-expect-error the route check refuses a page whose service is missing.
     type _CannotRun = CanRun<Proof>;

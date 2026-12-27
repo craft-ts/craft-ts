@@ -49,6 +49,7 @@ import type {
   ComponentNode,
   ComponentTemplateChannels,
   ContentDependenciesFromProps,
+  CraftTextValue,
   ElementNodeBase,
 } from './render/vnode';
 import type {
@@ -634,6 +635,13 @@ export function isCraftDirective(value: unknown): value is CraftDirective {
 
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
 
+// An optional output holds `undefined` too, which is no `Output` on its own.
+type IsOutputContextValue<Value> = [NonNullable<Value>] extends [never]
+  ? false
+  : [NonNullable<Value>] extends [Output<(...args: any[]) => unknown>]
+    ? true
+    : false;
+
 type IsInputContextValue<Value> = [NonNullable<Value>] extends [never]
   ? false
   : [NonNullable<Value>] extends [object]
@@ -651,6 +659,33 @@ type IsContentContextValue<Value> = [NonNullable<Value>] extends [never]
     ? true
     : false;
 
+type PlainInputValue =
+  | string
+  | number
+  | bigint
+  | boolean
+  | symbol
+  | null
+  | undefined;
+
+/**
+ * What a call site may give an input of type `T`: a reader, and for a
+ * primitive the value itself. A function, an object or a list stays a reader:
+ * given plain, nothing would tell it apart from content or from a reader. A
+ * text input also takes what a text child does, such as the translation a
+ * service member hands back.
+ */
+type CallSiteInput<T> = 0 extends 1 & T
+  ? InputValue<T>
+  : [T] extends [PlainInputValue]
+    ?
+        | InputValue<T>
+        | T
+        | ([T] extends [CraftTextValue | null | undefined]
+            ? Generator<unknown, InputValue<T> | T, never>
+            : never)
+    : InputValue<T>;
+
 // A call site writes its props as a fresh object, so the readonly modifiers the
 // input declaration carries have nothing to say there.
 export type PropsFromContext<Context> = Simplify<{
@@ -661,16 +696,16 @@ export type PropsFromContext<Context> = Simplify<{
     : IsContentContextValue<Context[Key]> extends true
       ? Key
       : ContentRequirementOf<Context[Key]> extends never
-        ? Context[Key] extends Output<(...args: any[]) => unknown>
+        ? IsOutputContextValue<Context[Key]> extends true
           ? Key
           : never
         : Key]: IsInputContextValue<Context[Key]> extends true
-    ? InputValue<InputValueOfContextValue<Context[Key]>>
+    ? CallSiteInput<InputValueOfContextValue<Context[Key]>>
     : IsContentContextValue<Context[Key]> extends true
       ? Context[Key]
       : ContentRequirementOf<Context[Key]> extends never
-        ? Context[Key] extends Output<infer Handler>
-          ? Handler
+        ? NonNullable<Context[Key]> extends Output<infer Handler>
+          ? Handler | Extract<Context[Key], undefined>
           : never
         : Context[Key];
 }>;
@@ -830,8 +865,18 @@ export type PublicComponentProps<Props extends object> = {
     : Props[Key];
 };
 
+/**
+ * A directive does nothing on a component call: the key is refused, unless the
+ * component declares an input of that name.
+ */
+type RefuseDirectives<Props extends object> = 'directives' extends keyof Props
+  ? unknown
+  : {
+      readonly directives?: 'ERROR: `directives` does not apply to a component. Give it what the directive needs as an input, and pipe the directive on the element inside.';
+    };
+
 export type ComponentCallProps<Props extends object> =
-  PublicComponentProps<Props> & HostProps;
+  PublicComponentProps<Props> & HostProps & RefuseDirectives<Props>;
 
 type CraftInputExceptionsOf<Value> =
   Value extends CraftInputExceptionsCarrier<infer Exceptions extends string>
@@ -847,24 +892,39 @@ type ProvidersFromMeta<Meta extends ComponentMeta> = Meta extends {
   ? Providers
   : readonly [];
 
-export type ProviderExceptions<Providers> =
-  Providers extends readonly (infer Provider)[]
-    ? ProviderExceptions<Provider>
-    : Providers extends {
-          readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
-        }
-      ? Metadata extends {
-          readonly yielded: infer Yielded;
-          readonly output: infer Output;
-        }
-        ?
-            | ExtractCraftGenExceptions<Yielded>
-            | Extract<Output, { readonly _tag: string }>
-        : never
-      : never;
+/**
+ * How deep lists of providers are walked. `CraftServiceProvider` contains
+ * itself, so a walk without a bound never ends (TS5114).
+ */
+type ProviderListDepth = 3;
 
-type ProviderYielded<Providers> = Providers extends readonly (infer Provider)[]
-  ? ProviderYielded<Provider>
+export type ProviderExceptions<
+  Providers,
+  Depth extends 0[] = [],
+> = Providers extends readonly (infer Provider)[]
+  ? Depth['length'] extends ProviderListDepth
+    ? never
+    : ProviderExceptions<Provider, [...Depth, 0]>
+  : Providers extends {
+        readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
+      }
+    ? Metadata extends {
+        readonly yielded: infer Yielded;
+        readonly output: infer Output;
+      }
+      ?
+          | ExtractCraftGenExceptions<Yielded>
+          | Extract<Output, { readonly _tag: string }>
+      : never
+    : never;
+
+type ProviderYielded<
+  Providers,
+  Depth extends 0[] = [],
+> = Providers extends readonly (infer Provider)[]
+  ? Depth['length'] extends ProviderListDepth
+    ? never
+    : ProviderYielded<Provider, [...Depth, 0]>
   : Providers extends {
         readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
       }
@@ -1140,7 +1200,7 @@ type ContentSelectorContractCheck<Output, Selector extends ContentSelector> = [
     }
   : unknown;
 
-type ContentConditionsCheck<
+export type ContentConditionsCheck<
   Actual extends object,
   Requirements extends object,
 > = {
@@ -1244,7 +1304,7 @@ type ContentRequirementsOfFactory<Factory extends ComponentFactory> =
 export type KeyedComponentNode<Key extends PropertyKey = PropertyKey> =
   ComponentNode<any, any> & { readonly key: Key };
 
-type ComponentCallNode<
+export type ComponentCallNode<
   CallProps extends object,
   ComponentDeps extends object,
   Component extends CraftComponent<any, ComponentDeps>,

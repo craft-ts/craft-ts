@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "0b10df948949e345",
+  "graphHash": "3cae0d70936a7021",
   "routes": [
     "",
     ":recipeId",
@@ -134,7 +134,6 @@ export const architectureCatalog = {
     "ariaValueNow",
     "ariaValueText",
     "autoSkipDifferences",
-    "autoSkipHidden",
     "available",
     "busy",
     "canForceRecoveryState",
@@ -263,6 +262,7 @@ export const architectureCatalog = {
     "playLabel",
     "prepareThumbnails",
     "presentation",
+    "preview",
     "previousDisabled",
     "problemEventsState",
     "problemHidden",
@@ -284,9 +284,14 @@ export const architectureCatalog = {
     "replayDifferences",
     "replayFrames",
     "replayIndex",
+    "replayOrchestrationViewModel.summary",
+    "replayPageViewModel.autoSkipHidden",
+    "replayPageViewModel.summary",
     "replayPlanState",
+    "replayReviewViewModel.autoSkipHidden",
     "replaySkeletonVisible",
     "replayState",
+    "replayThumbnailsStatusView.summary",
     "replayUnreachable",
     "replayViewport",
     "replayViewportScale",
@@ -326,6 +331,7 @@ export const architectureCatalog = {
     "sendContextToAi",
     "sendDialogCopied",
     "sendDialogInstruction",
+    "sendDialogPreview",
     "sendDialogPromptOptions",
     "session",
     "sessionFacts",
@@ -344,7 +350,9 @@ export const architectureCatalog = {
     "setOpen",
     "setOptions",
     "setPanelOffset",
+    "setPreview",
     "setPromptOptions",
+    "setSendDialogPreview",
     "setStatus",
     "setTimelineExpanded",
     "severalApps",
@@ -375,7 +383,6 @@ export const architectureCatalog = {
     "suiteOriginList",
     "suiteRun",
     "suiteUnreachable",
-    "summary",
     "summaryHidden",
     "summaryText",
     "targetUrl",
@@ -493,7 +500,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:266>"
+      "url": "<unresolved:ai-send-context-chat.ts:286>"
     }
   ],
   "uniques": [],

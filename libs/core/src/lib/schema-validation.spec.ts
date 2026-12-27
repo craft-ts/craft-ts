@@ -6,6 +6,7 @@ import {
 } from './host/craft-compat';
 import { vi } from 'vitest';
 import { asyncProcess } from './async-process';
+import { craftMethod } from './craft-method';
 import { craftService } from './craft-service';
 import { craftUse } from './craft-use';
 import { mutation } from './mutation';
@@ -124,6 +125,34 @@ describe('Standard Schema validation', () => {
     expect(craftUse(value.exceptions()).parse.state?._tag).toBe(
       'SCHEMA_VALIDATION_ERROR',
     );
+  });
+
+  it('validates the writes of a state insertion and keeps the parse exception', () => {
+    const numberSchema = schema<number, number>((value) =>
+      typeof value === 'number' && value >= 0
+        ? { value }
+        : { issues: [{ message: 'positive number expected' }] },
+    );
+
+    const { injector } = boot();
+    const value = injector.run(() =>
+      craftUse(
+        state('value', { $self: 1, schema: numberSchema }, function* ({ set }) {
+          yield* craftMethod('write', (next: number) => set(next));
+        }),
+      ),
+    );
+
+    craftUse(value.write(-1));
+    expect(craftUse(value())).toBe(1);
+    expect(craftUse(value.hasException())).toBe(true);
+    expect(craftUse(value.exceptions()).parse.state?._tag).toBe(
+      'SCHEMA_VALIDATION_ERROR',
+    );
+
+    craftUse(value.write(2));
+    expect(craftUse(value())).toBe(2);
+    expect(craftUse(value.hasException())).toBe(false);
   });
 
   it('validates a query method argument and passes its output to the method', async () => {
@@ -368,7 +397,7 @@ describe('Standard Schema validation', () => {
     await settle(injector);
 
     const accepted = craftUse(search.exceptions());
-    expect(accepted.params).toEqual({});
+    expect(accepted.params).toBeUndefined();
     expect(parseStage().method).toBeUndefined();
   });
 
@@ -403,7 +432,7 @@ describe('Standard Schema validation', () => {
     values.set({ value: 'fine' });
     await settle(injector);
     expect(craftUse(live.value())).toBe('fine');
-    expect(craftUse(live.exceptions()).loader).toEqual({});
+    expect(craftUse(live.exceptions()).loader).toBeUndefined();
   });
 
   it('allows a local policy to accept invalid values', () => {

@@ -7,6 +7,7 @@ import {
   markdownFileOfRoute,
   type PageData,
 } from '../page-data.ts';
+import { sharingTags } from './sharing.ts';
 
 export interface Assets {
   /** Module scripts to run, as paths the browser can fetch. */
@@ -19,8 +20,9 @@ const escapeHtml = (value: string): string =>
   value.replace(
     /[&<>"']/g,
     (character) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ??
-      character,
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        character
+      ] ?? character,
   );
 
 /** JSON for a `<script type="application/json">`: `<` is the one character that can end it. */
@@ -43,12 +45,31 @@ export const renderDocument = (options: {
    * then points an agent at them.
    */
   readonly agentFiles?: boolean;
+  /** The public scheme and host: with it, the head describes the page to a link preview. */
+  readonly origin?: string;
 }): string => {
   const { site, page, assets } = options;
   const title = documentTitle(site.title, page);
   const description = documentDescription(site, page);
-  const markdown = options.agentFiles ? markdownFileOfRoute(page.route) : undefined;
+  const markdown = options.agentFiles
+    ? markdownFileOfRoute(page.route)
+    : undefined;
   const href = (path: string) => escapeHtml(withBase(site.base, path));
+  const sharing =
+    options.origin && page.kind !== 'notFound'
+      ? sharingTags({
+          origin: options.origin,
+          site,
+          route: page.route,
+          title,
+          description,
+        })
+          .map(
+            ({ attribute, key, content }) =>
+              `    <meta ${attribute}="${key}" content="${escapeHtml(content)}" />\n`,
+          )
+          .join('')
+      : '';
   return `<!doctype html>
 <html lang="en-US" data-base="${escapeHtml(site.base)}" data-site-title="${escapeHtml(site.title)}" data-site-description="${escapeHtml(site.description ?? '')}">
   <head>
@@ -57,7 +78,7 @@ export const renderDocument = (options: {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     ${description ? `<meta name="description" content="${escapeHtml(description)}" />` : ''}
     <link rel="icon" href="${href('/assets/craft-ts-logo.png')}" type="image/png" />
-${options.agentFiles ? `    <link rel="describedby" href="${href('/llms.txt')}" />\n` : ''}${markdown ? `    <link rel="alternate" type="text/markdown" href="${href(`/${markdown}`)}" />\n` : ''}    <script>${bootScript({ darkPaths: [withBase(site.base, LOCKED_DARK_PATH)] })}</script>
+${sharing}${options.agentFiles ? `    <link rel="describedby" href="${href('/llms.txt')}" />\n` : ''}${markdown ? `    <link rel="alternate" type="text/markdown" href="${href(`/${markdown}`)}" />\n` : ''}    <script>${bootScript({ darkPaths: [withBase(site.base, LOCKED_DARK_PATH)] })}</script>
 ${assets.styles.map((style) => `    <link rel="stylesheet" href="${escapeHtml(style)}" />`).join('\n')}
 ${assets.scripts.map((script) => `    <link rel="modulepreload" href="${escapeHtml(script)}" />`).join('\n')}
   </head>

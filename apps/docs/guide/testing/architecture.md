@@ -597,7 +597,7 @@ rules that express your application's boundaries.
 | Helper                                                                                             | Fails when                                                                                                                                                                                                                                             |
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                                                                                                 |
-| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | a Craft service or primitive shares its runtime name with another service or primitive in the project                                                                                                                                                  |
+| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | two Craft services share a name, or two primitives of one service or component do                                                                                                                                                                      |
 | [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                                                                                               |
 | `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                                                                                             |
 | [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                                                                                             |
@@ -612,7 +612,7 @@ rules that express your application's boundaries.
 | `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                                                                                                   |
 | [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                                                                                             |
 | [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                                                                                                      |
-| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache(identity, …)` is used without wrapping the identity in `craftUnique`                                                                                                                                                     |
+| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache` or `insertPersisted` is used without wrapping the identity in `craftUnique`                                                                                                                                             |
 | [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                                                                                                        |
 | [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                                                                                           |
 | [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                                                                                                       |
@@ -959,6 +959,25 @@ a `'*'` waiver also excuses every finding the rule will report later. Two things
 reason** is refused, and a waiver that no longer waives anything is **stale**
 and fails the check. Review Attest lists every waiver for a decision.
 
+The waivers are read by `assertArchitecture`, `assertDeclarativeArchitecture`
+and `architectureReport`. A single-rule helper such as `assertCraftUnique(graph)`
+takes only the graph and **ignores `waivers.ts`**. To check one rule with its
+waivers, filter the report:
+
+```typescript
+import { architectureReport } from '@craft-ts/dev-tools';
+
+const { violations } = architectureReport(graph.graph, {
+  waivers: architectureWaiverList,
+});
+
+expect(
+  violations.filter(({ rule }) => rule === 'craft-unique'),
+).toEqual([]);
+```
+
+Stale or invalid waivers are reported under the rule `architecture-waivers`.
+
 `craft-architecture-check` reads the same file (statically, without running the
 app) and takes the dump the build wrote with `--style-dump <path>`. When a
 TypeScript project resolves workspace libraries, restrict collection to the
@@ -1174,7 +1193,8 @@ it('requires a query to react to each mutation', () => {
 
 `assertCraftUnique` says an identity appears once. This helper says a persisted
 primitive _has_ an identity: the persisted form
-`insertQueryCache(identity, options)` must take `craftUnique(...)`. A raw
+`insertQueryCache(identity, options)` or `insertPersisted(identity, options)`
+must take `craftUnique(...)`. A raw
 `{ key, storeName }` indexes the primitive as persisted and fails here. The
 memory form, `insertQueryCache({ staleTime, gcTime })`, has no identity and
 persists nothing, so it is not checked.

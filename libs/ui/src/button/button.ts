@@ -9,6 +9,7 @@ import {
 } from '@craft-ts/component';
 import { DocIcon, type IconName } from '../icon/icon.ts';
 import { buttonUi, iconButtonUi } from './button.style.ts';
+import { emitOutput } from '@craft-ts/core';
 
 export type ButtonVariant =
   | 'primary'
@@ -52,7 +53,7 @@ export const DocButton = craftComponent('DocButton', (input: ButtonInput) =>
         return yield* input.disabled();
       },
       click: function* () {
-        if (!(yield* input.loading())) input.press();
+        if (!(yield* input.loading())) yield* emitOutput(input.press);
       },
     },
     [span(input.label)],

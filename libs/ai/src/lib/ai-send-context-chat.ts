@@ -12,6 +12,7 @@ import {
   craftPrivate,
   craftExpose,
   type CraftServiceInput,
+  emitOutput,
 } from '@craft-ts/core';
 import { type SendContextEvent } from './send-context-session';
 import { isPerformanceEvent } from './send-context-snapshot';
@@ -342,7 +343,8 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
     const readInstruction = (): string => craftUse(instruction());
 
     const onEscape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !readContext().selectingTarget) onClose();
+      if (event.key === 'Escape' && !readContext().selectingTarget)
+        craftUse(emitOutput(onClose));
     };
     // Dismiss on `pointerdown`, not `click`. The chat is opened from a click
     // handler — on the launcher or on "Add to AI context" — and that very
@@ -362,7 +364,7 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       // The context menu lives in its own overlay: pressing "Add to AI
       // context" is outside the panel but must not close it either.
       if (target.closest('[data-craft-ai-overlay]')) return;
-      onClose();
+      craftUse(emitOutput(onClose));
     };
     // Plain listeners, not `fromEventToSource$`: a craft source emits a
     // `custom` event into the very timeline this panel is here to show, so the

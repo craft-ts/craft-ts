@@ -178,7 +178,8 @@ test('confirms and runs a configured evidence regeneration', async ({
         component: after.component,
         direction: after.direction,
         statement: after.statement,
-        state: after.state,
+        // The inventory has no `removed` state, unlike a card.
+        state: 'review',
         evidence: regeneratedEvidence,
       },
     ],

@@ -1,7 +1,7 @@
 'use strict';
 
 const { NAMED_HTML_HELPER_SET } = require('./html-helpers.cjs');
-const { parseHyperscriptCall } = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 module.exports = {
   meta: {
@@ -17,6 +17,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);

@@ -19,6 +19,14 @@ import {
   iframe,
   img,
   input,
+  canvas,
+  kbd,
+  linearGradient,
+  source,
+  stop,
+  svgText,
+  tspan,
+  video,
   legend,
   select,
   svg,
@@ -70,6 +78,17 @@ describe('hyperscript a11y types', () => {
     expect(h6('Six').tag).toBe('h6');
     expect(iframe({ title: 'Preview', src: 'about:blank' }).tag).toBe('iframe');
     expect(svg({}).tag).toBe('svg');
+  });
+
+  it('exposes the media, keyboard and SVG text helpers', () => {
+    expect(canvas({}).tag).toBe('canvas');
+    expect(video([source({ src: 'clip.mp4' })]).tag).toBe('video');
+    expect(source({}).tag).toBe('source');
+    expect(kbd('Esc').tag).toBe('kbd');
+    expect(svgText([tspan('one')]).tag).toBe('text');
+    expect(tspan('one').tag).toBe('tspan');
+    expect(linearGradient([stop({ offset: '0' })]).tag).toBe('linearGradient');
+    expect(stop({}).tag).toBe('stop');
   });
 
   it('exposes i', () => {

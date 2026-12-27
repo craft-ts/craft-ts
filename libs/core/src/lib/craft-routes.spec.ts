@@ -3575,9 +3575,9 @@ describe('route param definitions', () => {
       ValidateCascadeRoutesFile<never, never, typeof unlistedRoutes>
     >().toEqualTypeOf<
       [
-        'The ContactsQueryParams service is not provided in path: "contacts"',
-        'The FiltersQueryParams service is not provided in path: "contacts"',
-        'The UserIdPathParams service is not provided in path: "contacts"',
+        'Missing provider for the ContactsQueryParams service in path: "contacts"',
+        'Missing provider for the FiltersQueryParams service in path: "contacts"',
+        'Missing provider for the UserIdPathParams service in path: "contacts"',
       ]
     >();
   });

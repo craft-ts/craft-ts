@@ -35,8 +35,11 @@ export const { TaskList, provideTaskList } = craftService(
         yield* craftMethod('remove', ({ id }: Task) =>
           update((current) => current.filter((task) => task.id !== id)),
         );
-        yield* craftComputed('remaining', function* () {
+        const remaining = yield* craftComputed('remaining', function* () {
           return (yield* state()).filter((task) => !task.done).length;
+        });
+        yield* craftComputed('remainingLabel', function* () {
+          return `${yield* remaining()} left`;
         });
       }),
     );

@@ -18,6 +18,7 @@ import {
   craftMethod,
   craftService,
   craftExpose,
+  emitOutput,
 } from '@craft-ts/core';
 import { RetirementReasonPicker } from './retirement-reason-picker';
 import type { Messages } from './messages';
@@ -110,7 +111,7 @@ export const { ReviewDecisionPanelView, provideReviewDecisionPanelView } =
       yield* craftExpose('handleNoteInput', handleNoteInput);
       yield* craftExpose('previewMentionFromEvent', previewMentionFromEvent);
       yield* craftMethod('clearMention', function* () {
-        inputs.previewMention(undefined);
+        yield* emitOutput(inputs.previewMention, undefined);
       });
       yield* craftExpose('rememberCaret', rememberCaret);
       yield* craftExpose('pasteReasonText', pasteReasonText);
@@ -306,7 +307,7 @@ export const ReviewDecisionPanel = craftComponent(
                 'data-hotkey': 'r',
                 disabled: isDeciding,
                 *click() {
-                  decide('rejected');
+                  yield* emitOutput(decide, 'rejected');
                 },
               },
               [
@@ -336,7 +337,7 @@ export const ReviewDecisionPanel = craftComponent(
                 },
                 disabled: isDeciding,
                 *click() {
-                  decide('blocked');
+                  yield* emitOutput(decide, 'blocked');
                 },
               },
               function* () {
@@ -357,7 +358,7 @@ export const ReviewDecisionPanel = craftComponent(
                 },
                 disabled: isDeciding,
                 *click() {
-                  decide('known-issue');
+                  yield* emitOutput(decide, 'known-issue');
                 },
               },
               function* () {
@@ -381,7 +382,7 @@ export const ReviewDecisionPanel = craftComponent(
                   return yield* (yield* ReviewDecisionPanelView()).acceptWithNoteDisabled();
                 },
                 *click() {
-                  decide('ok-with-note');
+                  yield* emitOutput(decide, 'ok-with-note');
                 },
               },
               [
@@ -414,7 +415,7 @@ export const ReviewDecisionPanel = craftComponent(
                 'data-hotkey': 'a',
                 disabled: isDeciding,
                 *click() {
-                  decide('ok');
+                  yield* emitOutput(decide, 'ok');
                 },
               },
               [

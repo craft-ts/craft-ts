@@ -1,3 +1,7 @@
+const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
 
 const EVENT_PROPERTIES = new Set([
@@ -33,7 +37,7 @@ module.exports = {
 
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
-    const componentNames = new Set(['craftComponent']);
+    const componentNames = new Set([...COMPONENT_FACTORIES]);
 
     return {
       ImportDeclaration(node) {
@@ -41,7 +45,7 @@ module.exports = {
         for (const specifier of node.specifiers) {
           if (
             specifier.type === 'ImportSpecifier' &&
-            getIdentifierName(specifier.imported) === 'craftComponent'
+            isComponentFactory(getIdentifierName(specifier.imported))
           ) {
             componentNames.add(specifier.local.name);
           }

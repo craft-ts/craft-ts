@@ -1,7 +1,8 @@
 // The route check of the home page example, written the way an application
-// writes it. `typecheck-spec` runs it.
+// writes it: compiling this file is the check.
 import { loadCraftComponent } from '@craft-ts/component';
 import {
+  assertExhaustiveRouteExceptions,
   craftRoute,
   craftRoutes,
   type CanRun,
@@ -10,7 +11,7 @@ import {
 } from '@craft-ts/core';
 
 export const { cartRoutes } = craftRoutes('cart', [
-  craftRoute('cart', {
+  craftRoute('', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./cart-page')).then(
         (module: typeof import('./cart-page')) => module.CartPage,
@@ -18,6 +19,8 @@ export const { cartRoutes } = craftRoutes('cart', [
     ),
   }),
 ]);
+
+assertExhaustiveRouteExceptions(cartRoutes);
 
 type _CheckCartDI = RouteCheckedDI<
   ComponentDepsOf<(typeof import('./cart-page'))['CartPage']>,

@@ -72,6 +72,7 @@ export const CraftRouterOutlet = craftComponent(
     ) as ComponentNode;
     return Object.assign(node, {
       injector: craftUse(outlet.displayedInjector()),
+      ɵroutedInputs: true,
       ɵonMountError: (error: unknown) => {
         if (isUnexpected(error)) outlet.ɵdisplayFailed();
       },

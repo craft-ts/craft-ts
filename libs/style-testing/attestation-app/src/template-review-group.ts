@@ -28,6 +28,7 @@ import {
   craftService,
   craftPrivate,
   craftComputed,
+  emitOutput,
 } from '@craft-ts/core';
 import type { ReviewApiQueue } from '@craft-ts/style-testing/review';
 import type { Messages } from './messages';
@@ -335,8 +336,8 @@ export const TemplateReviewGroupView = craftComponent(
               },
               *change() {
                 if (yield* (yield* TemplateReviewGroupState()).allSelected())
-                  inputs.clearSelection();
-                else inputs.selectAll();
+                  yield* emitOutput(inputs.clearSelection);
+                else yield* emitOutput(inputs.selectAll);
               },
             }),
             span(function* () {
@@ -394,7 +395,7 @@ export const TemplateReviewGroupView = craftComponent(
                     return (yield* row()).selectionLabel;
                   },
                   *change() {
-                    inputs.toggleCard((yield* row()).id);
+                    yield* emitOutput(inputs.toggleCard, (yield* row()).id);
                   },
                 }),
                 div(
@@ -488,7 +489,7 @@ export const TemplateReviewGroupView = craftComponent(
                 return (yield* inputs.t()).templateGroupReason;
               },
               *input(event) {
-                inputs.writeNote(event.currentTarget.value);
+                yield* emitOutput(inputs.writeNote, event.currentTarget.value);
               },
             }),
             div([

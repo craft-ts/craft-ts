@@ -9,7 +9,13 @@ import {
   type Input,
   type Output,
 } from '@craft-ts/component';
-import { craftExpose, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  craftExpose,
+  craftService,
+  state,
+  craftMethod,
+  emitOutput,
+} from '@craft-ts/core';
 import { toneIcon, type CalloutTone } from '../callout/callout.ts';
 import { DocIcon } from '../icon/icon.ts';
 import { TOAST_MS, toastUi } from './toast.style.ts';
@@ -76,7 +82,7 @@ export const DocToast = craftComponent('DocToast', (props: ToastInput) =>
         class: toastUi.close,
         'aria-label': 'Dismiss notification',
         *click() {
-          props.dismiss(yield* props.toastId());
+          yield* emitOutput(props.dismiss, yield* props.toastId());
         },
       },
       [

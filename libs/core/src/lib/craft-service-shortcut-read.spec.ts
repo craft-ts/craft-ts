@@ -73,7 +73,42 @@ const { Resource, provideResource } = craftService(
   },
 );
 
+// A service and its member may share a name.
+const { Saving } = craftService(
+  { name: 'Saving', providedIn: 'global' },
+  function* () {
+    yield* mutation('saving', {
+      method: (id: string) => id,
+      loader: ({ params }) => ({ id: params }),
+    });
+    yield* state('other', 1);
+  },
+);
+const { ReadsMember } = craftService(
+  { name: 'ReadsMember', providedIn: 'global' },
+  function* () {
+    yield* Saving.saving();
+  },
+);
+const { ReadsService } = craftService(
+  { name: 'ReadsService', providedIn: 'global' },
+  function* () {
+    const saving = yield* Saving();
+    yield* craftExpose('service', saving);
+  },
+);
+
 describe('a service shortcut reads a reactive member', () => {
+  it('exposes the member that has the name of its service', () => {
+    CraftTestBed.runInCraftContext(() => {
+      const { saving } = craftUse(ReadsMember());
+      expect((saving as { kind?: string }).kind).toBe('mutation');
+      expect(craftUse(saving.isLoading())).toBe(false);
+      const { service } = craftUse(ReadsService());
+      expect(Object.keys(service)).toEqual(['saving', 'other']);
+    });
+  });
+
   it('returns the value at any depth, calls methods, keeps resources', () => {
     CraftTestBed.configureTestingModule({
       providers: [

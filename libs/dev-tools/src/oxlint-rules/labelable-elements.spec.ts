@@ -1,19 +1,28 @@
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
 import { RuleLinter } from './rule-linter';
+import { withComponentImports } from './with-component-imports';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const labelHasAssociatedControl = require('./label-has-associated-control.cjs');
 const controlHasAccessibleName = require('./control-has-accessible-name.cjs');
 const { isLabelableCall } = require('./labelable-elements.cjs');
-const { parseHyperscriptCall } = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
 
 const ruleTester = new RuleTester({ eslintCompat: true });
+
+/** Test cases whose helpers are imported, as the rules require. */
+function imported<Case extends { code: string }>(cases: Case[]): Case[] {
+  return cases.map((entry) => ({
+    ...entry,
+    code: withComponentImports(entry.code),
+  }));
+}
 
 /** Issue #52: the switch from the bug report, wrapped by its label. */
 const wrappedSwitch = `label([span('Dark mode'), button({ type: 'button', role: 'switch', 'aria-checked': 'false' })]);`;
@@ -23,8 +32,9 @@ describe('labelable elements (HTML Standard)', () => {
   function isLabelable(source: string): boolean {
     let answer = false;
     const probe = {
-      create: () => ({
+      create: (context: unknown) => ({
         ExpressionStatement(node: { expression: unknown }) {
+          const { parseHyperscriptCall } = hyperscriptOf(context);
           answer = isLabelableCall(parseHyperscriptCall(node.expression));
         },
       }),
@@ -32,7 +42,7 @@ describe('labelable elements (HTML Standard)', () => {
     new RuleLinter({
       plugins: { local: { rules: { probe } } },
       rules: { 'local/probe': 'error' },
-    }).lintText(source);
+    }).lintText(withComponentImports(source));
     return answer;
   }
 
@@ -66,7 +76,7 @@ describe('labelable elements (HTML Standard)', () => {
 });
 
 ruleTester.run('label-has-associated-control', labelHasAssociatedControl, {
-  valid: [
+  valid: imported([
     {
       name: 'issue #52: label wrapping a button role=switch',
       code: wrappedSwitch,
@@ -99,8 +109,8 @@ ruleTester.run('label-has-associated-control', labelHasAssociatedControl, {
       name: 'label wrapping input, select and textarea',
       code: `label([input({ id: 'email' })]); label(['Size', select({})]); label(['Bio', textarea({})]);`,
     },
-  ],
-  invalid: [
+  ]),
+  invalid: imported([
     {
       name: 'label with neither htmlFor nor a nested control',
       code: `label('Email');`,
@@ -126,11 +136,11 @@ ruleTester.run('label-has-associated-control', labelHasAssociatedControl, {
       code: `label({ htmlFor: 'dark-mode' }, 'Dark mode'); div({ id: 'dark-mode', role: 'switch', 'aria-checked': 'false' });`,
       errors: [{ messageId: 'unassociated' }],
     },
-  ],
+  ]),
 });
 
 ruleTester.run('control-has-accessible-name', controlHasAccessibleName, {
-  valid: [
+  valid: imported([
     {
       name: 'issue #52: label wrapping a button role=switch',
       code: wrappedSwitch,
@@ -163,8 +173,8 @@ ruleTester.run('control-has-accessible-name', controlHasAccessibleName, {
       name: 'input[type=submit] wrapped by a label with text',
       code: `label(['Send the form', input({ type: 'submit' })]);`,
     },
-  ],
-  invalid: [
+  ]),
+  invalid: imported([
     {
       name: 'switch button with no label and no text',
       code: `button({ type: 'button', role: 'switch', 'aria-checked': 'false' });`,
@@ -195,5 +205,5 @@ ruleTester.run('control-has-accessible-name', controlHasAccessibleName, {
       code: `label(['Profile', a({ href: '/profile' })]);`,
       errors: [{ messageId: 'missingName', data: { tag: 'a' } }],
     },
-  ],
+  ]),
 });

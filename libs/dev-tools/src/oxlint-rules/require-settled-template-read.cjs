@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const { HOST_EVENT_NAMES } = require('./component-host-properties.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
@@ -54,7 +55,7 @@ module.exports = withTypes({
 
     function isComponentCall(call) {
       const binding = importedCall(call, source);
-      return binding?.pkg === COMPONENT && binding.name === 'craftComponent';
+      return binding?.pkg === COMPONENT && isComponentFactory(binding.name);
     }
 
     // Service projections may be imported or destructured. Do not infer a

@@ -37,9 +37,13 @@
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.spec.json",
+        "{projectRoot}/craft.deploy.ts",
         "{projectRoot}/tsconfig.e2e.json",
         "{projectRoot}/playwright.config.ts",
         "{projectRoot}/e2e/**/*.ts",
+        "{projectRoot}/tsconfig.architecture.json",
+        "{projectRoot}/architecture/**/*.ts",
+        "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/src/**/*.d.ts"
       ],
@@ -49,7 +53,8 @@
         "commands": [
           "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false",
           "node ../../tools/tsc.mjs -p tsconfig.e2e.json --noEmit --pretty false",
-          "node ../../tools/tsc.mjs -p e2e/cross-tab/tsconfig.json --noEmit --pretty false"
+          "node ../../tools/tsc.mjs -p e2e/cross-tab/tsconfig.json --noEmit --pretty false",
+          "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
         ],
         "parallel": false
       }
@@ -134,7 +139,8 @@
       "options": {
         "cwd": "apps/demo",
         "env": {
-          "E2E_SERVER": "vite"
+          "E2E_SERVER": "vite",
+          "E2E_PORT": "4331"
         },
         "commands": [
           "rm -rf .craft/layout-proofs",

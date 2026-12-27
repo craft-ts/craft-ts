@@ -101,7 +101,7 @@ test('opens a review subject in the selected editor and remembers the choice', a
 
 test('opens the source for a render obligation from the template view', async ({
   page,
-}) => {
+}, testInfo) => {
   const subject =
     'template:component:apps/demo/src/app/app.ts:App#render:primitive:apps/demo/src/app/app.ts';
   const running = await startReviewServer({
@@ -113,7 +113,11 @@ test('opens the source for a render obligation from the template view', async ({
         (obligation) => ({ ...obligation, subject }),
       ),
     },
-    iteration: { rootDir: resolve('.') },
+    iteration: {
+      rootDir: resolve('.'),
+      ledgerPath: testInfo.outputPath('attestations.jsonl'),
+      evidenceDirectory: testInfo.outputPath('evidence'),
+    },
   });
 
   try {

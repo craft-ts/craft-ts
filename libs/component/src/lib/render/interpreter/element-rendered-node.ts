@@ -40,14 +40,17 @@ import {
   type CraftNode,
   type CraftTextBinding,
   type HeadingNode,
+  type CraftNodeChildren,
   type ElementNodeBase,
   CRAFT_NODE_DIRECTIVES,
+  normalizeChildren,
 } from '../vnode';
 import {
   setCraftLocatorContentNames,
   directCraftContentNames,
 } from '../../locator';
 import { HydrationMismatchError } from '../hydration';
+import { holdsTextOnly } from '../text-only-elements';
 import { setNodeHydrationKey } from '../hydration-metadata';
 import {
   type NativeNode,
@@ -488,19 +491,47 @@ export class ElementRenderedNode implements RenderedNode {
           : slot
             ? childContext(context, { asyncSlotPlacement: slot })
             : context;
+      const content = isHydrating(nested)
+        ? this.discardServerText(nested, initial.children)
+        : nested;
       this.children = patchRenderedChildren(
         this.node,
         this.children,
         initial.children,
         null,
-        nested,
-        nested.rootScope !== undefined,
+        content,
+        content.rootScope !== undefined,
       );
       this.reapplySelectValue(initial);
       this.openDialog(initial);
     } catch (error) {
       abandonMount(error, context, (detached) => this.destroy(detached));
     }
+  }
+
+  /**
+   * The server wrote the text of a {@link holdsTextOnly} element as one run,
+   * with no marker to claim: its children are rendered again in its place.
+   */
+  private discardServerText(
+    context: RenderContext,
+    children: CraftNodeChildren,
+  ): RenderContext {
+    const renderer = context.renderer;
+    if (
+      !holdsTextOnly(renderer.namespaceOf(this.node) ?? '', this.tag) ||
+      !normalizeChildren(children).length
+    ) {
+      return context;
+    }
+    for (
+      let child = renderer.firstChildOf(this.node);
+      child;
+      child = renderer.firstChildOf(this.node)
+    ) {
+      renderer.removeChild(this.node, child);
+    }
+    return childContext(context, { mode: 'create', hydration: undefined });
   }
 
   /**
@@ -797,7 +828,7 @@ export class ElementRenderedNode implements RenderedNode {
   }
 
   /**
-   * After an `input` / `change`, the bound `value` / `checked` goes back to the
+   * After an `input` / `change`, a bound controlled property goes back to the
    * state: when the handler took the edit the effect has already written it,
    * and when it refused it the state did not move, so nothing else would.
    */

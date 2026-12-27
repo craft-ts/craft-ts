@@ -5,7 +5,7 @@ import type { AnyCraftException } from './craft-exception';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { CraftGenShortCircuit, isCraftGenShortCircuit } from './craft-gen';
 import {
-  CRAFT_PROMISE_AWAIT_REQUEST_MARKER,
+  ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER,
   executeGeneratorCompatibleFactory,
   GUARD_AWAIT_REQUEST_MARKER,
   isGenerator,
@@ -132,10 +132,14 @@ export type CraftProgramPumpOptions = {
   appStartNotSupportedErrorMessage?: string;
   /** Abort signal for temporal awaits owned by the current async program. */
   abortSignal?: AbortSignal;
+  /** Cancels the program at its `craftSleep`s only: other awaits complete. */
+  sleepSignal?: AbortSignal;
   /** Aborts, while the program runs, the reads it yields: `GET` and `HEAD`. */
   requestSignal?: AbortSignal;
   /** Clock captured by the owning runtime (for example, a stream context). */
   temporalRuntime?: CraftTemporalRuntime;
+  /** Told the {@link RuntimeGuardAwaitRequest} key of each resource waited for. */
+  onSettleAwait?: (key: object) => void;
 };
 
 function isLoadBoundValue(value: unknown): value is ɵLoadBoundValue {
@@ -199,7 +203,7 @@ export function pumpCraftProgramSync(
         return {
           kind: 'await',
           request: {
-            [CRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
+            [ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER]: true,
             value: yielded.start(options.abortSignal),
           },
         };
@@ -265,12 +269,18 @@ export function pumpCraftProgramSync(
   }
 }
 
-function isResourceSettled(resource: GuardAwaitResourceLike): boolean {
+export function isResourceSettled(resource: GuardAwaitResourceLike): boolean {
   const status = resource.status();
 
   // The underlying resource reports technical loader failures as `error`,
   // while Craft resources map business failures to `exception`.
-  return status === 'resolved' || status === 'exception' || status === 'error';
+  // `local` is a value set by hand or restored from a cache.
+  return (
+    status === 'resolved' ||
+    status === 'local' ||
+    status === 'exception' ||
+    status === 'error'
+  );
 }
 
 // Awaits a promise request. When the request carries a `cancel` hook it is
@@ -392,10 +402,16 @@ export async function driveCraftProgramAsync(
   let current = step;
 
   while (current.kind === 'await') {
+    const { request } = current;
+    if (isGuardAwaitRequest(request) && request.kind === 'settle') {
+      options.onSettleAwait?.(request.key);
+    }
     const value = await awaitCraftProgramRequest(
       current.request,
       injector,
-      options.abortSignal,
+      isTemporalAwaitRequest(current.request)
+        ? (options.sleepSignal ?? options.abortSignal)
+        : options.abortSignal,
       options.temporalRuntime,
     );
     if (options.abortSignal?.aborted) {
@@ -429,6 +445,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
   invalidYieldErrorMessage,
   appStartNotSupportedErrorMessage,
   abortSignal,
+  sleepSignal,
 }: {
   factory: (this: This, ...args: Args) => Result;
   thisArg: This;
@@ -437,6 +454,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
   invalidYieldErrorMessage: string;
   appStartNotSupportedErrorMessage?: string;
   abortSignal?: AbortSignal;
+  sleepSignal?: AbortSignal;
 }): Promise<CraftProgramSettledStep> {
   const injector = getInjector();
   const load = abortSignal && followUntilReleased(abortSignal);
@@ -444,6 +462,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
     invalidYieldErrorMessage,
     appStartNotSupportedErrorMessage,
     abortSignal,
+    sleepSignal,
     requestSignal: load?.signal,
   };
   const wrappedFactory = runInCraftContext(injector, () =>

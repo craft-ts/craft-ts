@@ -7,6 +7,7 @@ import {
   type Output,
 } from '@craft-ts/component';
 import { switchUi } from './switch.style.ts';
+import { emitOutput } from '@craft-ts/core';
 
 export interface SwitchInput {
   /** What the switch controls, as a visible label. */
@@ -46,7 +47,7 @@ export const DocSwitch = craftComponent(
           return yield* props.disabled();
         },
         *click() {
-          props.toggle(!(yield* props.on()));
+          yield* emitOutput(props.toggle, !(yield* props.on()));
         },
       }),
       span({ id: `${id}-label` }, label),

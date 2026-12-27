@@ -303,6 +303,11 @@ export const behaviorCatalog = {
       "file": "apps/demo/src/app/examples/primitives/todo-service-from-spec/todo-service-from-spec.ts"
     },
     {
+      "id": "route:cart:",
+      "kind": "route",
+      "file": "apps/demo/src/app/examples/cart/cart.routes.ts"
+    },
+    {
       "id": "route:demo:",
       "kind": "route",
       "file": "apps/demo/src/app/app.routes.ts"
@@ -409,6 +414,11 @@ export const behaviorCatalog = {
     },
     {
       "id": "route:demo:full-demo",
+      "kind": "route",
+      "file": "apps/demo/src/app/app.routes.ts"
+    },
+    {
+      "id": "route:demo:generic-table",
       "kind": "route",
       "file": "apps/demo/src/app/app.routes.ts"
     },

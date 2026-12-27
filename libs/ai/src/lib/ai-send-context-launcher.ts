@@ -1,4 +1,9 @@
-import { drag, type CraftPointerGesture } from '@craft-ts/core';
+import {
+  drag,
+  type CraftPointerGesture,
+  craftUse,
+  emitOutput,
+} from '@craft-ts/core';
 import { assign, unit } from '@craft-ts/style';
 import { craftComponent } from '@craft-ts/component';
 import { button, div, span } from '@craft-ts/component';
@@ -61,7 +66,7 @@ export const AiSendContextLauncher: CraftComponent<{
       };
       for (const [name, value] of Object.entries(styles))
         launcher.style.setProperty(name, value);
-      inputs.onMove?.(position);
+      craftUse(emitOutput(inputs.onMove, position));
     };
 
     const reset = (handle: Element): void => {
@@ -73,7 +78,7 @@ export const AiSendContextLauncher: CraftComponent<{
       launcher.style.removeProperty(
         craftAiLauncherPosition.bottom.declaration.name,
       );
-      inputs.onMove?.(undefined);
+      craftUse(emitOutput(inputs.onMove, undefined));
     };
 
     return div(
@@ -96,7 +101,9 @@ export const AiSendContextLauncher: CraftComponent<{
             'aria-label': function* () {
               return `Open the AI ${yield* readLabel()} chat`;
             },
-            click: () => inputs.onOpen(),
+            *click() {
+              yield* emitOutput(inputs.onOpen);
+            },
           },
           [span({ 'aria-hidden': 'true' }, '✦'), span(readLabel)],
         ),
