@@ -15,6 +15,9 @@ const EVENTS = ['resize', 'orientationchange'] as const;
 const windowChannel: CraftBrowserChannel = {
   key: 'window-size',
   record: true,
+  // A window being dragged resizes on every frame. Same interval as the
+  // viewport steps of a debug session.
+  recordSampleMs: 80,
   open: (environment) => {
     if (
       environment.innerWidth === undefined ||

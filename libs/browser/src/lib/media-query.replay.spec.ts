@@ -7,7 +7,12 @@ import {
   provideCraftDebugReplayBridge,
   provideCraftDebugSessionCapture,
 } from '@craft-ts/ai';
-import { runInCraftContext } from '@craft-ts/core';
+import {
+  provideCraftTemporalRuntime,
+  runInCraftContext,
+  VirtualCraftTemporalRuntime,
+  type Provider,
+} from '@craft-ts/core';
 import {
   ɵinjectDebugSessionRecorder,
   ɵsetCraftReplayMode,
@@ -15,6 +20,8 @@ import {
 } from '@craft-ts/core/internal';
 import {
   craftComponent,
+  div,
+  ifNode,
   p,
   provideCraftRootComponent,
   startCraft,
@@ -26,6 +33,7 @@ import {
   preferredColorScheme,
   preferredReducedMotion,
   provideCraftBrowser,
+  windowSize,
 } from '../index';
 import { createFakeBrowser } from '../testing';
 import { ɵcraftBrowserSource } from './browser-source';
@@ -53,6 +61,7 @@ const cleanups: (() => void)[] = [];
 function start(
   browser: ReturnType<typeof createFakeBrowser>,
   root: CraftComponent<object> = App,
+  providers: Provider[] = [],
 ) {
   document.body.innerHTML = '<craft-root></craft-root>';
   const origin = `http://dashboard-${++dashboards}.test`;
@@ -70,6 +79,7 @@ function start(
           parentOrigins: [origin],
         }),
         ...provideCraftBrowser({ environment: browser.environment }),
+        ...providers,
       ],
     },
   });
@@ -268,5 +278,138 @@ describe('record then replay', () => {
     ɵsetCraftReplayMode(false);
     expect(browser.listenerCount(DARK)).toBe(1);
     await vi.waitFor(() => expect(text()).toBe('dark true'));
+  });
+});
+
+const WindowSize = craftComponent('WindowSize', function* () {
+  const size = yield* windowSize('size', { server: { width: 1, height: 1 } });
+  return p(function* () {
+    return String((yield* size()).width);
+  });
+});
+
+/** A page whose window size is recorded, on a clock only the test moves. */
+function resizable(root: CraftComponent<object> = WindowSize) {
+  const temporal = new VirtualCraftTemporalRuntime();
+  const browser = createFakeBrowser({
+    windowSize: { width: 400, height: 800 },
+    media: { [DARK]: true },
+  });
+  const page = start(browser, root, [provideCraftTemporalRuntime(temporal)]);
+  const recorder = runInCraftContext(page.app.injector, () =>
+    ɵinjectDebugSessionRecorder(),
+  );
+  if (!recorder) throw new Error('The debug session capture is not enabled.');
+  return {
+    page,
+    temporal,
+    browser,
+    captures: vi.spyOn(recorder, 'capture'),
+    resize: (width: number) => browser.resize({ width, height: 800 }),
+    waiting: () => temporal.pendingTasks('craft-browser').length,
+    /** The widths the session holds. */
+    recorded(): number[] {
+      page.posted.length = 0;
+      const archive: {
+        events: {
+          kind: string;
+          payload: { data: { value: { width: number } } };
+        }[];
+      } = JSON.parse(page.exportSession());
+      return archive.events
+        .filter(({ kind }) => kind === 'transport')
+        .map(({ payload }) => payload.data.value.width);
+    },
+  };
+}
+
+const transports = (captures: ReturnType<typeof resizable>['captures']) =>
+  captures.mock.calls.filter(([kind]) => kind === 'transport');
+
+describe('the recording of a window being resized', () => {
+  it('records at once, then one value per interval, the last of a burst included', async () => {
+    const { temporal, resize, recorded, waiting } = resizable();
+    expect(recorded()).toEqual([400]);
+
+    for (const width of [500, 501, 502]) resize(width);
+    // The page does not wait for the recording.
+    await vi.waitFor(() => expect(text()).toBe('502'));
+    expect(recorded()).toEqual([400]);
+
+    await temporal.advanceBy(79);
+    expect(recorded()).toEqual([400]);
+    await temporal.advanceBy(1);
+    expect(recorded()).toEqual([400, 502]);
+    expect(waiting()).toBe(0);
+
+    await temporal.advanceBy(80);
+    resize(600);
+    expect(recorded()).toEqual([400, 502, 600]);
+  });
+
+  it('records a waiting size when the application is destroyed', async () => {
+    const { page, temporal, resize, captures, waiting } = resizable();
+    resize(500);
+    expect(waiting()).toBe(1);
+
+    page.app.destroy();
+    expect(waiting()).toBe(0);
+    await temporal.advanceBy(80);
+    expect(transports(captures)).toHaveLength(1);
+  });
+
+  it('records a waiting size when its source is released', async () => {
+    const Page = craftComponent('Page', function* () {
+      const open = yield* mediaQuery('open', DARK, { server: true });
+      return div([
+        ifNode(
+          'shown',
+          function* () {
+            return yield* open();
+          },
+          () => WindowSize(),
+        ),
+      ]);
+    });
+    const { temporal, browser, resize, recorded, waiting } = resizable(Page);
+    resize(500);
+    expect(waiting()).toBe(1);
+
+    browser.setMedia(DARK, false);
+    await vi.waitFor(() =>
+      expect(browser.windowListenerCount('resize')).toBe(0),
+    );
+    expect(waiting()).toBe(0);
+    await temporal.advanceBy(80);
+    // The media change and the last size; the size was not recorded twice.
+    expect(recorded().filter((width) => width !== undefined)).toEqual([
+      400, 500,
+    ]);
+  });
+
+  it('drops a waiting size when a replay starts', async () => {
+    const { temporal, resize, captures, waiting } = resizable();
+    resize(500);
+    expect(waiting()).toBe(1);
+
+    ɵsetCraftReplayMode(true);
+    expect(waiting()).toBe(0);
+    await temporal.advanceBy(80);
+    expect(transports(captures)).toEqual([]);
+  });
+
+  it('records a channel without an interval at every change', async () => {
+    const browser = createFakeBrowser({ media: { [DARK]: true } });
+    const page = start(browser, App, [
+      provideCraftTemporalRuntime(new VirtualCraftTemporalRuntime()),
+    ]);
+    browser.setMedia(DARK, false);
+    browser.setMedia(DARK, true);
+
+    expect(page.exportSession().match(/"matches":(true|false)/g)).toEqual([
+      '"matches":true',
+      '"matches":false',
+      '"matches":true',
+    ]);
   });
 });

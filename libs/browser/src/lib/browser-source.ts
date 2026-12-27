@@ -6,12 +6,15 @@ import {
   DestroyRef,
   getCurrentCraftInjector,
   type CraftPlatform,
+  type CraftTemporalRuntime,
+  type TemporalTaskHandle,
   type NamedCraftPrimitiveGen,
 } from '@craft-ts/core';
 import {
   ɵcraftValueService,
   ɵinjectCraftHydrationRuntime,
   ɵinjectCraftPlatform,
+  ɵinjectCraftTemporalRuntime,
   ɵinjectDebugSessionRecorder,
   ɵisCraftReplaySession,
   ɵonCraftReplayModeChange,
@@ -40,22 +43,71 @@ export type CraftBrowserChannel = Readonly<{
   key: string;
   /** `false` for personal data: the value never enters a debug session. */
   record: boolean;
+  /**
+   * For a value that changes in bursts: records at most one per interval, the
+   * last of a burst included. What the page shows is not delayed.
+   */
+  recordSampleMs?: number;
   /** `null` when this browser cannot answer. */
   open(environment: CraftBrowserEnvironment): CraftBrowserObserver | null;
 }>;
+
+/**
+ * What of a channel enters the debug session: every new value, or with a
+ * sample interval the first at once and then the latest once per interval.
+ */
+function createRecording(
+  write: (value: CraftBrowserData) => void,
+  temporal: CraftTemporalRuntime,
+  sampleMs: number,
+) {
+  let recorded: CraftBrowserData | undefined;
+  let pending: CraftBrowserData | undefined;
+  let task: TemporalTaskHandle | undefined;
+  let recordedAt = Number.NEGATIVE_INFINITY;
+
+  const drop = () => {
+    task?.cancel();
+    task = undefined;
+    pending = undefined;
+  };
+  const flush = () => {
+    const next = pending;
+    drop();
+    if (!next || sameData(recorded, next)) return;
+    recorded = next;
+    recordedAt = temporal.now();
+    write(next);
+  };
+
+  return {
+    add(next: CraftBrowserData) {
+      pending = next;
+      const delay = recordedAt + sampleMs - temporal.now();
+      if (delay <= 0) flush();
+      else task ??= temporal.schedule(flush, delay, { owner: 'craft-browser' });
+    },
+    flush,
+    drop,
+  };
+}
 
 /**
  * The shared listeners of one application. A channel is opened by its first
  * reader and closed by its last one. During a replay session nothing is opened:
  * the values come from the recording.
  */
-function createHub(config: CraftBrowserConfig | null) {
+function createHub(
+  config: CraftBrowserConfig | null,
+  temporal: CraftTemporalRuntime,
+) {
   type Observation = {
     readers: number;
     readonly data: ReturnType<typeof craftSignal<unknown>>;
     /** `keepValue` leaves the current value until the browser changes. */
     attach(keepValue?: boolean): void;
-    detach(): void;
+    /** `pending`: what becomes of a value still waiting to be recorded. */
+    detach(pending: 'record' | 'drop'): void;
   };
   const observations = new Map<string, Observation>();
   let stopListening: (() => void) | undefined;
@@ -64,7 +116,8 @@ function createHub(config: CraftBrowserConfig | null) {
     const stopMode = ɵonCraftReplayModeChange((replaying) => {
       if (!replaying) config?.replay.clear();
       for (const [key, observation] of observations) {
-        observation.detach();
+        // A value of the live page has no place in a session being replayed.
+        observation.detach('drop');
         if (replaying) observation.data.set(config?.replay.read(key));
         // The page keeps showing where the replay ended, like any other
         // restored value.
@@ -88,19 +141,29 @@ function createHub(config: CraftBrowserConfig | null) {
       channel.record && config ? ɵinjectDebugSessionRecorder() : null;
     const data = craftSignal<unknown>(undefined);
     let unsubscribe: (() => void) | undefined;
-    let recorded: CraftBrowserData | undefined;
+    const recording =
+      recorder && config
+        ? createRecording(
+            (value) =>
+              captureCraftReplayTransportEvent(
+                recorder,
+                config.replay.adapter,
+                {
+                  id: channel.key,
+                  url: '',
+                  direction: 'incoming',
+                  messageType: 'value',
+                  data: value,
+                },
+              ),
+            temporal,
+            channel.recordSampleMs ?? 0,
+          )
+        : undefined;
 
     const publish = (next: CraftBrowserData) => {
       data.set(next);
-      if (!recorder || !config || sameData(recorded, next)) return;
-      recorded = next;
-      captureCraftReplayTransportEvent(recorder, config.replay.adapter, {
-        id: channel.key,
-        url: '',
-        direction: 'incoming',
-        messageType: 'value',
-        data: next,
-      });
+      recording?.add(next);
     };
 
     return {
@@ -113,9 +176,13 @@ function createHub(config: CraftBrowserConfig | null) {
         unsubscribe = observer.subscribe(() => publish(observer.read()));
         if (!keepValue) publish(observer.read());
       },
-      detach: () => {
+      detach: (pending) => {
         unsubscribe?.();
         unsubscribe = undefined;
+        // Released with its source or its application: the page did show this
+        // value, and a session must end where the page ended.
+        if (pending === 'record') recording?.flush();
+        else recording?.drop();
       },
     };
   };
@@ -141,7 +208,7 @@ function createHub(config: CraftBrowserConfig | null) {
         release: () => {
           current.readers -= 1;
           if (current.readers > 0) return;
-          current.detach();
+          current.detach('record');
           observations.delete(channel.key);
           if (observations.size > 0) return;
           stopListening?.();
@@ -154,7 +221,7 @@ function createHub(config: CraftBrowserConfig | null) {
 
 const browserHubService = ɵcraftValueService(
   { name: 'CraftBrowserHub', providedIn: 'global' },
-  () => createHub(ɵinjectCraftBrowserConfig()),
+  () => createHub(ɵinjectCraftBrowserConfig(), ɵinjectCraftTemporalRuntime()),
 );
 
 function sameData(
