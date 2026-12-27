@@ -109,7 +109,8 @@ describe('a generic component at run time', () => {
     const { html } = await renderCraft({ config });
     const host = new DOMParser()
       .parseFromString(html, 'text/html')
-      .querySelector('craft-root') as HTMLElement;
+      .querySelector<HTMLElement>('craft-root');
+    if (!host) throw new Error('the server render has no craft-root');
     expect(cells(host)).toEqual(['Ada', 'Bob']);
     document.body.append(document.adoptNode(host));
     const serverCell = host.querySelector('td');
