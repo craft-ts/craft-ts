@@ -29,7 +29,8 @@ show, so the page does not build it.
 (`.pipe(withProviders(...))`).
 
 The component is now a plain function: it binds `TaskList.tasks` and its methods
-directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. Items are read with `yield* task()`, then destructured.
+directly. `p(TaskList.tasks.remainingLabel)` shows the text as it is. Items are
+read with `yield* task()`, then destructured.
 
 ## Picking a scope
 
