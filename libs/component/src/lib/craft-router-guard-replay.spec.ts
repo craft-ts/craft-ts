@@ -713,7 +713,7 @@ describe('a live guard that waited first', () => {
   async function open(canActivate: () => unknown, app: () => unknown[]) {
     const view = await renderCraftComponent(
       craftComponent(`GuardReplayWaited${collections++}`, () =>
-        div([...(app() as never[]), CraftRouterOutlet()]),
+        div([...app(), CraftRouterOutlet()] as never),
       ) as never,
       {
         providers: provideCraftRouter(
@@ -750,13 +750,19 @@ describe('a live guard that waited first', () => {
   const { GuardReplayAccount: Account } = craftService(
     { name: 'GuardReplayAccount', providedIn: 'global' },
     function* () {
-      yield* asyncProcess('restore', {
-        params: () => true,
-        loader: async () => {
-          restored++;
-          return answer;
+      yield* query(
+        'restore',
+        {
+          params: () => true,
+          loader: async () => {
+            restored++;
+            return { answer };
+          },
         },
-      });
+        function* ({ reload }) {
+          yield* craftMethod('again', () => reload());
+        },
+      );
       yield* state('signedIn', true, function* ({ set }) {
         yield* craftMethod('signOut', () => set(false));
         yield* craftMethod('signIn', () => set(true));
@@ -784,29 +790,14 @@ describe('a live guard that waited first', () => {
   });
 
   it('follows the shared resource itself when it reloads', async () => {
-    let reload!: () => unknown;
     const { click, page } = await open(
       function* () {
         const account = yield* Account();
-        reload = () => account.restore.reload;
-        return (yield* craftUntilSettled(account.restore)) === 'ok'
-          ? true
-          : denied();
+        const restored = yield* craftUntilSettled(account.restore);
+        return restored.answer === 'ok' ? true : denied();
       },
-      () => [
-        button(
-          'reload',
-          {
-            click: function* () {
-              yield* (yield* Account()).restore.reload();
-            },
-          },
-          '',
-        ),
-      ],
+      () => [button('reload', { click: Account.restore.again }, '')],
     );
-    expect(reload).toBeDefined();
-
     await click(0);
     expect(page()).toBe('HOME');
     expect(restored).toBe(2);
@@ -853,9 +844,12 @@ describe('a live guard that waited first', () => {
       function* () {
         yield* query(
           'profile',
-          { params: () => true, loader: () => new Promise<string>(() => {}) },
+          {
+            params: () => true,
+            loader: () => new Promise<{ name: string }>(() => {}),
+          },
           function* ({ set }) {
-            yield* craftMethod('restore', () => set('cached'));
+            yield* craftMethod('restore', () => set({ name: 'cached' }));
           },
         );
       },
@@ -863,7 +857,7 @@ describe('a live guard that waited first', () => {
     const { click, page } = await open(
       function* () {
         const profile = yield* craftUntilSettled((yield* Local()).profile);
-        return profile === 'cached' ? true : denied();
+        return profile.name === 'cached' ? true : denied();
       },
       () => [button('restore', { click: Local.profile.restore }, '')],
     );
