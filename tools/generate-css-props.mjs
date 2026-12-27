@@ -78,6 +78,19 @@ function expand(syntax) {
   return null; // did not settle: treat as unreadable rather than guess
 }
 
+/** `[ a | b ]`, and not `[ a ] || [ b ]`, whose outer brackets do not match. */
+function isOneGroup(syntax) {
+  if (!syntax.startsWith('[')) return false;
+  let depth = 0;
+  for (let index = 0; index < syntax.length; index += 1) {
+    if (syntax[index] === '[') depth += 1;
+    else if (syntax[index] === ']' && (depth -= 1) === 0) {
+      return index === syntax.length - 1;
+    }
+  }
+  return false;
+}
+
 /** Split on a top-level separator, respecting `[ ]` nesting. */
 function splitTop(syntax, separator) {
   const parts = [];
@@ -98,8 +111,8 @@ function splitTop(syntax, separator) {
 }
 
 /**
- * Remove every bracket group that a single value may omit — `[ … ]?` and
- * `[ … ]*` — including nested ones, which a regex cannot see.
+ * Remove every bracket group that a single value may omit — `[ … ]?`,
+ * `[ … ]*` and `[ … ]{0,3}` — including nested ones, which a regex cannot see.
  *
  * `*` is zero-or-more, so the group goes; `+` and `#` are one-or-more, so the
  * group stays and only the multiplier goes. Getting that backwards is how a
@@ -116,7 +129,9 @@ function dropOptionalGroups(syntax) {
       if (char === '[') stack.push(index);
       else if (char === ']') {
         const open = stack.pop();
-        const after = current.slice(index + 1).match(/^\s*([?*])/);
+        const after = current
+          .slice(index + 1)
+          .match(/^\s*(?:[?*]|\{\s*0\s*,\s*\d*\s*\})/);
         if (open !== undefined && after) {
           current =
             current.slice(0, open) +
@@ -182,7 +197,7 @@ function read(syntax) {
     const alternative = simplify(queue.pop());
     if (!alternative) continue;
 
-    if (alternative.startsWith('[') && alternative.endsWith(']')) {
+    if (isOneGroup(alternative)) {
       const inner = alternative.slice(1, -1).trim();
       if (inner === alternative) {
         dropped += 1;

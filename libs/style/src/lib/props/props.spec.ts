@@ -170,6 +170,24 @@ describe('the reviewed experimental properties', () => {
   });
 });
 
+describe('a grammar made of several bracket groups', () => {
+  it('keeps the first keyword of each group', () => {
+    expect(generated.positionArea.top.value).toBe('top');
+    expect(generated.positionArea.start.value).toBe('start');
+    expect(generated.objectPosition.top.value).toBe('top');
+    expect(generated.fontFamily.serif.value).toBe('serif');
+  });
+
+  it('keeps a value whose other parts are optional', () => {
+    expect(generated.gridArea(ident('main')).value).toBe('main');
+  });
+
+  it('refuses a keyword that is not a value on its own', () => {
+    // `font: cursive` lacks the required size: a browser drops it.
+    expect(generated.font).not.toHaveProperty('cursive');
+  });
+});
+
 describe('the table is generated, and stays that way', () => {
   it('regenerates to exactly what is committed', { timeout: 15_000 }, () => {
     // Rerunning the generator in CI is what stops the table from ageing behind
