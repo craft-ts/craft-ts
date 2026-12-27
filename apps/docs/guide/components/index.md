@@ -304,17 +304,5 @@ MenuButton({ attrs: { popovertarget: 'menu' } });
 ```
 
 In development, a prop that the component did not read while it rendered is
-reported once in the console. It is usually a misspelt input name. An input read
-only in an event handler is reported too, although it works. Take it out of
-`inputs` first:
-
-```ts
-const { pick } = inputs;
-
-return button('pick', {
-  type: 'button',
-  *click() {
-    yield* emitOutput(pick, 1);
-  },
-});
-```
+reported once in the console. It is usually a misspelt input name. An input that
+the component names but reads later, in an event handler, is not reported.

@@ -6,7 +6,13 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region preview
-import { craftComponent, div, img, input } from '@craft-ts/component';
+import {
+  craftComponent,
+  div,
+  img,
+  input,
+  safeLocalImageUrl,
+} from '@craft-ts/component';
 import {
   craftComputed,
   craftEffect,
@@ -64,8 +70,9 @@ export const PhotoField = craftComponent('PhotoField', () =>
     }),
     img({
       alt: 'Chosen photo',
-      // oxlint-disable-next-line craft-ts/no-raw-user-url -- a blob: URL made above
-      src: PhotoChoice.photo.url,
+      *src() {
+        return safeLocalImageUrl(yield* PhotoChoice.photo.url());
+      },
     }),
   ]),
 ).pipe(withProviders(() => [providePhotoChoice()]));

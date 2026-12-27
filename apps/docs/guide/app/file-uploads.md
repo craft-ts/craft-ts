@@ -77,9 +77,8 @@ with `allowLocalImages`:
 
 <<< @/tests/snippets/guide/app/file-uploads/photo-preview.spec.ts#preview
 
-`safeUrl` and `safeResourceUrl` still refuse a `blob:` URL, so the example turns
-`craft-ts/no-raw-user-url` off for that line. Do it only for a URL your own code
-created.
+`safeLocalImageUrl` accepts only these URLs, and leaves an absent one absent.
+`safeUrl` and `safeResourceUrl` refuse them.
 
 On the server, give the same option to the security middleware, so that the
 Content Security Policy lets `blob:` images load:

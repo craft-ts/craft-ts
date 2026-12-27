@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent } from '../component';
 import { div, h, img } from '../hyperscript';
 import type { CraftNodeChildren } from '../render/vnode';
-import { sanitizedHtml, safeResourceUrl } from '../security';
+import { safeLocalImageUrl, sanitizedHtml, safeResourceUrl } from '../security';
 import { renderCraftComponent } from '../testing';
 
 const BLOB = 'blob:http://localhost/5b0c8c6e-7d7e-4d55-9a43-3c1a2f0b9a10';
@@ -19,6 +19,38 @@ function render(view: () => CraftNodeChildren, provider = allowed) {
   );
   return renderCraftComponent(component, { providers: [provider] });
 }
+
+describe('safeLocalImageUrl', () => {
+  it('returns a local image URL and leaves an absent one absent', () => {
+    expect(safeLocalImageUrl(BLOB)).toBe(BLOB);
+    expect(safeLocalImageUrl(PNG)).toBe(PNG);
+    expect(safeLocalImageUrl(undefined)).toBeUndefined();
+    expect(safeLocalImageUrl(null)).toBeUndefined();
+  });
+
+  it.each([
+    '',
+    '/photo.png',
+    'https://example.test/a.png',
+    'javascript:alert(1)',
+    ' ' + BLOB,
+    'data:image/svg+xml;base64,PHN2Zy8+',
+    'data:text/html;base64,PGI+',
+  ])('refuses %j', (url) => {
+    expect(() => safeLocalImageUrl(url)).toThrow('safeLocalImageUrl()');
+  });
+
+  it('does not replace the policy', async () => {
+    const rendered = await render(
+      () => img({ alt: '', src: safeLocalImageUrl(BLOB) }),
+      closed,
+    ).then(
+      (view) => view.nativeElement.querySelector('img')?.getAttribute('src'),
+      () => null,
+    );
+    expect(rendered ?? null).toBeNull();
+  });
+});
 
 async function imageSrc(src: string, provider = allowed) {
   const rendered = await render(() => img({ alt: '', src }), provider);

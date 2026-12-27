@@ -562,9 +562,8 @@ restored from storage. The guard used to wait forever.
   takes a translated text. Code that calls an input obtained from `PropsOf`
   must narrow it first.
 
-In development, a prop that the component does not read while it renders is
-reported in the console. This includes one read only in an event handler: take it
-out of `inputs` first, as in `const { pick } = inputs`. To set an
+In development, a prop that the component neither reads while it renders nor
+names in its template is reported in the console. To set an
 attribute on the root element, use
 [`attrs`](/guide/components/#attributes-and-unread-props).
 

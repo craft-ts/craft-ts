@@ -83,6 +83,7 @@ export {
   isCraftSafeHtml,
   isCraftUnsafeHtml,
   isCraftUrlAttribute,
+  safeLocalImageUrl,
   safeResourceUrl,
   safeUrl,
   safeUrlList,

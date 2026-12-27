@@ -76,6 +76,7 @@ already receive those methods as arguments — see
 | `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                 | [Content projection](/guide/components/content-projection) |
 | `craftGenericComponent`, `callProps`                        | A component with type parameters, such as a table           | [Generic components](/guide/components/generic-components) |
 | `GenericComponentScope`, `SealedGenericNode`                | Types behind `providers` and sealed generic components      | [Generic components](/guide/components/generic-components) |
+| `safeLocalImageUrl`                                         | Checks a `blob:` or `data:` image URL for `<img src>`       | [File uploads](/guide/app/file-uploads#preview)            |
 | `canvas`, `video`, `source`, `kbd`                          | Typed helpers for these HTML elements                       | [Components](/guide/components/#what-it-returns)           |
 | `linearGradient`, `stop`, `tspan`, `svgText`                | Typed helpers for these SVG elements; `svgText` is `<text>` | [Components](/guide/components/#what-it-returns)           |
 
