@@ -1140,7 +1140,7 @@ type ContentSelectorContractCheck<Output, Selector extends ContentSelector> = [
     }
   : unknown;
 
-type ContentConditionsCheck<
+export type ContentConditionsCheck<
   Actual extends object,
   Requirements extends object,
 > = {
@@ -1244,7 +1244,7 @@ type ContentRequirementsOfFactory<Factory extends ComponentFactory> =
 export type KeyedComponentNode<Key extends PropertyKey = PropertyKey> =
   ComponentNode<any, any> & { readonly key: Key };
 
-type ComponentCallNode<
+export type ComponentCallNode<
   CallProps extends object,
   ComponentDeps extends object,
   Component extends CraftComponent<any, ComponentDeps>,
