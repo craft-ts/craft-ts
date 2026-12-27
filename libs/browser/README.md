@@ -3,13 +3,20 @@
 Browser state as craft-ts primitives. **Prototype: private, not published.**
 
 ```ts
-const narrow = yield* mediaQuery('narrow', '(max-width: 40rem)', {
-  server: false,
-});
-const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+import { mediaQuery, preferredColorScheme } from '@craft-ts/browser';
+import { craftComponent, p } from '@craft-ts/component';
 
-yield* narrow(); // boolean, read-only
-yield* scheme(); // 'light' | 'dark'
+export const Layout = craftComponent('Layout', function* () {
+  const narrow = yield* mediaQuery('narrow', '(max-width: 40rem)', {
+    server: false,
+  });
+  const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+
+  return p(function* () {
+    // narrow: boolean, scheme: 'light' | 'dark'; both read-only
+    return `${(yield* narrow()) ? 'narrow' : 'wide'}, ${yield* scheme()}`;
+  });
+});
 ```
 
 ## Behaviour
@@ -26,6 +33,9 @@ yield* scheme(); // 'light' | 'dark'
 ## Recording and replay
 
 ```ts
+import { provideCraftBrowser } from '@craft-ts/browser';
+import { startCraft } from '@craft-ts/component';
+
 startCraft({ config: { providers: [...provideCraftBrowser()] } });
 ```
 
@@ -40,6 +50,9 @@ recorded: a replay shows their `server` value.
 ## Testing
 
 ```ts
+import { provideCraftBrowser } from '@craft-ts/browser';
+import { createFakeBrowser } from '@craft-ts/browser/testing';
+
 const browser = createFakeBrowser({ media: { '(max-width: 40rem)': false } });
 const providers = provideCraftBrowser({ environment: browser.environment });
 // …
