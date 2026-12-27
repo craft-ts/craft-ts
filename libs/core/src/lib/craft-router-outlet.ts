@@ -1016,7 +1016,8 @@ export class CraftRouterOutletController {
   }
 
   private scheduleA11yNavigationFocus(): void {
-    if (!this.a11yNavigationFocus) {
+    // A server render has no focus to move, and its document no lookups.
+    if (!this.a11yNavigationFocus || this.platform?.kind === 'server') {
       return;
     }
     if (!this.a11yHasCompletedInitialActivation) {
