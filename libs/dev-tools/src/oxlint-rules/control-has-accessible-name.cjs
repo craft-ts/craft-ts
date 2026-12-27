@@ -1,16 +1,10 @@
 'use strict';
 
-const {
-  parseHyperscriptCall,
-  hasAccessibleName,
-  staticPropString,
-} = require('./hyperscript-walk.cjs');
+const { staticPropString, hyperscriptOf } = require('./hyperscript-walk.cjs');
 const {
   isLabelableCall,
   labelFor,
-  firstLabelableDescendant,
-  wrappingLabel,
-  labelProvidesName,
+  labelableOf,
 } = require('./labelable-elements.cjs');
 
 const NAMED_CONTROLS = new Set(['button', 'a', 'textarea', 'select', 'svg']);
@@ -29,6 +23,9 @@ module.exports = {
     },
   },
   create(context) {
+    const { firstLabelableDescendant, wrappingLabel, labelProvidesName } =
+      labelableOf(context);
+    const { parseHyperscriptCall, hasAccessibleName } = hyperscriptOf(context);
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     /** Nameless controls, resolved against the file's labels at Program:exit. */
     const candidates = [];

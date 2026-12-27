@@ -383,6 +383,10 @@ call is accepted inside a computed only when its type proves it is a read.
 that uses it only when that predicate accepts it there, so the two rules never
 ask for opposite things.
 
+A generator declared in the same file is judged by its body: it is accepted when
+everything it calls is a proven read and it writes no variable outside itself.
+An imported generator is still rejected, because its body is not read.
+
 The evidence the predicate accepts:
 
 - a reactive Craft read (`state`, `craftComputed`, a query reader, a component
@@ -731,6 +735,41 @@ inferred type and `sealComponent(...)`. An annotation written directly on a
 `craftComponent(...)` call (piped or sealed) is still removed by `--fix`. See
 [Composition boundaries](/guide/components/composition-boundaries).
 
+## Generic component templates {#generic-component-templates}
+
+`craft-ts/no-generic-craft-component` is an error in the `recommended` preset.
+`craftComponent` reads the contract of its template once, so a type parameter
+becomes `unknown` at every call.
+
+Before — a row of any type is accepted:
+
+```ts
+// ✗ Row is unknown at each call
+const Table = craftComponent('Table', <Row,>(inputs: TableProps<Row>) =>
+  table([]),
+);
+```
+
+After — the type parameters are inferred again at each call:
+
+```ts
+// ✓ Row follows the rows given to the table
+const Table = craftGenericComponent(
+  'Table',
+  <Row,>(inputs: TableProps<Row>) => table([]),
+  callProps,
+);
+```
+
+The rule also reads a template declared as a `const` or a `function` in the same
+file. It does not follow an imported template.
+
+`oxlint --fix` only rewrites a component that is not exported and that its file
+only calls. An exported component, a piped one or a sealed one is reported
+without a fix: its consumers have to be read first, because a generic component
+is a bare function, with no `.pipe(...)`. Declare its providers with the
+`providers` option.
+
 ## Lazily loaded components in `deferNode`
 
 `craft-ts/prefer-defer-node-pick` is an error in the `recommended` and
@@ -921,8 +960,8 @@ too.
 
 ## Presets and configuration
 
-The recommended preset bans every TypeScript assertion in authored Craft code,
-including `as const`:
+The recommended preset bans TypeScript assertions in authored Craft code;
+`as const` stays allowed, since it only narrows a literal:
 
 ```ts
 // oxlint.config.mts
@@ -950,6 +989,7 @@ export default defineConfig({
     'craft-ts/require-reactive-template-bindings': 'error',
     'craft-ts/require-settled-template-read': 'error',
     'craft-ts/no-craft-use': 'warn',
+    'craft-ts/require-emit-output': 'error',
     'craft-ts/no-craft-service-return': 'error',
     'craft-ts/no-insertion-return': 'error',
     'craft-ts/no-mutable-craft-service-closure-state': 'error',
@@ -963,6 +1003,7 @@ export default defineConfig({
     'craft-ts/no-explicit-craft-template-return-type': 'error',
     'craft-ts/no-extracted-craft-component-parts': 'error',
     'craft-ts/require-direct-craft-component-template': 'error',
+    'craft-ts/no-generic-craft-component': 'error',
     'craft-ts/no-ephemeral-template-form-state': 'error',
     'craft-ts/require-form-for-input-action': 'error',
     'craft-ts/require-craft-fields-in-submitted-forms': 'error',
@@ -998,8 +1039,10 @@ export default defineConfig({
     'craft-ts/no-dom-closest-in-template-handler': 'error',
     'craft-ts/prefer-query-params-for-filter-state': 'warn',
     'craft-ts/no-imperative-storage-in-craft-method': 'error',
+    'craft-ts/no-imperative-storage-in-async-process': 'warn',
     'craft-ts/no-transition-actions': 'error',
     'craft-ts/require-craft-resource-trigger-yield': 'error',
+    'craft-ts/no-early-read-in-component-inputs': 'error',
     'craft-ts/require-assert-exhaustive-route-exceptions': 'error',
     'craft-ts/require-craft-exception-handler': 'error',
     'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
@@ -1023,7 +1066,8 @@ What each rule does:
 - `craft-ts/no-state-facade`: rejects custom callable state types that combine a synchronous mutation method with a reader. Expose state operations through a `state(...)` insertion and delegate writes with `yield*`.
 - `craft-ts/require-reactive-template-bindings`: requires signals, named Craft values, and component inputs to be read inside granular binding callbacks instead of during VNode construction; also keeps derived helper calls and data transformations out of those bindings. Static values, Craft readers, presentation conversions, message-catalog interpolation, renderer calls, and event/output callbacks remain valid.
 - `craft-ts/require-settled-template-read`: rejects raw Craft async results rendered without an explicit state read. Bind `settledValue` so TypeScript can check loading and exception boundaries.
-- `craft-ts/no-craft-use`: warns when `craftUse(...)` appears outside a test file. In business code, prefer a named Craft primitive and `yield*` in its generator. Keep `craftUse` for synchronous test boundaries, including focused tests of a generator.
+- `craft-ts/no-craft-use`: warns when `craftUse(...)` appears outside a test file. In business code, prefer a named Craft primitive and `yield*` in its generator. Keep `craftUse` for synchronous test boundaries, including focused tests of a generator. `craftUse(emitOutput(...))` is accepted: a listener or a subscriber that cannot be a generator has no other way to run an output.
+- `craft-ts/require-emit-output`: requires a component output to be run with `yield* emitOutput(output, ...args)`. A direct call drops a generator or `craftMethod` handler without running it. The rule autofixes a call statement inside a generator and adds the import; elsewhere make the handler a generator, or use `craftUse(emitOutput(output))` in a listener or subscriber that cannot be one. It needs type information.
 - `craft-ts/no-craft-service-return`: forbids returning a value from a `craftService` factory. Its API is assembled from the named values yielded by its generator; use `yield* craftPrivate(...)` for primitives that should stay internal, and `craftExpose(name, value)` for standalone values that belong in the API. The rule autofixes simple returned objects whose properties already match yielded primitive names.
 - `craft-ts/no-insertion-return`: requires every insertion — the insertion arguments of `state`, `query`, `mutation`, `asyncProcess`, `queryParams`, `insertSelect`, `insertByIdentifierQuery`, the form insertions and `craftStateMachine`, and the members of `insertStatePipe`, `insertQueryPipe`, `insertQueryParamsPipe`, `insertStateMachinePipe` and `craftPipe` — to be a generator function that never returns. The one exception is an arrow whose whole body is a call to `craftPipe` from `@craft-ts/core`: `(context) => craftPipe(context, a, b)`. Like a `craftService` factory, an insertion exposes the named primitives it yields (`yield* craftMethod('name', …)`, `yield* craftComputed('name', …)`, `yield* craftExpose('name', value)`); `yield* on$(…)` listeners are never exposed. The rule autofixes a final `return { x, y }` whose properties already match yielded primitive names; the `craft-migrate-insertions` codemod converts insertions that return an object. See [Insertions expose what they yield](#insertions-expose-what-they-yield).
 - `craft-ts/no-mutable-craft-service-closure-state`: rejects writes to service-local variables from direct `craftExpose(...)` callbacks, including assignments, increments, and property assignments. Declare persistent values with `state(...)` and expose transitions through its insertion; helper-delegated writes are outside this rule's static analysis.
@@ -1285,7 +1329,7 @@ export const FilterButton = craftComponent(
 The rule also follows named exports such as `export { filterButton }` and
 checks exported arrow functions.
 
-- `craft-ts/no-type-assertions-in-template`: forbids `as ...` and angle-bracket type assertions in Craft templates; fix the type in the component's service or expose a correctly typed derived value
+- `craft-ts/no-type-assertions-in-template`: forbids `as ...` and angle-bracket type assertions in Craft templates (`as const` is allowed); fix the type in the component's service or expose a correctly typed derived value
 - `craft-ts/no-explicit-craft-template-return-type`: forbids explicit return annotations on render callbacks inside `craftComponent(...)`. A broad annotation such as `(): CraftNodeChildren` widens the concrete node type, breaks dependency and type-safe DI inference, and can surface as a runtime error. Let the callback return type be inferred:
 
   ```ts
@@ -1560,18 +1604,20 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 
 - `craft-ts/no-event-only-craft-method`: errors by default when a `craftMethod` only calls `preventDefault()`, `stopPropagation()`, or `stopImmediatePropagation()` and then delegates to one action. Bind the action with [`eventAction(...)`](/guide/components/directives#event-actions-and-dom-modifiers) on the element. The default architecture check enforces the same rule across files.
 - `craft-ts/no-remote-work-in-craft-method`: forbids `CraftHttpClient.*(...)`, and the requests of a client made by `craftHttpClient`, inside `craftMethod` because that action boundary does not own request loading, cancellation, exceptions, or graph dependencies; define the request directly in the `query` or `mutation` loader.
-- `craft-ts/no-type-assertions-in-resource-loader`: forbids `as ...` and angle-bracket assertions inside `query`, `mutation`, and `asyncProcess` loaders because assertions only silence TypeScript and can hide Promise, response, or transport mismatches; repair the request or adapter typing instead.
-- `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, including `as const` and angle-bracket assertions; the narrow empty seed is allowed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
+- `craft-ts/no-type-assertions-in-resource-loader`: forbids `as ...` and angle-bracket assertions inside `query`, `mutation`, and `asyncProcess` loaders (`as const` is allowed) because assertions only silence TypeScript and can hide Promise, response, or transport mismatches; repair the request or adapter typing instead.
+- `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, angle-bracket assertions included. `as const` is allowed, and so is the narrow empty seed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
 - `craft-ts/no-explicit-resource-loader-type`: forbids explicit parameter and return annotations on `query`, `mutation`, and `asyncProcess` loaders; let the resource infer its contract from `params`, `method`, and the yielded operations instead of writing `Generator<...>` or `{ params: string }`
 - `craft-ts/no-explicit-craft-insertion-type`: forbids explicit parameter and return annotations on the insertions passed to `insert*Pipe` and on the members of `craftPipe(context, ...)`; let the primitive infer the insertion context and what the insertion yields
 - `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract
 - `craft-ts/prefer-insert-deep-yieldable`: rejects adapting a property of a primitive result with `deepYieldable(...)`; add `insertDeepYieldable()` to the primitive and read the property directly. A property published by `craftComputed(...)` in the primitive's insertion is not reported: a `craftComputed` takes no insertion, so `deepYieldable(...)` at the read site is its form. See [A `craftComputed` is read differently](#a-craftcomputed-is-read-differently)
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
-- `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
-- `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertQueryCache(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `oxlint --fix` does not decide which replacement matches the intent.
+- `craft-ts/prefer-query-params-for-filter-state`: warns when a local `state()` is used directly or through a local derivation as `params` for `query` or `asyncProcess`; use `queryParams()` for values that should survive reloads and be represented in the URL. The `state: alias` of a `state` insertion context counts as that state, so `alias()` read in the params is reported too. An `asyncProcess` whose `loader` writes browser storage is left alone: it saves, and has nothing to put in the URL. The graph-wide counterpart, which also sees cross-file dependencies, is [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state).
+- `craft-ts/no-imperative-storage-in-async-process`: warns when the `loader` of an `asyncProcess` writes browser storage (`setItem`, `removeItem`, `clear`); reading is accepted, and so is an injected adapter inside a Craft service. Persist the state with `insertPersisted(craftUnique({ storeName, key }))` instead.
+- `craft-ts/no-imperative-storage-in-craft-method`: forbids direct storage calls and imperative location changes in `craftMethod` callbacks, including inside a `craftService`. It checks inline and named callbacks, namespace imports and same-file aliases without reassignment. Unrelated or shadowed bindings are not treated as Craft/browser boundaries. An injected storage/location adapter inside a Craft service remains valid. Before (rejected): `const store = LocalStorage; yield* craftMethod('saveDraft', () => store.setItem('draft', text))`. After: keep the draft in state and attach `insertPersisted(...)`; for app navigation, use `CraftRouter` or model access conditions with a route guard. `oxlint --fix` does not decide which replacement matches the intent.
 - `craft-ts/no-transition-actions`: forbids `query.call(...)`, `mutation.mutate(...)`, `asyncProcess.method(...)`, `state.restore(...)`, and `source$.emit(...)` inside `transitionStep(...)`. Trace the event's producer first: emit external events at their real boundary and consume them with `on$(source$, ...)`; for values derived by `on$(toChanges(...), ...)`, keep the value in the machine, register the reaction under its destination `transitionStep(...)`, and pass it to `transit(value)` with a `transitionGuard(({ from, event }) => ...)`. `transit()` targets the step that declares it. If this requires an insertion-level `currentStep()` router or state changes after acceptance, treat it as an API gap. See [Recomputations as transition triggers](/guide/state/state-machines#recomputations-as-transition-triggers).
-- `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls
+- `craft-ts/require-craft-resource-trigger-yield`: requires those triggers to use `yield*` inside generator functions, while ordinary UI callbacks may keep imperative calls. It also reports a `reload()` or `refresh()` of a resource whose result is dropped, in any function: on the public face of a resource these are generators, so `users.reload();` runs nothing (write `yield* users.reload()`). The receiver is a resource created in the file, the `resource` an insertion receives, or, with type information, any value typed as a resource action. `location.reload()`, `page.reload()` and the `reload` of an insertion context are left alone
+- `craft-ts/no-early-read-in-component-inputs`: a component factory runs once, so a value it reads (`const size = yield* currentSize()`) and passes to a child (`Badge({ size })`) never changes there. Pass the reader itself (`Badge({ size: currentSize })`), or a generator that reads it
 - `craft-ts/require-craft-method-for-yieldable-callback`: requires an event callback in a `craftComponent` template — a DOM event prop (`click`, `change`, `onClick`, …) or a component `Output` — to wrap yieldable Craft method calls in `craftMethod(...)`; render callbacks such as `matchNode` handlers, `forNode` renders or slots are not checked. See [Wrap event callbacks that call yieldable methods](#wrap-event-callbacks-that-call-yieldable-methods)
 - `craft-ts/prefer-direct-yieldable-callback`: replaces a template generator or generator method that only delegates `yield* callback()` with the callback reference itself (`callback` or `object.method`)
 - `craft-ts/prefer-dot-notation-in-event-binding`: requires a statically named event handler to be passed as a reference with dot notation (`click: CounterView.addOne`); reports bracket access and zero-argument calls in the template, and autofixes both to the reference form
@@ -2431,7 +2477,8 @@ return (
 );
 ```
 
-For a raw binary body, use `CraftBinaryHttpClient.put(...)`; do not use a type
+For a raw binary body, use `CraftBinaryHttpClient.put(...)`, `.post(...)` or
+`.patch(...)`; do not use a type
 assertion to force `CraftHttpClient` to accept a `Blob`. An assertion only
 silences TypeScript — it does not change the runtime value or transport.
 That is why `prefer-craft-http-transport` and
@@ -2526,8 +2573,15 @@ Spread `craftRules.configs.a11y.rules` to enable the WCAG 2.2 AA preset as
 `error`. The rules walk **all** hyperscript in the file (`craftTemplate`,
 extracted factories, `h('tag')`), not only `craftComponent` argument 3.
 
+A call counts as an element only when its helper is imported from
+`@craft-ts/component`, under its own name or an alias. A parameter named
+`label`, or a `select` function of your domain, is not one. The rules also
+follow a re-export published by a file of your project (`export * from
+'@craft-ts/component'`), through relative and `tsconfig` path imports. They do
+not follow a re-export published by another package.
+
 - `prefer-named-html-helpers`: forbids `h('img')` / `h('button')` when a named helper exists
-- `require-interactive-local-name`: requires a string-literal first argument on interactive helpers; the local name is the third segment of `data-craft-name="${component}:${tag}:${localName}"` It resolves the import from `@craft-ts/component` (including aliases and namespace imports), so a domain function called `select` is not treated as an HTML control.
+- `require-interactive-local-name`: requires a string-literal first argument on interactive helpers; the local name is the third segment of `data-craft-name="${component}:${tag}:${localName}"` It also reads namespace imports (`html.button(...)`).
 - `img-has-alt`, `iframe-has-title`, `button-has-type`, `anchor-has-href`
 - `control-has-accessible-name`, `label-has-associated-control`, `heading-has-content`
   — a label is associated with any HTML labelable element (`button`, `input`
@@ -2550,6 +2604,14 @@ extracted factories, `h('tag')`), not only `craftComponent` argument 3.
 - `valid-aria`, `role-has-required-aria`, `target-blank-noopener`
 - `prefer-relative-heading`, `require-route-heading-outline`,
   `require-outlet-heading-section`, `no-heading-level-skip`
+
+  A native control already carries its state, so `role-has-required-aria` asks
+  for no `aria-checked` on `input[type=checkbox][role=switch]` (or
+  `menuitemcheckbox`), nor on a radio input, nor `aria-valuenow` on a range.
+  `no-noninteractive-element-interactions` lets a composite widget (`tree`,
+  `grid`, `treegrid`, `tablist`, `menubar`, `menu`, `listbox`, `radiogroup`,
+  `row`) take the keyboard on its container when it has a `tabIndex`, an
+  `aria-activedescendant`, or a focusable element written inside it.
 
 See [Accessibility](/guide/components/accessibility).
 
@@ -3099,7 +3161,7 @@ Also available on their own as `craftRules.configs.security`.
 | `craft-ts/require-route-security-policy`   | every rendered route declares its `ssr` policy                                                         | `error`       |
 | `craft-ts/require-server-function-timeout` | `createServer` with server functions sets `runtimeOptions.timeoutMs` and `runtimeOptions.maxBodyBytes` | `error`       |
 | `craft-ts/no-auth-token-in-local-storage`  | no authentication material in `localStorage` or `sessionStorage`                                       | `error`       |
-| `craft-ts/no-raw-user-url`                 | a dynamic URL goes through `safeUrl()`, `safeResourceUrl()` or `safeUrlList()`                         | `error`       |
+| `craft-ts/no-raw-user-url`                 | a dynamic URL goes through `safeUrl()`, `safeResourceUrl()`, `safeUrlList()` or `safeLocalImageUrl()`  | `error`       |
 | `craft-ts/no-unsafe-transfer-state`        | SSR transfer states its policy explicitly                                                              | `error`       |
 | `craft-ts/no-unsafe-html`                  | no raw HTML sink, `eval` or `document.write`; `unsafeHtml` needs an `allowUnsafe(...)` exception       | `error`       |
 | `craft-ts/no-trust-forwarded-headers`      | `x-forwarded-*` headers are read only in the proxy boundary module                                     | `error`       |

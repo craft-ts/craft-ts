@@ -133,6 +133,7 @@ export {
   ɵinstallCraftHttpReplay,
   ɵadvanceCraftHttpReplay,
   ɵinvokeCraftHttpTransport,
+  ɵdescribeCraftHttpResponse,
 } from './lib/craft-http-trace';
 export {
   ɵchildCraftRenderIdentity,
@@ -312,3 +313,4 @@ export {
   ɵCRAFT_FORM_RESULT_SELECTOR,
   ɵCRAFT_FORM_TOKEN_FIELD,
 } from './lib/server-form-client';
+export { ɵkeepTemplateFieldState } from './lib/form/field-state-attributes';

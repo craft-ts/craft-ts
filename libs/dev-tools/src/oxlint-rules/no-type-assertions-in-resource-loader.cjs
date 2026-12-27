@@ -1,3 +1,4 @@
+const { isConstAssertion } = require('./const-assertion.cjs');
 const CORE_RESOURCE_NAMES = new Set(['asyncProcess', 'mutation', 'query']);
 
 module.exports = {
@@ -70,7 +71,10 @@ function findConfigArgument(node) {
 
 function reportAssertions(node, context) {
   walk(node, (child) => {
-    if (child.type !== 'TSAsExpression' && child.type !== 'TSTypeAssertion') {
+    if (
+      (child.type !== 'TSAsExpression' && child.type !== 'TSTypeAssertion') ||
+      isConstAssertion(child)
+    ) {
       return;
     }
 

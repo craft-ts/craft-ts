@@ -241,7 +241,7 @@ describe('computed read safety (prefer-computed-local-dependency + no-craft-comp
   });
 });
 
-async function lintFixture(source: string) {
+async function lintFixture(source: string, files: Record<string, string> = {}) {
   const directory = await mkdtemp(join(repoRoot, '.tmp-computed-read-safety-'));
   tempDirectories.push(directory);
 
@@ -269,9 +269,12 @@ async function lintFixture(source: string) {
           '@craft-ts/i18n': [join(repoRoot, 'libs/i18n/src/index.ts')],
         },
       },
-      include: ['fixture.ts'],
+      include: ['fixture.ts', ...Object.keys(files)],
     }),
   );
+  for (const [name, content] of Object.entries(files)) {
+    await writeFile(join(directory, name), content);
+  }
   await writeFile(join(directory, 'fixture.ts'), source);
 
   const linter = new RuleLinter({
@@ -293,3 +296,85 @@ async function lintFixture(source: string) {
   const [result] = linter.lintFiles(['fixture.ts']);
   return result.messages.map(({ ruleId, message }) => ({ ruleId, message }));
 }
+
+describe('a generator declared in the file', () => {
+  const fixture = (
+    helpers: string,
+    call: string,
+    { imports = '', files = {} } = {},
+  ) =>
+    lintFixture(
+      `
+        import { craftComputed, craftService, state } from '@craft-ts/core';
+        ${imports}
+        export const { Cart } = craftService({ name: 'Cart', providedIn: 'global' }, function* () {
+          const rows = yield* state('rows', [1, 2]);
+          ${helpers}
+          yield* craftComputed('total', function* () {
+            return ${call};
+          });
+        });
+      `,
+      files,
+    );
+
+  const refused = [
+    { ruleId: SIDE_EFFECTS, message: expect.stringContaining('`run()`') },
+  ];
+
+  it.each([
+    [
+      'a declaration that only reads',
+      `function* run() {
+        let sum = 0;
+        for (const row of yield* rows()) sum += Math.abs(row);
+        return sum;
+      }`,
+    ],
+    [
+      'a function expression calling another one',
+      `function* first(values: number[]) { return values[0]; }
+       const run = function* () {
+         return yield* first(yield* rows());
+       };`,
+    ],
+    [
+      'a recursive read',
+      `function* run(depth = 1): Generator<any, number, any> {
+        return depth ? yield* run(depth - 1) : (yield* rows()).length;
+      }`,
+    ],
+  ])('accepts %s', async (_, helpers) => {
+    expect(await fixture(helpers, 'yield* run()')).toEqual([]);
+  });
+
+  it.each([
+    [
+      'writes',
+      `function* run(list: { set(value: number[]): unknown }) { list.set([]); return 0; }`,
+    ],
+    [
+      'writes through another local generator',
+      `function* reset(list: { set(value: number[]): unknown }) { list.set([]); }
+       function* run(list: { set(value: number[]): unknown }) { yield* reset(list); return 0; }`,
+    ],
+    [
+      'assigns a variable of the file',
+      `let count = 0;
+       function* run(_: unknown) { count += 1; return count; }`,
+    ],
+  ])('refuses a generator that %s', async (_, helpers) => {
+    expect(await fixture(helpers, 'yield* run(rows as never)')).toEqual(
+      refused,
+    );
+  });
+
+  it('refuses an imported generator, whose body it does not read', async () => {
+    expect(
+      await fixture('', 'yield* run()', {
+        imports: `import { run } from './run';`,
+        files: { 'run.ts': 'export function* run() { return 0; }' },
+      }),
+    ).toEqual(refused);
+  });
+});

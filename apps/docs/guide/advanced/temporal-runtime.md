@@ -94,6 +94,10 @@ Synchronous drivers such as `craftUse` cannot suspend on `craftSleep`. They
 fail with an explicit async-driver error instead of silently creating an
 untracked Promise.
 
+A `craftMethod` body is synchronous too: the compiler refuses `craftSleep` and
+`craftAwait` in it, directly or through a helper. Put the waiting steps in a
+`craftGen` and `yield*` it from the loader.
+
 ## Replacing the runtime in tests
 
 `VirtualCraftTemporalRuntime` never waits for wall-clock time. It starts at

@@ -10,6 +10,7 @@ import {
   type Output,
 } from '@craft-ts/component';
 import { fieldUi } from './field.style.ts';
+import { emitOutput } from '@craft-ts/core';
 
 export interface FieldInput {
   readonly label: Input<string>;
@@ -63,7 +64,9 @@ export const DocField = craftComponent(
           : {}),
         ...(invalid ? { 'aria-invalid': 'true' as const } : {}),
         ...(focusOnOpen ? { autofocus: true } : {}),
-        input: (event) => props.edit(event.currentTarget.value),
+        input: function* (event) {
+          yield* emitOutput(props.edit, event.currentTarget.value);
+        },
       }),
     ];
     if (hint) {

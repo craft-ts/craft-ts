@@ -30,7 +30,6 @@ import {
 import { ui } from '../../../shared/ui/dashboard.style';
 import { i18n } from '../../../shared/util/catalog';
 import { openLinkedTab } from '../../../shared/util/replay-browser';
-import { plural } from '../../../shared/util/replay-model';
 import {
   RECIPE_RUN_STATUS,
   RECIPE_VALIDATION_LABEL,
@@ -88,7 +87,7 @@ function recipeRunSummary(recipe: ResumeRecipeSummary): string {
   const latest = recipe.runs[0];
   return [
     momentLabel(recipe.beforeSequence),
-    plural(recipe.runs.length, 'exécution'),
+    i18n.t('runCount', { count: recipe.runs.length }),
     ...(latest
       ? [
           i18n.t('recipeLatestRun', {
@@ -262,11 +261,9 @@ export const ReplayResumes = craftComponent('ReplayResumes', function* () {
     },
     [
       heading({ class: ui.sideSectionTitle }, function* () {
-        return plural(
-          yield* (yield* ReplayResumesViewModel()).checkpointCount(),
-          'point de reprise',
-          'points de reprise',
-        );
+        return i18n.t('checkpointCount', {
+          count: yield* (yield* ReplayResumesViewModel()).checkpointCount(),
+        });
       }),
       ul(
         { class: ui.events, 'data-lab': 'resume-checkpoints' },
@@ -320,10 +317,9 @@ export const ReplayResumes = craftComponent('ReplayResumes', function* () {
     },
     [
       heading({ class: ui.sideSectionTitle }, function* () {
-        return plural(
-          yield* (yield* ReplayResumesViewModel()).recipeCount(),
-          'recette',
-        );
+        return i18n.t('recipeCount', {
+          count: yield* (yield* ReplayResumesViewModel()).recipeCount(),
+        });
       }),
       ul(
         { class: ui.events, 'data-lab': 'resume-recipes' },
@@ -353,6 +349,7 @@ export const ReplayResumes = craftComponent('ReplayResumes', function* () {
                   span({ class: ui.listLinkTitle }, [
                     span(function* () {
                       const recipeItem = yield* recipe();
+                      // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeName is the name or goal the user typed
                       return recipeName(recipeItem);
                     }),
                     span(
@@ -396,11 +393,9 @@ export const ReplayResumes = craftComponent('ReplayResumes', function* () {
     },
     [
       heading({ class: ui.sideSectionTitle }, function* () {
-        return plural(
-          yield* (yield* ReplayResumesViewModel()).derivedSessionCount(),
-          'session issue de celle-ci',
-          'sessions issues de celle-ci',
-        );
+        return i18n.t('derivedFromThisCount', {
+          count: yield* (yield* ReplayResumesViewModel()).derivedSessionCount(),
+        });
       }),
       ul(
         { class: ui.events, 'data-lab': 'derived-sessions' },
@@ -442,7 +437,7 @@ export const ReplayResumes = craftComponent('ReplayResumes', function* () {
                       ...(saved.resume?.beforeSequence === undefined
                         ? []
                         : [momentLabel(saved.resume.beforeSequence)]),
-                      plural(saved.eventCount, 'événement'),
+                      i18n.t('eventCount', { count: saved.eventCount }),
                       ...(saved.status === 'interrupted'
                         ? [i18n.t('resumeInterrupted')]
                         : saved.status === 'recording'

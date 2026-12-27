@@ -52,6 +52,11 @@ If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the
   `identifier` they can reject valid code.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
 - `craftRoutes` + `loadCraftComponent(...)` + a per-file DI check. Split on `TS2589`.
+- Component outputs: `yield* emitOutput(inputs.pick, value)`, never a direct call.
+  Pass readers to a child component, not values read in the factory. A component
+  with type parameters uses `craftGenericComponent(name, template, callProps)`.
+- Persistence: `insertPersisted` on `state`, `mutation` and `asyncProcess`;
+  `insertQueryCache` on `query` only.
 - Lazy components: `deferNode(({ withRetry }) => withRetry(import('./x'))).pick('X', options)`.
   Never select the export inside the loader with `.then((m) => m.X)`: in a
   template the component loses its DI contract (`craft-ts/prefer-defer-node-pick`

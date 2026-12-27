@@ -118,6 +118,7 @@
     "DirectiveMeta",
     "DirectiveTransforms",
     "DisclosureControl",
+    "ElementAttributes",
     "ElementProps",
     "ElementTagName",
     "EventActionOptions",

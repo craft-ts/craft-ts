@@ -1,3 +1,11 @@
+import type {
+  REFUSES_PERSISTED,
+  REFUSES_QUERY_CACHE,
+  REFUSES_STALE_TIME,
+  RefusesPersisted,
+  RefusesQueryCache,
+  RefusesStaleTime,
+} from './reload-policy';
 import type { ResourceAttemptEvents } from './resource-attempt-events';
 import { Signal, WritableSignal } from './host/craft-compat';
 import type { CraftResourceStatus } from './util/craft-resource-status';
@@ -436,6 +444,18 @@ export type YieldableInsertionWrite<Args extends unknown[], Result> = {
   (...args: Args): YieldableInvocation<never, Result>;
 };
 
+/**
+ * What a resource context says about the insertions it refuses. It is a
+ * parameter of the context, never an intersection with it: TypeScript infers
+ * the exception codes of a generic insertion by matching the context alias, and
+ * an intersection has none, so the codes would silently widen to `unknown`.
+ * A context without a brand must be assignable to a branded one and back, which
+ * only `any` allows: `unknown` breaks the insertions shared between primitives.
+ */
+type BrandOf<ContextBrand, Key extends symbol> = Key extends keyof ContextBrand
+  ? ContextBrand[Key]
+  : any;
+
 export type InsertionParams<
   ResourceState extends object | undefined,
   ResourceParams,
@@ -443,7 +463,20 @@ export type InsertionParams<
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
   Idle extends string = PrimitiveName,
+  ContextBrand = unknown,
 > = {
+  readonly [REFUSES_STALE_TIME]?: BrandOf<
+    ContextBrand,
+    typeof REFUSES_STALE_TIME
+  >;
+  readonly [REFUSES_QUERY_CACHE]?: BrandOf<
+    ContextBrand,
+    typeof REFUSES_QUERY_CACHE
+  >;
+  readonly [REFUSES_PERSISTED]?: BrandOf<
+    ContextBrand,
+    typeof REFUSES_PERSISTED
+  >;
   readonly events$: ResourceAttemptEvents<ResourceState, ResourceParams>;
   test: ResourceState;
   state: YieldableReactiveValue<ResourceState, 'state'>;
@@ -573,7 +606,20 @@ export type InsertionByIdParams<
   PreviousInsertionsOutputs,
   PrimitiveName extends string = string,
   Idle extends string = PrimitiveName,
+  ContextBrand = unknown,
 > = {
+  readonly [REFUSES_STALE_TIME]?: BrandOf<
+    ContextBrand,
+    typeof REFUSES_STALE_TIME
+  >;
+  readonly [REFUSES_QUERY_CACHE]?: BrandOf<
+    ContextBrand,
+    typeof REFUSES_QUERY_CACHE
+  >;
+  readonly [REFUSES_PERSISTED]?: BrandOf<
+    ContextBrand,
+    typeof REFUSES_PERSISTED
+  >;
   readonly events$: ResourceAttemptEvents<ResourceState, ResourceParams>;
   state: YieldableReactiveValue<ResourceState, 'state'>;
   settledState: CraftSettledYieldableValue<
@@ -664,6 +710,10 @@ export type InsertionStateFactoryContext<StateType, PreviousInsertionsOutputs> =
     insertions: keyof PreviousInsertionsOutputs extends string | symbol
       ? YieldableInsertionMethods<PreviousInsertionsOutputs>
       : never;
+    // In the object, not intersected: an intersection makes TypeScript refuse
+    // an insertion typed ahead for `T | undefined`.
+    readonly [REFUSES_STALE_TIME]?: RefusesStaleTime[typeof REFUSES_STALE_TIME];
+    readonly [REFUSES_QUERY_CACHE]?: RefusesQueryCache[typeof REFUSES_QUERY_CACHE];
   };
 
 export type QueryParamsMethods<QueryParamsState> = {
@@ -742,6 +792,7 @@ export type InsertionResourceFactoryContext<
   Idle extends string = string extends PrimitiveName
     ? string
     : ResourceIdleSources<PrimitiveName, ResourceParams>,
+  ContextBrand = unknown,
 > = [unknown] extends [GroupIdentifier]
   ? InsertionParams<
       ResourceState,
@@ -749,7 +800,8 @@ export type InsertionResourceFactoryContext<
       Exceptions,
       PreviousInsertionsOutputs,
       PrimitiveName,
-      Idle
+      Idle,
+      ContextBrand
     >
   : InsertionByIdParams<
       GroupIdentifier & string,
@@ -758,7 +810,8 @@ export type InsertionResourceFactoryContext<
       Exceptions,
       PreviousInsertionsOutputs,
       PrimitiveName,
-      PrimitiveName
+      PrimitiveName,
+      ContextBrand
     >;
 export type InsertionsResourcesFactory<
   GroupIdentifier,
@@ -772,6 +825,7 @@ export type InsertionsResourcesFactory<
   Idle extends string = string extends PrimitiveName
     ? string
     : ResourceIdleSources<PrimitiveName, ResourceParams>,
+  ContextBrand = unknown,
 > = (
   context: InsertionResourceFactoryContext<
     GroupIdentifier,
@@ -780,9 +834,36 @@ export type InsertionsResourcesFactory<
     Exceptions,
     PreviousInsertionsOutputs,
     PrimitiveName,
-    Idle
+    Idle,
+    ContextBrand
   >,
 ) => Generator<Yielded, void, unknown>;
+
+/** An insertion attached directly to a `query`: `insertPersisted` is refused. */
+export type QueryInsertionsFactory<
+  GroupIdentifier,
+  ResourceState extends object | undefined,
+  ResourceParams,
+  Exceptions extends ResourceExceptionConstraints,
+  InsertionsOutputs,
+  PreviousInsertionsOutputs = {},
+  Yielded = never,
+  PrimitiveName extends string = string,
+  Idle extends string = string extends PrimitiveName
+    ? string
+    : ResourceIdleSources<PrimitiveName, ResourceParams>,
+> = InsertionsResourcesFactory<
+  GroupIdentifier,
+  ResourceState,
+  ResourceParams,
+  Exceptions,
+  InsertionsOutputs,
+  PreviousInsertionsOutputs,
+  Yielded,
+  PrimitiveName,
+  Idle,
+  RefusesPersisted
+>;
 
 export type InsertionsStateFactory<
   State,

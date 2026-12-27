@@ -1,3 +1,4 @@
+const { COMPONENT_FACTORIES } = require('./component-factory-utils.cjs');
 const MUTATORS = new Set([
   'push',
   'pop',
@@ -13,7 +14,7 @@ const MUTATORS = new Set([
   'delete',
   'clear',
 ]);
-const FACTORIES = new Set(['craftService', 'craftComponent', 'craftGen']);
+const FACTORIES = new Set(['craftService', ...COMPONENT_FACTORIES, 'craftGen']);
 
 module.exports = {
   meta: {

@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { isHttpClientRequest } = require('./craft-http-client-utils.cjs');
 
 const ACTION_METHODS = new Set([
@@ -76,7 +77,7 @@ function isDelegatedTemplateAction(call, sourceCode) {
       (ancestor) =>
         ancestor.type === 'CallExpression' &&
         ancestor.callee.type === 'Identifier' &&
-        ancestor.callee.name === 'craftComponent',
+        isComponentFactory(ancestor.callee.name),
     );
 }
 

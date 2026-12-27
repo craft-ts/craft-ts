@@ -1,6 +1,7 @@
+const { COMPONENT_FACTORIES } = require('./component-factory-utils.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
 
-const TEMPLATE_HOSTS = new Set(['craftComponent', 'craftDirective']);
+const TEMPLATE_HOSTS = new Set([...COMPONENT_FACTORIES, 'craftDirective']);
 const DOM_EVENT_NAMES = new Set([
   'change',
   'click',

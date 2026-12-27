@@ -59,7 +59,7 @@ const history = yield* state(
   'history',
   [] as readonly string[],
   insertStatePipe(
-    insertQueryCache(craftUnique({ storeName: 'chat', key: 'history' }), {
+    insertPersisted(craftUnique({ storeName: 'chat', key: 'history' }), {
       keepStoredFor: 0,
     }),
     function* ({ update }) {

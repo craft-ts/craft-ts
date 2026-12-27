@@ -65,6 +65,17 @@ const doubled =
 yield* doubled(); // 10
 ```
 
+The source is followed read-only. A value written by an insertion (`set`,
+`update`) stays until the source changes, and is never written back.
+
+To copy the source once instead, for a form draft for example, give a factory:
+
+```typescript
+const draft = yield* state('draft', function* () {
+  return yield* origin();
+});
+```
+
 If the followed computation throws, reading the state throws the same error until
 a source change makes the computation succeed again.
 

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RuleLinter, type RuleResult } from './rule-linter';
 import { createRequire } from 'node:module';
+import { withComponentImports } from './with-component-imports';
 
 const require = createRequire(import.meta.url);
 const plugin = require('./index.cjs');
@@ -13,7 +14,7 @@ async function lint(code: string, rule: string) {
     plugins: { 'craft-ts': plugin },
     rules: { [`craft-ts/${rule}`]: 'error' },
   });
-  return linter.lintText(code, 'fixture.ts');
+  return linter.lintText(withComponentImports(code), 'fixture.ts');
 }
 
 function messages(result: RuleResult) {
@@ -63,7 +64,7 @@ describe('craft-ts a11y', () => {
 
     it('allows h() for tags without a helper', async () => {
       const [result] = await lint(
-        `h('video', { src: 'clip.mp4' });`,
+        `h('em', 'now');`,
         'prefer-named-html-helpers',
       );
       expect(result.messages).toEqual([]);
@@ -165,6 +166,46 @@ describe('craft-ts a11y', () => {
     });
   });
 
+  describe('no-noninteractive-element-interactions on composite widgets', () => {
+    const rule = 'no-noninteractive-element-interactions';
+
+    it('accepts the keyboard on a composite container that shows its focus', async () => {
+      const [result] = await lint(
+        `
+          import { button, div, li, table, tr, td, ul } from '@craft-ts/component';
+          ul({ role: 'tree', tabIndex: 0, keydown }, items);
+          div({ role: 'grid', 'aria-activedescendant': active, keydown }, rows);
+          ul({ role: 'tree', keydown }, li({ role: 'treeitem', tabIndex: 0 }, 'a'));
+          div({ role: 'tablist', keydown }, [button({ role: 'tab' }, 'a')]);
+          tr({ role: 'row', tabIndex: -1, keydown }, td('a'));
+          div({ role: 'menubar', keydown }, forNode(items, function* (item) {
+            return button({ type: 'button' }, item);
+          }));
+          div({ role: 'radiogroup', tabIndex: 0, keydown }, 'a');
+          div({ role: 'treegrid', tabIndex: 0, keydown }, 'a');
+          div({ role: 'gridcell', tabIndex: 0, keydown }, 'a');
+        `,
+        rule,
+      );
+      expect(result.messages).toEqual([]);
+    });
+
+    it('keeps refusing a container nothing can focus, and an item without tabIndex', async () => {
+      const [result] = await lint(
+        `
+          import { div, li, ul, span } from '@craft-ts/component';
+          ul({ role: 'tree', keydown }, li('a'));
+          div({ role: 'grid', keydown }, span('a'));
+          li({ role: 'treeitem', keydown }, button({ type: 'button' }, 'x'));
+          div({ tabIndex: 0, keydown }, 'a');
+          div({ role: 'group', tabIndex: 0, keydown }, 'a');
+        `,
+        rule,
+      );
+      expect(result.messages).toHaveLength(5);
+    });
+  });
+
   describe('anchor-has-href', () => {
     it('rejects a bare anchor', async () => {
       const [result] = await lint(`a('Home');`, 'anchor-has-href');
@@ -200,7 +241,10 @@ describe('craft-ts a11y', () => {
         plugins: { 'craft-ts': plugin },
         rules: { 'craft-ts/button-has-type': 'error' },
       });
-      const [result] = linter.lintText(`button('Save');`, 'fixture.ts');
+      const [result] = linter.lintText(
+        withComponentImports(`button('Save');`),
+        'fixture.ts',
+      );
       expect(result.output).toContain("type: 'button'");
     });
   });
@@ -275,6 +319,38 @@ describe('craft-ts a11y', () => {
         'role-has-required-aria',
       );
       expect(messages(result)[0]).toContain('aria-checked');
+    });
+  });
+
+  describe('role-has-required-aria with a native state', () => {
+    it('accepts native controls, whose checked and value are the state', async () => {
+      const [result] = await lint(
+        `
+          import { input, h } from '@craft-ts/component';
+          input({ type: 'checkbox', role: 'switch' });
+          input({ type: 'checkbox', role: 'menuitemcheckbox' });
+          input({ type: 'radio', role: 'radio' });
+          input({ type: 'radio', role: 'menuitemradio' });
+          input({ type: 'range', role: 'slider' });
+          h('input', { type: 'checkbox', role: 'switch' });
+        `,
+        'role-has-required-aria',
+      );
+      expect(result.messages).toEqual([]);
+    });
+
+    it('keeps requiring the state where the element has none', async () => {
+      const [result] = await lint(
+        `
+          import { div, input } from '@craft-ts/component';
+          div({ role: 'switch' });
+          input({ type: 'text', role: 'switch' });
+          input({ type: 'radio', role: 'switch' });
+          input({ type: kind, role: 'switch' });
+        `,
+        'role-has-required-aria',
+      );
+      expect(result.messages).toHaveLength(4);
     });
   });
 
@@ -494,5 +570,123 @@ describe('craft-ts a11y', () => {
     expect(
       plugin.configs.a11y.rules['craft-ts/require-outlet-heading-section'],
     ).toBe('error');
+  });
+});
+
+describe('elements are the ones imported from @craft-ts/component', () => {
+  const rules = [
+    'control-has-accessible-name',
+    'label-has-associated-control',
+    'button-has-type',
+    'anchor-has-href',
+    'img-has-alt',
+    'iframe-has-title',
+    'heading-has-content',
+    'require-i18n-text',
+    'require-interactive-local-name',
+  ];
+
+  async function reported(files: Record<string, string>) {
+    const found: string[] = [];
+    for (const rule of rules) {
+      const result = await lintTree(files, rule);
+      if (result.length) found.push(rule);
+    }
+    return found;
+  }
+
+  const calls =
+    "label('Name'); button({}); a({}); img({}); iframe({}); h1([]);";
+
+  it('ignores a parameter or another module of the same name', async () => {
+    expect(
+      await reported({
+        'src/page.ts': `
+          export const render = (
+            label: (value: string) => void,
+            button: (value: object) => void,
+            a: (value: object) => void,
+            img: (value: object) => void,
+            iframe: (value: object) => void,
+            h1: (value: unknown[]) => void,
+          ) => { ${calls} };
+        `,
+      }),
+    ).toEqual([]);
+    expect(
+      await reported({
+        'src/domain.ts':
+          'export const label = 0, button = 0, a = 0, img = 0, iframe = 0, h1 = 0;',
+        'src/page.ts': `
+          import { label, button, a, img, iframe, h1 } from './domain';
+          ${calls}
+        `,
+      }),
+    ).toEqual([]);
+  });
+
+  it('reports aliased helpers', async () => {
+    expect(
+      await reported({
+        'src/page.ts': `
+          import { button as press } from '@craft-ts/component';
+          press({});
+        `,
+      }),
+    ).toEqual([
+      'control-has-accessible-name',
+      'button-has-type',
+      'require-interactive-local-name',
+    ]);
+  });
+
+  it.each([
+    ['./ui', {}],
+    ['./ui/index.js', {}],
+    [
+      '@app/ui',
+      {
+        'tsconfig.base.json': `{
+          // aliases
+          "compilerOptions": { "paths": { "@app/*": ["./src/*"] } },
+        }`,
+        'tsconfig.json': '{ "extends": "./tsconfig.base.json" }',
+      },
+    ],
+  ])(
+    'follows a re-export of the project through %s',
+    async (source, config) => {
+      expect(
+        await reported({
+          ...config,
+          'src/ui/index.ts': "export * from './elements';",
+          'src/ui/elements.ts':
+            "export { button as press } from '@craft-ts/component';",
+          'src/page.ts': `
+          import { press } from '${source}';
+          press({});
+        `,
+        }),
+      ).toContain('button-has-type');
+    },
+  );
+
+  it('follows the files of @craft-ts/component itself', async () => {
+    const files = {
+      'src/lib/hyperscript.ts': 'export const button = createHelper();',
+      'src/lib/page.ts': `
+        import { button } from './hyperscript';
+        button({});
+      `,
+    };
+    expect(
+      await reported({
+        ...files,
+        'package.json': '{ "name": "@craft-ts/component" }',
+      }),
+    ).toContain('button-has-type');
+    expect(
+      await reported({ ...files, 'package.json': '{ "name": "my-app" }' }),
+    ).toEqual([]);
   });
 });

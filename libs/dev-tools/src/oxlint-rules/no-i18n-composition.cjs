@@ -2,7 +2,7 @@
 
 const { withTypes } = require('./rule-types.cjs');
 const ts = require('typescript');
-const { parseHyperscriptCall, property } = require('./hyperscript-walk.cjs');
+const { property, hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 const TEXT_HELPERS = new Set([
   'heading',
@@ -60,12 +60,13 @@ function childNodes(node, sourceCode) {
   return children;
 }
 
-function translationCount(node, sourceCode) {
+function translationCount(node, sourceCode, parseHyperscriptCall) {
   if (!node) return 0;
   if (isTranslationCall(node)) return 1;
   if (node.type === 'CallExpression' && parseHyperscriptCall(node)) return 0;
   return childNodes(node, sourceCode).reduce(
-    (count, child) => count + translationCount(child, sourceCode),
+    (count, child) =>
+      count + translationCount(child, sourceCode, parseHyperscriptCall),
     0,
   );
 }
@@ -74,7 +75,7 @@ function isDirectTranslation(node) {
   return isTranslationCall(node);
 }
 
-function hasOtherPiece(node, sourceCode) {
+function hasOtherPiece(node, sourceCode, parseHyperscriptCall) {
   if (!node) return false;
   if (isTranslationCall(node)) return false;
   if (node.type === 'CallExpression' && parseHyperscriptCall(node))
@@ -89,8 +90,8 @@ function hasOtherPiece(node, sourceCode) {
 
   if (node.type === 'BinaryExpression' && node.operator === '+') {
     return (
-      hasOtherPiece(node.left, sourceCode) ||
-      hasOtherPiece(node.right, sourceCode)
+      hasOtherPiece(node.left, sourceCode, parseHyperscriptCall) ||
+      hasOtherPiece(node.right, sourceCode, parseHyperscriptCall)
     );
   }
 
@@ -140,7 +141,7 @@ function isTextType(type) {
  * string or a number; without type information the rule stays silent rather
  * than mistake a node held in a variable for text.
  */
-function isTextChild(node, typeOf) {
+function isTextChild(node, typeOf, parseHyperscriptCall) {
   if (!node) return false;
   switch (node.type) {
     case 'Literal':
@@ -160,13 +161,14 @@ function isTextChild(node, typeOf) {
       return ['-', '+', '~', 'typeof'].includes(node.operator);
     case 'ConditionalExpression':
       return (
-        isTextChild(node.consequent, typeOf) ||
-        isTextChild(node.alternate, typeOf)
+        isTextChild(node.consequent, typeOf, parseHyperscriptCall) ||
+        isTextChild(node.alternate, typeOf, parseHyperscriptCall)
       );
     case 'LogicalExpression':
       return node.operator === '&&'
-        ? isTextChild(node.right, typeOf)
-        : isTextChild(node.left, typeOf) || isTextChild(node.right, typeOf);
+        ? isTextChild(node.right, typeOf, parseHyperscriptCall)
+        : isTextChild(node.left, typeOf, parseHyperscriptCall) ||
+            isTextChild(node.right, typeOf, parseHyperscriptCall);
     case 'ArrayExpression':
     case 'ObjectExpression':
     case 'SpreadElement':
@@ -187,54 +189,66 @@ function isTextChild(node, typeOf) {
  * another text piece: a literal, a text value or a second translation. An
  * element or component sibling is a separate visible position (#53).
  */
-function isComposedChildren(node, sourceCode, typeOf) {
+function isComposedChildren(node, sourceCode, typeOf, parseHyperscriptCall) {
   let translations = 0;
   let texts = 0;
   for (const element of node.elements) {
     if (!element) continue;
     if (isTranslationCall(element)) {
       translations += 1;
-    } else if (isTextChild(element, typeOf)) {
-      if (translationCount(element, sourceCode) > 0) translations += 1;
+    } else if (isTextChild(element, typeOf, parseHyperscriptCall)) {
+      if (translationCount(element, sourceCode, parseHyperscriptCall) > 0)
+        translations += 1;
       else texts += 1;
     }
   }
   return translations > 0 && translations + texts > 1;
 }
 
-function isComposedTranslation(node, sourceCode, typeOf) {
+function isComposedTranslation(node, sourceCode, typeOf, parseHyperscriptCall) {
   if (node.type === 'ArrayExpression') {
-    return isComposedChildren(node, sourceCode, typeOf);
+    return isComposedChildren(node, sourceCode, typeOf, parseHyperscriptCall);
   }
 
-  const count = translationCount(node, sourceCode);
+  const count = translationCount(node, sourceCode, parseHyperscriptCall);
   if (count === 0) return false;
 
   if (node.type === 'BinaryExpression' && node.operator === '+') {
     return (
       count > 1 ||
-      hasOtherPiece(node.left, sourceCode) ||
-      hasOtherPiece(node.right, sourceCode)
+      hasOtherPiece(node.left, sourceCode, parseHyperscriptCall) ||
+      hasOtherPiece(node.right, sourceCode, parseHyperscriptCall)
     );
   }
 
   if (node.type === 'TemplateLiteral') {
-    return count > 1 || hasOtherPiece(node, sourceCode);
+    return count > 1 || hasOtherPiece(node, sourceCode, parseHyperscriptCall);
   }
 
   return false;
 }
 
-function findComposedTranslation(node, sourceCode, typeOf) {
+function findComposedTranslation(
+  node,
+  sourceCode,
+  typeOf,
+  parseHyperscriptCall,
+) {
   if (!node || isTranslationCall(node)) return undefined;
   // A hyperscript or component call starts a separate visible position. Its
   // children are checked by that call's own listener; text inside a nested
   // span/button must not be composed with its sibling icon or controls.
   if (node.type === 'CallExpression') return undefined;
-  if (isComposedTranslation(node, sourceCode, typeOf)) return node;
+  if (isComposedTranslation(node, sourceCode, typeOf, parseHyperscriptCall))
+    return node;
 
   for (const child of childNodes(node, sourceCode)) {
-    const composed = findComposedTranslation(child, sourceCode, typeOf);
+    const composed = findComposedTranslation(
+      child,
+      sourceCode,
+      typeOf,
+      parseHyperscriptCall,
+    );
     if (composed) return composed;
   }
 
@@ -271,6 +285,7 @@ module.exports = withTypes({
   },
 
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     if (isIgnoredFile(context.filename ?? context.getFilename())) return {};
 
@@ -294,6 +309,7 @@ module.exports = withTypes({
             entry?.value,
             sourceCode,
             typeOf,
+            parseHyperscriptCall,
           );
           if (composed) {
             context.report({ node: composed, messageId: 'composition' });
@@ -304,6 +320,7 @@ module.exports = withTypes({
           call.children,
           sourceCode,
           typeOf,
+          parseHyperscriptCall,
         );
         if (composed) {
           context.report({ node: composed, messageId: 'composition' });

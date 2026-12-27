@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RuleLinter } from './rule-linter';
+import { withComponentImports } from './with-component-imports';
 
 const require = createRequire(import.meta.url);
 const plugin = require('./index.cjs');
@@ -13,7 +14,7 @@ async function lint(code: string, filePath = 'src/app/page.ts') {
     plugins: { 'craft-ts': plugin },
     rules: { 'craft-ts/no-i18n-composition': 'error' },
   });
-  const [result] = linter.lintText(code, filePath);
+  const [result] = linter.lintText(withComponentImports(code), filePath);
   return result.messages;
 }
 
@@ -28,14 +29,25 @@ async function lintTyped(source: string) {
   await writeFile(
     file,
     `
-      type CraftNode = { readonly kind: 'node' };
-      declare function button(props: object, children: unknown): CraftNode;
-      declare function span(props?: object, children?: unknown): CraftNode;
-      declare function p(children: unknown): CraftNode;
+      import { button, span, p, type CraftNode } from '@craft-ts/component';
+      // Typed assertions below count these lines.
+
+
       declare function Icon(props: { name: string }): CraftNode;
       declare function t(key: string, params?: object): string;
       declare function formatDate(value: Date): string;
       ${source}
+    `,
+  );
+  await writeFile(
+    join(directory, 'src/component.d.ts'),
+    `
+      declare module '@craft-ts/component' {
+        export type CraftNode = { readonly kind: 'node' };
+        export function button(props: object, children: unknown): CraftNode;
+        export function span(props?: object, children?: unknown): CraftNode;
+        export function p(children: unknown): CraftNode;
+      }
     `,
   );
   await writeFile(
@@ -51,7 +63,7 @@ async function lintTyped(source: string) {
     plugins: { 'craft-ts': plugin },
     rules: { 'craft-ts/no-i18n-composition': 'error' },
   });
-  const [result] = linter.lintFiles(['src/**/*.ts']);
+  const [result] = linter.lintFiles(['src/page.ts']);
   return result.messages;
 }
 

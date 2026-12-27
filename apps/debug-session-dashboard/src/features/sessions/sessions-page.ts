@@ -357,9 +357,10 @@ export const SessionsPage = craftComponent('SessionsPage', function* () {
               span({ class: ui.rowMeta }, function* () {
                 const item = yield* saved();
                 return [
+                  // oxlint-disable-next-line craft-ts/require-i18n-text -- shortUrl is data, not copy
                   shortUrl(item.startUrl),
-                  plural(item.participantCount ?? 1, 'onglet'),
-                  plural(item.eventCount, 'événement'),
+                  i18n.t('tabCount', { count: item.participantCount ?? 1 }),
+                  i18n.t('eventCount', { count: item.eventCount }),
                 ].join(' · ');
               }),
               // The same browser's previous session, when this one began after a pause.
@@ -431,11 +432,9 @@ export const SessionsPage = craftComponent('SessionsPage', function* () {
                     },
                     function* () {
                       const savedItem = yield* saved();
-                      return plural(
-                        savedItem.resumeCount ?? 0,
-                        'point de reprise',
-                        'points de reprise',
-                      );
+                      return i18n.t('checkpointCount', {
+                        count: savedItem.resumeCount ?? 0,
+                      });
                     },
                   ),
                   span(
@@ -450,7 +449,9 @@ export const SessionsPage = craftComponent('SessionsPage', function* () {
                     },
                     function* () {
                       const savedItem = yield* saved();
-                      return plural(savedItem.recipeCount ?? 0, 'recette');
+                      return i18n.t('recipeCount', {
+                        count: savedItem.recipeCount ?? 0,
+                      });
                     },
                   ),
                   span(
@@ -479,15 +480,13 @@ export const SessionsPage = craftComponent('SessionsPage', function* () {
                         yield* (yield* SessionArchive()).recipeCatalog.resumeRecipeList();
                       const _savedSessions =
                         yield* (yield* SessionArchive()).sessions.savedSessions();
-                      return plural(
-                        derivedSessionsOf(
+                      return i18n.t('derivedSessionCount', {
+                        count: derivedSessionsOf(
                           item.id,
                           _savedSessions,
                           _savedRecipes,
                         ).length,
-                        'session issue',
-                        'sessions issues',
-                      );
+                      });
                     },
                   ),
                 ],

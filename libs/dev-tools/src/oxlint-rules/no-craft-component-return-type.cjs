@@ -1,3 +1,5 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -31,7 +33,7 @@ module.exports = {
         for (const specifier of node.specifiers) {
           if (specifier.type !== 'ImportSpecifier') continue;
           const imported = getIdentifierName(specifier.imported);
-          if (imported === 'craftComponent') {
+          if (isComponentFactory(imported)) {
             craftComponentNames.add(specifier.local.name);
           } else if (imported === 'sealComponent') {
             sealComponentNames.add(specifier.local.name);

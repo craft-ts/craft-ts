@@ -238,6 +238,10 @@ by reference to reuse the item renderer rather than creating a new callback on
 each render. On teardown projected content and its effects are cleaned up with
 the rest of the tree.
 
+Content declared in a row or in a `matchNode` handler is kept when that row or
+handler renders again, so a field typed into is not reset. It resolves its
+services where it was declared.
+
 ## API summary
 
 - `content(renderer)` — create deferred DOM content

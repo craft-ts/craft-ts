@@ -56,6 +56,14 @@ import type {
   TemplateRenderAvailableActionWhen,
 } from './template-contract';
 
+// A text input takes a reader, the text itself, or what a service member hands
+// back for one.
+type TextReader = () => Generator<unknown, string, unknown>;
+type CallSiteTextInput =
+  | TextReader
+  | string
+  | Generator<unknown, TextReader | string, never>;
+
 it('rejects a configuration argument before the template', () => {
   if (false) {
     // @ts-expect-error Root properties belong on the template element.
@@ -219,10 +227,7 @@ it('requires component inputs to use reactive Input readers', () => {
   );
 
   type _ObjectInputProps = Expect<
-    Equal<
-      PropsOf<typeof objectInput>,
-      { value: () => Generator<unknown, string, unknown> }
-    >
+    Equal<PropsOf<typeof objectInput>, { value: CallSiteTextInput }>
   >;
 
   objectInput({
@@ -263,14 +268,11 @@ it('does not expose ordinary context callbacks as component outputs', () => {
   ).pipe(withProviders(({ name }) => [provideInternalActionView({ name })]));
 
   type _InternalActionProps = Expect<
-    Equal<
-      PropsOf<typeof internalAction>,
-      { name: () => Generator<unknown, string, unknown> }
-    >
+    Equal<PropsOf<typeof internalAction>, { name: CallSiteTextInput }>
   >;
   expectTypeOf(internalAction).toBeFunction();
   expectTypeOf<PropsOf<typeof internalAction>>().toEqualTypeOf<{
-    name: () => Generator<unknown, string, unknown>;
+    name: CallSiteTextInput;
   }>();
 });
 

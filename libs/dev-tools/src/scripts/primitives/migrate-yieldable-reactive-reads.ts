@@ -9,12 +9,13 @@ import {
   SourceFile,
   SyntaxKind,
 } from 'ts-morph';
+import { COMPONENT_DECLARATION_FACTORIES } from '../component-declarations.js';
 import { dirname, relative, resolve } from 'node:path';
 
 const CRAFT_USE = 'craftUse';
 const GENERATOR_HOSTS = new Set([
   'asyncProcess',
-  'craftComponent',
+  ...COMPONENT_DECLARATION_FACTORIES,
   'craftComputed',
   'craftService',
   'query',
@@ -77,10 +78,9 @@ export function migrateYieldableReactiveReads(
     if (!promoted) break;
   }
 
-  for (const wrapper of findCraftUseWrappers(
-    sourceFile,
-    craftUseAliases,
-  ).sort((left, right) => right.getStart() - left.getStart())) {
+  for (const wrapper of findCraftUseWrappers(sourceFile, craftUseAliases).sort(
+    (left, right) => right.getStart() - left.getStart(),
+  )) {
     if (wrapper.wasForgotten()) continue;
     const argument = unwrap(wrapper.getArguments()[0]);
     if (!argument || !isReactiveReaderInvocation(argument, true)) continue;
@@ -104,7 +104,8 @@ export function migrateYieldableReactiveReads(
   for (const call of sourceFile
     .getDescendantsOfKind(SyntaxKind.CallExpression)
     .sort((left, right) => right.getStart() - left.getStart())) {
-    if (call.wasForgotten() || !isReactiveReaderInvocation(call, false)) continue;
+    if (call.wasForgotten() || !isReactiveReaderInvocation(call, false))
+      continue;
     if (isConsumedReader(call)) continue;
 
     const functionLike = nearestFunction(call);
@@ -127,7 +128,8 @@ function findCraftUseAliases(sourceFile: SourceFile): Set<string> {
     const specifier = declaration
       .getNamedImports()
       .find((item) => item.getName() === CRAFT_USE);
-    if (specifier) aliases.add(specifier.getAliasNode()?.getText() ?? CRAFT_USE);
+    if (specifier)
+      aliases.add(specifier.getAliasNode()?.getText() ?? CRAFT_USE);
   }
   return aliases;
 }
@@ -184,11 +186,13 @@ function isReactiveReaderInvocation(
   const expression = node.getExpression();
   if (
     allowSyntacticReader &&
-    (Node.isIdentifier(expression) || Node.isPropertyAccessExpression(expression))
+    (Node.isIdentifier(expression) ||
+      Node.isPropertyAccessExpression(expression))
   ) {
     return true;
   }
-  if (allowSyntacticReader && Node.isElementAccessExpression(expression)) return true;
+  if (allowSyntacticReader && Node.isElementAccessExpression(expression))
+    return true;
   return hasReactiveReaderBrand(expression.getType(), new Set());
 }
 
@@ -196,7 +200,9 @@ function hasReactiveReaderBrand(type: any, seen: Set<any>): boolean {
   if (!type || seen.has(type)) return false;
   seen.add(type);
   if (type.isUnion?.())
-    return type.getUnionTypes().some((part: any) => hasReactiveReaderBrand(part, seen));
+    return type
+      .getUnionTypes()
+      .some((part: any) => hasReactiveReaderBrand(part, seen));
   if (type.isIntersection?.())
     return type
       .getIntersectionTypes()
@@ -227,7 +233,9 @@ function isConsumedReader(call: CallExpression): boolean {
   );
 }
 
-function nearestFunction(node: Node):
+function nearestFunction(
+  node: Node,
+):
   | ArrowFunction
   | FunctionDeclaration
   | FunctionExpression
@@ -270,7 +278,10 @@ function canPromoteToGenerator(
   while (parent) {
     if (Node.isCallExpression(parent)) {
       const callee = parent.getExpression().getText();
-      return GENERATOR_HOSTS.has(callee) && parent.getArguments().some((arg) => arg === node);
+      return (
+        GENERATOR_HOSTS.has(callee) &&
+        parent.getArguments().some((arg) => arg === node)
+      );
     }
     if (
       Node.isParenthesizedExpression(parent) ||
@@ -375,7 +386,9 @@ function normalizeCraftUseImports(
   for (const declaration of sourceFile.getImportDeclarations()) {
     const specifier = declaration
       .getNamedImports()
-      .find((item) => aliases.has(item.getAliasNode()?.getText() ?? item.getName()));
+      .find((item) =>
+        aliases.has(item.getAliasNode()?.getText() ?? item.getName()),
+      );
     if (!specifier) continue;
     const localNames = new Set(aliases);
     const references = sourceFile
@@ -383,7 +396,8 @@ function normalizeCraftUseImports(
       .filter(
         (identifier) =>
           localNames.has(identifier.getText()) &&
-          identifier.getFirstAncestorByKind(SyntaxKind.ImportDeclaration) !== declaration,
+          identifier.getFirstAncestorByKind(SyntaxKind.ImportDeclaration) !==
+            declaration,
       );
     const canonicalReferences = sourceFile
       .getDescendantsOfKind(SyntaxKind.Identifier)
@@ -440,11 +454,13 @@ function normalizeCraftUseImports(
           identifier.getText() === CRAFT_USE &&
           !identifier.getFirstAncestorByKind(SyntaxKind.ImportDeclaration),
       ) &&
-    !sourceFile.getImportDeclarations().some((declaration) =>
-      declaration
-        .getNamedImports()
-        .some((item) => item.getName() === CRAFT_USE),
-    )
+    !sourceFile
+      .getImportDeclarations()
+      .some((declaration) =>
+        declaration
+          .getNamedImports()
+          .some((item) => item.getName() === CRAFT_USE),
+      )
   ) {
     ensureCraftUseImport(sourceFile);
     changed = true;
@@ -461,7 +477,10 @@ function ensureCraftUseImport(sourceFile: SourceFile): void {
     : '@craft-ts/core';
   const existing = sourceFile
     .getImportDeclarations()
-    .find((declaration) => declaration.getModuleSpecifierValue() === moduleSpecifier);
+    .find(
+      (declaration) =>
+        declaration.getModuleSpecifierValue() === moduleSpecifier,
+    );
   if (existing) {
     existing.addNamedImport(CRAFT_USE);
     return;

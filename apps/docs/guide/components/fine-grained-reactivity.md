@@ -136,9 +136,12 @@ structural work. A branch or list can change without making the parent
 component rebuild unrelated siblings. Use these helpers for structure and
 binding callbacks for values on existing nodes.
 
-With the named `ifNode` overload, the condition callback can return a
-yieldable reader invocation directly. The renderer drives the generator and
-reads the reactive value for the condition:
+### Name the condition
+
+`ifNode(condition, …)` takes its name from the condition. A generator, an
+`Input<boolean>` or a member such as `Users.query.hasValue` carries none: give
+the name as the first argument. The condition callback can then return a
+yieldable reader, which the renderer drives.
 
 ```ts
 ifNode(
@@ -146,7 +149,20 @@ ifNode(
   () => SearchView.searchQuery.showEmpty(),
   () => p('No books found.'),
 );
+
+forNode(rows, { track: (row) => row.id }, (row) =>
+  ifNode(
+    'rowOn',
+    function* () {
+      return (yield* row()).on;
+    },
+    () => li('on'),
+  ),
+);
 ```
+
+Without the name, the type error reads
+`ERROR_ifNode_condition_has_no_name`.
 
 ### Progressive `forNode` rendering
 

@@ -1,5 +1,7 @@
 'use strict';
 
+const { COMPONENT_FACTORIES } = require('./component-factory-utils.cjs');
+
 const { walk } = require('./hyperscript-walk.cjs');
 
 function isCallNamed(node, name) {
@@ -11,11 +13,15 @@ function isCallNamed(node, name) {
   );
 }
 
-function isInside(node, ancestorName, stopName) {
+const isComponentCall = (node) =>
+  COMPONENT_FACTORIES.some((name) => isCallNamed(node, name));
+
+/** Whether an `ancestorName` call wraps the node, within its own component. */
+function isInside(node, ancestorName) {
   let current = node.parent;
   while (current) {
     if (isCallNamed(current, ancestorName)) return true;
-    if (isCallNamed(current, stopName)) return false;
+    if (isComponentCall(current)) return false;
     current = current.parent;
   }
   return false;
@@ -48,14 +54,14 @@ module.exports = {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     return {
       CallExpression(node) {
-        if (!isCallNamed(node, 'craftComponent')) return;
+        if (!isComponentCall(node)) return;
         const template = node.arguments[1];
         if (!template) return;
         const outlets = collectCalls(template, sourceCode, 'CraftRouterOutlet');
         if (outlets.length === 0) return;
         const headings = collectCalls(template, sourceCode, 'heading');
         const wrapped = outlets.every((outlet) =>
-          isInside(outlet, 'headingSection', 'craftComponent'),
+          isInside(outlet, 'headingSection'),
         );
         if (headings.length > 0 && !wrapped) {
           context.report({ node: outlets[0], messageId: 'wrapOutlet' });

@@ -43,6 +43,7 @@ Use this example for:
 - paged `query`
 - `insertPaginationPlaceholderData`
 - `insertQueryCache`
+- `insertPersisted`
 
 ### Full User Management With Services And Primitives
 
@@ -77,5 +78,5 @@ Use this example for:
 ## Notes
 
 - Favor the symbol names from `libs/core/src/index.ts` over older or shorter doc page titles.
-- The public insertion name is `insertQueryCache`.
+- The public insertion names are `insertQueryCache` for a `query` and `insertPersisted` for a `state`, a `mutation` or an `asyncProcess`.
 - Reach for advanced exports such as `toSource`, `computedSource`, `signalSource`, `linkedSource`, and `resourceById` only when the request is explicitly about infrastructure or source plumbing.

@@ -656,3 +656,67 @@ describe('state — $self config with providers', () => {
     >().toEqualTypeOf<never>();
   });
 });
+
+describe('state — initial value given as a Craft reader', () => {
+  it('follows its source, keeps local writes and never writes back', () => {
+    const { injector } = setupCraftServiceTest();
+    injector.run(() => {
+      const origin = craftUse(
+        state('origin', 5, function* ({ set }) {
+          yield* craftMethod('raise', (next: number) => set(next));
+        }),
+      );
+      const copy = craftUse(
+        state('copy', origin, function* ({ set }) {
+          yield* craftMethod('override', (next: number) => set(next));
+        }),
+      );
+      expect(craftUse(copy())).toBe(5);
+
+      copy.override(9);
+      expect(craftUse(copy())).toBe(9);
+      expect(craftUse(origin())).toBe(5);
+
+      origin.raise(6);
+      expect(craftUse(copy())).toBe(6);
+    });
+  });
+
+  it('follows a craftComputed reader', () => {
+    const { injector } = setupCraftServiceTest();
+    injector.run(() => {
+      const origin = craftUse(
+        state('origin', 5, function* ({ set }) {
+          yield* craftMethod('raise', () => set(6));
+        }),
+      );
+      const twice = craftUse(
+        craftComputed('twice', function* () {
+          return (yield* origin()) * 2;
+        }),
+      );
+      const doubled = craftUse(state('doubled', twice));
+      expect(craftUse(doubled())).toBe(10);
+      origin.raise();
+      expect(craftUse(doubled())).toBe(12);
+    });
+  });
+
+  it('still runs a generator factory once, as an initial value', () => {
+    const { injector } = setupCraftServiceTest();
+    injector.run(() => {
+      const origin = craftUse(
+        state('origin', 5, function* ({ set }) {
+          yield* craftMethod('raise', () => set(6));
+        }),
+      );
+      const draft = craftUse(
+        state('draft', function* () {
+          return yield* origin();
+        }),
+      );
+      origin.raise();
+      expect(craftUse(draft())).toBe(5);
+    });
+  });
+});

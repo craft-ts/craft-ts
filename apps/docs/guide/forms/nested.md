@@ -13,6 +13,9 @@ Selects and composes nested sub-forms. Call it inside the `insertForm`
 generator, then inside each level it opens. It takes one insertion: write
 several `yield*` calls in that generator to combine behaviours.
 
+This is also the way to handle many fields: `insertForm` takes 8 insertions at
+most, while one generator can select any number of branches.
+
 For an array, `{ identifier }` selects the entries by identity, with an optional
 insertion applied to each one:
 
@@ -35,6 +38,10 @@ The root form then exposes `selectLines()`, and that sub-form exposes
 <<< @/tests/snippets/guide/forms/context-first/order-lines.spec.ts#order-lines-select
 
 The older `insertSelectFormTree(name, ...)` insertion still works.
+
+A model property may have any name, `value` or `length` included: select it
+with its method (`selectValue()`). Do not read it as `form.value`, which is the
+value of the form itself.
 
 Selection is lazy: calling `selectLines()`, `selectLine(...)`, `items()`, or an object
 selector such as `selectEmail()` materializes the selected branch and registers

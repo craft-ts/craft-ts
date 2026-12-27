@@ -1,3 +1,5 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
+const { isConstAssertion } = require('./const-assertion.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
 
 module.exports = {
@@ -21,7 +23,7 @@ module.exports = {
       CallExpression(node) {
         if (
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;
@@ -43,7 +45,10 @@ module.exports = {
           return 'skip';
         }
 
-        if (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion') {
+        if (
+          (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion') &&
+          !isConstAssertion(node)
+        ) {
           context.report({ node, messageId: 'forbidden' });
           return 'skip';
         }
@@ -192,7 +197,7 @@ function isNestedCraftComponent(node) {
   return (
     node.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
-    node.callee.name === 'craftComponent'
+    isComponentFactory(node.callee.name)
   );
 }
 

@@ -146,6 +146,10 @@ const guideSidebar: readonly SidebarEntry[] = [
     items: [
       { text: 'Components', link: '/guide/components/' },
       {
+        text: 'Generic components',
+        link: '/guide/components/generic-components',
+      },
+      {
         text: 'Typed CSS variables',
         link: '/guide/components/css-variables',
       },

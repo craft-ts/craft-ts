@@ -1,3 +1,4 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const {
   bindingOf,
@@ -54,6 +55,10 @@ module.exports = withTypes({
     return {
       CallExpression(node) {
         const binding = importedCallee(node.callee, sourceCode);
+        if (binding?.name === 'craftGenericComponent') {
+          checkProvidersOption(node.arguments[3]);
+          return;
+        }
         if (
           !binding ||
           providerOperatorName(binding.name, binding.moduleName) !==
@@ -76,17 +81,40 @@ module.exports = withTypes({
         ) {
           return;
         }
-        const factory = node.arguments[0];
-        if (
-          factory?.type !== 'ArrowFunctionExpression' ||
-          factory.async ||
-          factory.body.type !== 'ArrayExpression' ||
-          !isFixedEntry(factory.body)
-        ) {
-          context.report({ node: factory ?? node, messageId: 'fixedList' });
-        }
+        checkList(node.arguments[0], node);
       },
     };
+
+    function checkList(factory, reported) {
+      if (
+        factory?.type !== 'ArrowFunctionExpression' ||
+        factory.async ||
+        factory.body.type !== 'ArrayExpression' ||
+        !isFixedEntry(factory.body)
+      ) {
+        context.report({ node: factory ?? reported, messageId: 'fixedList' });
+      }
+    }
+
+    // A generic component declares its list in `{ providers }`. Options that
+    // cannot be read here could hide any list: they are refused too.
+    function checkProvidersOption(raw) {
+      if (!raw) return;
+      const options = unwrap(raw);
+      if (
+        options.type !== 'ObjectExpression' ||
+        options.properties.some(
+          (entry) => entry.type !== 'Property' || entry.computed,
+        )
+      ) {
+        context.report({ node: raw, messageId: 'fixedList' });
+        return;
+      }
+      const property = options.properties.find(
+        (entry) => (entry.key.name ?? entry.key.value) === 'providers',
+      );
+      if (property) checkList(unwrap(property.value), property);
+    }
   },
 });
 
@@ -142,7 +170,7 @@ function receiverKind(receiver, sourceCode) {
         const binding = importedCallee(node.callee, sourceCode);
         if (
           binding?.moduleName === COMPONENT_MODULE &&
-          binding.name === 'craftComponent'
+          isComponentFactory(binding.name)
         ) {
           return 'component';
         }

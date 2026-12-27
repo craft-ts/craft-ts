@@ -23,6 +23,11 @@ import {
 } from '../craft-service';
 import type { CraftDomAdapter } from '../host/craft-dom';
 import {
+  imposeFieldState,
+  releaseFieldState,
+  type FieldStateAttribute,
+} from './field-state-attributes';
+import {
   ControlSyncer,
   CraftCheckboxControl,
   CraftField,
@@ -43,14 +48,12 @@ import {
  *
  * @example
  * ```ts
- * export const MyControl = craftComponent(
- *   'MyControl',
- *   {
- *     providers: [
- *       provideCraftFieldValueControl(() => ({ value: craftSignal('') })),
- *     ],
- *   },
- *   () => input({ type: 'text' }),
+ * export const MyControl = craftComponent('MyControl', () =>
+ *   input('control', { type: 'text' }),
+ * ).pipe(
+ *   withProviders(() => [
+ *     provideCraftFieldValueControl(() => ({ value: craftSignal('') })),
+ *   ]),
  * );
  * ```
  */
@@ -63,8 +66,8 @@ const craftFieldValueControlService = craftService(
 ) as unknown as {
   CraftFieldValueControl: unknown;
   CraftFieldValueControlRequirement: unknown;
-  provideCraftFieldValueControl: (
-    factory: () => CraftValueControl<unknown>,
+  provideCraftFieldValueControl: <Value>(
+    factory: () => CraftValueControl<Value>,
   ) => CraftServiceProvider;
   CRAFT_FIELD_VALUE_CONTROL_META_DATA: {
     inject(): CraftValueControl<unknown>;
@@ -74,8 +77,8 @@ export const CraftFieldValueControl =
   craftFieldValueControlService.CraftFieldValueControl;
 export const CraftFieldValueControlRequirement =
   craftFieldValueControlService.CraftFieldValueControlRequirement;
-export const provideCraftFieldValueControl = (
-  factory: () => CraftValueControl<unknown>,
+export const provideCraftFieldValueControl = <Value>(
+  factory: () => CraftValueControl<Value>,
 ): CraftServiceProvider =>
   craftFieldValueControlService.provideCraftFieldValueControl(factory);
 const injectCraftFieldValueControlIn = (
@@ -260,6 +263,21 @@ export class CraftFieldBinding<T> {
   // ---------------------- Common state attributes ----------------------
 
   private bindStateAttributes(el: HTMLElement): void {
+    // What the field has no say on is the template's: see field-state-attributes.
+    const held = new Set<FieldStateAttribute>();
+    let initial = true;
+    const share = (
+      name: FieldStateAttribute,
+      value: string | true | undefined,
+    ): void => {
+      if (value === undefined) {
+        releaseFieldState(this.renderer, el, name, initial);
+        held.delete(name);
+      } else {
+        imposeFieldState(this.renderer, el, name, value);
+        held.add(name);
+      }
+    };
     const ref = this.createEffect('field-state-attributes', () => {
       const field = this.craftField();
       const isInput =
@@ -267,31 +285,24 @@ export class CraftFieldBinding<T> {
         el.tagName === 'TEXTAREA' ||
         el.tagName === 'SELECT';
 
-      // Disabled
-      if (isInput) {
-        this.renderer.setProperty(el, 'disabled', field.disabled());
-      } else {
-        this.toggleAttribute(el, 'aria-disabled', field.disabled());
-      }
+      share(
+        isInput ? 'disabled' : 'aria-disabled',
+        field.disabled() ? (isInput ? true : 'true') : undefined,
+      );
 
       // Readonly (not on select)
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-        this.renderer.setProperty(el, 'readOnly', field.readonly());
+        share('readonly', field.readonly() || undefined);
       }
 
       // Required
       if (isInput) {
-        this.renderer.setProperty(el, 'required', field.required());
+        share('required', field.required() || undefined);
       }
 
       // Pattern
       if (el.tagName === 'INPUT') {
-        const pattern = field.pattern();
-        if (pattern) {
-          this.renderer.setAttribute(el, 'pattern', pattern.source);
-        } else {
-          this.renderer.removeAttribute(el, 'pattern');
-        }
+        share('pattern', field.pattern()?.source);
       }
 
       // min/max — applies to numeric and temporal native inputs
@@ -302,12 +313,14 @@ export class CraftFieldBinding<T> {
         if (supportsMinMax) {
           const min = field.min();
           const max = field.max();
-          if (min !== undefined)
-            this.renderer.setAttribute(el, 'min', formatMinMax(min, inputType));
-          else this.renderer.removeAttribute(el, 'min');
-          if (max !== undefined)
-            this.renderer.setAttribute(el, 'max', formatMinMax(max, inputType));
-          else this.renderer.removeAttribute(el, 'max');
+          share(
+            'min',
+            min === undefined ? undefined : formatMinMax(min, inputType),
+          );
+          share(
+            'max',
+            max === undefined ? undefined : formatMinMax(max, inputType),
+          );
         }
       }
 
@@ -319,19 +332,12 @@ export class CraftFieldBinding<T> {
           )) ||
         el.tagName === 'TEXTAREA'
       ) {
-        const minLength = field.minLength();
-        const maxLength = field.maxLength();
-        if (minLength !== undefined && minLength >= 0) {
-          this.renderer.setAttribute(el, 'minlength', String(minLength));
-        } else {
-          this.renderer.removeAttribute(el, 'minlength');
-        }
-        if (maxLength !== undefined && maxLength >= 0) {
-          this.renderer.setAttribute(el, 'maxlength', String(maxLength));
-        } else {
-          this.renderer.removeAttribute(el, 'maxlength');
-        }
+        const length = (value: number | undefined) =>
+          value !== undefined && value >= 0 ? String(value) : undefined;
+        share('minlength', length(field.minLength()));
+        share('maxlength', length(field.maxLength()));
       }
+      initial = false;
 
       // Hidden warning
       if (field.hidden() && isCraftDevMode()) {
@@ -355,12 +361,10 @@ export class CraftFieldBinding<T> {
       });
     });
 
-    this.cleanupFns.push(() => ref.destroy());
-  }
-
-  private toggleAttribute(el: HTMLElement, name: string, value: boolean): void {
-    if (value) this.renderer.setAttribute(el, name, 'true');
-    else this.renderer.removeAttribute(el, name);
+    this.cleanupFns.push(() => {
+      ref.destroy();
+      for (const name of held) releaseFieldState(this.renderer, el, name);
+    });
   }
 
   /**

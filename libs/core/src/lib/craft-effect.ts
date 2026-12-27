@@ -38,8 +38,14 @@ import {
 
 type CraftEffectFn = (onCleanup: EffectCleanupRegisterFn) => void;
 
+/**
+ * The factory itself receives no `onCleanup`: the function it returns does. The
+ * parameter is declared because these overloads are tried first, and give
+ * `(onCleanup) => { … }` its type before the plain overloads are reached.
+ */
 type CraftEffectGenerator<This, Yielded> = (
   this: This,
+  onCleanup: EffectCleanupRegisterFn,
 ) => Generator<Yielded, CraftEffectFn, unknown>;
 
 type TrackedCraftEffect<E, Yielded> = E &
@@ -252,9 +258,14 @@ function createCraftEffect(
   let effectBody: CraftEffectFn;
 
   if (generatorFactory) {
+    if (fnOrFactory.length > 0) {
+      throw new TypeError(
+        `craftEffect('${name}'): the generator takes no parameter. Take \`onCleanup\` in the function it returns, \`return (onCleanup) => { ... }\`.`,
+      );
+    }
     effectBody = runInCraftContext(effectInjector, () => {
       const iterator = (
-        fnOrFactory as CraftEffectGenerator<unknown, unknown>
+        fnOrFactory as (this: unknown) => Generator<unknown, unknown, unknown>
       ).call(host);
       const body = runCraftGenerator({
         iterator,

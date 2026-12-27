@@ -132,7 +132,7 @@ declare module '@craft-ts/core' {
 }
 
 // #region defined
-// The lint rule steers you to `state`, which `craftUntilDefined` cannot read.
+// A bare signal keeps the snippet short; the reader of a `state` works too.
 // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { craftSignal } from '@craft-ts/core';
 

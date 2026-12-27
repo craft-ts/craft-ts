@@ -63,6 +63,7 @@ const noComponentPrimitiveRead = require('./no-component-primitive-read.cjs');
 const noComponentServiceBinding = require('./no-component-service-binding.cjs');
 const noExplicitCraftTemplateReturnType = require('./no-explicit-craft-template-return-type.cjs');
 const noExtractedCraftComponentParts = require('./no-extracted-craft-component-parts.cjs');
+const noGenericCraftComponent = require('./no-generic-craft-component.cjs');
 const requireDirectCraftComponentTemplate = require('./require-direct-craft-component-template.cjs');
 const requireFixedComponentProviderList = require('./require-fixed-component-provider-list.cjs');
 const preferStableDynamicProviders = require('./prefer-stable-dynamic-providers.cjs');
@@ -110,8 +111,11 @@ const noImperativeTemplateActionChain = require('./no-imperative-template-action
 const noDomClosestInTemplateHandler = require('./no-dom-closest-in-template-handler.cjs');
 const preferQueryParamsForFilterState = require('./prefer-query-params-for-filter-state.cjs');
 const noImperativeStorageInCraftMethod = require('./no-imperative-storage-in-craft-method.cjs');
+const noImperativeStorageInAsyncProcess = require('./no-imperative-storage-in-async-process.cjs');
 const noTransitionActions = require('./no-transition-actions.cjs');
 const requireCraftResourceTriggerYield = require('./require-craft-resource-trigger-yield.cjs');
+const noEarlyReadInComponentInputs = require('./no-early-read-in-component-inputs.cjs');
+const requireEmitOutput = require('./require-emit-output.cjs');
 const noDirectTemporalGlobals = require('./no-direct-temporal-globals.cjs');
 const noRecursiveCraftSchedule = require('./no-recursive-craft-schedule.cjs');
 const noDirectRandomGlobals = require('./no-direct-random-globals.cjs');
@@ -264,6 +268,7 @@ const plugin = {
     'require-direct-craft-component-template':
       requireDirectCraftComponentTemplate,
     'require-fixed-component-provider-list': requireFixedComponentProviderList,
+    'no-generic-craft-component': noGenericCraftComponent,
     'prefer-stable-dynamic-providers': preferStableDynamicProviders,
     'no-type-assertions-in-craft-code': noTypeAssertionsInCraftCode,
     'no-ephemeral-template-form-state': noEphemeralTemplateFormState,
@@ -300,8 +305,11 @@ const plugin = {
     'no-dom-closest-in-template-handler': noDomClosestInTemplateHandler,
     'prefer-query-params-for-filter-state': preferQueryParamsForFilterState,
     'no-imperative-storage-in-craft-method': noImperativeStorageInCraftMethod,
+    'no-imperative-storage-in-async-process': noImperativeStorageInAsyncProcess,
     'no-transition-actions': noTransitionActions,
     'require-craft-resource-trigger-yield': requireCraftResourceTriggerYield,
+    'no-early-read-in-component-inputs': noEarlyReadInComponentInputs,
+    'require-emit-output': requireEmitOutput,
     'no-direct-temporal-globals': noDirectTemporalGlobals,
     'no-recursive-craft-schedule': noRecursiveCraftSchedule,
     'no-direct-random-globals': noDirectRandomGlobals,

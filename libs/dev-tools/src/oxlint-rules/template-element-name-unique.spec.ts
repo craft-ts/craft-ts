@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RuleLinter } from './rule-linter';
 import { createRequire } from 'node:module';
+import { withComponentImports } from './with-component-imports';
 
 const require = createRequire(import.meta.url);
 const rule = require('./template-element-name-unique.cjs');
@@ -10,7 +11,7 @@ async function lint(code: string) {
     plugins: { local: { rules: { 'template-element-name-unique': rule } } },
     rules: { 'local/template-element-name-unique': 'error' },
   });
-  return linter.lintText(code, 'fixture.ts');
+  return linter.lintText(withComponentImports(code), 'fixture.ts');
 }
 
 describe('template-element-name-unique', () => {

@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "8bdda72ab1927197",
+  "graphHash": "3cae0d70936a7021",
   "routes": [
     "",
     ":recipeId",
@@ -134,7 +134,6 @@ export const architectureCatalog = {
     "ariaValueNow",
     "ariaValueText",
     "autoSkipDifferences",
-    "autoSkipHidden",
     "available",
     "busy",
     "canForceRecoveryState",
@@ -285,9 +284,14 @@ export const architectureCatalog = {
     "replayDifferences",
     "replayFrames",
     "replayIndex",
+    "replayOrchestrationViewModel.summary",
+    "replayPageViewModel.autoSkipHidden",
+    "replayPageViewModel.summary",
     "replayPlanState",
+    "replayReviewViewModel.autoSkipHidden",
     "replaySkeletonVisible",
     "replayState",
+    "replayThumbnailsStatusView.summary",
     "replayUnreachable",
     "replayViewport",
     "replayViewportScale",
@@ -379,7 +383,6 @@ export const architectureCatalog = {
     "suiteOriginList",
     "suiteRun",
     "suiteUnreachable",
-    "summary",
     "summaryHidden",
     "summaryText",
     "targetUrl",
@@ -497,7 +500,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:285>"
+      "url": "<unresolved:ai-send-context-chat.ts:286>"
     }
   ],
   "uniques": [],

@@ -15,6 +15,64 @@ afterEach(async () => {
 });
 
 describe('components migration', () => {
+  it('reports each Angular decorator it cannot convert, with file and line', async () => {
+    const root = await fixture({
+      'tsconfig.json': '{}',
+      'card.ts': `import { Component, Directive as Dir, Pipe } from '@angular/core';
+
+@Component({ template: '' })
+export class Card {}
+
+@Dir({ selector: '[hl]' })
+export class Highlight {}
+
+@Pipe({ name: 'money' })
+export class Money {}
+`,
+      'namespace.ts': `import * as ng from '@angular/core';
+
+@ng.Component({ template: '' })
+export class Panel {}
+`,
+      'other.ts': `import { Component } from './other-framework';
+import { Injectable } from '@angular/core';
+
+@Component()
+export class NotAngular {}
+
+@Injectable()
+export class Store {}
+`,
+    });
+    const logs: string[] = [];
+
+    const result = await runComponentsMigration({
+      rootDir: root,
+      write: true,
+      failOnManual: true,
+      log: (message) => logs.push(message),
+    });
+
+    expect(
+      result.diagnostics
+        .map(
+          (diagnostic) =>
+            `${diagnostic.code} ${diagnostic.filePath.slice(root.length + 1)}:${diagnostic.line}`,
+        )
+        .sort(),
+    ).toEqual([
+      'ANGULAR_DECORATOR_MANUAL card.ts:3',
+      'ANGULAR_DECORATOR_MANUAL card.ts:6',
+      'ANGULAR_DECORATOR_MANUAL card.ts:9',
+      'ANGULAR_DECORATOR_MANUAL namespace.ts:3',
+    ]);
+    expect(logs).toContain(
+      `${join(root, 'card.ts')}:3 Angular @Component on 'Card' is not converted by craft-migrate: rewrite it with craftComponent(...).`,
+    );
+    expect(result.changedFiles).toEqual([]);
+    expect(result.exitCode).toBe(1);
+  });
+
   it('migrates the legacy component factory, adds its name, and is idempotent', async () => {
     const root = await fixture({
       'tsconfig.json': '{}',

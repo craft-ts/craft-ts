@@ -7,6 +7,7 @@ module.exports = {
   'craft-ts/no-component-service-binding': 'error',
   'craft-ts/no-component-primitive-read': 'error',
   'craft-ts/require-fixed-component-provider-list': 'error',
+  'craft-ts/no-generic-craft-component': 'error',
   // A warning on purpose: it only fires when independence is proven, and the
   // choice of moving the provider stays with the developer (no autofix).
   'craft-ts/prefer-stable-dynamic-providers': 'warn',
@@ -114,8 +115,11 @@ module.exports = {
   'craft-ts/no-dom-closest-in-template-handler': 'error',
   'craft-ts/prefer-query-params-for-filter-state': 'warn',
   'craft-ts/no-imperative-storage-in-craft-method': 'error',
+  'craft-ts/no-imperative-storage-in-async-process': 'warn',
   'craft-ts/no-transition-actions': 'error',
   'craft-ts/require-craft-resource-trigger-yield': 'error',
+  'craft-ts/no-early-read-in-component-inputs': 'error',
+  'craft-ts/require-emit-output': 'error',
   'craft-ts/prefer-browser-boundaries': 'warn',
   'craft-ts/prefer-boundary-shortcut': 'error',
   'craft-ts/app-start-registry-match': 'warn',
