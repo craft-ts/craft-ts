@@ -13,9 +13,11 @@ import {
   div,
   forNode,
   p,
+  pendingNode,
   type Input,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { slotted } from './async-slot.fixture';
 
 it('names the component whose body writes a state its parent also reads', async () => {
   // A cap above the guard's: without it the test would hang, not fail.
@@ -64,7 +66,7 @@ it('renders a list row holding an asyncStateNode once per change of its item', a
       });
       yield* mutation('save', {
         method: (key: number) => ({ key }),
-        loader: async ({ params }) => params.key,
+        loader: async ({ params }) => `saved ${params.key}`,
       });
     },
   );
@@ -75,10 +77,13 @@ it('renders a list row holding an asyncStateNode once per change of its item', a
       renders++;
       return div([
         p(`row ${key}`),
-        asyncStateNode(RowCycleStore.save, {
-          idle: () => p('idle'),
-          loading: () => p('saving'),
-        }),
+        slotted(
+          asyncStateNode(RowCycleStore.save, {
+            idle: () => p('idle'),
+            loading: () => p('saving'),
+          }),
+        ),
+        div([p(RowCycleStore.save.settledValue)]).pipe(pendingNode()),
       ]);
     },
   );
