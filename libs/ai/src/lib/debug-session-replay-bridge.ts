@@ -27,7 +27,7 @@ import {
   ɵCraftReplayTemporalRuntime,
 } from '@craft-ts/core/internal';
 import { ɵinjectSendContextSession } from './send-context-session';
-import type { Provider } from './host-runtime';
+import { DestroyRef, inject, type Provider } from './host-runtime';
 import { safeUrl } from '@craft-ts/component';
 import {
   createReplayController,
@@ -121,6 +121,8 @@ export function provideCraftDebugReplayBridge(
   return [
     provideAppStart(() => {
       if (typeof window === 'undefined') return;
+      // `provideAppStart` ignores what it returns: the teardown goes here.
+      const destroyRef = inject(DestroyRef);
       // Opened by the dashboard in its own tab: a live debug launch, not a replay.
       if (window.parent === window)
         return startDebugSnapshotLaunch({
@@ -129,6 +131,7 @@ export function provideCraftDebugReplayBridge(
           storageRegistry: ɵinjectPersistedStorageSnapshotRegistry(),
           methods: ɵinjectCraftMethodReplayRegistry(),
           reviveArgument: reviveReplayArgument,
+          destroyRef,
         });
       // The delays armed while the page mounts wait on a stopped clock until
       // the session says when they started.
@@ -457,7 +460,6 @@ export function provideCraftDebugReplayBridge(
             restoreDialogs = () => undefined;
             setCraftDebugReplayPersistencePaused(false);
             ɵsetCraftReplayMode(false);
-            restoreReplayLaunchFetch?.();
             ɵclearCraftPrimitiveReplaySnapshots(registry);
             restoreCraftHttpReplay?.();
             restoreCraftHttpReplay = undefined;
@@ -467,6 +469,8 @@ export function provideCraftDebugReplayBridge(
             replayFetchResolver = undefined;
             replayTransports?.restore();
             replayTransports = undefined;
+            // Last: it only removes the hold once nothing is installed over it.
+            restoreReplayLaunchFetch?.();
             releaseLaunchClock();
             send(event.origin, 'error', { message: error });
           };
@@ -893,12 +897,17 @@ export function provideCraftDebugReplayBridge(
           replay?.stop();
           replay = undefined;
           ɵsetCraftReplayMode(false);
-          restoreReplayLaunchFetch?.();
           ɵclearCraftPrimitiveReplaySnapshots(registry);
           restoreCraftHttpReplay?.();
           restoreCraftHttpReplay = undefined;
+          restoreReplayFetch?.();
+          restoreReplayFetch = undefined;
+          replayFetchResolver?.dispose();
+          replayFetchResolver = undefined;
           replayTransports?.restore();
           replayTransports = undefined;
+          // Last: it only removes the hold once nothing is installed over it.
+          restoreReplayLaunchFetch?.();
           releaseLaunchClock();
           if (activeReplayRunId)
             clearReplayStorageRestoreMarker(activeReplayRunId);
@@ -917,20 +926,28 @@ export function provideCraftDebugReplayBridge(
         });
       };
       window.addEventListener('message', listener);
-      const cleanup = () => {
+      destroyRef.onDestroy(() => {
         window.removeEventListener('message', listener);
+        // Left in place, it would put the next page load in replay mode.
+        if (replay && activeReplayRunId)
+          clearReplayStorageRestoreMarker(activeReplayRunId);
         replay?.stop();
         replay = undefined;
         releaseLaunchClock();
         ɵsetCraftReplayMode(false);
-        restoreReplayLaunchFetch?.();
         ɵclearCraftPrimitiveReplaySnapshots(registry);
         restoreCraftHttpReplay?.();
+        // Installed over the transports' fetch, so removed before them.
+        restoreReplayFetch?.();
+        replayFetchResolver?.dispose();
         replayTransports?.restore();
+        // Last: it only removes the hold once nothing is installed over it.
+        restoreReplayLaunchFetch?.();
         restoreDialogs();
         stopCollectingActivations();
-      };
-      return cleanup;
+        setCraftDebugReplayPersistencePaused(false);
+      });
+      return undefined;
     }),
   ];
 }
