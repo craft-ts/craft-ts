@@ -192,6 +192,25 @@ const users = yield* query(
 
 Here `deleteUser` and `bulkDelete` both declare an `identifier`.
 
+## When the mutation is cancelled
+
+A cancelled write takes its optimistic change back. This covers
+`cancelLoading()` (which `insertCancelOnLeave` calls), a destroyed mutation and
+an aborted server request.
+
+- Only that change is removed. The optimistic changes of other mutations still
+  in flight, on the same query, stay.
+- An attempt replaced by a newer call (`params`) or by a direct write (`set`)
+  keeps its change: its write may have reached the server.
+- A value the query loaded since then is never overwritten.
+- `optimisticUpdate` and `optimisticPatch` can run again, to apply a later
+  change on top of the restored value. Keep them pure.
+
+Cancelling does not undo anything on the server. If the request may already have
+arrived, reload the query. If another reaction or a direct write changed the
+value in between, only the object keys still as the cancelled change left them
+are restored; an array changed in between is left as it is.
+
 ## Telling the other tabs
 
 A reaction runs in the tab that wrote. Add `crossTab: true` for the other open
@@ -254,6 +273,11 @@ export const appConfig = craftAppConfig({}).pipe(
 change that has not happened yet. Pair them with
 `reload: { onMutationException: true }` so a failed write is corrected rather
 than silently left on screen.
+
+**Writing before the first response.** While the query has no value yet,
+`optimisticPatch` and `patch` are skipped: there is nothing to patch, and the
+mutation is sent as usual. The first read may have left before the write, so add
+`reload: { onMutationResolved: true }` when its response must include it.
 
 **Forgetting `filter` on parallel queries.** Without it, a mutation on one entity
 patches every cached instance.

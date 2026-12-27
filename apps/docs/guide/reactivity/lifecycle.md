@@ -28,7 +28,9 @@ do not await promises returned by an asynchronous callback. Start cancellation
 from the cleanup and manage any asynchronous completion explicitly.
 
 For effects, the same rule applies when an old run is cleaned up before a new
-run: all callbacks registered by that run are attempted. A component body that
+run: all callbacks registered by that run are attempted. A failing cleanup does not
+stop the update: the effect runs again, the other effects of the same write run,
+and the error is then raised by the write. A component body that
 runs again releases its previous run too, once the new nodes are in place: the
 effects, queries and `DestroyRef` callbacks it created. For components, a
 failing directive cleanup still allows sibling views, scoped injectors and the
