@@ -46,7 +46,7 @@ export type ReloadPolicyPreviousOutputs = {
   readonly isFresh?: QueryCacheIsFresh;
 };
 
-declare const REFUSES_STALE_TIME: unique symbol;
+export declare const REFUSES_STALE_TIME: unique symbol;
 
 /**
  * Carried by the context of a primitive that never reloads on its own (state,
