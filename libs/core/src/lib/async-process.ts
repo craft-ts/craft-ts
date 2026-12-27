@@ -1806,6 +1806,9 @@ function createAsyncProcessRef<
                 ASYNC_PROCESS_INVALID_YIELD_ERROR_MESSAGE,
               appStartNotSupportedErrorMessage:
                 ASYNC_PROCESS_APP_START_ERROR_MESSAGE,
+              // A superseded run stops at its craftSleep (a debounce runs
+              // once); the work it awaits still completes.
+              sleepSignal: param.abortSignal,
             });
 
             if (step.kind === 'shortCircuit') {

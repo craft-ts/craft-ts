@@ -89,6 +89,10 @@ searchSource.emit('query text'); // runs automatically
 yield* delayedSearch.status();
 ```
 
+A new run cancels the `craftSleep` of the previous one, so only the last term
+goes past the delay. Only the sleep is cancelled: a `craftAwait` already in
+progress completes.
+
 ## Exceptions
 
 Split by origin, exactly like `query` and `mutation` — `params` for what

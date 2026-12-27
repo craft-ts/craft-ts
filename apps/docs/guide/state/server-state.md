@@ -1167,7 +1167,9 @@ loader: function* () {
   aborts nothing, and the resources are released with the owner.
 - The loader of a retriggered `mutation` or `asyncProcess` run **is** resumed,
   because the work it started stays valid: there, reading `abortSignal.aborted`
-  after `yield*` does work. Destroying the owner still drops it while it is
+  after `yield*` does work. One exception for `asyncProcess`: a retriggered run
+  stops at its `craftSleep`, the one in progress and any it would reach later,
+  so a debounce runs once. Destroying the owner still drops it while it is
   suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
 
 The [`no-dead-abort-check-in-query-loader`](/guide/routing/oxlint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)

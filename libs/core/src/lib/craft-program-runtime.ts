@@ -132,6 +132,8 @@ export type CraftProgramPumpOptions = {
   appStartNotSupportedErrorMessage?: string;
   /** Abort signal for temporal awaits owned by the current async program. */
   abortSignal?: AbortSignal;
+  /** Cancels the program at its `craftSleep`s only: other awaits complete. */
+  sleepSignal?: AbortSignal;
   /** Aborts, while the program runs, the reads it yields: `GET` and `HEAD`. */
   requestSignal?: AbortSignal;
   /** Clock captured by the owning runtime (for example, a stream context). */
@@ -395,7 +397,9 @@ export async function driveCraftProgramAsync(
     const value = await awaitCraftProgramRequest(
       current.request,
       injector,
-      options.abortSignal,
+      isTemporalAwaitRequest(current.request)
+        ? (options.sleepSignal ?? options.abortSignal)
+        : options.abortSignal,
       options.temporalRuntime,
     );
     if (options.abortSignal?.aborted) {
@@ -429,6 +433,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
   invalidYieldErrorMessage,
   appStartNotSupportedErrorMessage,
   abortSignal,
+  sleepSignal,
 }: {
   factory: (this: This, ...args: Args) => Result;
   thisArg: This;
@@ -437,6 +442,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
   invalidYieldErrorMessage: string;
   appStartNotSupportedErrorMessage?: string;
   abortSignal?: AbortSignal;
+  sleepSignal?: AbortSignal;
 }): Promise<CraftProgramSettledStep> {
   const injector = getInjector();
   const load = abortSignal && followUntilReleased(abortSignal);
@@ -444,6 +450,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
     invalidYieldErrorMessage,
     appStartNotSupportedErrorMessage,
     abortSignal,
+    sleepSignal,
     requestSignal: load?.signal,
   };
   const wrappedFactory = runInCraftContext(injector, () =>
