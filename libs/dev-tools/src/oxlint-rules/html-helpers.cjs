@@ -104,6 +104,31 @@ const INTERACTIVE_ROLES = new Set([
   'spinbutton',
   'textbox',
   'menu',
+  'menubar',
+  'tablist',
+  'radiogroup',
+  'tree',
+  'treeitem',
+  'treegrid',
+  'grid',
+  'gridcell',
+  'row',
+]);
+
+/**
+ * Widgets whose keyboard handler sits on the container while the focus may be
+ * held by one of its items (ARIA composite pattern).
+ */
+const COMPOSITE_ROLES = new Set([
+  'grid',
+  'listbox',
+  'menu',
+  'menubar',
+  'radiogroup',
+  'row',
+  'tablist',
+  'tree',
+  'treegrid',
 ]);
 
 module.exports = {
@@ -113,4 +138,5 @@ module.exports = {
   INTERACTIVE_TAGS,
   NONINTERACTIVE_TAGS,
   INTERACTIVE_ROLES,
+  COMPOSITE_ROLES,
 };

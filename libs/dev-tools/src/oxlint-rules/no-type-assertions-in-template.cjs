@@ -1,3 +1,4 @@
+const { isConstAssertion } = require('./const-assertion.cjs');
 const { templateRegions } = require('./craft-template-region.cjs');
 
 module.exports = {
@@ -43,7 +44,10 @@ module.exports = {
           return 'skip';
         }
 
-        if (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion') {
+        if (
+          (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion') &&
+          !isConstAssertion(node)
+        ) {
           context.report({ node, messageId: 'forbidden' });
           return 'skip';
         }

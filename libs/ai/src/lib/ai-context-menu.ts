@@ -3,6 +3,7 @@ import {
   craftService,
   craftUse,
   fromEventToSource$,
+  emitOutput,
 } from '@craft-ts/core';
 import { craftComponent } from '@craft-ts/component';
 import { button, div, span } from '@craft-ts/component';
@@ -28,12 +29,12 @@ const { AiContextMenuDismissal, provideAiContextMenuDismissal } = craftService(
     // Clicks inside the menu stop propagating, so anything reaching the
     // document is an outside click.
     fromEventToSource$<MouseEvent>(document, 'click').subscribe(() =>
-      onDismiss(),
+      craftUse(emitOutput(onDismiss)),
     );
     fromEventToSource$<KeyboardEvent>(document, 'keydown').subscribe(
       (event) => {
         if (event.key === 'Escape') {
-          onDismiss();
+          craftUse(emitOutput(onDismiss));
         }
       },
     );
@@ -78,7 +79,9 @@ export const AiContextMenu = craftComponent(
           type: 'button',
           role: 'menuitem',
           class: aiMenu.item,
-          click: () => onSelect(),
+          *click() {
+            yield* emitOutput(onSelect);
+          },
         },
         [span({ 'aria-hidden': 'true' }, '✨'), span('Add to AI context')],
       ),

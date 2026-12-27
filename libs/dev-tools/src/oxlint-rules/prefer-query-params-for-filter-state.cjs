@@ -1,3 +1,10 @@
+const { isFunctionNode } = require('./craft-insertion-utils.cjs');
+const {
+  STORAGE_WRITES,
+  createBrowserBoundaries,
+} = require('./browser-boundary-calls.cjs');
+const { loaderOf } = require('./resource-loader-utils.cjs');
+
 const CORE_PACKAGE = '@craft-ts/core';
 
 const RESOURCE_PRIMITIVES = new Set(['query', 'asyncProcess']);
@@ -22,6 +29,19 @@ module.exports = {
     const derivedFactories = new Set();
     const resourceFactories = new Map();
     const bindings = new Map();
+    const { resolveReference, callsOf } = createBrowserBoundaries(sourceCode);
+
+    // An asyncProcess that saves has nothing to put in the URL.
+    const savesToStorage = (call) => {
+      const loader = resolveReference(loaderOf(call));
+      return (
+        isFunctionNode(loader) &&
+        callsOf(loader).some(
+          ({ kind, method }) =>
+            kind === 'storage' && STORAGE_WRITES.has(method),
+        )
+      );
+    };
 
     return {
       ImportDeclaration(node) {
@@ -111,7 +131,9 @@ module.exports = {
       'Program:exit'() {
         walkResourceCalls(
           sourceCode.ast,
-          (primitive, paramsProperty) => {
+          (primitive, paramsProperty, call) => {
+            if (primitive === 'asyncProcess' && savesToStorage(call)) return;
+
             const states = collectStateDependencies(
               paramsProperty.value,
               bindings,
@@ -173,7 +195,7 @@ function walkResourceCalls(node, callback, resourceFactories) {
             getPropertyName(property.key) === 'params',
         );
         if (params && params.type === 'Property') {
-          callback(primitive, params);
+          callback(primitive, params, node);
           break;
         }
       }

@@ -50,22 +50,23 @@ describe('prefer-relative-heading autofix', () => {
   it('imports heading when the file has no import from the component package', async () => {
     const { output, directory } = await fix(
       `
+      import { h2 } from './ui';
       import { something } from './something';
 
       export const view = [h2('Section'), something];
     `,
-      { withoutPackageImport: true },
     );
 
     expect(output).toContain("import { heading } from '@craft-ts/component';");
     expect(output).toContain("heading('Section')");
-    expect(diagnostics(directory, ['h2'])).toEqual([]);
+    expect(diagnostics(directory)).toEqual([]);
   });
 
   it('adds heading to the existing value import of the package, whatever its other names', async () => {
     const { output, directory } = await fix(`
       import type { Thing } from '@craft-ts/component';
       import { div } from '@craft-ts/component';
+      import { h2 } from './ui';
 
       export const view: Thing = div([h2('Section')]);
     `);
@@ -139,7 +140,6 @@ describe('prefer-relative-heading autofix', () => {
 
 async function fix(
   source: string,
-  options: { withoutPackageImport?: boolean } = {},
 ): Promise<{ output: string; directory: string; messages: string[] }> {
   const directory = await mkdtemp(join(tmpdir(), 'prefer-relative-heading-'));
   tempDirectories.push(directory);
@@ -158,11 +158,10 @@ async function fix(
       export declare function heading(...args: any[]): any;
     `,
     'src/something.ts': 'export const something = 1;',
+    // A project file publishing the helpers again.
+    'src/ui.ts': "export * from '@craft-ts/component';",
     'src/demo.ts': source,
   };
-  if (options.withoutPackageImport) {
-    files['src/globals.d.ts'] = 'declare function h2(...args: any[]): any;';
-  }
   for (const [relative, content] of Object.entries(files)) {
     const filePath = join(directory, relative);
     await mkdir(dirname(filePath), { recursive: true });
@@ -187,13 +186,11 @@ async function fix(
 }
 
 // What the compiler says about the fixed file: unresolved names and dead
-// imports (`noUnusedLocals`), minus the names a test lists as expected.
-function diagnostics(directory: string, ignoredNames: string[] = []): string[] {
+// imports (`noUnusedLocals`).
+function diagnostics(directory: string): string[] {
   const filePath = join(directory, 'src/demo.ts');
   const program = ts.createProgram({
-    rootNames: [filePath, join(directory, 'src/globals.d.ts')].filter((path) =>
-      ts.sys.fileExists(path),
-    ),
+    rootNames: [filePath],
     options: {
       module: ts.ModuleKind.Preserve,
       moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -208,8 +205,5 @@ function diagnostics(directory: string, ignoredNames: string[] = []): string[] {
     .getSemanticDiagnostics(program.getSourceFile(filePath))
     .map((diagnostic) =>
       ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-    )
-    .filter(
-      (message) => !ignoredNames.some((name) => message.includes(`'${name}'`)),
     );
 }

@@ -14,6 +14,7 @@ import { DocIcon } from '../icon/icon.ts';
 import { button } from '@craft-ts/component';
 import { iconButtonUi } from '../button/button.style.ts';
 import { dialogUi } from './dialog.style.ts';
+import { emitOutput } from '@craft-ts/core';
 
 export interface DialogInput {
   /** The dialog's name: its visible heading and its accessible label. */
@@ -51,7 +52,9 @@ export const DocDialog = sealComponent(
           class: dialogUi.root,
           open,
           labelledBy: `${id}-title`,
-          onClose: () => props.dismiss(),
+          *onClose() {
+            yield* emitOutput(props.dismiss);
+          },
         },
         // A dialog is its own outline: a heading in its body starts again at h1. Its
         // own title is not a heading: the page's h1 stays the only one in the HTML a
@@ -65,7 +68,9 @@ export const DocDialog = sealComponent(
                 type: 'button',
                 class: iconButtonUi.root,
                 'aria-label': 'Close',
-                click: () => props.dismiss(),
+                *click() {
+                  yield* emitOutput(props.dismiss);
+                },
               },
               [
                 DocIcon({

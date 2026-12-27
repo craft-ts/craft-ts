@@ -26,6 +26,7 @@ import type { SeasonNames } from '@craft-ts/ui';
 import { DocModeToggle } from '@craft-ts/ui';
 import { DocSeasonPicker } from '@craft-ts/ui';
 import { navbarUi } from './navbar.style.ts';
+import { emitOutput } from '@craft-ts/core';
 
 export interface NavbarInput {
   /** The name beside the mark. */
@@ -136,7 +137,9 @@ export const DocNavbar = sealComponent(
               class: navbarUi.search,
               'aria-label': searchLabel,
               'aria-keyshortcuts': 'Control+K Meta+K',
-              click: () => props.openSearch(),
+              *click() {
+                yield* emitOutput(props.openSearch);
+              },
             },
             [
               span({ class: navbarUi.searchLabel }, [
@@ -183,7 +186,9 @@ export const DocNavbar = sealComponent(
               'aria-expanded': function* () {
                 return (yield* props.navOpen()) ? 'true' : 'false';
               },
-              click: () => props.toggleNav(),
+              *click() {
+                yield* emitOutput(props.toggleNav);
+              },
             },
             [glyph('menu')],
           ),

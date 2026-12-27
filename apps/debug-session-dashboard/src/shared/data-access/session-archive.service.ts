@@ -12,6 +12,7 @@ import {
 } from '@craft-ts/core';
 import { timer } from '@craft-ts/stream';
 import { isRecord } from '../util/replay-model';
+import { i18n } from '../util/catalog';
 
 const SESSION_ARCHIVE_URL =
   import.meta.env['VITE_CRAFT_SESSION_ARCHIVE_URL'] ?? 'http://127.0.0.1:4319';
@@ -423,7 +424,7 @@ export function httpFailureReason(exception: unknown): string {
   const status = isRecord(failure) ? failure['status'] : undefined;
   return typeof status === 'number' && status > 0
     ? `HTTP ${status}`
-    : 'serveur d’archive injoignable';
+    : i18n.t('archiveUnreachable');
 }
 
 /**

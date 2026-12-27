@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { RuleLinter, type RuleMessage } from './rule-linter';
+import { withComponentImports } from './with-component-imports';
 
 const rawClassRule = require('./no-raw-class.cjs');
 const inlineStyleRule = require('./no-inline-style.cjs');
@@ -18,7 +19,7 @@ async function lint(rule: unknown, code: string, options?: unknown) {
     rules: {
       'local/rule': options === undefined ? 'error' : ['error', options],
     },
-  }).lintText(code, 'component.ts')[0].messages;
+  }).lintText(withComponentImports(code), 'component.ts')[0].messages;
 }
 
 const ids = (messages: readonly RuleMessage[]) =>

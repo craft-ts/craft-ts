@@ -110,8 +110,10 @@ const noImperativeTemplateActionChain = require('./no-imperative-template-action
 const noDomClosestInTemplateHandler = require('./no-dom-closest-in-template-handler.cjs');
 const preferQueryParamsForFilterState = require('./prefer-query-params-for-filter-state.cjs');
 const noImperativeStorageInCraftMethod = require('./no-imperative-storage-in-craft-method.cjs');
+const noImperativeStorageInAsyncProcess = require('./no-imperative-storage-in-async-process.cjs');
 const noTransitionActions = require('./no-transition-actions.cjs');
 const requireCraftResourceTriggerYield = require('./require-craft-resource-trigger-yield.cjs');
+const requireEmitOutput = require('./require-emit-output.cjs');
 const noDirectTemporalGlobals = require('./no-direct-temporal-globals.cjs');
 const noRecursiveCraftSchedule = require('./no-recursive-craft-schedule.cjs');
 const noDirectRandomGlobals = require('./no-direct-random-globals.cjs');
@@ -300,8 +302,10 @@ const plugin = {
     'no-dom-closest-in-template-handler': noDomClosestInTemplateHandler,
     'prefer-query-params-for-filter-state': preferQueryParamsForFilterState,
     'no-imperative-storage-in-craft-method': noImperativeStorageInCraftMethod,
+    'no-imperative-storage-in-async-process': noImperativeStorageInAsyncProcess,
     'no-transition-actions': noTransitionActions,
     'require-craft-resource-trigger-yield': requireCraftResourceTriggerYield,
+    'require-emit-output': requireEmitOutput,
     'no-direct-temporal-globals': noDirectTemporalGlobals,
     'no-recursive-craft-schedule': noRecursiveCraftSchedule,
     'no-direct-random-globals': noDirectRandomGlobals,

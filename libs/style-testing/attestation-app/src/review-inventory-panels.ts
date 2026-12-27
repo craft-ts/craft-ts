@@ -30,6 +30,7 @@ import {
   craftService,
   craftExpose,
   craftPrivate,
+  emitOutput,
 } from '@craft-ts/core';
 import {
   ApplicationOverview,
@@ -336,7 +337,7 @@ export const ReviewInventoryPanels = craftComponent(
                           );
                         },
                         *click() {
-                          selectVisualTest(yield* index());
+                          yield* emitOutput(selectVisualTest, yield* index());
                         },
                       },
                       [
