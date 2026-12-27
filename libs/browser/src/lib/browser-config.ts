@@ -84,10 +84,7 @@ export function provideCraftBrowser(
 ): Provider[] {
   const replay = createBrowserReplay();
   return [
-    browserConfigService.provideCraftBrowserConfig({
-      ...options,
-      replay,
-    }) as Provider,
+    browserConfigService.provideCraftBrowserConfig({ ...options, replay }),
     ...provideCraftReplayTransports(replay.adapter),
   ];
 }

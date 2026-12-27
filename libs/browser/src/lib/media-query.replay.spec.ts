@@ -164,10 +164,14 @@ describe('record then replay', () => {
   });
 
   it('records the value and each change once, though two sources read it', async () => {
-    const events = JSON.parse(await record()).events as {
-      kind: string;
-      payload: { transportId: string; instanceId: string; data: unknown };
-    }[];
+    const {
+      events,
+    }: {
+      events: {
+        kind: string;
+        payload: { transportId: string; instanceId: string; data: unknown };
+      }[];
+    } = JSON.parse(await record());
 
     expect(
       events
