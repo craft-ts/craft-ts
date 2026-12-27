@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { asyncProcess } from './async-process';
+import { craftException } from './craft-exception';
+import type { CraftExposeRequest } from './craft-primitive-gen';
 import { craftMethod } from './craft-method';
 import { craftPipe } from './craft-pipe';
 import { craftUnique } from './craft-unique';
@@ -19,6 +21,11 @@ import {
 } from './insert-typed-pipes';
 import { mutation } from './mutation';
 import { query } from './query';
+import type {
+  InsertionParams,
+  ResourceExceptionConstraints,
+} from './query.core';
+import type { YieldableReactiveValue } from './reactive-read';
 import { state } from './state';
 
 const id = () => craftUnique({ storeName: 'types', key: 'k' });
@@ -91,6 +98,65 @@ describe('insertPersisted and insertQueryCache typing', () => {
       insertPersisted(id(), { gcTime: 1 });
       // @ts-expect-error an identity is required
       insertPersisted();
+    };
+  });
+
+  it('leaves the exception codes to a generic insertion', () => {
+    // The refusal is carried by the context alias. Intersected with it, it hid
+    // the codes from inference and they widened to `unknown`.
+    const failing = async () =>
+      Math.random() > 0.5 ? craftException({ _tag: 'DOWN' }) : { v: 1 };
+    const codes =
+      () =>
+      <
+        State extends object | undefined,
+        Params,
+        Exceptions extends ResourceExceptionConstraints,
+        Previous,
+      >(
+        _context: InsertionParams<State, Params, Exceptions, Previous>,
+      ) =>
+        noop() as unknown as Generator<
+          CraftExposeRequest<
+            'codes',
+            YieldableReactiveValue<Exceptions['loader'], 'codes'>
+          >,
+          void,
+          unknown
+        >;
+    () => {
+      const read = function* () {
+        const onQuery = yield* query(
+          'q',
+          { params: () => 'a', loader: failing },
+          codes(),
+        );
+        const onMutation = yield* mutation(
+          'm',
+          { method, loader: failing },
+          codes(),
+        );
+        const onProcess = yield* asyncProcess(
+          'p',
+          { params: () => 'a', loader: failing },
+          codes(),
+        );
+        return {
+          query: yield* onQuery.codes(),
+          mutation: yield* onMutation.codes(),
+          process: yield* onProcess.codes(),
+        };
+      };
+      type Down = Exclude<Awaited<ReturnType<typeof failing>>, { v: number }>;
+      type Codes =
+        ReturnType<typeof read> extends Generator<unknown, infer Result>
+          ? Result
+          : never;
+      expectTypeOf<Codes>().toEqualTypeOf<{
+        query: Down;
+        mutation: Down;
+        process: Down;
+      }>();
     };
   });
 

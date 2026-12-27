@@ -13,7 +13,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('a prop on a component call that nothing reads', () => {
   it('is reported in development, once', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
     const Button = craftComponent('UnreadButton', () =>
       button('root', { type: 'button' }, 'ok'),
     );
@@ -33,7 +33,7 @@ describe('a prop on a component call that nothing reads', () => {
   });
 
   it('says nothing about read inputs, host properties or absent values', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
     const Read = craftComponent(
       'ReadInputs',
       ({ label, hint }: { label: Input<string>; hint?: Input<string> }) =>
