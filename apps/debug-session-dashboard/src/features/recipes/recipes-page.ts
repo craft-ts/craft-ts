@@ -19,7 +19,6 @@ import {
 import { ui } from '../../shared/ui/dashboard.style';
 import { i18n } from '../../shared/util/catalog';
 import { sessionDate } from '../../shared/util/replay-labels';
-import { plural } from '../../shared/util/replay-model';
 import {
   RECIPE_RUN_STATUS,
   RECIPE_VALIDATION_LABEL,
@@ -47,7 +46,7 @@ function recipeFacts(
     ...(recipe.beforeSequence === undefined
       ? []
       : [i18n.t('momentBeforeEvent', { count: recipe.beforeSequence })]),
-    plural(recipe.runs.length, 'exécution'),
+    i18n.t('runCount', { count: recipe.runs.length }),
     ...(latest
       ? [
           i18n.t('recipeLatestRun', {
@@ -88,6 +87,7 @@ export const RecipesPage = craftComponent('RecipesPage', function* () {
               span({ class: ui.rowTitle }, [
                 span(function* () {
                   const recipeItem = yield* recipe();
+                  // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeName is the name or goal the user typed
                   return recipeName(recipeItem);
                 }),
                 span(
