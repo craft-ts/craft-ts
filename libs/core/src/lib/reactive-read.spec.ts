@@ -350,9 +350,9 @@ describe('selected resource readers', () => {
   ])('reads select(id).isLoading() of a %s with yield*', async (_, create) => {
     const busy = CraftTestBed.runInCraftContext(() => {
       const resource = create().next().value as {
-        select(id: string):
-          | { isLoading(): Generator<never, boolean, unknown> }
-          | undefined;
+        select(
+          id: string,
+        ): { isLoading(): Generator<never, boolean, unknown> } | undefined;
       };
       return craftUse(
         craftComputed('busy', function* () {

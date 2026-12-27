@@ -51,8 +51,7 @@ const Editor = craftComponent('IdentityEditor', () => {
 });
 const Drawer = craftComponent(
   'IdentityDrawer',
-  (inputs: { readonly body: ContentSlot }) =>
-    div([renderContent(inputs.body)]),
+  (inputs: { readonly body: ContentSlot }) => div([renderContent(inputs.body)]),
 );
 
 async function mount(template: () => unknown) {
@@ -101,11 +100,13 @@ describe('an input that appears on a later render', () => {
 
   it('reaches the component of another matchNode handler', async () => {
     const view = await mount(function* () {
-      const failure = yield* state('failure', { code: 'a' }, function* ({
-        set,
-      }) {
-        yield* craftMethod('leave', () => set({ code: 'b' }));
-      });
+      const failure = yield* state(
+        'failure',
+        { code: 'a' },
+        function* ({ set }) {
+          yield* craftMethod('leave', () => set({ code: 'b' }));
+        },
+      );
       return div([
         matchNode.exhaustive(failure, 'code', {
           a: () => Tag({ label: reader('A') }),
@@ -123,16 +124,12 @@ describe('an input that appears on a later render', () => {
     const tone = craftSignal<string | undefined>(undefined);
     const view = await mount(() =>
       div([
-        forNode(
-          craftSignal(['a']),
-          { track: (row) => row },
-          () => {
-            const painted = tone();
-            return painted
-              ? Tag({ label: reader('B'), tone: reader(painted) })
-              : Tag({ label: reader('A') });
-          },
-        ),
+        forNode(craftSignal(['a']), { track: (row) => row }, () => {
+          const painted = tone();
+          return painted
+            ? Tag({ label: reader('B'), tone: reader(painted) })
+            : Tag({ label: reader('A') });
+        }),
       ]),
     );
     tone.set('red');
@@ -186,11 +183,13 @@ describe('an input nobody asked for', () => {
 
 describe('content projected from a row or a handler', () => {
   const rowsTemplate = function* () {
-    const rows = yield* state('rows', [{ key: 'a', depth: 0 }], function* ({
-      set,
-    }) {
-      yield* craftMethod('push', () => set([{ key: 'a', depth: 1 }]));
-    });
+    const rows = yield* state(
+      'rows',
+      [{ key: 'a', depth: 0 }],
+      function* ({ set }) {
+        yield* craftMethod('push', () => set([{ key: 'a', depth: 1 }]));
+      },
+    );
     return div([
       forNode(rows, { track: (row) => row.key }, () =>
         Drawer({ body: content(() => Editor({})) }),
@@ -241,11 +240,13 @@ describe('content projected from a row or a handler', () => {
     'survives a matchNode handler running again with %s',
     async (_name, handler) => {
       const view = await mount(function* () {
-        const failure = yield* state('failure', { code: 'a', n: 0 }, function* ({
-          set,
-        }) {
-          yield* craftMethod('again', () => set({ code: 'a', n: 1 }));
-        });
+        const failure = yield* state(
+          'failure',
+          { code: 'a', n: 0 },
+          function* ({ set }) {
+            yield* craftMethod('again', () => set({ code: 'a', n: 1 }));
+          },
+        );
         return div([
           matchNode.exhaustive(failure, 'code', { a: handler }),
           button('go', { click: failure.again }, 'go'),

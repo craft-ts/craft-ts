@@ -33,10 +33,7 @@ afterEach(async () => {
 async function lint(source: string) {
   const directory = await mkdtemp(join(tmpdir(), 'require-emit-output-'));
   tempDirectories.push(directory);
-  await writeFile(
-    join(directory, 'types.d.ts'),
-    TYPES,
-  );
+  await writeFile(join(directory, 'types.d.ts'), TYPES);
   await writeFile(join(directory, 'fixture.ts'), source);
   await writeFile(
     join(directory, 'tsconfig.json'),
@@ -57,13 +54,14 @@ async function lint(source: string) {
 
 describe('require-emit-output', () => {
   it('is enabled by the recommended preset', () => {
-    expect(plugin.configs.recommended.rules['craft-ts/require-emit-output']).toBe(
-      'error',
-    );
+    expect(
+      plugin.configs.recommended.rules['craft-ts/require-emit-output'],
+    ).toBe('error');
   });
 
   it('rewrites the calls of a generator and imports the helper once', async () => {
-    const { output, messages } = await lint(`import { craftMethod } from '@craft-ts/core';
+    const { output, messages } =
+      await lint(`import { craftMethod } from '@craft-ts/core';
 
 export function* click(inputs: Inputs, id: string) {
   inputs.press();
@@ -72,7 +70,8 @@ export function* click(inputs: Inputs, id: string) {
 }
 `);
 
-    expect(output).toBe(`import { craftMethod, emitOutput } from '@craft-ts/core';
+    expect(output)
+      .toBe(`import { craftMethod, emitOutput } from '@craft-ts/core';
 
 export function* click(inputs: Inputs, id: string) {
   yield* emitOutput(inputs.press);
@@ -94,7 +93,8 @@ export function* click(inputs: Inputs, id: string) {
     );
     expect(added.output).toContain('yield* emitOutput(press);');
 
-    const aliased = await lint(`import { emitOutput as emit } from '@craft-ts/core';
+    const aliased =
+      await lint(`import { emitOutput as emit } from '@craft-ts/core';
 export function* click(inputs: Inputs) {
   inputs.press();
 }
@@ -126,7 +126,8 @@ export function* lazy(inputs: Inputs) {
   });
 
   it('leaves a plain callback and a consumed output alone', async () => {
-    const { messages } = await lint(`import { emitOutput } from '@craft-ts/core';
+    const { messages } =
+      await lint(`import { emitOutput } from '@craft-ts/core';
 export function* click(inputs: Inputs) {
   inputs.load();
   yield* emitOutput(inputs.press);

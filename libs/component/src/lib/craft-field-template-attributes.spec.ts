@@ -74,7 +74,11 @@ const stateOf = (control: HTMLInputElement) => [
 async function mount() {
   const made = screen();
   const view = await renderCraftComponent(made.Screen);
-  return { ...made, ...view, control: view.nativeElement.querySelector('input')! };
+  return {
+    ...made,
+    ...view,
+    control: view.nativeElement.querySelector('input')!,
+  };
 }
 
 describe('the template attributes of a bound control', () => {
@@ -90,9 +94,7 @@ describe('the template attributes of a bound control', () => {
         const zoom = yield* state(
           'zoom',
           { level: 300 },
-          insertForm(
-            insertSelectFormTree('level', insertNoopTypingAnchor),
-          ),
+          insertForm(insertSelectFormTree('level', insertNoopTypingAnchor)),
         );
         return div([
           input('level', {
@@ -152,30 +154,33 @@ describe('the template attributes of a bound control', () => {
   it.each([
     ['the template', true, false],
     ['the field', false, true],
-  ])('hydrate when %s disabled the control', async (_who, byTemplate, byField) => {
-    const made = screen();
-    made.template.disabled.set(byTemplate);
-    made.field.disabled.set(byField);
-    const config = { providers: [provideCraftRootComponent(made.Screen)] };
-    const { html } = await renderCraft({ config });
-    const page = new DOMParser().parseFromString(html, 'text/html');
-    document.head.innerHTML = page.head.innerHTML;
-    document.body.innerHTML = page.body.innerHTML;
-    const served = document.querySelector('input')!;
-    expect(served.disabled).toBe(true);
+  ])(
+    'hydrate when %s disabled the control',
+    async (_who, byTemplate, byField) => {
+      const made = screen();
+      made.template.disabled.set(byTemplate);
+      made.field.disabled.set(byField);
+      const config = { providers: [provideCraftRootComponent(made.Screen)] };
+      const { html } = await renderCraft({ config });
+      const page = new DOMParser().parseFromString(html, 'text/html');
+      document.head.innerHTML = page.head.innerHTML;
+      document.body.innerHTML = page.body.innerHTML;
+      const served = document.querySelector('input')!;
+      expect(served.disabled).toBe(true);
 
-    const app = hydrateCraft({ config });
-    await app.ready;
-    const control = document.querySelector('input')!;
-    expect(control).toBe(served);
-    expect(stateOf(control)).toEqual([true, true, true, '0', '500']);
+      const app = hydrateCraft({ config });
+      await app.ready;
+      const control = document.querySelector('input')!;
+      expect(control).toBe(served);
+      expect(stateOf(control)).toEqual([true, true, true, '0', '500']);
 
-    made.template.disabled.set(false);
-    made.field.disabled.set(false);
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(control.disabled).toBe(false);
-    app.destroy();
-    document.head.innerHTML = '';
-    document.body.innerHTML = '';
-  });
+      made.template.disabled.set(false);
+      made.field.disabled.set(false);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(control.disabled).toBe(false);
+      app.destroy();
+      document.head.innerHTML = '';
+      document.body.innerHTML = '';
+    },
+  );
 });

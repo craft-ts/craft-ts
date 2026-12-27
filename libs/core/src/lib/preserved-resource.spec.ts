@@ -106,9 +106,9 @@ describe('Preserved Resource', () => {
             throw new Error('down');
           },
         });
-        (
-          resource as unknown as { restore: (value: string) => void }
-        ).restore('restored');
+        (resource as unknown as { restore: (value: string) => void }).restore(
+          'restored',
+        );
         await vi.runAllTimersAsync();
 
         resource.reload();

@@ -1,6 +1,4 @@
-import {
-  signal,
-} from './host/craft-compat';
+import { signal } from './host/craft-compat';
 import { describe, expect, it } from 'vitest';
 import { craftException, type AnyCraftException } from './craft-exception';
 import { asyncProcess } from './async-process';
@@ -77,9 +75,7 @@ describe('removeResourceExceptionById', () => {
 describe('createResourceExceptionsRuntime', () => {
   describe('without identifier', () => {
     function setup() {
-      const paramsException = signal<AnyCraftException | undefined>(
-        undefined,
-      );
+      const paramsException = signal<AnyCraftException | undefined>(undefined);
       const runtime = createResourceExceptionsRuntime({
         isUsingIdentifier: false,
         paramsException,
@@ -89,7 +85,11 @@ describe('createResourceExceptionsRuntime', () => {
 
     it('starts with no exceptions', () => {
       const { exceptions, hasException } = setup();
-      expect(exceptions()).toEqual({ list: [], params: undefined, loader: undefined });
+      expect(exceptions()).toEqual({
+        list: [],
+        params: undefined,
+        loader: undefined,
+      });
       expect(hasException()).toBe(false);
     });
 
@@ -110,7 +110,11 @@ describe('createResourceExceptionsRuntime', () => {
 
       setLoaderException(undefined);
       expect(hasException()).toBe(false);
-      expect(exceptions()).toEqual({ list: [], params: undefined, loader: undefined });
+      expect(exceptions()).toEqual({
+        list: [],
+        params: undefined,
+        loader: undefined,
+      });
     });
 
     it('combines params and loader exceptions in the list', () => {
@@ -125,9 +129,7 @@ describe('createResourceExceptionsRuntime', () => {
 
   describe('with identifier', () => {
     function setup() {
-      const paramsException = signal<AnyCraftException | undefined>(
-        undefined,
-      );
+      const paramsException = signal<AnyCraftException | undefined>(undefined);
       const runtime = createResourceExceptionsRuntime({
         isUsingIdentifier: true,
         paramsException,
