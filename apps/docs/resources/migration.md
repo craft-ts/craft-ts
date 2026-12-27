@@ -365,6 +365,36 @@ address (`a%20b`), and `navigate` wrote it without encoding it. The router now
 - A `/` in a value is now written `%2F` and stays in its parameter.
 - Server functions and query parameters are unchanged.
 
+### A production build runs in production mode
+
+**Breaking.** A built app used to run with the development checks in the
+browser, because `isCraftDevMode()` read a missing `process` as development. It
+now follows `process.env.NODE_ENV`, which the bundler replaces. Your own
+`isCraftDevMode()` branches take the production side in a build. See
+[which mode you get](/guide/migration/production-mode).
+
+### A server in production refuses what a schema refuses
+
+**Breaking.** With `NODE_ENV=production`, a server used to accept a value its
+schema refuses. It now refuses it, as the browser and development already did.
+To accept such values again, provide a
+[policy](/guide/state/schema-validation#policy-and-exceptions):
+
+```typescript
+import { provideCraftSchemaValidationPolicy } from '@craft-ts/core';
+
+provideCraftSchemaValidationPolicy(() => ({ action: 'accept' }));
+```
+
+### Send and Copy prompt mask the page
+
+**Breaking.** In the AI context panel, **Send** and **Copy prompt** now replace
+the private texts and field values of the page with `[REDACTED]`. Button,
+heading and label texts are [kept](/guide/ai/send-context-webhook#what-is-masked).
+To send the texts and values as before, set `captureTextContent: true` in
+`provideSendContextToAi`. Sensitive areas, email addresses and recognised
+secrets stay masked.
+
 ## Upgrading to 0.20
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,
