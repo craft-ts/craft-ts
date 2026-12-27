@@ -1,3 +1,4 @@
+import type { RefusesStaleTime } from './reload-policy';
 import {
   createResourceAttemptEvents,
   type ResourceAttemptEvents,
@@ -755,7 +756,8 @@ export function asyncProcess<
     {},
     InsertionYielded,
     Name,
-    Name
+    Name,
+    RefusesStaleTime
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
@@ -1434,7 +1436,13 @@ export function asyncProcess<
     PreservedReload<Preserve>,
     Insertion1Yielded,
     Name,
-    Name
+    Name,
+    // Only the `params` form reloads on its own.
+    [unknown] extends [NoInfer<AsyncProcessArgsParams>]
+      ? [unknown] extends [NoInfer<SourceParams>]
+        ? unknown
+        : RefusesStaleTime
+      : RefusesStaleTime
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
@@ -2532,6 +2540,7 @@ function createAsyncProcessRef<
                 : () => yieldableInvocation(rawResourceCancelLoading()),
               events$: attempts.events,
               __primitiveKind: 'asyncProcess',
+              __hasParams: hasParamsFn,
             } as any,
           ],
           insertionInjector,

@@ -43,6 +43,12 @@ export interface PersistedQueryById {
   /** Called on the deserialized value before restoring it. Return false to discard and reload fresh. */
   validate?: (value: unknown) => boolean;
   /** Called with the storage timestamp of a value the persister restored (one call per restored entry; `resourceId` for a query by id). */
+  /**
+   * The entries are the last results of an action: restored without their
+   * params, so that any call runs, never reloaded, and kept until a newer
+   * result replaces them.
+   */
+  restoreOnly?: boolean;
   onRestored?: (restored: { resourceId?: string; timestamp: number }) => void;
 }
 

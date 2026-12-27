@@ -46,6 +46,17 @@ export type ReloadPolicyPreviousOutputs = {
   readonly isFresh?: QueryCacheIsFresh;
 };
 
+declare const REFUSES_STALE_TIME: unique symbol;
+
+/**
+ * Carried by the context of a primitive that never reloads on its own (state,
+ * mutation, async process with a `method`): a `staleTime` there would do
+ * nothing, so it is refused and the error shows this message.
+ */
+export interface RefusesStaleTime {
+  readonly [REFUSES_STALE_TIME]?: 'craft-ts: insertQueryCache({ staleTime }) has nothing to reload here (state, mutation, asyncProcess with a method): remove staleTime';
+}
+
 /**
  * The context `insertQueryCache({ staleTime })` accepts: one whose previous
  * insertions carry no {@link ReloadPolicyMarker}. A context that does is
@@ -55,6 +66,7 @@ export type ReloadPolicyPreviousOutputs = {
  */
 export type BeforeReloadPolicies = {
   readonly insertions?: { readonly [RELOAD_POLICY]?: never };
+  readonly [REFUSES_STALE_TIME]?: never;
 };
 
 /**

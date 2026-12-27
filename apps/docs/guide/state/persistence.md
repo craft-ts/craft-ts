@@ -185,6 +185,24 @@ const user = yield* query(
 );
 ```
 
+## What a reopening restores
+
+| Primitive                                         | At opening                            | Runs again on its own | `staleTime` | Default `keepStoredFor` |
+| ------------------------------------------------- | ------------------------------------- | --------------------- | ----------- | ----------------------- |
+| `query`, `asyncProcess` `params`                  | the value, once `params` are the same | yes, when stale       | yes         | 5 minutes               |
+| `mutation`, `asyncProcess` `method` (or `source`) | the last successful result            | never                 | refused     | 5 minutes               |
+| `state`                                           | the value                             | no                    | refused     | none                    |
+
+A `mutation` or an `asyncProcess` with a `method` is an action: it runs when you
+call it. Reopening restores its last successful result (`status()` is
+`'local'`) and replays nothing: a run that was interrupted or failed is not
+started again, and the next call runs as usual. Without `identifier` only one
+result is stored, the last one recorded. With an `identifier`, each entry keeps
+its own.
+
+A `state` holds what the user typed, so it is kept until you remove it. Give it
+a `keepStoredFor` to make it expire.
+
 ## Give each client entry one write owner
 
 When several actions change the same stored collection, have them apply changes
@@ -198,14 +216,14 @@ can find independent read–modify–write paths, including outside Web Storage.
 Without identity, the options are the first (and only) argument. With an
 identity, it is the first argument and the options are the second.
 
-| Option                                     | Type                          | Default     | Description                                                                                                                                                                                                                           |
-| ------------------------------------------ | ----------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staleTime`                                | `number`                      | `Infinity`  | Time in ms during which the data is **fresh**. Past it, the data is still shown and a background `reload()` is triggered (SWR). It applies to an in-memory entry that is selected again **and** to a value restored from the storage. |
-| `gcTime`                                   | `number`                      | `Infinity`  | Time in ms an entry may stay **unselected** before it is dropped from memory. Needs a query with an `identifier`; without one it throws a `TypeError` at mount.                                                                       |
-| `keepStoredFor`                            | `number`                      | `300000`    | _Persisted only._ Time in ms a stored value is kept. A stored value older than this is deleted from the backend and never restored. Set to `0` to disable expiration. Formerly `cacheTime`.                                           |
-| `enabled`                                  | `boolean`                     | `true`      | _Persisted only._ When `false`, nothing is restored or saved. The in-memory policy (`staleTime`, `gcTime`) still applies.                                                                                                             |
-| `validate`                                 | `(value: unknown) => boolean` | `undefined` | _Persisted only._ Called on the deserialized value before restoring it. Return `false` to discard the entry and load fresh. Useful when the data model has changed.                                                                   |
-| `waitForParamsSrcToBeEqualToPreviousValue` | `boolean`                     | `true`      | _Persisted only._ If `true`, waits for the params signal to stabilize before trying to restore the cache. Useful when params start as `undefined`. Not applicable to `state()`.                                                       |
+| Option                                     | Type                          | Default                    | Description                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------ | ----------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staleTime`                                | `number`                      | `Infinity`                 | Time in ms during which the data is **fresh**. Past it, the data is still shown and a background `reload()` is triggered (SWR). It applies to an in-memory entry that is selected again **and** to a value restored from the storage. Only for `query` and `asyncProcess` with `params`: the types refuse it elsewhere. |
+| `gcTime`                                   | `number`                      | `Infinity`                 | Time in ms an entry may stay **unselected** before it is dropped from memory. Needs a query with an `identifier`; without one it throws a `TypeError` at mount.                                                                                                                                                         |
+| `keepStoredFor`                            | `number`                      | `300000`, none for `state` | _Persisted only._ Time in ms a stored value is kept. A stored value older than this is deleted from the backend and never restored. Set to `0` to disable expiration. Formerly `cacheTime`.                                                                                                                             |
+| `enabled`                                  | `boolean`                     | `true`                     | _Persisted only._ When `false`, nothing is restored or saved. The in-memory policy (`staleTime`, `gcTime`) still applies.                                                                                                                                                                                               |
+| `validate`                                 | `(value: unknown) => boolean` | `undefined`                | _Persisted only._ Called on the deserialized value before restoring it. Return `false` to discard the entry and load fresh. Useful when the data model has changed.                                                                                                                                                     |
+| `waitForParamsSrcToBeEqualToPreviousValue` | `boolean`                     | `true`                     | _Persisted only._ If `true`, waits for the params signal to stabilize before trying to restore the cache. Useful when params start as `undefined`. Not applicable to `state()`.                                                                                                                                         |
 
 ## keepStoredFor vs staleTime vs gcTime
 
@@ -238,8 +256,9 @@ on reconnect, …) can **do nothing while the data is fresh**.
 
 It is `false` while nothing was loaded (or restored) yet, and `true` for the
 `staleTime` that follows the last time the data reached `resolved` — or, for a
-restored value, the time it was **stored**. Without `staleTime` the data never
-goes stale. A `state` is never reloaded, so its `isFresh()` is always `true`.
+restored value, the time it was **stored**. It is published only with a
+`staleTime`, so `state`, `mutation` and `asyncProcess` with a `method` have
+none.
 
 It is a plain read of the clock, not a reactive value: call it at the moment
 you decide whether to reload, not inside a `craftComputed`.
