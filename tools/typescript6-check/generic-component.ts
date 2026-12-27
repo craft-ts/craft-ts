@@ -10,6 +10,7 @@ import {
   div,
   forNode,
   li,
+  sealComponent,
   ul,
   type Input,
   type Output,
@@ -35,5 +36,15 @@ export const Parent = craftComponent('Parent', () =>
     DataTable({ rows: users, picked: (row) => void row.name.length }),
     // @ts-expect-error a row of this table has no `age`.
     DataTable({ rows: users, picked: (row: Row & { age: number }) => row.age }),
+  ]),
+);
+
+const Sealed = sealComponent(DataTable);
+
+export const SealedParent = craftComponent('SealedParent', () =>
+  div([
+    Sealed({ rows: users, picked: (row) => void row.name.length }),
+    // @ts-expect-error a row of this table has no `age`.
+    Sealed({ rows: users, picked: (row: Row & { age: number }) => row.age }),
   ]),
 );

@@ -6,6 +6,7 @@ import {
   div,
   forNode,
   li,
+  sealComponent,
   ul,
   type Input,
   type Output,
@@ -33,3 +34,6 @@ export const DataTable = craftGenericComponent(
   },
   callProps,
 );
+
+/** The same component, sealed at the public boundary. */
+export const SealedDataTable = sealComponent(DataTable);

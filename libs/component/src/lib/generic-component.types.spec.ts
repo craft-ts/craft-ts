@@ -38,6 +38,7 @@ import {
   type Output,
   type RenderableContent,
   type RequiredContent,
+  sealComponent,
 } from '../index';
 import { callProps, craftGenericComponent } from './generic-component';
 
@@ -538,6 +539,50 @@ describe('a call of a generic component carries its contract', () => {
 
     // @ts-expect-error a row of User has no `age`.
     Outer({ rows: users, pick: (row: User & { age: number }) => void row.age });
+  });
+});
+
+describe('a sealed generic component', () => {
+  const Sealed = sealComponent(
+    craftGenericComponent(
+      'SealedTable',
+      function* <T extends Row>(
+        inputs: Rows<T> & { readonly pick: Output<(row: T) => void> },
+      ) {
+        yield* Counter();
+        return div([heading('t'), rowsOf(inputs)]);
+      },
+      callProps,
+    ),
+  );
+
+  it('keeps the row type and the key', () => {
+    const node = Sealed({
+      key: 'k',
+      rows: users,
+      pick: (row) => {
+        expectTypeOf(row).toEqualTypeOf<User>();
+      },
+    });
+    expectTypeOf(node.key).toEqualTypeOf<string>();
+    // @ts-expect-error a row of User has no `age`.
+    Sealed({ rows: users, pick: (row: User & { age: number }) => row.age });
+    // @ts-expect-error the row has no id.
+    Sealed({ rows: () => [1], pick: () => undefined });
+  });
+
+  it('keeps the dependencies and the heading need', () => {
+    const _parent = craftComponent('P', () =>
+      headingSection([Sealed({ rows: users, pick: () => undefined })]),
+    );
+    expectTypeOf<MissingOf<typeof _parent>>().toEqualTypeOf<'Counter'>();
+    // @ts-expect-error the heading of the table needs a headingSection.
+    craftComponent('Bad', () => div([Sealed({ rows: users, pick: () => 1 })]));
+  });
+
+  it('refuses a function that is not a component', () => {
+    // @ts-expect-error a plain function renders no component node.
+    sealComponent((value: number) => value);
   });
 });
 

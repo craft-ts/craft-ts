@@ -13,6 +13,7 @@ export type { HeadingProps as ɵHeadingProps } from './lib/a11y';
 export type { Type as ɵType } from './lib/bridge';
 export type { ComponentOf as ɵComponentOf } from './lib/component';
 export type { GenericComponentOf as ɵGenericComponentOf } from './lib/generic-component';
+export type { SealedGenericNode as ɵSealedGenericNode } from './lib/sealed-component';
 export type {
   CheckboxInputElement as ɵCheckboxInputElement,
   CommonDomEventMethods as ɵCommonDomEventMethods,
