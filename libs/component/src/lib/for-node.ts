@@ -16,6 +16,31 @@ import {
 export interface ForOptions<Item, Key> {
   readonly track: (item: Item, index: number) => Key;
   readonly empty?: () => CraftNodeChildren;
+  /**
+   * Holds the rows whose key leaves the list in reserve instead of destroying
+   * them: their DOM leaves the document, their effects stop, and a key that
+   * comes back gets the same row. `true` holds up to 100 rows; `max` sets that
+   * number. Beyond it the row held for the longest is destroyed.
+   */
+  readonly keepAlive?: boolean | { readonly max: number };
+}
+
+/**
+ * The rows `keepAlive: true` holds. A choice, not a measure: it covers a
+ * filtered list of one screen, and bounds a list whose keys never come back.
+ */
+const DEFAULT_KEPT_ROWS = 100;
+
+function keptRows(keepAlive: ForOptions<never, unknown>['keepAlive']): number {
+  if (!keepAlive) return 0;
+  if (keepAlive === true) return DEFAULT_KEPT_ROWS;
+  const { max } = keepAlive;
+  if (max !== Infinity && !(Number.isInteger(max) && max >= 0)) {
+    throw new Error(
+      `forNode(...): keepAlive.max must be a positive integer, 0 or Infinity, not ${String(max)}.`,
+    );
+  }
+  return max;
 }
 
 type CallbackDependencies<Callback> = Callback extends (
@@ -155,6 +180,7 @@ export function forNode<
         ]
       : undefined;
 
+  const kept = keptRows(options.keepAlive);
   const node = {
     kind: 'for' as const,
     [CRAFT_NODE]: true,
@@ -172,6 +198,7 @@ export function forNode<
       item: ForItemInput<Source>,
       index: InputValue<number>,
     ) => ReturnType<ItemTemplate>,
+    ...(kept ? { keepAlive: kept } : {}),
   };
   Object.defineProperty(node, 'pipe', {
     value: (directive: unknown) =>

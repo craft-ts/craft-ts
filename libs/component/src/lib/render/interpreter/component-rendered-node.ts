@@ -8,6 +8,8 @@ import { CRAFT_NODE } from '../vnode';
 import {
   ɵrunCraftCleanups,
   ɵcraftEffectRef,
+  ɵcurrentReserve,
+  ɵwhenAwake,
   ɵCraftRenderEffect,
   ɵregisterCraftTarget,
   ɵcreatePreparedChildInjector,
@@ -730,7 +732,10 @@ export class ComponentRenderedNode implements RenderedNode {
       ),
     );
     this.syncTemplateFlushRelease?.();
-    this.syncTemplateFlushRelease = registerCraftSyncTemplateFlush(() => {
+    // A view-transition commit must not redraw a component held in reserve.
+    const reserve = ɵcurrentReserve();
+    let cancelHeld: (() => void) | undefined;
+    const flush = () => {
       this.renderComposedTemplate(
         definition,
         args,
@@ -739,7 +744,16 @@ export class ComponentRenderedNode implements RenderedNode {
         context,
         hostTarget,
       );
+    };
+    const release = registerCraftSyncTemplateFlush(() => {
+      if (!reserve) return flush();
+      cancelHeld?.();
+      cancelHeld = ɵwhenAwake(reserve, flush);
     }, renderInjector);
+    this.syncTemplateFlushRelease = () => {
+      cancelHeld?.();
+      release();
+    };
   }
 
   private installComponentExceptionEffect(

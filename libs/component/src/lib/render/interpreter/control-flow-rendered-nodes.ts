@@ -11,6 +11,12 @@ import {
   ɵchildCraftRenderIdentity,
   ɵcraftBatch,
   ɵcraftPrivateCell,
+  ɵcurrentReserve,
+  ɵisReserveHeld,
+  ɵrunAsReserveHost,
+  ɵrunInReserve,
+  ɵwakeReserves,
+  ɵwhenAwake,
   type ɵCraftPrivateCell,
 } from '@craft-ts/core/internal';
 import {
@@ -70,6 +76,7 @@ import {
   type FragmentRenderedNode,
   createFragment,
 } from './fragment-rendered-nodes';
+import { KeptView } from './kept-view';
 
 // Keep the reader's closure outside reconciliation: a surviving sibling must
 // not retain the previous/next entry maps and the removed rows they contained.
@@ -106,6 +113,8 @@ interface ForRenderedEntry {
   readonly traceState: TemplateTraceState;
   renderEffect?: EffectRef;
   rendered: boolean;
+  /** Only for a row of a list with `keepAlive`: what holds it in reserve. */
+  kept?: KeptView;
 }
 
 const NO_FOR_SOURCE = Symbol('no-for-source');
@@ -132,6 +141,15 @@ export class ForRenderedNode implements RenderedNode {
   readonly kind = 'for';
   private entries = new Map<unknown, ForRenderedEntry>();
   private emptyView: FragmentRenderedNode | undefined;
+  /** Rows held in reserve, the one held for the longest first. */
+  private reserved: Map<unknown, ForRenderedEntry> | undefined;
+  /**
+   * The template the rows are rendered from. Kept apart from `node`, which
+   * takes a new descriptor even on a pass whose source is not settled.
+   */
+  private itemTemplate: ForNode<unknown, unknown>['itemTemplate'];
+  /** The reserve the list itself is in, when a kept view contains it. */
+  private readonly reserve = ɵcurrentReserve();
   private readonly descriptor;
   private readonly effectRef: EffectRef;
 
@@ -157,6 +175,7 @@ export class ForRenderedNode implements RenderedNode {
     context: RenderContext,
   ) {
     this.node = node;
+    this.itemTemplate = node.itemTemplate;
     this.parent = parent;
     this.start = start;
     this.end = end;
@@ -173,12 +192,14 @@ export class ForRenderedNode implements RenderedNode {
         context,
         'for-node',
         () => {
-          const previousItemTemplate = this.node.itemTemplate;
           this.node = this.descriptor();
           this.configureScheduler(this.node.schedule);
-          let itemTemplateChanged =
-            this.node.itemTemplate !== previousItemTemplate;
           let items = this.readSource();
+          // Only once the source is read: the rows held by a list that is not
+          // settled must still learn that their template changed.
+          let itemTemplateChanged =
+            this.node.itemTemplate !== this.itemTemplate;
+          this.itemTemplate = this.node.itemTemplate;
           // Publish positions and commit DOM order before dependent effects flush.
           // The batch closes inside this effect, so it flushes the effects already
           // queued; one of them may publish a new source (a service shortcut's
@@ -245,13 +266,15 @@ export class ForRenderedNode implements RenderedNode {
 
     this.reconcileVersion += 1;
     this.cancelPendingTasks();
+    if (itemTemplateChanged) {
+      this.reserved?.forEach((entry) => (entry.rendered = false));
+    }
 
     if (collection.length === 0) {
-      this.entries.forEach((entry) => {
-        entry.renderEffect?.destroy();
-        entry.view.destroy();
-      });
+      const leaving: ForRenderedEntry[] = [];
+      this.entries.forEach((entry) => this.leave(entry, leaving));
       this.entries.clear();
+      this.holdLeaving(leaving);
 
       if (!suspended && this.node.empty) {
         const emptyContext = childContext(this.context, {
@@ -290,9 +313,17 @@ export class ForRenderedNode implements RenderedNode {
     const createInPlace = !isHydrating(this.context);
 
     const entriesToRender: ForRenderedEntry[] = [];
+    const returning: KeptView[] = [];
     collection.forEach((item, index) => {
       const key = keys[index];
       let entry = previous.get(key);
+      const back = entry ? undefined : this.reserved?.get(key);
+      if (back?.kept) {
+        // Out of the reserve before any eviction: it is coming back.
+        this.reserved?.delete(key);
+        returning.push(back.kept);
+        entry = back;
+      }
       if (entry) {
         if (
           itemTemplateChanged ||
@@ -321,17 +352,21 @@ export class ForRenderedNode implements RenderedNode {
           pendingContext: undefined,
           view: undefined as unknown as FragmentRenderedNode,
         };
-        const entryContext = childContext(this.context, {
-          identity: ɵchildCraftRenderIdentity(
-            this.context.identity,
-            `item:${String(key)}`,
-          ),
-          replayTargetStable:
-            this.context.replayTargetStable !== false &&
-            String(key) !== String(index),
-          // The entry itself: an event reads its position when it fires.
-          repeatedItem: created,
-        });
+        if (this.keptLimit() > 0) created.kept = new KeptView(this.context);
+        const entryContext = childContext(
+          created.kept?.context ?? this.context,
+          {
+            identity: ɵchildCraftRenderIdentity(
+              this.context.identity,
+              `item:${String(key)}`,
+            ),
+            replayTargetStable:
+              this.context.replayTargetStable !== false &&
+              String(key) !== String(index),
+            // The entry itself: an event reads its position when it fires.
+            repeatedItem: created,
+          },
+        );
         if (createInPlace) {
           created.pendingContext = entryContext;
         } else {
@@ -351,12 +386,11 @@ export class ForRenderedNode implements RenderedNode {
       nextOrdered.push(entry);
     });
 
+    const leaving: ForRenderedEntry[] = [];
     previous.forEach((entry, key) => {
-      if (!next.has(key)) {
-        entry.renderEffect?.destroy();
-        entry.view.destroy();
-      }
+      if (!next.has(key)) this.leave(entry, leaving);
     });
+    this.holdLeaving(leaving);
 
     let before: NativeNode = this.end;
     for (let index = nextOrdered.length - 1; index >= 0; index -= 1) {
@@ -371,6 +405,8 @@ export class ForRenderedNode implements RenderedNode {
           [],
           `craft-for:${String(entry.key)}`,
         );
+      } else if (entry.kept?.away) {
+        entry.kept.attach(before, this.parent);
       } else if (
         this.context.renderer.nextOf(entry.view.lastNode()) !== before
       ) {
@@ -380,8 +416,60 @@ export class ForRenderedNode implements RenderedNode {
     }
 
     this.entries = next;
+    // All in place: what changed while they were away runs, in one pass.
+    if (returning.length > 0) {
+      ɵwakeReserves(returning.map((kept) => kept.reserve));
+    }
 
     entriesToRender.forEach((entry) => this.scheduleEntryRender(entry));
+  }
+
+  /** The rows this list may hold. A server renders once: none. */
+  private keptLimit(): number {
+    return this.context.ssr ? 0 : (this.node.keepAlive ?? 0);
+  }
+
+  /** Destroys a row that left, or sets it aside for `holdLeaving`. */
+  private leave(entry: ForRenderedEntry, leaving: ForRenderedEntry[]): void {
+    // A row whose first render never ran has nothing worth holding.
+    if (entry.kept && entry.view.hasChildren()) {
+      leaving.push(entry);
+      return;
+    }
+    entry.renderEffect?.destroy();
+    entry.view.destroy();
+    entry.kept?.dispose();
+  }
+
+  /** Holds the rows that left, within the cap: the oldest are evicted. */
+  private holdLeaving(leaving: readonly ForRenderedEntry[]): void {
+    if (!this.reserved && leaving.length === 0) return;
+    const reserved = (this.reserved ??= new Map());
+    let excess = reserved.size + leaving.length - this.keptLimit();
+    for (const [key, entry] of reserved) {
+      if (excess <= 0) break;
+      excess -= 1;
+      reserved.delete(key);
+      // Already out of the document: only what it owns is released.
+      this.destroyEntry(entry, true);
+    }
+    for (const entry of leaving) {
+      if (excess > 0 || !entry.kept) {
+        excess -= 1;
+        this.destroyEntry(entry, false);
+        continue;
+      }
+      entry.kept.park(entry.view.firstNode(), entry.view.lastNode());
+      reserved.set(entry.key, entry);
+    }
+  }
+
+  private destroyEntry(entry: ForRenderedEntry, detached: boolean): void {
+    ɵrunCraftCleanups([
+      () => entry.renderEffect?.destroy(),
+      () => entry.view.destroy(detached),
+      () => entry.kept?.dispose(),
+    ]);
   }
 
   private configureScheduler(policy: ForSchedulePolicy | undefined): void {
@@ -434,23 +522,46 @@ export class ForRenderedNode implements RenderedNode {
       if (version !== this.reconcileVersion || !this.entries.has(entry.key)) {
         return;
       }
-      this.renderEntry(entry);
+      const reserve = entry.kept?.reserve ?? this.reserve;
+      if (!reserve || !ɵisReserveHeld(reserve)) {
+        this.renderEntry(entry);
+        return;
+      }
+      // Held before its task ran: it renders when the view is back, unless
+      // a new pass of the list cancels that first.
+      const wake = {
+        cancel: ɵwhenAwake(reserve, () => {
+          this.pendingTasks.delete(wake);
+          this.renderEntry(entry);
+        }),
+      };
+      this.pendingTasks.add(wake);
     });
     scheduled.handle = handle;
     if (!scheduled.completed) this.pendingTasks.add(handle);
   }
 
   private renderEntry(entry: ForRenderedEntry): void {
-    entry.renderEffect = createRenderEffect(this.context, 'for-item', () =>
-      entry.view.patchChildren(
-        this.renderItem(
-          entry.traceState,
-          entry.item,
-          entry.indexReader,
-          entry.key,
+    const context = entry.kept?.context ?? this.context;
+    const render = () =>
+      createRenderEffect(context, 'for-item', () =>
+        entry.view.patchChildren(
+          this.renderItem(
+            context,
+            entry.traceState,
+            entry.item,
+            entry.indexReader,
+            entry.key,
+          ),
         ),
-      ),
-    );
+      );
+    // A scheduled task runs outside every reserve: enter the row's own. The
+    // row's effect guards its content, and keeps that place when created again.
+    entry.renderEffect = entry.kept
+      ? ɵrunAsReserveHost(entry.kept.reserve, render)
+      : this.reserve
+        ? ɵrunInReserve(this.reserve, render)
+        : render();
     entry.rendered = true;
   }
 
@@ -465,6 +576,7 @@ export class ForRenderedNode implements RenderedNode {
   }
 
   private renderItem(
+    context: RenderContext,
     traceState: TemplateTraceState,
     item: unknown,
     index: InputValue<number>,
@@ -492,7 +604,7 @@ export class ForRenderedNode implements RenderedNode {
       : itemReader;
 
     return renderBlockChildren(
-      childContext(this.context, {
+      childContext(context, {
         traceState,
         identity: ɵchildCraftRenderIdentity(
           this.context.identity,
@@ -532,8 +644,16 @@ export class ForRenderedNode implements RenderedNode {
           } catch (error) {
             errors = keepCleanupError(errors, error);
           }
+          entry.kept?.dispose();
         }
         throwCleanupErrors(errors);
+      },
+      () => {
+        const reserved = [...(this.reserved?.values() ?? [])];
+        this.reserved = undefined;
+        ɵrunCraftCleanups(
+          reserved.map((entry) => () => this.destroyEntry(entry, true)),
+        );
       },
       () => {
         this.emptyView?.destroy(detached);
@@ -599,7 +719,12 @@ export class IfRenderedNode implements RenderedNode {
   }
 
   patch(node: CraftNode): boolean {
-    if (node.kind !== 'if' || node.conditionName !== this.node.conditionName) {
+    if (
+      node.kind !== 'if' ||
+      node.conditionName !== this.node.conditionName ||
+      // Holding branches takes another rendered node, except on a server.
+      (node.keepAlive && !this.context.ssr)
+    ) {
       return false;
     }
     this.descriptor.set(node);

@@ -38,6 +38,7 @@ import {
   IfRenderedNode,
   MatchRenderedNode,
 } from './control-flow-rendered-nodes';
+import { KeepAliveIfRenderedNode } from './keep-alive-if-rendered-node';
 import {
   CatchRenderedNode,
   PendingRenderedNode,
@@ -173,7 +174,10 @@ export function mountNode(
       return new ForRenderedNode(node, parent, start, end, context);
     }
     case 'if': {
-      return new IfRenderedNode(node, parent, before, context);
+      // A server renders once: it has nothing to hold.
+      return node.keepAlive && !context.ssr
+        ? new KeepAliveIfRenderedNode(node, parent, before, context)
+        : new IfRenderedNode(node, parent, before, context);
     }
     case 'heading': {
       return new HeadingRenderedNode(node, parent, before, context);

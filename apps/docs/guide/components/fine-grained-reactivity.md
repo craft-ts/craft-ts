@@ -148,6 +148,61 @@ ifNode(
 );
 ```
 
+### Keeping a view that leaves: `keepAlive`
+
+By default, the branch or the row that leaves is destroyed, and coming back
+builds a new one. `ifNode` and `forNode` can hold it in reserve instead:
+
+```ts
+ifNode(onBoard, () => Board({}), () => Notes({}), { keepAlive: true });
+
+forNode(rows, { track: (row) => row.id, keepAlive: true }, renderRow);
+forNode(rows, { track: (row) => row.id, keepAlive: { max: 20 } }, renderRow);
+```
+
+A held view is out of the document but whole. Its template bindings, the
+effects created in it (`craftEffect`, including those of the services its
+components provide) and the `params` of its queries do not run: nothing is
+written and nothing new is asked for. When it comes back, you get the same DOM
+nodes and the same component instances, and only what a change reached meanwhile
+runs again, seeing the latest value and not the ones in between. So that a view
+never runs ahead of the condition or the list that guards it, what is created in
+a view made with the option, shown or coming back, runs after the other effects
+of the same write, in the order it was created.
+
+`ifNode` holds at most its two branches. `forNode` holds up to 100 rows with
+`keepAlive: true`; `max` sets another number (`0` holds none, `Infinity` has no
+limit). Beyond it, the row held for the longest is destroyed. A row is found
+again by its key.
+
+What changes for the application:
+
+- State, typed input and component instances are kept.
+- `onDestroy` waits until the view is evicted or its parent is destroyed.
+- A query (or an `asyncProcess`) with `params` does not follow the state while
+  its view is held, including one declared by a service that a held component
+  provides. If its params changed meanwhile, it loads when the view comes back.
+- What is already going on does not stop: requests in flight, streams, timers,
+  global listeners and persistence. Calling a `mutation`, or a query or async
+  process declared with a `method`, loads as usual, and so does a source
+  connected to one.
+- A derived value can still be computed, the `params` of a query included, if
+  something depends on it. It may then see a value the condition excludes; its
+  error is kept for whoever reads it, and is not thrown by the write.
+- The memory of a held view stays in use.
+- A `pendingNode` or `catchNode` around a held view no longer shows its
+  fallback for it, and does again when the view returns.
+- The browser may reset the focus, the scroll position, an `iframe`, a media
+  element or a modal dialog when their element leaves the document. The content
+  of a `portalNode` comes back at the end of its target.
+
+A server render ignores the option, and hydrating a page that has it works as
+usual.
+
+Leave it off for a view that is rarely reopened, for one that must close a
+resource when it leaves, for rows whose keys are never used again, and for a
+view that contains a router outlet: the pages it loads are not suspended.
+
 ### Progressive `forNode` rendering
 
 See the dedicated [Progressive `forNode` rendering](/guide/components/schedule-for)

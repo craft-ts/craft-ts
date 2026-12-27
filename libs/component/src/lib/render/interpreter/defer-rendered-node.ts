@@ -12,6 +12,8 @@ import {
   ɵinjectDebugSessionRecorder,
   ɵinjectCorrelationIdService,
   ɵcurrentCorrelationId,
+  ɵcurrentReserve,
+  ɵwhenAwake,
 } from '@craft-ts/core/internal';
 import {
   craftLazy,
@@ -46,6 +48,9 @@ export class DeferRenderedNode implements RenderedNode {
   private triggerTimer: TemporalTaskHandle | undefined;
   private loadedValue: unknown;
   private loadError: unknown;
+  /** The reserve of the kept view around the block, if any. */
+  private readonly reserve = ɵcurrentReserve();
+  private cancelShow: (() => void) | undefined;
   private readonly replayTargetId: string;
   private readonly unregisterReplayTarget: () => void;
 
@@ -314,18 +319,20 @@ export class DeferRenderedNode implements RenderedNode {
     this.state = 'loading';
     this.triggerCleanup?.();
     this.triggerCleanup = undefined;
-    this.setBusy(true);
-    this.view.patchChildren(
-      this.node.loading
-        ? renderDeferChildren(this.context, 'loading', this.node.loading)
-        : this.node.placeholder
-          ? renderDeferChildren(
-              this.context,
-              'placeholder',
-              this.node.placeholder,
-            )
-          : [],
-    );
+    this.show(() => {
+      this.setBusy(true);
+      this.view.patchChildren(
+        this.node.loading
+          ? renderDeferChildren(this.context, 'loading', this.node.loading)
+          : this.node.placeholder
+            ? renderDeferChildren(
+                this.context,
+                'placeholder',
+                this.node.placeholder,
+              )
+            : [],
+      );
+    });
 
     const loader = this.node.loader;
     return executeCraftComponentFactoryAsync(
@@ -342,14 +349,16 @@ export class DeferRenderedNode implements RenderedNode {
         if (settled.kind === 'shortCircuit') {
           this.state = 'error';
           this.loadError = settled.exception;
-          this.view.patchChildren(
-            this.node.error
-              ? renderDeferChildren(this.context, 'error', this.node.error, [
-                  settled.exception,
-                ])
-              : [],
-          );
-          this.setBusy(false);
+          this.show(() => {
+            this.view.patchChildren(
+              this.node.error
+                ? renderDeferChildren(this.context, 'error', this.node.error, [
+                    settled.exception,
+                  ])
+                : [],
+            );
+            this.setBusy(false);
+          });
           if (activation)
             session?.capture('defer', 'failed', {
               name: trigger,
@@ -366,12 +375,14 @@ export class DeferRenderedNode implements RenderedNode {
 
         this.state = 'loaded';
         this.loadedValue = settled.value;
-        this.view.patchChildren(
-          renderDeferChildren(this.context, 'resolve', this.node.resolve, [
-            settled.value,
-          ]),
-        );
-        this.setBusy(false);
+        this.show(() => {
+          this.view.patchChildren(
+            renderDeferChildren(this.context, 'resolve', this.node.resolve, [
+              settled.value,
+            ]),
+          );
+          this.setBusy(false);
+        });
         if (activation)
           session?.capture('defer', 'succeeded', {
             name: trigger,
@@ -388,14 +399,16 @@ export class DeferRenderedNode implements RenderedNode {
         if (!this.destroyed) {
           this.state = 'error';
           this.loadError = error;
-          this.view.patchChildren(
-            this.node.error
-              ? renderDeferChildren(this.context, 'error', this.node.error, [
-                  error,
-                ])
-              : [],
-          );
-          this.setBusy(false);
+          this.show(() => {
+            this.view.patchChildren(
+              this.node.error
+                ? renderDeferChildren(this.context, 'error', this.node.error, [
+                    error,
+                  ])
+                : [],
+            );
+            this.setBusy(false);
+          });
         }
         if (activation)
           session?.capture('defer', 'failed', {
@@ -412,10 +425,21 @@ export class DeferRenderedNode implements RenderedNode {
       });
   }
 
+  /**
+   * Writes a state of the block, or waits for the view to be back: a load goes
+   * on while its view is held, its result is not written there. Only the last
+   * state asked for is written.
+   */
+  private show(write: () => void): void {
+    this.cancelShow?.();
+    this.cancelShow = ɵwhenAwake(this.reserve, write);
+  }
+
   destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
         this.destroyed = true;
+        this.cancelShow?.();
       },
       () => {
         this.unregisterReplayTarget();

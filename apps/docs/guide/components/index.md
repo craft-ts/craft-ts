@@ -124,6 +124,9 @@ and migration checklist.
 See [Progressive `forNode` rendering](/guide/components/schedule-for) when a
 large collection needs frame-based scheduling.
 
+See [Keeping a view that leaves](/guide/components/fine-grained-reactivity#keeping-a-view-that-leaves-keepalive)
+when a branch or a row should come back as it was.
+
 Keep render callbacks pure. They may read signals and calculate values, but
 must not call `set`, `update`, or `mutate`. Perform writes from DOM events,
 outputs, mutations, or explicit business effects. Enable
