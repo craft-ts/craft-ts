@@ -1,6 +1,6 @@
 # @craft-ts/core
 
-Type-safe, signal-first building blocks for TypeScript applications.
+The frontend framework your compiler understands
 
 `@craft-ts/core` provides reactive primitives for local state, server state,
 async processes, mutations, URL state, forms, services, routing and testing.

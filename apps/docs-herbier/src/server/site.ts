@@ -526,7 +526,7 @@ const sidebar: SiteConfig['sidebar'] = {
 /** The site as the navigation describes it, mounted at `base`. */
 export const siteAt = (base: string): SiteConfig => ({
   title: '@craft-ts',
-  description: 'Type-safe Craft applications, by construction',
+  description: 'The frontend framework your compiler understands',
   base,
   nav,
   sidebar,
