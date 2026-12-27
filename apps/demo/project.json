@@ -134,7 +134,8 @@
       "options": {
         "cwd": "apps/demo",
         "env": {
-          "E2E_SERVER": "vite"
+          "E2E_SERVER": "vite",
+          "E2E_PORT": "4331"
         },
         "commands": [
           "rm -rf .craft/layout-proofs",
