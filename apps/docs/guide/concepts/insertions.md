@@ -119,12 +119,15 @@ const users = yield* query(
 The primitive types `context` first, so every member sees the query it extends,
 `identifier` included.
 
-### One cache insertion, with or without storage
+### The cache of a query, and persistence
 
-`insertQueryCache` is the library's single cache insertion. Without an identity
-it is a pure in-memory policy; with `craftUnique({ storeName, key })` first it
-also persists. Either way it publishes `isFresh`, which the members placed after
-it read from `context.insertions`:
+`insertQueryCache` is the cache of a `query`. Without an identity it is a pure
+in-memory policy; with `craftUnique({ storeName, key })` first it also persists.
+A `state`, a `mutation` or an `asyncProcess` persists with
+`insertPersisted(craftUnique({ storeName, key }))`.
+
+With a `staleTime`, `insertQueryCache` publishes `isFresh`, which the members
+placed after it read from `context.insertions`:
 
 ```typescript
 yield* query(
@@ -313,7 +316,7 @@ const board = yield* state(
   function* (context) {
     yield* craftPipe(
       context,
-      insertQueryCache(craftUnique({
+      insertPersisted(craftUnique({
         storeName: 'app',
         key: 'board',
       })),
