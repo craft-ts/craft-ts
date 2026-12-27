@@ -64,7 +64,7 @@ describe('craft-ts a11y', () => {
 
     it('allows h() for tags without a helper', async () => {
       const [result] = await lint(
-        `h('video', { src: 'clip.mp4' });`,
+        `h('em', 'now');`,
         'prefer-named-html-helpers',
       );
       expect(result.messages).toEqual([]);

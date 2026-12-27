@@ -114,7 +114,8 @@ return svg({ viewBox: '0 0 24 24', 'aria-hidden': true }, [
 
 `svg` and its descendants are created in the SVG namespace, including during
 server rendering. `foreignObject` switches its children back to HTML. Shape
-helpers include `path`, `circle`, `rect`, and `g`; `h()` also accepts SVG tags.
+helpers include `path`, `circle`, `rect`, `g`, `linearGradient`, `stop`, `tspan`
+and `svgText` (the `<text>` element); `h()` also accepts SVG tags.
 URL bindings retain the usual security checks.
 
 The same binding boundary applies to attributes, DOM properties, classes,
