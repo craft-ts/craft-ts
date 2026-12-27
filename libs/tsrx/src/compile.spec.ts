@@ -111,8 +111,14 @@ describe('fabrique d’un composant', () => {
     expect(
       component('function* (props: P) { return <p>{yield* x()}</p>; }'),
     ).toContain(
-      "craftComponent('C', (props: P) => { return p(function* () { return yield* x(); }); });",
+      "craftComponent('C', (props: P) => p(function* () { return yield* x(); }));",
     );
+  });
+
+  it('garde les commentaires autour du `return` de la flèche directe', () => {
+    expect(
+      component('function* () {\n// avant\nreturn <p>{yield* x()}</p>; }'),
+    ).toContain("'C', () => \n// avant\np(");
   });
 
   it.each([

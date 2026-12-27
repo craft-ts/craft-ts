@@ -242,8 +242,27 @@ export function compile(source: string, filename: string): CompileResult {
       gen('('),
       ...join(list(node, 'params').map(code), ', '),
       gen(') => '),
-      ...code(body),
+      ...(renderedOnly(body) ?? code(body)),
     ]);
+  }
+
+  /**
+   * Un corps qui ne fait que rendre devient l'expression de la flèche, comme on
+   * l'écrit en hyperscript. Les commentaires autour du `return` sont gardés.
+   */
+  function renderedOnly(body: Node): Part[] | undefined {
+    const [statement, ...rest] = list(body, 'body');
+    if (rest.length > 0 || statement?.type !== 'ReturnStatement')
+      return undefined;
+    const argument = child(statement, 'argument');
+    if (!argument || !MARKUP.has(argument.type)) return undefined;
+    const comments = (start: number, end: number): Part[] =>
+      source.slice(start, end).trim() ? [copy(start, end)] : [];
+    return [
+      ...comments(body.start + 1, statement.start),
+      ...markup(argument),
+      ...comments(statement.end, body.end - 1),
+    ];
   }
 
   /** Une valeur de balisage : rendue réactive si elle lit avec `yield*`. */
