@@ -1,16 +1,19 @@
 // The pages of `element.e2e.ts`: one per directive of `@craft-ts/browser/element`.
 import {
+  dismissable,
   elementSize,
   elementVisibility,
   focusOnMount,
   reachEnd,
 } from '@craft-ts/browser/element';
-import { craftSignal } from '@craft-ts/core';
+import { craftComputed, craftSignal } from '@craft-ts/core';
 import {
   button,
   craftComponent,
   div,
   forNode,
+  h,
+  ifNode,
   input,
   p,
   provideCraftRootComponent,
@@ -105,7 +108,49 @@ const ReachEnd = craftComponent('BrowserReachEnd', function* () {
   ]);
 });
 
+const menu = craftSignal(true);
+const submenu = craftSignal(true);
+const items = craftSignal<readonly string[]>(['remove']);
+
+const Dismiss = craftComponent('BrowserDismiss', function* () {
+  const menuOpen = yield* craftComputed('menuOpen', () => menu());
+  const submenuOpen = yield* craftComputed('submenuOpen', () => submenu());
+  const box = { width: '240px', height: '120px' };
+  return div([
+    button({ id: 'outside' }, 'outside'),
+    h('iframe', {
+      id: 'frame',
+      src: '/case/size',
+      style: { display: 'block', height: '80px' },
+    }),
+    p({ id: 'state' }, () => `${menu()} ${submenu()}`),
+    ifNode(
+      menuOpen,
+      () =>
+        div({ id: 'menu', style: box }, [
+          // Removes itself as soon as it is pressed.
+          forNode(items, { track: (item) => item }, () =>
+            button(
+              { id: 'item', pointerdown: () => items.set([]) },
+              'remove me',
+            ),
+          ),
+          ifNode(
+            submenuOpen,
+            () =>
+              div({ id: 'submenu' }, 'submenu').pipe(
+                dismissable({ onDismiss: () => submenu.set(false) }),
+              ),
+            () => p('no submenu'),
+          ),
+        ]).pipe(dismissable({ onDismiss: () => menu.set(false) })),
+      () => p('closed'),
+    ),
+  ]);
+});
+
 export const ELEMENT_CASES = {
+  dismiss: () => ({ providers: [provideCraftRootComponent(Dismiss)] }),
   reachEnd: () => ({ providers: [provideCraftRootComponent(ReachEnd)] }),
   visibility: () => ({
     providers: [provideCraftRootComponent(Visibility)],

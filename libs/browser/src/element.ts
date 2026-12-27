@@ -3,6 +3,7 @@
  * server, released with the node, silent during a replay session.
  */
 export { elementSize, type CraftElementSize } from './lib/element/element-size';
+export { dismissable, type CraftDismissal } from './lib/element/dismissable';
 export {
   elementVisibility,
   type CraftElementVisibility,

@@ -106,3 +106,63 @@ test('reachEnd loads once, waits, then fills only while the end is in view', asy
   });
   await expect(calls).toHaveText('3');
 });
+
+test('dismissable closes nested menus one Escape at a time', async ({
+  page,
+}) => {
+  await openCase(page, 'dismiss');
+  await hydrate(page);
+  const state = page.locator('#state');
+  await expect(state).toHaveText('true true');
+
+  await page.keyboard.press('Escape');
+  await expect(state).toHaveText('true false');
+  await page.keyboard.press('Escape');
+  await expect(state).toHaveText('false false');
+});
+
+test('dismissable keeps a menu whose pressed node removes itself', async ({
+  page,
+}) => {
+  await openCase(page, 'dismiss');
+  await hydrate(page);
+  const state = page.locator('#state');
+
+  // By coordinates: a click on a locator retries once its node is gone.
+  const box = await page.locator('#item').boundingBox();
+  if (!box) throw new Error('#item has no box');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+  await expect(page.locator('#item')).toHaveCount(0);
+  // The press was in the menu: only the submenu above it is dismissed.
+  await expect(state).toHaveText('true false');
+  await page.locator('#outside').click();
+  await expect(state).toHaveText('false false');
+});
+
+// The limit, stated as a test: an iframe is another document.
+test('dismissable does not see a press inside an iframe', async ({ page }) => {
+  await openCase(page, 'dismiss');
+  await hydrate(page);
+
+  await expect(
+    page.frameLocator('#frame').locator('craft-root'),
+  ).toBeAttached();
+  await page.locator('#frame').click();
+
+  await expect(page.locator('#state')).toHaveText('true true');
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('dismissable closes on a tap outside', async ({ page }) => {
+    await openCase(page, 'dismiss');
+    await hydrate(page);
+
+    // Plain text: not a control, which is where mobile Safari differs.
+    await page.locator('#state').tap();
+
+    await expect(page.locator('#state')).toHaveText('false false');
+  });
+});
