@@ -17,6 +17,11 @@ import ts from 'typescript';
  */
 export const UNCHECKED_FILES = [
   {
+    files: /^libs\/tsrx\/tools\/hydration\//,
+    reason:
+      'Bench of the experimental .tsrx prototype, run by hand through measure-hydration.mjs. `provideCraftSsrPolicy` returns `unknown` in core, so a type check fails without a cast.',
+  },
+  {
     files: /(^|\/)oxlint(\.[a-z]+)?\.config(\.[a-z]+)?\.mts$/,
     reason:
       'Oxlint configs: Oxlint loads them, `nx lint` fails on a broken one.',

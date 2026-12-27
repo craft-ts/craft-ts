@@ -11,7 +11,6 @@
     },
     "lint-tsrx": {
       "executor": "nx:run-commands",
-      "dependsOn": ["craft-ts-tsrx:setup"],
       "inputs": [
         "default",
         "^default",

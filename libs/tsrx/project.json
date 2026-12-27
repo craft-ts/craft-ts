@@ -5,14 +5,8 @@
   "projectType": "library",
   "tags": ["type:lib", "publish:private"],
   "targets": {
-    "setup": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "options": { "command": "node libs/tsrx/tools/link-local.mjs" }
-    },
     "test": {
       "executor": "nx:run-commands",
-      "dependsOn": ["setup"],
       "options": {
         "command": "node tools/run-lib-vitest.mjs libs/tsrx/vitest.config.mts",
         "forwardAllArgs": true
@@ -20,14 +14,12 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
-      "dependsOn": ["setup"],
       "options": {
         "command": "node tools/tsc.mjs -p libs/tsrx/tsconfig.json --noEmit --pretty false"
       }
     },
     "typecheck-spec": {
       "executor": "nx:run-commands",
-      "dependsOn": ["setup"],
       "options": {
         "command": "node tools/tsc.mjs -p libs/tsrx/tsconfig.spec.json --noEmit --pretty false"
       }
