@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { dependencyGraphToHtml, type DependencyGraph } from './dependency-graph';
+import {
+  dependencyGraphToHtml,
+  type DependencyGraph,
+} from './dependency-graph';
 
 const graph: DependencyGraph = {
   version: 1,
@@ -35,11 +38,21 @@ const graph: DependencyGraph = {
       },
     },
   ],
-  edges: [{ from: 'route:home', to: 'component:Home', kind: 'loads', evidence: 'ast' }],
+  edges: [
+    {
+      from: 'route:home',
+      to: 'component:Home',
+      kind: 'loads',
+      evidence: 'ast',
+    },
+  ],
 };
 
 function inlineScript(html: string): string {
-  return html.slice(html.indexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
+  return html.slice(
+    html.indexOf('<script>') + '<script>'.length,
+    html.lastIndexOf('</script>'),
+  );
 }
 
 describe('dependency explorer', () => {
@@ -50,7 +63,9 @@ describe('dependency explorer', () => {
     expect(html).toContain('The landing page.');
     expect(html).not.toContain('</script> must');
     // 7 × (1 + fan-in 1) × (1 + churn 0); the route has no measured complexity.
-    expect(html).toContain('const HOTSPOTS = [{"id":"component:Home","score":14}];');
+    expect(html).toContain(
+      'const HOTSPOTS = [{"id":"component:Home","score":14}];',
+    );
   });
 
   it('offers the heat map, path search, hotspots and unknown values', () => {
@@ -68,6 +83,8 @@ describe('dependency explorer', () => {
   });
 
   it('ships a script that parses', () => {
-    expect(() => new Function(inlineScript(dependencyGraphToHtml(graph)))).not.toThrow();
+    expect(
+      () => new Function(inlineScript(dependencyGraphToHtml(graph))),
+    ).not.toThrow();
   });
 });
