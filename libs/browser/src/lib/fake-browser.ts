@@ -10,10 +10,28 @@ export type CraftFakeBrowser = Readonly<{
   listenerCount(query: string): number;
   /** Every query `matchMedia` was called with, in order. */
   readonly matchMediaCalls: readonly string[];
+  /** Resizes the window and notifies its `resize` listeners. */
+  resize(size: FakeWindowSize): void;
+  /** Listeners currently attached to `resize` or `orientationchange`. */
+  windowListenerCount(type: FakeWindowEvent): number;
+  /** Changes how the clipboard answers from now on. */
+  setClipboard(clipboard: FakeClipboard): void;
+  /** Every text written to the fake clipboard, in order. */
+  readonly clipboardWrites: readonly string[];
 }>;
 
+type FakeWindowSize = Readonly<{ width: number; height: number }>;
+type FakeWindowEvent = 'resize' | 'orientationchange';
+type FakeClipboard = 'granted' | 'denied' | 'unavailable';
+
 export function createFakeBrowser(
-  options: Readonly<{ media?: Readonly<Record<string, boolean>> }> = {},
+  options: Readonly<{
+    media?: Readonly<Record<string, boolean>>;
+    /** Left out, the fake cannot answer: sources keep their server value. */
+    windowSize?: FakeWindowSize;
+    /** `'granted'` by default. */
+    clipboard?: FakeClipboard;
+  }> = {},
 ): CraftFakeBrowser {
   const matches = new Map(Object.entries(options.media ?? {}));
   const listeners = new Map<string, Set<() => void>>();
@@ -24,9 +42,41 @@ export function createFakeBrowser(
     if (!set) listeners.set(query, (set = new Set()));
     return set;
   };
+  let size = options.windowSize;
+  let clipboardAnswer = options.clipboard ?? 'granted';
+  const clipboardWrites: string[] = [];
+  const windowListeners = {
+    resize: new Set<() => void>(),
+    orientationchange: new Set<() => void>(),
+  };
+  const clipboard = {
+    writeText: async (text: string) => {
+      if (clipboardAnswer === 'denied')
+        throw new DOMException('Write permission denied.', 'NotAllowedError');
+      clipboardWrites.push(text);
+    },
+  };
   return {
     matchMediaCalls,
+    clipboardWrites,
     environment: {
+      get innerWidth() {
+        return size?.width;
+      },
+      get innerHeight() {
+        return size?.height;
+      },
+      addEventListener: (type, listener) => {
+        windowListeners[type].add(listener);
+      },
+      removeEventListener: (type, listener) => {
+        windowListeners[type].delete(listener);
+      },
+      navigator: {
+        get clipboard() {
+          return clipboardAnswer === 'unavailable' ? undefined : clipboard;
+        },
+      },
       matchMedia: (query) => {
         matchMediaCalls.push(query);
         return {
@@ -52,5 +102,14 @@ export function createFakeBrowser(
       rejected.add(query);
     },
     listenerCount: (query) => listenersOf(query).size,
+    // A real window fires `resize` even when a zoom leaves the size unchanged.
+    resize: (next) => {
+      size = next;
+      for (const listener of [...windowListeners.resize]) listener();
+    },
+    windowListenerCount: (type) => windowListeners[type].size,
+    setClipboard: (next) => {
+      clipboardAnswer = next;
+    },
   };
 }

@@ -1,7 +1,13 @@
 import { craftComputed } from '@craft-ts/core';
 import type { Equal, Expect } from 'test-type';
 import { describe, it } from 'vitest';
-import { mediaQuery, preferredColorScheme } from '../index';
+import {
+  mediaQuery,
+  preferredColorScheme,
+  preferredReducedMotion,
+  windowSize,
+  type CraftWindowSize,
+} from '../index';
 
 // Never called: the assertions are checked by `typecheck-spec`.
 function* typeAssertions() {
@@ -23,11 +29,34 @@ function* typeAssertions() {
     return `${yield* computedWide()} ${yield* computedScheme()}`;
   });
 
+  const reduced = yield* preferredReducedMotion('reduced', { server: false });
+  const size = yield* windowSize('size', {
+    server: { width: 1280, height: 800 },
+  });
+  const computedReduced = yield* craftComputed('reduced', (): boolean => false);
+  const computedSize = yield* craftComputed(
+    'size',
+    (): CraftWindowSize => ({ width: 1, height: 1 }),
+  );
+
+  // @ts-expect-error the server value is required
+  preferredReducedMotion('reduced');
+  // @ts-expect-error the server value is required
+  windowSize('size');
+  // @ts-expect-error both dimensions are required
+  windowSize('size', { server: { width: 1280 } });
+  // @ts-expect-error read-only
+  size.set({ width: 1, height: 1 });
+  // @ts-expect-error read-only
+  reduced.set(true);
+
   const assertions: [
     Expect<Equal<typeof isWide, typeof computedWide>>,
     Expect<Equal<typeof scheme, typeof computedScheme>>,
     Expect<Equal<typeof label, typeof computedLabel>>,
-  ] = [true, true, true];
+    Expect<Equal<typeof reduced, typeof computedReduced>>,
+    Expect<Equal<typeof size, typeof computedSize>>,
+  ] = [true, true, true, true, true];
 
   // @ts-expect-error the server value is required
   mediaQuery('missing', '(min-width: 1024px)');

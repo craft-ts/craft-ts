@@ -18,6 +18,19 @@ export type CraftMediaQueryList = {
 /** The browser APIs the sources read. A real `window` satisfies it. */
 export type CraftBrowserEnvironment = {
   matchMedia?(query: string): CraftMediaQueryList;
+  readonly innerWidth?: number;
+  readonly innerHeight?: number;
+  addEventListener?(
+    type: 'resize' | 'orientationchange',
+    listener: () => void,
+  ): void;
+  removeEventListener?(
+    type: 'resize' | 'orientationchange',
+    listener: () => void,
+  ): void;
+  readonly navigator?: Readonly<{
+    clipboard?: Readonly<{ writeText(text: string): Promise<void> }>;
+  }>;
 };
 
 export type CraftBrowserOptions = Readonly<{

@@ -14,3 +14,6 @@ export {
   preferredColorScheme,
   type CraftColorScheme,
 } from './lib/preferred-color-scheme';
+export { preferredReducedMotion } from './lib/preferred-reduced-motion';
+export { windowSize, type CraftWindowSize } from './lib/window-size';
+export { copyText } from './lib/copy-text';

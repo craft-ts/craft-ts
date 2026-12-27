@@ -158,8 +158,8 @@ const browserHubService = ɵcraftValueService(
 );
 
 function sameData(
-  previous: CraftBrowserData | undefined,
-  next: CraftBrowserData,
+  previous: Readonly<Record<string, unknown>> | undefined,
+  next: Readonly<Record<string, unknown>>,
 ): boolean {
   if (!previous) return false;
   const keys = Object.keys(next);
@@ -167,6 +167,32 @@ function sameData(
     keys.length === Object.keys(previous).length &&
     keys.every((key) => Object.is(previous[key], next[key]))
   );
+}
+
+/** A source value: a primitive, or a flat record compared field by field. */
+function sameValue<T>(previous: T, next: T): boolean {
+  if (Object.is(previous, next)) return true;
+  if (!isRecord(previous) || !isRecord(next)) return false;
+  return sameData(previous, next);
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * @internal What the browser sources and operations talk to: the injected
+ * environment, else `window`. `undefined` on the server.
+ */
+export function ɵinjectCraftBrowserEnvironment():
+  | CraftBrowserEnvironment
+  | undefined {
+  const platform = ɵinjectCraftPlatform();
+  if (
+    platform?.kind === 'server' ||
+    (!platform && typeof window === 'undefined')
+  )
+    return undefined;
+  return ɵinjectCraftBrowserConfig()?.environment ?? platform?.window ?? window;
 }
 
 /** Calls `done` once the server DOM has been claimed. Returns a cancel. */
@@ -204,16 +230,11 @@ export function ɵcraftBrowserSource<const Name extends string, T>(
     select(data: unknown): T | undefined;
   }>,
 ): NamedCraftPrimitiveGen<Name, ɵTrackedCraftComputed<Name, T, never>> {
-  const platform = ɵinjectCraftPlatform();
-  if (
-    platform?.kind === 'server' ||
-    (!platform && typeof window === 'undefined')
-  )
-    return craftComputed(name, () => source.server);
+  const environment = ɵinjectCraftBrowserEnvironment();
+  if (!environment) return craftComputed(name, () => source.server);
 
+  const platform = ɵinjectCraftPlatform();
   const destroyRef = getCurrentCraftInjector().get(DestroyRef);
-  const environment =
-    ɵinjectCraftBrowserConfig()?.environment ?? platform?.window ?? window;
   // Creating a source must not subscribe whoever creates it.
   const observation = craftUntracked(() =>
     browserHubService.CRAFT_BROWSER_HUB_META_DATA.inject().observe(
@@ -228,8 +249,13 @@ export function ɵcraftBrowserSource<const Name extends string, T>(
   if (platform?.hydrating)
     destroyRef.onDestroy(afterHydration(platform, () => hydrated.set(true)));
 
-  return craftComputed(name, () => {
-    if (!hydrated()) return source.server;
-    return source.select(observation.data()) ?? source.server;
-  });
+  return craftComputed(
+    name,
+    () => {
+      if (!hydrated()) return source.server;
+      return source.select(observation.data()) ?? source.server;
+    },
+    // A record read again with the same fields must not re-render anything.
+    { equal: sameValue },
+  );
 }

@@ -9,7 +9,9 @@ import { describe, expect, it } from 'vitest';
 import {
   mediaQuery,
   preferredColorScheme,
+  preferredReducedMotion,
   provideCraftBrowser,
+  windowSize,
 } from '../index';
 
 const App = craftComponent('ServerScheme', function* () {
@@ -17,8 +19,13 @@ const App = craftComponent('ServerScheme', function* () {
   const isWide = yield* mediaQuery('isWide', '(min-width: 1024px)', {
     server: true,
   });
+  const size = yield* windowSize('size', {
+    server: { width: 1280, height: 800 },
+  });
+  const reduced = yield* preferredReducedMotion('reduced', { server: true });
   return p(function* () {
-    return `${yield* scheme()} ${yield* isWide()}`;
+    const { width } = yield* size();
+    return `${yield* scheme()} ${yield* isWide()} ${width} ${yield* reduced()}`;
   });
 });
 
@@ -33,6 +40,6 @@ describe('without any browser global', () => {
       config: { providers: [provideCraftRootComponent(App), ...providers] },
     });
 
-    expect(rendered.rootHtml).toContain('dark true');
+    expect(rendered.rootHtml).toContain('dark true 1280 true');
   });
 });

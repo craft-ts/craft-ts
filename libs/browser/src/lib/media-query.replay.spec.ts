@@ -24,6 +24,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   mediaQuery,
   preferredColorScheme,
+  preferredReducedMotion,
   provideCraftBrowser,
 } from '../index';
 import { createFakeBrowser } from '../testing';
@@ -174,7 +175,7 @@ describe('record then replay', () => {
     });
     const server = { server: false };
     const Preferences = craftComponent('Preferences', function* () {
-      const reduced = yield* mediaQuery('reduced', motion, server);
+      const reduced = yield* preferredReducedMotion('reduced', server);
       const contrasted = yield* mediaQuery('contrasted', contrast, server);
       const colors = yield* mediaQuery('colors', forced, server);
       const flipped = yield* mediaQuery('flipped', inverted, server);
