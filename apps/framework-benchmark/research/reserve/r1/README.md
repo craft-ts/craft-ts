@@ -134,6 +134,26 @@ au montage.
   commit `ffe6a824` ; la page du banc ne le rencontre pas.
 - La page du banc ne contient ni query, ni formulaire, ni routeur.
 
+## Après la fusion de `main` dans la branche
+
+La branche a reçu `main` (`7468c6ec`) avant l'ouverture de la PR 224. Une série
+de 15 passes sur ce code, `mesures/apres-fusion.json`, donne la même lecture ;
+elle n'a pas ses contrôles ni sa mesure de tas séparée, et la machine était plus
+chargée (le témoin s'y écarte jusqu'à 30 %).
+
+| Opération  | `main` | Sans l'option | Avec l'option | Solid |
+| ---------- | -----: | ------------: | ------------: | ----: |
+| `tab-back` |  14,15 |          16,3 |          1,15 |  3,35 |
+| `unfilter` |    9,6 |           9,8 |           1,0 |   2,7 |
+| `mount`    |  111,7 |         112,0 |         119,6 |  20,3 |
+| `theme`    |    3,0 |          2,95 |           3,5 |  1,35 |
+
+- Gain alourdi par la règle, pire passe : 82,6 % sur `tab-back`, 77,8 % sur
+  `unfilter`.
+- Avec l'option, en médiane des écarts par passe : `mount` +13,1 %, `theme`
+  +13,5 %, tas après le montage +9,3 %. Sans l'option : +0,9 %, -3,5 % et +0,3 %.
+- La page s'affiche à l'identique pour les cinq variantes, sur 47 états.
+
 ## Refaire
 
 ```sh
