@@ -597,6 +597,7 @@ export function connectDebugSessionPersistence(
     return finishPromise;
   };
 
+  let testApi: CraftDebugSessionApi | undefined;
   if (marker) {
     const api: CraftDebugSessionApi = {
       id: () => id ?? marker.id,
@@ -612,6 +613,7 @@ export function connectDebugSessionPersistence(
         __craftDebugSession?: CraftDebugSessionApi;
       }
     ).__craftDebugSession = api;
+    testApi = api;
   }
 
   function persistFinishWithKeepalive(sessionId: string): void {
@@ -820,6 +822,11 @@ export function connectDebugSessionPersistence(
       onReplayPersistence,
     );
     finish();
+    const page = globalThis as typeof globalThis & {
+      __craftDebugSession?: CraftDebugSessionApi;
+    };
+    if (testApi && page.__craftDebugSession === testApi)
+      delete page.__craftDebugSession;
   };
 
   function startPersistence(): void {

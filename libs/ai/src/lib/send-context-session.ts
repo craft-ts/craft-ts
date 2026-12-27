@@ -45,7 +45,7 @@ import {
   ɵstableReplaySelector,
   ɵwasReplayDomEventCaptured,
 } from '@craft-ts/core/internal';
-import { untracked } from './host-runtime';
+import { DestroyRef, inject, untracked } from './host-runtime';
 
 export interface SendContextPayload {
   hostName: string;
@@ -385,6 +385,7 @@ const sendContextSessionService = ɵcraftValueService(
       if (cleanup)
         (session as SendContextSessionWithInternals).addCleanup(cleanup);
     }
+    inject(DestroyRef).onDestroy(() => session.destroy());
     return session;
   },
 );
@@ -724,6 +725,9 @@ export function createSendContextSession(
     clips: [],
   });
   const cleanups: Array<() => void> = [];
+  // A wrapper someone else wrapped over cannot be removed: it must find a
+  // session that records nothing.
+  let destroyed = false;
 
   const publish = (): void => {
     eventsSubject.next(eventList);
@@ -782,6 +786,7 @@ export function createSendContextSession(
       return clipList;
     },
     get activeClip() {
+      if (destroyed) return undefined;
       return clipList.find((clip) => clip.id === activeClipId);
     },
     elapsedTime() {
@@ -793,6 +798,7 @@ export function createSendContextSession(
       );
     },
     emit(event) {
+      if (destroyed) return undefined;
       let enriched = event;
       for (const enrich of enrichers) {
         try {
@@ -1029,7 +1035,12 @@ export function createSendContextSession(
           restoreRandomRuntime = undefined;
           restore?.();
         },
-        ...cleanups.splice(0),
+        // Last installed, first removed: wrappers on one global only come
+        // off in that order.
+        ...cleanups.splice(0).reverse(),
+        () => {
+          destroyed = true;
+        },
         () => eventsSubject.complete(),
         () => snapshotSubject.complete(),
       ]);
@@ -1039,6 +1050,17 @@ export function createSendContextSession(
     cleanups.push(cleanup);
   };
   return session;
+}
+
+/**
+ * @internal Runs `cleanup` first when the session is destroyed. For what was
+ * installed over the session's own wrappers and has to come off before them.
+ */
+export function ɵonSendContextSessionDestroy(
+  session: SendContextSession,
+  cleanup: () => void,
+): void {
+  (session as SendContextSessionWithInternals).addCleanup(cleanup);
 }
 
 export function createSendContextRecordController(

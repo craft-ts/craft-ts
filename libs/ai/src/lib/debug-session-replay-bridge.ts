@@ -26,7 +26,10 @@ import {
   ɵresolveCraftDeferReplayTarget,
   ɵCraftReplayTemporalRuntime,
 } from '@craft-ts/core/internal';
-import { ɵinjectSendContextSession } from './send-context-session';
+import {
+  ɵinjectSendContextSession,
+  ɵonSendContextSessionDestroy,
+} from './send-context-session';
 import { DestroyRef, inject, type Provider } from './host-runtime';
 import { safeUrl } from '@craft-ts/component';
 import {
@@ -926,7 +929,7 @@ export function provideCraftDebugReplayBridge(
         });
       };
       window.addEventListener('message', listener);
-      destroyRef.onDestroy(() => {
+      const teardown = () => {
         window.removeEventListener('message', listener);
         // Left in place, it would put the next page load in replay mode.
         if (replay && activeReplayRunId)
@@ -946,7 +949,10 @@ export function provideCraftDebugReplayBridge(
         restoreDialogs();
         stopCollectingActivations();
         setCraftDebugReplayPersistencePaused(false);
-      });
+      };
+      // The replay guards sit over the capture wrappers: they come off first.
+      if (session) ɵonSendContextSessionDestroy(session, teardown);
+      else destroyRef.onDestroy(teardown);
       return undefined;
     }),
   ];

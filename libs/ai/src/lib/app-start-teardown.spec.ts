@@ -122,8 +122,7 @@ describe('debug replay bridge after app.destroy()', () => {
         );
         globalThis.fetch = liveFetch;
       });
-      // The capture session is never destroyed, so its own `fetch` wrapper
-      // stays: what the bridge must give back is what it found when it started.
+      // What the bridge finds when it starts: the capture's wrapper.
       let found: typeof fetch | undefined;
       const [captureProviders, bridgeProviders] = [
         provideCraftDebugSessionCapture(),
@@ -177,7 +176,8 @@ describe('debug replay bridge after app.destroy()', () => {
 
       injector.destroy();
 
-      expect(globalThis.fetch).toBe(found);
+      // The capture goes with the application: nothing is left over `fetch`.
+      expect(globalThis.fetch).toBe(liveFetch);
       expect(isCraftReplaying()).toBe(false);
       expect(paused.at(-1)).toBe(false);
       expect(hasReplayStorageRestoreMarker()).toBe(false);
