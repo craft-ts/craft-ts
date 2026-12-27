@@ -39,7 +39,10 @@ confirmation from:
 | `dispose()` | Stops blocking; also called when the component or service that made it dies |
 
 Back/Forward cannot be paused: the browser's move is undone, and `proceed()`
-then navigates to the held URL as a **new** history entry.
+then navigates to the held URL as a **new** history entry. The move is undone by
+traversing back, so the other entries stay where they were. For this the router
+keeps the position of each entry it writes in `history.state`, under
+`ɵcraftIndex`.
 
 `CraftNavigationBlockerOptions` is the shape of the argument (`when`,
 `beforeUnload`); `CraftNavigationBlocker` is the handle above. Several blockers

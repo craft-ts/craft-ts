@@ -202,7 +202,9 @@ it('renders the component on the server when a page fails to load', async () => 
 });
 
 it('still fails the server request when children fail to load', async () => {
-  const App = craftComponent('RouteLoadApp', () => div([CraftRouterOutlet()]));
+  const App = craftComponent('RouteLoadFailingApp', () =>
+    div([CraftRouterOutlet()]),
+  );
   await expect(
     renderCraft({
       config: {
@@ -219,5 +221,8 @@ it('still fails the server request when children fail to load', async () => {
       },
       url: '/children',
     }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({
+    _tag: 'CRAFT_ROUTE_LOAD_ERROR',
+    payload: { phase: 'children' },
+  });
 });

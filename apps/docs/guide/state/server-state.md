@@ -107,7 +107,9 @@ reload policy. It lets an insertion tell a reaction from an ordinary reload (the
 | `requestAborted` | the server request that owns the resource was aborted.                     |
 | `destroy`        | the primitive, its indexed entry or its injector was destroyed.            |
 
-`cancelled` only _describes_: it triggers nothing and offers no handle. A
+`cancelled` only _describes_ and offers no handle. The one reaction to it is
+built in: [`insertReactOnMutation` takes the optimistic change
+back](/guide/state/react-on-mutation#when-the-mutation-is-cancelled). A
 mutation called twice (`mutate('a')`, `mutate('b')`) emits `started a`,
 `cancelled a` (`params`), `started b`, `resolved b`. A stream loader's first
 published item settles its attempt; later stream items continue to update the

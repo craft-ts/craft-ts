@@ -65,6 +65,9 @@ const doubled =
 yield* doubled(); // 10
 ```
 
+If the followed computation throws, reading the state throws the same error until
+a source change makes the computation succeed again.
+
 ## Composing several insertions
 
 One insertion function gets crowded. Split it and compose with [`craftPipe`](/guide/concepts/insertion-pipes):

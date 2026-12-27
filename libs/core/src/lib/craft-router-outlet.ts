@@ -11,6 +11,10 @@ import { ɵcraftValueService } from './craft-service';
 import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
 import { ɵcraftAppState, ɵinjectCraftAppState } from './host/craft-app-state';
 import { CRAFT_DOCUMENT } from './host/craft-compat';
+import {
+  ɵCRAFT_MAX_REDIRECTS,
+  ɵredirectLoopError,
+} from './craft-redirect-limit';
 import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
 import {
@@ -314,6 +318,8 @@ export class CraftRouterOutletController {
   private _redirectedFrom: string | null = null;
   /** The next navigation to start is that redirection. */
   private _redirecting = false;
+  /** The addresses refused with a redirection since a page was last let in. */
+  private _redirections: string[] = [];
   private _pendingDeactivation = false;
   /** Whether the page of the activation under way, or what answers in its place, is on screen. */
   private _appeared = false;
@@ -351,7 +357,10 @@ export class CraftRouterOutletController {
       if (event.type !== 'NavigationStart') return;
       this._routeNavigationId = event.navigationId;
       // Someone else navigates: what this outlet refused may be asked for again.
-      if (!this._redirecting) this._redirectedFrom = null;
+      if (!this._redirecting) {
+        this._redirectedFrom = null;
+        this._redirections = [];
+      }
       this._redirecting = false;
     });
     const addressLeft = ɵinjectCraftAppState(CRAFT_ADDRESS_LEFT_LISTENERS);
@@ -675,6 +684,7 @@ export class CraftRouterOutletController {
             this.state.set('loaded');
           });
           this._admission = 'admitted';
+          this._redirections = [];
           this.publishHead();
           this.publishRouteActivation('activated');
         },
@@ -880,6 +890,13 @@ export class CraftRouterOutletController {
   private async redirect(target: string): Promise<void> {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
+    this._redirections.push(refused ?? this.router.url);
+    if (this._redirections.length > ɵCRAFT_MAX_REDIRECTS) {
+      this.errorHandler.handleError(ɵredirectLoopError(this._redirections));
+      this._redirections = [];
+      this.clearTarget();
+      return;
+    }
     this._redirectedFrom = refused;
     this._redirecting = true;
     try {
@@ -1093,6 +1110,7 @@ export class CraftRouterOutletController {
             this.state.set('loaded');
           });
           this._admission = 'admitted';
+          this._redirections = [];
           this.publishHead();
           this.publishRouteActivation('activated');
         },

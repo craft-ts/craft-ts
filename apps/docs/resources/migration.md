@@ -1,7 +1,7 @@
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:
-[0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
+[0.21](#upgrading-to-0-21), [0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
 [0.16](#upgrading-to-0-16), [0.15](#upgrading-to-0-15) or
 [0.14](#upgrading-to-0-14).
 
@@ -328,6 +328,89 @@ Services and primitives are identified by their runtime name, so two views canno
 both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+
+## Upgrading to 0.21
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### A cancelled mutation takes its optimistic change back
+
+`insertReactOnMutation` used to leave the optimistic value on screen when the
+mutation was cancelled (`cancelLoading()`, destroyed mutation, aborted
+request). It now [restores the previous
+value](/guide/state/react-on-mutation#when-the-mutation-is-cancelled). Remove
+any code that put the old value back by hand. If the write may have reached the
+server before the cancellation, reload the query.
+
+### `window.history.state` carries the position of the entry
+
+To undo a Back or Forward refused by `router.block` without rewriting the
+history, the router now adds a `ɵcraftIndex` key to the entries it writes (a
+state that is not a plain object is wrapped). `getCurrentNavigation()` and the
+router's own state are unchanged. Code that compares `window.history.state` as a
+whole must compare its own keys only.
+
+### Path parameters are decoded by the router
+
+**Breaking.** A path parameter used to reach the application as written in the
+address (`a%20b`), and `navigate` wrote it without encoding it. The router now
+[encodes on write and decodes once on read](/guide/state/url-state#path-encoding).
+
+- Remove `decodeURIComponent` applied to a path parameter, in a codec or in the
+  page: decoding twice turns `100%25` into an error or another value.
+- Remove `encodeURIComponent` applied to a value given to `navigate`,
+  `createUrlTree`, `redirectTo`, a router link or `pathParams.set`: it would be
+  encoded twice.
+- A `/` in a value is now written `%2F` and stays in its parameter.
+- Server functions and query parameters are unchanged.
+
+### A production build runs in production mode
+
+**Breaking.** A built app used to run with the development checks in the
+browser, because `isCraftDevMode()` read a missing `process` as development. It
+now follows `process.env.NODE_ENV`, which the bundler replaces. Your own
+`isCraftDevMode()` branches take the production side in a build. See
+[which mode you get](/guide/migration/production-mode).
+
+### A server in production refuses what a schema refuses
+
+**Breaking.** With `NODE_ENV=production`, a server used to accept a value its
+schema refuses. It now refuses it, as the browser and development already did.
+To accept such values again, provide a
+[policy](/guide/state/schema-validation#policy-and-exceptions):
+
+```typescript
+import { provideCraftSchemaValidationPolicy } from '@craft-ts/core';
+
+provideCraftSchemaValidationPolicy(() => ({ action: 'accept' }));
+```
+
+### Send and Copy prompt mask the page
+
+**Breaking.** In the AI context panel, **Send** and **Copy prompt** now replace
+the private texts and field values of the page with `[REDACTED]`. Button,
+heading and label texts are [kept](/guide/ai/send-context-webhook#what-is-masked).
+To send the texts and values as before, set `captureTextContent: true` in
+`provideSendContextToAi`. Sensitive areas, email addresses and recognised
+secrets stay masked.
+
+### A method called through `(yield* Service())` counts as a call
+
+**Breaking**, architecture tests only.
+[`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)
+missed calls such as `(yield* Toasts()).queue.push('Saved')`. It now counts
+them, so a method called from two places that way fails the test. Give each
+place its own method, named after what happens there:
+
+```typescript
+const queue = yield* state('queue', [] as string[], ({ update }) => ({
+  pushSaved: () => update((items) => [...items, 'Saved']),
+  pushDeleted: () => update((items) => [...items, 'Deleted']),
+}));
+```
+
+The application runs as before.
 
 ## Upgrading to 0.20
 

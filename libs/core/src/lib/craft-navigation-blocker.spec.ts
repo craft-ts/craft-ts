@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { CraftRouter, provideCraftRouter } from './craft-router';
@@ -94,6 +94,8 @@ describe('router.block (F-11)', () => {
     dirty.set(true);
 
     await popstateAfter(() => window.history.back());
+    // Undoing the move is a second traversal.
+    await popstateAfter(() => undefined);
     expect(window.location.pathname).toBe('/form');
     expect(router.url).toBe('/form');
     expect(blocker.status()).toBe('blocked');
@@ -133,5 +135,70 @@ describe('router.block (F-11)', () => {
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('lets proceed() run before the refused Back is undone', async () => {
+    const { router, blocker, dirty } = setup();
+    dirty.set(false);
+    await router.navigateByUrl('/other');
+    dirty.set(true);
+
+    await popstateAfter(() => window.history.back());
+    await blocker.proceed();
+    expect(router.url).toBe('/form');
+    await popstateAfter(() => undefined);
+
+    expect(window.location.pathname).toBe('/form');
+    expect(router.url).toBe('/form');
+  });
+
+  describe('a refused Back or Forward', () => {
+    // The refused move and the move that undoes it each take a turn of jsdom.
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const traverse = async (trigger: () => void) => {
+      await popstateAfter(trigger);
+      await settled();
+    };
+
+    const onSecondPage = async () => {
+      const { router, blocker, dirty } = setup();
+      dirty.set(false);
+      await router.navigateByUrl('/other');
+      await router.navigateByUrl('/third');
+      await traverse(() => window.history.back());
+      const length = window.history.length;
+      dirty.set(true);
+      return { router, blocker, dirty, length };
+    };
+
+    it.each([
+      ['Back', -1, 1, '/third'],
+      ['Forward', 1, -1, '/form'],
+    ])('%s leaves the history as it was', async (_, refused, then, reached) => {
+      const { router, dirty, length } = await onSecondPage();
+
+      await traverse(() => window.history.go(refused));
+      expect(window.location.pathname).toBe('/other');
+      expect(router.url).toBe('/other');
+      expect(window.history.length).toBe(length);
+
+      dirty.set(false);
+      await traverse(() => window.history.go(then));
+      expect(router.url).toBe(reached);
+    });
+
+    it('asks once, and keeps the state the page was opened with', async () => {
+      const { router, blocker, dirty } = setup();
+      dirty.set(false);
+      await router.navigateByUrl('/other', { state: { from: 'list' } });
+      const asked = vi.fn(() => true);
+      router.block({ when: asked });
+
+      await traverse(() => window.history.back());
+
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(blocker.status()).toBe('idle');
+      expect(window.history.state).toMatchObject({ from: 'list' });
+    });
   });
 });

@@ -51,11 +51,13 @@ describe('createBrowserHistory', () => {
     const history = createBrowserHistory(window);
     history.push('/a', { photo: '1' });
 
-    expect(window.history.state).toEqual({ photo: '1' });
+    expect(window.history.state).toMatchObject({ photo: '1' });
+    expect(history.getState()).toEqual({ photo: '1' });
 
     history.replace('/b', { photo: '2' });
 
-    expect(window.history.state).toEqual({ photo: '2' });
+    expect(window.history.state).toMatchObject({ photo: '2' });
+    expect(history.getState()).toEqual({ photo: '2' });
   });
 
   it('does not copy previous state when push or replace omit state', () => {
@@ -63,12 +65,14 @@ describe('createBrowserHistory', () => {
     history.push('/a', { photo: '1' });
     history.push('/b');
 
-    expect(window.history.state).toBeNull();
+    expect(window.history.state).not.toHaveProperty('photo');
+    expect(history.getState()).toBeNull();
 
     history.replace('/c', { photo: '2' });
     history.replace('/d');
 
-    expect(window.history.state).toBeNull();
+    expect(window.history.state).not.toHaveProperty('photo');
+    expect(history.getState()).toBeNull();
   });
 
   it('honors state on skip without writing history', () => {
@@ -78,7 +82,7 @@ describe('createBrowserHistory', () => {
 
     expect(history.get().pathname).toBe('/b');
     expect(window.location.pathname).toBe('/a');
-    expect(window.history.state).toEqual({ photo: '1' });
+    expect(window.history.state).toMatchObject({ photo: '1' });
     expect(history.getState()).toBeNull();
   });
 
