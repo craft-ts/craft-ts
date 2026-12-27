@@ -190,6 +190,7 @@ const guideSidebar: readonly SidebarEntry[] = [
         text: 'Template migrator',
         link: '/guide/components/template-migrator',
       },
+      { text: '.tsrx files (experimental)', link: '/guide/components/tsrx' },
     ],
   },
   {

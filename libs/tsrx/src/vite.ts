@@ -9,6 +9,9 @@ export function craftTsrx(): Plugin {
   return {
     name: 'craft-tsrx',
     enforce: 'pre',
+    // `lint-tsrx` pose un `tsconfig.json` temporaire dans le projet : Vite
+    // rechargerait toutes les pages ouvertes à chaque lint.
+    config: () => ({ server: { watch: { ignored: ['**/tsrx-lint-*/**'] } } }),
     // Vite n'applique les `paths` d'un tsconfig qu'aux importateurs TypeScript :
     // les imports d'un `.tsrx` sont résolus comme ceux d'un `.ts` voisin.
     resolveId(source, importer, options) {
