@@ -430,6 +430,14 @@ function setStringProperty(
   }
 }
 
+/** `backgroundColor` → `background-color`, `msTransform` → `-ms-transform`. */
+function cssNameOf(name: string): string {
+  if (name.startsWith('--')) return name;
+  if (name === 'cssFloat') return 'float';
+  const dashed = name.replace(/[A-Z]/g, '-$&').toLowerCase();
+  return /^(webkit|moz|ms)-/.test(dashed) ? `-${dashed}` : dashed;
+}
+
 function createStyleDeclaration(
   update: (css: string) => void,
 ): CSSStyleDeclaration {
@@ -454,17 +462,20 @@ function createStyleDeclaration(
   };
   return new Proxy(target, {
     get(current, property, receiver) {
-      if (typeof property === 'string' && values.has(property)) {
-        return values.get(property);
+      if (typeof property === 'string' && values.has(cssNameOf(property))) {
+        return values.get(cssNameOf(property));
       }
       return Reflect.get(current, property, receiver);
     },
     set(current, property, value, receiver) {
       if (typeof property === 'string' && !(property in current)) {
+        // The serialized text is read by the HTML parser, which knows CSS
+        // names only: `backgroundColor` would be dropped.
+        const name = cssNameOf(property);
         if (value === null || value === undefined || value === '') {
-          values.delete(property);
+          values.delete(name);
         } else {
-          values.set(property, String(value));
+          values.set(name, String(value));
         }
         sync();
         return true;

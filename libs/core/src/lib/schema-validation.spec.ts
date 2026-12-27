@@ -498,4 +498,38 @@ describe('Standard Schema validation', () => {
     source.set(3);
     expect(craftUse(total())).toBe(6);
   });
+
+  it.each(['development', 'production'])(
+    'refuses an invalid value by default in %s',
+    (mode) => {
+      vi.stubEnv('NODE_ENV', mode);
+      try {
+        const positive = schema<number, number>((value) =>
+          typeof value === 'number' && value >= 0
+            ? { value }
+            : { issues: [{ message: 'positive number expected' }] },
+        );
+        const source = signal(1);
+        const { injector } = boot();
+        const total = injector.run(() =>
+          craftUse(
+            state('total', {
+              $self: computed(() => source()),
+              schema: positive,
+            }),
+          ),
+        );
+        expect(craftUse(total())).toBe(1);
+
+        source.set(-1);
+
+        expect(craftUse(total())).toBe(1);
+        expect(craftUse(total.exceptions()).parse.state?._tag).toBe(
+          'SCHEMA_VALIDATION_ERROR',
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 });

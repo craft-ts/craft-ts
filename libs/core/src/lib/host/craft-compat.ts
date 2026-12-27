@@ -329,23 +329,31 @@ export class CraftErrorHandler {
   }
 }
 
+// The library is compiled without Node types, and only this name is read.
+declare const process: { env: { NODE_ENV?: string } };
+
 let craftDevMode: boolean | undefined;
 
 export function ɵsetCraftDevMode(isDev: boolean | undefined): void {
   craftDevMode = isDev;
 }
 
+/**
+ * Whether the app runs in development. A bundler answers when it builds: it
+ * replaces `process.env.NODE_ENV`, written literally here, with the mode. A
+ * runtime with `process` answers itself, and an unset `NODE_ENV` is
+ * development. A browser given no mode at all is production: an app shipped
+ * without a bundler must not get the development checks.
+ */
 export function isCraftDevMode(): boolean {
   if (craftDevMode !== undefined) {
     return craftDevMode;
   }
-  const nodeProcess = (
-    globalThis as { process?: { env?: { NODE_ENV?: string } } }
-  ).process;
-  return (
-    typeof nodeProcess === 'undefined' ||
-    nodeProcess.env?.NODE_ENV !== 'production'
-  );
+  try {
+    return process.env.NODE_ENV !== 'production';
+  } catch {
+    return false;
+  }
 }
 
 /** The host element of the component being created. */

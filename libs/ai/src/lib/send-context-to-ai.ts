@@ -35,6 +35,7 @@ import {
   isCraftException,
 } from '@craft-ts/core';
 import { relayShownSnapshots } from './send-context-snapshot';
+import { describeElementForAi, outerHtmlForAi } from './send-context-mask';
 import {
   createSendContextToAiBuffer,
   type SendContextToAiBuffer,
@@ -171,13 +172,8 @@ function installAiContextMenuListener({
         hostName,
         tagList,
         coords: { x: event.clientX, y: event.clientY },
-        clickedElement: {
-          tagName: clickedElement.tagName.toLowerCase(),
-          textContent: (clickedElement.textContent ?? '').trim().slice(0, 500),
-          outerHTML: (clickedElement.outerHTML ?? '').slice(0, 2000),
-        },
+        clickedNode: clickedElement,
         captureElement: element,
-        outerHTML: (element.outerHTML ?? '').slice(0, 2000),
       });
     });
   };
@@ -230,13 +226,23 @@ function closeOverlay(overlay: Overlay | null): null {
   return null;
 }
 
-/** What a right-click captures, before the app snapshot is attached. */
+/** What a right-click or the picker points at, before anything is read. */
+export type ElementSelection = Pick<
+  SendContextPayload,
+  'hostName' | 'tagList' | 'coords'
+> & {
+  readonly clickedNode: Element;
+  readonly captureElement: Element;
+};
+
+/** The selection as it may leave: masked, before the snapshot is attached. */
 export type CapturedContext = Omit<SendContextPayload, 'snapshot'> & {
   readonly captureElement?: Element;
+  readonly clickedNode?: Element;
 };
 
 export type AiContextMenuController = {
-  open(ctx: CapturedContext): void;
+  open(selection: ElementSelection): void;
 };
 
 const aiContextMenuControllerService = ɵcraftValueService(
@@ -293,6 +299,7 @@ export function createAiContextMenuController({
   sendButtonLabel,
   launcherLabel,
   theme,
+  captureTextContent,
 }: {
   injector: CraftInjector;
   buffer: SendContextToAiBuffer;
@@ -310,6 +317,7 @@ export function createAiContextMenuController({
   sendButtonLabel?: string;
   launcherLabel?: string;
   theme?: SendContextTheme;
+  captureTextContent?: boolean;
 }): AiContextMenuController {
   let menu: Overlay | null = null;
   let dialog: Overlay | null = null;
@@ -337,8 +345,24 @@ export function createAiContextMenuController({
     destroyRef.onDestroy(() => subscription.unsubscribe());
   }
 
+  // Masking can give two elements the same markup: a selected target stays the
+  // element it came from, as long as that element is on the page.
+  const targetElements = new WeakMap<SendContextTarget, Element>();
+
   function sameTarget(a: SendContextTarget, b: SendContextTarget): boolean {
+    const first = targetElements.get(a);
+    const second = targetElements.get(b);
+    if (first && second && first.isConnected) return first === second;
     return a.tagName === b.tagName && a.outerHTML === b.outerHTML;
+  }
+
+  function captureSelection(selection: ElementSelection): CapturedContext {
+    const mask = { captureTextContent };
+    return {
+      ...selection,
+      clickedElement: describeElementForAi(selection.clickedNode, mask),
+      outerHTML: outerHtmlForAi(selection.captureElement, mask),
+    };
   }
 
   function addTarget(target: SendContextTarget): void {
@@ -431,7 +455,11 @@ export function createAiContextMenuController({
     get payload() {
       const captured = capturedSignal();
       if (!captured) return undefined;
-      const { captureElement: _captureElement, ...rest } = captured;
+      const {
+        captureElement: _captureElement,
+        clickedNode: _clickedNode,
+        ...rest
+      } = captured;
       return { ...rest, snapshot: buffer.snapshot() };
     },
     endpoint,
@@ -442,6 +470,7 @@ export function createAiContextMenuController({
     chatSections: chatSections ?? [],
     chatActions: chatActions ?? [],
     exportSections: exportSections ?? [],
+    captureTextContent,
     get selectedClipId() {
       return snapshotSignal().activeClipId;
     },
@@ -473,7 +502,7 @@ export function createAiContextMenuController({
       (host) =>
         mountCraftComponent(AiSendDialog, host, injector, {
           payload: function* () {
-            return payload;
+            return { ...payload, captureTextContent };
           },
           onClose: closeDialog as unknown as Output<() => void>,
         }),
@@ -504,11 +533,13 @@ export function createAiContextMenuController({
     if (ctx) {
       capturedSignal.set(ctx);
       if (ctx.clickedElement) {
-        addTarget({
+        const target = {
           tagName: ctx.clickedElement.tagName,
           textContent: ctx.clickedElement.textContent,
           outerHTML: ctx.clickedElement.outerHTML,
-        });
+        };
+        if (ctx.clickedNode) targetElements.set(target, ctx.clickedNode);
+        addTarget(target);
       }
       for (const target of ctx.targets ?? []) addTarget(target);
     }
@@ -568,18 +599,15 @@ export function createAiContextMenuController({
       component = component.parentElement;
     const context = component ? aiComponentContexts.get(component) : undefined;
     cancelTargetSelection();
-    onSelect({
-      hostName: context?.hostName ?? target.tagName.toLowerCase(),
-      tagList: context?.tagList ?? [],
-      coords: { x: event.clientX, y: event.clientY },
-      clickedElement: {
-        tagName: target.tagName.toLowerCase(),
-        textContent: (target.textContent ?? '').trim().slice(0, 500),
-        outerHTML: target.outerHTML.slice(0, 2000),
-      },
-      captureElement: component ?? target,
-      outerHTML: (component ?? target).outerHTML.slice(0, 2000),
-    });
+    onSelect(
+      captureSelection({
+        hostName: context?.hostName ?? target.tagName.toLowerCase(),
+        tagList: context?.tagList ?? [],
+        coords: { x: event.clientX, y: event.clientY },
+        clickedNode: target,
+        captureElement: component ?? target,
+      }),
+    );
   }
 
   function cancelWithEscape(event: KeyboardEvent): void {
@@ -622,7 +650,8 @@ export function createAiContextMenuController({
   });
 
   return {
-    open(ctx: CapturedContext): void {
+    open(selection: ElementSelection): void {
+      const ctx = captureSelection(selection);
       cancelTargetSelection();
       closeMenu();
       // The session chat survives a right-click and absorbs the new element;
@@ -669,6 +698,13 @@ export interface SendContextToAiOptions {
   readonly endpoint?: string;
   /** Label for the webhook action. Defaults to `Send`. */
   readonly sendButtonLabel?: string;
+  /**
+   * Send the texts and values of the page. By default only the names of things
+   * leave (buttons, headings, labels, tabs, menu entries) and the rest is
+   * `[REDACTED]`. Sensitive areas and fields, email addresses and secrets stay
+   * masked either way. Defaults to false.
+   */
+  readonly captureTextContent?: boolean;
   /** Start recording at app startup. Defaults to true. */
   readonly recording?: boolean;
   /** Set false when a separate `provideCraftDebugSessionCapture` is installed. */
@@ -1381,7 +1417,9 @@ export function provideSendContextToAi(
     provideSendContextChatActionsDefault(),
     provideSendContextExportSectionsDefault(),
     provideSendContextToAiBuffer(() =>
-      createSendContextToAiBuffer(ɵinjectAppSnapshotRegistry()),
+      createSendContextToAiBuffer(ɵinjectAppSnapshotRegistry(), {
+        captureTextContent: options.captureTextContent,
+      }),
     ) as Provider,
     provideAiContextMenuController(() =>
       createAiContextMenuController({
@@ -1402,6 +1440,7 @@ export function provideSendContextToAi(
         sendButtonLabel: options.sendButtonLabel,
         launcherLabel: options.launcherLabel,
         theme: options.theme,
+        captureTextContent: options.captureTextContent,
       }),
     ),
     provideFnWrapper(

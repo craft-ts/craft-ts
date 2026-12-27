@@ -1,5 +1,4 @@
 import {
-  isCraftDevMode,
   runInCraftContext,
   type CraftInjector,
   type Signal,
@@ -61,12 +60,9 @@ export type SchemaValidationPolicy = (
   context: SchemaValidationContext,
 ) => SchemaValidationDecision;
 
-const defaultSchemaValidationPolicy: SchemaValidationPolicy = (context) => {
-  // Invalid data is useful feedback during development. In production the
-  // application can keep running while the policy callback reports it.
-  void context;
-  return { action: isCraftDevMode() ? 'reject' : 'accept' };
-};
+const defaultSchemaValidationPolicy: SchemaValidationPolicy = () => ({
+  action: 'reject',
+});
 
 const craftSchemaValidationPolicyService = ɵcraftValueService(
   { name: 'CraftSchemaValidationPolicy', providedIn: 'toProvide' },
@@ -97,7 +93,7 @@ export const ɵinjectCraftSchemaValidationPolicyIn = (
   } catch (error) {
     // This service is provider-capable so apps can override the policy at a
     // boundary. Most boundaries do not need an override, though; preserve the
-    // documented development/production default when none was provided.
+    // documented default when none was provided.
     if (
       error instanceof Error &&
       error.message ===

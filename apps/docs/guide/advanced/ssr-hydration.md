@@ -119,6 +119,30 @@ Call `app.destroy()` when the application host is removed. Pass `host`,
 Use `hydrateCraft` directly when the application needs to force hydration or
 pass hydration-specific options.
 
+## What the server HTML shows
+
+Before any script runs, the page shows the values and styles of the client
+render: the `value` of a `<textarea>` is written as its content, the `value` of
+a `<select>` marks the matching option as `selected`, and a camelCase style such
+as `backgroundColor` is written as `background-color`.
+
+Rows written directly in a `<table>`, without a `tbody`, hydrate as they render
+on the client: the `<tbody>` the HTML parser adds around them is removed at
+hydration (as is the `<colgroup>` it adds around a `<col>`). A rule such as
+`tbody > tr` therefore matches only a `tbody` your template writes.
+
+## Input entered before hydration
+
+The server HTML can be filled in before the page is hydrated. What the person
+typed, checked or chose is kept: once the listeners are attached, Craft enters
+it again, so the application hears it. A text field or a list receives `input`
+then `change`; a checkbox or a radio is clicked, which also fires `click`. A
+field nobody touched receives no event.
+
+This also covers the values a browser restores by itself after a reload. When
+hydration waits for pending work, the field gets its events at the end of that
+wait.
+
 ## Choose what SSR does with pending data
 
 The boundary that detaches the pending subtree owns its SSR policy; the

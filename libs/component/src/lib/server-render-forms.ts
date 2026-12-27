@@ -1,6 +1,6 @@
 /**
- * What a server render adds to the forms that work without JavaScript: the
- * signed token, and the texts of a refused post where HTML expects them.
+ * What a server render adds after the mount: field values where HTML expects
+ * them, and the signed token of the forms that work without JavaScript.
  */
 import type { CraftFormRender, CraftFormResult } from '@craft-ts/core';
 import {
@@ -15,6 +15,7 @@ export async function completeServerForms(
   document: Document,
   render: CraftFormRender | undefined,
 ): Promise<void> {
+  completeFieldValues(roots);
   const forms = roots
     .flatMap((root) => [...root.querySelectorAll('form')])
     .filter((form) => form.getAttribute(ɵCRAFT_FORM_ATTRIBUTE) !== null);
@@ -25,16 +26,25 @@ export async function completeServerForms(
         `CRAFT_FORM_CONTEXT_MISSING: the form of "${id}" needs the token of a request. Give the render the form of serverForms.page(request). A prerendered page cannot hold such a form.`,
       );
     }
-    for (const textarea of form.querySelectorAll('textarea')) {
-      writeText(textarea);
-    }
-    for (const select of form.querySelectorAll('select')) markSelected(select);
     const token = document.createElement('input');
     token.setAttribute('type', 'hidden');
     token.setAttribute('name', ɵCRAFT_FORM_TOKEN_FIELD);
     token.setAttribute('value', await render.token(id));
     // Unmarked: hydration leaves it where it is.
     form.insertBefore(token, form.firstChild);
+  }
+}
+
+/**
+ * HTML has no `value` attribute on a `<textarea>` or a `<select>`: written as
+ * one, the field stays empty or shows its first option until the script runs.
+ */
+function completeFieldValues(roots: readonly Element[]): void {
+  for (const root of roots) {
+    for (const textarea of root.querySelectorAll('textarea')) {
+      writeText(textarea);
+    }
+    for (const select of root.querySelectorAll('select')) markSelected(select);
   }
 }
 
@@ -54,7 +64,11 @@ function markSelected(select: Element): void {
   if (value === null) return;
   select.removeAttribute('value');
   for (const option of select.querySelectorAll('option')) {
-    if ((option.getAttribute('value') ?? option.textContent) === value) {
+    // Without a `value`, an option is worth its text, spaces collapsed.
+    const own =
+      option.getAttribute('value') ??
+      (option.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (own === value) {
       option.setAttribute('selected', '');
     }
   }
