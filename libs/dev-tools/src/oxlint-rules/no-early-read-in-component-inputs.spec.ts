@@ -38,6 +38,17 @@ describe('no-early-read-in-component-inputs', () => {
     ]);
   });
 
+  it('looks into a generic component too', async () => {
+    const messages = await lint(`
+      craftGenericComponent('table', function* <T>(inputs) {
+        const size = yield* currentSize();
+        return div([Badge({ size })]);
+      }, callProps);
+    `);
+
+    expect(messages).toHaveLength(1);
+  });
+
   it('accepts readers, plain values and reads made in a later function', async () => {
     const messages = await lint(`
       craftComponent('view', function* () {

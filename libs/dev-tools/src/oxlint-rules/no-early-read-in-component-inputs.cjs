@@ -1,5 +1,7 @@
 'use strict';
 
+const { isComponentFactory } = require('./component-factory-utils.cjs');
+
 // A component factory runs once. A value read there and handed to a child
 // component is a constant: the child never sees it change. Since an input also
 // takes a plain value, the types no longer report it.
@@ -26,12 +28,12 @@ function isRead(node) {
   return name !== undefined && /^[a-z_$]/.test(name);
 }
 
-function isComponentFactory(node) {
+function isFactoryArgument(node) {
   const parent = node.parent;
   return (
     parent?.type === 'CallExpression' &&
     parent.callee.type === 'Identifier' &&
-    parent.callee.name === 'craftComponent' &&
+    isComponentFactory(parent.callee.name) &&
     parent.arguments.includes(node)
   );
 }
@@ -112,7 +114,7 @@ module.exports = {
           return;
         }
         const factory = enclosingFunction(node);
-        if (!factory || !isComponentFactory(factory)) return;
+        if (!factory || !isFactoryArgument(factory)) return;
         for (const property of props.properties) {
           if (property.type !== 'Property') continue;
           if (!readsEarly(property.value, factory)) continue;
