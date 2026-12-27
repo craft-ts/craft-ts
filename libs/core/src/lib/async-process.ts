@@ -1983,6 +1983,7 @@ function createAsyncProcessRef<
           (AsyncProcessConfig as { equal?: (a: any, b: any) => boolean }).equal,
         )
       : (AsyncProcessConfig as { equal?: (a: any, b: any) => boolean }).equal,
+    ɵparamsAreEvents: hasMethodTrigger || isConnectedToSource,
     loader: wrappedLoader,
     attempts,
     stream: wrappedStream,
@@ -1999,6 +2000,7 @@ function createAsyncProcessRef<
       >({
         ...AsyncProcessConfig,
         params: resourceParamsSrc,
+        ɵparamsAreEvents: hasMethodTrigger || isConnectedToSource,
         loader: wrappedLoader,
         attempts,
         stream: wrappedStream,

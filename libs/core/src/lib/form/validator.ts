@@ -1,6 +1,6 @@
 import {
   computed,
-  effect,
+  ɵdataEffect,
   Signal,
   signal,
   untracked,
@@ -933,7 +933,7 @@ function createCustomAsyncValidator<
     >(undefined);
 
     // Trigger the resource when the value changes.
-    effect(() => {
+    ɵdataEffect(() => {
       const v = context.value() as AsyncValidatorRequest<TResourceRef>;
       const target = rawReactiveFacade(untracked(() => resourceTarget())) as
         | {

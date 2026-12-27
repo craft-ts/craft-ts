@@ -2308,6 +2308,7 @@ function createMutationRef<
           (mutationConfig as { equal?: (a: any, b: any) => boolean }).equal,
         )
       : (mutationConfig as { equal?: (a: any, b: any) => boolean }).equal,
+    ɵparamsAreEvents: hasMethodTrigger || isConnectedToSource,
     loader: wrappedLoader,
     attempts,
     stream: wrappedStream,
@@ -2336,6 +2337,7 @@ function createMutationRef<
       >({
         ...mutationConfig,
         params: resourceParamsSrc,
+        ɵparamsAreEvents: hasMethodTrigger || isConnectedToSource,
         loader: wrappedLoader,
         attempts,
         stream: wrappedStream,

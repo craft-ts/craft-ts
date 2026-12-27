@@ -1,6 +1,6 @@
 import {
   DestroyRef,
-  effect,
+  ɵdataEffect,
   inject,
   ResourceRef,
   ResourceStatus,
@@ -388,7 +388,7 @@ function trackEntries(
   if (typeof identifier !== 'function') return () => undefined;
 
   // Selection: stale reselection and gc.
-  effect(() => {
+  ɵdataEffect(() => {
     const current = params();
     const id = current == null ? undefined : identifier(current);
     const entry = id === undefined ? undefined : resources()[id];

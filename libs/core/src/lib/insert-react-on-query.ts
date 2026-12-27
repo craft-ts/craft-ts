@@ -1,4 +1,4 @@
-import { effect } from './host/craft-compat';
+import { ɵdataEffect } from './host/craft-compat';
 import type { InsertionsStateFactory } from './query.core';
 import {
   rawReactiveFacade,
@@ -48,7 +48,7 @@ export function insertReactOnQuery<QueryValue, StateValue, Insertions>(
     const stateSignal = rawReactiveValue(context.state);
     const insertions = rawReactiveFacade(context.insertions);
 
-    effect(() => {
+    ɵdataEffect(() => {
       const queryValue = querySignal();
       if (queryValue === undefined) return;
 

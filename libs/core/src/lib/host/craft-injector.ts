@@ -1,4 +1,5 @@
 import type { CraftDiDiagnosticCode } from '../diagnostics';
+import { ɵinjectorReserves } from './craft-injector-reserves';
 
 export type CraftProvider<T = unknown> =
   | { token: object; useValue: T; multi?: boolean; collection?: boolean }
@@ -428,6 +429,7 @@ class NativeCraftInjector implements CraftInjector {
       );
     }
     const child = new NativeCraftInjector(declarations, this, true);
+    ɵinjectorReserves?.adopt(child);
     const last = this.lastChild;
     if (last) {
       last.nextSibling = child;
@@ -605,7 +607,12 @@ class NativeCraftInjector implements CraftInjector {
     });
     let value: unknown;
     try {
-      value = provider.useFactory(this);
+      value =
+        ɵinjectorReserves === undefined
+          ? provider.useFactory(this)
+          : ɵinjectorReserves.instantiate(this, () =>
+              provider.useFactory(this),
+            );
     } finally {
       activeProviderResolutions.pop();
     }
@@ -631,7 +638,11 @@ class NativeCraftInjector implements CraftInjector {
     // Built where it is kept: a default asked for by a child (a token defined
     // after this injector, in a lazy route) must not take the child's host,
     // providers or lifetime.
-    const value = this.run(() => readDefaultFactory(token));
+    const build = () => this.run(() => readDefaultFactory(token));
+    const value =
+      ɵinjectorReserves === undefined
+        ? build()
+        : ɵinjectorReserves.instantiate(this, build);
     if (value !== ɵNOT_FOUND) {
       const extra = (this.extra ??= new InjectorExtra());
       (extra.defaultValues ??= new Map()).set(token, value);

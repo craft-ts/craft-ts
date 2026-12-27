@@ -14,6 +14,10 @@ import {
   ɵtrackComputedNode,
   type ɵReleasableComputed,
 } from './craft-computed-release';
+import {
+  ɵinstallInjectorReserves,
+  type ɵReserveInjector,
+} from './craft-injector-reserves';
 
 // alien-signals v3 flushes effects synchronously. Outlet view-transition
 // swaps also run CRAFT_SYNC_TEMPLATE_FLUSH inside startViewTransition.
@@ -99,7 +103,9 @@ let runningWatchers = 0;
 const watcherFailures: unknown[] = [];
 
 function raiseWatcherFailures(): void {
-  if (runningWatchers || batchDepth || !watcherFailures.length) return;
+  if (runningWatchers || batchDepth || !watcherFailures.length || runningDue) {
+    return;
+  }
   const [first, ...rest] = watcherFailures.splice(0);
   throw rest.length
     ? new AggregateError([first, ...rest], 'Several watchers failed')
@@ -333,6 +339,7 @@ export function craftLinkedSignal<T>(options: {
     if (activeRerun) activeRerun.wrote = true;
     openPublication();
     revision(untracked(() => revision()) + 1);
+    drainHeldBatchEnds();
     raiseWatcherFailures();
   };
   value.update = (update) => value.set(update(untracked(value)));
@@ -343,7 +350,41 @@ export function craftLinkedSignal<T>(options: {
 
 export function craftWatch(
   fn: () => void | (() => void),
-  _options?: CraftWatchOptions,
+  options?: CraftWatchOptions,
+): { destroy(): void } {
+  return watchWith(createEffect, fn, options);
+}
+
+/**
+ * {@link craftWatch} for an effect that belongs to the view it is created in:
+ * it is suspended while that view is kept in reserve (see {@link ɵReserve}).
+ * A plain `craftWatch` never is: it is the plumbing of primitives and streams,
+ * which keeps running.
+ */
+export function ɵcraftViewWatch(
+  fn: () => void | (() => void),
+  options?: CraftWatchOptions,
+): { destroy(): void } {
+  return watchWith(startEffect, fn, options);
+}
+
+/**
+ * {@link craftWatch} for the data of a primitive (a cache, a persistence, a
+ * reaction to a source). It keeps running while the view it is created in is
+ * kept in reserve, but in a reserve it waits for the flush to be over like the
+ * effects of the view, so that what guards it runs first.
+ */
+export function ɵcraftDataWatch(
+  fn: () => void | (() => void),
+  options?: CraftWatchOptions,
+): { destroy(): void } {
+  return watchWith(startDataEffect, fn, options);
+}
+
+function watchWith(
+  start: typeof createEffect,
+  fn: () => void | (() => void),
+  options?: CraftWatchOptions,
 ): { destroy(): void } {
   // alien-signals has no injector ownership. The overload preserves the Task 2
   // call shape; boundary helpers remain responsible for injector teardown.
@@ -352,7 +393,7 @@ export function craftWatch(
   let starting = true;
   let startFailure: { readonly error: unknown } | undefined;
   const destroy = untracked(() =>
-    createEffect(() => {
+    start(() => {
       runningWatchers++;
       try {
         return fn();
@@ -365,7 +406,7 @@ export function craftWatch(
       } finally {
         runningWatchers--;
       }
-    }, _options?.ɵnaming),
+    }, options?.ɵnaming),
   );
   starting = false;
   if (startFailure) {
@@ -378,7 +419,8 @@ export function craftWatch(
 /**
  * A kernel effect for a host that owns it and needs no cleanup registration:
  * `fn` runs now and after each change, detached from the active subscriber
- * like {@link craftWatch}. Returns what stops it.
+ * like {@link craftWatch}. Returns what stops it. It is a view effect:
+ * suspended with the reserve it is created in, like {@link ɵcraftViewWatch}.
  */
 export function ɵcraftDetachedEffect(
   fn: () => void,
@@ -386,7 +428,7 @@ export function ɵcraftDetachedEffect(
 ): () => void {
   const previous = setActiveSub();
   try {
-    return createEffect(fn, naming);
+    return startEffect(fn, naming);
   } finally {
     setActiveSub(previous);
   }
@@ -418,7 +460,14 @@ const MAX_RERUNS_PER_PUBLICATION = 100;
 let publication = 0;
 // Innermost effect re-running now. Only one that writes can close a cycle: a
 // mere reader is woken as often as its source is written, which is legitimate.
-type EffectReruns = { publication: number; count: number; wrote: boolean };
+type EffectReruns = {
+  publication: number;
+  count: number;
+  wrote: boolean;
+  // Only on the frames `ɵrunInReserve` opens: the frame of an ordinary effect
+  // has none, so what it creates when it re-runs belongs to no reserve.
+  reserve?: ɵReserve;
+};
 let activeRerun: EffectReruns | undefined;
 
 /** A write or a batch made while nothing runs starts a count of its own. */
@@ -543,6 +592,7 @@ function drainBatchEnds(): void {
   } finally {
     closingBatch = false;
   }
+  if (due.length) runDueEffects();
   if (failed) throw failure;
   raiseWatcherFailures();
 }
@@ -582,4 +632,396 @@ export function isCraftSignal(value: unknown): value is CraftSignal<unknown> {
     typeof value === 'function' &&
     (value as Partial<CraftSignal<unknown>>)[CRAFT_SIGNAL] === true
   );
+}
+
+// --- Reserves: effects suspended with a view that is kept ------------------
+//
+// A view taken out of the document but kept (`keepAlive`) holds a reserve.
+// Its effects stay subscribed to nothing while the reserve is held, and the
+// ones a change reached run again when it is woken. This is written around the
+// effect, not in alien-signals: a held effect that is notified runs neither
+// its body nor its cleanup, records itself as stale and reads a private wake
+// signal. Reading something is what matters: an alien-signals effect that
+// reads nothing leaves the graph for good. For the same reason the cleanup is
+// kept here: alien-signals would run it before knowing the body is skipped.
+
+type ReservedEffect = {
+  /** Creation order, which is the order stale effects run again in. */
+  readonly order: number;
+  /** Whether it is waiting in `due`. */
+  due: boolean;
+  /** Its turn: runs the body it put off. */
+  run(): void;
+};
+
+// The kernel wakes effects in the order they subscribed to a signal. A kept view
+// keeps its subscriptions while what guards it (a condition, a list source) may
+// drop and take them again, and would then run first, with a value the guard
+// excludes. So a reserved effect a change reaches does not run at once: it waits
+// here for the flush to be over, and the waiting ones run in creation order,
+// which puts a guard before what it guards. Each wait holds one batch end, so
+// the path of the other effects and writes is not touched.
+// A binary heap on `order`: more arrive while the oldest ones run, and a new one
+// may guard those still waiting.
+const due: ReservedEffect[] = [];
+let runningDue = false;
+
+function putOff(effect: ReservedEffect): void {
+  if (effect.due) return;
+  effect.due = true;
+  let at = due.push(effect) - 1;
+  while (at > 0) {
+    const up = (at - 1) >> 1;
+    if (due[up].order < effect.order) break;
+    due[at] = due[up];
+    at = up;
+  }
+  due[at] = effect;
+}
+
+function takeOldest(): ReservedEffect | undefined {
+  const oldest = due[0];
+  const last = due.pop();
+  if (last && due.length) {
+    let at = 0;
+    for (let down = 1; down < due.length; down = 2 * at + 1) {
+      if (down + 1 < due.length && due[down + 1].order < due[down].order) {
+        down++;
+      }
+      if (last.order < due[down].order) break;
+      due[at] = due[down];
+      at = down;
+    }
+    due[at] = last;
+  }
+  return oldest;
+}
+
+function runDueEffects(): void {
+  // An open user batch has published nothing yet: its end comes back here.
+  if (runningDue || batchDepth) return;
+  runningDue = true;
+  try {
+    for (let next = takeOldest(); next; next = takeOldest()) {
+      next.due = false;
+      try {
+        next.run();
+        drainHeldBatchEnds();
+      } catch (error) {
+        watcherFailures.push(error);
+      }
+    }
+  } finally {
+    runningDue = false;
+  }
+}
+
+/**
+ * One suspendable group of effects, nested like the views that own them: an
+ * effect is suspended while its reserve, or any ancestor of it, is held.
+ */
+export type ɵReserve = {
+  readonly parent: ɵReserve | undefined;
+  /** Held itself; see `ɵisReserveHeld` for the effective state. */
+  held: boolean;
+  /** Creation order of the reserve, before that of every effect inside it. */
+  readonly order: number;
+  /** Effects notified while this was the outermost held reserve above them. */
+  readonly stale: Set<ReservedEffect>;
+  listeners: Set<() => void> | undefined;
+};
+
+let reservedOrder = 0;
+// Set while `ɵrunAsReserveHost` waits for the effect it is about.
+let hostOrder: number | undefined;
+let injectorReserves: WeakMap<object, ɵReserve> | undefined;
+
+/** The reserve what is created now belongs to. */
+export function ɵcurrentReserve(): ɵReserve | undefined {
+  return activeRerun?.reserve;
+}
+
+/** A new reserve, awake, inside the current one. */
+export function ɵcreateReserve(): ɵReserve {
+  if (!injectorReserves) installInjectorHooks();
+  return {
+    parent: activeRerun?.reserve,
+    held: false,
+    order: reservedOrder++,
+    stale: new Set(),
+    listeners: undefined,
+  };
+}
+
+/**
+ * Runs `fn` with `reserve` as the current one (`undefined`: none): the effects
+ * and injectors it creates belong to it.
+ */
+export function ɵrunInReserve<T>(
+  reserve: ɵReserve | undefined,
+  fn: () => T,
+): T {
+  const outer = activeRerun;
+  if (outer?.reserve === reserve) return fn();
+  const frame: EffectReruns = {
+    publication: 0,
+    count: 0,
+    wrote: false,
+    reserve,
+  };
+  activeRerun = frame;
+  try {
+    return fn();
+  } finally {
+    activeRerun = outer;
+    // A write made here is still a write of the effect that is running: its
+    // cycle is detected from that.
+    if (outer && frame.wrote) outer.wrote = true;
+  }
+}
+
+/**
+ * `ɵrunInReserve` for the effect that guards the whole content of `reserve`:
+ * the first one `fn` creates runs before the others whenever they wait together,
+ * even if it is created again after them (a row whose item changed).
+ */
+export function ɵrunAsReserveHost<T>(reserve: ɵReserve, fn: () => T): T {
+  const outer = hostOrder;
+  hostOrder = reserve.order;
+  try {
+    return ɵrunInReserve(reserve, fn);
+  } finally {
+    hostOrder = outer;
+  }
+}
+
+/** The outermost held reserve from `reserve` upwards, if any. */
+function holderOf(reserve: ɵReserve): ɵReserve | undefined {
+  let holder: ɵReserve | undefined;
+  for (
+    let current: ɵReserve | undefined = reserve;
+    current;
+    current = current.parent
+  ) {
+    if (current.held) holder = current;
+  }
+  return holder;
+}
+
+/** Whether `reserve` is suspended, by itself or by an ancestor. */
+export function ɵisReserveHeld(reserve: ɵReserve): boolean {
+  return holderOf(reserve) !== undefined;
+}
+
+// Live iteration: a listener another one unsubscribes is not called. A throw
+// must not leave the others unaware, so it is held like a watcher failure.
+function notifyReserve(reserve: ɵReserve): void {
+  if (!reserve.listeners) return;
+  for (const listener of reserve.listeners) {
+    try {
+      listener();
+    } catch (error) {
+      watcherFailures.push(error);
+    }
+  }
+}
+
+/** Suspends the effects of `reserve` and of the reserves inside it. */
+export function ɵholdReserve(reserve: ɵReserve): void {
+  if (reserve.held) return;
+  reserve.held = true;
+  notifyReserve(reserve);
+  raiseWatcherFailures();
+}
+
+/**
+ * Releases these reserves together: the effects a change reached while they
+ * were held run again, in creation order. An effect another reserve still
+ * holds waits for that one. Called from a running effect, they run after it
+ * returns (see `craftBatch`).
+ */
+export function ɵwakeReserves(reserves: readonly ɵReserve[]): void {
+  craftBatch(() => {
+    for (const reserve of reserves) {
+      reserve.held = false;
+      for (const effect of reserve.stale) putOff(effect);
+      reserve.stale.clear();
+    }
+    for (const reserve of reserves) notifyReserve(reserve);
+  });
+}
+
+/**
+ * Calls `listener` each time `reserve` becomes suspended or stops being so,
+ * whether by itself or by an ancestor. Returns what unsubscribes, which the
+ * caller must call: the ancestors would otherwise retain the listener.
+ */
+export function ɵonReserveChange(
+  reserve: ɵReserve,
+  listener: (held: boolean) => void,
+): () => void {
+  let known = ɵisReserveHeld(reserve);
+  const check = () => {
+    const held = ɵisReserveHeld(reserve);
+    if (held === known) return;
+    known = held;
+    listener(held);
+  };
+  for (
+    let current: ɵReserve | undefined = reserve;
+    current;
+    current = current.parent
+  ) {
+    (current.listeners ??= new Set()).add(check);
+  }
+  return () => {
+    for (
+      let current: ɵReserve | undefined = reserve;
+      current;
+      current = current.parent
+    ) {
+      current.listeners?.delete(check);
+    }
+  };
+}
+
+/**
+ * Runs `fn` in `reserve` once it is not suspended: now, or when it is woken.
+ * For work that starts outside an effect (a task, a settled promise), which
+ * would otherwise run in a kept view. Returns what cancels a pending run.
+ */
+export function ɵwhenAwake(
+  reserve: ɵReserve | undefined,
+  fn: () => void,
+): () => void {
+  if (!reserve || !ɵisReserveHeld(reserve)) {
+    ɵrunInReserve(reserve, fn);
+    return () => undefined;
+  }
+  // Only a change is notified, and from held the only one is to awake.
+  const cancel = ɵonReserveChange(reserve, () => {
+    cancel();
+    ɵrunInReserve(reserve, fn);
+  });
+  return cancel;
+}
+
+// A service built for the first time from inside a kept view must not be
+// suspended with it: a provider is built in the reserve of the injector that
+// keeps the instance, not of whoever asked first.
+function installInjectorHooks(): void {
+  const reserves = (injectorReserves = new WeakMap<object, ɵReserve>());
+  ɵinstallInjectorReserves({
+    adopt(injector) {
+      const reserve = activeRerun?.reserve;
+      if (reserve) reserves.set(injector, reserve);
+    },
+    instantiate(injector, fn) {
+      let reserve: ɵReserve | undefined;
+      for (
+        let current: ɵReserveInjector | null | undefined = injector;
+        current && !reserve;
+        current = current.ɵparent
+      ) {
+        reserve = reserves.get(current);
+      }
+      return ɵrunInReserve(reserve, fn);
+    },
+  });
+}
+
+function startEffect(
+  fn: () => void | (() => void),
+  naming?: ɵEffectNaming,
+): () => void {
+  const reserve = activeRerun?.reserve;
+  return reserve === undefined
+    ? createEffect(fn, naming)
+    : createReservedEffect(reserve, fn, naming, true);
+}
+
+function startDataEffect(
+  fn: () => void | (() => void),
+  naming?: ɵEffectNaming,
+): () => void {
+  const reserve = activeRerun?.reserve;
+  return reserve === undefined
+    ? createEffect(fn, naming)
+    : createReservedEffect(reserve, fn, naming, false);
+}
+
+function createReservedEffect(
+  reserve: ɵReserve,
+  fn: () => void | (() => void),
+  naming: ɵEffectNaming | undefined,
+  /** Whether a held reserve suspends it, or only the order applies. */
+  suspends: boolean,
+): () => void {
+  let started = false;
+  let stopped = false;
+  let turn = false;
+  let cleanup: void | (() => void);
+  let holder: ɵReserve | undefined;
+  let wakes = 0;
+  // Created the first time the effect has to wait.
+  let wake: ReturnType<typeof signal<number>> | undefined;
+  // Read by a run that does nothing else: an alien-signals effect that reads
+  // nothing leaves the graph for good.
+  const wait = () => (wake ??= signal(0))();
+  const reserved: ReservedEffect = {
+    order: hostOrder ?? reservedOrder++,
+    due: false,
+    run() {
+      if (stopped) return;
+      turn = true;
+      wake?.(++wakes);
+      turn = false;
+    },
+  };
+  hostOrder = undefined;
+  const release = () => {
+    const held = cleanup;
+    cleanup = undefined;
+    if (held) untracked(isolateCleanup(held));
+  };
+  const stop = createEffect(() => {
+    // The first run is always real: only what a change wakes is suspended.
+    if (started) {
+      holder = suspends ? holderOf(reserve) : undefined;
+      if (holder) {
+        holder.stale.add(reserved);
+        wait();
+        return;
+      }
+      if (!turn) {
+        putOff(reserved);
+        startBatch();
+        pendingBatchEnds++;
+        // Not a run of the body: it does not count towards a cycle.
+        if (activeRerun) activeRerun.count--;
+        wait();
+        return;
+      }
+      turn = false;
+      // What this run writes reaches the others once it has returned, never
+      // from inside it (see `flushedRuns`).
+      startBatch();
+      pendingBatchEnds++;
+      release();
+      if (stopped) return;
+    }
+    started = true;
+    cleanup = ɵrunInReserve(reserve, fn);
+  }, naming);
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    holder?.stale.delete(reserved);
+    try {
+      stop();
+    } finally {
+      release();
+      raiseWatcherFailures();
+    }
+  };
 }

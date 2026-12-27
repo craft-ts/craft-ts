@@ -8,7 +8,11 @@ import {
   type ValueEqualityFn,
   type WritableSignal,
 } from './craft-compat';
-import { craftWatch } from './craft-signal';
+import {
+  ɵcraftViewWatch,
+  ɵcurrentReserve,
+  ɵrunInReserve,
+} from './craft-signal';
 
 type PreviousValue<Source, Value> = {
   readonly source: Source;
@@ -51,16 +55,21 @@ export function craftLinkedSignal<Source, Value>(options: {
   let initialized = false;
   let destroyed = false;
   let watch: { destroy(): void } | undefined;
+  // The watch calls `source`: it belongs to the view the signal is created in,
+  // whoever reads it first, and is suspended with it.
+  const reserve = ɵcurrentReserve();
   const ensureWatch = () => {
     if (watch || destroyed) return;
-    watch = craftWatch(() => {
-      options.source();
-      if (initialized) {
-        revision.update((current) => current + 1);
-      } else {
-        initialized = true;
-      }
-    });
+    watch = ɵrunInReserve(reserve, () =>
+      ɵcraftViewWatch(() => {
+        options.source();
+        if (initialized) {
+          revision.update((current) => current + 1);
+        } else {
+          initialized = true;
+        }
+      }),
+    );
   };
   let previousSource: Source | undefined;
   let frozen: Value | undefined;

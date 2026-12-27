@@ -3497,6 +3497,7 @@ function createQueryRef<
       seq,
     );
   });
+  const paramsAreEvents = hasMethodTrigger || isConnectedToSource;
   const nonGroupedParams = hasMethodTrigger
     ? (methodTaggedParams as unknown as typeof resourceParamsSrc)
     : resourceParamsSrc;
@@ -3504,8 +3505,7 @@ function createQueryRef<
   // describe what to show: rebuilt with the same content, they ask for nothing
   // new, and a loader that writes a state they read does not start itself again.
   const sameParams =
-    grouplessEqualParams ??
-    (hasMethodTrigger || isConnectedToSource ? undefined : sameContent);
+    grouplessEqualParams ?? (paramsAreEvents ? undefined : sameContent);
   const nonGroupedEqual = hasMethodTrigger
     ? methodParamsWrapperEqual(
         (queryConfig as { equal?: (a: any, b: any) => boolean }).equal,
@@ -3524,6 +3524,7 @@ function createQueryRef<
         ...queryConfig,
         ssrSourceName: name,
         params: resourceParamsSrc,
+        ɵparamsAreEvents: paramsAreEvents,
         loader: wrappedLoader,
         attempts,
         stream: wrappedStream,
@@ -3535,6 +3536,7 @@ function createQueryRef<
           ...queryConfig,
           ssrSourceName: name,
           params: nonGroupedParams,
+          ɵparamsAreEvents: paramsAreEvents,
           sameParams,
           onParamsIdle: () => setLoaderException(undefined),
           equal: nonGroupedEqual,
@@ -3546,6 +3548,7 @@ function createQueryRef<
           ...queryConfig,
           ssrSourceName: name,
           params: nonGroupedParams,
+          ɵparamsAreEvents: paramsAreEvents,
           sameParams,
           onParamsIdle: () => setLoaderException(undefined),
           equal: nonGroupedEqual,

@@ -4,7 +4,7 @@ import {
 } from '../insertion-expose-record';
 import {
   computed,
-  effect,
+  ɵdataEffect,
   inject,
   CraftInjector,
   runInCraftContext,
@@ -575,13 +575,13 @@ export function insertFormSubmit(
       rawReactiveFacade(submitCraftResourceTarget()),
     );
 
-    effect(() => {
+    ɵdataEffect(() => {
       const target = rawSubmitCraftResourceTarget();
       const isLoading = target?.isLoading?.() ?? false;
       untracked(() => setSubmitting(isLoading));
     });
 
-    effect(() => {
+    ɵdataEffect(() => {
       const target = rawSubmitCraftResourceTarget();
       if (target?.status?.() === 'resolved') {
         untracked(() => field.reset?.());

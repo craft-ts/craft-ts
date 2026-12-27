@@ -1,4 +1,4 @@
-import { computed, effect, untracked } from './host/craft-compat';
+import { computed, ɵdataEffect, untracked } from './host/craft-compat';
 import type {
   InsertionByIdParams,
   ResourceExceptionConstraints,
@@ -47,7 +47,7 @@ export function insertQueryPrefetch<Params, Value extends object>(
       return current == null ? undefined : resources()[identifier(current)];
     });
 
-    effect(() => {
+    ɵdataEffect(() => {
       const current = params();
       const resource = selected();
       if (current == null || resource?.status() !== 'resolved') return;

@@ -5,6 +5,7 @@ import {
   signal,
   ResourceOptions,
   effect,
+  ɵdataEffect,
   untracked,
   CraftInjector,
   runInCraftContext,
@@ -140,6 +141,8 @@ type ResourceByIdConfig<
   /** @internal Shared source name used by the server policy gate. */
   ssrSourceName?: string;
   attempts?: ResourceAttemptChannel<State>;
+  /** @internal See `CraftResourceOptions`. */
+  ɵparamsAreEvents?: boolean;
 } & (
     | {
         fromResourceById?: never;
@@ -225,9 +228,12 @@ export function resourceById<
           a && b && identifier(a) === identifier(b)
       : equalParams;
 
+  // The effects below call `params`: unless those are events, they are read from
+  // the state, and are suspended with a view kept in reserve.
+  const paramsEffect = config.ɵparamsAreEvents ? ɵdataEffect : effect;
   // this effect is used to create a mapped CraftResourceRef instance
   if (!fromResourceById) {
-    effect(() => {
+    paramsEffect(() => {
       //@ts-expect-error TypeScript misinterpreting, params here has no parameter
       const requestValue = params();
       if (!requestValue) {
@@ -280,6 +286,7 @@ export function resourceById<
           params: paramsWithEqualRule as () => NonNullable<ResourceParams>,
           stream,
           ssrSourceName,
+          ɵparamsAreEvents: config.ɵparamsAreEvents,
         },
       });
 
@@ -422,7 +429,8 @@ export function resourceById<
           params: paramsWithEqualRule,
           stream,
           defaultValue: options?.defaultValue,
-        } as ResourceOptions<State, ResourceParams>,
+          ɵparamsAreEvents: config.ɵparamsAreEvents,
+        } as CraftResourceOptions<State, ResourceParams>,
       });
       resourceByGroup.update((state) => ({
         ...state,
@@ -497,6 +505,7 @@ export function resourceById<
           stream,
           defaultValue: options?.defaultValue,
           initialValueIsLocal: options?.defaultValue !== undefined,
+          ɵparamsAreEvents: config.ɵparamsAreEvents,
         } as CraftResourceOptions<State, ResourceParams>,
       });
       resourceByGroup.update((state) => ({
@@ -518,7 +527,7 @@ export function resourceById<
       ? fromResourceById._resourceById
       : fromResourceById,
   );
-  effect(() => {
+  paramsEffect(() => {
     const fromResourceByIdValue = readParentResources();
     if (!fromResourceByIdValue) {
       return;
