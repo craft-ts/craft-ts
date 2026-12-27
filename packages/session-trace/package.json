@@ -56,6 +56,14 @@
     "tags": [
       "type:lib",
       "publish:public"
-    ]
+    ],
+    "targets": {
+      "typecheck": {
+        "outputs": [
+          "{projectRoot}/dist/**/*.d.ts",
+          "{projectRoot}/tsconfig.tsbuildinfo"
+        ]
+      }
+    }
   }
 }
