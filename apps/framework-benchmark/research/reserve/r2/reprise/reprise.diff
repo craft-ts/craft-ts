@@ -1,0 +1,3322 @@
+diff --git a/apps/docs/guide/components/fine-grained-reactivity.md b/apps/docs/guide/components/fine-grained-reactivity.md
+index 8c6aa686..804dd563 100644
+--- a/apps/docs/guide/components/fine-grained-reactivity.md
++++ b/apps/docs/guide/components/fine-grained-reactivity.md
+@@ -165,10 +165,20 @@ effects created in it (`craftEffect`, including those of the services its
+ components provide) and the `params` of its queries do not run: nothing is
+ written and nothing new is asked for. When it comes back, you get the same DOM
+ nodes and the same component instances, and only what a change reached meanwhile
+-runs again, seeing the latest value and not the ones in between. So that a view
+-never runs ahead of the condition or the list that guards it, what is created in
+-a view made with the option, shown or coming back, runs after the other effects
+-of the same write, in the order it was created.
++runs again, seeing the latest value and not the ones in between.
++
++While a view made with the option is shown, what is created in it runs like in
++any other view: at once, when something it reads changes. Before it runs again,
++it checks that the condition or the list that guards the view still includes it.
++If not, it waits: until the view comes back, or until the end of the update when
++the view stays after all. When a view comes back, what a change reached meanwhile
++runs in the order it was created.
++
++A view that changes its own condition while it is being mounted stays shown, as
++without the option. That covers only what the node is mounting: a component
++mounted later inside the view, which closes the condition around it, finds the
++view excluded at once, and what it writes then reads back is not maintained by
++its effects.
+ 
+ `ifNode` holds at most its two branches. `forNode` holds up to 100 rows with
+ `keepAlive: true`; `max` sets another number (`0` holds none, `Infinity` has no
+@@ -186,6 +196,10 @@ What changes for the application:
+   global listeners and persistence. Calling a `mutation`, or a query or async
+   process declared with a `method`, loads as usual, and so does a source
+   connected to one.
++- What keeps the data of a primitive (a cache, a persistence, a reaction such as
++  `insertReactOnQuery`) does not make this check: it runs at once, whether the
++  view is held or shown. Code you give it, such as an `update`, may therefore
++  receive a value the condition excludes.
+ - A derived value can still be computed, the `params` of a query included, if
+   something depends on it. It may then see a value the condition excludes; its
+   error is kept for whoever reads it, and is not thrown by the write.
+diff --git a/libs/component/src/lib/keep-alive.spec.ts b/libs/component/src/lib/keep-alive.spec.ts
+index 29cad339..1f8f98c8 100644
+--- a/libs/component/src/lib/keep-alive.spec.ts
++++ b/libs/component/src/lib/keep-alive.spec.ts
+@@ -1,4 +1,6 @@
+ // @vitest-environment jsdom
++import { setFlagsFromString } from 'node:v8';
++import { runInNewContext } from 'node:vm';
+ import {
+   craftComputed,
+   craftEffect,
+@@ -11,11 +13,14 @@ import {
+   query,
+   runInCraftContext,
+   settled,
++  state,
+   withProviders,
+   type CraftExceptionResult,
+ } from '@craft-ts/core';
+ import {
+   ɵcaptureCraftReplayTarget,
++  ɵcomputed,
++  ɵcraftBatch,
+   ɵcurrentReserve,
+   ɵinject as inject,
+   ɵinjectAppSnapshotRegistry,
+@@ -44,6 +49,9 @@ import {
+ import { slotted } from './async-slot.fixture';
+ import { renderCraftComponent } from './testing';
+ 
++setFlagsFromString('--expose-gc');
++const gc: () => void = runInNewContext('gc');
++
+ const KEEP = { keepAlive: true } as const;
+ 
+ afterEach(() => {
+@@ -1683,6 +1691,1203 @@ describe.each([false, true])(
+   },
+ );
+ 
++// A component mounted in a view made with the option runs its effects at once,
++// like anywhere else: its body reads what it has just written.
++describe.each([false, true])(
++  'a component that reads what it writes (keepAlive: %s)',
++  (keepAlive) => {
++    /** An effect maintains what the body reads right after its write. */
++    function panel(rendered: string[] = []) {
++      return craftComponent(unique('Panel'), function* () {
++        const source = craftSignal(0);
++        const double = craftSignal(0);
++        yield* craftEffect('sync', () => {
++          double.set(source() * 2);
++        });
++        source.set(4);
++        const first = `first ${double()}`;
++        // Logged: a second render would repair a first one that read `0`.
++        rendered.push(first);
++        return span(first);
++      });
++    }
++
++    it('reads what its effect maintains, in the branch it mounts in', async () => {
++      const on = craftSignal(false);
++      const Panel = panel();
++      const Root = craftComponent(unique('Root'), () =>
++        div(ifNode('on', reading(on), () => Panel({}), { keepAlive })),
++      );
++      const view = await render(Root);
++
++      expect(() => on.set(true)).not.toThrow();
++      expect(view.element.textContent).toBe('first 8');
++      view.destroy();
++    });
++
++    it('does so under a plain ifNode inside a shown view', async () => {
++      const on = craftSignal(false);
++      const Panel = panel();
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          ifNode(
++            'outer',
++            reading(() => true),
++            () => div(ifNode('on', reading(on), () => Panel({}))),
++            { keepAlive },
++          ),
++        ),
++      );
++      const view = await render(Root);
++
++      expect(() => on.set(true)).not.toThrow();
++      expect(view.element.textContent).toBe('first 8');
++      view.destroy();
++    });
++
++    it('reads its linked state and counts the runs of its effect', async () => {
++      const inner = craftSignal(false);
++      const read: unknown[] = [];
++      const Body = craftComponent(unique('Body'), function* () {
++        const source = craftSignal(1);
++        // A state that follows a signal is a linked signal.
++        const link = yield* state(
++          'link',
++          ɵcomputed(() => source() * 10),
++        );
++        yield* link();
++        source.set(2);
++        read.push(yield* link());
++
++        const page = craftSignal(0);
++        let runs = 0;
++        yield* craftEffect('count', () => {
++          page();
++          runs++;
++        });
++        page.set(4);
++        read.push(runs);
++        return span('body');
++      });
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          ifNode(
++            'outer',
++            reading(() => true),
++            () => div(ifNode('in', reading(inner), () => Body({}))),
++            { keepAlive },
++          ),
++        ),
++      );
++      const view = await render(Root);
++      inner.set(true);
++
++      expect(read).toEqual([20, 2]);
++      view.destroy();
++    });
++
++    it('does so in the branch mounted while the other one leaves', async () => {
++      const user = craftSignal<{ name: string } | null>({ name: 'Ada' });
++      const tab = craftSignal(true);
++      const Watching = craftComponent(unique('Watching'), function* () {
++        yield* craftEffect('watchUser', () => {
++          user();
++        });
++        return span('watching');
++      });
++      const rendered: string[] = [];
++      const Panel = panel(rendered);
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          ifNode(
++            'on',
++            reading(() => (tab() ? user() !== null : true)),
++            () => Watching({}),
++            () => Panel({}),
++            { keepAlive },
++          ),
++        ),
++      );
++      const view = await render(Root);
++      // The condition drops the user and takes it again, behind the view,
++      // without showing the other branch: that one mounts on the write below.
++      tab.set(false);
++      tab.set(true);
++
++      expect(() => user.set(null)).not.toThrow();
++      expect(rendered).not.toContain('first 0');
++      expect(view.element.textContent).toBe('first 8');
++      view.destroy();
++    });
++
++    it('does so when it mounts while a view comes back', async () => {
++      const on = craftSignal(true);
++      const inner = craftSignal(false);
++      const x = craftSignal(0);
++      const seen: number[] = [];
++      const rendered: string[] = [];
++      const Panel = panel(rendered);
++      const After = craftComponent(unique('After'), function* () {
++        yield* craftEffect('watchX', () => {
++          seen.push(x());
++        });
++        return span(' after');
++      });
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          ifNode(
++            'on',
++            reading(on),
++            () =>
++              div([ifNode('in', reading(inner), () => Panel({})), After({})]),
++            { keepAlive },
++          ),
++        ),
++      );
++      const view = await render(Root);
++      on.set(false);
++      inner.set(true);
++      x.set(1);
++
++      expect(() => on.set(true)).not.toThrow();
++      expect(rendered).not.toContain('first 0');
++      expect(view.element.textContent).toBe('first 8 after');
++      expect(seen).toEqual([0, 1]);
++      view.destroy();
++    });
++  },
++);
++
++// A limit: here the body also writes a state that an older effect of the view
++// reads, so its own effect waits for that one.
++it('renders twice a component that writes shared state while its view comes back', async () => {
++  const on = craftSignal(true);
++  const inner = craftSignal(false);
++  const x = craftSignal(0);
++  const shared = craftSignal(0);
++  const rendered: string[] = [];
++  const Panel = craftComponent(unique('Panel'), function* () {
++    const source = craftSignal(0);
++    const double = craftSignal(0);
++    yield* craftEffect('sync', () => {
++      double.set(source() * 2);
++    });
++    shared.set(1);
++    source.set(4);
++    const first = `first ${double()}`;
++    rendered.push(first);
++    return span(first);
++  });
++  const watching = (read: () => number) =>
++    craftComponent(unique('Watching'), function* () {
++      yield* craftEffect('watch', () => {
++        read();
++      });
++      return span('.');
++    });
++  const After = watching(x);
++  const Shared = watching(shared);
++  const Root = craftComponent(unique('Root'), () =>
++    div(
++      ifNode(
++        'on',
++        reading(on),
++        () =>
++          div([
++            ifNode('in', reading(inner), () => Panel({})),
++            After({}),
++            Shared({}),
++          ]),
++        { keepAlive: true },
++      ),
++    ),
++  );
++  const view = await render(Root);
++  on.set(false);
++  inner.set(true);
++  x.set(1);
++
++  expect(() => on.set(true)).not.toThrow();
++  expect(rendered).toEqual(['first 0', 'first 8']);
++  expect(view.element.textContent).toBe('first 8..');
++  view.destroy();
++});
++
++// The effect of the node is running when the view mounts: it is not run again
++// for what the view writes then, so the view stays shown, and has to stay live.
++describe.each([false, true])(
++  'a view that closes its own condition while it mounts, keepAlive %s',
++  (keepAlive) => {
++    it.each(['on its own', 'in a kept view'])(
++      'reads what its effect maintains, %s',
++      async (nesting) => {
++        const on = craftSignal(false);
++        const x = craftSignal(0);
++        const rendered: string[] = [];
++        const Panel = craftComponent(unique('Panel'), function* () {
++          const source = craftSignal(0);
++          const double = craftSignal(0);
++          yield* craftEffect('sync', () => {
++            double.set(source() * 2);
++          });
++          on.set(false);
++          source.set(4);
++          const first = `first ${double()} `;
++          // Logged: a second render would repair a first one that read `0`.
++          rendered.push(first);
++          return span([first, () => `x${x()}`]);
++        });
++        const panelNode = () =>
++          ifNode('on', reading(on), () => Panel({}), { keepAlive });
++        const Root = craftComponent(unique('Root'), () =>
++          nesting === 'on its own'
++            ? div(panelNode())
++            : div(
++                ifNode(
++                  'outer',
++                  reading(() => true),
++                  () => div(panelNode()),
++                  { keepAlive },
++                ),
++              ),
++        );
++        const view = await render(Root);
++        on.set(true);
++        x.set(1);
++
++        expect(rendered).toEqual(['first 8 ']);
++        expect(view.element.textContent).toBe('first 8 x1');
++        view.destroy();
++      },
++    );
++
++    it('keeps its effects and bindings running, until the condition changes', async () => {
++      const on = craftSignal(false);
++      const Panel = craftComponent(unique('Panel'), function* () {
++        const count = craftSignal(0);
++        const shown = craftSignal(0);
++        yield* craftEffect('mirror', () => {
++          shown.set(count());
++        });
++        on.set(false);
++        count.set(1);
++        return div([
++          button({ onClick: () => count.set(count() + 1) }, 'add'),
++          span(() => `n${shown()}`),
++        ]);
++      });
++      const Root = craftComponent(unique('Root'), () =>
++        div(ifNode('on', reading(on), () => Panel({}), { keepAlive })),
++      );
++      const view = await render(Root);
++      on.set(true);
++      expect(view.element.textContent).toBe('addn1');
++
++      view.element.querySelector('button')?.click();
++      view.element.querySelector('button')?.click();
++      expect(view.element.textContent).toBe('addn3');
++
++      on.set(true);
++      on.set(false);
++      expect(view.element.textContent).toBe('');
++      view.destroy();
++    });
++
++    it('stays live when its condition is left throwing', async () => {
++      const step = craftSignal('off');
++      const x = craftSignal(0);
++      const Panel = craftComponent(unique('Panel'), function* () {
++        step.set('broken');
++        return span(() => `x${x()}`);
++      });
++      const condition = () => {
++        if (step() === 'broken') throw new Error('broken condition');
++        return step() === 'on';
++      };
++      const Root = craftComponent(unique('Root'), () =>
++        div(ifNode('on', reading(condition), () => Panel({}), { keepAlive })),
++      );
++      const view = await render(Root);
++
++      expect(() => step.set('on')).not.toThrow();
++      x.set(1);
++      expect(view.element.textContent).toBe('x1');
++      view.destroy();
++    });
++  },
++);
++
++// The boundary makes the returning view report to it.
++describe.each([false, true])(
++  'what mounts while a view inside a boundary comes back, keepAlive %s',
++  (keepAlive) => {
++    it('sees its own writes at once', async () => {
++      const on = craftSignal(true);
++      const Panel = craftComponent(unique('Panel'), function* () {
++        const source = craftSignal(0);
++        const double = craftSignal(0);
++        yield* craftEffect('sync', () => {
++          double.set(source() * 2);
++        });
++        source.set(4);
++        return span(`first ${double()}`);
++      });
++      const Root = craftComponent(unique('Root'), () =>
++        div([
++          div(
++            ifNode('on', reading(on), () => span('view '), { keepAlive }),
++          ).pipe(pendingNode()),
++          ifNode('sibling', reading(on), () => Panel({})),
++        ]),
++      );
++      const view = await render(Root);
++      on.set(false);
++
++      expect(() => on.set(true)).not.toThrow();
++      expect(view.element.textContent).toBe('view first 8');
++      view.destroy();
++    });
++  },
++);
++
++// The rows stay on screen when the list refuses its new keys.
++it.each([false, true])(
++  'keeps the rows of a list with a duplicate key live, keepAlive %s',
++  async (keepAlive) => {
++    const list = craftSignal(['a', 'b']);
++    const x = craftSignal(0);
++    const Root = craftComponent(unique('Root'), () =>
++      div(
++        forNode(
++          () => list(),
++          { track: (key: string) => key, keepAlive },
++          (item) =>
++            span(function* () {
++              return (yield* item()) + x();
++            }),
++        ),
++      ),
++    );
++    const view = await render(Root);
++
++    expect(() => list.set(['a', 'a'])).toThrow('duplicate key "a"');
++    x.set(1);
++    expect(view.element.textContent).toBe('a1b1');
++
++    list.set(['b']);
++    x.set(2);
++    expect(view.element.textContent).toBe('b2');
++    view.destroy();
++  },
++);
++
++// The row is rendered again before the content the same change woke, which
++// would otherwise see the row as it was with the state as it is.
++describe.each([false, true])(
++  'a shown row whose item changes (keepAlive: %s)',
++  (keepAlive) => {
++    type Row = { id: number; v: string };
++    type Data = Partial<Record<string, string>>;
++
++    async function mount(
++      rows: () => readonly Row[],
++      data: () => Data,
++      seen: string[],
++    ) {
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          forNode(
++            () => rows(),
++            { track: (row) => row.id, keepAlive },
++            (item) =>
++              span(function* () {
++                const { v } = yield* item();
++                const text = `${v}:${data()[v]}`;
++                seen.push(text);
++                return text;
++              }),
++          ),
++        ),
++      );
++      return render(Root);
++    }
++
++    it('renders its content with the new item, write after write', async () => {
++      const state = craftSignal<{ rows: Row[]; data: Data }>({
++        rows: [{ id: 1, v: 'a' }],
++        data: { a: 'A' },
++      });
++      const seen: string[] = [];
++      const view = await mount(
++        () => state().rows,
++        () => state().data,
++        seen,
++      );
++
++      state.set({ rows: [{ id: 1, v: 'b' }], data: { b: 'B' } });
++      expect(view.element.textContent).toBe('b:B');
++      state.set({ rows: [{ id: 1, v: 'c' }], data: { c: 'C' } });
++      expect(view.element.textContent).toBe('c:C');
++
++      expect(seen).toEqual(['a:A', 'b:B', 'c:C']);
++      view.destroy();
++    });
++
++    it('does so when two signals are written in one batch', async () => {
++      const rows = craftSignal<Row[]>([{ id: 1, v: 'a' }]);
++      const data = craftSignal<Data>({ a: 'A' });
++      const seen: string[] = [];
++      const view = await mount(rows, data, seen);
++
++      ɵcraftBatch(() => {
++        rows.set([{ id: 1, v: 'b' }]);
++        data.set({ b: 'B' });
++      });
++
++      expect(seen).toEqual(['a:A', 'b:B']);
++      expect(view.element.textContent).toBe('b:B');
++      view.destroy();
++    });
++
++    it('is rendered once when its template reads what the same write changed', async () => {
++      const rows = craftSignal<Row[]>([{ id: 1, v: 'a' }]);
++      const x = craftSignal(0);
++      const rendered: number[] = [];
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          forNode(
++            () => rows(),
++            { track: (row) => row.id, keepAlive },
++            () => {
++              rendered.push(x());
++              return span('row');
++            },
++          ),
++        ),
++      );
++      const view = await render(Root);
++
++      // The list first: its effect then runs before that of the row.
++      ɵcraftBatch(() => {
++        rows.set([{ id: 1, v: 'b' }]);
++        x.set(1);
++      });
++
++      expect(rendered).toEqual([0, 1]);
++      view.destroy();
++    });
++
++    it('lets go of the computeds its former items made it read', async () => {
++      const rows = craftSignal([{ id: 1, v: 0 }]);
++      const store = craftSignal(5);
++      const weights: WeakRef<object>[] = [];
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          forNode(
++            () => rows(),
++            { track: (row) => row.id, keepAlive },
++            (item) => {
++              const step = item().next();
++              const weight = { v: step.done ? step.value.v : -1 };
++              weights.push(new WeakRef(weight));
++              const total = ɵcomputed(() => weight.v + store());
++              return span(String(total()));
++            },
++          ),
++        ),
++      );
++      const view = await render(Root);
++
++      for (let v = 1; v <= 20; v++) rows.set([{ id: 1, v }]);
++      for (let turn = 0; turn < 5; turn++) {
++        await new Promise((resolve) => setTimeout(resolve, 0));
++        gc();
++      }
++
++      expect(view.element.textContent).toBe('25');
++      // The one the row reads now, and at most the one before it.
++      expect(weights.filter((weight) => weight.deref()).length).toBeLessThan(3);
++      expect(store()).toBe(5);
++      view.destroy();
++    });
++
++    it('stops following what only its former item made it read', async () => {
++      const rows = craftSignal<Row[]>([{ id: 1, v: 'a' }]);
++      const x = craftSignal(0);
++      let renders = 0;
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          forNode(
++            () => rows(),
++            { track: (row) => row.id, keepAlive },
++            (item) => {
++              renders++;
++              const step = item().next();
++              if (step.done && step.value.v === 'a') x();
++              return span('row');
++            },
++          ),
++        ),
++      );
++      const view = await render(Root);
++
++      rows.set([{ id: 1, v: 'b' }]);
++      x.set(1);
++
++      expect(renders).toBe(2);
++      view.destroy();
++    });
++  },
++);
++
++// The parent gives a shown branch another template: it is rendered again before
++// the content the same change woke, which would otherwise run with the former
++// closure and the state as it is.
++describe.each([false, true])(
++  'a shown branch whose parent renders again (keepAlive: %s)',
++  (keepAlive) => {
++    type Data = Partial<Record<string, { n: string }>>;
++    type State = { v: string; ok: boolean; data: Data };
++
++    it('renders its content with the new closure, write after write', async () => {
++      const store = craftSignal<State>({
++        v: 'a',
++        ok: true,
++        data: { a: { n: 'A' } },
++      });
++      const seen: (string | undefined)[] = [];
++      const Root = craftComponent(unique('Root'), () => {
++        const { v } = store();
++        return div(
++          ifNode(
++            'ok',
++            reading(() => store().ok),
++            () =>
++              span(() => {
++                const text = store().data[v]?.n;
++                seen.push(text);
++                return String(text);
++              }),
++            { keepAlive },
++          ),
++        );
++      });
++      const view = await render(Root);
++
++      store.set({ v: 'b', ok: true, data: { b: { n: 'B' } } });
++      expect(view.element.textContent).toBe('B');
++      store.set({ v: 'c', ok: true, data: { c: { n: 'C' } } });
++      expect(view.element.textContent).toBe('C');
++      expect(seen).toEqual(['A', 'B', 'C']);
++      view.destroy();
++    });
++
++    it('runs the effects of its components with the new closure', async () => {
++      const store = craftSignal<State>({
++        v: 'a',
++        ok: true,
++        data: { a: { n: 'A' } },
++      });
++      const seen: (string | undefined)[] = [];
++      const reader = (v: string) =>
++        craftComponent(unique('Reader'), function* () {
++          yield* craftEffect('read', () => {
++            seen.push(store().data[v]?.n);
++          });
++          return span(v);
++        });
++      const readers = { a: reader('a'), b: reader('b') };
++      const Root = craftComponent(unique('Root'), () => {
++        const Reader = store().v === 'a' ? readers.a : readers.b;
++        return div(
++          ifNode(
++            'ok',
++            reading(() => store().ok),
++            () => Reader({}),
++            { keepAlive },
++          ),
++        );
++      });
++      const view = await render(Root);
++
++      store.set({ v: 'b', ok: true, data: { b: { n: 'B' } } });
++
++      expect(seen).toEqual(['A', 'B']);
++      view.destroy();
++    });
++
++    it('does so in a row whose item changes', async () => {
++      const store = craftSignal({
++        id: 1,
++        v: 'a',
++        data: { a: 'A' } as Record<string, string>,
++      });
++      const seen: (string | undefined)[] = [];
++      const Root = craftComponent(unique('Root'), () =>
++        div(
++          forNode(
++            () => [store()],
++            { track: (row) => row.id },
++            (item) => {
++              const step = item().next();
++              const v = step.done ? step.value.v : '';
++              return div(
++                ifNode(
++                  'ok',
++                  reading(() => store().id === 1),
++                  () =>
++                    span(() => {
++                      seen.push(store().data[v]);
++                      return String(store().data[v]);
++                    }),
++                  { keepAlive },
++                ),
++              );
++            },
++          ),
++        ),
++      );
++      const view = await render(Root);
++
++      store.set({ id: 1, v: 'b', data: { b: 'B' } });
++
++      expect(view.element.textContent).toBe('B');
++      expect(seen).toEqual(['A', 'B']);
++      view.destroy();
++    });
++
++    it('mounts a component that closes the condition, then reads what its effect maintains', async () => {
++      const on = craftSignal(true);
++      const next = craftSignal(false);
++      const read: string[] = [];
++      const Closing = craftComponent(unique('Closing'), function* () {
++        const source = craftSignal(0);
++        const double = craftSignal(0);
++        yield* craftEffect('sync', () => {
++          double.set(source() * 2);
++        });
++        on.set(false);
++        source.set(4);
++        read.push(`first ${double()}`);
++        return span('closing');
++      });
++      const Root = craftComponent(unique('Root'), () => {
++        const template = next() ? () => Closing({}) : () => span('open');
++        return div(ifNode('on', reading(on), template, { keepAlive }));
++      });
++      const view = await render(Root);
++
++      next.set(true);
++
++      expect(read).toEqual(['first 8']);
++      expect(view.element.textContent).toBe('closing');
++      view.destroy();
++    });
++
++    it('follows what it reads when it runs twice in one update', async () => {
++      const on = craftSignal(false);
++      const turned = craftSignal(false);
++      const a = craftSignal(0);
++      const b = craftSignal(0);
++      const Gone = craftComponent(unique('Gone'), function* () {
++        // Written while the node destroys this branch, before it renders the
++        // other one again with its new template.
++        inject(DestroyRef).onDestroy(() => a.set(1));
++        return span('gone');
++      });
++      const Root = craftComponent(unique('Root'), () => {
++        const other = turned();
++        return div(
++          ifNode(
++            'on',
++            reading(on),
++            () => span(other ? `${b()}${a()}` : `${a()}${b()}`),
++            other ? undefined : () => Gone({}),
++            { keepAlive },
++          ),
++        );
++      });
++      const view = await render(Root);
++      on.set(true);
++
++      turned.set(true);
++      expect(view.element.textContent).toBe('01');
++      b.set(1);
++      expect(view.element.textContent).toBe('11');
++      a.set(2);
++      expect(view.element.textContent).toBe('12');
++      view.destroy();
++    });
++  },
++);
++
++// What mounts elsewhere writes what a row reads: the row runs again inside the
++// first run of the other effect, and must still be the one its list renders.
++it.each([false, true])(
++  'renders a row again, not what woke it when it mounted, keepAlive %s',
++  async (keepAlive) => {
++    const rows = craftSignal([{ id: 1, v: 'a' }]);
++    const x = craftSignal(0);
++    const on = craftSignal(false);
++    let mounts = 0;
++    const Writer = craftComponent(unique('Writer'), function* () {
++      mounts++;
++      x.update((value) => value + 1);
++      return span('w');
++    });
++    const Root = craftComponent(unique('Root'), () =>
++      div([
++        forNode(
++          () => rows(),
++          { track: (row) => row.id, keepAlive },
++          (item) => {
++            const step = item().next();
++            return span(`${step.done ? step.value.v : ''}${x()}`);
++          },
++        ),
++        ifNode('on', reading(on), () => Writer({}), { keepAlive }),
++      ]),
++    );
++    const view = await render(Root);
++
++    on.set(true);
++    expect(view.element.textContent).toBe('a1w');
++    rows.set([{ id: 1, v: 'b' }]);
++
++    expect(view.element.textContent).toBe('b1w');
++    expect(mounts).toBe(1);
++    view.destroy();
++  },
++);
++
++// Same, when what wakes the row is a branch that writes while it mounts.
++it.each([false, true])(
++  'renders a row again, not the branch that woke it when it mounted, keepAlive %s',
++  async (keepAlive) => {
++    const rows = craftSignal([{ id: 1, v: 'a' }]);
++    const x = craftSignal(0);
++    const on = craftSignal(false);
++    let mounts = 0;
++    const Root = craftComponent(unique('Root'), () =>
++      div([
++        forNode(
++          () => rows(),
++          { track: (row) => row.id, keepAlive },
++          (item) => {
++            const step = item().next();
++            return span(`${step.done ? step.value.v : ''}${x()}`);
++          },
++        ),
++        ifNode(
++          'on',
++          reading(on),
++          () => {
++            mounts++;
++            x.update((value) => value + 1);
++            return span('w');
++          },
++          { keepAlive },
++        ),
++      ]),
++    );
++    const view = await render(Root);
++
++    on.set(true);
++    expect(view.element.textContent).toBe('a1w');
++    rows.set([{ id: 1, v: 'b' }]);
++
++    expect(view.element.textContent).toBe('b1w');
++    expect(mounts).toBe(1);
++    view.destroy();
++  },
++);
++
++it.each([false, true])(
++  'renders once a row that comes back changed after a change reached it, keepAlive %s',
++  async (keepAlive) => {
++    const rows = craftSignal([{ id: 'a', v: 1 }]);
++    const x = craftSignal(0);
++    const rendered: number[] = [];
++    const Root = craftComponent(unique('Root'), () =>
++      div(
++        forNode(
++          () => rows(),
++          { track: (row) => row.id, keepAlive },
++          () => {
++            rendered.push(x());
++            return span('row');
++          },
++        ),
++      ),
++    );
++    const view = await render(Root);
++    rows.set([]);
++    x.set(1);
++
++    rows.set([{ id: 'a', v: 2 }]);
++
++    expect(rendered).toEqual([0, 1]);
++    view.destroy();
++  },
++);
++
++// A limit: the guard only spares the view its node is mounting. One mounted
++// later inside it, which closes the condition around it, is excluded at once,
++// and the effect that maintains what it reads back waits.
++it.each([
++  { keepAlive: false, shown: 'first 8', first: 'first 8' },
++  { keepAlive: true, shown: '', first: 'first 0' },
++])(
++  'a component mounted later that closes the outer condition, keepAlive $keepAlive',
++  async ({ keepAlive, shown, first }) => {
++    const on = craftSignal(true);
++    const inner = craftSignal(false);
++    const rendered: string[] = [];
++    const Later = craftComponent(unique('Later'), function* () {
++      const source = craftSignal(0);
++      const double = craftSignal(0);
++      yield* craftEffect('sync', () => {
++        double.set(source() * 2);
++      });
++      on.set(false);
++      source.set(4);
++      const read = `first ${double()}`;
++      rendered.push(read);
++      return span(read);
++    });
++    const Root = craftComponent(unique('Root'), () =>
++      div(
++        ifNode(
++          'on',
++          reading(on),
++          () => div(ifNode('in', reading(inner), () => Later({}))),
++          { keepAlive },
++        ),
++      ),
++    );
++    const view = await render(Root);
++
++    inner.set(true);
++    expect(rendered).toEqual([first]);
++    on.set(true);
++
++    expect(view.element.textContent).toBe(shown);
++    view.destroy();
++  },
++);
++
++describe('the guard of a view with keepAlive', () => {
++  it('runs what it set aside when its host keeps the view after all', async () => {
++    const user = craftSignal<{ name: string } | null>({ name: 'Ada' });
++    const tab = craftSignal(true);
++    const seen: string[] = [];
++    const Watching = craftComponent(unique('Watching'), function* () {
++      yield* craftEffect('watchUser', () => {
++        seen.push(user()?.name ?? 'none');
++      });
++      return span('watching');
++    });
++    // Runs before the condition of the view: the value is back when it is read.
++    const Restoring = craftComponent(unique('Restoring'), function* () {
++      yield* craftEffect('restore', () => {
++        if (user() === null) user.set({ name: 'back' });
++      });
++      return span(' restoring');
++    });
++    const Root = craftComponent(unique('Root'), () =>
++      div([
++        ifNode(
++          'on',
++          reading(() => tab() && user() !== null),
++          () => Watching({}),
++          KEEP,
++        ),
++        Restoring({}),
++      ]),
++    );
++    const view = await render(Root);
++    tab.set(false);
++    tab.set(true);
++
++    user.set(null);
++
++    expect(seen).toEqual(['Ada', 'back']);
++    expect(view.element.textContent).toBe('watching restoring');
++    user.set({ name: 'Zoe' });
++    expect(seen).toEqual(['Ada', 'back', 'Zoe']);
++    view.destroy();
++  });
++
++  it('does not evaluate an inner condition once an outer one excludes the view', async () => {
++    const user = craftSignal<{ admin: number } | null>({ admin: 1 });
++    const tab = craftSignal(true);
++    const seen: string[] = [];
++    const Watching = craftComponent(unique('Watching'), function* () {
++      yield* craftEffect('watchAdmin', () => {
++        seen.push(`effect ${user()?.admin ?? 'none'}`);
++      });
++      return span('watching');
++    });
++    const Root = craftComponent(unique('Root'), () =>
++      div(
++        ifNode(
++          'on',
++          reading(() => tab() && user() !== null),
++          () =>
++            div(
++              ifNode(
++                'in',
++                reading(() => {
++                  seen.push(`condition ${user()?.admin ?? 'none'}`);
++                  return (user() as { admin: number }).admin > 0;
++                }),
++                () => Watching({}),
++                KEEP,
++              ),
++            ),
++          KEEP,
++        ),
++      ),
++    );
++    const view = await render(Root);
++    tab.set(false);
++    tab.set(true);
++    seen.length = 0;
++
++    expect(() => {
++      user.set(null);
++      user.set({ admin: 2 });
++      user.set(null);
++      tab.set(false);
++      user.set({ admin: 3 });
++      tab.set(true);
++      user.set({ admin: 4 });
++    }).not.toThrow();
++
++    expect(seen).not.toContain('condition none');
++    expect(seen).not.toContain('effect none');
++    expect(seen.at(-1)).toBe('effect 4');
++    view.destroy();
++  });
++
++  it.each([false, true])(
++    'is evaluated once for a change, however much it guards (keepAlive: %s)',
++    async (keepAlive) => {
++      const x = craftSignal(1);
++      const rows = craftSignal(Array.from({ length: 50 }, (_, index) => index));
++      let conditions = 0;
++      let tracked = 0;
++      const Root = craftComponent(unique('Root'), () =>
++        div([
++          ifNode(
++            'on',
++            reading(() => {
++              conditions++;
++              return x() > 0;
++            }),
++            () => div(Array.from({ length: 30 }, () => span(() => `${x()}`))),
++            { keepAlive },
++          ),
++          forNode(
++            () => {
++              x();
++              return rows();
++            },
++            {
++              track: (row) => {
++                tracked++;
++                return row;
++              },
++              keepAlive,
++            },
++            () => span(() => `${x()}`),
++          ),
++        ]),
++      );
++      const view = await render(Root);
++      conditions = 0;
++      tracked = 0;
++
++      x.set(2);
++
++      expect(conditions).toBe(1);
++      expect(tracked).toBe(50);
++      view.destroy();
++    },
++  );
++
++  // The row writes what the condition around its list reads, while it renders.
++  it('keeps following a list whose row wrote what an outer guard excludes', async () => {
++    const user = craftSignal<{ ids: number[] } | null>({ ids: [] });
++    const tab = craftSignal(true);
++    let written = false;
++    const Row = craftComponent(unique('Row'), function* () {
++      if (!written) {
++        written = true;
++        user();
++        user.set(null);
++      }
++      return span('row');
++    });
++    const Root = craftComponent(unique('Root'), () =>
++      div(
++        ifNode(
++          'on',
++          reading(() => tab() && user() !== null),
++          () =>
++            div(
++              forNode(
++                () => (user() as { ids: number[] }).ids,
++                { track: (id) => id, keepAlive: true },
++                () => Row({}),
++              ),
++            ),
++          KEEP,
++        ),
++      ),
++    );
++    const view = await render(Root);
++    // The row reads the list source as it is after its write, without the
++    // option too.
++    expect(() => user.set({ ids: [1] })).toThrow(TypeError);
++
++    user.set({ ids: [1, 2] });
++
++    expect(view.element.textContent).toBe('rowrow');
++    view.destroy();
++  });
++
++  it('renders once a scheduled row that a change reached before its task', async () => {
++    const tasks: (() => void)[] = [];
++    const flush = () => tasks.splice(0).forEach((task) => task());
++    const version = craftSignal(1);
++    const rendered: number[] = [];
++    const Rows = craftComponent(unique('Rows'), () =>
++      div(
++        forNode(
++          () => [{ id: 'a', version: version() }],
++          { track: (row) => row.id, keepAlive: true },
++          () => {
++            rendered.push(version());
++            return span('row');
++          },
++        ),
++      ),
++    ).pipe(
++      withProviders(() => [
++        provideForScheduler({
++          schedule(task) {
++            tasks.push(task);
++            return { cancel: () => undefined };
++          },
++        }),
++      ]),
++    );
++    const view = await render(Rows);
++    flush();
++
++    version.set(2);
++    flush();
++
++    expect(rendered).toEqual([1, 2]);
++    view.destroy();
++  });
++
++  // A page of nested conditions and lists over a few states, written at random.
++  // Seeded, so a failure is the same from one run to the next.
++  it.each([15, 20, 31, 44, 58])(
++    'never lets an effect see what a guard with the option excludes (seed %i)',
++    async (seed) => {
++      const random = (from: number) => () =>
++        (from = (from * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
++      const write = random(seed);
++      const shape = random(seed * 7919);
++      const flags = [0, 1, 2, 3, 4].map(() => craftSignal(write() < 0.6));
++      const items = craftSignal(['a', 'b']);
++      const keys = ['a', 'b', 'c'];
++      const seen: string[] = [];
++
++      type Guard = { readonly kept: boolean; readonly holds: () => boolean };
++      const build = (depth: number, guards: Guard[]): (() => unknown) => {
++        const Leaf = craftComponent(unique('Leaf'), function* () {
++          yield* craftEffect('check', () => {
++            const holds = guards.map((guard) => guard.holds());
++            guards.forEach((guard, index) => {
++              if (guard.kept && !holds[index]) seen.push(holds.join());
++            });
++          });
++          return span('x');
++        });
++        if (depth === 0) return () => Leaf({});
++        const children = [0, 1].slice(0, shape() < 0.5 ? 1 : 2).map(() => {
++          if (shape() < 0.75) {
++            const i = Math.floor(shape() * 5);
++            const j = Math.floor(shape() * 5);
++            const both = shape() < 0.5;
++            const kept = shape() < 0.5;
++            const holds = () => (both ? flags[i]() && flags[j]() : flags[i]());
++            const whenTrue = build(depth - 1, [...guards, { kept, holds }]);
++            const whenFalse = build(0, [
++              ...guards,
++              { kept, holds: () => !holds() },
++            ]);
++            const name = unique('condition');
++            return () =>
++              ifNode(
++                name,
++                reading(holds),
++                () => whenTrue() as never,
++                () => whenFalse() as never,
++                { keepAlive: kept },
++              );
++          }
++          const kept = shape() < 0.5;
++          const i = Math.floor(shape() * 5);
++          const rows = keys.map((key) =>
++            build(depth - 1, [
++              ...guards,
++              { kept, holds: () => flags[i]() && items().includes(key) },
++            ]),
++          );
++          return () =>
++            forNode(
++              () => (flags[i]() ? items() : []),
++              { track: (key) => key, keepAlive: kept },
++              (key) =>
++                rows[keys.indexOf(key().next().value as string)]() as never,
++            );
++        });
++        return () =>
++          div([Leaf({}), ...children.map((child) => child() as never)]);
++      };
++      const tree = build(3, []);
++      const view = await render(
++        craftComponent(unique('Root'), () => div(tree() as never)),
++      );
++
++      const change = () => {
++        if (write() < 0.75) {
++          const flag = flags[Math.floor(write() * 5)];
++          flag.set(!flag());
++          return;
++        }
++        items.set(keys.filter(() => write() < 0.6).sort(() => write() - 0.5));
++      };
++      for (let step = 0; step < 40; step++) {
++        if (write() < 0.3) {
++          ɵcraftBatch(() => {
++            change();
++            change();
++          });
++        } else change();
++      }
++
++      expect(seen).toEqual([]);
++      view.destroy();
++    },
++  );
++});
++
+ describe('the data of a held view', () => {
+   function tabs(identified: boolean) {
+     const on = craftSignal(true);
+diff --git a/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts b/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts
+index 153cac59..ba15bd7f 100644
+--- a/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts
++++ b/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts
+@@ -13,11 +13,12 @@ import {
+   ɵcraftPrivateCell,
+   ɵcurrentReserve,
+   ɵisReserveHeld,
+-  ɵrunAsReserveHost,
++  ɵreserveSource,
+   ɵrunInReserve,
+   ɵwakeReserves,
+   ɵwhenAwake,
+   type ɵCraftPrivateCell,
++  type ɵEffectRunner,
+ } from '@craft-ts/core/internal';
+ import {
+   executeTemplateTrace,
+@@ -100,6 +101,13 @@ function sameForItems(
+   );
+ }
+ 
++/** What a list with `keepAlive` shows, read once per change. */
++interface ForList {
++  readonly items: readonly unknown[] | null | undefined;
++  readonly keys: readonly unknown[];
++  readonly included: ReadonlySet<unknown>;
++}
++
+ interface ForRenderedEntry {
+   readonly key: unknown;
+   item: unknown;
+@@ -115,6 +123,20 @@ interface ForRenderedEntry {
+   rendered: boolean;
+   /** Only for a row of a list with `keepAlive`: what holds it in reserve. */
+   kept?: KeptView;
++  /** Only with `kept`: what runs the effect of the row again, at once. */
++  runner?: ɵEffectRunner;
++}
++
++/** The keys of a list, which must all differ. */
++function distinctKeys(keys: readonly unknown[]): ReadonlySet<unknown> {
++  const distinct = new Set<unknown>();
++  for (const key of keys) {
++    if (distinct.has(key)) {
++      throw new Error(`forNode() received the duplicate key "${String(key)}".`);
++    }
++    distinct.add(key);
++  }
++  return distinct;
+ }
+ 
+ const NO_FOR_SOURCE = Symbol('no-for-source');
+@@ -151,6 +173,11 @@ export class ForRenderedNode implements RenderedNode {
+   /** The reserve the list itself is in, when a kept view contains it. */
+   private readonly reserve = ɵcurrentReserve();
+   private readonly descriptor;
++  /**
++   * With `keepAlive`: the source and the keys of the rows, shared by the effect
++   * of this node and the guards of its rows.
++   */
++  private list: (() => ForList) | undefined;
+   private readonly effectRef: EffectRef;
+ 
+   private node: ForNode<unknown, unknown>;
+@@ -194,7 +221,7 @@ export class ForRenderedNode implements RenderedNode {
+         () => {
+           this.node = this.descriptor();
+           this.configureScheduler(this.node.schedule);
+-          let items = this.readSource();
++          let list = this.readList();
+           // Only once the source is read: the rows held by a list that is not
+           // settled must still learn that their template changed.
+           let itemTemplateChanged =
+@@ -206,12 +233,19 @@ export class ForRenderedNode implements RenderedNode {
+           // reader) while this effect still runs, and that change does not run it
+           // again. Read the source once more and reconcile until it holds still.
+           for (let pass = 0; pass < MAX_FOR_SOURCE_PASSES; pass++) {
+-            const current = items;
++            const current = list;
+             const templateChanged = itemTemplateChanged;
+-            ɵcraftBatch(() => this.reconcile(current, templateChanged));
+-            const next = this.readSource();
+-            if (sameForItems(next, current)) break;
+-            items = next;
++            ɵcraftBatch(() =>
++              this.reconcile(
++                current.items,
++                templateChanged,
++                false,
++                current.keys,
++              ),
++            );
++            const next = this.readList();
++            if (sameForItems(next.items, current.items)) break;
++            list = next;
+             itemTemplateChanged = false;
+           }
+         },
+@@ -239,8 +273,33 @@ export class ForRenderedNode implements RenderedNode {
+     return true;
+   }
+ 
+-  private readSource(): readonly unknown[] | null | undefined {
+-    return resolveTemplateValue(this.node.source, this.context) as
++  /** The rows to show. Their keys come with them when a guard needs them. */
++  private readList(): {
++    readonly items: readonly unknown[] | null | undefined;
++    readonly keys?: readonly unknown[];
++  } {
++    if (!this.list && this.keptLimit() > 0) {
++      this.list = ɵrunInReserve(this.reserve, () =>
++        ɵreserveSource(() => {
++          const node = this.descriptor();
++          const items = this.readSource(node);
++          const keys = (items ?? []).map((item, index) =>
++            node.track(item, index),
++          );
++          // Checked here too: a list that is refused must not exclude the rows
++          // that stay on screen. A new object each time: an array changed in
++          // place and published again must still run the effect of this node.
++          return { items, keys, included: distinctKeys(keys) };
++        }),
++      );
++    }
++    return this.list ? this.list() : { items: this.readSource(this.node) };
++  }
++
++  private readSource(
++    node: ForNode<unknown, unknown>,
++  ): readonly unknown[] | null | undefined {
++    return resolveTemplateValue(node.source, this.context) as
+       | readonly unknown[]
+       | null
+       | undefined;
+@@ -250,19 +309,15 @@ export class ForRenderedNode implements RenderedNode {
+     items: readonly unknown[] | null | undefined,
+     itemTemplateChanged = false,
+     suspended = false,
++    knownKeys?: readonly unknown[],
+   ): void {
+     const collection = items ?? [];
+ 
+-    const keys = collection.map((item, index) => this.node.track(item, index));
+-    const seenKeys = new Set<unknown>();
+-    keys.forEach((key) => {
+-      if (seenKeys.has(key)) {
+-        throw new Error(
+-          `forNode() received the duplicate key "${String(key)}".`,
+-        );
+-      }
+-      seenKeys.add(key);
+-    });
++    const keys =
++      knownKeys ??
++      collection.map((item, index) => this.node.track(item, index));
++    // The keys of a shared source were checked when it was read.
++    if (!knownKeys) distinctKeys(keys);
+ 
+     this.reconcileVersion += 1;
+     this.cancelPendingTasks();
+@@ -352,7 +407,12 @@ export class ForRenderedNode implements RenderedNode {
+           pendingContext: undefined,
+           view: undefined as unknown as FragmentRenderedNode,
+         };
+-        if (this.keptLimit() > 0) created.kept = new KeptView(this.context);
++        if (this.keptLimit() > 0) {
++          created.kept = new KeptView(
++            this.context,
++            () => this.list?.().included.has(key) ?? true,
++          );
++        }
+         const entryContext = childContext(
+           created.kept?.context ?? this.context,
+           {
+@@ -503,8 +563,11 @@ export class ForRenderedNode implements RenderedNode {
+     // Retire its template subscription before publishing a moved index can
+     // flush it, otherwise a deferred item update could render once now and
+     // once again when its scheduled task runs. Descendant bindings stay live.
+-    entry.renderEffect?.destroy();
+-    entry.renderEffect = undefined;
++    // The effect of a row that can be held stays: see `renderEntry`.
++    if (!entry.kept) {
++      entry.renderEffect?.destroy();
++      entry.renderEffect = undefined;
++    }
+     // The synchronous scheduler runs its task at once and has nothing to
+     // cancel: the entry is rendered here, without a task to hand over.
+     if (this.scheduler.constructor === SyncForScheduler) {
+@@ -542,7 +605,12 @@ export class ForRenderedNode implements RenderedNode {
+   }
+ 
+   private renderEntry(entry: ForRenderedEntry): void {
+-    const context = entry.kept?.context ?? this.context;
++    const kept = entry.kept;
++    if (kept) {
++      this.renderKeptEntry(entry, kept);
++      return;
++    }
++    const context = this.context;
+     const render = () =>
+       createRenderEffect(context, 'for-item', () =>
+         entry.view.patchChildren(
+@@ -555,16 +623,44 @@ export class ForRenderedNode implements RenderedNode {
+           ),
+         ),
+       );
+-    // A scheduled task runs outside every reserve: enter the row's own. The
+-    // row's effect guards its content, and keeps that place when created again.
+-    entry.renderEffect = entry.kept
+-      ? ɵrunAsReserveHost(entry.kept.reserve, render)
+-      : this.reserve
+-        ? ɵrunInReserve(this.reserve, render)
+-        : render();
++    // A scheduled task runs outside every reserve: enter the list's own.
++    entry.renderEffect = this.reserve
++      ? ɵrunInReserve(this.reserve, render)
++      : render();
+     entry.rendered = true;
+   }
+ 
++  /**
++   * The effect of a row that can be held guards the content of the row, so it
++   * has to stay before it on the signals they both read: it is created once,
++   * and run again in place when the row has to be rendered again. At once, as
++   * an effect created again would: the content the same change woke must not
++   * see the row as it was.
++   */
++  private renderKeptEntry(entry: ForRenderedEntry, kept: KeptView): void {
++    if (entry.renderEffect) {
++      // Unless a change of what it reads ran it since it was scheduled.
++      if (!entry.rendered) entry.runner?.runNow();
++      return;
++    }
++    // A scheduled task runs outside every reserve: enter the row's own.
++    entry.renderEffect = ɵrunInReserve(kept.reserve, () =>
++      createRenderEffect(kept.context, 'for-item', (runner) => {
++        entry.runner = runner;
++        entry.view.patchChildren(
++          this.renderItem(
++            kept.context,
++            entry.traceState,
++            entry.item,
++            entry.indexReader,
++            entry.key,
++          ),
++        );
++        entry.rendered = true;
++      }),
++    );
++  }
++
+   private cancelPendingTasks(): void {
+     const pending = [...this.pendingTasks];
+     this.pendingTasks.clear();
+diff --git a/libs/component/src/lib/render/interpreter/keep-alive-if-rendered-node.ts b/libs/component/src/lib/render/interpreter/keep-alive-if-rendered-node.ts
+index f27855ec..857a72c2 100644
+--- a/libs/component/src/lib/render/interpreter/keep-alive-if-rendered-node.ts
++++ b/libs/component/src/lib/render/interpreter/keep-alive-if-rendered-node.ts
+@@ -5,11 +5,11 @@
+  */
+ 
+ import {
+-  ɵcraftPrivateCell,
+   ɵdestroyCraftOwner,
++  ɵreserveSource,
+   ɵrunInReserve,
+   ɵwakeReserves,
+-  type ɵCraftPrivateCell,
++  type ɵEffectRunner,
+ } from '@craft-ts/core/internal';
+ import { signal, type EffectRef } from '../../host-runtime';
+ import type { CraftNode, IfNode } from '../vnode';
+@@ -36,12 +36,15 @@ import { KeptView } from './kept-view';
+ interface Branch {
+   readonly kept: KeptView;
+   readonly view: FragmentRenderedNode;
++  /** The descriptor the branch renders from. */
++  node: IfNode;
+   /**
+-   * The descriptor the branch renders from, read by its own effect: what the
+-   * template of a held branch reads makes that branch stale, not the node.
++   * Its own effect: what the template of a held branch reads makes that branch
++   * stale, not the node.
+    */
+-  readonly node: ɵCraftPrivateCell<IfNode>;
+   effect?: EffectRef;
++  /** Runs that effect again, at once. */
++  runner?: ɵEffectRunner;
+ }
+ 
+ function templateOf(node: IfNode, side: boolean) {
+@@ -55,6 +58,19 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
+   private readonly branches = new Map<boolean, Branch>();
+   private shown: boolean | undefined;
+   private readonly descriptor;
++  /**
++   * The condition, evaluated once per change for the effect of this node and
++   * for the guards of its branches.
++   */
++  private readonly condition: () => boolean;
++  /** The branch the effect of this node is mounting. */
++  private mounting: boolean | undefined;
++  /**
++   * The condition as the last run of the effect of this node left it. What a
++   * view writes while it mounts can change it, and that run is not made again:
++   * the view then stays shown, as without the option.
++   */
++  private answered: boolean | undefined;
+   private readonly effectRef: EffectRef;
+ 
+   private node: IfNode;
+@@ -71,6 +87,11 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
+     this.parent = parent;
+     this.context = context;
+     this.descriptor = signal(node);
++    // Read from the descriptor: `this.node` is only as recent as the last run
++    // of the effect below.
++    this.condition = ɵreserveSource(() =>
++      Boolean(resolveTemplateValue(this.descriptor().condition, this.context)),
++    );
+     const label = `craft-if:${node.conditionName}`;
+     this.start = mountComment(parent, `${label}:start`, before, context);
+     this.end = mountComment(parent, `${label}:end`, before, context);
+@@ -80,9 +101,15 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
+         'if-node',
+         () => {
+           this.node = this.descriptor();
+-          this.show(
+-            Boolean(resolveTemplateValue(this.node.condition, this.context)),
+-          );
++          this.answered = undefined;
++          this.show(this.condition());
++          try {
++            this.answered = this.condition();
++          } catch {
++            // Not settled since the view mounted: the next change runs this
++            // effect again, and the view stays until then.
++            this.answered = undefined;
++          }
+         },
+         // A condition that is not settled shows nothing, and destroys nothing.
+         () => this.show(undefined),
+@@ -114,18 +141,21 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
+ 
+   private show(next: boolean | undefined): void {
+     for (const [side, branch] of this.branches) {
+-      if (templateOf(this.node, side)) branch.node.set(this.node);
+-      else this.evict(side, branch);
++      if (!templateOf(this.node, side)) this.evict(side, branch);
+     }
+ 
+-    if (next !== this.shown) {
++    const turned = next !== this.shown;
++    if (turned) {
+       this.leave();
+       this.shown = next;
+-      const back = next === undefined ? undefined : this.branches.get(next);
+-      if (back) {
+-        back.kept.attach(this.end, this.parent);
+-        ɵwakeReserves([back.kept.reserve]);
+-      }
++    }
++    // Before a branch comes back: one that is held is only marked to run again.
++    for (const [side, branch] of this.branches) this.rerender(side, branch);
++    const back =
++      turned && next !== undefined ? this.branches.get(next) : undefined;
++    if (back) {
++      back.kept.attach(this.end, this.parent);
++      ɵwakeReserves([back.kept.reserve]);
+     }
+ 
+     if (
+@@ -137,6 +167,22 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
+     }
+   }
+ 
++  /**
++   * Runs the effect of a branch again when it has another descriptor. At once,
++   * as without the option: what the branch contains and the same change woke
++   * must not see the branch as it was.
++   */
++  private rerender(side: boolean, branch: Branch): void {
++    if (branch.node === this.node) return;
++    branch.node = this.node;
++    this.mounting = side === this.shown ? side : undefined;
++    try {
++      branch.runner?.runNow();
++    } finally {
++      this.mounting = undefined;
++    }
++  }
++
+   private leave(): void {
+     if (this.shown === undefined) return;
+     const branch = this.branches.get(this.shown);
+@@ -159,7 +205,26 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
+   }
+ 
+   private mount(side: boolean): void {
+-    const kept = new KeptView(this.context);
++    const kept = new KeptView(this.context, () => this.includes(side));
++    this.mounting = side;
++    try {
++      this.render(side, kept);
++    } finally {
++      this.mounting = undefined;
++    }
++  }
++
++  /** The guard of a branch: whether this node is not about to take it out. */
++  private includes(side: boolean): boolean {
++    // Being mounted: the node has just decided to show it.
++    if (this.mounting === side) return true;
++    const condition = this.condition();
++    return (
++      condition === side || (this.shown === side && condition === this.answered)
++    );
++  }
++
++  private render(side: boolean, kept: KeptView): void {
+     ɵrunInReserve(kept.reserve, () => {
+       const branch: Branch = {
+         kept,
+@@ -170,15 +235,16 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
+           kept.context,
+           [],
+         ),
+-        node: ɵcraftPrivateCell(this.node),
++        node: this.node,
+       };
+       this.branches.set(side, branch);
+       try {
+         branch.effect = createRenderEffect(
+           kept.context,
+           'if-branch',
+-          () => {
+-            const node = branch.node();
++          (runner) => {
++            branch.runner = runner;
++            const node = branch.node;
+             const template = templateOf(node, side);
+             branch.view.patchChildren(
+               template
+diff --git a/libs/component/src/lib/render/interpreter/kept-view.ts b/libs/component/src/lib/render/interpreter/kept-view.ts
+index f21192ce..3e597378 100644
+--- a/libs/component/src/lib/render/interpreter/kept-view.ts
++++ b/libs/component/src/lib/render/interpreter/kept-view.ts
+@@ -32,9 +32,12 @@ export class KeptView {
+   private holder: NativeHolder | undefined;
+   private unwatch: (() => void) | undefined;
+ 
+-  /** The new reserve is inside the one current when this is called. */
+-  constructor(outer: RenderContext) {
+-    this.reserve = ɵcreateReserve();
++  /**
++   * The new reserve is inside the one current when this is called. `includes`
++   * tells whether what guards the view still includes it.
++   */
++  constructor(outer: RenderContext, includes: () => boolean) {
++    this.reserve = ɵcreateReserve(includes);
+     this.context = this.boundedContext(outer);
+   }
+ 
+diff --git a/libs/component/src/lib/render/interpreter/template-bindings.ts b/libs/component/src/lib/render/interpreter/template-bindings.ts
+index 18088fff..db54fc26 100644
+--- a/libs/component/src/lib/render/interpreter/template-bindings.ts
++++ b/libs/component/src/lib/render/interpreter/template-bindings.ts
+@@ -9,6 +9,7 @@ import {
+   ɵcraftEffectRef,
+   ɵCraftRenderEffect,
+   ɵinjectCraftSsrPolicy,
++  type ɵEffectRunner,
+ } from '@craft-ts/core/internal';
+ import {
+   executeYieldable,
+@@ -109,7 +110,7 @@ export function renderDeferChildren(
+ export function createRenderEffect(
+   context: RenderContext,
+   name: string,
+-  effectFn: () => void,
++  effectFn: (self?: ɵEffectRunner) => void,
+   clear?: () => void,
+ ): EffectRef {
+   return new RenderBindingEffect(context, name, effectFn, clear);
+@@ -137,13 +138,13 @@ class RenderBindingEffect implements EffectRef {
+   private initialFailure: { readonly error: unknown } | undefined = undefined;
+   private readonly effect: ɵCraftRenderEffect;
+   private readonly context: RenderContext;
+-  private readonly effectFn: () => void;
++  private readonly effectFn: (self?: ɵEffectRunner) => void;
+ 
+   private readonly clear?: () => void;
+   constructor(
+     context: RenderContext,
+     name: string,
+-    effectFn: () => void,
++    effectFn: (self?: ɵEffectRunner) => void,
+     clear?: () => void,
+   ) {
+     this.clear = clear;
+@@ -152,7 +153,7 @@ class RenderBindingEffect implements EffectRef {
+     const ambient = ambientOf(context);
+     this.effect = new ɵCraftRenderEffect(
+       name,
+-      () => this.run(),
++      (self) => this.run(self),
+       context.injector,
+       ambient,
+     );
+@@ -164,22 +165,22 @@ class RenderBindingEffect implements EffectRef {
+     throw failure.error;
+   }
+ 
+-  private run(): void {
++  private run(self: ɵEffectRunner | undefined): void {
+     if (!this.initializing) {
+-      this.evaluate();
++      this.evaluate(self);
+       return;
+     }
+     try {
+-      this.evaluate();
++      this.evaluate(self);
+     } catch (error) {
+       this.initialFailure = { error };
+     }
+   }
+ 
+-  private evaluate(): void {
++  private evaluate(self: ɵEffectRunner | undefined): void {
+     const context = this.context;
+     try {
+-      this.effectFn();
++      this.effectFn(self);
+     } catch (error) {
+       context.ssr?.resume(this);
+       if (isCraftNotSettled(error)) {
+diff --git a/libs/core/src/internal.ts b/libs/core/src/internal.ts
+index a25532d6..beda96bf 100644
+--- a/libs/core/src/internal.ts
++++ b/libs/core/src/internal.ts
+@@ -111,7 +111,8 @@ export {
+   ɵcurrentReserve,
+   ɵcreateReserve,
+   ɵrunInReserve,
+-  ɵrunAsReserveHost,
++  ɵreserveSource,
++  type ɵEffectRunner,
+   ɵholdReserve,
+   ɵwakeReserves,
+   ɵisReserveHeld,
+diff --git a/libs/core/src/lib/craft-effect.ts b/libs/core/src/lib/craft-effect.ts
+index 6763c3da..8929f8e7 100644
+--- a/libs/core/src/lib/craft-effect.ts
++++ b/libs/core/src/lib/craft-effect.ts
+@@ -30,7 +30,7 @@ import {
+   type AppSnapshotRegistry,
+   type ɵActiveEffectSource,
+ } from './take-app-snapshot';
+-import { ɵcraftDetachedEffect } from './host/craft-signal';
++import { ɵcraftDetachedEffect, type ɵEffectRunner } from './host/craft-signal';
+ import {
+   createNamedPrimitiveGen,
+   type NamedCraftPrimitiveGen,
+@@ -146,11 +146,11 @@ export function ɵeffectRegistry(
+  */
+ // What the constructor below hands to `startPendingEffect`, read as soon as
+ // it starts: the injection context opens without a closure per effect.
+-let pendingEffectBody: (() => void) | undefined;
++let pendingEffectBody: ((self?: ɵEffectRunner) => void) | undefined;
+ let pendingEffectNaming: ɵCraftRenderEffect | undefined;
+ 
+ function startPendingEffect(): () => void {
+-  const body = pendingEffectBody as () => void;
++  const body = pendingEffectBody as (self?: ɵEffectRunner) => void;
+   pendingEffectBody = undefined;
+   const naming = pendingEffectNaming;
+   pendingEffectNaming = undefined;
+@@ -170,7 +170,7 @@ export class ɵCraftRenderEffect implements EffectRef, ɵActiveEffectSource {
+ 
+   constructor(
+     name: string,
+-    body: () => void,
++    body: (self?: ɵEffectRunner) => void,
+     injector: CraftInjector,
+     owner: ɵCraftEffectOwner,
+   ) {
+diff --git a/libs/core/src/lib/host/craft-compat.ts b/libs/core/src/lib/host/craft-compat.ts
+index 7cf3b520..16a67e9a 100644
+--- a/libs/core/src/lib/host/craft-compat.ts
++++ b/libs/core/src/lib/host/craft-compat.ts
+@@ -834,8 +834,8 @@ export function effect(
+ /**
+  * An {@link effect} a primitive creates for its own data (a load, a cache, a
+  * persistence, a reaction to a source). It is not work of the view it happens
+- * to be created in: it keeps running while that view is kept in reserve. In a
+- * reserve, it still runs after what guards the view (see `ɵcraftDataWatch`).
++ * to be created in: it keeps running while that view is kept in reserve. What
++ * it creates when it runs again still belongs to that reserve.
+  */
+ export function ɵdataEffect(
+   fn: (onCleanup: EffectCleanupRegisterFn) => void,
+diff --git a/libs/core/src/lib/host/craft-computed-release.ts b/libs/core/src/lib/host/craft-computed-release.ts
+index 5ed01a7e..c9b242d9 100644
+--- a/libs/core/src/lib/host/craft-computed-release.ts
++++ b/libs/core/src/lib/host/craft-computed-release.ts
+@@ -38,6 +38,13 @@ const { link, unlink } = createReactiveSystem({
+   unwatched: detach,
+ });
+ 
++/** Drops what the last run of `node` did not read, as the kernel does. */
++export function ɵpurgeDependencies(node: ReactiveNode): void {
++  const tail = node.depsTail;
++  let stale = tail ? tail.nextDep : node.deps;
++  while (stale) stale = unlink(stale, node);
++}
++
+ /** What a source currently holds; `undefined` for an unknown kind of node. */
+ function held(source: ReactiveNode): { readonly value: unknown } | undefined {
+   if ('pendingValue' in source) return { value: source.pendingValue };
+diff --git a/libs/core/src/lib/host/craft-reserve.spec.ts b/libs/core/src/lib/host/craft-reserve.spec.ts
+index a4b377e0..e44208a0 100644
+--- a/libs/core/src/lib/host/craft-reserve.spec.ts
++++ b/libs/core/src/lib/host/craft-reserve.spec.ts
+@@ -1,6 +1,6 @@
+ import { readFileSync, readdirSync } from 'node:fs';
+ import * as path from 'node:path';
+-import { effect as alienEffect } from 'alien-signals';
++import { effect as alienEffect, getActiveSub } from 'alien-signals';
+ import { beforeEach, describe, expect, it, vi } from 'vitest';
+ import { mutation } from '../mutation';
+ import { resourceById } from '../resource-by-id';
+@@ -21,10 +21,11 @@ import {
+   ɵholdReserve,
+   ɵisReserveHeld,
+   ɵonReserveChange,
+-  ɵrunAsReserveHost,
++  ɵreserveSource,
+   ɵrunInReserve,
+   ɵwakeReserves,
+   ɵwhenAwake,
++  type ɵEffectRunner,
+   type ɵReserve,
+ } from './craft-signal';
+ 
+@@ -226,20 +227,19 @@ describe('reserve: a held effect', () => {
+ });
+ 
+ describe('reserve: the order effects run in', () => {
+-  it('runs a view effect after the other effects of the same write', () => {
++  it('runs a view effect of a shown view in the order it subscribed', () => {
+     const value = craftSignal(0);
+     const log: string[] = [];
+     const reserve = ɵcreateReserve();
+-    // Subscribed first, so woken first by the kernel.
+     watching(reserve, log, 'view', value);
+     craftWatch(() => {
+-      log.push(`guard:${value()}`);
++      log.push(`plain:${value()}`);
+     });
+     log.length = 0;
+ 
+     value.set(1);
+ 
+-    expect(log).toEqual(['guard:1', 'view:cleanup', 'view:1']);
++    expect(log).toEqual(['view:cleanup', 'view:1', 'plain:1']);
+   });
+ 
+   it('runs the waiting view effects in creation order', () => {
+@@ -263,22 +263,24 @@ describe('reserve: the order effects run in', () => {
+     ]);
+   });
+ 
+-  it('gives the place of the reserve to the effect that guards it', () => {
+-    const value = craftSignal(0);
+-    const log: string[] = [];
++  it('runs them in creation order whatever order the changes came in', () => {
+     const reserve = ɵcreateReserve();
+-    watching(reserve, log, 'content', value);
+-    // Created after the content, as a row effect is when its item changes.
+-    ɵrunAsReserveHost(reserve, () =>
+-      ɵcraftViewWatch(() => {
+-        log.push(`host:${value()}`);
+-      }),
++    const values = [0, 1, 2, 3, 4].map(() => craftSignal(0));
++    const log: string[] = [];
++    values.forEach((value, index) =>
++      ɵrunInReserve(reserve, () =>
++        ɵcraftDetachedEffect(() => {
++          log.push(`${index}:${value()}`);
++        }),
++      ),
+     );
++    ɵholdReserve(reserve);
+     log.length = 0;
++    for (const index of [1, 4, 3, 0, 2]) values[index].set(1);
+ 
+-    value.set(1);
++    ɵwakeReserves([reserve]);
+ 
+-    expect(log).toEqual(['host:1', 'content:cleanup', 'content:1']);
++    expect(log).toEqual(['0:1', '1:1', '2:1', '3:1', '4:1']);
+   });
+ 
+   it('runs before the write of a linked signal returns', () => {
+@@ -296,7 +298,7 @@ describe('reserve: the order effects run in', () => {
+     expect(log).toEqual(['view:cleanup', 'view:1']);
+   });
+ 
+-  it('runs the other view effects when some of them throw', () => {
++  it('runs the other effects of a woken view when some of them throw', () => {
+     const value = craftSignal(0);
+     const log: number[] = [];
+     const reserve = ɵcreateReserve();
+@@ -310,8 +312,10 @@ describe('reserve: the order effects run in', () => {
+         log.push(value());
+       });
+     });
++    ɵholdReserve(reserve);
++    value.set(1);
+ 
+-    expect(() => value.set(1)).toThrow(
++    expect(() => ɵwakeReserves([reserve])).toThrow(
+       expect.objectContaining({
+         errors: [new Error('first'), new Error('second')],
+       }),
+@@ -319,7 +323,7 @@ describe('reserve: the order effects run in', () => {
+     expect(log).toEqual([0, 1]);
+   });
+ 
+-  it('does not raise the failure of one view effect inside another', () => {
++  it('does not raise the failure of one replayed effect inside another', () => {
+     const value = craftSignal(0);
+     const written = craftSignal(0);
+     const log: string[] = [];
+@@ -333,31 +337,322 @@ describe('reserve: the order effects run in', () => {
+         log.push(`after writing ${value()}`);
+       });
+     });
++    ɵholdReserve(reserve);
++    value.set(1);
+     log.length = 0;
+ 
+-    expect(() => value.set(1)).toThrow('broken view');
++    expect(() => ɵwakeReserves([reserve])).toThrow('broken view');
+     expect(log).toEqual(['after writing 1']);
+   });
+ 
+   it('counts one run of the body per change towards a cycle', () => {
+     const value = craftSignal(0);
+     const seen = craftSignal(0);
++    let runs = 0;
++    const reserve = ɵcreateReserve();
++    ɵrunInReserve(reserve, () =>
++      ɵcraftViewWatch(() => {
++        runs++;
++        seen.set(value());
++      }),
++    );
++
++    // Eighty changes of one publication: under the limit of a hundred runs.
++    craftWatch(() => {
++      for (let next = 1; next <= 80; next++) value.set(next);
++    });
++
++    expect(runs).toBe(81);
++    expect(seen()).toBe(80);
++  });
++});
++
++describe('reserve: a shown view', () => {
++  it('passes once through the kernel for a change', () => {
++    const value = craftSignal(0);
++    const log: string[] = [];
++    watching(ɵcreateReserve(), log, 'view', value);
++    kernel.returned.length = 0;
++
++    value.set(1);
++
++    expect(kernel.returned).toHaveLength(1);
++  });
++
++  it('runs at once an effect woken by the running effect that created it', () => {
++    const shown = craftSignal(false);
++    const read: number[] = [];
++    const reserve = ɵcreateReserve();
++    ɵrunInReserve(reserve, () =>
++      ɵcraftViewWatch(() => {
++        if (!shown()) return;
++        const source = craftSignal(0);
++        const double = craftSignal(0);
++        ɵcraftViewWatch(() => {
++          double.set(source() * 2);
++        });
++        source.set(4);
++        read.push(double());
++      }),
++    );
++
++    shown.set(true);
++
++    expect(read).toEqual([8]);
++  });
++});
++
++describe('reserve: what guards a view', () => {
++  it('sets aside an effect the guard excludes: no body, no cleanup', () => {
++    const on = craftSignal(true);
++    const value = craftSignal(0);
++    const log: string[] = [];
++    const reserve = ɵcreateReserve(() => on());
++    watching(reserve, log, 'view', value);
++    log.length = 0;
++
++    on.set(false);
++    value.set(1);
++
++    expect(log).toEqual([]);
++    expect(reserve.stale.size).toBe(1);
++  });
++
++  it('runs it at the end of the publication if the view did not leave', () => {
++    const on = craftSignal(true);
++    const value = craftSignal(0);
++    const log: string[] = [];
++    const reserve = ɵcreateReserve(() => on());
++    watching(reserve, log, 'view', value);
++    // Woken after the view: includes it again before its host would have run.
++    craftWatch(() => {
++      if (value() === 1) on.set(true);
++    });
++    on.set(false);
++    log.length = 0;
++
++    value.set(1);
++
++    expect(log).toEqual(['view:cleanup', 'view:1']);
++    expect(reserve.stale.size).toBe(0);
++  });
++
++  it('keeps it waiting while the guard excludes it, over publications', () => {
++    const on = craftSignal(true);
++    const value = craftSignal(0);
++    const log: string[] = [];
++    const reserve = ɵcreateReserve(() => on());
++    watching(reserve, log, 'view', value);
++    log.length = 0;
++    on.set(false);
++    value.set(1);
++    value.set(2);
++    expect(log).toEqual([]);
++
++    // Read by no effect: only the end of the publication notices it.
++    on.set(true);
++
++    expect(log).toEqual(['view:cleanup', 'view:2']);
++  });
++
++  it('lets what mounts in the same publication see its own writes', () => {
++    const on = craftSignal(true);
++    const value = craftSignal(0);
++    const read: number[] = [];
++    watching(
++      ɵcreateReserve(() => on()),
++      [],
++      'view',
++      value,
++    );
++    // Stands for an `else` branch mounting while the view leaves.
++    craftWatch(() => {
++      if (value() !== 1) return;
++      const source = craftSignal(0);
++      const double = craftSignal(0);
++      craftWatch(() => {
++        double.set(source() * 2);
++      });
++      source.set(4);
++      read.push(double());
++    });
++    on.set(false);
++
++    value.set(1);
++
++    expect(read).toEqual([8]);
++  });
++
++  it('is evaluated once for a change, however many effects it guards', () => {
++    const value = craftSignal(0);
++    let evaluated = 0;
++    const source = ɵreserveSource(() => {
++      evaluated++;
++      return value() >= 0;
++    });
++    craftWatch(() => {
++      source();
++    });
++    const reserve = ɵcreateReserve(source);
++    ɵrunInReserve(reserve, () => {
++      for (let i = 0; i < 20; i++) {
++        ɵcraftDetachedEffect(() => {
++          value();
++        });
++      }
++    });
++    evaluated = 0;
++
++    value.set(1);
++
++    expect(evaluated).toBe(1);
++  });
++
++  it('runs before what it guards when both wait to be replayed', () => {
++    const step = craftSignal(0);
++    const user = craftSignal<string | null>('Ada');
++    const log: string[] = [];
+     const reserve = ɵcreateReserve();
+     ɵrunInReserve(reserve, () => {
+-      // Each run writes what wakes the other, eighty times: not a cycle.
+       ɵcraftViewWatch(() => {
+-        const current = value();
+-        if (current > 0 && current <= 80) seen.set(current);
++        if (step() === 1) user.set(null);
++      });
++      let content: { destroy(): void } | undefined;
++      ɵcraftViewWatch(() => {
++        if (step() >= 0 && user() !== null) {
++          content ??= ɵcraftViewWatch(() => {
++            log.push(`content:${user()}`);
++          });
++        } else {
++          content?.destroy();
++        }
++      });
++    });
++    ɵholdReserve(reserve);
++    step.set(1);
++    log.length = 0;
++
++    ɵwakeReserves([reserve]);
++
++    expect(log).toEqual([]);
++  });
++
++  /** A woken effect creates one, then writes what that one derives. */
++  function createdDuringReplay(alsoWrites: boolean) {
++    const trigger = craftSignal(0);
++    const shared = craftSignal(0);
++    const read: number[] = [];
++    const reserve = ɵcreateReserve();
++    ɵrunInReserve(reserve, () => {
++      ɵcraftViewWatch(() => {
++        if (trigger() === 0) return;
++        const source = craftSignal(0);
++        const double = craftSignal(0);
++        ɵcraftViewWatch(() => {
++          double.set(source() * 2);
++        });
++        if (alsoWrites) shared.set(1);
++        source.set(4);
++        read.push(double());
++      });
++      // Still waiting while the first one runs.
++      ɵcraftViewWatch(() => {
++        trigger();
++      });
++      ɵcraftViewWatch(() => {
++        shared();
++      });
++    });
++    ɵholdReserve(reserve);
++    trigger.set(1);
++    ɵwakeReserves([reserve]);
++    return read;
++  }
++
++  it('does not make an effect created during a replay wait for it', () => {
++    expect(createdDuringReplay(false)).toEqual([8]);
++  });
++
++  it('LIMIT: makes it wait once the replay has put off an older effect', () => {
++    // The write to `shared` puts off an effect of the view: the effect created
++    // just before now waits behind it, and the value is read too early.
++    // The effect that reads the value runs again once it is written.
++    expect(createdDuringReplay(true)).toEqual([0, 8]);
++  });
++
++  it('is not evaluated inside a view an outer guard excludes', () => {
++    const user = craftSignal<{ name: string } | null>({ name: 'Ada' });
++    const seen: string[] = [];
++    const outer = ɵcreateReserve(() => user() !== null);
++    ɵrunInReserve(outer, () => {
++      // An inner host: its source and the effect reading it.
++      const source = ɵreserveSource(() => {
++        const name = user()?.name ?? 'NULL';
++        seen.push(name);
++        return name;
+       });
+       ɵcraftViewWatch(() => {
+-        const current = seen();
+-        if (current > 0 && current < 80) value.set(current + 1);
++        source();
+       });
+     });
+ 
++    user.set(null);
++    expect(seen).toEqual(['Ada']);
++
++    user.set({ name: 'Grace' });
++    expect(seen).toEqual(['Ada', 'Grace']);
++  });
++
++  it('is evaluated when its host reads it, whatever is around it', () => {
++    const value = craftSignal(1);
++    const outer = ɵcreateReserve(() => false);
++    const source = ɵrunInReserve(outer, () => ɵreserveSource(() => value()));
++
++    expect(source()).toBe(1);
++    value.set(2);
++    expect(source()).toBe(2);
++  });
++
++  it('lets the effects run when it throws and its host keeps the view', () => {
++    const broken = craftSignal(false);
++    const value = craftSignal(0);
++    const log: string[] = [];
++    const reserve = ɵcreateReserve(() => {
++      if (broken()) throw new Error('not settled');
++      return true;
++    });
++    watching(reserve, log, 'view', value);
++    broken.set(true);
++    log.length = 0;
++
+     value.set(1);
+ 
+-    expect(seen()).toBe(80);
++    expect(log).toEqual(['view:cleanup', 'view:1']);
++  });
++
++  it('leaves a computed of a held effect alone after one evaluation', () => {
++    const value = craftSignal(0);
++    let evaluated = 0;
++    const derived = craftComputed(() => {
++      evaluated++;
++      return value() * 2;
++    });
++    const log: number[] = [];
++    const reserve = ɵcreateReserve();
++    ɵrunInReserve(reserve, () =>
++      ɵcraftDetachedEffect(() => {
++        log.push(derived());
++      }),
++    );
++    ɵholdReserve(reserve);
++    evaluated = 0;
++
++    for (let next = 1; next < 10; next++) value.set(next);
++    expect(evaluated).toBe(1);
++
++    ɵwakeReserves([reserve]);
++    value.set(20);
++    expect(log).toEqual([0, 18, 40]);
+   });
+ });
+ 
+@@ -528,26 +823,24 @@ describe('reserve: what keeps running', () => {
+     expect(log).toEqual(['data:1']);
+   });
+ 
+-  it('runs a data effect after what guards it in the reserve', () => {
+-    const user = craftSignal<string | null>('Ada');
++  it('runs a data effect at once, and keeps what it creates in the reserve', () => {
++    const value = craftSignal(0);
+     const log: string[] = [];
+-    const reserve = ɵcreateReserve();
+-    let stop: (() => void) | undefined;
++    const reserve = ɵcreateReserve(() => false);
+     ɵrunInReserve(reserve, () => {
+-      // The guard is created first, then subscribes again: it is behind the
+-      // data effect on the signal and must still run before it.
+-      const again = craftSignal(false);
+-      effect(() => {
+-        if (again() && user() === null) stop?.();
++      ɵdataEffect(() => {
++        const current = value();
++        log.push(`data:${current}`);
++        if (current === 1) effect(() => log.push(`app:${value()}`));
+       });
+-      const data = ɵdataEffect(() => log.push(`data:${user()}`));
+-      stop = () => data.destroy();
+-      again.set(true);
+     });
+ 
+-    user.set(null);
++    value.set(1);
++    expect(log).toEqual(['data:0', 'data:1', 'app:1']);
+ 
+-    expect(log).toEqual(['data:Ada']);
++    ɵholdReserve(reserve);
++    value.set(2);
++    expect(log).toEqual(['data:0', 'data:1', 'app:1', 'data:2']);
+   });
+ 
+   it('loads what a held view asks a mutation for, not a query by id', async () => {
+@@ -696,6 +989,34 @@ describe('reserve: following it from outside', () => {
+     expect(parent.listeners?.size).toBe(0);
+   });
+ 
++  it('tells every listener of a wake before anything is replayed', () => {
++    const value = craftSignal(0);
++    const told = craftSignal(0);
++    const log: string[] = [];
++    const reserve = ɵcreateReserve();
++    watching(reserve, log, 'watch', value);
++    ɵholdReserve(reserve);
++    value.set(1);
++    const off = [
++      ɵonReserveChange(reserve, () => {
++        told.set(1);
++        log.push('first told');
++      }),
++      ɵonReserveChange(reserve, () => log.push('second told')),
++    ];
++    log.length = 0;
++
++    ɵwakeReserves([reserve]);
++
++    expect(log).toEqual([
++      'first told',
++      'second told',
++      'watch:cleanup',
++      'watch:1',
++    ]);
++    off.forEach((stop) => stop());
++  });
++
+   it('runs a late task in the reserve, once it is awake', () => {
+     const reserve = ɵcreateReserve();
+     const runs: (ɵReserve | undefined)[] = [];
+@@ -716,3 +1037,205 @@ describe('reserve: following it from outside', () => {
+     expect(runs).toEqual([reserve, reserve]);
+   });
+ });
++
++describe('reserve: an effect run again by its host', () => {
++  function host(reserve: ɵReserve | undefined, body: () => void) {
++    let runner: ɵEffectRunner | undefined;
++    ɵrunInReserve(reserve, () =>
++      ɵcraftDetachedEffect((self) => {
++        runner = self;
++        body();
++      }),
++    );
++    return runner && (() => runner?.runNow());
++  }
++
++  it('runs at once inside a batch, once, and keeps its place', () => {
++    const value = craftSignal(0);
++    const log: string[] = [];
++    const reserve = ɵcreateReserve();
++    const run = host(reserve, () => log.push(`host:${value()}`));
++    watching(reserve, log, 'view', value);
++    log.length = 0;
++
++    craftBatch(() => {
++      // Its own entry in the queue of the kernel then does nothing.
++      value.set(1);
++      run?.();
++      log.push('after');
++    });
++    expect(log).toEqual(['host:1', 'after', 'view:cleanup', 'view:1']);
++
++    log.length = 0;
++    value.set(2);
++    expect(log).toEqual(['host:2', 'view:cleanup', 'view:2']);
++  });
++
++  it('drops what it no longer reads', () => {
++    const which = craftSignal(true);
++    const only = craftSignal(0);
++    let first = true;
++    let runs = 0;
++    const run = host(ɵcreateReserve(), () => {
++      runs++;
++      if (first) only();
++      else which();
++    });
++
++    first = false;
++    run?.();
++    only.set(1);
++
++    expect(runs).toBe(2);
++  });
++
++  it('lets go of the sources of a computed it no longer reads', () => {
++    const value = craftSignal(0);
++    let node: ReturnType<typeof getActiveSub>;
++    const doubled = craftComputed(() => {
++      node = getActiveSub();
++      return value() * 2;
++    });
++    let first = true;
++    const run = host(ɵcreateReserve(), () => {
++      if (first) doubled();
++    });
++    expect(node?.deps).toBeDefined();
++
++    first = false;
++    run?.();
++
++    expect(node?.deps).toBeUndefined();
++    value.set(1);
++    expect(doubled()).toBe(2);
++  });
++
++  it('keeps following what it reads in another order in the same update', async () => {
++    // The kernel and what is written around it, as they are before any run.
++    vi.resetModules();
++    const {
++      craftSignal,
++      craftWatch,
++      ɵcraftDetachedEffect,
++      ɵcreateReserve,
++      ɵrunInReserve,
++    } = await import('./craft-signal');
++    const trigger = craftSignal(0);
++    const a = craftSignal(0);
++    const b = craftSignal(0);
++    const log: string[] = [];
++    let turned = false;
++    let runner: ɵEffectRunner | undefined;
++    ɵrunInReserve(ɵcreateReserve(), () =>
++      ɵcraftDetachedEffect((self) => {
++        runner = self;
++        log.push(turned ? `${b()}${a()}` : `${a()}${b()}`);
++      }),
++    );
++    craftWatch(() => {
++      if (trigger() === 0) return;
++      // Runs it through the kernel, inside this effect.
++      a.set(1);
++      turned = true;
++      runner?.runNow();
++    });
++
++    trigger.set(1);
++    expect(log).toEqual(['00', '10', '01']);
++    b.set(1);
++    a.set(2);
++
++    expect(log).toEqual(['00', '10', '01', '11', '12']);
++  });
++
++  it('runs again itself, not the effect whose first run woke it', () => {
++    const value = craftSignal(0);
++    const log: string[] = [];
++    const run = host(ɵcreateReserve(), () => log.push(`own:${value()}`));
++    host(ɵcreateReserve(), () => {
++      log.push('other');
++      value.set(1);
++    });
++    log.length = 0;
++
++    run?.();
++
++    expect(log).toEqual(['own:1']);
++  });
++
++  it('leaves it aside while its view is held', () => {
++    const value = craftSignal(0);
++    const reserve = ɵcreateReserve();
++    const seen: number[] = [];
++    const run = host(reserve, () => seen.push(value()));
++
++    ɵholdReserve(reserve);
++    run?.();
++    expect(seen).toEqual([0]);
++
++    value.set(1);
++    ɵwakeReserves([reserve]);
++    expect(seen).toEqual([0, 1]);
++  });
++
++  it('does not wait for the older effects about to be replayed', () => {
++    const value = craftSignal(0);
++    const log: string[] = [];
++    const reserve = ɵcreateReserve();
++    watching(reserve, log, 'view', value);
++    const run = host(reserve, () => log.push('host'));
++    ɵholdReserve(reserve);
++    value.set(1);
++    log.length = 0;
++
++    craftBatch(() => {
++      ɵwakeReserves([reserve]);
++      run?.();
++    });
++
++    expect(log).toEqual(['host', 'view:cleanup', 'view:1']);
++  });
++
++  it('publishes what it wrote in a batch, called from outside any effect', () => {
++    const value = craftSignal(0);
++    const written = craftSignal(0);
++    const log: string[] = [];
++    const run = host(ɵcreateReserve(), () => {
++      const next = value();
++      craftBatch(() => written.set(next));
++    });
++    watching(undefined, log, 'reader', written);
++    log.length = 0;
++
++    craftBatch(() => value.set(1));
++    expect(log).toEqual(['reader:cleanup', 'reader:1']);
++    craftBatch(() => {
++      value.set(2);
++      run?.();
++    });
++    log.length = 0;
++    written.set(0);
++    run?.();
++
++    expect(log).toEqual([
++      'reader:cleanup',
++      'reader:0',
++      'reader:cleanup',
++      'reader:2',
++    ]);
++  });
++
++  it('counts each call from outside as an update of its own', () => {
++    const written = craftSignal(0);
++    let next = 0;
++    const run = host(ɵcreateReserve(), () => written.set(++next));
++
++    for (let call = 0; call < 150; call++) run?.();
++
++    expect(next).toBe(151);
++  });
++
++  it('has nothing to hand over outside a reserve', () => {
++    expect(host(undefined, () => undefined)).toBeUndefined();
++  });
++});
+diff --git a/libs/core/src/lib/host/craft-signal.ts b/libs/core/src/lib/host/craft-signal.ts
+index 5d5704d0..a2416dcd 100644
+--- a/libs/core/src/lib/host/craft-signal.ts
++++ b/libs/core/src/lib/host/craft-signal.ts
+@@ -7,8 +7,10 @@ import {
+   signal,
+   startBatch,
+ } from 'alien-signals';
++import type { ReactiveNode } from 'alien-signals/system';
+ import { RAW_REACTIVE_VALUE } from '../reactive-read';
+ import {
++  ɵpurgeDependencies,
+   ɵreattachComputed,
+   ɵreleaseIfUnwatched,
+   ɵtrackComputedNode,
+@@ -103,7 +105,7 @@ let runningWatchers = 0;
+ const watcherFailures: unknown[] = [];
+ 
+ function raiseWatcherFailures(): void {
+-  if (runningWatchers || batchDepth || !watcherFailures.length || runningDue) {
++  if (runningWatchers || batchDepth || !watcherFailures.length || replaying) {
+     return;
+   }
+   const [first, ...rest] = watcherFailures.splice(0);
+@@ -371,8 +373,7 @@ export function ɵcraftViewWatch(
+ /**
+  * {@link craftWatch} for the data of a primitive (a cache, a persistence, a
+  * reaction to a source). It keeps running while the view it is created in is
+- * kept in reserve, but in a reserve it waits for the flush to be over like the
+- * effects of the view, so that what guards it runs first.
++ * kept in reserve; what it creates when it runs again belongs to that reserve.
+  */
+ export function ɵcraftDataWatch(
+   fn: () => void | (() => void),
+@@ -423,7 +424,7 @@ function watchWith(
+  * suspended with the reserve it is created in, like {@link ɵcraftViewWatch}.
+  */
+ export function ɵcraftDetachedEffect(
+-  fn: () => void,
++  fn: (self?: ɵEffectRunner) => void,
+   naming?: ɵEffectNaming,
+ ): () => void {
+   const previous = setActiveSub();
+@@ -466,7 +467,7 @@ type EffectReruns = {
+   wrote: boolean;
+   // Only on the frames `ɵrunInReserve` opens: the frame of an ordinary effect
+   // has none, so what it creates when it re-runs belongs to no reserve.
+-  reserve?: ɵReserve;
++  readonly reserve?: ɵReserve;
+ };
+ let activeRerun: EffectReruns | undefined;
+ 
+@@ -570,7 +571,9 @@ function closeCraftBatch(): void {
+ 
+ /** Balances the batch ends held while effects were running, now that none is. */
+ function drainHeldBatchEnds(): void {
+-  if (pendingBatchEnds && !closingBatch && !flushedRuns) drainBatchEnds();
++  if ((pendingBatchEnds || replayDue) && !closingBatch && !flushedRuns) {
++    drainBatchEnds();
++  }
+ }
+ 
+ function drainBatchEnds(): void {
+@@ -592,7 +595,7 @@ function drainBatchEnds(): void {
+   } finally {
+     closingBatch = false;
+   }
+-  if (due.length) runDueEffects();
++  if (replayDue) replayStale();
+   if (failed) throw failure;
+   raiseWatcherFailures();
+ }
+@@ -637,38 +640,88 @@ export function isCraftSignal(value: unknown): value is CraftSignal<unknown> {
+ // --- Reserves: effects suspended with a view that is kept ------------------
+ //
+ // A view taken out of the document but kept (`keepAlive`) holds a reserve.
+-// Its effects stay subscribed to nothing while the reserve is held, and the
+-// ones a change reached run again when it is woken. This is written around the
+-// effect, not in alien-signals: a held effect that is notified runs neither
+-// its body nor its cleanup, records itself as stale and reads a private wake
+-// signal. Reading something is what matters: an alien-signals effect that
+-// reads nothing leaves the graph for good. For the same reason the cleanup is
+-// kept here: alien-signals would run it before knowing the body is skipped.
+-
+-type ReservedEffect = {
+-  /** Creation order, which is the order stale effects run again in. */
+-  readonly order: number;
+-  /** Whether it is waiting in `due`. */
+-  due: boolean;
+-  /** Its turn: runs the body it put off. */
+-  run(): void;
+-};
++// While the view is shown, a reserved effect runs like any other: at once, in
++// the order the kernel wakes it. Before that it checks that no reserve above it
++// is held, and that what guards each one (a condition, a list) still includes
++// it. If not, it is set aside: neither its body nor its cleanup runs, and it
++// runs again when its view is woken, or at the end of the publication when the
++// view did not leave after all.
++//
++// The check is needed because a kept view keeps its subscriptions while what
++// guards it may drop and take them again, and is then behind the view on a
++// signal: the kernel would run the view first, with a value the guard excludes.
++//
++// All of this is written around the effect, not in alien-signals. The cleanup
++// is kept here for the same reason: alien-signals would run it before knowing
++// the body is skipped.
++
++// The kernel's `ReactiveFlags`, which it exports as a `const enum` only.
++const MUTABLE = 1;
++const WATCHING = 2;
++const RECURSED_CHECK = 4;
++const DIRTY = 16;
++
++/**
++ * Called by a run that does nothing: its node keeps its dependencies, each in
++ * its place, and stays dirty.
++ *
++ * `depsTail`: the kernel purges, after a run, every link behind the last one
++ * that run read, and a run that read nothing would leave the graph for good.
++ * Dropping them to take them again later is no better: the effect would then be
++ * behind the effects it guards on the same signal. So the tail is put back on
++ * the last link and nothing is purged.
++ *
++ * `DIRTY`: no change notifies a dirty node any more, nor evaluates what it
++ * reads. Not `PENDING`, which a computed that changed would still notify.
++ */
++function keepDependencies(node: ReactiveNode, replayed: boolean): void {
++  let tail = node.deps;
++  while (tail?.nextDep) tail = tail.nextDep;
++  // The last one is then the `turn` that replays it, which is not kept.
++  node.depsTail = replayed ? tail?.prevDep : tail;
++  node.flags |= DIRTY;
++}
++
++// Linked to the one effect being replayed, only for the time it takes to queue
++// it: the kernel has no other way to be told to run an effect.
++const turn = signal(0);
++let turns = 0;
++let replayed: ReservedEffect | undefined;
++
++// Evaluated only to make the kernel open a cycle: it takes a signal read twice
++// in one cycle for a link it already has, and `runNow` can follow another run
++// of the same effect in the cycle of its host.
++let clockNode: ReactiveNode | undefined;
++const clock = computed(() => {
++  clockNode = getActiveSub();
++});
++
++function openCycle(): void {
++  // The first evaluation of a computed opens none.
++  if (!clockNode) untracked(clock);
++  if (clockNode) clockNode.flags = MUTABLE | DIRTY;
++  untracked(clock);
++}
+ 
+-// The kernel wakes effects in the order they subscribed to a signal. A kept view
+-// keeps its subscriptions while what guards it (a condition, a list source) may
+-// drop and take them again, and would then run first, with a value the guard
+-// excludes. So a reserved effect a change reaches does not run at once: it waits
+-// here for the flush to be over, and the waiting ones run in creation order,
+-// which puts a guard before what it guards. Each wait holds one batch end, so
+-// the path of the other effects and writes is not touched.
+-// A binary heap on `order`: more arrive while the oldest ones run, and a new one
+-// may guard those still waiting.
++// The effects set aside that have to run again, as a binary heap on `order`:
++// they run in creation order, which puts a guard before what it guards, and
++// more arrive while the oldest ones run. Empty while nothing is replayed.
+ const due: ReservedEffect[] = [];
+-let runningDue = false;
++// `reservedOrder` when an effect was last put in `due`: what was created since
++// does not wait for those there, which it cannot guard and they cannot follow.
++let lastPutOff = 0;
++let replaying = false;
++// Views are being woken: nothing is replayed until their listeners are told.
++let waking = false;
++// Whether the end of a publication has something to do here.
++let replayDue = false;
++// Reserves that set an effect aside without being held: their host has not run
++// yet, or did not take the view out after all.
++const unsettled = new Set<ɵReserve>();
+ 
+ function putOff(effect: ReservedEffect): void {
+-  if (effect.due) return;
+-  effect.due = true;
++  replayDue = true;
++  lastPutOff = reservedOrder;
+   let at = due.push(effect) - 1;
+   while (at > 0) {
+     const up = (at - 1) >> 1;
+@@ -697,22 +750,222 @@ function takeOldest(): ReservedEffect | undefined {
+   return oldest;
+ }
+ 
+-function runDueEffects(): void {
++/** An effect of a reserve hands itself to its body, for the host that owns it. */
++type ReservedBody = (self: ɵEffectRunner) => void | (() => void);
++
++/**
++ * An effect created in a reserve: one object, which is also the frame of its
++ * re-runs, so that running it allocates nothing.
++ */
++class ReservedEffect implements EffectReruns {
++  publication = 0;
++  count = 0;
++  wrote = false;
++  stopped = false;
++  /** The kernel's node of this effect, known from its first run. */
++  node: ReactiveNode | undefined = undefined;
++  cleanup: void | (() => void) = undefined;
++  /** The reserve whose `stale` it is in. */
++  excluder: ɵReserve | undefined = undefined;
++  /** Creation order, which is the order effects set aside run again in. */
++  readonly order = reservedOrder++;
++  readonly reserve: ɵReserve;
++  readonly fn: ReservedBody;
++  readonly naming: ɵEffectNaming | undefined;
++  /** Whether its reserve suspends it: not for the data of a primitive. */
++  readonly suspends: boolean;
++  constructor(
++    reserve: ɵReserve,
++    fn: ReservedBody,
++    naming: ɵEffectNaming | undefined,
++    suspends: boolean,
++  ) {
++    this.reserve = reserve;
++    this.fn = fn;
++    this.naming = naming;
++    this.suspends = suspends;
++  }
++
++  run(now = false): void {
++    const node = this.node;
++    const outer = activeRerun;
++    if (node === undefined) {
++      // The first run is always real: only what a change wakes is suspended.
++      this.node = getActiveSub();
++      // Still in the frame it was created in: that of its reserve.
++      this.cleanup = this.fn(this);
++      return;
++    }
++    if (this.suspends) {
++      setActiveSub(undefined);
++      let excluder: ɵReserve | undefined;
++      try {
++        excluder = excluderOf(this.reserve);
++      } finally {
++        setActiveSub(node);
++      }
++      if (excluder) {
++        setAside(this, excluder);
++        keepDependencies(node, replayed === this);
++        return;
++      }
++      // While views are replayed, an older effect that waits may guard this
++      // one, and has to run first. Not when its host asks for it: see `runNow`.
++      if (
++        !now &&
++        due.length &&
++        due[0].order < this.order &&
++        this.order < lastPutOff
++      ) {
++        putOff(this);
++        keepDependencies(node, replayed === this);
++        return;
++      }
++    }
++    if (this.publication !== publication) {
++      this.publication = publication;
++      this.count = 0;
++      this.wrote = false;
++    }
++    if (this.cleanup) {
++      this.release();
++      if (this.stopped) return;
++    }
++    if (++this.count > MAX_RERUNS_PER_PUBLICATION && this.wrote) {
++      watcherFailures.push(
++        new CraftReactiveCycleError(this.naming?.ɵeffectName() ?? 'an effect'),
++      );
++      return;
++    }
++    flushedRuns++;
++    // oxlint-disable-next-line typescript/no-this-alias
++    activeRerun = this;
++    try {
++      this.cleanup = this.fn(this);
++    } finally {
++      activeRerun = outer;
++      flushedRuns--;
++    }
++  }
++
++  /**
++   * Runs the effect at once, for the host that owns it, in the place it has in
++   * the graph: what it reads stays linked where it was. A write could only
++   * queue it, behind the effects it guards that the same change already woke.
++   * What it does here is what the kernel does around a run.
++   */
++  runNow(): void {
++    const node = this.node;
++    if (this.stopped || !node || node.flags & RECURSED_CHECK) return;
++    openPublication();
++    node.depsTail = undefined;
++    // Watching and clean: an entry it has in the kernel's queue then does
++    // nothing, and neither does one in `due`.
++    node.flags = WATCHING | RECURSED_CHECK;
++    openCycle();
++    const previous = setActiveSub(node);
++    try {
++      this.run(true);
++    } finally {
++      setActiveSub(previous);
++      node.flags &= ~RECURSED_CHECK;
++      ɵpurgeDependencies(node);
++    }
++    drainHeldBatchEnds();
++    raiseWatcherFailures();
++  }
++
++  /** Runs an effect that was set aside, through the kernel. */
++  replay(): void {
++    const node = this.node;
++    // Not dirty: its host ran it since it was set aside.
++    if (this.stopped || !node || !(node.flags & DIRTY)) return;
++    const outer = replayed;
++    // Read back by `run`, to leave the `turn` link out of what it keeps.
++    // oxlint-disable-next-line typescript/no-this-alias
++    replayed = this;
++    startBatch();
++    try {
++      const previous = setActiveSub(node);
++      turn();
++      setActiveSub(previous);
++      // A clean node is notified by the write; dirty again, it runs without
++      // the kernel evaluating what it reads first, before `run` has checked.
++      node.flags = WATCHING;
++      turn(++turns);
++      node.flags = WATCHING | DIRTY;
++    } finally {
++      try {
++        endBatch();
++      } finally {
++        replayed = outer;
++      }
++    }
++  }
++
++  release(): void {
++    const cleanup = this.cleanup;
++    this.cleanup = undefined;
++    if (cleanup) untracked(isolateCleanup(cleanup));
++  }
++}
++
++/** What the body of an effect of a reserve receives: runs it again at once. */
++export type ɵEffectRunner = { runNow(): void };
++
++/**
++ * No batch is opened here: what mounts later in the same publication (an `else`
++ * branch) must still see its own writes at once.
++ */
++function setAside(effect: ReservedEffect, excluder: ɵReserve): void {
++  effect.excluder = excluder;
++  excluder.stale.add(effect);
++  if (!excluder.held) {
++    unsettled.add(excluder);
++    replayDue = true;
++  }
++}
++
++/** At the end of a publication, when the hosts have run. */
++function settleReserves(): void {
++  for (const reserve of unsettled) {
++    if (reserve.held || !reserve.stale.size) {
++      unsettled.delete(reserve);
++      continue;
++    }
++    const excluder = untracked(() => excluderOf(reserve));
++    // Its host has not run yet: asked again at the next publication.
++    if (excluder === reserve) continue;
++    unsettled.delete(reserve);
++    const stale = [...reserve.stale];
++    reserve.stale.clear();
++    for (const effect of stale) {
++      effect.excluder = undefined;
++      if (excluder) setAside(effect, excluder);
++      else putOff(effect);
++    }
++  }
++}
++
++function replayStale(): void {
+   // An open user batch has published nothing yet: its end comes back here.
+-  if (runningDue || batchDepth) return;
+-  runningDue = true;
++  if (replaying || waking || batchDepth) return;
++  replaying = true;
+   try {
+-    for (let next = takeOldest(); next; next = takeOldest()) {
+-      next.due = false;
++    for (;;) {
++      if (unsettled.size) settleReserves();
++      const next = takeOldest();
++      if (!next) break;
+       try {
+-        next.run();
++        next.replay();
+         drainHeldBatchEnds();
+       } catch (error) {
+         watcherFailures.push(error);
+       }
+     }
+   } finally {
+-    runningDue = false;
++    replaying = false;
++    replayDue = unsettled.size > 0;
+   }
+ }
+ 
+@@ -729,11 +982,14 @@ export type ɵReserve = {
+   /** Effects notified while this was the outermost held reserve above them. */
+   readonly stale: Set<ReservedEffect>;
+   listeners: Set<() => void> | undefined;
++  /**
++   * Whether what guards the view still includes it, read now: the condition of
++   * an `ifNode` still picks its branch, the list of a `forNode` its row.
++   */
++  readonly includes: (() => boolean) | undefined;
+ };
+ 
+ let reservedOrder = 0;
+-// Set while `ɵrunAsReserveHost` waits for the effect it is about.
+-let hostOrder: number | undefined;
+ let injectorReserves: WeakMap<object, ɵReserve> | undefined;
+ 
+ /** The reserve what is created now belongs to. */
+@@ -741,8 +997,11 @@ export function ɵcurrentReserve(): ɵReserve | undefined {
+   return activeRerun?.reserve;
+ }
+ 
+-/** A new reserve, awake, inside the current one. */
+-export function ɵcreateReserve(): ɵReserve {
++/**
++ * A new reserve, awake, inside the current one. `includes` is asked before an
++ * effect of it runs again, without subscribing to what it reads.
++ */
++export function ɵcreateReserve(includes?: () => boolean): ɵReserve {
+   if (!injectorReserves) installInjectorHooks();
+   return {
+     parent: activeRerun?.reserve,
+@@ -750,6 +1009,7 @@ export function ɵcreateReserve(): ɵReserve {
+     order: reservedOrder++,
+     stale: new Set(),
+     listeners: undefined,
++    includes,
+   };
+ }
+ 
+@@ -781,36 +1041,69 @@ export function ɵrunInReserve<T>(
+ }
+ 
+ /**
+- * `ɵrunInReserve` for the effect that guards the whole content of `reserve`:
+- * the first one `fn` creates runs before the others whenever they wait together,
+- * even if it is created again after them (a row whose item changed).
++ * The outermost reserve from `reserve` upwards that is held, or whose guard
++ * excludes it now. Outermost first: an inner guard is not asked once an outer
++ * one has excluded the view, as it may read what only holds inside it.
+  */
+-export function ɵrunAsReserveHost<T>(reserve: ɵReserve, fn: () => T): T {
+-  const outer = hostOrder;
+-  hostOrder = reserve.order;
++function excluderOf(reserve: ɵReserve): ɵReserve | undefined {
++  const { parent, includes } = reserve;
++  const outer = parent === undefined ? undefined : excluderOf(parent);
++  if (outer !== undefined) return outer;
++  if (reserve.held) return reserve;
++  if (includes === undefined) return undefined;
+   try {
+-    return ɵrunInReserve(reserve, fn);
+-  } finally {
+-    hostOrder = outer;
++    return includes() ? undefined : reserve;
++  } catch {
++    // Not settled, or broken. Once the publication is over, its host has run
++    // and, not having held the reserve, has decided to keep the view.
++    return replaying ? undefined : reserve;
+   }
+ }
+ 
+-/** The outermost held reserve from `reserve` upwards, if any. */
+-function holderOf(reserve: ɵReserve): ɵReserve | undefined {
+-  let holder: ɵReserve | undefined;
+-  for (
+-    let current: ɵReserve | undefined = reserve;
+-    current;
+-    current = current.parent
+-  ) {
+-    if (current.held) holder = current;
+-  }
+-  return holder;
++/** Thrown to the kernel only: the next explicit read evaluates again. */
++class ExcludedError extends Error {}
++
++// Set while a source is read by its host, or by an effect it guards: both have
++// checked what is around it. The kernel evaluates it on its own otherwise.
++let asked = false;
++
++/**
++ * What a host reads to decide what it shows (a condition, a list), as a derived
++ * value of the current reserve: its effect and the guards of its views share
++ * one evaluation per change. Returns the reader, for explicit reads.
++ *
++ * The kernel evaluates it on its own before running a host that is itself in a
++ * kept view, which may be excluded: it then does not call `read`.
++ */
++export function ɵreserveSource<T>(read: () => T): () => T {
++  const reserve = activeRerun?.reserve;
++  const source = craftComputed(() => {
++    const checked = asked;
++    asked = false;
++    const node = getActiveSub();
++    if (!checked && reserve && node && untracked(() => excluderOf(reserve))) {
++      keepDependencies(node, false);
++      throw new ExcludedError();
++    }
++    return ɵrunInReserve(reserve, read);
++  });
++  return () => {
++    const outer = asked;
++    asked = true;
++    try {
++      return source();
++    } finally {
++      asked = outer;
++    }
++  };
+ }
+ 
+ /** Whether `reserve` is suspended, by itself or by an ancestor. */
+ export function ɵisReserveHeld(reserve: ɵReserve): boolean {
+-  return holderOf(reserve) !== undefined;
++  return (
++    reserve.held ||
++    (reserve.parent !== undefined && ɵisReserveHeld(reserve.parent))
++  );
+ }
+ 
+ // Live iteration: a listener another one unsubscribes is not called. A throw
+@@ -838,17 +1131,35 @@ export function ɵholdReserve(reserve: ɵReserve): void {
+  * Releases these reserves together: the effects a change reached while they
+  * were held run again, in creation order. An effect another reserve still
+  * holds waits for that one. Called from a running effect, they run after it
+- * returns (see `craftBatch`).
++ * returns (see `flushedRuns`).
+  */
+ export function ɵwakeReserves(reserves: readonly ɵReserve[]): void {
+-  craftBatch(() => {
+-    for (const reserve of reserves) {
+-      reserve.held = false;
+-      for (const effect of reserve.stale) putOff(effect);
+-      reserve.stale.clear();
++  openPublication();
++  let followed = false;
++  for (const reserve of reserves) {
++    reserve.held = false;
++    for (const effect of reserve.stale) {
++      effect.excluder = undefined;
++      putOff(effect);
+     }
+-    for (const reserve of reserves) notifyReserve(reserve);
+-  });
++    reserve.stale.clear();
++    if (reserve.listeners?.size) followed = true;
++  }
++  // Listeners write, and what they write is published before the replay. Not
++  // in a batch: opened in the effect of a host, it would stay open until the
++  // end of the publication, and what mounts later in it would not see its own
++  // writes.
++  if (followed) {
++    const outer = waking;
++    waking = true;
++    try {
++      for (const reserve of reserves) notifyReserve(reserve);
++    } finally {
++      waking = outer;
++    }
++  }
++  drainHeldBatchEnds();
++  raiseWatcherFailures();
+ }
+ 
+ /**
+@@ -931,7 +1242,7 @@ function installInjectorHooks(): void {
+ }
+ 
+ function startEffect(
+-  fn: () => void | (() => void),
++  fn: (self?: ɵEffectRunner) => void | (() => void),
+   naming?: ɵEffectNaming,
+ ): () => void {
+   const reserve = activeRerun?.reserve;
+@@ -954,73 +1265,19 @@ function createReservedEffect(
+   reserve: ɵReserve,
+   fn: () => void | (() => void),
+   naming: ɵEffectNaming | undefined,
+-  /** Whether a held reserve suspends it, or only the order applies. */
+   suspends: boolean,
+ ): () => void {
+-  let started = false;
+-  let stopped = false;
+-  let turn = false;
+-  let cleanup: void | (() => void);
+-  let holder: ɵReserve | undefined;
+-  let wakes = 0;
+-  // Created the first time the effect has to wait.
+-  let wake: ReturnType<typeof signal<number>> | undefined;
+-  // Read by a run that does nothing else: an alien-signals effect that reads
+-  // nothing leaves the graph for good.
+-  const wait = () => (wake ??= signal(0))();
+-  const reserved: ReservedEffect = {
+-    order: hostOrder ?? reservedOrder++,
+-    due: false,
+-    run() {
+-      if (stopped) return;
+-      turn = true;
+-      wake?.(++wakes);
+-      turn = false;
+-    },
+-  };
+-  hostOrder = undefined;
+-  const release = () => {
+-    const held = cleanup;
+-    cleanup = undefined;
+-    if (held) untracked(isolateCleanup(held));
+-  };
+-  const stop = createEffect(() => {
+-    // The first run is always real: only what a change wakes is suspended.
+-    if (started) {
+-      holder = suspends ? holderOf(reserve) : undefined;
+-      if (holder) {
+-        holder.stale.add(reserved);
+-        wait();
+-        return;
+-      }
+-      if (!turn) {
+-        putOff(reserved);
+-        startBatch();
+-        pendingBatchEnds++;
+-        // Not a run of the body: it does not count towards a cycle.
+-        if (activeRerun) activeRerun.count--;
+-        wait();
+-        return;
+-      }
+-      turn = false;
+-      // What this run writes reaches the others once it has returned, never
+-      // from inside it (see `flushedRuns`).
+-      startBatch();
+-      pendingBatchEnds++;
+-      release();
+-      if (stopped) return;
+-    }
+-    started = true;
+-    cleanup = ɵrunInReserve(reserve, fn);
+-  }, naming);
++  const reserved = new ReservedEffect(reserve, fn, naming, suspends);
++  const stop = effect(() => reserved.run());
++  drainHeldBatchEnds();
+   return () => {
+-    if (stopped) return;
+-    stopped = true;
+-    holder?.stale.delete(reserved);
++    if (reserved.stopped) return;
++    reserved.stopped = true;
++    reserved.excluder?.stale.delete(reserved);
+     try {
+       stop();
+     } finally {
+-      release();
++      reserved.release();
+       raiseWatcherFailures();
+     }
+   };
+diff --git a/tools/unsafe-casts-baseline.json b/tools/unsafe-casts-baseline.json
+index 185dbc4d..8b6f80f6 100644
+--- a/tools/unsafe-casts-baseline.json
++++ b/tools/unsafe-casts-baseline.json
+@@ -18,7 +18,7 @@
+     "tsExpectError": 0
+   },
+   "@craft-ts/component": {
+-    "any": 744,
++    "any": 743,
+     "asUnknownAs": 75,
+     "tsIgnore": 0,
+     "tsExpectError": 0

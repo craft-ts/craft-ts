@@ -1,0 +1,8 @@
+import base from '../../../../libs/component/vitest.config';
+import { mergeConfig } from 'vitest/config';
+import * as path from 'node:path'; import { fileURLToPath } from 'node:url';
+const c: any = mergeConfig(base as any, {});
+c.root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+c.test.include = ['tmp/reserve-libs/dernier/relecture/*.spec.ts']; c.test.exclude = [];
+c.test.pool="forks"; c.test.execArgv=["--expose-gc"]; c.test.testTimeout=600000;
+export default c;

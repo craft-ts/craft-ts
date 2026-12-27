@@ -1,0 +1,12 @@
+// @vitest-environment jsdom
+import { craftSignal } from '@craft-ts/core';
+import { it } from 'vitest';
+import { craftComponent, div, forNode, span } from '../../../../libs/component/src/index';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const cc: any = craftComponent; let n = 0; const val = (item: any) => item()[Symbol.iterator]().next().value; const out: any[] = [];
+const T = (f: () => void) => { try { f(); return 'ok'; } catch (e) { return String(e).slice(0, 110); } };
+for (const keepAlive of [false, true]) it('throwing row ' + keepAlive, async () => { const log: any[] = [];
+  const rows = craftSignal<any>([{ id: 1, v: 1 }]), x = craftSignal(0);
+  const v: any = await (renderCraftComponent as any)(cc('R' + ++n, () => div([div(forNode(() => rows(), { track: (r: any) => r.id, keepAlive }, ((item: any) => { const it = val(item); const k = x(); if (it.v === 13) throw new Error('row'); return span(it.v + '-' + k); }) as any)), span(() => ' other ' + x())])));
+  log.push(T(() => rows.set([{ id: 1, v: 13 }])), v.element.textContent); for (const k of [1, 2]) log.push(T(() => x.set(k)), v.element.textContent); log.push(T(() => rows.set([{ id: 1, v: 2 }])), v.element.textContent); out[+keepAlive] = JSON.stringify(log); v.destroy();
+  if (keepAlive) console.log(out[0] === out[1] ? 'SAME' : 'DIFF', 'P\n  off', out[0], '\n  on ', out[1]); });
