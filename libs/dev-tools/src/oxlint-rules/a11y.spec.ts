@@ -165,6 +165,46 @@ describe('craft-ts a11y', () => {
     });
   });
 
+  describe('no-noninteractive-element-interactions on composite widgets', () => {
+    const rule = 'no-noninteractive-element-interactions';
+
+    it('accepts the keyboard on a composite container that shows its focus', async () => {
+      const [result] = await lint(
+        `
+          import { button, div, li, table, tr, td, ul } from '@craft-ts/component';
+          ul({ role: 'tree', tabIndex: 0, keydown }, items);
+          div({ role: 'grid', 'aria-activedescendant': active, keydown }, rows);
+          ul({ role: 'tree', keydown }, li({ role: 'treeitem', tabIndex: 0 }, 'a'));
+          div({ role: 'tablist', keydown }, [button({ role: 'tab' }, 'a')]);
+          tr({ role: 'row', tabIndex: -1, keydown }, td('a'));
+          div({ role: 'menubar', keydown }, forNode(items, function* (item) {
+            return button({ type: 'button' }, item);
+          }));
+          div({ role: 'radiogroup', tabIndex: 0, keydown }, 'a');
+          div({ role: 'treegrid', tabIndex: 0, keydown }, 'a');
+          div({ role: 'gridcell', tabIndex: 0, keydown }, 'a');
+        `,
+        rule,
+      );
+      expect(result.messages).toEqual([]);
+    });
+
+    it('keeps refusing a container nothing can focus, and an item without tabIndex', async () => {
+      const [result] = await lint(
+        `
+          import { div, li, ul, span } from '@craft-ts/component';
+          ul({ role: 'tree', keydown }, li('a'));
+          div({ role: 'grid', keydown }, span('a'));
+          li({ role: 'treeitem', keydown }, button({ type: 'button' }, 'x'));
+          div({ tabIndex: 0, keydown }, 'a');
+          div({ role: 'group', tabIndex: 0, keydown }, 'a');
+        `,
+        rule,
+      );
+      expect(result.messages).toHaveLength(5);
+    });
+  });
+
   describe('anchor-has-href', () => {
     it('rejects a bare anchor', async () => {
       const [result] = await lint(`a('Home');`, 'anchor-has-href');
@@ -275,6 +315,38 @@ describe('craft-ts a11y', () => {
         'role-has-required-aria',
       );
       expect(messages(result)[0]).toContain('aria-checked');
+    });
+  });
+
+  describe('role-has-required-aria with a native state', () => {
+    it('accepts native controls, whose checked and value are the state', async () => {
+      const [result] = await lint(
+        `
+          import { input, h } from '@craft-ts/component';
+          input({ type: 'checkbox', role: 'switch' });
+          input({ type: 'checkbox', role: 'menuitemcheckbox' });
+          input({ type: 'radio', role: 'radio' });
+          input({ type: 'radio', role: 'menuitemradio' });
+          input({ type: 'range', role: 'slider' });
+          h('input', { type: 'checkbox', role: 'switch' });
+        `,
+        'role-has-required-aria',
+      );
+      expect(result.messages).toEqual([]);
+    });
+
+    it('keeps requiring the state where the element has none', async () => {
+      const [result] = await lint(
+        `
+          import { div, input } from '@craft-ts/component';
+          div({ role: 'switch' });
+          input({ type: 'text', role: 'switch' });
+          input({ type: 'radio', role: 'switch' });
+          input({ type: kind, role: 'switch' });
+        `,
+        'role-has-required-aria',
+      );
+      expect(result.messages).toHaveLength(4);
     });
   });
 

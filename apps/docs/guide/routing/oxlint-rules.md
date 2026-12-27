@@ -921,8 +921,8 @@ too.
 
 ## Presets and configuration
 
-The recommended preset bans every TypeScript assertion in authored Craft code,
-including `as const`:
+The recommended preset bans TypeScript assertions in authored Craft code;
+`as const` stays allowed, since it only narrows a literal:
 
 ```ts
 // oxlint.config.mts
@@ -1285,7 +1285,7 @@ export const FilterButton = craftComponent(
 The rule also follows named exports such as `export { filterButton }` and
 checks exported arrow functions.
 
-- `craft-ts/no-type-assertions-in-template`: forbids `as ...` and angle-bracket type assertions in Craft templates; fix the type in the component's service or expose a correctly typed derived value
+- `craft-ts/no-type-assertions-in-template`: forbids `as ...` and angle-bracket type assertions in Craft templates (`as const` is allowed); fix the type in the component's service or expose a correctly typed derived value
 - `craft-ts/no-explicit-craft-template-return-type`: forbids explicit return annotations on render callbacks inside `craftComponent(...)`. A broad annotation such as `(): CraftNodeChildren` widens the concrete node type, breaks dependency and type-safe DI inference, and can surface as a runtime error. Let the callback return type be inferred:
 
   ```ts
@@ -1560,8 +1560,8 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 
 - `craft-ts/no-event-only-craft-method`: errors by default when a `craftMethod` only calls `preventDefault()`, `stopPropagation()`, or `stopImmediatePropagation()` and then delegates to one action. Bind the action with [`eventAction(...)`](/guide/components/directives#event-actions-and-dom-modifiers) on the element. The default architecture check enforces the same rule across files.
 - `craft-ts/no-remote-work-in-craft-method`: forbids `CraftHttpClient.*(...)`, and the requests of a client made by `craftHttpClient`, inside `craftMethod` because that action boundary does not own request loading, cancellation, exceptions, or graph dependencies; define the request directly in the `query` or `mutation` loader.
-- `craft-ts/no-type-assertions-in-resource-loader`: forbids `as ...` and angle-bracket assertions inside `query`, `mutation`, and `asyncProcess` loaders because assertions only silence TypeScript and can hide Promise, response, or transport mismatches; repair the request or adapter typing instead.
-- `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, including `as const` and angle-bracket assertions; the narrow empty seed is allowed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
+- `craft-ts/no-type-assertions-in-resource-loader`: forbids `as ...` and angle-bracket assertions inside `query`, `mutation`, and `asyncProcess` loaders (`as const` is allowed) because assertions only silence TypeScript and can hide Promise, response, or transport mismatches; repair the request or adapter typing instead.
+- `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, angle-bracket assertions included. `as const` is allowed, and so is the narrow empty seed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
 - `craft-ts/no-explicit-resource-loader-type`: forbids explicit parameter and return annotations on `query`, `mutation`, and `asyncProcess` loaders; let the resource infer its contract from `params`, `method`, and the yielded operations instead of writing `Generator<...>` or `{ params: string }`
 - `craft-ts/no-explicit-craft-insertion-type`: forbids explicit parameter and return annotations on the insertions passed to `insert*Pipe` and on the members of `craftPipe(context, ...)`; let the primitive infer the insertion context and what the insertion yields
 - `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract
@@ -2550,6 +2550,14 @@ extracted factories, `h('tag')`), not only `craftComponent` argument 3.
 - `valid-aria`, `role-has-required-aria`, `target-blank-noopener`
 - `prefer-relative-heading`, `require-route-heading-outline`,
   `require-outlet-heading-section`, `no-heading-level-skip`
+
+  A native control already carries its state, so `role-has-required-aria` asks
+  for no `aria-checked` on `input[type=checkbox][role=switch]` (or
+  `menuitemcheckbox`), nor on a radio input, nor `aria-valuenow` on a range.
+  `no-noninteractive-element-interactions` lets a composite widget (`tree`,
+  `grid`, `treegrid`, `tablist`, `menubar`, `menu`, `listbox`, `radiogroup`,
+  `row`) take the keyboard on its container when it has a `tabIndex`, an
+  `aria-activedescendant`, or a focusable element written inside it.
 
 See [Accessibility](/guide/components/accessibility).
 

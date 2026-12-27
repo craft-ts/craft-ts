@@ -2,13 +2,16 @@
 
 const {
   NONINTERACTIVE_TAGS,
+  INTERACTIVE_TAGS,
   INTERACTIVE_ROLES,
+  COMPOSITE_ROLES,
 } = require('./html-helpers.cjs');
 const {
   parseHyperscriptCall,
   hasProp,
   staticPropString,
   property,
+  walk,
 } = require('./hyperscript-walk.cjs');
 
 const INTERACTION_PROPS = new Set([
@@ -36,6 +39,29 @@ function hasInteraction(props) {
   });
 }
 
+function hasTabIndex(props) {
+  return hasProp(props, 'tabIndex') || hasProp(props, 'tabindex');
+}
+
+function isFocusable(call) {
+  if (hasTabIndex(call.props)) return true;
+  if (!INTERACTIVE_TAGS.has(call.tag)) return false;
+  return call.tag !== 'a' || hasProp(call.props, 'href');
+}
+
+/** A focusable element written inside `children`, rows and blocks included. */
+function hasFocusableDescendant(children, sourceCode) {
+  let found = false;
+  walk(children, sourceCode, (node) => {
+    if (found) return 'skip';
+    if (node.type !== 'CallExpression') return undefined;
+    const call = parseHyperscriptCall(node);
+    if (call && isFocusable(call)) found = true;
+    return undefined;
+  });
+  return found;
+}
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -46,7 +72,7 @@ module.exports = {
     schema: [],
     messages: {
       noninteractive:
-        'Do not add {{handler}} to <{{tag}}>. Use a button/a, or add an interactive role plus tabIndex.',
+        'Do not add {{handler}} to <{{tag}}>. Use a button/a, or add an interactive role plus tabIndex. A composite widget (tree, grid, tablist…) may instead set aria-activedescendant or hold a focusable element.',
     },
   },
   create(context) {
@@ -56,9 +82,16 @@ module.exports = {
         if (!call || !call.tag || !NONINTERACTIVE_TAGS.has(call.tag)) return;
         if (!hasInteraction(call.props)) return;
         const role = staticPropString(call.props, 'role');
-        const hasTabIndex =
-          hasProp(call.props, 'tabIndex') || hasProp(call.props, 'tabindex');
-        if (role && INTERACTIVE_ROLES.has(role) && hasTabIndex) return;
+        if (role && INTERACTIVE_ROLES.has(role)) {
+          if (hasTabIndex(call.props)) return;
+          if (
+            COMPOSITE_ROLES.has(role) &&
+            (hasProp(call.props, 'aria-activedescendant') ||
+              hasFocusableDescendant(call.children, context.sourceCode))
+          ) {
+            return;
+          }
+        }
         const handler = property(call.props, 'click')
           ? 'click'
           : property(call.props, 'keydown')
