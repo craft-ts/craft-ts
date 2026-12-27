@@ -109,6 +109,7 @@ craft-migrate-primitives --project tsconfig.app.json --root src --write
 craft-migrate-services --project tsconfig.app.json --root src --write
 craft-migrate-streams --project tsconfig.app.json --root src --write
 craft-migrate-insertions --project tsconfig.app.json --root src --write
+craft-migrate-persisted --project tsconfig.app.json --root src --write
 craft-migrate-routes --project tsconfig.app.json --root src --write
 craft-migrate-components --project tsconfig.app.json --root src --write
 craft-migrate-architecture --project tsconfig.app.json --root src --write
@@ -116,6 +117,10 @@ craft-migrate-architecture --project tsconfig.app.json --root src --write
 
 The migration keeps ambiguous code intact and emits a diagnostic instead of
 guessing business or lifecycle semantics. Use `--json <path>` for a report.
+
+`craft-migrate-persisted` renames `insertQueryCache` to `insertPersisted` where
+it is attached to a `state`, a `mutation` or an `asyncProcess`; a `query` keeps
+`insertQueryCache`. It reports what it cannot decide, and leaves it unchanged.
 
 `craft-migrate-insertions` rewrites insertions written as an object
 (`(ctx) => ({ … })`, `return { … }`, `(ctx) => craftPipe(ctx, …)`) into the

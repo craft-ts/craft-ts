@@ -6,6 +6,7 @@ export * from './scripts/migrate.js';
 export * from './scripts/primitives/migration-diagnostic.js';
 export * from './scripts/streams/migrate-streams.js';
 export * from './scripts/insertions/migrate-insertions.js';
+export * from './scripts/persisted/migrate-persisted.js';
 export * from './scripts/routes/migrate-routes.js';
 export * from './scripts/routes/migration-diagnostic.js';
 export * from './scripts/routes/route-command.js';

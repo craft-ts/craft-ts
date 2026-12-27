@@ -4,7 +4,7 @@ import {
   craftService,
   craftUnique,
   insertReactOnMutation,
-  insertQueryCache,
+  insertPersisted,
   isCraftException,
   mutation,
   query,
@@ -82,7 +82,7 @@ export const { Cart } = craftService(
         const context = { set, update, state, patch, insertions };
         // A library insertion composes with yield*: its exposures are this
         // insertion's.
-        yield* insertQueryCache(
+        yield* insertPersisted(
           craftUnique({ storeName: 'atelier', key: 'cart.v1' }),
         )(context);
         const changed = function* () {
@@ -133,7 +133,7 @@ export const { Cart } = craftService(
       undefined as ServerCart | undefined,
       function* ({ set, update, state, patch, insertions }) {
         const context = { set, update, state, patch, insertions };
-        yield* insertQueryCache(
+        yield* insertPersisted(
           craftUnique({ storeName: 'atelier', key: 'cart.server.v1' }),
         )(context);
         yield* craftMethod('replace', (cart: ServerCart | undefined) =>
@@ -193,7 +193,7 @@ export const { Session } = craftService(
       undefined as AccountSession | undefined,
       function* ({ set, update, state, patch, insertions }) {
         const context = { set, update, state, patch, insertions };
-        yield* insertQueryCache(
+        yield* insertPersisted(
           craftUnique({ storeName: 'atelier', key: 'session.v1' }),
         )(context);
         yield* craftMethod('open', (session: AccountSession) =>
