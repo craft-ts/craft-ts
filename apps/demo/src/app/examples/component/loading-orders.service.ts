@@ -1,4 +1,5 @@
 import {
+  craftComputed,
   craftException,
   craftGen,
   craftMethod,
@@ -61,6 +62,15 @@ export const { LoadingOrdersView, provideLoadingOrdersView } = craftService(
               order.id === mutationValue.id ? { ...order, sent: true } : order,
             ),
         }),
+        // The text each row shows, composed here rather than in the view.
+        function* ({ settledState }) {
+          yield* craftComputed('rows', function* () {
+            return (yield* settledState()).map((order) => ({
+              ...order,
+              detail: 'N° ' + order.id + ' · ' + order.city,
+            }));
+          });
+        },
       ),
     );
   },

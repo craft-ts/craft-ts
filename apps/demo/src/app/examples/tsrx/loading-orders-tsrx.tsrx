@@ -1,6 +1,6 @@
 // Copie de `../component/loading-orders.ts` écrite en `.tsrx`.
 import { asyncStateNode, craftComponent, pendingNode } from '@craft-ts/component';
-import { withProviders } from '@craft-ts/core';
+import { deepYieldable, withProviders } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import {
   dispatchReceipt,
@@ -50,34 +50,23 @@ export const loadingOrdersTsrx = craftComponent('loadingOrdersTsrx', function* (
           </div>,
       })}
       <ul class={[ui.list, ui.cell]} use={pendingNode()}>
-        @for (const order of LoadingOrdersView.recentOrders.settledValue; key order.id) {
+        @for (const order of deepYieldable(LoadingOrdersView.recentOrders.rows); key order.id) {
           <li class={ui.row}>
             <div class={ui.customer}>
-              <span class={ui.name}>{(yield* order()).customer}</span>
-              <span class={ui.detail}>
-                {function* () {
-                  const item = yield* order();
-                  return 'N° ' + item.id + ' · ' + item.city;
-                }}
-              </span>
+              <span class={ui.name}>{order.customer}</span>
+              <span class={ui.detail}>{order.detail}</span>
             </div>
-            <span class={ui.amount}>{(yield* order()).amount}</span>
+            <span class={ui.amount}>{order.amount}</span>
             <div class={ui.action}>
-              @if ('orderSent', (yield* order()).sent) {
+              @if ('orderSent', order.sent) {
                 <span class={ui.sent}>Expédiée</span>
               } @else if (
                 'dispatchStarted',
-                (yield* LoadingOrdersView.dispatchOrder.select(
-                  String((yield* order()).id),
-                )) !== undefined
+                (yield* LoadingOrdersView.dispatchOrder.select(String(yield* order.id()))) !== undefined
               ) {
-                <dispatchReceipt
-                  orderId={(yield* order()).id}
-                />
+                <dispatchReceipt orderId={order.id} />
               } @else {
-                <dispatchRecentOrderButton
-                  orderId={(yield* order()).id}
-                />
+                <dispatchRecentOrderButton orderId={order.id} />
               }
             </div>
           </li>

@@ -25,9 +25,19 @@ it('rend côté serveur le même HTML que la page hyperscript', async () => {
   console.log(
     `HTML serveur : ${actual.length} / ${expected.length} caractères`,
   );
-  // Seul écart attendu : le nom du composant.
+  // Deux écarts attendus, et eux seuls. Le nom du composant, puis la clé de la
+  // boucle : un bloc `for` est nommé d'après sa source, et la page `.tsrx` écrit
+  // `deepYieldable(...)` pour lire `order.customer`, là où l'original itère sur
+  // `settledValue`. Serveur et client d'une même page calculent la même clé ;
+  // `libs/tsrx/tools/measure-hydration.mjs` le vérifie dans un navigateur.
   expect(actual).toContain('loadingOrdersTsrx');
-  expect(actual.replaceAll('loadingOrdersTsrx', 'loadingOrders')).toBe(
-    expected,
-  );
+  expect(expected).toContain('for%3AsettledValue');
+  expect(expected).not.toContain('for%3Adeep-yieldable');
+  expect(actual).toContain('for%3Adeep-yieldable');
+  expect(actual).not.toContain('for%3AsettledValue');
+  expect(
+    actual
+      .replaceAll('loadingOrdersTsrx', 'loadingOrders')
+      .replaceAll('for%3Adeep-yieldable', 'for%3AsettledValue'),
+  ).toBe(expected);
 });

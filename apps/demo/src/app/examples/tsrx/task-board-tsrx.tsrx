@@ -21,12 +21,12 @@ const TASKS: readonly Task[] = [
   { id: 'craft-3102', title: 'Stop numbering singletons' },
 ];
 
-const taskRowTsrx = craftComponent('taskRowTsrx', function* (_inputs: { readonly task: Input<Task> }) {
-  return <li class={taskBoard.row}>
+const taskRowTsrx = craftComponent('taskRowTsrx', (_inputs: { readonly task: Input<Task> }) =>
+  <li class={taskBoard.row}>
     <div class={taskBoard.head}>
-      <span class={taskBoard.title}>{(yield* TaskRowView()).title}</span>
+      <span class={taskBoard.title}>{TaskRowView.title}</span>
       <span class={badgeUi.root} data-tone="info" data-testid="task-step">
-        {yield* (yield* TaskRowView()).machine.step()}
+        {TaskRowView.machine.step}
       </span>
     </div>
     <input
@@ -35,9 +35,9 @@ const taskRowTsrx = craftComponent('taskRowTsrx', function* (_inputs: { readonly
       class={example.input}
       data-exampleField="wide"
       placeholder="Note recorded with each move…"
-      value={yield* (yield* TaskRowView()).machine.note()}
+      value={TaskRowView.machine.note}
       onInput={function* (event) {
-        yield* (yield* TaskRowView()).machine.setNote(event.currentTarget.value);
+        yield* TaskRowView.machine.setNote(event.currentTarget.value);
       }}
     />
     <div class={example.row}>
@@ -46,7 +46,7 @@ const taskRowTsrx = craftComponent('taskRowTsrx', function* (_inputs: { readonly
         class={buttonUi.root}
         data-variant="primary"
         type="button"
-        disabled={yield* (yield* TaskRowView()).machine.startDisabled()}
+        disabled={TaskRowView.machine.startDisabled}
         click={TaskRowView.machine.start}
       >
         Start
@@ -56,7 +56,7 @@ const taskRowTsrx = craftComponent('taskRowTsrx', function* (_inputs: { readonly
         class={buttonUi.root}
         data-variant="primary"
         type="button"
-        disabled={yield* (yield* TaskRowView()).machine.finishDisabled()}
+        disabled={TaskRowView.machine.finishDisabled}
         click={TaskRowView.machine.finish}
       >
         Finish
@@ -66,7 +66,7 @@ const taskRowTsrx = craftComponent('taskRowTsrx', function* (_inputs: { readonly
         type="button"
         class={buttonUi.root}
         data-variant="secondary"
-        disabled={yield* (yield* TaskRowView()).machine.reopenDisabled()}
+        disabled={TaskRowView.machine.reopenDisabled}
         click={TaskRowView.machine.reopen}
       >
         Reopen
@@ -78,7 +78,7 @@ const taskRowTsrx = craftComponent('taskRowTsrx', function* (_inputs: { readonly
         type="button"
         class={buttonUi.root}
         data-variant="secondary"
-        disabled={yield* (yield* TaskRowView()).machine.backDisabled()}
+        disabled={TaskRowView.machine.backDisabled}
         click={TaskRowView.machine.back}
       >
         ← Back
@@ -88,15 +88,15 @@ const taskRowTsrx = craftComponent('taskRowTsrx', function* (_inputs: { readonly
         type="button"
         class={buttonUi.root}
         data-variant="secondary"
-        disabled={yield* (yield* TaskRowView()).machine.forwardDisabled()}
+        disabled={TaskRowView.machine.forwardDisabled}
         click={TaskRowView.machine.forward}
       >
         Forward →
       </button>
-      <span class={example.hint}>{yield* (yield* TaskRowView()).machine.historyLabel()}</span>
+      <span class={example.hint}>{TaskRowView.machine.historyLabel}</span>
     </div>
-  </li>;
-}).pipe(withProviders(({ task }) => [provideTaskRowView({ task })]));
+  </li>,
+).pipe(withProviders(({ task }) => [provideTaskRowView({ task })]));
 
 export const taskBoardTsrx = craftComponent('taskBoardTsrx', () =>
   <section class={example.card}>
