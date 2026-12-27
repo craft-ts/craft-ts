@@ -1,6 +1,10 @@
 // The pages of the browser tests, rendered by the server then hydrated by the
 // browser. Both sides import this file; each one gets its own state.
 import {
+  provideCraftDebugReplayBridge,
+  provideCraftDebugSessionCapture,
+} from '@craft-ts/ai';
+import {
   button,
   craftComponent,
   div,
@@ -174,6 +178,31 @@ const Media = craftComponent('BrowserMedia', function* () {
   ]);
 });
 
+const taps = craftSignal(0);
+
+/** Recorded and replayed: the button gives the replay steps to move by. */
+const Replayed = craftComponent('BrowserReplayed', function* () {
+  const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+  const isNarrow = yield* mediaQuery('isNarrow', '(max-width: 600px)', {
+    server: false,
+  });
+  return div([
+    p({ id: 'scheme' }, function* () {
+      return yield* scheme();
+    }),
+    p({ id: 'narrow' }, function* () {
+      return String(yield* isNarrow());
+    }),
+    button({ id: 'tap', click: () => taps.set(taps() + 1) }, function* () {
+      return `tap ${taps()}`;
+    }),
+  ]);
+});
+
+/** The test page that embeds the replayed one is on the same server. */
+const dashboardOrigin = () =>
+  typeof location === 'undefined' ? 'http://localhost' : location.origin;
+
 export const CASES = {
   markup: () => ({ providers: [provideCraftRootComponent(Markup)] }),
   texts: () => ({ providers: [provideCraftRootComponent(Texts)] }),
@@ -182,6 +211,14 @@ export const CASES = {
   numbers: () => ({ providers: [provideCraftRootComponent(Numbers)] }),
   media: () => ({
     providers: [provideCraftRootComponent(Media), ...provideCraftBrowser()],
+  }),
+  replayed: () => ({
+    providers: [
+      provideCraftRootComponent(Replayed),
+      ...provideCraftDebugSessionCapture(),
+      ...provideCraftDebugReplayBridge({ parentOrigins: [dashboardOrigin()] }),
+      ...provideCraftBrowser(),
+    ],
   }),
 } as const;
 
