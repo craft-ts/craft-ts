@@ -1,4 +1,4 @@
-import type { SendContextEvent } from '@craft-ts/core';
+import type { SendContextEvent } from '@craft-ts/ai';
 import { describe, expect, it } from 'vitest';
 import { eventSeverity } from './replay-model';
 

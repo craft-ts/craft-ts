@@ -343,8 +343,12 @@ describe('browser boundaries', () => {
   });
 
   it('reads BrowserDocument.eventTarget from the provided platform document', async () => {
+    const real = document;
     const fake = document.implementation.createHTMLDocument('fake');
-    const win = Object.assign(Object.create(window), { document: fake });
+    // An own property: assigning `document` would go through the setter Vitest
+    // puts on the jsdom global, and swap it for every test that follows.
+    const win = Object.create(window, { document: { value: fake } });
+    expect(document).toBe(real);
     await CraftTestBed.configureTestingModule({
       providers: [
         provideCraftPlatform({

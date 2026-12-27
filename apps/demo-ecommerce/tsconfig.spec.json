@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["architecture/**/*.ts", "e2e/**/*.ts", "agent/**/*.ts"]
+}

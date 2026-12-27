@@ -334,6 +334,9 @@ test('persists the selected view and scenario in the URL', async ({
     component: 'component:fixture.ts:SettingsCard',
     statementParts: {
       ...reviewAppTemplateCard.statementParts,
+      // Same values as the fixture, whose type leaves them optional.
+      direction: 'command' as const,
+      target: 'profile.commit',
       component: 'SettingsCard',
     },
     subject:
@@ -412,6 +415,9 @@ test('shows the selected template group without visual evidence', async ({
     component: 'component:fixture.ts:SettingsCard',
     statementParts: {
       ...reviewAppTemplateCard.statementParts,
+      // Same values as the fixture, whose type leaves them optional.
+      direction: 'command' as const,
+      target: 'profile.commit',
       component: 'SettingsCard',
     },
     subject:
@@ -453,6 +459,9 @@ test('keeps accepted decisions in order and can reopen one', async ({
     component: 'component:fixture.ts:SettingsCard',
     statementParts: {
       ...reviewAppTemplateCard.statementParts,
+      // Same values as the fixture, whose type leaves them optional.
+      direction: 'command' as const,
+      target: 'profile.commit',
       component: 'SettingsCard',
     },
     subject:

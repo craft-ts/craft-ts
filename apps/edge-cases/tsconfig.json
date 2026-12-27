@@ -50,6 +50,9 @@
     },
     {
       "path": "./tsconfig.spec.json"
+    },
+    {
+      "path": "./tsconfig.browser.json"
     }
   ]
 }

@@ -3,8 +3,11 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
 import { fileURLToPath } from 'node:url';
 
+// A port of its own, and no reuse below: a server left on 3000, maybe by
+// another branch, must not answer for this one. `layout-proofs` sets its own.
+const port = Number(process.env['E2E_PORT'] || 4330);
 // For CI, you may want to set BASE_URL to the deployed application.
-const baseURL = process.env['BASE_URL'] || 'http://localhost:3000';
+const baseURL = process.env['BASE_URL'] || `http://localhost:${port}`;
 const production = process.env['E2E_PRODUCTION'] === 'true';
 
 /**
@@ -33,17 +36,17 @@ export default defineConfig({
         // without the typecheck watcher `nx serve` starts next to it.
         command:
           process.env['E2E_SERVER'] === 'vite'
-            ? 'npx vite --config apps/demo/vite.config.ts --port 3000 --strictPort'
+            ? `npx vite --config apps/demo/vite.config.ts --port ${port} --strictPort`
             : production
-              ? 'npm run build:demo:production && NX_DAEMON=false npx nx serve-static demo --port 3000'
-              : 'NX_DAEMON=false npx nx serve demo --port 3000',
+              ? `npm run build:demo:production && NX_DAEMON=false npx nx serve-static demo --port ${port}`
+              : `NX_DAEMON=false npx nx serve demo --port ${port}`,
         // The functional routes check what each action renders again.
         env:
           production || process.env['E2E_SERVER'] === 'vite'
             ? {}
             : { VITE_DEMO_TRACING: 'true' },
-        url: 'http://localhost:3000',
-        reuseExistingServer: true,
+        url: baseURL,
+        reuseExistingServer: false,
         cwd: workspaceRoot,
       },
   projects: [
