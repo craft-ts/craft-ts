@@ -8,6 +8,7 @@ import {
   ɵrunCraftCleanups,
   ɵdestroyCraftOwner,
   ɵinjectCraftSecurityPolicy,
+  ɵkeepTemplateFieldState,
 } from '@craft-ts/core/internal';
 import {
   isGenerator,
@@ -497,6 +498,8 @@ export function applyAttribute(
       );
     }
   }
+  // A bound field may be imposing its own on this attribute.
+  if (ɵkeepTemplateFieldState(element, normalizedKey, value)) return;
   if (key === 'htmlFor') {
     renderer.setProperty(element, key, value ?? '');
     if (value === null || value === undefined || value === false) {
