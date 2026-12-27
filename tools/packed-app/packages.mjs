@@ -7,6 +7,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   symlinkSync,
@@ -36,6 +37,18 @@ const linkedTools = ['vite', '@types/node'];
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 /**
+ * One link per package, not one for the folder: what the build's tools write in
+ * `node_modules` (`.vite-temp`, `.cache`) must stay in the copy.
+ */
+function linkModules(from, to) {
+  mkdirSync(to);
+  for (const name of readdirSync(from)) {
+    if (name.startsWith('.') && name !== '.bin') continue;
+    symlinkSync(realpathSync(join(from, name)), join(to, name));
+  }
+}
+
+/**
  * Builds in a copy of the workspace: the build executor empties `dist/` before
  * it writes, and the worktree's own output must stay as it is.
  */
@@ -50,10 +63,7 @@ export async function buildInCopy(root, copy, env) {
     mkdirSync(dirname(join(copy, file)), { recursive: true });
     cpSync(join(root, file), join(copy, file), { verbatimSymlinks: true });
   }
-  symlinkSync(
-    realpathSync(join(root, 'node_modules')),
-    join(copy, 'node_modules'),
-  );
+  linkModules(join(root, 'node_modules'), join(copy, 'node_modules'));
   // An outer Nx run would otherwise point this one back at the worktree.
   const buildEnv = Object.fromEntries(
     Object.entries(env).filter(([name]) => !name.startsWith('NX_')),
