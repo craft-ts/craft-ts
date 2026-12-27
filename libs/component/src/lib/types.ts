@@ -635,6 +635,13 @@ export function isCraftDirective(value: unknown): value is CraftDirective {
 
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
 
+// An optional output holds `undefined` too, which is no `Output` on its own.
+type IsOutputContextValue<Value> = [NonNullable<Value>] extends [never]
+  ? false
+  : [NonNullable<Value>] extends [Output<(...args: any[]) => unknown>]
+    ? true
+    : false;
+
 type IsInputContextValue<Value> = [NonNullable<Value>] extends [never]
   ? false
   : [NonNullable<Value>] extends [object]
@@ -689,7 +696,7 @@ export type PropsFromContext<Context> = Simplify<{
     : IsContentContextValue<Context[Key]> extends true
       ? Key
       : ContentRequirementOf<Context[Key]> extends never
-        ? Context[Key] extends Output<(...args: any[]) => unknown>
+        ? IsOutputContextValue<Context[Key]> extends true
           ? Key
           : never
         : Key]: IsInputContextValue<Context[Key]> extends true
@@ -697,8 +704,8 @@ export type PropsFromContext<Context> = Simplify<{
     : IsContentContextValue<Context[Key]> extends true
       ? Context[Key]
       : ContentRequirementOf<Context[Key]> extends never
-        ? Context[Key] extends Output<infer Handler>
-          ? Handler
+        ? NonNullable<Context[Key]> extends Output<infer Handler>
+          ? Handler | Extract<Context[Key], undefined>
           : never
         : Context[Key];
 }>;
