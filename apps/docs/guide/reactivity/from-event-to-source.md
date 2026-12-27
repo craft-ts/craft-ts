@@ -193,7 +193,7 @@ const counter = yield* state('counter', 0, function* ({ update }) {
 
 ```typescript
 import { craftComponent, p } from '@craft-ts/component';
-import { fromEventToSource$, on$, state } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$, on$, state } from '@craft-ts/core';
 
 export const Clicker = craftComponent('Clicker', function* () {
   const click$ = fromEventToSource$<MouseEvent>(document, 'click');
@@ -203,9 +203,11 @@ export const Clicker = craftComponent('Clicker', function* () {
     yield* on$(click$, () => update((count) => count + 1));
   });
 
-  return p(function* () {
+  const clicksLabel = yield* craftComputed('clicksLabel', function* () {
     return `Clicks: ${yield* clicks()}`;
   });
+
+  return p(clicksLabel);
 });
 ```
 
@@ -213,7 +215,7 @@ export const Clicker = craftComponent('Clicker', function* () {
 
 ```typescript
 import { craftComponent, input, p } from '@craft-ts/component';
-import { fromEventToSource$ } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
 
 export const Search = craftComponent('Search', function* () {
   const input$ = fromEventToSource$(document, 'input', {
@@ -223,10 +225,11 @@ export const Search = craftComponent('Search', function* () {
   // reactive access to the current input value
   const searchTerm = input$.value;
 
-  return [
-    input({ type: 'text', placeholder: 'Search…' }),
-    p(() => `You typed: ${searchTerm() || 'nothing yet'}`),
-  ];
+  const typedLabel = yield* craftComputed('typedLabel', () => {
+    return `You typed: ${searchTerm() || 'nothing yet'}`;
+  });
+
+  return [input({ type: 'text', placeholder: 'Search…' }), p(typedLabel)];
 });
 ```
 
@@ -234,7 +237,7 @@ export const Search = craftComponent('Search', function* () {
 
 ```typescript
 import { craftComponent, div, p } from '@craft-ts/component';
-import { fromEventToSource$ } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
 
 export const InfiniteScroll = craftComponent(
   'InfiniteScroll',
@@ -258,7 +261,11 @@ export const InfiniteScroll = craftComponent(
       }
     });
 
-    return div(p(() => `Scroll position: ${scroll$.value()?.scrollY ?? 0}`));
+    const positionLabel = yield* craftComputed('positionLabel', () => {
+      return `Scroll position: ${scroll$.value()?.scrollY ?? 0}`;
+    });
+
+    return div(p(positionLabel));
   },
 );
 ```
@@ -282,13 +289,12 @@ export const Responsive = craftComponent('Responsive', function* () {
     return dims ? dims.width < 768 : false;
   });
 
-  return div(
-    { 'data-mobile': isMobile },
-    p(() => {
-      const dims = resize$.value();
-      return dims ? `Viewport: ${dims.width} x ${dims.height}` : 'Resize me';
-    }),
-  );
+  const viewportLabel = yield* craftComputed('viewportLabel', () => {
+    const dims = resize$.value();
+    return dims ? `Viewport: ${dims.width} x ${dims.height}` : 'Resize me';
+  });
+
+  return div({ 'data-mobile': isMobile }, p(viewportLabel));
 });
 ```
 
@@ -345,7 +351,7 @@ export const Dynamic = craftComponent('Dynamic', function* () {
 
 ```typescript
 import { craftComponent, div, p } from '@craft-ts/component';
-import { fromEventToSource$ } from '@craft-ts/core';
+import { craftComputed, fromEventToSource$ } from '@craft-ts/core';
 
 export const CursorTracker = craftComponent('CursorTracker', function* () {
   const mouseMove$ = fromEventToSource$(document, 'mousemove', {
@@ -356,12 +362,12 @@ export const CursorTracker = craftComponent('CursorTracker', function* () {
     event: { passive: true },
   });
 
-  return div(
-    p(() => {
-      const pos = mouseMove$.value();
-      return pos ? `Mouse position: ${pos.x}, ${pos.y}` : 'Move the mouse';
-    }),
-  );
+  const positionLabel = yield* craftComputed('positionLabel', () => {
+    const pos = mouseMove$.value();
+    return pos ? `Mouse position: ${pos.x}, ${pos.y}` : 'Move the mouse';
+  });
+
+  return div(p(positionLabel));
 });
 ```
 
