@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CraftTS — the speedrun</title>
+<!--
+  The same story as index.html, played as a game: the coding agent is the CraftTS mark, it
+  runs one level from the request to production, and the clock of the run shows what the
+  toolchain costs. Everything on screen is a pure function of the time `t` (seconds).
+
+    speedrun.html             plays, in English
+    speedrun.html?lang=fr     plays, in French
+    speedrun.html?t=34        starts at 34 s          (space: pause, ← →: one second)
+    speedrun.html?capture=1   no clock, no controls: render.mjs drives window.__render(t)
+
+  The times it prints are in SPLITS below. They were measured, not chosen: see measure.mjs.
+-->
+<style>
+  @font-face{font-family:"Newsreader";font-style:normal;font-weight:200 800;src:url(assets/fonts/newsreader-latin-opsz-normal.woff2) format("woff2")}
+  @font-face{font-family:"Newsreader";font-style:italic;font-weight:200 800;src:url(assets/fonts/newsreader-latin-opsz-italic.woff2) format("woff2")}
+  @font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;src:url(assets/fonts/hanken-grotesk-latin-wght-normal.woff2) format("woff2")}
+  @font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;src:url(assets/fonts/geist-mono-latin-wght-normal.woff2) format("woff2")}
+
+  :root{
+    --paper:#F2EEE3; --raised:#FAF7EF; --sage:#DDE5D2; --sage2:#C1CFBC; --line:#CFC9B6; --line2:#B5AE98;
+    --ink:#1E2B24; --muted:#46544B; --subtle:#6B786E;
+    --go:#2F5D46; --on-go:#F7F4EA; --go-soft:#8FC3A0;
+    --bad:#8E2F3C; --bad-bg:#F2DCDD; --bad-line:#CC9AA0; --bad-soft:#EC9AA3;
+    --ochre:#7C5A0B; --ochre-bg:#F3E7C4; --ochre-line:#C6B17E; --ochre-soft:#E0B65A;
+    --night:#17261F; --soil:#27483B; --water:#3F6272;
+    --serif:"Newsreader",ui-serif,Georgia,serif;
+    --sans:"Hanken Grotesk",system-ui,sans-serif;
+    --mono:"Geist Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--paper);overflow:hidden}
+  body{font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+  #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:var(--paper);transform-origin:0 0}
+  .abs{position:absolute}
+  svg.i{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  i{font-style:normal}
+  /* The voice of the game: heavy, leaning forward. */
+  .loud{font-weight:800;letter-spacing:1px;text-transform:uppercase;transform:skewX(-9deg);white-space:nowrap}
+
+  /* ---------- the level ---------- */
+  #sky{inset:0;background:linear-gradient(180deg,#F7F3EA 0%,var(--paper) 55%,#E8E6D6 100%)}
+  .layer{left:0;top:0;height:800px}
+  #world{left:0;top:0;width:0;height:1080px}
+  .soil{top:800px;height:100px;background:var(--soil);border-top:5px solid var(--ink)}
+  .soil::after{content:"";position:absolute;left:0;right:0;top:40px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,rgba(247,244,234,.2) 0 90px,rgba(247,244,234,0) 90px 260px)}
+  #water{top:806px;height:94px;background:var(--water);overflow:hidden}
+  #water i{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(247,244,234,.35) 0 46px,rgba(247,244,234,0) 46px 120px)}
+  .post{width:6px;background:var(--ink)}
+  .sign{height:50px;padding:0 20px;border-radius:12px;background:var(--raised);border:2px solid var(--ink);display:flex;align-items:center;font-family:var(--mono);font-size:22px;white-space:nowrap}
+  .flag{height:44px;padding:0 18px 0 16px;background:var(--ink);color:var(--paper);display:flex;align-items:center;font-size:20px;border-radius:0 8px 8px 0}
+
+  .plank{top:795px;width:330px;height:48px;border-radius:10px;background:var(--raised);border:2.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:21.5px;font-weight:500;white-space:nowrap}
+  .plank.fix{background:var(--sage);border-color:var(--go);color:var(--go)}
+  #hole{top:795px;width:330px;height:48px;border-radius:10px;border:3px dashed var(--bad);background:rgba(142,47,60,.14)}
+  .beam{top:250px;width:8px;height:550px;margin-left:-4px;border-radius:4px}
+  #beam{background:linear-gradient(180deg,rgba(143,195,160,0),var(--go-soft) 28%,var(--go));box-shadow:0 0 34px 10px rgba(143,195,160,.55)}
+  #ghost{background:repeating-linear-gradient(180deg,var(--subtle) 0 14px,rgba(107,120,110,0) 14px 26px)}
+  #ghost b{position:absolute;left:-90px;width:188px;top:-52px;height:40px;border-radius:20px;background:var(--raised);border:1.5px dashed var(--subtle);color:var(--subtle);font-family:var(--mono);font-size:19px;font-weight:500;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+
+  .gate{top:520px;width:6px;height:280px;margin-left:-3px;border-radius:3px;background:var(--line2)}
+  .gate::before{content:"";position:absolute;left:-13px;top:-32px;width:32px;height:32px;border-radius:50%;border:5px solid var(--line2);background:var(--paper)}
+  .gate .on{position:absolute;inset:0;border-radius:3px;background:var(--go)}
+  .gate .tick{position:absolute;left:-17px;top:-36px;width:40px;height:40px;border-radius:50%;background:var(--go);color:var(--on-go);padding:8px}
+  .gate .tick svg,.arch .tick svg,.token svg{stroke-width:3.4}
+  .gate label{position:absolute;left:-150px;width:306px;text-align:center}
+  .gate label span,.token label span{display:inline-block;height:40px;line-height:37px;padding:0 15px;border-radius:20px;background:var(--raised);border:1.5px solid var(--line2);font-family:var(--mono);font-size:19.5px;white-space:nowrap}
+  .arch{top:430px;width:300px;height:370px;margin-left:-150px}
+  .arch .post{position:absolute;top:70px;bottom:0}
+  .arch .board{position:absolute;left:-40px;right:-40px;top:0;height:70px;border-radius:14px;background:var(--raised);border:2.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:600;white-space:nowrap}
+  .arch .lit{position:absolute;inset:-2.5px;border-radius:14px;background:var(--sage);border:2.5px solid var(--go)}
+  .arch .board span{position:relative}
+  .arch .tick{position:absolute;right:-20px;top:-20px;width:44px;height:44px;border-radius:50%;background:var(--go);color:var(--on-go);padding:9px}
+  .zone{top:350px;height:48px;padding:0 22px;border-radius:24px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:12px;font-size:21px}
+  .zone small{font-family:var(--mono);font-size:19px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--sage2)}
+
+  /* the screen the developer plays on */
+  #board{top:166px;width:800px;height:420px;border-radius:22px;background:#FFFDF8;border:3px solid var(--ink);overflow:hidden;box-shadow:0 30px 60px -30px rgba(30,43,36,.45)}
+  #board-bar{left:0;top:0;right:0;height:46px;background:#ECE7D8;border-bottom:2px solid var(--ink);display:flex;align-items:center;gap:8px;padding:0 18px}
+  #board-bar > i{width:11px;height:11px;border-radius:50%;background:var(--line2)}
+  #board-bar span{margin-left:12px;font-family:var(--mono);font-size:17px;color:var(--muted)}
+  #chip{right:14px;top:7px;height:32px;width:150px}
+  #chip b{position:absolute;right:0;top:0;height:32px;padding:0 14px;border-radius:16px;display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:700;letter-spacing:1.5px;white-space:nowrap}
+  #chip b::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+  #chip .rec{color:var(--bad);border:1.5px solid var(--bad-line);background:var(--bad-bg)}
+  #chip .rep{color:var(--ochre);border:1.5px solid var(--ochre-line);background:var(--ochre-bg)}
+  #page{left:0;top:46px;width:800px;height:374px}
+  #page h2{left:44px;top:16px;font-family:var(--serif);font-weight:500;font-size:38px;letter-spacing:-.5px;line-height:1.1}
+  .row{left:44px;right:44px;display:flex;justify-content:space-between;align-items:baseline;font-size:25px;font-variant-numeric:tabular-nums}
+  #r-items{top:80px;font-weight:600}
+  #r-disc{top:204px;color:var(--go);font-weight:600;font-size:24px}
+  #r-line{left:44px;right:44px;top:250px;height:1.5px;background:var(--line)}
+  #r-total{top:262px;font-size:29px;font-weight:700}
+  #sum{position:relative;display:inline-block;font-size:34px}
+  #ring{left:-14px;right:-14px;top:-3px;bottom:-3px;border-radius:12px;border:3px solid var(--ochre-soft)}
+  #field{left:44px;top:128px;width:290px;height:54px;border-radius:12px;border:1.5px solid var(--line2);background:var(--raised);display:flex;align-items:center;padding:0 16px;font-family:var(--mono);font-size:21px;letter-spacing:1px}
+  #field .ph{font-family:var(--sans);letter-spacing:0;color:var(--subtle)}
+  #field .caret{width:2px;height:26px;background:var(--ink);margin-left:2px}
+  .btn{height:54px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600;overflow:hidden}
+  .btn::after{content:"";position:absolute;inset:0;background:var(--ink);opacity:var(--hit,0)}
+  #apply{left:348px;top:128px;width:136px;border:1.5px solid var(--go);color:var(--go)}
+  #add{right:44px;top:128px;width:160px;background:var(--go);color:var(--on-go)}
+  #rewind{inset:46px 0 0 0;background:rgba(23,38,31,.86);display:flex;align-items:center;justify-content:center;gap:20px;color:var(--paper);font-size:54px}
+  #rewind::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(247,244,234,.09) 0 3px,rgba(247,244,234,0) 3px 11px)}
+  #rewind svg{width:64px;height:64px;fill:currentColor;stroke:none}
+  #cursor{left:0;top:0;width:34px;height:34px;filter:drop-shadow(0 3px 5px rgba(30,43,36,.35))}
+  #ripple{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:3px solid var(--go)}
+  .token{width:0;height:0}
+  .token .coin{left:-26px;top:-26px;width:52px;height:52px}
+  .token .coin > i{position:absolute;inset:0;border-radius:50%}
+  .token .raw{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:23px;font-weight:600;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px rgba(30,43,36,.14)}
+  .token .ok{background:var(--go);color:var(--on-go);padding:11px}
+  .token .err{background:var(--bad);color:var(--on-go);padding:13px}
+  .token label{position:absolute;left:-160px;width:320px;top:-84px;text-align:center}
+  .token .tag{position:absolute;left:-150px;width:300px;top:-132px;text-align:center}
+  .token .tag span{position:absolute;left:0;right:0;margin:auto;width:max-content;height:40px;line-height:36px;padding:0 15px;border-radius:11px;font-family:var(--mono);font-size:20px;font-weight:600}
+  .token .tag .bad{color:var(--bad);background:var(--bad-bg);border:2px solid var(--bad-line)}
+  .token .tag .good{color:var(--go);background:var(--sage);border:2px solid var(--sage2)}
+
+  .pad{top:786px;height:14px;background:repeating-linear-gradient(110deg,var(--ochre-soft) 0 26px,var(--ink) 26px 52px)}
+  .gear{left:0;top:0;height:46px;padding:0 18px;border-radius:23px;background:var(--raised);border:2px solid var(--ink);display:flex;align-items:center;font-family:var(--mono);font-size:20px;white-space:nowrap}
+
+  /* ---------- the runner ---------- */
+  #runner{left:0;top:0;width:0;height:0}
+  #runner img{position:absolute;left:-50px;top:-50px;width:100px;height:100px}
+  #comet{left:0;top:-26px;height:52px;border-radius:26px;background:linear-gradient(90deg,rgba(79,91,255,0),rgba(128,59,240,.34) 45%,rgba(240,72,154,.5) 80%,rgba(238,113,56,.62));transform-origin:100% 50%}
+  #shadow{left:-44px;top:42px;width:88px;height:12px;border-radius:50%;background:rgba(30,43,36,.22)}
+  #who{left:-70px;width:140px;top:-108px;text-align:center}
+  #who span{display:inline-block;height:36px;line-height:36px;padding:0 14px;border-radius:18px;background:var(--ink);color:var(--paper);font-size:17px}
+  .streak{left:0;height:3px;border-radius:2px;background:var(--ink)}
+
+  /* ---------- the bar under the level: who speaks, or a hint ---------- */
+  #bar{left:0;top:900px;width:1920px;height:180px;background:var(--night);color:var(--paper)}
+  .talk{left:72px;top:34px;right:72px;height:112px}
+  .talk .face{left:0;top:10px;width:88px;height:88px;border-radius:50%;padding:22px}
+  .talk.dev .face{background:var(--sage);color:var(--ink)}
+  .talk.agent .face{background:var(--paper);color:var(--ink)}
+  .talk.agent .face svg{fill:currentColor;stroke:none}
+  .talk small{left:118px;top:6px;font-size:17px;color:var(--go-soft)}
+  .talk p{left:118px;top:36px;font-size:36px;font-weight:500;white-space:pre}
+  .talk .caret{display:inline-block;width:3px;height:36px;background:var(--paper);margin-left:3px;vertical-align:-6px}
+  .talk code{left:118px;top:88px;height:40px;line-height:40px;padding:0 16px;border-radius:10px;background:#243529;color:#A9C98F;font-family:var(--mono);font-size:20.5px;white-space:pre;overflow:hidden}
+  .talk code u{text-decoration:none;color:#8DA093;margin-right:14px}
+  .talk.agent.patched p{top:26px;font-size:32px}
+  .tip{left:0;right:0;top:58px;text-align:center;font-family:var(--serif);font-style:italic;font-size:42px;letter-spacing:-.3px;color:#E6E4D6}
+
+  /* ---------- the HUD ---------- */
+  #brand{left:72px;top:26px;height:56px;display:flex;align-items:center;gap:14px;font-family:var(--serif);font-weight:500;font-size:36px;letter-spacing:-.6px}
+  #brand img{width:50px;height:50px}
+  #quest{left:286px;top:30px;height:48px;padding:0 22px 0 8px;border-radius:24px;background:var(--raised);border:1.5px solid var(--line2);display:flex;align-items:center;gap:14px;font-size:23px;font-weight:500;white-space:nowrap;transform-origin:0 50%}
+  #quest b{height:32px;padding:0 13px;border-radius:16px;background:var(--ochre-bg);border:1.5px solid var(--ochre-line);color:var(--ochre);font-size:15.5px;letter-spacing:2px;display:flex;align-items:center}
+  #map{right:72px;top:30px;width:600px;height:60px}
+  #map .rail{position:absolute;left:10px;right:10px;top:13px;height:4px;border-radius:2px;background:var(--line)}
+  #map .rail i{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--go);width:0}
+  .pip{position:absolute;top:0;width:120px;margin-left:-60px;text-align:center;font-size:17px;font-weight:600;letter-spacing:.6px;color:var(--subtle)}
+  .pip::before{content:"";display:block;width:18px;height:18px;margin:6px auto 9px;border-radius:50%;background:var(--paper);border:4px solid var(--line2)}
+  .pip.done{color:var(--go)} .pip.done::before{background:var(--go);border-color:var(--go)}
+  #me{top:-2px;width:34px;height:34px;margin-left:-17px}
+
+  #watch{left:760px;top:122px;width:400px;height:150px;text-align:center}
+  #watch small{display:block;font-family:var(--mono);font-size:21px;color:var(--muted)}
+  #watch b{display:block;font-family:var(--mono);font-size:92px;font-weight:600;letter-spacing:-3px;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #watch b i{font-size:44px;font-weight:500;letter-spacing:0;margin-left:10px;color:var(--muted)}
+
+  #splits{right:72px;top:122px;width:372px;border-radius:18px;background:var(--raised);border:1.5px solid var(--line);box-shadow:0 20px 50px -30px rgba(30,43,36,.4);overflow:hidden}
+  #splits h4{height:44px;line-height:44px;padding:0 20px;font-size:15.5px;letter-spacing:2.4px;color:var(--subtle);border-bottom:1.5px solid var(--line);transform:none}
+  .split{position:relative;height:46px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:22px;white-space:nowrap}
+  .split::before{content:"";position:absolute;inset:0;background:var(--sage);opacity:var(--flash,0)}
+  .split > *{position:relative}
+  .split b{font-weight:600;font-variant-numeric:tabular-nums}
+  .split.ghost{color:var(--subtle);font-size:19.5px;height:38px}
+  .split.ghost b{font-weight:500}
+  .split .ok{color:var(--go)}
+
+  #combo{left:660px;top:296px;width:600px;text-align:center;font-size:64px;color:var(--go)}
+  #combo small{font-size:26px;letter-spacing:4px;color:var(--muted);margin-right:14px}
+  .shout{left:0;width:1920px;text-align:center}
+  #go{top:330px;font-size:190px;color:var(--go)}
+  .ribbon{left:-60px;width:2040px;top:286px;height:176px;background:rgba(23,38,31,.95);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:96px;line-height:1}
+  .ribbon small{display:block;font-size:24px;letter-spacing:7px;color:var(--go-soft);margin-top:10px}
+  #toast{left:742px;top:20px;width:490px;height:70px;border-radius:18px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:16px;padding:0 20px}
+  #toast .star{width:42px;height:42px;border-radius:50%;background:var(--ochre-soft);color:var(--ink);padding:9px;flex:none}
+  #toast .star svg{fill:currentColor;stroke:none}
+  #toast small{display:block;font-size:13.5px;letter-spacing:2.4px;color:var(--go-soft)}
+  #toast b{display:block;font-size:21px;font-weight:600;margin-top:1px;white-space:nowrap}
+
+  /* what the type check answers */
+  #caught{left:626px;top:308px;width:840px;border-radius:20px;background:var(--raised);border:2.5px solid var(--bad);box-shadow:0 30px 70px -30px rgba(30,43,36,.5);overflow:hidden}
+  #caught h4{height:54px;padding:0 24px;background:var(--bad);color:var(--on-go);display:flex;align-items:center;justify-content:space-between;font-size:21px;transform:none}
+  #caught h4 b{font-family:var(--mono);font-size:22px;font-weight:600;letter-spacing:0;text-transform:none}
+  #caught div{padding:18px 24px 22px;font-family:var(--mono);white-space:nowrap}
+  #caught .where{font-size:19px;color:var(--subtle)}
+  #caught .what{margin-top:8px;font-size:22px;font-weight:500;color:var(--bad)}
+  #caught .how{margin-top:12px;font-size:22px;display:flex;align-items:center;gap:14px}
+  #caught .how u{text-decoration:none;font-family:var(--sans);font-size:17px;font-weight:700;letter-spacing:1.2px;color:var(--ochre);background:var(--ochre-bg);border:1.5px solid var(--ochre-line);border-radius:9px;padding:3px 11px}
+  #stem{left:1348px;width:0;border-left:3px dashed var(--bad)}
+  #passed{left:1086px;top:596px;height:62px;padding:0 26px 0 14px;border-radius:31px;background:var(--go);color:var(--on-go);display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:24px;font-weight:500;white-space:nowrap}
+  #passed span{width:36px;height:36px;border-radius:50%;background:var(--on-go);color:var(--go);padding:7px}
+  #passed svg{stroke-width:3.4}
+
+  /* ---------- title, worlds, results ---------- */
+  .full{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  #title{background:var(--paper)}
+  #title img{width:140px;height:140px}
+  #title h1{margin-top:30px;font-family:var(--serif);font-weight:500;font-size:108px;letter-spacing:-2.5px;line-height:1.02}
+  #title h1 em{font-style:italic;color:var(--go)}
+  #title p{margin-top:26px;font-size:30px;letter-spacing:7px;color:var(--muted)}
+  #title .start{margin-top:60px;height:68px;padding:0 34px;border-radius:34px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:14px;font-size:24px}
+  #title .start svg{width:22px;height:22px;fill:currentColor;stroke:none}
+  #flash{inset:0;background:#FFFDF8}
+
+  #worlds{background:var(--paper);justify-content:flex-start}
+  #worlds small{margin-top:118px;font-size:22px;letter-spacing:7px;color:var(--subtle)}
+  #worlds h2{margin-top:14px;font-family:var(--serif);font-weight:500;font-size:74px;letter-spacing:-1.4px}
+  #worlds h2 em{font-style:italic;color:var(--go)}
+  #worlds p{position:absolute;left:0;right:0;top:872px;font-size:30px;color:var(--muted)}
+  .world{top:438px;width:372px;height:330px;border-radius:26px;background:var(--raised);border:2.5px solid var(--line2);padding:36px 0 0 38px;text-align:left}
+  .world .glow{position:absolute;inset:-2.5px;border-radius:26px;background:var(--sage);border:2.5px solid var(--go)}
+  .world > *:not(.glow){position:relative}
+  .world .ic{width:76px;height:76px;color:var(--muted)}
+  .world .ic svg{stroke-width:1.8}
+  .world b{display:block;margin-top:34px;font-size:44px;font-weight:600;line-height:1.05}
+  .world span{display:block;margin-top:10px;font-family:var(--mono);font-size:23px;color:var(--subtle)}
+  .world .new{position:absolute;right:26px;top:26px;height:38px;padding:0 15px;border-radius:19px;background:var(--ochre-soft);color:var(--ink);font-size:18px;display:flex;align-items:center}
+  #hop{left:0;top:0;width:96px;height:96px;margin:-48px 0 0 -48px}
+
+  #results{background:var(--night);color:var(--paper)}
+  #results h2{font-size:92px;color:var(--go-soft)}
+  #results table{margin-top:34px;border-collapse:collapse;font-family:var(--mono);font-size:35px}
+  #results td{padding:11px 0;text-align:left;white-space:nowrap}
+  #results td + td{padding-left:110px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  #results td + td + td{padding-left:26px;text-align:left;font-size:24px;font-weight:400;color:#8DA093}
+  #results td .ok{color:var(--go-soft)}
+  #results .note{margin-top:22px;font-family:var(--mono);font-size:20px;color:#8DA093}
+  #results p{margin-top:38px;font-family:var(--serif);font-style:italic;font-size:46px;color:#E6E4D6}
+  #results code{margin-top:28px;font-family:var(--mono);font-size:25px;color:var(--night);background:var(--paper);padding:18px 30px;border-radius:16px}
+
+  /* ---------- live controls (never in a capture) ---------- */
+  #ctl{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:14px;background:rgba(23,38,31,.86);color:#E6E4D6;font:13px var(--mono);z-index:9}
+  #ctl button{all:unset;cursor:pointer;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.12)}
+  #ctl input{width:44vw}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.5c.9 5.6 3.3 8.3 9.5 10.5-6.2 2.2-8.6 4.9-9.5 10.5-.9-5.6-3.3-8.3-9.5-10.5 6.2-2.2 8.6-4.9 9.5-10.5z"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 3.8-6.5 8-6.5s7.2 2.3 8 6.500"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3.500v17l14-8.500z"/></symbol>
+  <symbol id="i-rewind" viewBox="0 0 24 24"><path d="M11.500 5v14L1.500 12zM22.500 5v14l-10-7z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.500l2.900 6.100 6.600.900-4.800 4.600 1.200 6.600L12 17.500l-5.900 3.200 1.200-6.600-4.800-4.600 6.600-.900z"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="M2.500 9h19M6 6.500h.01M9 6.500h.01"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3.500" width="18" height="7" rx="2.200"/><rect x="3" y="13.500" width="18" height="7" rx="2.200"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="M7 10l3 2.500-3 2.500M12.500 15H17"/></symbol>
+  <symbol id="i-engine" viewBox="0 0 24 24"><path d="M12 2.500l8.200 4.750v9.500L12 21.500l-8.200-4.750v-9.500z"/><path d="M13 7.500l-3.500 5h5l-3.500 5"/></symbol>
+</svg>
+
+<div id="stage">
+  <div class="abs" id="scene" style="inset:0">
+  <div class="abs" id="sky"></div>
+  <svg class="abs layer" id="far"></svg>
+  <svg class="abs layer" id="mid"></svg>
+  <svg class="abs layer" id="near"></svg>
+  <div class="abs" id="streaks"></div>
+
+  <div class="abs" id="world">
+    <div class="abs soil" id="soil-a"></div>
+    <div class="abs" id="water"><i style="top:24px"></i><i style="top:56px"></i></div>
+    <div class="abs soil" id="soil-b"></div>
+    <div class="abs" id="hole"></div>
+    <div class="abs beam" id="ghost"><b></b></div>
+    <div class="abs beam" id="beam"></div>
+    <div class="abs" id="board">
+      <div class="abs" id="board-bar"><i></i><i></i><i></i><span>localhost:4200/cart</span></div>
+      <div class="abs" id="chip"><b class="rec" data-t="rec"></b><b class="rep" data-t="replayChip"></b></div>
+      <div class="abs" id="page">
+        <h2 class="abs" data-t="uiCart"></h2>
+        <div class="abs row" id="r-items"><span id="v-items"></span><span id="v-sub"></span></div>
+        <div class="abs" id="field"><span class="ph" data-t="uiPromo"></span><span class="tx"></span><span class="caret"></span></div>
+        <div class="abs btn" id="apply" data-t="uiApply"></div>
+        <div class="abs btn" id="add" data-t="uiAdd"></div>
+        <div class="abs row" id="r-disc"><span data-t="uiDiscount"></span><span id="v-disc"></span></div>
+        <div class="abs" id="r-line"></div>
+        <div class="abs row" id="r-total"><span data-t="uiTotal"></span><span><span id="sum"><i class="abs" id="ring"></i><span id="v-total"></span></span></span></div>
+      </div>
+      <div class="abs loud" id="rewind"><svg viewBox="0 0 24 24"><use href="#i-rewind"/></svg><span data-t="rewind"></span></div>
+      <div class="abs" id="ripple"></div>
+      <svg class="abs" id="cursor" viewBox="0 0 34 34"><path d="M5 3l22 13.500-9.800 2.300L12 28z" fill="#1E2B24" stroke="#FAF7EF" stroke-width="2.200" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+
+  <div class="abs" id="runner">
+    <div class="abs" id="shadow"></div>
+    <div class="abs" id="comet"></div>
+    <img class="echo" src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <img class="echo" src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <img class="echo" src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <img id="mark" src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <div class="abs" id="who"><span class="loud" data-t="agent"></span></div>
+  </div>
+  <div class="abs" id="gears"></div>
+  </div>
+
+  <div class="abs" id="bar">
+    <div class="abs talk dev" id="talk-dev"><span class="abs face"><svg class="i"><use href="#i-dev"/></svg></span><small class="abs loud" data-t="dev"></small><p class="abs"><span class="tx"></span><span class="caret"></span></p></div>
+    <div class="abs talk agent patched" id="talk-agent"><span class="abs face"><svg class="i"><use href="#i-spark"/></svg></span><small class="abs loud" data-t="agent"></small><p class="abs" data-t="found"></p><code class="abs"><u>cart.ts</u><span class="tx"></span></code></div>
+    <div id="tips"></div>
+  </div>
+
+  <div class="abs" id="hud" style="inset:0">
+    <div class="abs" id="brand"><img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />CraftTS</div>
+    <div class="abs" id="quest"><b class="loud" data-t="questTag"></b><span data-t="quest"></span></div>
+    <div class="abs" id="map"><div class="rail"><i></i></div><img class="abs" id="me" src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" /></div>
+    <div class="abs" id="watch"><small></small><b><span></span><i>s</i></b></div>
+    <div class="abs" id="splits"><h4 class="loud" data-t="splitsHead"></h4></div>
+    <div class="abs loud" id="combo"><small data-t="combo"></small><span></span></div>
+    <div class="abs" id="stem"></div>
+    <div class="abs" id="caught">
+      <h4 class="loud"><span data-t="caughtHead"></span><b></b></h4>
+      <div>
+        <p class="where">app.routes.ts · TS2344</p>
+        <p class="what">Missing provider for the promo service in component: cart.</p>
+        <p class="how"><u>FIX</u>withProviders(() =&gt; [providePromo()])</p>
+      </div>
+    </div>
+    <div class="abs" id="passed"><span><svg class="i"><use href="#i-check"/></svg></span><i></i></div>
+    <div class="abs shout loud" id="go" data-t="go"></div>
+    <div class="abs ribbon loud" id="perfect"><span data-t="perfect"></span><small data-t="perfectSub"></small></div>
+    <div class="abs ribbon loud" id="cleared"><span data-t="cleared"></span><small data-t="clearedSub"></small></div>
+    <div class="abs" id="toast"><span class="star"><svg class="i"><use href="#i-star"/></svg></span><div><small class="loud" style="transform:none" data-t="toastHead"></small><b data-t="toast"></b></div></div>
+  </div>
+
+  <div class="abs" id="flash"></div>
+
+  <section class="abs full" id="worlds">
+    <small class="loud" style="transform:none" data-t="worldsHead"></small>
+    <h2 data-t="worldsTitle"></h2>
+    <div class="abs world" style="left:156px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-browser"/></svg></div><b data-t="h1"></b><span>DOM</span></div>
+    <div class="abs world" style="left:568px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-server"/></svg></div><b data-t="h2"></b><span>SSR</span></div>
+    <div class="abs world" style="left:980px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-term"/></svg></div><b data-t="h3"></b><span>ANSI</span></div>
+    <div class="abs world" style="left:1392px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-engine"/></svg></div><b>Blood</b><span data-t="h4Sub"></span><i class="new loud" data-t="isNew"></i></div>
+    <img class="abs" id="hop" src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <p data-t="worldsSub"></p>
+  </section>
+
+  <section class="abs full" id="results">
+    <h2 class="loud" data-t="resultsHead"></h2>
+    <table></table>
+    <div class="note" data-t="note"></div>
+    <p data-t="tagline"></p>
+    <code>npx --yes --package @craft-ts/dev-tools craft create my-app</code>
+  </section>
+
+  <section class="abs full" id="title">
+    <img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
+    <h1 data-t="titleText"></h1>
+    <p class="loud" style="transform:none" data-t="titleSub"></p>
+    <div class="start loud" style="transform:none"><svg viewBox="0 0 24 24"><use href="#i-play"/></svg><span data-t="start"></span></div>
+  </section>
+</div>
+
+<div id="ctl"><button id="pp">pause</button><input id="seek" type="range" min="0" step="0.01" value="0" /><span id="clock">0.0</span></div>
+
+<script>
+/* =========================================================================
+   The times the film prints, in seconds. Measured with measure.mjs on a project made by
+   `craft create` (CraftTS 0.21.0: tsrs 7.1.0, TypeScript 6.0.3, Vite 8.4.6), medians of
+   7 runs, on a 4-core Intel Xeon at 2.3 GHz (Linux, Node 24.24). Measure again before
+   changing one: the film says where they come from.
+   ========================================================================= */
+const SPLITS = { dev: 0.19, typecheck: 0.23, tsc6: 2.82, build: 0.53 };
+/** The starter's own architecture suite: 19 assertions, all of them passing. */
+const ARCHITECTURE = '19/19';
+const sec = value => value.toFixed(2);
+
+/* =========================================================================
+   Words. `?lang=fr` plays the French film.
+   ========================================================================= */
+const WORDS = {
+  en: {
+    titleText: 'From a prompt<br/>to <em>production</em>', titleSub: 'A CRAFTTS SPEEDRUN', start: 'Press start',
+    questTag: 'Quest', quest: 'Add a promo code to the cart', dev: 'Developer', agent: 'Agent', go: 'Go!',
+    ask: 'Add a promo code to the cart.',
+    feedback: 'The total loses the discount when I add an item.',
+    found: 'Found it: add recomputes the total without the promo.',
+    ship: 'Ship it.',
+    tips: {
+      build: 'The agent builds the feature.',
+      check: `tsrs, TypeScript 7 in Rust, checks the whole project in ${sec(SPLITS.typecheck)} s.`,
+      ghost: `tsc 6 on the same project: ${sec(SPLITS.tsc6)} s. ${Math.round(SPLITS.tsc6 / SPLITS.typecheck)} times longer.`,
+      rules: 'Then the rules: Oxlint on the code, Vitest on the static graph of the app.',
+      play: 'The developer plays. CraftTS records every interaction, every change of state.',
+      replay: 'The agent replays that exact session until the fix passes.',
+      prod: 'Production mode drops the dev tooling.',
+    },
+    map: ['Ask', 'Types', 'Rules', 'Replay', 'Ship'],
+    watch: { dev: 'dev server · vite', check: 'typecheck · tsrs', build: 'production build · vite' },
+    splitsHead: 'Splits',
+    splits: { dev: 'dev server', check: 'typecheck', ghost: 'tsc 6, same project', lint: 'lint', arch: 'architecture', replay: 'replay', build: 'build' },
+    clean: 'clean', ghostTag: 'ghost · tsc 6',
+    caughtHead: 'Type error, before it runs', passed: `no type errors · ${sec(SPLITS.typecheck)} s`,
+    planks: ["craftService('promo')", "input('promoCode')", 'p(Promo.code.discount)', 'providePromo()'],
+    route: 'route /cart', startFlag: 'START',
+    zoneLint: ['Lint', 'oxlint'], zoneArch: ['Architecture', 'vitest · static graph'], zonePlay: ['Playtest', 'the developer'], zoneProd: ['Production mode', 'vite build'],
+    lint: ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
+    arch: ['no dependency cycles', 'routes prove providers', 'checkout kept off admin'],
+    combo: 'COMBO', perfect: 'Perfect', perfectSub: 'EVERY RULE HOLDS',
+    rec: 'REC', replayChip: 'REPLAY', rewind: 'Rewind', cleared: 'Session cleared', clearedSub: 'THE FIX HOLDS ON THE SAME RECORDING',
+    toastHead: 'ACHIEVEMENT', toast: 'Your session is now a regression test',
+    uiCart: 'Cart', uiItems: n => `${n} items`, uiPromo: 'Promo code', uiApply: 'Apply', uiAdd: 'Add one',
+    uiDiscount: 'Discount −10 %', uiTotal: 'Total', money: v => `€${v.toFixed(2)}`,
+    events: ['type promoCode', 'click applyPromo', 'click addToCart'], total: 'total',
+    gears: ['tracing', 'session recording', 'replay bridge', 'dev-only checks'],
+    worldsHead: 'SELECT WORLD', worldsTitle: 'Same app, <em>another engine</em>',
+    worldsSub: 'The renderer targets a host, not the DOM. Only the host changes.',
+    h1: 'Browser', h2: 'Server', h3: 'Terminal', h4Sub: 'another engine', isNew: 'New',
+    resultsHead: 'Run complete',
+    results: [['dev server ready', `${sec(SPLITS.dev)} s`], ['type check, tsrs', `${sec(SPLITS.typecheck)} s`, `tsc 6: ${sec(SPLITS.tsc6)} s`], ['lint, architecture', `<span class="ok">clean · ${ARCHITECTURE}</span>`], ['session replay', '<span class="ok">3/3</span>'], ['production build', `${sec(SPLITS.build)} s`]],
+    note: 'Times: a project made by craft create, on a 4-core Linux machine.',
+    tagline: 'The frontend framework your compiler understands.',
+  },
+  fr: {
+    titleText: 'D’une demande<br/>à la <em>production</em>', titleSub: 'UN SPEEDRUN CRAFTTS', start: 'Appuyez sur start',
+    questTag: 'Quête', quest: 'Ajouter un code promo au panier', dev: 'Développeur', agent: 'Agent', go: 'Go !',
+    ask: 'Ajoute un code promo au panier.',
+    feedback: 'Le total perd la remise quand j’ajoute un article.',
+    found: 'Trouvé : add recalcule le total sans la promo.',
+    ship: 'On livre.',
+    tips: {
+      build: 'L’agent construit la fonctionnalité.',
+      check: `tsrs, TypeScript 7 en Rust, vérifie tout le projet en ${sec(SPLITS.typecheck).replace('.', ',')} s.`,
+      ghost: `tsc 6 sur le même projet : ${sec(SPLITS.tsc6).replace('.', ',')} s. ${Math.round(SPLITS.tsc6 / SPLITS.typecheck)} fois plus long.`,
+      rules: 'Puis les règles : Oxlint sur le code, Vitest sur le graphe statique de l’app.',
+      play: 'Le développeur joue. CraftTS enregistre chaque interaction, chaque changement d’état.',
+      replay: 'L’agent rejoue cette session, à l’identique, jusqu’à ce que le correctif passe.',
+      prod: 'Le mode production coupe l’outillage de dev.',
+    },
+    map: ['Demander', 'Types', 'Règles', 'Rejouer', 'Livrer'],
+    watch: { dev: 'serveur de dev · vite', check: 'typecheck · tsrs', build: 'build de production · vite' },
+    splitsHead: 'Temps',
+    splits: { dev: 'serveur de dev', check: 'typecheck', ghost: 'tsc 6, même projet', lint: 'lint', arch: 'architecture', replay: 'rejeu', build: 'build' },
+    clean: 'propre', ghostTag: 'fantôme · tsc 6',
+    caughtHead: 'Erreur de type, avant l’exécution', passed: `aucune erreur de type · ${sec(SPLITS.typecheck).replace('.', ',')} s`,
+    planks: ["craftService('promo')", "input('promoCode')", 'p(Promo.code.discount)', 'providePromo()'],
+    route: 'route /cart', startFlag: 'DÉPART',
+    zoneLint: ['Lint', 'oxlint'], zoneArch: ['Architecture', 'vitest · graphe statique'], zonePlay: ['Essai', 'le développeur'], zoneProd: ['Mode production', 'vite build'],
+    lint: ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
+    arch: ['aucun cycle', 'providers prouvés', 'checkout isolé d’admin'],
+    combo: 'COMBO', perfect: 'Parfait', perfectSub: 'TOUTES LES RÈGLES TIENNENT',
+    rec: 'REC', replayChip: 'REJEU', rewind: 'Retour', cleared: 'Session réussie', clearedSub: 'LE CORRECTIF TIENT SUR LE MÊME ENREGISTREMENT',
+    toastHead: 'SUCCÈS', toast: 'Votre session devient un test de non-régression',
+    uiCart: 'Panier', uiItems: n => `${n} articles`, uiPromo: 'Code promo', uiApply: 'Appliquer', uiAdd: 'Ajouter',
+    uiDiscount: 'Remise −10 %', uiTotal: 'Total', money: v => `${v.toFixed(2).replace('.', ',')} €`,
+    events: ['saisie promoCode', 'clic applyPromo', 'clic addToCart'], total: 'total',
+    gears: ['traces', 'enregistrement', 'pont de rejeu', 'contrôles de dev'],
+    worldsHead: 'CHOIX DU MONDE', worldsTitle: 'Même app, <em>autre moteur</em>',
+    worldsSub: 'Le moteur de rendu vise un hôte, pas le DOM. Seul l’hôte change.',
+    h1: 'Navigateur', h2: 'Serveur', h3: 'Terminal', h4Sub: 'un autre moteur', isNew: 'Nouveau',
+    resultsHead: 'Course terminée',
+    results: [['serveur de dev prêt', `${sec(SPLITS.dev).replace('.', ',')} s`], ['typecheck, tsrs', `${sec(SPLITS.typecheck).replace('.', ',')} s`, `tsc 6 : ${sec(SPLITS.tsc6).replace('.', ',')} s`], ['lint, architecture', `<span class="ok">propre · ${ARCHITECTURE}</span>`], ['rejeu de session', '<span class="ok">3/3</span>'], ['build de production', `${sec(SPLITS.build).replace('.', ',')} s`]],
+    note: 'Temps : un projet créé par craft create, sur une machine Linux à 4 cœurs.',
+    tagline: 'Le framework front que votre compilateur comprend.',
+  },
+};
+const query = new URLSearchParams(location.search);
+const french = query.get('lang') === 'fr';
+const L = french ? WORDS.fr : WORDS.en;
+document.documentElement.lang = french ? 'fr' : 'en';
+const num = value => (french ? sec(value).replace('.', ',') : sec(value));
+
+/* =========================================================================
+   The clock of the film, and the level. Retime here.
+   ========================================================================= */
+const T = {
+  title: 2.8,
+  ask: { type: [3.3, 5.2], at: 5.6 }, quest: 5.9, drop: 6.2,
+  dev: [6.9, 7.25], go: 7.5,
+  planks: [8.7, 9.2, 9.7],
+  check1: [10.4, 10.82], fix: 14.6, check2: [15.3, 15.72], dash: 15.95,
+  lint: 17.3, lintStep: .2, arch: [20.5, 21.7, 22.9], perfect: 23.25,
+  board: 24.7,
+  rec: { field: 26.2, type: [26.4, 27.2], e: [27.3, 28.1, 29.2], doubt: 29.7 },
+  feedback: { type: [30.3, 32.6], at: 33.0 },
+  replay1: { rewind: [33.3, 33.95], e: [34.5, 34.9, 35.3], end: 35.3 },
+  found: 36.2, patch: [36.8, 38.1],
+  replay2: { rewind: [38.6, 39.15], e: [39.7, 40.1, 40.5], end: 40.5 },
+  cleared: 40.6, toast: 41.0,
+  ship: { type: [42.3, 42.9], at: 43.2 },
+  pad: 44.5, build: [44.7, 45.2], turbo: 45.6, finish: 47.1,
+  worlds: 47.3, hop: [48.1, 48.8, 49.5, 50.2], worldsEnd: 53.2,
+  results: 53.4, rows: 54.2, end: 61.2,
+};
+const DURATION = 61.7;
+const GROUND = 800, RADIUS = 46;
+/** Where things stand along the level, in pixels. */
+const AT = {
+  start: 320, cliff: 1700, plank: 340,
+  lint: 3800, lintGap: 250, lintCount: 12,
+  arch: [7250, 8050, 8850],
+  park: 9950, board: 10160, tokens: [10300, 10550, 10800], rest: 11080,
+  pad: 12500, padEnd: 12980, far: 17400,
+};
+const BRIDGE_VIEW = AT.cliff - 240, PLAY_VIEW = AT.park - 300;
+/** How long the ghost needs to cross what tsrs crosses in `check1`. */
+const GHOST_END = T.check1[0] + (T.check1[1] - T.check1[0]) * (SPLITS.tsc6 / SPLITS.typecheck);
+
+/* =========================================================================
+   Tools: everything below reads `t` and writes styles, nothing else.
+   ========================================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const E = {
+  lin: x => x,
+  in: x => x * x,
+  out: x => 1 - (1 - x) ** 3,
+  io: x => (x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2),
+  back: x => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2,
+  bounce: x => (x < .62 ? (x / .62) ** 2 : x < .86 ? 1 - .22 * (1 - ((x - .74) / .12) ** 2) : 1 - .06 * (1 - ((x - .93) / .07) ** 2)),
+};
+const P = (t, a, d, e = E.out) => e(clamp((t - a) / d));
+const win = (t, a, b, fi = .3, fo = .3) => Math.min(clamp((t - a) / fi), clamp((b - t) / fo));
+/** A value along `[time, value, easing into it]` points. */
+const along = (t, points) => {
+  if (t <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i += 1) {
+    const [t1, v1, ease = E.io] = points[i];
+    if (t <= t1) { const [t0, v0] = points[i - 1]; return lerp(v0, v1, ease((t - t0) / (t1 - t0))); }
+  }
+  return points.at(-1)[1];
+};
+const put = (node, o, tr) => {
+  node.style.opacity = o.toFixed(3);
+  node.style.visibility = o < .004 ? 'hidden' : 'visible';
+  if (tr !== undefined) node.style.transform = tr;
+};
+const rise = (node, p, dy = 14) => put(node, p, `translateY(${((1 - p) * dy).toFixed(1)}px)`);
+/** Arrives with a punch: bigger than life, then itself. */
+const slam = (node, t, at, until, skew = true) => {
+  const p = P(t, at, .28, E.back);
+  put(node, Math.min(clamp((t - at) / .08), clamp((until - t) / .25)), `${skew ? 'skewX(-9deg) ' : ''}scale(${lerp(1.7, 1, p).toFixed(3)})`);
+};
+const pop = (node, t, at, d = .38) => put(node, clamp((t - at) / .1), `scale(${lerp(.4, 1, P(t, at, d, E.back)).toFixed(3)})`);
+const el = (tag, cls, html = '') => { const n = document.createElement(tag); n.className = cls; n.innerHTML = html; return n; };
+const icon = name => `<svg class="i"><use href="#i-${name}"/></svg>`;
+const typed = (t, [a, b], length) => Math.round(clamp((t - a) / (b - a)) * length);
+const blink = t => (Math.floor(t * 2.2) % 2 === 0 ? 1 : 0);
+/** The same numbers on every machine: the trees and the streaks must not move between renders. */
+const random = (seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; })(20261227);
+
+/* =========================================================================
+   Build the level.
+   ========================================================================= */
+for (const node of $$('[data-t]')) node.innerHTML = L[node.dataset.t];
+const world = $('#world');
+const place = (node, x, y) => { node.style.left = `${x}px`; if (y !== undefined) node.style.top = `${y}px`; return world.appendChild(node); };
+
+/* ---- the forest: three planes, each slower than the one before it ---- */
+const spruce = (x, h, w) => {
+  const B = GROUND, tier = (top, bottom, half) => `M${x} ${B - h * top}L${x + w * half} ${B - h * bottom}L${x - w * half} ${B - h * bottom}Z`;
+  return `${tier(1, .6, .24)}${tier(.8, .32, .37)}${tier(.56, .07, .5)}M${x - w * .05} ${B - h * .09}h${w * .1}V${B}h${-w * .1}Z`;
+};
+const PLANES = [
+  { id: '#far', speed: .12, fill: '#DFE3D2', every: 150, height: [150, 230], y: 0 },
+  { id: '#mid', speed: .3, fill: '#C6D2B8', every: 270, height: [210, 330], y: 0 },
+  { id: '#near', speed: .55, fill: '#9DB59E', every: 620, height: [260, 400], y: 0 },
+];
+for (const plane of PLANES) {
+  const width = AT.far * plane.speed + 2400;
+  const svg = $(plane.id);
+  svg.setAttribute('width', width); svg.setAttribute('height', 800); svg.setAttribute('viewBox', `0 0 ${width} 800`);
+  let d = '';
+  for (let x = -100; x < width; x += plane.every * (.55 + random() * .9)) {
+    const h = lerp(plane.height[0], plane.height[1], random());
+    d += spruce(x, h, h * .52);
+  }
+  svg.innerHTML = `<path d="${d}" fill="${plane.fill}"/>`;
+  plane.node = svg;
+}
+const streaks = Array.from({ length: 11 }, () => {
+  const node = $('#streaks').appendChild(el('div', 'abs streak'));
+  const data = { node, x: random() * 2600, y: 170 + random() * 590, length: 130 + random() * 260, depth: 1.25 + random() * .9 };
+  node.style.top = `${data.y}px`; node.style.width = `${data.length}px`;
+  return data;
+});
+
+/* ---- the ground, the river, the bridge ---- */
+const bridgeEnd = AT.cliff + 4 * AT.plank;
+Object.assign($('#soil-a').style, { left: '-3000px', width: `${AT.cliff + 3000}px` });
+Object.assign($('#water').style, { left: `${AT.cliff}px`, width: `${bridgeEnd - AT.cliff}px` });
+Object.assign($('#soil-b').style, { left: `${bridgeEnd}px`, width: `${AT.far + 4000 - bridgeEnd}px` });
+place(el('div', 'abs post'), AT.start - 150, 640).style.height = '160px';
+place(el('div', 'abs flag loud', L.startFlag), AT.start - 144, 640).style.transform = 'none';
+const planks = L.planks.map((text, index) => place(el('div', `abs plank${index === 3 ? ' fix' : ''}`, text), AT.cliff + index * AT.plank + 5));
+$('#hole').style.left = `${AT.cliff + 3 * AT.plank + 5}px`;
+place(el('div', 'abs post'), bridgeEnd + 96, 690).style.height = '110px';
+place(el('div', 'abs sign', L.route), bridgeEnd + 20, 640);
+$('#ghost b').textContent = L.ghostTag;
+
+/* ---- the rules: twelve gates, then three arches ---- */
+const zone = ([name, tool], x) => place(el('div', 'abs zone loud', `${name}<small>${tool}</small>`), x, 350);
+zone(L.zoneLint, AT.lint - 40).style.transform = 'none';
+const gates = Array.from({ length: AT.lintCount }, (_, index) => {
+  const named = { 1: 0, 5: 1, 9: 2 }[index];
+  const node = place(el('div', 'abs gate', `<i class="on"></i><i class="tick">${icon('check')}</i>${named === undefined ? '' : `<label style="top:${[-112, -160, -112][named]}px"><span>${L.lint[named]}</span></label>`}`), AT.lint + index * AT.lintGap);
+  return { node, x: AT.lint + index * AT.lintGap, at: T.lint + index * T.lintStep };
+});
+zone(L.zoneArch, AT.arch[0] - 520).style.transform = 'none';
+const arches = L.arch.map((text, index) => {
+  const node = place(el('div', 'abs arch', `<i class="post" style="left:0"></i><i class="post" style="right:0"></i><div class="board"><i class="lit"></i><span>${text}</span><i class="tick">${icon('check')}</i></div>`), AT.arch[index]);
+  return { node, at: T.arch[index] };
+});
+
+/* ---- the playtest: a screen on two posts, three events on the track ---- */
+const playSign = zone(L.zonePlay, AT.board + 24, 0);
+playSign.style.cssText += 'top:106px';
+for (const x of [AT.board + 56, AT.board + 738]) place(el('div', 'abs post'), x, 586).style.height = '214px';
+$('#board').style.left = `${AT.board}px`;
+world.appendChild($('#board'));
+const tokens = L.events.map((name, index) => {
+  const tags = index === 2 ? `<div class="tag"><span class="bad">${L.total} ${L.money(36)}</span><span class="good">${L.total} ${L.money(32.4)}</span></div>` : '';
+  return place(el('div', 'abs token', `<div class="abs coin"><i class="raw">${index + 1}</i><i class="ok">${icon('check')}</i><i class="err">${icon('cross')}</i></div><label><span>${name}</span></label>${tags}`), AT.tokens[index], GROUND - 56);
+});
+
+/* ---- production: a strip that makes the run faster ---- */
+zone(L.zoneProd, AT.pad + 10, 0).style.cssText += 'top:640px;transform:none';
+place(el('div', 'abs post'), AT.pad + 40, 688).style.height = '112px';
+Object.assign(place(el('div', 'abs pad'), AT.pad).style, { width: `${AT.padEnd - AT.pad}px` });
+const gears = L.gears.map((name, index) => {
+  const node = $('#gears').appendChild(el('div', 'abs gear', name));
+  return { node, at: T.pad + .05 + index * .22, lift: 330 + (index % 2) * 90, drift: 520 + index * 60, spin: (index % 2 ? 1 : -1) * (14 + index * 5) };
+});
+
+/* ---- HUD ---- */
+const pips = L.map.map((name, index) => { const node = $('#map').appendChild(el('div', 'pip', name)); node.style.left = `${10 + index * 145}px`; return node; });
+const SPLIT_ROWS = [
+  { key: 'dev', at: T.dev[1], value: `${num(SPLITS.dev)} s` },
+  { key: 'check', at: T.check1[1], value: `${num(SPLITS.typecheck)} s` },
+  { key: 'ghost', at: T.check1[0] + .1, ghost: true },
+  { key: 'lint', at: T.lint + AT.lintCount * T.lintStep, value: `<span class="ok">${L.clean}</span>` },
+  { key: 'arch', at: T.arch[2] + .1, value: `<span class="ok">${ARCHITECTURE}</span>` },
+  { key: 'replay', at: T.replay2.end + .1, value: '<span class="ok">3/3</span>' },
+  { key: 'build', at: T.build[1], value: `${num(SPLITS.build)} s` },
+];
+for (const row of SPLIT_ROWS) {
+  row.node = $('#splits').appendChild(el('div', `split${row.ghost ? ' ghost' : ''}`, `<span>${L.splits[row.key]}</span><b>${row.value ?? ''}</b>`));
+  row.node.style.display = 'none';
+}
+const RUNS = [
+  { label: L.watch.dev, time: T.dev, value: SPLITS.dev },
+  { label: L.watch.check, time: T.check1, value: SPLITS.typecheck },
+  { label: L.watch.check, time: T.check2, value: SPLITS.typecheck },
+  { label: L.watch.build, time: T.build, value: SPLITS.build },
+];
+$('#caught h4 b').textContent = `${num(SPLITS.typecheck)} s`;
+$('#passed i').textContent = L.passed;
+$('#results table').innerHTML = L.results.map(([name, value, aside = '']) => `<tr><td>${name}</td><td>${value}</td><td>${aside}</td></tr>`).join('');
+const resultRows = $$('#results tr');
+const TIPS = [
+  ['build', T.go + .3, T.check1[0] + .1], ['check', T.check1[1] + .2, GHOST_END - .35], ['ghost', GHOST_END - .05, T.lint + .5], ['rules', T.lint + .8, T.perfect + 1.2],
+  ['play', T.board + .5, T.feedback.type[0] - .75], ['replay', T.replay1.rewind[0], T.found - .2], ['replay', T.replay2.rewind[0], T.ship.type[0] - .3], ['prod', T.ship.at + .4, T.finish],
+].map(([key, from, to]) => ({ node: $('#tips').appendChild(el('div', 'abs tip', L.tips[key])), from, to }));
+const worldCards = $$('.world');
+
+/* =========================================================================
+   The run: where the agent is, and where the camera looks.
+   ========================================================================= */
+const lintEnd = T.lint + (AT.lintCount - 1) * T.lintStep;
+const PATH = [
+  [T.go + .2, AT.start],
+  [9.0, AT.cliff, E.in], [9.5, AT.cliff + AT.plank, E.lin], [10.0, AT.cliff + 2 * AT.plank, E.lin], [10.9, AT.cliff + 2.62 * AT.plank, E.out],
+  [T.dash, AT.cliff + 2.62 * AT.plank],
+  [T.lint, AT.lint, E.in], [lintEnd, AT.lint + (AT.lintCount - 1) * AT.lintGap, E.lin],
+  [T.arch[0], AT.arch[0], E.lin], [T.arch[1], AT.arch[1], E.lin], [T.arch[2], AT.arch[2], E.lin],
+  [T.board + .3, AT.park, E.out],
+  [T.replay1.e[0] - .35, AT.park],
+  [T.replay1.e[0], AT.tokens[0], E.in], [T.replay1.e[1], AT.tokens[1], E.lin], [T.replay1.e[2], AT.tokens[2], E.lin],
+  [T.replay1.e[2] + .75, AT.park, E.out],
+  [T.replay2.e[0] - .35, AT.park],
+  [T.replay2.e[0], AT.tokens[0], E.in], [T.replay2.e[1], AT.tokens[1], E.lin], [T.replay2.e[2], AT.tokens[2], E.lin],
+  [T.replay2.e[2] + .45, AT.rest, E.out],
+  [T.ship.at + .2, AT.rest],
+  [T.pad, AT.pad + 60, E.io], [T.turbo, AT.padEnd - 60, E.lin], [T.finish, AT.far, E.in],
+];
+const where = t => along(t, PATH);
+/** The camera follows the agent, except where a whole scene must stay in view. */
+const camera = t => {
+  const lead = along(t, [[0, 560], [T.pad - .4, 560], [T.pad + .3, 520], [T.turbo, 520], [T.finish, 1500, E.in]]);
+  let x = where(t) - lead;
+  x = lerp(x, BRIDGE_VIEW, Math.min(P(t, 9.0, .9, E.io), 1 - P(t, T.dash - .05, .9, E.io)));
+  x = lerp(x, PLAY_VIEW, Math.min(P(t, T.board - .7, 1.1, E.io), 1 - P(t, T.ship.at + .2, 1.0, E.io)));
+  return x;
+};
+
+/** The moments something hits: `[time, how hard in pixels]`. */
+const HITS = [[T.drop + .43, 5], [T.check1[1], 8], [T.fix + .31, 4], [T.replay1.e[2], 10], [T.pad, 6]];
+const shake = t => {
+  let x = 0, y = 0;
+  for (const [at, force] of HITS) {
+    const p = (t - at) / .38;
+    if (p < 0 || p > 1) continue;
+    x += Math.sin((t - at) * 78) * force * (1 - p) ** 2;
+    y += Math.cos((t - at) * 61) * force * .6 * (1 - p) ** 2;
+  }
+  return `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+};
+
+function level(t) {
+  const cx = camera(t), x = where(t), speed = (x - where(t - 1 / 60)) * 60, scroll = (cx - camera(t - 1 / 60)) * 60;
+  $('#scene').style.transform = shake(t);
+  world.style.transform = `translateX(${(-cx).toFixed(1)}px)`;
+  for (const plane of PLANES) plane.node.style.transform = `translateX(${(-cx * plane.speed - 60).toFixed(1)}px)`;
+  const rush = clamp((Math.abs(scroll) - 500) / 2200);
+  for (const streak of streaks) {
+    const sx = ((((streak.x - cx * streak.depth) % 2700) + 2700) % 2700) - 400;
+    put(streak.node, rush * .2, `translateX(${sx.toFixed(1)}px) scaleX(${(1 + rush * 2.2).toFixed(2)})`);
+  }
+  for (const line of $$('#water i')) line.style.backgroundPositionX = `${(t * 40).toFixed(1)}px`;
+
+  // The agent: it falls in, rolls, is knocked back once, and leaves the ground at the end.
+  const fall = (1 - P(t, T.drop, .7, E.bounce)) * -760;
+  const knock = t > T.replay1.e[2] ? Math.sin(clamp((t - T.replay1.e[2]) / .75) * Math.PI) * -150 : 0;
+  const y = GROUND - RADIUS + fall + knock;
+  const stretch = clamp(Math.abs(speed) / 9000, 0, .28);
+  put($('#runner'), win(t, T.drop, T.finish + .1, .05, .1), `translate(${(x - cx).toFixed(1)}px,${y.toFixed(1)}px)`);
+  $('#mark').style.transform = `rotate(${(x / RADIUS).toFixed(3)}rad) scale(${(1 + stretch).toFixed(3)},${(1 - stretch * .5).toFixed(3)})`;
+  $$('#runner .echo').forEach((echo, index) => {
+    const back = (index + 1) * speed * .014;
+    put(echo, clamp(Math.abs(speed) / 1400) * [.3, .18, .09][index], `translateX(${(-back).toFixed(1)}px) rotate(${((x - back) / RADIUS).toFixed(3)}rad)`);
+  });
+  const tail = clamp(speed / 2600, 0, 3);
+  put($('#comet'), clamp(tail * 1.4), `translateX(${(-(60 + tail * 240)).toFixed(1)}px)`);
+  $('#comet').style.width = `${(60 + tail * 240).toFixed(1)}px`;
+  put($('#shadow'), clamp(1 + (fall + knock) / 300), `translateY(${(-(fall + knock)).toFixed(1)}px) scaleX(${clamp(1 + (fall + knock) / 500, .3, 1).toFixed(2)})`);
+  rise($('#who'), win(t, T.drop + .5, T.go + .1, .3, .3), 8);
+  return { cx, x, speed };
+}
+
+function bridge(t, cx) {
+  planks.forEach((plank, index) => {
+    const at = index < 3 ? T.planks[index] : T.fix;
+    put(plank, clamp((t - at) / .1), `translateY(${((1 - P(t, at, .5, E.bounce)) * -260).toFixed(1)}px)`);
+  });
+  put($('#hole'), win(t, T.check1[1], T.fix + .1, .12, .15) * (.6 + .4 * Math.abs(Math.cos((t - T.check1[1]) * 5))));
+
+  // tsrs crosses the bridge, twice. Its ghost, tsc 6, crosses it once, at its own pace.
+  const from = AT.cliff, span = 4 * AT.plank;
+  const sweep = t < T.check2[0] - .2 ? T.check1 : T.check2;
+  const cross = clamp((t - sweep[0]) / (sweep[1] - sweep[0]));
+  put($('#beam'), win(t, sweep[0], sweep[1] + .12, .04, .12), `translateX(${(from + span * cross).toFixed(1)}px)`);
+  const slow = clamp((t - T.check1[0]) / (GHOST_END - T.check1[0]));
+  put($('#ghost'), win(t, T.check1[0], GHOST_END + .5, .15, .4), `translateX(${(from + span * slow).toFixed(1)}px)`);
+
+  // What it answers, while the agent has stopped short of the hole.
+  const told = win(t, T.check1[1], T.fix + .25, .16, .25);
+  put($('#caught'), told, `translateY(${((1 - P(t, T.check1[1], .3, E.back)) * 26).toFixed(1)}px)`);
+  const holeX = AT.cliff + 3.5 * AT.plank - cx;
+  Object.assign($('#stem').style, { left: `${holeX.toFixed(1)}px`, top: '520px', height: '268px' });
+  put($('#stem'), told * P(t, T.check1[1] + .1, .3));
+  pop($('#passed'), t, T.check2[1]);
+  $('#passed').style.opacity = Math.min(Number($('#passed').style.opacity), clamp((T.dash + .5 - t) / .3)).toFixed(3);
+  $('#passed').style.visibility = Number($('#passed').style.opacity) < .004 ? 'hidden' : 'visible';
+}
+
+function rules(t) {
+  let combo = 0, last = -9;
+  for (const gate of gates) {
+    const [on, tick] = gate.node.children;
+    const passed = t >= gate.at;
+    put(on, passed ? 1 : 0);
+    passed ? pop(tick, t, gate.at, .3) : put(tick, 0);
+    if (passed) { combo += 1; last = gate.at; }
+  }
+  for (const arch of arches) {
+    const passed = t >= arch.at;
+    put($('.lit', arch.node), passed ? P(t, arch.at, .2) : 0);
+    passed ? pop($('.tick', arch.node), t, arch.at, .35) : put($('.tick', arch.node), 0);
+    if (passed) { combo += 1; last = arch.at; }
+  }
+  $('#combo span').textContent = `×${combo}`;
+  put($('#combo'), win(t, T.lint, T.perfect, .1, .2), `skewX(-9deg) scale(${(1 + Math.sin(clamp((t - last) / .16) * Math.PI) * .22).toFixed(3)})`);
+  slam($('#perfect'), t, T.perfect, T.perfect + 1.3);
+}
+
+/** The cart page at a moment of a run: how much is typed, applied, added. */
+function cart(t) {
+  const run = t >= T.replay2.rewind[0] ? T.replay2 : t >= T.replay1.rewind[0] ? T.replay1 : null;
+  const e = run ? run.e : T.rec.e;
+  const chars = run ? (t >= e[0] ? 9 : 0) : typed(t, T.rec.type, 9);
+  const applied = t >= e[1], added = t >= e[2], mended = run === T.replay2;
+  const items = added ? 3 : 2, sub = items * 12;
+  return { run, e, chars, applied, added, mended, items, sub, total: added && !mended ? sub : applied ? sub * .9 : sub };
+}
+
+function playtest(t) {
+  const c = cart(t);
+  const board = $('#board');
+  put(board, clamp((t - T.board) / .2), `translateY(${((1 - P(t, T.board, .6, E.back)) * 60).toFixed(1)}px)`);
+  put(playSign, clamp((t - T.board - .2) / .2), 'none');
+  $('#v-items').textContent = L.uiItems(c.items);
+  $('#v-sub').textContent = L.money(c.sub);
+  $('#field .tx').textContent = 'WELCOME10'.slice(0, c.chars);
+  put($('#field .ph'), c.chars ? 0 : 1);
+  $('#field .ph').style.position = c.chars ? 'absolute' : 'static';
+  const focused = !c.run && t >= T.rec.field && t < T.rec.e[1];
+  put($('#field .caret'), focused ? blink(t) || (t < T.rec.type[1] ? 1 : 0) : 0);
+  $('#field').style.borderColor = focused ? 'var(--go)' : 'var(--line2)';
+  rise($('#r-disc'), c.applied ? P(t, c.e[1], .25) : 0, 8);
+  $('#v-disc').textContent = `−${L.money(c.sub * .1)}`;
+  $('#v-total').textContent = L.money(c.total);
+  $('#apply').style.setProperty('--hit', (.16 * win(t, c.e[1] - .02, c.e[1] + .3, .04, .25)).toFixed(3));
+  $('#add').style.setProperty('--hit', (.28 * win(t, c.e[2] - .02, c.e[2] + .3, .04, .25)).toFixed(3));
+  const doubt = win(t, T.rec.doubt, T.replay1.rewind[0], .3, .15) * (.5 + .5 * Math.abs(Math.cos((t - T.rec.doubt) * 2.6)));
+  const wrong = win(t, T.replay1.e[2], T.replay2.rewind[0], .12, .15);
+  const right = clamp((t - T.replay2.e[2]) / .15);
+  $('#ring').style.borderColor = right ? 'var(--go)' : wrong ? 'var(--bad)' : 'var(--ochre-soft)';
+  put($('#ring'), Math.max(doubt, wrong, right));
+  $('#v-total').style.color = right ? 'var(--go)' : wrong ? 'var(--bad)' : 'var(--ink)';
+
+  // The pointer is the developer's: a replay needs none.
+  const route = [[T.board + .9, 700, 380], [T.rec.field, 180, 208], [T.rec.e[0] + .1, 180, 208], [T.rec.e[1], 420, 212], [T.rec.e[1] + .5, 420, 212], [T.rec.e[2], 684, 212], [T.rec.e[2] + .3, 684, 212], [T.rec.doubt + .4, 660, 352]];
+  const px = along(t, route.map(([at, x]) => [at, x])), py = along(t, route.map(([at, , y]) => [at, y]));
+  put($('#cursor'), win(t, T.board + .9, T.replay1.rewind[0] - .1, .25, .2), `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`);
+  const click = [T.rec.field, T.rec.e[1], T.rec.e[2]].findLast(moment => t >= moment) ?? -9;
+  const wave = clamp((t - click) / .45);
+  put($('#ripple'), wave > 0 && wave < 1 && !c.run ? 1 - wave : 0, `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) scale(${(.3 + wave * .9).toFixed(3)})`);
+
+  const [rec, rep] = $('#chip').children;
+  put(rec, win(t, T.board + .6, T.replay1.rewind[0], .3, .15) * (.55 + .45 * Math.abs(Math.cos(t * 2.4))));
+  put(rep, Math.max(win(t, T.replay1.rewind[0], T.replay1.end + .7, .15, .3), win(t, T.replay2.rewind[0], T.cleared + 1.2, .15, .3)));
+  const rewinding = Math.max(win(t, ...T.replay1.rewind, .08, .12), win(t, ...T.replay2.rewind, .08, .12));
+  put($('#rewind'), rewinding);
+  $('#rewind svg').style.transform = `translateX(${(-((t * 90) % 26)).toFixed(1)}px)`;
+
+  // Each interaction falls from the screen onto the track, where a replay judges it again.
+  tokens.forEach((token, index) => {
+    const [raw, ok, err] = $('.coin', token).children;
+    const landed = T.rec.e[index];
+    put(token, clamp((t - landed) / .1), `translateY(${((1 - P(t, landed, .55, E.bounce)) * -380).toFixed(1)}px)`);
+    const judged = c.run && t >= c.e[index] ? (index === 2 && !c.mended ? 'err' : 'ok') : 'raw';
+    put(raw, judged === 'raw' ? 1 : 0);
+    judged === 'ok' ? pop(ok, t, c.e[index], .3) : put(ok, 0);
+    judged === 'err' ? pop(err, t, c.e[index], .3) : put(err, 0);
+    rise($('label', token), P(t, landed + .3, .3), 8);
+    if (index === 2) {
+      const [bad, good] = $('.tag', token).children;
+      rise(bad, win(t, T.replay1.e[2], T.replay2.rewind[0], .15, .15), 8);
+      rise(good, clamp((t - T.replay2.e[2]) / .2), 8);
+    }
+  });
+  slam($('#cleared'), t, T.cleared, T.cleared + 1.5);
+  put($('#toast'), win(t, T.toast, T.toast + 2.3, .1, .3), `translateY(${((1 - P(t, T.toast, .4, E.back)) * -70).toFixed(1)}px)`);
+}
+
+function production(t, cx, x) {
+  gears.forEach(({ node, at, lift, drift, spin }) => {
+    const p = clamp((t - at) / 1.25);
+    const gx = AT.pad + 60 + (at - T.pad) * 360 - cx - p * drift - 60;
+    const gy = GROUND - 140 - Math.sin(p * Math.PI * .92) * lift + p * p * 120;
+    put(node, p > 0 && p < 1 ? Math.min(1, (1 - p) * 3) : 0, `translate(${gx.toFixed(1)}px,${gy.toFixed(1)}px) rotate(${(p * spin).toFixed(1)}deg)`);
+  });
+  put($('#flash'), win(t, T.finish - .25, T.worlds + .25, .25, .35));
+}
+
+function hud(t) {
+  rise($('#quest'), 0);
+  put($('#quest'), clamp((t - T.quest) / .12), `scale(${lerp(1.5, 1, P(t, T.quest, .4, E.back)).toFixed(3)})`);
+  const progress = along(t, [[T.go, 0, E.lin], [T.check1[0], .25, E.lin], [T.lint, .5, E.lin], [T.board, .75, E.lin], [T.pad, 1, E.lin]]);
+  $('#map .rail i').style.width = `${(progress * 100).toFixed(1)}%`;
+  $('#me').style.left = `${(10 + progress * 580).toFixed(1)}px`;
+  $('#me').style.transform = `rotate(${(progress * 2400).toFixed(0)}deg)`;
+  pips.forEach((pip, index) => pip.classList.toggle('done', progress >= index * .25 - .001 && t >= T.go));
+
+  // The stopwatch of the tool that runs: it stops on the measured time.
+  const run = RUNS.findLast(candidate => t >= candidate.time[0] - .15);
+  if (run) {
+    const [from, to] = run.time, counted = clamp((t - from) / (to - from));
+    $('#watch small').textContent = run.label;
+    $('#watch span').textContent = num(run.value * counted);
+    const stopped = t >= to;
+    $('#watch b').style.color = stopped ? 'var(--go)' : 'var(--ink)';
+    put($('#watch'), win(t, from - .15, to + 1.5, .15, .3), `scale(${(1 + (stopped ? Math.sin(clamp((t - to) / .3) * Math.PI) * .12 : 0)).toFixed(3)})`);
+  } else put($('#watch'), 0);
+
+  let shown = 0;
+  for (const row of SPLIT_ROWS) {
+    const on = t >= row.at;
+    row.node.style.display = on ? 'flex' : 'none';
+    if (!on) continue;
+    shown += 1;
+    row.node.style.setProperty('--flash', (1 - P(t, row.at, .9, E.lin)).toFixed(3));
+    if (row.ghost) $('b', row.node).textContent = `${num(SPLITS.tsc6 * clamp((t - T.check1[0]) / (GHOST_END - T.check1[0])))} s`;
+  }
+  put($('#splits'), shown ? clamp((t - SPLIT_ROWS[0].at) / .25) : 0);
+  slam($('#go'), t, T.go, T.go + .75);
+}
+
+function talk(t) {
+  const says = [[L.ask, T.ask], [L.feedback, T.feedback], [L.ship, T.ship]].find(([, time]) => t >= time.type[0] - .45 && t < time.at + .3);
+  const dev = $('#talk-dev');
+  if (says) {
+    const [text, time] = says;
+    $('.tx', dev).textContent = text.slice(0, typed(t, time.type, text.length));
+    put($('.caret', dev), t < time.type[1] ? 1 : blink(t));
+    rise(dev, win(t, time.type[0] - .45, time.at + .3, .3, .25), 12);
+  } else put(dev, 0);
+  const agent = $('#talk-agent');
+  const line = '+  return (yield* quantity()) * 12 * (1 - (yield* promo.rate()));';
+  rise(agent, win(t, T.found, T.replay2.rewind[0], .3, .25), 12);
+  $('code .tx', agent).textContent = line.slice(0, typed(t, T.patch, line.length));
+  put($('code', agent), clamp((t - T.patch[0] + .15) / .2));
+  for (const tip of TIPS) rise(tip.node, win(t, tip.from, tip.to, .4, .3), 10);
+}
+
+function screens(t) {
+  put($('#title'), win(t, -1, T.title, .1, .45), `scale(${(1 + P(t, T.title - .45, .45, E.in) * .06).toFixed(3)})`);
+  put($('#title .start'), .35 + .65 * blink(t * 1.4));
+
+  const shown = win(t, T.worlds, T.worldsEnd, .35, .35);
+  put($('#worlds'), shown);
+  if (shown > 0) {
+    worldCards.forEach((card, index) => {
+      put(card, clamp((t - (T.worlds + .25 + index * .12)) / .25), `translateY(${((1 - P(t, T.worlds + .25 + index * .12, .5, E.back)) * 50 - Math.sin(clamp((t - T.hop[index]) / .3) * Math.PI) * -10).toFixed(1)}px)`);
+      put($('.glow', card), index === 3 ? P(t, T.hop[3], .25) : win(t, T.hop[index], T.hop[index + 1], .15, .25) * .9);
+    });
+    pop($('.new'), t, T.hop[3] + .1);
+    // The mark hops from one world to the next, and stays on the last.
+    const xs = [156, 568, 980, 1392].map(left => left + 186);
+    const leg = T.hop.findLastIndex(at => t >= at - .5);
+    const fromX = leg <= 0 ? xs[0] - 420 : xs[leg - 1], toX = xs[Math.max(0, leg)];
+    const jump = leg < 0 ? 0 : clamp((t - (T.hop[leg] - .5)) / .5);
+    put($('#hop'), clamp((t - (T.hop[0] - .5)) / .1), `translate(${lerp(fromX, toX, jump).toFixed(1)}px,${(388 - Math.sin(jump * Math.PI) * 130).toFixed(1)}px) rotate(${(lerp(fromX, toX, jump) / 48).toFixed(3)}rad)`);
+  }
+
+  const done = win(t, T.results, T.end, .4, .5);
+  put($('#results'), done);
+  if (done > 0) {
+    slam($('#results h2'), t, T.results + .2, 99);
+    resultRows.forEach((row, index) => put(row, clamp((t - (T.rows + index * .4)) / .2), `translateX(${((1 - P(t, T.rows + index * .4, .4)) * -40).toFixed(1)}px)`));
+    const after = T.rows + resultRows.length * .4;
+    rise($('#results .note'), P(t, after + .1, .4));
+    rise($('#results p'), P(t, after + .6, .5));
+    rise($('#results code'), P(t, after + 1.1, .5));
+  }
+}
+
+function render(t) {
+  t = clamp(t, 0, DURATION);
+  const { cx, x } = level(t);
+  bridge(t, cx); rules(t); playtest(t); production(t, cx, x); hud(t); talk(t); screens(t);
+  // Behind a full screen, the level and its HUD are not drawn.
+  const covered = t < T.title - .5 || (t > T.worlds + .4 && t < T.end);
+  $('#hud').style.display = covered ? 'none' : 'block';
+}
+
+/* =========================================================================
+   Start: wait for the fonts and the mark, then play (or wait to be driven).
+   ========================================================================= */
+window.DURATION = DURATION;
+window.__render = render;
+window.__ready = document.fonts.ready
+  .then(() => Promise.all(['500 40px Newsreader', 'italic 500 40px Newsreader', '500 20px "Hanken Grotesk"', '800 20px "Hanken Grotesk"', '500 20px "Geist Mono"'].map(font => document.fonts.load(font))))
+  .then(() => Promise.all($$('img').map(image => image.decode().catch(() => undefined))))
+  .then(() => render(0));
+
+const capture = query.has('capture');
+$('#ctl').style.display = capture ? 'none' : 'flex';
+if (!capture) {
+  const stage = $('#stage');
+  const fit = () => {
+    const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(${((innerWidth - 1920 * scale) / 2).toFixed(1)}px,${((innerHeight - 1080 * scale) / 2).toFixed(1)}px) scale(${scale})`;
+  };
+  addEventListener('resize', fit); fit();
+  const seek = $('#seek'); seek.max = DURATION;
+  let now = Number(query.get('t') ?? 0), paused = query.has('paused'), before = null;
+  const show = () => { render(now); seek.value = now; $('#clock').textContent = now.toFixed(1); $('#pp').textContent = paused ? 'play' : 'pause'; };
+  const toggle = () => { paused = !paused; before = null; show(); };
+  $('#pp').onclick = toggle;
+  seek.oninput = () => { now = Number(seek.value); show(); };
+  addEventListener('keydown', event => {
+    if (event.key === ' ') { event.preventDefault(); toggle(); }
+    if (event.key === 'ArrowRight') { now = Math.min(DURATION, now + 1); show(); }
+    if (event.key === 'ArrowLeft') { now = Math.max(0, now - 1); show(); }
+  });
+  window.__ready.then(() => {
+    const loop = stamp => {
+      if (!paused) { if (before !== null) now = (now + (stamp - before) / 1000) % DURATION; before = stamp; show(); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+}
+</script>
+</body>
+</html>
