@@ -1,0 +1,878 @@
+diff --git a/libs/component/src/lib/hydrate.ts b/libs/component/src/lib/hydrate.ts
+index 612ccaf3..2946aa66 100644
+--- a/libs/component/src/lib/hydrate.ts
++++ b/libs/component/src/lib/hydrate.ts
+@@ -11,6 +11,7 @@ import {
+ import {
+   ɵrunCraftCleanups,
+   ɵinjectCraftAppState,
++  ɵCRAFT_AFTER_HYDRATION,
+   ɵCRAFT_HEAD_STORE,
+   ɵinjectCraftPrimitiveRegistry,
+   ɵinjectCraftSecurityPolicy,
+@@ -136,6 +137,9 @@ export function hydrateCraft(
+     const headStore = runInCraftContext(injector, () =>
+       ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE),
+     );
++    const afterHydration = runInCraftContext(injector, () =>
++      ɵinjectCraftAppState(ɵCRAFT_AFTER_HYDRATION),
++    );
+     headStore.beginHydration();
+     // Read before the bindings write the state over it.
+     const replayInput = capturePreHydrationInput(host, released.signal);
+@@ -160,6 +164,8 @@ export function hydrateCraft(
+       if (options.removeTransferScript !== false) {
+         host.ownerDocument.getElementById(CRAFT_TRANSFER_SCRIPT_ID)?.remove();
+       }
++      // Before the input typed on the server page, which is newer.
++      for (const work of afterHydration) work();
+       replayInput();
+     };
+     if (hydrationRuntime.hasPending()) {
+diff --git a/libs/component/src/lib/ssr-hydration.spec.ts b/libs/component/src/lib/ssr-hydration.spec.ts
+index 60f1f883..30ae3a0c 100644
+--- a/libs/component/src/lib/ssr-hydration.spec.ts
++++ b/libs/component/src/lib/ssr-hydration.spec.ts
+@@ -1,22 +1,38 @@
+ // @vitest-environment jsdom
+ import {
++  asyncProcess,
++  craftEntityCache,
+   craftExpose,
+   craftService,
++  craftSleep,
+   CraftSsrTimeoutError,
+   CraftUnhandledSsrResolutionError,
+   provideCraftSsrPolicy,
+   craftComputed,
+   craftRoute,
++  craftRouteTarget,
+   craftRoutes,
+   provideCraftRouter,
+   craftSignal,
++  craftUnique,
++  insertEntityCache,
++  insertEntityCacheStorage,
++  insertPersisted,
++  insertQueryCache,
++  insertStatePipe,
++  LocalStoragePersister,
++  mutation,
++  provideLocalStoragePersister,
++  provideStoragePersister,
+   markYieldableValue,
+   query,
+   settled,
+   state,
+   type CraftServiceInput,
+   craftMethod,
++  withA11yNavigationFocus,
+   withProviders,
++  withTransitionTimings,
+   runInCraftContext,
+ } from '@craft-ts/core';
+ import {
+@@ -35,6 +51,7 @@ import {
+   hydrateCraft,
+   p,
+   ifNode,
++  input,
+   li,
+   loadCraftComponent,
+   pendingNode,
+@@ -1379,3 +1396,524 @@ describe('transferred values of repeated rows', () => {
+     expect(data).toEqual(['details of a', 'details of b']);
+   });
+ });
++
++describe('SSR with navigation focus', () => {
++  afterEach(() => vi.restoreAllMocks());
++
++  it('moves no focus on the server when a skeleton gives way to the page', async () => {
++    const failures: unknown[] = [];
++    const enqueue = globalThis.queueMicrotask;
++    // An error thrown there reaches no promise: only the process sees it.
++    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((work) =>
++      enqueue(() => {
++        try {
++          work();
++        } catch (error) {
++          failures.push(error);
++        }
++      }),
++    );
++    let skeletons = 0;
++    const skeleton = craftComponent('FocusSkeleton', () => {
++      skeletons += 1;
++      return p('skeleton');
++    });
++    const page = craftComponent('FocusPage', () => p('the page'));
++    const { focusRoutes } = craftRoutes('focus', [
++      craftRoute('slow', {
++        component: page,
++        pendingComponent: craftRouteTarget(skeleton),
++        canActivate: function* () {
++          yield* craftSleep(60);
++          return true;
++        },
++      }),
++    ]);
++    const { rootHtml } = await renderCraft({
++      config: {
++        providers: [
++          provideCraftRootComponent(CraftRouterOutlet),
++          provideCraftRouter(
++            focusRoutes.toRoutes(),
++            withA11yNavigationFocus(),
++            withTransitionTimings({ stayMs: 5, blankMs: 5, pendingMinMs: 5 }),
++          ),
++        ],
++      },
++      url: '/slow',
++    });
++    await new Promise((resolve) => setTimeout(resolve));
++
++    expect(skeletons).toBe(1);
++    expect(rootHtml).toContain('the page');
++    expect(failures).toEqual([]);
++  });
++});
++
++describe('hydration of a persisted value', () => {
++  const identity = (key: string) =>
++    craftUnique({ storeName: 'hydration', key });
++  const storageKey = (key: string) => `craft-ts-hydration-resource-${key}`;
++  const store = (key: string, queryValue: unknown, queryParams?: unknown) =>
++    localStorage.setItem(
++      storageKey(key),
++      JSON.stringify({ queryParams, queryValue, timestamp: Date.now() }),
++    );
++  const stored = (key: string) =>
++    JSON.parse(localStorage.getItem(storageKey(key)) ?? 'null')?.queryValue;
++  const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
++  const load = async ({ params }: { params: string }) => ({ of: params });
++  const restoredFlag = (on: () => Generator<unknown, boolean, unknown>) =>
++    div([ifNode('restored', on, () => p({ class: 'restored' }, 'restored'))]);
++
++  beforeEach(() => {
++    localStorage.clear();
++    document.body.replaceChildren();
++  });
++
++  async function hydrate(
++    root: CraftComponent<any>,
++    options: {
++      providers?: readonly unknown[];
++      url?: string;
++      legacyTransfer?: boolean;
++      beforeHydration?: (host: Element) => void;
++      visit: () => void;
++    },
++  ) {
++    const config = {
++      providers: [
++        provideCraftRootComponent(root),
++        provideLocalStoragePersister(),
++        provideStoragePersister(function* () {
++          return yield* LocalStoragePersister();
++        }),
++        ...(options.providers ?? []),
++      ],
++    };
++    const { html } = await renderCraft({
++      config,
++      url: options.url,
++      ...(options.legacyTransfer
++        ? { securityPolicy: { transfer: { mode: 'legacy' } } }
++        : {}),
++    });
++    options.visit();
++    window.history.replaceState(null, '', options.url ?? '/');
++    document.body.innerHTML = html;
++    const host = document.querySelector('craft-root')!;
++    options.beforeHydration?.(host);
++    return { host, app: hydrateCraft({ config, host }) };
++  }
++
++  const primitives: Record<string, () => CraftComponent<any>> = {
++    state: () =>
++      craftComponent('PersistedStateApp', function* () {
++        const value = yield* state(
++          'value',
++          'initial',
++          insertPersisted(identity('state')),
++        );
++        return restoredFlag(function* () {
++          return (yield* value()) !== 'initial';
++        });
++      }),
++    mutation: () =>
++      craftComponent('PersistedMutationApp', function* () {
++        const save = yield* mutation(
++          'save',
++          { method: (value: string) => value, loader: load },
++          insertPersisted(identity('mutation')),
++        );
++        return restoredFlag(function* () {
++          return save.hasValue();
++        });
++      }),
++    asyncProcess: () =>
++      craftComponent('PersistedProcessApp', function* () {
++        const compute = yield* asyncProcess(
++          'compute',
++          { method: (value: string) => value, loader: load },
++          insertPersisted(identity('asyncProcess')),
++        );
++        return restoredFlag(function* () {
++          return compute.hasValue();
++        });
++      }),
++    query: () =>
++      craftComponent('PersistedQueryApp', function* () {
++        const user = yield* query(
++          'user',
++          { params: () => 'a', loader: load },
++          insertQueryCache(identity('query')),
++        );
++        return restoredFlag(function* () {
++          return user.hasValue();
++        });
++      }),
++  };
++
++  it.each(Object.keys(primitives))(
++    'claims the server HTML, then restores: %s',
++    async (kind) => {
++      const { host, app } = await hydrate(primitives[kind](), {
++        visit: () => store(kind, { of: 'before' }, 'a'),
++      });
++      await wait(20);
++
++      expect(app.mismatches).toEqual([]);
++      expect(host.querySelectorAll('.restored')).toHaveLength(1);
++      expect(stored(kind)).toEqual({ of: 'before' });
++      app.destroy();
++    },
++  );
++
++  it('restores the query of a routed page without a request', async () => {
++    let loads = 0;
++    const page = craftComponent('PersistedRoutedPage', function* () {
++      const user = yield* query(
++        'user',
++        {
++          params: () => 'a',
++          loader: async () => {
++            loads += 1;
++            return { of: 'network' };
++          },
++        },
++        insertQueryCache(identity('routed')),
++      );
++      return restoredFlag(function* () {
++        return user.hasValue();
++      });
++    });
++    const { persistedRoutes } = craftRoutes('persisted', [
++      craftRoute('page', {
++        component: page,
++        canActivate: function* () {
++          yield* craftSleep(10);
++          return true;
++        },
++      }),
++    ]);
++    const { host, app } = await hydrate(CraftRouterOutlet, {
++      url: '/page',
++      providers: [provideCraftRouter(persistedRoutes.toRoutes())],
++      visit: () => store('routed', { of: 'before' }, 'a'),
++    });
++    await wait(60);
++
++    expect(app.mismatches).toEqual([]);
++    expect(host.querySelectorAll('.restored')).toHaveLength(1);
++    expect(loads).toBe(0);
++    app.destroy();
++  });
++
++  it('restores the query of the shell without a request, though its route is slow', async () => {
++    let loads = 0;
++    const root = craftComponent('PersistedShellApp', function* () {
++      const user = yield* query(
++        'user',
++        {
++          params: () => 'a',
++          loader: async () => {
++            loads += 1;
++            return { of: 'network' };
++          },
++        },
++        insertQueryCache(identity('shell')),
++      );
++      return div([
++        restoredFlag(function* () {
++          return user.hasValue();
++        }),
++        CraftRouterOutlet(),
++      ]);
++    });
++    const { host, app } = await hydrate(root, {
++      url: '/slow',
++      providers: slowRoutes(),
++      visit: () => store('shell', { of: 'before' }, 'a'),
++    });
++    await wait(80);
++
++    expect(host.querySelectorAll('.restored')).toHaveLength(1);
++    expect(stored('shell')).toEqual({ of: 'before' });
++    expect(loads).toBe(0);
++    app.destroy();
++  });
++
++  it('restores a query with an identifier without a request', async () => {
++    let loads = 0;
++    const page = craftComponent('PersistedByIdPage', function* () {
++      const user = yield* query(
++        'user',
++        {
++          params: () => 'a',
++          identifier: (params) => params,
++          loader: async () => {
++            loads += 1;
++            return { of: 'network' };
++          },
++        },
++        insertQueryCache(identity('byId')),
++      );
++      return restoredFlag(function* () {
++        return user.select('a')?.hasValue() ?? false;
++      });
++    });
++    const { persistedByIdRoutes } = craftRoutes('persistedById', [
++      craftRoute('page', {
++        component: page,
++        canActivate: function* () {
++          yield* craftSleep(10);
++          return true;
++        },
++      }),
++    ]);
++    const entryKey = 'craft-ts-hydration-resourceById-byId';
++    const { host, app } = await hydrate(CraftRouterOutlet, {
++      url: '/page',
++      providers: [provideCraftRouter(persistedByIdRoutes.toRoutes())],
++      visit: () =>
++        localStorage.setItem(
++          entryKey,
++          JSON.stringify({
++            queryParams: 'a',
++            queryByIdValue: {
++              a: {
++                params: 'a',
++                value: { of: 'before' },
++                timestamp: Date.now(),
++              },
++            },
++            timestamp: Date.now(),
++          }),
++        ),
++    });
++    await wait(60);
++
++    expect(app.mismatches).toEqual([]);
++    expect(host.querySelectorAll('.restored')).toHaveLength(1);
++    expect(loads).toBe(0);
++    expect(localStorage.getItem(entryKey)).toContain('{"of":"before"}');
++    app.destroy();
++  });
++
++  it('keeps the transferred value of a query over an older stored one', async () => {
++    const root = craftComponent('PersistedTransferApp', function* () {
++      const user = yield* query(
++        'user',
++        { params: () => 'a', loader: async () => ({ name: 'server' }) },
++        insertQueryCache(identity('transfer'), {
++          waitForParamsSrcToBeEqualToPreviousValue: false,
++        }),
++      );
++      return div([
++        slotted(
++          asyncStateNode(user, {
++            loading: () => p('loading'),
++            reloading: () => p('reloading'),
++          }),
++        ),
++        p({ class: 'name' }, function* () {
++          return (yield* settled(user)).name;
++        }).pipe(pendingNode({ ssr: 'block' })),
++      ]);
++    });
++    const { host, app } = await hydrate(root, {
++      legacyTransfer: true,
++      visit: () => store('transfer', { name: 'before' }, 'a'),
++    });
++    await wait(20);
++
++    expect(host.querySelector('.name')?.textContent).toBe('server');
++    expect(stored('transfer')).toEqual({ name: 'server' });
++    app.destroy();
++  });
++
++  const draftApp = (name: string, key: string) =>
++    craftComponent(name, function* () {
++      const draft = yield* state(
++        'draft',
++        '',
++        insertStatePipe(
++          function* ({ set }) {
++            yield* craftMethod('write', (value: string) => set(value));
++          },
++          insertPersisted(identity(key)),
++        ),
++      );
++      return div([
++        input({
++          value: draft,
++          input: function* (event: Event) {
++            yield* draft.write((event.target as HTMLInputElement).value);
++          },
++        }),
++        button(
++          {
++            click: function* () {
++              yield* draft.write('clicked');
++            },
++          },
++          'write',
++        ),
++        CraftRouterOutlet(),
++      ]);
++    });
++
++  const slowRoutes = () => {
++    const page = craftComponent('PersistedSlowPage', () => p('slow'));
++    const { persistedSlowRoutes } = craftRoutes('persistedSlow', [
++      craftRoute('slow', {
++        component: page,
++        canActivate: function* () {
++          yield* craftSleep(30);
++          return true;
++        },
++      }),
++    ]);
++    return [provideCraftRouter(persistedSlowRoutes.toRoutes())];
++  };
++
++  it('keeps what was typed on the server page over the stored draft', async () => {
++    const { host, app } = await hydrate(draftApp('TypedDraftApp', 'typed'), {
++      url: '/slow',
++      providers: slowRoutes(),
++      visit: () => store('typed', 'before'),
++      beforeHydration: (host) => {
++        host.querySelector('input')!.value = 'typed';
++      },
++    });
++    await wait(80);
++
++    expect(host.querySelector('input')!.value).toBe('typed');
++    expect(stored('typed')).toBe('typed');
++    app.destroy();
++  });
++
++  it('keeps a state written while the page was hydrating', async () => {
++    const { host, app } = await hydrate(draftApp('ClickedDraftApp', 'click'), {
++      url: '/slow',
++      providers: slowRoutes(),
++      visit: () => store('click', 'before'),
++    });
++    host.querySelector('button')!.click();
++    await wait(80);
++
++    expect(host.querySelector('input')!.value).toBe('clicked');
++    expect(stored('click')).toBe('clicked');
++    app.destroy();
++  });
++
++  it.each([false, true])(
++    'does not restore over a mutation started while hydrating (identifier: %s)',
++    async (byId) => {
++      const name = `HydratingMutationApp${byId ? 'ById' : ''}`;
++      const key = `run-${byId}`;
++      const config = {
++        method: (value: string) => value,
++        loader: async () => {
++          await wait(60);
++          return { of: 'run' };
++        },
++      };
++      const root = craftComponent(name, function* () {
++        if (byId) {
++          const save = yield* mutation(
++            'save',
++            { ...config, identifier: (value: string) => value },
++            insertPersisted(identity(key)),
++          );
++          return div([
++            button({ click: () => save.mutate('a') }, 'save'),
++            restoredFlag(function* () {
++              const run = save.select('a');
++              return run ? run.hasValue() : false;
++            }),
++            CraftRouterOutlet(),
++          ]);
++        }
++        const save = yield* mutation(
++          'save',
++          config,
++          insertPersisted(identity(key)),
++        );
++        return div([
++          button({ click: () => save.mutate('a') }, 'save'),
++          restoredFlag(function* () {
++            return save.hasValue();
++          }),
++          CraftRouterOutlet(),
++        ]);
++      });
++      const before = { of: 'before' };
++      const entryKey = byId
++        ? `craft-ts-hydration-resourceById-${key}`
++        : storageKey(key);
++      const { host, app } = await hydrate(root, {
++        url: '/slow',
++        providers: slowRoutes(),
++        visit: () =>
++          byId
++            ? localStorage.setItem(
++                entryKey,
++                JSON.stringify({
++                  queryParams: 'a',
++                  queryByIdValue: {
++                    a: { params: 'a', value: before, timestamp: Date.now() },
++                  },
++                  timestamp: Date.now(),
++                }),
++              )
++            : store(key, before, 'a'),
++      });
++      await wait(5);
++      host.querySelector('button')!.click();
++      // The page is hydrated by then, and the run is not over.
++      await wait(45);
++      expect(host.querySelector('.restored')).toBeNull();
++      await wait(80);
++      expect(host.querySelector('.restored')).not.toBeNull();
++      expect(localStorage.getItem(entryKey)).toContain('{"of":"run"}');
++      app.destroy();
++    },
++  );
++
++  it('restores an entity cache once the server HTML is claimed', async () => {
++    const { HydratedEntities, provideHydratedEntities } = craftService(
++      { name: 'hydratedEntities', providedIn: 'toProvide' },
++      function* () {
++        yield* craftEntityCache(
++          'entities',
++          { id: (entity: { id: string }) => entity.id },
++          insertEntityCacheStorage(identity('entities')),
++        );
++      },
++    );
++    const root = craftComponent('PersistedEntityApp', function* () {
++      const user = yield* query(
++        'user',
++        {
++          params: () => 'a',
++          loader: async ({ params }) => {
++            await wait(50);
++            return { id: params };
++          },
++        },
++        insertEntityCache(HydratedEntities, { entity: ({ params }) => params }),
++      );
++      return restoredFlag(function* () {
++        return (yield* user.entity()) !== undefined;
++      });
++    }).pipe(withProviders(() => [provideHydratedEntities()]));
++    const { host, app } = await hydrate(root, {
++      visit: () => store('entities', [['a', { id: 'a' }]]),
++    });
++    await wait();
++
++    expect(app.mismatches).toEqual([]);
++    expect(host.querySelectorAll('.restored')).toHaveLength(1);
++    app.destroy();
++  });
++});
+diff --git a/libs/core/src/internal.ts b/libs/core/src/internal.ts
+index bee0b60c..4f4508f7 100644
+--- a/libs/core/src/internal.ts
++++ b/libs/core/src/internal.ts
+@@ -62,7 +62,10 @@ export {
+   ɵonCraftReplayModeChange,
+   ɵisCraftReplaySession,
+ } from './lib/craft-replay';
+-export { ɵinjectCraftHydrationRuntime } from './lib/craft-hydration';
++export {
++  ɵCRAFT_AFTER_HYDRATION,
++  ɵinjectCraftHydrationRuntime,
++} from './lib/craft-hydration';
+ export {
+   ɵcraftEffectRef,
+   ɵeffectOwnerTags,
+diff --git a/libs/core/src/lib/craft-hydration.ts b/libs/core/src/lib/craft-hydration.ts
+index 3a99a981..c4348d92 100644
+--- a/libs/core/src/lib/craft-hydration.ts
++++ b/libs/core/src/lib/craft-hydration.ts
+@@ -1,4 +1,6 @@
+ import { ɵcraftValueService } from './craft-service';
++import { ɵcraftAppState, ɵinjectCraftAppState } from './host/craft-app-state';
++import { DestroyRef, inject } from './host/craft-compat';
+ 
+ /** Coordinates async work that must finish before SSR DOM cleanup. */
+ export type CraftHydrationRuntime = Readonly<{
+@@ -30,3 +32,23 @@ export const ɵinjectCraftHydrationRuntime = () => {
+     return null;
+   }
+ };
++
++/** What `hydrateCraft` runs once the server DOM has been claimed. */
++export const ɵCRAFT_AFTER_HYDRATION = ɵcraftAppState(
++  'CraftAfterHydration',
++  () => new Set<() => void>(),
++);
++
++/**
++ * Runs `work` when the hydration under way ends, unless its owner is destroyed.
++ * Returns what runs it earlier.
++ */
++export function ɵafterCraftHydration(work: () => void): () => void {
++  const waiting = ɵinjectCraftAppState(ɵCRAFT_AFTER_HYDRATION);
++  const once = () => {
++    if (waiting.delete(once)) work();
++  };
++  waiting.add(once);
++  inject(DestroyRef).onDestroy(() => waiting.delete(once));
++  return once;
++}
+diff --git a/libs/core/src/lib/craft-resource.ts b/libs/core/src/lib/craft-resource.ts
+index f3d4b617..86cef31b 100644
+--- a/libs/core/src/lib/craft-resource.ts
++++ b/libs/core/src/lib/craft-resource.ts
+@@ -18,7 +18,9 @@ import {
+ } from './host/craft-signal';
+ import { CraftResourceRef } from './util/craft-resource-ref';
+ import { ɵisCraftRestoringState } from './craft-replay';
++import { ɵCRAFT_AFTER_HYDRATION } from './craft-hydration';
+ import { ɵinjectCraftPlatform } from './craft-platform';
++import { ɵinjectCraftAppState } from './host/craft-app-state';
+ import { runCraftCleanups } from './lifecycle';
+ import { unwrapMethodParams } from './util/method-trigger-nonce';
+ 
+@@ -403,10 +405,13 @@ export function craftResource<Value, Params>(
+     // query claim its params/value pair before a loader can issue a duplicate
+     // request. Subsequent param changes remain fully synchronous.
+     deferred = true;
+-    queueMicrotask(() => {
++    const start = () => {
+       deferred = false;
+       if (!destroyed) paramsWatch = startParamsWatch();
+-    });
++    };
++    const waiting = ɵinjectCraftAppState(ɵCRAFT_AFTER_HYDRATION);
++    // A persisted value still to restore comes first: see `insertQueryCache`.
++    queueMicrotask(() => (waiting.size > 0 ? setTimeout(start) : start()));
+   } else {
+     paramsWatch = startParamsWatch();
+   }
+diff --git a/libs/core/src/lib/insert-entity-cache-storage.ts b/libs/core/src/lib/insert-entity-cache-storage.ts
+index 13541b49..cb740116 100644
+--- a/libs/core/src/lib/insert-entity-cache-storage.ts
++++ b/libs/core/src/lib/insert-entity-cache-storage.ts
+@@ -5,6 +5,7 @@ import type {
+   EntityCacheInsertion,
+   EntityCacheInsertionContext,
+ } from './craft-entity-cache';
++import { ɵafterCraftHydration } from './craft-hydration';
+ import { ɵinjectCraftPlatform } from './craft-platform';
+ import type { CraftUnique } from './craft-unique';
+ import type { QueryCacheIdentity } from './insert-query-cache';
+@@ -102,21 +103,25 @@ export function insertEntityCacheStorage(
+       context.received() === undefined ? 'idle' : 'local',
+     );
+ 
+-    persister.addQueryToPersist({
+-      key: identity.key,
+-      storeName: identity.storeName,
+-      cacheTime: keepStoredFor,
+-      queryResource: {
+-        value,
+-        status,
+-        set: (stored: unknown) => {
+-          if (isStoredEntries(stored)) context.restore(stored);
++    const persist = () =>
++      persister.addQueryToPersist({
++        key: identity.key,
++        storeName: identity.storeName,
++        cacheTime: keepStoredFor,
++        queryResource: {
++          value,
++          status,
++          set: (stored: unknown) => {
++            if (isStoredEntries(stored)) context.restore(stored);
++          },
++          reload: () => false,
+         },
+-        reload: () => false,
+-      },
+-      queryResourceParamsSrc: craftSignal<unknown>(undefined),
+-      waitForParamsSrcToBeEqualToPreviousValue: false,
+-      validate: isStoredEntries,
+-    });
++        queryResourceParamsSrc: craftSignal<unknown>(undefined),
++        waitForParamsSrcToBeEqualToPreviousValue: false,
++        validate: isStoredEntries,
++      });
++    // The first client pass renders what the server rendered, without a storage.
++    if (ɵinjectCraftPlatform()?.hydrating) ɵafterCraftHydration(persist);
++    else persist();
+   };
+ }
+diff --git a/libs/core/src/lib/insert-query-cache.ts b/libs/core/src/lib/insert-query-cache.ts
+index 04e5a618..18527bc6 100644
+--- a/libs/core/src/lib/insert-query-cache.ts
++++ b/libs/core/src/lib/insert-query-cache.ts
+@@ -6,6 +6,8 @@ import {
+   ResourceStatus,
+   untracked,
+ } from './host/craft-compat';
++import { ɵafterCraftHydration } from './craft-hydration';
++import { ɵinjectCraftPlatform } from './craft-platform';
+ import { isCraftUnique, type CraftUnique } from './craft-unique';
+ import { StoragePersister } from './storage-persister.service';
+ import {
+@@ -14,6 +16,7 @@ import {
+ } from './query.core';
+ import { ResourceByIdRef } from './resource-by-id';
+ import type { QueriesPersister } from './util/persister.type';
++import { isEqual } from './util/persister.util';
+ import { rawReactiveFacade } from './reactive-read';
+ import { PersistedStorageSnapshotRegistry } from './persisted-storage-snapshot';
+ import type { ResourceAttemptEvents } from './resource-attempt-events';
+@@ -360,40 +363,69 @@ export function ɵcacheInsertion(
+     };
+     const persistedStaleTime =
+       staleTime === Infinity || hasState || isAction ? undefined : staleTime;
+-    if (isUsingIdentifier) {
+-      persister.addQueryByIdToPersist({
+-        key: identity.key,
+-        storeName: identity.storeName,
+-        cacheTime,
+-        queryByIdResource: resourceTarget as unknown as ResourceByIdRef<
+-          string,
+-          unknown,
+-          unknown
+-        >,
+-        queryResourceParamsSrc: resourceParamsSrc as any,
+-        staleTime: persistedStaleTime,
+-        validate: options.validate,
+-        onRestored,
+-        restoreOnly: isAction,
+-      });
+-    } else {
+-      persister.addQueryToPersist({
+-        key: identity.key,
+-        storeName: identity.storeName,
+-        cacheTime,
+-        queryResource: resourceTarget as unknown as ResourceRef<unknown>,
+-        queryResourceParamsSrc: resourceParamsSrc as any,
+-        // Neither has params to wait for: waiting would restore on the first
+-        // call of an action, over the run it just started.
+-        waitForParamsSrcToBeEqualToPreviousValue:
+-          hasState || isAction
+-            ? false
+-            : (options.waitForParamsSrcToBeEqualToPreviousValue ?? true),
+-        staleTime: persistedStaleTime,
+-        validate: options.validate,
+-        onRestored,
+-      });
++    /** `changed`: the value in place is newer than the stored one, which it replaces. */
++    const persist = (changed: boolean) => {
++      if (isUsingIdentifier) {
++        persister.addQueryByIdToPersist({
++          key: identity.key,
++          storeName: identity.storeName,
++          cacheTime,
++          queryByIdResource: resourceTarget as unknown as ResourceByIdRef<
++            string,
++            unknown,
++            unknown
++          >,
++          queryResourceParamsSrc: resourceParamsSrc as any,
++          staleTime: persistedStaleTime,
++          validate: options.validate,
++          onRestored,
++          restoreOnly: isAction,
++        });
++      } else {
++        persister.addQueryToPersist({
++          key: identity.key,
++          storeName: identity.storeName,
++          cacheTime,
++          queryResource: resourceTarget as unknown as ResourceRef<unknown>,
++          // Without params, a changed action is stored but never restored over.
++          queryResourceParamsSrc: (changed && isAction
++            ? () => undefined
++            : resourceParamsSrc) as any,
++          // Neither has params to wait for: waiting would restore on the first
++          // call of an action, over the run it just started.
++          waitForParamsSrcToBeEqualToPreviousValue:
++            changed ||
++            (hasState || isAction
++              ? false
++              : (options.waitForParamsSrcToBeEqualToPreviousValue ?? true)),
++          staleTime: persistedStaleTime,
++          validate: options.validate,
++          onRestored,
++        });
++      }
++    };
++    if (!ɵinjectCraftPlatform()?.hydrating) {
++      persist(false);
++      return;
+     }
++    // The first client pass renders what the server rendered, and the server has
++    // no storage: a value restored now would not match its HTML.
++    const target = resourceTarget as ResourceRef<unknown>;
++    const initial = hasState ? untracked(() => target.value()) : undefined;
++    const restore = ɵafterCraftHydration(() => {
++      if (isUsingIdentifier) return persist(false);
++      const status = hasState ? undefined : target.status();
++      persist(
++        hasState
++          ? !isEqual(target.value(), initial)
++          : isAction
++            ? status !== 'idle'
++            : status === 'resolved' || status === 'local',
++      );
++    });
++    // At the latest just before the first load, which `craftResource` holds until
++    // then: a stored value must still spare a request.
++    if (!hasState && !isAction) setTimeout(restore);
+   };
+ }
+ 
+diff --git a/libs/core/src/lib/local-storage-persister.ts b/libs/core/src/lib/local-storage-persister.ts
+index d86203d8..de56a214 100644
+--- a/libs/core/src/lib/local-storage-persister.ts
++++ b/libs/core/src/lib/local-storage-persister.ts
+@@ -501,6 +501,8 @@ export function createStoragePersister(
+                 !validate ||
+                 resourceValue.value === undefined ||
+                 validate(resourceValue.value);
++              // A run made while the page was hydrating is newer.
++              if (restoreOnly && queryByIdResource()[resourceKey]) return;
+               // An action has nothing to show for a run without a result.
+               if (
+                 restoreOnly &&

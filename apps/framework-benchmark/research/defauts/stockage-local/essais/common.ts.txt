@@ -1,0 +1,18 @@
+import { craftUnique, craftSleep, provideLocalStoragePersister, provideStoragePersister, LocalStoragePersister, craftRoute, craftRoutes, provideCraftRouter } from '@craft-ts/core';
+import { craftComponent, hydrateCraft, p, provideCraftRootComponent, renderCraft } from '@craft-ts/component';
+export const id = (key: string) => craftUnique({ storeName: 'e', key }) as never;
+export const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const Page = craftComponent('EPage', () => p('page'));
+export const slow = (ms = 40) => craftRoutes('e', [craftRoute('x', { component: Page, canActivate: function* () { yield* craftSleep(ms); return true; } } as never)] as never) as any;
+export async function start(C: any, extra: any[] = [], seed: () => void = () => {}, routes: any = slow().eRoutes, opt: any = {}) {
+  const config = { providers: [provideCraftRootComponent(C), provideCraftRouter(routes.toRoutes()), provideLocalStoragePersister(), provideStoragePersister(function* () { return yield* LocalStoragePersister(); }), ...extra] } as any;
+  const r = await renderCraft({ config, url: '/x', ...opt });
+  history.replaceState(null, '', '/x'); seed();
+  document.body.innerHTML = r.html;
+  const host = document.querySelector('craft-root') as HTMLElement;
+  return { host, html: r.html, go: () => hydrateCraft({ config, host }) };
+}
+export const res = (k: string) => `craft-ts-e-resource-${k}`;
+export const put = (k: string, queryValue: unknown, age = 500) => localStorage.setItem(res(k), JSON.stringify({ queryParams: 'a', queryValue, timestamp: Date.now() - age }));
+export const putId = (k: string, v: unknown, age = 500) => localStorage.setItem(`craft-ts-e-resourceById-${k}`, JSON.stringify({ queryParams: 'a', timestamp: Date.now() - age, queryByIdValue: { a: { params: 'a', value: v, reloadOnMount: false, timestamp: Date.now() - age } } }));
+export const val = (k: string) => { const s = JSON.parse(localStorage.getItem(k) ?? 'null'); return JSON.stringify(s?.queryValue ?? s?.queryByIdValue ?? null); };

@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+import { craftRoute, craftRoutes, craftService, craftSleep, insertPersisted, state, insertStatePipe, craftMethod } from '@craft-ts/core';
+import { beforeEach, it } from 'vitest';
+import { button, craftComponent, CraftRouterOutlet, div, p } from '@craft-ts/component';
+import { id, tick, start, res, put, val, slow } from './common';
+beforeEach(() => localStorage.clear());
+const { Session } = (craftService as any)({ name: 'session', providedIn: 'global' }, function* () { yield* state('token', '', insertPersisted(id('token')) as never); });
+for (const ms of [0, 20]) it('guard reads a persisted session ' + ms, async () => {
+  const seen: any[] = []; let server = true;
+  const Secret = craftComponent('Secret', () => p('secret'));
+  const { gRoutes } = craftRoutes('g', [craftRoute('x', { component: Secret, canActivate: function* (): any {
+    if (server) return true;
+    if (ms) yield* craftSleep(ms);
+    const s = yield* Session(); const t = yield* s.token(); seen.push(t); return t !== ''; } } as never)] as never) as any;
+  const Root = craftComponent('GRoot' + ms, () => div([CraftRouterOutlet()]));
+  const { host, html, go } = await start(Root, [], () => { server = false; put('token', 'jwt'); }, gRoutes);
+  const errs: any[] = []; let h: any; try { h = go(); } catch (e) { errs.push(String(e)); } await tick(1500);
+  console.log('BREAK guard', ms, 'ssr', html.includes('secret'), 'seen', JSON.stringify(seen), 'page:', host.textContent, val(res('token')), errs.join()); h?.destroy();
+});
+it('state written in the window, then page left before hydration ends', async () => {
+  const C = craftComponent('Leave', function* () {
+    const s = (yield* state('s', '', insertStatePipe(function* ({ set }: any) { yield* craftMethod('write', (v: string) => set(v)); }, insertPersisted(id('s'))) as never)) as any;
+    return div([button({ click: function* () { yield* s.write('new'); } }, 'b'), p({ class: 's' }, s), CraftRouterOutlet()]);
+  });
+  const { host, go } = await start(C, [], () => put('s', 'old'), slow(60).eRoutes);
+  const h = go(); await tick(5); host.querySelector('button')!.click(); await tick(10); h.destroy(); await tick(80);
+  console.log('BREAK leave-early', val(res('s')));
+});

@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { craftComputed } from '../../../../libs/core/src/lib/host/craft-signal';
+import { it } from 'vitest';
+import * as C0 from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const { craftComponent, div, ifNode, span, matchNode, hydrateCraft, renderCraft, provideCraftRootComponent } = C0 as any;
+const render: any = renderCraftComponent;
+const cond = (v: () => any) => function* () { return v(); };
+let n = 0;
+const comp = (f: any) => (craftComponent as any)('S' + ++n, f);
+const short = (e: unknown) => String(e).slice(0, 110);
+it('idiomatic: a child reports an object built from its input', async () => {
+  // The condition stays true, only the reference of `picked` changes.
+  for (const first of [true, false]) {
+    const x = craftSignal(first ? 2 : 1), picked = craftSignal<{ id: number } | undefined>(undefined); let writes = 0;
+    const Child = comp(function* (inputs: any): any {
+      yield* craftEffect('report', () => { writes++; picked.set({ id: inputs.id() }); });
+      return span(() => 'child' + inputs.id()); });
+    const label = 'I ' + (first ? 'first mount' : 'opened later');
+    try {
+      const v = await render(comp(() => div([ifNode('b', cond(() => x() > 1 && picked()?.id !== 99), () => Child({ id: () => 7 })), span(() => 'p' + picked()?.id)])));
+      let err = ''; try { x.set(3); } catch (e) { err = short(e); }
+      console.log('@@ ' + label + ': ' + v.element.textContent + ' writes=' + writes + ' ' + err);
+    } catch (e) { console.log('@@ ' + label + ': MOUNT ERR ' + short(e) + ' writes=' + writes); }
+  }
+});
+it('computed: later writes in the second pass', async () => {
+  for (const limit of [1, 2, 3, 5]) for (const via of ['computed', 'direct']) for (const m of ['if', 'match']) {
+    const x = craftSignal(1), log = craftSignal(0);
+    const open = craftComputed(() => log() < limit); const read = via === 'computed' ? open : () => log() < limit;
+    const Child = comp(function* (i: any): any { yield* craftEffect('w', () => { i.f(); log.update((l: number) => l + 1); }); return span('open'); });
+    const c = () => x() > 1 && read();
+    const v = await render(comp(() => div([m === 'if' ? ifNode('b', cond(c), () => Child({ f: () => 1 }), () => span('closed')) : matchNode.exhaustive(() => c() ? 'A' : 'B', { A: () => Child({ f: () => 1 }), B: () => span('closed') })])));
+    let err = ''; try { x.set(2); } catch (e) { err = short(e); }
+    const should = x() > 1 && log() < limit ? 'open' : 'closed';
+    console.log(`@@ J ${m} ${via} limit=${limit}: shown=${v.element.textContent} log=${log()} condition=${should} ${v.element.textContent === should ? 'ok' : 'WRONG'} ${err}`);
+  }
+});
+it('hydration', async () => {
+  const cases: [string, (d: any) => any][] = [
+    ['condition only, value unchanged', (d) => { const W = comp(function* (): any { yield* craftEffect('w', () => d.set(1)); return span('open'); }); return () => div([ifNode('b', () => d() < 5, () => W({}), () => span('closed')), span('after')]); }],
+    ['text of block', (d) => { const W = comp(function* (): any { yield* craftEffect('w', () => d.set(1)); return span('open'); }); return () => div([ifNode('b', () => true, () => div(['T' + d(), W({})])), span('after')]); }],
+    ['one more element in the second pass', (d) => { const W = comp(function* (): any { yield* craftEffect('w', () => d.set(1)); return span('open'); }); return () => div([ifNode('b', () => true, () => div([W({}), d() ? span('more') : []])), span('after')]); }],
+    ['nested ifNode closes', (d) => { const W = comp(function* (): any { yield* craftEffect('w', () => d.set(1)); return span('open'); }); return () => div([ifNode('a', () => true, () => div([ifNode('b', () => d() === 0, () => W({}), () => span('closed'))])), span('after')]); }],
+  ];
+  for (const [name, mk] of cases) for (const transferred of [false, true]) {
+    const d = craftSignal(0); const Page = comp(mk(d));
+    const config: any = { providers: [provideCraftRootComponent(Page)] };
+    const errs: string[] = [];
+    try {
+      const server = await renderCraft({ config });
+      document.body.innerHTML = server.rootHtml; const serverText = document.body.textContent;
+      if (!transferred) d.set(0);
+      const e0 = console.error, w0 = console.warn; console.error = console.warn = (...a: any[]) => { errs.push(a.map(String).join(' ').slice(0, 90)); };
+      try { await hydrateCraft({ config, root: document.querySelector('craft-root')!, snapshot: server.snapshot, onMismatch: (m: any) => errs.push('MISMATCH ' + (m?.message ?? JSON.stringify(m))?.slice(0, 90)) } as any); }
+      catch (e) { errs.push('THROW ' + short(e)); }
+      console.error = e0; console.warn = w0;
+      console.log(`@@ H ${name}, d ${transferred ? 'kept' : 'reset'}: server=${serverText} client=${document.body.textContent} d=${d()} n=${errs.length} ${errs[0] ?? ''}`);
+    } catch (e) { console.log('@@ H ' + name + ' ERR ' + short(e)); }
+  }
+});

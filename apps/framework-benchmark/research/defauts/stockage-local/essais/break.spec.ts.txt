@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { craftMethod, craftRoute, craftRoutes, craftSleep, craftService, insertPersisted, insertQueryCache, insertStatePipe, query, state, settled, StoragePersister } from '@craft-ts/core';
+import { beforeEach, it, vi, afterEach } from 'vitest';
+import { asyncStateNode, button, craftComponent, CraftRouterOutlet, div, ifNode, input, p, pendingNode } from '@craft-ts/component';
+import { id, tick, start, res, put, putId, val } from './common';
+beforeEach(() => { localStorage.clear(); });
+afterEach(() => vi.restoreAllMocks());
+const log = (...a: unknown[]) => console.log('BREAK', ...a);
+const slotted = (n: any) => n;
+const cart = (name: string, mountAdd = false) => craftComponent(name, function* () {
+  const s = (yield* state('cart', [] as string[], insertStatePipe(function* ({ update }: any) { yield* craftMethod('add', (v: string) => update((c: string[]) => [...c, v])); }, insertPersisted(id('cart'))) as never)) as any;
+  if (mountAdd) yield* s.add('visit');
+  return div([button({ click: function* () { yield* s.add('new'); } }, 'b'), p({ class: 's' }, function* () { return (yield* s()).join(','); }), CraftRouterOutlet()]);
+});
+it('cart: click add while hydrating', async () => {
+  const { host, go } = await start(cart('CartA'), [], () => put('cart', ['old1', 'old2']));
+  const h = go(); await tick(5); host.querySelector('button')!.click(); await tick(120);
+  log('cart-click', host.querySelector('.s')!.textContent, val(res('cart')), h.mismatches.length); h.destroy();
+});
+it('cart: add at creation, no slow route', async () => {
+  const { host, go } = await start(cart('CartB', true), [], () => put('cart', ['old1']));
+  const h = go(); await tick(120);
+  log('cart-mount', host.querySelector('.s')!.textContent, val(res('cart'))); h.destroy();
+});
+it('guard reads a persisted session', async () => {
+  const { Session } = (craftService as any)({ name: 'Session', providedIn: 'root' }, function* () {
+    const token = yield* state('token', '', insertPersisted(id('token')) as never);
+  });
+  const seen: any[] = [];
+  const Secret = craftComponent('Secret', () => p('secret')); const Login = craftComponent('Login', () => p('login'));
+  let server = true;
+  const { gRoutes } = craftRoutes('g', [craftRoute('x', { component: Secret, canActivate: function* (): any {
+    yield* craftSleep(5); const s = yield* Session(); const t = yield* s.token(); seen.push(t); return server || t !== ''; } } as never)] as never) as any;
+  const Root = craftComponent('GRoot', () => div([CraftRouterOutlet()]));
+  const { host, go } = await start(Root, [], () => { server = false; put('token', 'jwt'); }, gRoutes);
+  const h = go(); await tick(120);
+  log('guard', JSON.stringify(seen), host.textContent, val(res('token'))); h.destroy();
+});
+it('first load of a query reads a persisted token', async () => {
+  const sent: string[] = [];
+  const C = craftComponent('TokQ', function* () {
+    const token = (yield* state('token', '', insertPersisted(id('token')) as never)) as any;
+    const q = (yield* query('q', { params: () => 'a', loader: function* () { sent.push(yield* token()); return { v: 1 }; } } as never)) as any;
+    return div([ifNode('on', function* () { return q.hasValue(); }, () => p('on')), CraftRouterOutlet()]);
+  });
+  for (const ms of [0, 40]) {
+    localStorage.clear(); sent.length = 0;
+    const { slow } = await import('./common');
+    const { go } = await start(C, [], () => put('token', 'jwt'), slow(ms).eRoutes);
+    sent.length = 0; const h = go(); await tick(150);
+    log('token-query guard', ms, JSON.stringify(sent)); h.destroy();
+  }
+});
+it('clearQuery / clearAllQueries while hydrating', async () => {
+  for (const m of ['clearQuery', 'clearAllQueries', 'clearAllCache']) {
+    localStorage.clear(); let P: any; let on = false;
+    const C = craftComponent('Clr' + m, function* () {
+      P = yield* StoragePersister();
+      const s = (yield* state('s', 'init', insertPersisted(id('s')) as never)) as any;
+      return div([p({ class: 's' }, s), CraftRouterOutlet()]);
+    });
+    const { host, go } = await start(C, [], () => put('s', 'private'));
+    const h = go(); await tick(5); P[m]('s'); const just = val(res('s')); await tick(120);
+    log(m, just, host.querySelector('.s')!.textContent, val(res('s'))); h.destroy();
+  }
+});
+it('a storage that refuses: typed input and other persisted values', async () => {
+  const errors: string[] = []; const onErr = (e: any) => { errors.push(String(e?.message ?? e)); };
+  process.on('uncaughtException', onErr); process.on('unhandledRejection', onErr);
+  const C = craftComponent('Bad', function* () {
+    const a = (yield* state('a', 'init', insertPersisted(id('a')) as never)) as any;
+    const s = (yield* state('s', '', insertStatePipe(function* ({ set }: any) { yield* craftMethod('write', (v: string) => set(v)); }, insertPersisted(id('s'))) as never)) as any;
+    return div([p({ class: 'a' }, a), input({ value: s, input: function* (e: any) { yield* s.write(e.target.value); } } as never), p({ class: 's' }, s)]);
+  });
+  const { host, go } = await start(C, [], () => {});
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceeded'); });
+  host.querySelector('input')!.value = 'typed';
+  let t = 'none'; let h: any; try { h = go(); } catch (e) { t = String(e); } await tick(60);
+  log('quota threw:', t, 'typed:', host.querySelector('.s')?.textContent, JSON.stringify(errors)); try { h?.destroy(); } catch {}
+  process.off('uncaughtException', onErr); process.off('unhandledRejection', onErr);
+});
+for (const byId of [false, true]) for (const stale of [undefined, 100]) for (const wf of byId ? [undefined] : [undefined, false]) it(`transfer byId=${byId} stale=${stale} wait=${wf}`, async () => {
+  let server = true; let loads = 0;
+  const C = craftComponent(`Tr${byId}${stale}${wf}`, function* () {
+    const q = (yield* query('q', { params: () => 'a', ...(byId ? { identifier: (x: string) => x } : {}), loader: async () => { loads++; return { v: server ? 'server' : 'net' }; } } as never, insertQueryCache(id('q'), { ...(stale ? { staleTime: stale } : {}), ...(wf === false ? { waitForParamsSrcToBeEqualToPreviousValue: false } : {}) } as never) as never)) as any;
+    const target = byId ? (q.select('a') ?? q) : q;
+    return div([slotted(asyncStateNode(target, { loading: () => p('l'), reloading: () => p('r') } as never)), p({ class: 's' }, function* () { return byId ? String((yield* q.select('a')?.value())?.v) : (yield* settled(q) as any).v; } as never).pipe(pendingNode({ ssr: 'block' }) as never)]);
+  });
+  try {
+    const { host, go, html } = await start(C, [], () => { byId ? putId('q', { v: 'stored' }) : put('q', { v: 'stored' }); }, undefined, { securityPolicy: { transfer: { mode: 'legacy' } } });
+    const ssr = /class="s"[^>]*>([^<]*)/.exec(html)?.[1];
+    server = false; loads = 0; const h = go(); await tick(100);
+    log('transfer', byId, stale, wf, 'ssr', ssr, 'shown', host.querySelector('.s')?.textContent, 'loads', loads, val(byId ? 'craft-ts-e-resourceById-q' : res('q')), h.mismatches.map((m: any) => m.reason)); h.destroy();
+  } catch (e) { log('transfer', byId, stale, wf, 'ERR', String(e)); }
+});
+for (const byId of [false, true]) for (const stale of [undefined, 100]) for (const wf of byId ? [undefined] : [undefined, false]) it(`untransferred ${byId} ${stale} ${wf}`, async () => {
+  let loads = 0;
+  const C = craftComponent(`Un${byId}${stale}${wf}`, function* () {
+    const q = (yield* query('q', { params: () => 'a', ...(byId ? { identifier: (x: string) => x } : {}), loader: async () => { loads++; return { v: 'net' }; } } as never, insertQueryCache(id('q'), { ...(stale ? { staleTime: stale } : {}), ...(wf === false ? { waitForParamsSrcToBeEqualToPreviousValue: false } : {}) } as never) as never)) as any;
+    return div([p({ class: 's' }, function* () { const r = byId ? q.select('a') : q; return r?.hasValue() ? (yield* r.value()).v : 'none'; } as never)]);
+  });
+  const { host, go } = await start(C, [], () => { byId ? putId('q', { v: 'stored' }) : put('q', { v: 'stored' }); });
+  loads = 0; const h = go(); await tick(100);
+  log('untransferred', byId, stale, wf, host.querySelector('.s')?.textContent, 'loads', loads, val(byId ? 'craft-ts-e-resourceById-q' : res('q'))); h.destroy();
+});
