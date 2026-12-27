@@ -60,6 +60,7 @@ import {
   assertVisualHappyPathArchitecture,
   visualHappyPathArchitectureViolations,
   runtimeEntityNameViolations,
+  assertRuntimeEntityNamesUnique,
   primitiveMethodUsageViolations,
 } from './architecture-graph';
 
@@ -3347,7 +3348,7 @@ describe('insertion architecture rules', () => {
     expect(primitiveMethodUsageViolations(graph.graph)).toEqual([]);
   });
 
-  it('names an insertion member through its primitive, a primitive project-wide', async () => {
+  it('names an insertion member through its primitive, a primitive in its owner', async () => {
     const graph = await graphOf({
       'a.ts': `
         ${STUBS}
@@ -3365,6 +3366,7 @@ describe('insertion architecture rules', () => {
               }),
             );
             yield* craftMethod('shared', () => undefined);
+            yield* state('shared', 0);
           },
         );
       `,
@@ -3389,11 +3391,94 @@ describe('insertion architecture rules', () => {
     });
 
     // Three `reset` members of three states: each is `state:….reset`.
+    // `First` names two primitives `shared`; the one of `Second` is its own.
     expect(
       runtimeEntityNameViolations(graph.graph).map(({ name }) => name),
     ).toEqual(['shared']);
   });
 
+  it('requires primitive names per owner and service names project-wide', async () => {
+    const graph = await graphOf({
+      'users.ts': `
+        ${STUBS}
+
+        const { Users } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {
+            const rows = yield* state('rows', []);
+            const open = yield* state('Orders', false);
+            yield* craftMethod('save', () => undefined);
+            return { rows, open };
+          },
+        );
+      `,
+      'orders.ts': `
+        ${STUBS}
+
+        const { Orders } = craftService(
+          { name: 'Orders', providedIn: 'global' },
+          function* () {
+            const rows = yield* state('rows', []);
+            const only = yield* state('total', 0);
+            yield* craftMethod('save', () => undefined);
+            return { rows, only };
+          },
+        );
+      `,
+    });
+
+    expect(runtimeEntityNameViolations(graph.graph)).toEqual([]);
+    const view = createArchitectureGraph(graph.graph);
+    expect(view.catalog.primitives).toEqual([
+      'Orders',
+      'Orders.rows',
+      'Orders.save',
+      'Users.rows',
+      'Users.save',
+      'total',
+    ]);
+    expect(view.craftMethod('Users.save').filePath).toMatch(/users\.ts$/);
+  });
+
+  it('reports two services, or two primitives of one owner, with one name', async () => {
+    const graph = await graphOf({
+      'a.ts': `
+        ${STUBS}
+
+        const { Users } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {
+            yield* query('rows', {});
+            yield* state('rows', []);
+          },
+        );
+      `,
+      'b.ts': `
+        ${STUBS}
+
+        const { Users: Again } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {},
+        );
+      `,
+    });
+
+    expect(
+      runtimeEntityNameViolations(graph.graph).map(({ name, owner }) => ({
+        name,
+        owner,
+      })),
+    ).toEqual([
+      { name: 'rows', owner: 'Users' },
+      { name: 'Users', owner: undefined },
+    ]);
+    expect(() => assertRuntimeEntityNamesUnique(graph.graph)).toThrow(
+      /Duplicate runtime entity name "rows" in "Users"/,
+    );
+  });
+});
+
+describe('mutation architecture rules', () => {
   it('rejects a mutation that no query reacts to', async () => {
     const graph = await graphOf({
       'app.ts': `

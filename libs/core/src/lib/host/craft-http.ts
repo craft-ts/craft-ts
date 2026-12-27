@@ -8,11 +8,15 @@ export type CraftHttpRequest = {
   body?: unknown;
   /** JSON is the default; raw preserves BodyInit values such as File/Blob. */
   bodyMode?: 'json' | 'raw';
+  /** How to read a 2xx body. Absent: text, parsed as JSON when it is JSON. */
+  responseType?: CraftHttpResponseType;
   signal?: AbortSignal;
   /** The load the request belongs to: it aborts it as `signal` does. */
   loadSignal?: AbortSignal;
   timeout?: number;
 };
+
+export type CraftHttpResponseType = 'blob' | 'arrayBuffer';
 
 export type CraftHttpResponse<T> = {
   status: number;
@@ -78,10 +82,13 @@ export async function craftFetchTransport<T = unknown>(
         ...(request.commonHeaders ? { redirect: 'error' as const } : {}),
       },
     );
-    const text = await response.text();
+    // An error keeps its parsed body: exception rules read it.
+    const binary = response.ok ? request.responseType : undefined;
     const result: CraftHttpResponse<T> = {
       status: response.status,
-      body: parseCraftHttpBody(text) as T,
+      body: (binary
+        ? await response[binary]()
+        : parseCraftHttpBody(await response.text())) as T,
     };
 
     Object.defineProperty(result, CRAFT_HTTP_RESPONSE_METADATA, {

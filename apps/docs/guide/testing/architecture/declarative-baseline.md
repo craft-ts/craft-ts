@@ -41,8 +41,9 @@ const user = yield* query('currentUserQuery', { loader: loadUser });
 const selectedUser = yield* state('selectedUserState', null as User | null);
 ```
 
-`assertRuntimeEntityNamesUnique` compares every service and primitive name,
-including names shared across kinds. See [Unique runtime entity names](./runtime-entity-names)
+`assertRuntimeEntityNamesUnique` compares service names across the graph, and
+primitive names inside each service or component, across kinds.
+See [Unique runtime entity names](./runtime-entity-names)
 for how this supports replay and dependency overrides.
 
 ## 2. Two persisted resources share one identity

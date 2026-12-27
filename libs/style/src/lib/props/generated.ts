@@ -5,7 +5,7 @@
  * `props.spec.ts` fails when the committed file and a fresh generation differ,
  * which is what keeps the table from quietly ageing behind the spec.
  *
- * 477 properties covered, 5 not. `overflow` and its longhands are
+ * 481 properties covered, 5 not. `overflow` and its longhands are
  * excluded by construction — see `tools/css-props.data.mjs`.
  */
 import { keywordProp, propertyName, valueProp } from './factory.ts';
@@ -75,6 +75,11 @@ export const all = /* @__PURE__ */ keywordProp('all', [
   'revert-layer',
   'unset',
 ] as const);
+export const anchorName = /* @__PURE__ */ valueProp(
+  'anchor-name',
+  ['ident'] as const,
+  ['none'] as const,
+);
 export const animation = /* @__PURE__ */ valueProp(
   'animation',
   ['ident'] as const,
@@ -1243,6 +1248,10 @@ export const emptyCells = /* @__PURE__ */ keywordProp('empty-cells', [
   'hide',
   'show',
 ] as const);
+export const fieldSizing = /* @__PURE__ */ keywordProp('field-sizing', [
+  'content',
+  'fixed',
+] as const);
 export const fill = /* @__PURE__ */ valueProp(
   'fill',
   ['color', 'url'] as const,
@@ -2365,6 +2374,57 @@ export const position = /* @__PURE__ */ keywordProp('position', [
   'static',
   'sticky',
 ] as const);
+export const positionAnchor = /* @__PURE__ */ valueProp(
+  'position-anchor',
+  ['ident'] as const,
+  ['auto', 'match-parent', 'none', 'normal'] as const,
+);
+export const positionArea = /* @__PURE__ */ keywordProp('position-area', [
+  'block-end',
+  'bottom',
+  'center',
+  'end',
+  'inline-end',
+  'left',
+  'none',
+  'right',
+  'self-block-end',
+  'self-end',
+  'self-inline-end',
+  'span-all',
+  'span-block-end',
+  'span-block-start',
+  'span-bottom',
+  'span-end',
+  'span-inline-end',
+  'span-inline-start',
+  'span-left',
+  'span-right',
+  'span-self-block-end',
+  'span-self-block-start',
+  'span-self-end',
+  'span-self-inline-end',
+  'span-self-inline-start',
+  'span-self-start',
+  'span-start',
+  'span-top',
+  'span-x-end',
+  'span-x-self-end',
+  'span-x-self-start',
+  'span-x-start',
+  'span-y-end',
+  'span-y-self-end',
+  'span-y-self-start',
+  'span-y-start',
+  'x-end',
+  'x-self-end',
+  'x-self-start',
+  'x-start',
+  'y-end',
+  'y-self-end',
+  'y-self-start',
+  'y-start',
+] as const);
 export const printColorAdjust = /* @__PURE__ */ keywordProp(
   'print-color-adjust',
   ['economy', 'exact'] as const,
@@ -3196,6 +3256,7 @@ export const prop = {
   alignSelf: /* @__PURE__ */ propertyName('align-self'),
   alignmentBaseline: /* @__PURE__ */ propertyName('alignment-baseline'),
   all: /* @__PURE__ */ propertyName('all'),
+  anchorName: /* @__PURE__ */ propertyName('anchor-name'),
   animation: /* @__PURE__ */ propertyName('animation'),
   animationComposition: /* @__PURE__ */ propertyName('animation-composition'),
   animationDelay: /* @__PURE__ */ propertyName('animation-delay'),
@@ -3396,6 +3457,7 @@ export const prop = {
   dominantBaseline: /* @__PURE__ */ propertyName('dominant-baseline'),
   dynamicRangeLimit: /* @__PURE__ */ propertyName('dynamic-range-limit'),
   emptyCells: /* @__PURE__ */ propertyName('empty-cells'),
+  fieldSizing: /* @__PURE__ */ propertyName('field-sizing'),
   fill: /* @__PURE__ */ propertyName('fill'),
   fillOpacity: /* @__PURE__ */ propertyName('fill-opacity'),
   fillRule: /* @__PURE__ */ propertyName('fill-rule'),
@@ -3582,6 +3644,8 @@ export const prop = {
   placeSelf: /* @__PURE__ */ propertyName('place-self'),
   pointerEvents: /* @__PURE__ */ propertyName('pointer-events'),
   position: /* @__PURE__ */ propertyName('position'),
+  positionAnchor: /* @__PURE__ */ propertyName('position-anchor'),
+  positionArea: /* @__PURE__ */ propertyName('position-area'),
   printColorAdjust: /* @__PURE__ */ propertyName('print-color-adjust'),
   quotes: /* @__PURE__ */ propertyName('quotes'),
   r: /* @__PURE__ */ propertyName('r'),
@@ -3882,6 +3946,7 @@ export const NARROWED_PROPERTIES = [
   'offset-position',
   'path-length',
   'perspective-origin',
+  'position-area',
   'quotes',
   'right',
   'rotate',

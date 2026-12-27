@@ -31,6 +31,7 @@ import {
   safeUrl,
   safeUrlList,
   ɵsafeResourceUrlWithin,
+  ɵisCraftLocalImageUrl,
   ɵsafeUrlListWithin,
   CraftDomSecurityError,
   ɵcheckEveryUrl,
@@ -412,6 +413,22 @@ export function flattenAttributes(
   return attributes ?? NO_ATTRIBUTES;
 }
 
+/** `img[src]` only: every other target keeps the URL checks. */
+function isAllowedLocalImage(
+  renderer: Renderer,
+  element: NativeElement,
+  attribute: string,
+  value: unknown,
+  context: RenderContext,
+): boolean {
+  return (
+    attribute === 'src' &&
+    ɵisCraftLocalImageUrl(value) &&
+    securityPolicyOf(context)?.dom.allowLocalImages === true &&
+    renderer.tagOf(element) === 'img'
+  );
+}
+
 export function applyAttribute(
   renderer: Renderer,
   element: NativeElement,
@@ -461,7 +478,8 @@ export function applyAttribute(
   if (
     isCraftUrlAttribute(normalizedKey) &&
     value !== null &&
-    value !== undefined
+    value !== undefined &&
+    !isAllowedLocalImage(renderer, element, normalizedKey, value, context)
   ) {
     const policy = securityPolicyOf(context);
     const urlOptions = {

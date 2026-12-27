@@ -80,6 +80,10 @@ export async function runComponentsMigration(
     0,
   );
 
+  // Read before any rewrite, so that the lines are those of the file as it is.
+  const angularDecorators = sourceFiles.flatMap(angularDecoratorDiagnostics);
+  diagnostics.push(...angularDecorators);
+
   for (const sourceFile of sourceFiles) {
     const componentImport = sourceFile
       .getImportDeclarations()
@@ -221,11 +225,64 @@ export async function runComponentsMigration(
   };
   const log = options.log ?? console.log;
   if (options.json) log(JSON.stringify(result, null, 2));
-  else
+  else {
+    for (const { filePath, line, message } of angularDecorators) {
+      log(`${filePath}:${line} ${message}`);
+    }
     log(
       `Components migration complete: ${result.changedFiles.length} changed file(s), ${diagnostics.length} manual diagnostic(s).`,
     );
+  }
   return result;
+}
+
+const ANGULAR_REWRITES: Readonly<Record<string, string>> = {
+  Component: 'rewrite it with craftComponent(...)',
+  Directive: 'rewrite it with craftDirective(...)',
+  Pipe: 'replace it with a function the template calls',
+};
+
+/** `craft-migrate` does not convert Angular classes: say where each one is. */
+function angularDecoratorDiagnostics(
+  sourceFile: SourceFile,
+): ComponentMigrationDiagnostic[] {
+  // Local name, or `namespace.Name`, to the Angular decorator it stands for.
+  const angularNames = new Map<string, string>();
+  for (const declaration of sourceFile.getImportDeclarations()) {
+    if (declaration.getModuleSpecifierValue() !== '@angular/core') continue;
+    const namespace = declaration.getNamespaceImport()?.getText();
+    if (namespace) {
+      for (const name of Object.keys(ANGULAR_REWRITES)) {
+        angularNames.set(`${namespace}.${name}`, name);
+      }
+    }
+    for (const specifier of declaration.getNamedImports()) {
+      const name = specifier.getName();
+      if (!(name in ANGULAR_REWRITES)) continue;
+      angularNames.set(specifier.getAliasNode()?.getText() ?? name, name);
+    }
+  }
+  if (angularNames.size === 0) return [];
+
+  return sourceFile
+    .getDescendantsOfKind(SyntaxKind.ClassDeclaration)
+    .flatMap((declaration) =>
+      declaration.getDecorators().flatMap((decorator) => {
+        const kind = angularNames.get(
+          decorator.getCallExpression()?.getExpression().getText() ?? '',
+        );
+        if (!kind) return [];
+        return [
+          {
+            code: 'ANGULAR_DECORATOR_MANUAL' as const,
+            filePath: sourceFile.getFilePath(),
+            line: decorator.getStartLineNumber(),
+            message: `Angular @${kind} on '${declaration.getName() ?? 'anonymous class'}' is not converted by craft-migrate: ${ANGULAR_REWRITES[kind]}.`,
+            manual: true as const,
+          },
+        ];
+      }),
+    );
 }
 
 /**

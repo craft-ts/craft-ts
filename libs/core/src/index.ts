@@ -75,6 +75,8 @@ export {
   type CraftHttpClientDsl,
   type CraftNamedHttpClient,
   CraftBinaryHttpClient,
+  responseBlob,
+  responseArrayBuffer,
   CraftHttpClient,
   type CraftHttpClientBodyExceptionDependency,
   type CraftHttpClientError,

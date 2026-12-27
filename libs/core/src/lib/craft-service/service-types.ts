@@ -416,7 +416,10 @@ type ValidateYieldedScope<
 > = Scope extends 'global'
   ? Extract<YieldedServiceScope<Yielded>, 'toProvide'> extends never
     ? Value
-    : never
+    : // Written inline: an alias would hide the advice behind its name.
+      {
+        readonly ERROR_global_service_depends_on_a_toProvide_service: 'read it inside a craftMethod or a query loader, or declare this service manuallyProvidedAtRoot (CraftRouter is toProvide)';
+      }
   : Value;
 
 type OptionalKeys<ObjectType extends object> = {

@@ -678,6 +678,20 @@ export function isCraftUnsafeHtml(value: unknown): value is CraftUnsafeHtml {
   return isMarked(value, CRAFT_UNSAFE_HTML);
 }
 
+// Anchored and without trimming: anything a URL parser would have to clean up
+// first is refused.
+const LOCAL_IMAGE_URL =
+  // oxlint-disable-next-line no-control-regex -- a blob URL holds none
+  /^(?:blob:[^\u0000-\u0020]+|data:image\/(?:png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]*={0,2})$/i;
+
+/**
+ * A URL `dom.allowLocalImages` accepts in `<img src>`: a `blob:` URL, whose
+ * content cannot be read here, or a raster `data:` image. Never SVG.
+ */
+export function ɵisCraftLocalImageUrl(value: unknown): boolean {
+  return typeof value === 'string' && LOCAL_IMAGE_URL.test(value);
+}
+
 export function isCraftUrlAttribute(name: string): boolean {
   return URL_ATTRIBUTES.has(name.toLowerCase());
 }

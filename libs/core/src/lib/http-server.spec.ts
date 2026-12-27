@@ -6,6 +6,7 @@ import {
   createHttpServer,
   createRateLimitMiddleware,
   createSecurityMiddleware,
+  contentSecurityPolicy,
   matchServerRoute,
 } from './http-server';
 
@@ -251,5 +252,30 @@ describe('HTTP server runtime', () => {
       errors: 1,
       statusCounts: { '200': 2, '429': 1 },
     });
+  });
+});
+
+describe('content security policy of local images', () => {
+  it('adds blob: to img-src with the option only', () => {
+    expect(contentSecurityPolicy()).not.toContain('blob:');
+    expect(contentSecurityPolicy(undefined, {}, {})).not.toContain('blob:');
+    expect(
+      contentSecurityPolicy(undefined, {}, { allowLocalImages: true }),
+    ).toContain("img-src 'self' data: blob:;");
+  });
+
+  it('carries the option through the middleware', async () => {
+    const headerOf = async (allowLocalImages: boolean) => {
+      const server = createHttpServer({
+        middleware: [createSecurityMiddleware({ allowLocalImages })],
+        routes: [
+          { method: 'GET', path: '/', handler: () => new Response('ok') },
+        ],
+      });
+      const response = await server.handle(new Request('https://a.test/'));
+      return response.headers.get('content-security-policy');
+    };
+    expect(await headerOf(true)).toContain('blob:');
+    expect(await headerOf(false)).not.toContain('blob:');
   });
 });
