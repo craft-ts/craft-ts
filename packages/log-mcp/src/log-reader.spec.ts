@@ -155,7 +155,7 @@ describe('LogReader', () => {
     expect(stats.total).toBe(3);
     expect(stats.byLevel).toEqual({ error: 2, log: 1 });
     expect(stats.byFrom).toEqual({ UserCard: 2, Cart: 1 });
-    expect(stats.clients.sort()).toEqual(['c1', 'c2']);
+    expect([...stats.clients].sort()).toEqual(['c1', 'c2']);
   });
 
   it('clears every file and reports how many were removed', () => {

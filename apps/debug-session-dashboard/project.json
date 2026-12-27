@@ -84,6 +84,24 @@
         "cwd": "apps/debug-session-dashboard",
         "command": "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
       }
+    },
+    "typecheck-spec": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["typecheck"],
+      "options": {
+        "command": "node tools/tsc.mjs -p apps/debug-session-dashboard/tsconfig.spec.json --noEmit --pretty false",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "{workspaceRoot}/tsconfig.base.json",
+        "{projectRoot}/tsconfig.json",
+        "{projectRoot}/tsconfig.spec.json",
+        "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/test/**/*.ts",
+        "{projectRoot}/e2e/**/*.ts",
+        "^production"
+      ]
     }
   }
 }

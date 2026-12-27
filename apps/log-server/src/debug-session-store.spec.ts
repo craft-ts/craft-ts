@@ -156,7 +156,7 @@ describe('DebugSessionStore', () => {
       { id: 'event-1', participantId: 'tab-b', participantSequence: 2 },
     ]);
     expect(store.begin(id, fixture(), createdAt, 'tab-c')).toBe(nextId);
-    expect(store.get(nextId)?.participants.map((item) => item.id)).toEqual([
+    expect(store.get(nextId)?.participants?.map((item) => item.id)).toEqual([
       'tab-b',
       'tab-c',
     ]);
@@ -259,7 +259,7 @@ describe('DebugSessionStore', () => {
       await settle();
 
       expect(store.list()[0]?.status).toBe('interrupted');
-      expect(store.get(id)?.participants.map((participant) => [participant.id, participant.status])).toEqual([
+      expect(store.get(id)?.participants?.map((participant) => [participant.id, participant.status])).toEqual([
         ['forgotten', 'completed'],
         ['used', 'interrupted'],
       ]);

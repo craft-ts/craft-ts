@@ -117,6 +117,25 @@
       "options": {
         "command": "npx playwright test --config apps/demo-ecommerce/playwright.config.ts"
       }
+    },
+    "typecheck-spec": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "options": {
+        "command": "node tools/tsc.mjs -p apps/demo-ecommerce/tsconfig.spec.json --noEmit --pretty false",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "{workspaceRoot}/tsconfig.base.json",
+        "{projectRoot}/tsconfig.json",
+        "{projectRoot}/tsconfig.spec.json",
+        "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/architecture/**/*.ts",
+        "{projectRoot}/e2e/**/*.ts",
+        "{projectRoot}/agent/**/*.ts",
+        "^production"
+      ]
     }
   }
 }

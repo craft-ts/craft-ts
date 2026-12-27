@@ -521,11 +521,7 @@ describe('compareSessionTraces', () => {
       expect(first?.kind).toBe(expected.kind);
       const firstKey =
         first &&
-        ('expected' in first
-          ? first.expected.key
-          : 'observed' in first
-            ? first.observed.key
-            : first.step.key);
+        ('expected' in first ? first.expected.key : first.observed.key);
       expect(firstKey).toBe(expected.key);
       if (first?.kind === 'changed-invariant' && 'fields' in expected)
         expect(first.fields).toEqual(expected.fields);

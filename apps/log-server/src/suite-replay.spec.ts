@@ -23,7 +23,8 @@ function fakePlaywright(afterSeek: Snapshot[], options: { seekTo?: boolean } = {
     waitForFunction: vi.fn(),
     setViewportSize: vi.fn(),
     locator: vi.fn(),
-    evaluate: vi.fn(async (_fn: unknown, arg?: unknown) => {
+    // Untyped mock: `Page.evaluate` is generic, a fixed return type cannot satisfy it.
+    evaluate: vi.fn().mockImplementation(async (_fn: unknown, arg?: unknown) => {
       if (typeof arg === 'number') {
         sought = true;
         return options.seekTo !== false;

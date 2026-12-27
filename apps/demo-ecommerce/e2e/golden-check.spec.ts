@@ -19,7 +19,7 @@ test('compare la base et la tête d’un changement sur une session enregistrée
   const { server, dashboard, app } = harness(baseURL);
   const sessionId = await test.step('un parcours fait à la main, archivé et terminé', () => recordPurchaseByHand(browser, app, server));
   const base: GoldenBuild = { name: 'base' };
-  const changed = (name: string, script: string): GoldenBuild => ({ name, prepareContext: (context) => context.addInitScript(script) });
+  const changed = (name: string, script: string): GoldenBuild => ({ name, prepareContext: async (context) => { await context.addInitScript(script); } });
   const check = (head: GoldenBuild) => test.step(`base → ${head.name}`, async () => {
     const report = await runGoldenCheck({
       browser,
