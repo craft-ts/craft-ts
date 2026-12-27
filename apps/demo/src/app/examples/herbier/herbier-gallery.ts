@@ -248,8 +248,10 @@ export const HerbierGallery = craftComponent('HerbierGallery', function* () {
             'data-variant': 'secondary',
             type: 'button',
             click: function* () {
-              const { tone, message } = yield* toast();
-              yield* (yield* DocToastQueue()).push(tone, message);
+              yield* (yield* DocToastQueue()).push(
+                (yield* toast()).tone,
+                (yield* toast()).message,
+              );
             },
           },
           function* () {
