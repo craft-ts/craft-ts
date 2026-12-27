@@ -46,6 +46,7 @@ import { createRenderEffect, resolveTemplateValue } from './template-bindings';
 const PROPERTY_NAMES = new Set([
   'checked',
   'disabled',
+  'indeterminate',
   'multiple',
   'selected',
   'value',
@@ -582,6 +583,7 @@ export function attributeNames(key: string): {
 const CONTROLLED_PROPERTIES: ReadonlySet<string> = new Set([
   'value',
   'checked',
+  'indeterminate',
 ]);
 
 /**
@@ -615,7 +617,7 @@ function textOf(event: Event): unknown {
  * An attribute bound to a template value: its effect resolves the value and
  * writes the attribute when it changed.
  *
- * A bound `value` / `checked` is a *controlled* property: the state, not the
+ * A bound `value` / `checked` / `indeterminate` is a *controlled* property: the state, not the
  * DOM, is the truth. {@link resync} puts it back after an event the state did
  * not follow (a refused keystroke, an unchecked box), and a text control keeps
  * the user's text untouched while an IME composition is under way.

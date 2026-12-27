@@ -797,7 +797,7 @@ export class ElementRenderedNode implements RenderedNode {
   }
 
   /**
-   * After an `input` / `change`, the bound `value` / `checked` goes back to the
+   * After an `input` / `change`, a bound controlled property goes back to the
    * state: when the handler took the edit the effect has already written it,
    * and when it refused it the state did not move, so nothing else would.
    */
