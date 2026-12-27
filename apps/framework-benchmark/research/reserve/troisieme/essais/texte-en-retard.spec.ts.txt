@@ -1,0 +1,17 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it } from 'vitest';
+import { craftComponent, div, ifNode, forNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent; const reading = (v: () => any) => function* () { return v(); };
+let n = 0; const comp = (f: any) => (craftComponent as any)('C' + ++n, f);
+async function go(name: string, page: (k: boolean, log: string[]) => { root: any; ops: (() => void)[] }) {
+  const res = [];
+  for (const k of [false, true]) { const log: string[] = []; const { root, ops } = page(k, log); const v = await render(comp(() => root())); const t = [v.element.textContent]; for (const o of ops) { try { o(); } catch (e) { t.push('ERR ' + String(e).slice(0, 80)); } await 0; t.push(v.element.textContent); } try { v.destroy(); } catch (e) { t.push('DERR ' + e); } res.push(t.join(' | ') + (log.length ? '  LOG ' + log.join(',') : '')); }
+  console.log(`@@ ${name} ${res[0] === res[1] ? 'SAME' : 'DIFF'}\n   off ${res[0]}\n   on  ${res[1]}`);
+}
+const W = (d: any, val: () => any) => comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(val()); }); return span('c'); });
+it('t', async () => {
+ for (const eff of ['same', 'x']) for (const more of [false, true]) for (const two of [false, true]) for (const te of [false, true]) await go(`outer shown, inner opens; eff=${eff} siblings=${more} otherReader=${two} outerTemplateReads=${te}`, (keepAlive) => { const x = craftSignal(1), d = craftSignal(0), y = craftSignal(0); const C = W(d, () => eff === 'x' ? x() * 10 : 7);
+    return { root: () => div([ifNode('a', reading(() => x() > 0), () => div(['A' + (te ? y() : ''), more ? ifNode('s', reading(() => y() > 0), () => span('s'), { keepAlive } as any) : '', ifNode('b', reading(() => x() > 1), () => div(['T' + d(), C({})]), { keepAlive } as any)]), { keepAlive } as any), two ? span(() => 'd' + d()) : '']), ops: [() => x.set(2), () => y.set(1), () => x.set(3)] }; });
+}, 60000);

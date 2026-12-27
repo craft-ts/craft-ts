@@ -1,0 +1,13 @@
+import base from '../../../libs/component/vitest.config';
+import * as path from 'node:path';
+import { mergeConfig } from 'vitest/config';
+// ROOT: the tree under test. SPEC: the files, relative to it.
+const root = path.resolve(process.env.ROOT!);
+const at = (file: string) => path.join(root, 'libs', file);
+const c: any = mergeConfig(base as any, {});
+c.root = root;
+c.resolve.alias = { '@craft-ts/core/testing': at('core/src/testing.ts'), '@craft-ts/core/devtools': at('core/src/devtools.ts'), '@craft-ts/core/internal': at('core/src/internal.ts'), '@craft-ts/core/server': at('core/src/server.ts'), '@craft-ts/core': at('core/src/index.ts'), '@craft-ts/component': at('component/src/index.ts'), '@craft-ts/style': at('style/src/index.ts'), 'test-type': at('test-type/src/index.ts') };
+c.test.setupFiles = [at('core/src/instant-async-timings.vitest-setup.ts')];
+c.test.include = process.env.SPEC!.split(','); c.test.exclude = [];
+c.test.pool = 'forks'; c.test.execArgv = ['--expose-gc']; c.test.testTimeout = 600000;
+export default c;
