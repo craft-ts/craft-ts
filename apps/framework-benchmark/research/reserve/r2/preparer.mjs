@@ -83,15 +83,17 @@ const candidate = await porterOption(await copier(sans, 'candidate'));
 await porterOption(await extraire('v1', v1));
 
 const coeur = 'libs/core/src/lib/host/craft-signal.ts';
+// Dans V2 la garde suspend autant que `held` : le témoin coupe la vérification.
 await remplacer(
   join(await copier(candidate, 'vivante'), coeur),
-  '  reserve.held = true;\n',
-  '',
+  '        excluder = excluderOf(this.reserve);\n',
+  '        excluder = undefined;\n',
 );
+// Au réveil, les effets périmés ne sont plus remis dans la file de rejeu.
 await remplacer(
   join(await copier(candidate, 'perime'), coeur),
-  '      for (const effect of reserve.stale) putOff(effect);\n',
-  '',
+  '      effect.excluder = undefined;\n      putOff(effect);\n',
+  '      effect.excluder = undefined;\n',
 );
 
 await writeFile(
