@@ -2,7 +2,7 @@
 #
 # - Every PR: a short set, on what only a browser proves — a whole purchase,
 #   two tabs, forms without JavaScript, file uploads, the document head, a page
-#   left before it is shown.
+#   left before it is shown, server HTML and typing (apps/edge-cases/browser).
 # - Every night: every scenario of the demo apps and of the session dashboard.
 #
 # A workflow of its own: a failure is red on the PR without failing `CI` or
@@ -43,7 +43,10 @@ jobs:
       - run: npm run build --prefix packages/session-trace
       - run: npx playwright install --with-deps chromium
 
+      - name: Server HTML read by the browser, and real typing
+        run: npx nx run edge-cases:browser -- --project=chromium
       - name: Forms without JavaScript, uploads and document head
+        if: ${{ !cancelled() }}
         run: npx playwright test --config apps/demo-ssr/playwright.config.ts
       - name: Two tabs, pending link and abandoned page
         if: ${{ !cancelled() }}

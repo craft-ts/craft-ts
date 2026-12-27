@@ -1,0 +1,147 @@
+// The pages of the browser tests, rendered by the server then hydrated by the
+// browser. Both sides import this file; each one gets its own state.
+import {
+  button,
+  craftComponent,
+  div,
+  forNode,
+  input,
+  li,
+  option,
+  p,
+  provideCraftRootComponent,
+  select,
+  span,
+  table,
+  td,
+  textarea,
+  tr,
+  ul,
+} from '@craft-ts/component';
+import {
+  CraftFieldDirective,
+  craftService,
+  craftSignal,
+  insertForm,
+  insertFormAttributes,
+  state,
+  withProviders,
+} from '@craft-ts/core';
+import { NOTE } from './values';
+
+const text = craftSignal(NOTE);
+const choice = craftSignal('b');
+const cells = craftSignal<readonly number[]>([1, 2]);
+
+const Markup = craftComponent('BrowserMarkup', function* () {
+  return div([
+    textarea({ id: 'note', value: () => text() }),
+    select(
+      { id: 'choice', value: () => choice() },
+      ['a', 'b'].map((value) => option({ value }, value)),
+    ),
+    p({ id: 'styled', style: { backgroundColor: 'rgb(1, 2, 3)' } }, 'styled'),
+    button({ id: 'insert', click: () => cells.set([1, 9, 2]) }, 'insert'),
+    table([
+      forNode(cells, { track: (value) => value }, (value) =>
+        tr([
+          td(function* () {
+            return String(yield* value());
+          }),
+        ]),
+      ),
+    ]),
+  ]);
+});
+
+const name = craftSignal('server');
+const comment = craftSignal('server');
+
+const Early = craftComponent('BrowserEarly', function* () {
+  return div([
+    input({
+      id: 'name',
+      value: () => name(),
+      input: (event) => name.set(event.currentTarget.value),
+    }),
+    span({ id: 'name-state' }, () => name()),
+    textarea({
+      id: 'comment',
+      value: () => comment(),
+      input: (event: Event & { currentTarget: HTMLTextAreaElement }) =>
+        comment.set(event.currentTarget.value),
+    }),
+    span({ id: 'comment-state' }, () => comment()),
+    div(
+      { id: 'scroll', style: { height: '40px', overflow: 'auto' } },
+      p({ style: { height: '400px' } }, 'long'),
+    ),
+  ]);
+});
+
+const rows = craftSignal<readonly number[]>([1, 2, 3, 4]);
+
+const Rows = craftComponent('BrowserRows', function* () {
+  return div([
+    button({ id: 'move', click: () => rows.set([4, 1, 2, 3]) }, 'move'),
+    ul([
+      forNode(rows, { track: (value) => value }, (value) =>
+        li([
+          input({
+            'data-row': function* () {
+              return String(yield* value());
+            },
+          }),
+        ]),
+      ),
+    ]),
+  ]);
+});
+
+const amount = craftSignal(0);
+const free = craftSignal('');
+
+const { AmountForm, provideAmountForm } = craftService(
+  { name: 'AmountForm', providedIn: 'toProvide' },
+  function* () {
+    yield* state('amount', 0, insertForm(insertFormAttributes(() => ({}))));
+  },
+);
+
+const Numbers = craftComponent('BrowserNumbers', function* () {
+  const form = yield* AmountForm();
+  return div([
+    input({
+      id: 'bound',
+      type: 'number',
+      value: () => amount(),
+      input: (event) => amount.set(Number(event.currentTarget.value)),
+    }),
+    span({ id: 'bound-state' }, () => String(amount())),
+    // The witness: no binding writes to it.
+    input({
+      id: 'free',
+      type: 'number',
+      input: (event) => free.set(event.currentTarget.value),
+    }),
+    span({ id: 'free-state' }, () => free()),
+    input('Amount', { id: 'field', type: 'number' }).pipe(
+      CraftFieldDirective(form.amount.form),
+    ),
+    span({ id: 'field-state' }, function* () {
+      return String(yield* form.amount.form.value());
+    }),
+  ]);
+}).pipe(withProviders(() => [provideAmountForm()]));
+
+export const CASES = {
+  markup: () => ({ providers: [provideCraftRootComponent(Markup)] }),
+  early: () => ({ providers: [provideCraftRootComponent(Early)] }),
+  rows: () => ({ providers: [provideCraftRootComponent(Rows)] }),
+  numbers: () => ({ providers: [provideCraftRootComponent(Numbers)] }),
+} as const;
+
+export type CaseName = keyof typeof CASES;
+
+export const isCaseName = (value: string): value is CaseName =>
+  Object.hasOwn(CASES, value);

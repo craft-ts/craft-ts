@@ -18,12 +18,24 @@
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.spec.json",
-        "{projectRoot}/src/**/*.ts"
+        "{projectRoot}/tsconfig.browser.json",
+        "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/browser/**/*.ts"
       ],
       "cache": true,
       "options": {
         "cwd": "apps/edge-cases",
-        "command": "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false"
+        "commands": [
+          "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false",
+          "node ../../tools/tsc.mjs -p tsconfig.browser.json --noEmit --pretty false"
+        ],
+        "parallel": false
+      }
+    },
+    "browser": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx playwright test --config apps/edge-cases/browser/playwright.config.ts"
       }
     },
     "catalog-check": {
