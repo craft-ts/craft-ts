@@ -5,18 +5,26 @@ Browser state as craft-ts primitives. **Prototype: private, not published.**
 ```ts
 import { mediaQuery, preferredColorScheme } from '@craft-ts/browser';
 import { craftComponent, p } from '@craft-ts/component';
+import { craftComputed, craftService, withProviders } from '@craft-ts/core';
 
-export const Layout = craftComponent('Layout', function* () {
-  const narrow = yield* mediaQuery('narrow', '(max-width: 40rem)', {
-    server: false,
-  });
-  const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+const { Screen, provideScreen } = craftService(
+  { name: 'screen', providedIn: 'toProvide' },
+  function* () {
+    // boolean and 'light' | 'dark', both read-only
+    const narrow = yield* mediaQuery('narrow', '(max-width: 40rem)', {
+      server: false,
+    });
+    const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+    yield* craftComputed('summary', function* () {
+      const width = (yield* narrow()) ? 'narrow' : 'wide';
+      return `${width}, ${yield* scheme()}`;
+    });
+  },
+);
 
-  return p(function* () {
-    // narrow: boolean, scheme: 'light' | 'dark'; both read-only
-    return `${(yield* narrow()) ? 'narrow' : 'wide'}, ${yield* scheme()}`;
-  });
-});
+export const Layout = craftComponent('Layout', () => p(Screen.summary)).pipe(
+  withProviders(() => [provideScreen()]),
+);
 ```
 
 ## Behaviour
@@ -35,25 +43,35 @@ export const Layout = craftComponent('Layout', function* () {
 ```ts
 import { preferredReducedMotion, windowSize } from '@craft-ts/browser';
 import { craftComponent, p } from '@craft-ts/component';
+import { craftComputed, craftService, withProviders } from '@craft-ts/core';
 
-export const Stage = craftComponent('Stage', function* () {
-  // boolean, never recorded
-  const still = yield* preferredReducedMotion('still', { server: false });
-  // { width: number; height: number }
-  const size = yield* windowSize('size', {
-    server: { width: 1280, height: 800 },
-  });
+const { Viewport, provideViewport } = craftService(
+  { name: 'viewport', providedIn: 'toProvide' },
+  function* () {
+    // boolean, never recorded
+    const still = yield* preferredReducedMotion('still', { server: false });
+    // { width: number; height: number }
+    const size = yield* windowSize('size', {
+      server: { width: 1280, height: 800 },
+    });
+    yield* craftComputed('summary', function* () {
+      const { width, height } = yield* size();
+      const motion = (yield* still()) ? 'still' : 'animated';
+      return `${width}x${height}, ${motion}`;
+    });
+  },
+);
 
-  return p(function* () {
-    const { width, height } = yield* size();
-    return `${width}x${height}, ${(yield* still()) ? 'still' : 'animated'}`;
-  });
-});
+export const Stage = craftComponent('Stage', () => p(Viewport.summary)).pipe(
+  withProviders(() => [provideViewport()]),
+);
 ```
 
 `windowSize` shares one `resize` and `orientationchange` listener, renders only
-when a dimension changes, and is recorded. A debug session also records the
-viewport: the dashboard resizes the replayed page to it, so both agree.
+when a dimension changes, and is recorded. While a window is dragged, the page
+follows every change but the session keeps one value per 80 ms, the last one
+included. A debug session also records the viewport: the dashboard resizes the
+replayed page to it, so both agree.
 
 `copyText(text)` runs in a `mutation` loader, started by a user gesture.
 "Copied" is derived from the mutation, with no timer to clear by hand:
@@ -64,48 +82,50 @@ import { button, craftComponent } from '@craft-ts/component';
 import {
   craftComputed,
   craftGen,
+  craftMethod,
+  craftService,
   craftSleep,
   mutation,
   query,
+  withProviders,
 } from '@craft-ts/core';
 
-export const CopyLink = craftComponent('CopyLink', function* () {
-  const copy = yield* mutation('copy', {
-    method: (link: string) => ({ link }),
-    loader: craftGen(function* ({ params }) {
-      return yield* copyText(params.link);
-    }),
-  });
-  // Loads for two seconds after each successful copy.
-  const confirmation = yield* query('confirmation', {
-    params: function* () {
-      return (yield* copy.status()) === 'resolved'
-        ? yield* copy.value()
-        : undefined;
-    },
-    loader: craftGen(function* () {
-      yield* craftSleep(2_000);
-      return true;
-    }),
-  });
-  const copied = yield* craftComputed('copied', function* () {
-    return (
-      (yield* copy.status()) === 'resolved' &&
-      (yield* confirmation.status()) === 'loading'
-    );
-  });
-
-  return button(
-    {
-      click: function* () {
-        yield* copy.mutate('https://example.com');
+const { ShareLink, provideShareLink } = craftService(
+  { name: 'shareLink', providedIn: 'toProvide' },
+  function* () {
+    const copy = yield* mutation('copy', {
+      method: (link: string) => ({ link }),
+      loader: craftGen(function* ({ params }) {
+        return yield* copyText(params.link);
+      }),
+    });
+    // Loads for two seconds after each successful copy.
+    const confirmation = yield* query('confirmation', {
+      params: function* () {
+        return (yield* copy.status()) === 'resolved'
+          ? yield* copy.value()
+          : undefined;
       },
-    },
-    function* () {
-      return (yield* copied()) ? 'Copied' : 'Copy link';
-    },
-  );
-});
+      loader: craftGen(function* () {
+        yield* craftSleep(2_000);
+        return true;
+      }),
+    });
+    yield* craftComputed('label', function* () {
+      const copied =
+        (yield* copy.status()) === 'resolved' &&
+        (yield* confirmation.status()) === 'loading';
+      return copied ? 'Copied' : 'Copy link';
+    });
+    yield* craftMethod('share', function* () {
+      yield* copy.mutate('https://example.com');
+    });
+  },
+);
+
+export const CopyLink = craftComponent('CopyLink', () =>
+  button('copy', { type: 'button', click: ShareLink.share }, ShareLink.label),
+).pipe(withProviders(() => [provideShareLink()]));
 ```
 
 - It fails with `CLIPBOARD_UNAVAILABLE` (server, insecure context, old browser)
@@ -143,6 +163,11 @@ startCraft({ config: { providers: [...provideCraftBrowser()] } });
 With `provideCraftBrowser()`, a debug session records the value and each change,
 and a replay feeds them back without calling `matchMedia`. Without it the
 sources work, but are neither recorded nor replayed.
+
+A debug session keeps all its events by default. When the recording starts
+again (after an idle pause with `webSocketUrl`, or a `clear()`), a source that
+has not changed since is missing from the new session: its replay shows the
+`server` value until the next change.
 
 On the server, do not add `provideCraftDebugSessionCapture()`: a `mutation` or
 `query` then throws `SendContextSession is not provided`.
