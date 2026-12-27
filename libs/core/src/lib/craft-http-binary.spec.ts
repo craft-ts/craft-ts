@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { vi } from 'vitest';
