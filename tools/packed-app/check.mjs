@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * What a user of the published packages gets: built, packed, installed outside
- * the repository without downloading anything, then type-checked.
+ * the repository without downloading anything, type-checked, then built for
+ * production and used in Chromium.
  *
  *   node tools/packed-app/check.mjs
  *
@@ -12,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 
+import { buildApp, checkPage } from './page.mjs';
 import { buildInCopy, packAndInstall } from './packages.mjs';
 import { checkTypes } from './types.mjs';
 
@@ -45,6 +47,8 @@ try {
   );
   cpSync(fixture, consumer, { recursive: true });
   await step('types', () => checkTypes({ root, consumer, packages, env }));
+  await step('app build', () => buildApp({ root, consumer, env }));
+  await step('page', () => checkPage({ consumer }));
   console.log('packed app: ok');
 } finally {
   rmSync(scratch, { recursive: true, force: true });
