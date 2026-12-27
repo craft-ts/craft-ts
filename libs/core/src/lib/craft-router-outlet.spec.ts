@@ -1314,7 +1314,10 @@ describe('CraftRouterOutlet', () => {
     activate(outlet, makeMeta());
     deferred.resolve({ kind: 'redirect', target: '/login' });
     await flush();
-    expect(navigate).toHaveBeenCalledWith('/login');
+    expect(navigate).toHaveBeenCalledWith(
+      '/login',
+      expect.objectContaining({ replaceUrl: true }),
+    );
     expect(outlet.targetComponent()).toBeNull();
     expect(outlet.state()).not.toBe('loaded');
   });
@@ -1335,7 +1338,10 @@ describe('CraftRouterOutlet', () => {
     );
     deferred.resolve({ kind: 'stay' });
     await flush();
-    expect(navigate).toHaveBeenCalledWith('/home');
+    expect(navigate).toHaveBeenCalledWith(
+      '/home',
+      expect.objectContaining({ replaceUrl: true }),
+    );
     expect(navigate).not.toHaveBeenCalledWith('/secret');
     expect(outlet.targetComponent()).toBe(TargetCmp);
     expect(outlet.state()).toBe('stay');

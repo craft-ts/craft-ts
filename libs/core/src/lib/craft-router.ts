@@ -1411,7 +1411,13 @@ function createNativeCraftRouter(
     extras?: CraftNavigationExtras,
   ): Promise<boolean> => {
     const url = toCraftRouterUrl(inputUrl, useHashLocation);
-    if (url !== serializeLocation(location()) && gate.hold(url, extras)) {
+    if (extras?.ɵignoreBlockers) {
+      // Whatever was held was about the page the guard has just answered for.
+      gate.release();
+    } else if (
+      url !== serializeLocation(location()) &&
+      gate.hold(url, extras)
+    ) {
       return Promise.resolve(false);
     }
     return commitNow(url, extras);

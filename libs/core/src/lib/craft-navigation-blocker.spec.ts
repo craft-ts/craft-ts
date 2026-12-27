@@ -4,6 +4,7 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { CraftRouter, provideCraftRouter } from './craft-router';
 import { craftSignal } from './host/craft-signal';
+import { createYieldableReactiveValue } from './reactive-read';
 
 class Page {}
 
@@ -200,5 +201,136 @@ describe('router.block (F-11)', () => {
       expect(blocker.status()).toBe('idle');
       expect(window.history.state).toMatchObject({ from: 'list' });
     });
+  });
+});
+
+describe('router.block given a reader', () => {
+  beforeEach(() => {
+    CraftTestBed.resetTestingModule();
+    window.history.replaceState(null, '', '/form');
+  });
+
+  it('reads the value instead of blocking on the reader itself', async () => {
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftRouter(
+          ['form', 'other'].map((path) => ({ path, component: Page })),
+        ),
+      ],
+    });
+    const dirty = craftSignal(false);
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
+    const blocker = router.block({
+      when: createYieldableReactiveValue(dirty, 'dirty'),
+    });
+
+    await expect(router.navigateByUrl('/other')).resolves.toBe(true);
+    dirty.set(true);
+    await expect(router.navigateByUrl('/form')).resolves.toBe(false);
+    expect(blocker.status()).toBe('blocked');
+  });
+});
+
+describe('several blockers', () => {
+  beforeEach(() => {
+    CraftTestBed.resetTestingModule();
+    window.history.replaceState(null, '', '/form');
+  });
+
+  const setup = () => {
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftRouter(
+          ['form', 'other'].map((path) => ({ path, component: Page })),
+        ),
+      ],
+    });
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
+    const dirty = craftSignal(true);
+    const first = router.block({ when: () => true });
+    const second = router.block({ when: () => dirty() });
+    return { router, first, second, dirty };
+  };
+
+  it('needs the agreement of each one', async () => {
+    const { router, first, second } = setup();
+    await router.navigateByUrl('/other');
+
+    await expect(first.proceed()).resolves.toBe(false);
+    expect(router.url).toBe('/form');
+    expect(first.status()).toBe('idle');
+    expect(second.status()).toBe('blocked');
+    expect(second.next()).toBe('/other');
+
+    await expect(second.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/other');
+  });
+
+  it('does not wait for a blocker whose when() no longer holds', async () => {
+    const { router, first, dirty } = setup();
+    await router.navigateByUrl('/other');
+    dirty.set(false);
+
+    await expect(first.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/other');
+  });
+
+  it('dispose() withdraws only its own hold', async () => {
+    const { router, first, second } = setup();
+    await router.navigateByUrl('/other');
+
+    first.dispose();
+
+    expect(second.status()).toBe('blocked');
+    expect(router.url).toBe('/form');
+    await expect(second.proceed()).resolves.toBe(true);
+  });
+
+  it('reset() of one keeps the user on the page', async () => {
+    const { router, first, second } = setup();
+    await router.navigateByUrl('/other');
+
+    first.reset();
+
+    expect(second.status()).toBe('idle');
+    expect(router.url).toBe('/form');
+  });
+});
+
+describe('router.block, the address aimed at', () => {
+  beforeEach(() => {
+    CraftTestBed.resetTestingModule();
+    window.history.replaceState(null, '', '/form');
+  });
+
+  it('is given to when(), and absent when the tab closes', async () => {
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideCraftRouter(
+          ['form', 'other', 'third'].map((path) => ({ path, component: Page })),
+        ),
+      ],
+    });
+    const router = CraftTestBed.runInCraftContext(() =>
+      craftUse(CraftRouter()),
+    );
+    const asked: (string | undefined)[] = [];
+    const blocker = router.block({
+      when: ({ url }) => {
+        asked.push(url);
+        return url !== '/third';
+      },
+    });
+
+    await expect(router.navigateByUrl('/third')).resolves.toBe(true);
+    await router.navigateByUrl('/other?tab=1');
+    expect(blocker.status()).toBe('blocked');
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    expect(asked).toEqual(['/third', '/other?tab=1', undefined]);
   });
 });

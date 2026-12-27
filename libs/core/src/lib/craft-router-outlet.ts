@@ -215,6 +215,12 @@ export type CraftRouterOutletControllerOptions = {
 type CraftRouteLoadErrorComponentReader = () => CraftRouteTargetInput | null;
 
 /**
+ * How a refusal navigates: it takes the place of the refused address, so that
+ * Back does not return to it, and a blocker cannot leave the outlet empty.
+ */
+const GUARD_ANSWER = { replaceUrl: true, ɵignoreBlockers: true } as const;
+
+/**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
  * drives canMatch → canActivate → holdUntil **after** commit.
@@ -846,7 +852,7 @@ export class CraftRouterOutletController {
           'Route activation was cancelled.',
         );
         if (this._previousUrl !== this.router.url) {
-          void this.router.navigateByUrl(this._previousUrl);
+          void this.router.navigateByUrl(this._previousUrl, GUARD_ANSWER);
         } else if (!keepsPage) {
           // Nowhere to go back to: the page refused is not kept.
           this.clearTarget();
@@ -900,7 +906,7 @@ export class CraftRouterOutletController {
     this._redirectedFrom = refused;
     this._redirecting = true;
     try {
-      await this.router.navigateByUrl(target);
+      await this.router.navigateByUrl(target, GUARD_ANSWER);
     } finally {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
@@ -1258,6 +1264,7 @@ export class CraftRouterOutletController {
           const result = evaluateCraftGuardSync(
             guard(route as never, state as never),
             level.injector,
+            level.awaited,
           );
 
           if (this._frozen) return;
@@ -1268,7 +1275,11 @@ export class CraftRouterOutletController {
           }
           if (result.kind !== 'exception') return;
 
-          void this.handleReactiveException(result.exception, level);
+          // As above: what the handling reads, the address first, is not what
+          // the guard depends on.
+          untracked(
+            () => void this.handleReactiveException(result.exception, level),
+          );
         }),
       );
       this._reactiveWatches.push(watch);
