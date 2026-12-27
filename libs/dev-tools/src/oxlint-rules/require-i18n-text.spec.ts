@@ -29,6 +29,7 @@ async function lintTyped(code: string) {
       `export declare function shownRows(count: number): string;
       export declare function textWidth(count: number): number;
       export declare function describeCount(count: number): { total: number };
+      export declare function loadError(): string | undefined;
       export declare function t(key: string): () => Generator<never, string, unknown>;`,
     );
     await writeFile(join(directory, 'page.ts'), withComponentImports(code));
@@ -132,7 +133,10 @@ describe('require-i18n-text', () => {
     const messages = await lintTyped(
       `import { craftComputed } from '@craft-ts/core';
       import * as helpers from './helpers';
-      import { shownRows, textWidth, describeCount, t } from './helpers';
+      import { shownRows, textWidth, describeCount, loadError, t } from './helpers';
+      // An argument-less call reads state: it is not a text helper.
+      craftComputed('problem', () => loadError() ?? '');
+      p(loadError());
       const copy = craftComputed('copy', () => shownRows(3));
       p(copy);
       p(helpers.shownRows(3));

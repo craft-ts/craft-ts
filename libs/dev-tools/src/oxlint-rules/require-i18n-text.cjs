@@ -480,9 +480,11 @@ module.exports = withTypes({
     };
 
     // Whether `call` runs an imported function answering a `string`. A
-    // translation reader answers a generator, so it never does. Without type
-    // information nothing is proven, and the rule says nothing.
+    // translation reader answers a generator, so it never does. A call without
+    // arguments reads state, it does not build copy. Without type information
+    // nothing is proven, and the rule says nothing.
     const returnsImportedText = (call) => {
+      if (call.arguments.length === 0) return false;
       const root =
         call.callee.type === 'MemberExpression'
           ? call.callee.object
