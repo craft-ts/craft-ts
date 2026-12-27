@@ -3,6 +3,11 @@ import {
 } from './host/craft-compat';
 import { describe, expect, it } from 'vitest';
 import { craftException, type AnyCraftException } from './craft-exception';
+import { asyncProcess } from './async-process';
+import { craftUse } from './craft-use';
+import { mutation } from './mutation';
+import { query } from './query';
+import { CraftTestBed } from './host/craft-test-bed';
 import {
   createResourceExceptionsRuntime,
   enrichResourceException,
@@ -84,7 +89,7 @@ describe('createResourceExceptionsRuntime', () => {
 
     it('starts with no exceptions', () => {
       const { exceptions, hasException } = setup();
-      expect(exceptions()).toEqual({ list: [], params: {}, loader: {} });
+      expect(exceptions()).toEqual({ list: [], params: undefined, loader: undefined });
       expect(hasException()).toBe(false);
     });
 
@@ -93,7 +98,7 @@ describe('createResourceExceptionsRuntime', () => {
       const e = ex('paramsBad');
       paramsException.set(e);
       expect(hasException()).toBe(true);
-      expect(exceptions()).toEqual({ list: [e], params: e, loader: {} });
+      expect(exceptions()).toEqual({ list: [e], params: e, loader: undefined });
     });
 
     it('setLoaderException sets and clears the single loader exception', () => {
@@ -101,11 +106,11 @@ describe('createResourceExceptionsRuntime', () => {
       const e = ex('loaderBad');
       setLoaderException(e);
       expect(hasException()).toBe(true);
-      expect(exceptions()).toEqual({ list: [e], params: {}, loader: e });
+      expect(exceptions()).toEqual({ list: [e], params: undefined, loader: e });
 
       setLoaderException(undefined);
       expect(hasException()).toBe(false);
-      expect(exceptions()).toEqual({ list: [], params: {}, loader: {} });
+      expect(exceptions()).toEqual({ list: [], params: undefined, loader: undefined });
     });
 
     it('combines params and loader exceptions in the list', () => {
@@ -134,7 +139,7 @@ describe('createResourceExceptionsRuntime', () => {
       const { setLoaderException, exceptions, hasException } = setup();
       setLoaderException(ex('noId'));
       expect(hasException()).toBe(false);
-      expect(exceptions()).toEqual({ list: [], params: {}, loader: {} });
+      expect(exceptions()).toEqual({ list: [], params: undefined, loader: {} });
     });
 
     it('sets and removes loader exceptions keyed by id', () => {
@@ -147,14 +152,14 @@ describe('createResourceExceptionsRuntime', () => {
       expect(hasException()).toBe(true);
       expect(exceptions()).toEqual({
         list: [e1, e2],
-        params: {},
+        params: undefined,
         loader: { 'row-1': e1, 'row-2': e2 },
       });
 
       setLoaderException(undefined, 'row-1');
       expect(exceptions()).toEqual({
         list: [e2],
-        params: {},
+        params: undefined,
         loader: { 'row-2': e2 },
       });
     });
@@ -167,7 +172,7 @@ describe('createResourceExceptionsRuntime', () => {
       setLoaderException(e2, 'row-2');
 
       const row1 = createSelectExceptions('row-1');
-      expect(row1()).toEqual({ list: [e1], params: {}, loader: e1 });
+      expect(row1()).toEqual({ list: [e1], params: undefined, loader: e1 });
     });
 
     it('createSelectHasException scopes to a single id', () => {
@@ -184,6 +189,33 @@ describe('createResourceExceptionsRuntime', () => {
       const hasRow1 = createSelectHasException('row-1');
       paramsException.set(ex('paramsBad'));
       expect(hasRow1()).toBe(true);
+    });
+  });
+});
+
+describe('exceptions() of a resource where nothing failed', () => {
+  const loader = async ({ params }: { params: string }) =>
+    params || craftException({ _tag: 'EMPTY' });
+
+  it('query, mutation and asyncProcess give undefined, not {}', () => {
+    CraftTestBed.runInCraftContext(() => {
+      const read = craftUse(query('read', { params: () => 'a', loader }));
+      const write = craftUse(
+        mutation('write', { method: (id: string) => id, loader }),
+      );
+      const run = craftUse(
+        asyncProcess('run', { method: (id: string) => id, loader }),
+      );
+
+      for (const exceptions of [
+        craftUse(read.exceptions()),
+        craftUse(write.exceptions()),
+        craftUse(run.exceptions()),
+      ]) {
+        expect(exceptions.list).toEqual([]);
+        expect(exceptions.params).toBeUndefined();
+        expect(exceptions.loader).toBeUndefined();
+      }
     });
   });
 });

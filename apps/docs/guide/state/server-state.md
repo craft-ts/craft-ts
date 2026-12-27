@@ -868,6 +868,10 @@ yield* userQuery.call('forbidden');
 Returning a `craftException` from `method` means the loader never runs — you
 don't send a request you already know will fail.
 
+`params` and `loader` are `undefined` when nothing failed there. With an
+`identifier`, `loader` is a record of exceptions by identifier, empty when
+nothing failed.
+
 ## Pitfalls
 
 **Return `undefined` from `params` to disable the query.** This cancels the

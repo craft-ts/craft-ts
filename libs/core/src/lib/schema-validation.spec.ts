@@ -368,7 +368,7 @@ describe('Standard Schema validation', () => {
     await settle(injector);
 
     const accepted = craftUse(search.exceptions());
-    expect(accepted.params).toEqual({});
+    expect(accepted.params).toBeUndefined();
     expect(parseStage().method).toBeUndefined();
   });
 
@@ -403,7 +403,7 @@ describe('Standard Schema validation', () => {
     values.set({ value: 'fine' });
     await settle(injector);
     expect(craftUse(live.value())).toBe('fine');
-    expect(craftUse(live.exceptions()).loader).toEqual({});
+    expect(craftUse(live.exceptions()).loader).toBeUndefined();
   });
 
   it('allows a local policy to accept invalid values', () => {

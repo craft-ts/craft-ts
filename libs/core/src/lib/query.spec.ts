@@ -1580,7 +1580,7 @@ describe('query exceptions', () => {
       shouldFail.set(false);
       await vi.runAllTimersAsync();
 
-      expect(craftUse(queryRef.exceptions()).params).toEqual({});
+      expect(craftUse(queryRef.exceptions()).params).toBeUndefined();
       expect(craftUse(queryRef.hasException())).toBe(false);
       expect(craftUse(queryRef.exception())).toBeUndefined();
 
