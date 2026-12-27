@@ -20,6 +20,11 @@ import {
   ul,
 } from '@craft-ts/component';
 import {
+  mediaQuery,
+  preferredColorScheme,
+  provideCraftBrowser,
+} from '@craft-ts/browser';
+import {
   CraftFieldDirective,
   craftService,
   craftSignal,
@@ -154,12 +159,30 @@ const Numbers = craftComponent('BrowserNumbers', function* () {
   ]);
 }).pipe(withProviders(() => [provideAmountForm()]));
 
+const Media = craftComponent('BrowserMedia', function* () {
+  const scheme = yield* preferredColorScheme('scheme', { server: 'light' });
+  const isNarrow = yield* mediaQuery('isNarrow', '(max-width: 600px)', {
+    server: false,
+  });
+  return div([
+    p({ id: 'scheme' }, function* () {
+      return yield* scheme();
+    }),
+    p({ id: 'narrow' }, function* () {
+      return String(yield* isNarrow());
+    }),
+  ]);
+});
+
 export const CASES = {
   markup: () => ({ providers: [provideCraftRootComponent(Markup)] }),
   texts: () => ({ providers: [provideCraftRootComponent(Texts)] }),
   early: () => ({ providers: [provideCraftRootComponent(Early)] }),
   rows: () => ({ providers: [provideCraftRootComponent(Rows)] }),
   numbers: () => ({ providers: [provideCraftRootComponent(Numbers)] }),
+  media: () => ({
+    providers: [provideCraftRootComponent(Media), ...provideCraftBrowser()],
+  }),
 } as const;
 
 export type CaseName = keyof typeof CASES;
