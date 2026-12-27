@@ -15,6 +15,7 @@ const CORE_PACKAGE = '@craft-ts/core';
 const LAZY_ACTIONS = new Set(['reload', 'refresh']);
 // The brand `YieldableReactiveAction` puts on those actions, read from types.
 const ACTION_BRAND = 'RAW_REACTIVE_ACTION';
+const BOUNDARY_DECLARATIONS = /[\\/]browser-boundaries(\.d)?\.ts$/;
 
 module.exports = withTypes({
   meta: {
@@ -172,10 +173,25 @@ module.exports = withTypes({
       const checker = typeServices.program?.getTypeChecker?.();
       const tsNode = typeServices.esTreeNodeToTSNodeMap?.get(callee);
       if (!checker || !tsNode) return false;
+      if (isBrowserBoundaryMember(checker, callee)) return false;
       return checker
         .getTypeAtLocation(tsNode)
         .getProperties()
         .some((property) => property.getName().includes(ACTION_BRAND));
+    }
+
+    /**
+     * The `reload` of a browser boundary (`BrowserLocationService`) is branded
+     * by its service type but runs at once: consuming it would throw.
+     */
+    function isBrowserBoundaryMember(checker, callee) {
+      const receiver = typeServices.esTreeNodeToTSNodeMap.get(callee.object);
+      const member = receiver
+        ? checker.getTypeAtLocation(receiver).getProperty(callee.property.name)
+        : undefined;
+      return (member?.getDeclarations?.() ?? []).some((declaration) =>
+        BOUNDARY_DECLARATIONS.test(declaration.getSourceFile().fileName),
+      );
     }
 
     function getTrigger(node) {
