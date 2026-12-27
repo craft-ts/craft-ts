@@ -6,6 +6,7 @@ import {
   ɵinstallCraftHttpReplay,
   ɵinstallCraftHttpResumeBarrier,
   ɵadvanceCraftHttpReplay,
+  ɵdescribeCraftHttpResponse,
   provideCraftHttpTrace,
   type CraftHttpTraceContext,
 } from './craft-http-trace';
@@ -70,6 +71,12 @@ describe('files in HTTP traces (P7)', () => {
     expect(stored).not.toContain('jean-dupont');
     expect(stored).toContain('"comment"');
     expect(stored).toContain('image/png');
+  });
+
+  it('records no value of URL search parameters', async () => {
+    const stored = await traced(new URLSearchParams({ password: 'secret' }));
+    expect(stored).not.toContain('secret');
+    expect(stored).toContain('"password"');
   });
 
   it('leaves a payload without files as it is', async () => {
@@ -147,6 +154,54 @@ describe('files in HTTP traces (P7)', () => {
     await expect(
       replay(new File(['other'], 'a.png', { type: 'image/png' })),
     ).resolves.toBe('no match');
+  });
+});
+
+describe('a binary response', () => {
+  it.each([
+    ['blob', new Blob(['secret'], { type: 'image/png' })],
+    ['arrayBuffer', new TextEncoder().encode('secret').buffer],
+  ] as const)(
+    'records a %s as a description and replays one of the same size',
+    async (kind, received) => {
+      const stored = JSON.parse(
+        JSON.stringify(ɵdescribeCraftHttpResponse(received)),
+      );
+      expect(JSON.stringify(stored)).not.toContain('secret');
+
+      ɵsetCraftReplayMode(true);
+      const restore = ɵinstallCraftHttpReplay([
+        {
+          context: { method: 'GET', url: '/image' },
+          elapsedMs: 0,
+          phase: 'succeeded',
+          response: stored,
+        },
+      ]);
+      try {
+        const result = executeCraftHttpTrace(
+          CraftInjector.create({ providers: [] }),
+          { method: 'GET', url: '/image' },
+          async () => received,
+        );
+        ɵadvanceCraftHttpReplay(0);
+        const replayed = await result;
+        expect(replayed).not.toBe(received);
+        if (kind === 'blob') {
+          expect(replayed).toMatchObject({ size: 6, type: 'image/png' });
+        } else {
+          expect((replayed as ArrayBuffer).byteLength).toBe(6);
+        }
+      } finally {
+        restore();
+        ɵsetCraftReplayMode(false);
+      }
+    },
+  );
+
+  it('leaves another response as it is', () => {
+    const response = { craftBinaryResponse: 'of the server' };
+    expect(ɵdescribeCraftHttpResponse(response)).toBe(response);
   });
 });
 

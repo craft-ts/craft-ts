@@ -57,6 +57,25 @@ export type YieldableSignal<Name extends string, Value> = NamedYieldableValue<
 /** Projects every exposed reactive property to the public reader contract. */
 export type BrandReactiveProperties<Shape> = YieldableReactiveProperties<Shape>;
 
+/**
+ * {@link BrandReactiveProperties} of what a service exposes. A service hands its
+ * members out as they are: a `reload` or `refresh` of its own keeps its type,
+ * instead of being read as the lazy action of a resource.
+ */
+export type BrandServiceReactiveProperties<Output> = [
+  Extract<keyof Output, 'reload' | 'refresh'>,
+] extends [never]
+  ? BrandReactiveProperties<Output>
+  : {
+      [Key in keyof BrandReactiveProperties<Output>]: Key extends
+        | 'reload'
+        | 'refresh'
+        ? Key extends keyof Output
+          ? Output[Key]
+          : BrandReactiveProperties<Output>[Key]
+        : BrandReactiveProperties<Output>[Key];
+    };
+
 export type Yieldable<
   Args extends unknown[] = unknown[],
   Result = unknown,

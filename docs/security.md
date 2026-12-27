@@ -239,6 +239,28 @@ secrets : la mise à jour ne réécrit rien.
   des tiers.** Craft ne connaît pas la liste des suffixes publics : il accepte
   donc `https://*.co.uk` ou `https://*.github.io`, à ne pas utiliser.
 
+- **Images locales** (aperçu d'un fichier choisi, image déjà en base64) :
+  fermé par défaut, ouvert par la politique.
+
+  ```ts
+  provideCraftSecurityPolicy({ dom: { allowLocalImages: true } });
+  // côté serveur, pour que la CSP laisse charger `blob:`
+  createSecurityMiddleware({ allowLocalImages: true });
+  ```
+
+  Seul `<img src>` change : il accepte une URL `blob:` et une URL
+  `data:image/(png|jpeg|gif|webp|avif);base64,…`. SVG, autre type `data:`,
+  `data:` sans base64 ou avec des paramètres : toujours refusés. `srcset`,
+  `source`, `video`, `input`, `iframe`, `object`, `embed`, `a[href]`,
+  `use[href]`, `url()` d'un style, `safeResourceUrl` et `sanitizedHtml` ne
+  changent pas.
+
+  **Le contenu d'une URL `blob:` ne peut pas être vérifié.** Il peut s'agir
+  d'un SVG : dans `<img>` il n'exécute rien, mais ouvert seul dans un onglet il
+  exécute ses scripts avec l'origine de l'application. Ne créer une URL que pour
+  un fichier dont le type a été accepté (`file.type` dans la liste ci-dessus),
+  et la libérer avec `URL.revokeObjectURL`.
+
 - `safeUrlList(value, resource, options?)` — `srcset`, `ping`. Comme
   `safeResourceUrl`, une liste de ressources laisse la politique juger l'origine.
 - `sanitizedHtml(value, options?)` — fragment de présentation, allowlist fixe

@@ -38,6 +38,7 @@ import {
   ɵinjectCraftRouterRuntime,
   ɵinjectPersistedStorageSnapshotRegistry,
   ɵinvokeCraftHttpTransport,
+  ɵdescribeCraftHttpResponse,
   ɵmarkReplayDomEventCaptured,
   ɵreplayScrollAncestors,
   ɵsetDebugSessionRecorderLookup,
@@ -1315,7 +1316,7 @@ export function provideSendContextSession(
             name: context.method,
             operationId,
             correlationId,
-            response,
+            response: ɵdescribeCraftHttpResponse(response),
           });
           return response;
         },

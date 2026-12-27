@@ -774,6 +774,11 @@ export type SecurityMiddlewareOptions = Readonly<{
   readonly useNonce?: boolean;
   /** Sources supplémentaires, par directive, ajoutées à la politique de base. */
   readonly directives?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Adds `blob:` to `img-src`. Set it with the `dom.allowLocalImages` option of
+   * the security policy.
+   */
+  readonly allowLocalImages?: boolean;
 }>;
 
 export function createSecurityMiddleware(
@@ -796,6 +801,7 @@ export function createSecurityMiddleware(
       'content-security-policy': contentSecurityPolicy(
         useNonce ? context.cspNonce : undefined,
         options.directives,
+        { allowLocalImages: options.allowLocalImages },
       ),
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'SAMEORIGIN',
@@ -823,6 +829,7 @@ export function createSecurityMiddleware(
 export function contentSecurityPolicy(
   nonce?: string,
   directives: Readonly<Record<string, readonly string[]>> = {},
+  options: Readonly<{ allowLocalImages?: boolean }> = {},
 ): string {
   const base: Record<string, string[]> = {
     'default-src': ["'self'"],
@@ -837,7 +844,11 @@ export function contentSecurityPolicy(
       // craft-security-ignore CRAFT_SECURITY_CSP_UNSAFE_INLINE
       ...(nonce ? [`'nonce-${nonce}'`] : ["'unsafe-inline'"]),
     ],
-    'img-src': ["'self'", 'data:'],
+    'img-src': [
+      "'self'",
+      'data:',
+      ...(options.allowLocalImages === true ? ['blob:'] : []),
+    ],
     'connect-src': ["'self'"],
   };
   for (const [directive, sources] of Object.entries(directives)) {

@@ -5,7 +5,7 @@
  * `props.spec.ts` fails when the committed file and a fresh generation differ,
  * which is what keeps the table from quietly ageing behind the spec.
  *
- * 477 properties covered, 5 not. `overflow` and its longhands are
+ * 481 properties covered, 5 not. `overflow` and its longhands are
  * excluded by construction — see `tools/css-props.data.mjs`.
  */
 import { keywordProp, propertyName, valueProp } from './factory.ts';
@@ -75,20 +75,34 @@ export const all = /* @__PURE__ */ keywordProp('all', [
   'revert-layer',
   'unset',
 ] as const);
+export const anchorName = /* @__PURE__ */ valueProp(
+  'anchor-name',
+  ['ident'] as const,
+  ['none'] as const,
+);
 export const animation = /* @__PURE__ */ valueProp(
   'animation',
-  ['ident'] as const,
+  ['ident', 'number', 'string', 'time'] as const,
   [
     'alternate',
+    'alternate-reverse',
     'auto',
     'backwards',
+    'both',
     'ease',
     'ease-in',
     'ease-in-out',
     'ease-out',
     'forwards',
+    'infinite',
+    'linear',
     'none',
+    'normal',
+    'paused',
     'reverse',
+    'running',
+    'step-end',
+    'step-start',
   ] as const,
 );
 export const animationComposition = /* @__PURE__ */ keywordProp(
@@ -129,7 +143,15 @@ export const animationPlayState = /* @__PURE__ */ keywordProp(
 );
 export const animationTimingFunction = /* @__PURE__ */ keywordProp(
   'animation-timing-function',
-  ['ease-in', 'ease-in-out', 'ease-out', 'linear', 'step-end'] as const,
+  [
+    'ease',
+    'ease-in',
+    'ease-in-out',
+    'ease-out',
+    'linear',
+    'step-end',
+    'step-start',
+  ] as const,
 );
 export const animationTrigger = /* @__PURE__ */ keywordProp(
   'animation-trigger',
@@ -210,8 +232,9 @@ export const backgroundOrigin = /* @__PURE__ */ keywordProp(
   'background-origin',
   ['border-box', 'content-box', 'padding-box'] as const,
 );
-export const backgroundPosition = /* @__PURE__ */ keywordProp(
+export const backgroundPosition = /* @__PURE__ */ valueProp(
   'background-position',
+  ['lengthPercentage'] as const,
   ['bottom', 'center', 'left', 'right', 'top'] as const,
 );
 export const backgroundPositionX = /* @__PURE__ */ keywordProp(
@@ -895,7 +918,16 @@ export const clear = /* @__PURE__ */ keywordProp('clear', [
 export const clipPath = /* @__PURE__ */ valueProp(
   'clip-path',
   ['url'] as const,
-  ['fill-box', 'none', 'stroke-box', 'view-box'] as const,
+  [
+    'border-box',
+    'content-box',
+    'fill-box',
+    'margin-box',
+    'none',
+    'padding-box',
+    'stroke-box',
+    'view-box',
+  ] as const,
 );
 export const clipRule = /* @__PURE__ */ keywordProp('clip-rule', [
   'evenodd',
@@ -990,9 +1022,11 @@ export const columnWrap = /* @__PURE__ */ keywordProp('column-wrap', [
   'nowrap',
   'wrap',
 ] as const);
-export const columns = /* @__PURE__ */ keywordProp('columns', [
-  'auto',
-] as const);
+export const columns = /* @__PURE__ */ valueProp(
+  'columns',
+  ['integer', 'length'] as const,
+  ['auto'] as const,
+);
 export const contain = /* @__PURE__ */ keywordProp('contain', [
   'content',
   'inline-size',
@@ -1035,7 +1069,7 @@ export const containerName = /* @__PURE__ */ valueProp(
 );
 export const content = /* @__PURE__ */ valueProp(
   'content',
-  ['url'] as const,
+  ['string', 'url'] as const,
   [
     'close-quote',
     'no-close-quote',
@@ -1197,6 +1231,7 @@ export const display = /* @__PURE__ */ keywordProp('display', [
   'block',
   'contents',
   'flex',
+  'flow',
   'flow-root',
   'grid',
   'inline',
@@ -1211,6 +1246,7 @@ export const display = /* @__PURE__ */ keywordProp('display', [
   'ruby-base-container',
   'ruby-text',
   'ruby-text-container',
+  'run-in',
   'table',
   'table-caption',
   'table-cell',
@@ -1242,6 +1278,10 @@ export const dynamicRangeLimit = /* @__PURE__ */ keywordProp(
 export const emptyCells = /* @__PURE__ */ keywordProp('empty-cells', [
   'hide',
   'show',
+] as const);
+export const fieldSizing = /* @__PURE__ */ keywordProp('field-sizing', [
+  'content',
+  'fixed',
 ] as const);
 export const fill = /* @__PURE__ */ valueProp(
   'fill',
@@ -1335,38 +1375,25 @@ export const floodOpacity = /* @__PURE__ */ valueProp(
 );
 export const font = /* @__PURE__ */ keywordProp('font', [
   'caption',
-  'cursive',
-  'emoji',
-  'fangsong',
-  'fantasy',
   'icon',
-  'large',
-  'math',
-  'medium',
   'menu',
   'message-box',
-  'monospace',
-  'sans-serif',
-  'serif',
-  'small',
   'small-caption',
   'status-bar',
-  'system-ui',
-  'ui-monospace',
-  'ui-rounded',
-  'ui-sans-serif',
-  'ui-serif',
-  'x-large',
-  'x-small',
-  'xx-large',
-  'xx-small',
 ] as const);
 export const fontFamily = /* @__PURE__ */ valueProp(
   'font-family',
-  ['string'] as const,
+  ['ident', 'string'] as const,
   [
+    'cursive',
     'emoji',
     'fangsong',
+    'fantasy',
+    'math',
+    'monospace',
+    'sans-serif',
+    'serif',
+    'system-ui',
     'ui-monospace',
     'ui-rounded',
     'ui-sans-serif',
@@ -1516,7 +1543,18 @@ export const fontVariantEmoji = /* @__PURE__ */ keywordProp(
 );
 export const fontVariantLigatures = /* @__PURE__ */ keywordProp(
   'font-variant-ligatures',
-  ['common-ligatures', 'no-contextual', 'none', 'normal'] as const,
+  [
+    'common-ligatures',
+    'contextual',
+    'discretionary-ligatures',
+    'historical-ligatures',
+    'no-common-ligatures',
+    'no-contextual',
+    'no-discretionary-ligatures',
+    'no-historical-ligatures',
+    'none',
+    'normal',
+  ] as const,
 );
 export const fontVariantNumeric = /* @__PURE__ */ keywordProp(
   'font-variant-numeric',
@@ -1613,8 +1651,8 @@ export const gridRowStart = /* @__PURE__ */ valueProp(
 );
 export const gridTemplate = /* @__PURE__ */ valueProp(
   'grid-template',
-  ['lengthPercentage', 'string'] as const,
-  ['auto', 'max-content', 'min-content', 'none', 'subgrid'] as const,
+  ['string'] as const,
+  ['none'] as const,
 );
 export const gridTemplateAreas = /* @__PURE__ */ valueProp(
   'grid-template-areas',
@@ -1908,20 +1946,35 @@ export const markerStart = /* @__PURE__ */ valueProp(
 );
 export const mask = /* @__PURE__ */ valueProp(
   'mask',
-  ['url'] as const,
+  ['lengthPercentage', 'url'] as const,
   [
+    'add',
+    'alpha',
+    'border-box',
+    'bottom',
+    'center',
+    'content-box',
+    'exclude',
     'fill-box',
     'intersect',
+    'left',
     'luminance',
     'margin-box',
     'match-source',
+    'no-clip',
+    'no-repeat',
     'none',
+    'padding-box',
     'repeat',
+    'repeat-x',
     'repeat-y',
+    'right',
     'round',
     'space',
     'stroke-box',
     'subtract',
+    'top',
+    'view-box',
   ] as const,
 );
 export const maskBorder = /* @__PURE__ */ valueProp(
@@ -1998,11 +2051,11 @@ export const maskOrigin = /* @__PURE__ */ keywordProp('mask-origin', [
   'stroke-box',
   'view-box',
 ] as const);
-export const maskPosition = /* @__PURE__ */ keywordProp('mask-position', [
-  'center',
-  'left',
-  'right',
-] as const);
+export const maskPosition = /* @__PURE__ */ valueProp(
+  'mask-position',
+  ['lengthPercentage'] as const,
+  ['bottom', 'center', 'left', 'right', 'top'] as const,
+);
 export const maskRepeat = /* @__PURE__ */ keywordProp('mask-repeat', [
   'no-repeat',
   'repeat',
@@ -2096,17 +2149,16 @@ export const objectFit = /* @__PURE__ */ keywordProp('object-fit', [
   'none',
   'scale-down',
 ] as const);
-export const objectPosition = /* @__PURE__ */ keywordProp('object-position', [
-  'center',
-  'left',
-  'right',
-] as const);
-export const offsetAnchor = /* @__PURE__ */ keywordProp('offset-anchor', [
-  'auto',
-  'center',
-  'left',
-  'right',
-] as const);
+export const objectPosition = /* @__PURE__ */ valueProp(
+  'object-position',
+  ['lengthPercentage'] as const,
+  ['bottom', 'center', 'left', 'right', 'top'] as const,
+);
+export const offsetAnchor = /* @__PURE__ */ valueProp(
+  'offset-anchor',
+  ['lengthPercentage'] as const,
+  ['auto', 'bottom', 'center', 'left', 'right', 'top'] as const,
+);
 export const offsetDistance = /* @__PURE__ */ valueProp(
   'offset-distance',
   ['lengthPercentage'] as const,
@@ -2125,13 +2177,11 @@ export const offsetPath = /* @__PURE__ */ valueProp(
     'view-box',
   ] as const,
 );
-export const offsetPosition = /* @__PURE__ */ keywordProp('offset-position', [
-  'auto',
-  'center',
-  'left',
-  'normal',
-  'right',
-] as const);
+export const offsetPosition = /* @__PURE__ */ valueProp(
+  'offset-position',
+  ['lengthPercentage'] as const,
+  ['auto', 'bottom', 'center', 'left', 'normal', 'right', 'top'] as const,
+);
 export const offsetRotate = /* @__PURE__ */ valueProp(
   'offset-rotate',
   ['angle'] as const,
@@ -2301,9 +2351,10 @@ export const perspective = /* @__PURE__ */ valueProp(
   ['length'] as const,
   ['none'] as const,
 );
-export const perspectiveOrigin = /* @__PURE__ */ keywordProp(
+export const perspectiveOrigin = /* @__PURE__ */ valueProp(
   'perspective-origin',
-  ['center', 'left', 'right'] as const,
+  ['lengthPercentage'] as const,
+  ['bottom', 'center', 'left', 'right', 'top'] as const,
 );
 export const placeContent = /* @__PURE__ */ keywordProp('place-content', [
   'baseline',
@@ -2364,6 +2415,64 @@ export const position = /* @__PURE__ */ keywordProp('position', [
   'relative',
   'static',
   'sticky',
+] as const);
+export const positionAnchor = /* @__PURE__ */ valueProp(
+  'position-anchor',
+  ['ident'] as const,
+  ['auto', 'match-parent', 'none', 'normal'] as const,
+);
+export const positionArea = /* @__PURE__ */ keywordProp('position-area', [
+  'block-end',
+  'block-start',
+  'bottom',
+  'center',
+  'end',
+  'inline-end',
+  'inline-start',
+  'left',
+  'none',
+  'right',
+  'self-block-end',
+  'self-block-start',
+  'self-end',
+  'self-inline-end',
+  'self-inline-start',
+  'self-start',
+  'span-all',
+  'span-block-end',
+  'span-block-start',
+  'span-bottom',
+  'span-end',
+  'span-inline-end',
+  'span-inline-start',
+  'span-left',
+  'span-right',
+  'span-self-block-end',
+  'span-self-block-start',
+  'span-self-end',
+  'span-self-inline-end',
+  'span-self-inline-start',
+  'span-self-start',
+  'span-start',
+  'span-top',
+  'span-x-end',
+  'span-x-self-end',
+  'span-x-self-start',
+  'span-x-start',
+  'span-y-end',
+  'span-y-self-end',
+  'span-y-self-start',
+  'span-y-start',
+  'start',
+  'top',
+  'x-end',
+  'x-self-end',
+  'x-self-start',
+  'x-start',
+  'y-end',
+  'y-self-end',
+  'y-self-start',
+  'y-start',
 ] as const);
 export const printColorAdjust = /* @__PURE__ */ keywordProp(
   'print-color-adjust',
@@ -2610,7 +2719,7 @@ export const shapeMargin = /* @__PURE__ */ valueProp(
 export const shapeOutside = /* @__PURE__ */ valueProp(
   'shape-outside',
   ['url'] as const,
-  ['border-box', 'content-box', 'none', 'padding-box'] as const,
+  ['border-box', 'content-box', 'margin-box', 'none', 'padding-box'] as const,
 );
 export const shapeRendering = /* @__PURE__ */ keywordProp('shape-rendering', [
   'auto',
@@ -2795,7 +2904,16 @@ export const textDecorationThickness = /* @__PURE__ */ valueProp(
 export const textEmphasis = /* @__PURE__ */ valueProp(
   'text-emphasis',
   ['color', 'string'] as const,
-  ['circle', 'double-circle', 'filled', 'none', 'sesame', 'triangle'] as const,
+  [
+    'circle',
+    'dot',
+    'double-circle',
+    'filled',
+    'none',
+    'open',
+    'sesame',
+    'triangle',
+  ] as const,
 );
 export const textEmphasisColor = /* @__PURE__ */ valueProp(
   'text-emphasis-color',
@@ -2809,7 +2927,16 @@ export const textEmphasisPosition = /* @__PURE__ */ keywordProp(
 export const textEmphasisStyle = /* @__PURE__ */ valueProp(
   'text-emphasis-style',
   ['string'] as const,
-  ['circle', 'double-circle', 'filled', 'none', 'sesame', 'triangle'] as const,
+  [
+    'circle',
+    'dot',
+    'double-circle',
+    'filled',
+    'none',
+    'open',
+    'sesame',
+    'triangle',
+  ] as const,
 );
 export const textFit = /* @__PURE__ */ keywordProp('text-fit', [
   'grow',
@@ -3007,15 +3134,23 @@ export const transformStyle = /* @__PURE__ */ keywordProp('transform-style', [
   'flat',
   'preserve-3d',
 ] as const);
-export const transition = /* @__PURE__ */ keywordProp('transition', [
-  'all',
-  'allow-discrete',
-  'ease',
-  'ease-in',
-  'ease-in-out',
-  'ease-out',
-  'none',
-] as const);
+export const transition = /* @__PURE__ */ valueProp(
+  'transition',
+  ['ident', 'time'] as const,
+  [
+    'all',
+    'allow-discrete',
+    'ease',
+    'ease-in',
+    'ease-in-out',
+    'ease-out',
+    'linear',
+    'none',
+    'normal',
+    'step-end',
+    'step-start',
+  ] as const,
+);
 export const transitionBehavior = /* @__PURE__ */ keywordProp(
   'transition-behavior',
   ['allow-discrete', 'normal'] as const,
@@ -3037,7 +3172,15 @@ export const transitionProperty = /* @__PURE__ */ valueProp(
 );
 export const transitionTimingFunction = /* @__PURE__ */ keywordProp(
   'transition-timing-function',
-  ['ease-in', 'ease-in-out', 'ease-out', 'linear', 'step-end'] as const,
+  [
+    'ease',
+    'ease-in',
+    'ease-in-out',
+    'ease-out',
+    'linear',
+    'step-end',
+    'step-start',
+  ] as const,
 );
 export const translate = /* @__PURE__ */ valueProp(
   'translate',
@@ -3196,6 +3339,7 @@ export const prop = {
   alignSelf: /* @__PURE__ */ propertyName('align-self'),
   alignmentBaseline: /* @__PURE__ */ propertyName('alignment-baseline'),
   all: /* @__PURE__ */ propertyName('all'),
+  anchorName: /* @__PURE__ */ propertyName('anchor-name'),
   animation: /* @__PURE__ */ propertyName('animation'),
   animationComposition: /* @__PURE__ */ propertyName('animation-composition'),
   animationDelay: /* @__PURE__ */ propertyName('animation-delay'),
@@ -3396,6 +3540,7 @@ export const prop = {
   dominantBaseline: /* @__PURE__ */ propertyName('dominant-baseline'),
   dynamicRangeLimit: /* @__PURE__ */ propertyName('dynamic-range-limit'),
   emptyCells: /* @__PURE__ */ propertyName('empty-cells'),
+  fieldSizing: /* @__PURE__ */ propertyName('field-sizing'),
   fill: /* @__PURE__ */ propertyName('fill'),
   fillOpacity: /* @__PURE__ */ propertyName('fill-opacity'),
   fillRule: /* @__PURE__ */ propertyName('fill-rule'),
@@ -3582,6 +3727,8 @@ export const prop = {
   placeSelf: /* @__PURE__ */ propertyName('place-self'),
   pointerEvents: /* @__PURE__ */ propertyName('pointer-events'),
   position: /* @__PURE__ */ propertyName('position'),
+  positionAnchor: /* @__PURE__ */ propertyName('position-anchor'),
+  positionArea: /* @__PURE__ */ propertyName('position-area'),
   printColorAdjust: /* @__PURE__ */ propertyName('print-color-adjust'),
   quotes: /* @__PURE__ */ propertyName('quotes'),
   r: /* @__PURE__ */ propertyName('r'),
@@ -3792,7 +3939,6 @@ export const NARROWED_PROPERTIES = [
   'box-shadow',
   'clip-path',
   'color-scheme',
-  'columns',
   'content',
   'corner-block-end-shape',
   'corner-block-start-shape',
@@ -3819,11 +3965,9 @@ export const NARROWED_PROPERTIES = [
   'flex',
   'flex-basis',
   'font',
-  'font-family',
   'font-palette',
   'font-variant',
   'font-variant-alternates',
-  'font-variant-ligatures',
   'font-variation-settings',
   'grid-area',
   'grid-auto-columns',
@@ -3888,9 +4032,7 @@ export const NARROWED_PROPERTIES = [
   'scrollbar-gutter',
   'shape-outside',
   'text-autospace',
-  'text-emphasis',
   'text-emphasis-position',
-  'text-emphasis-style',
   'text-shadow',
   'timeline-trigger',
   'timeline-trigger-source',

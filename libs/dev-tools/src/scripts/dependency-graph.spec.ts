@@ -49,6 +49,7 @@ declare function query(...args: unknown[]): unknown;
 declare function mutation(...args: unknown[]): unknown;
 declare function craftUnique<T>(value: T): T;
 declare function insertQueryCache(...args: unknown[]): unknown;
+declare function insertPersisted(...args: unknown[]): unknown;
 declare function insertReactOnMutation(...args: unknown[]): unknown;
 declare function insertQueryPipe(...args: unknown[]): unknown;
 declare function insertSelect(...args: unknown[]): unknown;
@@ -1111,6 +1112,8 @@ describe('analyzeDependencyGraph architecture facts', () => {
                 url: 'https://api.example.com/v1/carts',
               })),
               upload: yield* Http.putBinary(() => ({ url: '/photo' })),
+              add: yield* Http.postBinary(() => ({ url: '/photos' })),
+              fix: yield* Http.patchBinary(() => ({ url: '/photo' })),
             };
           },
         );
@@ -1132,6 +1135,8 @@ describe('analyzeDependencyGraph architecture facts', () => {
     expect(edgeLabels(graph, 'Shop', 'calls').sort()).toEqual([
       'calls->GET https://api.example.com/v1/carts',
       'calls->GET https://api.example.com/v1/products',
+      'calls->PATCH https://api.example.com/v1/photo',
+      'calls->POST https://api.example.com/v1/photos',
       'calls->PUT https://api.example.com/v1/photo',
     ]);
     expect(edgeLabels(graph, 'Shop', 'depends-on')).toEqual([
@@ -1490,6 +1495,45 @@ describe('analyzeDependencyGraph insertions', () => {
     expect(
       nodeByLabel(graph, 'query:leaked')[0]?.details?.['persistedUnique'],
     ).toBe(false);
+  });
+
+  it('reads an insertPersisted identity like an insertQueryCache one', async () => {
+    const root = await fixture({
+      'users.ts': `
+        ${CRAFT_STUBS}
+
+        const { Users } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {
+            const kept = yield* query(
+              'kept',
+              {},
+              insertPersisted(craftUnique({ key: 'kept', storeName: 'app' })),
+            );
+            const leaked = yield* query(
+              'leaked',
+              {},
+              insertPersisted({ key: 'leaked', storeName: 'app' }),
+            );
+            return { kept, leaked };
+          },
+        );
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    expect(nodeByLabel(graph, 'query:kept')[0]?.details).toMatchObject({
+      persisted: true,
+      persistedUnique: true,
+    });
+    expect(nodeByLabel(graph, 'query:leaked')[0]?.details).toMatchObject({
+      persisted: true,
+      persistedUnique: false,
+    });
   });
 
   it('tells a persisted insertQueryCache from a memory one by the identity in the call', async () => {

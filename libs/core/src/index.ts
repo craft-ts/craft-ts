@@ -75,6 +75,8 @@ export {
   type CraftHttpClientDsl,
   type CraftNamedHttpClient,
   CraftBinaryHttpClient,
+  responseBlob,
+  responseArrayBuffer,
   CraftHttpClient,
   type CraftHttpClientBodyExceptionDependency,
   type CraftHttpClientError,
@@ -387,7 +389,16 @@ export {
 } from './lib/insert-entity-cache-storage';
 export * from './lib/insert-query-prefetch';
 export * from './lib/insert-cancel-on-leave';
-export * from './lib/insert-query-cache';
+export * from './lib/insert-persisted';
+export {
+  insertQueryCache,
+  type QueryCacheIdentity,
+  type QueryCacheInsertion,
+  type QueryCacheIsFresh,
+  type QueryCacheJudgesFreshness,
+  type QueryCacheOptions,
+  type QueryCachePersistOptions,
+} from './lib/insert-query-cache';
 export * from './lib/insert-cumulative-pages';
 export * from './lib/resource-by-id';
 export * from './lib/storage-persister.service';

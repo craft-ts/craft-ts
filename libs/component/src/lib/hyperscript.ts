@@ -62,13 +62,25 @@ export type HostProps = Pick<
    * `'immediate'` when every source is a mutation or an asyncProcess.
    */
   readonly asyncTiming?: AsyncTiming;
-  readonly attrs?: Readonly<Record<string, string | number | boolean | null>>;
+  readonly attrs?: ElementAttributes;
   readonly [dataAttribute: `data-${string}`]: unknown;
   readonly [ariaAttribute: `aria-${string}`]: unknown;
   readonly [property: string]: unknown;
 };
 
 export type YieldableRenderCallback<Value> = Yieldable<[], Value, unknown>;
+
+type AttributeValue = string | number | boolean | null;
+
+/** Attributes written as named: a value, or a reader of one. */
+export type ElementAttributes = Readonly<
+  Record<
+    string,
+    | AttributeValue
+    | (() => AttributeValue)
+    | YieldableRenderCallback<AttributeValue>
+  >
+>;
 
 export type ClassValue =
   | ClassValueResult
@@ -176,7 +188,7 @@ type ElementPropsContext<
   OnDomEvents<El> & {
     readonly class?: ClassValue;
     readonly style?: StyleValue;
-    readonly attrs?: Readonly<Record<string, string | number | boolean | null>>;
+    readonly attrs?: ElementAttributes;
     readonly [dataAttribute: `data-${string}`]: unknown;
     readonly [ariaAttribute: `aria-${string}`]: unknown;
   };
@@ -650,6 +662,10 @@ export const tr = tagHelper('tr');
 export const th = tagHelper('th');
 export const td = tagHelper('td');
 export const caption = tagHelper('caption');
+export const canvas = tagHelper('canvas');
+export const video = tagHelper('video');
+export const source = tagHelper('source');
+export const kbd = tagHelper('kbd');
 /** A disclosure, for detail that has to be there and does not have to be read. */
 export const details = tagHelper('details');
 export const summary = tagHelper('summary');
@@ -670,3 +686,8 @@ export const rect = tagHelper('rect');
 export const defs = tagHelper('defs');
 export const use = tagHelper('use');
 export const foreignObject = tagHelper('foreignObject');
+export const linearGradient = tagHelper('linearGradient');
+export const stop = tagHelper('stop');
+export const tspan = tagHelper('tspan');
+/** The SVG `<text>` element, named so that `text` stays free for variables. */
+export const svgText = tagHelper('text');

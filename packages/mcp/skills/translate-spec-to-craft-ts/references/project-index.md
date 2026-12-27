@@ -45,7 +45,7 @@ MCP `find_examples` searches the same Learn + examples corpus.
 ## Notes
 
 - Favor symbol names from the installed package over older or shorter doc titles.
-- The public insertion name is `insertQueryCache`.
+- The public insertion names are `insertQueryCache` for a `query` and `insertPersisted` for a `state`, a `mutation` or an `asyncProcess`.
 - Reach for advanced exports such as `toSource`, `computedSource`, `signalSource`,
   `linkedSource`, and `resourceById` only when the request is
   explicitly about infrastructure or source plumbing.

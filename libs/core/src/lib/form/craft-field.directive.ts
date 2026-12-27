@@ -48,14 +48,12 @@ import {
  *
  * @example
  * ```ts
- * export const MyControl = craftComponent(
- *   'MyControl',
- *   {
- *     providers: [
- *       provideCraftFieldValueControl(() => ({ value: craftSignal('') })),
- *     ],
- *   },
- *   () => input({ type: 'text' }),
+ * export const MyControl = craftComponent('MyControl', () =>
+ *   input('control', { type: 'text' }),
+ * ).pipe(
+ *   withProviders(() => [
+ *     provideCraftFieldValueControl(() => ({ value: craftSignal('') })),
+ *   ]),
  * );
  * ```
  */
@@ -68,8 +66,8 @@ const craftFieldValueControlService = craftService(
 ) as unknown as {
   CraftFieldValueControl: unknown;
   CraftFieldValueControlRequirement: unknown;
-  provideCraftFieldValueControl: (
-    factory: () => CraftValueControl<unknown>,
+  provideCraftFieldValueControl: <Value>(
+    factory: () => CraftValueControl<Value>,
   ) => CraftServiceProvider;
   CRAFT_FIELD_VALUE_CONTROL_META_DATA: {
     inject(): CraftValueControl<unknown>;
@@ -79,8 +77,8 @@ export const CraftFieldValueControl =
   craftFieldValueControlService.CraftFieldValueControl;
 export const CraftFieldValueControlRequirement =
   craftFieldValueControlService.CraftFieldValueControlRequirement;
-export const provideCraftFieldValueControl = (
-  factory: () => CraftValueControl<unknown>,
+export const provideCraftFieldValueControl = <Value>(
+  factory: () => CraftValueControl<Value>,
 ): CraftServiceProvider =>
   craftFieldValueControlService.provideCraftFieldValueControl(factory);
 const injectCraftFieldValueControlIn = (

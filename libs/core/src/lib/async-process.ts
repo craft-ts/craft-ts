@@ -1,4 +1,4 @@
-import type { RefusesStaleTime } from './reload-policy';
+import type { RefusesQueryCache, RefusesStaleTime } from './reload-policy';
 import {
   createResourceAttemptEvents,
   type ResourceAttemptEvents,
@@ -757,7 +757,7 @@ export function asyncProcess<
     InsertionYielded,
     Name,
     Name,
-    RefusesStaleTime
+    RefusesStaleTime & RefusesQueryCache
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
@@ -1440,9 +1440,9 @@ export function asyncProcess<
     // Only the `params` form reloads on its own.
     [unknown] extends [NoInfer<AsyncProcessArgsParams>]
       ? [unknown] extends [NoInfer<SourceParams>]
-        ? unknown
-        : RefusesStaleTime
-      : RefusesStaleTime
+        ? RefusesQueryCache
+        : RefusesStaleTime & RefusesQueryCache
+      : RefusesStaleTime & RefusesQueryCache
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,

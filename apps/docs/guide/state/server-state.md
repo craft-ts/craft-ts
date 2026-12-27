@@ -277,7 +277,8 @@ headers.
 
 `CraftHttpClient` is the JSON transport: it serializes `payload` as JSON. For
 an upload whose body is already a `Blob`, `ArrayBuffer`, `FormData`, or another
-`BodyInit`, use `CraftBinaryHttpClient.put(...)` instead:
+`BodyInit`, use `CraftBinaryHttpClient.put(...)`, `.post(...)` or `.patch(...)`
+instead:
 
 ```typescript
 import {
@@ -303,14 +304,39 @@ const uploadFile =
 The request remains owned by the mutation: loading state, cancellation,
 response decoding, typed exceptions, tracing, and dependency tracking work the
 same way as with `CraftHttpClient`. A [client of your own](#one-client-per-api)
-sends a raw body with `putBinary(...)`. `CraftBinaryHttpClient` currently exposes
-`PUT` for raw bodies; use `CraftHttpClient.post(...)`, `.put(...)`, or
-`.patch(...)` when the server expects a JSON payload.
+sends a raw body with `putBinary(...)`, `postBinary(...)` or `patchBinary(...)`.
 
-`post`, `put` and `patch` send `payload` as JSON. A `FormData`, `Blob`,
-`ArrayBuffer`, `URLSearchParams` or stream would arrive empty, so passing one as
-the payload does not type-check. The check looks at the payload itself: it does
-not see a file kept inside an object or a list, nor a call to `request(...)`.
+`post`, `put`, `patch` and `request` send `payload` as JSON. A `FormData`,
+`Blob`, `ArrayBuffer`, `URLSearchParams` or stream would arrive empty, so
+passing one as the payload does not type-check, even inside an object or a list
+(`{ file: File }`). The check goes four levels deep.
+
+## Downloading a file
+
+Declare a binary response in the request, with `responseBlob()` or
+`responseArrayBuffer()`:
+
+```typescript
+import { CraftHttpClient, responseBlob } from '@craft-ts/core';
+
+const invoice = yield* query('invoice', {
+  params: () => invoiceId(),
+  loader: function* ({ params: id }) {
+    return yield* CraftHttpClient.get(() => ({
+      url: `/api/invoices/${id}`,
+      success: responseBlob(),
+    }));
+  },
+});
+```
+
+An error response is still read as text or JSON, so `exceptions` work as usual.
+`response<Blob>()` only sets the TypeScript type: the body is read as JSON or
+text. Debug recordings keep the size and type of a binary response, not its
+content, and a replay returns a file of the same size filled with zeros.
+
+A `Blob` or an `ArrayBuffer` cannot be written to the server-rendering transfer
+snapshot. Do not load one while the page renders on the server.
 
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.

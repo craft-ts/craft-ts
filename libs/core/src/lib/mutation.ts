@@ -1,4 +1,4 @@
-import type { RefusesStaleTime } from './reload-policy';
+import type { RefusesQueryCache, RefusesStaleTime } from './reload-policy';
 import {
   createResourceAttemptEvents,
   type ResourceAttemptEvents,
@@ -1014,7 +1014,7 @@ export function mutation<
     InsertionYielded,
     Name,
     Name,
-    RefusesStaleTime
+    RefusesStaleTime & RefusesQueryCache
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
@@ -1529,7 +1529,7 @@ export function mutation<
     Insertion1Yielded,
     Name,
     Name,
-    RefusesStaleTime
+    RefusesStaleTime & RefusesQueryCache
   >,
 ): PipeableNamedCraftPrimitiveGen<
   Name,

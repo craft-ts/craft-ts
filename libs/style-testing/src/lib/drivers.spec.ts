@@ -5,7 +5,7 @@
  * produces the pseudo-class — and that a harness unable to perform it is told
  * so, instead of producing a capture of the base state.
  */
-import { interaction } from '@craft-ts/style';
+import { disclosure, interaction } from '@craft-ts/style';
 import { describe, expect, it } from 'vitest';
 import { applyScenario, type ScenarioPage } from './drivers.ts';
 import type { VisualScenario } from './matrix.ts';
@@ -62,6 +62,41 @@ describe('self-state drivers', () => {
         target: '.launcher',
       }),
     ).rejects.toThrow(/cannot hold a pointer down/);
+  });
+
+  it('sets the property for :indeterminate, which no attribute produces', async () => {
+    document.body.innerHTML = '<input type="checkbox" class="all" />';
+    const page: ScenarioPage = {
+      ...harness([]),
+      evaluate: async (body, argument) => body(argument),
+    };
+    await applyScenario(page, scenarioOf(interaction.indeterminate), {
+      target: '.all',
+    });
+    expect(document.querySelector('input')?.matches(':indeterminate')).toBe(
+      true,
+    );
+    await expect(
+      applyScenario(page, scenarioOf(interaction.indeterminate), {
+        target: '.missing',
+      }),
+    ).rejects.toThrow(/no element matches/);
+  });
+
+  it('opens a disclosure with its attribute', async () => {
+    const calls: string[] = [];
+    await applyScenario(
+      harness(calls),
+      {
+        id: 'disclosure.open=active',
+        axes: { 'disclosure.open': 'active' },
+        drivers: [disclosure.open],
+      },
+      { target: 'details' },
+    );
+    expect(calls).toEqual([
+      'evaluate:applyAttribute:{"target":"details","name":"open","value":""}',
+    ]);
   });
 
   it('sets the attribute for :disabled', async () => {

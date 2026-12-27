@@ -58,8 +58,20 @@ export function ifNode<
   CraftNodeChildrenSettledExceptions<ConditionFactory>
 >;
 
+/**
+ * Only there to make the refusal readable: a condition that reaches this
+ * signature has no name of its own.
+ */
 export function ifNode(
-  conditionOrName: Condition<string> | string,
+  condition: Yieldable<[], unknown, any> & {
+    readonly ERROR_ifNode_condition_has_no_name: "give it one as the first argument: ifNode('name', condition, whenTrue, whenFalse)";
+  },
+  whenTrue: () => CraftNodeChildren,
+  whenFalse?: () => CraftNodeChildren,
+): never;
+
+export function ifNode(
+  conditionOrName: Condition<string> | Yieldable<[], unknown, any> | string,
   conditionOrWhenTrue: Yieldable<[], unknown, any> | (() => CraftNodeChildren),
   whenTrueOrFalse:
     | (() => CraftNodeChildren)

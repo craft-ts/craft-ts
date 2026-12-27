@@ -91,12 +91,18 @@ updates and forms are all the same shape as one you'd write yourself. Storage
 persistence uses the backend selected through DI:
 
 ```typescript
-import { craftUnique, insertQueryCache, query, state } from '@craft-ts/core';
+import {
+  craftUnique,
+  insertPersisted,
+  insertQueryCache,
+  query,
+  state,
+} from '@craft-ts/core';
 
 const myState = yield* state(
   'myState',
   0,
-  insertQueryCache(craftUnique({
+  insertPersisted(craftUnique({
     storeName: 'myStore',
     key: 'myState',
   })),

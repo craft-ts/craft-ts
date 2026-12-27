@@ -2,6 +2,7 @@ import {
   craftService,
   craftUnique,
   insertQueryCache,
+  insertPersisted,
   query,
   state,
 } from '../craft-runtime';
@@ -12,9 +13,7 @@ export const { ShopUsers } = craftService(
     yield* query(
       'list',
       {},
-      insertQueryCache(
-        craftUnique({ key: 'user', storeName: 'shop' }),
-      ),
+      insertQueryCache(craftUnique({ key: 'user', storeName: 'shop' })),
     );
   },
 );
@@ -25,9 +24,7 @@ export const { AdminUsers } = craftService(
     yield* state(
       'list',
       [],
-      insertQueryCache(
-        craftUnique({ key: 'user', storeName: 'admin' }),
-      ),
+      insertPersisted(craftUnique({ key: 'user', storeName: 'admin' })),
     );
   },
 );

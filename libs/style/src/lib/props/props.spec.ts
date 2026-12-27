@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 /**
  * The generated table.
  *
@@ -19,10 +20,12 @@ import type { Equal, Expect } from 'test-type';
 // oxlint-disable-next-line @nx/enforce-module-boundaries -- The generated-property conformance test reads its checked-in data fixture.
 import {
   EXCLUSIONS,
+  EXPERIMENTAL_ALLOWED,
   EXPECTED_COVERED,
 } from '../../../../../tools/css-props.data.mjs';
 import { global, type Declaration } from './factory.ts';
 import * as generated from './generated.ts';
+import { ident } from '../tokens/units.ts';
 import { bg, font, p, px, radius } from './index.ts';
 import { palette } from '../tokens/palette.ts';
 import { radii, space, text } from '../tokens/scales.ts';
@@ -140,6 +143,48 @@ describe('what the table refuses to contain', () => {
     // like an oversight.
     expect(generated.NARROWED_PROPERTIES.length).toBeGreaterThan(0);
     expect(generated.NARROWED_PROPERTIES).toContain('animation');
+  });
+});
+
+describe('the reviewed experimental properties', () => {
+  it('covers sizing to content and anchor positioning', () => {
+    expect(generated.fieldSizing.content.value).toBe('content');
+    expect(generated.anchorName(ident('--menu')).value).toBe('--menu');
+    expect(generated.positionAnchor(ident('--menu')).property).toBe(
+      'position-anchor',
+    );
+    expect(generated.positionArea.bottom.value).toBe('bottom');
+  });
+
+  it('admits no experimental property outside the reviewed list', () => {
+    const table = new Set<string>(Object.values(generated.prop));
+    const experimental = Object.entries<{ status: string }>(
+      createRequire(import.meta.url)('mdn-data').css.properties,
+    )
+      .filter(([, definition]) => definition.status === 'experimental')
+      .map(([name]) => name);
+
+    expect(experimental.filter((name) => table.has(name)).sort()).toEqual(
+      [...EXPERIMENTAL_ALLOWED].sort(),
+    );
+  });
+});
+
+describe('a grammar made of several bracket groups', () => {
+  it('keeps the first keyword of each group', () => {
+    expect(generated.positionArea.top.value).toBe('top');
+    expect(generated.positionArea.start.value).toBe('start');
+    expect(generated.objectPosition.top.value).toBe('top');
+    expect(generated.fontFamily.serif.value).toBe('serif');
+  });
+
+  it('keeps a value whose other parts are optional', () => {
+    expect(generated.gridArea(ident('main')).value).toBe('main');
+  });
+
+  it('refuses a keyword that is not a value on its own', () => {
+    // `font: cursive` lacks the required size: a browser drops it.
+    expect(generated.font).not.toHaveProperty('cursive');
   });
 });
 

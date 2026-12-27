@@ -118,6 +118,7 @@ module.exports = {
   'craft-ts/no-imperative-storage-in-async-process': 'warn',
   'craft-ts/no-transition-actions': 'error',
   'craft-ts/require-craft-resource-trigger-yield': 'error',
+  'craft-ts/no-early-read-in-component-inputs': 'error',
   'craft-ts/require-emit-output': 'error',
   'craft-ts/prefer-browser-boundaries': 'warn',
   'craft-ts/prefer-boundary-shortcut': 'error',

@@ -305,11 +305,12 @@ const HOST_PRIMITIVES = new Set([
   'craftStateMachine',
 ]);
 /**
- * `insertQueryCache` persists only when the call carries an identity
- * (`insertQueryCache(craftUnique({ storeName, key }), options)`); without one
- * it is an in-memory cache and persists nothing. See `persistedIdentityOf`.
+ * The persisting insertions. `insertPersisted` (state, mutation, asyncProcess)
+ * always carries an identity; `insertQueryCache` (query) persists only when the
+ * call does (`insertQueryCache(craftUnique({ storeName, key }), options)`), and
+ * is an in-memory cache otherwise. See `persistedIdentityOf`.
  */
-const QUERY_CACHE_INSERTIONS = new Set(['insertQueryCache']);
+const QUERY_CACHE_INSERTIONS = new Set(['insertQueryCache', 'insertPersisted']);
 const INSERTION_PIPES = new Set([
   'insertAsyncProcessPipe',
   'insertMutationPipe',
@@ -361,6 +362,8 @@ const CRAFT_HTTP_CLIENT_METHODS = new Set([
   'patch',
   'request',
   'putBinary',
+  'postBinary',
+  'patchBinary',
 ]);
 const CRAFT_TEMPORAL_FUNCTIONS = new Set([
   'craftSleep',
@@ -3592,6 +3595,7 @@ const NAMED_HTML_HELPERS = new Set([
   'article',
   'aside',
   'button',
+  'canvas',
   'caption',
   'dialog',
   'div',
@@ -3610,9 +3614,11 @@ const NAMED_HTML_HELPERS = new Set([
   'iframe',
   'img',
   'input',
+  'kbd',
   'label',
   'legend',
   'li',
+  'linearGradient',
   'main',
   'nav',
   'ol',
@@ -3622,9 +3628,12 @@ const NAMED_HTML_HELPERS = new Set([
   'section',
   'select',
   'small',
+  'source',
   'span',
+  'stop',
   'strong',
   'svg',
+  'svgText',
   'table',
   'tbody',
   'td',
@@ -3632,7 +3641,9 @@ const NAMED_HTML_HELPERS = new Set([
   'th',
   'thead',
   'tr',
+  'tspan',
   'ul',
+  'video',
 ]);
 
 const INTERACTIVE_ELEMENT_TAGS = new Set([
@@ -3737,7 +3748,7 @@ export function parseCraftHyperscript(
       second?.getKind() === SyntaxKind.NullKeyword)
   ) {
     return {
-      tag: callee,
+      tag: callee === 'svgText' ? 'text' : callee,
       name: first.asKind(SyntaxKind.StringLiteral)?.getLiteralValue(),
       nameKind: 'literal',
       props: second.asKind(SyntaxKind.ObjectLiteralExpression),
@@ -3745,7 +3756,12 @@ export function parseCraftHyperscript(
     };
   }
   if (first && Node.isObjectLiteralExpression(first)) {
-    return { tag: callee, nameKind: 'missing', props: first, childrenStart: 1 };
+    return {
+      tag: callee === 'svgText' ? 'text' : callee,
+      nameKind: 'missing',
+      props: first,
+      childrenStart: 1,
+    };
   }
   if (
     first &&
@@ -3754,13 +3770,17 @@ export function parseCraftHyperscript(
     !first.asKind(SyntaxKind.StringLiteral)
   ) {
     return {
-      tag: callee,
+      tag: callee === 'svgText' ? 'text' : callee,
       nameKind: 'non-static',
       props: second?.asKind(SyntaxKind.ObjectLiteralExpression),
       childrenStart: 2,
     };
   }
-  return { tag: callee, nameKind: 'missing', childrenStart: 0 };
+  return {
+    tag: callee === 'svgText' ? 'text' : callee,
+    nameKind: 'missing',
+    childrenStart: 0,
+  };
 }
 
 export function isInteractiveElement(parsed: ParsedHyperscript): boolean {
@@ -4917,7 +4937,8 @@ function addPersistedQueryCache(
 }
 
 /**
- * Whether an `insertQueryCache(...)` call persists, read from its arguments:
+ * Whether an `insertQueryCache(...)` or `insertPersisted(...)` call persists,
+ * read from its arguments:
  * the same insertion is an in-memory cache `insertQueryCache(options?)` or a
  * persisted one `insertQueryCache(identity, options?)`, so the name alone says
  * nothing.
@@ -7989,7 +8010,7 @@ function findCraftHttpClientUsage(
   );
   return {
     method: (
-      configuredMethod ?? (methodName === 'putBinary' ? 'put' : methodName)
+      configuredMethod ?? methodName.replace(/Binary$/, '')
     ).toUpperCase(),
     url:
       url ??
