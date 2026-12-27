@@ -110,6 +110,10 @@ const guideSidebar: readonly SidebarEntry[] = [
         text: 'Forms without JavaScript',
         link: '/guide/app/forms-without-javascript',
       },
+      {
+        text: 'Content Security Policy',
+        link: '/guide/app/content-security-policy',
+      },
       { text: 'craftRegisterFor', link: '/guide/app/register' },
       { text: 'Target wrapper', link: '/guide/app/target-wrapper' },
     ],

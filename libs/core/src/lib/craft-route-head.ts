@@ -10,6 +10,7 @@ import { getCraftRouteMeta } from './craft-route-meta';
 import { sliceCraftMatchForOutlet } from './host/craft-router-runtime';
 import { ɵinjectCraftCspNonce } from './craft-security';
 import { isCraftException } from './craft-exception';
+import { trustedJsonLd } from './trusted-json-ld';
 import { CraftNotSettled } from './craft-settled';
 import { pumpCraftProgramSync } from './craft-program-runtime';
 import {
@@ -389,7 +390,8 @@ function reconcile(document: Document, tags: readonly CraftHeadTag[]): void {
       }
     }
     if (text !== undefined && element.textContent !== text) {
-      element.textContent = text;
+      // Only the JSON-LD has a text: the title is written above.
+      element.textContent = trustedJsonLd(text);
     }
     if (created) document.head.appendChild(element);
   }
