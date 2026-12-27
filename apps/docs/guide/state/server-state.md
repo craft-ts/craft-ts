@@ -307,6 +307,11 @@ sends a raw body with `putBinary(...)`. `CraftBinaryHttpClient` currently expose
 `PUT` for raw bodies; use `CraftHttpClient.post(...)`, `.put(...)`, or
 `.patch(...)` when the server expects a JSON payload.
 
+`post`, `put` and `patch` send `payload` as JSON. A `FormData`, `Blob`,
+`ArrayBuffer`, `URLSearchParams` or stream would arrive empty, so passing one as
+the payload does not type-check. The check looks at the payload itself: it does
+not see a file kept inside an object or a list, nor a call to `request(...)`.
+
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.
 
