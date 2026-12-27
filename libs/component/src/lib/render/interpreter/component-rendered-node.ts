@@ -527,6 +527,7 @@ export class ComponentRenderedNode implements RenderedNode {
     reportUnreadInputs(
       this.component[CRAFT_COMPONENT].name,
       this.inputsHandler.unreadKeys(),
+      this.component[CRAFT_COMPONENT].template,
     );
   }
 

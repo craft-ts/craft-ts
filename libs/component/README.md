@@ -18,7 +18,7 @@ import {
   type Input,
   type Output,
 } from '@craft-ts/component';
-import { deepYieldable } from '@craft-ts/core';
+import { deepYieldable, emitOutput } from '@craft-ts/core';
 
 type User = { id: string; name: string };
 
@@ -34,7 +34,7 @@ const UserCard = craftComponent(
       {
         type: 'button',
         *click() {
-          inputs.onPick(yield* user());
+          yield* emitOutput(inputs.onPick, yield* user());
         },
       },
       user.name,
@@ -100,7 +100,7 @@ mutations, or explicit business effects. The optional
 `craft-ts/no-render-writes` Oxlint rule detects the common invalid patterns.
 
 `Input<T>` values are yieldable reactive readers. `Output<T>` values are
-yieldable callbacks.
+callbacks: call them with `yield* emitOutput(output, value)`.
 Call-site props are inferred from the branded members of the object the
 component's function takes: one parameter, one prop per key.
 

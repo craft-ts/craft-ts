@@ -81,6 +81,7 @@ describe('craft-ts security rules', () => {
         await lint(
           `a('x', { href: safeUrl(value) }, 'x');
            img('x', { src: safeResourceUrl(value) });
+           img('l', { src: function* () { return safeLocalImageUrl(yield* photo.url()); } });
            img('y', { srcset: safeUrlList(value, true) });
            a('z', { href: '/static' }, 'z');
            a('w', { href: condition ? safeUrl(x) : '/fallback' }, 'w');

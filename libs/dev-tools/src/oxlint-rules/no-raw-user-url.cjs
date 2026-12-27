@@ -7,7 +7,12 @@ const { report } = require('./security-rule-utils.cjs');
  */
 const URL_KEYS = /^(?:href|src|srcset|action|formaction|poster|xlink:href)$/i;
 /** Helpers de la lib : leur retour est déjà validé. */
-const SAFE_CALLS = new Set(['safeUrl', 'safeResourceUrl', 'safeUrlList']);
+const SAFE_CALLS = new Set([
+  'safeUrl',
+  'safeResourceUrl',
+  'safeUrlList',
+  'safeLocalImageUrl',
+]);
 
 function isSafeExpression(node, visitorKeys = {}) {
   if (!node) return true;
@@ -156,7 +161,7 @@ module.exports = {
         report(
           context,
           node,
-          `Wrap the dynamic "${name}" value in safeUrl(), safeResourceUrl() or safeUrlList().`,
+          `Wrap the dynamic "${name}" value in safeUrl(), safeResourceUrl() or safeUrlList(), or a local image in safeLocalImageUrl().`,
         );
       },
     };

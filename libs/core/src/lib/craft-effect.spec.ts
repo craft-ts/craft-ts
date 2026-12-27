@@ -8,7 +8,7 @@ import {
   type EffectCleanupRegisterFn,
 } from './host/craft-compat';
 import { craftUse } from './craft-use';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { Equal, Expect } from 'test-type';
 import type { ExtractDeps } from './branded-component/branded-component';
 import { craftEffect, ɵcraftEffectRef } from './craft-effect';
@@ -248,6 +248,28 @@ describe('craftEffect', () => {
     expect(() => runInCraftContext(() => new InvalidComponent())).toThrow(
       "craftEffect('e'): the generator must return the function to run",
     );
+  });
+
+  it('types onCleanup without an annotation, and refuses it on a generator', () => {
+    runInCraftContext(() => {
+      craftEffect('plain', (onCleanup) => {
+        expectTypeOf(onCleanup).toEqualTypeOf<EffectCleanupRegisterFn>();
+      });
+      craftEffect('hosted', { size: 1 }, function (onCleanup) {
+        expectTypeOf(onCleanup).toEqualTypeOf<EffectCleanupRegisterFn>();
+        expectTypeOf(this.size).toEqualTypeOf<number>();
+      });
+      craftEffect('returned', function* () {
+        return (onCleanup) => {
+          expectTypeOf(onCleanup).toEqualTypeOf<EffectCleanupRegisterFn>();
+        };
+      });
+      expect(() =>
+        craftEffect('misplaced', function* (onCleanup) {
+          return () => onCleanup(() => undefined);
+        }),
+      ).toThrow("craftEffect('misplaced'): the generator takes no parameter");
+    });
   });
 
   it('should reject onAppStart inside craftEffect generators', async () => {

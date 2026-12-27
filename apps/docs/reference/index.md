@@ -55,27 +55,30 @@ already receive those methods as arguments — see
 
 ## Composition
 
-| Symbol                                                      | What it does                                               | Page                                                       |
-| ----------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `craftPipe`                                                 | Composes several insertions into one                       | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `craftPrivate`                                              | Keeps a primitive internal to a craftService or insertion  | [craftService](/guide/app/craft-service)                   |
-| `craftExpose`                                               | Exposes any value on a craftService or insertion           | [Insertions](/guide/concepts/insertions)                   |
-| `insertStatePipe`                                           | Composes several `state` insertions                        | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertQueryPipe`                                           | Composes several `query` insertions                        | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertMutationPipe`                                        | Composes several `mutation` insertions                     | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertQueryParamsPipe`                                     | Composes several `queryParams` insertions                  | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertAsyncProcessPipe`                                    | Composes several `asyncProcess` insertions                 | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertStateMachinePipe`                                    | Composes several `craftStateMachine` insertions            | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `craftGen`                                                  | A standalone tracked generator                             | [Generators](/guide/concepts/generators)                   |
-| `craftMatch`                                                | Exhaustive pattern matching                                | [Pattern matching](/guide/advanced/pattern-matching)       |
-| `.pipe(...)`                                                | Program operators on a craft generator                     | [Program operators](/guide/advanced/program-operators)     |
-| `catchTag`, `retry`                                         | Operators for `.pipe(...)`                                 | [Program operators](/guide/advanced/program-operators)     |
-| `withProviders`, `withDynamicProviders`, `DynamicProviders` | Providers of a component, stable or chosen from its inputs | [Customization](/guide/components/customization)           |
-| `ProvidedServiceNames` (`@craft-ts/core`)                   | Service names guaranteed by a fixed provider list          | [Service providers](/guide/app/craft-service)              |
-| `CraftComponentMissingProviders` (`@craft-ts/component`)    | Services a test still needs to provide for a component     | [Customization](/guide/components/customization)           |
-| `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                | [Content projection](/guide/components/content-projection) |
-| `craftGenericComponent`, `callProps`                        | A component with type parameters, such as a table          | [Generic components](/guide/components/generic-components) |
-| `GenericComponentScope`, `SealedGenericNode`                | Types behind `providers` and sealed generic components     | [Generic components](/guide/components/generic-components) |
+| Symbol                                                      | What it does                                                | Page                                                       |
+| ----------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| `craftPipe`                                                 | Composes several insertions into one                        | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `craftPrivate`                                              | Keeps a primitive internal to a craftService or insertion   | [craftService](/guide/app/craft-service)                   |
+| `craftExpose`                                               | Exposes any value on a craftService or insertion            | [Insertions](/guide/concepts/insertions)                   |
+| `insertStatePipe`                                           | Composes several `state` insertions                         | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertQueryPipe`                                           | Composes several `query` insertions                         | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertMutationPipe`                                        | Composes several `mutation` insertions                      | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertQueryParamsPipe`                                     | Composes several `queryParams` insertions                   | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertAsyncProcessPipe`                                    | Composes several `asyncProcess` insertions                  | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `insertStateMachinePipe`                                    | Composes several `craftStateMachine` insertions             | [Composing insertions](/guide/concepts/insertion-pipes)    |
+| `craftGen`                                                  | A standalone tracked generator                              | [Generators](/guide/concepts/generators)                   |
+| `craftMatch`                                                | Exhaustive pattern matching                                 | [Pattern matching](/guide/advanced/pattern-matching)       |
+| `.pipe(...)`                                                | Program operators on a craft generator                      | [Program operators](/guide/advanced/program-operators)     |
+| `catchTag`, `retry`                                         | Operators for `.pipe(...)`                                  | [Program operators](/guide/advanced/program-operators)     |
+| `withProviders`, `withDynamicProviders`, `DynamicProviders` | Providers of a component, stable or chosen from its inputs  | [Customization](/guide/components/customization)           |
+| `ProvidedServiceNames` (`@craft-ts/core`)                   | Service names guaranteed by a fixed provider list           | [Service providers](/guide/app/craft-service)              |
+| `CraftComponentMissingProviders` (`@craft-ts/component`)    | Services a test still needs to provide for a component      | [Customization](/guide/components/customization)           |
+| `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                 | [Content projection](/guide/components/content-projection) |
+| `craftGenericComponent`, `callProps`                        | A component with type parameters, such as a table           | [Generic components](/guide/components/generic-components) |
+| `GenericComponentScope`, `SealedGenericNode`                | Types behind `providers` and sealed generic components      | [Generic components](/guide/components/generic-components) |
+| `safeLocalImageUrl`                                         | Checks a `blob:` or `data:` image URL for `<img src>`       | [File uploads](/guide/app/file-uploads#preview)            |
+| `canvas`, `video`, `source`, `kbd`                          | Typed helpers for these HTML elements                       | [Components](/guide/components/#what-it-returns)           |
+| `linearGradient`, `stop`, `tspan`, `svgText`                | Typed helpers for these SVG elements; `svgText` is `<text>` | [Components](/guide/components/#what-it-returns)           |
 
 ## Insertions
 
@@ -289,21 +292,22 @@ are imported from `@craft-ts/core/testing`.
 without `craftStyle` from `@craft-ts/style/vite` in the Vite config. See
 [Activating the style system](/guide/style/setup).
 
-| Symbol                                                                                                                               | What it does                                                        | Page                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------- |
-| `craftStyle`, `emitStyles`, `renderCss`, `styleDump`, `findStyleModules`                                                             | The build-time emitter and its artefacts (`@craft-ts/style/vite`)   | [Activating the style system](/guide/style/setup) |
-| `definePalette`, `darkOf`, `palette`                                                                                                 | Colour tokens carrying both of their values, plus the default set   | [Defining a design system](/guide/style/define)   |
-| `defineBreakpoints`, `at`, `above`, `below`                                                                                          | The viewport axis, as an ordered one                                | [Defining a design system](/guide/style/define)   |
-| `defineStateAxis`, `defineAxis`, `onlyVarsOfKind`, `axisPoint`                                                                       | Attribute-driven axes, with an optional write constraint            | [Defining a design system](/guide/style/define)   |
-| `defineContainer`                                                                                                                    | A container axis, closed at the element that declares the container | [Defining a design system](/guide/style/define)   |
-| `scheme`, `motion`, `forcedColors`, `contrast`, `scrollState`, `descendant`                                                          | The standard axes, driven by the user agent or by element state     | [Axes and the matrix](/guide/style/variants)      |
-| `cssVars`, `kind`, `assign`, `set`                                                                                                   | Typed custom properties, registered through `@property`             | [Tokens and variables](/guide/style/tokens)       |
-| `space`, `unit`, `radii`, `radius`, `lineWidth`, `num`, `text`, `font`                                                               | The closed value scales — no value is a string                      | [Tokens and variables](/guide/style/tokens)       |
-| `unsafeLength`, `unsafeAssume`                                                                                                       | The marked escape hatches; both propagate `unproven`                | [Tokens and variables](/guide/style/tokens)       |
-| `craftStyles`, `when`                                                                                                                | A sheet, and conjunction by nesting                                 | [Axes and the matrix](/guide/style/variants)      |
-| `requires`, `provides`, `declares`, `assertContextSatisfied`, `scrollPort`, `noClipping`, `containerType`, `clipOverflow`            | Context obligations, and where they become an error                 | [Context obligations](/guide/style/obligations)   |
-| `visualMatrix`, `applyScenario`, `branch`, `contentCases`, `assertExhaustiveVisualMatrix`, `baselinesIn`                             | The scenario matrix (`@craft-ts/style-testing`)                     | [Testing visual states](/guide/style/testing)     |
-| `matrixSizeByComponent`, `impactedClasses`, `varsWrittenBy`, `danglingVars`, `unproven`, `extractionGaps`, `undischargedObligations` | Graph queries over the style dump (`@craft-ts/dev-tools`)           | [Testing visual states](/guide/style/testing)     |
+| Symbol                                                                                                                               | What it does                                                        | Page                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `craftStyle`, `emitStyles`, `renderCss`, `styleDump`, `findStyleModules`                                                             | The build-time emitter and its artefacts (`@craft-ts/style/vite`)   | [Activating the style system](/guide/style/setup)                           |
+| `definePalette`, `darkOf`, `palette`                                                                                                 | Colour tokens carrying both of their values, plus the default set   | [Defining a design system](/guide/style/define)                             |
+| `defineBreakpoints`, `at`, `above`, `below`                                                                                          | The viewport axis, as an ordered one                                | [Defining a design system](/guide/style/define)                             |
+| `defineStateAxis`, `defineAxis`, `onlyVarsOfKind`, `axisPoint`                                                                       | Attribute-driven axes, with an optional write constraint            | [Defining a design system](/guide/style/define)                             |
+| `defineContainer`                                                                                                                    | A container axis, closed at the element that declares the container | [Defining a design system](/guide/style/define)                             |
+| `scheme`, `motion`, `forcedColors`, `contrast`, `scrollState`, `descendant`, `disclosure`                                            | The standard axes, driven by the user agent or by element state     | [Axes and the matrix](/guide/style/variants)                                |
+| `cssVars`, `kind`, `assign`, `set`                                                                                                   | Typed custom properties, registered through `@property`             | [Tokens and variables](/guide/style/tokens)                                 |
+| `space`, `unit`, `radii`, `radius`, `lineWidth`, `num`, `text`, `font`                                                               | The closed value scales — no value is a string                      | [Tokens and variables](/guide/style/tokens)                                 |
+| `anchorName`, `positionAnchor`, `positionArea`, `fieldSizing`                                                                        | Anchor positioning and content-sized fields                         | [Tokens and variables](/guide/style/tokens#the-property-table-is-generated) |
+| `unsafeLength`, `unsafeAssume`                                                                                                       | The marked escape hatches; both propagate `unproven`                | [Tokens and variables](/guide/style/tokens)                                 |
+| `craftStyles`, `when`                                                                                                                | A sheet, and conjunction by nesting                                 | [Axes and the matrix](/guide/style/variants)                                |
+| `requires`, `provides`, `declares`, `assertContextSatisfied`, `scrollPort`, `noClipping`, `containerType`, `clipOverflow`            | Context obligations, and where they become an error                 | [Context obligations](/guide/style/obligations)                             |
+| `visualMatrix`, `applyScenario`, `branch`, `contentCases`, `assertExhaustiveVisualMatrix`, `baselinesIn`                             | The scenario matrix (`@craft-ts/style-testing`)                     | [Testing visual states](/guide/style/testing)                               |
+| `matrixSizeByComponent`, `impactedClasses`, `varsWrittenBy`, `danglingVars`, `unproven`, `extractionGaps`, `undischargedObligations` | Graph queries over the style dump (`@craft-ts/dev-tools`)           | [Testing visual states](/guide/style/testing)                               |
 
 The same questions are MCP tools — `style_impact`, `style_matrix`,
 `style_debt` — see [the same questions from an agent](/guide/style/testing#the-same-questions-from-an-agent).

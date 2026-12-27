@@ -443,7 +443,8 @@ reactive; prefer the HTTP form for one-shots):
 
 **Settle semantics & exception routing:**
 
-- A resource settles when its `status` reaches `'resolved'` or `'exception'`. A loader `craftException`
+- A resource settles when its `status` reaches `'resolved'`, `'local'` (a value set by hand or
+  restored from storage), `'exception'` or `'error'`. A loader `craftException`
   **short-circuits** to `handleExceptions`; a thrown loader error is **rethrown**; otherwise the
   resolved value is returned.
 - An HTTP call's declared business `exceptions` short-circuit to `handleExceptions`. The generic

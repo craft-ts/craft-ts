@@ -62,7 +62,8 @@ The tutorial's page takes no input, but most components do. They are the
 <<< @/tests/snippets/learn/01-first-state/user-card.spec.ts#user-card
 
 An `Input<T>` is a yieldable reader: `yield* user()` reads the current value, and
-`deepYieldable` keeps `user.name` a reader. An `Output<H>` is a plain callback.
+`deepYieldable` keeps `user.name` a reader. An `Output<H>` is a callback: call it
+with `yield* emitOutput(onRemove, value)`.
 At the call site you pass the reader itself, as in
 `UserCard({ user: task, onRemove })`.
 

@@ -154,19 +154,36 @@ class InputShellHandler implements ProxyHandler<object> {
 
 const reportedUnread = new Set<string>();
 
-/** Says once per component and name that a call-site prop goes nowhere. */
+/**
+ * Says once per component and name that a call-site prop goes nowhere. A name
+ * the template's source mentions is not reported: an input read later, in an
+ * event handler, has not been read when the component finishes rendering.
+ */
 export function reportUnreadInputs(
   component: string,
   keys: readonly string[],
+  template: (...args: never[]) => unknown,
 ): void {
   for (const key of keys) {
     const id = `${component}\n${key}`;
     if (reportedUnread.has(id)) continue;
     reportedUnread.add(id);
+    if (mentions(Function.prototype.toString.call(template), key)) continue;
     console.warn(
       `[craft component] "${key}" passed to ${component} was not read while it rendered. It is not a host property, so it is not applied to any element. Read it as an input, or set an element attribute with attrs: { '${key}': … }.`,
     );
   }
+}
+
+/**
+ * May `source` read `name`? As a member (`inputs.name`) or as a word of its
+ * own; `name: …` only writes a property, such as an element attribute.
+ */
+function mentions(source: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    `\\.\\s*${escaped}(?![\\w$-])|(?<![\\w$-])${escaped}(?![\\w$-]|['"]?\\s*:)`,
+  ).test(source);
 }
 
 /** The one object a component template receives: its inputs, by name. */

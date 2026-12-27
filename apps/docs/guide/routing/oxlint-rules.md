@@ -3161,7 +3161,7 @@ Also available on their own as `craftRules.configs.security`.
 | `craft-ts/require-route-security-policy`   | every rendered route declares its `ssr` policy                                                         | `error`       |
 | `craft-ts/require-server-function-timeout` | `createServer` with server functions sets `runtimeOptions.timeoutMs` and `runtimeOptions.maxBodyBytes` | `error`       |
 | `craft-ts/no-auth-token-in-local-storage`  | no authentication material in `localStorage` or `sessionStorage`                                       | `error`       |
-| `craft-ts/no-raw-user-url`                 | a dynamic URL goes through `safeUrl()`, `safeResourceUrl()` or `safeUrlList()`                         | `error`       |
+| `craft-ts/no-raw-user-url`                 | a dynamic URL goes through `safeUrl()`, `safeResourceUrl()`, `safeUrlList()` or `safeLocalImageUrl()`  | `error`       |
 | `craft-ts/no-unsafe-transfer-state`        | SSR transfer states its policy explicitly                                                              | `error`       |
 | `craft-ts/no-unsafe-html`                  | no raw HTML sink, `eval` or `document.write`; `unsafeHtml` needs an `allowUnsafe(...)` exception       | `error`       |
 | `craft-ts/no-trust-forwarded-headers`      | `x-forwarded-*` headers are read only in the proxy boundary module                                     | `error`       |

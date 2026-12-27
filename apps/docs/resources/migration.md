@@ -328,6 +328,8 @@ Services and primitives are identified by their runtime name, so two views canno
 both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+Since 0.21, a primitive name only has to be [unique in its
+owner](#architecture-tests-and-css-values).
 
 ## Upgrading to 0.21
 
@@ -415,8 +417,9 @@ The application runs as before.
 ### `insertPersisted` replaces `insertQueryCache` outside queries
 
 **Breaking.** `state`, `mutation` and `asyncProcess` now persist with
-`insertPersisted`. A `query` keeps `insertQueryCache`. Each insertion refuses the
-primitives of the other with a type error that names the right one.
+[`insertPersisted`](/guide/state/persistence#the-forms). A `query` keeps
+`insertQueryCache`. Each insertion refuses the primitives of the other with a
+type error that names the right one.
 
 ```typescript
 // Before
@@ -445,14 +448,16 @@ exported or shared insertion, a re-export) and the options that no longer exist.
   the former five minutes.
 - A `mutation`, or an `asyncProcess` with a `method` or a `source`, restores its
   last successful result when it is created and runs nothing. An interrupted run
-  is no longer restarted by itself.
+  is no longer restarted by itself. See [what a reopening
+  restores](/guide/state/persistence#what-a-reopening-restores).
 
 ### `state` follows the reader it is created from
 
 **Breaking.** A `state` created from another state or a `craftComputed` used to
-keep the first value. It now takes the new value when its source changes, in
-place of a value written with `set` or `update`. For a one-time copy, such as a
-form draft, use a factory:
+keep the first value. It now [takes the new value when its source
+changes](/guide/state/local-state#deriving-from-another-reader), in place of a
+value written with `set` or `update`. For a one-time copy, such as a form draft,
+use a factory:
 
 ```typescript
 // Before
@@ -469,7 +474,8 @@ yield* state('draft', function* () {
 **Breaking.** When a `query` reloads with unchanged params and fails, `value()`
 keeps the last value and `hasValue()` stays `true`, with `status()` at
 `'error'`. Code that read a missing value as a failure must read `status()` or
-`error()`. A failed load for new params still has no value.
+`error()`. A failed load for new params still has no value. See
+[Exceptions](/guide/state/server-state#exceptions).
 
 ### `exceptions().params` and `.loader` are `undefined` when nothing failed
 
@@ -483,29 +489,44 @@ stays a record.
 **Breaking.** When a new run replaces the current one, the sleep of the old run
 is cancelled and the code after it does not run, as in a `query`: a debounce
 runs once. Work that every call must complete after a delay belongs in a
-`mutation`.
+`mutation`. See [Triggering from an
+event](/guide/state/async-process#triggering-from-an-event).
 
 ### A file in a JSON payload no longer compiles
 
 **Breaking.** A `FormData`, `File`, `Blob`, `ArrayBuffer`, `URLSearchParams` or
 stream given as a JSON payload, or nested in one, was sent empty. Send it as the
-whole body with `postBinary`, `putBinary` or `patchBinary`:
+[whole body](/guide/state/server-state#uploading-a-raw-binary-body) with
+`CraftBinaryHttpClient`:
 
 ```typescript
-yield* CraftHttpClient.postBinary(({ response }) => ({
+// Before
+yield* CraftHttpClient.post(({ response }) => ({
   url: '/api/files',
   payload: file,
-  parse: response<void>(),
+  success: response<void>(),
+}));
+
+// After
+yield* CraftBinaryHttpClient.post(({ response }) => ({
+  url: '/api/files',
+  payload: file,
+  success: response<void>(),
 }));
 ```
 
-`response.responseBlob()` and `response.responseArrayBuffer()` read a binary
-response. A call on a union of two HTTP clients no longer compiles for `post`,
+A client made with `craftHttpClient(...)` has `postBinary`, `putBinary` and
+`patchBinary`. To read a binary response, declare
+[`success: responseBlob()`](/guide/state/server-state#downloading-a-file) or
+`success: responseArrayBuffer()`.
+
+A call on a union of two HTTP clients no longer compiles for `post`,
 `put` and `patch`: type the variable as one client.
 
 ### Guards and blockers
 
-**Breaking.**
+**Breaking.** See [Route guards](/guide/routing/guards) and [Block a
+navigation](/guide/routing/navigation-behaviour#block-a-navigation-router-block).
 
 - A guard that redirects or answers `stay()` replaces the history entry: Back no
   longer returns to the refused address. A test that expects
@@ -521,9 +542,12 @@ response. A call on a union of two HTTP clients no longer compiles for `post`,
 - `craftUntilDefined` given a reader waits for its value and returns it, where it
   used to return the reader. Remove a second read of the result.
 
+`craftUntilSettled` now also returns for a resource whose value was set by hand or
+restored from storage. The guard used to wait forever.
+
 ### Component inputs and props
 
-**Breaking.**
+**Breaking.** See [Inputs and outputs](/guide/components/#inputs-and-outputs).
 
 - An optional output (`pick?: Output<(id: number) => void>`) is now checked: a
   handler of the wrong type no longer compiles.
@@ -538,14 +562,17 @@ response. A call on a union of two HTTP clients no longer compiles for `post`,
   takes a translated text. Code that calls an input obtained from `PropsOf`
   must narrow it first.
 
-In development, a prop that nothing reads is reported in the console. To set an
-attribute on the root element, use `attrs`.
+In development, a prop that the component neither reads while it renders nor
+names in its template is reported in the console. To set an
+attribute on the root element, use
+[`attrs`](/guide/components/#attributes-and-unread-props).
 
 ### Generic components use `craftGenericComponent`
 
 **Breaking**, for lint with the `recommended` preset. `craftComponent` fixed the type
 parameters of its template to their constraint without saying so.
-`craft-ts/no-generic-craft-component` now reports it:
+`craft-ts/no-generic-craft-component` now reports it. See [Generic
+components](/guide/components/generic-components).
 
 ```typescript
 // Before
@@ -564,7 +591,8 @@ const List = craftGenericComponent(
 
 ### Bound controls and drag
 
-**Breaking.**
+**Breaking.** See [Bind a field to the DOM](/guide/forms/#bind-a-field-to-the-dom)
+and [Drag and swipe](/guide/components/directives#drag-and-swipe).
 
 - `disabled`, `readOnly` and `required` written on a bound control apply when the
   template or the field says so. For `min`, `max`, `pattern`, `minLength` and
@@ -575,8 +603,10 @@ const List = craftGenericComponent(
 
 ### `craftMethod` refuses a body that waits
 
-**Breaking.** A `craftMethod` that uses `craftAwait` or `craftSleep` already
-failed when called; it no longer compiles. Use `craftGen` for the waiting steps.
+**Breaking.** A [`craftMethod`](/guide/reactivity/craft-method) that uses
+`craftAwait` or `craftSleep` already failed when called; it no longer compiles. Use
+[`craftGen`](/guide/concepts/generators#craftgen-—-a-tracked-generator-outside-a-service)
+for the waiting steps.
 
 ### A service member named `reload` or `refresh` keeps its own type
 
@@ -593,6 +623,8 @@ exceptions of its context received `unknown` from a `mutation` and an
 exception it could ignore.
 
 ### New lint errors
+
+Each rule is described in [Oxlint rules](/guide/routing/oxlint-rules).
 
 - `craft-ts/require-emit-output`: call an output with `yield* emitOutput(output)`.
   A direct call dropped a handler written as a generator. `oxlint --fix` rewrites
@@ -611,7 +643,8 @@ no longer are. Some `craft-ts/...` disable comments may have become unused.
 
 ### Architecture tests and CSS values
 
-- Two components or services may each declare a primitive with the same name.
+- Two components or services may each declare a primitive with [the same
+  name](/guide/testing/architecture/runtime-entity-names).
   Remove the `runtime-entity-names-unique` waivers reported as stale, regenerate
   the catalog, and look such a name up as `Owner.name`.
 - `craft-migrate --fail-on-manual` fails while an Angular `@Component`,

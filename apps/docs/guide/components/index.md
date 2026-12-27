@@ -65,9 +65,10 @@ They are the **members of the single parameter**, typed with `Input<T>` and
 <<< @/tests/snippets/guide/components/index/usercard.spec.ts#usercard
 
 An `Input<T>` **is a yieldable reader** — `yield* user()` reads the current
-value. An `Output<H>` is a plain callback: call it. From a generator, use
-`yield* emitOutput(inputs.pick, value)` (`@craft-ts/core`): it also runs a handler
-written as a generator, and accepts an output the caller left out.
+value. Call an `Output<H>` with `yield* emitOutput(inputs.pick, value)`
+(`@craft-ts/core`). It also runs a handler written as a generator, and accepts an
+output the caller left out. A direct call does neither: `craft-ts/require-emit-output`
+reports it.
 
 Rendering a child is a function call, so there is no binding layer to get wrong:
 
@@ -75,12 +76,12 @@ Rendering a child is a function call, so there is no binding layer to get wrong:
 UserCard({ user: currentUser, onRemove: removeUser });
 ```
 
-| Contract               | Craft                                     |
-| ---------------------- | ----------------------------------------- |
-| Input                  | an `Input<T>` member of the inputs object |
-| Output                 | an `Output<H>` member, called directly    |
-| Component call         | `UserCard({ user: u, onRemove: fn })`     |
-| Missing required input | **compile error**                         |
+| Contract               | Craft                                                    |
+| ---------------------- | -------------------------------------------------------- |
+| Input                  | an `Input<T>` member of the inputs object                |
+| Output                 | an `Output<H>` member, run with `yield* emitOutput(...)` |
+| Component call         | `UserCard({ user: u, onRemove: fn })`                    |
+| Missing required input | **compile error**                                        |
 
 When the value never changes, an input typed with a primitive also takes the
 value itself, and a text input takes what a text child does:
@@ -101,9 +102,10 @@ absent, the instance is mounted again instead, and its local state starts over.
 
 ## What it returns
 
-Nodes are built with hyperscript helpers — `div`, `ul`, `button`, and `h(tag, …)`
-for anything without one. Pass a yieldable reader to a binding. Use a generator
-when the binding must format or call a method:
+Nodes are built with hyperscript helpers — `div`, `ul`, `button`, `video`,
+`source`, `canvas`, `kbd`… — and `h(tag, …)` for anything without one.
+Pass a yieldable reader to a binding. Use a generator when the binding must format
+or call a method:
 
 ```typescript
 return [
@@ -128,7 +130,8 @@ return svg({ viewBox: '0 0 24 24', 'aria-hidden': true }, [
 server rendering. `foreignObject` switches its children back to HTML. Shape
 helpers include `path`, `circle`, `rect`, `g`, `linearGradient`, `stop`, `tspan`
 and `svgText` (the `<text>` element); `h()` also accepts SVG tags.
-URL bindings retain the usual security checks.
+URL bindings retain the usual security checks. To show a file the user has just
+chosen, see [Preview a chosen image](/guide/app/file-uploads#preview).
 
 The same binding boundary applies to attributes, DOM properties, classes,
 styles, and host props. Prefer exposing a derived reader on the primitive
@@ -301,4 +304,5 @@ MenuButton({ attrs: { popovertarget: 'menu' } });
 ```
 
 In development, a prop that the component did not read while it rendered is
-reported once in the console. It is usually a misspelt input name.
+reported once in the console. It is usually a misspelt input name. An input that
+the component names but reads later, in an event handler, is not reported.

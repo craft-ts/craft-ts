@@ -64,7 +64,7 @@ Use `::: warning`, `::: tip`, `::: details` for caveats. Contrast with Angular i
 
 Do **not** document `injectX`, `XToYield`, `MaybeSignal`, or `toValue()` as the way to write Craft. Current inputs:
 
-- Component: factory params typed `Input<T>` / `Output<H>`, consumed with `yield*`.
+- Component: factory params typed `Input<T>` / `Output<H>`. Read an input with `yield*`; call an output with `yield* emitOutput(output, value)`.
 - Service: `function* (inputs: { x: CraftServiceInput<T> })`, consumed with `yield* inputs.x()`. The call site may pass a value, an Angular signal, or a Craft reader; the factory always yields the reader.
 - Authored reactivity: `state` / `craftComputed(function*)`, never `signal()` / `computed()` / `linkedSignal()`.
 - `signal()` is OK only in Angular-class interop (`integrate-existing`, class examples in `craft-method` / `craft-computed`) and in template-test harness (`markYieldableValue(signal(...), 'name')`).
