@@ -64,9 +64,10 @@ export function connectDebugSessionDialogCapture(
       replayState = undefined;
     };
   };
-  dialogControllers.set(target, { startReplay });
+  const controller: DialogController = { startReplay };
+  dialogControllers.set(target, controller);
 
-  target.alert = function (message?: string): void {
+  const patchedAlert = function (message?: string): void {
     const text = normalizeDialogMessage(message);
     const replay = nextReplayDialog('alert');
     if (replayState) {
@@ -85,7 +86,7 @@ export function connectDebugSessionDialogCapture(
     }
   };
 
-  target.confirm = function (message?: string): boolean {
+  const patchedConfirm = function (message?: string): boolean {
     const text = normalizeDialogMessage(message);
     const replay = nextReplayDialog('confirm');
     if (replayState) {
@@ -105,7 +106,7 @@ export function connectDebugSessionDialogCapture(
     }
   };
 
-  target.prompt = function (
+  const patchedPrompt = function (
     message?: string,
     defaultValue?: string,
   ): string | null {
@@ -131,12 +132,18 @@ export function connectDebugSessionDialogCapture(
     }
   };
 
+  target.alert = patchedAlert;
+  target.confirm = patchedConfirm;
+  target.prompt = patchedPrompt;
+
   return () => {
     replayState = undefined;
-    dialogControllers.delete(target);
-    target.alert = originalAlert;
-    target.confirm = originalConfirm;
-    target.prompt = originalPrompt;
+    // Another application on the page may have installed its own since.
+    if (dialogControllers.get(target) === controller)
+      dialogControllers.delete(target);
+    if (target.alert === patchedAlert) target.alert = originalAlert;
+    if (target.confirm === patchedConfirm) target.confirm = originalConfirm;
+    if (target.prompt === patchedPrompt) target.prompt = originalPrompt;
   };
 
   function captureDialogStart(

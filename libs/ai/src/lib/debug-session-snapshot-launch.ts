@@ -4,6 +4,7 @@ import {
   type ɵinjectCraftPrimitiveRegistry,
   type ɵinjectPersistedStorageSnapshotRegistry,
 } from '@craft-ts/core/internal';
+import type { DestroyRef } from './host-runtime';
 import {
   isDebugAppSnapshot,
   type DebugAppSnapshot,
@@ -30,6 +31,8 @@ export type DebugSnapshotRestoreOptions = Readonly<{
   methods: ReturnType<typeof ɵinjectCraftMethodReplayRegistry>;
   /** Turns a recorded argument back into a value (dates, events, bigints…). */
   reviveArgument: (value: unknown) => unknown;
+  /** The application's: nothing of the restoration outlives it. */
+  destroyRef?: DestroyRef;
 }>;
 
 type LaunchOptions = DebugSnapshotRestoreOptions &
@@ -64,13 +67,15 @@ export async function restoreDebugAppSnapshot(
   await options.storageRegistry.restore(snapshot.storage);
   options.registry.restore(snapshot.primitives);
   const releaseRestoredValues = () => {
+    clearTimeout(releaseTimer);
     ɵclearCraftPrimitiveReplaySnapshots(options.registry);
     window.removeEventListener('pointerdown', releaseRestoredValues, true);
     window.removeEventListener('keydown', releaseRestoredValues, true);
   };
   window.addEventListener('pointerdown', releaseRestoredValues, true);
   window.addEventListener('keydown', releaseRestoredValues, true);
-  setTimeout(releaseRestoredValues, SNAPSHOT_RELEASE_MS);
+  const releaseTimer = setTimeout(releaseRestoredValues, SNAPSHOT_RELEASE_MS);
+  options.destroyRef?.onDestroy(releaseRestoredValues);
   return {
     warnings: snapshot.warnings,
     ...(snapshot.inFlight
@@ -187,11 +192,15 @@ export function startDebugSnapshotLaunch(
       }
     };
 
-    const finish = () => {
-      if (settled) return;
+    const stopWaiting = () => {
       settled = true;
       clearTimeout(timeout);
       window.removeEventListener('message', onMessage);
+    };
+
+    const finish = () => {
+      if (settled) return;
+      stopWaiting();
       clearStorageRestoredMarker();
       // The launch id must not become router state.
       const url = new URL(location.href);
@@ -247,6 +256,11 @@ export function startDebugSnapshotLaunch(
       });
       finish();
     }, SNAPSHOT_WAIT_MS);
+    // The URL keeps its launch id: the next application can still claim it.
+    options.destroyRef?.onDestroy(() => {
+      stopWaiting();
+      resolve();
+    });
     send('snapshot-request');
   });
 }

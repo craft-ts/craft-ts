@@ -16,9 +16,10 @@ export function connectDebugSessionFetchCapture(
   if (typeof window === 'undefined') return () => undefined;
   const originalFetch = window.fetch;
   const markerTarget = globalThis as unknown as Record<string, unknown>;
-  const previousRecorderMarker =
-    markerTarget['__craftDebugSessionFetchCaptureInstalled'];
-  markerTarget['__craftDebugSessionFetchCaptureInstalled'] = true;
+  // A count: applications sharing a page do not leave in the order they came.
+  const recorders = () =>
+    Number(markerTarget['__craftDebugSessionFetchCaptureInstalled'] ?? 0);
+  markerTarget['__craftDebugSessionFetchCaptureInstalled'] = recorders() + 1;
   const sessionSalt = getDebugSessionReferenceSalt(session);
   let sequence = 0;
   const wrappedFetch: typeof fetch = async (input, init) => {
@@ -151,13 +152,10 @@ export function connectDebugSessionFetchCapture(
 
   return () => {
     if (window.fetch === wrappedFetch) window.fetch = originalFetch;
-    if (markerTarget['__craftDebugSessionFetchCaptureInstalled'] === true) {
-      if (previousRecorderMarker === undefined)
-        delete markerTarget['__craftDebugSessionFetchCaptureInstalled'];
-      else
-        markerTarget['__craftDebugSessionFetchCaptureInstalled'] =
-          previousRecorderMarker;
-    }
+    const left = recorders() - 1;
+    if (left > 0)
+      markerTarget['__craftDebugSessionFetchCaptureInstalled'] = left;
+    else delete markerTarget['__craftDebugSessionFetchCaptureInstalled'];
   };
 }
 

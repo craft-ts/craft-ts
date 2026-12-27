@@ -153,6 +153,9 @@ export const appConfig = craftAppConfig().pipe(
 Prefer `onAppStart` when the work belongs to a service: its dependencies are
 then tracked and visible in the service graph.
 
+The returned value only serves to wait for startup: a returned function is never
+called, so clean up through `inject(DestroyRef).onDestroy(...)`.
+
 ## Waiting for the first render
 
 When a start function or an `onAppStart` callback returns a promise or a stream,
