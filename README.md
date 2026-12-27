@@ -5,8 +5,7 @@
 <h1 align="center">@craft-ts/core</h1>
 
 <p align="center">
-  Type-safe, declarative building blocks for applications.<br />
-  <strong>Declare. Yield. Derive. Compile — no surprises.</strong>
+  <strong>The frontend framework your compiler understands</strong>
 </p>
 
 <p align="center">

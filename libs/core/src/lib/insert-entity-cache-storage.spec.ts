@@ -405,7 +405,7 @@ describe('insertEntityCacheStorage', () => {
         typeof unprovenRoutes
       >;
       expectTypeOf<Check>().toEqualTypeOf<
-        ['The StoragePersister service is not provided in path: "page"']
+        ['Missing provider for the StoragePersister service in path: "page"']
       >();
       // @ts-expect-error - StoragePersister is not provided: the route cannot run.
       type _CanRun = CanRun<Check>;

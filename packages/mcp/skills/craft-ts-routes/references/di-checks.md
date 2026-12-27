@@ -26,4 +26,4 @@ one DI check in every `craftRoutes` file, including collections mounted through 
   service. An open value (`{}`, `object`, `Record<string, …>`, a weak type, a
   service's metadata) discharges nothing.
 - A provider with no output still discharges its own name and no other: a service nobody provides
-  stays refused (`The B service is not provided in path: "page"`).
+  stays refused (`Missing provider for the B service in path: "page". Fix: withProviders(() => [provideB()])`).

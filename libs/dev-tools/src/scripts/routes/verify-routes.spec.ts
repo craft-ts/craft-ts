@@ -74,7 +74,7 @@ describe('route verification', () => {
   it('matches all expected diagnostic fragments', () => {
     expect(
       matchRouteVerificationDiagnostics(
-        'The VerifyMissingService service is not provided in path: "missing-provider"',
+        'Missing provider for the VerifyMissingService service in path: "missing-provider"',
         ['VerifyMissingService', 'path: "missing-provider"'],
       ),
     ).toEqual(['VerifyMissingService', 'path: "missing-provider"']);

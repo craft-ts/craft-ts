@@ -106,10 +106,79 @@ type InputErrorMessage<
   Context extends string,
 > = `Input "${Name}" is not provided in ${Context}`;
 
+type IdentifierCharacter =
+  | Letter
+  | Uppercase<Letter>
+  | '0'
+  | '1'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | '_'
+  | '$';
+
+type Letter =
+  | 'a'
+  | 'b'
+  | 'c'
+  | 'd'
+  | 'e'
+  | 'f'
+  | 'g'
+  | 'h'
+  | 'i'
+  | 'j'
+  | 'k'
+  | 'l'
+  | 'm'
+  | 'n'
+  | 'o'
+  | 'p'
+  | 'q'
+  | 'r'
+  | 's'
+  | 't'
+  | 'u'
+  | 'v'
+  | 'w'
+  | 'x'
+  | 'y'
+  | 'z';
+
+/** Whether `provide<Name>` can be written as an identifier. ASCII only. */
+type IsIdentifierPart<Text extends string> =
+  Text extends `${infer Head}${infer Tail}`
+    ? Head extends IdentifierCharacter
+      ? IsIdentifierPart<Tail>
+      : false
+    : true;
+
+/**
+ * The correction, only where `withProviders(() => [provideX()])` is one: a
+ * `toProvide` service whose provider takes no argument and does not run at
+ * app start. Anywhere else the message says nothing rather than something
+ * wrong.
+ */
+type ProviderFix<Name extends string, Dependency> = [Dependency] extends [
+  { providedIn: 'toProvide' },
+]
+  ? [Dependency] extends [{ providerNeedsArgument: true } | { appStart: true }]
+    ? ''
+    : IsIdentifierPart<Name> extends true
+      ? `. Fix: withProviders(() => [provide${Capitalize<Name>}()])`
+      : ''
+  : '';
+
 type InjectedErrorMessage<
   Name extends string,
   Context extends string,
-> = `The ${Name} service is not provided in ${Context}`;
+  Dependency,
+> = `Missing provider for the ${Name} service in ${Context}${ProviderFix<Name, Dependency>}`;
 
 type InputErrorMessagesFromNames<
   Names extends readonly unknown[],
@@ -124,10 +193,11 @@ type InputErrorMessagesFromNames<
 type InjectedErrorMessagesFromNames<
   Names extends readonly unknown[],
   Context extends string,
+  Missing,
 > = Names extends readonly [infer Head extends string, ...infer Tail]
   ? [
-      InjectedErrorMessage<Head, Context>,
-      ...InjectedErrorMessagesFromNames<Tail, Context>,
+      InjectedErrorMessage<Head, Context, Missing[Head & keyof Missing]>,
+      ...InjectedErrorMessagesFromNames<Tail, Context, Missing>,
     ]
   : [];
 
@@ -304,7 +374,12 @@ export type RouteCheckedDI<
                   string
                 >
               >,
-              Context
+              Context,
+              ResolvedMissing<
+                ComponentDeps,
+                AvailableProviderNames,
+                ProvidedValues
+              >
             >,
           ] extends infer Errors extends string[]
         ? Errors extends []

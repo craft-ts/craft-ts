@@ -1918,7 +1918,15 @@ export type CraftRouteYieldHelper<
   ServiceYieldRequest<
     'toProvide',
     Output,
-    ServiceTrackingMetadata<Name, 'toProvide', Output, never>
+    ServiceTrackingMetadata<
+      Name,
+      'toProvide',
+      Output,
+      never,
+      undefined,
+      // Its provider takes the value the route resolves.
+      { resolve: () => Output }
+    >
   >,
   Output,
   unknown
@@ -2064,7 +2072,15 @@ export type CraftRouteHelper<Name extends string, Output> = () => Generator<
   ServiceYieldRequest<
     'toProvide',
     Output,
-    ServiceTrackingMetadata<Name, 'toProvide', Output, never>
+    ServiceTrackingMetadata<
+      Name,
+      'toProvide',
+      Output,
+      never,
+      undefined,
+      // Its provider takes the value the route resolves.
+      { resolve: () => Output }
+    >
   >,
   Output,
   unknown

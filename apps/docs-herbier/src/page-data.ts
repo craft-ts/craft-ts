@@ -49,7 +49,10 @@ export const pageDataFile = (route: string): string =>
  * adds: `/craft/guide/a.html` → `/guide/a`, `/craft/guide/index.html` → `/guide/`.
  * `undefined` for a path outside the base.
  */
-export const routeOfPath = (pathname: string, base: string): string | undefined => {
+export const routeOfPath = (
+  pathname: string,
+  base: string,
+): string | undefined => {
   if (!pathname.startsWith(base)) return undefined;
   const route = `/${pathname.slice(base.length)}`
     .replace(/\.html$/, '')
@@ -58,12 +61,17 @@ export const routeOfPath = (pathname: string, base: string): string | undefined 
 };
 
 /**
- * The `<title>` of a page: the site's own on the home page, `404 | site` on the
- * not-found page, and the site's alone when a page has no title of its own.
+ * The `<title>` of a page: `headline | site` on the home page, so a search result says
+ * what the site is, `404 | site` on the not-found page, and the site's alone when a
+ * page has no title of its own.
  */
 export const documentTitle = (siteTitle: string, page: PageData): string => {
-  if (page.route === '/') return siteTitle;
-  const title = page.kind === 'notFound' ? '404' : page.title;
+  const title =
+    page.route === '/'
+      ? page.hero?.text
+      : page.kind === 'notFound'
+        ? '404'
+        : page.title;
   return title ? `${title} | ${siteTitle}` : siteTitle;
 };
 
@@ -72,7 +80,9 @@ export const documentDescription = (
   site: { readonly description?: string },
   page: PageData,
 ): string =>
-  page.kind === 'notFound' ? 'Not Found' : (page.description ?? site.description ?? '');
+  page.kind === 'notFound'
+    ? 'Not Found'
+    : (page.description ?? site.description ?? '');
 
 /**
  * Where the Markdown of a page is written, under the base: `/guide/a` is `guide/a.md`

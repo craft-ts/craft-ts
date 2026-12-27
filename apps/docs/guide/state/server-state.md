@@ -669,7 +669,7 @@ There is no `storage` option. The insertion reads the abstract
 
 Without that provider the service that declares the cache has an unprovided
 dependency, and a route or a component that uses it does not compile
-(`The StoragePersister service is not provided in path: "…"`).
+(`Missing provider for the StoragePersister service in path: "…"`).
 
 - **What is kept:** the whole cache, as JSON (entities must be serializable),
   each time a query changes it, and nothing before a query wrote. It expires as

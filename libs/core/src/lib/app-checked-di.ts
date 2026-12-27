@@ -69,7 +69,7 @@ type InputErrorMessage<
 type InjectedErrorMessage<
   Name extends string,
   Context extends string,
-> = `The ${Name} service is not provided in ${Context}`;
+> = `Missing provider for the ${Name} service in ${Context}`;
 
 type InputErrorMessagesFromNames<
   Names extends readonly unknown[],
