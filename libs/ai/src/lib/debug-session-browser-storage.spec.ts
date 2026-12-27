@@ -7,6 +7,7 @@ import {
   ɵrestoreWebStorage,
   type BrowserStorageSnapshot,
 } from './debug-session-browser-storage';
+import { ɵresetWithheldReports } from './debug-session-sensitive';
 
 function snapshot(
   overrides: Partial<BrowserStorageSnapshot> = {},
@@ -226,4 +227,61 @@ describe('browser storage replay snapshots', () => {
       cart: '[1]',
     });
   });
+});
+
+describe("the recorder's own storage keys", () => {
+  const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5f6e7a8b9c';
+  const origin = location.origin;
+  const scope = `:resume:${id}`;
+  const own = {
+    localStorage: [
+      [`craft-debug-session-id:${origin}`, id],
+      [`craft-debug-session-id:${origin}:activity`, `{"id":"${id}","at":1}`],
+      [`craft-debug-session-id:${origin}${scope}`, id],
+      [`craft-debug-session-id:${origin}${scope}:activity`, `{"at":1}`],
+    ],
+    sessionStorage: [
+      [`craft-debug-session-participant-id:${origin}`, id],
+      [`craft-debug-session-participant-id:${origin}${scope}`, id],
+      ['craft-debug-session-resume', `{"requestId":"${id}"}`],
+    ],
+  } as const;
+
+  function redact(overrides: Partial<BrowserStorageSnapshot>) {
+    ɵresetWithheldReports();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const result = redactBrowserStorageSnapshotForArchive(
+      snapshot(overrides),
+      {},
+    );
+    const warnings = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+    return { snapshot: result.snapshot, warnings };
+  }
+
+  it('are not reported as data withheld from the recording', () => {
+    expect(redact(own).warnings).toEqual([]);
+  });
+
+  it.each([
+    ['localStorage', 'craft-debug-session-id'],
+    ['localStorage', 'craft-debug-session-id:https://other.example'],
+    ['localStorage', `craft-debug-session-id:${origin}:secret`],
+    ['localStorage', `craft-debug-session-id:${origin}:resume:mine`],
+    ['localStorage', `my-craft-debug-session-id:${origin}`],
+    ['localStorage', `craft-debug-session-participant-id:${origin}`],
+    ['localStorage', 'craft-debug-session-resume'],
+    ['sessionStorage', `craft-debug-session-id:${origin}`],
+    ['sessionStorage', 'craft-debug-session-resume-token'],
+  ] as const)(
+    'leave a look-alike of the user in %s masked and reported: %s',
+    (store, key) => {
+      const result = redact({ [store]: [[key, 'hunter2']] });
+
+      expect(JSON.stringify(result.snapshot)).not.toContain('hunter2');
+      expect(result.warnings).toEqual([
+        expect.stringContaining('CRAFT_RECORDING_SENSITIVE_WITHHELD'),
+      ]);
+    },
+  );
 });

@@ -13,6 +13,7 @@ import {
   namesSensitiveData,
   reportWithheld,
 } from './debug-session-sensitive';
+import { isRecorderStorageKey } from './debug-session-storage-keys';
 
 export const INITIAL_BROWSER_STORAGE_EVENT = 'browser-storage-initial';
 /** Emitted whenever the origin storage differs from its last capture. */
@@ -137,7 +138,7 @@ function redactStoragePairs(
 ): BrowserStorageSnapshot['localStorage'] {
   return entries.map(([key, originalValue], index) => {
     if (!isSensitiveStorageName(key)) return [key, originalValue] as const;
-    reportWithheld(storeName, key);
+    if (!isRecorderStorageKey(storeName, key)) reportWithheld(storeName, key);
     let value = originalValue;
     try {
       const parsed: unknown = JSON.parse(originalValue);
