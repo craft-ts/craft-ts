@@ -194,14 +194,14 @@ export type SealedGenericNode<Node> =
     infer Props,
     infer ComponentDeps,
     infer Component,
-    any,
-    any,
-    any,
-    any,
+    infer _Template,
+    infer _Inputs,
+    infer _Requirements,
+    infer _Output,
     infer Channels
   >
     ? SealedComponent<Component> extends infer Sealed extends CraftComponent<
-        any,
+        PropsOf<Component>,
         ComponentDeps
       >
       ? ComponentCallNode<
