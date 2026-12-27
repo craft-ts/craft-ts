@@ -23,6 +23,7 @@
       "@craft-ts/component": ["../../libs/component/src/index.ts"],
       "@craft-ts/style": ["../../libs/style/src/index.ts"],
       "test-type": ["../../libs/test-type/src/index.ts"],
+      "@craft-ts/browser/element": ["../../libs/browser/src/element.ts"],
       "@craft-ts/browser/testing": ["../../libs/browser/src/testing.ts"],
       "@craft-ts/browser": ["../../libs/browser/src/index.ts"],
       "@craft-ts/ai": ["../../libs/ai/src/index.ts"]
