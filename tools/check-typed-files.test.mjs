@@ -60,6 +60,22 @@ describe('checkTypedFiles', () => {
     assert.deepEqual(unread(root), ['libs/a/e2e/x.ts']);
   });
 
+  it('does not count a target CI never runs', () => {
+    const root = repository({
+      ...lib,
+      'libs/a/tsconfig.spec.json': specConfig,
+      'libs/a/project.json': {
+        targets: {
+          'typecheck-architecture': {
+            command: 'tsc -p libs/a/tsconfig.spec.json',
+          },
+        },
+      },
+      'libs/a/e2e/x.ts': 'export {};',
+    });
+    assert.deepEqual(unread(root), ['libs/a/e2e/x.ts']);
+  });
+
   it('accepts it once a target runs that tsconfig', () => {
     const root = repository({
       ...lib,

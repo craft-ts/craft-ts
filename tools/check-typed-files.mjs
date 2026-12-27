@@ -81,7 +81,15 @@ const gitFiles = (root, ...patterns) =>
     .split('\0')
     .filter((file) => file && !file.startsWith('.references/'));
 
-/** What can name a tsconfig to run. Nx `inputs` only feed the cache. */
+/** Nx `inputs` only feed the cache; CI runs neither of these targets. */
+const NOT_A_CHECK = new Set([
+  'inputs',
+  'namedInputs',
+  'typecheck-architecture',
+  'typecheck-manifests',
+]);
+
+/** What can name a tsconfig to run. */
 function readCallers(root) {
   return gitFiles(
     root,
@@ -97,7 +105,7 @@ function readCallers(root) {
         file,
         text: file.endsWith('.json')
           ? JSON.stringify(JSON.parse(text), (key, value) =>
-              key === 'inputs' || key === 'namedInputs' ? undefined : value,
+              NOT_A_CHECK.has(key) ? undefined : value,
             )
           : text,
       };
