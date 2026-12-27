@@ -1,6 +1,8 @@
 'use strict';
 
 const { property, hyperscriptOf } = require('./hyperscript-walk.cjs');
+const { withTypes } = require('./rule-types.cjs');
+const { findVariable } = require('./craft-handle-utils.cjs');
 
 // These are the positions where a literal becomes text that a user can read.
 // Keep the list deliberately small: business values and technical strings are
@@ -285,14 +287,9 @@ function reportCopyLiterals(node, walk, depth = 0) {
       }
       const target = walk.resolve(node);
       if (!target) {
-        // Imported text-producing helpers cannot be followed into their
-        // module by this syntax-only rule. Flag the opaque boundary when its
-        // name declares that it returns user-facing copy.
-        if (
-          node.type === 'CallExpression' &&
-          node.callee.type === 'Identifier' &&
-          /(?:label|text|summary|describe)/i.test(node.callee.name)
-        )
+        // An imported helper cannot be followed into its module: what it
+        // returns is judged by its type, never by its name.
+        if (node.type === 'CallExpression' && walk.returnsImportedText(node))
           walk.report(node);
         return;
       }
@@ -342,7 +339,7 @@ function isIgnoredFile(filename) {
   );
 }
 
-module.exports = {
+module.exports = withTypes({
   meta: {
     type: 'problem',
     docs: {
@@ -482,10 +479,36 @@ module.exports = {
       return undefined;
     };
 
+    // Whether `call` runs an imported function answering a `string`. A
+    // translation reader answers a generator, so it never does. Without type
+    // information nothing is proven, and the rule says nothing.
+    const returnsImportedText = (call) => {
+      const root =
+        call.callee.type === 'MemberExpression'
+          ? call.callee.object
+          : call.callee;
+      if (root.type !== 'Identifier') return false;
+      const definition = findVariable(root, context.sourceCode)?.defs[0];
+      if (definition?.type !== 'ImportBinding') return false;
+      // A method of an imported value is that value's business, not a helper.
+      if (
+        root !== call.callee &&
+        definition.node.type !== 'ImportNamespaceSpecifier'
+      )
+        return false;
+      const services = context.sourceCode.parserServices ?? {};
+      const checker = services.program?.getTypeChecker?.();
+      const tsNode = services.esTreeNodeToTSNodeMap?.get(call);
+      if (!checker || !tsNode) return false;
+      const type = checker.getTypeAtLocation(tsNode).getNonNullableType();
+      return checker.typeToString(type) === 'string';
+    };
+
     // A computed's result is where technical values live: accept marked ones.
     const computedWalk = {
       report: reportLiteral,
       resolve,
+      returnsImportedText,
       resolveComputed: (node) =>
         isCraftComputedCall(node) ? computationOf(node) : undefined,
       isTechnical,
@@ -592,4 +615,4 @@ module.exports = {
       },
     };
   },
-};
+});

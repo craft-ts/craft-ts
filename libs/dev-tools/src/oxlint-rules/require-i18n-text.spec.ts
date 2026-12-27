@@ -1,4 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RuleLinter } from './rule-linter';
 import { withComponentImports } from './with-component-imports';
@@ -16,6 +19,33 @@ async function lint(code: string, filePath = 'src/app/page.ts') {
   });
   const [result] = linter.lintText(withComponentImports(code), filePath);
   return result.messages;
+}
+
+async function lintTyped(code: string) {
+  const directory = await mkdtemp(join(tmpdir(), 'require-i18n-text-'));
+  try {
+    await writeFile(
+      join(directory, 'helpers.ts'),
+      `export declare function shownRows(count: number): string;
+      export declare function textWidth(count: number): number;
+      export declare function describeCount(count: number): { total: number };
+      export declare function t(key: string): () => Generator<never, string, unknown>;`,
+    );
+    await writeFile(join(directory, 'page.ts'), withComponentImports(code));
+    await writeFile(
+      join(directory, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { strict: true }, include: ['*.ts'] }),
+    );
+    const linter = new RuleLinter({
+      cwd: directory,
+      plugins: { 'craft-ts': plugin },
+      rules: { 'craft-ts/require-i18n-text': 'error' },
+    });
+    const [result] = linter.lintFiles(['page.ts']);
+    return result.messages;
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
 }
 
 describe('require-i18n-text', () => {
@@ -98,13 +128,28 @@ describe('require-i18n-text', () => {
     expect(messages).toHaveLength(1);
   });
 
-  it('flags opaque imported text helpers in computed visible output', async () => {
+  it('judges an imported helper by the type it returns, not by its name', async () => {
+    const messages = await lintTyped(
+      `import { craftComputed } from '@craft-ts/core';
+      import * as helpers from './helpers';
+      import { shownRows, textWidth, describeCount, t } from './helpers';
+      const copy = craftComputed('copy', () => shownRows(3));
+      p(copy);
+      p(helpers.shownRows(3));
+      p(textWidth(3));
+      p(describeCount(3));
+      p(t('cart.title'));
+      `,
+    );
+    expect(messages).toHaveLength(2);
+  });
+
+  it('says nothing of an imported helper without type information', async () => {
     const messages = await lint(`
       import { describeSessionTraceFinding } from './compare';
-      const copy = craftComputed('copy', () => describeSessionTraceFinding(finding));
-      p(copy);
+      p(describeSessionTraceFinding(finding));
     `);
-    expect(messages).toHaveLength(1);
+    expect(messages).toEqual([]);
   });
 
   it('does not inspect catalogues, tests or server files', async () => {
