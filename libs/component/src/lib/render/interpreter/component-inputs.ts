@@ -11,6 +11,7 @@ import {
   YIELDABLE_METHOD,
   isYieldableValue,
   yieldableInvocation,
+  isCraftDevMode,
 } from '@craft-ts/core';
 import { CONTENT_DECLARATION_CONTEXT } from '../../types';
 import type { RenderContext } from './render-context';
@@ -139,6 +140,23 @@ class InputShellHandler implements ProxyHandler<object> {
   }
 }
 
+const reportedUnread = new Set<string>();
+
+/** Says once per component and name that a call-site prop goes nowhere. */
+export function reportUnreadInputs(
+  component: string,
+  keys: readonly string[],
+): void {
+  for (const key of keys) {
+    const id = `${component}\n${key}`;
+    if (reportedUnread.has(id)) continue;
+    reportedUnread.add(id);
+    console.warn(
+      `[craft component] "${key}" passed to ${component} was not read while it rendered. It is not a host property, so it is not applied to any element. Read it as an input, or set an element attribute with attrs: { '${key}': … }.`,
+    );
+  }
+}
+
 /** The one object a component template receives: its inputs, by name. */
 export class ComponentInputsHandler implements ProxyHandler<object> {
   private readonly propKeys: readonly string[];
@@ -148,6 +166,10 @@ export class ComponentInputsHandler implements ProxyHandler<object> {
   /** Names asked for while the instance had no such input. */
   private missed: Set<string> | undefined;
   private enumerated = false;
+  /** Inputs the instance asked for; kept only to report the others. */
+  private readonly used: Set<string> | undefined = isCraftDevMode()
+    ? new Set()
+    : undefined;
 
   constructor(
     propKeys: readonly string[],
@@ -176,19 +198,41 @@ export class ComponentInputsHandler implements ProxyHandler<object> {
     return this.enumerated || this.missed?.has(name) === true;
   }
 
+  /**
+   * Inputs given a value that the instance has not asked for: a misspelt name
+   * or an element attribute passed to a component. Empty outside development.
+   */
+  unreadKeys(): readonly string[] {
+    const used = this.used;
+    if (used === undefined || this.enumerated) return [];
+    return this.propKeys.filter(
+      (key, index) =>
+        // `key` identifies the call in a list: it is not meant to be read.
+        key !== 'key' &&
+        !used.has(key) &&
+        this.propSources[index]() !== undefined,
+    );
+  }
+
   private miss(property: string | symbol): void {
     if (typeof property === 'string') (this.missed ??= new Set()).add(property);
   }
 
   get(target: object, property: string | symbol, receiver: unknown): unknown {
     const index = this.propKeys.indexOf(String(property));
-    if (index !== -1) return this.read(index);
+    if (index !== -1) {
+      this.used?.add(String(property));
+      return this.read(index);
+    }
     this.miss(property);
     return Reflect.get(target, property, receiver);
   }
 
   has(target: object, property: string | symbol): boolean {
-    if (this.propKeys.includes(String(property))) return true;
+    if (this.propKeys.includes(String(property))) {
+      this.used?.add(String(property));
+      return true;
+    }
     this.miss(property);
     return Reflect.has(target, property);
   }
@@ -204,6 +248,7 @@ export class ComponentInputsHandler implements ProxyHandler<object> {
   ): PropertyDescriptor | undefined {
     const index = this.propKeys.indexOf(String(property));
     if (index === -1) this.miss(property);
+    else this.used?.add(String(property));
     return index === -1
       ? Reflect.getOwnPropertyDescriptor(target, property)
       : {

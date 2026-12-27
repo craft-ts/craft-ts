@@ -277,3 +277,16 @@ numeric render-callback overload: replace `index + 1` with
 Use [`portalNode`](/guide/components/portals) to mount an overlay in the document
 body or an application overlay root while keeping its template's injector,
 reactivity and cleanup.
+
+## Attributes and unread props
+
+A component call takes its inputs and a few host properties (`class`, `style`,
+events, `data-*`, `aria-*`…). Any other prop is an input: it is not written on an
+element. Set an element attribute with `attrs`, which takes a value or a reader:
+
+```ts
+MenuButton({ attrs: { popovertarget: 'menu' } });
+```
+
+In development, a prop that the component did not read while it rendered is
+reported once in the console. It is usually a misspelt input name.

@@ -143,6 +143,7 @@ export {
   details,
   dialog,
   div,
+  type ElementAttributes,
   type ElementProps,
   type ElementTagName,
   ellipse,

@@ -93,7 +93,11 @@ import {
   ComponentScope,
   preparedComponentProviders,
 } from './component-host';
-import { createInputShell, ComponentInputsHandler } from './component-inputs';
+import {
+  createInputShell,
+  ComponentInputsHandler,
+  reportUnreadInputs,
+} from './component-inputs';
 import {
   type FragmentRenderedNode,
   createFragment,
@@ -127,6 +131,9 @@ function startComponentEffect(
   return effectRef;
 }
 
+/** The template of an instance that has not rendered it yet. */
+const NOT_RENDERED: CraftNodeChildren = [];
+
 export class ComponentRenderedNode implements RenderedNode {
   readonly kind = 'component';
   private destroyed = false;
@@ -159,7 +166,7 @@ export class ComponentRenderedNode implements RenderedNode {
   // error boundary looking for validation cases) hold on to the reference.
   private readonly resolvedServices: unknown[] = [];
   private templateArgs: readonly unknown[] = [];
-  private latestTemplate: CraftNodeChildren = [];
+  private latestTemplate: CraftNodeChildren = NOT_RENDERED;
   private readonly bodyPasses = new BodyPasses();
   private registrationReleases: (() => void)[] = [];
   private readonly hostBindings: HostPropertyBindings | undefined;
@@ -506,6 +513,18 @@ export class ComponentRenderedNode implements RenderedNode {
     } catch (error) {
       abandonMount(error, context, (detached) => this.destroy(detached));
     }
+  }
+
+  /**
+   * Development only, for a call written in a template. A template that has not
+   * rendered yet (suspended) has read nothing, so nothing is said about it.
+   */
+  reportUnreadInputs(): void {
+    if (this.latestTemplate === NOT_RENDERED || !this.inputsHandler) return;
+    reportUnreadInputs(
+      this.component[CRAFT_COMPONENT].name,
+      this.inputsHandler.unreadKeys(),
+    );
   }
 
   firstNode(): NativeNode {

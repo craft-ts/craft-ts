@@ -62,13 +62,25 @@ export type HostProps = Pick<
    * `'immediate'` when every source is a mutation or an asyncProcess.
    */
   readonly asyncTiming?: AsyncTiming;
-  readonly attrs?: Readonly<Record<string, string | number | boolean | null>>;
+  readonly attrs?: ElementAttributes;
   readonly [dataAttribute: `data-${string}`]: unknown;
   readonly [ariaAttribute: `aria-${string}`]: unknown;
   readonly [property: string]: unknown;
 };
 
 export type YieldableRenderCallback<Value> = Yieldable<[], Value, unknown>;
+
+type AttributeValue = string | number | boolean | null;
+
+/** Attributes written as named: a value, or a reader of one. */
+export type ElementAttributes = Readonly<
+  Record<
+    string,
+    | AttributeValue
+    | (() => AttributeValue)
+    | YieldableRenderCallback<AttributeValue>
+  >
+>;
 
 export type ClassValue =
   | ClassValueResult
@@ -176,7 +188,7 @@ type ElementPropsContext<
   OnDomEvents<El> & {
     readonly class?: ClassValue;
     readonly style?: StyleValue;
-    readonly attrs?: Readonly<Record<string, string | number | boolean | null>>;
+    readonly attrs?: ElementAttributes;
     readonly [dataAttribute: `data-${string}`]: unknown;
     readonly [ariaAttribute: `aria-${string}`]: unknown;
   };
