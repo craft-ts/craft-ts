@@ -6,6 +6,12 @@
 import { craftSignal } from '@craft-ts/core';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+// A test helper shared with core, which neither library may ship.
+// oxlint-disable-next-line @nx/enforce-module-boundaries
+import {
+  RANDOM_TIMEOUT,
+  withReplay,
+} from '../../../../test-support/random-run';
 import { craftComponent } from './component';
 import { forNode } from './for-node';
 import { div, li, p } from './hyperscript';
@@ -97,37 +103,45 @@ const step = fc.record({
 });
 
 describe('a keyed list under random reorderings', () => {
-  it('matches a fresh render and keeps the nodes of surviving rows', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.array(step, { minLength: 1, maxLength: 8 }),
-        async (steps) => {
-          const { data, parity, view } = await mountList();
-          try {
-            for (const [
-              turn,
-              { ids, parity: next, relabel },
-            ] of steps.entries()) {
-              const before = nodesById(view.element);
-              const rows = ids.map((id) => ({
-                id,
-                label: relabel ? `${id}-${turn}` : `${id}`,
-              }));
-              parity.set(next);
-              data.set(rows);
-              await view.flush();
+  it(
+    'matches a fresh render and keeps the nodes of surviving rows',
+    {
+      timeout: RANDOM_TIMEOUT,
+    },
+    async () => {
+      await withReplay(60, (run) =>
+        fc.assert(
+          fc.asyncProperty(
+            fc.array(step, { minLength: 1, maxLength: 8 }),
+            async (steps) => {
+              const { data, parity, view } = await mountList();
+              try {
+                for (const [
+                  turn,
+                  { ids, parity: next, relabel },
+                ] of steps.entries()) {
+                  const before = nodesById(view.element);
+                  const rows = ids.map((id) => ({
+                    id,
+                    label: relabel ? `${id}-${turn}` : `${id}`,
+                  }));
+                  parity.set(next);
+                  data.set(rows);
+                  await view.flush();
 
-              expect(shown(view.element)).toEqual(expected(rows, next));
-              for (const [id, node] of nodesById(view.element)) {
-                if (before.has(id)) expect(node).toBe(before.get(id));
+                  expect(shown(view.element)).toEqual(expected(rows, next));
+                  for (const [id, node] of nodesById(view.element)) {
+                    if (before.has(id)) expect(node).toBe(before.get(id));
+                  }
+                }
+              } finally {
+                view.destroy();
               }
-            }
-          } finally {
-            view.destroy();
-          }
-        },
-      ),
-      { seed: 42, numRuns: 60 },
-    );
-  });
+            },
+          ),
+          run,
+        ),
+      );
+    },
+  );
 });

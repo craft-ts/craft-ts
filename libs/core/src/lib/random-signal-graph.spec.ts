@@ -10,6 +10,10 @@ import {
   craftSignal,
   craftWatch,
 } from './host/craft-signal';
+import {
+  RANDOM_TIMEOUT,
+  withReplay,
+} from '../../../../test-support/random-run';
 
 const SOURCES = 4;
 
@@ -125,21 +129,37 @@ const graph = (
 
 describe('random signal graphs', () => {
   // Only the value: a batch ending where it started may still run the effect.
-  it('gives the right values, batches included', () => {
-    fc.assert(
-      graph(fc.oneof(set, read, batch), (seen, wanted) =>
-        expect(seen.at(-1)).toBe(wanted.at(-1)),
-      ),
-      { seed: 42, numRuns: 1000 },
-    );
-  });
+  it(
+    'gives the right values, batches included',
+    {
+      timeout: RANDOM_TIMEOUT,
+    },
+    async () => {
+      await withReplay(1000, (run) =>
+        fc.assert(
+          graph(fc.oneof(set, read, batch), (seen, wanted) =>
+            expect(seen.at(-1)).toBe(wanted.at(-1)),
+          ),
+          run,
+        ),
+      );
+    },
+  );
 
-  it('runs an effect only when its value changes, without batches', () => {
-    fc.assert(
-      graph(fc.oneof(set, read), (seen, wanted) =>
-        expect(seen).toEqual(wanted),
-      ),
-      { seed: 42, numRuns: 1000 },
-    );
-  });
+  it(
+    'runs an effect only when its value changes, without batches',
+    {
+      timeout: RANDOM_TIMEOUT,
+    },
+    async () => {
+      await withReplay(1000, (run) =>
+        fc.assert(
+          graph(fc.oneof(set, read), (seen, wanted) =>
+            expect(seen).toEqual(wanted),
+          ),
+          run,
+        ),
+      );
+    },
+  );
 });
