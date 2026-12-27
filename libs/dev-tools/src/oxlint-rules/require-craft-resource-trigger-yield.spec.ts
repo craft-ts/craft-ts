@@ -59,14 +59,100 @@ describe('require-craft-resource-trigger-yield', () => {
 
     expect(messages).toEqual([]);
   });
+
+  it('requires yield* for reload() of a resource it can prove', async () => {
+    const { messages } = await lintFixture(`
+      import { craftUse, query } from '@craft-ts/core';
+
+      const users = craftUse(query('users', { loader: () => Promise.resolve([]) }));
+      users.reload();
+      const click = () => { users.refresh(); };
+
+      query('time', { loader: () => Promise.resolve(1) }, function* ({ resource }) {
+        yield* craftMethod('now', function* () {
+          resource.reload();
+        });
+      });
+    `);
+
+    expect(messages).toEqual(
+      ['users.reload', 'users.refresh', 'resource.reload'].map((call) => {
+        const method = call.split('.')[1];
+        return `${method}() does nothing until it is consumed: write \`yield* ${call}()\` inside a generator function.`;
+      }),
+    );
+  });
+
+  it('leaves consumed, returned and unrelated reloads alone', async () => {
+    const { messages } = await lintFixture(`
+      import { craftUse, query } from '@craft-ts/core';
+
+      const users = craftUse(query('users', { loader: () => Promise.resolve([]) }));
+      function* again() {
+        yield* users.reload();
+        return users.reload();
+      }
+      const later = () => users.reload();
+      craftUse(users.refresh());
+
+      location.reload();
+      window.location.reload();
+      async function e2e(page) { await page.reload(); }
+      const retry = (recovery) => { recovery.reload(); };
+      query('time', { loader: () => Promise.resolve(1) }, ({ reload }) => {
+        const context = { reload };
+        context.reload();
+        return {};
+      });
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('reads the types of a receiver declared elsewhere', async () => {
+    const { messages } = await lintFixture(
+      `
+      declare const RAW_REACTIVE_ACTION: unique symbol;
+      type Action = (() => Generator<never, boolean, unknown>) & {
+        readonly [RAW_REACTIVE_ACTION]: () => boolean;
+      };
+      declare const Users: { list: { reload: Action } };
+      declare const recovery: { reload(): void };
+      declare const context: { reload(): Generator<string, boolean, unknown> };
+
+      export function run() {
+        Users.list.reload();
+        recovery.reload();
+        context.reload();
+      }
+    `,
+      { typed: true },
+    );
+
+    expect(messages).toEqual([
+      'reload() does nothing until it is consumed: write `yield* Users.list.reload()` inside a generator function.',
+    ]);
+  });
 });
 
-async function lintFixture(source: string): Promise<{ messages: string[] }> {
+async function lintFixture(
+  source: string,
+  { typed = false } = {},
+): Promise<{ messages: string[] }> {
   const directory = await mkdtemp(
     join(tmpdir(), 'require-craft-resource-trigger-yield-rule-'),
   );
   tempDirectories.push(directory);
   await writeFile(join(directory, 'fixture.ts'), source);
+  if (typed) {
+    await writeFile(
+      join(directory, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { strict: true },
+        include: ['fixture.ts'],
+      }),
+    );
+  }
 
   const linter = new RuleLinter({
     cwd: directory,
