@@ -387,6 +387,7 @@ describe('deepYieldable over a shared source', () => {
     const reader = deepYieldable(function* () {
       return ['a', 'b'];
     });
+    // oxlint-disable-next-line prefer-spread -- `.apply` is what is tested
     const wrapped = (...args: []) => reader.apply(undefined, args);
 
     expect(craftUse(wrapped())).toEqual(['a', 'b']);

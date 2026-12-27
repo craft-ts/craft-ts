@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "8bdda72ab1927197",
+  "graphHash": "3cae0d70936a7021",
   "routes": [
     "",
     ":recipeId",
@@ -497,7 +497,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:285>"
+      "url": "<unresolved:ai-send-context-chat.ts:286>"
     }
   ],
   "uniques": [],

@@ -75,8 +75,8 @@ describe('indeterminate', () => {
 });
 
 // Types only: a checkbox has the property, a text field does not.
-() => {
+void (() => {
   input('box', { type: 'checkbox', indeterminate: true });
   // @ts-expect-error a text field has no indeterminate state
   input({ type: 'text', indeterminate: true });
-};
+});
