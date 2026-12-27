@@ -26,7 +26,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXCLUSIONS, TERMINALS } from './css-props.data.mjs';
+import {
+  EXCLUSIONS,
+  EXPERIMENTAL_ALLOWED,
+  TERMINALS,
+} from './css-props.data.mjs';
 
 const require = createRequire(import.meta.url);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +40,7 @@ const properties = require('mdn-data/css/properties.json');
 const syntaxes = require('mdn-data/css/syntaxes.json');
 
 const EXCLUDED = new Set(EXCLUSIONS);
+const EXPERIMENTAL = new Set(EXPERIMENTAL_ALLOWED);
 const MAX_EXPANSION_DEPTH = 8;
 /**
  * Some grammars (`background`, `font`, `grid-template`) blow up exponentially
@@ -237,7 +242,7 @@ for (const [name, definition] of Object.entries(properties).sort(([a], [b]) =>
   a.localeCompare(b),
 )) {
   if (name.startsWith('-') || name.startsWith('--')) continue;
-  if (definition.status !== 'standard') continue;
+  if (definition.status !== 'standard' && !EXPERIMENTAL.has(name)) continue;
   if (EXCLUDED.has(name)) continue;
 
   const parsed = read(definition.syntax);

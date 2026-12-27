@@ -68,6 +68,7 @@ const RANK: Readonly<Record<ScenarioDriver['driver']['kind'], number>> = {
   resize: 1,
   resizeContainer: 2,
   setAttribute: 3,
+  setProperty: 3,
   descendantState: 4,
   // Hovering last of the DOM-state drivers, and before scrolling: moving the
   // pointer onto an element whose box is about to move by an attribute or a
@@ -129,6 +130,13 @@ export async function applyScenario(
         break;
       case 'setAttribute':
         await page.evaluate(applyAttribute, {
+          target,
+          name: driver.name,
+          value: driver.value,
+        });
+        break;
+      case 'setProperty':
+        await page.evaluate(applyProperty, {
           target,
           name: driver.name,
           value: driver.value,
@@ -230,6 +238,18 @@ function applyAttribute(input: {
     throw new Error(`applyScenario: no element matches '${input.target}'.`);
   }
   element.setAttribute(input.name, input.value);
+}
+
+function applyProperty(input: {
+  target: string;
+  name: 'indeterminate';
+  value: boolean;
+}): void {
+  const element = document.querySelector(input.target);
+  if (!element) {
+    throw new Error(`applyScenario: no element matches '${input.target}'.`);
+  }
+  Object.assign(element, { [input.name]: input.value });
 }
 
 function applyDescendantState(input: {
