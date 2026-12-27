@@ -430,16 +430,33 @@ export class CraftFieldBinding<T> {
   private bindNumericInput(el: HTMLInputElement): void {
     const field = this.craftField as () => CraftField<number | string | null>;
 
+    // An empty field says nothing of the type it holds: `''` is also what the
+    // binding stores for a number while the text is only `-` or `1.`.
+    let holdsText = false;
+    const observe = (value: unknown) => {
+      if (typeof value === 'number') holdsText = false;
+      else if (typeof value === 'string' && value !== '') holdsText = true;
+    };
+    const initial = untracked(() => field().value());
+    holdsText = typeof initial === 'string';
+
     const writeValue = (next: unknown) => {
+      observe(next);
       const str =
-        next === null || next === undefined
+        next === null ||
+        next === undefined ||
+        (typeof next === 'number' && Number.isNaN(next))
           ? ''
-          : typeof next === 'number'
-            ? Number.isNaN(next)
-              ? ''
-              : String(next)
-            : String(next);
-      if (el.value !== str) this.renderer.setProperty(el, 'value', str);
+          : String(next);
+      // `1e3` and `1.50` already show the number: rewriting it would change
+      // the text under the person typing.
+      const shown =
+        typeof next === 'number' &&
+        el.value !== '' &&
+        Object.is(Number(el.value), next);
+      if (!shown && el.value !== str) {
+        this.renderer.setProperty(el, 'value', str);
+      }
     };
 
     const syncer: ControlSyncer<unknown> = {
@@ -459,10 +476,11 @@ export class CraftFieldBinding<T> {
 
     const onInput = () => {
       const currentModel = untracked(() => field().value());
+      observe(currentModel);
       let next: number | string | null;
       if (el.value === '') {
         next = currentModel === null ? null : '';
-      } else if (typeof currentModel === 'string') {
+      } else if (holdsText) {
         next = el.value;
       } else {
         next = el.valueAsNumber;

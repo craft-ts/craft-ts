@@ -483,6 +483,34 @@ export function state<Name extends string, StateInput>(
 >;
 export function state<
   Name extends string,
+  Schema extends CraftSchema,
+  Insertion1Yielded = never,
+>(
+  name: Name,
+  stateConfig: StateSchemaConfig<Schema>,
+  insertion1: InsertionsStateFactory<
+    NoInfer<StandardSchemaV1InferOutput<Schema>>,
+    {},
+    {},
+    Insertion1Yielded
+  >,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  StateOutput<
+    StandardSchemaV1InferOutput<Schema>,
+    InsertionOutputs<Insertion1Yielded>,
+    StateTrackedDependencies<
+      never,
+      Insertion1Yielded,
+      InsertionOutputs<Insertion1Yielded>
+    >,
+    true,
+    false,
+    Name
+  >
+>;
+export function state<
+  Name extends string,
   StateInput,
   Insertion1Yielded = never,
 >(
@@ -513,6 +541,30 @@ export function state<
  * `state` takes one insertion. This overload only says how to pass several; the
  * factories are typed so that their parameters do not add errors of their own.
  */
+export function state<Name extends string, Schema extends CraftSchema>(
+  name: Name,
+  stateConfig: StateSchemaConfig<Schema>,
+  ...insertions: [
+    InsertionsStateFactory<
+      NoInfer<StandardSchemaV1InferOutput<Schema>>,
+      {},
+      {},
+      unknown
+    >,
+    InsertionsStateFactory<
+      NoInfer<StandardSchemaV1InferOutput<Schema>>,
+      {},
+      {},
+      unknown
+    >,
+    ...InsertionsStateFactory<
+      NoInfer<StandardSchemaV1InferOutput<Schema>>,
+      {},
+      {},
+      unknown
+    >[],
+  ]
+): 'ERROR: state(name, value, a, b) — compose the insertions with insertStatePipe(a, b)';
 export function state<Name extends string, StateInput>(
   name: Name,
   stateConfig: StateInput,

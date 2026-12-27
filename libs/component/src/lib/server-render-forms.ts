@@ -55,7 +55,7 @@ function writeText(textarea: Element): void {
   textarea.removeAttribute('value');
   if (value === '') return;
   // The HTML parser drops a line break that starts the content.
-  textarea.textContent = value.startsWith('\n') ? `\n${value}` : value;
+  textarea.textContent = value;
 }
 
 /** A select shows its `selected` option, not a `value` attribute. */

@@ -5,6 +5,7 @@ import {
   craftComponent,
   div,
   forNode,
+  h,
   input,
   li,
   option,
@@ -51,6 +52,22 @@ const Markup = craftComponent('BrowserMarkup', function* () {
         ]),
       ),
     ]),
+  ]);
+});
+
+const draft = craftSignal('a > b');
+
+/** Elements whose content the parser reads as text, not as markup. */
+const Texts = craftComponent('BrowserTexts', function* () {
+  return div([
+    textarea({ id: 'text-area' }, () => draft()),
+    h('style', {}, [
+      "#styled-child > b::after { content: '",
+      () => draft(),
+      "' }",
+    ]),
+    p({ id: 'styled-child' }, h('b', {}, 'styled')),
+    button({ id: 'edit', click: () => draft.set('c > d') }, 'edit'),
   ]);
 });
 
@@ -131,11 +148,15 @@ const Numbers = craftComponent('BrowserNumbers', function* () {
     span({ id: 'field-state' }, function* () {
       return String(yield* form.amount.form.value());
     }),
+    span({ id: 'field-type' }, function* () {
+      return typeof (yield* form.amount.form.value());
+    }),
   ]);
 }).pipe(withProviders(() => [provideAmountForm()]));
 
 export const CASES = {
   markup: () => ({ providers: [provideCraftRootComponent(Markup)] }),
+  texts: () => ({ providers: [provideCraftRootComponent(Texts)] }),
   early: () => ({ providers: [provideCraftRootComponent(Early)] }),
   rows: () => ({ providers: [provideCraftRootComponent(Rows)] }),
   numbers: () => ({ providers: [provideCraftRootComponent(Numbers)] }),
