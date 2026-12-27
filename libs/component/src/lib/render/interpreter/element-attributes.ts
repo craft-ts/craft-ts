@@ -39,7 +39,7 @@ import {
   ELEMENT_EVENT_NAMES,
   isComponentHostPropertyName,
 } from '../host-properties';
-import type { NativeElement, Renderer } from './host-nodes';
+import { domView, type NativeElement, type Renderer } from './host-nodes';
 import type { RenderContext } from './render-context';
 import { createRenderEffect, resolveTemplateValue } from './template-bindings';
 
@@ -584,6 +584,29 @@ const CONTROLLED_PROPERTIES: ReadonlySet<string> = new Set([
   'checked',
 ]);
 
+/**
+ * A number input can show more than its `value` says: for `1.` or `-` the
+ * property reads '', and any write to it, even of the same text, erases what is
+ * on screen. So it is left alone when it already holds the state, and while the
+ * person is typing something that is not a number yet.
+ */
+function numberTextToKeep(element: Element, next: unknown): boolean {
+  const field = element as Partial<HTMLInputElement>;
+  if (field.type !== 'number') return false;
+  const text =
+    next === null || next === undefined || next === false ? '' : String(next);
+  if (field.value === text) return true;
+  // `1.0` or `1e3` on screen already say the number the state holds.
+  if (
+    typeof next === 'number' &&
+    field.value !== '' &&
+    Number(field.value) === next
+  ) {
+    return true;
+  }
+  return field.validity?.badInput === true && element.matches(':focus');
+}
+
 function textOf(event: Event): unknown {
   return (event.target as { readonly value?: unknown } | null)?.value;
 }
@@ -709,6 +732,12 @@ export class AttributeBinding {
   }
 
   private apply(): void {
+    if (
+      this.key === 'value' &&
+      numberTextToKeep(domView(this.element), this.previous)
+    ) {
+      return;
+    }
     applyAttribute(
       this.context.renderer,
       this.element,
