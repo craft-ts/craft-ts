@@ -415,11 +415,7 @@ describe('provideSendContextToAi', () => {
       hostName: 'ContextHost',
       tagList: [expect.stringContaining('component:ContextHost#')],
       coords: { x: 120, y: 80 },
-      clickedElement: {
-        tagName: 'span',
-        textContent: 'Target',
-        outerHTML: expect.stringContaining('nested-target'),
-      },
+      clickedNode: target,
     });
     rendered.destroy();
     target?.dispatchEvent(new MouseEvent('contextmenu'));
@@ -591,8 +587,8 @@ describe('provideSendContextToAi', () => {
         function* () {
           yield* ContextHostWithMultipleTargetsView();
           return div({}, [
-            span({ class: 'first-target' }, 'First target'),
-            span({ class: 'second-target' }, 'Second target'),
+            span({ class: 'first-target', role: 'button' }, 'First target'),
+            span({ class: 'second-target', role: 'button' }, 'Second target'),
           ]);
         },
       ).pipe(

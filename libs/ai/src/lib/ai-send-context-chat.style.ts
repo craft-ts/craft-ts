@@ -74,6 +74,7 @@ import {
   userSelect,
   when,
   whiteSpace,
+  maxBlockSize,
 } from '@craft-ts/style';
 import { ai, craftAi, overlayText } from './ai-overlay.style';
 
@@ -303,6 +304,14 @@ export const aiChat = craftStyles(
       when(interaction.disabled, [opacity(num(0.55)), cursor.notAllowed]),
     ],
     success: [margin(space(0)), color(ai.success), fontSize(unit.px(12))],
+    preview: [
+      margin(space(0)),
+      maxBlockSize(unit.px(220)),
+      provides(scrollPort.block),
+      whiteSpace.preWrap,
+      fontSize(unit.px(12)),
+      color(ai.text),
+    ],
     warning: [margin(space(0)), color(ai.warning), fontSize(unit.px(12))],
   },
   { axes: [buttonTone, eventPhase, interaction], isolated: true },

@@ -1223,7 +1223,8 @@ export function provideSendContextSession(
       const target = domEventTarget(
         interaction.repeatedItem,
         element,
-        sensitive,
+        // A marked area names nothing, its buttons included.
+        sensitive || element.closest('[data-craft-sensitive]') !== null,
       );
       const scrollAncestors = ɵreplayScrollAncestors(element);
       const scrollX = window.scrollX;

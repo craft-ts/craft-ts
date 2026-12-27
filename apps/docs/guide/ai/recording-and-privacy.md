@@ -35,21 +35,23 @@ While a recording clip is active, the recorder keeps:
 Messages of WebSockets and Workers are recorded only when you declare a replay
 adapter for them.
 
-The context panel can also collect what is on screen: the text and HTML of the
-elements you select, app snapshot reports, and, when you ask for it, the DOM and
-computed CSS of a component or of the whole page.
+The context panel can also collect what is on screen: the elements you select,
+app snapshot reports and, when you ask for it, the DOM and computed CSS of a
+component or of the whole page. Private texts and values are replaced by
+`[REDACTED]` before **Send** or **Copy prompt**. No screenshot is taken.
 
 ## Options and defaults
 
 `provideSendContextToAi` options:
 
-| Option               | Default                       | Effect                                                |
-| -------------------- | ----------------------------- | ----------------------------------------------------- |
-| `recording`          | `true`                        | Start recording with the application.                 |
-| `capture`            | `true`                        | Add the recorder. `false` if you provide it yourself. |
-| `captureHover`       | on, except in Vite production | Record hover.                                         |
-| `captureFocusActive` | on, except in Vite production | Record focus and active states.                       |
-| `endpoint`           | none                          | Where **Send** posts the report.                      |
+| Option               | Default                       | Effect                                                                                                      |
+| -------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `recording`          | `true`                        | Start recording with the application.                                                                       |
+| `capture`            | `true`                        | Add the recorder. `false` if you provide it yourself.                                                       |
+| `captureHover`       | on, except in Vite production | Record hover.                                                                                               |
+| `captureFocusActive` | on, except in Vite production | Record focus and active states.                                                                             |
+| `endpoint`           | none                          | Where **Send** posts the report.                                                                            |
+| `captureTextContent` | `false`                       | Send the texts and values of the page. Sensitive areas and fields, email addresses and secrets stay masked. |
 
 It also accepts `theme`, `launcherLabel` and `sendButtonLabel`, which change the
 interface only. It does not turn on input values or browser storage.
@@ -82,10 +84,18 @@ A field is treated as sensitive from its type, its `autocomplete`, its name, or
 the `data-craft-sensitive` attribute. When a value is withheld, the console can
 show `CRAFT_RECORDING_SENSITIVE_WITHHELD`.
 
+**Send** and **Copy prompt** also mask the page itself. Tags, structure, test ids,
+classes, roles and styles stay, with the texts of buttons, headings, field
+labels, tabs and menu entries. A person's name written in a heading or a button
+is therefore sent. This does not change the recording: an archived session
+follows the rules above. Custom renderers receive unmasked events, and the fields
+added by an event enricher are sent as they are. See
+[What is masked](/guide/ai/send-context-webhook#what-is-masked).
+
 This is **a safety net, not a guarantee**. A secret stored under another name,
-written in free text, or passed as a positional argument is recorded. Personal
-data is not detected. Read a report before you share it: it shows what was on
-screen and can hold application state.
+written in free text, or passed as a positional argument is recorded. In a
+recording, personal data is not detected. Read a report before you share it: it
+describes what was on screen and can hold application state.
 
 Recordings made with version 0.13 or earlier can contain secrets.
 
@@ -94,6 +104,7 @@ Recordings made with version 0.13 or earlier can contain secrets.
 - **Without `endpoint` or `webSocketUrl`**, it stays in the memory of the browser
   tab. It leaves when you use **Copy prompt**, through your clipboard.
 - **With `endpoint`**, **Send** posts the report as JSON to that URL.
+  In both cases, use **Preview** to read exactly what will be copied or posted.
 - **With `webSocketUrl`**, the session is streamed to that server while
   recording. An archived session ends after 30 minutes without input.
 

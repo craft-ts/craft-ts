@@ -84,4 +84,34 @@ describe('send context session DOM capture', () => {
 
     destroy();
   });
+
+  it('records no accessible name under data-craft-sensitive', async () => {
+    let session!: SendContextSession;
+    const component = craftComponent('sensitiveClick', function* () {
+      session = yield* SendContextSessionService();
+      return button(
+        { type: 'button', click: () => undefined },
+        'Cancel treatment',
+      );
+    }).pipe(withProviders(() => [...provideSendContextSession()]));
+    const { nativeElement, flush, destroy } = await renderCraftComponentForSpec(
+      component,
+      {
+        providers: [provideCorrelationIdTracking()] as never,
+      },
+    );
+    // The renderer keeps `data-craft-*` for itself: the mark is set on the DOM.
+    const target = nativeElement.querySelector('button')!;
+    target.setAttribute('data-craft-sensitive', '');
+    session.startRecord('sensitive click');
+
+    target.click();
+    await flush();
+
+    const clicks = session.events.filter((event) => event.kind === 'dom');
+    expect(clicks.length).toBeGreaterThan(0);
+    expect(JSON.stringify(clicks)).not.toContain('Cancel treatment');
+
+    destroy();
+  });
 });

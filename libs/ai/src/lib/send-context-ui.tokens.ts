@@ -38,6 +38,8 @@ export interface SendContextUiContext {
   readonly sendButtonLabel?: string;
   /** The element the payload was captured on, for the DOM + CSS capture. */
   readonly captureElement: Element | undefined;
+  /** The application chose to send the texts of the page. */
+  readonly captureTextContent?: boolean;
   readonly chatSections: readonly SendContextChatSection[];
   readonly chatActions: readonly SendContextChatAction[];
   readonly exportSections: readonly SendContextExportSection[];

@@ -1,5 +1,9 @@
 import type { AppSnapshotRegistry, SnapshotReport } from '@craft-ts/core';
 import { ɵcraftValueService } from '@craft-ts/core/internal';
+import {
+  maskSnapshotForAi,
+  type SendContextMaskOptions,
+} from './send-context-mask';
 
 /**
  * Reads app snapshot reports when the AI overlay prepares a payload.
@@ -46,6 +50,9 @@ export const ɵinjectSendContextToAiBuffer =
 
 export function createSendContextToAiBuffer(
   registry: AppSnapshotRegistry,
+  options: SendContextMaskOptions = {},
 ): SendContextToAiBuffer {
-  return { snapshot: () => registry.snapshot() };
+  return {
+    snapshot: () => maskSnapshotForAi(registry.snapshot(), options),
+  };
 }
