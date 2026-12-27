@@ -42,7 +42,12 @@ function shouldUseInputShell(value: unknown): boolean {
   return (
     (typeof value === 'function' &&
       (isGeneratorFunction(value) || isYieldableValue(value))) ||
-    (value !== null && typeof value !== 'function' && typeof value !== 'object')
+    // `undefined` is handed back as is: wrapped, an absent input would look
+    // given to the component it is forwarded to.
+    (value !== undefined &&
+      value !== null &&
+      typeof value !== 'function' &&
+      typeof value !== 'object')
   );
 }
 
