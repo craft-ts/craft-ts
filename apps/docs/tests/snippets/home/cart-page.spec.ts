@@ -12,11 +12,7 @@ useSnippetHarness();
 const MESSAGE = 'The cart service is not provided in component: cart';
 
 /** The same page, without `provideCart()`. */
-const Unprovided = craftComponent('CartPage', () =>
-  p(function* () {
-    return `${yield* Cart.quantity()} items: €${yield* Cart.quantity.total()}`;
-  }),
-);
+const Unprovided = craftComponent('CartPage', () => p(Cart.quantity.summary));
 
 describe('the example of the home page', () => {
   it('renders the cart and adds one', async () => {
