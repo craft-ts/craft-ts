@@ -1,3 +1,4 @@
+// oxlint-disable-next-line @nx/enforce-module-boundaries -- this fixture stands for a library built on Craft, so it imports the package, not its sources.
 import {
   callProps,
   craftGenericComponent,
