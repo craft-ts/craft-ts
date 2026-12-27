@@ -277,4 +277,88 @@ describe('insertReactOnMutation', () => {
       expect(started).toEqual([undefined, 'mutation']);
     });
   });
+
+  it('sends the write when optimisticPatch runs before the first response', async () => {
+    await runCraft(async () => {
+      const write = vi.fn();
+      const save = craftUse(
+        mutation('save', {
+          method: (name: string) => ({ name }),
+          loader: async ({ params }) => {
+            write(params.name);
+            return params;
+          },
+        }),
+      );
+      const compute = vi.fn(
+        ({ mutationParams }: { mutationParams: { name: string } }) =>
+          mutationParams.name,
+      );
+      const user = craftUse(
+        query(
+          'user',
+          {
+            params: () => '1',
+            loader: async () => {
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              return { name: 'Ada', age: 36 };
+            },
+          },
+          insertReactOnMutation(save, { optimisticPatch: { name: compute } }),
+        ),
+      );
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(() => save.mutate('Grace')).not.toThrow();
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(write).toHaveBeenCalledWith('Grace');
+      // Nothing to patch yet: no partial value is made up.
+      expect(compute).not.toHaveBeenCalled();
+      expect(craftUse(user.value())).toBeUndefined();
+
+      await vi.runAllTimersAsync();
+      expect(craftUse(user.value())).toEqual({ name: 'Ada', age: 36 });
+    });
+  });
+
+  it('a reload on success replaces a first read sent before the write', async () => {
+    await runCraft(async () => {
+      let server = 'Ada';
+      const save = craftUse(
+        mutation('save', {
+          method: (name: string) => ({ name }),
+          loader: async ({ params }) => {
+            server = params.name;
+            return params;
+          },
+        }),
+      );
+      const user = craftUse(
+        query(
+          'user',
+          {
+            params: () => '1',
+            loader: async () => {
+              const read = server;
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+              return { name: read };
+            },
+          },
+          insertReactOnMutation(save, {
+            optimisticPatch: {
+              name: ({ mutationParams }) => mutationParams.name,
+            },
+            reload: { onMutationResolved: true },
+          }),
+        ),
+      );
+
+      await vi.advanceTimersByTimeAsync(10);
+      save.mutate('Grace');
+      await vi.runAllTimersAsync();
+
+      expect(craftUse(user.value())).toEqual({ name: 'Grace' });
+    });
+  });
 });

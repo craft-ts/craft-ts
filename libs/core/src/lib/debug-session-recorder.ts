@@ -47,6 +47,12 @@ export interface ɵDebugSessionRecorder {
     phase: ɵDebugSessionEventPhase,
     details?: ɵDebugSessionEventDetails,
   ): Readonly<{ id: string }> | undefined;
+  /**
+   * Calls `listener` each time a recording starts. What was recorded before may
+   * be gone by then: a producer records its current value again. Returns the
+   * unsubscribe; the recorder drops every listener when it is destroyed.
+   */
+  ɵonRecordingStart?(listener: () => void): () => void;
 }
 
 let recorderLookup: (() => ɵDebugSessionRecorder | null) | undefined;

@@ -230,6 +230,23 @@ type AppRouteRegistry = CraftRouteRegistry<
 Routes that do not declare `pathParams` keep their existing raw parameter
 helpers and `params` remain strings.
 
+## Path segments are encoded for you {#path-encoding}
+
+The router encodes a path parameter when it writes the address and decodes it
+once when it reads it, in the browser and on the server. `navigate({ to:
+'files/:name', params: { name: 'a/b' } })` writes `/files/a%2Fb`, one segment,
+and the page reads `'a/b'`. A codec receives and returns plain text: it has no
+`encodeURIComponent` or `decodeURIComponent` to call. A malformed escape such as
+`/files/100%` is read as written.
+
+Two values cannot be a path segment: `.` and `..`. Browsers resolve them as
+folders, even encoded, so `/files/..` opens `/`. Refuse them in the codec when
+the value comes from a person, or carry it in a query parameter.
+
+A static segment may hold any character: `{ path: 'café' }` matches the address
+`/caf%C3%A9` the browser shows. `navigateByUrl` and `redirectUrl` take an
+address, so write it encoded, as in a link.
+
 ## Query string codecs are mandatory
 
 A URL only holds strings, so every query parameter declares how it converts both ways.

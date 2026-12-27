@@ -7,6 +7,7 @@ const NAMED_HTML_HELPERS = [
   'article',
   'aside',
   'button',
+  'canvas',
   'caption',
   'dialog',
   'div',
@@ -26,9 +27,11 @@ const NAMED_HTML_HELPERS = [
   'iframe',
   'img',
   'input',
+  'kbd',
   'label',
   'legend',
   'li',
+  'linearGradient',
   'main',
   'nav',
   'ol',
@@ -38,9 +41,12 @@ const NAMED_HTML_HELPERS = [
   'section',
   'select',
   'small',
+  'source',
   'span',
+  'stop',
   'strong',
   'svg',
+  'svgText',
   'table',
   'tbody',
   'td',
@@ -48,10 +54,15 @@ const NAMED_HTML_HELPERS = [
   'th',
   'thead',
   'tr',
+  'tspan',
   'ul',
+  'video',
 ];
 
 const NAMED_HTML_HELPER_SET = new Set(NAMED_HTML_HELPERS);
+
+/** The tag a helper renders, for the one helper not named after it. */
+const tagOfHelper = (helper) => (helper === 'svgText' ? 'text' : helper);
 
 const HEADING_HELPERS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
@@ -104,13 +115,40 @@ const INTERACTIVE_ROLES = new Set([
   'spinbutton',
   'textbox',
   'menu',
+  'menubar',
+  'tablist',
+  'radiogroup',
+  'tree',
+  'treeitem',
+  'treegrid',
+  'grid',
+  'gridcell',
+  'row',
+]);
+
+/**
+ * Widgets whose keyboard handler sits on the container while the focus may be
+ * held by one of its items (ARIA composite pattern).
+ */
+const COMPOSITE_ROLES = new Set([
+  'grid',
+  'listbox',
+  'menu',
+  'menubar',
+  'radiogroup',
+  'row',
+  'tablist',
+  'tree',
+  'treegrid',
 ]);
 
 module.exports = {
   NAMED_HTML_HELPERS,
   NAMED_HTML_HELPER_SET,
+  tagOfHelper,
   HEADING_HELPERS,
   INTERACTIVE_TAGS,
   NONINTERACTIVE_TAGS,
   INTERACTIVE_ROLES,
+  COMPOSITE_ROLES,
 };

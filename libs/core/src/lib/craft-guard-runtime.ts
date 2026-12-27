@@ -20,10 +20,11 @@ import {
   type CraftExceptionOutcome,
   type CraftRoutePhase,
 } from './craft-route-exceptions';
-import { isGenerator } from './craft-generator-runtime';
+import { isGenerator, isGuardAwaitRequest } from './craft-generator-runtime';
 import { CraftNotSettled } from './craft-settled';
 import {
   driveCraftProgramAsync,
+  isResourceSettled,
   pumpCraftProgramSync,
   type CraftProgramPumpOptions,
   type CraftProgramSettledStep,
@@ -110,15 +111,43 @@ export type CraftGuardSyncResult =
   | { kind: 'exception'; exception: AnyCraftException }
   | { kind: 'pending' };
 
+// Goes on past the waits that are over, as long as they are about a resource
+// the guard already waited for when the page was entered. Any other one is new
+// at each run, such as a query the guard creates: following it would start the
+// next one, without end. It is not even read, so that nothing subscribes to it.
+function pumpPastSettled(
+  iterator: Generator<unknown, unknown, unknown>,
+  injector: CraftInjector,
+  awaited: ReadonlySet<object>,
+): CraftProgramStep {
+  let step = pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS);
+  while (step.kind === 'await') {
+    const { request } = step;
+    if (
+      !isGuardAwaitRequest(request) ||
+      request.kind !== 'settle' ||
+      !awaited.has(request.key) ||
+      !isResourceSettled(request.resource)
+    ) {
+      break;
+    }
+    step = pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS);
+  }
+  return step;
+}
+
 /**
  * Evaluates a guard generator **synchronously** for the reactive `phase: 'active'`
  * re-check. Pumping the generator reads the craft signals it yields synchronously,
- * so an enclosing `effect` tracks them; a settled `craftUntilSettled` resolves on the
- * fast path, while a not-yet-settled await yields `'pending'` (no suspension).
+ * so an enclosing `effect` tracks them. A `craftUntilSettled` or
+ * `craftUntilDefined` on a resource waited for at entry is passed once settled;
+ * any other await yields `'pending'` (no suspension).
  */
 export function evaluateCraftGuardSync(
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
+  /** What the guard waited for when the page was entered. */
+  awaited: ReadonlySet<object> = new Set(),
 ): CraftGuardSyncResult {
   let step: CraftProgramStep;
   try {
@@ -132,7 +161,7 @@ export function evaluateCraftGuardSync(
       },
       () =>
         runInCraftContext(injector, () =>
-          pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
+          pumpPastSettled(iterator, injector, awaited),
         ),
     );
   } catch (error) {
@@ -280,12 +309,16 @@ function* resolveRouteException(
 async function driveStageToSettled(
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
+  awaited?: Set<object>,
 ): Promise<CraftProgramSettledStep> {
   const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
   );
 
-  return driveCraftProgramAsync(iterator, injector, first, GUARD_PUMP_OPTIONS);
+  return driveCraftProgramAsync(iterator, injector, first, {
+    ...GUARD_PUMP_OPTIONS,
+    onSettleAwait: (key) => awaited?.add(key),
+  });
 }
 
 async function resolveExceptionOutcomeInternal(
@@ -355,10 +388,11 @@ async function driveDataStage(
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase,
+  awaited?: Set<object>,
 ): Promise<{ outcome: RouteChainOutcome } | { data: unknown }> {
   let settled: CraftProgramSettledStep;
   try {
-    settled = await driveStageToSettled(iterator, injector);
+    settled = await driveStageToSettled(iterator, injector, awaited);
   } catch (error) {
     // A rethrown `craftException` (e.g. the generic `HttpError`) routes through
     // `handleExceptions` when a matching handler exists; anything else (a real
@@ -400,6 +434,7 @@ async function driveTracedDataStage(
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase,
+  awaited?: Set<object>,
 ): Promise<{ outcome: RouteChainOutcome } | { data: unknown }> {
   return executeCraftRouterTrace(
     injector,
@@ -418,6 +453,7 @@ async function driveTracedDataStage(
         router,
         handleExceptions,
         phase,
+        awaited,
       ),
   );
 }
@@ -435,6 +471,7 @@ async function runCraftRouteChainAsyncInternal(
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase = 'enter',
+  awaited?: Set<object>,
 ): Promise<RouteChainOutcome> {
   // A handler that answers `noop()` lets the navigation go on without the stage
   // that failed, not without the ones after it.
@@ -469,6 +506,7 @@ async function runCraftRouteChainAsyncInternal(
         router,
         handleExceptions,
         phase,
+        awaited,
       );
 
       if ('outcome' in result) {
@@ -510,6 +548,8 @@ export function runCraftRouteChainAsync(
   router: CraftRouteRouterLike,
   handleExceptions: CraftRouteExceptionHandlerMap,
   phase: CraftRoutePhase = 'enter',
+  /** Filled with what the guard waits for, for its live re-runs. */
+  awaited?: Set<object>,
 ): Promise<RouteChainOutcome> {
   return executeCraftRouterTrace(
     injector,
@@ -526,6 +566,7 @@ export function runCraftRouteChainAsync(
         router,
         handleExceptions,
         phase,
+        awaited,
       ),
   );
 }

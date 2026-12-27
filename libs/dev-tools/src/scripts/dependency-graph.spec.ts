@@ -49,6 +49,7 @@ declare function query(...args: unknown[]): unknown;
 declare function mutation(...args: unknown[]): unknown;
 declare function craftUnique<T>(value: T): T;
 declare function insertQueryCache(...args: unknown[]): unknown;
+declare function insertPersisted(...args: unknown[]): unknown;
 declare function insertReactOnMutation(...args: unknown[]): unknown;
 declare function insertQueryPipe(...args: unknown[]): unknown;
 declare function insertSelect(...args: unknown[]): unknown;
@@ -718,7 +719,7 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         'depends-on->craftComputed:text',
       ]);
       expect(readsOf(graph, 'craftComputed:summary')).toContain(
-        'calls->craftComputed:text',
+        'depends-on->craftComputed:text',
       );
       expect(readsOf(graph, 'craftComputed:initial')).toEqual(
         expect.arrayContaining([
@@ -729,6 +730,59 @@ describe('analyzeDependencyGraph reactive granularity', () => {
         expect.arrayContaining([
           expect.stringMatching(/->craftComputed:text$/),
         ]),
+      );
+    });
+
+    it('reads the same members through the instance as through a local', async () => {
+      const root = await fixture({
+        'board.ts': `
+          ${TYPED_STUBS}
+          export const { Board } = craftService(
+            { name: 'Board', providedIn: 'global' },
+            function* () {
+              const machine = yield* state('machine', '', function* () {
+                yield* craftComputed('step', function* () { return 'todo'; });
+                yield* craftMethod('finish', () => undefined);
+              });
+              const save = yield* craftMethod('save', () => undefined);
+              return { machine, save };
+            },
+          );
+          export const { Panel } = craftService(
+            { name: 'Panel', providedIn: 'global' },
+            function* () {
+              yield* craftComputed('direct', function* () {
+                return yield* (yield* Board()).machine.step();
+              });
+              yield* craftComputed('local', function* () {
+                const { machine } = yield* Board();
+                return yield* machine.step();
+              });
+              yield* craftMethod('finishDirect', function* () {
+                yield* (yield* Board()).machine.finish();
+              });
+              yield* craftMethod('saveDirect', function* () {
+                yield* (yield* Board()).save();
+              });
+              return {};
+            },
+          );
+        `,
+      });
+
+      const graph = analyze(root);
+
+      expect(readsOf(graph, 'craftComputed:local')).toContain(
+        'depends-on->craftComputed:step',
+      );
+      expect(readsOf(graph, 'craftComputed:direct')).toContain(
+        'depends-on->craftComputed:step',
+      );
+      expect(readsOf(graph, 'craftMethod:finishDirect')).toContain(
+        'calls->craftMethod:finish',
+      );
+      expect(readsOf(graph, 'craftMethod:saveDirect')).toContain(
+        'calls->craftMethod:save',
       );
     });
 
@@ -1058,6 +1112,8 @@ describe('analyzeDependencyGraph architecture facts', () => {
                 url: 'https://api.example.com/v1/carts',
               })),
               upload: yield* Http.putBinary(() => ({ url: '/photo' })),
+              add: yield* Http.postBinary(() => ({ url: '/photos' })),
+              fix: yield* Http.patchBinary(() => ({ url: '/photo' })),
             };
           },
         );
@@ -1079,6 +1135,8 @@ describe('analyzeDependencyGraph architecture facts', () => {
     expect(edgeLabels(graph, 'Shop', 'calls').sort()).toEqual([
       'calls->GET https://api.example.com/v1/carts',
       'calls->GET https://api.example.com/v1/products',
+      'calls->PATCH https://api.example.com/v1/photo',
+      'calls->POST https://api.example.com/v1/photos',
       'calls->PUT https://api.example.com/v1/photo',
     ]);
     expect(edgeLabels(graph, 'Shop', 'depends-on')).toEqual([
@@ -1437,6 +1495,45 @@ describe('analyzeDependencyGraph insertions', () => {
     expect(
       nodeByLabel(graph, 'query:leaked')[0]?.details?.['persistedUnique'],
     ).toBe(false);
+  });
+
+  it('reads an insertPersisted identity like an insertQueryCache one', async () => {
+    const root = await fixture({
+      'users.ts': `
+        ${CRAFT_STUBS}
+
+        const { Users } = craftService(
+          { name: 'Users', providedIn: 'global' },
+          function* () {
+            const kept = yield* query(
+              'kept',
+              {},
+              insertPersisted(craftUnique({ key: 'kept', storeName: 'app' })),
+            );
+            const leaked = yield* query(
+              'leaked',
+              {},
+              insertPersisted({ key: 'leaked', storeName: 'app' }),
+            );
+            return { kept, leaked };
+          },
+        );
+      `,
+    });
+
+    const graph = analyzeDependencyGraph({
+      rootDir: root,
+      tsConfigFilePath: 'tsconfig.json',
+    });
+
+    expect(nodeByLabel(graph, 'query:kept')[0]?.details).toMatchObject({
+      persisted: true,
+      persistedUnique: true,
+    });
+    expect(nodeByLabel(graph, 'query:leaked')[0]?.details).toMatchObject({
+      persisted: true,
+      persistedUnique: false,
+    });
   });
 
   it('tells a persisted insertQueryCache from a memory one by the identity in the call', async () => {
@@ -2228,5 +2325,60 @@ describe('analyzeDependencyGraph service access', () => {
         nodeByLabel(graph, 'statusView')[0]?.details?.['accessCount'],
       ).toBe(0);
     });
+  });
+});
+
+describe('analyzeDependencyGraph generic components', () => {
+  const app = (declaration: string) => `
+    const { Rows, provideRows } = craftService(
+      { name: 'Rows', providedIn: 'toProvide' },
+      function* () {},
+    );
+    import { withProviders } from '@craft-ts/core';
+    declare function craftGenericComponent(...args: unknown[]): unknown;
+    declare function callProps(props: unknown): unknown;
+    export const Table = ${declaration};
+    export const Page = craftComponent('Page', () => div([Table({})]));
+  `;
+  const template = `function* () {
+    const rows = yield* Rows();
+    return div([button('open', { click: () => rows.open() })]);
+  }`;
+
+  const graphOf = async (declaration: string) => {
+    const root = await fixture({
+      'app.ts': CRAFT_STUBS + app(declaration),
+    });
+    const graph = analyzeDependencyGraph({
+      tsConfigFilePath: join(root, 'tsconfig.json'),
+    });
+    // What differs between two roots, or between two spellings of the same
+    // declaration, is left out.
+    const relativeId = (id: string) => id.split(root).join('');
+    return {
+      nodes: graph.nodes
+        .map((node) => `${node.kind} ${node.label} ${relativeId(node.id)}`)
+        .sort(),
+      edges: graph.edges
+        .map(
+          (edge) =>
+            `${relativeId(edge.from)} ${edge.kind} ${relativeId(edge.to)}`,
+        )
+        .sort(),
+    };
+  };
+
+  it('reads a generic table as it reads the plain one, providers included', async () => {
+    const plain = await graphOf(
+      `craftComponent('Table', ${template}).pipe(withProviders(() => [provideRows()]))`,
+    );
+    const generic = await graphOf(
+      `craftGenericComponent('Table', ${template}, callProps, { providers: () => [provideRows()] })`,
+    );
+
+    expect(plain.edges.some((edge) => / provides .*Rows/.test(edge))).toBe(
+      true,
+    );
+    expect(generic).toEqual(plain);
   });
 });

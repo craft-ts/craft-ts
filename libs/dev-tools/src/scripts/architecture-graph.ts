@@ -223,11 +223,7 @@ export function buildArchitectureCatalog(
       .filter((node) => node.kind === 'component')
       .map((node) => node.label),
   );
-  const primitives = uniqueSorted(
-    graph.nodes
-      .filter((node) => node.kind === 'primitive')
-      .map((node) => String(node.details?.['name'] ?? node.label)),
-  );
+  const primitives = catalogPrimitiveNames(graph);
   const sources = uniqueSorted(
     graph.nodes
       .filter((node) => node.kind === 'source')
@@ -804,6 +800,8 @@ export function assertCraftUnique(graph: DependencyGraph): void {
 
 export type RuntimeEntityNameViolation = {
   name: string;
+  /** The owner of duplicated primitives; services have none. */
+  owner?: string;
   entities: readonly {
     kind: 'service' | 'primitive';
     primitive?: string;
@@ -812,23 +810,18 @@ export type RuntimeEntityNameViolation = {
   }[];
 };
 
-/** Finds runtime services and primitives that share the same project identity. */
-export function runtimeEntityNameViolations(
-  graph: DependencyGraph,
-): RuntimeEntityNameViolation[] {
-  const byName = new Map<
-    string,
-    RuntimeEntityNameViolation['entities'][number][]
-  >();
-  // What an insertion yields (`yield* craftMethod('increment', …)`) is a
-  // member of its primitive, named through it (`state:counter.increment`), as
-  // an object key is: two states may each have their `increment`.
+/**
+ * What an insertion yields (`yield* craftMethod('increment', …)`) is a member of
+ * its primitive, named through it (`state:counter.increment`), as an object key
+ * is: two states may each have their `increment`.
+ */
+function insertionMemberIds(graph: DependencyGraph): ReadonlySet<string> {
   const primitiveIds = new Set(
     graph.nodes
       .filter((node) => node.kind === 'primitive')
       .map((node) => node.id),
   );
-  const insertionMembers = new Set(
+  return new Set(
     graph.edges
       .filter(
         (edge) =>
@@ -838,6 +831,64 @@ export function runtimeEntityNameViolations(
       )
       .map((edge) => edge.to),
   );
+}
+
+/** The service, component or route a primitive belongs to, by its name. */
+function primitiveOwnerName(
+  nodesById: ReadonlyMap<string, DependencyGraphNode>,
+  node: DependencyGraphNode,
+): string | undefined {
+  const ownerId = node.details?.['ownerId'];
+  return typeof ownerId === 'string'
+    ? nodesById.get(ownerId)?.label
+    : undefined;
+}
+
+/**
+ * Primitive names as the catalog lists them: bare, and qualified with their
+ * owner (`Users.rows`) only when several owners declare the same one.
+ */
+function catalogPrimitiveNames(graph: DependencyGraph): string[] {
+  const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const insertionMembers = insertionMemberIds(graph);
+  const primitives = graph.nodes
+    .filter((node) => node.kind === 'primitive')
+    .map((node) => ({
+      name: String(node.details?.['name'] ?? node.label),
+      owner: insertionMembers.has(node.id)
+        ? undefined
+        : primitiveOwnerName(nodesById, node),
+    }));
+  const owners = new Map<string, Set<string>>();
+  for (const { name, owner } of primitives) {
+    if (owner === undefined) continue;
+    owners.set(name, (owners.get(name) ?? new Set()).add(owner));
+  }
+  return uniqueSorted(
+    primitives.map(({ name, owner }) =>
+      owner !== undefined && (owners.get(name)?.size ?? 0) > 1
+        ? `${owner}.${name}`
+        : name,
+    ),
+  );
+}
+
+/**
+ * Finds services that share a name, and primitives of one owner that share one.
+ */
+export function runtimeEntityNameViolations(
+  graph: DependencyGraph,
+): RuntimeEntityNameViolation[] {
+  const byIdentity = new Map<
+    string,
+    {
+      name: string;
+      owner?: string;
+      entities: RuntimeEntityNameViolation['entities'][number][];
+    }
+  >();
+  const insertionMembers = insertionMemberIds(graph);
+  const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
   for (const node of graph.nodes) {
     if (node.kind !== 'service' && node.kind !== 'primitive') {
       continue;
@@ -850,8 +901,17 @@ export function runtimeEntityNameViolations(
           ? node.details['name']
           : undefined;
     if (!name) continue;
-    const entities = byName.get(name) ?? [];
-    entities.push({
+    const owner =
+      node.kind === 'primitive'
+        ? primitiveOwnerName(nodesById, node)
+        : undefined;
+    const identity = JSON.stringify([node.kind, owner ?? '', name]);
+    const group = byIdentity.get(identity) ?? {
+      name,
+      ...(owner === undefined ? {} : { owner }),
+      entities: [],
+    };
+    group.entities.push({
       kind: node.kind,
       ...(node.kind === 'primitive' &&
       typeof node.details?.['primitive'] === 'string'
@@ -860,13 +920,17 @@ export function runtimeEntityNameViolations(
       ...(node.filePath ? { filePath: node.filePath } : {}),
       ...(node.line ? { line: node.line } : {}),
     });
-    byName.set(name, entities);
+    byIdentity.set(identity, group);
   }
-  return [...byName]
-    .filter(([, entities]) => entities.length > 1)
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([name, entities]) => ({
-      name,
+  return [...byIdentity.values()]
+    .filter(({ entities }) => entities.length > 1)
+    .sort((left, right) =>
+      `${left.name}:${left.owner ?? ''}`.localeCompare(
+        `${right.name}:${right.owner ?? ''}`,
+      ),
+    )
+    .map(({ entities, ...group }) => ({
+      ...group,
       entities: entities.sort((left, right) =>
         `${left.filePath}:${left.line}:${left.kind}:${left.primitive ?? ''}`.localeCompare(
           `${right.filePath}:${right.line}:${right.kind}:${right.primitive ?? ''}`,
@@ -875,13 +939,16 @@ export function runtimeEntityNameViolations(
     }));
 }
 
-/** Requires every Craft service and primitive to have a project-wide name. */
+/**
+ * Requires every Craft service to have a project-wide name, and every primitive
+ * a name of its own in its service or component.
+ */
 export function assertRuntimeEntityNamesUnique(graph: DependencyGraph): void {
   const violations = runtimeEntityNameViolations(graph);
   if (violations.length === 0) return;
   throw new Error(
     violations
-      .map(({ name, entities }) => {
+      .map(({ name, owner, entities }) => {
         const sites = entities.map((entity) => {
           const type =
             entity.kind === 'service'
@@ -892,7 +959,8 @@ export function assertRuntimeEntityNamesUnique(graph: DependencyGraph): void {
             .join(':');
           return `${type}${location ? ` at ${location}` : ''}`;
         });
-        return `Duplicate runtime entity name "${name}": ${sites.join(', ')}. Give each service and primitive a distinct name.`;
+        const where = owner === undefined ? '' : ` in "${owner}"`;
+        return `Duplicate runtime entity name "${name}"${where}: ${sites.join(', ')}. Give each service, and each primitive of one owner, a distinct name.`;
       })
       .join('\n'),
   );
@@ -2370,7 +2438,14 @@ export function primitiveMethodUsageViolations(
         method,
       );
       const callSites = graph.edges
-        .filter((edge) => edge.kind === 'calls' && targets.has(edge.to))
+        .filter(
+          (edge) =>
+            edge.kind === 'calls' &&
+            targets.has(edge.to) &&
+            // `craftExpose('push', toasts.push)` names the method, it does not
+            // call it.
+            edge.details?.['forwardedAlias'] !== true,
+        )
         .flatMap((edge) => {
           const detailedSites = readPrimitiveMethodCallSites(
             edge.details?.['callSites'],
@@ -5610,7 +5685,7 @@ function exclusiveIds(
 }
 
 function nodeMatches(
-  _graph: DependencyGraph,
+  graph: DependencyGraph,
   node: DependencyGraphNode,
   kind: DependencyGraphNodeKind,
   name: string,
@@ -5624,10 +5699,27 @@ function nodeMatches(
       node.details?.['name'] === name ||
       node.label === name ||
       node.label === `craftMethod:${name}` ||
-      node.label.endsWith(`:${name}`)
+      node.label.endsWith(`:${name}`) ||
+      isQualifiedPrimitiveName(graph, node, name)
     );
   }
   return node.label === name;
+}
+
+/** `Owner.name`, as the catalog writes a name several owners declare. */
+function isQualifiedPrimitiveName(
+  graph: DependencyGraph,
+  node: DependencyGraphNode,
+  name: string,
+): boolean {
+  const own = node.details?.['name'];
+  if (typeof own !== 'string' || !name.endsWith(`.${own}`)) return false;
+  const ownerName = name.slice(0, -own.length - 1);
+  return graph.nodes.some(
+    (candidate) =>
+      candidate.id === node.details?.['ownerId'] &&
+      candidate.label === ownerName,
+  );
 }
 
 function fileMatches(

@@ -115,7 +115,7 @@ Default: Wrap 2+ insertions of one primitive in its typed pipe (`insertQueryPipe
 
 Match: `optimistic update`, `keep list in sync`, `instant UI update`, `cache invalidation`, `reload on failure`, `patch visible data after mutation`, `remove row immediately`, `sync query with mutation`.
 Pair with: `query`, `mutation`, `removeOne`, `removeMany`, `updateOne`, `setOne`.
-Default: Put this on the `query`, not on the mutation. Use `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays and structural changes, and `reload.onMutationError: true` by default when optimistic behavior is enabled.
+Default: Put this on the `query`, not on the mutation. Use `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays and structural changes, and `reload.onMutationException: true` by default when optimistic behavior is enabled.
 
 ### `insertPaginationPlaceholderData`
 
@@ -125,9 +125,15 @@ Default: Prefer this when pagination is user-visible and loading empty states wo
 
 ### `insertQueryCache`
 
-Match: `remember filters`, `remember last data`, `persist cache`, `survive refresh`, `restore session`, `client cache`.
-Pair with: `query`, `state`, `mutation`, `asyncProcess`.
-Default: In memory, `insertQueryCache({ staleTime, gcTime })`; to survive a refresh, pass an identity first: `insertQueryCache(craftUnique({ storeName, key }), { keepStoredFor })`. It also publishes `isFresh()`.
+Match: `remember last data`, `persist cache`, `client cache`, `fresh for`, on data loaded by a `query`.
+Pair with: `query`.
+Default: In memory, `insertQueryCache({ staleTime, gcTime })`; to survive a refresh, pass an identity first: `insertQueryCache(craftUnique({ storeName, key }), { keepStoredFor })`. With a `staleTime` it also publishes `isFresh()`.
+
+### `insertPersisted`
+
+Match: `remember filters`, `keep my draft`, `survive refresh`, `restore session`, on local state or the result of a write.
+Pair with: `state`, `mutation`, `asyncProcess`.
+Default: `insertPersisted(craftUnique({ storeName, key }), { keepStoredFor })`.
 
 ### `insertEntities`
 
@@ -269,13 +275,13 @@ Default: Treat this as infrastructure-level. Do not infer it from ordinary produ
 ### `GlobalPersisterHandlerService`
 
 Match: `logout clears cache`, `switch account`, `privacy wipe`, `force full cache reset`, `clear persisted data`.
-Pair with: `insertQueryCache`.
+Pair with: `insertQueryCache`, `insertPersisted`.
 Default: Use this when the requirement explicitly asks to clear all craft-ts persisted cache.
 
 ### `localStoragePersister`
 
 Match: `custom persister factory`, `storage backend`, `manual persistence infrastructure`.
-Pair with: `insertQueryCache`.
+Pair with: `insertQueryCache`, `insertPersisted`.
 Default: Prefer the insertion for product specs. Use this lower-level factory only for custom persistence infrastructure.
 
 ### `resourceById`

@@ -1,3 +1,221 @@
+## 0.21.0 (2026-12-27)
+
+### 🚀 Features
+
+- **ai:** montrer l'aperçu exact du rapport avant Send et la copie ([8dfc302ae](https://github.com/craft-ts/craft-ts/commit/8dfc302ae))
+- **component:** prototype craftGenericComponent ([c230419c4](https://github.com/craft-ts/craft-ts/commit/c230419c4))
+- **component:** name generic component types in declaration files ([ce1b88b48](https://github.com/craft-ts/craft-ts/commit/ce1b88b48))
+- **component:** export canvas, video, source, kbd and SVG text and gradient helpers ([06cce1b70](https://github.com/craft-ts/craft-ts/commit/06cce1b70))
+- **component:** seal a generic component ([a6ea19688](https://github.com/craft-ts/craft-ts/commit/a6ea19688))
+- **component:** let img[src] take blob: and raster data: URLs behind a policy option ([8e586e045](https://github.com/craft-ts/craft-ts/commit/8e586e045))
+- **component:** take a reader in attrs and report unread component props ([ffcd8da30](https://github.com/craft-ts/craft-ts/commit/ffcd8da30))
+- **component:** take plain values and translated text as inputs ([c2464fb43](https://github.com/craft-ts/craft-ts/commit/c2464fb43))
+- **component:** export craftGenericComponent and document it ([10f0bdeda](https://github.com/craft-ts/craft-ts/commit/10f0bdeda))
+- ⚠️ **core:** support binary POST/PATCH and binary responses, refuse nested files in JSON payloads ([9e3ac5e11](https://github.com/craft-ts/craft-ts/commit/9e3ac5e11))
+- ⚠️ **core:** add insertPersisted for state, mutation and asyncProcess ([83210aec0](https://github.com/craft-ts/craft-ts/commit/83210aec0))
+- ⚠️ **core,component:** exiger Trusted Types dans la CSP par défaut ([857745676](https://github.com/craft-ts/craft-ts/commit/857745676))
+- **demo:** add a page built on a generic table ([f813c3b87](https://github.com/craft-ts/craft-ts/commit/f813c3b87))
+- **demo-ecommerce:** porter les filtres du catalogue dans l'URL ([da67408ee](https://github.com/craft-ts/craft-ts/commit/da67408ee))
+- **demo-ecommerce:** paginer le catalogue côté serveur, page dans l'URL ([c40b4b68f](https://github.com/craft-ts/craft-ts/commit/c40b4b68f))
+- **demo-ecommerce:** faire de l'éditeur de produit un dialogue modal natif ([c1c155f25](https://github.com/craft-ts/craft-ts/commit/c1c155f25))
+- ⚠️ **dev-tools:** require component outputs to run through emitOutput ([6acb37cf0](https://github.com/craft-ts/craft-ts/commit/6acb37cf0))
+- **dev-tools:** read a generic component as a component in the graph ([fcfbfc2d8](https://github.com/craft-ts/craft-ts/commit/fcfbfc2d8))
+- **dev-tools:** add craft-migrate-persisted and migrate the apps to insertPersisted ([b9c10a6b0](https://github.com/craft-ts/craft-ts/commit/b9c10a6b0))
+- **dev-tools:** read insertPersisted in the graph and name it in the storage lint rules ([f77b11819](https://github.com/craft-ts/craft-ts/commit/f77b11819))
+- **dev-tools:** require primitive names to be unique per owner, not project-wide ([ab4cf62dd](https://github.com/craft-ts/craft-ts/commit/ab4cf62dd))
+- **dev-tools:** apply the component lint rules to generic components ([497b555f1](https://github.com/craft-ts/craft-ts/commit/497b555f1))
+- **dev-tools:** report Angular decorators that craft-migrate cannot convert ([4512bab78](https://github.com/craft-ts/craft-ts/commit/4512bab78))
+- **dev-tools:** refuse a generic template passed to craftComponent ([7d4909f73](https://github.com/craft-ts/craft-ts/commit/7d4909f73))
+- **docs:** tell what CraftTS does with a drawing, and fit phones and tablets ([5d57ca831](https://github.com/craft-ts/craft-ts/commit/5d57ca831))
+- **router:** tell block's when the address aimed at ([cf4b1693e](https://github.com/craft-ts/craft-ts/commit/cf4b1693e))
+- **style:** add reviewed experimental properties and open/indeterminate axes ([bbf713303](https://github.com/craft-ts/craft-ts/commit/bbf713303))
+
+### 🩹 Fixes
+
+- **ai:** start the delays of a lazy first page when the page was created ([c90fa35ad](https://github.com/craft-ts/craft-ts/commit/c90fa35ad))
+- **ai:** ne nommer aucun élément enregistré sous data-craft-sensitive ([2e3a5c443](https://github.com/craft-ts/craft-ts/commit/2e3a5c443))
+- ⚠️ **ai:** masquer par défaut les textes de la page avant Send et la copie ([52900b17d](https://github.com/craft-ts/craft-ts/commit/52900b17d))
+- **ai:** give the send dialog's preview method its own name ([55b2dd91e](https://github.com/craft-ts/craft-ts/commit/55b2dd91e))
+- **attestation:** emit the reopen output from the click handler ([34f5d4b8a](https://github.com/craft-ts/craft-ts/commit/34f5d4b8a))
+- **benchmark:** follow the current fixture in the runtime comparison ([87a7c6942](https://github.com/craft-ts/craft-ts/commit/87a7c6942))
+- ⚠️ **component:** n'accepter que les nœuds faits par une fabrique, refuser base, http-equiv et les URLs animées ([903a13095](https://github.com/craft-ts/craft-ts/commit/903a13095))
+- **component:** signaler en développement un booléen qu'un axe de style n'atteindra pas ([4d8bc993e](https://github.com/craft-ts/craft-ts/commit/4d8bc993e))
+- **component:** un montage qui lève reprend ce qu'il a inséré ([1552ad9a1](https://github.com/craft-ts/craft-ts/commit/1552ad9a1))
+- **component:** vérifier l'unicité des noms de composants par requête sur le serveur ([25dc30677](https://github.com/craft-ts/craft-ts/commit/25dc30677))
+- **component:** laisser à la personne le texte qu'elle tape dans un champ nombre ([93b4093e1](https://github.com/craft-ts/craft-ts/commit/93b4093e1))
+- **component:** conserver la saisie faite avant l'hydratation et la donner à l'application ([3a85aea51](https://github.com/craft-ts/craft-ts/commit/3a85aea51))
+- **component:** écrire dans le HTML serveur les valeurs de textarea et select et les noms CSS des styles ([9f6bc81d7](https://github.com/craft-ts/craft-ts/commit/9f6bc81d7))
+- **component:** retirer à l'hydratation le tbody que l'analyseur ajoute autour des lignes ([021a9db48](https://github.com/craft-ts/craft-ts/commit/021a9db48))
+- **component:** ne pas écraser une saisie reprise pendant que l'hydratation attend ([293cf76fb](https://github.com/craft-ts/craft-ts/commit/293cf76fb))
+- **component:** skipLink compile sous moduleResolution nodenext ([befc1c542](https://github.com/craft-ts/craft-ts/commit/befc1c542))
+- **component:** stop listening for early input when hydration fails or is destroyed ([819cd303f](https://github.com/craft-ts/craft-ts/commit/819cd303f))
+- **component:** render the title of heading() given as a reader ([ce50f75e1](https://github.com/craft-ts/craft-ts/commit/ce50f75e1))
+- **component:** write indeterminate as a property of the live control ([00b0db608](https://github.com/craft-ts/craft-ts/commit/00b0db608))
+- ⚠️ **component:** keep an input given as undefined absent ([e66a3573f](https://github.com/craft-ts/craft-ts/commit/e66a3573f))
+- **component:** give a reused instance the inputs it was mounted without ([681c27f94](https://github.com/craft-ts/craft-ts/commit/681c27f94))
+- **component:** keep projected content across row and matchNode renders ([3d40eb9c2](https://github.com/craft-ts/craft-ts/commit/3d40eb9c2))
+- ⚠️ **component:** refuse directives on a component call ([147795745](https://github.com/craft-ts/craft-ts/commit/147795745))
+- **component:** compile the generic component prototype with TypeScript 6 ([4ca715790](https://github.com/craft-ts/craft-ts/commit/4ca715790))
+- **component:** say how to name an ifNode condition that has no name ([1073581f0](https://github.com/craft-ts/craft-ts/commit/1073581f0))
+- ⚠️ **component:** check an optional output at the call site ([c7ec497c2](https://github.com/craft-ts/craft-ts/commit/c7ec497c2))
+- **component:** accept late input reads and checked local image URLs ([edffacce5](https://github.com/craft-ts/craft-ts/commit/edffacce5))
+- **core:** jouer réellement les transitions de vue du routeur ([03b717c39](https://github.com/craft-ts/craft-ts/commit/03b717c39))
+- **core:** lire reportError sur globalThis ([bde95d1e3](https://github.com/craft-ts/craft-ts/commit/bde95d1e3))
+- **core:** garder la page vivante avec un % mal formé dans l'adresse ([711119081](https://github.com/craft-ts/craft-ts/commit/711119081))
+- **core:** un nettoyage d'effet qui jette ne fait plus manquer la mise à jour aux effets voisins ([9e178feab](https://github.com/craft-ts/craft-ts/commit/9e178feab))
+- **core:** libérer un calcul lu hors de tout effet puis abandonné ([b498ff524](https://github.com/craft-ts/craft-ts/commit/b498ff524))
+- **core:** un state dérivé d'un calcul en erreur ne garde plus l'ancienne valeur en silence ([09c09d0ca](https://github.com/craft-ts/craft-ts/commit/09c09d0ca))
+- **core:** un optimisticPatch avant la première réponse ne bloque plus l'écriture ([ef08b1283](https://github.com/craft-ts/craft-ts/commit/ef08b1283))
+- **core:** une mutation optimiste annulée rend l'ancienne valeur ([a72853279](https://github.com/craft-ts/craft-ts/commit/a72853279))
+- ⚠️ **core:** ne plus prendre un navigateur de production pour du développement ([a4301b320](https://github.com/craft-ts/craft-ts/commit/a4301b320))
+- **core:** un Retour ou une Avance refusés par router.block laissent l'historique intact ([936228520](https://github.com/craft-ts/craft-ts/commit/936228520))
+- **core:** des redirections ou des gardes en boucle s'arrêtent avec une erreur claire ([5937aced6](https://github.com/craft-ts/craft-ts/commit/5937aced6))
+- ⚠️ **core:** les paramètres de chemin sont encodés à l'écriture et décodés une seule fois à la lecture ([6b54fd9f3](https://github.com/craft-ts/craft-ts/commit/6b54fd9f3))
+- ⚠️ **core:** refuse invalid schema values in production too ([09cc07f80](https://github.com/craft-ts/craft-ts/commit/09cc07f80))
+- ⚠️ **core:** make a state created from a reader follow it ([204e23319](https://github.com/craft-ts/craft-ts/commit/204e23319))
+- **core:** keep readers intact through the facades ([7cba51e73](https://github.com/craft-ts/craft-ts/commit/7cba51e73))
+- ⚠️ **core:** refuse a binary body in a JSON payload ([b3e9ab09e](https://github.com/craft-ts/craft-ts/commit/b3e9ab09e))
+- **core:** let drag and swipe start from the children of their host ([6d97d1542](https://github.com/craft-ts/craft-ts/commit/6d97d1542))
+- **core:** keep focus in a row that a list reorders ([9a75cde1c](https://github.com/craft-ts/craft-ts/commit/9a75cde1c))
+- **core:** select a form branch whose name the field handle also uses ([1b777305f](https://github.com/craft-ts/craft-ts/commit/1b777305f))
+- ⚠️ **core:** keep the state attributes a template declares on a bound control ([85ce32bc5](https://github.com/craft-ts/craft-ts/commit/85ce32bc5))
+- ⚠️ **core:** keep the previous value when a reload fails on the same params ([8047aa4b5](https://github.com/craft-ts/craft-ts/commit/8047aa4b5))
+- ⚠️ **core:** cancel the craftSleep of a superseded asyncProcess run ([142f02551](https://github.com/craft-ts/craft-ts/commit/142f02551))
+- ⚠️ **core:** give undefined instead of {} for an absent resource exception ([14f356301](https://github.com/craft-ts/craft-ts/commit/14f356301))
+- ⚠️ **core:** restore persisted actions without cancelling or replaying them ([111b74c29](https://github.com/craft-ts/craft-ts/commit/111b74c29))
+- **core:** accept a state insertion typed ahead for an optional value ([9b327ca13](https://github.com/craft-ts/craft-ts/commit/9b327ca13))
+- **core:** expose the member that has the name of its service ([b3d7f068f](https://github.com/craft-ts/craft-ts/commit/b3d7f068f))
+- ⚠️ **core:** type a service's own reload and refresh as what they are ([a96c0a819](https://github.com/craft-ts/craft-ts/commit/a96c0a819))
+- ⚠️ **core:** refuse craftAwait and craftSleep in a craftMethod body ([989d9fca0](https://github.com/craft-ts/craft-ts/commit/989d9fca0))
+- **core:** say why a global service cannot yield a toProvide service ([3d990f8cc](https://github.com/craft-ts/craft-ts/commit/3d990f8cc))
+- **core:** keep the exception codes of a primitive for its generic insertions ([5a4b2f80f](https://github.com/craft-ts/craft-ts/commit/5a4b2f80f))
+- **core:** type onCleanup in craftEffect without an annotation ([c15603a08](https://github.com/craft-ts/craft-ts/commit/c15603a08))
+- **core:** keep the browser from dragging a link during a gesture ([943a101f9](https://github.com/craft-ts/craft-ts/commit/943a101f9))
+- **core,component:** explain insertion limits and type the value control provider ([b7f8bde7a](https://github.com/craft-ts/craft-ts/commit/b7f8bde7a))
+- **dashboard:** move hard-coded copy to the catalogue ([ad1ffc4cc](https://github.com/craft-ts/craft-ts/commit/ad1ffc4cc))
+- **debug-session-dashboard:** keep the Report button off the diagnostic button ([12e48ac63](https://github.com/craft-ts/craft-ts/commit/12e48ac63))
+- **debug-session-dashboard:** attendre que la page rejouée soit prête avant de lancer la lecture ([7d54b6417](https://github.com/craft-ts/craft-ts/commit/7d54b6417))
+- **demo:** read the gallery toast without a template binding ([934d0c7d5](https://github.com/craft-ts/craft-ts/commit/934d0c7d5))
+- **demo-ecommerce:** distinguer une panne de recherche d'un résultat vide, avec nouvel essai ([45bab6672](https://github.com/craft-ts/craft-ts/commit/45bab6672))
+- **dev-tools:** forward npm run dev options to Vite in generated apps ([a8bbd066e](https://github.com/craft-ts/craft-ts/commit/a8bbd066e))
+- **dev-tools:** keep the layout of route files in route add ([9d0114576](https://github.com/craft-ts/craft-ts/commit/9d0114576))
+- **dev-tools:** show a not-found page for an unknown address ([a6e196bb1](https://github.com/craft-ts/craft-ts/commit/a6e196bb1))
+- **dev-tools:** describe the route generators for CraftTS, not Angular ([e3117b2ad](https://github.com/craft-ts/craft-ts/commit/e3117b2ad))
+- **dev-tools:** give every generated app a browser test and the right Nx root ([16c09034e](https://github.com/craft-ts/craft-ts/commit/16c09034e))
+- **dev-tools:** follow service members read through the instance in the graph ([21dde197b](https://github.com/craft-ts/craft-ts/commit/21dde197b))
+- ⚠️ **dev-tools:** count every call of a primitive method in primitive-methods-used-once ([38f0da85b](https://github.com/craft-ts/craft-ts/commit/38f0da85b))
+- **dev-tools:** allow as const in the type assertion rules ([9c6d597a7](https://github.com/craft-ts/craft-ts/commit/9c6d597a7))
+- **dev-tools:** stop refusing native state roles and composite widgets in a11y rules ([551b28c08](https://github.com/craft-ts/craft-ts/commit/551b28c08))
+- **dev-tools:** only judge hyperscript helpers imported from @craft-ts/component ([1cec25974](https://github.com/craft-ts/craft-ts/commit/1cec25974))
+- **dev-tools:** require yield\* for a resource reload() or refresh() ([01b712b2a](https://github.com/craft-ts/craft-ts/commit/01b712b2a))
+- **dev-tools:** judge a local generator by its body in computed read safety ([cb80699b4](https://github.com/craft-ts/craft-ts/commit/cb80699b4))
+- **dev-tools:** judge imported helpers by their type in require-i18n-text ([588bbec5e](https://github.com/craft-ts/craft-ts/commit/588bbec5e))
+- **dev-tools:** do not advise queryParams for a saving asyncProcess ([8a527e0de](https://github.com/craft-ts/craft-ts/commit/8a527e0de))
+- **dev-tools:** leave the reload() of a browser boundary alone ([971534a58](https://github.com/craft-ts/craft-ts/commit/971534a58))
+- **dev-tools:** do not read an argument-less imported call as copy ([237bea85b](https://github.com/craft-ts/craft-ts/commit/237bea85b))
+- **dev-tools:** read svgText as a text element in the graph ([2df9f3c2e](https://github.com/craft-ts/craft-ts/commit/2df9f3c2e))
+- **dev-tools:** find early reads in generic components ([b8aade689](https://github.com/craft-ts/craft-ts/commit/b8aade689))
+- **dev-tools:** accept safeLocalImageUrl in a template binding ([c71280fc2](https://github.com/craft-ts/craft-ts/commit/c71280fc2))
+- **docs:** donner une marge au texte sous les cartes de l'accueil ([e8e65ec46](https://github.com/craft-ts/craft-ts/commit/e8e65ec46))
+- **log-server:** refuser un nom de domaine étranger dans Host ([3e758f1a0](https://github.com/craft-ts/craft-ts/commit/3e758f1a0))
+- **release:** pin every CraftTS package of the exported demo ([28bd6a692](https://github.com/craft-ts/craft-ts/commit/28bd6a692))
+- **router:** afficher le composant d'erreur quand une page lève au rendu ([93170f8ae](https://github.com/craft-ts/craft-ts/commit/93170f8ae))
+- **router:** run a guard once when it redirects or a child address opens ([dfdb68231](https://github.com/craft-ts/craft-ts/commit/dfdb68231))
+- **router:** read the reader given to craftUntilDefined and to block's when ([02ab72901](https://github.com/craft-ts/craft-ts/commit/02ab72901))
+- ⚠️ **router:** keep following a live guard past a shared resource it waited for ([3bf05de6b](https://github.com/craft-ts/craft-ts/commit/3bf05de6b))
+- ⚠️ **router:** replace the history entry of a refused address ([ee9baef6b](https://github.com/craft-ts/craft-ts/commit/ee9baef6b))
+- ⚠️ **router:** ask every navigation blocker before leaving ([bfc7b88fe](https://github.com/craft-ts/craft-ts/commit/bfc7b88fe))
+- **style:** remplacer les déclarations d'un module réévalué en développement ([2abfae85c](https://github.com/craft-ts/craft-ts/commit/2abfae85c))
+- **style:** read every keyword of a grammar made of several bracket groups ([d7be61658](https://github.com/craft-ts/craft-ts/commit/d7be61658))
+- **style-testing:** refuser les requêtes d'un autre site sur le serveur de revue ([a5f688b12](https://github.com/craft-ts/craft-ts/commit/a5f688b12))
+
+### ⚠️ Breaking Changes
+
+- **core,component:** exiger Trusted Types dans la CSP par défaut ([857745676](https://github.com/craft-ts/craft-ts/commit/857745676))
+- **component:** check an optional output at the call site ([c7ec497c2](https://github.com/craft-ts/craft-ts/commit/c7ec497c2))
+  a handler of the wrong type given to an optional output no
+  longer compiles.
+- **core:** refuse craftAwait and craftSleep in a craftMethod body ([989d9fca0](https://github.com/craft-ts/craft-ts/commit/989d9fca0))
+  a craftMethod that waits no longer compiles. Move the waiting
+  steps into a craftGen.
+- **core:** add insertPersisted for state, mutation and asyncProcess ([83210aec0](https://github.com/craft-ts/craft-ts/commit/83210aec0))
+  state, mutation and asyncProcess now persist with
+  insertPersisted(identity, options). insertQueryCache is for query only, and
+  each refuses the primitives of the other. Stored data keeps the same keys and
+  format. The memory-only form of insertQueryCache is gone for these three
+  primitives. Run craft-migrate-persisted to rewrite calls and imports.
+- **core:** support binary POST/PATCH and binary responses, refuse nested files in JSON payloads ([9e3ac5e11](https://github.com/craft-ts/craft-ts/commit/9e3ac5e11))
+  a File, Blob, FormData, ArrayBuffer, URLSearchParams or
+  stream nested in an object or a list, or passed to request(), no longer
+  type-checks as a JSON payload.
+- **core:** type a service's own reload and refresh as what they are ([a96c0a819](https://github.com/craft-ts/craft-ts/commit/a96c0a819))
+  a plain or craftMethod member named reload or refresh of a
+  service is no longer typed as the lazy action of a resource. A yield\* in front
+  of it failed at run time and no longer compiles.
+- **core:** restore persisted actions without cancelling or replaying them ([111b74c29](https://github.com/craft-ts/craft-ts/commit/111b74c29))
+  insertQueryCache refuses staleTime on state, mutation and
+  asyncProcess with a method or source. A persisted state has no default
+  keepStoredFor. Interrupted or failed persisted actions are not restarted.
+- **core:** give undefined instead of {} for an absent resource exception ([14f356301](https://github.com/craft-ts/craft-ts/commit/14f356301))
+  exceptions().params and exceptions().loader are undefined
+  when nothing failed, except loader with an identifier, which stays a record.
+- **core:** cancel the craftSleep of a superseded asyncProcess run ([142f02551](https://github.com/craft-ts/craft-ts/commit/142f02551))
+  a superseded asyncProcess run stops at craftSleep, as a
+  query run does. craftAwait still completes and mutation is unchanged.
+- **dev-tools:** require component outputs to run through emitOutput ([6acb37cf0](https://github.com/craft-ts/craft-ts/commit/6acb37cf0))
+  the recommended preset now reports direct output calls.
+- **core:** keep the previous value when a reload fails on the same params ([8047aa4b5](https://github.com/craft-ts/craft-ts/commit/8047aa4b5))
+  a resource with preservePreviousValue (the query default)
+  now keeps its value when a reload fails on unchanged params, instead of
+  becoming undefined.
+- **component:** refuse directives on a component call ([147795745](https://github.com/craft-ts/craft-ts/commit/147795745))
+  `directives` on a component call no longer compiles.
+- **core:** keep the state attributes a template declares on a bound control ([85ce32bc5](https://github.com/craft-ts/craft-ts/commit/85ce32bc5))
+  disabled, readonly, required, min, max, pattern, minlength
+  and maxlength written in the template of a bound control now apply.
+- **router:** ask every navigation blocker before leaving ([bfc7b88fe](https://github.com/craft-ts/craft-ts/commit/bfc7b88fe))
+  with several blockers, each one must call proceed(), which
+  resolves to false while another still holds the navigation.
+- **router:** replace the history entry of a refused address ([ee9baef6b](https://github.com/craft-ts/craft-ts/commit/ee9baef6b))
+  Back no longer goes through the address a guard refused, and
+  the outlet calls navigateByUrl with replaceUrl.
+- **component:** keep an input given as undefined absent ([e66a3573f](https://github.com/craft-ts/craft-ts/commit/e66a3573f))
+  a literal undefined input is now received as undefined, not as a reader. A component that calls it without a test throws.
+- **router:** keep following a live guard past a shared resource it waited for ([3bf05de6b](https://github.com/craft-ts/craft-ts/commit/3bf05de6b))
+  a canActivate that waits for a shared query (craftUntilSettled
+  or craftUntilDefined) now runs on past it while the page is open: it can close
+  the page, and its side effects run again on each change. Set
+  reactiveGuards: false to check on entry only.
+  A resource set by hand or restored from a cache (`local`) also counts as
+  settled, instead of holding the guard forever.
+- **core:** refuse a binary body in a JSON payload ([b3e9ab09e](https://github.com/craft-ts/craft-ts/commit/b3e9ab09e))
+  post, put and patch no longer type-check with a FormData, Blob, ArrayBuffer, URLSearchParams or stream payload. It was sent empty.
+- **core:** make a state created from a reader follow it ([204e23319](https://github.com/craft-ts/craft-ts/commit/204e23319))
+  state(name, reader) no longer keeps the first value. Use a generator factory to copy the source once.
+- **dev-tools:** count every call of a primitive method in primitive-methods-used-once ([38f0da85b](https://github.com/craft-ts/craft-ts/commit/38f0da85b))
+  `assertPrimitiveMethodsUsedOnce` can report repeated calls it
+  did not see before.
+- **core:** refuse invalid schema values in production too ([09cc07f80](https://github.com/craft-ts/craft-ts/commit/09cc07f80))
+  a server running with NODE_ENV=production used to accept the
+  values a schema refuses; it now refuses them. Provide
+  provideCraftSchemaValidationPolicy(() => ({ action: 'accept' })) to accept them.
+  This replaces what the previous commit on production mode says about schemas.
+- **core:** les paramètres de chemin sont encodés à l'écriture et décodés une seule fois à la lecture ([6b54fd9f3](https://github.com/craft-ts/craft-ts/commit/6b54fd9f3))
+  une application qui encode ou décode elle-même un
+  paramètre de chemin doit retirer cet appel (note de migration 0.21).
+- **core:** ne plus prendre un navigateur de production pour du développement ([a4301b320](https://github.com/craft-ts/craft-ts/commit/a4301b320))
+  dans un paquet construit, les valeurs refusées par un schéma
+  sont acceptées par la politique par défaut, et les contrôles de développement
+  sont désactivés. Voir apps/docs/guide/migration/production-mode.md.
+- **ai:** masquer par défaut les textes de la page avant Send et la copie ([52900b17d](https://github.com/craft-ts/craft-ts/commit/52900b17d))
+  les rapports ne contiennent plus les textes et valeurs de la page.
+- **component:** n'accepter que les nœuds faits par une fabrique, refuser base, http-equiv et les URLs animées ([903a13095](https://github.com/craft-ts/craft-ts/commit/903a13095))
+  un nœud écrit à la main, { kind: 'element', ... }, est refusé à la compilation et affiché comme du texte. Utiliser h() ou les fabriques.
+
+### ❤️ Thank You
+
+- Romain
+
 ## 0.20.0 (2026-12-26)
 
 ### 🚀 Features

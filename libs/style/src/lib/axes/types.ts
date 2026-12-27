@@ -37,6 +37,15 @@ export type Driver =
       readonly name: string;
       readonly value: string;
     }
+  /**
+   * A state that only a DOM property reaches: no attribute makes a checkbox
+   * `:indeterminate`.
+   */
+  | {
+      readonly kind: 'setProperty';
+      readonly name: 'indeterminate';
+      readonly value: boolean;
+    }
   | { readonly kind: 'scroll'; readonly to: 'start' | 'end' | 'snap' }
   | {
       readonly kind: 'descendantState';

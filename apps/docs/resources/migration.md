@@ -1,7 +1,7 @@
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:
-[0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
+[0.21](#upgrading-to-0-21), [0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
 [0.16](#upgrading-to-0-16), [0.15](#upgrading-to-0-15) or
 [0.14](#upgrading-to-0-14).
 
@@ -328,6 +328,367 @@ Services and primitives are identified by their runtime name, so two views canno
 both declare a state called `filters`: prefix the name with its feature
 (`ordersFilters`). The architecture suite checks it with
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
+Since 0.21, a primitive name only has to be [unique in its
+owner](#architecture-tests-and-css-values).
+
+## Upgrading to 0.21
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### A cancelled mutation takes its optimistic change back
+
+`insertReactOnMutation` used to leave the optimistic value on screen when the
+mutation was cancelled (`cancelLoading()`, destroyed mutation, aborted
+request). It now [restores the previous
+value](/guide/state/react-on-mutation#when-the-mutation-is-cancelled). Remove
+any code that put the old value back by hand. If the write may have reached the
+server before the cancellation, reload the query.
+
+### `window.history.state` carries the position of the entry
+
+To undo a Back or Forward refused by `router.block` without rewriting the
+history, the router now adds a `ɵcraftIndex` key to the entries it writes (a
+state that is not a plain object is wrapped). `getCurrentNavigation()` and the
+router's own state are unchanged. Code that compares `window.history.state` as a
+whole must compare its own keys only.
+
+### Path parameters are decoded by the router
+
+**Breaking.** A path parameter used to reach the application as written in the
+address (`a%20b`), and `navigate` wrote it without encoding it. The router now
+[encodes on write and decodes once on read](/guide/state/url-state#path-encoding).
+
+- Remove `decodeURIComponent` applied to a path parameter, in a codec or in the
+  page: decoding twice turns `100%25` into an error or another value.
+- Remove `encodeURIComponent` applied to a value given to `navigate`,
+  `createUrlTree`, `redirectTo`, a router link or `pathParams.set`: it would be
+  encoded twice.
+- A `/` in a value is now written `%2F` and stays in its parameter.
+- Server functions and query parameters are unchanged.
+
+### A production build runs in production mode
+
+**Breaking.** A built app used to run with the development checks in the
+browser, because `isCraftDevMode()` read a missing `process` as development. It
+now follows `process.env.NODE_ENV`, which the bundler replaces. Your own
+`isCraftDevMode()` branches take the production side in a build. See
+[which mode you get](/guide/migration/production-mode).
+
+### A server in production refuses what a schema refuses
+
+**Breaking.** With `NODE_ENV=production`, a server used to accept a value its
+schema refuses. It now refuses it, as the browser and development already did.
+To accept such values again, provide a
+[policy](/guide/state/schema-validation#policy-and-exceptions):
+
+```typescript
+import { provideCraftSchemaValidationPolicy } from '@craft-ts/core';
+
+provideCraftSchemaValidationPolicy(() => ({ action: 'accept' }));
+```
+
+### Send and Copy prompt mask the page
+
+**Breaking.** In the AI context panel, **Send** and **Copy prompt** now replace
+the private texts and field values of the page with `[REDACTED]`. Button,
+heading and label texts are [kept](/guide/ai/send-context-webhook#what-is-masked).
+To send the texts and values as before, set `captureTextContent: true` in
+`provideSendContextToAi`. Sensitive areas, email addresses and recognised
+secrets stay masked.
+
+### A method called through `(yield* Service())` counts as a call
+
+**Breaking**, architecture tests only.
+[`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)
+missed calls such as `(yield* Toasts()).queue.push('Saved')`. It now counts
+them, so a method called from two places that way fails the test. Give each
+place its own method, named after what happens there:
+
+```typescript
+const queue = yield* state('queue', [] as string[], ({ update }) => ({
+  pushSaved: () => update((items) => [...items, 'Saved']),
+  pushDeleted: () => update((items) => [...items, 'Deleted']),
+}));
+```
+
+The application runs as before.
+
+### `insertPersisted` replaces `insertQueryCache` outside queries
+
+**Breaking.** `state`, `mutation` and `asyncProcess` now persist with
+[`insertPersisted`](/guide/state/persistence#the-forms). A `query` keeps
+`insertQueryCache`. Each insertion refuses the primitives of the other with a
+type error that names the right one.
+
+```typescript
+// Before
+yield* state('draft', '', insertQueryCache(craftUnique({ storeName: 'app', key: 'draft' })));
+
+// After
+yield* state('draft', '', insertPersisted(craftUnique({ storeName: 'app', key: 'draft' })));
+```
+
+`craft-migrate` rewrites the calls and the imports; to run this step alone:
+
+```shell
+npx craft-migrate-persisted --project tsconfig.app.json --root src --write
+```
+
+It reports, without changing them, the calls whose primitive it cannot see (an
+exported or shared insertion, a re-export) and the options that no longer exist.
+
+- Stored data needs no migration: same keys, same format.
+- An identity is required. Without one, `insertQueryCache` persisted nothing on
+  a `state` or a `mutation`: remove it. On an `asyncProcess` with `params`, the
+  in-memory freshness of `insertQueryCache({ staleTime })` has no equivalent.
+- `gcTime` is gone, and `staleTime` is accepted only by an `asyncProcess` with
+  `params`, the only one of the three that reloads.
+- A `state` no longer expires by default. Pass `keepStoredFor: 300_000` to keep
+  the former five minutes.
+- A `mutation`, or an `asyncProcess` with a `method` or a `source`, restores its
+  last successful result when it is created and runs nothing. An interrupted run
+  is no longer restarted by itself. See [what a reopening
+  restores](/guide/state/persistence#what-a-reopening-restores).
+
+### `state` follows the reader it is created from
+
+**Breaking.** A `state` created from another state or a `craftComputed` used to
+keep the first value. It now [takes the new value when its source
+changes](/guide/state/local-state#deriving-from-another-reader), in place of a
+value written with `set` or `update`. For a one-time copy, such as a form draft,
+use a factory:
+
+```typescript
+// Before
+yield* state('draft', saved);
+
+// After
+yield* state('draft', function* () {
+  return yield* saved();
+});
+```
+
+### A failed reload keeps the previous value
+
+**Breaking.** When a `query` reloads with unchanged params and fails, `value()`
+keeps the last value and `hasValue()` stays `true`, with `status()` at
+`'error'`. Code that read a missing value as a failure must read `status()` or
+`error()`. A failed load for new params still has no value. See
+[Exceptions](/guide/state/server-state#exceptions).
+
+### `exceptions().params` and `.loader` are `undefined` when nothing failed
+
+**Breaking.** `query`, `mutation` and `asyncProcess` returned `{}`, so
+`if (exceptions().loader)` was always true. Replace `toEqual({})` and
+`Object.keys(...)` with an `undefined` check. With an `identifier`, `loader`
+stays a record.
+
+### A retriggered `asyncProcess` stops at `craftSleep`
+
+**Breaking.** When a new run replaces the current one, the sleep of the old run
+is cancelled and the code after it does not run, as in a `query`: a debounce
+runs once. Work that every call must complete after a delay belongs in a
+`mutation`. See [Triggering from an
+event](/guide/state/async-process#triggering-from-an-event).
+
+### A file in a JSON payload no longer compiles
+
+**Breaking.** A `FormData`, `File`, `Blob`, `ArrayBuffer`, `URLSearchParams` or
+stream given as a JSON payload, or nested in one, was sent empty. Send it as the
+[whole body](/guide/state/server-state#uploading-a-raw-binary-body) with
+`CraftBinaryHttpClient`:
+
+```typescript
+// Before
+yield* CraftHttpClient.post(({ response }) => ({
+  url: '/api/files',
+  payload: file,
+  success: response<void>(),
+}));
+
+// After
+yield* CraftBinaryHttpClient.post(({ response }) => ({
+  url: '/api/files',
+  payload: file,
+  success: response<void>(),
+}));
+```
+
+A client made with `craftHttpClient(...)` has `postBinary`, `putBinary` and
+`patchBinary`. To read a binary response, declare
+[`success: responseBlob()`](/guide/state/server-state#downloading-a-file) or
+`success: responseArrayBuffer()`.
+
+A call on a union of two HTTP clients no longer compiles for `post`,
+`put` and `patch`: type the variable as one client.
+
+### Guards and blockers
+
+**Breaking.** See [Route guards](/guide/routing/guards) and [Block a
+navigation](/guide/routing/navigation-behaviour#block-a-navigation-router-block).
+
+- A guard that redirects or answers `stay()` replaces the history entry: Back no
+  longer returns to the refused address. A test that expects
+  `navigateByUrl(url)` must also accept
+  `expect.objectContaining({ replaceUrl: true })`.
+- A guard with `reactiveGuards` that waited for a shared resource is now
+  followed, and can redirect while the user is on the page. If it then makes a
+  request of its own, each change sends that request again.
+- With several `router.block`, every blocker whose `when()` is `true` must call
+  `proceed()`. A redirect from a guard is no longer held by a blocker.
+- `when` given a reader is now read. `when: form.dirty` used to block even when
+  the form was clean.
+- `craftUntilDefined` given a reader waits for its value and returns it, where it
+  used to return the reader. Remove a second read of the result.
+
+`craftUntilSettled` now also returns for a resource whose value was set by hand or
+restored from storage. The guard used to wait forever.
+
+### Component inputs and props
+
+**Breaking.** See [Inputs and outputs](/guide/components/#inputs-and-outputs).
+
+- An optional output (`pick?: Output<(id: number) => void>`) is now checked: a
+  handler of the wrong type no longer compiles.
+- `directives` on a component call no longer compiles: it did nothing. Pass the
+  value as an input and apply the directive to the element inside the component.
+- An input given `undefined` is absent. Write
+  `inputs.hint ? yield* inputs.hint() : ''` instead of an unguarded read.
+- An input that appears at a later render now reaches the component. If the
+  component had looked for it while it was absent, it is mounted again and its
+  local state starts over.
+- `Input<T>` also takes a plain value when `T` is a primitive, and a text input
+  takes a translated text. Code that calls an input obtained from `PropsOf`
+  must narrow it first.
+
+In development, a prop that the component neither reads while it renders nor
+names in its template is reported in the console. To set an
+attribute on the root element, use
+[`attrs`](/guide/components/#attributes-and-unread-props).
+
+### Generic components use `craftGenericComponent`
+
+**Breaking**, for lint with the `recommended` preset. `craftComponent` fixed the type
+parameters of its template to their constraint without saying so.
+`craft-ts/no-generic-craft-component` now reports it. See [Generic
+components](/guide/components/generic-components).
+
+```typescript
+// Before
+const List = craftComponent('List', <T>(inputs: { readonly items: Input<readonly T[]> }) => /* … */);
+
+// After
+const List = craftGenericComponent(
+  'List',
+  <T>(inputs: { readonly items: Input<readonly T[]> }) => /* … */,
+  callProps,
+);
+```
+
+`oxlint --fix` rewrites a local component that is only called. By hand,
+`.pipe(withProviders(...))` becomes the `providers` option.
+
+### Bound controls and drag
+
+**Breaking.** See [Bind a field to the DOM](/guide/forms/#bind-a-field-to-the-dom)
+and [Drag and swipe](/guide/components/directives#drag-and-swipe).
+
+- `disabled`, `readOnly` and `required` written on a bound control apply when the
+  template or the field says so. For `min`, `max`, `pattern`, `minLength` and
+  `maxLength`, the field wins over the template. They were ignored before.
+- `indeterminate` is a property. Replace the CSS selector `[indeterminate]` with
+  `:indeterminate`.
+- `drag` and `swipe` also start from the children of their element.
+
+### `craftMethod` refuses a body that waits
+
+**Breaking.** A [`craftMethod`](/guide/reactivity/craft-method) that uses
+`craftAwait` or `craftSleep` already failed when called; it no longer compiles. Use
+[`craftGen`](/guide/concepts/generators#craftgen-—-a-tracked-generator-outside-a-service)
+for the waiting steps.
+
+### A service member named `reload` or `refresh` keeps its own type
+
+**Breaking for types.** Such a member was typed as the lazy action of a
+resource although it runs at once. Remove the `yield*` in front of
+`location.reload()` on `BrowserLocationService`. A `reload` that comes from a
+resource is unchanged.
+
+### An unhandled exception is reported in more places
+
+**Breaking for types.** An insertion of your own that is generic on the
+exceptions of its context received `unknown` from a `mutation` and an
+`asyncProcess`. It now receives their codes, so a template may have to handle an
+exception it could ignore.
+
+### New lint errors
+
+Each rule is described in [Oxlint rules](/guide/routing/oxlint-rules).
+
+- `craft-ts/require-emit-output`: call an output with `yield* emitOutput(output)`.
+  A direct call dropped a handler written as a generator. `oxlint --fix` rewrites
+  calls made in a generator.
+- `craft-ts/no-early-read-in-component-inputs`: pass the reader to a child
+  component, not a value read once.
+- `craft-ts/require-craft-resource-trigger-yield` also reports a dropped
+  `reload()` or `refresh()`.
+- `prefer-named-html-helpers` knows `canvas`, `video`, `source`, `kbd`,
+  `linearGradient`, `stop`, `tspan` and `svgText`.
+- `craft-ts/no-imperative-storage-in-async-process` warns when a loader writes
+  browser storage: persist with `insertPersisted`.
+
+Aliased element helpers are now checked too, and helpers imported from elsewhere
+no longer are. Some `craft-ts/...` disable comments may have become unused.
+
+### Architecture tests and CSS values
+
+- Two components or services may each declare a primitive with [the same
+  name](/guide/testing/architecture/runtime-entity-names).
+  Remove the `runtime-entity-names-unique` waivers reported as stale, regenerate
+  the catalog, and look such a name up as `Owner.name`.
+- `craft-migrate --fail-on-manual` fails while an Angular `@Component`,
+  `@Directive` or `@Pipe` remains.
+- `font.cursive`, `font.medium` and similar, and `gridTemplate` with a lone size,
+  are gone: browsers dropped them. Use `fontFamily`, `fontSize`,
+  `gridTemplateColumns` or `gridTemplateRows`.
+
+### The default CSP requires Trusted Types
+
+**Breaking.** `contentSecurityPolicy` and `createSecurityMiddleware` now send
+`require-trusted-types-for 'script'` and `trusted-types craft-ts
+craft-ts#json-ld`. A browser that supports them refuses any plain string written
+as HTML, or as the text or address of a script. `sanitizedHtml` keeps working.
+
+Add the policies your application needs:
+
+```typescript
+createSecurityMiddleware({
+  directives: {
+    // `craft-ts#unsafe` for `unsafeHtml`, then the policies of your libraries.
+    'trusted-types': ['craft-ts#unsafe', 'dompurify'],
+  },
+});
+```
+
+See [Trusted Types](/guide/app/content-security-policy#trusted-types) to find
+what is refused, or to turn it off. A CSP you write yourself does not change.
+
+### A node always comes from a factory
+
+**Breaking.** An object shaped like a node, `{ kind: 'element', tag: 'p', props: {} }`, no
+longer compiles, and is displayed as text at run time. Such an object could come
+from a JSON response and write any element. Use `p(...)`, or `h('p', ...)` for a
+tag known only at run time.
+
+### Refused elements and attributes
+
+**Breaking.** These could redirect the page or run a script:
+
+- `<base>` throws `CRAFT_DOM_BASE_BLOCKED`. Write it in `index.html`.
+- `http-equiv` throws `CRAFT_DOM_HTTP_EQUIV_BLOCKED`. Send the response header.
+- An SVG `animate` or `set` whose `attributeName` is a URL attribute or an `on*`
+  attribute throws `CRAFT_DOM_ANIMATED_URL_BLOCKED`. Bind the attribute itself.
 
 ## Upgrading to 0.20
 

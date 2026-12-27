@@ -12,6 +12,7 @@ import {
   craftPrivate,
   craftExpose,
   type CraftServiceInput,
+  emitOutput,
 } from '@craft-ts/core';
 import { type SendContextEvent } from './send-context-session';
 import { isPerformanceEvent } from './send-context-snapshot';
@@ -33,6 +34,7 @@ import {
   li,
   ol,
   p,
+  pre,
   section,
   span,
   strong,
@@ -54,6 +56,7 @@ import {
   DEFAULT_SEND_CONTEXT_PROMPT_OPTIONS,
   describeTarget,
   formatEventLine,
+  safeJson,
   summarizePerformance,
   type SendContextWebhookPayload,
   type SendContextPromptOptions,
@@ -173,6 +176,13 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
         value: PanelOffset,
       ) => Generator<never, unknown, unknown>;
     };
+    /** A prepared report and what it was built from: it goes as it is shown. */
+    type Preview = Readonly<{
+      payload: SendContextWebhookPayload;
+      instruction: string;
+      options: SendContextPromptOptions;
+      targets: SendContextUiContext['targets'];
+    }>;
     type TimelineExpandedState = (() => boolean) & {
       setExpanded: (value: boolean) => Generator<never, unknown, unknown>;
     };
@@ -220,6 +230,16 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
         yield* craftMethod('setExpanded', (value: boolean) => set(value));
       }),
     )) as unknown as TimelineExpandedState;
+    const preview = yield* craftPrivate(
+      state('preview', null as Preview | null, function* ({ set }) {
+        yield* craftMethod('setPreview', (value: Preview | null) => set(value));
+      }),
+    );
+    const setPreview: (value: Preview | null) => void = yield* craftPrivate(
+      craftMethod('setPreview', function* (value: Preview | null) {
+        yield* preview.setPreview(value);
+      }),
+    );
     const setStatus: (value: string) => void = yield* craftPrivate(
       craftMethod('setStatus', function* (value: string) {
         yield* status.setStatus(value);
@@ -323,7 +343,8 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
     const readInstruction = (): string => craftUse(instruction());
 
     const onEscape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !readContext().selectingTarget) onClose();
+      if (event.key === 'Escape' && !readContext().selectingTarget)
+        craftUse(emitOutput(onClose));
     };
     // Dismiss on `pointerdown`, not `click`. The chat is opened from a click
     // handler — on the launcher or on "Add to AI context" — and that very
@@ -343,7 +364,7 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       // The context menu lives in its own overlay: pressing "Add to AI
       // context" is outside the panel but must not close it either.
       if (target.closest('[data-craft-ai-overlay]')) return;
-      onClose();
+      craftUse(emitOutput(onClose));
     };
     // Plain listeners, not `fromEventToSource$`: a craft source emits a
     // `custom` event into the very timeline this panel is here to show, so the
@@ -445,12 +466,13 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       const text = readInstruction().trim();
       const options = readOptions();
       const ui = readContext();
+      const mask = { captureTextContent: ui.captureTextContent };
       const componentCapture =
         options.includeDomStyles && ui.captureElement
-          ? captureAiDomStyles(ui.captureElement)
+          ? captureAiDomStyles(ui.captureElement, mask)
           : undefined;
       const pageCapture = options.includePageDomStyles
-        ? captureAiDomStyles(document.documentElement)
+        ? captureAiDomStyles(document.documentElement, mask)
         : undefined;
       const performance = options.includeTimeline
         ? summarizePerformance(ui.events.filter(isPerformanceEvent))
@@ -463,9 +485,52 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
           ...(performance ? { performance } : {}),
           payload: ui.payload,
           captures: { component: componentCapture, page: pageCapture },
+          captureTextContent: ui.captureTextContent,
         },
         options,
       );
+    };
+
+    /** The preview, as long as nothing it was built from has changed. */
+    const shownPreview = (): Preview | undefined => {
+      const shown = craftUse(preview());
+      return shown &&
+        shown.instruction === readInstruction() &&
+        shown.options === readOptions() &&
+        shown.targets === readContext().targets
+        ? shown
+        : undefined;
+    };
+    const outgoingPayload = (): SendContextWebhookPayload =>
+      shownPreview()?.payload ?? preparePayload();
+    const previewText = (): string => {
+      const shown = shownPreview();
+      if (!shown) return '';
+      return configuredEndpoint
+        ? safeJson(shown.payload, '[unserializable report]')
+        : shown.payload.prompt;
+    };
+
+    const togglePreview = (): void => {
+      setError('');
+      if (shownPreview()) {
+        setPreview(null);
+        return;
+      }
+      try {
+        setPreview({
+          payload: preparePayload(),
+          instruction: readInstruction(),
+          options: readOptions(),
+          targets: readContext().targets,
+        });
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : 'Could not build the preview.',
+        );
+      }
     };
 
     const copyPrompt = (): void => {
@@ -479,7 +544,7 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       setTimeout(() => {
         try {
           copyToClipboard(
-            measureAi('prompt.build', preparePayload).prompt,
+            measureAi('prompt.build', outgoingPayload).prompt,
             'Prompt copied to the clipboard ✓',
           );
         } catch (caught) {
@@ -501,7 +566,7 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       setBusy(true);
       setTimeout(() => {
         try {
-          pendingWebhookPayload = preparePayload();
+          pendingWebhookPayload = outgoingPayload();
           sendMutation.mutate(pendingWebhookPayload);
         } catch (caught) {
           setBusy(false);
@@ -537,6 +602,8 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
       const ui = readContext();
       const resumeRecording = ui.recording;
       ui.session.clear();
+      // What was cleared must not leave through an earlier preview.
+      setPreview(null);
       if (resumeRecording) ui.session.startRecord('Recording after clear');
       flashStatus(
         resumeRecording
@@ -584,6 +651,12 @@ const { AiSendContextChatState, provideAiSendContextChatState } = craftService(
     yield* craftExpose('toggleRecord', toggleRecord);
     yield* craftExpose('clearTimeline', clearTimeline);
     yield* craftExpose('copyPrompt', copyPrompt);
+    yield* craftExpose('previewText', previewText);
+    yield* craftExpose('togglePreview', togglePreview);
+    yield* craftExpose(
+      'textContentSent',
+      () => readContext().captureTextContent === true,
+    );
     yield* craftExpose('endpoint', configuredEndpoint);
     yield* craftExpose(
       'sendButtonLabel',
@@ -633,6 +706,9 @@ export const AiSendContextChat = craftComponent(
       toggleRecord,
       clearTimeline,
       copyPrompt,
+      previewText,
+      togglePreview,
+      textContentSent,
       endpoint,
       sendButtonLabel,
       sendPayload,
@@ -887,6 +963,37 @@ export const AiSendContextChat = craftComponent(
               },
               'Click an element on the page to add it. Escape cancels selection.',
             ),
+            section({ class: aiChat.section }, [
+              div({ class: aiChat.sectionHead }, [
+                span('What leaves'),
+                button(
+                  'aiPreview',
+                  {
+                    type: 'button',
+                    class: aiChat.button,
+                    'aria-expanded': () => !!previewText(),
+                    disabled: busy,
+                    click: togglePreview,
+                  },
+                  () => (previewText() ? 'Hide preview' : 'Preview'),
+                ),
+              ]),
+              p({ class: aiChat.empty }, () =>
+                textContentSent()
+                  ? 'The texts of the page are included. Sensitive areas, email addresses and secrets are masked. No screenshot is taken.'
+                  : 'Private texts and values are replaced by [REDACTED]. No screenshot is taken.',
+              ),
+              pre(
+                {
+                  class: aiChat.preview,
+                  'data-ai-preview': '',
+                  'aria-label': 'Exactly what will be sent',
+                  tabindex: 0,
+                  hidden: () => !previewText(),
+                },
+                previewText,
+              ),
+            ]),
             liveRegion(
               { politeness: 'polite' },
               div(

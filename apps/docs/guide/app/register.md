@@ -14,7 +14,7 @@ instead. A registry trades explicitness for reach.
 The registry is typed from the Craft targets it accepts:
 
 ```ts
-import { craftComputed, craftRegisterFor } from '@craft-ts/core';
+import { craftRegisterFor } from '@craft-ts/core';
 
 const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
@@ -29,38 +29,9 @@ lets several registries coexist in one scope without name collisions.
 With a single target, the array can be omitted:
 
 ```ts
-const { RegisterForCounter } = craftRegisterFor(
+const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
   'Counter',
   Counter,
-  ({ Counter }) => ({
-    total: craftUse(craftComputed('total', function* () {
-      return (yield* Counter())?.length ?? 0;
-    })),
-  }),
-);
-
-const counters = yield* RegisterForCounter();
-const total = craftUse(craftComputed('total', function* () {
-  return (yield* counters())?.length ?? 0;
-}));
-```
-
-If a projection uses several groups, every target must be declared:
-
-```ts
-craftRegisterFor(
-  'Counter',
-  [Counter, CounterChild],
-  ({ Counter, CounterChild }) => ({
-    total: craftUse(craftComputed('total', function* () {
-      return (yield* Counter())?.length ?? 0;
-    })),
-    incrementAll: function* () {
-      for (const { ref } of (yield* CounterChild()) ?? []) {
-        yield* ref.increment();
-      }
-    },
-  }),
 );
 ```
 
@@ -68,8 +39,8 @@ Then add the providers returned by `provideRegisterForCounter()` to the scope
 that should observe the instances:
 
 ```ts
-export const RegisterForDemo = craftComponent(
-  'RegisterForDemo',
+export const CounterBoard = craftComponent(
+  'CounterBoard',
   // ...
 ).pipe(withProviders(() => [provideRegisterForCounter()]));
 ```
@@ -87,58 +58,10 @@ additional targets get their own property, e.g.
 
 ## The common case — driving child components
 
-Each child creates a `toProvide` service, and the parent providing the registry
-observes them:
+Each child provides its own `Counter`. The parent registers that service, and its
+view service reads the group:
 
-```ts
-const { Counter, provideCounter } = craftService(
-  { name: 'Counter', providedIn: 'toProvide' },
-  function* () {
-    yield* state('counter', 0, function* ({ update }) {
-      yield* craftMethod('increment', () => update((value) => value + 1));
-      yield* craftMethod('decrement', () => update((value) => value - 1));
-    });
-  },
-);
-
-const CounterChild = craftComponent(
-  'CounterChild',
-  function* () {
-    // The shortcut is bound as is: the renderer reads it and stays reactive.
-    return div(Counter.counter);
-  },
-).pipe(withProviders(() => [provideCounter()]));
-
-const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
-  'Counter',
-  [Counter, CounterChild],
-);
-
-const CounterBoard = craftComponent(
-  'CounterBoard',
-  function* () {
-    const counters = yield* RegisterForCounter();
-    const children = yield* RegisterForCounter.CounterChild();
-
-    const incrementAll = yield* craftMethod('incrementAll', function* () {
-      for (const { ref } of (yield* counters()) ?? []) {
-        yield* ref.increment();
-      }
-    });
-    const childCount = yield* craftComputed('childCount', function* () {
-      return (yield* children())?.length ?? 0;
-    });
-
-    return section([
-      button({ click: incrementAll }, 'Increment every child'),
-      p(function* () {
-        return `Active children: ${yield* childCount()}`;
-      }),
-      forNode([1, 2, 3], () => CounterChild({})),
-    ]);
-  },
-).pipe(withProviders(() => [provideRegisterForCounter()]));
-```
+<<< @/tests/snippets/guide/app/register/counter-board.spec.ts#counter-board
 
 When a child is added, its `Counter` appears in the group. When it leaves the
 DOM, the group updates on its own.
@@ -152,17 +75,19 @@ destroyed:
 ```ts
 const counters = yield* RegisterForCounter();
 
-const incrementAll = function* () {
-  for (const { ref } of (yield* counters()) ?? []) {
-    yield* ref.increment();
+yield* craftMethod('incrementAll', function* () {
+  for (const { ref } of counters() ?? []) {
+    yield* ref.counter.increment();
   }
-};
+});
 ```
+
+The group itself is a plain signal: call it, `counters()`, without `yield*`.
 
 Each entry carries:
 
-- `ref` — the value produced by the service, or the context returned by the
-  component/directive factory;
+- `ref` — the value produced by the service. A component or a directive exposes
+  no instance: to drive it, register the service it provides;
 - `hostName` — the name of the host scope that created the entry.
 
 The signal is live: the parent never re-subscribes when a child appears or
@@ -174,28 +99,9 @@ As with `craftService`, a group can expose only the façade the parent needs. Th
 first argument stays `undefined` to keep the yieldable-helper syntax, and
 `$self` is the group's full signal:
 
-```ts
-const childComponents = yield* RegisterForCounter.CounterChild(
-  undefined,
-  ({ $self }) => ({
-    total: craftUse(craftComputed('total', function* () {
-      return (yield* $self())?.length ?? 0;
-    })),
-    incrementAll: function* () {
-      for (const { ref } of (yield* $self()) ?? []) {
-        yield* ref.increment();
-      }
-    },
-    decrementAll: function* () {
-      for (const { ref } of (yield* $self()) ?? []) {
-        yield* ref.decrement();
-      }
-    },
-  }),
-);
-```
+<<< @/tests/snippets/guide/app/register/derived.spec.ts#partial
 
-The parent then keeps only `total`, `incrementAll` and `decrementAll`. The
+The parent then keeps only `total` and `decrementAll`. The
 dependency stays precise — the computed values read the group's signal, and
 instances are still added and removed automatically.
 
@@ -204,60 +110,24 @@ instances are still added and removed automatically.
 To share common projections, the second parameter of `craftRegisterFor` receives
 the groups' signals directly:
 
-```ts
-const { RegisterForCounter, provideRegisterForCounter } = craftRegisterFor(
-  'Counter',
-  [Counter, CounterChild],
-  ({ Counter, CounterChild }) => ({
-    totalCounter: craftUse(craftComputed('totalCounter', function* () {
-      return (yield* Counter())?.length ?? 0;
-    })),
-    incrementAllCounterChild: function* () {
-      for (const { ref } of (yield* CounterChild()) ?? []) {
-        yield* ref.increment();
-      }
-    },
-    decrementAllCounterChild: function* () {
-      for (const { ref } of (yield* CounterChild()) ?? []) {
-        yield* ref.decrement();
-      }
-    },
-  }),
-);
-```
+<<< @/tests/snippets/guide/app/register/derived.spec.ts#derived
+
+Every group the projection uses must be declared as a target.
 
 Each derived property becomes a yieldable helper:
 
-```ts
-const totalCounter = yield* RegisterForCounter.totalCounter();
-console.log(yield* totalCounter());
+<<< @/tests/snippets/guide/app/register/derived.spec.ts#derived-use
 
-// A method's shortcut calls it.
-yield* RegisterForCounter.incrementAllCounterChild();
-```
+The main call also returns the signal enriched with those derived properties —
+so the value stays callable for the raw entries while exposing the shared
+projections:
 
-For a single-target registry, the main call also returns the signal enriched
-with those derived properties — so the value stays callable for the raw entries
-while exposing `total` and the added methods:
+<<< @/tests/snippets/guide/app/register/derived.spec.ts#single
 
-```ts
-const childComponents = yield* RegisterForCounterChild();
+In a Craft template, pass a method straight to an event and a named
+`craftComputed` to a text:
 
-const entries = yield* childComponents();
-const total = yield* childComponents.total();
-yield* childComponents.incrementAllChildCounter();
-yield* childComponents.decrementAllChildCounter();
-```
-
-In a Craft template, pass a method straight to an event and call signals inside
-a reactive callback:
-
-```ts
-button({ click: childComponents.incrementAllChildCounter }, 'Increment all');
-span(function* () {
-  return `Children: ${yield* childComponents.total()}`;
-});
-```
+<<< @/tests/snippets/guide/app/register/derived.spec.ts#derived-template
 
 The main group, the additional groups and the derived properties can all be used
 together. Derived properties are computed once per registry injector and keep
@@ -274,26 +144,20 @@ const { RegisterForCounter } = craftRegisterFor('Counter', [
 ]);
 
 const debugDirectives = yield* RegisterForCounter.CounterDebugDirective();
-const debugEntries = yield* debugDirectives();
-debugEntries?.forEach(({ hostName, ref }) => {
-  console.debug('directive active', hostName, ref);
+
+yield* craftComputed('debugHosts', function* () {
+  return (debugDirectives() ?? []).map(({ hostName }) => hostName);
 });
 ```
 
-A functional directive has no class instance, so `ref` is what the decorated
-component registered — the service it exposes. Its `hostName` remains specific
-to the directive and its instance, which is what lets you tell several identical
-directives apart on the same screen.
+A directive has no instance to call: its entry tells that it is alive, and
+where. Its `hostName` is specific to the directive and its instance, which is
+what lets you tell several identical directives apart on the same screen.
 
 ## Lifecycle and references
 
 Services are registered when their yield resolves. The runtime attaches their
 removal to the destruction of the injector that carries them.
-
-Craft components and directives are functions with no class instance, so `ref`
-is what they registered. For a directive used with `.pipe(...)`, the final
-component's registration is exposed, because that is the execution scope the
-directive shares.
 
 Every Craft component automatically gets a host tag of the form
 `component:<ComponentName>#<id>`, so `provideHostName` is not needed in a

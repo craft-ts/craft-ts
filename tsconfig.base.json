@@ -120,6 +120,9 @@
         "./libs/dev-tools/src/template-migration.ts"
       ],
       "@craft-ts/stream": ["./libs/stream/src/index.ts"],
+      "@craft-ts/browser": ["./libs/browser/src/index.ts"],
+      "@craft-ts/browser/element": ["./libs/browser/src/element.ts"],
+      "@craft-ts/browser/testing": ["./libs/browser/src/testing.ts"],
       "@craft-ts/attest": ["./libs/attest/src/index.ts"],
       "@craft-ts/deploy": ["./libs/deploy/src/index.ts"],
       "@craft-ts/cli": ["./libs/cli/src/index.ts"],

@@ -107,7 +107,9 @@ reload policy. It lets an insertion tell a reaction from an ordinary reload (the
 | `requestAborted` | the server request that owns the resource was aborted.                     |
 | `destroy`        | the primitive, its indexed entry or its injector was destroyed.            |
 
-`cancelled` only _describes_: it triggers nothing and offers no handle. A
+`cancelled` only _describes_ and offers no handle. The one reaction to it is
+built in: [`insertReactOnMutation` takes the optimistic change
+back](/guide/state/react-on-mutation#when-the-mutation-is-cancelled). A
 mutation called twice (`mutate('a')`, `mutate('b')`) emits `started a`,
 `cancelled a` (`params`), `started b`, `resolved b`. A stream loader's first
 published item settles its attempt; later stream items continue to update the
@@ -275,7 +277,8 @@ headers.
 
 `CraftHttpClient` is the JSON transport: it serializes `payload` as JSON. For
 an upload whose body is already a `Blob`, `ArrayBuffer`, `FormData`, or another
-`BodyInit`, use `CraftBinaryHttpClient.put(...)` instead:
+`BodyInit`, use `CraftBinaryHttpClient.put(...)`, `.post(...)` or `.patch(...)`
+instead:
 
 ```typescript
 import {
@@ -301,9 +304,39 @@ const uploadFile =
 The request remains owned by the mutation: loading state, cancellation,
 response decoding, typed exceptions, tracing, and dependency tracking work the
 same way as with `CraftHttpClient`. A [client of your own](#one-client-per-api)
-sends a raw body with `putBinary(...)`. `CraftBinaryHttpClient` currently exposes
-`PUT` for raw bodies; use `CraftHttpClient.post(...)`, `.put(...)`, or
-`.patch(...)` when the server expects a JSON payload.
+sends a raw body with `putBinary(...)`, `postBinary(...)` or `patchBinary(...)`.
+
+`post`, `put`, `patch` and `request` send `payload` as JSON. A `FormData`,
+`Blob`, `ArrayBuffer`, `URLSearchParams` or stream would arrive empty, so
+passing one as the payload does not type-check, even inside an object or a list
+(`{ file: File }`). The check goes four levels deep.
+
+## Downloading a file
+
+Declare a binary response in the request, with `responseBlob()` or
+`responseArrayBuffer()`:
+
+```typescript
+import { CraftHttpClient, responseBlob } from '@craft-ts/core';
+
+const invoice = yield* query('invoice', {
+  params: () => invoiceId(),
+  loader: function* ({ params: id }) {
+    return yield* CraftHttpClient.get(() => ({
+      url: `/api/invoices/${id}`,
+      success: responseBlob(),
+    }));
+  },
+});
+```
+
+An error response is still read as text or JSON, so `exceptions` work as usual.
+`response<Blob>()` only sets the TypeScript type: the body is read as JSON or
+text. Debug recordings keep the size and type of a binary response, not its
+content, and a replay returns a file of the same size filled with zeros.
+
+A `Blob` or an `ArrayBuffer` cannot be written to the server-rendering transfer
+snapshot. Do not load one while the page renders on the server.
 
 Do not replace this with `fetch(...)` in the loader. Direct transport loses the
 Craft request lifecycle and is rejected by `prefer-craft-http-transport`.
@@ -456,6 +489,11 @@ The same pattern supports selecting a nested object property with
 **This is already the default.** When `params` change, the previous value stays
 visible until the new one resolves, so a paginated list never blanks out
 mid-navigation.
+
+A failed reload keeps the value too, as long as `params` did not change:
+`status()` is `'error'` and `value()` still returns the last result. When the
+load for new `params` fails, `value()` is `undefined`, because the old result
+does not belong to them.
 
 You only touch the option to turn it **off**:
 
@@ -631,7 +669,7 @@ There is no `storage` option. The insertion reads the abstract
 
 Without that provider the service that declares the cache has an unprovided
 dependency, and a route or a component that uses it does not compile
-(`The StoragePersister service is not provided in path: "…"`).
+(`Missing provider for the StoragePersister service in path: "…"`).
 
 - **What is kept:** the whole cache, as JSON (entities must be serializable),
   each time a query changes it, and nothing before a query wrote. It expires as
@@ -856,6 +894,10 @@ yield* userQuery.call('forbidden');
 Returning a `craftException` from `method` means the loader never runs — you
 don't send a request you already know will fail.
 
+`params` and `loader` are `undefined` when nothing failed there. With an
+`identifier`, `loader` is a record of exceptions by identifier, empty when
+nothing failed.
+
 ## Pitfalls
 
 **Return `undefined` from `params` to disable the query.** This cancels the
@@ -869,6 +911,11 @@ connections or timers. A loader that acquires something has
 
 **No value is available yet.** Check `hasValue()` or handle the `undefined`
 result while the query is loading or in exception.
+
+**Two queries do not share a request.** Each `query` declaration owns its own
+resource, so two queries with the same params both run their loader, even while
+one of them is in flight. To load once, declare the query in one
+[service](/guide/app/craft-service) and read it from both places.
 
 **`params` must be cheap and pure.** It runs inside a reactive computation; side
 effects belong in the loader.
@@ -1059,9 +1106,11 @@ with its abandoned load answers nothing: it rejects, and no exception rule runs.
 A request is only tied to its load while the loader runs. One kept after the
 load succeeded can be sent later.
 
-A `mutation` and an `asyncProcess` do not interrupt their requests or their
-server functions: the server could stop in the middle of a write. Do not pass
-`abortSignal` to a request that writes. A server function called from a `query`
+A `mutation` and an `asyncProcess` do not interrupt their HTTP requests unless
+you pass them a signal: a superseded run, or a destroyed owner, leaves the
+request to finish. Their server functions are not interrupted either: the server
+could stop in the middle of a write. Do not pass `abortSignal` to a request that
+writes. A server function called from a `query`
 is aborted with it, so one that writes belongs in a `mutation` or an
 `asyncProcess`.
 
@@ -1148,7 +1197,9 @@ loader: function* () {
   aborts nothing, and the resources are released with the owner.
 - The loader of a retriggered `mutation` or `asyncProcess` run **is** resumed,
   because the work it started stays valid: there, reading `abortSignal.aborted`
-  after `yield*` does work. Destroying the owner still drops it while it is
+  after `yield*` does work. One exception for `asyncProcess`: a retriggered run
+  stops at its `craftSleep`, the one in progress and any it would reach later,
+  so a debounce runs once. Destroying the owner still drops it while it is
   suspended on `craftSleep` or on `craftAwait(…, { cancel })`.
 
 The [`no-dead-abort-check-in-query-loader`](/guide/routing/oxlint-rules#do-not-clean-up-after-the-fact-in-a-query-loader)

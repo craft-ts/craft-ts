@@ -17,7 +17,7 @@ const fixture = 'libs/component/declaration-emit';
  * A library built on Craft — a service, a service to provide with its
  * `provide*` function, a service with a query, a mutation and a computed
  * value, a component consuming a service with inputs and an output or through
- * its shortcuts, sealed or not — must emit its declaration files.
+ * its shortcuts, sealed or not, and a generic component — must emit its declaration files.
  *
  * Its exports have inferred types made of core's and component's types. Each
  * of those a `.d.ts` reaches must be nameable from another package: exported
@@ -103,6 +103,7 @@ describe.each(Object.keys(compilers) as (keyof typeof compilers)[])(
         'components.d.ts',
         'counter.d.ts',
         'index.d.ts',
+        'tables.d.ts',
         'theme.d.ts',
         'todos.d.ts',
       ]);
@@ -130,3 +131,36 @@ describe.each(Object.keys(compilers) as (keyof typeof compilers)[])(
     }, 120_000);
   },
 );
+
+/**
+ * The package's own declarations. A relative import TypeScript writes there
+ * must name a file: `import("..")` gets no `.js` extension at publication and
+ * cannot be resolved under `moduleResolution: nodenext`.
+ */
+describe('declaration emit of @craft-ts/component', () => {
+  it('never imports a directory', () => {
+    mkdirSync(join(workspaceRoot, 'tmp'), { recursive: true });
+    const outDir = mkdtempSync(join(workspaceRoot, 'tmp', 'declaration-emit-'));
+    outputs.push(outDir);
+    execFileSync(
+      compilers.tsrs.command,
+      [
+        '-p',
+        `${fixture}/package/tsconfig.json`,
+        '--outDir',
+        outDir,
+        '--pretty',
+        'false',
+      ],
+      { cwd: workspaceRoot, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 },
+    );
+    const directoryImports = filesUnder(join(outDir, 'libs/component/src'))
+      .filter((file) => file.endsWith('.d.ts'))
+      .flatMap((file) =>
+        [
+          ...readFileSync(file, 'utf8').matchAll(/import\("(\.|\.\.)\/?"\)/g),
+        ].map(([found]) => `${relative(outDir, file)}: ${found}`),
+      );
+    expect(directoryImports).toEqual([]);
+  }, 120_000);
+});

@@ -110,6 +110,10 @@ const guideSidebar: readonly SidebarEntry[] = [
         text: 'Forms without JavaScript',
         link: '/guide/app/forms-without-javascript',
       },
+      {
+        text: 'Content Security Policy',
+        link: '/guide/app/content-security-policy',
+      },
       { text: 'craftRegisterFor', link: '/guide/app/register' },
       { text: 'Target wrapper', link: '/guide/app/target-wrapper' },
     ],
@@ -145,6 +149,10 @@ const guideSidebar: readonly SidebarEntry[] = [
     collapsed: false,
     items: [
       { text: 'Components', link: '/guide/components/' },
+      {
+        text: 'Generic components',
+        link: '/guide/components/generic-components',
+      },
       {
         text: 'Typed CSS variables',
         link: '/guide/components/css-variables',
@@ -413,6 +421,10 @@ const resourcesSidebar: readonly SidebarEntry[] = [
         text: 'Insertions expose what they yield',
         link: '/guide/migration/insertions-yield',
       },
+      {
+        text: '0.21: production mode',
+        link: '/guide/migration/production-mode',
+      },
       { text: 'Benchmarks', link: '/resources/benchmarks' },
       { text: 'Press kit', link: '/resources/press-kit' },
       { text: 'Backlog', link: '/resources/backlog' },
@@ -434,6 +446,10 @@ const aiAgentsSidebar: readonly SidebarEntry[] = [
         link: '/guide/ai/send-context-webhook',
       },
       { text: 'Agent demo', link: '/guide/ai/agent-demo' },
+      {
+        text: 'Recording and privacy',
+        link: '/guide/ai/recording-and-privacy',
+      },
     ],
   },
 ];
@@ -510,7 +526,7 @@ const sidebar: SiteConfig['sidebar'] = {
 /** The site as the navigation describes it, mounted at `base`. */
 export const siteAt = (base: string): SiteConfig => ({
   title: '@craft-ts',
-  description: 'Type-safe Craft applications, by construction',
+  description: 'The frontend framework your compiler understands',
   base,
   nav,
   sidebar,

@@ -28,7 +28,7 @@ import type {
   Simplify,
 } from '../craft-service.shared';
 import type { ExposedFromYielded } from '../craft-primitive-gen';
-import type { Yieldable, BrandReactiveProperties } from '../yieldable';
+import type { Yieldable, BrandServiceReactiveProperties } from '../yieldable';
 import {
   type SERVICE_HELPER_DEPENDENCIES,
   SERVICE_YIELD_METADATA,
@@ -416,7 +416,10 @@ type ValidateYieldedScope<
 > = Scope extends 'global'
   ? Extract<YieldedServiceScope<Yielded>, 'toProvide'> extends never
     ? Value
-    : never
+    : // Written inline: an alias would hide the advice behind its name.
+      {
+        readonly ERROR_global_service_depends_on_a_toProvide_service: 'read it inside a craftMethod or a query loader, or declare this service manuallyProvidedAtRoot (CraftRouter is toProvide)';
+      }
   : Value;
 
 type OptionalKeys<ObjectType extends object> = {
@@ -485,7 +488,7 @@ type MissingInputsMessage<Inputs extends object, Config> = [
   : `Inputs Error, ${MissingInputKeys<Inputs, Config> & string} is not provided`;
 
 type BrandServiceProperties<Output> =
-  Output extends Signal<any> ? Output : BrandReactiveProperties<Output>;
+  Output extends Signal<any> ? Output : BrandServiceReactiveProperties<Output>;
 
 export type MaybeErrorOutput<Inputs extends object, Config, Output> =
   MissingInputsMessage<Inputs, Config> extends never

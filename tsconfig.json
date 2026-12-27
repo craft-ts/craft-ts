@@ -25,6 +25,9 @@
       "path": "./libs/stream"
     },
     {
+      "path": "./libs/browser"
+    },
+    {
       "path": "./libs/attest"
     },
     {

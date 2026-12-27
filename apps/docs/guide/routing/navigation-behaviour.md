@@ -17,33 +17,49 @@ signals.
 
 ```ts
 const router = yield* CraftRouter();
-const leave = router.block({
-  when: () => rawReactiveFacade(profile.form.dirty)(),
-});
+const leave = router.block({ when: profile.form.dirty });
 ```
 
-`when` is a plain function that returns a boolean. A member of a public form,
-such as `profile.form.dirty`, is a yieldable reader, so read it there through
-`rawReactiveFacade` from `@craft-ts/core`. Calling `profile.form.dirty()`
-returns a generator, which is always truthy and would block every navigation.
+`when` is the reader of a boolean, such as `profile.form.dirty`, or a plain
+function that returns one. Inside a function, do not call a reader:
+`profile.form.dirty()` returns a generator, not the value, and the type refuses
+it. `when` cannot be asynchronous: answer `true`, ask the question, then call
+`proceed()` or `reset()`.
 
 The returned `CraftNavigationBlocker` is what the view renders a « Stay / Leave »
 confirmation from:
 
-| Member      | Meaning                                                                     |
-| ----------- | --------------------------------------------------------------------------- |
-| `status()`  | `'blocked'` while a navigation is held, `'idle'` otherwise                  |
-| `next()`    | The URL the held navigation was heading to, `null` when nothing is held     |
-| `proceed()` | Lets the held navigation through; resolves like the navigation would have   |
-| `reset()`   | Drops the held navigation and stays on the page                             |
-| `dispose()` | Stops blocking; also called when the component or service that made it dies |
+| Member      | Meaning                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `status()`  | `'blocked'` while a navigation is held, `'idle'` otherwise                                |
+| `next()`    | The URL the held navigation was heading to, `null` when nothing is held                   |
+| `proceed()` | Agrees to leave; the navigation goes through once every holder agreed, `false` until then |
+| `reset()`   | Drops the held navigation and stays on the page                                           |
+| `dispose()` | Stops blocking; also called when the component or service that made it dies               |
 
 Back/Forward cannot be paused: the browser's move is undone, and `proceed()`
-then navigates to the held URL as a **new** history entry.
+then navigates to the held URL as a **new** history entry. The move is undone by
+traversing back, so the other entries stay where they were. For this the router
+keeps the position of each entry it writes in `history.state`, under
+`ɵcraftIndex`.
 
 `CraftNavigationBlockerOptions` is the shape of the argument (`when`,
 `beforeUnload`); `CraftNavigationBlocker` is the handle above. Several blockers
-can coexist: a navigation is held as long as one of them says `when() === true`.
+can coexist: a navigation is held by every one whose `when()` is `true`, and each
+of them must call `proceed()`. One `reset()` keeps the user on the page, and
+`dispose()` withdraws its own hold only. A redirect or `stay()` from a route guard
+passes all of them.
+
+A function given as `when` receives the address aimed at, `{ url }`, to let
+some destinations through:
+
+```ts
+const leave = router.block({
+  when: ({ url }) => !url?.startsWith('/checkout'),
+});
+```
+
+`url` is absent when the tab is closed or reloaded. A reader is given nothing.
 
 ## Restore the scroll on Back/Forward: `withScrollRestoration`
 

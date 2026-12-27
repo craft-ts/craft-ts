@@ -1,13 +1,10 @@
 'use strict';
 
-const {
-  parseHyperscriptCall,
-  staticPropString,
-} = require('./hyperscript-walk.cjs');
+const { staticPropString, hyperscriptOf } = require('./hyperscript-walk.cjs');
 const {
   isLabelableCall,
   labelFor,
-  firstLabelableDescendant,
+  labelableOf,
 } = require('./labelable-elements.cjs');
 
 module.exports = {
@@ -24,6 +21,8 @@ module.exports = {
     },
   },
   create(context) {
+    const { firstLabelableDescendant } = labelableOf(context);
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     const sourceCode = context.sourceCode ?? context.getSourceCode();
     const labels = [];
     /** Static ids of labelable elements in this file. */

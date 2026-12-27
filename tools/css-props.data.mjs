@@ -20,6 +20,19 @@ export const EXCLUSIONS = Object.freeze([
 ]);
 
 /**
+ * The generator keeps only what mdn-data calls `standard`. These are the
+ * `experimental` properties admitted anyway, each one read by hand before it
+ * was added. Keep the list short: a property a browser does not know is dropped
+ * in silence, which is what this vocabulary exists to prevent.
+ */
+export const EXPERIMENTAL_ALLOWED = Object.freeze([
+  'anchor-name',
+  'field-sizing',
+  'position-anchor',
+  'position-area',
+]);
+
+/**
  * The terminal types the generator knows how to close, mapped to the branded
  * value each one accepts. Anything not in this map makes the property
  * uncovered — never a helper taking `string` "for now".

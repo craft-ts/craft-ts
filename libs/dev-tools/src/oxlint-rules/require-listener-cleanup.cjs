@@ -4,6 +4,7 @@
  * effect changed, application rebuilt) a listener that stays is added a second
  * time, and the first one keeps its whole owner alive.
  */
+const { COMPONENT_FACTORIES } = require('./component-factory-utils.cjs');
 const {
   calleeName,
   createCoreImportTracker,
@@ -15,7 +16,7 @@ const {
 
 const OWNERS = new Set([
   'craftService',
-  'craftComponent',
+  ...COMPONENT_FACTORIES,
   'craftDirective',
   'craftEffect',
 ]);

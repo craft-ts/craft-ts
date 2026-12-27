@@ -32,7 +32,7 @@ npm install @craft-ts/ai
 | Export, share, or replay a debugging session                | [Send context to AI](/guide/ai/send-context-webhook) | `provideSendContextToAi`                   |
 | Resume a recorded session in the live app                   | [Guided resume](/guide/ai/guided-resume)             | `provideCraftGuidedResume` + both MCPs     |
 | Understand the tracing and snapshot data behind the context | [Observability](/guide/advanced/observability)       | Craft providers and runtime hooks          |
-| See a user's report become a located, replay-proven fix     | [Agent demo](/guide/ai/agent-demo)                   | Overlay + logs MCP + graph MCP             |
+| See a user's report become a located, replay-checked bug    | [Agent demo](/guide/ai/agent-demo)                   | Overlay + logs MCP + graph MCP             |
 
 The tools are deliberately separated by boundary. The documentation MCP is
 read-only and works offline. The registry MCP can mutate development state and
@@ -57,15 +57,18 @@ CraftTS has four MCP servers, each with a different responsibility:
 See [MCP tools](/guide/ai/mcp-tools) for the complete tool inventory and the
 boundary between read-only and mutating operations.
 
+## From a click to a replay
+
+Recording is something you add to an application, with
+[`provideSendContextToAi`](/guide/ai/send-context-webhook). A replay runs when
+you or an agent ask for it. [Recording and privacy](/guide/ai/recording-and-privacy)
+says what is captured.
+
+<SessionLoop />
+
 ## Context integrations
 
 This section is also the home for context providers and future agent-facing
 integrations. `provideSendContextToAi` is the first application-facing context
 surface: it turns an interaction into structured context that can be copied or
 sent to a protected webhook.
-
-Lucene and Context Workbook are not present as packages, tools, or documented
-integrations in this repository yet. When they are introduced, their setup,
-permissions, context model, and MCP tools should be documented under this
-section and added to the table above rather than creating another AI-related
-navigation branch.

@@ -782,6 +782,7 @@ function createHelper(
           definition,
           undefined,
           property,
+          [],
         );
 
         const propertyHelperFn = function* (...args: unknown[]) {
@@ -796,7 +797,12 @@ function createHelper(
               : (callArgs[0] as Record<string, unknown>);
           const serviceValue = (yield bindings === undefined
             ? memberRequest
-            : createYieldRequest(definition, bindings, property)) as unknown;
+            : createYieldRequest(
+                definition,
+                bindings,
+                property,
+                [],
+              )) as unknown;
           const propertyValue = Reflect.get(Object(serviceValue), property);
 
           // A method is called even without arguments (the bindings, when
@@ -970,7 +976,8 @@ function createYieldRequest(
   definition: ConcreteRuntimeDefinition,
   bindings?: ConcreteServiceBindings,
   exposedAs?: string,
-  path: readonly string[] = [],
+  /** Members below `exposedAs`. Left out, the service itself is exposed. */
+  path?: readonly string[],
 ): RuntimeYieldRequest {
   return {
     [SERVICE_YIELD_REQUEST_MARKER]: true,
@@ -980,18 +987,10 @@ function createYieldRequest(
           exposure: {
             // A deep shortcut exposes the member it designates, under that
             // member's own name.
-            name: path.length > 0 ? path[path.length - 1] : exposedAs,
-            ...(path.length === 0 &&
-            exposedAs === uncapitalizeFirst(definition.name)
-              ? { internal: true }
-              : {}),
+            name: path?.at(-1) ?? exposedAs,
+            ...(path === undefined ? { internal: true } : {}),
             resolve: (service: unknown) => {
-              if (
-                path.length === 0 &&
-                exposedAs === uncapitalizeFirst(definition.name)
-              ) {
-                return service;
-              }
+              if (path === undefined) return service;
               const member = [exposedAs, ...path].reduce<unknown>(
                 (owner, segment) => Reflect.get(Object(owner), segment),
                 service,

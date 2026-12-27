@@ -7,6 +7,18 @@ import { fileURLToPath } from 'node:url';
 const port = 4310;
 const baseURL = process.env['BASE_URL'] || `http://localhost:${port}`;
 
+/**
+ * Left out of WebKit: it does not keep a `__Host-` cookie set over plain http,
+ * so these posts without the server function are refused (403). Serving the
+ * tests over HTTPS would bring them back.
+ */
+const NEEDS_HOST_COOKIE = [
+  'envoie la photo, suit le 303',
+  'répond 422 en gardant le texte saisi',
+  'refuse un nom trop court',
+  'hydrate une réponse 422',
+];
+
 export default defineConfig({
   ...nxE2EPreset(fileURLToPath(import.meta.url), { testDir: './e2e' }),
   workers: 1,
@@ -27,5 +39,13 @@ export default defineConfig({
         reuseExistingServer: false,
         cwd: workspaceRoot,
       },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      grepInvert: new RegExp(NEEDS_HOST_COOKIE.join('|')),
+    },
+  ],
 });

@@ -1,11 +1,7 @@
 'use strict';
 
 const { HEADING_HELPERS } = require('./html-helpers.cjs');
-const {
-  parseHyperscriptCall,
-  hasAccessibleName,
-  staticTextContent,
-} = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 module.exports = {
   meta: {
@@ -21,6 +17,8 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall, staticTextContent, hasAccessibleName } =
+      hyperscriptOf(context);
     return {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);

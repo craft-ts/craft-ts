@@ -2214,6 +2214,7 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
 
     expectTypeOf<CounterDependencies>().toEqualTypeOf<{
       providedIn: 'toProvide';
+      providerNeedsArgument: true;
       browserBoundary: false;
       appStart: false;
       dependencies: {};
@@ -2292,6 +2293,7 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
       appStart: false;
       dependencies: {
         Counter: {
+          providerNeedsArgument: true;
           providedIn: 'toProvide';
           browserBoundary: false;
           appStart: false;
@@ -2396,6 +2398,7 @@ describe('typing can track all dependencies (direct and child dependencies)', ()
           dependencies: {};
         };
         Counter: {
+          providerNeedsArgument: true;
           providedIn: 'toProvide';
           browserBoundary: false;
           appStart: false;
@@ -2470,6 +2473,7 @@ describe('typing can track all derived dependencies (only the properties that ar
       appStart: false;
       dependencies: {
         Counter: {
+          providerNeedsArgument: true;
           providedIn: 'toProvide';
           browserBoundary: false;
           appStart: false;
@@ -2538,6 +2542,7 @@ describe('typing can track all derived dependencies (only the properties that ar
       appStart: false;
       dependencies: {
         Counter: {
+          providerNeedsArgument: true;
           providedIn: 'toProvide';
           browserBoundary: false;
           appStart: false;

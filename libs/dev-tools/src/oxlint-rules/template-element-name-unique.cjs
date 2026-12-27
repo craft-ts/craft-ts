@@ -1,4 +1,6 @@
+const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { NAMED_HTML_HELPER_SET: HTML_HELPERS } = require('./html-helpers.cjs');
+const { componentExport } = require('./hyperscript-binding.cjs');
 
 module.exports = {
   meta: {
@@ -23,7 +25,7 @@ module.exports = {
       CallExpression(node) {
         if (
           node.callee.type !== 'Identifier' ||
-          node.callee.name !== 'craftComponent' ||
+          !isComponentFactory(node.callee.name) ||
           node.arguments.length < 2
         ) {
           return;
@@ -37,19 +39,19 @@ module.exports = {
             candidate !== template &&
             candidate.type === 'CallExpression' &&
             candidate.callee.type === 'Identifier' &&
-            candidate.callee.name === 'craftComponent'
+            isComponentFactory(candidate.callee.name)
           ) {
             return 'skip';
           }
 
           if (
             candidate.type !== 'CallExpression' ||
-            candidate.callee.type !== 'Identifier' ||
-            !HTML_HELPERS.has(candidate.callee.name) ||
             candidate.arguments.length < 2
           ) {
             return;
           }
+          const tag = componentExport(candidate.callee, context);
+          if (!HTML_HELPERS.has(tag)) return;
 
           const name = candidate.arguments[0];
           const props = candidate.arguments[1];
@@ -70,7 +72,7 @@ module.exports = {
           // Keep the check deliberately structural so branches and each bodies
           // are inspected without evaluating user code.
           if (props.type === 'ObjectExpression' || isNullLiteral(props)) {
-            const key = `${candidate.callee.name}:${stringLiteralValue(name)}`;
+            const key = `${tag}:${stringLiteralValue(name)}`;
             if (seen.has(key)) {
               context.report({
                 node: name,

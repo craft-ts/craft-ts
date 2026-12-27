@@ -52,7 +52,9 @@ describe('RouteCheckedDI', () => {
     type CHECK = RouteCheckedDI<TestDeps_MyComp, never>;
 
     expectTypeOf<CHECK>().toEqualTypeOf<
-      ['The Counter service is not provided in this component']
+      [
+        'Missing provider for the Counter service in this component. Fix: withProviders(() => [provideCounter()])',
+      ]
     >();
   });
 
@@ -227,7 +229,7 @@ describe('RouteCheckedDI', () => {
       publicProperties: {};
     }>;
     type Refused = [
-      'The types-spec/Policy service is not provided in this component',
+      'Missing provider for the types-spec/Policy service in this component',
     ];
 
     expectTypeOf<
@@ -272,10 +274,14 @@ describe('RouteCheckedDI', () => {
     expectTypeOf<
       RouteCheckedDI<TestDeps_MyComp, never, CounterDep>
     >().toEqualTypeOf<
-      ['The Counter service is not provided in this component']
+      [
+        'Missing provider for the Counter service in this component. Fix: withProviders(() => [provideCounter()])',
+      ]
     >();
     expectTypeOf<RouteCheckedDI<TestDeps_MyComp, never, {}>>().toEqualTypeOf<
-      ['The Counter service is not provided in this component']
+      [
+        'Missing provider for the Counter service in this component. Fix: withProviders(() => [provideCounter()])',
+      ]
     >();
     expectTypeOf<
       RouteCheckedDI<TestDeps_MyComp, 'Counter', {}>
@@ -301,7 +307,9 @@ describe('RouteCheckedDI', () => {
     type CHECK = RouteCheckedDI<TestDeps_MyComp, never, never, 'MyComponent'>;
 
     expectTypeOf<CHECK>().toEqualTypeOf<
-      ['The Counter service is not provided in MyComponent']
+      [
+        'Missing provider for the Counter service in MyComponent. Fix: withProviders(() => [provideCounter()])',
+      ]
     >();
   });
 
@@ -382,7 +390,9 @@ describe('RouteCheckedDI', () => {
     >;
 
     expectTypeOf<CHECK_BROKEN>().toEqualTypeOf<
-      ['The CompSvc service is not provided in BrokenComp']
+      [
+        'Missing provider for the CompSvc service in BrokenComp. Fix: withProviders(() => [provideCompSvc()])',
+      ]
     >();
     // @ts-expect-error — CanRun rejects non-true CHECK_BROKEN at its
     // `extends true` constraint. This compile-time error is exactly what the

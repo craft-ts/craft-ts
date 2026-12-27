@@ -224,6 +224,27 @@ export const interaction = {
     name: 'disabled',
     value: '',
   }) as AxisPoint<'interaction.disabled', 'active'>,
+  /**
+   * `:indeterminate` — the "some, not all" checkbox. It is a DOM property, so
+   * the template writes it with `input({ indeterminate })`.
+   */
+  indeterminate: axisPoint(
+    'interaction.indeterminate',
+    'active',
+    '&:indeterminate',
+    { kind: 'setProperty', name: 'indeterminate', value: true },
+  ) as AxisPoint<'interaction.indeterminate', 'active'>,
+} as const;
+
+// ─── disclosure ──────────────────────────────────────────────────────────────
+
+/** `[open]` on the element itself: `details` and `dialog`. */
+export const disclosure = {
+  open: axisPoint('disclosure.open', 'active', '&[open]', {
+    kind: 'setAttribute',
+    name: 'open',
+    value: '',
+  }) as AxisPoint<'disclosure.open', 'active'>,
 } as const;
 
 // ─── current item ────────────────────────────────────────────────────────────
@@ -400,6 +421,7 @@ export const STANDARD_AXES = [
   ...Object.values(scrollState.scrollable),
   ...Object.values(descendant),
   ...Object.values(interaction),
+  ...Object.values(disclosure),
   ...Object.values(ariaCurrent),
   ...Object.values(ariaPressed),
   ...Object.values(ariaInvalid),

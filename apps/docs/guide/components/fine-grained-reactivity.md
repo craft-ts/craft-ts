@@ -136,9 +136,12 @@ structural work. A branch or list can change without making the parent
 component rebuild unrelated siblings. Use these helpers for structure and
 binding callbacks for values on existing nodes.
 
-With the named `ifNode` overload, the condition callback can return a
-yieldable reader invocation directly. The renderer drives the generator and
-reads the reactive value for the condition:
+### Name the condition
+
+`ifNode(condition, …)` takes its name from the condition. A generator, an
+`Input<boolean>` or a member such as `Users.query.hasValue` carries none: give
+the name as the first argument. The condition callback can then return a
+yieldable reader, which the renderer drives.
 
 ```ts
 ifNode(
@@ -146,7 +149,20 @@ ifNode(
   () => SearchView.searchQuery.showEmpty(),
   () => p('No books found.'),
 );
+
+forNode(rows, { track: (row) => row.id }, (row) =>
+  ifNode(
+    'rowOn',
+    function* () {
+      return (yield* row()).on;
+    },
+    () => li('on'),
+  ),
+);
 ```
+
+Without the name, the type error reads
+`ERROR_ifNode_condition_has_no_name`.
 
 ### Progressive `forNode` rendering
 
@@ -251,8 +267,8 @@ the DOM they served.
 
 1. Move comparisons, formatting, and display decisions into named derived
    primitive values such as `items.isEmpty`.
-2. Pass yieldable readers to text bindings (`p(counter)`), or use a generator
-   when the binding must format: `p(function* () { return \`Count: ${yield\* counter()}\`; })`.
+2. Pass yieldable readers to text bindings (`p(counter)`). When a text needs
+   formatting, build it in a named `craftComputed` and pass it (`p(countLabel)`).
 3. Pass yieldable readers to DOM properties such as `value`, `disabled`, and
    `title`.
 4. Return complete reactive class and style readers from the primitive.

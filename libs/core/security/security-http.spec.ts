@@ -362,6 +362,25 @@ describe('HTTP security guards', () => {
     expect(contentSecurityPolicy('abc')).toContain("'nonce-abc'");
   });
 
+  it('requires Trusted Types, and names the policies it allows — angular, next.js', () => {
+    expect(contentSecurityPolicy('abc')).toContain(
+      "require-trusted-types-for 'script'; trusted-types craft-ts craft-ts#json-ld",
+    );
+    expect(
+      contentSecurityPolicy('abc', { 'trusted-types': ['dompurify'] }),
+    ).toMatch(/trusted-types craft-ts craft-ts#json-ld dompurify$/);
+  });
+
+  it('removes a directive only when told so by name', () => {
+    const policy = contentSecurityPolicy('abc', {
+      'require-trusted-types-for': false,
+      'trusted-types': false,
+    });
+
+    expect(policy).not.toContain('trusted-types');
+    expect(policy).toContain("object-src 'none'");
+  });
+
   it('sheds load instead of accepting more work than it can finish', async () => {
     let release: (() => void) | undefined;
     const started = new Promise<void>((resolve) => {

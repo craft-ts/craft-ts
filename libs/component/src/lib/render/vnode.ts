@@ -915,6 +915,10 @@ export interface ComponentNode<
       | ComponentFieldExceptionsOf<Component>
       | ContentFieldExceptionsFromProps<Props>
     > {
+  /** Internal: told that mounting this node threw, before the failure goes on. */
+  readonly ɵonMountError?: (error: unknown) => void;
+  /** Internal: set by the router outlet, whose inputs come from the route. */
+  readonly ɵroutedInputs?: boolean;
   readonly kind: 'component';
   readonly [CRAFT_NODE]: true;
   readonly component: Component;
@@ -1913,6 +1917,8 @@ export class ɵElementVNode extends ɵPipeableNode {
 
 /** The node a component call builds. */
 export class ɵComponentVNode extends ɵPipeableNode {
+  /** Set by the router outlet: these inputs come from the route. */
+  declare readonly ɵroutedInputs?: boolean;
   readonly kind = 'component';
   readonly component: unknown;
   readonly props: object;

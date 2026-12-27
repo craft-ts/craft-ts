@@ -70,6 +70,33 @@ yield* craftMethod('choosePhoto', (event: Event) =>
 A persisted form is saved as JSON, which does not keep a `File`: the user picks
 it again after a reload.
 
+## Preview a chosen image {#preview}
+
+The renderer refuses `blob:` and `data:` image URLs. Open them for `<img src>`
+with `allowLocalImages`:
+
+<<< @/tests/snippets/guide/app/file-uploads/photo-preview.spec.ts#preview
+
+`safeLocalImageUrl` accepts only these URLs, and leaves an absent one absent.
+`safeUrl` and `safeResourceUrl` refuse them.
+
+On the server, give the same option to the security middleware, so that the
+Content Security Policy lets `blob:` images load:
+
+```ts
+import { createSecurityMiddleware } from '@craft-ts/core/server';
+
+createSecurityMiddleware({ allowLocalImages: true });
+```
+
+Only `<img src>` changes. It takes a `blob:` URL, or a base64 `data:` URL of a
+PNG, JPEG, GIF, WebP or AVIF image. A `data:` SVG is still refused.
+
+::: warning
+Craft cannot check what a `blob:` URL holds. Create one only for a file whose
+type you accept, never for an SVG, and release it with `URL.revokeObjectURL`.
+:::
+
 ## Read it on the server
 
 The handler receives, under `files`:

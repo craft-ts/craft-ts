@@ -6,6 +6,8 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { craftComputed } from './craft-computed';
 import { craftMethod } from './craft-method';
 import { craftException } from './craft-exception';
+import { craftService } from './craft-service';
+import { setupCraftServiceTest } from './setup-craft-service-test';
 import { craftUse } from './craft-use';
 import { insertStatePipe } from './insert-typed-pipes';
 import {
@@ -296,5 +298,143 @@ describe('yieldable reactive reads', () => {
     expect(craftUse(refs.asyncProcess.hasException())).toBe(false);
     expect(craftUse(refs.queryParams())).toEqual({ page: 1 });
     expect(craftUse(refs.queryParams.hasException())).toBe(false);
+  });
+});
+
+describe('selected resource readers', () => {
+  beforeEach(() => CraftTestBed.resetTestingModule());
+
+  const never = () => new Promise<number>(() => undefined);
+
+  it.each([
+    [
+      'mutation',
+      function* () {
+        const run = craftUse(
+          mutation('run', {
+            method: (id: string) => id,
+            identifier: (id) => id,
+            loader: never,
+          }),
+        );
+        run.mutate('a');
+        return run;
+      },
+    ],
+    [
+      'asyncProcess',
+      function* () {
+        const run = craftUse(
+          asyncProcess('run', {
+            method: (id: string) => id,
+            identifier: (id) => id,
+            loader: never,
+          }),
+        );
+        run.method('a');
+        return run;
+      },
+    ],
+    [
+      'query',
+      function* () {
+        return craftUse(
+          query('run', {
+            params: () => 'a',
+            identifier: (id) => id,
+            loader: never,
+          }),
+        );
+      },
+    ],
+  ])('reads select(id).isLoading() of a %s with yield*', async (_, create) => {
+    const busy = CraftTestBed.runInCraftContext(() => {
+      const resource = create().next().value as {
+        select(
+          id: string,
+        ): { isLoading(): Generator<never, boolean, unknown> } | undefined;
+      };
+      return craftUse(
+        craftComputed('busy', function* () {
+          const selected = resource.select('a');
+          return selected ? String(yield* selected.isLoading()) : 'none';
+        }),
+      );
+    });
+    await CraftTestBed.tick();
+
+    expect(craftUse(busy())).toBe('true');
+  });
+});
+
+describe('deepYieldable over a shared source', () => {
+  beforeEach(() => CraftTestBed.resetTestingModule());
+
+  it.each(['apply', 'call', 'bind'] as const)(
+    'keeps %s of a projected reader',
+    (member) => {
+      const reader = deepYieldable(function* () {
+        return { id: 1 };
+      });
+
+      expect(reader[member as keyof typeof reader]).toBe(
+        Function.prototype[member],
+      );
+    },
+  );
+
+  it('can be run by a wrapper written with factory.apply', () => {
+    const reader = deepYieldable(function* () {
+      return ['a', 'b'];
+    });
+    // oxlint-disable-next-line prefer-spread -- `.apply` is what is tested
+    const wrapped = (...args: []) => reader.apply(undefined, args);
+
+    expect(craftUse(wrapped())).toEqual(['a', 'b']);
+  });
+
+  it('leaves the source unmarked and usable as a plain reader', () => {
+    const source = CraftTestBed.runInCraftContext(() =>
+      craftUse(state('rows', [{ id: 1 }])),
+    );
+
+    const deep = deepYieldable(source);
+    const holder = { plain: source };
+
+    expect(isDeepYieldable(deep)).toBe(true);
+    expect(isDeepYieldable(source)).toBe(false);
+    expect('__craftDeepYieldable' in source).toBe(false);
+    expect(craftUse(holder.plain())).toEqual([{ id: 1 }]);
+    expect(craftUse(deep())).toEqual([{ id: 1 }]);
+  });
+
+  it('accepts a frozen reader', () => {
+    const reader = Object.freeze(function* () {
+      return { id: 1 };
+    });
+
+    expect(() => deepYieldable(reader)).not.toThrow();
+  });
+});
+
+describe('a method named `next`', () => {
+  it('is a method, not the sign of a running generator', () => {
+    const { Steps } = craftService(
+      { name: 'Steps', providedIn: 'global' },
+      function* () {
+        const step = yield* state('step', 1, function* ({ update }) {
+          yield* craftMethod('next', () => update((value) => value + 1));
+        });
+        yield* craftComputed('label', function* () {
+          return `step ${yield* step()}`;
+        });
+      },
+    );
+    const { injector } = setupCraftServiceTest();
+    injector.run(() => {
+      expect(craftUse(Steps.label())).toBe('step 1');
+      craftUse(Steps.step.next());
+      expect(craftUse(Steps.label())).toBe('step 2');
+    });
   });
 });

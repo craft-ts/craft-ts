@@ -1,3 +1,7 @@
+const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
 const INPUT_CONTROLS = new Set(['input', 'textarea']);
 const ACTION_METHODS = new Set(['mutate', 'method']);
 module.exports = {
@@ -16,7 +20,7 @@ module.exports = {
 
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
-    const componentNames = new Set(['craftComponent']);
+    const componentNames = new Set([...COMPONENT_FACTORIES]);
     const buttonNames = new Set(['button']);
     const inputControlNames = new Set(INPUT_CONTROLS);
 
@@ -36,7 +40,7 @@ module.exports = {
           if (!importedName) continue;
 
           if (packageName === '@craft-ts/component') {
-            if (importedName === 'craftComponent') {
+            if (isComponentFactory(importedName)) {
               componentNames.add(specifier.local.name);
             }
             if (importedName === 'button')
@@ -346,7 +350,7 @@ function isNestedCraftComponent(node) {
   return (
     node.type === 'CallExpression' &&
     node.callee.type === 'Identifier' &&
-    node.callee.name === 'craftComponent'
+    isComponentFactory(node.callee.name)
   );
 }
 

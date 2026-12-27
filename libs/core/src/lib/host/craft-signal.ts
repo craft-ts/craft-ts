@@ -2,11 +2,18 @@ import {
   computed,
   effect,
   endBatch,
+  getActiveSub,
   setActiveSub,
   signal,
   startBatch,
 } from 'alien-signals';
 import { RAW_REACTIVE_VALUE } from '../reactive-read';
+import {
+  ɵreattachComputed,
+  ɵreleaseIfUnwatched,
+  ɵtrackComputedNode,
+  type ɵReleasableComputed,
+} from './craft-computed-release';
 
 // alien-signals v3 flushes effects synchronously. Outlet view-transition
 // swaps also run CRAFT_SYNC_TEMPLATE_FLUSH inside startViewTransition.
@@ -219,6 +226,7 @@ export function craftComputed<T>(
   const equal = options?.equal ?? Object.is;
   let hasPrevious = false;
   const derived = computed<CraftSettlement<T>>((previous) => {
+    ɵtrackComputedNode(record);
     let next: CraftSettlement<T>;
     try {
       next = { ok: true, value: compute() };
@@ -237,8 +245,13 @@ export function craftComputed<T>(
     hasPrevious = true;
     return result;
   });
+  const record: ɵReleasableComputed = { derived, queued: false };
   const value = (() => {
+    if (record.sources) ɵreattachComputed(record);
     const settlement = derived();
+    if (!record.node?.subs && !record.queued && !getActiveSub()) {
+      ɵreleaseIfUnwatched(record);
+    }
     // A computed read from inside its own first evaluation has nothing settled
     // yet, and alien-signals hands back the node's still-unassigned value. That
     // is a cycle in the graph, and it stays the caller's to resolve — but it
@@ -265,7 +278,7 @@ export function craftLinkedSignal<T>(options: {
   let localOverride = false;
   let localValue!: T;
 
-  const derived = computed<T>((previous) => {
+  const settle = (previous: CraftSettlement<T> | undefined): T => {
     revision();
     const source = options.source();
     if (!hasSource || !Object.is(previousSource, source)) {
@@ -278,11 +291,38 @@ export function craftLinkedSignal<T>(options: {
     }
     const next = options.computation();
     const result =
-      hasComputedValue && equal(previous as T, next) ? (previous as T) : next;
+      hasComputedValue && previous?.ok && equal(previous.value, next)
+        ? previous.value
+        : next;
     hasComputedValue = true;
     return result;
+  };
+  // Settled like `craftComputed`: a computation that threw must raise again on
+  // every read, not hand back the value it had before.
+  const derived = computed<CraftSettlement<T>>((previous) => {
+    ɵtrackComputedNode(record);
+    let value: T;
+    try {
+      value = settle(previous);
+    } catch (error) {
+      return { ok: false, error };
+    }
+    // The same value keeps the same settlement: nobody downstream is woken.
+    return previous?.ok && Object.is(previous.value, value)
+      ? previous
+      : { ok: true, value };
   });
-  const value = (() => derived()) as CraftWritableSignal<T>;
+  const record: ɵReleasableComputed = { derived, queued: false };
+  const value = (() => {
+    if (record.sources) ɵreattachComputed(record);
+    const settlement = derived();
+    if (!record.node?.subs && !record.queued && !getActiveSub()) {
+      ɵreleaseIfUnwatched(record);
+    }
+    if (settlement === undefined) return undefined as T;
+    if (!settlement.ok) throw settlement.error;
+    return settlement.value;
+  }) as CraftWritableSignal<T>;
   value.set = (next) => {
     if (!hasSource) {
       previousSource = untracked(options.source);
@@ -295,7 +335,7 @@ export function craftLinkedSignal<T>(options: {
     revision(untracked(() => revision()) + 1);
     raiseWatcherFailures();
   };
-  value.update = (update) => value.set(update(untracked(() => derived())));
+  value.update = (update) => value.set(update(untracked(value)));
   const branded = brand(value);
   branded.asReadonly = () => craftComputed(() => branded());
   return branded;
@@ -433,14 +473,33 @@ function createEffect(
     const outer = activeRerun;
     if (rerun) activeRerun = reruns;
     try {
-      return fn();
+      const cleanup = fn();
+      return cleanup && isolateCleanup(cleanup);
     } finally {
       activeRerun = outer;
       if (rerun) flushedRuns--;
     }
   });
   drainHeldBatchEnds();
-  return stop;
+  return () => {
+    stop();
+    raiseWatcherFailures();
+  };
+}
+
+/**
+ * A cleanup runs inside the kernel's flush, where a throw abandons every effect
+ * still queued and leaves the faulty one unsubscribed. It is held like a body
+ * failure, and raised by the write (or `destroy()`) that ran the cleanup.
+ */
+function isolateCleanup(cleanup: () => void): () => void {
+  return () => {
+    try {
+      cleanup();
+    } catch (error) {
+      watcherFailures.push(error);
+    }
+  };
 }
 
 let closingBatch = false;

@@ -78,7 +78,10 @@ started with `npm run logs:server` from the repository root. The dashboard can
 delete an individual session; old sessions are pruned automatically by age and
 count. `index.json`
 contains list metadata, while each `<session-id>.events.jsonl` stores the
-redacted events incrementally. Live sessions are marked `interrupted` after a
+redacted events incrementally. Here, redaction hides what looks like a secret
+(sensitive field and header names, tokens, email addresses); it does not mask the
+ordinary texts of the page. The masking of texts by **Send** and **Copy prompt**
+in the AI panel does not apply to these archives. Live sessions are marked `interrupted` after a
 server restart or abnormal socket close; a page close or reload sends a finish
 message. Pages sharing an origin and browser profile automatically share a
 session id through local storage and join as separate participants. Each event

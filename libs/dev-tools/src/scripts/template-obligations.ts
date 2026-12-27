@@ -24,6 +24,7 @@ import {
   sliceOf,
   type SliceIndex,
 } from './code-slice.js';
+import { isComponentDeclarationCallee } from './component-declarations.js';
 import {
   collectReactiveExpressions,
   isBindingName,
@@ -352,7 +353,9 @@ const componentCall = (
   if (!source) return undefined;
   const calls = source
     .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .filter((call) => call.getExpression().getText() === 'craftComponent');
+    .filter((call) =>
+      isComponentDeclarationCallee(call.getExpression().getText()),
+    );
   return (
     calls.find((call) => call.getStartLineNumber() === component.line) ??
     calls.find(
@@ -685,7 +688,7 @@ function deriveFrom(
         if (!Node.isCallExpression(node)) return undefined;
         if (
           node !== template &&
-          node.getExpression().getText() === 'craftComponent'
+          isComponentDeclarationCallee(node.getExpression().getText())
         ) {
           return 'skip';
         }

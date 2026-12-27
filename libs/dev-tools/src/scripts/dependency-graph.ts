@@ -23,6 +23,7 @@ import {
 } from './architecture-graph.js';
 
 import providerOperators from '../oxlint-rules/component-provider-operators.cjs';
+import { isComponentDeclarationCallee } from './component-declarations.js';
 import { descendantsOfKind } from './descendants-of-kind.js';
 import { collectDataFlowGraph } from './data-flow-graph.js';
 import { collectClientStorageGraph } from './client-storage-graph.js';
@@ -310,11 +311,12 @@ const HOST_PRIMITIVES = new Set([
   'craftStateMachine',
 ]);
 /**
- * `insertQueryCache` persists only when the call carries an identity
- * (`insertQueryCache(craftUnique({ storeName, key }), options)`); without one
- * it is an in-memory cache and persists nothing. See `persistedIdentityOf`.
+ * The persisting insertions. `insertPersisted` (state, mutation, asyncProcess)
+ * always carries an identity; `insertQueryCache` (query) persists only when the
+ * call does (`insertQueryCache(craftUnique({ storeName, key }), options)`), and
+ * is an in-memory cache otherwise. See `persistedIdentityOf`.
  */
-const QUERY_CACHE_INSERTIONS = new Set(['insertQueryCache']);
+const QUERY_CACHE_INSERTIONS = new Set(['insertQueryCache', 'insertPersisted']);
 const INSERTION_PIPES = new Set([
   'insertAsyncProcessPipe',
   'insertMutationPipe',
@@ -366,6 +368,8 @@ const CRAFT_HTTP_CLIENT_METHODS = new Set([
   'patch',
   'request',
   'putBinary',
+  'postBinary',
+  'patchBinary',
 ]);
 const CRAFT_TEMPORAL_FUNCTIONS = new Set([
   'craftSleep',
@@ -2202,6 +2206,7 @@ function linkServiceReferences(builder: GraphBuilder): void {
     service.node.details['unownedAccessSites'] = sites.slice(0, 5);
   }
   linkPipedProviders(builder);
+  linkGenericComponentProviders(builder);
 }
 
 /**
@@ -2396,6 +2401,21 @@ function linkPipedProviders(builder: GraphBuilder): void {
   }
 }
 
+/**
+ * A generic component has no `.pipe(...)`: its providers are the `providers`
+ * option of the declaration, and mean what `withProviders` means.
+ */
+function linkGenericComponentProviders(builder: GraphBuilder): void {
+  for (const { call, node } of builder.components) {
+    if (call.getExpression().getText() !== 'craftGenericComponent') continue;
+    const providers = call
+      .getArguments()[3]
+      ?.asKind(SyntaxKind.ObjectLiteralExpression)
+      ?.getProperty('providers');
+    collectProviderCalls(builder, node.id, providers, 'withProviders');
+  }
+}
+
 function pipedProviderOwner(
   builder: GraphBuilder,
   hosts: ReadonlyMap<Node, DependencyGraphNode>,
@@ -2541,7 +2561,8 @@ function collectComponents(
       sourceFile,
       SyntaxKind.CallExpression,
     )) {
-      if (call.getExpression().getText() !== 'craftComponent') continue;
+      if (!isComponentDeclarationCallee(call.getExpression().getText()))
+        continue;
       const explicitLabel = getStringArgument(call, 0);
       // An anonymous component used to be named after its line, which renamed
       // it on every edit above it. The owner path plus an ordinal names the
@@ -3620,6 +3641,7 @@ const NAMED_HTML_HELPERS = new Set([
   'article',
   'aside',
   'button',
+  'canvas',
   'caption',
   'dialog',
   'div',
@@ -3638,9 +3660,11 @@ const NAMED_HTML_HELPERS = new Set([
   'iframe',
   'img',
   'input',
+  'kbd',
   'label',
   'legend',
   'li',
+  'linearGradient',
   'main',
   'nav',
   'ol',
@@ -3650,9 +3674,12 @@ const NAMED_HTML_HELPERS = new Set([
   'section',
   'select',
   'small',
+  'source',
   'span',
+  'stop',
   'strong',
   'svg',
+  'svgText',
   'table',
   'tbody',
   'td',
@@ -3660,7 +3687,9 @@ const NAMED_HTML_HELPERS = new Set([
   'th',
   'thead',
   'tr',
+  'tspan',
   'ul',
+  'video',
 ]);
 
 const INTERACTIVE_ELEMENT_TAGS = new Set([
@@ -3704,7 +3733,8 @@ function collectInteractiveTemplateElements(builder: GraphBuilder): void {
     for (const templatePart of templateImplementationParts(template))
       walkTemplate(templatePart, (node) => {
         if (!Node.isCallExpression(node)) return;
-        if (node.getExpression().getText() === 'craftComponent') return 'skip';
+        if (isComponentDeclarationCallee(node.getExpression().getText()))
+          return 'skip';
         const parsed = parseCraftHyperscript(node);
         if (!parsed || !isInteractiveElement(parsed)) return undefined;
         const filePath = node.getSourceFile().getFilePath();
@@ -3764,7 +3794,7 @@ export function parseCraftHyperscript(
       second?.getKind() === SyntaxKind.NullKeyword)
   ) {
     return {
-      tag: callee,
+      tag: callee === 'svgText' ? 'text' : callee,
       name: first.asKind(SyntaxKind.StringLiteral)?.getLiteralValue(),
       nameKind: 'literal',
       props: second.asKind(SyntaxKind.ObjectLiteralExpression),
@@ -3772,7 +3802,12 @@ export function parseCraftHyperscript(
     };
   }
   if (first && Node.isObjectLiteralExpression(first)) {
-    return { tag: callee, nameKind: 'missing', props: first, childrenStart: 1 };
+    return {
+      tag: callee === 'svgText' ? 'text' : callee,
+      nameKind: 'missing',
+      props: first,
+      childrenStart: 1,
+    };
   }
   if (
     first &&
@@ -3781,13 +3816,17 @@ export function parseCraftHyperscript(
     !first.asKind(SyntaxKind.StringLiteral)
   ) {
     return {
-      tag: callee,
+      tag: callee === 'svgText' ? 'text' : callee,
       nameKind: 'non-static',
       props: second?.asKind(SyntaxKind.ObjectLiteralExpression),
       childrenStart: 2,
     };
   }
-  return { tag: callee, nameKind: 'missing', childrenStart: 0 };
+  return {
+    tag: callee === 'svgText' ? 'text' : callee,
+    nameKind: 'missing',
+    childrenStart: 0,
+  };
 }
 
 export function isInteractiveElement(parsed: ParsedHyperscript): boolean {
@@ -4284,7 +4323,7 @@ function walkStyledElements(
 
   if (Node.isCallExpression(node)) {
     const callee = node.getExpression().getText();
-    if (callee === 'craftComponent') return;
+    if (isComponentDeclarationCallee(callee)) return;
 
     const child = findComponentForCall(builder, node);
     if (child && child !== component) {
@@ -4944,7 +4983,8 @@ function addPersistedQueryCache(
 }
 
 /**
- * Whether an `insertQueryCache(...)` call persists, read from its arguments:
+ * Whether an `insertQueryCache(...)` or `insertPersisted(...)` call persists,
+ * read from its arguments:
  * the same insertion is an in-memory cache `insertQueryCache(options?)` or a
  * persisted one `insertQueryCache(identity, options?)`, so the name alone says
  * nothing.
@@ -6330,7 +6370,7 @@ export function resolveReactiveTarget(
     const chain = Node.isIdentifier(callee)
       ? [callee.getText()]
       : Node.isPropertyAccessExpression(callee)
-        ? propertyAccessChain(callee)
+        ? reactiveAccessChain(builder, callee)
         : undefined;
     const target = chain
       ? resolveReactiveChain(
@@ -6359,7 +6399,7 @@ export function resolveReactiveTarget(
   }
 
   if (Node.isPropertyAccessExpression(unwrapped)) {
-    const chain = propertyAccessChain(unwrapped);
+    const chain = reactiveAccessChain(builder, unwrapped);
     const target = chain
       ? resolveReactiveChain(
           builder,
@@ -6723,8 +6763,9 @@ function isOwnedBy(
 }
 
 /**
- * The primitive a local only renames: `const draft = desk.productDraft`,
- * `const { productDraft: draft } = desk` or `const draft = productDraft`.
+ * The primitive a local only holds: `const draft = desk.productDraft`,
+ * `const { productDraft: draft } = desk`, `const { productDraft } = desk` or
+ * `const draft = productDraft`.
  * Followed by symbol, so a parameter or an inner local named like the alias is
  * not taken for it.
  */
@@ -6737,7 +6778,8 @@ function primitiveAliasTarget(
   if (!reference || depth > 8) return undefined;
   for (const declaration of reference.getSymbol()?.getDeclarations() ?? []) {
     if (Node.isBindingElement(declaration)) {
-      const property = declaration.getPropertyNameNode()?.getText();
+      const property =
+        declaration.getPropertyNameNode()?.getText() ?? declaration.getName();
       const owner = declaration.getParent()?.getParent();
       if (!property || !Node.isVariableDeclaration(owner)) continue;
       const service = serviceInstanceOf(builder, owner.getInitializer());
@@ -6813,9 +6855,9 @@ function resolveReactiveChain(
       };
     }
   }
-  const reference = rootIdentifier(
-    Node.isCallExpression(node) ? node.getExpression() : node,
-  );
+  const access = Node.isCallExpression(node) ? node.getExpression() : node;
+  const reference =
+    rootIdentifier(access) ?? yieldedServiceHelper(builder, access);
   const alias = primitiveAliasTarget(builder, reference, bindings);
   const binding: ReactiveBinding | undefined = alias
     ? { primitiveId: alias.id }
@@ -6908,9 +6950,11 @@ function resolveReactiveChain(
     );
     if (outputPrimitive) {
       if (rest.length === 1) {
+        const isMethod =
+          method || outputPrimitive.details?.['primitive'] === 'craftMethod';
         return {
           id: outputPrimitive.id,
-          kind: method ? 'calls' : 'depends-on',
+          kind: isMethod ? 'calls' : 'depends-on',
           details: { path: rest.join('.') },
         };
       }
@@ -6920,6 +6964,19 @@ function resolveReactiveChain(
         builder,
         outputPrimitive.id,
       );
+      // `View.machine.step`: `step` is itself a primitive of `machine`.
+      const outputMember = findMemberPrimitive(
+        builder,
+        outputPrimitive.id,
+        rest[1] ?? '',
+      );
+      if (outputMember && rest.length === 2) {
+        return {
+          id: outputMember.id,
+          kind: outputMethod ? 'calls' : 'depends-on',
+          details: { path: rest.join('.') },
+        };
+      }
       const nestedOutputProperty = addPrimitiveMemberProperty(
         builder,
         outputPrimitive.id,
@@ -7999,7 +8056,7 @@ function findCraftHttpClientUsage(
   );
   return {
     method: (
-      configuredMethod ?? (methodName === 'putBinary' ? 'put' : methodName)
+      configuredMethod ?? methodName.replace(/Binary$/, '')
     ).toUpperCase(),
     url:
       url ??
@@ -8346,6 +8403,49 @@ function propertyAccessChain(
     : undefined;
 }
 
+/**
+ * The chain of a reactive read. `(yield* View()).machine.step` reads the same
+ * member as `View.machine.step`, so both give `['View', 'machine', 'step']`.
+ */
+function reactiveAccessChain(
+  builder: GraphBuilder,
+  access: PropertyAccessExpression,
+): string[] | undefined {
+  const chain = propertyAccessChain(access);
+  if (chain) return chain;
+  const helper = yieldedServiceHelper(builder, access);
+  if (!helper) return undefined;
+  const members: string[] = [];
+  let current: Node = access;
+  while (Node.isPropertyAccessExpression(current)) {
+    members.unshift(current.getName());
+    current = current.getExpression();
+  }
+  return [helper.getText(), ...members];
+}
+
+/** `View` in `(yield* View()).machine.step`, when `View` reads a service. */
+function yieldedServiceHelper(
+  builder: GraphBuilder,
+  access: Node,
+): import('./graph-ast.js').Identifier | undefined {
+  let current = access;
+  while (Node.isPropertyAccessExpression(current)) {
+    current = current.getExpression();
+  }
+  if (current === access || !Node.isParenthesizedExpression(current)) {
+    return undefined;
+  }
+  const read = current.getExpression();
+  if (!Node.isYieldExpression(read)) return undefined;
+  const call = read.getExpression();
+  if (!Node.isCallExpression(call)) return undefined;
+  const helper = call.getExpression();
+  if (!Node.isIdentifier(helper)) return undefined;
+  const key = symbolKey(helper.getSymbol());
+  return key && builder.serviceByHelperKey.has(key) ? helper : undefined;
+}
+
 function findDynamicImportSpecifiers(node: Node): string[] {
   return descendantsOfKind(node, SyntaxKind.CallExpression)
     .filter((call) => call.getExpression().getText() === 'import')
@@ -8523,7 +8623,12 @@ function stableOwnerSegment(node: Node): string | undefined {
     const callee = node.getExpression();
     if (!Node.isIdentifier(callee)) return undefined;
     const label = getStringArgument(node, 0);
-    return label ? `${callee.getText()}(${label})` : `${callee.getText()}()`;
+    // One segment for both factories: a component that gains a type parameter
+    // keeps the ids of what it declares, and so its attestations.
+    const factory = isComponentDeclarationCallee(callee.getText())
+      ? 'craftComponent'
+      : callee.getText();
+    return label ? `${factory}(${label})` : `${factory}()`;
   }
   return undefined;
 }
@@ -8555,7 +8660,7 @@ function stableFamilyKey(
       return `${owner}/${creator}:${getStringArgument(call, 0) ?? creator}`;
     }
     case 'component':
-      return callee === 'craftComponent'
+      return isComponentDeclarationCallee(callee)
         ? `${owner}/craftComponent`
         : undefined;
     case 'template-element': {

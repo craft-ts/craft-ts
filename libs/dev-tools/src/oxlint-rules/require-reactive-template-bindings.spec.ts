@@ -19,6 +19,23 @@ describe('require-reactive-template-bindings', () => {
     );
   });
 
+  it('reports a direct read in a generic component', async () => {
+    const result = await lintFixture(`
+      declare const SIGNAL: unique symbol;
+      type Signal<T> = (() => T) & { readonly [SIGNAL]: true };
+      declare const count: Signal<number>;
+      declare function craftGenericComponent(...args: unknown[]): unknown;
+
+      craftGenericComponent('Table', <T,>(inputs: T) =>
+        p(\`Count: \${count()}\`),
+      );
+    `);
+
+    expect(result).toEqual([
+      'Do not read a reactive value directly while building a Craft template. Wrap the rendered expression in a binding callback, for example `() => value()`.',
+    ]);
+  });
+
   it('is enabled as an error by the recommended preset', () => {
     expect(
       plugin.configs.recommended.rules[
@@ -164,6 +181,7 @@ describe('require-reactive-template-bindings', () => {
       type CraftValue<T> = (() => T) & { readonly [YIELDABLE_VALUE]: 'value' };
       declare const value: CraftValue<number>;
       declare function safeResourceUrl(value: unknown): string;
+      declare function safeLocalImageUrl(value: unknown): string;
       declare function assign(token: unknown, value: unknown): object;
       declare const fill: unknown;
       declare const unit: { pct(value: number): unknown };
@@ -178,6 +196,11 @@ describe('require-reactive-template-bindings', () => {
         img({
           src: function* () {
             return safeResourceUrl(yield* value());
+          },
+        }),
+        img({
+          src: function* () {
+            return safeLocalImageUrl(yield* value());
           },
         }),
         div({

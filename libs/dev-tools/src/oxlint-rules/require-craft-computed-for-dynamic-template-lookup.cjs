@@ -1,4 +1,5 @@
-const TEMPLATE_HOSTS = new Set(['craftComponent', 'craftDirective']);
+const { COMPONENT_FACTORIES } = require('./component-factory-utils.cjs');
+const TEMPLATE_HOSTS = new Set([...COMPONENT_FACTORIES, 'craftDirective']);
 
 function isFunctionNode(node) {
   return (

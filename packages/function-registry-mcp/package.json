@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/function-registry-mcp",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "MCP bridge for CraftTS browser pages and runtime registry",
   "author": "Romain Geffrault",
   "license": "MIT",
@@ -56,6 +56,26 @@
     "tags": [
       "type:lib",
       "publish:public"
-    ]
+    ],
+    "targets": {
+      "typecheck-spec": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "dependsOn": [
+          "^typecheck"
+        ],
+        "options": {
+          "command": "node tools/tsc.mjs -p packages/function-registry-mcp/tsconfig.spec.json --noEmit --pretty false",
+          "cwd": "{workspaceRoot}"
+        },
+        "inputs": [
+          "{workspaceRoot}/tsconfig.base.json",
+          "{projectRoot}/tsconfig.json",
+          "{projectRoot}/tsconfig.spec.json",
+          "{projectRoot}/src/**/*.ts",
+          "^production"
+        ]
+      }
+    }
   }
 }

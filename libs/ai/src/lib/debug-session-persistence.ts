@@ -8,9 +8,12 @@ import {
 } from '@craft-ts/core/internal';
 import { CRAFT_DEBUG_REPLAY_PERSISTENCE_EVENT } from './debug-session-replay-signals';
 import { captureDebugSessionEnvironment } from './debug-session-environment';
+import {
+  PARTICIPANT_ID_KEY,
+  RESUME_SESSION_METADATA_KEY,
+  SHARED_SESSION_ID_KEY,
+} from './debug-session-storage-keys';
 
-const SHARED_SESSION_ID_KEY = 'craft-debug-session-id';
-const PARTICIPANT_ID_KEY = 'craft-debug-session-participant-id';
 const RESUME_REQUEST_PARAM = 'craft-resume-request';
 const RESUME_RECIPE_PARAM = 'craft-resume-recipe';
 const RESUME_RECIPE_SESSION_PARAM = 'craft-debug-session-recipe-id';
@@ -18,7 +21,6 @@ const RESUME_RECIPE_SESSION_PARAM = 'craft-debug-session-recipe-id';
 const RESUME_RECIPE_LAUNCH_PARAM = 'craft-resume-recipe-launch';
 /** The recording's own marker of the recipe run it holds, kept across reloads. */
 const RECIPE_RUN_TRACKING_PARAM = 'craft-debug-session-recipe-launch';
-const RESUME_SESSION_METADATA_KEY = 'craft-debug-session-resume';
 const RECIPE_RUN_MARKED_EVENT = 'craft-debug-session-recipe-run';
 /** Without input for this long, in every tab, the session ends. */
 export const DEFAULT_DEBUG_SESSION_IDLE_TIMEOUT_MS = 30 * 60_000;
@@ -595,6 +597,7 @@ export function connectDebugSessionPersistence(
     return finishPromise;
   };
 
+  let testApi: CraftDebugSessionApi | undefined;
   if (marker) {
     const api: CraftDebugSessionApi = {
       id: () => id ?? marker.id,
@@ -610,6 +613,7 @@ export function connectDebugSessionPersistence(
         __craftDebugSession?: CraftDebugSessionApi;
       }
     ).__craftDebugSession = api;
+    testApi = api;
   }
 
   function persistFinishWithKeepalive(sessionId: string): void {
@@ -818,6 +822,11 @@ export function connectDebugSessionPersistence(
       onReplayPersistence,
     );
     finish();
+    const page = globalThis as typeof globalThis & {
+      __craftDebugSession?: CraftDebugSessionApi;
+    };
+    if (testApi && page.__craftDebugSession === testApi)
+      delete page.__craftDebugSession;
   };
 
   function startPersistence(): void {

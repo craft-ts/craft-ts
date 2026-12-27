@@ -40,14 +40,17 @@ import {
   type CraftNode,
   type CraftTextBinding,
   type HeadingNode,
+  type CraftNodeChildren,
   type ElementNodeBase,
   CRAFT_NODE_DIRECTIVES,
+  normalizeChildren,
 } from '../vnode';
 import {
   setCraftLocatorContentNames,
   directCraftContentNames,
 } from '../../locator';
 import { HydrationMismatchError } from '../hydration';
+import { holdsTextOnly } from '../text-only-elements';
 import { setNodeHydrationKey } from '../hydration-metadata';
 import {
   type NativeNode,
@@ -83,6 +86,7 @@ import {
   throwCleanupErrors,
   destroyRenderedChildren,
   patchRenderedChildren,
+  abandonMount,
 } from './rendered-children';
 import {
   NO_EVENT_NAMES,
@@ -152,11 +156,21 @@ class CraftNodeDirectiveMount {
       ),
       false,
     );
-    const cleanup = untracked(() =>
-      runInCraftContext(this.environmentInjector, () =>
-        definition.mount(nodeContext),
-      ),
-    );
+    let cleanup: ReturnType<typeof definition.mount>;
+    try {
+      cleanup = untracked(() =>
+        runInCraftContext(this.environmentInjector, () =>
+          definition.mount(nodeContext),
+        ),
+      );
+    } catch (error) {
+      abandonMount(error, context, () =>
+        ɵrunCraftCleanups([
+          this.registrationRelease,
+          () => this.environmentInjector.destroy(),
+        ]),
+      );
+    }
     this.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
   }
 
@@ -359,7 +373,13 @@ export class ReactiveTextRenderedNode implements RenderedNode {
     this.node = node;
     this.context = context;
     this.binding = binding;
-    this.effectRef = this.createEffect();
+    try {
+      this.effectRef = this.createEffect();
+    } catch (error) {
+      abandonMount(error, context, (detached) => {
+        if (!detached) removeNode(context.renderer, node);
+      });
+    }
   }
 
   firstNode(): NativeNode {
@@ -456,30 +476,62 @@ export class ElementRenderedNode implements RenderedNode {
       context.replayTargetStable !== false,
       context.replayTargets,
     );
-    this.adoptPhase(initial);
-    this.patchProperties(initial);
-    this.installDialog(initial);
-    const slot = this.slotPlacement();
-    const nested =
-      this.tag === 'dialog'
-        ? childContext(context, {
-            rootScope: undefined,
-            headingLevel: 1,
-            ...(slot ? { asyncSlotPlacement: slot } : {}),
-          })
-        : slot
-          ? childContext(context, { asyncSlotPlacement: slot })
-          : context;
-    this.children = patchRenderedChildren(
-      this.node,
-      this.children,
-      initial.children,
-      null,
-      nested,
-      nested.rootScope !== undefined,
-    );
-    this.reapplySelectValue(initial);
-    this.openDialog(initial);
+    try {
+      this.adoptPhase(initial);
+      this.patchProperties(initial);
+      this.installDialog(initial);
+      const slot = this.slotPlacement();
+      const nested =
+        this.tag === 'dialog'
+          ? childContext(context, {
+              rootScope: undefined,
+              headingLevel: 1,
+              ...(slot ? { asyncSlotPlacement: slot } : {}),
+            })
+          : slot
+            ? childContext(context, { asyncSlotPlacement: slot })
+            : context;
+      const content = isHydrating(nested)
+        ? this.discardServerText(nested, initial.children)
+        : nested;
+      this.children = patchRenderedChildren(
+        this.node,
+        this.children,
+        initial.children,
+        null,
+        content,
+        content.rootScope !== undefined,
+      );
+      this.reapplySelectValue(initial);
+      this.openDialog(initial);
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.destroy(detached));
+    }
+  }
+
+  /**
+   * The server wrote the text of a {@link holdsTextOnly} element as one run,
+   * with no marker to claim: its children are rendered again in its place.
+   */
+  private discardServerText(
+    context: RenderContext,
+    children: CraftNodeChildren,
+  ): RenderContext {
+    const renderer = context.renderer;
+    if (
+      !holdsTextOnly(renderer.namespaceOf(this.node) ?? '', this.tag) ||
+      !normalizeChildren(children).length
+    ) {
+      return context;
+    }
+    for (
+      let child = renderer.firstChildOf(this.node);
+      child;
+      child = renderer.firstChildOf(this.node)
+    ) {
+      renderer.removeChild(this.node, child);
+    }
+    return childContext(context, { mode: 'create', hydration: undefined });
   }
 
   /**
@@ -745,10 +797,12 @@ export class ElementRenderedNode implements RenderedNode {
       ɵrunCraftCleanups(
         this.craftNodeDirectiveMounts.map((mount) => () => mount.destroy()),
       );
-      this.craftNodeDirectiveMounts = craftNodeDirectives.map(
-        (descriptor) =>
+      this.craftNodeDirectiveMounts = [];
+      for (const descriptor of craftNodeDirectives) {
+        this.craftNodeDirectiveMounts.push(
           new CraftNodeDirectiveMount(descriptor, this.node, this.context),
-      );
+        );
+      }
     } else {
       this.craftNodeDirectiveMounts.forEach((mount, index) =>
         mount.update(craftNodeDirectives[index]!),
@@ -774,7 +828,7 @@ export class ElementRenderedNode implements RenderedNode {
   }
 
   /**
-   * After an `input` / `change`, the bound `value` / `checked` goes back to the
+   * After an `input` / `change`, a bound controlled property goes back to the
    * state: when the handler took the edit the effect has already written it,
    * and when it refused it the state did not move, so nothing else would.
    */

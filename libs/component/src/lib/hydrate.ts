@@ -32,6 +32,7 @@ import {
   type HydrationMismatchError,
 } from './render/hydration';
 import { CRAFT_TRANSFER_SCRIPT_ID } from './server-render';
+import { capturePreHydrationInput } from './pre-hydration-input';
 import { CRAFT_COMPONENT, type CraftComponent } from './types';
 
 export type HydrateCraftOptions = BootstrapCraftOptions &
@@ -85,7 +86,9 @@ export function hydrateCraft(
     options.mode,
   );
   const mismatches: HydrationMismatchError[] = [];
+  const released = new AbortController();
   const release = [
+    () => released.abort(),
     () => platform.history.dispose(),
     () => (injector as { destroy?(): void }).destroy?.(),
   ];
@@ -134,6 +137,8 @@ export function hydrateCraft(
       ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE),
     );
     headStore.beginHydration();
+    // Read before the bindings write the state over it.
+    const replayInput = capturePreHydrationInput(host, released.signal);
     const mounted: MountedCraftComponent<object> =
       mountInterpretedComponentWithOptions(
         root,
@@ -155,6 +160,7 @@ export function hydrateCraft(
       if (options.removeTransferScript !== false) {
         host.ownerDocument.getElementById(CRAFT_TRANSFER_SCRIPT_ID)?.remove();
       }
+      replayInput();
     };
     if (hydrationRuntime.hasPending()) {
       void hydrationRuntime.whenSettled().then(() => {

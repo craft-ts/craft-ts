@@ -33,7 +33,8 @@
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.spec.json",
-        "{projectRoot}/src/**/*.ts"
+        "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/security/**/*.ts"
       ],
       "cache": true,
       "options": {

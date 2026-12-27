@@ -1,4 +1,8 @@
 const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
+const {
   collectProvidedServices,
 } = require('./component-provider-operators.cjs');
 
@@ -84,11 +88,8 @@ function getCraftHostKind(callee, sourceCode) {
     }
 
     if (
-      resolvesToImportedName(
-        callee,
-        sourceCode,
-        'craftComponent',
-        COMPONENT_MODULE,
+      COMPONENT_FACTORIES.some((name) =>
+        resolvesToImportedName(callee, sourceCode, name, COMPONENT_MODULE),
       )
     ) {
       return 'component';
@@ -114,7 +115,7 @@ function getCraftHostKind(callee, sourceCode) {
   }
 
   if (
-    callee.property.name === 'craftComponent' &&
+    isComponentFactory(callee.property.name) &&
     resolvesToNamespaceImport(callee.object, sourceCode, COMPONENT_MODULE)
   ) {
     return 'component';

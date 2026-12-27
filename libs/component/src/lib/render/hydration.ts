@@ -1,3 +1,5 @@
+import { isCraftDevMode } from '@craft-ts/core';
+
 export type HydrationMismatchReason =
   | 'element-absent'
   | 'tag-mismatch'
@@ -101,6 +103,12 @@ export function createHydrationCursor(
         reason: 'boundary-absent',
       });
     });
+  // Before anything is indexed or claimed: the tree must be the client's.
+  for (const root of [host, ...remoteNodes]) {
+    if (root.nodeType === Node.ELEMENT_NODE) {
+      removeImpliedTableSections(root as Element);
+    }
+  }
   const indexedElements = new Set(
     host.querySelectorAll<Element>('[data-craft-hk]'),
   );
@@ -235,7 +243,7 @@ export function createHydrationCursor(
       for (const comment of boundaries.values()) {
         if (!claimed.has(comment) && comment.parentNode) comment.remove();
       }
-      if (mismatches.length > 0 && isDevelopment()) {
+      if (mismatches.length > 0 && isCraftDevMode()) {
         console.warn(
           `Craft hydrated with ${mismatches.length} local remount${mismatches.length === 1 ? '' : 's'}.`,
           mismatches,
@@ -245,6 +253,34 @@ export function createHydrationCursor(
   };
 
   return cursor;
+}
+
+/**
+ * The HTML parser adds a `<tbody>` around the rows written directly in a
+ * `<table>`, and a `<colgroup>` around a `<col>`. That cuts the rows from the
+ * markers of their block, so a list would later insert at the wrong place. The
+ * client render has neither: taking them out gives back the tree it builds.
+ */
+function removeImpliedTableSections(root: Element): void {
+  const tables = [...root.querySelectorAll('table[data-craft-hk]')];
+  if (root.matches('table[data-craft-hk]')) tables.push(root);
+  for (const table of tables) {
+    for (const section of [...table.children]) {
+      // A section of the template has its key; one inside trusted HTML holds
+      // nothing of ours and stays as the browser parses it.
+      if (
+        (section.localName !== 'tbody' && section.localName !== 'colgroup') ||
+        section.hasAttribute('data-craft-hk') ||
+        !section.querySelector('[data-craft-hk]')
+      ) {
+        continue;
+      }
+      while (section.firstChild) {
+        table.insertBefore(section.firstChild, section);
+      }
+      section.remove();
+    }
+  }
 }
 
 function walkComments(parent: Node, visit: (comment: Comment) => void): void {
@@ -283,13 +319,4 @@ function parseMarker(value: string): { label: string; key: string } | null {
 
 function boundaryAddress(key: string, label: string): string {
   return `${key}\u0000${label}`;
-}
-
-function isDevelopment(): boolean {
-  const processRef = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process;
-  return (
-    processRef === undefined || processRef.env?.['NODE_ENV'] !== 'production'
-  );
 }

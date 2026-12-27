@@ -1,0 +1,21 @@
+{
+  "tolerance": 0.03,
+  "cases": {
+    "core: state": {
+      "minified": 69042,
+      "gzip": 21781
+    },
+    "core: query": {
+      "minified": 101922,
+      "gzip": 31538
+    },
+    "component: div": {
+      "minified": 44583,
+      "gzip": 14248
+    },
+    "style: all of it": {
+      "minified": 96353,
+      "gzip": 26629
+    }
+  }
+}

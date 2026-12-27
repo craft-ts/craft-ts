@@ -330,12 +330,15 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
     write(join(target, 'public/old.txt'), 'obsolete\n');
     write(join(target, 'angular.json'), '{"preserved":true}\n');
     write(join(target, 'eslint.config.js'), 'module.exports = [];\n');
+    write(join(target, 'eslint.config.standalone.mjs'), 'export default [];\n');
+    write(join(target, 'README copy.md'), 'stray\n');
     write(join(target, '.gitignore'), 'dist\n\n# generated files\n');
     write(join(target, 'package-lock.json'), '{}\n');
     write(
       join(target, 'package.json'),
       JSON.stringify({
         name: 'craft-ts-demo',
+        engines: { node: '>=20.19.0' },
         dependencies: {
           '@craft-ts/core': '^0.5.0-beta.1',
           '@craft-ts/component': '^0.5.0-beta.1',
@@ -402,6 +405,21 @@ test('mirrors the complete demo source and pins CraftTS dependencies', () => {
       /provideCorrelationIdTracking\(\),/,
     );
     assert.equal(existsSync(join(target, 'eslint.config.js')), false);
+    assert.equal(
+      existsSync(join(target, 'eslint.config.standalone.mjs')),
+      false,
+    );
+    assert.equal(existsSync(join(target, 'README copy.md')), false);
+    const exported = JSON.parse(
+      readFileSync(join(target, 'package.json'), 'utf8'),
+    );
+    assert.deepEqual(
+      exported.engines,
+      JSON.parse(
+        readFileSync(resolve(workspaceRootForTests, 'package.json'), 'utf8'),
+      ).engines,
+    );
+    assert.equal(exported.scripts.typecheck, 'tsc -p src/app/examples/cart');
     assert.equal(
       readFileSync(join(target, 'angular.json'), 'utf8'),
       '{"preserved":true}\n',
@@ -1108,4 +1126,46 @@ test('formats the changelog once its notes are merged, before checking the chang
   const checked = source.indexOf("'assert-changes',");
 
   assert.ok(merged > 0 && merged < formatted && formatted < checked);
+});
+
+const workspaceFile = (path) =>
+  readFileSync(resolve(workspaceRootForTests, path), 'utf8');
+
+test('the demo and the home page show the same example', () => {
+  for (const file of ['cart-page.ts', 'cart.routes.ts']) {
+    assert.equal(
+      workspaceFile(`apps/demo/src/app/examples/cart/${file}`),
+      workspaceFile(`apps/docs/tests/snippets/home/${file}`),
+      file,
+    );
+  }
+});
+
+test('the online demo link of the home page opens a file the demo exports', () => {
+  const [, link] = workspaceFile('apps/docs/index.md').match(
+    /link: (https:\/\/stackblitz\.com\/\S+)/,
+  );
+  const parameters = new URL(link).searchParams;
+
+  assert.ok(
+    existsSync(
+      resolve(workspaceRootForTests, 'apps/demo', parameters.get('file')),
+    ),
+    parameters.get('file'),
+  );
+  assert.ok(
+    workspaceFile('apps/demo/src/app/app.routes.ts').includes(
+      `path: '${parameters.get('initialpath').slice(1)}',`,
+    ),
+    parameters.get('initialpath'),
+  );
+});
+
+test('the demo is pushed before the documentation that links to it', () => {
+  const script = workspaceFile('tools/release-local.mjs');
+  const push = (repository) =>
+    script.indexOf(`git(${repository}, ['push', 'origin', 'main'])`);
+
+  assert.ok(push('demoRepo') > 0);
+  assert.ok(push('demoRepo') < push('docsRepo'));
 });

@@ -15,6 +15,7 @@ import {
   type JsonTextCodec,
 } from '../shared/scenario-catalog';
 import { promotedPrice, weeklyPromotion } from '../shared/promotion';
+import { catalogPageOf } from '../shared/catalog-page';
 
 const { category, product, cartLine } = ecommerceInputSchemas;
 
@@ -115,17 +116,14 @@ export function createDemoRoutes(
       method: 'GET',
       path: '/api/catalog/search',
       handler: async (request) => {
-        const { products } = await repository.read();
-        const query = (new URL(request.url).searchParams.get('query') ?? '')
-          .trim()
-          .toLocaleLowerCase('fr-FR');
+        const params = new URL(request.url).searchParams;
         return answer(
-          ecommerceCodecs.products,
-          products.filter((row) =>
-            `${row.name} ${row.description}`
-              .toLocaleLowerCase('fr-FR')
-              .includes(query),
-          ),
+          ecommerceCodecs.catalogPage,
+          catalogPageOf(await repository.read(), {
+            query: params.get('query') ?? '',
+            category: params.get('category') ?? 'all',
+            page: Number(params.get('page') ?? '1'),
+          }),
         );
       },
     },

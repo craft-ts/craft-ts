@@ -94,6 +94,17 @@ function describeFiles(value: unknown, seen: Map<object, unknown>): unknown {
   if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
     return { craftBinary: true, size: value.byteLength };
   }
+  if (
+    typeof URLSearchParams !== 'undefined' &&
+    value instanceof URLSearchParams
+  ) {
+    return {
+      craftSearchParams: Array.from(value, ([field, entry]) => [
+        field,
+        { size: new TextEncoder().encode(entry).byteLength },
+      ]),
+    };
+  }
   if (typeof FormData !== 'undefined' && value instanceof FormData) {
     const fields: (readonly [string, unknown])[] = [];
     value.forEach((entry, field) => {
@@ -131,6 +142,47 @@ function describeFiles(value: unknown, seen: Map<object, unknown>): unknown {
   return changed ? copy : value;
 }
 
+/**
+ * What a recording keeps of a binary response: its kind, size and type, never a
+ * byte of it. Every other response is returned as it is.
+ */
+export function ɵdescribeCraftHttpResponse(response: unknown): unknown {
+  if (typeof Blob !== 'undefined' && response instanceof Blob) {
+    return {
+      [RECORDED_BINARY_RESPONSE]: 'blob',
+      declaredType: response.type,
+      size: response.size,
+    };
+  }
+  if (response instanceof ArrayBuffer) {
+    return {
+      [RECORDED_BINARY_RESPONSE]: 'arrayBuffer',
+      size: response.byteLength,
+    };
+  }
+  return response;
+}
+
+const RECORDED_BINARY_RESPONSE = 'craftBinaryResponse';
+
+/** A recorded binary response comes back with its size and type, zero-filled. */
+function restoreRecordedResponse(response: unknown): unknown {
+  if (!isRecord(response) || typeof response['size'] !== 'number') {
+    return response;
+  }
+  const size = response['size'];
+  switch (response[RECORDED_BINARY_RESPONSE]) {
+    case 'blob':
+      return new Blob([new Uint8Array(size)], {
+        type: String(response['declaredType']),
+      });
+    case 'arrayBuffer':
+      return new ArrayBuffer(size);
+    default:
+      return response;
+  }
+}
+
 /** Installs the outbound-call gate for a functional-resume launch. */
 export function ɵinstallCraftHttpResumeBarrier(
   barrier: CraftHttpResumeBarrier,
@@ -156,7 +208,7 @@ export function ɵexecuteCraftHttpResumeBarrier<Result>(
       case 'live+patch':
         return next().then(decision.patch) as Promise<Result>;
       case 'recorded':
-        return decision.response as Result;
+        return restoreRecordedResponse(decision.response) as Result;
       case 'held':
         return decision.wait as Promise<Result>;
     }
@@ -245,7 +297,7 @@ function settleHttpReplay(pending: PendingHttpReplay): void {
         : 'Recorded Craft HTTP request failed.';
     pending.reject(new Error(message));
   } else {
-    pending.resolve(pending.outcome.response);
+    pending.resolve(restoreRecordedResponse(pending.outcome.response));
   }
 }
 

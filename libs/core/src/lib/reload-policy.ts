@@ -30,7 +30,7 @@ export const RELOAD_POLICY: unique symbol = Symbol('craft-reload-policy');
  * its `staleTime` would be ignored in silence.
  */
 export interface ReloadPolicyMarker {
-  readonly [RELOAD_POLICY]: 'craft-ts: insertQueryCache({ staleTime }) must come before the reload policies (insertReloadOnFocus, insertReloadOnVisible, insertReloadOnReconnect, insertReloadOn, insertReloadInterval), which only see the insertions declared before them: move it above the policy, or its staleTime is ignored';
+  readonly [RELOAD_POLICY]: 'craft-ts: insertQueryCache({ staleTime }) or insertPersisted(identity, { staleTime }) must come before the reload policies (insertReloadOnFocus, insertReloadOnVisible, insertReloadOnReconnect, insertReloadOn, insertReloadInterval), which only see the insertions declared before them: move it above the policy, or its staleTime is ignored';
 }
 
 /** What a reload policy yields to brand its query with {@link ReloadPolicyMarker}. */
@@ -46,6 +46,36 @@ export type ReloadPolicyPreviousOutputs = {
   readonly isFresh?: QueryCacheIsFresh;
 };
 
+export declare const REFUSES_STALE_TIME: unique symbol;
+
+/**
+ * Carried by the context of a primitive that never reloads on its own (state,
+ * mutation, async process with a `method`): a `staleTime` there would do
+ * nothing, so it is refused and the error shows this message.
+ */
+export interface RefusesStaleTime {
+  readonly [REFUSES_STALE_TIME]?: 'craft-ts: insertPersisted({ staleTime }) has nothing to reload here (state, mutation, asyncProcess with a method): remove staleTime and waitForParamsSrcToBeEqualToPreviousValue';
+}
+
+export declare const REFUSES_QUERY_CACHE: unique symbol;
+
+/** Carried by the context of a `state`, a `mutation` and an `asyncProcess`. */
+export interface RefusesQueryCache {
+  // Declared (and absent) so that the context carries both keys: a generic
+  // member of a `craftPipe` is not inferred when a previous member checks a key
+  // the context does not declare.
+  readonly [REFUSES_PERSISTED]?: never;
+  readonly [REFUSES_QUERY_CACHE]?: 'craft-ts: insertQueryCache is for query only. On a state, a mutation or an asyncProcess, use insertPersisted(craftUnique({ storeName, key }), options)';
+}
+
+export declare const REFUSES_PERSISTED: unique symbol;
+
+/** Carried by the context of a `query`. */
+export interface RefusesPersisted {
+  readonly [REFUSES_QUERY_CACHE]?: never;
+  readonly [REFUSES_PERSISTED]?: 'craft-ts: insertPersisted is for state, mutation and asyncProcess. On a query, use insertQueryCache(craftUnique({ storeName, key }), options)';
+}
+
 /**
  * The context `insertQueryCache({ staleTime })` accepts: one whose previous
  * insertions carry no {@link ReloadPolicyMarker}. A context that does is
@@ -55,6 +85,7 @@ export type ReloadPolicyPreviousOutputs = {
  */
 export type BeforeReloadPolicies = {
   readonly insertions?: { readonly [RELOAD_POLICY]?: never };
+  readonly [REFUSES_STALE_TIME]?: never;
 };
 
 /**

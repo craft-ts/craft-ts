@@ -1,5 +1,5 @@
 import { provideAppStart } from '@craft-ts/core';
-import type { Provider } from './host-runtime';
+import { DestroyRef, inject, type Provider } from './host-runtime';
 import { CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM } from './guided-resume';
 import { GUIDED_RESUME_OBSERVATION_EVENT } from './guided-resume-handoff';
 
@@ -39,7 +39,9 @@ export function provideCraftGuidedResumeChat(
         CRAFT_GUIDED_RESUME_REQUEST_QUERY_PARAM,
       );
       if (!requestId) return;
-      ɵmountGuidedResumeChat(logServerUrl, requestId);
+      inject(DestroyRef).onDestroy(
+        ɵmountGuidedResumeChat(logServerUrl, requestId),
+      );
     }),
   ];
 }

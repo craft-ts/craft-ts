@@ -11,6 +11,10 @@ import { ɵcraftValueService } from './craft-service';
 import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
 import { ɵcraftAppState, ɵinjectCraftAppState } from './host/craft-app-state';
 import { CRAFT_DOCUMENT } from './host/craft-compat';
+import {
+  ɵCRAFT_MAX_REDIRECTS,
+  ɵredirectLoopError,
+} from './craft-redirect-limit';
 import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
 import {
@@ -211,6 +215,12 @@ export type CraftRouterOutletControllerOptions = {
 type CraftRouteLoadErrorComponentReader = () => CraftRouteTargetInput | null;
 
 /**
+ * How a refusal navigates: it takes the place of the refused address, so that
+ * Back does not return to it, and a blocker cannot leave the outlet empty.
+ */
+const GUARD_ANSWER = { replaceUrl: true, ɵignoreBlockers: true } as const;
+
+/**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
  * drives canMatch → canActivate → holdUntil **after** commit.
@@ -314,6 +324,8 @@ export class CraftRouterOutletController {
   private _redirectedFrom: string | null = null;
   /** The next navigation to start is that redirection. */
   private _redirecting = false;
+  /** The addresses refused with a redirection since a page was last let in. */
+  private _redirections: string[] = [];
   private _pendingDeactivation = false;
   /** Whether the page of the activation under way, or what answers in its place, is on screen. */
   private _appeared = false;
@@ -351,7 +363,10 @@ export class CraftRouterOutletController {
       if (event.type !== 'NavigationStart') return;
       this._routeNavigationId = event.navigationId;
       // Someone else navigates: what this outlet refused may be asked for again.
-      if (!this._redirecting) this._redirectedFrom = null;
+      if (!this._redirecting) {
+        this._redirectedFrom = null;
+        this._redirections = [];
+      }
       this._redirecting = false;
     });
     const addressLeft = ɵinjectCraftAppState(CRAFT_ADDRESS_LEFT_LISTENERS);
@@ -675,6 +690,7 @@ export class CraftRouterOutletController {
             this.state.set('loaded');
           });
           this._admission = 'admitted';
+          this._redirections = [];
           this.publishHead();
           this.publishRouteActivation('activated');
         },
@@ -836,7 +852,7 @@ export class CraftRouterOutletController {
           'Route activation was cancelled.',
         );
         if (this._previousUrl !== this.router.url) {
-          void this.router.navigateByUrl(this._previousUrl);
+          void this.router.navigateByUrl(this._previousUrl, GUARD_ANSWER);
         } else if (!keepsPage) {
           // Nowhere to go back to: the page refused is not kept.
           this.clearTarget();
@@ -880,16 +896,53 @@ export class CraftRouterOutletController {
   private async redirect(target: string): Promise<void> {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
+    this._redirections.push(refused ?? this.router.url);
+    if (this._redirections.length > ɵCRAFT_MAX_REDIRECTS) {
+      this.errorHandler.handleError(ɵredirectLoopError(this._redirections));
+      this._redirections = [];
+      this.clearTarget();
+      return;
+    }
     this._redirectedFrom = refused;
     this._redirecting = true;
     try {
-      await this.router.navigateByUrl(target);
+      await this.router.navigateByUrl(target, GUARD_ANSWER);
     } finally {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
         this.clearTarget();
       }
     }
+  }
+
+  /**
+   * Internal: mounting what this outlet displays threw. The page gives way to
+   * the error component, once the failure has gone on to its caller. A server
+   * request, and a client taking over its HTML, only fail.
+   */
+  ɵdisplayFailed(): void {
+    if (this.platform?.kind === 'server' || this.platform?.hydrating) return;
+    const failed = untracked(this.displayedTarget);
+    // A pending component leaves the page still on its way.
+    if (!failed || failed === untracked(this.pendingTarget)) return;
+    // An error component that throws is not shown again.
+    const isErrorComponent = failed === untracked(this.errorTarget);
+    const navId = this._navId;
+    const displayVersion = this._displayVersion;
+    queueMicrotask(() => {
+      if (this._navId !== navId || this._displayVersion !== displayVersion) {
+        return;
+      }
+      this.clearTimers();
+      // Asking for this address again renders the page again.
+      this._admission = 'refused';
+      this._refusedRoute = undefined;
+      this.publishGlobalError(null);
+      this.showErrorComponent(
+        isErrorComponent ? null : this.errorComponentFor(),
+        null,
+      ).catch((error: unknown) => this.errorHandler.handleError(error));
+    });
   }
 
   private showComponent(
@@ -994,8 +1047,10 @@ export class CraftRouterOutletController {
     const found = [
       ...levels.slice(0, own + 1).reverse(),
       ...levels.slice(own + 1),
-    ].find(({ meta }) => meta?.errorComponent);
-    return found?.meta?.errorComponent ?? this.defaultErrorComponent;
+    ]
+      .map(({ route, meta }) => meta?.errorComponent ?? route.ɵerrorComponent)
+      .find((component) => component);
+    return found ?? this.defaultErrorComponent;
   }
 
   /**
@@ -1061,6 +1116,7 @@ export class CraftRouterOutletController {
             this.state.set('loaded');
           });
           this._admission = 'admitted';
+          this._redirections = [];
           this.publishHead();
           this.publishRouteActivation('activated');
         },
@@ -1208,6 +1264,7 @@ export class CraftRouterOutletController {
           const result = evaluateCraftGuardSync(
             guard(route as never, state as never),
             level.injector,
+            level.awaited,
           );
 
           if (this._frozen) return;
@@ -1218,7 +1275,11 @@ export class CraftRouterOutletController {
           }
           if (result.kind !== 'exception') return;
 
-          void this.handleReactiveException(result.exception, level);
+          // As above: what the handling reads, the address first, is not what
+          // the guard depends on.
+          untracked(
+            () => void this.handleReactiveException(result.exception, level),
+          );
         }),
       );
       this._reactiveWatches.push(watch);

@@ -10,9 +10,7 @@ Ce qui n’est corrigé par aucun lot (voir « Propositions » pour chaque entr�
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | F-01 | Le noyau n’a pas d’arbre d’ownership : un `craftWatch` créé dans un autre n’est pas détruit au rejeu du parent (fuite d’effets). **Choix volontaire, proposition ci-dessous** | REACT-29 (`it.fails`), REACT-41 | Garder le handle `{destroy}` et le détruire à la main dans le nettoyage | Option d’opt-in `owner: 'active'` sur `craftWatch` (voir « Propositions ») |
 | F-14 | Un seul ordre d’exécution des effets : pas de phases `pre` / `post` / `sync`. **Nouvelle API, proposition ci-dessous**                                                        | REACT-40 (sans test)            | Ordonner par création                                                   | Option `flush` sur `craftWatch` (voir « Propositions »)                    |
-| F-21 | Rechargement à la reconnexion : `insertReloadOnFocus` couvre le focus (via `BrowserWindow`, injectable), mais pas `online` ni `visibilitychange`                              | ASYNC-16 (sans test)            | Écouteur `online` appelant `reload()`                                   | Ajouter `onOnline` à `BrowserWindowServiceApi` + `insertReloadOnReconnect` |
 | F-22 | Pas de requête infinie / pagination cumulée                                                                                                                                   | ASYNC-17 (sans test)            | Cumuler dans un `state`                                                 | Primitive `infiniteQuery`                                                  |
-| F-23 | Pas de file de mutations hors ligne                                                                                                                                           | ASYNC-19 (sans test)            | —                                                                       | Mode réseau pour `mutation`                                                |
 
 ## Corrigés
 
@@ -36,6 +34,8 @@ Ce qui n’est corrigé par aucun lot (voir « Propositions » pour chaque entr�
 | F-20 | Pas de `refetchInterval`                                                                                                                                                                                                                                              | `insertReloadInterval(ms)`                                                                                                                                                                                                                                                                                                                                                                                                                                    | ASYNC-15 ; `insert-reload-interval.spec.ts`                                                                                        |
 | F-24 | Pas de middleware de recherche (conserver/retirer des paramètres d’URL)                                                                                                                                                                                               | Champs de route déclaratifs : `retainSearchParams: ['theme']` (ou `true`) reprend l’URL courante pour les liens/`navigate`/`createUrlTree` visant la route ; `stripSearchParams: ['debug']` ou `{ page: 1 }` (retire si égal au défaut). Cumulés des parents vers l’enfant ; ordre fixe retain puis strip                                                                                                                                                     | ROUTE-06, `craft-router-search-middleware.spec.ts`                                                                                 |
 | F-25 | Un enfant écrit en ligne (`children: [craftRoute('c', { holdUntil, canActivate })]`) compilait sans erreur et perdait en silence guard, `holdUntil`, `pathParams`, composants d’attente/d’erreur, `handleExceptions`, middleware de recherche et `resolveAfterParent` | Refusé au typage (`ERROR_inline_route_children_are_not_compiled`, qui dit d’écrire `children: childRoutes.toRoutes()`) et à la compilation des routes (`Route "p" declares the child route "c" inline…`). Un niveau de route est une collection : c’est elle que `require-cascade-route-di-check` et `require-child-route-mount-check` vérifient                                                                                                              | `libs/core/src/lib/craft-routes.spec.ts` (« a child route declared inline »), LOAD-03                                              |
+| F-21 | Pas de rechargement à la reconnexion ni au retour de visibilité                                                                                                                                                                                                       | `insertReloadOnReconnect` et `insertReloadOnVisible` (`libs/core/src/lib/insert-reload-on.ts`)                                                                                                                                                                                                                                                                                                                                                                | ASYNC-16 ; `insert-reload-on.spec.ts`                                                                                              |
+| F-23 | Une mutation lancée hors ligne n’attendait pas le réseau                                                                                                                                                                                                              | `insertDeferWhenOffline()` : l’intention attend en mémoire et part à la reconnexion ; elle ne survit pas au rechargement de la page                                                                                                                                                                                                                                                                                                                           | ASYNC-19 ; `insert-defer-when-offline.spec.ts`                                                                                     |
 
 Notes : l’ancien test de `craft-batch.spec.ts` affirmait que les effets en file derrière un effet qui lance « attendent l’écriture suivante » ; c’était une limite constatée, pas un choix, et il affirme maintenant l’inverse. Les handlers DOM sont groupés sur leur partie synchrone seulement (une écriture après un `await` publie seule). Un champ `value` / `checked` lié est désormais _contrôlé_ : un handler qui n’écrit pas l’état ne peut plus laisser le DOM diverger (sémantique React).
 
@@ -82,11 +82,10 @@ craftRoute('list', { retainSearchParams: ['theme'], stripSearchParams: { page: 1
 
 - **F-05** — « création de liste non linéaire » : écart non réel côté CraftTS. Le profil CPU de 8 000 lignes met ≈ 90 % du temps dans jsdom (`SymbolTree.index`, `Node-impl._insert` : `insertBefore` avec une ancre y coûte O(rang de l’ancre) ; micro-benchmark jsdom pur : 4× plus de nœuds → ×13 de temps) et ≈ 3 % dans le moteur de rendu. Le nombre d’insertions DOM est linéaire (4 par ligne). Aucun changement de framework ; LIST-07 mesure désormais le nombre d’insertions (déterministe) au lieu d’un chronomètre — `jj:zuwlyntz`.
 - **F-10 (partie A → B → A)** : une `query` avec `identifier` garde une entrée par clé en mémoire ; ASYNC-14 était mal écrit (query sans `identifier`, donc un seul slot). La persistance (`insertQueryCache(craftUnique(...))`) n’est pas nécessaire en mémoire. Seuls `staleTime` / `gcTime` manquaient (voir « Corrigés »).
-- **F-21 (focus)** : `insertReloadOnFocus` existe déjà ; seule la reconnexion manque.
 
 ## Choix assumés (volontaires, ne pas « corriger »)
 
-- **F-17 — pas de valeur littérale pour un input de composant** (TYPE-08 ✅). Un `Input<T>` est un lecteur `Yieldable` : c’est le contrat de réactivité explicite de Craft (le composant lit `yield* input.x()`, l’appelant passe un lecteur de primitive ou `() => valeur`). Une valeur nue serait indiscernable d’une lecture non suivie. `libs/component/src/lib/types.spec.ts` l’affirme (« Input props remain accessors at the call-site », « requires component inputs to use reactive Input readers ») et la preuve `@ts-expect-error` de TYPE-08 la verrouille. Pour une valeur constante : `name: () => 'Ada'`.
+- **F-17 — valeur littérale pour un input de composant : acceptée pour les primitives** (TYPE-08 ✅). Un `Input<T>` se donne comme lecteur, ou comme valeur nue quand `T` est une primitive (`Greeting({ name: 'Ada' })`). Objets, listes et fonctions restent des lecteurs. Une valeur lue une seule fois dans la fabrique d’un composant est signalée par `craft-ts/no-early-read-in-component-inputs`.
 - **`ifNode` exige un générateur, pas `() => boolean`.** La condition est lue par le moteur réactif, qui ne suit que les lectures faites par `yield*` : une fonction ordinaire ne déclarerait aucune dépendance et la branche ne se mettrait jamais à jour (cf. `apps/docs/guide/components/fine-grained-reactivity.md`, surcharge nommée `ifNode('nom', () => lecteur(), …)`). Écrire `ifNode('shown', function* () { return shown(); }, …)` ou passer directement un lecteur nommé.
 - **Noms d’inputs réservés (`id`, `title`, `class`, `slot`, `data-*`, `aria-*`, événements…).** Ces clés sont les propriétés d’hôte qu’un appel de composant transmet à son élément racine (`HOST_PROPERTY_NAME_LIST`), documentées dans `apps/docs/guide/components/customization.md` et vérifiées par la règle Oxlint `craft-ts/no-reserved-component-input-name`. Utiliser `userId`, `titleText`…
 
@@ -130,27 +129,18 @@ craftWatch(() => audit(layoutSignal()), { flush: 'sync' });     // comportement 
 
 Pistes : `post` se réalise avec une file vidée à la fin de `closeCraftBatch` / après l’écriture (le point de relance de `raiseWatcherFailures`) ; `pre` demande que les effets de rendu du renderer (`createRenderEffect`) déclarent leur propre phase, sinon l’ordre intra-publication d’alien-signals reste celui de la file.
 
-### F-21 (reconnexion), F-22, F-23
+### F-22
 
-- **F-21 reconnexion** : `BrowserWindowServiceApi` n’a que `onFocus`.
-  ```ts
-  // Avant
-  window.addEventListener('online', () => reload());
-  // Après (proposition)
-  query('todos', { params, loader }, insertReloadOnFocus, insertReloadOnReconnect);
-  ```
-  Demande d’ajouter `onOnline` au service injectable (et à ses doublures de test), donc touche un contrat partagé.
 - **F-22 `infiniteQuery`** : primitive à part entière (pages cumulées, `fetchNextPage`, `hasNextPage`) ; trop large pour une insertion.
   ```ts
   // Après (proposition)
   infiniteQuery('feed', { initialParam: 0, loader: ({ param }) => fetchPage(param), nextParam: (page) => page.next });
   // feed.pages(), feed.fetchNextPage(), feed.hasNextPage()
   ```
-- **F-23 file hors ligne** : `mutation('save', { method, loader }, insertOfflineQueue({ persist: ... }))` — suspend la mutation sans réseau, la rejoue à la reconnexion ; dépend de F-21 (`onOnline`) et de la persistance des paramètres.
 
 ## Surprises (comportements corrects mais à connaître)
 
-- Le format persisté de `insertQueryCache(craftUnique(...))` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
+- Le format persisté de `insertPersisted(craftUnique(...))` est `{queryValue, timestamp}`, pas la valeur nue : les assertions TodoMVC sur le stockage en tiennent compte.
 - `ifNode` n’accepte pas un simple `() => boolean`, il faut un générateur (voir « Choix assumés »).
 - Certains noms d’inputs sont réservés (`id`) : utiliser `userId` (voir « Choix assumés »).
 - Les noms de composants doivent être uniques par processus : les helpers de test mémorisent leurs composants.

@@ -64,6 +64,11 @@ export {
 // Side-effect only: the router resolves them through the generated services.
 import './lib/craft-defaults';
 export { craftComponent } from './lib/component';
+export {
+  callProps,
+  craftGenericComponent,
+  type GenericComponentScope,
+} from './lib/generic-component';
 export { assertContextSatisfied } from './lib/context-obligations';
 export * from './lib/sealed-component';
 // The `ɵ…Within` guards are the renderer's own: they hold a URL to the origins
@@ -78,6 +83,7 @@ export {
   isCraftSafeHtml,
   isCraftUnsafeHtml,
   isCraftUrlAttribute,
+  safeLocalImageUrl,
   safeResourceUrl,
   safeUrl,
   safeUrlList,
@@ -134,6 +140,7 @@ export {
   article,
   aside,
   button,
+  canvas,
   caption,
   circle,
   type ClassValue,
@@ -142,6 +149,7 @@ export {
   details,
   dialog,
   div,
+  type ElementAttributes,
   type ElementProps,
   type ElementTagName,
   ellipse,
@@ -166,10 +174,12 @@ export {
   img,
   input,
   type InputTagHelper,
+  kbd,
   label,
   legend,
   li,
   line,
+  linearGradient,
   main,
   nav,
   ol,
@@ -184,11 +194,14 @@ export {
   section,
   select,
   small,
+  source,
   span,
+  stop,
   strong,
   type StyleValue,
   summary,
   svg,
+  svgText,
   table,
   type TagHelper,
   tbody,
@@ -197,7 +210,9 @@ export {
   th,
   thead,
   tr,
+  tspan,
   ul,
+  video,
   use,
   type YieldableRenderCallback,
 } from './lib/hyperscript';

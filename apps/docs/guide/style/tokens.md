@@ -41,7 +41,7 @@ entirely; with it unmarked, it bypasses it in silence.
 
 ## The property table is generated
 
-477 properties, generated from MDN data — which is what guarantees no keyword
+481 properties, generated from MDN data — which is what guarantees no keyword
 was invented. A closed keyword set is a namespace, never a string:
 
 ```ts
@@ -57,10 +57,16 @@ Two consequences worth knowing:
 - **`overflow` is not in the table.** The only road to `overflow-block: auto` is
   `provides(scrollPort.block)` — see [obligations](./obligations.md). The wrong
   fix is not discouraged, it cannot be written.
-- **124 helpers are narrower than CSS.** A grammar alternative the generator
+- **125 helpers are narrower than CSS.** A grammar alternative the generator
   cannot close is dropped rather than approximated, so a helper may refuse a
   form CSS would accept. It can never produce CSS a browser rejects. The list is
   exported as `NARROWED_PROPERTIES`.
+
+Experimental properties are left out, except a short reviewed list:
+`field-sizing`, `anchor-name`, `position-anchor` and `position-area`. Check that
+your target browsers support them. An anchor name must start with `--`
+(`anchorName(ident('--menu'))`), and `position-area` takes one keyword, not a
+pair.
 
 A few values the table cannot type on its own have constructors:
 

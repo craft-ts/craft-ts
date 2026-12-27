@@ -141,6 +141,9 @@ export interface FontToken extends CssStringValue {
 
 const fonts = new Map<string, RegisteredFont>();
 
+/** For the dev server support only, see `dev-modules.ts`. */
+export const ɵfontRegistries = (): readonly Map<string, unknown>[] => [fonts];
+
 export const registeredFonts = (): readonly RegisteredFont[] => [
   ...fonts.values(),
 ];

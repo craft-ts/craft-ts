@@ -184,12 +184,17 @@ function contractsSource(main) {
   let text = replace(
     main,
     '  craftAppConfig,',
-    '  AppSnapshotRegistry,\n  ɵcaptureCraftReplayTarget,\n  ɵresolveCraftReplayTarget,\n  craftAppConfig,',
+    '  AppSnapshotRegistry,\n  craftAppConfig,',
   );
   text = replace(
     text,
-    '    const injector = ɵinject(CraftInjector);',
-    `    const injector = ɵinject(CraftInjector);
+    'import { ɵinject } from',
+    'import {\n  ɵcaptureCraftReplayTarget,\n  ɵinject,\n  ɵresolveCraftReplayTarget,\n} from',
+  );
+  text = replace(
+    text,
+    'const injector = ɵinject(CraftInjector);',
+    `const injector = ɵinject(CraftInjector);
     let registry: any;
     (globalThis as any).__craftContracts = () => {
       registry ??= runInCraftContext(injector, () => craftUse(AppSnapshotRegistry()));

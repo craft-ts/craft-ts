@@ -8,7 +8,7 @@ import type {
   MergeObjectUnion,
   RootExposureKey,
 } from '../craft-service.shared';
-import type { BrandReactiveProperties } from '../yieldable';
+import type { BrandServiceReactiveProperties } from '../yieldable';
 import type { SERVICE_EXPOSURE_TOKEN_MARKER } from './service-symbols';
 import type {
   DerivedPropertiesTracking,
@@ -24,7 +24,7 @@ export type SelectableOutput<Inputs extends object, Config, Output> =
     : never;
 
 type PublicExposedOutput<Exposed> = Exposed extends object
-  ? BrandReactiveProperties<Omit<Exposed, RootExposureKey>>
+  ? BrandServiceReactiveProperties<Omit<Exposed, RootExposureKey>>
   : Exposed;
 
 export type ExposedOutput<Output, Exposed> = Output extends (

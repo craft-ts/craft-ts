@@ -5,15 +5,13 @@
 <h1 align="center">@craft-ts/core</h1>
 
 <p align="center">
-  Type-safe, declarative building blocks for applications.<br />
-  <strong>Declare. Yield. Derive. Compile — no surprises.</strong>
+  <strong>The frontend framework your compiler understands</strong>
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@craft-ts/core">npm</a> ·
   <a href="https://craft-ts.github.io/craft/">Documentation</a> ·
-  <a href="https://github.com/craft-ts/craft-ts/issues">Issues</a> ·
-  <a href="https://github.com/craft-ts/craft-ts/discussions">Discussions</a>
+  <a href="https://github.com/craft-ts/craft-ts/issues">Issues</a>
 </p>
 
 > [!WARNING]
@@ -25,7 +23,7 @@ craft-ts is a Signal-first toolkit for modeling state, asynchronous work, servic
 
 It is designed to keep application behavior close to where it is used while making dependency graphs visible to the compiler and to tests.
 
-**Built for AI-assisted development.** Every primitive has one name, shared by the runtime recording, the static dependency graph and the replay. In the [agent demo](https://craft-ts.github.io/craft/guide/ai/agent-demo), a shopper reports a wrong total from the page; an agent — scripted, so it runs in CI — finds the exact primitive and line through the CraftTS MCP servers, and the shopper's own recording, replayed, proves the fix.
+**Built for AI-assisted development.** Every primitive has one name, shared by the runtime recording, the static dependency graph and the replay. In the [agent demo](https://craft-ts.github.io/craft/guide/ai/agent-demo), a shopper reports a wrong total from the page; an agent — scripted, so it needs no model — finds the exact primitive and line through the CraftTS MCP servers, turns a switch off, and replays the shopper's own recording to check the total. The scenario runs in CI every night or on demand, not on each pull request.
 
 ### Main capabilities
 
@@ -74,8 +72,11 @@ const { CounterView, provideCounterView } = craftService(
     yield* state('counter', 0, function* ({ state, update, set }) {
       yield* craftMethod('increment', () => update((value) => value + 1));
       yield* craftMethod('reset', () => set(0));
-      yield* craftComputed('doubled', function* () {
+      const doubled = yield* craftComputed('doubled', function* () {
         return (yield* state()) * 2;
+      });
+      yield* craftComputed('summary', function* () {
+        return `Count: ${yield* state()} (doubled: ${yield* doubled()})`;
       });
     });
   },
@@ -84,10 +85,7 @@ const { CounterView, provideCounterView } = craftService(
 export const Counter = craftComponent(
   'Counter',
   () => [
-    p(function* () {
-      const { counter } = CounterView;
-      return `Count: ${yield* counter()} (doubled: ${yield* counter.doubled()})`;
-    }),
+    p(CounterView.counter.summary),
     button(
       'increment',
       { type: 'button', click: CounterView.counter.increment },
@@ -164,7 +162,7 @@ libs/
 ├── cli/                 @craft-ts/cli — the `craft-ts` binary
 ├── deploy/              @craft-ts/deploy — the deployment manifest and checks
 ├── deploy-alchemy/      @craft-ts/deploy-alchemy — the Alchemy provider
-├── ui/                  the Herbier design system (not published)
+├── ui/                  @craft-ts/ui — the Herbier design system
 ├── docs-ui/             the documentation components (not published)
 ├── playwright-sessions/ Playwright fixture for debug sessions (not published)
 └── test-type/           compile-time type test utilities (not published)
@@ -460,7 +458,7 @@ preview, authentication, supported versions, and recovery guidance.
 
 ## Contributing
 
-Bug reports, design discussions, documentation improvements, and pull requests are welcome. For substantial API changes, open a [discussion](https://github.com/craft-ts/craft-ts/discussions) or an [issue](https://github.com/craft-ts/craft-ts/issues) first so the intended behavior can be agreed before implementation.
+Bug reports, design discussions, documentation improvements, and pull requests are welcome. For substantial API changes, open an [issue](https://github.com/craft-ts/craft-ts/issues) first so the intended behavior can be agreed before implementation.
 
 ## License
 

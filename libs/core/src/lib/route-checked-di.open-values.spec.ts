@@ -46,7 +46,9 @@ type Routes<Needs extends object> = {
   ];
 };
 
-type Refused = ['The Target service is not provided in path: "page"'];
+type Refused = [
+  'Missing provider for the Target service in path: "page". Fix: withProviders(() => [provideTarget()])',
+];
 type WithOutput<Output> = NamedBrandedServiceProvider<
   'Open',
   'toProvide',
@@ -94,7 +96,7 @@ describe('AppCheckedDI with a provided value that has an open output', () => {
     readonly __craftAppProvidedServiceNames__?: Names;
     readonly __craftAppProvidedDependencyValues__?: Values;
   };
-  type AppRefused = ['The Target service is not provided in AppComponent'];
+  type AppRefused = ['Missing provider for the Target service in AppComponent'];
   type Check<Values, Names extends string = never> = AppCheckedDI<
     AppComponent,
     AppRoutes<Values, Names>

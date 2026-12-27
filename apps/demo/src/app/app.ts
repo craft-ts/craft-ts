@@ -50,6 +50,7 @@ const NAV_GROUPS = [
       ['Functional Components', { to: '' }],
       ['Type-safe i18n', { to: 'i18n' }],
       ['Reactive Composition', { to: 'component-composition' }],
+      ['Generic Table', { to: 'generic-table' }],
       ['Content Projection', { to: 'content-projection' }],
       ['Loading Lab', { to: 'loading-lab' }],
       ['Commandes (.tsrx)', { to: 'tsrx-orders' }],
@@ -134,6 +135,7 @@ const NAV_GROUPS = [
   {
     label: 'Other',
     links: [
+      ['Cart (home page example)', { to: 'cart' }],
       ['Demo Send Context', { to: 'demo-send-context' }],
       ['Guard demo', { to: 'guard-demo' }],
     ],

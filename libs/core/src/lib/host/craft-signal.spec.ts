@@ -228,3 +228,53 @@ describe('a batch ended inside a running effect', () => {
     expect(seen).toEqual([1]);
   });
 });
+
+describe('a cleanup that throws', () => {
+  it('does not make the neighbouring watchers miss the update', () => {
+    const value = craftSignal(0);
+    const failing: number[] = [];
+    const neighbour: number[] = [];
+    const first = craftWatch(() => {
+      const current = value();
+      failing.push(current);
+      return () => {
+        if (current === 0) throw new Error('cleanup');
+      };
+    });
+    const second = craftWatch(() => void neighbour.push(value()));
+
+    expect(() => value.set(1)).toThrow('cleanup');
+    expect(neighbour).toEqual([0, 1]);
+
+    value.set(2);
+    expect(failing).toEqual([0, 1, 2]);
+    expect(neighbour).toEqual([0, 1, 2]);
+    first.destroy();
+    second.destroy();
+  });
+
+  it('reaches the caller of destroy()', () => {
+    const watch = craftWatch(() => () => {
+      throw new Error('cleanup');
+    });
+
+    expect(() => watch.destroy()).toThrow('cleanup');
+  });
+
+  it('is raised once the batch is published', () => {
+    const value = craftSignal(0);
+    const neighbour: number[] = [];
+    const first = craftWatch(() => {
+      value();
+      return () => {
+        throw new Error('cleanup');
+      };
+    });
+    const second = craftWatch(() => void neighbour.push(value()));
+
+    expect(() => craftBatch(() => value.set(1))).toThrow('cleanup');
+    expect(neighbour).toEqual([0, 1]);
+    expect(() => first.destroy()).toThrow('cleanup');
+    second.destroy();
+  });
+});

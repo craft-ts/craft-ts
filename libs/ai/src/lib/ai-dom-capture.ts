@@ -1,3 +1,8 @@
+import {
+  maskElementForAi,
+  type SendContextMaskOptions,
+} from './send-context-mask';
+
 const STYLE_WHITELIST = [
   'display',
   'position',
@@ -42,12 +47,17 @@ const STYLE_WHITELIST = [
  * Captures a DOM subtree as a compact tree, including text, attributes and
  * computed CSS values useful for reproducing a visual/layout issue.
  */
-export function captureAiDomStyles(root: Element): unknown {
-  return serializeDom(root, STYLE_WHITELIST);
+export function captureAiDomStyles(
+  root: Element,
+  options: SendContextMaskOptions = {},
+): unknown {
+  return serializeDom(root, maskElementForAi(root, options), STYLE_WHITELIST);
 }
 
 function serializeDom(
   element: Element,
+  /** The same element in the masked copy: all text and attributes come from it. */
+  masked: Element,
   whitelist: readonly string[],
 ): Readonly<{
   tag: string;
@@ -61,11 +71,11 @@ function serializeDom(
 }> {
   const computed = getComputedStyle(element);
   const rect = element.getBoundingClientRect();
-  const craftName = element.getAttribute('data-craft-name');
+  const craftName = masked.getAttribute('data-craft-name');
   const attributes = Object.fromEntries(
-    Array.from(element.attributes, ({ name, value }) => [name, value]),
+    Array.from(masked.attributes, ({ name, value }) => [name, value]),
   );
-  const text = directText(element);
+  const text = directText(masked);
   return {
     tag: element.tagName.toLowerCase(),
     ...(craftName === null ? {} : { id: craftName }),
@@ -79,9 +89,12 @@ function serializeDom(
     },
     styles: pickStyles(computed, whitelist),
     ...(computed.display === 'none' ? { hidden: true } : {}),
-    children: Array.from(element.children)
-      .filter((child) => !child.hasAttribute('data-craft-ai-overlay'))
-      .map((child) => serializeDom(child, whitelist)),
+    children: Array.from(element.children).flatMap((child, index) => {
+      const copy = masked.children[index];
+      return copy && !child.hasAttribute('data-craft-ai-overlay')
+        ? [serializeDom(child, copy, whitelist)]
+        : [];
+    }),
   };
 }
 

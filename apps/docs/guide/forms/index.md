@@ -347,6 +347,11 @@ The directive supports text inputs and textareas, numeric and temporal inputs,
 checkboxes, radio groups and selects. Validators also project native constraints
 such as `required`, `min`, `max`, `minlength` and `maxlength`.
 
+The attributes written in the template stay. `disabled`, `readonly` and
+`required` apply when the template or the field says so. `min`, `max`,
+`pattern`, `minlength` and `maxlength` take the field's value when the field
+declares one, and the template's value otherwise.
+
 For a custom control, provide `CRAFT_FIELD_VALUE_CONTROL` or
 `CRAFT_FIELD_CHECKBOX_CONTROL` on the component root. Native Craft nodes use the
 functional directive directly.

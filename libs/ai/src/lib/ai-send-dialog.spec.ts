@@ -185,4 +185,35 @@ describe('AiSendDialog', () => {
 
     rendered.destroy();
   });
+
+  it('copies exactly the preview shown to the person', async () => {
+    const rendered = await renderCraftComponent(AiSendDialog, {
+      providers: [
+        provideCraftTemporalRuntime(new VirtualCraftTemporalRuntime()),
+      ] as never,
+      props: {
+        payload: function* () {
+          return payload;
+        },
+        onClose: vi.fn(),
+      } as never,
+    });
+    const find = <T extends Element>(selector: string): T =>
+      rendered.nativeElement.querySelector(selector) as T;
+    const textarea = find<HTMLTextAreaElement>('textarea');
+    textarea.value = 'Explain';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered.flush();
+
+    find<HTMLButtonElement>('[data-craft-name="aiDialogPreview"]').click();
+    await rendered.flush();
+    const shown = find<HTMLElement>('[data-ai-preview]').textContent;
+    expect(shown).toContain('# Instruction');
+
+    find<HTMLButtonElement>('[data-craft-name="aiDialogCopy"]').click();
+    await vi.waitFor(() =>
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(shown),
+    );
+    rendered.destroy();
+  });
 });

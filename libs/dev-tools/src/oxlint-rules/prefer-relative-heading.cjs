@@ -1,7 +1,8 @@
 'use strict';
 
 const { HEADING_HELPERS } = require('./html-helpers.cjs');
-const { parseHyperscriptCall } = require('./hyperscript-walk.cjs');
+const { hyperscriptOf } = require('./hyperscript-walk.cjs');
+const { propertyName } = require('./declarative-pattern-utils.cjs');
 
 module.exports = {
   meta: {
@@ -18,6 +19,7 @@ module.exports = {
     },
   },
   create(context) {
+    const { parseHyperscriptCall } = hyperscriptOf(context);
     const filename = context.filename ?? context.getFilename() ?? '';
     if (/\.(spec|test)\.[cm]?[jt]sx?$/.test(filename)) return {};
     const sourceCode = context.sourceCode ?? context.getSourceCode();
@@ -93,7 +95,7 @@ function planFix(sourceCode, program, fixable) {
     if (
       specifier.type !== 'ImportSpecifier' ||
       specifier.importKind === 'type' ||
-      !HEADING_HELPERS.has(specifier.local.name)
+      !HEADING_HELPERS.has(propertyName(specifier.imported))
     ) {
       continue;
     }

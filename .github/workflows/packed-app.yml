@@ -1,0 +1,38 @@
+# The published packages as a user gets them: built, packed, installed outside
+# the repository, type-checked (bundler and nodenext, TypeScript 7 and 6), built
+# for production, used in Chromium and weighed. See tools/packed-app/check.mjs.
+#
+# A workflow of its own: a failure is red on the PR without failing `CI`. Do not
+# add it to the required checks before it has proved stable.
+name: Packed app
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packed-app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NX_DAEMON: 'false'
+
+jobs:
+  packed-app:
+    # Pinned: Playwright does not support ubuntu 26.04 (see behaviors.yml).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - run: node --test tools/packed-app/check.test.mjs
+      - run: node tools/packed-app/check.mjs

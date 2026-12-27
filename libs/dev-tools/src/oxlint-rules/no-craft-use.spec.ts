@@ -49,6 +49,15 @@ describe('no-craft-use', () => {
     expect(result.messages).toHaveLength(1);
   });
 
+  it('allows running an output from a callback that cannot be a generator', async () => {
+    const result = await lintFixture(`
+      import { craftUse, emitOutput } from '@craft-ts/core';
+      window.addEventListener('keydown', () => craftUse(emitOutput(onClose)));
+    `);
+
+    expect(result.messages).toEqual([]);
+  });
+
   it('does not report unrelated identifiers', async () => {
     const result = await lintFixture(`
       declare function craftUseful(value: unknown): unknown;

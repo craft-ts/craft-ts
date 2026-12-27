@@ -14,7 +14,6 @@ import {
   type ɵCraftPrivateCell,
 } from '@craft-ts/core/internal';
 import {
-  executeTemplateTrace,
   isDeepYieldable,
   SHORTCUT_MEMBER,
   deepYieldable,
@@ -50,8 +49,6 @@ import {
   type RenderContext,
   type TemplateTraceState,
   childContext,
-  tracePhase,
-  traceContext,
   isHydrating,
 } from './render-context';
 import {
@@ -64,6 +61,7 @@ import {
   type RenderedNode,
   keepCleanupError,
   throwCleanupErrors,
+  abandonMount,
 } from './rendered-children';
 import {
   type FragmentRenderedNode,
@@ -103,6 +101,12 @@ interface ForRenderedEntry {
   /** Context of a view the ordering pass has yet to create. */
   pendingContext: RenderContext | undefined;
   readonly traceState: TemplateTraceState;
+  /**
+   * The context the item template runs in. One for the life of the row: the
+   * content it declares captures it, and a projection keeps what it mounted only
+   * while that context is the same.
+   */
+  itemContext: RenderContext | undefined;
   renderEffect?: EffectRef;
   rendered: boolean;
 }
@@ -167,34 +171,38 @@ export class ForRenderedNode implements RenderedNode {
     });
     this.configureScheduler(node.schedule);
     this.descriptor = signal(node);
-    this.effectRef = createRenderEffect(
-      context,
-      'for-node',
-      () => {
-        const previousItemTemplate = this.node.itemTemplate;
-        this.node = this.descriptor();
-        this.configureScheduler(this.node.schedule);
-        let itemTemplateChanged =
-          this.node.itemTemplate !== previousItemTemplate;
-        let items = this.readSource();
-        // Publish positions and commit DOM order before dependent effects flush.
-        // The batch closes inside this effect, so it flushes the effects already
-        // queued; one of them may publish a new source (a service shortcut's
-        // reader) while this effect still runs, and that change does not run it
-        // again. Read the source once more and reconcile until it holds still.
-        for (let pass = 0; pass < MAX_FOR_SOURCE_PASSES; pass++) {
-          const current = items;
-          const templateChanged = itemTemplateChanged;
-          ɵcraftBatch(() => this.reconcile(current, templateChanged));
-          const next = this.readSource();
-          if (sameForItems(next, current)) break;
-          items = next;
-          itemTemplateChanged = false;
-        }
-      },
-      // A suspended collection is not a successful empty result.
-      () => this.reconcile([], false, true),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        context,
+        'for-node',
+        () => {
+          const previousItemTemplate = this.node.itemTemplate;
+          this.node = this.descriptor();
+          this.configureScheduler(this.node.schedule);
+          let itemTemplateChanged =
+            this.node.itemTemplate !== previousItemTemplate;
+          let items = this.readSource();
+          // Publish positions and commit DOM order before dependent effects flush.
+          // The batch closes inside this effect, so it flushes the effects already
+          // queued; one of them may publish a new source (a service shortcut's
+          // reader) while this effect still runs, and that change does not run it
+          // again. Read the source once more and reconcile until it holds still.
+          for (let pass = 0; pass < MAX_FOR_SOURCE_PASSES; pass++) {
+            const current = items;
+            const templateChanged = itemTemplateChanged;
+            ɵcraftBatch(() => this.reconcile(current, templateChanged));
+            const next = this.readSource();
+            if (sameForItems(next, current)) break;
+            items = next;
+            itemTemplateChanged = false;
+          }
+        },
+        // A suspended collection is not a successful empty result.
+        () => this.reconcile([], false, true),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
@@ -312,6 +320,7 @@ export class ForRenderedNode implements RenderedNode {
           indexSignal,
           indexReader,
           traceState,
+          itemContext: undefined,
           rendered: false,
           pendingContext: undefined,
           view: undefined as unknown as FragmentRenderedNode,
@@ -437,14 +446,7 @@ export class ForRenderedNode implements RenderedNode {
 
   private renderEntry(entry: ForRenderedEntry): void {
     entry.renderEffect = createRenderEffect(this.context, 'for-item', () =>
-      entry.view.patchChildren(
-        this.renderItem(
-          entry.traceState,
-          entry.item,
-          entry.indexReader,
-          entry.key,
-        ),
-      ),
+      entry.view.patchChildren(this.renderItem(entry)),
     );
     entry.rendered = true;
   }
@@ -459,12 +461,8 @@ export class ForRenderedNode implements RenderedNode {
     );
   }
 
-  private renderItem(
-    traceState: TemplateTraceState,
-    item: unknown,
-    index: InputValue<number>,
-    key: unknown,
-  ): CraftNodeChildren {
+  private renderItem(entry: ForRenderedEntry): CraftNodeChildren {
+    const { item, indexReader: index, traceState, key } = entry;
     traceState.renderCount += 1;
     // The item is known: reading it hands the value back, without a
     // generator object at each read.
@@ -487,13 +485,13 @@ export class ForRenderedNode implements RenderedNode {
       : itemReader;
 
     return renderBlockChildren(
-      childContext(this.context, {
+      (entry.itemContext ??= childContext(this.context, {
         traceState,
         identity: ɵchildCraftRenderIdentity(
           this.context.identity,
           `item:${String(key)}`,
         ),
-      }),
+      })),
       'for',
       this.node.itemTemplate,
       [itemInput, index],
@@ -503,7 +501,7 @@ export class ForRenderedNode implements RenderedNode {
   destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => {
-        this.effectRef.destroy();
+        this.effectRef?.destroy();
       },
       () => {
         this.reconcileVersion += 1;
@@ -569,16 +567,20 @@ export class IfRenderedNode implements RenderedNode {
       [],
       `craft-if:${node.conditionName}`,
     );
-    this.effectRef = createRenderEffect(
-      context,
-      'if-node',
-      () => {
-        this.node = this.descriptor();
-        this.active = this.isTrue();
-        this.view.patchChildren(this.children());
-      },
-      () => this.view.patchChildren([]),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        context,
+        'if-node',
+        () => {
+          this.node = this.descriptor();
+          this.active = this.isTrue();
+          this.view.patchChildren(this.children());
+        },
+        () => this.view.patchChildren([]),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.view.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
@@ -649,15 +651,19 @@ export class MatchRenderedNode implements RenderedNode {
     this.context = context;
     this.descriptor = signal(node);
     this.view = createFragment(parent, before, context, [], 'craft-match-node');
-    this.effectRef = createRenderEffect(
-      context,
-      'match-node',
-      () => {
-        this.node = this.descriptor();
-        this.view.patchChildren(this.children());
-      },
-      () => this.view.patchChildren([]),
-    );
+    try {
+      this.effectRef = createRenderEffect(
+        context,
+        'match-node',
+        () => {
+          this.node = this.descriptor();
+          this.view.patchChildren(this.children());
+        },
+        () => this.view.patchChildren([]),
+      );
+    } catch (error) {
+      abandonMount(error, context, (detached) => this.view.destroy(detached));
+    }
   }
 
   firstNode(): NativeNode {
@@ -698,16 +704,11 @@ export class MatchRenderedNode implements RenderedNode {
     }
     this.handledExceptionCode = String(code);
     this.context.handledResourceExceptionCodes?.add(this.handledExceptionCode);
-    return executeTemplateTrace(
-      this.context.injector,
-      traceContext(
-        this.context,
-        'block',
-        tracePhase(this.context),
-        String(this.node.key),
-      ),
-      () => handler(exception as AnyCraftException),
-    );
+    // In the context of this node: what the handler declares (`content()`) is
+    // resolved from here, and stays the same from one run to the next.
+    return renderBlockChildren(this.context, String(this.node.key), handler, [
+      exception,
+    ]);
   }
 
   destroy(detached?: boolean): void {

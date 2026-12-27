@@ -11,10 +11,13 @@ import type {
   Declaration,
 } from '@craft-ts/style';
 import { a, span } from './hyperscript';
+import { looksLikeChildren } from './looks-like-children';
 import {
   pipeCraftNode,
   type CraftNodeChildren,
   type CraftNodeChildrenDependencies,
+  // oxlint-disable-next-line no-unused-vars -- named for the emitted declaration
+  type CraftNodeDependencies,
   type ElementNode,
   type HeadingNode,
   type HeadingSectionNode,
@@ -27,17 +30,6 @@ export type HeadingProps = {
   readonly id?: string | (() => string) | Yieldable<[], string, unknown>;
   readonly [attribute: string]: unknown;
 };
-
-function looksLikeChildren(value: unknown): boolean {
-  return (
-    value === null ||
-    value === undefined ||
-    Array.isArray(value) ||
-    typeof value !== 'object' ||
-    ('kind' in (value as object) &&
-      typeof (value as { kind?: unknown }).kind === 'string')
-  );
-}
 
 /**
  * Renders a heading whose rank comes from the current outline (`h1`–`h6`).

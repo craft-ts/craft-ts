@@ -61,17 +61,21 @@ export const ɵinjectCraftRandomRuntime = (): CraftRandomRuntime => {
 };
 
 let activeRandomRuntimeOverride: CraftRandomRuntime | undefined;
+// Releases come in any order, so what is left decides what is active.
+const randomRuntimeOverrides: { readonly runtime: CraftRandomRuntime }[] = [];
 
 /** Routes already-created runtime instances through a deterministic source. */
 export function activateCraftRandomRuntime(
   runtime: CraftRandomRuntime,
 ): () => void {
-  const previous = activeRandomRuntimeOverride;
+  const activation = { runtime };
+  randomRuntimeOverrides.push(activation);
   activeRandomRuntimeOverride = runtime;
   return () => {
-    if (activeRandomRuntimeOverride === runtime) {
-      activeRandomRuntimeOverride = previous;
-    }
+    const index = randomRuntimeOverrides.indexOf(activation);
+    if (index < 0) return;
+    randomRuntimeOverrides.splice(index, 1);
+    activeRandomRuntimeOverride = randomRuntimeOverrides.at(-1)?.runtime;
   };
 }
 

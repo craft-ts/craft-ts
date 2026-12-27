@@ -13,6 +13,7 @@ import {
   details,
   div,
   h,
+  kbd,
   heading,
   headingRoot,
   headingSection,
@@ -49,7 +50,7 @@ export const renderInlines = (inlines: readonly Inline[]): CraftNodeChild[] =>
       case 'code':
         return h('code', { class: proseUi.inlineCode }, node.text);
       case 'kbd':
-        return h('kbd', { class: proseUi.kbd }, node.text);
+        return kbd({ class: proseUi.kbd }, node.text);
       case 'strong':
         return strong(renderInlines(node.children));
       case 'em':

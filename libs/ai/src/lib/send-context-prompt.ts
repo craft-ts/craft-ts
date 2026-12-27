@@ -4,6 +4,7 @@ import type {
   SendContextTarget,
 } from './send-context-session';
 import { aiPerformanceSection } from './ai-performance';
+import { maskEventsForAi, withMaskingNotice } from './send-context-mask';
 
 /** What the chat puts in the clipboard when the user copies a prompt. */
 export interface SendContextPromptOptions {
@@ -122,6 +123,8 @@ export interface SendContextPromptInput {
     readonly component?: unknown;
     readonly page?: unknown;
   };
+  /** Keep the texts of the recorded events; they are masked by default. */
+  readonly captureTextContent?: boolean;
 }
 
 /**
@@ -149,7 +152,10 @@ export function buildSendContextWebhookPayload(
   input: SendContextPromptInput,
   options: SendContextPromptOptions,
 ): SendContextWebhookPayload {
-  const prompt = buildSendContextPrompt(input, options);
+  const events = maskEventsForAi(input.events, {
+    captureTextContent: input.captureTextContent,
+  });
+  const prompt = buildSendContextPrompt({ ...input, events }, options);
   const payload = input.payload;
   const component = payload
     ? (() => {
@@ -163,7 +169,7 @@ export function buildSendContextWebhookPayload(
     prompt,
     instruction: input.instruction,
     selectedElements: input.targets,
-    events: input.events,
+    events,
     ...(input.performance ? { performance: input.performance } : {}),
     snapshot: payload?.snapshot ?? [],
     captures: input.captures ?? {},
@@ -272,7 +278,7 @@ export function buildSendContextPrompt(
     );
   }
 
-  const prompt = sections.join('\n').trimEnd();
+  const prompt = withMaskingNotice(sections.join('\n').trimEnd());
   return options.includePerformance === false
     ? prompt
     : prompt + aiPerformanceSection();

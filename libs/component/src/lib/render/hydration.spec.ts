@@ -160,6 +160,24 @@ describe('hydration cursor', () => {
     warn.mockRestore();
   });
 
+  it('keeps the mismatch report for development', () => {
+    const cursor = createHydrationCursor(
+      serverHost('<craft-root data-craft-hk="App/0"></craft-root>'),
+    );
+    cursor.recordMismatch(
+      mismatchOf(() => cursor.claimElement('App/0/0', 'p')),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    // What a browser without a bundler looks like.
+    vi.stubGlobal('process', undefined);
+    cursor.finish();
+    vi.unstubAllGlobals();
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('indexes the portal ranges of this app only', () => {
     document.body.innerHTML =
       '<craft-root data-craft-hk="App/0"></craft-root>' +

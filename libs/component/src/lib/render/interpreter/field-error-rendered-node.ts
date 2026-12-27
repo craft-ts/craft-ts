@@ -38,7 +38,7 @@ import {
 } from './host-nodes';
 import { type RenderContext, childContext } from './render-context';
 import { createRenderEffect } from './template-bindings';
-import type { RenderedNode } from './rendered-children';
+import { abandonMount, type RenderedNode } from './rendered-children';
 import {
   type FragmentRenderedNode,
   createFragment,
@@ -181,19 +181,37 @@ export class FieldErrorRenderedNode implements RenderedNode {
       [node.source],
       'craft-field-error-node',
     );
-    this.componentSourceCleanups = componentFieldExceptionSources(
-      context.componentContext,
-    ).map((source) => this.register(source));
-    this.effectRef = createRenderEffect(context, 'field-error-node', () => {
-      this.node = this.descriptor();
-      this.sourcesVersion();
-      const fallbacks = this.renderFallbacks();
-      this.view.patchChildren(
-        this.node.options.position === 'before'
-          ? [fallbacks, this.node.source]
-          : [this.node.source, fallbacks],
+    try {
+      this.componentSourceCleanups = componentFieldExceptionSources(
+        context.componentContext,
+      ).map((source) => this.register(source));
+      this.effectRef = createRenderEffect(context, 'field-error-node', () => {
+        this.node = this.descriptor();
+        this.sourcesVersion();
+        const fallbacks = this.renderFallbacks();
+        this.view.patchChildren(
+          this.node.options.position === 'before'
+            ? [fallbacks, this.node.source]
+            : [this.node.source, fallbacks],
+        );
+      });
+    } catch (error) {
+      abandonMount(error, context, (detached) =>
+        ɵrunCraftCleanups([
+          () =>
+            ɵrunCraftCleanups(this.componentSourceCleanups?.splice(0) ?? []),
+          () => this.view.destroy(detached),
+          () =>
+            ɵrunCraftCleanups(
+              Array.from(
+                this.sources,
+                (source) => () => this.releaseAccessibility(source),
+              ),
+            ),
+          () => this.sources.clear(),
+        ]),
       );
-    });
+    }
   }
 
   firstNode(): NativeNode {

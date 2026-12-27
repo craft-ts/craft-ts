@@ -1,3 +1,7 @@
+const {
+  COMPONENT_FACTORIES,
+  isComponentFactory,
+} = require('./component-factory-utils.cjs');
 const COMPONENT_MODULE = '@craft-ts/component';
 const DEFAULT_MAX_LINES = 700;
 
@@ -85,11 +89,8 @@ function isCraftComponentCall(node, sourceCode) {
   const callee = node.callee;
 
   if (callee.type === 'Identifier') {
-    return resolvesToImportedName(
-      callee,
-      sourceCode,
-      'craftComponent',
-      COMPONENT_MODULE,
+    return COMPONENT_FACTORIES.some((name) =>
+      resolvesToImportedName(callee, sourceCode, name, COMPONENT_MODULE),
     );
   }
 
@@ -98,7 +99,7 @@ function isCraftComponentCall(node, sourceCode) {
     !callee.computed &&
     callee.object.type === 'Identifier' &&
     callee.property.type === 'Identifier' &&
-    callee.property.name === 'craftComponent'
+    isComponentFactory(callee.property.name)
   ) {
     return resolvesToNamespaceImport(
       callee.object,

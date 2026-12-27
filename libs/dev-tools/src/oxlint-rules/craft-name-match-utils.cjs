@@ -3,6 +3,8 @@ const { isInsertionExposure } = require('./craft-insertion-utils.cjs');
 
 function createNameMatchRule({
   calleeName,
+  // Other factories that take the name the same way.
+  calleeAliases = [],
   description,
   supportsObjectConfigForm = false,
   requireImport = false,
@@ -110,7 +112,7 @@ function createNameMatchRule({
         CallExpression(node) {
           if (
             node.callee.type !== 'Identifier' ||
-            node.callee.name !== calleeName
+            ![calleeName, ...calleeAliases].includes(node.callee.name)
           ) {
             return;
           }

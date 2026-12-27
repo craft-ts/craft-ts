@@ -1,6 +1,6 @@
 {
   "name": "@craft-ts/log-server",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "Local JSONL log ingestion server for CraftTS development",
   "author": "Romain Geffrault",
   "license": "MIT",
@@ -48,13 +48,33 @@
     "access": "public"
   },
   "dependencies": {
-    "@craft-ts/session-trace": "^0.20.0",
+    "@craft-ts/session-trace": "^0.21.0",
     "ws": "^8.21.3"
   },
   "nx": {
     "tags": [
       "type:app",
       "publish:public"
-    ]
+    ],
+    "targets": {
+      "typecheck-spec": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "dependsOn": [
+          "^typecheck"
+        ],
+        "options": {
+          "command": "node tools/tsc.mjs -p apps/log-server/tsconfig.spec.json --noEmit --pretty false",
+          "cwd": "{workspaceRoot}"
+        },
+        "inputs": [
+          "{workspaceRoot}/tsconfig.base.json",
+          "{projectRoot}/tsconfig.json",
+          "{projectRoot}/tsconfig.spec.json",
+          "{projectRoot}/src/**/*.ts",
+          "^production"
+        ]
+      }
+    }
   }
 }

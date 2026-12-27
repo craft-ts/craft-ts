@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { provideSendContextToAi } from '@craft-ts/ai';
 import { useSnippetHarness } from '../../snippet-harness';
+import { appConfig } from './send-context-minimal-app-config';
 
 useSnippetHarness();
-
-// #region minimal
-export const minimalAiContextProviders = [provideSendContextToAi({})];
-// #endregion minimal
 
 // #region configuration
 export const aiContextProviders = provideSendContextToAi({
@@ -51,8 +48,8 @@ describe('guide/ai/send-context-webhook.md #configuration', () => {
 });
 
 describe('guide/ai/send-context-webhook.md #minimal', () => {
-  it('keeps the minimal provider setup valid', () => {
-    expect(minimalAiContextProviders).toEqual(expect.any(Array));
+  it('loads the minimal application config', () => {
+    expect(appConfig).toBeDefined();
   });
 });
 

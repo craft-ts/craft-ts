@@ -17,9 +17,7 @@ import { taskList } from './tasks.style';
 export const TasksPage = craftComponent('TasksPage', () =>
   div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    p(function* () {
-      return `${yield* TaskList.tasks.remaining()} left`;
-    }),
+    p(TaskList.tasks.remainingLabel),
     input('newTask', {
       type: 'text',
       placeholder: 'New task, then Enter',

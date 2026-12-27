@@ -9,6 +9,7 @@ export declare function query(...args: unknown[]): unknown;
 export declare function mutation(...args: unknown[]): unknown;
 export declare function craftUnique<T>(value: T): T;
 export declare function insertQueryCache(...args: unknown[]): unknown;
+export declare function insertPersisted(...args: unknown[]): unknown;
 export declare function insertReactOnMutation(...args: unknown[]): unknown;
 export declare function insertStateReactOnMutation(...args: unknown[]): unknown;
 export declare function insertSelect(...args: unknown[]): unknown;
@@ -30,6 +31,10 @@ export declare function form(...args: unknown[]): unknown;
 export declare function span(...args: unknown[]): unknown;
 export declare function h(...args: unknown[]): unknown;
 export declare const CraftHttpClient: {
-  get(config: (helpers: { response: () => unknown }) => { url: string }): unknown;
-  post(config: (helpers: { response: () => unknown }) => { url: string }): unknown;
+  get(
+    config: (helpers: { response: () => unknown }) => { url: string },
+  ): unknown;
+  post(
+    config: (helpers: { response: () => unknown }) => { url: string },
+  ): unknown;
 };

@@ -81,6 +81,9 @@ describe('insertFormSubmit', () => {
   });
 
   it('registers the exposed form submit method for deterministic replay', async () => {
+    // The registry is found by address: a form left by an earlier test would
+    // answer for this one.
+    CraftTestBed.resetTestingModule();
     await CraftTestBed.runInCraftContext(async () => {
       const submitRef = craftUse(
         mutation('submitRef', {

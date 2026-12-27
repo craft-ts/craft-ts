@@ -84,16 +84,22 @@ type Proof<Component, Available extends string = 'Nothing'> = RouteCheckedDI<
   ComponentDepsOf<Component>,
   Available
 >;
-type NoPage = ['The Page service is not provided in this component'];
-type NoOther = ['The Other service is not provided in this component'];
-type NoData = ['The Data service is not provided in this component'];
+type NoPage = [
+  'Missing provider for the Page service in this component. Fix: withProviders(() => [providePage()])',
+];
+type NoOther = [
+  'Missing provider for the Other service in this component. Fix: withProviders(() => [provideOther()])',
+];
+type NoData = [
+  'Missing provider for the Data service in this component. Fix: withProviders(() => [provideData()])',
+];
 type NoDataNorPage = [
-  'The Data service is not provided in this component',
-  'The Page service is not provided in this component',
+  'Missing provider for the Data service in this component. Fix: withProviders(() => [provideData()])',
+  'Missing provider for the Page service in this component. Fix: withProviders(() => [providePage()])',
 ];
 type NoOtherNorPage = [
-  'The Other service is not provided in this component',
-  'The Page service is not provided in this component',
+  'Missing provider for the Other service in this component. Fix: withProviders(() => [provideOther()])',
+  'Missing provider for the Page service in this component. Fix: withProviders(() => [providePage()])',
 ];
 
 const Badge = craftComponent('Badge', (i: { readonly label: Input<string> }) =>

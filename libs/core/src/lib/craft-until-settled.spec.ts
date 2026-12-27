@@ -1,8 +1,10 @@
 import {
   CraftInjector,
   signal,
+  type Signal,
   type WritableSignal,
 } from './host/craft-compat';
+import type { YieldableReactiveValue } from './reactive-read';
 import type { CraftRouter as Router } from './craft-router';
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { craftException, type AnyCraftException } from './craft-exception';
@@ -371,5 +373,17 @@ describe('craftUntilDefined (pipeable)', () => {
     const done = iterator.next();
     expect(done.done).toBe(true);
     expect(done.value).toBe('SESSION');
+  });
+});
+
+describe('craftUntilDefined type, given a reader', () => {
+  it('returns the value read, never the reader', () => {
+    const check = (
+      reader: YieldableReactiveValue<string | undefined>,
+      plain: Signal<number | null | undefined>,
+    ) => [craftUntilDefined(reader), craftUntilDefined(plain)] as const;
+    type Programs = ReturnType<typeof check>;
+    expectTypeOf<GeneratorReturn<Programs[0]>>().toEqualTypeOf<string>();
+    expectTypeOf<GeneratorReturn<Programs[1]>>().toEqualTypeOf<number>();
   });
 });

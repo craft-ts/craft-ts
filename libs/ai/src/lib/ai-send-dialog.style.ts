@@ -58,6 +58,8 @@ import {
   unit,
   when,
   easing,
+  maxBlockSize,
+  whiteSpace,
 } from '@craft-ts/style';
 import { ai, craftAi, overlayText } from './ai-overlay.style';
 
@@ -155,6 +157,14 @@ export const aiDialog = craftStyles(
       cursor.pointer,
     ],
     checkbox: [margin(space(0)), accentColor(ai.accent)],
+    preview: [
+      margin(space(0)),
+      maxBlockSize(unit.px(220)),
+      provides(scrollPort.block),
+      whiteSpace.preWrap,
+      fontSize(unit.px(12)),
+      color(ai.text),
+    ],
     warning: [
       ...notice,
       color(ai.warning),

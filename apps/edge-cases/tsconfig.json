@@ -13,6 +13,9 @@
     "erasableSyntaxOnly": false,
     "module": "preserve",
     "paths": {
+      "@craft-ts/ai": ["../../libs/ai/src/index.ts"],
+      "@craft-ts/browser/element": ["../../libs/browser/src/element.ts"],
+      "@craft-ts/browser": ["../../libs/browser/src/index.ts"],
       "@craft-ts/core/testing": ["../../libs/core/src/testing.ts"],
       "@craft-ts/core/devtools": ["../../libs/core/src/devtools.ts"],
       "@craft-ts/core/internal": ["../../libs/core/src/internal.ts"],
@@ -49,7 +52,13 @@
       "path": "../../libs/core"
     },
     {
+      "path": "../../libs/browser"
+    },
+    {
       "path": "./tsconfig.spec.json"
+    },
+    {
+      "path": "./tsconfig.browser.json"
     }
   ]
 }

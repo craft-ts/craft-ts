@@ -1,5 +1,6 @@
 import { sessionDate } from '../../shared/util/replay-labels';
 import { isRecord } from '../../shared/util/replay-model';
+import { i18n } from '../../shared/util/catalog';
 
 export type ReplayTitleSummary = Readonly<{ createdAt: string }>;
 export type ReplayTitleSession =
@@ -36,7 +37,7 @@ export function replaySessionTitle(
 ): string {
   const date = summary
     ? sessionDate.format(new Date(summary.createdAt))
-    : 'Session importée';
+    : i18n.t('importedSession');
   const appName = recordedAppName(recorded);
   return appName ? `${appName} · ${date}` : date;
 }

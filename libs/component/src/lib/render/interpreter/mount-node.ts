@@ -147,19 +147,30 @@ export function mountNode(
       );
     }
     case 'component':
-      return new ComponentRenderedNode(
-        node.component,
-        node.props,
-        parent,
-        before,
-        node.injector
-          ? childContext(context, { injector: node.injector })
-          : context,
-        undefined,
-        undefined,
-        [],
-        node.declarationContext as RenderContext | undefined,
-      );
+      try {
+        const instance = new ComponentRenderedNode(
+          node.component,
+          node.props,
+          parent,
+          before,
+          node.injector
+            ? childContext(context, { injector: node.injector })
+            : context,
+          undefined,
+          undefined,
+          [],
+          node.declarationContext as RenderContext | undefined,
+        );
+        // Only what a template writes: a forwarded inputs object and the page
+        // an outlet mounts are given more than they have to read.
+        if (typeof node.props === 'object' && !node.ɵroutedInputs) {
+          instance.reportUnreadInputs();
+        }
+        return instance;
+      } catch (error) {
+        node.ɵonMountError?.(error);
+        throw error;
+      }
     case 'directive':
       return new CraftDirectiveRenderedNode(node, parent, before, context);
     case 'for': {

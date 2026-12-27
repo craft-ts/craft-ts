@@ -54,6 +54,10 @@ const only = onlyIndex >= 0 ? args[onlyIndex + 1] : undefined;
 // Fixture generation
 // -----------------------------------------------------------------------------
 
+/** The message the route check gives for a service a component can provide. */
+const missingProvider = (name) =>
+  `Missing provider for the ${name} service in this component. Fix: withProviders(() => [provide${name}()])`;
+
 const PREAMBLE = `import { craftComputed, craftService, state, withProviders, type ComponentDepsOf, type RouteCheckedDI } from '@craft-ts/core';
 import { craftComponent, div, forNode, p, section, sealComponent, type Input } from '../../libs/component/src/index';
 
@@ -65,7 +69,7 @@ const { Counter } = craftService({ name: 'Counter', providedIn: 'toProvide' }, f
 });
 `;
 
-const MISSING_COUNTER = `['The Counter service is not provided in this component']`;
+const MISSING_COUNTER = `['${missingProvider('Counter')}']`;
 
 /** A chain of `depth` components; the leaf yields `Counter`. */
 function chain(depth, { sealed, prefix = 'C' }) {
@@ -260,9 +264,7 @@ function manyDependencies(count) {
       `const { Dep${index} } = craftService({ name: 'Dep${index}', providedIn: 'toProvide' }, function* () { yield* craftComputed('v', () => ${index}); });`,
     );
     yields.push(`  yield* Dep${index}();`);
-    messages.push(
-      `'The Dep${index} service is not provided in this component'`,
-    );
+    messages.push(`'${missingProvider(`Dep${index}`)}'`);
   }
   lines.push(`const { Hub } = craftService({ name: 'Hub', providedIn: 'toProvide' }, function* () {
 ${yields.join('\n')}
@@ -337,7 +339,7 @@ export const { appRoutes } = craftRoutes('app', [
 ]);
 type Proof = ValidateCascadeRoutesFile<AppProvidedServiceNamesOf<typeof app>, AppProvidedDependencyValuesOf<typeof app>, typeof appRoutes>;
 ${EXACT}
-export const refuses: Exact<Proof, ['The Missing service is not provided in path: "page"']> = true;`;
+export const refuses: Exact<Proof, ['Missing provider for the Missing service in path: "page". Fix: withProviders(() => [provideMissing()])']> = true;`;
 }
 
 /** Typed constants that only compile while the DI proof is exact. */
@@ -346,6 +348,32 @@ function proof(component) {
 export const missing_${component}: RouteCheckedDI<ComponentDepsOf<typeof ${component}>, 'Other'> = ${MISSING_COUNTER};
 export const proven_${component}: RouteCheckedDI<ComponentDepsOf<typeof ${component}>, 'Counter'> = true;
 `;
+}
+
+/**
+ * `count` generic tables, each one called four times: a generic component reads
+ * its contract again at every call, so both the declarations and the calls are
+ * costed. The refused call proves the row type is still inferred.
+ */
+function genericComponents(count) {
+  const lines = [
+    `import { callProps, craftGenericComponent } from '../../libs/component/src/index';
+type Item = { id: string; name: string };
+declare const items: Item[];`,
+  ];
+  for (let index = 0; index < count; index += 1) {
+    lines.push(
+      `const T${index} = craftGenericComponent('T${index}', <Row extends { id: string }>(inputs: { rows: Input<readonly Row[]>; label: Input<(row: Row) => string> }) => div([forNode(inputs.rows, { track: (row) => row.id }, (row) => p(function* () { return (yield* inputs.label())(yield* row()); }))]), callProps);`,
+    );
+    for (let call = 0; call < 4; call += 1) {
+      lines.push(
+        `export const call${index}_${call} = T${index}({ rows: function* () { return items; }, label: function* () { return (row: Item) => row.name; } });`,
+      );
+    }
+  }
+  lines.push(`// @ts-expect-error the label reads another row than the rows given
+export const refused = T0({ rows: function* () { return items; }, label: function* () { return (row: { id: number }) => String(row.id); } });`);
+  return lines.join('\n');
 }
 
 const scenarios = [
@@ -449,6 +477,14 @@ ${proof('Exported')}`,
     depths: [80, 160],
     perLevelBudget: 2_125,
     source: (depth) => appProviders(depth, { wide: true }),
+  },
+  {
+    name: 'generic-component',
+    description: 'twenty-five generic tables, each one called four times',
+    depths: [25],
+    // 2_070_674 when the scenario was added, plus 15%.
+    totalBudget: 2_381_000,
+    source: (depth) => genericComponents(depth),
   },
   {
     name: 'empty-provider-refuses',

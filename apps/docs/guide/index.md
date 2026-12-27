@@ -54,7 +54,8 @@ non-interactive starters, configuration options, and first checks
 
 [Server functions](/guide/app/server-functions) ·
 [File uploads](/guide/app/file-uploads) ·
-[Forms without JavaScript](/guide/app/forms-without-javascript)
+[Forms without JavaScript](/guide/app/forms-without-javascript) ·
+[Content Security Policy](/guide/app/content-security-policy)
 
 ### Recommended approaches
 

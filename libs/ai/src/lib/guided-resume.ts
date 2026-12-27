@@ -7,7 +7,7 @@ import {
   ɵinjectPersistedStorageSnapshotRegistry,
   ɵregisterCraftMcpBridgeMethod,
 } from '@craft-ts/core/internal';
-import type { Provider } from './host-runtime';
+import { DestroyRef, inject, type Provider } from './host-runtime';
 import {
   buildDebugAppSnapshot,
   type DebugAppSnapshot,
@@ -113,11 +113,17 @@ export function provideCraftGuidedResume(
       if (typeof window === 'undefined') return;
       // While the dashboard's launch URL is intact: the recipe id leaves it below.
       ɵclaimResumeRecipeLaunch(location.search);
+      const destroyRef = inject(DestroyRef);
+      // The bridge methods are page-wide: they must leave with their application.
+      const register = (
+        ...method: Parameters<typeof ɵregisterCraftMcpBridgeMethod>
+      ) => destroyRef.onDestroy(ɵregisterCraftMcpBridgeMethod(...method));
       const restoreOptions: DebugSnapshotRestoreOptions = {
         registry: ɵinjectCraftPrimitiveRegistry(),
         storageRegistry: ɵinjectPersistedStorageSnapshotRegistry(),
         methods: ɵinjectCraftMethodReplayRegistry(),
         reviveArgument: ɵreviveReplayArgument,
+        destroyRef,
       };
       if (
         new URLSearchParams(location.search).has(
@@ -152,32 +158,28 @@ export function provideCraftGuidedResume(
       if (readMode()) ɵinstallGuidedResumeWriteBarrier(logServerUrl);
       const archives = (sessionId: string) =>
         fetchArchive(logServerUrl, sessionId);
-      ɵregisterCraftMcpBridgeMethod('app/launch', (params) =>
-        launch(params, archives),
-      );
-      ɵregisterCraftMcpBridgeMethod('app/diff', async (params) =>
+      register('app/launch', (params) => launch(params, archives));
+      register('app/diff', async (params) =>
         diffWithPoint(
           await targetSnapshot(parsePoint(params), archives),
           restoreOptions,
         ),
       );
-      ɵregisterCraftMcpBridgeMethod('app/state', (params) =>
+      register('app/state', (params) =>
         ɵreadGuidedResumeState(restoreOptions, params),
       );
-      ɵregisterCraftMcpBridgeMethod('app/replay', (params) =>
-        replayMethod(params, restoreOptions),
-      );
-      ɵregisterCraftMcpBridgeMethod('app/handoff', (params) =>
+      register('app/replay', (params) => replayMethod(params, restoreOptions));
+      register('app/handoff', (params) =>
         handOff(parseHandoffRequest(params), restoreOptions.registry),
       );
-      ɵregisterCraftMcpBridgeMethod('app/writes', () => ({
+      register('app/writes', () => ({
         active: readMode(),
         // Only requests with a body are journaled: a GET poll never buries them.
         writes: readJournal(),
         lastLaunch: readJson(LAST_LAUNCH_KEY),
         lastCheckpoint: readLastCheckpointValidity(),
       }));
-      ɵregisterCraftMcpBridgeMethod('app/scenario-catalog', async (params) => {
+      register('app/scenario-catalog', async (params) => {
         const query = new URLSearchParams();
         for (const key of ['route', 'operationId', 'scenarioId', 'q']) {
           const value = isRecord(params) ? params[key] : undefined;
@@ -193,50 +195,45 @@ export function provideCraftGuidedResume(
           );
         return body;
       });
-      ɵregisterCraftMcpBridgeMethod('app/checkpoint/capture', () =>
+      register('app/checkpoint/capture', () =>
         captureLiveSnapshot(restoreOptions),
       );
-      ɵregisterCraftMcpBridgeMethod('app/checkpoint/validate', async (params) =>
+      register('app/checkpoint/validate', async (params) =>
         validateCheckpoint(
           await fetchCheckpoint(logServerUrl, requireId(params)),
           restoreOptions.registry,
         ),
       );
-      ɵregisterCraftMcpBridgeMethod('app/checkpoint/cleanup', async (params) =>
+      register('app/checkpoint/cleanup', async (params) =>
         cleanUpCheckpoint(
           await fetchCheckpoint(logServerUrl, requireId(params)),
           restoreOptions.registry,
         ),
       );
-      ɵregisterCraftMcpBridgeMethod('app/recipe/run', (params) =>
+      register('app/recipe/run', (params) =>
         runResumeRecipe(params, recipeRuntime),
       );
-      ɵregisterCraftMcpBridgeMethod('app/recipe/network', (params) =>
+      register('app/recipe/network', (params) =>
         configureResumeRecipeNetwork(params, recipeRuntime),
       );
-      ɵregisterCraftMcpBridgeMethod('app/recipe/repair', (params) =>
-        repairResumeRecipeRun(params),
-      );
-      ɵregisterCraftMcpBridgeMethod(
-        'app/checkpoint/restore',
-        async (params) => {
-          const id = requireId(params);
-          const checkpoint = await fetchCheckpoint(logServerUrl, id);
-          const route =
-            isRecord(checkpoint.snapshot) &&
-            typeof checkpoint.snapshot['route'] === 'string'
-              ? checkpoint.snapshot['route']
-              : '/';
-          const url = new URL(route, location.href);
-          url.searchParams.set(CRAFT_RESUME_CHECKPOINT_QUERY_PARAM, id);
-          setTimeout(() => location.assign(url.href), 50);
-          return {
-            reloading: true,
-            url: url.href,
-            next: 'Call checkpoint.validate once the tab is back.',
-          };
-        },
-      );
+      register('app/recipe/repair', (params) => repairResumeRecipeRun(params));
+      register('app/checkpoint/restore', async (params) => {
+        const id = requireId(params);
+        const checkpoint = await fetchCheckpoint(logServerUrl, id);
+        const route =
+          isRecord(checkpoint.snapshot) &&
+          typeof checkpoint.snapshot['route'] === 'string'
+            ? checkpoint.snapshot['route']
+            : '/';
+        const url = new URL(route, location.href);
+        url.searchParams.set(CRAFT_RESUME_CHECKPOINT_QUERY_PARAM, id);
+        setTimeout(() => location.assign(url.href), 50);
+        return {
+          reloading: true,
+          url: url.href,
+          next: 'Call checkpoint.validate once the tab is back.',
+        };
+      });
       if (
         new URLSearchParams(location.search).has(
           CRAFT_RESUME_CHECKPOINT_QUERY_PARAM,

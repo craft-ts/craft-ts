@@ -5,9 +5,15 @@
  */
 
 import {
+  trustedHtml,
+  trustedScriptUrl,
+  trustedUnsafeHtml,
+} from '../trusted-types';
+import {
   ɵrunCraftCleanups,
   ɵdestroyCraftOwner,
   ɵinjectCraftSecurityPolicy,
+  ɵkeepTemplateFieldState,
 } from '@craft-ts/core/internal';
 import {
   isGenerator,
@@ -16,6 +22,7 @@ import {
   isCraftDevMode,
   runInCraftContext,
 } from '@craft-ts/core';
+import { ɵstyleValuesOfAttribute } from '@craft-ts/style';
 import type { AsyncTiming } from '../../async-presence';
 import { asyncPhaseBindings } from '../../async-phase';
 import type { EffectRef } from '../../host-runtime';
@@ -29,6 +36,7 @@ import {
   safeUrl,
   safeUrlList,
   ɵsafeResourceUrlWithin,
+  ɵisCraftLocalImageUrl,
   ɵsafeUrlListWithin,
   CraftDomSecurityError,
   ɵcheckEveryUrl,
@@ -38,13 +46,14 @@ import {
   ELEMENT_EVENT_NAMES,
   isComponentHostPropertyName,
 } from '../host-properties';
-import type { NativeElement, Renderer } from './host-nodes';
+import { domView, type NativeElement, type Renderer } from './host-nodes';
 import type { RenderContext } from './render-context';
 import { createRenderEffect, resolveTemplateValue } from './template-bindings';
 
 const PROPERTY_NAMES = new Set([
   'checked',
   'disabled',
+  'indeterminate',
   'multiple',
   'selected',
   'value',
@@ -114,6 +123,25 @@ export function inputKeys(props: object): string[] {
     }
   }
   return keys;
+}
+
+/** The inputs `props` gives a value to that the instance does not have. */
+export function newInputKeys(
+  props: Readonly<Record<string, unknown>>,
+  mounted: readonly string[],
+): readonly string[] | undefined {
+  let added: string[] | undefined;
+  for (const key in props) {
+    if (
+      props[key] !== undefined &&
+      !mounted.includes(key) &&
+      Object.prototype.hasOwnProperty.call(props, key) &&
+      !isHostProperty(key)
+    ) {
+      (added ??= []).push(key);
+    }
+  }
+  return added;
 }
 
 export function hostPropsFromComponentProps(
@@ -265,6 +293,23 @@ function reportRefusedResource(
   console.warn(message);
 }
 
+const reportedBooleans = new Set<string>();
+
+/**
+ * A boolean writes `data-x=""` or removes the attribute, so it never matches an
+ * axis that opens on `[data-x='true']` or `'false'`. The written value stays:
+ * applications rely on it.
+ */
+function reportUnmatchedBoolean(attribute: string, value: boolean): void {
+  if (!isCraftDevMode() || reportedBooleans.has(attribute)) return;
+  if (!ɵstyleValuesOfAttribute(attribute)?.has(String(value))) return;
+  reportedBooleans.add(attribute);
+  const written = value ? `writes ${attribute}=""` : 'removes the attribute';
+  console.warn(
+    `[craft style] "${attribute}" is bound to ${value}, which ${written}. A style axis expects ${attribute}="${value}", so its rules never apply. Bind '${value}' or undefined instead.`,
+  );
+}
+
 function setStyleValue(
   renderer: Renderer,
   element: NativeElement,
@@ -373,6 +418,22 @@ export function flattenAttributes(
   return attributes ?? NO_ATTRIBUTES;
 }
 
+/** `img[src]` only: every other target keeps the URL checks. */
+function isAllowedLocalImage(
+  renderer: Renderer,
+  element: NativeElement,
+  attribute: string,
+  value: unknown,
+  context: RenderContext,
+): boolean {
+  return (
+    attribute === 'src' &&
+    ɵisCraftLocalImageUrl(value) &&
+    securityPolicyOf(context)?.dom.allowLocalImages === true &&
+    renderer.tagOf(element) === 'img'
+  );
+}
+
 export function applyAttribute(
   renderer: Renderer,
   element: NativeElement,
@@ -388,7 +449,7 @@ export function applyAttribute(
       return;
     }
     if (key === 'innerHTML') {
-      renderer.setProperty(element, key, '');
+      renderer.setProperty(element, key, trustedHtml(''));
       return;
     }
   }
@@ -422,16 +483,18 @@ export function applyAttribute(
   if (
     isCraftUrlAttribute(normalizedKey) &&
     value !== null &&
-    value !== undefined
+    value !== undefined &&
+    !isAllowedLocalImage(renderer, element, normalizedKey, value, context)
   ) {
     const policy = securityPolicyOf(context);
     const urlOptions = {
       allowedSchemes: policy?.dom.allowedUrlSchemes ?? undefined,
     };
     const resourceOrigins = policy?.dom.allowedResourceOrigins ?? [];
-    const resource = isCraftResourceUrlAttribute(normalizedKey);
-    // The tag is read for resource attributes only.
-    const tag = resource ? renderer.tagOf(element) : '';
+    const tag = renderer.tagOf(element);
+    // An SVG script names its file with `href`: it loads code, not a page.
+    const resource =
+      isCraftResourceUrlAttribute(normalizedKey) || tag === 'script';
     const passive = resource && isPassiveResource(tag, normalizedKey);
     const resourceOptions = { ...urlOptions, originPatterns: passive };
     try {
@@ -449,6 +512,10 @@ export function applyAttribute(
       renderer.removeAttribute(element, key);
       return;
     }
+    if (tag === 'script' && value !== null) {
+      renderer.setAttribute(element, key, trustedScriptUrl(String(value)));
+      return;
+    }
   }
   // The one reserved attribute the renderer writes through props: the box a
   // slot feedback lives in (`ASYNC_SLOT_ATTRIBUTE` of `@craft-ts/style`).
@@ -459,6 +526,8 @@ export function applyAttribute(
       );
     }
   }
+  // A bound field may be imposing its own on this attribute.
+  if (ɵkeepTemplateFieldState(element, normalizedKey, value)) return;
   if (key === 'htmlFor') {
     renderer.setProperty(element, key, value ?? '');
     if (value === null || value === undefined || value === false) {
@@ -469,9 +538,9 @@ export function applyAttribute(
   if (key === 'innerHTML') {
     const security = securityPolicyOf(context);
     if (isCraftSafeHtml(value)) {
-      renderer.setProperty(element, key, value.value);
+      renderer.setProperty(element, key, trustedHtml(value.value));
     } else if (isCraftUnsafeHtml(value) && security?.dom.allowUnsafeHtml) {
-      renderer.setProperty(element, key, value.value);
+      renderer.setProperty(element, key, trustedUnsafeHtml(value.value));
     } else {
       throw new CraftDomSecurityError(
         'CRAFT_DOM_RAW_HTML_BLOCKED',
@@ -493,8 +562,10 @@ export function applyAttribute(
   } else if (key.startsWith('aria-') && typeof value === 'boolean') {
     renderer.setAttribute(element, key, value ? 'true' : 'false');
   } else if (value === false) {
+    reportUnmatchedBoolean(key, value);
     renderer.removeAttribute(element, key);
   } else {
+    if (value === true) reportUnmatchedBoolean(key, value);
     renderer.setAttribute(element, key, value === true ? '' : String(value));
   }
 }
@@ -562,7 +633,31 @@ export function attributeNames(key: string): {
 const CONTROLLED_PROPERTIES: ReadonlySet<string> = new Set([
   'value',
   'checked',
+  'indeterminate',
 ]);
+
+/**
+ * A number input can show more than its `value` says: for `1.` or `-` the
+ * property reads '', and any write to it, even of the same text, erases what is
+ * on screen. So it is left alone when it already holds the state, and while the
+ * person is typing something that is not a number yet.
+ */
+function numberTextToKeep(element: Element, next: unknown): boolean {
+  const field = element as Partial<HTMLInputElement>;
+  if (field.type !== 'number') return false;
+  const text =
+    next === null || next === undefined || next === false ? '' : String(next);
+  if (field.value === text) return true;
+  // `1.0` or `1e3` on screen already say the number the state holds.
+  if (
+    typeof next === 'number' &&
+    field.value !== '' &&
+    Number(field.value) === next
+  ) {
+    return true;
+  }
+  return field.validity?.badInput === true && element.matches(':focus');
+}
 
 function textOf(event: Event): unknown {
   return (event.target as { readonly value?: unknown } | null)?.value;
@@ -572,7 +667,7 @@ function textOf(event: Event): unknown {
  * An attribute bound to a template value: its effect resolves the value and
  * writes the attribute when it changed.
  *
- * A bound `value` / `checked` is a *controlled* property: the state, not the
+ * A bound `value` / `checked` / `indeterminate` is a *controlled* property: the state, not the
  * DOM, is the truth. {@link resync} puts it back after an event the state did
  * not follow (a refused keystroke, an unchecked box), and a text control keeps
  * the user's text untouched while an IME composition is under way.
@@ -689,6 +784,12 @@ export class AttributeBinding {
   }
 
   private apply(): void {
+    if (
+      this.key === 'value' &&
+      numberTextToKeep(domView(this.element), this.previous)
+    ) {
+      return;
+    }
     applyAttribute(
       this.context.renderer,
       this.element,

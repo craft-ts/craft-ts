@@ -42,6 +42,7 @@ import {
   contrast,
   descendant,
   forcedColors,
+  disclosure,
   interaction,
   motion,
   scheme,
@@ -83,6 +84,23 @@ describe('the standard axes are closed sets', () => {
       expect(point.driver).toBeDefined();
       expect(typeof point.driver.kind).toBe('string');
     }
+  });
+
+  it('reads an open disclosure and a mixed checkbox', () => {
+    expect(disclosure.open.open).toBe('&[open]');
+    expect(disclosure.open.driver).toEqual({
+      kind: 'setAttribute',
+      name: 'open',
+      value: '',
+    });
+    expect(interaction.indeterminate.open).toBe('&:indeterminate');
+    expect(interaction.indeterminate.driver).toEqual({
+      kind: 'setProperty',
+      name: 'indeterminate',
+      value: true,
+    });
+    expect(STANDARD_AXES).toContain(disclosure.open);
+    expect(STANDARD_AXES).toContain(interaction.indeterminate);
   });
 
   it('reads the aria-current the router sets, not a second data attribute', () => {

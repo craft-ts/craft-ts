@@ -92,6 +92,7 @@ import {
   DEEP_YIELDABLE_INSERTION,
   DEEP_YIELDABLE_PROPERTY_INSERTION,
   isYieldableReactiveValue,
+  rawReactiveValue,
   nameInsertedReactiveValue,
   type DeepYieldableReactiveValue,
   type DeepYieldableReaderOf,
@@ -482,6 +483,34 @@ export function state<Name extends string, StateInput>(
 >;
 export function state<
   Name extends string,
+  Schema extends CraftSchema,
+  Insertion1Yielded = never,
+>(
+  name: Name,
+  stateConfig: StateSchemaConfig<Schema>,
+  insertion1: InsertionsStateFactory<
+    NoInfer<StandardSchemaV1InferOutput<Schema>>,
+    {},
+    {},
+    Insertion1Yielded
+  >,
+): PipeableNamedCraftPrimitiveGen<
+  Name,
+  StateOutput<
+    StandardSchemaV1InferOutput<Schema>,
+    InsertionOutputs<Insertion1Yielded>,
+    StateTrackedDependencies<
+      never,
+      Insertion1Yielded,
+      InsertionOutputs<Insertion1Yielded>
+    >,
+    true,
+    false,
+    Name
+  >
+>;
+export function state<
+  Name extends string,
   StateInput,
   Insertion1Yielded = never,
 >(
@@ -508,6 +537,58 @@ export function state<
     Name
   >
 >;
+/**
+ * `state` takes one insertion. This overload only says how to pass several; the
+ * factories are typed so that their parameters do not add errors of their own.
+ */
+export function state<Name extends string, Schema extends CraftSchema>(
+  name: Name,
+  stateConfig: StateSchemaConfig<Schema>,
+  ...insertions: [
+    InsertionsStateFactory<
+      NoInfer<StandardSchemaV1InferOutput<Schema>>,
+      {},
+      {},
+      unknown
+    >,
+    InsertionsStateFactory<
+      NoInfer<StandardSchemaV1InferOutput<Schema>>,
+      {},
+      {},
+      unknown
+    >,
+    ...InsertionsStateFactory<
+      NoInfer<StandardSchemaV1InferOutput<Schema>>,
+      {},
+      {},
+      unknown
+    >[],
+  ]
+): 'ERROR: state(name, value, a, b) — compose the insertions with insertStatePipe(a, b)';
+export function state<Name extends string, StateInput>(
+  name: Name,
+  stateConfig: StateInput,
+  ...insertions: [
+    InsertionsStateFactory<
+      NoInfer<ResolvedStateType<StateInput>>,
+      {},
+      {},
+      unknown
+    >,
+    InsertionsStateFactory<
+      NoInfer<ResolvedStateType<StateInput>>,
+      {},
+      {},
+      unknown
+    >,
+    ...InsertionsStateFactory<
+      NoInfer<ResolvedStateType<StateInput>>,
+      {},
+      {},
+      unknown
+    >[],
+  ]
+): 'ERROR: state(name, value, a, b) — compose the insertions with insertStatePipe(a, b)';
 export function state(
   nameOrStateConfig: string | unknown,
   // oxlint-disable-next-line @typescript-eslint/no-explicit-any
@@ -571,9 +652,14 @@ function createStateRef<StateType>(
     ]);
     return injector;
   };
-  const resolvedStateConfig = isGeneratorFunction(rawConfig)
-    ? executeStateFactory(rawConfig, undefined, getInjector)
-    : rawConfig;
+  // A Craft reader is a generator function too, but it is a source to follow,
+  // not a factory to run once. Followed read-only: the state never writes into
+  // what it was derived from.
+  const resolvedStateConfig = isYieldableReactiveValue(rawConfig)
+    ? craftComputed(() => rawReactiveValue(rawConfig)())
+    : isGeneratorFunction(rawConfig)
+      ? executeStateFactory(rawConfig, undefined, getInjector)
+      : rawConfig;
   const isSignalState =
     isCraftSignal(resolvedStateConfig) || isSignal(resolvedStateConfig);
   const isCraftWritableState =

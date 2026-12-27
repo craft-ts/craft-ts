@@ -1,3 +1,5 @@
+const { isConstAssertion } = require('./const-assertion.cjs');
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -8,20 +10,20 @@ module.exports = {
     schema: [],
     messages: {
       forbidden:
-        'Do not use a TypeScript type assertion here. Fix the value or API typing and let TypeScript infer the contract; use `satisfies` when you need to validate a shape without changing the value type. The only exception is an empty initial value declared as `undefined as T | undefined` or `null as T | null`.',
+        'Do not use a TypeScript type assertion here. Fix the value or API typing and let TypeScript infer the contract; use `satisfies` when you need to validate a shape without changing the value type. The only exceptions are `as const` and an empty initial value declared as `undefined as T | undefined` or `null as T | null`.',
     },
   },
 
   create(context) {
     return {
       TSAsExpression(node) {
-        if (!isAllowedEmptySeedAssertion(node)) {
+        if (!isConstAssertion(node) && !isAllowedEmptySeedAssertion(node)) {
           context.report({ node, messageId: 'forbidden' });
         }
       },
 
       TSTypeAssertion(node) {
-        if (!isAllowedEmptySeedAssertion(node)) {
+        if (!isConstAssertion(node) && !isAllowedEmptySeedAssertion(node)) {
           context.report({ node, messageId: 'forbidden' });
         }
       },

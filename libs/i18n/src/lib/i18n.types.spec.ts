@@ -128,7 +128,9 @@ type DiComponentDeps = GetDeps<{
 type _MissingProviderFailsAtRouteBoundary = Expect<
   Equal<
     RouteCheckedDI<DiComponentDeps, never, never, 'translation'>,
-    ['The ClientCurrency service is not provided in translation']
+    [
+      'Missing provider for the ClientCurrency service in translation. Fix: withProviders(() => [provideClientCurrency()])',
+    ]
   >
 >;
 

@@ -18,6 +18,25 @@ describe('require-yieldable-template-method', () => {
     );
   });
 
+  it('reports an undelegated invocation in a generic component', async () => {
+    const result = await lintFixture(`
+      declare const YIELDABLE_METHOD: unique symbol;
+      type YieldableMethod = ((id: number) => Generator<void, void, unknown>) & {
+        readonly [YIELDABLE_METHOD]: true;
+      };
+      declare const store: { remove: { mutate: YieldableMethod } };
+      declare function craftGenericComponent(...args: unknown[]): unknown;
+
+      craftGenericComponent('Table', <T,>(inputs: T) =>
+        button({ click: () => store.remove.mutate(1) }, 'Remove'),
+      );
+    `);
+
+    expect(result.messages).toEqual([
+      'Yieldable Craft method calls in templates must be delegated with `yield*`.',
+    ]);
+  });
+
   it('reports a primitive invocation called without yield*', async () => {
     const result = await lintFixture(`
       declare const YIELDABLE_METHOD: unique symbol;
