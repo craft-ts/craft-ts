@@ -79,6 +79,10 @@ Decision page: `/guide/concepts/choose-primitive`.
 8. **Templates:** `ifNode` / `matchNode` / `forNode` / `deferNode`, not `@if` / `@for`. Interactive helpers take a unique literal local name: `button('save', { type: 'button', ... }, 'Save')`. The name is `data-craft-name` and must be unique in the app (`assertInteractiveElementNamed`).
 9. **Keep DI checks derived.** Use `ComponentDepsOf` instead of maintaining a separate component dependency alias. Keep `_Check*` / `_CanRun*` blocks in sync with route collections.
 10. **Keep component factories declarative.** Do not declare `craftComputed(...)` in `craftComponent(...)`; put reactive derivations in a `craftService(...)` view model and let the component render its exposed readers.
+11. **Call a component output with `yield* emitOutput(inputs.pick, value)`.** A direct call drops a handler written as a generator.
+12. **Pass a reader to a child component, not a value read in the factory.** The factory runs once, so that value never changes.
+13. **Declare a component with type parameters with `craftGenericComponent(name, template, callProps)`.** `craftComponent` turns them into `unknown`.
+14. **Persist a `state`, `mutation` or `asyncProcess` with `insertPersisted`, a `query` with `insertQueryCache`.**
 
 Install `@craft-ts/dev-tools` and enable the `craft-ts/*` Oxlint rules. They are the compiler's partner: a missing route check or a raw `inject()` should fail CI, not production. The generated README documents `npm run lint`, `typecheck`, `test`, `architecture`, and `e2e`.
 

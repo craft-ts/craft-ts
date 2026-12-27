@@ -115,7 +115,7 @@ Default: Wrap 2+ insertions of one primitive in its typed pipe (`insertQueryPipe
 
 Match: `optimistic update`, `keep list in sync`, `instant UI update`, `cache invalidation`, `reload on failure`, `patch visible data after mutation`, `remove row immediately`, `sync query with mutation`.
 Pair with: `query`, `mutation`, `removeOne`, `removeMany`, `updateOne`, `setOne`.
-Default: Put this on the `query`, not on the mutation. Use `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays and structural changes, and `reload.onMutationError: true` by default when optimistic behavior is enabled.
+Default: Put this on the `query`, not on the mutation. Use `optimisticPatch` for shallow fields, `optimisticUpdate` for arrays and structural changes, and `reload.onMutationException: true` by default when optimistic behavior is enabled.
 
 ### `insertPaginationPlaceholderData`
 
