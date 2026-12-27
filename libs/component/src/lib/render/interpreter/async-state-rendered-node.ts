@@ -147,6 +147,12 @@ export class AsyncStateRenderedNode implements RenderedNode {
   private readonly view: FragmentRenderedNode;
   private readonly context: RenderContext;
   private readonly scope: AsyncStateScope | undefined;
+  /**
+   * Compared by {@link patch}, which runs inside the render of the component:
+   * reading `descriptor` there would subscribe that render to a signal it is
+   * about to write.
+   */
+  private readonly mode: MountedAsyncStateNode['mode'];
   private readonly descriptor;
   private registration: AsyncStateRegistration | undefined;
   private readonly effect: EffectRef;
@@ -166,6 +172,7 @@ export class AsyncStateRenderedNode implements RenderedNode {
     this.context = context;
     const declaration = node.declarationContext as RenderContext | undefined;
     this.scope = declaration?.asyncStates ?? context.asyncStates;
+    this.mode = node.mode;
     this.descriptor = signal(node);
     this.presence = new AsyncPresence({
       injector: context.injector,
@@ -331,7 +338,7 @@ export class AsyncStateRenderedNode implements RenderedNode {
   patch(node: CraftNode): boolean {
     if (node.kind !== 'async-state') return false;
     const next: MountedAsyncStateNode = node;
-    if (next.mode !== this.descriptor().mode) return false;
+    if (next.mode !== this.mode) return false;
     const previous = this.registration;
     this.registration = this.adopt(next);
     if (previous && previous !== this.registration) previous.release();
