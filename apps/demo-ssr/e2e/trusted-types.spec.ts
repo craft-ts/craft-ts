@@ -14,8 +14,15 @@ test('the application writes nothing that Trusted Types refuse', async ({
   page,
 }) => {
   const refused: string[] = [];
+  // Only what the CSP refuses: the console also reports, for example, that the
+  // development dashboard is not running.
+  await page.addInitScript(() =>
+    document.addEventListener('securitypolicyviolation', (event) =>
+      console.error(`CSP refused ${event.violatedDirective}: ${event.sample}`),
+    ),
+  );
   page.on('console', (message) => {
-    if (message.type() === 'error') refused.push(message.text());
+    if (message.text().startsWith('CSP refused')) refused.push(message.text());
   });
   page.on('pageerror', (error) => refused.push(error.message));
   // Vite serves the pages here, without the CSP of the production server.
@@ -58,4 +65,8 @@ test('the application writes nothing that Trusted Types refuse', async ({
     }
   });
   expect(raw).toBe('refused');
+  // And a refusal does reach the list checked above.
+  await expect
+    .poll(() => refused)
+    .toEqual([expect.stringContaining('require-trusted-types-for')]);
 });
