@@ -147,8 +147,14 @@ export function drag(
       event.stopImmediatePropagation();
     };
 
+    // The browser drags links and images by itself, and cancels the pointer.
+    const onNativeDrag = (event: Event) => {
+      if (active) event.preventDefault();
+    };
+
     const unlisten = [
       context.renderer.listen(context.element, 'pointerdown', onPointerDown),
+      context.renderer.listen(context.element, 'dragstart', onNativeDrag),
       context.renderer.listen(context.element, 'pointermove', onPointerMove),
       context.renderer.listen(context.element, 'pointerup', onPointerUp),
       context.renderer.listen(
@@ -256,8 +262,14 @@ export function swipe(
       event.stopImmediatePropagation();
     };
 
+    // The browser drags links and images by itself, and cancels the pointer.
+    const onNativeDrag = (event: Event) => {
+      if (active) event.preventDefault();
+    };
+
     const unlisten = [
       context.renderer.listen(context.element, 'pointerdown', onPointerDown),
+      context.renderer.listen(context.element, 'dragstart', onNativeDrag),
       context.renderer.listen(context.element, 'pointerup', onPointerUp),
       context.renderer.listen(
         context.element,

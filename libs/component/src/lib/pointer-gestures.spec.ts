@@ -57,6 +57,27 @@ describe.each([
     view.destroy();
   });
 
+  it('keeps a link host from being dragged by the browser during the gesture', async () => {
+    const done = vi.fn();
+    const view = await mount(() =>
+      div([a('link', { href: '#link' }, [span('text')]).pipe(directive(done))]),
+    );
+    const target = view.nativeElement.querySelector('span')!;
+    const nativeDrag = () => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(nativeDrag()).toBe(false);
+    pointer(target, 'pointerdown', 0);
+    expect(nativeDrag()).toBe(true);
+    pointer(target, 'pointermove', 100);
+    pointer(target, 'pointerup', 100);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(nativeDrag()).toBe(false);
+    view.destroy();
+  });
+
   it('still ignores a control inside the host', async () => {
     const done = vi.fn();
     const view = await mount(() =>

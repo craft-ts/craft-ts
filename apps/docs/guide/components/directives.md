@@ -79,7 +79,8 @@ state changes in `onDrop`, `onDragCancel`, or `onSwipe`; Craft records those
 handlers behind semantic replay triggers. The optional second callback argument
 is the directive host element. By default, gestures that start on buttons,
 links, or form controls inside the element are ignored; the element itself may
-be one of them. Configure thresholds with `dragThreshold`,
+be one of them. While a gesture is in progress, the browser does not start its
+own drag of a link or an image. Configure thresholds with `dragThreshold`,
 `swipeMinDistance`, and `swipeMaxDurationMs`, and the ignore selectors with
 `dragIgnoreSelector` or `swipeIgnoreSelector`.
 
