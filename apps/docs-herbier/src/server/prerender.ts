@@ -6,6 +6,7 @@
  * browser hydrates, and writes the page, the 404 and the search index next to the
  * bundle. For a coding agent it also writes the Markdown of every page (`guide/a.md`),
  * `llms.txt` and `llms-full.txt`. For crawlers, `sitemap.xml` and `robots.txt`.
+ * For GitHub Pages, `.nojekyll`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
@@ -106,6 +107,9 @@ const main = async (): Promise<void> => {
   const routes = pages.map(({ route }) => route);
   write(outDir, 'sitemap.xml', renderSitemap({ origin, base, routes }));
   write(outDir, 'robots.txt', renderRobotsTxt({ origin, base }));
+  // Without it GitHub Pages runs Jekyll, which turns each `.md` into its own HTML
+  // copy of the page and serves a 404 at the address `llms.txt` gives.
+  write(outDir, '.nojekyll', '');
   // A page is linked as its Markdown, where there is one: the agent reads it, not the layout.
   const markdownLink = (page: SearchEntry): string | undefined => {
     const file = markdownFileOfRoute(page.href);
