@@ -115,4 +115,15 @@ describe('focusOnMount', () => {
       expect(document.activeElement).toBe(byId('other'));
     });
   });
+
+  it('focuses nothing on the server', async () => {
+    shown.set(true);
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+
+    const { rootHtml } = await renderCraft({ config: config(Field) });
+    await tick();
+
+    expect(rootHtml).toContain('id="target"');
+    expect(focus).not.toHaveBeenCalled();
+  });
 });

@@ -117,4 +117,21 @@ describe('elementVisibility', () => {
 
     expect(browser.observationCount).toBe(0);
   });
+
+  it('observes nothing on the server', async () => {
+    const browser = createFakeElementBrowser();
+
+    const { rootHtml } = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(Watched),
+          ...provideCraftBrowser({ environment: browser.environment }),
+        ],
+      },
+    });
+    await tick();
+
+    expect(rootHtml).toContain('id="box"');
+    expect(browser.observationCount).toBe(0);
+  });
 });
