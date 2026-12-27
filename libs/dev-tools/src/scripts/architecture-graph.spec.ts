@@ -608,6 +608,46 @@ describe('unused primitive methods', () => {
       ),
     ).toEqual([['close', 2]]);
   });
+
+  it.each([
+    ['one call', ['tip'], []],
+    ['two calls', ['tip', 'danger'], [['push', 2]]],
+  ])(
+    'counts %s of an exposed method read through the instance, not its exposure',
+    async (_label, tones, expected) => {
+      const graph = await graphOf({
+        'app.ts': `
+          declare const craftMethod: any, craftExpose: any, state: any, button: any, div: any, craftComponent: any;
+          declare function craftService(
+            options: { name: string },
+            factory: () => Generator<any, any>,
+          ): { Queue: () => Generator<never, { push(tone: string): Generator<unknown, void> }> };
+          const { Queue } = craftService({ name: 'Queue' }, function* () {
+            const toasts = yield* state('toasts', [], function* ({ update }: any) {
+              yield* craftMethod('push', (tone: string) => update((list: any) => [...list, tone]));
+            });
+            yield* craftExpose('push', toasts.push);
+          });
+          const Page = craftComponent('Page', function* () {
+            return div([
+              ${tones
+                .map(
+                  (tone) =>
+                    `button('${tone}', { *click() { yield* (yield* Queue()).push('${tone}'); } }, '${tone}'),`,
+                )
+                .join('\n')}
+            ]);
+          });
+        `,
+      });
+
+      expect(
+        primitiveMethodUsageViolations(graph.graph).map(
+          ({ method, callSites }) => [method, callSites.length],
+        ),
+      ).toEqual(expected);
+    },
+  );
 });
 
 describe('event-only craftMethod architecture', () => {

@@ -54,6 +54,7 @@ export const { ApplicationOverviewView, provideApplicationOverviewView } =
       );
       const pageFilter = yield* state('pageFilter', '', function* ({ set }) {
         yield* craftMethod('choose', (value: string) => set(value));
+        yield* craftMethod('chooseFromProgress', (name: string) => set(name));
       });
       const scenarioFilter = yield* state(
         'scenarioFilter',
@@ -250,7 +251,7 @@ export const ApplicationOverview = craftComponent(
                 type: 'button',
                 class: applicationOverview.button,
                 *click() {
-                  yield* (yield* ApplicationOverviewView()).pageFilter.choose(
+                  yield* (yield* ApplicationOverviewView()).pageFilter.chooseFromProgress(
                     (yield* page()).name,
                   );
                 },

@@ -7,6 +7,7 @@ import {
   content,
   craftComponent,
   div,
+  forNode,
   heading,
   p,
   section,
@@ -52,6 +53,11 @@ const VARIANTS: readonly ButtonVariant[] = [
 ];
 
 const TONES = ['info', 'tip', 'important', 'warning', 'danger'] as const;
+
+const TOASTS = [
+  { tone: 'tip', label: 'Push a tip', message: 'Saved to the herbarium.' },
+  { tone: 'danger', label: 'Push a danger', message: 'The save failed.' },
+] as const;
 
 const SNIPPET: readonly CodeLine[] = [
   {
@@ -234,32 +240,22 @@ export const HerbierGallery = craftComponent('HerbierGallery', function* () {
       }),
     ]),
     group('Toasts', [
-      button(
-        'toastTip',
-        {
-          class: buttonUi.root,
-          'data-variant': 'secondary',
-          type: 'button',
-          click: function* () {
-            yield* (yield* DocToastQueue()).push(
-              'tip',
-              'Saved to the herbarium.',
-            );
+      forNode(TOASTS, { track: (toast) => toast.tone }, (toast) =>
+        button(
+          'pushToast',
+          {
+            class: buttonUi.root,
+            'data-variant': 'secondary',
+            type: 'button',
+            click: function* () {
+              const { tone, message } = yield* toast();
+              yield* (yield* DocToastQueue()).push(tone, message);
+            },
           },
-        },
-        'Push a tip',
-      ),
-      button(
-        'toastDanger',
-        {
-          class: buttonUi.root,
-          'data-variant': 'secondary',
-          type: 'button',
-          click: function* () {
-            yield* (yield* DocToastQueue()).push('danger', 'The save failed.');
+          function* () {
+            return (yield* toast()).label;
           },
-        },
-        'Push a danger',
+        ),
       ),
     ]),
     group(

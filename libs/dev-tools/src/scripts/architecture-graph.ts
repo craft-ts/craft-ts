@@ -2370,7 +2370,14 @@ export function primitiveMethodUsageViolations(
         method,
       );
       const callSites = graph.edges
-        .filter((edge) => edge.kind === 'calls' && targets.has(edge.to))
+        .filter(
+          (edge) =>
+            edge.kind === 'calls' &&
+            targets.has(edge.to) &&
+            // `craftExpose('push', toasts.push)` names the method, it does not
+            // call it.
+            edge.details?.['forwardedAlias'] !== true,
+        )
         .flatMap((edge) => {
           const detailedSites = readPrimitiveMethodCallSites(
             edge.details?.['callSites'],
