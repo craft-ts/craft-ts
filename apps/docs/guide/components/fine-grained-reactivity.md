@@ -215,6 +215,29 @@ What changes for the application:
 A server render ignores the option, and hydrating a page that has it works as
 usual.
 
+What it costs. Coming back to a held view is fast because nothing is rebuilt,
+but a view made with the option is slower while it is shown: its effects wait
+for their turn. On the benchmark page, whose tabs and main list have the option
+(1,735 component instances, in Chromium):
+
+- coming back to a held tab takes 1 ms instead of 11, and showing filtered rows
+  again 0.9 ms instead of 7.7;
+- mounting the page takes about 9% longer, and a write that reaches every
+  component (a theme change) about 17% longer;
+- the page uses about 9% more memory once mounted, and about 40% more while a
+  tab is held.
+
+Without the option, nothing measurable changes.
+
+A known limit. In a view made with the option, an effect that a component
+creates while it mounts runs at the end of the write that mounts it, not in the
+middle. A component that, in its own body, writes a state and then reads at
+once a value that one of its effects keeps in step with that state reads the old
+value, and the write that mounts it is stopped with a
+`CraftReactiveCycleError`. Derive the value with a named `craftComputed`, or
+read it in a binding: both see the new value. The same component is already
+stopped in the rows of a `forNode` without the option.
+
 Leave it off for a view that is rarely reopened, for one that must close a
 resource when it leaves, for rows whose keys are never used again, and for a
 view that contains a router outlet: the pages it loads are not suspended.

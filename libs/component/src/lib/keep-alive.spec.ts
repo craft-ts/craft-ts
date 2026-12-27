@@ -40,6 +40,7 @@ import {
   renderCraft,
   section,
   span,
+  type CraftNodeChildren,
 } from '../index';
 import { slotted } from './async-slot.fixture';
 import { renderCraftComponent } from './testing';
@@ -989,6 +990,68 @@ describe('keepAlive on ifNode', () => {
     expect(listed()).toBe(mounted);
     view.destroy();
     expect(listed()).toBe(0);
+  });
+
+  describe('a component that reads back what it wrote while it mounts', () => {
+    /** Mounts `Panel` by a write, in a view made with the option. */
+    async function mountByWrite(Panel: () => CraftNodeChildren) {
+      const on = craftSignal(false);
+      const Root = craftComponent(unique('Root'), () =>
+        div(ifNode('on', reading(on), () => Panel(), KEEP)),
+      );
+      const view = await render(Root);
+      try {
+        on.set(true);
+        return view.element.textContent;
+      } finally {
+        view.destroy();
+      }
+    }
+
+    // The known limit the guide describes. The effects of such a view wait for
+    // the end of the write that mounts it: the body reads `double` before
+    // `sync` ran, and the write is stopped as a cycle. The same component is
+    // stopped in the rows of a `forNode` without the option.
+    it.fails('sees the value its effect keeps in step', async () => {
+      const Panel = craftComponent(unique('Panel'), function* () {
+        const source = craftSignal(0);
+        const double = craftSignal(0);
+        yield* craftEffect('sync', () => {
+          double.set(source() * 2);
+        });
+        source.set(4);
+        return span(`double is ${double()}`);
+      });
+
+      expect(await mountByWrite(() => Panel({}))).toBe('double is 8');
+    });
+
+    it('sees a derived value', async () => {
+      const Panel = craftComponent(unique('Panel'), function* () {
+        const source = craftSignal(0);
+        const double = yield* craftComputed('double', function* () {
+          return source() * 2;
+        });
+        source.set(4);
+        return span(`double is ${yield* double()}`);
+      });
+
+      expect(await mountByWrite(() => Panel({}))).toBe('double is 8');
+    });
+
+    it('sees the value in a binding', async () => {
+      const Panel = craftComponent(unique('Panel'), function* () {
+        const source = craftSignal(0);
+        const double = craftSignal(0);
+        yield* craftEffect('sync', () => {
+          double.set(source() * 2);
+        });
+        source.set(4);
+        return span(() => `double is ${double()}`);
+      });
+
+      expect(await mountByWrite(() => Panel({}))).toBe('double is 8');
+    });
   });
 });
 

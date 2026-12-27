@@ -42,6 +42,10 @@ function contract() {
   forNode([1], { track: (value) => value, keepAlive: { max: '2' } }, whenTrue);
   // @ts-expect-error: a cap object names its cap.
   forNode([1], { track: (value) => value, keepAlive: {} }, whenTrue);
+  // @ts-expect-error: a condition without a name is refused with options too.
+  ifNode(isOn, whenTrue, { keepAlive: true });
+  // @ts-expect-error: the same, after a false branch.
+  ifNode(isOn, whenTrue, whenFalse, { keepAlive: true });
   // @ts-expect-error: a `matchNode` holds no view.
   matchNode(craftSignal(undefined), '_tag', {}, { keepAlive: true });
 }
