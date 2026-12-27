@@ -395,6 +395,23 @@ To send the texts and values as before, set `captureTextContent: true` in
 `provideSendContextToAi`. Sensitive areas, email addresses and recognised
 secrets stay masked.
 
+### A method called through `(yield* Service())` counts as a call
+
+**Breaking**, architecture tests only.
+[`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)
+missed calls such as `(yield* Toasts()).queue.push('Saved')`. It now counts
+them, so a method called from two places that way fails the test. Give each
+place its own method, named after what happens there:
+
+```typescript
+const queue = yield* state('queue', [] as string[], ({ update }) => ({
+  pushSaved: () => update((items) => [...items, 'Saved']),
+  pushDeleted: () => update((items) => [...items, 'Deleted']),
+}));
+```
+
+The application runs as before.
+
 ## Upgrading to 0.20
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,

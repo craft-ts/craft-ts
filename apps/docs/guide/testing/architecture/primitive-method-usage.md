@@ -15,6 +15,18 @@ button({ click: counter.increment });
 yield* counter.increment();
 ```
 
+A call counts however the service is read:
+
+```typescript
+yield* CounterView.counter.increment();
+yield* (yield* CounterView()).counter.increment();
+
+const { counter } = yield* CounterView();
+yield* counter.increment();
+```
+
+Exposing a method with `craftExpose` only names it and is not a call.
+
 Two distinct source locations must have distinct names so the method itself
 explains its context:
 
@@ -27,7 +39,19 @@ const counter = yield* state('counter', 0, function* ({ update }) {
 
 Methods bound internally with `on$` are not exposed and are not checked. A
 single call inside a loop is also one call site: the rule concerns the source
-shape, not how many times the application executes it.
+shape, not how many times the application executes it. Several buttons that call
+the same method with different values can therefore come from one list:
+
+```typescript
+forNode(TOASTS, { track: (toast) => toast.tone }, (toast) =>
+  button('pushToast', {
+    *click() {
+      const { tone, message } = yield* toast();
+      yield* (yield* DocToastQueue()).push(tone, message);
+    },
+  }),
+);
+```
 
 The architecture assertion keeps the invariant across service, component and
 feature-file boundaries, including unchanged method references forwarded

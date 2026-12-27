@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "29f4c8ef2dbf5837",
+  "graphHash": "5d8ac96f4f62b00c",
   "routes": [
     "",
     "application",
@@ -132,6 +132,7 @@ export const architectureCatalog = {
     "choose",
     "chooseDevtoolView",
     "chooseFromInput",
+    "chooseFromProgress",
     "chooseIde",
     "chooseImage",
     "chooseLocale",
@@ -277,6 +278,7 @@ export const architectureCatalog = {
     "panelOffset",
     "pasteReasonText",
     "pickedLabel",
+    "preview",
     "previewMention",
     "previewMentionFromEvent",
     "previousDecision",
@@ -358,6 +360,7 @@ export const architectureCatalog = {
     "sendContextToAi",
     "sendDialogCopied",
     "sendDialogInstruction",
+    "sendDialogPreview",
     "sendDialogPromptOptions",
     "sessionHistory",
     "setBusy",
@@ -369,6 +372,7 @@ export const architectureCatalog = {
     "setInstruction",
     "setOptions",
     "setPanelOffset",
+    "setPreview",
     "setPromptOptions",
     "setScenarioAfterRegeneration",
     "setScenarioForApplicationReview",
@@ -379,6 +383,7 @@ export const architectureCatalog = {
     "setScenarioForVisualTestSelection",
     "setScenarioNext",
     "setScenarioPrevious",
+    "setSendDialogPreview",
     "setStatus",
     "setTimelineExpanded",
     "setViewForApplicationReview",
@@ -507,7 +512,7 @@ export const architectureCatalog = {
     },
     {
       "method": "POST",
-      "url": "<unresolved:ai-send-context-chat.ts:266>"
+      "url": "<unresolved:ai-send-context-chat.ts:285>"
     }
   ],
   "uniques": [],
