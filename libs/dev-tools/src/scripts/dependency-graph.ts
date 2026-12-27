@@ -3754,7 +3754,11 @@ export function parseCraftHyperscript(
       childrenStart: 2,
     };
   }
-  return { tag: callee, nameKind: 'missing', childrenStart: 0 };
+  return {
+    tag: callee === 'svgText' ? 'text' : callee,
+    nameKind: 'missing',
+    childrenStart: 0,
+  };
 }
 
 export function isInteractiveElement(parsed: ParsedHyperscript): boolean {
