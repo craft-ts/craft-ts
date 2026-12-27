@@ -252,6 +252,11 @@ export type RuntimeGuardAwaitRequest =
       [GUARD_AWAIT_REQUEST_MARKER]: true;
       kind: 'settle';
       resource: GuardAwaitResourceLike;
+      /**
+       * The same from one run of the program to the next as long as the awaited
+       * resource is: what a live guard may go on past.
+       */
+      key: object;
       /** Name of the awaited query, which a server render starts on demand. */
       source?: string;
     }>

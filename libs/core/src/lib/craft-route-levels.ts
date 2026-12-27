@@ -46,6 +46,8 @@ export interface CraftRouteLevel {
   readonly injector: CraftInjector;
   /** What its steps read of the address so far. */
   readonly reads: CraftRouteReads;
+  /** What its guard waited for when the page was entered. */
+  readonly awaited: Set<object>;
 }
 
 /** What one activation of an outlet lives in. */
@@ -172,9 +174,15 @@ export function createRouteScope(
       name: 'CraftRouterOutlet',
     });
     if (position === 'activated') activated = injector;
-    const reads =
-      prepared.find((level) => level.route === route)?.reads ?? new Set();
-    levels.push({ route, meta, match: levelMatch, injector, reads });
+    const before = prepared.find((level) => level.route === route);
+    levels.push({
+      route,
+      meta,
+      match: levelMatch,
+      injector,
+      reads: before?.reads ?? new Set(),
+      awaited: before?.awaited ?? new Set(),
+    });
   }
   return {
     incoming,
@@ -342,6 +350,7 @@ function startLevel(
     match,
     injector,
     reads,
+    awaited,
   }: CraftRouteLevel & { readonly meta: CraftRouteMeta },
   afterGuards: (guardData: unknown) => void,
 ): Promise<RouteChainOutcome> {
@@ -366,6 +375,7 @@ function startLevel(
       }) as CraftRouter,
       meta.handleExceptions,
       'enter',
+      awaited,
     );
   } catch (error) {
     return Promise.reject(error);

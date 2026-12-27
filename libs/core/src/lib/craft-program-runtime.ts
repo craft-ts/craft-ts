@@ -136,6 +136,8 @@ export type CraftProgramPumpOptions = {
   requestSignal?: AbortSignal;
   /** Clock captured by the owning runtime (for example, a stream context). */
   temporalRuntime?: CraftTemporalRuntime;
+  /** Told the {@link RuntimeGuardAwaitRequest} key of each resource waited for. */
+  onSettleAwait?: (key: object) => void;
 };
 
 function isLoadBoundValue(value: unknown): value is ɵLoadBoundValue {
@@ -265,12 +267,18 @@ export function pumpCraftProgramSync(
   }
 }
 
-function isResourceSettled(resource: GuardAwaitResourceLike): boolean {
+export function isResourceSettled(resource: GuardAwaitResourceLike): boolean {
   const status = resource.status();
 
   // The underlying resource reports technical loader failures as `error`,
   // while Craft resources map business failures to `exception`.
-  return status === 'resolved' || status === 'exception' || status === 'error';
+  // `local` is a value set by hand or restored from a cache.
+  return (
+    status === 'resolved' ||
+    status === 'local' ||
+    status === 'exception' ||
+    status === 'error'
+  );
 }
 
 // Awaits a promise request. When the request carries a `cancel` hook it is
@@ -392,6 +400,10 @@ export async function driveCraftProgramAsync(
   let current = step;
 
   while (current.kind === 'await') {
+    const { request } = current;
+    if (isGuardAwaitRequest(request) && request.kind === 'settle') {
+      options.onSettleAwait?.(request.key);
+    }
     const value = await awaitCraftProgramRequest(
       current.request,
       injector,

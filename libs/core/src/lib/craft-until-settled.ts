@@ -89,7 +89,12 @@ type HttpCallSuccess<G> = Exclude<HttpResolved<G>, AnyCraftException>;
 
 function guardAwaitRequest(
   request:
-    | { kind: 'settle'; resource: GuardAwaitResourceLike; source?: string }
+    | {
+        kind: 'settle';
+        resource: GuardAwaitResourceLike;
+        key: object;
+        source?: string;
+      }
     | { kind: 'promise'; value: PromiseLike<unknown> },
 ): RuntimeGuardAwaitRequest {
   return {
@@ -111,6 +116,7 @@ function* craftUntilSettledResource(
   yield guardAwaitRequest({
     kind: 'settle',
     resource: adapter,
+    key: identityOf(resource.status),
     source: ɵsourceNameOf(resource.status),
   });
 
@@ -125,6 +131,10 @@ function* craftUntilSettledResource(
   }
 
   return adapter.value();
+}
+
+function identityOf<T>(value: ReactiveResourceValue<T>): Signal<T> {
+  return isYieldableReactiveValue(value) ? rawReactiveValue(value) : value;
 }
 
 function readResourceValue<T>(value: ReactiveResourceValue<T>): T {
@@ -241,6 +251,7 @@ export function craftUntilDefined<T>(
     yield guardAwaitRequest({
       kind: 'settle',
       resource: signalSettleAdapter(source),
+      key: identityOf(source),
     });
 
     return readResourceValue(source);

@@ -1258,6 +1258,7 @@ export class CraftRouterOutletController {
           const result = evaluateCraftGuardSync(
             guard(route as never, state as never),
             level.injector,
+            level.awaited,
           );
 
           if (this._frozen) return;

@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import {
+  asyncProcess,
   craftException,
   craftExceptionHandler,
   craftMethod,
   craftRoutes,
   craftService,
   craftUntilDefined,
+  craftUntilSettled,
   pathParams,
   provideCraftRouter,
+  query,
   state,
 } from '@craft-ts/core';
 import {
@@ -704,5 +707,171 @@ describe('craftUntilDefined given a reader', () => {
 
     expect(view.element.textContent).toBe('inHOME');
     expect(waited).toBe('romain');
+  });
+});
+
+describe('a live guard that waited first', () => {
+  async function open(canActivate: () => unknown, app: () => unknown[]) {
+    const view = await renderCraftComponent(
+      craftComponent(`GuardReplayWaited${collections++}`, () =>
+        div([...(app() as never[]), CraftRouterOutlet()]),
+      ) as never,
+      {
+        providers: provideCraftRouter(
+          collect(
+            { path: 'login', component: Login },
+            {
+              path: 'home',
+              component: Home,
+              canActivate,
+              ...redirecting('/login'),
+            },
+          ).routes as never,
+        ) as never,
+      },
+    );
+    destroy = () => view.destroy();
+    const settle = async () => {
+      for (let turn = 0; turn < 12; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 3));
+        await view.flush();
+      }
+    };
+    await settle();
+    const click = async (index: number) => {
+      view.element.querySelectorAll('button')[index]!.click();
+      await settle();
+    };
+    const page = () => view.element.querySelector('p')?.textContent;
+    return { click, page };
+  }
+
+  let restored = 0;
+  let answer = 'ok';
+  const { GuardReplayAccount: Account } = craftService(
+    { name: 'GuardReplayAccount', providedIn: 'global' },
+    function* () {
+      yield* asyncProcess('restore', {
+        params: () => true,
+        loader: async () => {
+          restored++;
+          return answer;
+        },
+      });
+      yield* state('signedIn', true, function* ({ set }) {
+        yield* craftMethod('signOut', () => set(false));
+        yield* craftMethod('signIn', () => set(true));
+      });
+    },
+  );
+  beforeEach(() => {
+    restored = 0;
+    answer = 'ok';
+  });
+  const controls = () => [
+    button('out', { click: Account.signedIn.signOut }, ''),
+  ];
+
+  it('still follows what it reads after a shared resource', async () => {
+    const { click, page } = await open(function* () {
+      yield* craftUntilSettled((yield* Account()).restore);
+      return (yield* Account.signedIn()) ? true : denied();
+    }, controls);
+    expect(page()).toBe('HOME');
+
+    await click(0);
+
+    expect(page()).toBe('LOGIN');
+  });
+
+  it('follows the shared resource itself when it reloads', async () => {
+    let reload!: () => unknown;
+    const { click, page } = await open(
+      function* () {
+        const account = yield* Account();
+        reload = () => account.restore.reload;
+        return (yield* craftUntilSettled(account.restore)) === 'ok'
+          ? true
+          : denied();
+      },
+      () => [
+        button(
+          'reload',
+          {
+            click: function* () {
+              yield* (yield* Account()).restore.reload();
+            },
+          },
+          '',
+        ),
+      ],
+    );
+    expect(reload).toBeDefined();
+
+    await click(0);
+    expect(page()).toBe('HOME');
+    expect(restored).toBe(2);
+
+    answer = 'revoked';
+    await click(0);
+    expect(page()).toBe('LOGIN');
+  });
+
+  it('never loops on a query of its own, waited for after a shared one', async () => {
+    let own = 0;
+    const { click, page } = await open(
+      function* () {
+        yield* craftUntilSettled((yield* Account()).restore);
+        const signedIn = yield* Account.signedIn();
+        yield* craftUntilSettled(
+          query('guardReplayOwn', {
+            params: () => signedIn,
+            loader: async () => ++own,
+          }),
+        );
+        return true;
+      },
+      () => [
+        ...controls(),
+        button('in', { click: Account.signedIn.signIn }, ''),
+      ],
+    );
+    expect(page()).toBe('HOME');
+    const before = own;
+    expect(before).toBeLessThanOrEqual(2);
+
+    await click(0);
+    await click(1);
+
+    expect(page()).toBe('HOME');
+    // At most one more request per change, then it stops.
+    expect(own).toBeLessThanOrEqual(before + 2);
+  });
+
+  it('goes on once a resource holds a value set by hand', async () => {
+    const { GuardReplayLocal: Local } = craftService(
+      { name: 'GuardReplayLocal', providedIn: 'global' },
+      function* () {
+        yield* query(
+          'profile',
+          { params: () => true, loader: () => new Promise<string>(() => {}) },
+          function* ({ set }) {
+            yield* craftMethod('restore', () => set('cached'));
+          },
+        );
+      },
+    );
+    const { click, page } = await open(
+      function* () {
+        const profile = yield* craftUntilSettled((yield* Local()).profile);
+        return profile === 'cached' ? true : denied();
+      },
+      () => [button('restore', { click: Local.profile.restore }, '')],
+    );
+    expect(page()).toBeUndefined();
+
+    await click(0);
+
+    expect(page()).toBe('HOME');
   });
 });
