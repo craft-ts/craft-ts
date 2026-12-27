@@ -653,14 +653,9 @@ no longer are. Some `craft-ts/...` disable comments may have become unused.
   are gone: browsers dropped them. Use `fontFamily`, `fontSize`,
   `gridTemplateColumns` or `gridTemplateRows`.
 
-## Upgrading to 0.21
-
-Upgrade every `@craft-ts/*` package together. Coming from an older version,
-apply the earlier entries first.
-
 ### The default CSP requires Trusted Types
 
-`contentSecurityPolicy` and `createSecurityMiddleware` now send
+**Breaking.** `contentSecurityPolicy` and `createSecurityMiddleware` now send
 `require-trusted-types-for 'script'` and `trusted-types craft-ts
 craft-ts#json-ld`. A browser that supports them refuses any plain string written
 as HTML, or as the text or address of a script. `sanitizedHtml` keeps working.
@@ -681,12 +676,14 @@ what is refused, or to turn it off. A CSP you write yourself does not change.
 
 ### A node always comes from a factory
 
-An object shaped like a node, `{ kind: 'element', tag: 'p', props: {} }`, no
+**Breaking.** An object shaped like a node, `{ kind: 'element', tag: 'p', props: {} }`, no
 longer compiles, and is displayed as text at run time. Such an object could come
 from a JSON response and write any element. Use `p(...)`, or `h('p', ...)` for a
 tag known only at run time.
 
 ### Refused elements and attributes
+
+**Breaking.** These could redirect the page or run a script:
 
 - `<base>` throws `CRAFT_DOM_BASE_BLOCKED`. Write it in `index.html`.
 - `http-equiv` throws `CRAFT_DOM_HTTP_EQUIV_BLOCKED`. Send the response header.
