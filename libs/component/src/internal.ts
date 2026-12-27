@@ -12,6 +12,7 @@
 export type { HeadingProps as ɵHeadingProps } from './lib/a11y';
 export type { Type as ɵType } from './lib/bridge';
 export type { ComponentOf as ɵComponentOf } from './lib/component';
+export type { GenericComponentOf as ɵGenericComponentOf } from './lib/generic-component';
 export type {
   CheckboxInputElement as ɵCheckboxInputElement,
   CommonDomEventMethods as ɵCommonDomEventMethods,
@@ -27,6 +28,7 @@ export type {
   TextInputTypes as ɵTextInputTypes,
   TypedDomEvent as ɵTypedDomEvent,
 } from './lib/hyperscript';
+export type { ShownState as ɵShownState } from './lib/pending-node';
 export type {
   DeclaredContent as ɵDeclaredContent,
   DeclaredContentBrand as ɵDeclaredContentBrand,
@@ -37,11 +39,14 @@ export type {
   ElementNode as ɵElementNode,
   HeadingNode as ɵHeadingNode,
   ElementNodeChannels as ɵElementNodeChannels,
+  ForNode as ɵForNode,
   PipedCraftNodeDirective as ɵPipedCraftNodeDirective,
   ProjectionNode as ɵProjectionNode,
 } from './lib/render/vnode';
 export type {
+  ComponentCallNode as ɵComponentCallNode,
   ComponentCallProps as ɵComponentCallProps,
+  ContentConditionsCheck as ɵContentConditionsCheck,
   InputBrand as ɵInputBrand,
   OutputBrand as ɵOutputBrand,
   PublicComponentProps as ɵPublicComponentProps,

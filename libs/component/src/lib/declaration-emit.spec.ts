@@ -17,7 +17,7 @@ const fixture = 'libs/component/declaration-emit';
  * A library built on Craft — a service, a service to provide with its
  * `provide*` function, a service with a query, a mutation and a computed
  * value, a component consuming a service with inputs and an output or through
- * its shortcuts, sealed or not — must emit its declaration files.
+ * its shortcuts, sealed or not, and a generic component — must emit its declaration files.
  *
  * Its exports have inferred types made of core's and component's types. Each
  * of those a `.d.ts` reaches must be nameable from another package: exported
@@ -103,6 +103,7 @@ describe.each(Object.keys(compilers) as (keyof typeof compilers)[])(
         'components.d.ts',
         'counter.d.ts',
         'index.d.ts',
+        'tables.d.ts',
         'theme.d.ts',
         'todos.d.ts',
       ]);
