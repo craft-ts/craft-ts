@@ -1,8 +1,6 @@
 import {
   callProps,
   craftGenericComponent,
-} from '../../src/lib/generic-component';
-import {
   div,
   forNode,
   li,

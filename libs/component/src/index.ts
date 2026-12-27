@@ -64,6 +64,11 @@ export {
 // Side-effect only: the router resolves them through the generated services.
 import './lib/craft-defaults';
 export { craftComponent } from './lib/component';
+export {
+  callProps,
+  craftGenericComponent,
+  type GenericComponentScope,
+} from './lib/generic-component';
 export { assertContextSatisfied } from './lib/context-obligations';
 export * from './lib/sealed-component';
 // The `ɵ…Within` guards are the renderer's own: they hold a URL to the origins

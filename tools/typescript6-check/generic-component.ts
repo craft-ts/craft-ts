@@ -4,8 +4,6 @@
 import {
   callProps,
   craftGenericComponent,
-} from '../../libs/component/src/lib/generic-component';
-import {
   craftComponent,
   div,
   forNode,

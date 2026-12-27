@@ -355,7 +355,7 @@ export const proven_${component}: RouteCheckedDI<ComponentDepsOf<typeof ${compon
  */
 function genericComponents(count) {
   const lines = [
-    `import { callProps, craftGenericComponent } from '../../libs/component/src/lib/generic-component';
+    `import { callProps, craftGenericComponent } from '../../libs/component/src/index';
 type Item = { id: string; name: string };
 declare const items: Item[];`,
   ];
