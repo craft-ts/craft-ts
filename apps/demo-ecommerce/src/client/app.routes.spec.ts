@@ -302,7 +302,10 @@ describe('demo e-commerce pages', () => {
       timeout: 5_000,
     });
     expect(cardTitles()[0]).toContain('Croissant pur beurre');
-    expect(pressed()).toBe('Pâtisseries');
+    // The categories come from a request of their own, which may answer last.
+    await vi.waitFor(() => expect(pressed()).toBe('Pâtisseries'), {
+      timeout: 5_000,
+    });
   });
 
   it('shows the whole shop for a category the URL made up', async () => {
