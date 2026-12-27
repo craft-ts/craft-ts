@@ -13,6 +13,9 @@ Selects and composes nested sub-forms. Call it inside the `insertForm`
 generator, then inside each level it opens. It takes one insertion: write
 several `yield*` calls in that generator to combine behaviours.
 
+This is also the way to handle many fields: `insertForm` takes 8 insertions at
+most, while one generator can select any number of branches.
+
 For an array, `{ identifier }` selects the entries by identity, with an optional
 insertion applied to each one:
 

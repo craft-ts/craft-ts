@@ -857,24 +857,39 @@ type ProvidersFromMeta<Meta extends ComponentMeta> = Meta extends {
   ? Providers
   : readonly [];
 
-export type ProviderExceptions<Providers> =
-  Providers extends readonly (infer Provider)[]
-    ? ProviderExceptions<Provider>
-    : Providers extends {
-          readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
-        }
-      ? Metadata extends {
-          readonly yielded: infer Yielded;
-          readonly output: infer Output;
-        }
-        ?
-            | ExtractCraftGenExceptions<Yielded>
-            | Extract<Output, { readonly _tag: string }>
-        : never
-      : never;
+/**
+ * How deep lists of providers are walked. `CraftServiceProvider` contains
+ * itself, so a walk without a bound never ends (TS5114).
+ */
+type ProviderListDepth = 3;
 
-type ProviderYielded<Providers> = Providers extends readonly (infer Provider)[]
-  ? ProviderYielded<Provider>
+export type ProviderExceptions<
+  Providers,
+  Depth extends 0[] = [],
+> = Providers extends readonly (infer Provider)[]
+  ? Depth['length'] extends ProviderListDepth
+    ? never
+    : ProviderExceptions<Provider, [...Depth, 0]>
+  : Providers extends {
+        readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
+      }
+    ? Metadata extends {
+        readonly yielded: infer Yielded;
+        readonly output: infer Output;
+      }
+      ?
+          | ExtractCraftGenExceptions<Yielded>
+          | Extract<Output, { readonly _tag: string }>
+      : never
+    : never;
+
+type ProviderYielded<
+  Providers,
+  Depth extends 0[] = [],
+> = Providers extends readonly (infer Provider)[]
+  ? Depth['length'] extends ProviderListDepth
+    ? never
+    : ProviderYielded<Provider, [...Depth, 0]>
   : Providers extends {
         readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: infer Metadata;
       }
