@@ -150,11 +150,7 @@ export const { ReviewQueuePanelView, provideReviewQueuePanelView } =
               cardSubject: entry.card.subject,
               scenario: scenarioOf(entry.card.subject),
               verdict: entry.decision.verdict,
-              reopen: function* () {
-                const selected = (yield* inputs.sessionHistory())[index];
-                if (selected)
-                  yield* emitOutput(inputs.reopenDecision, selected);
-              },
+              recorded: entry,
             }));
           }),
         ),
@@ -453,7 +449,10 @@ export const ReviewQueuePanel = craftComponent(
                         disabled: reopening,
                         class: shell.historyItem,
                         click: function* () {
-                          yield* (yield* entry()).reopen();
+                          yield* emitOutput(
+                            inputs.reopenDecision,
+                            (yield* entry()).recorded,
+                          );
                         },
                       },
                       [
