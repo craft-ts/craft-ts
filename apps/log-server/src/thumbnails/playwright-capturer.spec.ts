@@ -50,11 +50,7 @@ describe('Playwright thumbnail capture', () => {
           worker = { ...worker, state: 'playing', replayIndex: arg };
           return undefined;
         }
-        if (
-          typeof arg === 'object' &&
-          arg !== null &&
-          'maxPoints' in arg
-        )
+        if (typeof arg === 'object' && arg !== null && 'maxPoints' in arg)
           return points;
         return worker;
       }),

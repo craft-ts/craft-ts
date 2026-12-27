@@ -119,14 +119,18 @@ describe('LogReader', () => {
       },
     ]);
 
-    expect(reader.search({ correlationId: 'corr-1' }).map((e) => e.message)).toEqual(
-      ['early'],
-    );
     expect(
-      reader.search({ since: '2026-07-25T09:00:00.000Z' }).map((e) => e.message),
+      reader.search({ correlationId: 'corr-1' }).map((e) => e.message),
+    ).toEqual(['early']);
+    expect(
+      reader
+        .search({ since: '2026-07-25T09:00:00.000Z' })
+        .map((e) => e.message),
     ).toEqual(['late']);
     expect(
-      reader.search({ until: '2026-07-25T09:00:00.000Z' }).map((e) => e.message),
+      reader
+        .search({ until: '2026-07-25T09:00:00.000Z' })
+        .map((e) => e.message),
     ).toEqual(['early']);
   });
 
@@ -145,8 +149,18 @@ describe('LogReader', () => {
 
   it('aggregates stats per level, host tag and client', () => {
     write('app.jsonl', [
-      { message: 'a', level: 'error', from: ['App', 'UserCard'], clientId: 'c1' },
-      { message: 'b', level: 'error', from: ['App', 'UserCard'], clientId: 'c1' },
+      {
+        message: 'a',
+        level: 'error',
+        from: ['App', 'UserCard'],
+        clientId: 'c1',
+      },
+      {
+        message: 'b',
+        level: 'error',
+        from: ['App', 'UserCard'],
+        clientId: 'c1',
+      },
       { message: 'c', level: 'log', from: ['App', 'Cart'], clientId: 'c2' },
     ]);
 
