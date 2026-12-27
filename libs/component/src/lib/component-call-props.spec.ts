@@ -38,10 +38,10 @@ describe('a prop on a component call that nothing reads', () => {
       'ReadInputs',
       ({ label, hint }: { label: Input<string>; hint?: Input<string> }) =>
         div([
-          span('text', function* () {
+          span('text', {}, function* () {
             return yield* label();
           }),
-          hint ? span('hint', 'hint') : null,
+          hint ? span('hint', {}, 'hint') : null,
         ]),
     );
     const Forwarding = craftComponent(
