@@ -6,6 +6,24 @@
   "sourceRoot": "apps/demo/src",
   "tags": ["type:app", "publish:private"],
   "targets": {
+    "lint": {
+      "dependsOn": ["lint-tsrx"]
+    },
+    "lint-tsrx": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["craft-ts-tsrx:setup"],
+      "inputs": [
+        "default",
+        "^default",
+        "lintRules",
+        "{workspaceRoot}/libs/tsrx/src/**/*.ts",
+        "{workspaceRoot}/libs/tsrx/tools/lint-tsrx.mjs"
+      ],
+      "cache": true,
+      "options": {
+        "command": "node libs/tsrx/tools/lint-tsrx.mjs apps/demo"
+      }
+    },
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-local-types"],

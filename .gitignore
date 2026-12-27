@@ -83,3 +83,8 @@ apps/demo-ecommerce/data/store.json
 # Written by `npm run graph:update` and `craft graph`; regenerate locally.
 /craft-dependency-graph.*
 .vitest
+
+# Copies compilées des .tsrx et projets d'essai des tests : retirés après usage,
+# jamais commités même si le processus est tué.
+tsrx-lint-*/
+tmp-tsrx-*/
