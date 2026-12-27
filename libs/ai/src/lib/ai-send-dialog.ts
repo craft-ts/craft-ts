@@ -225,14 +225,17 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
 
     const preview = yield* craftPrivate(
       state('sendDialogPreview', null as Preview | null, function* ({ set }) {
-        yield* craftMethod('setPreview', (value: Preview | null) => set(value));
+        yield* craftMethod('setSendDialogPreview', (value: Preview | null) =>
+          set(value),
+        );
       }),
     );
-    const setPreview: (value: Preview | null) => void = yield* craftPrivate(
-      craftMethod('setPreview', function* (value: Preview | null) {
-        yield* preview.setPreview(value);
-      }),
-    );
+    const setSendDialogPreview: (value: Preview | null) => void =
+      yield* craftPrivate(
+        craftMethod('setSendDialogPreview', function* (value: Preview | null) {
+          yield* preview.setSendDialogPreview(value);
+        }),
+      );
 
     const setCopied: (value: boolean) => void = yield* craftPrivate(
       craftMethod('setCopied', function* (value: boolean) {
@@ -298,13 +301,13 @@ const { AiSendDialogState, provideAiSendDialogState } = craftService(
     const togglePreview = (): void => {
       setCaptureError('');
       if (shownPreview()) {
-        setPreview(null);
+        setSendDialogPreview(null);
         return;
       }
       const instruction = readInstruction().trim();
       const options = readPromptOptions();
       try {
-        setPreview({
+        setSendDialogPreview({
           content: preparePrompt(instruction, options),
           instruction,
           options,
