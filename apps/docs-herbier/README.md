@@ -34,13 +34,19 @@ its end: `## Report {#report}`.
 the three things the old VitePress theme carried as Vue components. Everything else is `docs-ui`.
 
 The front page also shows a film between its cards and its text (`src/components/home-film.ts`):
-one feature request, followed from the chat to production. It is a video rendered from
-`tools/home-film/index.html`, which plays in a browser as it is. After changing it, render and
-publish it again:
+one feature request, followed from the chat to production. It is a video rendered from a page of
+`tools/home-film`, which plays in a browser as it is. There are two films of the same story:
+`speedrun.html` (a game, with the measured times of the toolchain: the one on the front page) and
+`index.html` (a guided tour). After changing one, render and publish it again:
 
 ```bash
-node tools/home-film/render.mjs video --publish   # apps/docs/public/assets/home-film.mp4 and its poster
+node tools/home-film/render.mjs video --publish               # the speedrun
+node tools/home-film/render.mjs video --publish --film=tour   # the tour
 ```
+
+Both write `apps/docs/public/assets/home-film.mp4` and its poster. The times the speedrun prints
+come from `node tools/home-film/measure.mjs <a project made by craft create>`: measure again
+before changing one.
 
 `src/server/site.ts` is the site's navigation: the sections of the top bar and the sidebars, by
 path prefix. A page that no sidebar lists still renders, but has no entry highlighted and no
