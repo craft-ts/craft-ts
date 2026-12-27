@@ -25,7 +25,12 @@
  * write among them — inside the computation, and neither an abstract
  * contract nor a service's dependency map proves that it does not (a private
  * `craftEffect` leaves no trace in the type).
+ *
+ * A generator declared in the linted file is judged by its body: it is a read
+ * when everything it calls is one. An imported generator stays refused.
  */
+
+const { findVariable } = require('./craft-handle-utils.cjs');
 
 const REACTIVE_READ_BRAND = 'RAW_REACTIVE_VALUE';
 const INPUT_BRAND = 'INPUT_BRAND';
@@ -116,7 +121,7 @@ function createComputedReadSafety(context) {
    * Without type information only syntactic evidence is available, so every
    * call that needs a type to be proven is answered with `missingTypeInfo`.
    */
-  function check(node) {
+  function check(node, visiting = new Set()) {
     if (isAllowedCall(node) || isSyncCapability(node)) return undefined;
 
     if (!hasTypeInfo) {
@@ -139,15 +144,80 @@ function createComputedReadSafety(context) {
       return { messageId: 'unprovenService', data: { call: callName(node) } };
     }
 
-    if (
-      hasBrand(type, YIELDABLE_METHOD_BRAND) ||
-      returnsGenerator(type) ||
-      returnsPromiseLike(type)
-    ) {
+    if (hasBrand(type, YIELDABLE_METHOD_BRAND) || returnsPromiseLike(type)) {
+      return forbidden(node);
+    }
+
+    if (returnsGenerator(type) && !isLocalRead(node.callee, visiting)) {
       return forbidden(node);
     }
 
     return undefined;
+  }
+
+  /** A generator of this file that only reads. */
+  function isLocalRead(callee, visiting) {
+    const local = localGenerator(callee);
+    if (!local) return false;
+    // A recursive call adds nothing to what the body being judged proves.
+    if (visiting.has(local)) return true;
+    visiting.add(local);
+    const reads = onlyReads(local, local.body, visiting);
+    visiting.delete(local);
+    return reads;
+  }
+
+  function localGenerator(callee) {
+    if (callee.type !== 'Identifier') return undefined;
+    const variable = findVariable(callee, sourceCode);
+    if (variable?.defs.length !== 1) return undefined;
+    const [definition] = variable.defs;
+    const declared =
+      definition.type === 'FunctionName'
+        ? definition.node
+        : definition.type === 'Variable' && definition.parent?.kind === 'const'
+          ? definition.node.init
+          : undefined;
+    return declared?.generator && !declared.async ? declared : undefined;
+  }
+
+  function onlyReads(owner, node, visiting) {
+    switch (node.type) {
+      case 'AwaitExpression':
+        return false;
+      case 'YieldExpression':
+        // What a plain `yield`, or the delegation of a value, asks for is unknown.
+        if (!node.delegate || node.argument?.type !== 'CallExpression') {
+          return false;
+        }
+        break;
+      case 'CallExpression':
+        if (check(node, visiting)) return false;
+        break;
+      case 'AssignmentExpression':
+        if (!isOwnBinding(owner, node.left)) return false;
+        break;
+      case 'UpdateExpression':
+        if (!isOwnBinding(owner, node.argument)) return false;
+        break;
+      case 'UnaryExpression':
+        if (node.operator === 'delete') return false;
+        break;
+    }
+    return (sourceCode.visitorKeys[node.type] ?? []).every((key) =>
+      [node[key]]
+        .flat()
+        .every((child) => !child?.type || onlyReads(owner, child, visiting)),
+    );
+  }
+
+  /** A variable of the generator itself: writing it is seen by no one else. */
+  function isOwnBinding(owner, target) {
+    if (target.type !== 'Identifier') return false;
+    const definition = findVariable(target, sourceCode)?.defs[0];
+    if (definition?.type !== 'Variable') return false;
+    const [start, end] = definition.name.range;
+    return owner.range[0] <= start && end <= owner.range[1];
   }
 
   function forbidden(node) {

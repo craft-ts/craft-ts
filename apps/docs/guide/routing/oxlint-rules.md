@@ -383,6 +383,10 @@ call is accepted inside a computed only when its type proves it is a read.
 that uses it only when that predicate accepts it there, so the two rules never
 ask for opposite things.
 
+A generator declared in the same file is judged by its body: it is accepted when
+everything it calls is a proven read and it writes no variable outside itself.
+An imported generator is still rejected, because its body is not read.
+
 The evidence the predicate accepts:
 
 - a reactive Craft read (`state`, `craftComputed`, a query reader, a component
