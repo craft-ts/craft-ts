@@ -21,11 +21,13 @@ export type CraftPromiseRejected = ReturnType<typeof promiseRejected>;
  * a typed CRAFT_PROMISE_REJECTED exception, composable with catchTag. Pass the
  * loader's abortSignal to the SDK; cancel releases producers without a signal.
  * Requires an async program driver (query, mutation, asyncProcess, or a guard).
+ * A `craftMethod` body is synchronous and is refused: wrap the steps in a
+ * `craftGen` and `yield*` it from the loader.
  */
 export function craftAwait<T>(
   value: PromiseLike<T> | (() => PromiseLike<T>),
   options: { readonly cancel?: () => void } = {},
-): CraftGenInvocation<never, T | CraftPromiseRejected> {
+): CraftGenInvocation<RuntimePromiseAwaitRequest, T | CraftPromiseRejected> {
   const invoke = craftGen(function* (): Generator<
     RuntimePromiseAwaitRequest,
     T | CraftPromiseRejected,
@@ -46,7 +48,7 @@ export function craftAwait<T>(
     }) as T | CraftPromiseRejected;
   });
   return invoke() as unknown as CraftGenInvocation<
-    never,
+    RuntimePromiseAwaitRequest,
     T | CraftPromiseRejected
   >;
 }
