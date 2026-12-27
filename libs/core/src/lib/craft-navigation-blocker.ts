@@ -62,6 +62,8 @@ export interface CraftNavigationGate {
   block(options: CraftNavigationBlockerOptions): CraftNavigationBlocker;
   /** Whether a navigation to `url` is held (and recorded) rather than allowed. */
   hold(url: string, extras?: CraftNavigationExtras): boolean;
+  /** Drops the held navigation, whoever holds it. */
+  release(): void;
   dispose(): void;
 }
 
@@ -93,6 +95,9 @@ export function createCraftNavigationGate(
     dispose() {
       win?.removeEventListener('beforeunload', onBeforeUnload);
       entries.clear();
+    },
+    release() {
+      held.set(null);
     },
     hold(url, extras) {
       const by = new Set([...entries].filter(({ options }) => asks(options)));

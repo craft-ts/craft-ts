@@ -122,6 +122,10 @@ Each handler receives a context and returns an outcome constructor:
 | `stay()`                      | Cancel the navigation; restore the previous URL (stay on the triggering page).                                  |
 | `noop()`                      | Skip the failed step and go on. On a `holdUntil` route the held query is still in exception.                    |
 
+A redirect and `stay()` **replace** the history entry of the refused address, so Back does not
+return to it. No [navigation blocker](./navigation-behaviour.md#block-a-navigation-router-block) holds
+them. A navigation the handler calls itself (`navigate`, `navigateByUrl`) is an ordinary one.
+
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
 handler can `yield*` craft services before its outcome.

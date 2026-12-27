@@ -8,6 +8,7 @@ import {
   craftService,
   craftUntilDefined,
   craftUntilSettled,
+  type CraftRouter,
   pathParams,
   provideCraftRouter,
   query,
@@ -17,7 +18,7 @@ import {
   ɵinjectCraftRouteActivationTracker,
   ɵinjectCraftRouterRuntime,
 } from '@craft-ts/core/internal';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { button, craftComponent, CraftRouterOutlet, div, p } from '../index';
 import type { Input } from './types';
 import { runInCraftContext } from './host-runtime';
@@ -873,5 +874,66 @@ describe('a live guard that waited first', () => {
     await click(0);
 
     expect(page()).toBe('HOME');
+  });
+});
+
+describe('what a refusal does to the history', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(['redirect', 'stay'])(
+    '%s replaces the refused entry instead of adding one',
+    async (kind) => {
+      const { go, router } = await mount(
+        collect({
+          path: 'closed',
+          component: Page,
+          *canActivate() {
+            return denied();
+          },
+          handleExceptions: {
+            Denied: craftExceptionHandler(function* ({ redirectUrl, stay }) {
+              return kind === 'stay' ? stay() : redirectUrl('/login');
+            }),
+          },
+        }).routes,
+      );
+      await go('/home');
+      const push = vi.spyOn(window.history, 'pushState');
+
+      await go('/closed');
+
+      expect(router.url).toBe(kind === 'stay' ? '/home' : '/login');
+      // Only the navigation that was asked for adds an entry.
+      expect(push).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('redirects past a blocker, so that no blank page is left', async () => {
+    const { go, settle, router, injector } = await mount(
+      collect({
+        path: 'closed',
+        component: Page,
+        *canActivate() {
+          return denied();
+        },
+        ...redirecting('/login'),
+      }).routes,
+    );
+    await go('/home');
+    const blocker = runInCraftContext(
+      injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    ) as unknown as Pick<CraftRouter, 'block'>;
+    const leave = blocker.block({ when: () => true, beforeUnload: false });
+    await go('/closed');
+    await leave.proceed();
+    // Read once the redirection had time to run, with no other navigation.
+    for (let turn = 0; turn < 6; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+
+    expect(router.url).toBe('/login');
+    expect(leave.status()).toBe('idle');
+    expect(await settle()).toBe('LOGIN');
   });
 });
