@@ -87,6 +87,13 @@ function createRecording(
       if (delay <= 0) flush();
       else task ??= temporal.schedule(flush, delay, { owner: 'craft-browser' });
     },
+    /** A new recording holds nothing yet: it begins with what the page shows. */
+    restart(shown: CraftBrowserData) {
+      drop();
+      recorded = undefined;
+      pending = shown;
+      flush();
+    },
     flush,
     drop,
   };
@@ -108,6 +115,8 @@ function createHub(
     attach(keepValue?: boolean): void;
     /** `pending`: what becomes of a value still waiting to be recorded. */
     detach(pending: 'record' | 'drop'): void;
+    /** After the last `detach`: no recording calls it any more. */
+    dispose(): void;
   };
   const observations = new Map<string, Observation>();
   let stopListening: (() => void) | undefined;
@@ -166,9 +175,18 @@ function createHub(
       recording?.add(next);
     };
 
+    const stopRestart =
+      recording &&
+      recorder?.ɵonRecordingStart?.(() => {
+        const shown = craftUntracked(data);
+        // Detached, the value is the one of a replay, not of the live page.
+        if (unsubscribe && isBrowserData(shown)) recording.restart(shown);
+      });
+
     return {
       readers: 0,
       data,
+      dispose: () => stopRestart?.(),
       attach: (keepValue) => {
         const observer = environment ? channel.open(environment) : null;
         if (!observer) return data.set(undefined);
@@ -209,6 +227,7 @@ function createHub(
           current.readers -= 1;
           if (current.readers > 0) return;
           current.detach('record');
+          current.dispose();
           observations.delete(channel.key);
           if (observations.size > 0) return;
           stopListening?.();
@@ -245,6 +264,12 @@ function sameValue<T>(previous: T, next: T): boolean {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
+
+const isBrowserData = (value: unknown): value is CraftBrowserData =>
+  isRecord(value) &&
+  Object.values(value).every((field) =>
+    ['string', 'number', 'boolean'].includes(typeof field),
+  );
 
 /**
  * @internal What the browser sources and operations talk to: the injected

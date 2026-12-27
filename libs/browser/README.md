@@ -164,13 +164,8 @@ With `provideCraftBrowser()`, a debug session records the value and each change,
 and a replay feeds them back without calling `matchMedia`. Without it the
 sources work, but are neither recorded nor replayed.
 
-A debug session keeps all its events by default. When the recording starts
-again (after an idle pause with `webSocketUrl`, or a `clear()`), a source that
-has not changed since is missing from the new session: its replay shows the
-`server` value until the next change.
-
-On the server, do not add `provideCraftDebugSessionCapture()`: a `mutation` or
-`query` then throws `SendContextSession is not provided`.
+When a recording starts again, after an idle pause with `webSocketUrl` for
+example, each source records its current value again.
 
 Accessibility preferences (`prefers-reduced-motion`, `prefers-contrast`,
 `forced-colors`, `inverted-colors`…) can reveal a disability. They are never

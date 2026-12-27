@@ -36,6 +36,7 @@ import {
   windowSize,
 } from '../index';
 import { createFakeBrowser } from '../testing';
+import { ɵinjectCraftBrowserConfig } from './browser-config';
 import { ɵcraftBrowserSource } from './browser-source';
 import { ɵmediaChannel, ɵselectMatches } from './media-query';
 
@@ -323,6 +324,27 @@ function resizable(root: CraftComponent<object> = WindowSize) {
   };
 }
 
+type Session = Readonly<{
+  events: readonly Readonly<{ kind: string; payload?: unknown }>[];
+  clear(): void;
+  startRecord(): unknown;
+}>;
+
+/** The recorder is the session itself, which `@craft-ts/ai` keeps private. */
+const isSession = (recorder: object | null): recorder is Session =>
+  !!recorder &&
+  'events' in recorder &&
+  'clear' in recorder &&
+  'startRecord' in recorder;
+
+function sessionOf(app: ReturnType<typeof start>['app']): Session {
+  const recorder = runInCraftContext(app.injector, () =>
+    ɵinjectDebugSessionRecorder(),
+  );
+  if (!isSession(recorder)) throw new Error('The capture is not enabled.');
+  return recorder;
+}
+
 const transports = (captures: ReturnType<typeof resizable>['captures']) =>
   captures.mock.calls.filter(([kind]) => kind === 'transport');
 
@@ -356,6 +378,116 @@ describe('the recording of a window being resized', () => {
     expect(waiting()).toBe(0);
     await temporal.advanceBy(80);
     expect(transports(captures)).toHaveLength(1);
+  });
+
+  it('leaves the waiting size in the session destroyed with the application', async () => {
+    const { page, resize } = resizable();
+    const session = sessionOf(page.app);
+    resize(500);
+
+    page.app.destroy();
+
+    expect(
+      session.events
+        .filter(({ kind }) => kind === 'transport')
+        .map(({ payload }) => payload),
+    ).toEqual([
+      expect.objectContaining({
+        data: { codec: 'json', value: { width: 400, height: 800 } },
+      }),
+      expect.objectContaining({
+        data: { codec: 'json', value: { width: 500, height: 800 } },
+      }),
+    ]);
+  });
+
+  describe('when the recording starts again', () => {
+    function restartable(root?: CraftComponent<object>) {
+      const started = resizable(root);
+      const session = sessionOf(started.page.app);
+      return {
+        ...started,
+        /** What an idle pause does: the events go, then a recording starts. */
+        restart() {
+          session.clear();
+          session.startRecord();
+        },
+      };
+    }
+
+    it('records the size again, though it has not changed', () => {
+      const { restart, recorded } = restartable();
+      restart();
+      expect(recorded()).toEqual([400]);
+    });
+
+    it('begins with a size still waiting, and records it once', async () => {
+      const { temporal, resize, restart, recorded, waiting } = restartable();
+      resize(500);
+      restart();
+      expect(recorded()).toEqual([500]);
+      expect(waiting()).toBe(0);
+      await temporal.advanceBy(80);
+      expect(recorded()).toEqual([500]);
+    });
+
+    it('records nothing during a replay', async () => {
+      const { page, restart, recorded } = restartable();
+      const replay = runInCraftContext(page.app.injector, () =>
+        ɵinjectCraftBrowserConfig(),
+      )?.replay;
+      ɵsetCraftReplayMode(true);
+      // The page now shows a value of the session being replayed.
+      replay?.adapter.replay?.({
+        id: 'window-size',
+        url: '',
+        direction: 'incoming',
+        messageType: 'value',
+        elapsedMs: 0,
+        data: { width: 700, height: 800 },
+      });
+      await vi.waitFor(() => expect(text()).toBe('700'));
+      restart();
+      expect(recorded()).toEqual([]);
+    });
+
+    it('records nothing for a source that is gone', async () => {
+      const Page = craftComponent('Gone', function* () {
+        const open = yield* mediaQuery('open', DARK, { server: true });
+        return div([
+          ifNode(
+            'shown',
+            function* () {
+              return yield* open();
+            },
+            () => WindowSize(),
+          ),
+        ]);
+      });
+      const { page, browser, restart, recorded } = restartable(Page);
+      // Opened again, to see its subscription.
+      browser.setMedia(DARK, false);
+      await vi.waitFor(() =>
+        expect(browser.windowListenerCount('resize')).toBe(0),
+      );
+      const stop = vi.fn();
+      const recorder = runInCraftContext(page.app.injector, () =>
+        ɵinjectDebugSessionRecorder(),
+      );
+      if (!recorder) throw new Error('The capture is not enabled.');
+      vi.spyOn(recorder, 'ɵonRecordingStart').mockReturnValue(stop);
+      browser.setMedia(DARK, true);
+      await vi.waitFor(() =>
+        expect(browser.windowListenerCount('resize')).toBe(1),
+      );
+      expect(stop).not.toHaveBeenCalled();
+
+      browser.setMedia(DARK, false);
+      await vi.waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+      restart();
+      // The media query alone: it has no width.
+      expect(recorded()).toEqual([undefined]);
+    });
   });
 
   it('records a waiting size when its source is released', async () => {
