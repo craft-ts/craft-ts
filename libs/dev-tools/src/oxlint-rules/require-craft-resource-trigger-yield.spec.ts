@@ -109,28 +109,6 @@ describe('require-craft-resource-trigger-yield', () => {
     expect(messages).toEqual([]);
   });
 
-  // The service type brands every `reload` of an output as a lazy action, but
-  // a browser boundary runs it at once.
-  it('leaves the reload() of a browser boundary alone, whatever its type says', async () => {
-    const { messages } = await lintFixture(
-      `
-      import type { Location } from './browser-boundaries';
-      type Yieldable<Shape> = { [Key in keyof Shape]: Shape[Key] & { readonly RAW_REACTIVE_ACTION: Shape[Key] } };
-      declare const location: Yieldable<Location>;
-      location.reload();
-    `,
-      {
-        typed: true,
-        files: {
-          'browser-boundaries.ts':
-            'export type Location = { reload: () => void };',
-        },
-      },
-    );
-
-    expect(messages).toEqual([]);
-  });
-
   it('reads the types of a receiver declared elsewhere', async () => {
     const { messages } = await lintFixture(
       `

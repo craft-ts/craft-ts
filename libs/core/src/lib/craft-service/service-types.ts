@@ -28,7 +28,7 @@ import type {
   Simplify,
 } from '../craft-service.shared';
 import type { ExposedFromYielded } from '../craft-primitive-gen';
-import type { Yieldable, BrandReactiveProperties } from '../yieldable';
+import type { Yieldable, BrandServiceReactiveProperties } from '../yieldable';
 import {
   type SERVICE_HELPER_DEPENDENCIES,
   SERVICE_YIELD_METADATA,
@@ -485,7 +485,7 @@ type MissingInputsMessage<Inputs extends object, Config> = [
   : `Inputs Error, ${MissingInputKeys<Inputs, Config> & string} is not provided`;
 
 type BrandServiceProperties<Output> =
-  Output extends Signal<any> ? Output : BrandReactiveProperties<Output>;
+  Output extends Signal<any> ? Output : BrandServiceReactiveProperties<Output>;
 
 export type MaybeErrorOutput<Inputs extends object, Config, Output> =
   MissingInputsMessage<Inputs, Config> extends never
