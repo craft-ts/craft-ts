@@ -231,6 +231,7 @@ context menu and the chat panel stay the built-in ones.
 
 ```ts
 import { craftComponent, button, type Output } from '@craft-ts/component';
+import { emitOutput } from '@craft-ts/core';
 import {
   provideSendContextLauncherComponent,
   provideSendContextToAi,
@@ -239,7 +240,16 @@ import {
 const MyLauncher = craftComponent(
   'myLauncher',
   function* (inputs: { readonly onOpen: Output<() => void> }) {
-    return button({ type: 'button', click: () => inputs.onOpen() }, 'Report');
+    return button(
+      'report',
+      {
+        type: 'button',
+        *click() {
+          yield* emitOutput(inputs.onOpen);
+        },
+      },
+      'Report',
+    );
   },
 );
 
