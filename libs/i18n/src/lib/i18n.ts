@@ -5,8 +5,18 @@
  */
 
 import type {
+  CRAFT_COMPONENT_DEPS,
   ComponentDepsCarrier,
+  CraftSettledDataSourcesOf,
+  CraftSettledExceptionsOf,
+  CraftSettledIdleSourcesOf,
+  CraftSettledLoadingSourcesOf,
+  CraftSettledReadMarkers,
+  CraftSettledReloadSourcesOf,
+  CraftSettledSourcesOf,
+  SERVICE_HELPER_DEPENDENCIES,
   ServiceDependencyMapFromYielded,
+  ServiceHelperDependencyMapOf,
   StandardSchemaV1,
 } from '@craft-ts/core';
 
@@ -95,19 +105,28 @@ export declare const CRAFT_I18N_TRANSLATION: unique symbol;
 export type TranslationProofCarrier<
   Role extends 'translator' | 'reader',
   Dependency,
+  Readers = never,
+  MessageDependencies = never,
 > = {
   readonly [CRAFT_I18N_TRANSLATION]?: {
     readonly role: Role;
     readonly dependency: Dependency;
+    /** The readers given as parameters, which reading the message runs. */
+    readonly readers?: Readers;
+    /** What the DI-aware tokens resolve, apart from what `readers` do. */
+    readonly messageDependencies?: MessageDependencies;
   };
 };
 
 type TranslationReader<
   Dependencies extends object,
   Dependency = ReactiveTranslationDependency,
-> = (() => Generator<unknown, string, unknown>) &
+  Yielded = unknown,
+  Readers = never,
+  MessageDependencies = Dependencies,
+> = (() => Generator<Yielded, string, unknown>) &
   ComponentDepsCarrier<Dependencies> &
-  TranslationProofCarrier<'reader', Dependency>;
+  TranslationProofCarrier<'reader', Dependency, Readers, MessageDependencies>;
 
 export type I18nToken<
   Name extends string = string,
@@ -869,6 +888,118 @@ export type TranslationParamsArgument<Params> = keyof Params extends never
   ? [params?: Params]
   : [params: Params];
 
+/**
+ * A Craft reader a bound translator accepts in place of a parameter value: a
+ * service member (`Cart.count`), a `state` or `craftComputed`, a component
+ * input, or an inline generator function.
+ */
+export type TranslationParamReader<Value> = () => Generator<
+  unknown,
+  Value,
+  never
+>;
+
+/** What a bound translator takes: each parameter as its value or as a reader. */
+export type ReactiveTranslationParams<Params> = {
+  [Key in keyof Params]: Params[Key] | TranslationParamReader<Params[Key]>;
+};
+
+/**
+ * The same three places `p(reader)` looks at, in the same order: the component
+ * dependencies a translation reader carries, the service a shortcut is, then
+ * what the generator yields.
+ */
+type ParamDependencies<Param> = typeof CRAFT_COMPONENT_DEPS extends keyof Param
+  ? Param extends { readonly [CRAFT_COMPONENT_DEPS]?: infer Dependencies }
+    ? Dependencies
+    : never
+  : typeof SERVICE_HELPER_DEPENDENCIES extends keyof Param
+    ? ServiceHelperDependencyMapOf<Param>
+    : Param extends (
+          ...args: never[]
+        ) => Generator<infer Yielded, unknown, never>
+      ? ServiceDependencyMapFromYielded<Yielded>
+      : Record<never, never>;
+
+type SettledOrigins<Param> = Param extends {
+  readonly __craftSettledOrigins__: infer Origins;
+}
+  ? Origins
+  : never;
+
+type BrandOrigins<Param> =
+  | SettledOrigins<Param>
+  | ([Extract<SettledOrigins<Param>, { readonly code: string }>] extends [never]
+      ? CraftSettledExceptionsOf<Param> extends infer Exception
+        ? Exception extends { readonly _tag: infer Code extends string }
+          ? {
+              readonly source: CraftSettledSourcesOf<Param>;
+              readonly code: Code;
+            }
+          : never
+        : never
+      : never);
+
+/**
+ * A reader that reads an async source may carry it on the value itself (a
+ * service shortcut does) rather than on its yields. The translation reader can
+ * only pass yields on, so the brand is restated as the markers of a read.
+ */
+type ParamMarkers<Param> = [CraftSettledSourcesOf<Param>] extends [never]
+  ? never
+  : CraftSettledReadMarkers<
+      CraftSettledLoadingSourcesOf<Param>,
+      CraftSettledExceptionsOf<Param>,
+      CraftSettledReloadSourcesOf<Param>,
+      CraftSettledIdleSourcesOf<Param>,
+      BrandOrigins<Param>,
+      CraftSettledDataSourcesOf<Param>
+    >;
+
+// `unknown` (what a local `state` reader declares) says nothing, and would
+// swallow the markers of the other parameters in the union.
+type Said<Yielded> = unknown extends Yielded ? never : Yielded;
+
+type ParamYielded<Param> = Param extends (
+  ...args: never[]
+) => Generator<infer Yielded, unknown, never>
+  ? Said<Yielded> | ParamMarkers<Param>
+  : ParamMarkers<Param>;
+
+type ReaderParams<Args> = {
+  [Key in keyof Args]: Extract<Args[Key], (...args: never[]) => unknown>;
+}[keyof Args];
+
+type ParamsDependencies<Args> = [ReaderParams<Args>] extends [never]
+  ? Record<never, never>
+  : Simplify<
+      UnionToIntersection<
+        ReaderParams<Args> extends infer Param
+          ? Param extends unknown
+            ? ParamDependencies<Param>
+            : never
+          : never
+      >
+    >;
+
+type ParamsYieldedUnion<Args> =
+  ReaderParams<Args> extends infer Param
+    ? Param extends unknown
+      ? ParamYielded<Param>
+      : never
+    : never;
+
+// With nothing to pass on, the reader yields what it always did.
+type ParamsYielded<Args> = [ParamsYieldedUnion<Args>] extends [never]
+  ? unknown
+  : ParamsYieldedUnion<Args>;
+
+/** Excess keys of an inferred parameter object, refused one by one. */
+type NoExcessParams<Args, Params> = Record<
+  Exclude<keyof Args, keyof Params>,
+  never
+>;
+
 export type CatalogDiagnostic = {
   readonly code:
     | 'MISSING_PLURAL_CATEGORY'
@@ -1198,6 +1329,36 @@ function* renderNode(
   return yield* renderMessage(branch, params, context);
 }
 
+/**
+ * A function in place of a parameter is a reader. It is read here, once per
+ * render, so a plural that also prints its count sees a single value, and the
+ * value then goes through the token's `parse` / `validate` like any other.
+ */
+function* resolveParams(
+  params: unknown,
+): Generator<unknown, Record<string, unknown>, unknown> {
+  const resolved: Record<string, unknown> = {};
+  for (const [name, param] of Object.entries(paramsRecord(params))) {
+    let value = param;
+    if (typeof value === 'function') {
+      const read: unknown = value();
+      value = isIterator(read) ? yield* read : read;
+    }
+    resolved[name] = value;
+  }
+  return resolved;
+}
+
+function isIterator(
+  value: unknown,
+): value is Generator<unknown, unknown, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { next?: unknown }).next === 'function'
+  );
+}
+
 export type I18nLoader<Locale extends LocaleDefinition = LocaleDefinition> = {
   readonly load: (id: string) => Promise<Locale>;
   readonly clear: () => void;
@@ -1251,14 +1412,34 @@ export type ReactiveTranslator<
   Dependency extends
     ReactiveTranslationDependency = ReactiveTranslationDependency,
 > = {
-  <Key extends TranslationKey<Locales[number]>>(
-    key: Key,
-    ...params: TranslationParamsArgument<
+  <
+    Key extends TranslationKey<Locales[number]>,
+    Args extends ReactiveTranslationParams<
       TranslationParams<Locales[number], Key & string>
-    >
+    >,
+  >(
+    key: Key,
+    ...params: keyof TranslationParams<
+      Locales[number],
+      Key & string
+    > extends never
+      ? [params?: Args]
+      : [
+          params: Args &
+            NoExcessParams<
+              Args,
+              TranslationParams<Locales[number], Key & string>
+            >,
+        ]
   ): TranslationReader<
-    TranslationDependencies<Locales[number], Key & string>,
-    Dependency
+    Simplify<
+      TranslationDependencies<Locales[number], Key & string> &
+        ParamsDependencies<Args>
+    >,
+    Dependency,
+    ParamsYielded<Args>,
+    Extract<Args[keyof Args], (...args: never[]) => unknown>,
+    TranslationDependencies<Locales[number], Key & string>
   >;
 } & ComponentDepsCarrier<
   TranslationDependencies<Locales[number], TranslationKey<Locales[number]>>
@@ -1372,21 +1553,18 @@ export function createReactiveTranslator<
   };
   readonly dependency: Dependency;
 }): ReactiveTranslator<Locales, Dependency> {
-  const translate = <Key extends TranslationKey<Locales[number]>>(
-    key: Key,
-    ...params: TranslationParamsArgument<
-      TranslationParams<Locales[number], Key & string>
-    >
-  ): TranslationReader<
-    TranslationDependencies<Locales[number], Key & string>,
-    Dependency
-  > =>
+  const translate = (key: string, params?: unknown) =>
     function* () {
       yield* options.dependency();
-      return yield* options.runtime.translateGenerator(key, params[0]);
+      return yield* options.runtime.translateGenerator(
+        key,
+        yield* resolveParams(params),
+      );
     };
 
-  return translate;
+  // Dependencies and yields are read off the arguments of each call, which only
+  // the public signature can name.
+  return translate as ReactiveTranslator<Locales, Dependency>;
 }
 
 export function serializeToken<Name extends string, Value, Kind extends string>(
