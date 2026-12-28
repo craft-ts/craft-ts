@@ -4,7 +4,6 @@ import {
   craftException,
   craftService,
   state,
-  craftExpose,
   craftMethod,
   craftComputed,
 } from '@craft-ts/core';
@@ -32,10 +31,8 @@ export const { RestrictedContentView, provideRestrictedContentView } =
   craftService(
     { name: 'restrictedContentView', providedIn: 'toProvide' },
     function* () {
-      const value = yield* craftExpose('value', yield* RestrictedData());
-      yield* craftComputed('label', function* () {
-        return `Private data: ${yield* value()}`;
-      });
+      const value = yield* RestrictedData();
+      yield* craftComputed('label', () => `Private data: ${value}`);
     },
   );
 
