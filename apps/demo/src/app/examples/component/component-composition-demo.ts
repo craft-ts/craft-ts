@@ -6,6 +6,7 @@ import {
   state,
   craftExpose,
   craftMethod,
+  craftComputed,
 } from '@craft-ts/core';
 import {
   button,
@@ -31,14 +32,15 @@ export const { RestrictedContentView, provideRestrictedContentView } =
   craftService(
     { name: 'restrictedContentView', providedIn: 'toProvide' },
     function* () {
-      yield* craftExpose('value', yield* RestrictedData());
+      const value = yield* craftExpose('value', yield* RestrictedData());
+      yield* craftComputed('label', function* () {
+        return `Private data: ${yield* value()}`;
+      });
     },
   );
 
 const restrictedContent = craftComponent('restrictedContent', () =>
-  p({ class: componentUi.restricted }, function* () {
-    return `Private data: ${yield* RestrictedContentView.value()}`;
-  }),
+  p({ class: componentUi.restricted }, RestrictedContentView.label),
 );
 
 export const {

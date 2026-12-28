@@ -80,9 +80,7 @@ export const AppShell = craftComponent('EcommerceAppShell', function* () {
           'cart',
           {
             class: 'cart-button',
-            'aria-label': function* () {
-              return `Panier, ${yield* cart.cartCount()} article(s)`;
-            },
+            'aria-label': cart.cartLinkLabel,
           },
           [
             span({ class: 'cart-icon', 'aria-hidden': 'true' }, '🛍'),

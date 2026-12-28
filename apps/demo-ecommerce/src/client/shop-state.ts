@@ -173,8 +173,11 @@ export const { Cart } = craftService(
         return yield* syncLines(lines);
       },
     });
-    yield* craftComputed('cartCount', function* () {
+    const cartCount = yield* craftComputed('cartCount', function* () {
       return (yield* cartLines()).reduce((sum, line) => sum + line.quantity, 0);
+    });
+    yield* craftComputed('cartLinkLabel', function* () {
+      return `Panier, ${yield* cartCount()} article(s)`;
     });
   },
 );

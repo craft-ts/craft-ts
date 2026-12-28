@@ -34,8 +34,15 @@ export const { SsrOverviewPageView, provideSsrOverviewPageView } = craftService(
         return PRODUCTS;
       },
     });
-    yield* craftComputed('resolvedProducts', function* () {
+    const resolved = yield* craftComputed('resolvedProducts', function* () {
       return yield* settled(products);
+    });
+    yield* craftComputed('renderedCountLabel', function* () {
+      return `Produits rendus : ${(yield* resolved()).length}`;
+    });
+    yield* craftComputed('firstProductLabel', function* () {
+      const first = (yield* resolved())[0];
+      return `Premier produit : ${first?.name ?? 'aucun'}`;
     });
   },
 );
@@ -89,13 +96,8 @@ export const OverviewPage = craftComponent('SsrOverviewPage', () =>
             p({ class: pageStyle.muted }, 'Chargement des produits…'),
         }),
         ul({ class: pageStyle.list }, [
-          function* () {
-            return `Produits rendus : ${(yield* SsrOverviewPageView.resolvedProducts()).length}`;
-          },
-          function* () {
-            const first = (yield* SsrOverviewPageView.resolvedProducts())[0];
-            return `Premier produit : ${first?.name ?? 'aucun'}`;
-          },
+          SsrOverviewPageView.renderedCountLabel,
+          SsrOverviewPageView.firstProductLabel,
         ]).pipe(pendingNode({ ssr: 'block' })),
       ]),
     ]),

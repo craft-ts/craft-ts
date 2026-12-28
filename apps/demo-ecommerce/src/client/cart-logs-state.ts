@@ -100,6 +100,8 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
       products.map((product) => ({
         ...product,
         priceLabel: currency.format(product.price),
+        stockLabel: `${currency.format(product.price)} · ${product.stock} en stock`,
+        addLabel: `Ajouter ${product.name} au panier`,
       })),
     );
     const total = yield* craftComputed('total', function* () {
@@ -109,17 +111,26 @@ export const { CartLogsPageState, provideCartLogsPageState } = craftService(
         return sum + (product?.price ?? 0) * line.quantity;
       }, 0);
     });
-    yield* craftComputed('itemCount', function* () {
+    const itemCount = yield* craftComputed('itemCount', function* () {
       return (yield* lines()).reduce((count, line) => count + line.quantity, 0);
+    });
+    yield* craftComputed('itemCountLabel', function* () {
+      return `${yield* itemCount()} article(s)`;
     });
     yield* craftComputed('observedLines', function* () {
       const current = yield* lines();
       return current.map((line) => {
         const product = products.find((item) => item.id === line.productId);
+        const unitPriceLabel = currency.format(product?.price ?? 0);
+        const name = product?.name ?? 'le produit';
         return {
           ...line,
           product,
-          unitPriceLabel: currency.format(product?.price ?? 0),
+          unitPriceLabel,
+          quantityLabel: `${line.quantity} × ${unitPriceLabel}`,
+          decreaseLabel: `Diminuer ${name}`,
+          increaseLabel: `Augmenter ${name}`,
+          removeLabel: `Retirer ${name} du panier`,
         };
       });
     });

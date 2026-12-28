@@ -70,6 +70,7 @@ export const { ReplayOrchestrationViewModel } = craftService(
       const snapshotMode = startMode() === 'snapshot';
       return commands.map((item) => ({
         ...item,
+        label: `${item.kind} · ${item.operationId}`,
         statusLabel: replayCommandStatus(
           item,
           actionCommands,

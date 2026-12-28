@@ -32,8 +32,7 @@ export const ReplayOrchestration = craftComponent(
           (command) =>
             li({ class: ui.event, 'data-entry': 'replay-command' }, [
               span({ class: ui.eventName }, function* () {
-                const item = yield* command();
-                return `${item.kind} · ${item.operationId}`;
+                return (yield* command()).label;
               }),
               span({ class: ui.eventMeta }, function* () {
                 return (yield* command()).statusLabel;

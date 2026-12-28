@@ -194,7 +194,10 @@ export const { PlaygroundView, providePlaygroundView } = craftService(
     });
     yield* craftComputed('todos', function* () {
       const _pgtodosvalue = yield* pg.todos.value();
-      return _pgtodosvalue ?? [];
+      return (_pgtodosvalue ?? []).map((todo) => ({
+        ...todo,
+        deleteLabel: `Delete ${todo.title}`,
+      }));
     });
     yield* craftExpose('pg', pg);
   },
@@ -280,7 +283,7 @@ const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
                 'data-variant': 'link',
                 type: 'button',
                 'aria-label': function* () {
-                  return `Delete ${(yield* todo()).title}`;
+                  return (yield* todo()).deleteLabel;
                 },
                 *click() {
                   yield* PlaygroundView.pg.deleteTodo.mutate(
