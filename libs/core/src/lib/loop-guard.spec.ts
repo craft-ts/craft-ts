@@ -21,6 +21,9 @@ const guardWith = (options: LoopGuardOptions = {}) => {
   return { guard, time };
 };
 
+/** Ends the current browser task: what comes after is another wave. */
+const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 const create = (
   guard: ReturnType<typeof createLoopGuard>,
   name = 'sessions',
@@ -55,13 +58,16 @@ describe('createLoopGuard', () => {
     expect(guard.reports()).toHaveLength(1);
   });
 
-  it('reports a primitive rebuilt over and over, ignoring instance ordinals', () => {
+  it('reports a primitive rebuilt over and over, ignoring instance ordinals', async () => {
     const { guard, time } = guardWith();
     for (let build = 1; build <= 22; build += 1) {
       create(guard, 'sessions', [`component:SessionsPage#${build}`]);
       time.advance(30);
+      await nextTask();
     }
-    const [report] = guard.reports().filter((entry) => entry.kind === 'instantiation');
+    const [report] = guard
+      .reports()
+      .filter((entry) => entry.kind === 'instantiation');
     expect(report.name).toBe('query:sessions');
     expect(report.key).toBe('component:SessionsPage / query:sessions');
     expect(report.message).toContain('created');
@@ -78,13 +84,51 @@ describe('createLoopGuard', () => {
     expect(entry.inWindow).toBe(1);
   });
 
-  it('reports instances that are replaced but never destroyed', () => {
+  it('does not take a slow list drawn in one task for a leak or a loop', () => {
+    const { guard, time } = guardWith({ tripBreaker: true });
+    for (let row = 1; row <= 30; row += 1) {
+      create(guard, 'detail', [`component:Row#${row}`]);
+      time.advance(5);
+    }
+    expect(guard.reports()).toEqual([]);
+    expect(guard.activity()[0]).toMatchObject({ total: 30, inWindow: 1 });
+  });
+
+  it('keeps one wave across the microtasks of a task', async () => {
+    const { guard, time } = guardWith();
+    for (let row = 1; row <= 30; row += 1) {
+      create(guard, 'detail', [`component:Row#${row}`]);
+      time.advance(5);
+      await Promise.resolve();
+    }
+    expect(guard.reports()).toEqual([]);
+  });
+
+  it('cuts a loop that remounts and destroys within one task', () => {
+    const { guard, time } = guardWith({ tripBreaker: true });
+    let builds = 0;
+    expect(() => {
+      for (; builds < 100; builds += 1) {
+        create(guard).release();
+        time.advance(5);
+      }
+    }).toThrow(CraftLoopGuardError);
+    expect(builds).toBe(19);
+    expect(guard.reports().map((entry) => entry.kind)).toEqual([
+      'instantiation',
+    ]);
+  });
+
+  it('reports instances that are replaced but never destroyed', async () => {
     const { guard, time } = guardWith();
     for (let build = 1; build <= 12; build += 1) {
       create(guard);
       time.advance(50);
+      await nextTask();
     }
-    const leak = guard.reports().find((entry) => entry.kind === 'leaked-instance');
+    const leak = guard
+      .reports()
+      .find((entry) => entry.kind === 'leaked-instance');
     expect(leak?.alive).toBeGreaterThanOrEqual(10);
     expect(leak?.message).toContain('not being destroyed');
   });
@@ -95,7 +139,9 @@ describe('createLoopGuard', () => {
       create(guard).release();
       time.advance(50);
     }
-    expect(guard.reports().filter((entry) => entry.kind === 'leaked-instance')).toEqual([]);
+    expect(
+      guard.reports().filter((entry) => entry.kind === 'leaked-instance'),
+    ).toEqual([]);
   });
 
   it('forgets what falls out of the window', () => {
@@ -129,19 +175,25 @@ describe('createLoopGuard', () => {
       guard.httpRequested('GET', '/api/feed/1');
       time.advance(20);
     }
-    expect(guard.reports().map((entry) => entry.name)).toEqual(['GET /api/feed/1']);
+    expect(guard.reports().map((entry) => entry.name)).toEqual([
+      'GET /api/feed/1',
+    ]);
   });
 
   it('raises the suspicion to its listeners and the console', () => {
     const onSuspected = vi.fn();
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const { guard, time } = guardWith({ onSuspected, console: true });
     for (let request = 0; request < 21; request += 1) {
       guard.httpRequested('GET', '/api/x');
       time.advance(10);
     }
     expect(onSuspected).toHaveBeenCalledOnce();
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('[craft:loop-guard]'));
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('[craft:loop-guard]'),
+    );
     error.mockRestore();
   });
 
@@ -150,7 +202,7 @@ describe('createLoopGuard', () => {
     let refused: unknown;
     for (let build = 1; build <= 40 && !refused; build += 1) {
       try {
-        create(guard, 'sessions', [`component:Page#${build}`]);
+        create(guard, 'sessions', [`component:Page#${build}`]).release();
       } catch (error) {
         refused = error;
       }

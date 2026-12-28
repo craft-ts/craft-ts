@@ -124,6 +124,7 @@ const noAsyncAwait = require('./no-async-await.cjs');
 const requireLoopSleepOrStop = require('./require-loop-sleep-or-stop.cjs');
 const requireGeneratorResourceLoader = require('./require-generator-resource-loader.cjs');
 const noDeadAbortCheckInQueryLoader = require('./no-dead-abort-check-in-query-loader.cjs');
+const noRedundantCraftAwait = require('./no-redundant-craft-await.cjs');
 const requirePrimitiveContext = require('./require-primitive-context.cjs');
 const noThrow = require('./no-throw.cjs');
 const noRenderWrites = require('./no-render-writes.cjs');
@@ -318,6 +319,7 @@ const plugin = {
     'require-loop-sleep-or-stop': requireLoopSleepOrStop,
     'require-generator-resource-loader': requireGeneratorResourceLoader,
     'no-dead-abort-check-in-query-loader': noDeadAbortCheckInQueryLoader,
+    'no-redundant-craft-await': noRedundantCraftAwait,
     'require-primitive-context': requirePrimitiveContext,
     'no-throw': noThrow,
     'no-render-writes': noRenderWrites,
