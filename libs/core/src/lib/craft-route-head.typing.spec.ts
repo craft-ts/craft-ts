@@ -52,6 +52,20 @@ describe('head — types', () => {
     expect(route.path).toBe('animals/:id');
   });
 
+  it('accepts a lang, static or read, and nothing but a string', () => {
+    craftRouteHead(function* () {
+      return { lang: 'fr' };
+    });
+    craftRouteHead(function* () {
+      const { animal } = yield* Animals();
+      return { lang: (yield* animal.settledValue()).name };
+    });
+    // @ts-expect-error a lang is a string
+    craftRouteHead(function* () {
+      return { lang: 42 };
+    });
+  });
+
   it('asks for a value that may be missing to be handled', () => {
     craftRoute('animals/:id', {
       component: Stub,
