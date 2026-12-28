@@ -1,3 +1,7 @@
+---
+description: "Set up routes so that a missing provider, a misspelled input or a route that points at nothing fails the type check."
+---
+
 # Routing setup
 
 Four steps turn route definitions into routes the compiler checks: a

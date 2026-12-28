@@ -24,7 +24,7 @@ import type { Assets } from './document.ts';
 import { markdownFileOfRoute, pageDataFile } from '../page-data.ts';
 import { renderPage } from './render.ts';
 import { renderRobotsTxt, renderSitemap } from './sharing.ts';
-import { LLMS_INTRO, siteAt } from './site.ts';
+import { llmsIntro, siteAt } from './site.ts';
 
 /** `/` is `index.html`, `/guide/` is `guide/index.html`, `/guide/a` is `guide/a.html`. */
 export const fileOfRoute = (route: string): string =>
@@ -70,6 +70,9 @@ const main = async (): Promise<void> => {
   const origin = process.env['DOCS_ORIGIN'] ?? 'https://craft-ts.github.io';
   const srcRoot = docsSource();
   const assets = assetsOf(outDir, base);
+  const { version } = JSON.parse(
+    readFileSync(path.join(srcRoot, '../../libs/core/package.json'), 'utf8'),
+  ) as { readonly version: string };
   const docs = await createDocs({ srcRoot, site: siteAt(base) });
 
   const entries: SearchEntry[] = [];
@@ -120,7 +123,11 @@ const main = async (): Promise<void> => {
     'llms.txt',
     renderLlmsTxt(docs.site, entries, {
       origin,
-      ...LLMS_INTRO,
+      ...llmsIntro(
+        version,
+        (route) =>
+          `${origin}${withBase(base, `/${markdownFileOfRoute(route)}`)}`,
+      ),
       linkOf: markdownLink,
     }),
   );

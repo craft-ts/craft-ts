@@ -26,10 +26,21 @@ async function lintTyped(code: string) {
   try {
     await writeFile(
       join(directory, 'helpers.ts'),
-      `export declare function shownRows(count: number): string;
+      `const labels: Record<string, string> = { done: 'Finished', open: 'In progress' };
+      const euros = new Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' });
+      export function shownRows(count: number): string { return count + ' rows shown'; }
+      export const stockLabel = (stock: number) => stock > 0 ? \`\${stock} left\` : 'Sold out';
+      export const statusLine = (status: string) => labels[status] ?? status;
+      export const summary = (status: string) => [statusLine(status), '3'].join(' · ');
+      export const emptyMessage = () => 'Nothing yet';
+      export function priceOf(cents: number): string { return (cents / 100).toFixed(2); }
+      export const amount = (value: number) => euros.format(value);
+      export const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+      export const nameOf = (user: { name?: string; id: string }) => user.name?.trim() || user.id;
+      export const imageUrl = (id: string) => \`/api/images/\${id}\`;
+      export function loadError(): string | undefined { return undefined; }
+      export declare function unknownText(count: number): string;
       export declare function textWidth(count: number): number;
-      export declare function describeCount(count: number): { total: number };
-      export declare function loadError(): string | undefined;
       export declare function t(key: string): () => Generator<never, string, unknown>;`,
     );
     await writeFile(join(directory, 'page.ts'), withComponentImports(code));
@@ -129,23 +140,42 @@ describe('require-i18n-text', () => {
     expect(messages).toHaveLength(1);
   });
 
-  it('judges an imported helper by the type it returns, not by its name', async () => {
+  it('reports an imported helper that returns text written in its module', async () => {
     const messages = await lintTyped(
       `import { craftComputed } from '@craft-ts/core';
       import * as helpers from './helpers';
-      import { shownRows, textWidth, describeCount, loadError, t } from './helpers';
-      // An argument-less call reads state: it is not a text helper.
-      craftComputed('problem', () => loadError() ?? '');
-      p(loadError());
+      import { emptyMessage, shownRows, stockLabel, summary } from './helpers';
       const copy = craftComputed('copy', () => shownRows(3));
       p(copy);
       p(helpers.shownRows(3));
+      p(stockLabel(3));
+      p(summary('done'));
+      p(emptyMessage());
+      `,
+    );
+    expect(messages).toHaveLength(5);
+    expect(messages[0].message).toContain(
+      'shownRows(...) returns text written in its own module',
+    );
+  });
+
+  it('says nothing of an imported helper that returns data, or whose body is unknown', async () => {
+    const messages = await lintTyped(
+      `import { craftComputed } from '@craft-ts/core';
+      import { amount, dayOf, imageUrl, loadError, nameOf, priceOf, t, textWidth, unknownText } from './helpers';
+      craftComputed('price', () => priceOf(1250));
+      craftComputed('problem', () => loadError() ?? '');
+      p(priceOf(1250));
+      p(amount(12));
+      p(dayOf(new Date()));
+      p(nameOf({ id: 'user-1' }));
+      p(imageUrl('1'));
+      p(unknownText(3));
       p(textWidth(3));
-      p(describeCount(3));
       p(t('cart.title'));
       `,
     );
-    expect(messages).toHaveLength(2);
+    expect(messages).toEqual([]);
   });
 
   it('says nothing of an imported helper without type information', async () => {

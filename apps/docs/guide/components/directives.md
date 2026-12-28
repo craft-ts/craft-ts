@@ -375,7 +375,9 @@ Field({
 });
 ```
 
-The input is typed: a number field is refused here.
+The input is typed: a number field is refused here. It receives a selected field.
+For `form.a`, read from the form without a selector, see
+[Give a field to a component](/guide/forms/#give-a-field-to-a-component).
 
 ## Composition rules
 

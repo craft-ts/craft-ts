@@ -1,3 +1,77 @@
+## 0.22.0 (2026-12-28)
+
+### 📝 Notes
+
+- **Upgrading:** the breaking changes and what to change in an application are in the "Upgrading to 0.22" section of the migration page of the documentation.
+- **browser:** `@craft-ts/browser` appears in the commit list, but it is still a private prototype and is not published on npm.
+
+### Liste des commits
+
+#### 🚀 Features
+
+- **browser:** prototype mediaQuery with server value, resume and replay ([266f1d150](https://github.com/craft-ts/craft-ts/commit/266f1d150))
+- **browser:** keep accessibility preferences out of debug sessions ([53a4dbbf3](https://github.com/craft-ts/craft-ts/commit/53a4dbbf3))
+- **browser:** add focusOnMount under @craft-ts/browser/element ([2251bdccc](https://github.com/craft-ts/craft-ts/commit/2251bdccc))
+- **browser:** add elementSize, measured with ResizeObserver ([2f9ea149d](https://github.com/craft-ts/craft-ts/commit/2f9ea149d))
+- **browser:** add elementVisibility, on IntersectionObserver ([33d2890a6](https://github.com/craft-ts/craft-ts/commit/33d2890a6))
+- **browser:** add reachEnd, built on the visibility observer ([7150acc06](https://github.com/craft-ts/craft-ts/commit/7150acc06))
+- **browser:** add reduced motion, window size and clipboard sources ([fdecbb757](https://github.com/craft-ts/craft-ts/commit/fdecbb757))
+- **browser:** sample the recording of the window size ([bb2b82e33](https://github.com/craft-ts/craft-ts/commit/bb2b82e33))
+- **browser:** add dismissable, for outside presses and Escape ([3ce6e1e28](https://github.com/craft-ts/craft-ts/commit/3ce6e1e28))
+- **browser:** record the shown value again when a recording restarts ([227a72ad0](https://github.com/craft-ts/craft-ts/commit/227a72ad0))
+- **core:** name the correction in the missing-provider proof message ([2649fa154](https://github.com/craft-ts/craft-ts/commit/2649fa154))
+- **core:** let a generic member keep its signature through a shortcut ([b1e2c8d2b](https://github.com/craft-ts/craft-ts/commit/b1e2c8d2b))
+- **demo:** open the home page cart from "Try online" ([80a5bfd5f](https://github.com/craft-ts/craft-ts/commit/80a5bfd5f))
+- **dev-tools:** report composed text and arithmetic in reactive template bindings ([87f283113](https://github.com/craft-ts/craft-ts/commit/87f283113))
+- **dev-tools:** report a redundant craftAwait around a returned HTTP request ([12bdb267f](https://github.com/craft-ts/craft-ts/commit/12bdb267f))
+- **docs-herbier:** present the framework with one sentence and describe pages to crawlers ([bf18e5ea4](https://github.com/craft-ts/craft-ts/commit/bf18e5ea4))
+- **i18n:** accept a Craft reader as a translation parameter ([56f5cfbae](https://github.com/craft-ts/craft-ts/commit/56f5cfbae))
+- **router:** set the page language from the head of a route ([0b1f00861](https://github.com/craft-ts/craft-ts/commit/0b1f00861))
+
+#### 🩹 Fixes
+
+- **ai:** do not report the recorder's own storage keys as withheld ([04863cd33](https://github.com/craft-ts/craft-ts/commit/04863cd33))
+- **ai:** release app start resources when the application is destroyed ([c6e091078](https://github.com/craft-ts/craft-ts/commit/c6e091078))
+- **ai:** destroy the debug session with its application ([895071397](https://github.com/craft-ts/craft-ts/commit/895071397))
+- **ai:** keep the debug capture off the server page ([c8c9e58a3](https://github.com/craft-ts/craft-ts/commit/c8c9e58a3))
+- **ai:** let producers record their value again when a recording starts ([eb042b027](https://github.com/craft-ts/craft-ts/commit/eb042b027))
+- **component:** write the text of style, script, textarea and title without markers ([78236c30a](https://github.com/craft-ts/craft-ts/commit/78236c30a))
+- **component:** a list row holding an asyncStateNode no longer renders in a loop ([efc637147](https://github.com/craft-ts/craft-ts/commit/efc637147))
+- ⚠️ **component:** a component call in a template callback still requires its inputs ([7014d180e](https://github.com/craft-ts/craft-ts/commit/7014d180e))
+- **component:** do not report an input its service reads later ([dd7e30169](https://github.com/craft-ts/craft-ts/commit/dd7e30169))
+- **core:** keep the schema members of a state that takes an insertion ([7c9c236be](https://github.com/craft-ts/craft-ts/commit/7c9c236be))
+- **core:** keep storing a number while a numeric field is typed through a partial value ([82dd0ccfc](https://github.com/craft-ts/craft-ts/commit/82dd0ccfc))
+- **core:** remove the correlation id popstate listener on destroy ([b01b41205](https://github.com/craft-ts/craft-ts/commit/b01b41205))
+- **core:** release random runtime overrides in any order ([9e8f65250](https://github.com/craft-ts/craft-ts/commit/9e8f65250))
+- **core:** word the application-level provider message like the route one ([a0092faa3](https://github.com/craft-ts/craft-ts/commit/a0092faa3))
+- **core:** keep one type for the members of a state holding a union ([b793cf56f](https://github.com/craft-ts/craft-ts/commit/b793cf56f))
+- ⚠️ **core:** refuse a public form field where a direct CraftField is expected ([03cf47415](https://github.com/craft-ts/craft-ts/commit/03cf47415))
+- **core:** count a slow list as one wave in the loop guard ([7a400e7c7](https://github.com/craft-ts/craft-ts/commit/7a400e7c7))
+- **core:** do not count the first loader run of an instance as a restart ([04db757ec](https://github.com/craft-ts/craft-ts/commit/04db757ec))
+- **dashboard:** translate recipe run statuses ([c2c0ab8c7](https://github.com/craft-ts/craft-ts/commit/c2c0ab8c7))
+- **demo:** read the restricted value as a plain string in its label ([e5817b02c](https://github.com/craft-ts/craft-ts/commit/e5817b02c))
+- **dev-tools:** treat fieldErrorNode handlers like catchNode handlers ([2f7a00a10](https://github.com/craft-ts/craft-ts/commit/2f7a00a10))
+- **dev-tools:** report an imported helper only when its body returns written text ([8ae0af94a](https://github.com/craft-ts/craft-ts/commit/8ae0af94a))
+- **dev-tools:** accept the storage boundary in a service loader and name the insertion pipe ([8a31aedf5](https://github.com/craft-ts/craft-ts/commit/8a31aedf5))
+- **docs:** serve the Markdown pages llms.txt links to ([fe043d19f](https://github.com/craft-ts/craft-ts/commit/fe043d19f))
+- **docs-ui:** keep the home title on screen beside tall code ([b236dffc8](https://github.com/craft-ts/craft-ts/commit/b236dffc8))
+- **i18n:** check I18n.translate like the translator it calls ([95ec6a385](https://github.com/craft-ts/craft-ts/commit/95ec6a385))
+- **packaging:** keep the build's temporary files out of the shared node_modules ([38f7687b0](https://github.com/craft-ts/craft-ts/commit/38f7687b0))
+- **release:** let a private package follow any version of the group ([7ac4afca8](https://github.com/craft-ts/craft-ts/commit/7ac4afca8))
+- **session-trace:** declare where typecheck writes so a cached run restores it ([ea9d576ac](https://github.com/craft-ts/craft-ts/commit/ea9d576ac))
+
+#### ⚠️ Breaking Changes
+
+- **core:** refuse a public form field where a direct CraftField is expected ([03cf47415](https://github.com/craft-ts/craft-ts/commit/03cf47415))
+  a field read through a service shortcut is no longer
+  assignable to CraftField. Give a declared selector, or type the input
+  YieldableReactiveProperties<CraftFieldTree<T>> and read it with yield\*.
+- **component:** a component call in a template callback still requires its inputs ([7014d180e](https://github.com/craft-ts/craft-ts/commit/7014d180e))
+
+### ❤️ Thank You
+
+- Romain
+
 ## 0.21.0 (2026-12-27)
 
 ### 🚀 Features

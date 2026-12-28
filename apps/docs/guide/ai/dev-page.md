@@ -13,10 +13,10 @@ want to mutate a primitive without the UI — use `app.state` and the
 ## Connect the local MCP
 
 The tool lives on `@craft-ts/function-registry-mcp`, not on the published
-`@craft-ts/mcp` docs server. From the craft-ts repo:
+`@craft-ts/mcp` docs server. It needs Node 24.11 or later:
 
 ```sh
-npm run registry:mcp
+npx -y @craft-ts/function-registry-mcp
 ```
 
 Point Cursor at that stdio server. It already listens on `ws://127.0.0.1:3333`
@@ -29,7 +29,7 @@ Each tab has a `clientId` in `sessionStorage`. Duplicating a tab copies it; the
 broker assigns a new id (`hello/ok`) so the two tabs do not fight.
 
 Omit `clientId` when **exactly one tab is `ready`**. A ghost `reloading` card
-(HMR, F5) does not count. Two `ready` tabs → pass `clientId` from
+(a dev-server reload, F5) does not count. Two `ready` tabs → pass `clientId` from
 `registry.clients` (id, status, url). Never pick “latest”. The error is
 `Multiple ready page clients; clientId is required. Available clients: <id> ready <url>, <id> ready <url>`.
 Zero ready with several ghosts is

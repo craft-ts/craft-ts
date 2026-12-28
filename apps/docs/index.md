@@ -4,7 +4,7 @@ layout: home
 hero:
   name: '@craft-ts'
   text: 'The frontend framework your compiler understands'
-  tagline: CraftTS is an open-source TypeScript framework for web apps. Components, state, services and routes declare what they depend on, so a missing provider or an unhandled failure is a type error, not a production bug.
+  tagline: CraftTS is an open-source TypeScript framework for web apps. Components, state, services and routes declare what they depend on, so on a checked route a missing provider or an unhandled failure is a type error, not a production bug.
   note: 'Pre-1.0: the API can still change.'
 
   image:
@@ -24,7 +24,7 @@ hero:
 
 features:
   - title: Forget a provider, get a type error.
-    details: Every route proves that the services its page needs are provided.
+    details: On a route with its proof, the type check shows that the page gets the services it needs.
     link: /guide/routing/setup
   - title: Failures are part of the type.
     details: A declared failure is returned, not thrown, and each route handles the ones it can produce.
@@ -43,16 +43,28 @@ features:
     link: /guide/ai/
 ---
 
-<<< @/tests/snippets/home/cart-page.ts#home-cart
+<<< @/tests/snippets/home/cart-page.ts#home-cart-short
 
-Remove `provideCart()` and the route check fails:
+---
+
+## Forget a provider
+
+Remove `provideCart()` from the example above and the route check fails:
 
 ```text
 Type '["Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])"]'
 does not satisfy the constraint 'true'.
 ```
 
----
+This applies to a route that has its
+[proof](/resources/status#what-the-compiler-checks-and-when).
+
+Also included: [forms](/guide/forms/),
+[events](/guide/reactivity/from-event-to-source),
+[SSR](/guide/advanced/ssr-hydration), [i18n](/guide/i18n/),
+[accessibility](/guide/components/accessibility),
+[CSP](/guide/app/content-security-policy), [tests](/guide/testing/components),
+[measurements](/resources/benchmarks) and [the limits](/resources/status).
 
 ## Packages
 

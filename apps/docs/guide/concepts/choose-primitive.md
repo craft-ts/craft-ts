@@ -1,3 +1,7 @@
+---
+description: "Choose between state, query, mutation, queryParams, pathParams and asyncProcess from where a value lives and what triggers it."
+---
+
 # Which primitive should I use?
 
 There are six primitives. They share the same shape — a name, a configuration,

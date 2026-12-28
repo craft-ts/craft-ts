@@ -112,6 +112,13 @@ type CraftFieldInternals<T> = CraftField<T> & {
 };
 
 export type CraftField<T> = {
+  /**
+   * Type only: the members answer a plain call with their value. The public
+   * view of a form turns it into `'read with yield*'`, so that such a field is
+   * not taken for one read directly.
+   */
+  readonly ɵreads?: 'called directly';
+
   // Read
   value: Signal<T>;
 
@@ -866,9 +873,9 @@ export function craftField<T>(
   });
 }
 
-/** @internal */
+/** @internal Takes a field read directly as well as its public view. */
 export function ɵgetCraftFieldInternals<T>(
-  field: CraftField<T>,
+  field: Omit<CraftField<T>, 'ɵreads'>,
 ): CraftFieldInternals<T> {
   return (
     (field as unknown as Record<symbol, CraftFieldInternals<T>>)[

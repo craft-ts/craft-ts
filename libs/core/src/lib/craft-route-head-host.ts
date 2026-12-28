@@ -26,6 +26,8 @@ export type CraftJsonObject = {
 /** What a route says about its document. Every field is optional. */
 export type CraftRouteHead = {
   readonly title?: string;
+  /** `<html lang>`. An empty string says nothing, like no `lang`. */
+  readonly lang?: string;
   readonly description?: string;
   /** A path (`/animals/42`), completed with the public origin, or an absolute `http(s)` URL. */
   readonly canonical?: string;
@@ -108,6 +110,13 @@ export interface CraftHeadTag {
 
 // --- host -------------------------------------------------------------------
 
+/** What the server render says of the pages on screen. */
+export interface CraftHeadRender {
+  readonly tags: readonly CraftHeadTag[];
+  /** Of `<html>`, which the application writes: not escaped. */
+  readonly lang: string | undefined;
+}
+
 export interface CraftHeadEntry {
   /** The child match of the route this outlet sits in, `null` at the top. */
   readonly within: object | null;
@@ -131,7 +140,7 @@ export interface ɵCraftHeadEngine {
   /** What is on screen changed. */
   schedule(): void;
   /** The head of the pages on screen, evaluated now: for the server render. */
-  render(environment: CraftHeadEnvironment): readonly CraftHeadTag[];
+  render(environment: CraftHeadEnvironment): CraftHeadRender;
 }
 
 /**
@@ -211,8 +220,8 @@ export class ɵCraftHeadStore {
     this.originalTitle ??= title;
   }
 
-  render(environment: CraftHeadEnvironment): readonly CraftHeadTag[] {
-    return this.engine?.render(environment) ?? [];
+  render(environment: CraftHeadEnvironment): CraftHeadRender {
+    return this.engine?.render(environment) ?? { tags: [], lang: undefined };
   }
 }
 

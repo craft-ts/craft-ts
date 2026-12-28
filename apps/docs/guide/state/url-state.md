@@ -1,3 +1,7 @@
+---
+description: "Keep filters or pagination in the query string with queryParams, and read path segments with pathParams."
+---
+
 # URL state: `queryParams` and `pathParams`
 
 `queryParams` is a state whose home is the URL's query string. Reading and

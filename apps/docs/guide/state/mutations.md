@@ -1,3 +1,7 @@
+---
+description: "Write server data with mutation, which tracks its own loading and failures and can update a query."
+---
+
 # Mutations
 
 `mutation` is `query`'s counterpart for writes: same shape, triggered

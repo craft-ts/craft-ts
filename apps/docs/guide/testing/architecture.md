@@ -1,3 +1,7 @@
+---
+description: "Test which parts of an application may depend on each other, from its static graph, without starting it."
+---
+
 # Architecture rules
 
 Architecture tests answer one question:

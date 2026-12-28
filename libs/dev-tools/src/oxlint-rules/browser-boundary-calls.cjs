@@ -45,7 +45,8 @@ function createBrowserBoundaries(sourceCode) {
 
   /**
    * Every call of `callback` on a storage or location boundary. `adapter` tells
-   * whether the receiver is an injected adapter rather than the boundary.
+   * whether the receiver is an injected adapter rather than the boundary, and
+   * `browserGlobal` whether it is the global itself, which no test can replace.
    */
   function callsOf(callback) {
     const calls = [];
@@ -60,12 +61,16 @@ function createBrowserBoundaries(sourceCode) {
           ? unwrap(receiver.argument)
           : receiver;
       const adapter = adapters.get(calleeName(initializer));
-      const kind =
-        adapter ??
-        directBoundaries.get(coreExport(receiver)) ??
-        browserGlobals.get(globalName(receiver));
+      const boundary = adapter ?? directBoundaries.get(coreExport(receiver));
+      const kind = boundary ?? browserGlobals.get(globalName(receiver));
       if (!kind || !methods[kind].has(method)) return;
-      calls.push({ node, kind, method, adapter: Boolean(adapter) });
+      calls.push({
+        node,
+        kind,
+        method,
+        adapter: Boolean(adapter),
+        browserGlobal: !boundary,
+      });
     });
     return calls;
   }
