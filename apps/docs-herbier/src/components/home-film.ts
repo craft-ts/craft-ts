@@ -15,8 +15,8 @@ export interface HomeFilmInput {
 
 /**
  * The film of the front page: one feature request, followed from the chat to
- * production and played as a game, with the measured times of the toolchain. It
- * is rendered by `tools/home-film`, which also takes its poster.
+ * production, shot by shot, with a card for each tool of the toolchain. It is
+ * rendered by `tools/home-film`, which also takes its poster.
  *
  * Only the poster is fetched with the page: the film (a few megabytes) waits for
  * the reader to press play.
@@ -37,7 +37,7 @@ export const HomeFilm = craftComponent(
           width: 1920,
           height: 1080,
           'aria-label':
-            'A game in one level. A developer asks a coding agent for a feature. The agent runs: the type check catches its mistake at once, the lint and architecture gates pass, a recorded session is replayed until a fix passes, and the app ships in production mode. The run ends on the measured times of the toolchain.',
+            'A developer asks a coding agent for a feature. The agent writes it, and the type check, tsrs, catches its mistake at once. The app is served as it is, with only its types erased; Oxlint and the architecture rules pass. The developer tries the app and reports a wrong total: the agent replays the recorded session, fixes it, and proves the fix on the same recording. The app ships in production mode, and runs on more than one engine.',
         },
         [
           source({
@@ -48,7 +48,7 @@ export const HomeFilm = craftComponent(
       ),
       figcaption(
         { class: homeFilmUi.caption },
-        'From a prompt to production, as a speedrun: one feature request, and what the toolchain costs. One minute, no sound.',
+        'From a prompt to production: one feature request, followed shot by shot. A little over a minute, no sound.',
       ),
     ]);
   },
