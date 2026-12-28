@@ -6,8 +6,11 @@
 <title>CraftTS — from a prompt to production</title>
 <!--
   The film of the documentation's front page: one feature request, followed from the chat
-  to production. Everything on screen is a pure function of the time `t` (seconds), so the
-  same page plays live in a browser and renders frame by frame (see render.mjs).
+  to production. It is cut like a film: one shot per step, each with its own framing, and a
+  card for each tool of the toolchain. It prints no figure.
+
+  Everything on screen is a pure function of the time `t` (seconds), so the same page plays
+  live in a browser and renders frame by frame (see render.mjs).
 
     index.html             plays, in English
     index.html?lang=fr     plays, in French
@@ -28,7 +31,7 @@
     --go:#2F5D46; --on-go:#F7F4EA; --go-soft:#8FC3A0;
     --bad:#8E2F3C; --bad-bg:#F2DCDD; --bad-line:#CC9AA0; --bad-soft:#EC9AA3;
     --ochre:#7C5A0B; --ochre-bg:#F3E7C4; --ochre-line:#C6B17E; --ochre-soft:#E0B65A;
-    --code:#17261F; --code-line:#2A3731; --code-add:#243529; --code-node:#1F3129;
+    --night:#17261F; --night-line:#2A3731; --night-add:#243529;
     --c-plain:#E6E4D6; --c-kw:#A9C98F; --c-fn:#E8D6A0; --c-str:#BFD6C2; --c-pn:#B5C2B6; --c-cm:#8DA093;
     --serif:"Newsreader",ui-serif,Georgia,serif;
     --sans:"Hanken Grotesk",system-ui,sans-serif;
@@ -42,211 +45,229 @@
   svg.i{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
   i{font-style:normal}
 
-  /* ---------- intro and outro ---------- */
-  .card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-  .card img{width:150px;height:150px}
-  .card h1{margin-top:34px;font-family:var(--serif);font-weight:500;font-size:104px;letter-spacing:-2.5px;line-height:1.02}
-  .card h1 em{font-style:italic;color:var(--go)}
-  .card p{margin-top:26px;font-size:36px;color:var(--muted)}
-  #outro h1{font-size:112px}
-  #outro p{font-family:var(--serif);font-style:italic;font-size:48px;color:var(--ink);margin-top:14px}
-  #outro code{margin-top:54px;font-family:var(--mono);font-size:27px;color:var(--c-plain);background:var(--code);padding:22px 34px;border-radius:18px}
+  /* ---------- a shot: its own frame, its own camera ---------- */
+  .shot{position:absolute;inset:0;overflow:hidden;visibility:hidden;background:var(--paper)}
+  .shot.night{background:radial-gradient(1500px 1000px at 28% 24%,#20342A,#132019 72%);color:var(--c-plain)}
+  .cam{position:absolute;inset:0;transform-origin:50% 50%}
+
+  /* ---------- the card that names a step, or a tool ---------- */
+  .third{position:absolute;left:110px;bottom:128px;width:1560px}
+  .third small{display:flex;align-items:center;gap:16px;font-size:22px;font-weight:700;letter-spacing:5px;text-transform:uppercase;color:var(--go)}
+  .third small::before{content:"";width:46px;height:3px;border-radius:2px;background:currentColor}
+  .third b{display:block;margin-top:8px;font-family:var(--serif);font-weight:500;font-size:88px;letter-spacing:-1.8px;line-height:1.06}
+  .third p{margin-top:10px;font-size:33px;line-height:1.25;color:var(--muted)}
+  .traits{margin-top:22px;display:flex;gap:14px}
+  .traits span{height:56px;padding:0 24px 0 18px;border-radius:28px;background:var(--sage);border:1.5px solid var(--sage2);color:var(--go);display:flex;align-items:center;gap:11px;font-size:25px;font-weight:600;white-space:nowrap}
+  .traits svg{width:27px;height:27px;stroke-width:2.8}
+  .night .third small{color:var(--go-soft)}
+  .night .third b{color:#F2EEE3}
+  .night .third p{color:var(--c-pn)}
+  .night .traits span{background:var(--night-add);border-color:#3A5345;color:var(--c-kw)}
+
+  /* ---------- title and end ---------- */
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  #title img{width:130px;height:130px}
+  #title h1{margin-top:30px;font-family:var(--serif);font-weight:500;font-size:118px;letter-spacing:-2.8px;line-height:1.02}
+  #title h1 em,.third b em{font-style:italic;color:var(--go)}
+  #outro img{width:150px;height:150px}
+  #outro h1{margin-top:30px;font-family:var(--serif);font-weight:500;font-size:112px;letter-spacing:-2.5px;line-height:1.02}
+  #outro p{margin-top:14px;font-family:var(--serif);font-style:italic;font-size:48px}
+  #outro code{margin-top:54px;font-family:var(--mono);font-size:27px;color:var(--c-plain);background:var(--night);padding:22px 34px;border-radius:18px}
   #outro code b{color:var(--c-kw);font-weight:500}
 
-  /* ---------- frame: header, steps, progress ---------- */
-  #brand{left:72px;top:26px;height:60px;display:flex;align-items:center;gap:16px;font-family:var(--serif);font-weight:500;font-size:38px;letter-spacing:-.6px}
-  #brand img{width:54px;height:54px}
-  #steps{right:72px;top:32px;height:48px;display:flex;gap:10px}
-  .step{position:relative;height:48px;padding:0 20px;border-radius:24px;display:flex;align-items:center;gap:12px;font-size:22px;font-weight:600;letter-spacing:.4px;color:var(--subtle)}
-  .step::before{content:"";position:absolute;inset:0;border-radius:24px;background:var(--sage);opacity:var(--on,0)}
-  .step > *{position:relative}
-  .step i{font-family:var(--mono);font-size:18px;font-weight:500;opacity:.75}
-  #rule{left:72px;top:100px;width:1776px;height:3px;border-radius:2px;background:var(--line)}
-  #rule i{position:absolute;left:0;top:0;height:3px;border-radius:2px;background:var(--go);width:0}
-
-  /* ---------- chat ---------- */
-  #chat{left:72px;top:126px;width:560px;height:744px;border-radius:28px;background:var(--raised);border:1.5px solid var(--line);box-shadow:0 26px 60px -30px rgba(30,43,36,.28);overflow:hidden}
-  #chat-head{left:0;top:0;right:0;height:76px;display:flex;align-items:center;gap:14px;padding:0 26px;border-bottom:1.5px solid var(--line)}
-  .mark{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--paper);padding:9px;flex:none}
+  /* ---------- the chat, very close ---------- */
+  #say .who{left:214px;top:338px;display:flex;align-items:center;gap:18px;font-size:26px;font-weight:700;letter-spacing:5px;text-transform:uppercase;color:var(--subtle)}
+  #say .who span{width:60px;height:60px;border-radius:50%;background:var(--sage);color:var(--ink);padding:14px}
+  #say .box{left:170px;top:430px;width:1580px;height:204px;border-radius:102px;background:var(--raised);border:2.5px solid var(--line2);box-shadow:0 50px 90px -50px rgba(30,43,36,.45)}
+  #say .line{left:84px;top:0;height:204px;display:flex;align-items:center;font-weight:500;white-space:pre}
+  #say .caret{width:5px;height:1.05em;background:var(--ink);margin-left:6px;border-radius:2px}
+  #say .send{right:30px;top:30px;width:144px;height:144px;border-radius:50%;background:var(--go);color:var(--on-go);padding:38px}
+  #say .send svg{stroke-width:2.8}
+  #reply .mine{right:190px;top:128px;padding:30px 46px 34px;border-radius:50px 50px 14px 50px;background:var(--go);color:var(--on-go);font-size:52px;font-weight:500;white-space:nowrap}
+  .mark{border-radius:50%;background:var(--ink);color:var(--paper)}
   .mark svg{stroke:none;fill:currentColor}
-  #chat-head b{font-size:25px;font-weight:600}
-  #chat-head .live{margin-left:auto;width:12px;height:12px;border-radius:50%;background:var(--go)}
-  #chat-view{left:0;right:0;top:76px;height:560px;overflow:hidden}
-  #chat-list{left:26px;right:26px;top:22px}
-  #chat-view::after{content:"";position:absolute;left:0;right:0;top:0;height:30px;background:linear-gradient(180deg,var(--raised),rgba(250,247,239,0))}
-  .msg{position:absolute;left:0;right:0;display:flex}
-  .msg.dev{justify-content:flex-end}
-  .bub{max-width:420px;padding:15px 21px 16px;border-radius:22px;font-size:25px;line-height:1.3;font-weight:500}
-  .dev .bub{background:var(--go);color:var(--on-go);border-bottom-right-radius:7px}
-  .ag .bub{max-width:440px;background:var(--paper);border:1.5px solid var(--line);border-bottom-left-radius:7px}
-  .act{align-items:center;gap:12px;height:40px;font-family:var(--mono);font-size:21px;padding-left:4px}
-  .act b{font-weight:500}
-  .act .det{position:relative;flex:1;height:40px;color:var(--subtle);font-size:19.5px}
-  .act .det i{position:absolute;left:0;top:0;line-height:40px;white-space:nowrap}
-  .act .det i[data-s=err]{color:var(--bad)} .act .det i[data-s=ok]{color:var(--go)}
-  #composer{left:22px;right:22px;bottom:22px;height:64px;border-radius:32px;background:var(--paper);border:1.5px solid var(--line2);display:flex;align-items:center;padding:0 10px 0 26px;font-size:24px}
-  #composer .ph{color:var(--subtle)}
-  #composer .tx{white-space:pre}
-  #composer .caret{width:2.5px;height:30px;background:var(--ink);margin-left:2px}
-  #send{margin-left:auto;width:46px;height:46px;border-radius:50%;background:var(--go);color:var(--on-go);padding:11px;flex:none}
+  #reply .mark{left:190px;top:392px;width:104px;height:104px;padding:25px}
+  #reply .words{left:336px;top:380px;font-size:62px;font-weight:500;line-height:1.24;white-space:pre}
+  #reply .doing{left:336px;top:608px;height:88px;padding:0 36px 0 24px;border-radius:44px;background:var(--raised);border:2px solid var(--line2);display:flex;align-items:center;gap:20px;font-family:var(--mono);font-size:34px;white-space:nowrap}
+  .spin{width:42px;height:42px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--go)}
 
-  /* state icon: running ring, passed, failed */
-  .st{position:relative;width:30px;height:30px;flex:none}
-  .st i{position:absolute;inset:0;border-radius:50%}
-  .st .ring{border:3px solid var(--line);border-top-color:var(--go)}
-  .st .ok{background:var(--go);color:var(--on-go);padding:6px}
-  .st .err{background:var(--bad);color:var(--on-go);padding:7px}
-  .st svg{stroke-width:3.4}
-  .st.s{width:24px;height:24px} .st.s .ok{padding:5px} .st.s .ring{border-width:2.5px}
-  .st.l{width:42px;height:42px} .st.l .ok{padding:9px} .st.l .err{padding:10px} .st.l .ring{border-width:4px}
+  /* ---------- the editor, seen at an angle ---------- */
+  #editor .cam{perspective:2200px}
+  #sheet{left:170px;top:96px;width:1960px;height:740px;border-radius:30px;background:var(--night);border:2px solid var(--night-line);box-shadow:0 70px 140px -50px rgba(0,0,0,.7);transform-origin:30% 50%}
+  #sheet .tab{left:0;top:0;right:0;height:78px;border-bottom:2px solid var(--night-line);display:flex;align-items:center;gap:16px;padding-left:44px;font-family:var(--mono);font-size:28px;color:var(--c-pn)}
+  #sheet .tab::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--go-soft)}
+  #code{left:0;right:0;top:102px;font-family:var(--mono);font-size:38px;color:var(--c-plain)}
+  .ln{position:absolute;left:0;right:0;height:64px;line-height:64px;white-space:pre}
+  .ln .no{position:absolute;left:0;width:84px;text-align:right;color:#55685C;font-size:28px}
+  .ln .src{position:absolute;left:126px}
+  .ln.new::before{content:"";position:absolute;inset:0;background:var(--night-add);border-left:6px solid var(--go-soft);opacity:var(--tint,0)}
+  .ty{display:inline-block;overflow:hidden;vertical-align:top;white-space:pre}
+  .k{color:var(--c-kw)} .f{color:var(--c-fn)} .s{color:var(--c-str)} .p{color:var(--c-pn)}
+  .aside{left:110px;bottom:128px;font-family:var(--serif);font-style:italic;font-size:54px;letter-spacing:-.6px;color:#E6E4D6}
 
-  /* ---------- work: the three scenes ---------- */
-  #work{left:672px;top:126px;width:1176px;height:744px}
-  .scene{position:absolute;inset:0}
-  .panel{position:absolute;border-radius:24px;background:var(--raised);border:1.5px solid var(--line);box-shadow:0 26px 60px -30px rgba(30,43,36,.28)}
+  /* ---------- the whole project, checked at once ---------- */
+  .tile{position:absolute;width:226px;height:70px;border-radius:14px;background:var(--raised);border:1.5px solid var(--line);display:flex;align-items:center;padding-left:18px;font-family:var(--mono);font-size:19px;white-space:nowrap;overflow:hidden}
+  .tile::before{content:"";position:absolute;inset:-1.5px;border-radius:14px;background:var(--sage);border:1.5px solid var(--sage2);opacity:var(--ok,0)}
+  .tile::after{content:"";position:absolute;inset:-1.5px;border-radius:14px;background:var(--bad-bg);border:2.5px solid var(--bad);opacity:var(--ko,0)}
+  .tile span{position:relative;z-index:1}
+  #scan{left:0;top:54px;width:14px;height:580px;margin-left:-7px;border-radius:7px;background:linear-gradient(180deg,rgba(143,195,160,0),var(--go-soft) 18%,var(--go) 50%,var(--go-soft) 82%,rgba(143,195,160,0));box-shadow:0 0 60px 22px rgba(143,195,160,.6)}
 
-  /* scene 1: editor and gates */
-  #editor{position:absolute;left:0;top:0;width:1176px;height:444px;border-radius:24px;background:var(--code);overflow:hidden;box-shadow:0 26px 60px -28px rgba(15,25,20,.55)}
-  #tabs{left:0;top:0;right:0;height:56px;border-bottom:1.5px solid var(--code-line);font-family:var(--mono);font-size:20px;color:var(--c-pn)}
-  #tabs span{position:absolute;left:28px;top:0;line-height:56px;display:flex;align-items:center;gap:12px}
-  #tabs span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--go-soft)}
-  #code{left:0;right:0;top:68px;height:368px;font-family:var(--mono);font-size:24px;color:var(--c-plain)}
-  .ln{position:absolute;left:0;right:0;height:40px;line-height:40px;white-space:pre}
-  .ln .no{position:absolute;left:0;width:52px;text-align:right;color:#55685C;font-size:19px}
-  .ln .src{position:absolute;left:78px}
-  .ln.new::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:var(--code-add);border-left:4px solid var(--go-soft);opacity:var(--tint,0)}
-  .ty{display:inline-block;overflow:hidden;vertical-align:top;white-space:pre;height:40px}
-  .k{color:var(--c-kw)} .f{color:var(--c-fn)} .s{color:var(--c-str)} .p{color:var(--c-pn)} .c{color:var(--c-cm)}
-  .plist{position:relative}
-  .plist .glow{position:absolute;left:-7px;right:-7px;top:3px;bottom:3px;border:2px solid var(--ochre-soft);border-radius:9px;opacity:0}
-  .fix{background:var(--code-add);box-shadow:0 0 0 0 var(--code-add)}
-  #scan{left:0;right:0;height:40px;background:linear-gradient(180deg,rgba(143,195,160,0),rgba(143,195,160,.16));border-bottom:2px solid var(--go-soft)}
-  #graph{left:0;top:56px;width:1176px;height:388px}
-  #graph text{font-family:var(--mono);font-size:20px;fill:var(--c-plain);text-anchor:middle;dominant-baseline:central}
-  #graph .col{font-family:var(--sans);font-size:17px;font-weight:600;letter-spacing:2.2px;fill:var(--c-cm)}
-  #graph .node rect{fill:var(--code-node);stroke:#3F5348;stroke-width:1.5}
-  #graph .node .hi{fill:#27402F;stroke:var(--go-soft);stroke-width:2}
-  #graph .edge{fill:none;stroke:#6F8A7A;stroke-width:2.2}
-  #graph .dot{fill:var(--go-soft)}
-  #graph .ban{fill:none;stroke:var(--bad-soft);stroke-width:2.5;stroke-dasharray:9 9}
-  #graph .x circle{fill:var(--code);stroke:var(--bad-soft);stroke-width:2.5}
-  #graph .x path{stroke:var(--bad-soft);stroke-width:3;stroke-linecap:round}
+  /* ---------- the error, very close ---------- */
+  #error .where{left:190px;top:214px;display:flex;align-items:center;gap:18px;font-family:var(--mono);font-size:34px;color:var(--subtle)}
+  #error .where span{width:52px;height:52px;border-radius:50%;background:var(--bad);color:var(--on-go);padding:13px}
+  #error .where svg{stroke-width:3.4}
+  #error .what{left:190px;top:306px;font-family:var(--mono);font-size:58px;font-weight:500;line-height:1.3;color:var(--bad);white-space:pre}
+  #error .how{left:190px;top:522px;display:flex;align-items:center;gap:26px;font-family:var(--mono);font-size:58px;white-space:nowrap}
+  #error .how u{text-decoration:none;font-family:var(--sans);font-size:32px;font-weight:700;letter-spacing:2px;color:var(--ochre);background:var(--ochre-bg);border:2px solid var(--ochre-line);border-radius:14px;padding:6px 18px}
+  #error .how span{position:relative;padding:6px 16px;margin-left:-16px}
+  #error .how span::before{content:"";position:absolute;left:0;top:0;bottom:0;border-radius:14px;background:var(--ochre-bg);width:var(--lit,0%)}
+  #error .how em{position:relative;font-style:normal}
+  #error .aside{color:var(--ink)}
 
-  .gate{top:464px;height:280px;overflow:hidden}
-  .gh{left:26px;top:22px;height:56px;display:flex;align-items:center;gap:16px;white-space:nowrap}
-  .gh b{display:block;font-size:28px;font-weight:600;line-height:1.1}
-  .gh small{display:block;font-family:var(--mono);font-size:18px;color:var(--subtle);margin-top:3px}
-  .sweep{left:0;right:0;top:96px;height:3px;background:var(--line)}
-  .sweep i{position:absolute;left:0;top:0;height:3px;background:var(--go);width:0}
-  .ticks{left:26px;top:118px;right:20px}
-  .tick{display:flex;align-items:center;gap:11px;height:46px;font-family:var(--mono);font-size:19px;white-space:nowrap}
-  .big{left:0;top:99px;width:1176px;height:181px}
-  .errbox{left:30px;top:20px;right:30px;font-family:var(--mono);white-space:nowrap}
-  .errbox .where{font-size:20px;color:var(--subtle)}
-  .errbox .what{margin-top:10px;font-size:26px;font-weight:500;color:var(--bad)}
-  .errbox .how{margin-top:12px;font-size:26px;display:flex;align-items:center;gap:16px}
-  .errbox .how u{position:relative;text-decoration:none;font-family:var(--sans);font-size:20px;font-weight:700;letter-spacing:1.2px;color:var(--ochre);background:var(--ochre-bg);border:1.5px solid var(--ochre-line);border-radius:10px;padding:4px 12px}
-  .errbox .how span{position:relative;padding:4px 10px;margin-left:-10px;border-radius:9px}
-  .errbox .how span::before{content:"";position:absolute;inset:0;border-radius:9px;background:var(--ochre-bg);opacity:var(--pulse,0)}
-  .errbox .how span em{position:relative;font-style:normal}
-  .idlebox{left:30px;top:62px;font-family:var(--mono);font-size:22px;color:var(--subtle)}
-  .okbox{left:30px;top:44px;display:flex;align-items:center;gap:22px}
-  .okbox b{display:block;font-size:36px;font-weight:600;color:var(--go);line-height:1.1}
-  .okbox small{display:block;font-family:var(--mono);font-size:20px;color:var(--subtle);margin-top:6px}
+  /* ---------- one line, fixed ---------- */
+  .big-code{font-family:var(--mono);font-size:52px;white-space:pre;color:var(--c-plain)}
+  #fix .file,#patch .file{left:166px;font-family:var(--mono);font-size:28px;color:var(--c-cm)}
+  #fix .file{top:300px}
+  #fix .big-code{left:166px;top:376px;height:84px;line-height:84px}
+  #fix .ty{background:var(--night-add);height:84px;border-radius:10px}
+  #flash{left:0;top:0;width:20px;height:1080px;margin-left:-10px;background:var(--go-soft);box-shadow:0 0 120px 60px rgba(143,195,160,.55)}
+  #stamp{left:166px;top:560px;display:flex;align-items:center;gap:30px;font-size:74px;font-weight:600;color:#F2EEE3;transform-origin:0 50%}
+  #stamp span{width:104px;height:104px;border-radius:50%;background:var(--go-soft);color:var(--night);padding:24px}
+  #stamp svg{stroke-width:3.2}
 
-  /* scene 2: the app, and the session it leaves */
-  #browser{left:0;top:0;width:1176px;height:420px;overflow:hidden;background:#FFFDF8}
-  #bar{left:0;top:0;right:0;height:52px;background:#ECE7D8;border-bottom:1.5px solid var(--line);display:flex;align-items:center;gap:9px;padding:0 22px}
-  #bar > i{width:12px;height:12px;border-radius:50%;background:var(--line2)}
-  #bar span{margin-left:16px;height:32px;line-height:32px;padding:0 18px;border-radius:16px;background:var(--raised);font-family:var(--mono);font-size:18px;color:var(--muted)}
-  #page{left:0;top:52px;width:1176px;height:368px}
-  #page h2{left:64px;top:22px;font-family:var(--serif);font-weight:500;font-size:42px;letter-spacing:-.6px;line-height:1.1}
-  .row{left:64px;right:64px;display:flex;justify-content:space-between;align-items:baseline;font-size:28px;font-variant-numeric:tabular-nums}
-  .row span:last-child{font-weight:600}
-  #r-items{top:96px;font-weight:600}
-  #r-disc{top:232px;color:var(--go);font-weight:600;font-size:26px}
-  #r-line{left:64px;right:64px;top:282px;height:1.5px;background:var(--line)}
-  #r-total{top:296px;font-size:32px;font-weight:700}
-  #r-total span:last-child{position:relative;font-size:36px;font-weight:700}
-  #sum{position:relative;display:inline-block}
-  #ring{left:-16px;right:-16px;top:-4px;bottom:-4px;border-radius:14px;border:3px solid var(--ochre-soft)}
-  #field{left:64px;top:152px;width:360px;height:60px;border-radius:14px;border:1.5px solid var(--line2);background:var(--raised);display:flex;align-items:center;padding:0 20px;font-family:var(--mono);font-size:23px;letter-spacing:1px}
-  #field .ph{font-family:var(--sans);letter-spacing:0;color:var(--subtle)}
-  #field .caret{width:2px;height:28px;background:var(--ink);margin-left:2px}
-  .btn{height:60px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;overflow:hidden}
+  /* ---------- only the types to erase ---------- */
+  #erase .kicker{left:166px;top:268px;font-size:24px;font-weight:700;letter-spacing:6px;color:var(--go-soft)}
+  #erase .big-code{left:166px;font-size:54px;height:90px;line-height:90px}
+  #erase .type{display:inline-block;overflow:hidden;vertical-align:top;height:90px;border-radius:10px;color:var(--ochre-soft);background:rgba(224,182,90,.16)}
+
+  /* ---------- the app, in a browser ---------- */
+  .window{position:absolute;border-radius:26px;background:#FFFDF8;border:2px solid var(--line2);box-shadow:0 60px 120px -50px rgba(30,43,36,.55);overflow:hidden}
+  .window .bar{position:absolute;left:0;top:0;right:0;background:#ECE7D8;border-bottom:2px solid var(--line);display:flex;align-items:center;gap:11px}
+  .window .bar > i{border-radius:50%;background:var(--line2)}
+  .window .bar span{border-radius:99px;background:var(--raised);font-family:var(--mono);color:var(--muted)}
+  .page h2{position:absolute;font-family:var(--serif);font-weight:500;letter-spacing:-.8px;line-height:1.1}
+  .row{position:absolute;display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}
+  .field{position:absolute;border:2px solid var(--line2);background:var(--raised);display:flex;align-items:center;font-family:var(--mono);letter-spacing:1.5px}
+  .field .ph{font-family:var(--sans);letter-spacing:0;color:var(--subtle)}
+  .field .caret{width:3px;height:1.2em;background:var(--ink);margin-left:3px}
+  .btn{position:absolute;display:flex;align-items:center;justify-content:center;font-weight:600;overflow:hidden}
   .btn::after{content:"";position:absolute;inset:0;background:var(--ink);opacity:var(--hit,0)}
-  #apply{left:440px;top:152px;width:156px;border:1.5px solid var(--go);color:var(--go)}
-  #add{right:64px;top:152px;width:190px;background:var(--go);color:var(--on-go)}
-  #cursor{left:0;top:0;width:34px;height:34px;filter:drop-shadow(0 3px 5px rgba(30,43,36,.35))}
-  #ripple{left:0;top:0;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:3px solid var(--go)}
+  .btn.quiet{border:2px solid var(--go);color:var(--go)}
+  .btn.loud{background:var(--go);color:var(--on-go)}
+  .hair{position:absolute;height:2px;background:var(--line)}
 
-  #session{left:0;top:440px;width:1176px;height:304px;overflow:hidden}
-  #s-head{left:34px;top:24px;height:40px;display:flex;align-items:center;gap:14px}
-  #s-head b{font-size:26px;font-weight:600}
-  #s-head small{font-family:var(--mono);font-size:19px;color:var(--subtle)}
-  #chip{right:34px;top:24px;height:40px;width:190px}
-  #chip span{position:absolute;right:0;top:0;height:40px;padding:0 18px;border-radius:20px;display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:1.6px;white-space:nowrap}
-  #chip span::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
-  #chip .rec{color:var(--bad);border:1.5px solid var(--bad-line);background:var(--bad-bg)}
-  #chip .rep{color:var(--ochre);border:1.5px solid var(--ochre-line);background:var(--ochre-bg)}
-  #chip .won{color:var(--go);border:1.5px solid var(--sage2);background:var(--sage)}
-  #lane{left:0;top:0;width:1176px;height:210px}
-  #track{left:96px;top:127px;width:984px;height:3px;border-radius:2px;background:var(--line2)}
-  .ev{width:0;height:0;top:128px}
-  .ev .pin{left:-15px;top:-15px;width:30px;height:30px}
-  .ev .pin > i{position:absolute;inset:0;border-radius:50%}
-  .ev .pin .raw{background:var(--ink)}
-  .ev .pin .ok{background:var(--go);color:var(--on-go);padding:6px}
-  .ev .pin .err{background:var(--bad);color:var(--on-go);padding:7px}
-  .ev .pin svg{stroke-width:3.4}
-  .ev label{left:-150px;width:300px;top:28px;text-align:center;font-family:var(--mono);font-size:20px;color:var(--muted);white-space:nowrap}
-  .ev small{left:-150px;width:300px;top:58px;text-align:center;font-family:var(--mono);font-size:17.5px;color:var(--subtle);white-space:nowrap}
-  .ev .tag{left:-110px;width:220px;top:-66px;display:flex;justify-content:center}
-  .ev .tag span{position:absolute;top:0;height:36px;line-height:36px;padding:0 14px;border-radius:10px;font-family:var(--mono);font-size:19px;font-weight:500;white-space:nowrap}
-  .ev .tag .bad{color:var(--bad);background:var(--bad-bg);border:1.5px solid var(--bad-line);line-height:33px}
-  .ev .tag .good{color:var(--go);background:var(--sage);border:1.5px solid var(--sage2);line-height:33px}
-  #head{top:84px;width:3px;height:26px;margin-left:-1.5px;border-radius:2px;background:var(--ochre)}
-  #head::before{content:"";position:absolute;left:-7.5px;top:-10px;border:9px solid transparent;border-top:12px solid var(--ochre);border-bottom:0}
-  #patch{left:34px;right:34px;top:202px;height:86px;border-radius:14px;background:var(--code);font-family:var(--mono);font-size:20px;color:var(--c-plain);overflow:hidden}
-  #patch div{position:absolute;left:0;right:0;height:38px;line-height:38px;padding-left:20px;white-space:pre}
-  #patch .del{top:5px;color:var(--bad-soft)}
-  #patch .ins{top:43px;color:var(--c-kw);background:var(--code-add)}
-  #patch small{position:absolute;right:18px;top:6px;line-height:38px;font-size:17px;color:var(--c-cm)}
+  #served .term{left:110px;top:104px;width:404px;height:158px;border-radius:20px;background:var(--night);padding:26px 30px;font-family:var(--mono);font-size:27px;line-height:1.75;color:var(--c-plain)}
+  #served .term i{color:var(--c-cm)}
+  #served .term b{font-weight:500;color:var(--c-kw)}
+  #served .window{left:590px;top:64px;width:1220px;height:590px;transform-origin:50% 100%}
+  #served .bar{height:58px;padding:0 22px} #served .bar > i{width:13px;height:13px} #served .bar span{margin-left:14px;height:36px;line-height:36px;padding:0 20px;font-size:20px}
+  #served .page{position:absolute;left:0;top:58px;right:0;bottom:0}
+  #served h2{left:64px;top:26px;font-size:58px}
+  #served .row{left:64px;right:64px;font-size:34px}
+  #served .field{left:64px;top:206px;width:440px;height:78px;border-radius:16px;padding:0 24px;font-size:30px}
+  #served .btn{top:206px;height:78px;border-radius:16px;font-size:32px}
 
-  /* scene 3: production, and the hosts */
-  #mode{left:0;top:0;width:1176px;height:230px}
-  #switch{left:348px;top:0;width:480px;height:76px;border-radius:38px;background:#E6E1D1;border:1.5px solid var(--line)}
-  #knob{left:5px;top:5px;width:233px;height:63px;border-radius:32px;background:var(--ink)}
-  #switch span{position:absolute;top:0;width:240px;height:73px;line-height:73px;text-align:center;font-size:24px;font-weight:600}
-  #switch .dev{left:0} #switch .prod{left:237px}
-  #tools{left:0;top:116px;width:1176px;display:flex;justify-content:center;gap:14px}
-  .tool{position:relative;height:52px;padding:0 22px 0 18px;border-radius:26px;display:flex;align-items:center;gap:11px;font-family:var(--mono);font-size:20px;white-space:nowrap;border:1.5px solid var(--line)}
-  .tool::before{content:"";position:absolute;inset:-1.5px;border-radius:26px;background:var(--sage);border:1.5px solid var(--sage2);opacity:var(--on,1)}
-  .tool > *{position:relative}
-  .tool i{width:10px;height:10px;border-radius:50%;background:var(--go);opacity:var(--on,1)}
-  .tool s{text-decoration:none;position:relative}
-  .tool s::after{content:"";position:absolute;left:0;top:52%;height:2px;background:var(--subtle);width:calc((1 - var(--on,1)) * 100%)}
-  #hosts{left:0;top:0;width:1176px;height:744px}
-  #app{left:373px;top:196px;width:430px;height:100px;display:flex;align-items:center;gap:18px;padding:0 26px}
-  #app img{width:50px;height:50px}
-  #app b{display:block;font-size:27px;font-weight:600;line-height:1.1}
-  #app small{display:block;font-family:var(--mono);font-size:17px;color:var(--subtle);margin-top:5px;white-space:nowrap}
-  #fan{left:0;top:0;width:1176px;height:744px}
-  #fan path{fill:none;stroke:var(--line2);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-  #via{left:488px;top:330px;width:200px;height:40px;border-radius:20px;background:var(--paper);border:1.5px solid var(--line2);text-align:center;line-height:37px;font-family:var(--mono);font-size:19px;color:var(--muted)}
-  .host{top:440px;width:258px;height:206px;padding:28px 0 0 28px}
-  .host .ic{width:54px;height:54px;color:var(--muted)}
-  .host .ic svg{stroke-width:1.9}
-  .host b{display:block;margin-top:22px;font-size:29px;font-weight:600;line-height:1.1}
-  .host small{display:block;margin-top:8px;font-family:var(--mono);font-size:19px;color:var(--subtle)}
-  .host.new{background:var(--sage);border-color:var(--go)}
-  .host.new .ic{color:var(--go)} .host.new small{color:var(--go)}
-  #same{left:0;top:682px;width:1176px;text-align:center;font-size:25px;color:var(--muted)}
+  /* ---------- lint: the file goes by ---------- */
+  #lint .scroll{left:110px;top:56px;width:1050px;height:640px;overflow:hidden;border-radius:26px;background:var(--night);border:2px solid var(--night-line)}
+  #lint .column{left:0;top:0;right:0;font-family:var(--mono);font-size:30px;color:var(--c-plain)}
+  #lint .l{position:absolute;left:0;right:0;height:54px;line-height:54px;white-space:pre}
+  #lint .l i{position:absolute;left:26px;top:13px;width:28px;height:28px;border-radius:50%;background:var(--go-soft);color:var(--night);padding:6px}
+  #lint .l i svg{stroke-width:3.6}
+  #lint .l .t{position:absolute;left:84px;opacity:.78}
+  #lint .band{left:0;right:0;top:560px;height:54px;background:rgba(143,195,160,.13);border-top:2px solid rgba(143,195,160,.5);border-bottom:2px solid rgba(143,195,160,.5)}
+  .rule{position:absolute;left:1230px;height:80px;padding:0 34px 0 22px;border-radius:40px;background:var(--night-add);border:2px solid #3A5345;display:flex;align-items:center;gap:18px;font-family:var(--mono);font-size:31px;color:var(--c-plain);white-space:nowrap}
+  .rule i{width:40px;height:40px;border-radius:50%;background:var(--go-soft);color:var(--night);padding:8px}
+  .rule svg{stroke-width:3.4}
+  #lint .more{left:1250px;top:470px;font-size:30px;color:var(--c-pn)}
 
-  /* ---------- caption ---------- */
-  .cap{left:72px;top:912px;width:1776px;text-align:center}
-  .cap h3{font-family:var(--serif);font-weight:500;font-size:50px;letter-spacing:-.9px;line-height:1.1}
-  .cap p{margin-top:12px;font-size:27px;line-height:1.3;color:var(--muted)}
+  /* ---------- the static graph ---------- */
+  #net{left:110px;top:36px;width:1700px;height:640px}
+  #net text{font-family:var(--mono);font-size:27px;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+  #net .col{font-family:var(--sans);font-size:21px;font-weight:700;letter-spacing:4px;fill:var(--subtle)}
+  #net .node rect{fill:var(--raised);stroke:var(--ink);stroke-width:2.2}
+  #net .edge{fill:none;stroke:#8C988F;stroke-width:2.6}
+  #net .ban{fill:none;stroke:var(--bad);stroke-width:3.2;stroke-dasharray:12 11}
+  #net .x circle{fill:var(--paper);stroke:var(--bad);stroke-width:3.2}
+  #net .x path{stroke:var(--bad);stroke-width:4;stroke-linecap:round}
+
+  /* ---------- one compiler, three readers ---------- */
+  #hub{left:230px;top:150px;width:440px;height:440px;border-radius:50%;border:3px solid var(--go-soft);background:radial-gradient(circle at 50% 40%,#2B4638,#1A2C23);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  #hub b{font-family:var(--mono);font-size:88px;font-weight:600;color:#F2EEE3;letter-spacing:-2px}
+  #hub span{margin-top:8px;font-family:var(--mono);font-size:23px;line-height:1.5;color:var(--c-kw)}
+  #wires{left:0;top:0;width:1920px;height:1080px}
+  #wires path{fill:none;stroke:var(--go-soft);stroke-width:3.5;stroke-linecap:round}
+  .reader{position:absolute;left:1010px;width:800px;height:118px;border-radius:26px;background:#20342A;border:2px solid #3A5345;display:flex;align-items:center;gap:26px;padding-left:30px;font-size:37px;font-weight:600;color:#F2EEE3;white-space:nowrap}
+  .reader i{width:58px;height:58px;border-radius:50%;background:var(--go-soft);color:var(--night);padding:13px}
+  .reader svg{stroke-width:3.2}
+
+  /* ---------- three checks, cut fast ---------- */
+  #montage .card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:54px;font-size:190px;font-weight:800;letter-spacing:-5px}
+  #montage .card i{width:190px;height:190px;border-radius:50%;padding:44px}
+  #montage .card svg{stroke-width:3.4}
+  #montage .a{background:var(--go);color:var(--on-go)} #montage .a i{background:var(--on-go);color:var(--go)}
+  #montage .b{background:var(--paper);color:var(--go)} #montage .b i{background:var(--go);color:var(--on-go)}
+  #montage .c{background:var(--night);color:var(--go-soft)} #montage .c i{background:var(--go-soft);color:var(--night)}
+  #montage .d{background:var(--paper);color:var(--ink);font-family:var(--serif);font-style:italic;font-weight:500;font-size:270px;letter-spacing:-8px}
+
+  /* ---------- the developer tries the app ---------- */
+  #play .window{left:210px;top:40px;width:1500px;height:640px}
+  #play .bar{height:66px;padding:0 26px} #play .bar > i{width:15px;height:15px} #play .bar span{margin-left:16px;height:40px;line-height:40px;padding:0 24px;font-size:22px}
+  #rec{position:absolute;right:22px;top:12px;height:42px;padding:0 20px;border-radius:21px;display:flex;align-items:center;gap:11px;font-size:20px;font-weight:700;letter-spacing:2px;color:var(--bad);border:2px solid var(--bad-line);background:var(--bad-bg)}
+  #rec::before{content:"";width:12px;height:12px;border-radius:50%;background:currentColor}
+  #play .page{position:absolute;left:0;top:66px;right:0;bottom:0}
+  #play h2{left:84px;top:26px;font-size:66px}
+  #play .row{left:84px;right:84px;font-size:40px}
+  #play .field{left:84px;top:226px;width:540px;height:90px;border-radius:18px;padding:0 28px;font-size:35px}
+  #play .btn{top:226px;height:90px;border-radius:18px;font-size:37px}
+  #cursor{left:0;top:0;width:50px;height:50px;filter:drop-shadow(0 5px 8px rgba(30,43,36,.4))}
+  #ripple{left:0;top:0;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;border:5px solid var(--go)}
+  #total .row{left:240px;right:240px}
+  #total .disc{top:262px;font-size:76px;font-weight:600;color:var(--go)}
+  #total .hair{left:240px;right:240px;top:420px;height:3px}
+  #total .sum{top:470px;font-size:150px;font-weight:700;letter-spacing:-3px;align-items:center}
+  #total .sum span + span{position:relative}
+  #doubt{left:-38px;right:-38px;top:6px;bottom:6px;border-radius:34px;border:8px solid var(--ochre-soft)}
+
+  /* ---------- the session, as a strip of film ---------- */
+  #band{left:-60px;top:112px;width:2040px;height:468px;background:#0B130F;border-top:2px solid var(--night-line);border-bottom:2px solid var(--night-line)}
+  #band::before,#band::after{content:"";position:absolute;left:0;right:0;height:22px;background:repeating-linear-gradient(90deg,#2A3731 0 34px,rgba(42,55,49,0) 34px 78px);border-radius:6px}
+  #band::before{top:18px} #band::after{bottom:18px}
+  .frame{position:absolute;top:186px;width:500px;height:320px;border-radius:20px;background:#FFFDF8;color:var(--ink);overflow:hidden}
+  .frame h2{position:absolute;left:30px;top:18px;font-family:var(--serif);font-weight:500;font-size:38px}
+  .frame .row{left:30px;right:30px;font-size:27px}
+  .frame .code{position:absolute;left:30px;top:126px;height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line2);background:var(--raised);font-family:var(--mono);font-size:23px;line-height:40px;letter-spacing:1px}
+  .frame .hair{left:30px;right:30px;top:232px}
+  .frame .edge{position:absolute;inset:0;border-radius:20px;border:7px solid var(--go-soft)}
+  .frame .edge.ko{border-color:var(--bad-soft)}
+  .verdict{position:absolute;top:150px;width:84px;height:84px;border-radius:50%;padding:19px}
+  .verdict svg{stroke-width:3.4}
+  .verdict.ok{background:var(--go-soft);color:var(--night)} .verdict.ko{background:var(--bad-soft);color:var(--night)}
+  .cue{position:absolute;top:606px;width:500px;text-align:center;font-family:var(--mono);font-size:28px;color:var(--c-pn)}
+  #needle{left:0;top:96px;width:8px;height:500px;margin-left:-4px;border-radius:4px;background:var(--ochre-soft);box-shadow:0 0 40px 10px rgba(224,182,90,.45)}
+
+  /* ---------- the patch ---------- */
+  #patch .mark{left:166px;top:150px;width:88px;height:88px;padding:21px;background:#F2EEE3;color:var(--night)}
+  #patch .says{left:284px;top:160px;font-size:50px;font-weight:500;color:#F2EEE3;white-space:nowrap}
+  #patch .file{top:384px}
+  #patch .big-code{left:166px;font-size:40px;height:76px;line-height:76px;padding:0 22px;margin-left:-22px;border-radius:12px}
+  #patch .del{top:446px;color:var(--bad-soft)}
+  #patch .ins{top:534px;color:var(--c-kw);background:var(--night-add)}
+
+  /* ---------- production mode, and the engines ---------- */
+  #switch{left:500px;top:150px;width:920px;height:150px;border-radius:75px;background:#E6E1D1;border:2px solid var(--line)}
+  #knob{left:9px;top:9px;width:448px;height:128px;border-radius:64px;background:var(--ink)}
+  #switch span{position:absolute;top:0;width:460px;height:146px;line-height:146px;text-align:center;font-size:46px;font-weight:600}
+  #switch .dev{left:0} #switch .prod{left:456px}
+  #gear{left:0;top:404px;width:1920px;display:flex;justify-content:center;gap:22px}
+  .gear{height:86px;padding:0 36px 0 28px;border-radius:43px;background:var(--sage);border:2px solid var(--sage2);display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:33px;white-space:nowrap}
+  .gear i{width:16px;height:16px;border-radius:50%;background:var(--go)}
+  .host{position:absolute;top:120px;width:392px;height:400px;border-radius:30px;background:var(--raised);border:2.5px solid var(--line2);padding:44px 0 0 44px}
+  .host .glow{position:absolute;inset:-2.5px;border-radius:30px;background:var(--sage);border:3px solid var(--go)}
+  .host > *:not(.glow){position:relative}
+  .host .ic{width:92px;height:92px;color:var(--muted)}
+  .host .ic svg{stroke-width:1.7}
+  .host b{display:block;margin-top:50px;font-size:52px;font-weight:600;line-height:1.05}
+  .host span{display:block;margin-top:12px;font-family:var(--mono);font-size:27px;color:var(--subtle)}
 
   /* ---------- live controls (never in a capture) ---------- */
   #ctl{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:14px;background:rgba(23,38,31,.86);color:#E6E4D6;font:13px var(--mono);z-index:9}
@@ -258,132 +279,156 @@
 <svg width="0" height="0" style="position:absolute">
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
-  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.5c.9 5.6 3.3 8.3 9.5 10.500-6.200 2.200-8.600 4.900-9.500 10.500-.9-5.600-3.300-8.300-9.500-10.500 6.200-2.200 8.600-4.900 9.500-10.500z"/></symbol>
-  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5.500M6 11.500l6-6 6 6"/></symbol>
-  <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="M2.500 9h19M6 6.500h.01M9 6.500h.01"/></symbol>
-  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3.500" width="18" height="7" rx="2.200"/><rect x="3" y="13.500" width="18" height="7" rx="2.200"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></symbol>
-  <symbol id="i-term" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="M7 10l3 2.500-3 2.500M12.500 15H17"/></symbol>
-  <symbol id="i-engine" viewBox="0 0 24 24"><path d="M12 2.500l8.200 4.750v9.500L12 21.500l-8.200-4.750v-9.500z"/><path d="M13 7.500l-3.500 5h5l-3.500 5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.5c.9 5.6 3.3 8.3 9.5 10.5-6.2 2.2-8.6 4.9-9.5 10.5-.9-5.6-3.3-8.3-9.5-10.5 6.2-2.2 8.6-4.9 9.5-10.5z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 3.8-6.5 8-6.5s7.2 2.3 8 6.5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15.5h3"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M2.5 9h19M6 6.5h.01M9 6.5h.01"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="7" rx="2.2"/><rect x="3" y="13.5" width="18" height="7" rx="2.2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M7 10l3 2.5-3 2.5M12.5 15H17"/></symbol>
+  <symbol id="i-engine" viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M13 7.5l-3.5 5h5l-3.5 5"/></symbol>
 </svg>
 
 <div id="stage">
 
-  <section class="card" id="intro">
+  <section class="shot" id="title"><div class="cam center">
     <img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
-    <h1 data-t="introTitle"></h1>
-    <p data-t="introSub"></p>
+    <h1 data-t="title"></h1>
+  </div></section>
+
+  <!-- the composer, very close: the developer asks, reports, ships -->
+  <section class="shot" id="say"><div class="cam">
+    <div class="abs who"><span><svg class="i"><use href="#i-dev"/></svg></span><i data-t="dev"></i></div>
+    <div class="abs box">
+      <div class="abs line"><span class="tx"></span><span class="caret"></span></div>
+      <div class="abs send"><svg class="i"><use href="#i-up"/></svg></div>
+    </div>
+  </div></section>
+
+  <section class="shot" id="reply"><div class="cam">
+    <div class="abs mine" data-t="ask"></div>
+    <div class="abs mark"><svg class="i"><use href="#i-spark"/></svg></div>
+    <div class="abs words"></div>
+    <div class="abs doing"><span class="spin"></span><i data-t="editing"></i></div>
+  </div></section>
+
+  <section class="shot night" id="editor"><div class="cam">
+    <div class="abs" id="sheet"><div class="abs tab">cart-page.ts</div><div class="abs" id="code"></div></div>
+  </div><div class="abs aside" data-t="writes"></div></section>
+
+  <section class="shot" id="check"><div class="cam"><div id="tiles"></div><div class="abs" id="scan"></div></div></section>
+
+  <section class="shot" id="error"><div class="cam">
+    <div class="abs where"><span><svg class="i"><use href="#i-cross"/></svg></span>app.routes.ts</div>
+    <div class="abs what">Missing provider for the promo service
+in component: cart.</div>
+    <div class="abs how"><u>FIX</u><span><em>withProviders(() =&gt; [providePromo()])</em></span></div>
+  </div><div class="abs aside" data-t="names"></div></section>
+
+  <section class="shot night" id="fix"><div class="cam">
+    <div class="abs file">cart-page.ts</div>
+    <div class="abs big-code"><span class="f">withProviders</span>(() <span class="p">=&gt;</span> [<span class="f">provideCart</span>()<span class="ty">, <span class="f">providePromo</span>()</span>])</div>
+    <div class="abs" id="stamp"><span><svg class="i"><use href="#i-check"/></svg></span><i data-t="noErrors"></i></div>
+  </div><div class="abs" id="flash"></div></section>
+
+  <section class="shot night" id="erase"><div class="cam">
+    <div class="abs kicker" data-t="eraseKicker"></div>
+    <div class="abs big-code" style="top:346px"><span class="k">function</span>* (props<span class="type">: PromoInput</span>) {</div>
+    <div class="abs big-code" style="top:446px">  <span class="k">const</span> rate<span class="type">: number</span> <span class="p">=</span> <span class="k">yield</span>* promo.<span class="f">rate</span>();</div>
+  </div></section>
+
+  <section class="shot" id="served"><div class="cam">
+    <div class="abs term"><i>$</i> npm run dev<br/><b data-t="ready"></b></div>
+    <div class="window"><div class="bar"><i></i><i></i><i></i><span>localhost:4200/cart</span></div>
+      <div class="page">
+        <h2 data-t="uiCart"></h2>
+        <div class="row" style="top:118px;font-weight:600"><span class="items2"></span><span class="m24"></span></div>
+        <div class="field"><span class="ph" data-t="uiPromo"></span></div>
+        <div class="btn quiet" style="left:524px;width:200px" data-t="uiApply"></div>
+        <div class="btn loud" style="right:64px;width:240px" data-t="uiAdd"></div>
+        <div class="hair" style="left:64px;right:64px;top:344px"></div>
+        <div class="row" style="top:366px;font-size:44px;font-weight:700"><span data-t="uiTotal"></span><span class="m24" style="font-size:52px"></span></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="shot night" id="lint"><div class="cam">
+    <div class="abs scroll"><div class="abs band"></div><div class="abs column"></div></div>
+    <div id="rules"></div>
+    <div class="abs more" data-t="lintMore"></div>
+  </div></section>
+
+  <section class="shot" id="graph"><div class="cam"><svg class="abs" id="net" viewBox="0 0 1700 640"></svg></div></section>
+
+  <section class="shot night" id="same"><div class="cam">
+    <svg class="abs" id="wires" viewBox="0 0 1920 1080"></svg>
+    <div class="abs" id="hub"><b>tsrs</b><span data-t="hubSub"></span></div>
+    <div id="readers"></div>
+  </div></section>
+
+  <section class="shot" id="montage">
+    <div class="card a"><i><svg class="i"><use href="#i-check"/></svg></i><span></span></div>
+    <div class="card b"><i><svg class="i"><use href="#i-check"/></svg></i><span></span></div>
+    <div class="card c"><i><svg class="i"><use href="#i-check"/></svg></i><span></span></div>
+    <div class="card d" data-t="ready2"></div>
   </section>
 
-  <div class="abs" id="frame" style="inset:0">
-    <div class="abs" id="brand"><img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />CraftTS</div>
-    <div class="abs" id="steps"></div>
-    <div class="abs" id="rule"><i></i></div>
+  <section class="shot" id="play"><div class="cam">
+    <div class="window"><div class="bar"><i></i><i></i><i></i><span>localhost:4200/cart</span><div id="rec" data-t="rec"></div></div>
+      <div class="page">
+        <h2 data-t="uiCart"></h2>
+        <div class="row" style="top:136px;font-weight:600"><span id="v-items"></span><span id="v-sub"></span></div>
+        <div class="field" id="field"><span class="ph" data-t="uiPromo"></span><span class="tx"></span><span class="caret"></span></div>
+        <div class="btn quiet" id="apply" style="left:648px;width:236px" data-t="uiApply"></div>
+        <div class="btn loud" id="add" style="right:84px;width:280px" data-t="uiAdd"></div>
+        <div class="row" id="r-disc" style="top:360px;color:var(--go);font-weight:600"><span data-t="uiDiscount"></span><span id="v-disc"></span></div>
+        <div class="hair" style="left:84px;right:84px;top:438px"></div>
+        <div class="row" style="top:462px;font-size:52px;font-weight:700"><span data-t="uiTotal"></span><span id="v-total" style="font-size:62px"></span></div>
+      </div>
+      <div class="abs" id="ripple"></div>
+      <svg class="abs" id="cursor" viewBox="0 0 34 34"><path d="M5 3l22 13.5-9.8 2.3L12 28z" fill="#1E2B24" stroke="#FAF7EF" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    </div>
+  </div></section>
 
-    <aside class="abs" id="chat">
-      <div class="abs" id="chat-head"><span class="mark"><svg class="i"><use href="#i-spark"/></svg></span><b data-t="agent"></b><span class="live"></span></div>
-      <div class="abs" id="chat-view"><div class="abs" id="chat-list"></div></div>
-      <div class="abs" id="composer"><span class="ph" data-t="placeholder"></span><span class="tx"></span><span class="caret"></span><span id="send"><svg class="i"><use href="#i-up"/></svg></span></div>
-    </aside>
+  <section class="shot" id="total"><div class="cam">
+    <div class="row disc"><span data-t="uiDiscount"></span><span class="d36"></span></div>
+    <div class="hair"></div>
+    <div class="row sum"><span data-t="uiTotal"></span><span><i class="abs" id="doubt"></i><i class="m36"></i></span></div>
+  </div></section>
 
-    <main class="abs" id="work">
+  <section class="shot night" id="strip"><div class="cam">
+    <div class="abs" id="band"></div>
+    <div id="frames"></div>
+    <div class="abs" id="needle"></div>
+  </div></section>
 
-      <!-- the editor, then the three gates -->
-      <section class="scene" id="sc-code">
-        <div id="editor">
-          <div class="abs" id="tabs"><span id="tab-file">cart-page.ts</span><span id="tab-graph" data-t="graphTab"></span></div>
-          <div class="abs" id="code"><div class="abs" id="scan"></div></div>
-          <svg class="abs" id="graph" viewBox="0 0 1176 388"></svg>
-        </div>
+  <section class="shot night" id="patch"><div class="cam">
+    <div class="abs mark"><svg class="i"><use href="#i-spark"/></svg></div>
+    <div class="abs says" data-t="found"></div>
+    <div class="abs file">cart.ts</div>
+    <div class="abs big-code del">-  return (yield* quantity()) * 12;</div>
+    <div class="abs big-code ins"><span class="ty">+  return (yield* quantity()) * 12 * (1 - (yield* promo.rate()));</span></div>
+  </div></section>
 
-        <div class="panel gate" id="g1">
-          <div class="abs gh"><span class="st l"></span><div><b>typecheck</b><small data-t="g1Tool"></small></div></div>
-          <div class="abs sweep"><i></i></div>
-          <div class="abs big">
-            <div class="abs errbox">
-              <div class="where">app.routes.ts · TS2344</div>
-              <div class="what">Missing provider for the promo service in component: cart.</div>
-              <div class="how"><u>FIX</u><span><em>withProviders(() =&gt; [providePromo()])</em></span></div>
-            </div>
-            <div class="abs idlebox" data-t="g1Idle"></div>
-            <div class="abs okbox"><span class="st l"></span><div><b data-t="g1Ok"></b><small data-t="g1OkSub"></small></div></div>
-          </div>
-          <div class="abs ticks"></div>
-        </div>
-        <div class="panel gate" id="g2">
-          <div class="abs gh"><span class="st l"></span><div><b>lint</b><small data-t="g2Tool"></small></div></div>
-          <div class="abs sweep"><i></i></div>
-          <div class="abs ticks"></div>
-        </div>
-        <div class="panel gate" id="g3">
-          <div class="abs gh"><span class="st l"></span><div><b>architecture</b><small data-t="g3Tool"></small></div></div>
-          <div class="abs sweep"><i></i></div>
-          <div class="abs ticks"></div>
-        </div>
-      </section>
+  <section class="shot" id="prod"><div class="cam">
+    <div class="abs" id="switch"><div class="abs" id="knob"></div><span class="dev">development</span><span class="prod">production</span></div>
+    <div class="abs" id="gear"></div>
+  </div></section>
 
-      <!-- the app in a browser, and the session it leaves -->
-      <section class="scene" id="sc-play">
-        <div class="panel" id="browser">
-          <div class="abs" id="bar"><i></i><i></i><i></i><span>localhost:4200/cart</span></div>
-          <div class="abs" id="page">
-            <h2 class="abs" data-t="uiCart"></h2>
-            <div class="abs row" id="r-items"><span id="v-items"></span><span id="v-sub"></span></div>
-            <div class="abs" id="field"><span class="ph" data-t="uiPromo"></span><span class="tx"></span><span class="caret"></span></div>
-            <div class="abs btn" id="apply" data-t="uiApply"></div>
-            <div class="abs btn" id="add" data-t="uiAdd"></div>
-            <div class="abs row" id="r-disc"><span data-t="uiDiscount"></span><span id="v-disc"></span></div>
-            <div class="abs" id="r-line"></div>
-            <div class="abs row" id="r-total"><span data-t="uiTotal"></span><span><span id="sum"><i class="abs" id="ring"></i><span id="v-total"></span></span></span></div>
-          </div>
-          <div class="abs" id="ripple"></div>
-          <svg class="abs" id="cursor" viewBox="0 0 34 34"><path d="M5 3l22 13.500-9.800 2.300L12 28z" fill="#1E2B24" stroke="#FAF7EF" stroke-width="2.200" stroke-linejoin="round"/></svg>
-        </div>
-        <div class="panel" id="session">
-          <div class="abs" id="s-head"><b data-t="session"></b><small data-t="sessionSub"></small></div>
-          <div class="abs" id="chip"><span class="rec" data-t="chipRec"></span><span class="rep" data-t="chipReplay"></span><span class="won" data-t="chipWon"></span></div>
-          <div class="abs" id="lane">
-            <div class="abs" id="track"></div>
-            <div class="abs" id="head"></div>
-          </div>
-          <div class="abs" id="patch">
-            <div class="del">-  return (yield* quantity()) * 12;</div>
-            <div class="ins"><span class="ty">+  return (yield* quantity()) * 12 * (1 - (yield* promo.rate()));</span></div>
-            <small>cart.ts</small>
-          </div>
-        </div>
-      </section>
+  <section class="shot" id="engines"><div class="cam">
+    <div class="host" style="left:110px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-browser"/></svg></div><b data-t="h1"></b><span>DOM</span></div>
+    <div class="host" style="left:546px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-server"/></svg></div><b data-t="h2"></b><span>SSR</span></div>
+    <div class="host" style="left:982px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-term"/></svg></div><b data-t="h3"></b><span>ANSI</span></div>
+    <div class="host" style="left:1418px"><i class="glow"></i><div class="ic"><svg class="i"><use href="#i-engine"/></svg></div><b>Blood</b><span data-t="h4Sub"></span></div>
+  </div></section>
 
-      <!-- production mode, then the hosts -->
-      <section class="scene" id="sc-ship">
-        <div class="abs" id="hosts">
-          <svg class="abs" id="fan" viewBox="0 0 1176 744">
-            <path d="M588 296V392"/>
-            <path d="M588 392H141V440"/><path d="M588 392H439V440"/><path d="M588 392H737V440"/><path d="M588 392H1035V440"/>
-          </svg>
-          <div class="panel" id="app"><img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" /><div><b data-t="yourApp"></b><small data-t="yourAppSub"></small></div></div>
-          <div class="abs" id="via" data-t="via"></div>
-          <div class="panel host" style="left:12px"><div class="ic"><svg class="i"><use href="#i-browser"/></svg></div><b data-t="h1"></b><small>DOM</small></div>
-          <div class="panel host" style="left:310px"><div class="ic"><svg class="i"><use href="#i-server"/></svg></div><b data-t="h2"></b><small>SSR</small></div>
-          <div class="panel host" style="left:608px"><div class="ic"><svg class="i"><use href="#i-term"/></svg></div><b data-t="h3"></b><small>ANSI</small></div>
-          <div class="panel host new" style="left:906px"><div class="ic"><svg class="i"><use href="#i-engine"/></svg></div><b>Blood</b><small data-t="h4Sub"></small></div>
-          <div class="abs" id="same" data-t="same"></div>
-        </div>
-        <div class="abs" id="mode">
-          <div class="abs" id="switch"><div class="abs" id="knob"></div><span class="dev">development</span><span class="prod">production</span></div>
-          <div class="abs" id="tools"></div>
-        </div>
-      </section>
-    </main>
-
-    <div id="caps"></div>
-  </div>
-
-  <section class="card" id="outro">
+  <section class="shot" id="outro"><div class="cam center">
     <img src="../../apps/docs/public/assets/craft-ts-logo.png" alt="" />
     <h1>CraftTS</h1>
     <p data-t="tagline"></p>
     <code><b>npx</b> --yes --package @craft-ts/dev-tools craft create my-app</code>
-  </section>
+  </div></section>
 </div>
 
 <div id="ctl"><button id="pp">pause</button><input id="seek" type="range" min="0" step="0.01" value="0" /><span id="clock">0.0</span></div>
@@ -391,113 +436,78 @@
 <script>
 /* =========================================================================
    Words. `?lang=fr` plays the French film.
+   A card is `[what it is, its name, one sentence, [[icon, a trait], …]]`.
    ========================================================================= */
 const WORDS = {
   en: {
-    introTitle: 'From a prompt<br/>to <em>production</em>',
-    introSub: 'One feature request, followed through CraftTS.',
-    tagline: 'The frontend framework your compiler understands.',
-    steps: ['Ask', 'Types', 'Rules', 'Replay', 'Ship'],
-    agent: 'Coding agent', placeholder: 'Ask for a change',
-    caps: [
-      ['It starts with a request.', 'A developer asks a coding agent for a feature.'],
-      ['A mistake? The compiler catches it at once.', 'Every CraftTS project type-checks with tsrs, TypeScript 7 ported to Rust. The error names its own fix.'],
-      ['Then the rules.', 'Oxlint rules guard the code. Vitest assertions on the static graph of the app guard its architecture.'],
-      ['The developer tries it.', 'CraftTS records the session: every interaction, every change of state.'],
-      ['The agent replays that exact session.', 'It finds where the state went wrong, fixes it, and proves the fix on the same recording.'],
-      ['Then ship it lean.', 'Production mode switches the dev tooling off. The renderer targets a host, so CraftTS is not tied to one engine.'],
-    ],
-    chat: {
-      ask: 'Add a promo code to the cart.',
-      onIt: 'On it. A promo service, wired into the cart page.',
-      ready: 'Ready. Try it in the preview.',
-      feedback: 'The total loses the discount when I add an item.',
-      replaying: 'Replaying your session.',
-      found: 'Found it: add recomputes the total without the promo.',
-      fixed: 'Fixed. Your session replays green, and stays as a test.',
-      ship: 'Ship it.',
+    title: 'From a prompt<br/>to <em>production</em>', tagline: 'The frontend framework your compiler understands.',
+    dev: 'Developer',
+    ask: 'Add a promo code to the cart.',
+    onIt: 'On it. A promo service,\nwired into the cart page.', editing: 'editing cart-page.ts',
+    writes: 'The agent writes the feature.',
+    names: 'The error names its own fix.', noErrors: 'No type errors',
+    eraseKicker: 'NOTHING TO COMPILE. ONLY THE TYPES TO ERASE.', ready: 'ready',
+    lintMore: 'and the craft-ts rules',
+    hubSub: 'syntax tree<br/>symbols · types',
+    readers: ['Type check', 'Lint rules that read types', 'Graph of the architecture'],
+    montage: ['Types', 'Lint', 'Rules'], ready2: 'Ready.',
+    feedback: 'The total loses the discount when I add an item.',
+    found: 'Found it: add recomputes the total without the promo.',
+    ship: 'Ship it.',
+    cards: {
+      check: ['Type check', 'tsrs', 'TypeScript, ported to Rust. The whole project, checked as it is written.', [['bolt', 'extremely fast'], ['light', 'light on memory']]],
+      served: ['Dev server', 'Vite', 'Nothing to compile: only the types to erase.', [['bolt', 'the app is up at once']]],
+      lint: ['Lint', 'Oxlint', 'The linter written in Rust, with the craft-ts rules.', []],
+      graph: ['Architecture', 'Rules on the graph', 'What may depend on what, asserted on the static graph of the app.', [['check', 'no cycles'], ['check', 'routes prove providers'], ['check', 'checkout kept off admin']]],
+      same: ['Same data', 'One compiler behind all three', 'The lint rules and the graph read what the type check reads.', []],
+      play: ['Try it', 'The developer plays', 'CraftTS records the session: every interaction, every change of state.', []],
+      replay: ['Replay', 'That exact session, again', 'The agent replays the recording on today’s code.', []],
+      proven: ['Replay', 'Fixed, and <em>proven</em>', 'On the same recording, which stays as a regression test.', []],
+      prod: ['Ship', 'Production mode', 'The dev tooling is switched off. What ships is lean.', []],
+      engines: ['Runs on', 'Same app, <em>another engine</em>', 'The renderer targets a host, not the DOM.', []],
     },
-    acts: {
-      aEdit: ['edit', { run: 'cart-page.ts', ok: 'cart-page.ts' }],
-      aTypes: ['typecheck', { run: 'tsrs', err: 'missing provider', ok: 'no errors' }],
-      aLint: ['lint', { run: 'oxlint', ok: 'no problems' }],
-      aArch: ['architecture', { run: 'vitest', ok: 'rules hold' }],
-      aReplay: ['replay', { run: '3 events', err: 'wrong total, step 3' }],
-      aFix: ['edit', { run: 'cart.ts', ok: 'cart.ts' }],
-      aReplay2: ['replay', { run: '3 events', ok: 'passed' }],
-      aBuild: ['build', { run: 'production mode', ok: 'production mode' }],
-    },
-    graphTab: 'static graph of the app',
-    g1Tool: 'tsrs · TypeScript in Rust', g2Tool: 'oxlint · craft-ts rules', g3Tool: 'vitest · static graph',
-    g1Ok: 'No type errors', g1OkSub: 'the whole project, checked again', g1Idle: 'watching the project',
-    ticks: [
-      ['providers proven', 'failures handled', 'routes typed'],
-      ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
-      ['no dependency cycles', 'routes prove providers', 'checkout kept off admin'],
-    ],
+    lint: ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
     cols: ['ROUTES', 'COMPONENTS', 'SERVICES'],
-    uiCart: 'Cart', uiItems: n => `${n} items`, uiPromo: 'Promo code', uiApply: 'Apply', uiAdd: 'Add one',
+    rec: 'REC', uiCart: 'Cart', uiItems: n => `${n} items`, uiPromo: 'Promo code', uiApply: 'Apply', uiAdd: 'Add one',
     uiDiscount: 'Discount −10 %', uiTotal: 'Total', money: v => `€${v.toFixed(2)}`,
-    session: 'Session', sessionSub: 'recorded by CraftTS',
-    chipRec: 'REC', chipReplay: 'REPLAY', chipWon: 'REPLAY PASSED',
-    events: ['type promoCode', 'click applyPromo', 'click addToCart'], total: 'total',
-    tools: ['tracing', 'session recording', 'replay bridge', 'dev-only checks'],
-    yourApp: 'Your app', yourAppSub: 'components · services · routes', via: 'renderer → host',
+    events: ['type promoCode', 'click applyPromo', 'click addToCart'],
+    gear: ['tracing', 'session recording', 'replay bridge', 'dev-only checks'],
     h1: 'Browser', h2: 'Server', h3: 'Terminal', h4Sub: 'another engine',
-    same: 'Same components, same services. Only the host changes.',
   },
   fr: {
-    introTitle: 'D’une demande<br/>à la <em>production</em>',
-    introSub: 'Une fonctionnalité, suivie de bout en bout avec CraftTS.',
-    tagline: 'Le framework front que votre compilateur comprend.',
-    steps: ['Demander', 'Types', 'Règles', 'Rejouer', 'Livrer'],
-    agent: 'Agent de code', placeholder: 'Demander un changement',
-    caps: [
-      ['Tout part d’une demande.', 'Un développeur demande une fonctionnalité à un agent de code.'],
-      ['Une erreur ? Le compilateur l’attrape aussitôt.', 'Chaque projet CraftTS vérifie ses types avec tsrs, TypeScript 7 porté en Rust. L’erreur donne elle-même son correctif.'],
-      ['Puis les règles.', 'Les règles Oxlint gardent le code. Des assertions Vitest sur le graphe statique de l’app gardent son architecture.'],
-      ['Le développeur essaie.', 'CraftTS enregistre la session : chaque interaction, chaque changement d’état.'],
-      ['L’agent rejoue cette session, à l’identique.', 'Il trouve où l’état a déraillé, corrige, puis prouve le correctif sur le même enregistrement.'],
-      ['Puis on livre, léger.', 'Le mode production coupe l’outillage de dev. Le moteur de rendu vise un hôte : CraftTS n’est pas lié à un seul moteur.'],
-    ],
-    chat: {
-      ask: 'Ajoute un code promo au panier.',
-      onIt: 'C’est parti. Un service promo, branché sur la page panier.',
-      ready: 'Prêt. Essayez dans l’aperçu.',
-      feedback: 'Le total perd la remise quand j’ajoute un article.',
-      replaying: 'Je rejoue votre session.',
-      found: 'Trouvé : add recalcule le total sans la promo.',
-      fixed: 'Corrigé. Votre session rejoue au vert, et reste comme test.',
-      ship: 'On livre.',
+    title: 'D’une demande<br/>à la <em>production</em>', tagline: 'Le framework front que votre compilateur comprend.',
+    dev: 'Développeur',
+    ask: 'Ajoute un code promo au panier.',
+    onIt: 'C’est parti. Un service promo,\nbranché sur la page panier.', editing: 'modifie cart-page.ts',
+    writes: 'L’agent écrit la fonctionnalité.',
+    names: 'L’erreur donne elle-même son correctif.', noErrors: 'Aucune erreur de type',
+    eraseKicker: 'RIEN À COMPILER. SEULS LES TYPES À EFFACER.', ready: 'prêt',
+    lintMore: 'et les règles craft-ts',
+    hubSub: 'arbre de syntaxe<br/>symboles · types',
+    readers: ['Vérification des types', 'Règles de lint qui lisent les types', 'Graphe de l’architecture'],
+    montage: ['Types', 'Lint', 'Règles'], ready2: 'Prêt.',
+    feedback: 'Le total perd la remise quand j’ajoute un article.',
+    found: 'Trouvé : add recalcule le total sans la promo.',
+    ship: 'On livre.',
+    cards: {
+      check: ['Vérification des types', 'tsrs', 'TypeScript, porté en Rust. Tout le projet, vérifié au fil de l’écriture.', [['bolt', 'extrêmement rapide'], ['light', 'léger en mémoire']]],
+      served: ['Serveur de dev', 'Vite', 'Rien à compiler : seuls les types à effacer.', [['bolt', 'l’app démarre aussitôt']]],
+      lint: ['Lint', 'Oxlint', 'Le linter écrit en Rust, avec les règles craft-ts.', []],
+      graph: ['Architecture', 'Des règles sur le graphe', 'Qui peut dépendre de quoi, vérifié sur le graphe statique de l’app.', [['check', 'aucun cycle'], ['check', 'providers prouvés'], ['check', 'checkout isolé d’admin']]],
+      same: ['Mêmes données', 'Un seul compilateur pour les trois', 'Les règles de lint et le graphe lisent ce que lit la vérification des types.', []],
+      play: ['Essai', 'Le développeur essaie', 'CraftTS enregistre la session : chaque interaction, chaque changement d’état.', []],
+      replay: ['Rejeu', 'Cette session, à l’identique', 'L’agent rejoue l’enregistrement sur le code du jour.', []],
+      proven: ['Rejeu', 'Corrigé, et <em>prouvé</em>', 'Sur le même enregistrement, qui reste comme test de non-régression.', []],
+      prod: ['Livraison', 'Mode production', 'L’outillage de dev est coupé. Ce qui part est léger.', []],
+      engines: ['Tourne sur', 'Même app, <em>autre moteur</em>', 'Le moteur de rendu vise un hôte, pas le DOM.', []],
     },
-    acts: {
-      aEdit: ['edit', { run: 'cart-page.ts', ok: 'cart-page.ts' }],
-      aTypes: ['typecheck', { run: 'tsrs', err: 'provider manquant', ok: 'aucune erreur' }],
-      aLint: ['lint', { run: 'oxlint', ok: 'aucun problème' }],
-      aArch: ['architecture', { run: 'vitest', ok: 'règles tenues' }],
-      aReplay: ['replay', { run: '3 événements', err: 'total faux, étape 3' }],
-      aFix: ['edit', { run: 'cart.ts', ok: 'cart.ts' }],
-      aReplay2: ['replay', { run: '3 événements', ok: 'réussi' }],
-      aBuild: ['build', { run: 'mode production', ok: 'mode production' }],
-    },
-    graphTab: 'graphe statique de l’app',
-    g1Tool: 'tsrs · TypeScript en Rust', g2Tool: 'oxlint · règles craft-ts', g3Tool: 'vitest · graphe statique',
-    g1Ok: 'Aucune erreur de type', g1OkSub: 'tout le projet, vérifié à nouveau', g1Idle: 'surveille le projet',
-    ticks: [
-      ['providers prouvés', 'échecs gérés', 'routes typées'],
-      ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
-      ['aucun cycle', 'providers prouvés', 'checkout isolé d’admin'],
-    ],
+    lint: ['button-has-type', 'valid-aria', 'no-manual-craft-routing'],
     cols: ['ROUTES', 'COMPOSANTS', 'SERVICES'],
-    uiCart: 'Panier', uiItems: n => `${n} articles`, uiPromo: 'Code promo', uiApply: 'Appliquer', uiAdd: 'Ajouter',
+    rec: 'REC', uiCart: 'Panier', uiItems: n => `${n} articles`, uiPromo: 'Code promo', uiApply: 'Appliquer', uiAdd: 'Ajouter',
     uiDiscount: 'Remise −10 %', uiTotal: 'Total', money: v => `${v.toFixed(2).replace('.', ',')} €`,
-    session: 'Session', sessionSub: 'enregistrée par CraftTS',
-    chipRec: 'REC', chipReplay: 'REJEU', chipWon: 'REJEU RÉUSSI',
-    events: ['saisie promoCode', 'clic applyPromo', 'clic addToCart'], total: 'total',
-    tools: ['traces', 'enregistrement', 'pont de rejeu', 'contrôles de dev'],
-    yourApp: 'Votre app', yourAppSub: 'composants · services · routes', via: 'rendu → hôte',
+    events: ['saisie promoCode', 'clic applyPromo', 'clic addToCart'],
+    gear: ['traces', 'enregistrement', 'pont de rejeu', 'contrôles de dev'],
     h1: 'Navigateur', h2: 'Serveur', h3: 'Terminal', h4Sub: 'un autre moteur',
-    same: 'Mêmes composants, mêmes services. Seul l’hôte change.',
   },
 };
 const query = new URLSearchParams(location.search);
@@ -505,38 +515,20 @@ const L = WORDS[query.get('lang')] ?? WORDS.en;
 document.documentElement.lang = query.get('lang') === 'fr' ? 'fr' : 'en';
 
 /* =========================================================================
-   The clock. One table: retime the film here.
+   The cut: the shots in order, and how long each lasts. Retime the film here.
+   Inside a shot, times count from its first frame.
    ========================================================================= */
-const T = {
-  frame: 3.3,                                           // the intro leaves, the frame comes
-  ask:      { type: [4.4, 6.2], at: 6.5 },
-  onIt: 7.3, wake: 7.6, edit: [8.3, 11.8],
-  line1: [9.2, 10.6], line2: [10.9, 11.6],              // the agent types two lines
-  check1: [12.0, 12.4], hint: 15.2, fix: [16.6, 17.4], check2: [17.7, 18.1],
-  rules: 20.0,
-  lint: { run: 20.9, ticks: [21.4, 21.9, 22.4], ok: 22.8 },
-  arch: { run: 23.3, ticks: [25.4, 26.4, 27.6], ok: 28.2 },
-  ready: 29.3,
-  play: 30.5,                                           // the developer tries the app
-  rec:  { field: 32.1, type: [32.3, 33.2], e: [33.3, 34.0, 35.4], doubt: 36.0 },
-  feedback: { type: [37.4, 40.0], at: 40.3 },
-  replaying: 41.0,
-  replay1: { start: 41.5, e: [42.3, 42.9, 43.5], end: 43.7 },
-  found: 44.3, patch: { at: 45.0, type: [45.6, 46.9], done: 47.0 },
-  replay2: { start: 47.3, e: [48.1, 48.7, 49.3], end: 49.5 },
-  fixed: 50.0,
-  ship: { type: [51.9, 52.5], at: 52.8 },
-  build: [53.4, 56.4], flip: 54.2, off: [55.0, 55.3, 55.6, 55.9],
-  hosts: 56.6, host: [57.5, 57.9, 58.3, 58.7], same: 59.4,
-  end: 62.0, last: 67.0,
-};
-const DURATION = 67.5;
-/** When each step, and each caption, starts. */
-const STEP_AT = [4.0, 8.6, T.rules, T.play, T.ship.at, T.end];
-const CAP_AT = [4.0, 8.6, T.rules, T.play, T.feedback.at, T.ship.at, T.end];
+const CUT = [
+  ['title', 1.5], ['ask', 3.8], ['reply', 2.6], ['editor', 4.2],
+  ['check', 4.0], ['error', 3.7], ['fix', 2.8],
+  ['erase', 2.4], ['served', 3.3], ['lint', 3.4], ['graph', 3.5], ['same', 3.3], ['montage', 2.2],
+  ['play', 5.0], ['total', 1.8], ['feedback', 3.6], ['replay', 3.4], ['patch', 3.2], ['proven', 3.3], ['ship', 1.6],
+  ['prod', 3.5], ['engines', 3.9], ['outro', 4.6],
+];
+const DURATION = CUT.reduce((sum, [, length]) => sum + length, 0) + .3;
 
 /* =========================================================================
-   Tools: everything below reads `t` and writes styles, nothing else.
+   Tools: everything below reads a time and writes styles, nothing else.
    ========================================================================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -544,438 +536,438 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, p) => a + (b - a) * p;
 const E = {
   lin: x => x,
+  in: x => x ** 3,
   out: x => 1 - (1 - x) ** 3,
   io: x => (x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2),
   back: x => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2,
 };
-/** Progress from 0 to 1, starting at `a` and lasting `d`. */
-const P = (t, a, d, e = E.out) => e(clamp((t - a) / d));
-/** Opacity of something shown from `a` to `b`. */
-const win = (t, a, b, fi = .5, fo = .4) => Math.min(clamp((t - a) / fi), clamp((b - t) / fo));
-const put = (el, o, tr = '') => {
-  el.style.opacity = o.toFixed(3);
-  el.style.visibility = o < .004 ? 'hidden' : 'visible';
-  el.style.transform = tr;
+const P = (u, a, d, e = E.out) => e(clamp((u - a) / d));
+const win = (u, a, b, fi = .3, fo = .3) => Math.min(clamp((u - a) / fi), clamp((b - u) / fo));
+const put = (node, o, tr) => {
+  node.style.opacity = o.toFixed(3);
+  node.style.visibility = o < .004 ? 'hidden' : 'inherit';
+  if (tr !== undefined) node.style.transform = tr;
 };
-const rise = (el, p, dy = 16) => put(el, p, `translateY(${((1 - p) * dy).toFixed(2)}px)`);
-const pop = (el, t, at, d = .4) => put(el, clamp((t - at) / .12), `scale(${lerp(.5, 1, P(t, at, d, E.back)).toFixed(3)})`);
+const rise = (node, p, dy = 22) => put(node, p, `translateY(${((1 - p) * dy).toFixed(1)}px)`);
+const pop = (node, u, at, d = .34) => put(node, clamp((u - at) / .08), `scale(${lerp(.5, 1, P(u, at, d, E.back)).toFixed(3)})`);
+const slam = (node, u, at) => put(node, clamp((u - at) / .07), `scale(${lerp(1.5, 1, P(u, at, .26, E.back)).toFixed(3)})`);
+/** The camera of a shot: where it looks (pixels off centre) and how close. */
+const look = (shot, x, y, scale) => { $('.cam', shot).style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${scale.toFixed(4)})`; };
 const el = (tag, cls, html = '') => { const n = document.createElement(tag); n.className = cls; n.innerHTML = html; return n; };
 const icon = name => `<svg class="i"><use href="#i-${name}"/></svg>`;
-const ST = `<i class="ring"></i><i class="ok">${icon('check')}</i><i class="err">${icon('cross')}</i>`;
-/** A state icon: `run` spins, `ok` and `err` pop in at `since`. */
-const setState = (node, state, t, since) => {
-  const [ring, ok, err] = node.children;
-  put(ring, state === 'run' || state === 'idle' ? 1 : 0, `rotate(${((t * 480) % 360).toFixed(1)}deg)`);
-  ring.style.borderTopColor = state === 'idle' ? 'var(--line)' : 'var(--go)';
-  state === 'ok' ? pop(ok, t, since) : put(ok, 0);
-  state === 'err' ? pop(err, t, since) : put(err, 0);
+const typed = (u, [a, b], length) => Math.round(clamp((u - a) / (b - a)) * length);
+const blink = u => (Math.floor(u * 2.4) % 2 === 0 ? 1 : 0);
+/** A coordinate along `[time, x, y]` points, eased from one to the next. */
+const along = (points, u, axis) => {
+  if (u <= points[0][0]) return points[0][axis];
+  for (let i = 1; i < points.length; i += 1) {
+    if (u <= points[i][0]) return lerp(points[i - 1][axis], points[i][axis], E.io((u - points[i - 1][0]) / (points[i][0] - points[i - 1][0])));
+  }
+  return points.at(-1)[axis];
 };
-/** The state a list of `[time, state]` gives at `t`, and since when. */
-const stateAt = (t, list) => {
-  let now = ['idle', 0];
-  for (const step of list) if (t >= step[0]) now = [step[1], step[0]];
-  return now;
-};
-/** How many characters of a typed text are out. */
-const typed = (t, [a, b], length) => Math.round(clamp((t - a) / (b - a)) * length);
-const blink = t => (Math.floor(t * 2.2) % 2 === 0 ? 1 : 0);
 
 /* =========================================================================
    Build what the words and the tables decide.
    ========================================================================= */
 for (const node of $$('[data-t]')) node.innerHTML = L[node.dataset.t];
-for (const node of $$('.st')) node.innerHTML = ST;
+for (const node of $$('.items2')) node.textContent = L.uiItems(2);
+for (const node of $$('.m24')) node.textContent = L.money(24);
+for (const node of $$('.m36')) node.textContent = L.money(36);
+for (const node of $$('.d36')) node.textContent = `−${L.money(3.6)}`;
 
-const steps = L.steps.map((name, index) => $('#steps').appendChild(el('div', 'step', `<i>0${index + 1}</i><span>${name}</span>`)));
-const caps = L.caps.map(([title, text]) => $('#caps').appendChild(el('div', 'abs cap', `<h3>${title}</h3><p>${text}</p>`)));
-
-/* ---- chat ---- */
-const CHAT = [
-  { kind: 'dev', say: 'ask', type: T.ask.type, at: T.ask.at },
-  { kind: 'ag', say: 'onIt', at: T.onIt },
-  { kind: 'act', say: 'aEdit', at: T.edit[0], states: [[T.edit[0], 'run'], [T.edit[1], 'ok']] },
-  { kind: 'act', say: 'aTypes', at: T.check1[0], states: [[T.check1[0], 'run'], [T.check1[1], 'err'], [T.check2[0], 'run'], [T.check2[1], 'ok']] },
-  { kind: 'act', say: 'aLint', at: T.lint.run, states: [[T.lint.run, 'run'], [T.lint.ok, 'ok']] },
-  { kind: 'act', say: 'aArch', at: T.arch.run, states: [[T.arch.run, 'run'], [T.arch.ok, 'ok']] },
-  { kind: 'ag', say: 'ready', at: T.ready },
-  { kind: 'dev', say: 'feedback', type: T.feedback.type, at: T.feedback.at },
-  { kind: 'ag', say: 'replaying', at: T.replaying },
-  { kind: 'act', say: 'aReplay', at: T.replay1.start, states: [[T.replay1.start, 'run'], [T.replay1.end, 'err']] },
-  { kind: 'ag', say: 'found', at: T.found },
-  { kind: 'act', say: 'aFix', at: T.patch.at, states: [[T.patch.at, 'run'], [T.patch.done, 'ok']] },
-  { kind: 'act', say: 'aReplay2', at: T.replay2.start, states: [[T.replay2.start, 'run'], [T.replay2.end, 'ok']] },
-  { kind: 'ag', say: 'fixed', at: T.fixed },
-  { kind: 'dev', say: 'ship', type: T.ship.type, at: T.ship.at },
-  { kind: 'act', say: 'aBuild', at: T.build[0], states: [[T.build[0], 'run'], [T.build[1], 'ok']] },
-];
-for (const item of CHAT) {
-  if (item.kind === 'act') {
-    const [name, details] = L.acts[item.say];
-    item.node = el('div', 'msg act', `<span class="st">${ST}</span><b>${name}</b><span class="det">${Object.entries(details).map(([state, text]) => `<i data-s="${state}">${text}</i>`).join('')}</span>`);
-  } else {
-    item.text = L.chat[item.say];
-    item.node = el('div', `msg ${item.kind}`, `<div class="bub">${item.text}</div>`);
-  }
-  $('#chat-list').appendChild(item.node);
+/* ---- the cards ---- */
+const HOME = { check: '#check', served: '#served', lint: '#lint', graph: '#graph', same: '#same', play: '#play', replay: '#strip', proven: '#strip', prod: '#prod', engines: '#engines' };
+const cards = {};
+for (const [key, [what, name, sentence, traits]] of Object.entries(L.cards)) {
+  cards[key] = $(HOME[key]).appendChild(el('div', 'third', `<small>${what}</small><b>${name}</b><p>${sentence}</p><div class="traits">${traits.map(([glyph, text]) => `<span>${icon(glyph)}${text}</span>`).join('')}</div>`));
 }
+/** A card comes in three beats; its traits follow, one by one, from `traitsAt`. */
+const card = (key, u, at, traitsAt = at + .55, every = .16) => {
+  const [what, name, sentence, traits] = cards[key].children;
+  cards[key].style.visibility = 'inherit';
+  rise(what, P(u, at, .3), 14); rise(name, P(u, at + .08, .38), 26); rise(sentence, P(u, at + .2, .38), 18);
+  [...traits.children].forEach((trait, index) => pop(trait, u, traitsAt + index * every));
+};
 
-/* ---- code ---- */
+/* ---- the editor ---- */
 const k = s => `<span class="k">${s}</span>`, f = s => `<span class="f">${s}</span>`, s = x => `<span class="s">${x}</span>`, p = x => `<span class="p">${x}</span>`;
 const CODE = [
   { src: `${k('export const')} CartPage ${p('=')} ${f('craftComponent')}(${s("'CartPage'")}, () ${p('=>')}` },
   { src: `  ${f('div')}([` },
   { src: `    ${f('heading')}(${s("'Cart'")}),` },
   { src: `    ${f('p')}(Cart.quantity.summary),` },
-  { src: `    ${f('input')}(${s("'promoCode'")}, { change: Promo.code.apply }),`, typed: T.line1, length: 53 },
-  { src: `    ${f('p')}(Promo.code.discount),`, typed: T.line2, length: 27 },
+  { src: `    ${f('input')}(${s("'promoCode'")}, { change: Promo.code.apply }),`, typed: [.8, 2.2], length: 53 },
+  { src: `    ${f('p')}(Promo.code.discount),`, typed: [2.5, 3.3], length: 27 },
   { src: `    ${f('button')}(${s("'addToCart'")}, { click: Cart.quantity.add }, ${s("'Add one'")}),` },
   { src: `  ]),` },
-  { src: `).${f('pipe')}(${f('withProviders')}(() ${p('=>')} <span class="plist"><i class="glow"></i>[${f('provideCart')}()<span class="ty fix">, ${f('providePromo')}()</span>]</span>));` },
+  { src: `).${f('pipe')}(${f('withProviders')}(() ${p('=>')} [${f('provideCart')}()]));` },
 ];
 CODE.forEach((line, index) => {
-  line.node = el('div', `ln${line.typed ? ' new' : ''}`, `<span class="no">${index + 1}</span><span class="src">${line.typed ? `<span class="ty">${line.src}</span>` : line.src}</span>`);
-  $('#code').appendChild(line.node);
+  line.node = $('#code').appendChild(el('div', `ln${line.typed ? ' new' : ''}`, `<span class="no">${index + 1}</span><span class="src">${line.typed ? `<span class="ty">${line.src}</span>` : line.src}</span>`));
 });
-const fixSpan = $('.fix'), glow = $('.plist .glow');
 
-/* ---- graph ---- */
+/* ---- the project: forty-two files, one of them wrong ---- */
+const FILES = ['main.ts', 'app.ts', 'app.config.ts', 'app.style.ts', 'api.ts', 'session.ts', 'auth.ts', 'cart.ts', 'cart-page.ts', 'promo.ts', 'promo-field.ts', 'pricing.ts', 'checkout.ts', 'checkout-page.ts', 'orders.ts', 'order-page.ts', 'catalog.ts', 'app.routes.ts', 'catalog-page.ts', 'product.ts', 'product-page.ts', 'search.ts', 'filters.ts', 'admin.ts', 'admin-page.ts', 'users.ts', 'user-page.ts', 'home-page.ts', 'guards.ts', 'layout.ts', 'header.ts', 'footer.ts', 'i18n.ts', 'theme.ts', 'tokens.ts', 'icons.ts', 'button.ts', 'field.ts', 'dialog.ts', 'toast.ts', 'store.ts', 'routes.ts'];
+const WRONG = FILES.indexOf('app.routes.ts');
+const tiles = FILES.map((name, index) => {
+  const x = 120 + (index % 7) * 242, y = 84 + Math.floor(index / 7) * 86;
+  const node = $('#tiles').appendChild(el('div', 'tile', `<span>${name}</span>`));
+  node.style.left = `${x}px`; node.style.top = `${y}px`;
+  return { node, x: x + 113, y: y + 35 };
+});
+
+/* ---- lint: a long file ---- */
+const FILE = [
+  `${k('const')} { Promo, providePromo } ${p('=')} ${f('craftService')}(`, `  { name: ${s("'promo'")}, providedIn: ${s("'toProvide'")} },`, `  ${k('function')}* () {`,
+  `    ${k('yield')}* ${f('state')}(${s("'code'")}, ${s("''")}, ${k('function')}* ({ set }) {`, `      ${k('yield')}* ${f('craftMethod')}(${s("'apply'")}, set);`, `      ${k('yield')}* ${f('craftComputed')}(${s("'discount'")}, …);`, `    });`, `  },`, `);`, ``,
+  ...CODE.map(line => line.src),
+  ``, `${k('export const')} PromoField ${p('=')} ${f('craftComponent')}(`, `  ${s("'PromoField'")}, () ${p('=>')}`, `  ${f('label')}([`, `    ${f('span')}(${s("'Promo code'")}),`, `    ${f('input')}(${s("'promoCode'")}, { … }),`, `  ]),`, `);`,
+];
+const fileLines = FILE.map((src, index) => {
+  const node = $('#lint .column').appendChild(el('div', 'l', `<i>${icon('check')}</i><span class="t">${src}</span>`));
+  node.style.top = `${20 + index * 54}px`;
+  return { node, y: 20 + index * 54, blank: src === '' };
+});
+const rules = L.lint.map((name, index) => { const node = $('#rules').appendChild(el('div', 'rule', `<i>${icon('check')}</i>${name}`)); node.style.top = `${150 + index * 104}px`; return node; });
+
+/* ---- the graph ---- */
 const NODES = [
-  ['/cart', 212, 96, 180], ['/checkout', 212, 208, 180], ['/admin', 212, 320, 180],
-  ['CartPage', 580, 96, 220], ['CheckoutPage', 580, 208, 220], ['AdminPage', 580, 320, 220],
-  ['cart', 964, 66, 170], ['promo', 964, 130, 170], ['orders', 964, 224, 170], ['users', 964, 320, 170],
+  ['/cart', 300, 150, 250], ['/checkout', 300, 330, 250], ['/admin', 300, 510, 250],
+  ['CartPage', 840, 150, 310], ['CheckoutPage', 840, 330, 310], ['AdminPage', 840, 510, 310],
+  ['cart', 1400, 104, 240], ['promo', 1400, 206, 240], ['orders', 1400, 354, 240], ['users', 1400, 510, 240],
 ].map(([name, x, y, w]) => ({ name, x, y, w }));
 const EDGES = [[0, 3], [1, 4], [2, 5], [3, 6], [3, 7], [4, 6], [4, 8], [5, 9]];
 const svgNS = 'http://www.w3.org/2000/svg';
 const draw = (tag, attrs, parent) => { const n = document.createElementNS(svgNS, tag); for (const key in attrs) n.setAttribute(key, attrs[key]); parent.appendChild(n); return n; };
 const curve = (a, b) => { const x1 = a.x + a.w / 2, x2 = b.x - b.w / 2, mid = (x2 - x1) * .5; return `M${x1} ${a.y}C${x1 + mid} ${a.y} ${x2 - mid} ${b.y} ${x2} ${b.y}`; };
-const graph = $('#graph');
-L.cols.forEach((name, index) => { draw('text', { class: 'col', x: [212, 580, 964][index], y: 30 }, graph).textContent = name; });
+const net = $('#net');
+L.cols.forEach((name, index) => { draw('text', { class: 'col', x: [300, 840, 1400][index], y: 34 }, net).textContent = name; });
 const edges = EDGES.map(([from, to]) => {
-  const path = draw('path', { class: 'edge', d: curve(NODES[from], NODES[to]) }, graph);
+  const path = draw('path', { class: 'edge', d: curve(NODES[from], NODES[to]) }, net);
   const length = path.getTotalLength();
   path.style.strokeDasharray = length;
-  return { path, length, dot: draw('circle', { class: 'dot', r: 5 }, graph), late: from > 2 };
+  return { path, length, late: from > 2 };
 });
-const ban = draw('path', { class: 'ban', d: curve(NODES[4], NODES[9]) }, graph);
+const ban = draw('path', { class: 'ban', d: curve(NODES[4], NODES[9]) }, net);
 const banMid = ban.getPointAtLength(ban.getTotalLength() * .5);
-const banX = draw('g', { class: 'x', transform: `translate(${banMid.x} ${banMid.y})` }, graph);
-const banMark = draw('g', {}, banX);
-draw('circle', { r: 16 }, banMark); draw('path', { d: 'M-6 -6L6 6M6 -6L-6 6' }, banMark);
+const banCross = draw('g', { class: 'x', transform: `translate(${banMid.x} ${banMid.y})` }, net);
+const banMark = draw('g', {}, banCross);
+draw('circle', { r: 23 }, banMark); draw('path', { d: 'M-9 -9L9 9M9 -9L-9 9' }, banMark);
 for (const node of NODES) {
-  node.g = draw('g', { class: 'node' }, graph);
-  node.box = draw('g', {}, node.g);
-  node.box.style.transformOrigin = `${node.x}px ${node.y}px`;
-  const shape = { x: node.x - node.w / 2, y: node.y - 23, width: node.w, height: 46, rx: 23 };
-  draw('rect', shape, node.box);
-  node.hi = draw('rect', { ...shape, class: 'hi' }, node.box);
-  draw('text', { x: node.x, y: node.y + 1 }, node.box).textContent = node.name;
+  node.g = draw('g', { class: 'node' }, net);
+  node.g.style.transformOrigin = `${node.x}px ${node.y}px`;
+  draw('rect', { x: node.x - node.w / 2, y: node.y - 34, width: node.w, height: 68, rx: 34 }, node.g);
+  draw('text', { x: node.x, y: node.y + 1 }, node.g).textContent = node.name;
 }
 
-/* ---- gates ---- */
-const gates = ['#g1', '#g2', '#g3'].map((id, index) => {
-  const root = $(id);
-  const ticks = L.ticks[index].map(text => $('.ticks', root).appendChild(el('div', 'tick', `<span class="st s">${ST}</span>${text}`)));
-  return { root, state: $('.gh .st', root), sweep: $('.sweep i', root), ticks };
+/* ---- one compiler, three readers ---- */
+const readers = L.readers.map((name, index) => {
+  const y = 150 + index * 162;
+  const node = $('#readers').appendChild(el('div', 'reader', `<i>${icon('check')}</i>${name}`));
+  node.style.top = `${y}px`;
+  const wire = draw('path', { d: `M670 370C840 370 840 ${y + 59} 1010 ${y + 59}` }, $('#wires'));
+  const length = wire.getTotalLength();
+  wire.style.strokeDasharray = length;
+  return { node, wire, length };
 });
+$$('#montage .card span').forEach((node, index) => { node.textContent = L.montage[index]; });
 
-/* ---- session ---- */
-const EVENT_X = [270, 540, 810];
-const STATE = ['promo.code = "WELCOME10"', 'promo.rate = 0.1', 'quantity = 3'];
-const events = L.events.map((name, index) => {
-  const node = $('#lane').appendChild(el('div', 'abs ev', `<div class="abs pin"><i class="raw"></i><i class="ok">${icon('check')}</i><i class="err">${icon('cross')}</i></div><label class="abs">${name}</label><small class="abs">${STATE[index]}</small>${index === 2 ? `<div class="abs tag"><span class="bad">${L.total} ${L.money(36)}</span><span class="good">${L.total} ${L.money(32.4)}</span></div>` : ''}`));
-  node.style.left = `${EVENT_X[index]}px`;
-  return node;
+/* ---- the session: three frames of film ---- */
+const FRAME_X = [156, 710, 1264];
+const frames = L.events.map((name, index) => {
+  const node = $('#frames').appendChild(el('div', 'frame', `<h2>${L.uiCart}</h2><div class="row" style="top:76px;font-weight:600"><span class="n"></span><span class="sub"></span></div><div class="code">WELCOME10</div><div class="row disc" style="top:186px;color:var(--go);font-weight:600"><span>${L.uiDiscount}</span><span class="d"></span></div><div class="hair"></div><div class="row" style="top:250px;font-size:36px;font-weight:700"><span>${L.uiTotal}</span><span class="t"></span></div><i class="edge"></i><i class="edge ko"></i>`));
+  node.style.left = `${FRAME_X[index]}px`;
+  const cue = $('#frames').appendChild(el('div', 'cue', name));
+  cue.style.left = `${FRAME_X[index]}px`;
+  const ok = $('#frames').appendChild(el('div', 'verdict ok', icon('check'))), ko = $('#frames').appendChild(el('div', 'verdict ko', icon('cross')));
+  ok.style.left = ko.style.left = `${FRAME_X[index] + 446}px`;
+  return { node, ok, ko, x: FRAME_X[index] + 250 };
 });
-const patchTyped = $('#patch .ty');
-
-/* ---- production ---- */
-const tools = L.tools.map(name => $('#tools').appendChild(el('div', 'tool', `<i></i><s>${name}</s>`)));
+const gear = L.gear.map(name => $('#gear').appendChild(el('div', 'gear', `<i></i>${name}`)));
 const hosts = $$('.host');
-const fan = $$('#fan path').map(path => { const length = path.getTotalLength(); path.style.strokeDasharray = length; return { path, length }; });
 
 /* =========================================================================
-   The film.
+   The shots. Each draws itself from `u`, the seconds since its first frame.
    ========================================================================= */
-function frame(t) {
-  put($('#intro'), win(t, .15, T.frame, .7, .5), `translateY(${(-P(t, T.frame - .5, .5, E.io) * 24).toFixed(1)}px)`);
-  const shown = win(t, T.frame, T.end + .7, .8, .7);
-  put($('#frame'), shown);
-  put($('#outro'), win(t, T.end + .7, T.last + .5, .8, .5), `translateY(${((1 - P(t, T.end + .7, .8)) * 18).toFixed(1)}px)`);
-  if (shown === 0) return false;
+const SAY = {
+  ask: { text: L.ask, type: [.5, 2.6], send: 3.15, size: 78 },
+  feedback: { text: L.feedback, type: [.3, 2.5], send: 2.95, size: 50 },
+  ship: { text: L.ship, type: [.2, .75], send: 1.05, size: 78 },
+};
+const DRAW = {
+  title(u, d, shot) {
+    look(shot, 0, 0, lerp(1, 1.04, u / d));
+    rise($('img', shot), P(u, .05, .4), 20); rise($('h1', shot), P(u, .15, .45), 26);
+  },
 
-  const step = STEP_AT.findLastIndex(at => t >= at);
-  steps.forEach((node, index) => {
-    const on = index === step && step < 5 ? P(t, STEP_AT[index], .4) : 1 - P(t, STEP_AT[index + 1], .4);
-    node.style.setProperty('--on', (t >= STEP_AT[index] ? on : 0).toFixed(3));
-    node.style.color = index === step ? 'var(--ink)' : index < step ? 'var(--go)' : 'var(--subtle)';
-  });
-  $('#rule i').style.width = `${(clamp((t - STEP_AT[0]) / (T.end - STEP_AT[0])) * 100).toFixed(2)}%`;
+  /* The developer writes in the chat: the frame is the line being written. */
+  say(u, d, shot, key) {
+    const { text, type, send, size } = SAY[key];
+    look(shot, lerp(14, -14, u / d), 0, lerp(1, 1.06, E.out(u / d)));
+    const gone = P(u, send + .05, .32, E.in);
+    $('.line', shot).style.fontSize = `${size}px`;
+    $('.tx', shot).textContent = text.slice(0, typed(u, type, text.length));
+    put($('.line', shot), 1 - gone, `translateY(${(-gone * 120).toFixed(1)}px)`);
+    put($('.caret', shot), u < type[1] ? 1 : blink(u));
+    $('.send', shot).style.transform = `scale(${(1 - Math.sin(clamp((u - send) / .28) * Math.PI) * .16).toFixed(3)})`;
+    $('.send', shot).style.opacity = u > type[0] + .2 ? 1 : .45;
+    $('.box', shot).style.transform = `translateY(${(Math.sin(clamp((u - send) / .3) * Math.PI) * 8).toFixed(1)}px)`;
+  },
 
-  caps.forEach((node, index) => {
-    const from = CAP_AT[index], to = CAP_AT[index + 1];
-    const o = win(t, from + .15, to, .5, .3);
-    put(node, o, `translateY(${(t < (from + to) / 2 ? (1 - P(t, from + .15, .6)) * 14 : -P(t, to - .3, .3, E.lin) * 8).toFixed(1)}px)`);
-  });
-  return true;
-}
+  reply(u, d, shot) {
+    look(shot, lerp(20, -26, u / d), lerp(8, -8, u / d), lerp(1.02, 1.07, u / d));
+    put($('.mine', shot), 1, `translateY(${((1 - P(u, 0, .35)) * 40).toFixed(1)}px)`);
+    pop($('.mark', shot), u, .3);
+    $('.words', shot).textContent = L.onIt.slice(0, typed(u, [.45, 1.5], L.onIt.length));
+    rise($('.doing', shot), P(u, 1.75, .3), 18);
+    $('.spin', shot).style.transform = `rotate(${((u * 520) % 360).toFixed(1)}deg)`;
+  },
 
-function chat(t) {
-  let bottom = 0, top = 0, last = null;
-  for (const item of CHAT) {
-    const gap = last === null ? 0 : item.kind === 'act' && last === 'act' ? 4 : 16;
-    const shown = P(t, item.at, .42);
-    top += gap;
-    item.node.style.top = `${top}px`;
-    put(item.node, clamp((t - item.at) / .25), `translateY(${((1 - shown) * 22).toFixed(1)}px)`);
-    top += item.height;
-    bottom += (gap + item.height) * shown;
-    last = item.kind;
-    if (item.kind === 'act') {
-      const [state, since] = stateAt(t, item.states);
-      setState(item.node.firstChild, state, t, since);
-      for (const detail of $$('.det i', item.node)) put(detail, detail.dataset.s === state ? P(t, since, .25) : 0);
-    }
-  }
-  $('#chat-list').style.transform = `translateY(${(-Math.max(0, bottom - 516)).toFixed(1)}px)`;
+  /* The editor, at an angle: the camera follows the lines the agent adds. */
+  editor(u, d, shot) {
+    const move = E.io(u / d);
+    $('#sheet').style.transform = `translate3d(${lerp(70, -50, move).toFixed(1)}px,${lerp(46, -36, move).toFixed(1)}px,0) rotateY(-9deg) rotateX(5deg) scale(${lerp(1, 1.07, move).toFixed(4)})`;
+    const grow = [P(u, CODE[4].typed[0] - .3, .3, E.io), P(u, CODE[5].typed[0] - .3, .3, E.io)];
+    CODE.forEach((line, index) => {
+      const row = index < 4 ? index : index === 4 ? 4 : index === 5 ? 5 : index - 2 + grow[0] + grow[1];
+      line.node.style.top = `${(row * 64).toFixed(1)}px`;
+      $('.no', line.node).textContent = Math.round(row) + 1;
+      if (!line.typed) return;
+      put(line.node, u >= line.typed[0] - .1 ? 1 : 0);
+      line.node.style.setProperty('--tint', P(u, line.typed[0] - .1, .3).toFixed(3));
+      $('.ty', line.node).style.width = `${typed(u, line.typed, line.length)}ch`;
+    });
+    rise($('.aside', shot), P(u, .25, .5), 18);
+  },
 
-  // The composer: the developer types, then sends.
-  const writing = CHAT.find(item => item.type && t >= item.type[0] - .5 && t < item.at);
-  const text = writing ? writing.text.slice(0, typed(t, writing.type, writing.text.length)) : '';
-  $('#composer .tx').textContent = text;
-  put($('#composer .ph'), text ? 0 : 1);
-  $('#composer .ph').style.position = text ? 'absolute' : 'static';
-  put($('#composer .caret'), writing ? blink(t) || (t < writing.type[1] ? 1 : 0) : 0);
-  const sent = CHAT.filter(item => item.type).map(item => item.at).findLast(at => t >= at) ?? -9;
-  $('#send').style.transform = `scale(${(1 + Math.sin(clamp((t - sent) / .35) * Math.PI) * .22).toFixed(3)})`;
-  $('#send').style.opacity = text ? 1 : .45;
-  const busy = CHAT.some(item => item.kind === 'act' && stateAt(t, item.states)[0] === 'run');
-  $('#chat-head .live').style.opacity = busy ? (.45 + .55 * Math.abs(Math.sin(t * 4))).toFixed(2) : .25;
-}
+  /* The whole project, and one pass of light over it. Then the camera dives at the wrong file. */
+  check(u, d, shot) {
+    const dive = P(u, d - .42, .42, E.in), wrong = tiles[WRONG];
+    $('.cam', shot).style.transformOrigin = `${wrong.x}px ${wrong.y}px`;
+    $('.cam', shot).style.transform = `scale(${lerp(1, 3.4, dive).toFixed(3)})`;
+    $('.cam', shot).style.filter = dive > 0 ? `blur(${(dive * 9).toFixed(1)}px)` : 'none';
+    const x = lerp(40, 1880, P(u, .5, .36, E.lin));
+    put($('#scan'), win(u, .5, .9, .03, .1), `translateX(${x.toFixed(1)}px)`);
+    tiles.forEach((tile, index) => {
+      const lit = u >= .5 && x >= tile.x ? clamp((x - tile.x) / 60) : 0;
+      tile.node.style.setProperty('--ok', index === WRONG ? 0 : lit.toFixed(3));
+      tile.node.style.setProperty('--ko', index === WRONG ? lit.toFixed(3) : 0);
+      tile.node.style.color = lit < .5 ? 'var(--ink)' : index === WRONG ? 'var(--bad)' : 'var(--go)';
+      tile.node.style.fontWeight = index === WRONG && lit > .5 ? 600 : 400;
+      tile.node.style.transform = index === WRONG ? `scale(${(1 + Math.sin(clamp((u - .9) / .5) * Math.PI) * .16).toFixed(3)})` : 'none';
+      tile.node.style.zIndex = index === WRONG ? 2 : 1;
+    });
+    card('check', u, 1.0);
+    cards.check.style.opacity = (1 - clamp(dive * 2)).toFixed(3);
+  },
 
-function code(t) {
-  const out = win(t, T.frame, T.play + .4, .6, .4);
-  put($('#sc-code'), out, `translateY(${(-P(t, T.play, .4, E.io) * 14).toFixed(1)}px)`);
-  if (out === 0) return;
+  error(u, d, shot) {
+    look(shot, 0, 0, lerp(1.14, 1, P(u, 0, .32)) * lerp(1, 1.035, u / d));
+    rise($('.where', shot), P(u, .05, .3), 12); rise($('.what', shot), P(u, .12, .35), 18);
+    rise($('.how', shot), P(u, .95, .35), 18);
+    $('.how span', shot).style.setProperty('--lit', `${(P(u, 1.45, .5, E.io) * 100).toFixed(1)}%`);
+    rise($('.aside', shot), P(u, 2.0, .45), 18);
+  },
 
-  // The editor sleeps until the agent opens the file; it becomes the graph for the architecture.
-  const toGraph = P(t, T.arch.run, .55, E.io);
-  $('#code').style.opacity = (lerp(.42, 1, P(t, T.wake, .5)) * (1 - toGraph)).toFixed(3);
-  put($('#tab-file'), 1 - toGraph); put($('#tab-graph'), toGraph);
-  const grow = [P(t, T.line1[0] - .3, .32, E.io), P(t, T.line2[0] - .3, .32, E.io)];
-  CODE.forEach((line, index) => {
-    const row = index < 4 ? index : index === 4 ? 4 : index === 5 ? 5 : index - 2 + grow[0] + grow[1];
-    line.node.style.top = `${(row * 40).toFixed(1)}px`;
-    if (line.typed) {
-      const count = typed(t, line.typed, line.length);
-      put(line.node, t >= line.typed[0] - .1 ? 1 : 0);
-      line.node.style.setProperty('--tint', P(t, line.typed[0] - .1, .3).toFixed(3));
-      $('.ty', line.node).style.width = `${count}ch`;
-    }
-    $('.no', line.node).textContent = Math.round(row) + 1;
-  });
-  fixSpan.style.width = `${typed(t, T.fix, 16)}ch`;
-  glow.style.opacity = (win(t, T.hint, T.check2[1], .3, .5) * (.55 + .45 * Math.abs(Math.sin((t - T.hint) * 3.2)))).toFixed(3);
+  fix(u, d, shot) {
+    look(shot, lerp(26, -26, u / d), 0, lerp(1.03, 1.07, u / d));
+    $('.ty', shot).style.width = `${typed(u, [.4, 1.15], 16)}ch`;
+    put($('#flash'), win(u, 1.4, 1.66, .02, .06), `translateX(${lerp(-40, 1960, P(u, 1.4, .24, E.lin)).toFixed(1)}px)`);
+    slam($('#stamp'), u, 1.62);
+  },
 
-  // Lint reads the file from top to bottom.
-  const scan = clamp((t - T.lint.run) / (T.lint.ok - T.lint.run - .3));
-  put($('#scan'), win(t, T.lint.run, T.lint.ok, .2, .3) * (1 - toGraph), `translateY(${(E.io(scan) * 320).toFixed(1)}px)`);
+  erase(u, d, shot) {
+    look(shot, 0, lerp(10, -10, u / d), lerp(1.02, 1.06, u / d));
+    rise($('.kicker', shot), P(u, .15, .35), 12);
+    const gone = P(u, 1.1, .5, E.io);
+    $$('.type', shot).forEach((type, index) => {
+      type.style.maxWidth = `${([12, 8][index] * (1 - gone)).toFixed(2)}ch`;
+      type.style.opacity = (1 - gone).toFixed(3);
+    });
+  },
 
-  // The graph: nodes by column, then edges, then the three rules.
-  put(graph, toGraph);
-  const drawn = T.arch.run + .35;
-  NODES.forEach((node, index) => {
-    const at = drawn + Math.floor(index / 3 > 2 ? 2 : index / 3) * .28 + (index % 3) * .05;
-    node.g.style.opacity = clamp((t - at) / .2).toFixed(3);
-    node.box.style.transform = `scale(${lerp(.86, 1, P(t, at, .4, E.back)).toFixed(3)})`;
-    const proves = index < 3 || index > 5;
-    node.hi.style.opacity = proves ? win(t, T.arch.ticks[1] - .5, T.arch.ticks[1] + 1.0, .3, .5).toFixed(3) : 0;
-  });
-  edges.forEach(({ path, length, dot, late }) => {
-    const at = drawn + (late ? .75 : .4);
-    path.style.strokeDashoffset = (length * (1 - P(t, at, .55, E.io))).toFixed(1);
-    const run = clamp((t - (T.arch.ticks[0] - .9 + (late ? .3 : 0))) / .6);
-    const point = path.getPointAtLength(length * E.io(run));
-    dot.setAttribute('cx', point.x.toFixed(1)); dot.setAttribute('cy', point.y.toFixed(1));
-    dot.style.opacity = run > 0 && run < 1 ? 1 : 0;
-  });
-  const banAt = T.arch.ticks[2] - .8;
-  ban.style.opacity = (clamp((t - banAt) / .3) * lerp(1, .55, P(t, T.arch.ticks[2] + .5, .6))).toFixed(3);
-  ban.style.strokeDashoffset = (-(t - banAt) * 16).toFixed(1);
-  banX.style.opacity = clamp((t - (banAt + .35)) / .12).toFixed(3);
-  banMark.style.transform = `scale(${lerp(.4, 1, P(t, banAt + .35, .4, E.back)).toFixed(3)})`;
+  served(u, d, shot) {
+    look(shot, 0, 0, lerp(1, 1.03, u / d));
+    put($('.window', shot), clamp(u / .1), `scale(${lerp(.82, 1, P(u, 0, .4, E.back)).toFixed(3)})`);
+    put($('.term b', shot), clamp((u - .12) / .1));
+    card('served', u, .5);
+  },
 
-  // The gates. The type check has the whole row to itself, then makes room for the two others.
-  const fold = P(t, T.rules, .7, E.io);
-  const [g1, g2, g3] = gates;
-  g1.root.style.width = `${lerp(1176, 376, fold).toFixed(1)}px`;
-  const [state1, since1] = stateAt(t, [[T.check1[0], 'run'], [T.check1[1], 'err'], [T.check2[0], 'run'], [T.check2[1], 'ok']]);
-  setState(g1.state, state1, t, since1);
-  const sweep = Math.max(win(t, T.check1[0], T.check1[1] + .25, .05, .25), win(t, T.check2[0], T.check2[1] + .25, .05, .25));
-  g1.sweep.style.width = `${((t < T.check2[0] ? P(t, T.check1[0], T.check1[1] - T.check1[0], E.io) : P(t, T.check2[0], T.check2[1] - T.check2[0], E.io)) * 100).toFixed(1)}%`;
-  g1.sweep.style.opacity = sweep.toFixed(3);
-  put($('.idlebox'), win(t, T.frame, T.check1[0] + .2, .5, .2) * (.55 + .45 * Math.abs(Math.cos(t * 1.6))));
-  rise($('.errbox'), win(t, T.check1[1], T.check2[0], .35, .3), 12);
-  $('.errbox .how span').style.setProperty('--pulse', (win(t, T.hint, T.check2[0], .3, .3) * (.6 + .4 * Math.abs(Math.sin((t - T.hint) * 3.2)))).toFixed(3));
-  rise($('.okbox'), win(t, T.check2[1], T.rules + .25, .35, .25), 12);
-  setState($('.okbox .st'), 'ok', t, T.check2[1]);
-  put($('.big'), 1 - P(t, T.rules, .3, E.lin));
-  g1.ticks.forEach((tick, index) => tickAt(tick, t, T.rules + .5 + index * .16));
+  /* Lint reads the file as fast as it scrolls: each line is passed as it crosses the band. */
+  lint(u, d, shot) {
+    look(shot, 0, 0, lerp(1, 1.03, u / d));
+    const scrolled = P(u, .35, 1.25, E.io) * (fileLines.length - 11) * 54;
+    $('#lint .column').style.transform = `translateY(${(-scrolled).toFixed(1)}px)`;
+    // The lines on screen at the cut are read first, top to bottom; the others as they come up.
+    fileLines.forEach((line, index) => put($('i', line.node), !line.blank && line.y - scrolled <= 560 && u >= .12 + Math.min(index, 10) * .025 ? 1 : 0));
+    rules.forEach((rule, index) => pop(rule, u, 1.25 + index * .2));
+    rise($('.more', shot), P(u, 1.95, .35), 12);
+    card('lint', u, .7);
+  },
 
-  [[g2, T.lint, 400], [g3, T.arch, 800]].forEach(([gate, time, left], index) => {
-    gate.root.style.left = `${left}px`; gate.root.style.width = '376px';
-    put(gate.root, P(t, T.rules + .4 + index * .14, .45), `translateX(${((1 - P(t, T.rules + .4 + index * .14, .55)) * 40).toFixed(1)}px)`);
-    const [state, since] = stateAt(t, [[time.run, 'run'], [time.ok, 'ok']]);
-    setState(gate.state, state, t, since);
-    gate.sweep.style.width = `${(clamp((t - time.run) / (time.ok - time.run)) * 100).toFixed(1)}%`;
-    gate.sweep.style.opacity = win(t, time.run, time.ok + .3, .05, .3).toFixed(3);
-    gate.ticks.forEach((tick, row) => tickAt(tick, t, time.ticks[row]));
-  });
-}
-function tickAt(tick, t, at) {
-  put(tick, clamp((t - at) / .2), `translateX(${((1 - P(t, at, .35)) * -10).toFixed(1)}px)`);
-  setState(tick.firstChild, 'ok', t, at);
-}
+  graph(u, d, shot) {
+    look(shot, 0, 0, lerp(1.03, 1, P(u, 0, .6)));
+    NODES.forEach((node, index) => {
+      const at = .08 + Math.min(2, Math.floor(index / 3)) * .14 + (index % 3) * .03;
+      node.g.style.opacity = clamp((u - at) / .12).toFixed(3);
+      node.g.style.transform = `scale(${lerp(.8, 1, P(u, at, .3, E.back)).toFixed(3)})`;
+    });
+    for (const { path, length, late } of edges) path.style.strokeDashoffset = (length * (1 - P(u, late ? .5 : .28, .4, E.io))).toFixed(1);
+    ban.style.opacity = clamp((u - 1.9) / .2).toFixed(3);
+    ban.style.strokeDashoffset = (-u * 22).toFixed(1);
+    banCross.style.opacity = clamp((u - 2.1) / .1).toFixed(3);
+    banMark.style.transform = `scale(${lerp(.4, 1, P(u, 2.1, .32, E.back)).toFixed(3)})`;
+    card('graph', u, .7, 1.4, .32);
+  },
 
-/** The cart page at a moment of a run: how much is typed, applied, added. */
-function cart(t) {
-  const run = t >= T.replay2.start ? T.replay2 : t >= T.replay1.start ? T.replay1 : null;
-  const e = run ? run.e : T.rec.e;
-  const chars = run ? (t >= e[0] ? 9 : 0) : typed(t, T.rec.type, 9);
-  const applied = t >= e[1], added = t >= e[2], mended = run === T.replay2;
-  const items = added ? 3 : 2, sub = items * 12;
-  return { run, e, chars, applied, added, mended, items, sub, total: added && !mended ? sub : applied ? sub * .9 : sub };
-}
+  same(u, d, shot) {
+    look(shot, 0, 0, lerp(1, 1.03, u / d));
+    pop($('#hub'), u, .05, .4);
+    readers.forEach(({ node, wire, length }, index) => {
+      const at = .4 + index * .2;
+      wire.style.strokeDashoffset = (length * (1 - P(u, at, .35, E.io))).toFixed(1);
+      put(node, clamp((u - at - .25) / .1), `translateX(${((1 - P(u, at + .25, .3)) * 40).toFixed(1)}px)`);
+    });
+    card('same', u, 1.15);
+  },
 
-function play(t) {
-  const shown = win(t, T.play + .4, T.ship.at + .5, .6, .4);
-  put($('#sc-play'), shown, `translateY(${((1 - P(t, T.play + .4, .6)) * 16 - P(t, T.ship.at + .1, .4, E.io) * 14).toFixed(1)}px)`);
-  if (shown === 0) return;
-  const c = cart(t);
+  /* Three checks, cut as fast as they pass. */
+  montage(u, d, shot) {
+    const beat = .43, now = Math.min(3, Math.floor(u / beat)), since = u - now * beat;
+    $$('.card', shot).forEach((node, index) => {
+      node.style.visibility = index === now ? 'inherit' : 'hidden';
+      if (index !== now) return;
+      if (index < 3) for (const child of node.children) child.style.transform = `scale(${lerp(1.22, 1, P(since, 0, .2)).toFixed(3)})`;
+      else node.style.fontSize = `${lerp(250, 276, since / (d - 3 * beat)).toFixed(1)}px`;
+    });
+  },
 
-  // The page.
-  $('#v-items').textContent = L.uiItems(c.items);
-  $('#v-sub').textContent = L.money(c.sub);
-  $('#field .tx').textContent = 'WELCOME10'.slice(0, c.chars);
-  put($('#field .ph'), c.chars ? 0 : 1);
-  $('#field .ph').style.position = c.chars ? 'absolute' : 'static';
-  const focused = !c.run && t >= T.rec.field && t < T.rec.e[1];
-  put($('#field .caret'), focused ? blink(t) || (t < T.rec.type[1] ? 1 : 0) : 0);
-  $('#field').style.borderColor = focused ? 'var(--go)' : 'var(--line2)';
-  $('#field').style.boxShadow = focused ? '0 0 0 4px var(--sage)' : 'none';
-  rise($('#r-disc'), P(t, c.e[1], .35) * (c.applied ? 1 : 0), 10);
-  $('#v-disc').textContent = `−${L.money(c.sub * .1)}`;
-  $('#v-total').textContent = L.money(c.total);
-  const changed = [c.e[2], c.e[1]].find(at => t >= at) ?? -9;
-  $('#v-total').style.transform = `scale(${(1 + Math.sin(clamp((t - changed) / .3) * Math.PI) * .08).toFixed(3)})`;
-  $('#v-total').style.display = 'inline-block';
-  $('#apply').style.setProperty('--hit', (.16 * win(t, c.e[1] - .02, c.e[1] + .3, .04, .25)).toFixed(3));
-  $('#add').style.setProperty('--hit', (.28 * win(t, c.e[2] - .02, c.e[2] + .3, .04, .25)).toFixed(3));
+  play(u, d, shot) {
+    look(shot, lerp(-16, 16, u / d), 0, lerp(1, 1.04, u / d));
+    const chars = typed(u, [1.0, 1.85], 9), applied = u >= 2.6, added = u >= 3.6, sub = (added ? 3 : 2) * 12;
+    $('#v-items').textContent = L.uiItems(added ? 3 : 2);
+    $('#v-sub').textContent = L.money(sub);
+    $('#field .tx').textContent = 'WELCOME10'.slice(0, chars);
+    put($('#field .ph'), chars ? 0 : 1);
+    $('#field .ph').style.position = chars ? 'absolute' : 'static';
+    const focused = u >= .8 && u < 2.6;
+    put($('#field .caret'), focused ? blink(u) || (u < 1.85 ? 1 : 0) : 0);
+    $('#field').style.borderColor = focused ? 'var(--go)' : 'var(--line2)';
+    rise($('#r-disc'), applied ? P(u, 2.6, .3) : 0, 12);
+    $('#v-disc').textContent = `−${L.money(sub * .1)}`;
+    $('#v-total').textContent = L.money(added ? sub : applied ? sub * .9 : sub);
+    $('#apply').style.setProperty('--hit', (.16 * win(u, 2.58, 2.9, .04, .25)).toFixed(3));
+    $('#add').style.setProperty('--hit', (.28 * win(u, 3.58, 3.9, .04, .25)).toFixed(3));
+    put($('#rec'), .5 + .5 * Math.abs(Math.cos(u * 2.6)));
+    const route = [[.15, 1180, 560], [.8, 330, 352], [1.95, 330, 352], [2.6, 770, 356], [3.0, 770, 356], [3.6, 1270, 356], [3.9, 1270, 356], [4.5, 1300, 582]];
+    const x = along(route, u, 1), y = along(route, u, 2);
+    put($('#cursor'), clamp((u - .15) / .2), `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`);
+    const click = [.8, 2.6, 3.6].findLast(moment => u >= moment) ?? -9, wave = clamp((u - click) / .45);
+    put($('#ripple'), wave > 0 && wave < 1 ? 1 - wave : 0, `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(.3 + wave * .9).toFixed(3)})`);
+    card('play', u, .35);
+  },
 
-  // The total the developer doubts, then the one each replay reaches.
-  const doubt = win(t, T.rec.doubt, T.replay1.start, .3, .2) * (.5 + .5 * Math.abs(Math.cos((t - T.rec.doubt) * 2.6)));
-  const wrong = win(t, T.replay1.e[2] + .1, T.replay2.start, .25, .2);
-  const right = clamp((t - T.replay2.e[2] - .1) / .25);
-  $('#ring').style.borderColor = right ? 'var(--go)' : wrong ? 'var(--bad)' : 'var(--ochre-soft)';
-  put($('#ring'), Math.max(doubt, wrong, right));
-  $('#v-total').style.color = right ? 'var(--go)' : wrong ? 'var(--bad)' : 'var(--ink)';
+  /* What the developer sees: the discount is there, the total ignores it. */
+  total(u, d, shot) {
+    look(shot, 0, 0, lerp(1.02, 1.1, E.out(u / d)));
+    put($('#doubt'), clamp((u - .35) / .2) * (.55 + .45 * Math.abs(Math.cos((u - .35) * 4.2))));
+  },
 
-  // The pointer is the developer's: a replay needs none.
-  const path = [[31.2, 1010, 330], [T.rec.field, 250, 236], [T.rec.e[0] + .1, 250, 236], [T.rec.e[1], 524, 240], [T.rec.e[1] + .6, 524, 240], [T.rec.e[2], 1020, 240], [T.rec.e[2] + .4, 1020, 240], [T.rec.doubt + .5, 968, 392]];
-  let at = path.findLastIndex(point => t >= point[0]);
-  const a = path[Math.max(0, at)], b = path[Math.min(path.length - 1, at + 1)];
-  const move = a === b ? 1 : E.io(clamp((t - a[0]) / (b[0] - a[0])));
-  const x = lerp(a[1], b[1], move), y = lerp(a[2], b[2], move);
-  put($('#cursor'), win(t, 31.2, T.replay1.start - .2, .3, .3), `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`);
-  const click = [T.rec.field, T.rec.e[1], T.rec.e[2]].findLast(moment => t >= moment) ?? -9;
-  const ring = clamp((t - click) / .45);
-  put($('#ripple'), ring > 0 && ring < 1 && !c.run ? 1 - ring : 0, `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(.3 + ring * .9).toFixed(3)})`);
+  /* The session is a strip of film: a replay runs it again, and judges each frame. */
+  strip(u, d, shot, key) {
+    const proven = key === 'proven', sweep = proven ? [.45, 1.45] : [.9, 1.95];
+    look(shot, lerp(18, -18, u / d), 0, lerp(1, 1.035, u / d));
+    const x = lerp(60, 1860, P(u, sweep[0], sweep[1] - sweep[0], E.io));
+    put($('#needle'), win(u, sweep[0] - .1, sweep[1] + .25, .1, .25), `translateX(${x.toFixed(1)}px)`);
+    frames.forEach((frame, index) => {
+      const added = index === 2, sub = (added ? 3 : 2) * 12, seen = u >= sweep[0] && x >= frame.x;
+      const total = added ? (proven ? sub * .9 : sub) : index === 1 ? sub * .9 : sub;
+      $('.n', frame.node).textContent = L.uiItems(added ? 3 : 2);
+      $('.sub', frame.node).textContent = L.money(sub);
+      $('.disc', frame.node).style.visibility = index === 0 ? 'hidden' : 'inherit';
+      $('.d', frame.node).textContent = `−${L.money(sub * .1)}`;
+      $('.t', frame.node).textContent = L.money(total);
+      const wrong = added && !proven;
+      $('.t', frame.node).style.color = seen ? (wrong ? 'var(--bad)' : 'var(--go)') : 'var(--ink)';
+      frame.node.style.opacity = seen ? 1 : .5;
+      const [good, bad] = $$('.edge', frame.node);
+      put(good, seen && !wrong ? 1 : 0); put(bad, seen && wrong ? 1 : 0);
+      const at = sweep[0] + (sweep[1] - sweep[0]) * [.2, .5, .8][index];
+      seen && !wrong ? pop(frame.ok, u, at, .3) : put(frame.ok, 0);
+      seen && wrong ? pop(frame.ko, u, at, .3) : put(frame.ko, 0);
+    });
+    cards.replay.style.visibility = cards.proven.style.visibility = 'hidden';
+    card(key, u, proven ? 1.5 : .3);
+  },
 
-  // The session: three events land while recording, and a replay judges them again.
-  const lift = lerp(34, 0, P(t, T.patch.at - .2, .6, E.io));
-  $('#lane').style.transform = `translateY(${lift.toFixed(1)}px)`;
-  events.forEach((node, index) => {
-    const [raw, ok, err] = $('.pin', node).children;
-    const landed = T.rec.e[index];
-    put(node, clamp((t - landed) / .15), `translateY(${((1 - P(t, landed, .45, E.back)) * -26).toFixed(1)}px)`);
-    const judged = c.run && t >= c.e[index] ? (index === 2 && !c.mended ? 'err' : 'ok') : 'raw';
-    put(raw, judged === 'raw' ? 1 : 0);
-    judged === 'ok' ? pop(ok, t, c.e[index], .35) : put(ok, 0);
-    judged === 'err' ? pop(err, t, c.e[index], .35) : put(err, 0);
-    put($('small', node), P(t, landed + .25, .4) * (1 - P(t, T.patch.at - .3, .3, E.lin)));
-    if (index === 2) {
-      const [bad, good] = $('.tag', node).children;
-      rise(bad, win(t, T.replay1.e[2] + .1, T.replay2.start, .3, .2), 8);
-      rise(good, clamp((t - T.replay2.e[2] - .1) / .3), 8);
-    }
-  });
-  const head = c.run ? [[c.run.start + .25, 96], [c.e[0], EVENT_X[0]], [c.e[1], EVENT_X[1]], [c.e[2], EVENT_X[2]]] : null;
-  if (head) {
-    const i = Math.max(0, head.findLastIndex(point => t >= point[0]));
-    const from = head[i], to = head[Math.min(3, i + 1)];
-    const hx = from === to ? from[1] : lerp(from[1], to[1], E.io(clamp((t - from[0]) / (to[0] - from[0]))));
-    put($('#head'), win(t, c.run.start + .1, c.run.end + .5, .2, .4), `translateX(${hx.toFixed(1)}px)`);
-  } else put($('#head'), 0);
+  patch(u, d, shot) {
+    look(shot, lerp(20, -20, u / d), 0, lerp(1.02, 1.06, u / d));
+    pop($('.mark', shot), u, .05); rise($('.says', shot), P(u, .12, .35), 14);
+    rise($('.file', shot), P(u, .6, .3), 10); rise($('.del', shot), P(u, .7, .3), 12);
+    put($('.ins', shot), u >= 1.05 ? 1 : 0);
+    $('.ins .ty', shot).style.width = `${typed(u, [1.1, 2.4], 67)}ch`;
+  },
 
-  const [rec, rep, won] = $('#chip').children;
-  put(rec, win(t, T.play + .6, T.replay1.start, .3, .2) * (.55 + .45 * Math.abs(Math.cos(t * 2.4))));
-  put(rep, Math.max(win(t, T.replay1.start, T.replay1.end + .3, .2, .3), win(t, T.replay2.start, T.replay2.end, .2, .2)));
-  pop(won, t, T.replay2.end);
+  prod(u, d, shot) {
+    look(shot, 0, 0, lerp(1, 1.03, u / d));
+    const flip = P(u, .75, .5, E.io);
+    $('#knob').style.transform = `translateX(${(flip * 454).toFixed(1)}px)`;
+    $('#knob').style.background = flip > .5 ? 'var(--go)' : 'var(--ink)';
+    $('#switch .dev').style.color = flip < .5 ? 'var(--on-go)' : 'var(--subtle)';
+    $('#switch .prod').style.color = flip > .5 ? 'var(--on-go)' : 'var(--subtle)';
+    gear.forEach((node, index) => {
+      const fall = P(u, 1.3 + index * .16, .7, E.in);
+      put(node, 1 - fall, `translateY(${(fall * 300).toFixed(1)}px) rotate(${(fall * (index % 2 ? 14 : -14)).toFixed(1)}deg)`);
+    });
+    card('prod', u, .35);
+  },
 
-  rise($('#patch'), P(t, T.patch.at, .5), 20);
-  put($('#patch .del'), clamp((t - T.patch.at - .2) / .25));
-  put($('#patch .ins'), t >= T.patch.type[0] ? 1 : 0);
-  patchTyped.style.width = `${typed(t, T.patch.type, 67)}ch`;
-}
+  engines(u, d, shot) {
+    look(shot, 0, 0, lerp(1, 1.03, u / d));
+    hosts.forEach((host, index) => {
+      const at = .1 + index * .2;
+      put(host, clamp((u - at) / .1), `translateY(${((1 - P(u, at, .42, E.back)) * 60).toFixed(1)}px)`);
+      put($('.glow', host), index === 3 ? P(u, 1.25, .3) : 0);
+    });
+    card('engines', u, .5);
+  },
 
-function ship(t) {
-  const shown = win(t, T.ship.at + .5, T.end + .7, .6, .5);
-  put($('#sc-ship'), shown, `translateY(${((1 - P(t, T.ship.at + .5, .6)) * 16).toFixed(1)}px)`);
-  if (shown === 0) return;
+  outro(u, d, shot) {
+    look(shot, 0, 0, lerp(1, 1.03, u / d));
+    rise($('img', shot), P(u, .05, .45), 20); rise($('h1', shot), P(u, .15, .45), 24);
+    rise($('p', shot), P(u, .4, .5), 18); rise($('code', shot), P(u, .8, .5), 16);
+    shot.style.opacity = clamp((d - u) / .45).toFixed(3);
+  },
+};
 
-  // Production mode first, alone in the middle; then it moves up and the hosts come.
-  const up = P(t, T.hosts, .8, E.io);
-  $('#mode').style.transform = `translateY(${lerp(250, 4, up).toFixed(1)}px) scale(${lerp(1.12, .9, up).toFixed(3)})`;
-  const flip = P(t, T.flip, .55, E.io);
-  $('#knob').style.transform = `translateX(${(flip * 237).toFixed(1)}px)`;
-  $('#knob').style.background = flip > .5 ? 'var(--go)' : 'var(--ink)';
-  $('#switch .dev').style.color = flip < .5 ? 'var(--on-go)' : 'var(--subtle)';
-  $('#switch .prod').style.color = flip > .5 ? 'var(--on-go)' : 'var(--subtle)';
-  tools.forEach((node, index) => {
-    const off = P(t, T.off[index], .4, E.io);
-    node.style.setProperty('--on', (1 - off).toFixed(3));
-    node.style.color = off > .5 ? 'var(--subtle)' : 'var(--ink)';
-    node.style.opacity = lerp(1, .62, off).toFixed(3);
-  });
-
-  put($('#hosts'), clamp((t - T.hosts) / .3));
-  rise($('#app'), P(t, T.hosts + .25, .5));
-  fan.forEach(({ path, length }, index) => {
-    const at = index === 0 ? T.hosts + .6 : T.host[index - 1] - .45;
-    path.style.strokeDashoffset = (length * (1 - P(t, at, .5, E.io))).toFixed(1);
-  });
-  pop($('#via'), t, T.hosts + .9);
-  hosts.forEach((node, index) => put(node, clamp((t - T.host[index]) / .2), `translateY(${((1 - P(t, T.host[index], .5, E.back)) * 26).toFixed(1)}px)`));
-  rise($('#same'), P(t, T.same, .6), 10);
-}
+/** Which element plays a shot: three shots share the composer, two the strip of film. */
+const STAGE_OF = { ask: 'say', feedback: 'say', ship: 'say', replay: 'strip', proven: 'strip' };
+const SHOTS = [];
+CUT.reduce((from, [key, length]) => {
+  const part = STAGE_OF[key] ?? key;
+  SHOTS.push({ key, from, length, node: $(`#${part}`), draw: DRAW[part] });
+  return from + length;
+}, 0);
 
 function render(t) {
-  t = clamp(t, 0, DURATION);
-  if (!frame(t)) return;
-  chat(t); code(t); play(t); ship(t);
+  t = clamp(t, 0, DURATION - .001);
+  const shot = SHOTS.findLast(candidate => t >= candidate.from) ?? SHOTS[0];
+  for (const node of $$('.shot')) node.style.visibility = node === shot.node ? 'visible' : 'hidden';
+  shot.draw(Math.min(t - shot.from, shot.length), shot.length, shot.node, shot.key);
 }
 
 /* =========================================================================
-   Start: measure the chat once the fonts are in, then play (or wait to be driven).
+   Start: wait for the fonts and the mark, then play (or wait to be driven).
    ========================================================================= */
 window.DURATION = DURATION;
 window.__render = render;
+/** Where a shot starts, for whoever renders stills: `__at('error') + 2`. */
+window.__at = key => SHOTS.find(shot => shot.key === key).from;
+window.__shots = SHOTS.map(shot => [shot.key, shot.from, shot.length]);
 window.__ready = document.fonts.ready
-  .then(() => Promise.all(['500 40px Newsreader', 'italic 500 40px Newsreader', '500 20px "Hanken Grotesk"', '500 20px "Geist Mono"'].map(font => document.fonts.load(font))))
+  .then(() => Promise.all(['500 40px Newsreader', 'italic 500 40px Newsreader', '500 20px "Hanken Grotesk"', '800 20px "Hanken Grotesk"', '500 20px "Geist Mono"'].map(font => document.fonts.load(font))))
   .then(() => Promise.all($$('img').map(image => image.decode().catch(() => undefined))))
-  .then(() => {
-    for (const item of CHAT) item.height = item.node.offsetHeight;
-    render(0);
-  });
+  .then(() => render(0));
 
 const capture = query.has('capture');
 $('#ctl').style.display = capture ? 'none' : 'flex';
