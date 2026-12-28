@@ -19,6 +19,10 @@ import type {
   ServiceHelperDependencyMapOf,
   StandardSchemaV1,
 } from '@craft-ts/core';
+import type {
+  ɵShortcutSignature,
+  ɵShortcutSignatureCarrier,
+} from '@craft-ts/core/internal';
 
 import type { pluralCategoriesByLocale } from './plural-categories';
 
@@ -1407,6 +1411,54 @@ export type ReactiveTranslationDependency = () => Generator<
   unknown
 >;
 
+/** The parameters a reactive translation takes after its key. */
+type ReactiveTranslationArguments<
+  Locales extends readonly LocaleDefinition[],
+  Key extends string,
+  Args,
+> = keyof TranslationParams<Locales[number], Key> extends never
+  ? [params?: Args]
+  : [
+      params: Args &
+        NoExcessParams<Args, TranslationParams<Locales[number], Key>>,
+    ];
+
+/** The reader of one reactive translation, with what this call depends on. */
+type ReactiveTranslationReader<
+  Locales extends readonly LocaleDefinition[],
+  Dependency,
+  Key extends string,
+  Args,
+> = TranslationReader<
+  Simplify<
+    TranslationDependencies<Locales[number], Key> & ParamsDependencies<Args>
+  >,
+  Dependency,
+  ParamsYielded<Args>,
+  Extract<Args[keyof Args], (...args: never[]) => unknown>,
+  TranslationDependencies<Locales[number], Key>
+>;
+
+/** The translator's call, as `I18n.translate(...)` keeps it. */
+interface ReactiveTranslatorSignature<
+  Locales extends readonly LocaleDefinition[],
+  Dependency,
+> extends ɵShortcutSignature {
+  readonly call: <
+    Key extends TranslationKey<Locales[number]>,
+    Args extends ReactiveTranslationParams<
+      TranslationParams<Locales[number], Key & string>
+    >,
+  >(
+    key: Key,
+    ...params: ReactiveTranslationArguments<Locales, Key & string, Args>
+  ) => Generator<
+    this['Request'],
+    ReactiveTranslationReader<Locales, Dependency, Key & string, Args>,
+    unknown
+  >;
+}
+
 export type ReactiveTranslator<
   Locales extends readonly LocaleDefinition[],
   Dependency extends
@@ -1419,32 +1471,13 @@ export type ReactiveTranslator<
     >,
   >(
     key: Key,
-    ...params: keyof TranslationParams<
-      Locales[number],
-      Key & string
-    > extends never
-      ? [params?: Args]
-      : [
-          params: Args &
-            NoExcessParams<
-              Args,
-              TranslationParams<Locales[number], Key & string>
-            >,
-        ]
-  ): TranslationReader<
-    Simplify<
-      TranslationDependencies<Locales[number], Key & string> &
-        ParamsDependencies<Args>
-    >,
-    Dependency,
-    ParamsYielded<Args>,
-    Extract<Args[keyof Args], (...args: never[]) => unknown>,
-    TranslationDependencies<Locales[number], Key & string>
-  >;
+    ...params: ReactiveTranslationArguments<Locales, Key & string, Args>
+  ): ReactiveTranslationReader<Locales, Dependency, Key & string, Args>;
 } & ComponentDepsCarrier<
   TranslationDependencies<Locales[number], TranslationKey<Locales[number]>>
 > &
-  TranslationProofCarrier<'translator', Dependency>;
+  TranslationProofCarrier<'translator', Dependency> &
+  ɵShortcutSignatureCarrier<ReactiveTranslatorSignature<Locales, Dependency>>;
 
 export function createI18nRuntime<
   const Locales extends readonly LocaleDefinition[],
