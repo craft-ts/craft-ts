@@ -112,6 +112,8 @@ export const homeUi = craftStyles('docHome', {
         tracks.list(unit.rem(22), tracks.minmax(space(0), tracks.fr(1))),
       ),
       gap(space(12)),
+      // Code can be taller than the screen: centred, the title would leave it.
+      alignItems.start,
     ]),
   ],
   eyebrow: [
