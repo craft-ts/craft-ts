@@ -411,6 +411,7 @@ const resourcesSidebar: readonly SidebarEntry[] = [
     items: [
       { text: 'CraftTS Cloud (early access)', link: '/resources/cloud' },
       { text: 'Status and limits', link: '/resources/status' },
+      { text: 'CraftTS and Angular', link: '/resources/angular' },
       { text: 'Examples', link: '/resources/examples' },
       { text: 'Coding agents', link: '/resources/ai-agents' },
       { text: 'Migration', link: '/resources/migration' },
@@ -503,6 +504,7 @@ const nav: readonly NavEntry[] = [
     items: [
       { text: 'CraftTS Cloud (early access)', link: '/resources/cloud' },
       { text: 'Status and limits', link: '/resources/status' },
+      { text: 'CraftTS and Angular', link: '/resources/angular' },
       { text: 'Examples', link: '/resources/examples' },
       { text: 'Migration', link: '/resources/migration' },
       { text: 'Benchmarks', link: '/resources/benchmarks' },
