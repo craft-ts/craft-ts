@@ -82,10 +82,11 @@ position, so `p('Total: ' + t('cart.total'))`, ``span(`Total: ${amount}`)``,
 a children array are reported too. It also follows local helpers and label
 tables when their results feed presentation fields such as `label`, `kind`,
 `text`, `meta` or `hint`; this catches copy prepared in a view model before the
-component renders it. An imported helper cannot be followed: it is reported when
-the lint has type information and the call returns a `string`, whatever the
-helper is called. A call without arguments reads state and is not reported.
-Without types the rule says nothing about it. Only what carries letters counts: `first + ' ' + last`
+component renders it. With type information, a call to an imported helper is
+followed into its module: it is reported when its body returns written text (a
+literal, a template, a label table), whatever the helper is called. A price, a
+date or an identifier is data and is not reported, and neither is a helper whose
+body is not available. Only what carries letters counts: `first + ' ' + last`
 is glue between values, not copy. Dynamic business values, `i18n.t(...)`, its
 key and parameters, a generator child and catalogue files are accepted. Server files and tests are excluded so
 technical messages and assertions can remain literal. The rule stays separate

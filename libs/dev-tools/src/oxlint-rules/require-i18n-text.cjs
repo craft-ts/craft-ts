@@ -3,6 +3,7 @@
 const { property, hyperscriptOf } = require('./hyperscript-walk.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const { findVariable } = require('./craft-handle-utils.cjs');
+const { returnsWrittenCopy } = require('./written-copy.cjs');
 
 // These are the positions where a literal becomes text that a user can read.
 // Keep the list deliberately small: business values and technical strings are
@@ -287,10 +288,10 @@ function reportCopyLiterals(node, walk, depth = 0) {
       }
       const target = walk.resolve(node);
       if (!target) {
-        // An imported helper cannot be followed into its module: what it
-        // returns is judged by its type, never by its name.
+        // An imported helper is judged by what its body returns, never by its
+        // name or its type: `string` also types a price, a date and an id.
         if (node.type === 'CallExpression' && walk.returnsImportedText(node))
-          walk.report(node);
+          walk.reportImported(node);
         return;
       }
       // In a visible position, a technical value reached through a binding, a
@@ -351,6 +352,8 @@ module.exports = withTypes({
     messages: {
       literal:
         'This literal is treated as user-visible text. If this is text shown to a user, use i18n.t(...). If it is a technical state or discriminant, declare it with craftLiteral(...) and reuse that value. CSS selectors and axisPoint(...) driver metadata stay literal; for common style states, use interaction.focusVisible, ariaChecked.checked, or ariaSelected.selected instead of a custom axisPoint.',
+      imported:
+        '{{name}}(...) returns text written in its own module, and it reaches user-visible text. Move that text to the catalogue and return i18n.t(...), or return a technical value declared with craftLiteral(...).',
       attribute:
         'The {{attribute}} value must come from i18n.t(...): {{attribute}} is text a user reads or hears, so it belongs in the catalogue. A technical state or discriminant has no place in this attribute.',
       technical:
@@ -479,12 +482,10 @@ module.exports = withTypes({
       return undefined;
     };
 
-    // Whether `call` runs an imported function answering a `string`. A
-    // translation reader answers a generator, so it never does. A call without
-    // arguments reads state, it does not build copy. Without type information
+    // Whether `call` runs an imported function that returns text written in its
+    // module. Without type information, or without the body of the function,
     // nothing is proven, and the rule says nothing.
     const returnsImportedText = (call) => {
-      if (call.arguments.length === 0) return false;
       const root =
         call.callee.type === 'MemberExpression'
           ? call.callee.object
@@ -501,14 +502,24 @@ module.exports = withTypes({
       const services = context.sourceCode.parserServices ?? {};
       const checker = services.program?.getTypeChecker?.();
       const tsNode = services.esTreeNodeToTSNodeMap?.get(call);
-      if (!checker || !tsNode) return false;
+      const callee = services.esTreeNodeToTSNodeMap?.get(call.callee);
+      if (!checker || !tsNode || !callee) return false;
+      // A translation reader answers a generator, a view model an object.
       const type = checker.getTypeAtLocation(tsNode).getNonNullableType();
-      return checker.typeToString(type) === 'string';
+      return (
+        checker.typeToString(type) === 'string' &&
+        returnsWrittenCopy(callee, checker)
+      );
     };
+    const reportImported = (node) =>
+      reportLiteral(node, 'imported', {
+        name: context.sourceCode.getText(node.callee),
+      });
 
     // A computed's result is where technical values live: accept marked ones.
     const computedWalk = {
       report: reportLiteral,
+      reportImported,
       resolve,
       returnsImportedText,
       resolveComputed: (node) =>

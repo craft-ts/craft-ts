@@ -328,6 +328,9 @@ export const { ReviewLiveEvidenceView, provideReviewLiveEvidenceView } =
       yield* craftExpose('coveredCount', coveredCount);
       yield* craftExpose('chrome', chrome);
       yield* craftExpose('replay', replay);
+      yield* craftComputed('fidelitySummary', function* () {
+        return `${(yield* inputs.t()).fidelityDetail} (${(yield* replay()).report.length})`;
+      });
       yield* craftComputed('replayReport', function* () {
         return (yield* replay()).report.map((line) => ({ line }));
       });

@@ -112,13 +112,17 @@ export const { RegisterForDemoView, provideRegisterForDemoView } = craftService(
     const childComponents = yield* RegisterForCounterChild();
     const counters = yield* RegisterForCounter();
     const counterTotal = counters.total;
-    yield* craftComputed('childTotal', function* () {
+    const childTotal = yield* craftComputed('childTotal', function* () {
       const _childComponentstotal = yield* childComponents.total();
       return _childComponentstotal;
     });
-    yield* craftComputed('serviceTotal', function* () {
+    const serviceTotal = yield* craftComputed('serviceTotal', function* () {
       const _counterTotal = yield* counterTotal();
       return _counterTotal;
+    });
+
+    yield* craftComputed('totalsLabel', function* () {
+      return `services: ${yield* serviceTotal()} · components: ${yield* childTotal()}`;
     });
 
     yield* craftExpose('childComponents', childComponents);
@@ -176,9 +180,7 @@ const RegisterForDemo = craftComponent('RegisterForDemo', () =>
         },
         'Remove a child',
       ),
-      span({ class: example.hint }, function* () {
-        return `services: ${yield* RegisterForDemoView.serviceTotal()} · components: ${yield* RegisterForDemoView.childTotal()}`;
-      }),
+      span({ class: example.hint }, RegisterForDemoView.totalsLabel),
     ]),
     div(
       { class: example.tiles },

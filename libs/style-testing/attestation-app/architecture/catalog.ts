@@ -1,7 +1,7 @@
 // Generated. Do not edit.
 export const architectureCatalog = {
   "version": 1,
-  "graphHash": "92f2eb7dd1afe8de",
+  "graphHash": "2bb3c5556ef399e5",
   "routes": [
     "",
     "application",
@@ -32,6 +32,7 @@ export const architectureCatalog = {
     "aiSendContextChatState",
     "aiSendDialogState",
     "applicationOverviewView",
+    "assetsInventoryView",
     "bypassCardEvidenceView",
     "bypassesViewModel",
     "craftRouterOutletState",
@@ -191,6 +192,7 @@ export const architectureCatalog = {
     "expandSide",
     "fellBack",
     "fidelitySentence",
+    "fidelitySummary",
     "findings",
     "foldHidden",
     "foldStyle",
@@ -212,6 +214,7 @@ export const architectureCatalog = {
     "handleNoteInput",
     "handoffFilesDescription",
     "hasNote",
+    "hashLabel",
     "helpHidden",
     "helpText",
     "hiddenLegend",
@@ -260,6 +263,7 @@ export const architectureCatalog = {
     "navigateTemplateGroup",
     "neverApprovedHidden",
     "next",
+    "nextDisabled",
     "noAgent",
     "noImageHidden",
     "note",
@@ -333,6 +337,7 @@ export const architectureCatalog = {
     "reviewTemplateRenderSites",
     "reviewTextFilter",
     "root",
+    "rows",
     "rules",
     "scenarioFilter",
     "scenarios",
@@ -523,6 +528,7 @@ export const architectureCatalog = {
     "aiSendContextChatState",
     "aiSendDialogState",
     "applicationOverviewView",
+    "assetsInventoryView",
     "bypassCardEvidenceView",
     "bypassesViewModel",
     "craftRouterOutletState",
@@ -552,6 +558,9 @@ export const architectureCatalog = {
     ],
     "ApplicationOverview": [
       "applicationOverviewView"
+    ],
+    "AssetsInventoryList": [
+      "assetsInventoryView"
     ],
     "BypassCardEvidence": [
       "bypassCardEvidenceView"
@@ -635,6 +644,13 @@ export const architectureCatalog = {
         "kind": "component",
         "name": "ApplicationOverview",
         "file": "libs/style-testing/attestation-app/src/application-overview.ts"
+      }
+    ],
+    "assetsInventoryView": [
+      {
+        "kind": "component",
+        "name": "AssetsInventoryList",
+        "file": "libs/style-testing/attestation-app/src/assets-inventory-list.ts"
       }
     ],
     "bypassCardEvidenceView": [
@@ -739,6 +755,7 @@ export const architectureCatalog = {
     "ServerFunctionTransport": "abstract",
     "StoragePersister": "abstract",
     "applicationOverviewView": "toProvide",
+    "assetsInventoryView": "toProvide",
     "BypassRuleFilter": "global",
     "bypassCardEvidenceView": "toProvide",
     "bypassesViewModel": "toProvide",

@@ -90,6 +90,7 @@ export const ReviewLiveEvidence = craftComponent(
       warningText,
       replay,
       replayReport,
+      fidelitySummary,
       canShowVisualEvidence,
       replayHolderHidden,
       replayFrameId,
@@ -331,9 +332,7 @@ export const ReviewLiveEvidence = craftComponent(
               },
             },
             [
-              summary({ class: notice.detailSummary }, function* () {
-                return `${(yield* t()).fidelityDetail} (${(yield* replay()).report.length})`;
-              }),
+              summary({ class: notice.detailSummary }, fidelitySummary),
               ul(
                 forNode(
                   replayReport,

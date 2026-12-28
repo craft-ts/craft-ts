@@ -6,6 +6,7 @@ import {
   craftService,
   query,
   craftExpose,
+  craftComputed,
 } from '@craft-ts/core';
 import type { User } from '../../primitives/query/api.service';
 import { OtherService, provideOtherService } from './to-provide.service';
@@ -54,17 +55,15 @@ export const { OtherView, provideOtherView } = craftService(
   { name: 'otherView', providedIn: 'toProvide' },
   function* () {
     yield* craftExpose('other', yield* OtherService());
-    yield* craftExpose('users', yield* UsersApiOnError());
+    const users = yield* UsersApiOnError();
+    yield* craftExpose('users', users);
+    yield* craftComputed('queryStatusLabel', function* () {
+      return `Query status: ${yield* users.query.status()}`;
+    });
     yield* craftExpose('test', yield* Test2());
   },
 );
 
 export const OtherComponent = craftComponent('OtherComponent', () =>
-  div([
-    p(OtherView.other.getValue),
-    p(function* () {
-      const { users } = yield* OtherView();
-      return `Query status: ${yield* users.query.status()}`;
-    }),
-  ]),
+  div([p(OtherView.other.getValue), p(OtherView.queryStatusLabel)]),
 ).pipe(withProviders(() => [provideOtherView(), provideOtherService()]));
