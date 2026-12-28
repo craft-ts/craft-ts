@@ -1,4 +1,9 @@
-import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import {
   compactNumber,
   dateLong,
@@ -55,7 +60,6 @@ export const { ClientCurrency, provideClientCurrency } = craftService(
         });
       },
     );
-
   },
 );
 

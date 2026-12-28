@@ -17,7 +17,10 @@ export type FormatterContext = {
   readonly locale: string;
   readonly timeZone?: string;
 };
-export type TokenFormatter<Value> = ((value: Value, context: FormatterContext) => string) & {
+export type TokenFormatter<Value> = ((
+  value: Value,
+  context: FormatterContext,
+) => string) & {
   readonly id?: string;
 };
 /**
@@ -60,11 +63,10 @@ export type TokenValueAdapter<Value> =
     }
   | ((value: unknown) => value is Value);
 
-export type CraftI18nOptionsFactory<Options, Yielded = unknown> = () => Generator<
-  Yielded,
+export type CraftI18nOptionsFactory<
   Options,
-  unknown
->;
+  Yielded = unknown,
+> = () => Generator<Yielded, Options, unknown>;
 
 type FactoryYielded<Factory> = Factory extends (...args: any[]) => infer Result
   ? Result extends Generator<infer Yielded, any, any>
@@ -135,38 +137,31 @@ export type I18nToken<
 };
 
 type Simplify<T> = { [Key in keyof T]: T[Key] } & {};
-type UnionToIntersection<T> =
-  (T extends unknown ? (value: T) => void : never) extends (value: infer I) => void
-    ? I
-    : never;
-type TokenParams<T> = T extends I18nToken<
-  infer Name,
-  any,
-  infer _Kind,
-  any,
-  infer Input
->
-  ? { [Key in Name]: Input }
-  : Record<never, never>;
-type TokenDependencies<T> = T extends I18nToken<
-  any,
-  any,
-  any,
-  infer Dependencies extends object
->
-  ? Dependencies
-  : Record<never, never>;
+type UnionToIntersection<T> = (
+  T extends unknown ? (value: T) => void : never
+) extends (value: infer I) => void
+  ? I
+  : never;
+type TokenParams<T> =
+  T extends I18nToken<infer Name, any, infer _Kind, any, infer Input>
+    ? { [Key in Name]: Input }
+    : Record<never, never>;
+type TokenDependencies<T> =
+  T extends I18nToken<any, any, any, infer Dependencies extends object>
+    ? Dependencies
+    : Record<never, never>;
 type ParamsFromTokens<T extends readonly unknown[]> = Simplify<
   UnionToIntersection<TokenParams<T[number]>>
 >;
 type DependenciesFromTokens<T extends readonly unknown[]> = Simplify<
   UnionToIntersection<TokenDependencies<T[number]>>
 >;
-type MessageDependencies<T> = T extends Message<any, infer Dependencies extends object>
-  ? Dependencies
-  : T extends PluralMessage<any, any, any, infer Dependencies extends object>
+type MessageDependencies<T> =
+  T extends Message<any, infer Dependencies extends object>
     ? Dependencies
-    : Record<never, never>;
+    : T extends PluralMessage<any, any, any, infer Dependencies extends object>
+      ? Dependencies
+      : Record<never, never>;
 type DependenciesFromMessages<T> = Simplify<
   UnionToIntersection<MessageDependencies<T>>
 >;
@@ -191,31 +186,47 @@ export type Message<
 export type PluralMessage<
   CountName extends string = string,
   CountValue extends number = number,
-  Branches extends Partial<Record<PluralCategory, Message<unknown>>> = Partial<Record<PluralCategory, Message<unknown>>>,
-  Dependencies extends object = DependenciesFromMessages<Branches[keyof Branches]>,
+  Branches extends Partial<Record<PluralCategory, Message<unknown>>> = Partial<
+    Record<PluralCategory, Message<unknown>>
+  >,
+  Dependencies extends object = DependenciesFromMessages<
+    Branches[keyof Branches]
+  >,
   CountInput = CountValue,
 > = {
   readonly kind: 'plural';
   readonly count: I18nToken<CountName, CountValue, string, any, CountInput>;
   readonly branches: Branches;
   readonly params: Simplify<
-    { [Key in CountName]: CountInput } &
-      (Branches[keyof Branches] extends Message<infer Params> ? Params : Record<never, never>)
+    {
+      [Key in CountName]: CountInput;
+    } & (Branches[keyof Branches] extends Message<infer Params>
+      ? Params
+      : Record<never, never>)
   >;
-  readonly dependencies?: Simplify<
-    Dependencies
-  >;
+  readonly dependencies?: Simplify<Dependencies>;
 };
 
-export type CatalogNode = Message | PluralMessage | { readonly [key: string]: CatalogNode };
+export type CatalogNode =
+  | Message
+  | PluralMessage
+  | { readonly [key: string]: CatalogNode };
 export type Catalog = { readonly [key: string]: CatalogNode };
 
 function isMessage(value: unknown): value is Message<unknown> {
-  return typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'message';
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { kind?: unknown }).kind === 'message'
+  );
 }
 
 function isPlural(value: unknown): value is PluralMessage {
-  return typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'plural';
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { kind?: unknown }).kind === 'plural'
+  );
 }
 
 function isParamsRecord(value: unknown): value is Record<string, unknown> {
@@ -230,7 +241,9 @@ export function defineCatalog<const T extends Catalog>(catalog: T): T {
   return catalog;
 }
 
-export function msg<const Parts extends readonly I18nToken<string, any, string>[]>(
+export function msg<
+  const Parts extends readonly I18nToken<string, any, string>[],
+>(
   strings: TemplateStringsArray,
   ...tokens: Parts
 ): Message<ParamsFromTokens<Parts>, DependenciesFromTokens<Parts>> {
@@ -314,7 +327,9 @@ export type TokenDefinition<
   Name extends string,
   Value,
   Kind extends string = string,
-  Resolver extends (...args: any[]) => Generator<any, TokenFormatter<Value>, any> = never,
+  Resolver extends (
+    ...args: any[]
+  ) => Generator<any, TokenFormatter<Value>, any> = never,
   Schema extends TokenSchema<Value> | undefined = undefined,
 > = TokenDefinitionBase<Name, Value, Kind, Schema> &
   (
@@ -387,7 +402,9 @@ export function defineToken<
   Name extends string,
   Value,
   Kind extends string = string,
-  Resolver extends (...args: any[]) => Generator<any, TokenFormatter<Value>, any> = never,
+  Resolver extends (
+    ...args: any[]
+  ) => Generator<any, TokenFormatter<Value>, any> = never,
   Schema extends TokenSchema<Value> | undefined = undefined,
 >(
   definition: TokenDefinitionBase<Name, Value, Kind, Schema> & {
@@ -505,18 +522,25 @@ export interface TokenFactory<Kind extends string, Value, Options> {
   ): I18nToken<Name, Value, Kind>;
 }
 
-export function defineTokenFactory<Kind extends string, Value, Options = undefined>(definition: {
+export function defineTokenFactory<
+  Kind extends string,
+  Value,
+  Options = undefined,
+>(definition: {
   readonly kind: Kind;
   readonly tokenId?: string;
   readonly format: (options: Options | undefined) => TokenFormatter<Value>;
 }): TokenFactory<Kind, Value, Options> {
   function create(
     name: string,
-    adapterOrOptionsFactory?: TokenValueAdapter<Value> | TokenOptionsFactory<Options>,
+    adapterOrOptionsFactory?:
+      | TokenValueAdapter<Value>
+      | TokenOptionsFactory<Options>,
     options?: Options,
   ): I18nToken<string, Value, Kind> {
     if (isGeneratorFunction(adapterOrOptionsFactory)) {
-      const optionsFactory = adapterOrOptionsFactory as TokenOptionsFactory<Options>;
+      const optionsFactory =
+        adapterOrOptionsFactory as TokenOptionsFactory<Options>;
       return defineToken({
         name,
         kind: definition.kind,
@@ -557,41 +581,67 @@ export type RelativeTimeFormatterOptions = {
   readonly numeric?: 'always' | 'auto';
 };
 
-function numberFormat(options: Intl.NumberFormatOptions = {}): TokenFormatter<number> {
+function numberFormat(
+  options: Intl.NumberFormatOptions = {},
+): TokenFormatter<number> {
   const formatter = ((value: number, context: FormatterContext) => {
-    if (!Number.isFinite(value)) throw new I18nRuntimeError('INVALID_NUMBER', 'Cannot format a non-finite number.');
+    if (!Number.isFinite(value))
+      throw new I18nRuntimeError(
+        'INVALID_NUMBER',
+        'Cannot format a non-finite number.',
+      );
     return new Intl.NumberFormat(context.locale, options).format(value);
   }) as unknown as TokenFormatter<number>;
   Object.defineProperty(formatter, 'id', { value: 'number', enumerable: true });
   return formatter;
 }
 
-function dateFormat(options: Intl.DateTimeFormatOptions = {}): TokenFormatter<Date | number> {
+function dateFormat(
+  options: Intl.DateTimeFormatOptions = {},
+): TokenFormatter<Date | number> {
   const formatter = ((value: Date | number, context: FormatterContext) => {
     const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) throw new I18nRuntimeError('INVALID_DATE', 'Cannot format an invalid date.');
-    return new Intl.DateTimeFormat(context.locale, { ...options, timeZone: context.timeZone ?? options.timeZone }).format(date);
+    if (Number.isNaN(date.getTime()))
+      throw new I18nRuntimeError(
+        'INVALID_DATE',
+        'Cannot format an invalid date.',
+      );
+    return new Intl.DateTimeFormat(context.locale, {
+      ...options,
+      timeZone: context.timeZone ?? options.timeZone,
+    }).format(date);
   }) as unknown as TokenFormatter<Date | number>;
   Object.defineProperty(formatter, 'id', { value: 'date', enumerable: true });
   return formatter;
 }
 
-function relativeTimeFormat(options: RelativeTimeFormatterOptions = {}): TokenFormatter<number> {
+function relativeTimeFormat(
+  options: RelativeTimeFormatterOptions = {},
+): TokenFormatter<number> {
   const formatter = ((value: number, context: FormatterContext) => {
-    if (!Number.isFinite(value)) throw new I18nRuntimeError('INVALID_NUMBER', 'Cannot format a non-finite relative time.');
+    if (!Number.isFinite(value))
+      throw new I18nRuntimeError(
+        'INVALID_NUMBER',
+        'Cannot format a non-finite relative time.',
+      );
     return new Intl.RelativeTimeFormat(context.locale, {
       numeric: options.numeric ?? 'auto',
     }).format(value, options.unit ?? 'day');
   }) as unknown as TokenFormatter<number>;
-  Object.defineProperty(formatter, 'id', { value: 'relative-time', enumerable: true });
+  Object.defineProperty(formatter, 'id', {
+    value: 'relative-time',
+    enumerable: true,
+  });
   return formatter;
 }
 
 export const formatters = {
   number: numberFormat,
   integer: () => numberFormat({ maximumFractionDigits: 0 }),
-  percent: (options: Intl.NumberFormatOptions = {}) => numberFormat({ style: 'percent', ...options }),
-  compactNumber: (options: Intl.NumberFormatOptions = {}) => numberFormat({ notation: 'compact', ...options }),
+  percent: (options: Intl.NumberFormatOptions = {}) =>
+    numberFormat({ style: 'percent', ...options }),
+  compactNumber: (options: Intl.NumberFormatOptions = {}) =>
+    numberFormat({ notation: 'compact', ...options }),
   money: (currency = 'EUR', options: Intl.NumberFormatOptions = {}) =>
     numberFormat({ style: 'currency', currency, ...options }),
   dateShort: () => dateFormat({ dateStyle: 'short' }),
@@ -600,13 +650,30 @@ export const formatters = {
   relativeTime: relativeTimeFormat,
 } as const;
 
-export const number = defineTokenFactory({ kind: 'number', format: (options?: NumberFormatterOptions) => numberFormat(options) });
-export const integer = defineTokenFactory({ kind: 'integer', format: () => formatters.integer() });
-export const percent = defineTokenFactory({ kind: 'percent', format: (options?: NumberFormatterOptions) => formatters.percent(options) });
-export const compactNumber = defineTokenFactory({ kind: 'compact-number', format: (options?: NumberFormatterOptions) => formatters.compactNumber(options) });
-export type MoneyOptions = { readonly currency?: string } & NumberFormatterOptions;
+export const number = defineTokenFactory({
+  kind: 'number',
+  format: (options?: NumberFormatterOptions) => numberFormat(options),
+});
+export const integer = defineTokenFactory({
+  kind: 'integer',
+  format: () => formatters.integer(),
+});
+export const percent = defineTokenFactory({
+  kind: 'percent',
+  format: (options?: NumberFormatterOptions) => formatters.percent(options),
+});
+export const compactNumber = defineTokenFactory({
+  kind: 'compact-number',
+  format: (options?: NumberFormatterOptions) =>
+    formatters.compactNumber(options),
+});
+export type MoneyOptions = {
+  readonly currency?: string;
+} & NumberFormatterOptions;
 
-type GeneratorFunction = (...args: never[]) => Generator<unknown, unknown, unknown>;
+type GeneratorFunction = (
+  ...args: never[]
+) => Generator<unknown, unknown, unknown>;
 
 // Mirrors `isGeneratorFunction` in `@craft-ts/core`: the same two checks, kept
 // local so the package still has no runtime import of core.
@@ -623,10 +690,23 @@ export const money = defineTokenFactory({
   format: (options?: MoneyOptions) =>
     formatters.money(options?.currency ?? 'EUR', options),
 });
-export const dateShort = defineTokenFactory({ kind: 'date-short', format: () => formatters.dateShort() });
-export const dateLong = defineTokenFactory({ kind: 'date-long', format: () => formatters.dateLong() });
-export const dateTime = defineTokenFactory({ kind: 'date-time', format: (options?: DateFormatterOptions) => formatters.dateTime(options) });
-export const relativeTime = defineTokenFactory({ kind: 'relative-time', format: (options?: RelativeTimeFormatterOptions) => formatters.relativeTime(options) });
+export const dateShort = defineTokenFactory({
+  kind: 'date-short',
+  format: () => formatters.dateShort(),
+});
+export const dateLong = defineTokenFactory({
+  kind: 'date-long',
+  format: () => formatters.dateLong(),
+});
+export const dateTime = defineTokenFactory({
+  kind: 'date-time',
+  format: (options?: DateFormatterOptions) => formatters.dateTime(options),
+});
+export const relativeTime = defineTokenFactory({
+  kind: 'relative-time',
+  format: (options?: RelativeTimeFormatterOptions) =>
+    formatters.relativeTime(options),
+});
 
 type CategoriesForLocale<Locale extends string> =
   Locale extends keyof typeof pluralCategoriesByLocale
@@ -639,19 +719,28 @@ export type RequiredPluralCategories<Locale extends string> =
   CategoriesForLocale<Lowercase<Locale>>;
 
 function requiredPluralCategories(locale: string): readonly PluralCategory[] {
-  return new Intl.PluralRules(locale).resolvedOptions().pluralCategories as PluralCategory[];
+  return new Intl.PluralRules(locale).resolvedOptions()
+    .pluralCategories as PluralCategory[];
 }
 
 type KeysEqual<Left, Right> =
   Exclude<keyof Left, keyof Right> extends never
-    ? Exclude<keyof Right, keyof Left> extends never ? true : false
+    ? Exclude<keyof Right, keyof Left> extends never
+      ? true
+      : false
     : false;
-type MessageParams<T> = T extends Message<infer Params> ? Params : T extends PluralMessage ? T['params'] : never;
-type ValidatePlural<Locale extends string, T> = T extends PluralMessage<infer _CountName, infer _CountValue, infer Branches>
-  ? Exclude<RequiredPluralCategories<Locale>, keyof Branches> extends never
-    ? T
-    : never
-  : T;
+type MessageParams<T> =
+  T extends Message<infer Params>
+    ? Params
+    : T extends PluralMessage
+      ? T['params']
+      : never;
+type ValidatePlural<Locale extends string, T> =
+  T extends PluralMessage<infer _CountName, infer _CountValue, infer Branches>
+    ? Exclude<RequiredPluralCategories<Locale>, keyof Branches> extends never
+      ? T
+      : never
+    : T;
 type ValidateCatalog<Locale extends string, T> = T extends PluralMessage
   ? ValidatePlural<Locale, T>
   : T extends Message
@@ -659,26 +748,41 @@ type ValidateCatalog<Locale extends string, T> = T extends PluralMessage
     : T extends object
       ? { [Key in keyof T]: ValidateCatalog<Locale, T[Key]> }
       : T;
-type CompatibleCatalog<Locale extends string, Actual, Expected> =
-  Actual extends Message | PluralMessage
-    ? Expected extends Message | PluralMessage
-      ? [ValidatePlural<Locale, Actual>] extends [never]
-        ? never
-        : KeysEqual<MessageParams<Actual>, MessageParams<Expected>> extends true ? Actual : never
-      : never
-    : Actual extends object
-      ? Expected extends object
-        ? KeysEqual<Actual, Expected> extends true
-          ? { [Key in keyof Actual]: CompatibleCatalog<Locale, Actual[Key], Key extends keyof Expected ? Expected[Key] : never> }
-          : never
+type CompatibleCatalog<
+  Locale extends string,
+  Actual,
+  Expected,
+> = Actual extends Message | PluralMessage
+  ? Expected extends Message | PluralMessage
+    ? [ValidatePlural<Locale, Actual>] extends [never]
+      ? never
+      : KeysEqual<MessageParams<Actual>, MessageParams<Expected>> extends true
+        ? Actual
         : never
-      : never;
+    : never
+  : Actual extends object
+    ? Expected extends object
+      ? KeysEqual<Actual, Expected> extends true
+        ? {
+            [Key in keyof Actual]: CompatibleCatalog<
+              Locale,
+              Actual[Key],
+              Key extends keyof Expected ? Expected[Key] : never
+            >;
+          }
+        : never
+      : never
+    : never;
 
-export type LocaleDefinition<Id extends string = string, T extends Catalog = Catalog> = {
+export type LocaleDefinition<
+  Id extends string = string,
+  T extends Catalog = Catalog,
+> = {
   readonly id: Id;
   readonly catalog: T;
 };
-export type LocaleId<T> = T extends LocaleDefinition<infer Id, Catalog> ? Id : string;
+export type LocaleId<T> =
+  T extends LocaleDefinition<infer Id, Catalog> ? Id : string;
 
 export function defineLocale<const Id extends string, const T extends Catalog>(
   id: Id,
@@ -706,7 +810,8 @@ export function defineLocaleLike<
   return { id, catalog };
 }
 
-type CatalogOf<T> = T extends LocaleDefinition<string, infer CatalogValue> ? CatalogValue : T;
+type CatalogOf<T> =
+  T extends LocaleDefinition<string, infer CatalogValue> ? CatalogValue : T;
 type CatalogKeys<T, Prefix extends string = ''> = {
   [Key in keyof T & string]: T[Key] extends Message | PluralMessage
     ? `${Prefix}${Key}`
@@ -716,22 +821,36 @@ type CatalogKeys<T, Prefix extends string = ''> = {
 }[keyof T & string];
 export type TranslationKey<C> = CatalogKeys<CatalogOf<C>>;
 
-type NodeAtPath<T, Path extends string> = Path extends `${infer Head}.${infer Tail}`
-  ? Head extends keyof T ? NodeAtPath<T[Head], Tail> : never
-  : Path extends keyof T ? T[Path] : never;
-export type TranslationParams<C, Key extends string> = MessageParams<NodeAtPath<CatalogOf<C>, Key>>;
+type NodeAtPath<
+  T,
+  Path extends string,
+> = Path extends `${infer Head}.${infer Tail}`
+  ? Head extends keyof T
+    ? NodeAtPath<T[Head], Tail>
+    : never
+  : Path extends keyof T
+    ? T[Path]
+    : never;
+export type TranslationParams<C, Key extends string> = MessageParams<
+  NodeAtPath<CatalogOf<C>, Key>
+>;
 
-type TranslationNodeDependencies<Node> = Node extends Message<
-  any,
-  infer Dependencies extends object
->
-  ? Dependencies
-  : Node extends PluralMessage<any, any, any, infer Dependencies extends object>
+type TranslationNodeDependencies<Node> =
+  Node extends Message<any, infer Dependencies extends object>
     ? Dependencies
-    : Record<never, never>;
+    : Node extends PluralMessage<
+          any,
+          any,
+          any,
+          infer Dependencies extends object
+        >
+      ? Dependencies
+      : Record<never, never>;
 
-export type TranslationDependencies<C, Key extends string> =
-  TranslationNodeDependencies<NodeAtPath<CatalogOf<C>, Key>>;
+export type TranslationDependencies<
+  C,
+  Key extends string,
+> = TranslationNodeDependencies<NodeAtPath<CatalogOf<C>, Key>>;
 
 /**
  * The keys `t` can render on its own: those whose formatting resolves no Craft
@@ -751,7 +870,10 @@ export type TranslationParamsArgument<Params> = keyof Params extends never
   : [params: Params];
 
 export type CatalogDiagnostic = {
-  readonly code: 'MISSING_PLURAL_CATEGORY' | 'INVALID_CATALOG' | 'LOCALE_MISMATCH';
+  readonly code:
+    | 'MISSING_PLURAL_CATEGORY'
+    | 'INVALID_CATALOG'
+    | 'LOCALE_MISMATCH';
   readonly path: string;
   readonly message: string;
 };
@@ -775,11 +897,12 @@ export function validateCatalog(
     if (isPlural(node)) {
       if (options.strictPlural !== false) {
         for (const category of requiredPluralCategories(locale)) {
-          if (!node.branches[category]) diagnostics.push({
-            code: 'MISSING_PLURAL_CATEGORY',
-            path,
-            message: `Locale ${locale} requires plural category ${category}.`,
-          });
+          if (!node.branches[category])
+            diagnostics.push({
+              code: 'MISSING_PLURAL_CATEGORY',
+              path,
+              message: `Locale ${locale} requires plural category ${category}.`,
+            });
         }
       }
       for (const [category, branch] of Object.entries(node.branches)) {
@@ -789,10 +912,15 @@ export function validateCatalog(
     }
     if (isMessage(node)) return;
     if (typeof node !== 'object' || node === null) {
-      diagnostics.push({ code: 'INVALID_CATALOG', path, message: 'Catalog nodes must be messages, plurals, or objects.' });
+      diagnostics.push({
+        code: 'INVALID_CATALOG',
+        path,
+        message: 'Catalog nodes must be messages, plurals, or objects.',
+      });
       return;
     }
-    for (const [key, child] of Object.entries(node)) visit(child, path ? `${path}.${key}` : key);
+    for (const [key, child] of Object.entries(node))
+      visit(child, path ? `${path}.${key}` : key);
   };
   visit(catalog, '');
   return diagnostics;
@@ -800,7 +928,11 @@ export function validateCatalog(
 
 export function assertValidCatalog(catalog: Catalog, locale: string): void {
   const diagnostics = validateCatalog(catalog, locale, { strictPlural: true });
-  if (diagnostics.length > 0) throw new I18nRuntimeError('INVALID_CATALOG', diagnostics.map((item) => `${item.path}: ${item.message}`).join('\n'));
+  if (diagnostics.length > 0)
+    throw new I18nRuntimeError(
+      'INVALID_CATALOG',
+      diagnostics.map((item) => `${item.path}: ${item.message}`).join('\n'),
+    );
 }
 
 /**
@@ -817,58 +949,115 @@ function tokenSignature(token: I18nToken<string, any, string>): string {
   ].join(':');
 }
 
-export function validateLocaleParity(reference: Catalog, candidate: Catalog): readonly CatalogDiagnostic[] {
+export function validateLocaleParity(
+  reference: Catalog,
+  candidate: Catalog,
+): readonly CatalogDiagnostic[] {
   const diagnostics: CatalogDiagnostic[] = [];
   const compare = (left: unknown, right: unknown, path: string): void => {
     if (isMessage(left) || isMessage(right)) {
       if (!isMessage(left) || !isMessage(right)) {
-        diagnostics.push({ code: 'LOCALE_MISMATCH', path, message: 'Locale message shape does not match the reference.' });
+        diagnostics.push({
+          code: 'LOCALE_MISMATCH',
+          path,
+          message: 'Locale message shape does not match the reference.',
+        });
         return;
       }
-      const leftTokens = left.parts.filter((part): part is I18nToken => typeof part !== 'string').map(tokenSignature).sort();
-      const rightTokens = right.parts.filter((part): part is I18nToken => typeof part !== 'string').map(tokenSignature).sort();
-      if (leftTokens.join('|') !== rightTokens.join('|')) diagnostics.push({ code: 'LOCALE_MISMATCH', path, message: 'Locale token set does not match the reference.' });
+      const leftTokens = left.parts
+        .filter((part): part is I18nToken => typeof part !== 'string')
+        .map(tokenSignature)
+        .sort();
+      const rightTokens = right.parts
+        .filter((part): part is I18nToken => typeof part !== 'string')
+        .map(tokenSignature)
+        .sort();
+      if (leftTokens.join('|') !== rightTokens.join('|'))
+        diagnostics.push({
+          code: 'LOCALE_MISMATCH',
+          path,
+          message: 'Locale token set does not match the reference.',
+        });
       return;
     }
     if (isPlural(left) || isPlural(right)) {
-      if (!isPlural(left) || !isPlural(right) || tokenSignature(left.count) !== tokenSignature(right.count)) {
-        diagnostics.push({ code: 'LOCALE_MISMATCH', path, message: 'Locale plural selector does not match the reference.' });
+      if (
+        !isPlural(left) ||
+        !isPlural(right) ||
+        tokenSignature(left.count) !== tokenSignature(right.count)
+      ) {
+        diagnostics.push({
+          code: 'LOCALE_MISMATCH',
+          path,
+          message: 'Locale plural selector does not match the reference.',
+        });
         return;
       }
       // Categories belong to the candidate locale. Its catalogue has already
       // been validated against Intl; a category absent in the reference uses
       // the reference's mandatory `other` branch for token-shape comparison.
       for (const category of Object.keys(right.branches)) {
-        const branch = left.branches[category as PluralCategory] ?? left.branches.other;
+        const branch =
+          left.branches[category as PluralCategory] ?? left.branches.other;
         const candidateBranch = right.branches[category as PluralCategory];
-        if (branch && candidateBranch) compare(branch, candidateBranch, `${path}.${category}`);
+        if (branch && candidateBranch)
+          compare(branch, candidateBranch, `${path}.${category}`);
       }
       return;
     }
-    if (typeof left !== 'object' || left === null || typeof right !== 'object' || right === null) {
-      diagnostics.push({ code: 'LOCALE_MISMATCH', path, message: 'Locale node shape does not match the reference.' });
+    if (
+      typeof left !== 'object' ||
+      left === null ||
+      typeof right !== 'object' ||
+      right === null
+    ) {
+      diagnostics.push({
+        code: 'LOCALE_MISMATCH',
+        path,
+        message: 'Locale node shape does not match the reference.',
+      });
       return;
     }
     const leftKeys = Object.keys(left).sort();
     const rightKeys = Object.keys(right).sort();
     if (leftKeys.join('|') !== rightKeys.join('|')) {
-      diagnostics.push({ code: 'LOCALE_MISMATCH', path, message: 'Locale keys do not match the reference.' });
+      diagnostics.push({
+        code: 'LOCALE_MISMATCH',
+        path,
+        message: 'Locale keys do not match the reference.',
+      });
       return;
     }
-    for (const key of leftKeys) compare((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key], path ? `${path}.${key}` : key);
+    for (const key of leftKeys)
+      compare(
+        (left as Record<string, unknown>)[key],
+        (right as Record<string, unknown>)[key],
+        path ? `${path}.${key}` : key,
+      );
   };
   compare(reference, candidate, '');
   return diagnostics;
 }
 
-export function assertLocaleParity(reference: Catalog, candidate: Catalog): void {
+export function assertLocaleParity(
+  reference: Catalog,
+  candidate: Catalog,
+): void {
   const diagnostics = validateLocaleParity(reference, candidate);
-  if (diagnostics.length > 0) throw new I18nRuntimeError('LOCALE_MISMATCH', diagnostics.map((item) => `${item.path}: ${item.message}`).join('\n'));
+  if (diagnostics.length > 0)
+    throw new I18nRuntimeError(
+      'LOCALE_MISMATCH',
+      diagnostics.map((item) => `${item.path}: ${item.message}`).join('\n'),
+    );
 }
 
-function nodeAt(catalog: Catalog, key: string): Message<unknown> | PluralMessage {
+function nodeAt(
+  catalog: Catalog,
+  key: string,
+): Message<unknown> | PluralMessage {
   let node: unknown = catalog;
-  for (const part of key.split('.')) node = (node as Record<string, unknown>)[part];
+  for (const part of key.split('.'))
+    node = (node as Record<string, unknown>)[part];
   if (isMessage(node) || isPlural(node)) return node;
   throw new I18nRuntimeError('UNKNOWN_KEY', `Unknown translation key: ${key}`);
 }
@@ -878,11 +1067,22 @@ function nodeAt(catalog: Catalog, key: string): Message<unknown> | PluralMessage
  * one, then guarded. The schema runs first on purpose — it is allowed to turn
  * the call-site input into the value the formatter expects.
  */
-function tokenValue(token: I18nToken<string, any, string>, params: Record<string, unknown>): unknown {
+function tokenValue(
+  token: I18nToken<string, any, string>,
+  params: Record<string, unknown>,
+): unknown {
   const raw = params[token.name];
-  if (raw === undefined) throw new I18nRuntimeError('MISSING_PARAM', `Missing parameter ${token.name}.`);
+  if (raw === undefined)
+    throw new I18nRuntimeError(
+      'MISSING_PARAM',
+      `Missing parameter ${token.name}.`,
+    );
   const value = token.parse ? token.parse(raw) : raw;
-  if (token.validate && !token.validate(value)) throw new I18nRuntimeError('INVALID_PARAM', `Invalid parameter ${token.name}.`);
+  if (token.validate && !token.validate(value))
+    throw new I18nRuntimeError(
+      'INVALID_PARAM',
+      `Invalid parameter ${token.name}.`,
+    );
   return value;
 }
 
@@ -892,7 +1092,9 @@ function tokenValue(token: I18nToken<string, any, string>, params: Record<string
  * token whose dependency map is empty renders here, one that yields a service
  * request does not.
  */
-function formatterSync(token: I18nToken<string, any, string>): TokenFormatter<unknown> {
+function formatterSync(
+  token: I18nToken<string, any, string>,
+): TokenFormatter<unknown> {
   if (!token.resolveFormatter) return token.format;
   const step = token.resolveFormatter().next();
   if (!step.done) {
@@ -904,19 +1106,35 @@ function formatterSync(token: I18nToken<string, any, string>): TokenFormatter<un
   return step.value;
 }
 
-function renderMessageSync(message: Message<unknown>, params: Record<string, unknown>, context: FormatterContext): string {
-  return message.parts.map((part) => {
-    if (typeof part === 'string') return part;
-    return formatterSync(part)(tokenValue(part, params), context);
-  }).join('');
+function renderMessageSync(
+  message: Message<unknown>,
+  params: Record<string, unknown>,
+  context: FormatterContext,
+): string {
+  return message.parts
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      return formatterSync(part)(tokenValue(part, params), context);
+    })
+    .join('');
 }
 
-function renderNodeSync(node: Message<unknown> | PluralMessage, params: Record<string, unknown>, context: FormatterContext): string {
+function renderNodeSync(
+  node: Message<unknown> | PluralMessage,
+  params: Record<string, unknown>,
+  context: FormatterContext,
+): string {
   if (isMessage(node)) return renderMessageSync(node, params, context);
   const count = pluralCount(node, params);
-  const category = new Intl.PluralRules(context.locale).select(count) as PluralCategory;
+  const category = new Intl.PluralRules(context.locale).select(
+    count,
+  ) as PluralCategory;
   const branch = node.branches[category];
-  if (!branch) throw new I18nRuntimeError('MISSING_PLURAL_CATEGORY', `Missing plural category ${category} for ${context.locale}.`);
+  if (!branch)
+    throw new I18nRuntimeError(
+      'MISSING_PLURAL_CATEGORY',
+      `Missing plural category ${category} for ${context.locale}.`,
+    );
   return renderMessageSync(branch, params, context);
 }
 
@@ -924,7 +1142,10 @@ function renderNodeSync(node: Message<unknown> | PluralMessage, params: Record<s
  * The selector is read through the same parse path as any other parameter, so a
  * schema that coerces (`'3'` → `3`) works for a plural too.
  */
-function pluralCount(node: PluralMessage, params: Record<string, unknown>): number {
+function pluralCount(
+  node: PluralMessage,
+  params: Record<string, unknown>,
+): number {
   const count = (node.count.parse as ((value: unknown) => unknown) | undefined)
     ? (node.count.parse as (value: unknown) => unknown)(params[node.count.name])
     : params[node.count.name];
@@ -964,7 +1185,9 @@ function* renderNode(
 ): Generator<unknown, string, unknown> {
   if (isMessage(node)) return yield* renderMessage(node, params, context);
   const count = pluralCount(node, params);
-  const category = new Intl.PluralRules(context.locale).select(count) as PluralCategory;
+  const category = new Intl.PluralRules(context.locale).select(
+    count,
+  ) as PluralCategory;
   const branch = node.branches[category];
   if (!branch) {
     throw new I18nRuntimeError(
@@ -1025,7 +1248,8 @@ export type ReactiveTranslationDependency = () => Generator<
 
 export type ReactiveTranslator<
   Locales extends readonly LocaleDefinition[],
-  Dependency extends ReactiveTranslationDependency = ReactiveTranslationDependency,
+  Dependency extends
+    ReactiveTranslationDependency = ReactiveTranslationDependency,
 > = {
   <Key extends TranslationKey<Locales[number]>>(
     key: Key,
@@ -1041,22 +1265,36 @@ export type ReactiveTranslator<
 > &
   TranslationProofCarrier<'translator', Dependency>;
 
-export function createI18nRuntime<const Locales extends readonly LocaleDefinition[]>(options: {
+export function createI18nRuntime<
+  const Locales extends readonly LocaleDefinition[],
+>(options: {
   readonly locales: Locales;
   readonly defaultLocale?: Locales[number]['id'];
   readonly strict?: boolean;
   readonly timeZone?: string;
   readonly loader?: I18nLoader;
 }): I18nRuntime<Locales> {
-  if (options.locales.length === 0) throw new I18nRuntimeError('NO_LOCALES', 'At least one locale is required.');
+  if (options.locales.length === 0)
+    throw new I18nRuntimeError(
+      'NO_LOCALES',
+      'At least one locale is required.',
+    );
   const locales = new Map(options.locales.map((locale) => [locale.id, locale]));
   let current = options.defaultLocale ?? options.locales[0].id;
   const loaded = new Map(locales);
-  if (options.strict !== false) for (const locale of options.locales) assertValidCatalog(locale.catalog, locale.id);
-  if (options.strict !== false) for (const locale of options.locales.slice(1)) assertLocaleParity(options.locales[0].catalog, locale.catalog);
+  if (options.strict !== false)
+    for (const locale of options.locales)
+      assertValidCatalog(locale.catalog, locale.id);
+  if (options.strict !== false)
+    for (const locale of options.locales.slice(1))
+      assertLocaleParity(options.locales[0].catalog, locale.catalog);
   const loadLocale = async (id: Locales[number]['id']): Promise<void> => {
     if (loaded.has(id)) return;
-    if (!options.loader) throw new I18nRuntimeError('LOCALE_NOT_LOADED', `Locale ${id} has not been loaded.`);
+    if (!options.loader)
+      throw new I18nRuntimeError(
+        'LOCALE_NOT_LOADED',
+        `Locale ${id} has not been loaded.`,
+      );
     const locale = await options.loader.load(id);
     loaded.set(id, locale);
   };
@@ -1067,7 +1305,11 @@ export function createI18nRuntime<const Locales extends readonly LocaleDefinitio
     >
   ): string => {
     const locale = loaded.get(current);
-    if (!locale) throw new I18nRuntimeError('LOCALE_NOT_LOADED', `Locale ${current} has not been loaded.`);
+    if (!locale)
+      throw new I18nRuntimeError(
+        'LOCALE_NOT_LOADED',
+        `Locale ${current} has not been loaded.`,
+      );
     return renderNodeSync(
       nodeAt(locale.catalog, key),
       paramsRecord(params[0]),
@@ -1080,7 +1322,10 @@ export function createI18nRuntime<const Locales extends readonly LocaleDefinitio
   ): Generator<unknown, string, unknown> {
     const locale = loaded.get(current);
     if (!locale) {
-      throw new I18nRuntimeError('LOCALE_NOT_LOADED', `Locale ${current} has not been loaded.`);
+      throw new I18nRuntimeError(
+        'LOCALE_NOT_LOADED',
+        `Locale ${current} has not been loaded.`,
+      );
     }
     return yield* renderNode(
       nodeAt(locale.catalog, key),
@@ -1091,7 +1336,11 @@ export function createI18nRuntime<const Locales extends readonly LocaleDefinitio
   return {
     locale: () => current,
     setLocale: (id) => {
-      if (!loaded.has(id)) throw new I18nRuntimeError('LOCALE_NOT_LOADED', `Locale ${id} has not been loaded.`);
+      if (!loaded.has(id))
+        throw new I18nRuntimeError(
+          'LOCALE_NOT_LOADED',
+          `Locale ${id} has not been loaded.`,
+        );
       current = id;
     },
     translate,
@@ -1109,7 +1358,8 @@ export function createI18nRuntime<const Locales extends readonly LocaleDefinitio
 
 export function createReactiveTranslator<
   const Locales extends readonly LocaleDefinition[],
-  Dependency extends ReactiveTranslationDependency = ReactiveTranslationDependency,
+  Dependency extends
+    ReactiveTranslationDependency = ReactiveTranslationDependency,
 >(options: {
   // Only the generator form is accepted: a translator built on the synchronous
   // `translate` would advertise dependencies in its type and then throw on the
@@ -1170,20 +1420,32 @@ export function serializeCatalog(catalog: Catalog): SerializedCatalog {
     if (isMessage(node)) {
       return {
         kind: 'message',
-        parts: node.parts.map((part) => typeof part === 'string' ? part : serializeToken(part)),
+        parts: node.parts.map((part) =>
+          typeof part === 'string' ? part : serializeToken(part),
+        ),
       };
     }
     if (isPlural(node)) {
       return {
         kind: 'plural',
         count: serializeToken(node.count),
-        branches: Object.fromEntries(Object.entries(node.branches).map(([category, branch]) => [category, serialize(branch)])),
+        branches: Object.fromEntries(
+          Object.entries(node.branches).map(([category, branch]) => [
+            category,
+            serialize(branch),
+          ]),
+        ),
       };
     }
     if (typeof node === 'object' && node !== null) {
-      return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, serialize(value)]));
+      return Object.fromEntries(
+        Object.entries(node).map(([key, value]) => [key, serialize(value)]),
+      );
     }
     return node;
   };
-  return { kind: 'catalog', entries: serialize(catalog) as Readonly<Record<string, unknown>> };
+  return {
+    kind: 'catalog',
+    entries: serialize(catalog) as Readonly<Record<string, unknown>>,
+  };
 }
