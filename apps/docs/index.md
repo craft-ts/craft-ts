@@ -43,11 +43,7 @@ features:
     link: /guide/ai/
 ---
 
-State that stays in a component is declared there:
-
-<<< @/tests/snippets/home/counter.ts#home-counter
-
-When state is shared, it becomes a service:
+The state and the text it shows live in a service; the component only binds them:
 
 <<< @/tests/snippets/home/cart-page.ts#home-cart
 
