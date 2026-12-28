@@ -129,6 +129,12 @@ describe('TypeSafeI18nDemo', () => {
     expect(host.textContent).toContain('Payée');
     expect(document.documentElement.lang).toBe('fr-FR');
 
+    const cart = () => host.querySelector('#i18n-cart')?.textContent;
+    expect(cart()).toBe('Votre panier contient 1 article.');
+    host.querySelector<HTMLButtonElement>('#i18n-add')?.click();
+    CraftTestBed.tick();
+    expect(cart()).toBe('Votre panier contient 2 articles.');
+
     const client = host.querySelector<HTMLSelectElement>('#i18n-client');
     expect(client).not.toBeNull();
     if (client) {
