@@ -1,7 +1,8 @@
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:
-[0.21](#upgrading-to-0-21), [0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
+[0.22](#upgrading-to-0-22), [0.21](#upgrading-to-0-21),
+[0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
 [0.16](#upgrading-to-0-16), [0.15](#upgrading-to-0-15) or
 [0.14](#upgrading-to-0-14).
 
@@ -330,6 +331,54 @@ both declare a state called `filters`: prefix the name with its feature
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
 Since 0.21, a primitive name only has to be [unique in its
 owner](#architecture-tests-and-css-values).
+
+## Upgrading to 0.22
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### A form field read without a selector is not a `CraftField`
+
+**Breaking.** The members of `form.price` return generators: they are read with
+`yield*`. The types still accepted that field as a `CraftField<number>`, so a
+component that called `field.value()` showed `NaN` or an empty text, without any
+error. It now does not compile, as a component input, a service input or an
+assignment. The message mentions the `ɵreads` property.
+
+```ts
+// before: compiles, shows NaN
+PriceBox({ field: Order.draft.form.price });
+```
+
+If the branch is declared with `selectFormTree`, give the selected field:
+
+```ts
+// after
+PriceBox({ field: Order.draft.form.selectPrice });
+```
+
+Otherwise type the input as the view it receives, and read it with `yield*`:
+
+```ts
+// before
+(inputs: { readonly field: Input<CraftField<number>> }) =>
+  p(function* () {
+    return (yield* inputs.field()).value().toFixed(2);
+  });
+
+// after
+(inputs: {
+  readonly field: Input<YieldableReactiveProperties<CraftFieldTree<number>>>;
+}) =>
+  p(function* () {
+    const field = yield* inputs.field();
+    return (yield* field.value()).toFixed(2);
+  });
+```
+
+A component that only handed the field to `CraftFieldDirective` worked and no
+longer compiles: apply one of the same two changes. See
+[Give a field to a component](/guide/forms/#give-a-field-to-a-component).
 
 ## Upgrading to 0.21
 
