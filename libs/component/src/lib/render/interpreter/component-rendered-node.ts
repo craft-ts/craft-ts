@@ -6,6 +6,7 @@
 
 import { CRAFT_NODE } from '../vnode';
 import {
+  ɵinputReadersOf,
   ɵrunCraftCleanups,
   ɵcraftEffectRef,
   ɵCraftRenderEffect,
@@ -527,7 +528,11 @@ export class ComponentRenderedNode implements RenderedNode {
     reportUnreadInputs(
       this.component[CRAFT_COMPONENT].name,
       this.inputsHandler.unreadKeys(),
-      this.component[CRAFT_COMPONENT].template,
+      [
+        this.component[CRAFT_COMPONENT].template,
+        // The inputs object itself, as `withProviders((inputs) => …)` got it.
+        ...ɵinputReadersOf(this.templateArgs[0] as object),
+      ],
     );
   }
 

@@ -927,4 +927,46 @@ describe('what a refusal does to the history', () => {
     expect(leave.status()).toBe('idle');
     expect(await settle()).toBe('LOGIN');
   });
+
+  it('a blocker holds neither the refusal of a live guard nor its page', async () => {
+    const { GuardReplaySession: Session } = craftService(
+      { name: 'GuardReplaySession', providedIn: 'global' },
+      function* () {
+        yield* state('open', true, function* ({ set }) {
+          yield* craftMethod('close', () => set(false));
+        });
+      },
+    );
+    const Private = craftComponent('GuardReplayPrivate', () =>
+      div([p('PRIVATE'), button('end', { click: Session.open.close }, 'end')]),
+    );
+    const { go, settle, router, injector, element } = await mount(
+      collect({
+        path: 'private',
+        component: Private,
+        *canActivate() {
+          return (yield* Session.open()) ? true : denied();
+        },
+        ...redirecting('/login'),
+      }).routes,
+    );
+    await go('/private');
+    const when = vi.fn(() => true);
+    const runtime = runInCraftContext(
+      injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    ) as unknown as Pick<CraftRouter, 'block'>;
+    const leave = runtime.block({ when, beforeUnload: false });
+    // The blocker does hold an ordinary navigation.
+    await go('/home');
+    expect(router.url).toBe('/private');
+    leave.reset();
+    when.mockClear();
+
+    element.querySelector('button')!.click();
+
+    expect(await settle()).toBe('LOGIN');
+    expect(router.url).toBe('/login');
+    expect(when).not.toHaveBeenCalled();
+  });
 });

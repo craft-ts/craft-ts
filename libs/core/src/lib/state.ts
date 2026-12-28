@@ -158,7 +158,7 @@ type StateReader<
 
 type StateDeepYieldablePropertyOutput<StateType, Insertions> =
   DeepYieldablePropertyOf<Insertions> extends infer Property extends string
-    ? StateType extends Record<Property, infer Value>
+    ? [StateType] extends [Record<Property, infer Value>]
       ? {
           readonly [Name in `deepYieldable${Capitalize<Property>}`]: DeepYieldableReactiveValue<
             Value,
