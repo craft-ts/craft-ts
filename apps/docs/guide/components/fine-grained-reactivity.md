@@ -164,6 +164,51 @@ forNode(rows, { track: (row) => row.id }, (row) =>
 Without the name, the type error reads
 `ERROR_ifNode_condition_has_no_name`.
 
+### What a block mounts must not write what the block read
+
+A block renders in one pass: it reads its condition or its values, then mounts
+its content. If that content writes, while it mounts, a state the block has
+already read, the block does not render again for that write. A branch can
+stay open although its condition became false, and a text can keep the old
+value.
+
+```ts
+const Panel = craftComponent('Panel', function* () {
+  // Runs while the ifNode below is still mounting the panel.
+  yield* craftEffect('closeIt', () => {
+    closed.set(true);
+  });
+  return p('panel');
+});
+
+ifNode(
+  'showPanel',
+  function* () {
+    return !closed();
+  },
+  () => Panel({}),
+);
+```
+
+In development, an `ifNode` or a `matchNode` that was written to in this way
+says so:
+
+```text
+[craft render] component:Page > ifNode "showPanel" had read a state that was
+written while it rendered, most often by a component it was mounting. A block
+does not render again for that write: if the write changed what it chose, the
+branch it shows is out of date.
+```
+
+It is said once for a block of the source, and never in production. The block
+only knows that it was written to, not whether its condition changed: a write
+that leaves the condition as it was is reported too. A text that is out of
+date, in a row or in a component body, is not reported.
+
+Write from an event handler, a method or a mutation, or derive the value with
+`craftComputed`: a state written after the mount is seen by the block like any
+other change.
+
 ### Progressive `forNode` rendering
 
 See the dedicated [Progressive `forNode` rendering](/guide/components/schedule-for)

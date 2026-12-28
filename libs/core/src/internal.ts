@@ -114,6 +114,7 @@ export {
   craftBatch as ɵcraftBatch,
   craftWatch as ɵcraftWatch,
   ɵcraftPrivateCell,
+  ɵcraftRunWasReached,
 } from './lib/host/craft-signal';
 export type { ɵCraftPrivateCell } from './lib/host/craft-signal';
 export { ɵinjectCraftHost, ɵwriteCssStyle } from './lib/host/craft-dom';

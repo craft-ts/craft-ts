@@ -7,6 +7,7 @@ import {
   craftWatch,
   isCraftSignal,
   untracked,
+  ɵcraftRunWasReached,
 } from './craft-signal';
 import { RAW_REACTIVE_VALUE } from '../reactive-read';
 
@@ -328,5 +329,69 @@ describe('a watcher destroyed during its own run', () => {
     expect(() => source.set(2)).not.toThrow();
     expect(neighbour).toEqual([0, 1, 2]);
     second.destroy();
+  });
+});
+
+describe('a watcher reached by a write while it runs', () => {
+  it('is told once a value it has read is written', () => {
+    const source = craftSignal(0);
+    const reached: boolean[] = [];
+    const watch = craftWatch(() => {
+      source();
+      reached.push(ɵcraftRunWasReached());
+      source.set(1);
+      reached.push(ɵcraftRunWasReached());
+    });
+
+    // The kernel does not run it again for its own write.
+    expect(reached).toEqual([false, true]);
+    watch.destroy();
+  });
+
+  it('is told through a computed too', () => {
+    const source = craftSignal(0);
+    const doubled = craftComputed(() => source() * 2);
+    let reached = false;
+    const watch = craftWatch(() => {
+      doubled();
+      source.set(1);
+      reached = ɵcraftRunWasReached();
+    });
+
+    expect(reached).toBe(true);
+    watch.destroy();
+  });
+
+  it('is not told for a value written before it is read', () => {
+    const source = craftSignal(0);
+    let reached = true;
+    const watch = craftWatch(() => {
+      source.set(1);
+      source();
+      reached = ɵcraftRunWasReached();
+    });
+
+    expect(reached).toBe(false);
+    watch.destroy();
+  });
+
+  it('starts each run untold', () => {
+    const source = craftSignal(0);
+    const again = craftSignal(0);
+    const atStart: boolean[] = [];
+    const watch = craftWatch(() => {
+      atStart.push(ɵcraftRunWasReached());
+      again();
+      if (source() === 0) source.set(1);
+    });
+
+    again.set(1);
+
+    expect(atStart).toEqual([false, false]);
+    watch.destroy();
+  });
+
+  it('is false outside an effect', () => {
+    expect(ɵcraftRunWasReached()).toBe(false);
   });
 });

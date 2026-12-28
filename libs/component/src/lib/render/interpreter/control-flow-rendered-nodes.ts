@@ -10,10 +10,12 @@ import {
   ɵinjectCraftTemporalRuntime,
   ɵchildCraftRenderIdentity,
   ɵcraftBatch,
+  ɵcraftRunWasReached,
   ɵcraftPrivateCell,
   type ɵCraftPrivateCell,
 } from '@craft-ts/core/internal';
 import {
+  isCraftDevMode,
   isDeepYieldable,
   SHORTCUT_MEMBER,
   deepYieldable,
@@ -48,6 +50,7 @@ import {
 import {
   type RenderContext,
   type TemplateTraceState,
+  ambientOf,
   childContext,
   isHydrating,
 } from './render-context';
@@ -75,6 +78,28 @@ function createForIndexReader(read: () => number): InputValue<number> {
 }
 
 const MAX_FOR_SOURCE_PASSES = 8;
+
+// Development only: the blocks already reported, by their place in the source.
+const reportedReached = new Set<string>();
+
+/**
+ * What a block was mounting wrote a state the block had read. The kernel does
+ * not run an effect again for a write made while it runs: the block keeps the
+ * branch it chose before the write.
+ *
+ * Only the kernel's mark is read. Reading the condition again to be sure would
+ * settle the pending write and change what the page does next.
+ */
+function reportReachedBlock(context: RenderContext, block: string): void {
+  // Without the instance numbers: the rows of a list say it once.
+  const owner = ambientOf(context).ownerTags.join(' > ').replace(/#\d+/g, '');
+  const place = owner ? `${owner} > ${block}` : block;
+  if (reportedReached.has(place)) return;
+  reportedReached.add(place);
+  console.warn(
+    `[craft render] ${place} had read a state that was written while it rendered, most often by a component it was mounting. A block does not render again for that write: if the write changed what it chose, the branch it shows is out of date. Write from an event handler, a method or a mutation, or derive the value with craftComputed.`,
+  );
+}
 
 /** Same rows in the same order: a derived source may rebuild its array. */
 function sameForItems(
@@ -575,6 +600,12 @@ export class IfRenderedNode implements RenderedNode {
           this.node = this.descriptor();
           this.active = this.isTrue();
           this.view.patchChildren(this.children());
+          if (ɵcraftRunWasReached() && isCraftDevMode()) {
+            reportReachedBlock(
+              this.context,
+              `ifNode "${this.node.conditionName}"`,
+            );
+          }
         },
         () => this.view.patchChildren([]),
       );
@@ -658,6 +689,12 @@ export class MatchRenderedNode implements RenderedNode {
         () => {
           this.node = this.descriptor();
           this.view.patchChildren(this.children());
+          if (ɵcraftRunWasReached() && isCraftDevMode()) {
+            reportReachedBlock(
+              this.context,
+              `matchNode(${Object.keys(this.node.handlers).join(', ')})`,
+            );
+          }
         },
         () => this.view.patchChildren([]),
       );
