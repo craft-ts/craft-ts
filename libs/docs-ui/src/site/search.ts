@@ -14,6 +14,8 @@ export interface SearchEntry {
   readonly title: string;
   readonly headings: readonly string[];
   readonly text: string;
+  /** The `description` of the front matter, when the page has one. */
+  readonly description?: string;
 }
 
 export interface SearchHit {
@@ -84,23 +86,18 @@ export const entryFromPage = (href: string, page: ParsedPage): SearchEntry => {
   const title =
     (heading ? inlineText(heading.children) : '') ||
     String(page.frontmatter['title'] ?? href);
+  const description = page.frontmatter['description'];
   return {
     href,
     title,
+    ...(typeof description === 'string' && description ? { description } : {}),
     headings: page.outline.map((item) => item.text),
-    text: page.blocks
-      .map(blockText)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim(),
+    text: page.blocks.map(blockText).join(' ').replace(/\s+/g, ' ').trim(),
   };
 };
 
 const fold = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase();
+  value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Pages that contain every word of the query, best first. */
 export const searchEntries = (

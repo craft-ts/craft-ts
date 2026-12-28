@@ -1,3 +1,7 @@
+---
+description: "Read server data with query, which tracks loading and failures and reloads when its params change."
+---
+
 # query
 
 `query` fetches data and owns its whole lifecycle — loading, resolved,

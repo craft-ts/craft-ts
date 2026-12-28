@@ -1,3 +1,7 @@
+---
+description: "The CraftTS guide, organised by task, with the pages to read first."
+---
+
 # Guide
 
 The guide is organised by **what you are trying to do**. If you are starting

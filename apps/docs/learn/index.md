@@ -1,3 +1,7 @@
+---
+description: "A step-by-step tutorial that builds one task list, from a first state to server data, a form, a route and tests."
+---
+
 # Learn @craft-ts
 
 This is the guided path. You build **one app**, from an empty component to a

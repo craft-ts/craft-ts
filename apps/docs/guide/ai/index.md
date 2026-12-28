@@ -1,3 +1,7 @@
+---
+description: "The documentation, MCP tools and application context that give an AI agent access to CraftTS."
+---
+
 # AI agents
 
 This section gathers everything that gives an AI agent access to CraftTS

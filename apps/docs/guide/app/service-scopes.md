@@ -112,7 +112,7 @@ resolved. `appStart: true` makes the service eager during app initialization.
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Component                   | `.pipe(withProviders(inputs => [...]))`; `.pipe(withDynamicProviders(...))` when a condition picks the providers |
 | Route                       | `craftRoute(...).withProviders(helpers => [...])`                                                                |
-| Service                     | `providers` in the `craftService` config; its `$provided` values are passed through `provideX({ ... })`          |
+| Service                     | `.pipe(withProviders(() => [...]))` on the definition `craftService` returns                                     |
 | Primitive and `craftMethod` | `.pipe(withProviders(() => [...]))` on `state`, `query`, `mutation`, `asyncProcess`, `craftMethod`               |
 | Insertion                   | no attachment point of its own: it inherits the scope of its primitive                                           |
 | App                         | `craftAppConfig().pipe(withProviders(() => [...]))`                                                              |
@@ -124,10 +124,10 @@ keep their builder's separate `.withProviders(...)` method and route helpers.
 Use fixed lists for providers that satisfy a dependency. On a primitive, a
 conditional or widened list does not prove that a service will be present.
 
-**Services.** A service is not piped: `craftService` returns a destructured
-object of helpers, so `providers` stays in its config. One alternative would be
-a composable definition written before the helpers, so that a service would
-also take `.pipe(withProviders(...))`; it is not implemented.
+**Services.** `craftService` returns a definition you can pipe: see
+[Scoping providers to the service](/guide/app/craft-service#scoping-providers-to-the-service).
+`abstract` services have no factory, so they cannot be piped. Configuration is a
+separate thing: `$provided` values are passed through `provideX({ ... })`.
 
 A component's `withProviders` callback receives its typed `Input<T>` readers;
 a route's `.withProviders` callback instead receives the route's helpers.

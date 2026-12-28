@@ -10,16 +10,15 @@ import {
   withProviders,
 } from '@craft-ts/core';
 
+// #region home-cart-short
 const { Cart, provideCart } = craftService(
   { name: 'cart', providedIn: 'toProvide' },
   function* () {
     yield* state('quantity', 1, function* ({ state, update }) {
       yield* craftMethod('add', () => update((count) => count + 1));
-      const total = yield* craftComputed('total', function* () {
-        return (yield* state()) * 12;
-      });
       yield* craftComputed('summary', function* () {
-        return `${yield* state()} items: €${yield* total()}`;
+        const count = yield* state();
+        return `${count} items: €${count * 12}`;
       });
     });
   },
@@ -29,13 +28,10 @@ export const CartPage = craftComponent('CartPage', () =>
   div([
     heading('Cart'),
     p(Cart.quantity.summary),
-    button(
-      'addToCart',
-      { type: 'button', click: Cart.quantity.add },
-      'Add one',
-    ),
+    button('addOne', { type: 'button', click: Cart.quantity.add }, 'Add one'),
   ]),
 ).pipe(withProviders(() => [provideCart()]));
+// #endregion home-cart-short
 // #endregion home-cart
 
 export { Cart };
