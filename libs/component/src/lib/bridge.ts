@@ -146,9 +146,22 @@ type RequireHandledRouteFieldExceptions<Component> =
             'fieldErrorNode.exhaustive is required before routing component field exceptions': ComponentFieldExceptionsOf<Component>;
           };
 
+/**
+ * An `any` component would silence every proof made on the route. It reaches a
+ * route when its module has no types: a `declare module` without a body, or a
+ * `.tsrx` file read without its content mapper.
+ */
+type RefuseUntypedRouteComponent<Component> =
+  IsAny<Component> extends true
+    ? {
+        'The routed component is typed any: its module has no types (an untyped module declaration, or a source file read without its content mapper?)': never;
+      }
+    : unknown;
+
 export function loadCraftComponent<const Component extends CraftComponent<any>>(
   loader: ((helpers: CraftRouteLazyLoadHelpers) => Promise<Component>) &
-    RequireHandledRouteFieldExceptions<NoInfer<Component>>,
+    RequireHandledRouteFieldExceptions<NoInfer<Component>> &
+    RefuseUntypedRouteComponent<NoInfer<Component>>,
 ): {
   loadComponent: (helpers: CraftRouteLazyLoadHelpers) => Promise<Type<unknown>>;
   /** @internal The wiring of the route target; providers go through `.withProviders(...)`. */

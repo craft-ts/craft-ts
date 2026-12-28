@@ -53,6 +53,8 @@ const NAV_GROUPS = [
       ['Generic Table', { to: 'generic-table' }],
       ['Content Projection', { to: 'content-projection' }],
       ['Loading Lab', { to: 'loading-lab' }],
+      ['Commandes (.tsrx)', { to: 'tsrx-orders' }],
+      ['Tâches (.tsrx)', { to: 'tsrx-tasks' }],
       ['Pending Block', { to: 'pending-node' }],
       ['Pending Block — Exception', { to: 'pending-node/exception' }],
       ['CSS Variables — Overview', { to: 'css-vars' }],

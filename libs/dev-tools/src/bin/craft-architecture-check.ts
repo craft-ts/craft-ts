@@ -13,6 +13,7 @@ import {
   type ArchitectureWaiver,
 } from '../scripts/architecture-waivers.js';
 import { mergeStyleDump, type StyleDump } from '../scripts/style-graph.js';
+import { assertReadableTsrx } from '../scripts/unreadable-tsrx.js';
 
 export type ArchitectureCheckOptions = {
   rootDir: string;
@@ -22,6 +23,8 @@ export type ArchitectureCheckOptions = {
   projectDir?: string;
   /** App-owned files or directories to analyze; omitted means the full TS project. */
   include?: readonly string[];
+  /** Runs the content mappers the tsconfig declares. */
+  runExternalCode?: boolean;
 };
 
 export function parseArchitectureCheckArgs(
@@ -41,6 +44,10 @@ export function parseArchitectureCheckArgs(
     }
     if (argument === '--project' || argument === '--tsconfig') {
       options.tsConfigFilePath = argv[++index];
+      continue;
+    }
+    if (argument === '--runExternalCode') {
+      options.runExternalCode = true;
       continue;
     }
     if (argument === '--style-dump') {
@@ -73,6 +80,8 @@ export function parseArchitectureCheckArgs(
 Options:
   --root <dir>                 Workspace root. Defaults to cwd.
   --project, --tsconfig <path> TypeScript project configuration.
+  --runExternalCode            Run the content mappers the tsconfig declares
+                               (.tsrx for instance), which execute project code.
   --target <target>            development or production. Defaults to development.
   --style-dump <path>          The style dump the build wrote (craftStyle({ dumpPath })).
                                Without it, the style rules cannot see what the sheets emit.
@@ -94,7 +103,9 @@ export function runArchitectureCheck(options: ArchitectureCheckOptions): void {
     rootDir: options.rootDir,
     tsConfigFilePath: options.tsConfigFilePath,
     sourcePaths: options.include,
+    ...(options.runExternalCode ? { runExternalCode: true } : {}),
   });
+  assertReadableTsrx(analyzed);
   const graph = options.styleDumpPath
     ? mergeStyleDump(
         analyzed,

@@ -48,6 +48,8 @@ export async function loadDemoArchitectureGraph() {
       rootDir: workspaceRoot,
       tsConfigFilePath: 'apps/demo/tsconfig.graph.json',
       collectors: [collectRouteNavigations],
+      // For the `.tsrx` mapper declared in tsconfig.graph.json.
+      runExternalCode: true,
     },
     { enabled: process.env['NX_SKIP_NX_CACHE'] !== 'true' },
   );

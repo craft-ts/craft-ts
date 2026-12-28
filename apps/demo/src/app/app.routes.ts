@@ -175,6 +175,26 @@ export const { demoRoutes } = craftRoutes('demo', [
     ),
   },
 
+  /* demo-route-end */ /* demo-route: tsrx-orders */
+  {
+    path: 'tsrx-orders',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/tsrx/loading-orders-tsrx.tsrx')).then(
+        ({ default: component }) => component,
+      ),
+    ),
+  },
+
+  /* demo-route-end */ /* demo-route: tsrx-tasks */
+  {
+    path: 'tsrx-tasks',
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./examples/tsrx/task-board-tsrx.tsrx')).then(
+        ({ default: component }) => component,
+      ),
+    ),
+  },
+
   /* demo-route-end */ /* demo-route: loading-lab */
   craftRoute('loading-lab', {
     ...loadCraftComponent(({ withRetry }) =>
@@ -570,6 +590,8 @@ type DemoRoutePath =
   | 'generic-table'
   | 'content-projection'
   | 'loading-lab'
+  | 'tsrx-orders'
+  | 'tsrx-tasks'
   | 'pending-node'
   | 'pending-node/exception'
   | 'css-vars'

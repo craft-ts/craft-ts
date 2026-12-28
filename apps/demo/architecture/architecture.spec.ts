@@ -29,6 +29,7 @@ import {
   routePathParamNavigationFindings,
 } from '@craft-ts/dev-tools';
 import { loadDemoArchitectureGraph } from './load-graph';
+import { withoutTsrxTwin } from './tsrx-twins';
 import { architectureWaiverList } from './waivers';
 import {
   behaviorCatalogToTypeScript,
@@ -338,7 +339,9 @@ describe('demo architecture', () => {
       'success',
       'color',
     ]);
-    const violations = interactiveElementNamedViolations(graph.graph).filter(
+    const violations = interactiveElementNamedViolations(
+      withoutTsrxTwin(graph.graph),
+    ).filter(
       (violation) =>
         violation.kind !== 'duplicate' ||
         !duplicatesAllowedAcrossIndependentDemos.has(violation.label),
@@ -347,7 +350,7 @@ describe('demo architecture', () => {
   });
 
   it('keeps the app declarative', () => {
-    assertDeclarativeArchitecture(graph.graph, {
+    assertDeclarativeArchitecture(withoutTsrxTwin(graph.graph), {
       waivers: architectureWaiverList,
       allow: [
         'addTodo',

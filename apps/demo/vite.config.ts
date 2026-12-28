@@ -8,6 +8,7 @@ import { craftTextLoaderPlugin } from '../../tools/vite-text-loader-plugin.mjs';
 // is loaded by Node before any alias exists, so a workspace package specifier
 // would not resolve here.
 import { craftStyle } from '../../libs/style/src/plugin/vite.ts';
+import { craftTsrx } from '../../libs/tsrx/src/vite.ts';
 import { craftProductionBuildOptions } from '../../tools/vite-production-options.mjs';
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
@@ -60,6 +61,7 @@ export default defineConfig({
   publicDir: 'public',
   plugins: [
     craftTextLoaderPlugin(),
+    craftTsrx(),
     demoTypecheckStatusPlugin(),
     // Evaluates every `*.style.ts` in Node and serves the whole sheet as
     // `virtual:craft-style.css`. The aliases are the workspace ones: outside

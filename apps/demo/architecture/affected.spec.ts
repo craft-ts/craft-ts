@@ -80,6 +80,33 @@ it('links a plain helper to its Craft consumers and preserves dynamic test fallb
   expect(impact.fullUnitTests).toBe(true);
 });
 
+it('follows a plain helper into the .tsrx that imports it', () => {
+  const root = fixture({
+    'apps/demo/tsconfig.graph.json': JSON.stringify({
+      compilerOptions: { module: 'esnext', moduleResolution: 'bundler' },
+      include: ['src/**/*.ts', 'src/**/*.tsrx'],
+    }),
+    'apps/demo/src/values.ts': 'export const value = 42;',
+    'apps/demo/src/page.tsrx':
+      "import { value } from './values';\nexport const page = <p>{value}</p>;",
+    'apps/demo/src/routes.ts': "export { page } from './page.tsrx';",
+  });
+  const graph = graphAt(root);
+  graph.nodes = [
+    {
+      id: 'route',
+      kind: 'route',
+      label: 'Route',
+      filePath: join(root, 'apps/demo/src/routes.ts'),
+    },
+  ];
+  expect(affectedDemoGraph(graph, ['apps/demo/src/values.ts']).files).toEqual([
+    'apps/demo/src/page.tsrx',
+    'apps/demo/src/routes.ts',
+    'apps/demo/src/values.ts',
+  ]);
+});
+
 it('narrows shared route scenarios only for a feature with known consumers', () => {
   const page = 'apps/demo/src/app/examples/i18n.ts';
   const routeTable = 'apps/demo/src/app/app.routes.ts';

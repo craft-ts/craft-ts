@@ -39,6 +39,8 @@ try {
       output,
       '--format',
       'all',
+      // The demo has `.tsrx` pages, read through a content mapper.
+      '--runExternalCode',
     ]);
     if (exitCode !== 0) throw new Error(`Le graphe ${project} a échoué.`);
   }

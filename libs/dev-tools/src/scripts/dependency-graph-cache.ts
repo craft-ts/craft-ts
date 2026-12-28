@@ -296,10 +296,12 @@ async function loadPreparedGraph(
     const sources = project.getProgramFiles();
     // Where a source literally mentions its checkout, keep the cached graph
     // local so that rebasing cannot rewrite the user's code or proof excerpts.
-    const embeddedRoot = sources.some(
-      ({ text }) =>
-        text.includes(rootDir) ||
-        literalRoots.some((path) => text.includes(path)),
+    const embeddedRoot = sources.some(({ text, mapping = '' }) =>
+      [text, mapping].some(
+        (content) =>
+          content.includes(rootDir) ||
+          literalRoots.some((path) => content.includes(path)),
+      ),
     );
     const inputs = [
       cacheVersion,
@@ -311,7 +313,12 @@ async function loadPreparedGraph(
       ),
       options.middlewareCapabilities,
       collectors.map((collector) => collector.name),
-      sources.map((file) => [relativeKey(file.fileName), sha(file.text)]),
+      sources.map((file) => [
+        relativeKey(file.fileName),
+        sha(file.text),
+        // Lines can move in what was written while `text` stays the same.
+        ...(file.mapping === undefined ? [] : [sha(file.mapping)]),
+      ]),
       [...files.contents]
         .map(([path, digest]) => [relativeKey(path), digest])
         .sort(),

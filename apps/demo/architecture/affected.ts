@@ -49,7 +49,7 @@ function reverseImports(root: string) {
     recursive: true,
     withFileTypes: true,
   })) {
-    if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
+    if (!entry.isFile() || !/\.(?:ts|tsrx)$/.test(entry.name)) continue;
     const file = join(entry.parentPath, entry.name);
     const path = toPosix(relative(root, file));
     const content = readFileSync(file, 'utf8');
@@ -61,6 +61,8 @@ function reverseImports(root: string) {
         content,
         ts.ScriptTarget.Latest,
         true,
+        // TSRX markup is not TypeScript; TSX is the closest reading of it.
+        file.endsWith('.tsrx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
       );
       const visit = (node: ts.Node) => {
         if (ts.isCallExpression(node)) {
@@ -81,15 +83,20 @@ function reverseImports(root: string) {
 
     for (const { fileName } of ts.preProcessFile(content, true, true)
       .importedFiles) {
-      const target = ts.resolveModuleName(
-        fileName,
-        file,
-        parsed.options,
-        ts.sys,
-        resolutionCache,
-      ).resolvedModule;
-      if (!target) continue;
-      const targetPath = toPosix(relative(root, target.resolvedFileName));
+      // TypeScript only resolves `.tsrx` through a content mapper, which this
+      // API does not run: the specifier already names the file.
+      const resolved =
+        fileName.startsWith('.') && fileName.endsWith('.tsrx')
+          ? resolve(dirname(file), fileName)
+          : ts.resolveModuleName(
+              fileName,
+              file,
+              parsed.options,
+              ts.sys,
+              resolutionCache,
+            ).resolvedModule?.resolvedFileName;
+      if (!resolved) continue;
+      const targetPath = toPosix(relative(root, resolved));
       if (!targetPath.startsWith(appSources)) continue;
       const references = importers.get(targetPath) ?? new Set<string>();
       references.add(path);

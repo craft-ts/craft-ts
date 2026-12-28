@@ -1,5 +1,9 @@
 {
   "extends": "./tsconfig.json",
+  "contentMappers": [
+    { "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }
+  ],
+  "tsrx": { "compiler": "@craft-ts/tsrx" },
   "compilerOptions": {
     "outDir": "../../dist/out-tsc",
     "types": ["vitest/globals", "node"]

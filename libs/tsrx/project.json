@@ -1,0 +1,28 @@
+{
+  "name": "craft-ts-tsrx",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/tsrx/src",
+  "projectType": "library",
+  "tags": ["type:lib", "publish:private"],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/run-lib-vitest.mjs libs/tsrx/vitest.config.mts",
+        "forwardAllArgs": true
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/tsc.mjs -p libs/tsrx/tsconfig.json --noEmit --pretty false"
+      }
+    },
+    "typecheck-spec": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/tsc.mjs -p libs/tsrx/tsconfig.spec.json --noEmit --pretty false"
+      }
+    }
+  }
+}

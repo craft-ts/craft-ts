@@ -1,4 +1,8 @@
 {
+  "contentMappers": [
+    { "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }
+  ],
+  "tsrx": { "compiler": "@craft-ts/tsrx" },
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "../../dist/out-tsc",

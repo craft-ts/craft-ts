@@ -6,6 +6,23 @@
   "sourceRoot": "apps/demo/src",
   "tags": ["type:app", "publish:private"],
   "targets": {
+    "lint": {
+      "dependsOn": ["lint-tsrx"]
+    },
+    "lint-tsrx": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^default",
+        "lintRules",
+        "{workspaceRoot}/libs/tsrx/src/**/*.ts",
+        "{workspaceRoot}/libs/tsrx/tools/lint-tsrx.mjs"
+      ],
+      "cache": true,
+      "options": {
+        "command": "node libs/tsrx/tools/lint-tsrx.mjs apps/demo"
+      }
+    },
     "typecheck": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-local-types"],
@@ -14,6 +31,7 @@
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.app.json",
         "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/src/**/*.tsrx",
         "!{projectRoot}/src/**/*.spec.ts",
         "!{projectRoot}/src/**/*.test.ts"
       ],
@@ -45,14 +63,15 @@
         "{projectRoot}/architecture/**/*.ts",
         "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
         "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/src/**/*.tsrx",
         "{projectRoot}/src/**/*.d.ts"
       ],
       "cache": true,
       "options": {
         "cwd": "apps/demo",
         "commands": [
-          "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false",
-          "node ../../tools/tsc.mjs -p tsconfig.e2e.json --noEmit --pretty false",
+          "node ../../tools/tsc.mjs -p tsconfig.spec.json --noEmit --pretty false --runExternalCode",
+          "node ../../tools/tsc.mjs -p tsconfig.e2e.json --noEmit --pretty false --runExternalCode",
           "node ../../tools/tsc.mjs -p e2e/cross-tab/tsconfig.json --noEmit --pretty false",
           "node ../../tools/tsc.mjs -p tsconfig.architecture.json --noEmit --pretty false"
         ],
@@ -127,6 +146,7 @@
       "executor": "nx:run-commands",
       "inputs": [
         "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/src/**/*.tsrx",
         "{projectRoot}/e2e/**/*.ts",
         "{projectRoot}/index.html",
         "{projectRoot}/vite.config.ts",
@@ -153,6 +173,7 @@
       "executor": "nx:run-commands",
       "inputs": [
         "{projectRoot}/src/**/*.ts",
+        "{projectRoot}/src/**/*.tsrx",
         "{projectRoot}/architecture/**/*.ts",
         "{projectRoot}/tsconfig.graph.json",
         "{projectRoot}/tsconfig.architecture.json",

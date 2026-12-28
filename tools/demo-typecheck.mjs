@@ -44,6 +44,7 @@ if (watch) {
       '-p',
       configName,
       '--noEmit',
+      '--runExternalCode',
       '--pretty',
       'false',
       '--watch',
@@ -85,7 +86,16 @@ if (watch) {
 } else {
   const result = spawnSync(
     process.execPath,
-    [tscPath, '-p', configName, '--noEmit', '--pretty', 'false'],
+    [
+      tscPath,
+      '-p',
+      configName,
+      '--noEmit',
+      // `.tsrx` : le mappeur de contenu du tsconfig exécute son compilateur.
+      '--runExternalCode',
+      '--pretty',
+      'false',
+    ],
     {
       cwd: projectRoot,
       stdio: 'inherit',

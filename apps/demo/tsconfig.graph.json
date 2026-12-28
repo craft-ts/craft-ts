@@ -5,6 +5,10 @@
     "types": [],
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts"],
+  "contentMappers": [
+    { "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }
+  ],
+  "tsrx": { "compiler": "@craft-ts/tsrx" },
+  "include": ["src/**/*.ts", "src/**/*.tsrx"],
   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
 }

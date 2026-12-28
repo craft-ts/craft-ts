@@ -70,6 +70,7 @@
   "devDependencies": {
     "@effect/platform-node": "^4.0.0-rc.112",
     "@effect/tsgo": "^0.24.3",
+    "@jridgewell/sourcemap-codec": "1.5.5",
     "@nx/devkit": "24.1.1",
     "@nx/js": "24.1.1",
     "@nx/oxlint": "24.1.1",
@@ -81,6 +82,9 @@
     "@swc-node/register": "^1.11.1",
     "@swc/core": "^1.15.8",
     "@swc/helpers": "~0.5.11",
+    "@tsrx/content-mapper": "0.1.9",
+    "@tsrx/core": "0.13.6",
+    "@tsrx/typescript-plugin": "0.7.31",
     "@types/markdown-it": "^14.1.2",
     "@types/node": "20.19.9",
     "@types/pngjs": "^6.0.5",
@@ -122,7 +126,8 @@
     "apps/log-server",
     "libs/playwright-sessions",
     "packages/*",
-    "libs/test-type"
+    "libs/test-type",
+    "libs/tsrx"
   ],
   "dependencies": {
     "alien-signals": "^3.2.1",

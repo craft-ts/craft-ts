@@ -7,6 +7,8 @@ const { findVariable } = require('./craft-handle-utils.cjs');
 
 const ROUTES_FACTORY = 'craftRoutes';
 const HEADING_CALL = /\bheading\s*\(/;
+/** In a `.tsrx` page, the heading is written as a tag. */
+const HEADING_TAG = /<heading[\s/>]|\bheading\s*\(/;
 
 function propertyName(property) {
   if (!property || property.computed) return undefined;
@@ -118,7 +120,8 @@ function resolveImportedFile(fromFile, specifier) {
 
 function fileHasHeading(filePath) {
   try {
-    return HEADING_CALL.test(fs.readFileSync(filePath, 'utf8'));
+    const heading = filePath.endsWith('.tsrx') ? HEADING_TAG : HEADING_CALL;
+    return heading.test(fs.readFileSync(filePath, 'utf8'));
   } catch {
     return false;
   }

@@ -25,6 +25,7 @@ import {
   textContrastExitCode,
   textContrastReport,
 } from '../scripts/style-contrast.js';
+import { assertReadableTsrx } from '../scripts/unreadable-tsrx.js';
 
 const DEFAULT_STYLE_DUMP = 'tmp/craft-style-graph.json';
 
@@ -139,6 +140,9 @@ function parseContrastRun(argv: string[]): ContrastRun | undefined {
       case '--tsconfig':
         graph.tsConfigFilePath = argv[++index];
         break;
+      case '--runExternalCode':
+        graph.runExternalCode = true;
+        break;
       case '--root':
         graph.rootDir = argv[++index];
         break;
@@ -156,16 +160,16 @@ function parseContrastRun(argv: string[]): ContrastRun | undefined {
 
 function runContrast(run: ContrastRun): number {
   const dump = readDump(run.dumpPath);
-  const graph = mergeStyleDump(
-    analyzeDependencyGraph({
-      rootDir: run.graph.rootDir,
-      ...(run.graph.tsConfigFilePath
-        ? { tsConfigFilePath: run.graph.tsConfigFilePath }
-        : {}),
-      ...(run.graph.include ? { include: run.graph.include } : {}),
-    }),
-    dump,
-  );
+  const analyzed = analyzeDependencyGraph({
+    rootDir: run.graph.rootDir,
+    ...(run.graph.tsConfigFilePath
+      ? { tsConfigFilePath: run.graph.tsConfigFilePath }
+      : {}),
+    ...(run.graph.include ? { include: run.graph.include } : {}),
+    ...(run.graph.runExternalCode ? { runExternalCode: true } : {}),
+  });
+  assertReadableTsrx(analyzed);
+  const graph = mergeStyleDump(analyzed, dump);
   const report = textContrastReport(analyzeTextContrast(graph, dump), {
     allowIndeterminate: run.allowIndeterminate,
   });
@@ -252,6 +256,9 @@ function parseArgs(argv: string[]): GraphRun {
       case '--tsconfig':
         options.tsConfigFilePath = argv[++index];
         break;
+      case '--runExternalCode':
+        options.runExternalCode = true;
+        break;
       case '--root':
         options.rootDir = argv[++index];
         break;
@@ -328,6 +335,9 @@ No runtime instrumentation is used.
 Options:
   --project, --tsconfig <path> TypeScript application config.
   --root <dir>                 Workspace root. Defaults to cwd.
+  --runExternalCode            Run the content mappers the tsconfig declares
+                               (.tsrx for instance), which execute code of the
+                               project. Without it they are reported unreadable.
   --out <path>                 Output basename. Defaults to craft-dependency-graph.
   --format <format>            json, mermaid, html, both, all, or report.
                                Defaults to both.
@@ -409,6 +419,8 @@ if (contrast) {
       const { graph, cache } = await loadDependencyGraphForCommand(options, {
         enabled: cacheEnabled,
       });
+      // Before writing: an incomplete graph must not replace a complete one.
+      assertReadableTsrx(graph);
       return { graph: await writeDependencyGraph(outputOptions, graph), cache };
     })
     .then(({ graph, cache }) => {

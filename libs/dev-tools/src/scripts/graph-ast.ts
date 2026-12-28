@@ -12,9 +12,16 @@
  * Files are parsed by a child process. {@link Project.close} stops it: text and
  * syntax stay readable afterwards, symbols and types do not.
  */
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { basename, dirname, extname } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import * as ast from 'tsrs/ast';
 import {
   API,
@@ -69,6 +76,11 @@ export type ProjectOptions =
   | {
       readonly tsConfigFilePath: string;
       readonly observer?: FileReadObserver;
+      /**
+       * Lets the compiler start the `contentMappers` the tsconfig declares, as
+       * `tsc --runExternalCode` does. That runs code of the analysed project.
+       */
+      readonly runExternalCode?: boolean;
     }
   /** Sources held in memory, by absolute path: for the tests of a collector. */
   | { readonly files: Readonly<Record<string, string>> };
@@ -142,6 +154,7 @@ const abandoned = new FinalizationRegistry<API>((api) => api.close());
 
 export class Project {
   readonly #api: API;
+  readonly #config: string;
   readonly #configured: Program;
   /** The configured program, or one that also holds the added files. */
   #program: Program;
@@ -156,6 +169,7 @@ export class Project {
   constructor(options: ProjectOptions) {
     const config =
       'files' in options ? MEMORY_CONFIG : slashes(options.tsConfigFilePath);
+    this.#config = config;
     const fs =
       'files' in options
         ? memoryFileSystem(options.files)
@@ -165,6 +179,9 @@ export class Project {
       cwd: dirname(config),
       ...(fs ? { fs } : {}),
       ...(tsserverPath ? { tsserverPath } : {}),
+      ...('runExternalCode' in options && options.runExternalCode
+        ? { runExternalCode: true }
+        : {}),
     });
     try {
       const [project] = this.#api
@@ -211,12 +228,62 @@ export class Project {
     return file;
   }
 
-  /** Every file the program read, declarations and `node_modules` included. */
-  getProgramFiles(): { fileName: string; text: string }[] {
+  /**
+   * Every file the program read, declarations and `node_modules` included.
+   * `mapping` is what a content-mapped file adds to `text`: what was written,
+   * and where each part of `text` comes from.
+   */
+  getProgramFiles(): {
+    fileName: string;
+    text: string;
+    mapping?: string;
+  }[] {
     return this.#program.getSourceFileNames().flatMap((path) => {
       const file = this.#program.getSourceFile(path);
-      return file ? [{ fileName: file.fileName, text: file.text }] : [];
+      if (!file) return [];
+      const { fileName, text } = file;
+      return file.contentMapper === undefined
+        ? [{ fileName, text }]
+        : [
+            {
+              fileName,
+              text,
+              mapping: JSON.stringify([
+                file.originalText,
+                file.spanMap?.segments,
+              ]),
+            },
+          ];
     });
+  }
+
+  /**
+   * The content-mapped files nothing could be read from, and why. Without this
+   * a mapper that fails leaves an empty module behind, and no trace.
+   */
+  getContentMappingFailures(): {
+    filePath?: string;
+    line?: number;
+    message: string;
+  }[] {
+    const configured = [
+      ...this.#program.getConfigFileParsingDiagnostics(),
+      ...this.#program.getProgramDiagnostics(),
+    ]
+      .filter(({ text }) => /content mapper/i.test(text))
+      .map(({ text }) => ({ message: text }));
+    const unread = this.getSourceFiles().flatMap((sourceFile) =>
+      sourceFile.compilerNode.contentMapper === undefined
+        ? []
+        : this.#program
+            .getSyntacticDiagnostics(sourceFile.getFilePath())
+            .map(({ text, pos }) => ({
+              filePath: sourceFile.getFilePath(),
+              line: sourceFile.getLineAndColumnAtPos(Math.max(pos, 0)).line,
+              message: text,
+            })),
+    );
+    return [...configured, ...unread];
   }
 
   getCompilerOptions(): Readonly<Record<string, unknown>> {
@@ -232,12 +299,53 @@ export class Project {
     const known = new Set<string>(this.#program.getRootFileNames());
     const added = paths.map(slashes).filter((path) => !known.has(path));
     if (added.length === 0) return;
+    const files = [...known, ...added];
     this.#use(
-      this.#api.createProgram(
-        [...known, ...added],
-        this.#configured.getCompilerOptions(),
-      ),
+      this.#hasContentMappedFiles()
+        ? this.#openWithFiles(files)
+        : this.#api.createProgram(files, this.#configured.getCompilerOptions()),
     );
+  }
+
+  #hasContentMappedFiles(): boolean {
+    return this.#configured
+      .getSourceFileNames()
+      .some(
+        (path) =>
+          this.#configured.getSourceFile(path)?.contentMapper !== undefined,
+      );
+  }
+
+  /**
+   * `createProgram` knows no content mapper: only a tsconfig declares them. The
+   * one written here lives next to the real one, for the time of the reading,
+   * because mappers read their own options from the disk.
+   */
+  #openWithFiles(files: readonly string[]): Program {
+    const temporary = join(
+      dirname(this.#config),
+      `tsconfig.craft-graph-${randomUUID()}.json`,
+    );
+    writeFileSync(
+      temporary,
+      JSON.stringify({
+        extends: `./${basename(this.#config)}`,
+        files,
+        include: [],
+      }),
+    );
+    try {
+      const opened = this.#api
+        .createSnapshot({ openProjects: [temporary] })
+        .getProjects()
+        .find((project) => project.configFileName === temporary);
+      if (!opened) {
+        throw new Error(`No TypeScript project at ${temporary}.`);
+      }
+      return opened.program;
+    } finally {
+      rmSync(temporary, { force: true });
+    }
   }
 
   /** Back to the files of the tsconfig. */
@@ -950,8 +1058,11 @@ export class Node<TNode extends ast.Node = ast.Node> {
   }
 
   #readSymbol(): Symbol | undefined {
+    // tsrs cannot look a declaration up in a content-mapped file ("source file
+    // is not available"). The checker and the name below answer there.
     const symbol =
-      (DECLARING_KINDS.has(this.getKind())
+      (DECLARING_KINDS.has(this.getKind()) &&
+      this.getSourceFile().compilerNode.contentMapper === undefined
         ? this.#project.api.getSymbol(this.compilerNode)
         : undefined) ??
       this.#project.checker.getSymbolAtLocation(this.compilerNode);
@@ -1874,11 +1985,21 @@ export class SourceFile extends Node<ast.SourceFile> {
     return this.getFilePath().includes('/node_modules/');
   }
 
-  /** Both counted from 1. */
+  /**
+   * Both counted from 1. For a content-mapped file, a position in the compiled
+   * text is answered in the text that was written.
+   */
   getLineAndColumnAtPos(position: number): { line: number; column: number } {
-    const { line, character } =
-      this.compilerNode.getLineAndCharacterOfPosition(position);
-    return { line: line + 1, column: character + 1 };
+    const { spanMap, originalText } = this.compilerNode;
+    if (!spanMap) {
+      const { line, character } =
+        this.compilerNode.getLineAndCharacterOfPosition(position);
+      return { line: line + 1, column: character + 1 };
+    }
+    const before = originalText
+      .slice(0, spanMap.virtualToOriginalPosition(position).position)
+      .split('\n');
+    return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 };
   }
 
   /** The innermost node with exactly this extent. */
@@ -1979,6 +2100,20 @@ export class SourceFile extends Node<ast.SourceFile> {
     const resolved =
       project.program.getResolvedModuleFromModuleSpecifier(specifier);
     return resolved && project.getSourceFile(resolved.resolvedFileName);
+  }
+
+  /** The `import`, `export … from` and `import()` that lead to no file. */
+  getUnresolvedImports(): { specifier: string; line: number }[] {
+    return this.compilerNode.imports.flatMap((specifier) =>
+      specifier.pos < 0 ||
+      !ast.isStringLiteral(specifier) ||
+      this.resolveModule(specifier)
+        ? []
+        : {
+            specifier: specifier.text,
+            line: this.getLineAndColumnAtPos(specifier.getStart()).line,
+          },
+    );
   }
 
   /** Files reached by `import`, `export … from` and `import()`, once each. */

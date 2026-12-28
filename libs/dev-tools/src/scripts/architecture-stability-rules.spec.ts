@@ -2,7 +2,13 @@
  * `route-needs-stability-test` and `looping-async-process-needs-budget`: both
  * warn by default, read the project's tests, and are waived per target.
  */
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -16,7 +22,10 @@ import type { ArchitectureWaiver } from './architecture-waivers.ts';
 let projectDir = '';
 beforeAll(() => {
   projectDir = mkdtempSync(join(tmpdir(), 'craft-stability-rules-'));
-  writeFileSync(join(projectDir, 'tsconfig.json'), JSON.stringify({ files: [] }));
+  writeFileSync(
+    join(projectDir, 'tsconfig.json'),
+    JSON.stringify({ files: [] }),
+  );
   mkdirSync(join(projectDir, 'src'), { recursive: true });
   writeFileSync(
     join(projectDir, 'src', 'poller.ts'),
@@ -107,7 +116,10 @@ describe('route-needs-stability-test', () => {
   });
 
   it('is not satisfied by a url that only shares a prefix', () => {
-    writeTest('pages.spec.ts', "await expectRouteToSettle(routes, '/sessions-archive');");
+    writeTest(
+      'pages.spec.ts',
+      "await expectRouteToSettle(routes, '/sessions-archive');",
+    );
     expect(
       warnings(graphOf(route('sessions')), 'route-needs-stability-test'),
     ).toHaveLength(1);
@@ -140,10 +152,12 @@ describe('route-needs-stability-test', () => {
         } as ArchitectureWaiver,
       ],
     });
-    expect(waived.waived.map((entry) => entry.target)).toEqual(['route:app:sessions']);
-    expect(waived.violations.flatMap((entry) => entry.messages).join('\n')).toContain(
-      'app:settings',
-    );
+    expect(waived.waived.map((entry) => entry.target)).toEqual([
+      'route:app:sessions',
+    ]);
+    expect(
+      waived.violations.flatMap((entry) => entry.messages).join('\n'),
+    ).toContain('app:settings');
   });
 });
 
@@ -155,7 +169,7 @@ describe('looping-async-process-needs-budget', () => {
     );
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('asyncProcess:follow loops');
-    expect(messages[0]).toContain("budget.perKey");
+    expect(messages[0]).toContain('budget.perKey');
   });
 
   it('is satisfied by a budget naming the primitive, or a glob over it', () => {
@@ -164,7 +178,10 @@ describe('looping-async-process-needs-budget', () => {
       "await expectRouteToSettle(routes, '/x', { budget: { perKey: { 'asyncProcess:follow': { loaderRuns: 2 } } } });",
     );
     expect(
-      warnings(graphOf(asyncProcessNode('follow', 2)), 'looping-async-process-needs-budget'),
+      warnings(
+        graphOf(asyncProcessNode('follow', 2)),
+        'looping-async-process-needs-budget',
+      ),
     ).toEqual([]);
 
     writeTest(
@@ -172,14 +189,33 @@ describe('looping-async-process-needs-budget', () => {
       "await expectRouteToSettle(routes, '/x', { budget: { perKey: { 'asyncProcess:*': { loaderRuns: 2 } } } });",
     );
     expect(
-      warnings(graphOf(asyncProcessNode('follow', 2)), 'looping-async-process-needs-budget'),
+      warnings(
+        graphOf(asyncProcessNode('follow', 2)),
+        'looping-async-process-needs-budget',
+      ),
     ).toEqual([]);
   });
 
   it('does not take a budget written outside a stability call', () => {
     writeTest('pages.spec.ts', "const unrelated = 'asyncProcess:follow';");
     expect(
-      warnings(graphOf(asyncProcessNode('follow', 2)), 'looping-async-process-needs-budget'),
+      warnings(
+        graphOf(asyncProcessNode('follow', 2)),
+        'looping-async-process-needs-budget',
+      ),
     ).toHaveLength(1);
+  });
+});
+
+describe('test scan', () => {
+  it('skips an entry that no longer exists when it is read', () => {
+    // A dangling link is listed but has no target, as a file removed meanwhile.
+    const link = join(projectDir, 'src', 'gone');
+    symlinkSync(join(projectDir, 'absent'), link);
+    try {
+      expect(() => architectureReport(graphOf(route('orders')))).not.toThrow();
+    } finally {
+      rmSync(link);
+    }
   });
 });

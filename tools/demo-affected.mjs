@@ -62,7 +62,7 @@ function changedFiles() {
 function isSelectivePath(file) {
   return (
     file.startsWith('apps/demo/src/') &&
-    file.endsWith('.ts') &&
+    /\.(?:ts|tsrx)$/.test(file) &&
     !file.endsWith('.d.ts') &&
     existsSync(join(root, file)) &&
     statSync(join(root, file)).isFile()
