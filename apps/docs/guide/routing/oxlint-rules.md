@@ -1539,6 +1539,7 @@ and handling location; vague or empty exemptions fail lint.
 - `craft-ts/no-recursive-craft-schedule`: reports a function passed to `schedule(...)` from inside that same function, including direct variable aliases. Use `timer(...)` from `@craft-ts/stream` as the resource `method` to declare recurring query, mutation, or async process triggers. The rule does not autofix because it cannot infer cadence, initial trigger timing, or emitted request parameters; see [the stream migration example](#declare-recurring-resource-triggers-as-streams).
 - `craft-ts/require-generator-resource-loader`: requires `query`, `mutation`, and `asyncProcess` loaders to be generator functions because a plain or async return hides remote dependencies from the resource lifecycle; use `yield*` to keep each suspension tracked
 - `craft-ts/no-dead-abort-check-in-query-loader`: reports abort checks and `finally` cleanup in the body of a `query` loader, which is never resumed once aborted; see [the replacement](#do-not-clean-up-after-the-fact-in-a-query-loader)
+- `craft-ts/no-redundant-craft-await`: reports `craftAwait` around an HTTP request that a resource loader returns at once; see [the replacement](#return-an-http-request-without-craftawait)
 - `craft-ts/no-throw`: forbids `throw` in Craft code because it bypasses the typed resource exception channel, and offers a Quick Fix that returns `craftException({ _tag: 'UNEXPECTED_ERROR' }, { error: ... })`; keep technical boundaries and tests outside this rule when their contracts require thrown errors
 - `craft-ts/no-imperative-craft-resource-trigger`: forbids `query.call(...)`, `mutation.mutate(...)`, and `asyncProcess.method(...)` in a `craftEffect` dependency graph, including through `craftGen(...)`. The graph-wide counterpart, including `state` / `source$` writes, is [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture#assertcrafteffectnoimperativesync).
 - `craft-ts/no-attempt-params-replay`: forbids handing the `params` of an `events$` event to `mutate`, `call`, `method` or an `emit`, and forbids letting them decide a `reload()`. They describe what happened; replaying them from a reaction is an imperative retry in disguise. See [Attempt params](#no-attempt-params-replay).
@@ -2462,6 +2463,49 @@ file; it does not follow the signal into a helper or an imported
 loader. There is no autofix, because only you know what has to be released. See
 [Releasing what a loader acquired](/guide/state/server-state#releasing-what-a-loader-acquired).
 
+### Return an HTTP request without craftAwait
+
+A `query`, `mutation` or `asyncProcess` loader already waits for the request it
+returns. `craftAwait` gives the same value, the same `HttpError` and the same
+cancellation, and adds a `CRAFT_PROMISE_REJECTED` exception to the resource.
+
+```ts
+// Incorrect: the wrapper adds nothing.
+loader: function* ({ params }) {
+  return yield* craftAwait(yield* getItem(params));
+},
+
+// Correct.
+loader: function* ({ params }) {
+  return yield* getItem(params);
+},
+
+// Correct: the response is read in the loader, so it has to be awaited.
+loader: function* ({ params }) {
+  const item = yield* craftAwait(yield* getItem(params));
+  return item.id;
+},
+```
+
+`no-redundant-craft-await` finds the request by its type, so it sees
+`CraftHttpClient`, a client made with `craftHttpClient` and a service method. It
+needs a `tsconfig.json` that holds the file, and stays silent without one.
+
+It offers a suggestion, not an autofix: the resource loses
+`CRAFT_PROMISE_REJECTED`, so remove the reaction that names it, if there is one.
+
+The rule leaves these alone:
+
+- a response read or handled in the loader (`.pipe(catchTag(...))`);
+- a promise from an SDK or a browser API, and `craftAwait` with options;
+- a return inside a `try`, and a loader followed by `.pipe(...)`, where the
+  failure can be caught;
+- a loader that is exported or also called by other code.
+
+It also misses a loader imported from another file, a helper the loader delegates
+to with `yield*`, a return such as `ok ? yield* craftAwait(request) : undefined`,
+and `craftAwait(() => request)`.
+
 ### Keep transport and types honest
 
 ```ts
@@ -3204,6 +3248,7 @@ A primitive, service member, component or directive takes its name as a string. 
 | `craft-ts/no-server-function-outside-resource`    | a server-function call is returned by a `query`, `mutation` or `asyncProcess` loader                                                    | `error`       |
 | `craft-ts/no-invalid-insertion-pipe`              | an insertion pipe has two insertions or more, none empty; `query`, `mutation`, `asyncProcess` take one insertion or a pipe              | `error`       |
 | `craft-ts/no-redundant-primitive-insertion`       | an insertion does not re-declare a property the primitive already provides                                                              | `error`       |
+| `craft-ts/no-redundant-craft-await`               | a resource loader returns an HTTP request without `craftAwait`                                                                          | `error`       |
 | `craft-ts/prefer-query-method-over-state-trigger` | a `state` that only feeds the `params` of a query, mutation or async process is replaced by its `method` option                         | `error`       |
 | `craft-ts/prefer-browser-boundaries`              | no direct browser global (`window`, `document`, `localStorage`, …) where a [browser boundary](/guide/testing/browser-boundaries) exists | `warn`        |
 | `craft-ts/no-direct-temporal-globals`             | no direct timer or clock read in a Craft module; use the Craft temporal runtime                                                         | `error`       |

@@ -161,6 +161,7 @@ module.exports = {
   'craft-ts/require-loop-sleep-or-stop': 'error',
   'craft-ts/require-generator-resource-loader': 'error',
   'craft-ts/no-dead-abort-check-in-query-loader': 'error',
+  'craft-ts/no-redundant-craft-await': 'error',
   'craft-ts/no-throw': 'error',
   'craft-ts/require-assert-exhaustive-route-exceptions': 'warn',
   'craft-ts/require-pending-component-di-check': 'warn',
