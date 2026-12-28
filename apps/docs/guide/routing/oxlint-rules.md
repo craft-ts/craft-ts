@@ -2824,6 +2824,21 @@ For a list row, prepare the label in the computed that builds the rows. For a
 component input, compute it in a service provided by the component, or let the
 parent pass the finished label.
 
+With [`@craft-ts/i18n`](/guide/i18n/runtime#reactive-translation), the message
+in the catalogue composes the text. Give the translation directly to the
+template when its parameters are fixed, and call it in the computed when they
+are reactive:
+
+```ts
+// catalogue: items: plural(count, { one: msg`${count} item`, other: msg`${count} items` })
+p(I18n.translate('cart.title'));
+
+const summary = yield* craftComputed('summary', function* () {
+  return yield* t('cart.items', { count: yield* count() })();
+});
+p(summary);
+```
+
 These remain valid:
 
 - technical identifiers: `id`, `for`, `htmlFor`, `name`, `key`, `href`, `src`,
