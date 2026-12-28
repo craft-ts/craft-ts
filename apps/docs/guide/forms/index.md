@@ -358,6 +358,39 @@ For a custom control, provide `CRAFT_FIELD_VALUE_CONTROL` or
 `CRAFT_FIELD_CHECKBOX_CONTROL` on the component root. Native Craft nodes use the
 functional directive directly.
 
+### Give a field to a component
+
+A component call takes no directive: give the component the field as an input.
+There are two views of a field, and the input type says which one it receives.
+
+| The caller gives                         | The input type                                        | Read a member          |
+| ---------------------------------------- | ----------------------------------------------------- | ---------------------- |
+| A selected field, `form.selectPrice`     | `CraftField<number>` or `CraftFieldTree<number>`      | `field.value()`        |
+| A field read from the form, `form.price` | `YieldableReactiveProperties<CraftFieldTree<number>>` | `yield* field.value()` |
+
+<<< @/tests/snippets/guide/forms/context-first/order-fields.ts#order-fields
+
+The caller gives each one the view it expects:
+
+<<< @/tests/snippets/guide/forms/context-first/field-input.spec.ts#field-input
+
+`CraftFieldDirective` takes either view. The types refuse to mix them: a field
+read from the form is not a `CraftField`, because each of its members returns a
+generator.
+
+A field of a local `state` goes through a reader:
+
+```ts
+Note({
+  field: function* () {
+    return orderForm.form.note;
+  },
+});
+```
+
+`selectPrice` runs the insertions declared by `selectFormTree`, such as
+validators. Give the selected field when the branch has any.
+
 ### Render validation exceptions exhaustively
 
 `fieldErrorNode.exhaustive` turns validation cases carried by
