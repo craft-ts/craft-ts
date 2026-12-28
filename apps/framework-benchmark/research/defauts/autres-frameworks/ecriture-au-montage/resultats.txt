@@ -1,0 +1,106 @@
+# Versions
+alien-signals 3.2.1
+@preact/signals-core 1.15.0
+mobx 7.1.9
+@vue/reactivity 3.5.48
+vue 3.5.48
+react 19.3.1
+react-dom 19.3.1
+solid-js 2.0.6
+@solidjs/web 2.0.6
+svelte 5.63.0
+jsdom 31.3.0
+solid-js (dossier solid1) 1.9.18
+
+# Cœurs réactifs seuls
+@@ alien-signals 3.2.1 | ouverture plus tard | vue=open d=1 passages=2 montages=1
+@@ @preact/signals-core | ouverture plus tard | vue=closed d=1 passages=3 montages=1
+@@ mobx | ouverture plus tard | vue=closed d=1 passages=3 montages=1
+@@ @vue/reactivity effect, allowRecurse=false | ouverture plus tard | vue=open d=1 passages=2 montages=1
+@@ alien-signals 3.2.1 | premier montage | vue=open d=1 passages=1 montages=1
+@@ @preact/signals-core | premier montage | vue=closed d=1 passages=2 montages=1
+@@ mobx | premier montage | vue=closed d=1 passages=2 montages=1
+@@ @vue/reactivity effect, allowRecurse=false | premier montage | vue=open d=1 passages=1 montages=1
+
+# Vue
+@@ Vue 3.5.48 | écriture dans corps, ouverture plus tard | affiché="closed d1" rendus=3 montages=1
+@@ Vue 3.5.48 | écriture dans corps, premier montage | affiché="closed d1" rendus=2 montages=1
+@@ Vue 3.5.48 | écriture dans watchEffect, ouverture plus tard | affiché="closed d1" rendus=3 montages=1
+@@ Vue 3.5.48 | écriture dans watchEffect, premier montage | affiché="closed d1" rendus=2 montages=1
+@@ Vue 3.5.48 | écriture dans onMounted, ouverture plus tard | affiché="closed d1" rendus=3 montages=1
+@@ Vue 3.5.48 | écriture dans onMounted, premier montage | affiché="closed d1" rendus=2 montages=1
+@@ Vue 3.5.48 | texte du bloc, écriture dans corps | affiché="T20 open"
+@@ Vue 3.5.48 | texte du bloc, écriture dans watchEffect | affiché="T20 open"
+@@ Vue 3.5.48 | texte du bloc, écriture dans onMounted | affiché="T20 open"
+   montages 102 affiché "B" d 102
+    - [Vue warn]: Unhandled error during execution of app errorHandler
+    - levée: Maximum recursive updates exceeded. This means you have a reactive effect that is mutating its own dependencies and thus recursively triggering itself. Possible sources include component template, ren
+
+# React
+@@ React 19.3.1 | écriture dans corps, ouverture plus tard | affiché="closed d1" rendus=3 montages=1 | error: Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the sta
+@@ React 19.3.1 | écriture dans corps, premier montage | affiché="closed d1" rendus=2 montages=1 | error: Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the sta
+@@ React 19.3.1 | écriture dans useEffect, ouverture plus tard | affiché="closed d1" rendus=3 montages=1
+@@ React 19.3.1 | écriture dans useEffect, premier montage | affiché="closed d1" rendus=2 montages=1
+@@ React 19.3.1 | écriture dans useLayoutEffect, ouverture plus tard | affiché="closed d1" rendus=3 montages=1
+@@ React 19.3.1 | écriture dans useLayoutEffect, premier montage | affiché="closed d1" rendus=2 montages=1
+@@ React 19.3.1 | texte du bloc, écriture dans useEffect | affiché="T20 open"
+@@ React 19.3.1 | texte du bloc, écriture dans useLayoutEffect | affiché="T20 open"
+@@ React 19.3.1 | deux branches qui se rouvrent | affiché="A" montages=301 (arrêté par ma borne de 300, pas par React)  | error: Maximum update depth exceeded. This can happen when a component calls setState inside useEffect, but useEffect either doesn't have a depende
+
+# Solid 1.9
+@@ Solid 1.9.18 | écriture dans corps, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ Solid 1.9.18 | écriture dans corps, premier montage | affiché="closed d1" conditions=2 montages=1
+@@ Solid 1.9.18 | écriture dans createEffect, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ Solid 1.9.18 | écriture dans createEffect, premier montage | affiché="closed d1" conditions=2 montages=1
+@@ Solid 1.9.18 | écriture dans createRenderEffect, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ Solid 1.9.18 | écriture dans createRenderEffect, premier montage | affiché="closed d1" conditions=2 montages=1
+@@ Solid 1.9.18 | écriture dans createComputed, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ Solid 1.9.18 | écriture dans createComputed, premier montage | affiché="closed d1" conditions=2 montages=1
+@@ Solid 1.9.18 | écriture dans onMount, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ Solid 1.9.18 | écriture dans onMount, premier montage | affiché="closed d1" conditions=2 montages=1
+@@ Solid 1.9.18 | texte du bloc, écriture dans corps | affiché="T20 open"
+@@ Solid 1.9.18 | texte du bloc, écriture dans createEffect | affiché="T20 open"
+@@ Solid 1.9.18 | texte du bloc, écriture dans createRenderEffect | affiché="T20 open"
+@@ Solid 1.9.18 | deux branches qui se rouvrent (createEffect) | affiché="A!" montages=301 (arrêté par ma borne de 300)  | aucun avertissement
+@@ Solid 1.9.18 | deux branches qui se rouvrent (createRenderEffect) | affiché="A!" montages=301 (arrêté par ma borne de 300)  | aucun avertissement
+
+# Solid 2
+@@ Solid 2.0.6 | écriture dans corps, ouverture plus tard | affiché="closed d0" conditions=2 montages=1 ERREUR [REACTIVE_WRITE_IN_OWNED_SCOPE] Writing to reactive state inside an owned scope (component, computation) is not allowed. Move the write outside or set the `ownedWrite` op | error: [REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or trea
+@@ Solid 2.0.6 | écriture dans corps, premier montage | affiché="" conditions=1 montages=1 ERREUR [REACTIVE_WRITE_IN_OWNED_SCOPE] Writing to reactive state inside an owned scope (component, computation) is not allowed. Move the write outside or set the `ownedWrite` op | error: [REACTIVITY_HALTED] An uncaught error halted the reactive system. No further updates will be processed. Handle errors with <Errored> or trea
+@@ Solid 2.0.6 | écriture dans effet, phase calcul, ouverture plus tard | affiché="open d0" conditions=2 montages=1 | error: Error: [REACTIVE_WRITE_IN_OWNED_SCOPE] Writing to reactive state inside an owned scope (component, computation) is not allowed. Move the wri
+@@ Solid 2.0.6 | écriture dans effet, phase calcul, premier montage | affiché="open d0" conditions=1 montages=1 | error: Error: [REACTIVE_WRITE_IN_OWNED_SCOPE] Writing to reactive state inside an owned scope (component, computation) is not allowed. Move the wri
+@@ Solid 2.0.6 | écriture dans effet, phase application, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ Solid 2.0.6 | écriture dans effet, phase application, premier montage | affiché="closed d1" conditions=2 montages=1
+@@ Solid 2.0.6 | écriture dans onSettled, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ Solid 2.0.6 | écriture dans onSettled, premier montage | affiché="closed d1" conditions=2 montages=1
+@@ Solid 2.0.6 | texte du bloc, écriture dans effet, phase application | affiché="T20 open"
+@@ Solid 2.0.6 | texte du bloc, écriture dans onSettled | affiché="T20 open"
+@@ Solid 2.0.6 | deux branches qui se rouvrent (phase application) | affiché="A!" montages=301 (arrêté par ma borne de 300)  | aucun avertissement
+
+# Svelte 5
+@@ Svelte 5 | écriture dans corps, ouverture plus tard | affiché="closedd1" conditions=3 montages=1
+@@ Svelte 5 | écriture dans corps, premier montage | affiché="opend1" conditions=1 montages=1
+@@ Svelte 5 | écriture dans $effect, ouverture plus tard | affiché="closedd1" conditions=3 montages=1
+@@ Svelte 5 | écriture dans $effect, premier montage | affiché="closedd1" conditions=2 montages=1
+@@ Svelte 5 | écriture dans $effect.pre, ouverture plus tard | affiché="closedd1" conditions=3 montages=1
+@@ Svelte 5 | écriture dans $effect.pre, premier montage | affiché="opend1" conditions=1 montages=1
+@@ Svelte 5 | écriture dans onMount, ouverture plus tard | affiché="closedd1" conditions=3 montages=1
+@@ Svelte 5 | écriture dans onMount, premier montage | affiché="closedd1" conditions=2 montages=1
+@@ Svelte 5 | texte du bloc, écriture dans corps | affiché="T20open"
+@@ Svelte 5 | texte du bloc, écriture dans $effect | affiché="T20open"
+@@ Svelte 5 | texte du bloc, écriture dans $effect.pre | affiché="T20open"
+@@ Svelte 5 | deux branches qui se rouvrent ($effect) | affiché="A!" montages=301 (arrêté par ma borne de 300)  | aucun avertissement
+@@ Svelte 5.63.0 | corps, premier montage | après 50 ms : opend1 | conditions=1
+@@ Svelte 5.63.0 | corps, premier montage | après une autre écriture (x=3) : closedd1 | conditions=2
+@@ Svelte 5.63.0 | $effect.pre, premier montage | après 50 ms : opend1 | conditions=1
+@@ Svelte 5.63.0 | $effect.pre, premier montage | après une autre écriture (x=3) : closedd1 | conditions=2
+@@ Svelte 5.63.0 | $effect, premier montage | après 50 ms : closedd1 | conditions=2
+@@ Svelte 5.63.0 | $effect, premier montage | après une autre écriture (x=3) : closedd1 | conditions=3
+
+# CraftTS, main (55c2d138), pour comparer
+@@ CraftTS main | écriture dans corps, ouverture plus tard | affiché="open d1" conditions=2 montages=1
+@@ CraftTS main | écriture dans corps, premier montage | affiché="open d1" conditions=1 montages=1
+@@ CraftTS main | écriture dans craftEffect, ouverture plus tard | affiché="open d1" conditions=2 montages=1
+@@ CraftTS main | écriture dans craftEffect, premier montage | affiché="open d1" conditions=1 montages=1
+@@ CraftTS main | écriture dans microtâche, ouverture plus tard | affiché="closed d1" conditions=3 montages=1
+@@ CraftTS main | écriture dans microtâche, premier montage | affiché="closed d1" conditions=2 montages=1

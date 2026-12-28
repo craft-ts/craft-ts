@@ -1,0 +1,33 @@
+import { app, tick, out, journal } from './dom.mjs';
+const { createApp, h, ref, watchEffect, onMounted, nextTick, version } = await import('vue');
+const nom = 'Vue ' + version;
+
+async function fermer(ecriture, premier) {
+  const x = ref(premier ? 2 : 1), d = ref(0); let montages = 0, rendus = 0;
+  const Child = { setup() { montages++; if (ecriture === 'corps') d.value = 1; if (ecriture === 'watchEffect') watchEffect(() => { d.value = 1; }); if (ecriture === 'onMounted') onMounted(() => { d.value = 1; }); return () => h('span', 'open'); } };
+  const Root = { setup() { return () => { rendus++; return h('div', [x.value > 1 && d.value === 0 ? h(Child) : h('span', 'closed'), h('i', ' d' + d.value)]); }; } };
+  const j = journal(); const el = app(); let err = '';
+  try { createApp(Root).mount(el); if (!premier) { x.value = 2; } await nextTick(); await tick(); } catch (e) { err = ' ERREUR ' + String(e.message).slice(0, 100); }
+  j.rendre();
+  out(nom, `écriture dans ${ecriture}, ${premier ? 'premier montage' : 'ouverture plus tard'}`, el.textContent, `rendus=${rendus} montages=${montages}${err}${j.log.length ? ' | ' + j.log[0] : ''}`);
+}
+async function texte(ecriture) {
+  const x = ref(1), d = ref(0);
+  const Child = { setup() { if (ecriture === 'corps') d.value = 20; if (ecriture === 'watchEffect') watchEffect(() => { d.value = 20; }); if (ecriture === 'onMounted') onMounted(() => { d.value = 20; }); return () => h('span', 'open'); } };
+  const Root = { setup() { return () => h('div', x.value > 1 ? [h('b', 'T' + d.value + ' '), h(Child)] : 'closed'); } };
+  const el = app(); createApp(Root).mount(el); x.value = 2; await nextTick(); await tick();
+  out(nom, `texte du bloc, écriture dans ${ecriture}`, el.textContent);
+}
+async function boucle() {
+  const d = ref(0); let montages = 0;
+  const A = { setup() { montages++; watchEffect(() => { d.value = d.value + 1; }); return () => h('span', 'A'); } };
+  const B = { setup() { montages++; watchEffect(() => { d.value = d.value + 1; }); return () => h('span', 'B'); } };
+  const Root = { setup() { return () => h('div', [d.value % 2 === 0 ? h(A, { key: 'a' }) : h(B, { key: 'b' })]); } };
+  const j = journal(); const el = app(); let err = '';
+  try { createApp(Root).mount(el); await nextTick(); await tick(); } catch (e) { err = String(e.message).slice(0, 120); }
+  j.rendre();
+  out(nom, 'deux branches qui se rouvrent', el.textContent, `montages=${montages} ${err ? 'ERREUR ' + err : ''} | ${j.log.find((l) => /recurs|Maximum/i.test(l)) ?? j.log[0] ?? ''}`);
+}
+for (const e of ['corps', 'watchEffect', 'onMounted']) for (const p of [false, true]) await fermer(e, p);
+for (const e of ['corps', 'watchEffect', 'onMounted']) await texte(e);
+await boucle();

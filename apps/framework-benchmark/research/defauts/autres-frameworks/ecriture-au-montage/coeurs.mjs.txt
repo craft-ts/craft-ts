@@ -1,0 +1,52 @@
+// Le même cas dans quatre cœurs réactifs, sans rendu : un effet « bloc » lit x
+// et d ; quand sa condition est vraie il « monte » un contenu, dont l'effet
+// écrit d pendant que le bloc s'exécute encore. Le bloc repart-il ?
+import * as alien from 'alien-signals';
+import * as preact from '@preact/signals-core';
+import * as mobx from 'mobx';
+import * as vue from '@vue/reactivity';
+
+const out = (nom, cas, r) => console.log(`@@ ${nom} | ${cas} | vue=${r.view} d=${r.d} passages=${r.runs} montages=${r.mounts}${r.err ? ' ERREUR ' + r.err : ''}`);
+const guard = (fn) => { try { fn(); } catch (e) { return String(e.message ?? e).slice(0, 110); } };
+
+for (const first of [false, true]) {
+  const cas = first ? 'premier montage' : 'ouverture plus tard';
+  {
+    const x = alien.signal(first ? 2 : 1), d = alien.signal(0);
+    const r = { view: '', runs: 0, mounts: 0 };
+    r.err = guard(() => {
+      alien.effect(() => { r.runs++; if (x() > 1 && d() === 0) { r.view = 'open'; r.mounts++; alien.effect(() => { d(1); }); } else r.view = 'closed'; });
+      if (!first) x(2);
+    });
+    r.d = d(); out('alien-signals 3.2.1', cas, r);
+  }
+  {
+    const x = preact.signal(first ? 2 : 1), d = preact.signal(0);
+    const r = { view: '', runs: 0, mounts: 0 };
+    r.err = guard(() => {
+      preact.effect(() => { r.runs++; let inner; if (x.value > 1 && d.value === 0) { r.view = 'open'; r.mounts++; inner = preact.effect(() => { d.value = 1; }); } else r.view = 'closed'; return () => inner?.(); });
+      if (!first) x.value = 2;
+    });
+    r.d = d.peek(); out('@preact/signals-core', cas, r);
+  }
+  {
+    mobx.configure({ enforceActions: 'never' });
+    const x = mobx.observable.box(first ? 2 : 1), d = mobx.observable.box(0);
+    const r = { view: '', runs: 0, mounts: 0 };
+    let inner;
+    r.err = guard(() => {
+      mobx.autorun(() => { r.runs++; inner?.(); inner = undefined; if (x.get() > 1 && d.get() === 0) { r.view = 'open'; r.mounts++; inner = mobx.autorun(() => { d.set(1); }); } else r.view = 'closed'; });
+      if (!first) x.set(2);
+    });
+    r.d = d.get(); out('mobx', cas, r);
+  }
+  for (const allowRecurse of [false, true]) {
+    const x = vue.ref(first ? 2 : 1), d = vue.ref(0);
+    const r = { view: '', runs: 0, mounts: 0 };
+    r.err = guard(() => {
+      vue.effect(() => { r.runs++; if (x.value > 1 && d.value === 0) { r.view = 'open'; r.mounts++; vue.effect(() => { d.value = 1; }); } else r.view = 'closed'; }, { allowRecurse });
+      if (!first) x.value = 2;
+    });
+    r.d = d.value; out(`@vue/reactivity effect, allowRecurse=${allowRecurse}`, cas, r);
+  }
+}

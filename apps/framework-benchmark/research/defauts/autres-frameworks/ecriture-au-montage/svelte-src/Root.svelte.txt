@@ -1,0 +1,6 @@
+<script>
+  import Child from './Child.svelte';
+  import { s, cfg } from './state.svelte.js';
+  const cond = () => { cfg.conditions++; return s.x > 1 && s.d === 0; };
+</script>
+<div>{#if cond()}<Child />{:else}closed{/if}<i> d{s.d}</i></div>

@@ -1,0 +1,18 @@
+// zustand 5.1.1, skipHydration: true — écriture « ancienne valeur + 1 » avant rehydrate()
+const { JSDOM } = require('jsdom')
+const dom = new JSDOM('<!doctype html>', { url: 'http://localhost/' })
+globalThis.localStorage = dom.window.localStorage
+const { createStore } = require('zustand/vanilla')
+const { persist, createJSONStorage } = require('zustand/middleware')
+localStorage.setItem('bears', JSON.stringify({ state: { bears: 5 }, version: 0 }))
+const store = createStore(
+  persist((set) => ({ bears: 0, add: () => set((s) => ({ bears: s.bears + 1 })) }), {
+    name: 'bears', storage: createJSONStorage(() => localStorage), skipHydration: true,
+  }),
+)
+console.log('avant rehydrate : getState().bears =', store.getState().bears, '| hasHydrated =', store.persist.hasHydrated())
+store.getState().add()
+console.log('après add() : getState().bears =', store.getState().bears, '| localStorage =', localStorage.getItem('bears'))
+store.persist.rehydrate().then(() => {
+  console.log('après rehydrate : getState().bears =', store.getState().bears, '| localStorage =', localStorage.getItem('bears'), '| hasHydrated =', store.persist.hasHydrated())
+})

@@ -1,0 +1,48 @@
+import { app, tick, out, journal } from './dom.mjs';
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const React = (await import('react')).default;
+const { createRoot } = await import('react-dom/client');
+const { createElement: h, useState, useEffect, useLayoutEffect, act, version } = React;
+const nom = 'React ' + version;
+
+async function fermer(ecriture, premier) {
+  let montages = 0, rendus = 0, ouvrir;
+  function Child({ setD }) {
+    if (ecriture === 'corps') setD(1); // écriture pendant le rendu d'un autre composant
+    if (ecriture === 'useEffect') useEffect(() => { setD(1); }, []);
+    if (ecriture === 'useLayoutEffect') useLayoutEffect(() => { setD(1); }, []);
+    useEffect(() => { montages++; }, []);
+    return h('span', null, 'open');
+  }
+  function Root() {
+    const [x, setX] = useState(premier ? 2 : 1), [d, setD] = useState(0); ouvrir = () => setX(2); rendus++;
+    return h('div', null, x > 1 && d === 0 ? h(Child, { setD }) : h('span', null, 'closed'), h('i', null, ' d' + d));
+  }
+  const j = journal(); const el = app(); const root = createRoot(el); let err = '';
+  try { await act(async () => { root.render(h(Root)); }); if (!premier) await act(async () => { ouvrir(); }); await tick(); } catch (e) { err = ' ERREUR ' + String(e.message).slice(0, 110); }
+  j.rendre();
+  out(nom, `écriture dans ${ecriture}, ${premier ? 'premier montage' : 'ouverture plus tard'}`, el.textContent, `rendus=${rendus} montages=${montages}${err}${j.log.length ? ' | ' + j.log[0] : ''}`);
+}
+async function texte(ecriture) {
+  let ouvrir;
+  function Child({ setD }) { (ecriture === 'useLayoutEffect' ? useLayoutEffect : useEffect)(() => { setD(20); }, []); return h('span', null, 'open'); }
+  function Root() { const [x, setX] = useState(1), [d, setD] = useState(0); ouvrir = () => setX(2); return h('div', null, x > 1 ? [h('b', { key: 1 }, 'T' + d + ' '), h(Child, { key: 2, setD })] : 'closed'); }
+  const el = app(); const root = createRoot(el);
+  await act(async () => { root.render(h(Root)); }); await act(async () => { ouvrir(); }); await tick();
+  out(nom, `texte du bloc, écriture dans ${ecriture}`, el.textContent);
+}
+async function boucle() {
+  let montages = 0;
+  const mk = (t) => function Branche({ setD }) { useEffect(() => { montages++; if (montages <= 300) setD((v) => v + 1); }, []); return h('span', null, t); };
+  const A = mk('A'), B = mk('B');
+  function Root() { const [d, setD] = useState(0); return h('div', null, d % 2 === 0 ? h(A, { key: 'a', setD }) : h(B, { key: 'b', setD })); }
+  const j = journal(); const el = app(); const root = createRoot(el, { onUncaughtError: (e) => j.log.unshift('onUncaughtError: ' + String(e.message).slice(0, 150)) }); let err = '';
+  try { await act(async () => { root.render(h(Root)); }); await tick(); } catch (e) { err = String(e.message).slice(0, 150); }
+  j.rendre();
+  out(nom, 'deux branches qui se rouvrent', el.textContent, `montages=${montages}${montages > 300 ? ' (arrêté par ma borne de 300, pas par React)' : ''} ${err ? 'ERREUR ' + err : ''} | ${j.log.find((l) => /Maximum|depth/i.test(l)) ?? j.log[0] ?? 'aucun avertissement'}`);
+}
+const [cas, a, b] = process.argv.slice(2);
+if (cas === 'fermer') await fermer(a, b === 'premier');
+if (cas === 'texte') await texte(a);
+if (cas === 'boucle') await boucle();
+process.exit(0);

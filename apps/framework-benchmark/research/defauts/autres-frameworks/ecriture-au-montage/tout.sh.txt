@@ -1,0 +1,15 @@
+#!/bin/bash
+# Lance tous les essais « écriture pendant un montage » et écrit resultats.txt.
+cd "$(dirname "$0")"
+N="node --conditions=browser --conditions=development"
+{
+  echo "# Versions"; for p in alien-signals @preact/signals-core mobx @vue/reactivity vue react react-dom solid-js @solidjs/web svelte jsdom; do echo "$p $(node -p "JSON.parse(require('fs').readFileSync('node_modules/$p/package.json','utf8')).version")"; done; echo "solid-js (dossier solid1) $(node -p "JSON.parse(require('fs').readFileSync('solid1/node_modules/solid-js/package.json','utf8')).version")"
+  echo; echo "# Cœurs réactifs seuls"; node coeurs.mjs | grep -v "allowRecurse=true"
+  echo; echo "# Vue"; node vue.mjs 2>&1 | grep '^@@' | grep -v "deux branches"; node vue-boucle.mjs 2>&1 | sed 's/^/   /'
+  echo; echo "# React"; for e in corps useEffect useLayoutEffect; do for p in tard premier; do timeout 25 node react.mjs fermer $e $p 2>&1 | grep '^@@'; done; done; for e in useEffect useLayoutEffect; do timeout 25 node react.mjs texte $e 2>&1 | grep '^@@'; done; timeout 40 node react.mjs boucle 2>&1 | grep '^@@'
+  echo; echo "# Solid 1.9"; (cd solid1 && for e in corps createEffect createRenderEffect createComputed onMount; do for p in tard premier; do timeout 25 $N solid1.mjs fermer $e $p 2>&1 | grep '^@@'; done; done; for e in corps createEffect createRenderEffect; do timeout 25 $N solid1.mjs texte $e 2>&1 | grep '^@@'; done; for e in createEffect createRenderEffect; do timeout 40 $N solid1.mjs boucle $e 2>&1 | grep '^@@'; done)
+  echo; echo "# Solid 2"; for e in "corps" "effet, phase calcul" "effet, phase application" "onSettled"; do for p in tard premier; do timeout 25 $N solid2.mjs fermer "$e" $p 2>&1 | grep '^@@'; done; done; for e in "effet, phase application" "onSettled"; do timeout 25 $N solid2.mjs texte "$e" 2>&1 | grep '^@@'; done; timeout 60 $N solid2.mjs boucle 2>&1 | grep '^@@'
+  echo; echo "# Svelte 5"; node svelte-compile.mjs > /dev/null; for e in 'corps' '$effect' '$effect.pre' 'onMount'; do for p in tard premier; do timeout 25 $N svelte.mjs fermer "$e" $p 2>&1 | grep '^@@'; done; done; for e in 'corps' '$effect' '$effect.pre'; do timeout 25 $N svelte.mjs texte "$e" 2>&1 | grep '^@@'; done; timeout 60 $N svelte.mjs boucle 2>&1 | grep '^@@'; for m in corps '$effect.pre' '$effect'; do $N svelte-premier.mjs "$m" 2>&1 | grep '^@@'; done
+} > resultats.txt 2>&1
+sed -i 's/Svelte undefined/Svelte 5/' resultats.txt
+wc -l resultats.txt
