@@ -54,11 +54,14 @@ interface StabilityTests {
 
 const testCache = new WeakMap<DependencyGraph, StabilityTests | undefined>();
 
+/** Another process may remove a temporary entry while this scan runs. */
 function* testFiles(directory: string): Generator<string> {
+  if (!existsSync(directory)) return;
   for (const entry of readdirSync(directory)) {
     if (SKIPPED_DIRECTORIES.has(entry)) continue;
     const path = join(directory, entry);
-    const stats = statSync(path);
+    const stats = statSync(path, { throwIfNoEntry: false });
+    if (!stats) continue;
     if (stats.isDirectory()) yield* testFiles(path);
     else if (TEST_FILE.test(entry)) yield path;
   }
