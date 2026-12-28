@@ -65,7 +65,6 @@ Also included: [forms](/guide/forms/),
 [accessibility](/guide/components/accessibility),
 [CSP](/guide/app/content-security-policy), [tests](/guide/testing/components),
 [measurements](/resources/benchmarks) and [the limits](/resources/status).
-Coming from Angular? See [CraftTS and Angular](/resources/angular).
 
 ## Packages
 

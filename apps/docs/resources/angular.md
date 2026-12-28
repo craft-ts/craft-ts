@@ -1,5 +1,5 @@
 ---
-description: When to choose Angular and when to choose CraftTS, compared line by line with official sources, with the same three cases written in both.
+description: What CraftTS checks that Angular does not, and what Angular has that CraftTS lacks, compared line by line with official sources, with the same three cases written in both.
 ---
 
 # CraftTS and Angular
@@ -8,6 +8,15 @@ Compared on 28 December 2026: Angular 22.3.4 and CraftTS 0.21.0. This page is
 written by the CraftTS project. CraftTS is not an Angular library: it replaces
 the framework.
 
+## Choose CraftTS if…
+
+- you want a route with a missing provider to fail the type check;
+- you want the failures of a load or a write typed by code, and each one
+  answered by the page;
+- you want components, state, services and routes written as TypeScript
+  functions, without templates or decorators;
+- you accept a [pre-1.0 framework with one main maintainer](/resources/status).
+
 ## Choose Angular if…
 
 - you need a stable API with a published support calendar;
@@ -15,15 +24,6 @@ the framework.
 - your translators work with XLIFF or XMB files;
 - you need parts of a server-rendered page to hydrate later;
 - you want a debugging extension you can install from a browser store.
-
-## Choose CraftTS if…
-
-- you accept a [pre-1.0 framework with one main maintainer](/resources/status);
-- you want a route with a missing provider to fail the type check;
-- you want the failures of a load or a write typed by code, and each one
-  answered by the page;
-- you want components, state, services and routes written as TypeScript
-  functions, without templates or decorators.
 
 ## Line by line
 
