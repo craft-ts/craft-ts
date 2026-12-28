@@ -454,15 +454,16 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
       const { attempts, status } = info;
       if (attempts) {
         // One bucket per identifier: a grid loading a detail per row runs many
-        // loaders once each, not one loader many times.
+        // loaders once each, not one loader many times. For the same reason the
+        // first run of an instance is no restart: a list whose rows each declare
+        // the query shares one key. It only adds to the total.
+        let ran = false;
         const started = (identifier?: string): void => {
-          count(
-            'loader-restart',
-            name,
-            identifier === undefined ? key : `${key} (${identifier})`,
-            0,
-            exemption,
-          );
+          const runKey =
+            identifier === undefined ? key : `${key} (${identifier})`;
+          if (ran) count('loader-restart', name, runKey, 0, exemption);
+          else bucketOf('loader-restart', name, runKey).total += 1;
+          ran = true;
         };
         // The runs themselves, not the status: a run that replaces one still in
         // flight leaves the status on 'loading' from the first to the last.

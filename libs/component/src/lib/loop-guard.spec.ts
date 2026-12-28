@@ -181,10 +181,11 @@ describe('provideCraftLoopGuard', () => {
     expect(
       guard.activity().find((entry) => entry.kind === 'instantiation')?.total,
     ).toBe(30);
-    // `loader-restart` counts each row's run, whatever the clock: not this one.
+    // Each row ran its loader once: counted, but no restart.
     expect(
-      guard.reports().filter((entry) => entry.kind !== 'loader-restart'),
-    ).toEqual([]);
+      guard.activity().find((entry) => entry.kind === 'loader-restart'),
+    ).toMatchObject({ total: 30, inWindow: 0 });
+    expect(guard.reports()).toEqual([]);
     dismissLoopGuardBanner();
     rendered.destroy();
   });

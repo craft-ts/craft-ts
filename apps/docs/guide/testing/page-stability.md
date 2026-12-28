@@ -57,7 +57,8 @@ requests per second and trips within a second. Creations made in the same
 browser task, or less than 2 ms apart, count as **one wave**: a list drawing 200
 rows at once is one creation wave, not 200, however slow the machine. For
 `instantiation`, destroying an instance ends the wave, so a loop that remounts
-synchronously is still counted.
+synchronously is still counted. The first run of each instance's loader is not a
+restart: 30 rows that each load their own detail raise no `loader-restart`.
 
 A suspicion is reported once per key per window, so a persisting loop shows its
 growing frequency and not a flood:
