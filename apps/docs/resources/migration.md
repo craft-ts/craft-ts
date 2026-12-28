@@ -626,6 +626,8 @@ exception it could ignore.
 
 Each rule is described in [Oxlint rules](/guide/routing/oxlint-rules).
 
+- `craft-ts/require-reactive-template-bindings` also reports text composed with
+  `yield*` and calculations in a template: move them to a `craftComputed`.
 - `craft-ts/require-emit-output`: call an output with `yield* emitOutput(output)`.
   A direct call dropped a handler written as a generator. `oxlint --fix` rewrites
   calls made in a generator.
