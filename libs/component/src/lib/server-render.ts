@@ -78,6 +78,11 @@ export type RenderCraftResult = Readonly<{
    * write inside `<head>`; `''` when no route says anything. Not part of `html`.
    */
   headHtml: string;
+  /**
+   * The `lang` of the routes on screen, to write on `<html>`. Not escaped:
+   * escape or check it as any attribute value.
+   */
+  htmlLang: string | undefined;
   snapshot: CraftTransferSnapshot;
 }>;
 
@@ -177,13 +182,12 @@ export async function renderCraft(
       store: ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE),
       origin: ɵinjectCraftPublicOrigin(),
     }));
-    const headHtml = serializeHead(
-      head.store.render({
-        document: null,
-        origin: head.origin,
-        nonce: options.cspNonce ?? null,
-      }),
-    );
+    const { tags, lang: htmlLang } = head.store.render({
+      document: null,
+      origin: head.origin,
+      nonce: options.cspNonce ?? null,
+    });
+    const headHtml = serializeHead(tags);
     // The browser reads it back for `formResult`, along with its snapshot.
     const formHtml =
       options.includeSnapshotScript === false
@@ -204,6 +208,7 @@ export async function renderCraft(
       rootHtml,
       portalHtml,
       headHtml,
+      htmlLang,
       snapshot,
     };
   } finally {

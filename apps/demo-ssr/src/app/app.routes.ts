@@ -24,7 +24,7 @@ type UploadPage = typeof import('./pages/upload-page').UploadPage;
 const headOf = (head: CraftRouteHead) =>
   craftRouteHead(function* () {
     // Declared by every page: `og:title`, `og:description` and `og:url` follow it.
-    return { openGraph: { type: 'website' }, ...head };
+    return { lang: 'fr', openGraph: { type: 'website' }, ...head };
   });
 
 export const { ssrRoutes } = craftRoutes('ssr', [

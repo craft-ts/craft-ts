@@ -384,6 +384,26 @@ A component that only handed the field to `CraftFieldDirective` worked and no
 longer compiles: apply one of the same two changes. See
 [Give a field to a component](/guide/forms/#give-a-field-to-a-component).
 
+### A component called in a template callback requires its inputs
+
+**Breaking.** A missing input was accepted when the call was the direct result of
+a `forNode` or `ifNode` callback, and the component rendered without it. It is
+now the same type error as anywhere else:
+
+```ts
+// before: compiles, `task` is missing
+forNode(tasks, { track }, () => TaskRow({}));
+
+// after
+forNode(tasks, { track }, (task) => TaskRow({ task }));
+```
+
+### The language of the page
+
+A route can give the `lang` of its document, and `renderCraft` returns it as
+`htmlLang`. Nothing changes for an application that gives none. See
+[Head per route](/guide/routing/head#the-language-of-the-page).
+
 ## Upgrading to 0.21
 
 Upgrade every `@craft-ts/*` package together. Coming from an older version,
