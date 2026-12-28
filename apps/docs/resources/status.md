@@ -4,8 +4,8 @@ description: What CraftTS ships today, what is experimental, what is missing, an
 
 # Status and limits
 
-Checked against CraftTS 0.21.0. CraftTS is **pre-1.0**: a minor version can
-change the API.
+Checked on 28 December 2026 against CraftTS 0.21.0. CraftTS is **pre-1.0**: a
+minor version can change the API.
 
 ## Releases and support
 
@@ -32,7 +32,7 @@ change the API.
 | Streaming SSR, resumability, islands           | Not there    | [Current scope](/guide/advanced/ssr-hydration#current-scope)                |
 | Published DevTools extension                   | Not there    | [Build it yourself; it is read only](/guide/advanced/devtools-extension)    |
 | Data table and date picker in `@craft-ts/ui`   | Not there    | [Available components](/guide/style/ui)                                     |
-| Image optimisation component                   | Not there    | [Components](/guide/components/)                                            |
+| Image optimisation component                   | Not there    | Write the `img` attributes yourself                                         |
 | Optional injection in the public API           | Not there    | [Dependency-injection diagnostics](/guide/diagnostics/dependency-injection) |
 
 ## Known limits
@@ -55,7 +55,7 @@ whole route file. [Routing setup](/guide/routing/setup)
 It is not a type error in these cases:
 
 - **The proof is absent or commented out.** TypeScript says nothing and the failure waits for run time. `assertRouteDiProofs` requires the proof; a project made by `craft create` runs it. [Route DI proofs](/guide/testing/architecture/route-di-proofs)
-- **A service is read with `craftUse` inside an ordinary callback.** It compiles, renders, and fails when the callback runs. The `no-craft-use` lint rule warns about it. [Oxlint rules](/guide/routing/oxlint-rules)
+- **A service is read with `craftUse` inside an ordinary callback.** It compiles, renders, and fails when the callback runs. The lint rules refuse it: `require-craft-method-for-yieldable-callback` and `require-yieldable-template-method` report an error, `no-craft-use` a warning. [Oxlint rules](/guide/routing/oxlint-rules)
 - **Two services have the same name.** The proof matches names, so it accepts the wrong one, and the page fails when it starts. `assertRuntimeEntityNamesUnique`, part of the default architecture report, forbids the duplicate. [Unique runtime names](/guide/testing/architecture/runtime-entity-names)
 
 Very large route collections have a second condition: beyond about 300 routes

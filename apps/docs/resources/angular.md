@@ -14,8 +14,7 @@ the framework.
 - you want ready-made accessible components;
 - your translators work with XLIFF or XMB files;
 - you need parts of a server-rendered page to hydrate later;
-- you want a debugging extension you can install from a browser store;
-- you rely on the number of libraries, answers and people who already know it.
+- you want a debugging extension you can install from a browser store.
 
 ## Choose CraftTS if…
 
