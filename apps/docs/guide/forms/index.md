@@ -277,8 +277,6 @@ const emailField = form.selectEmail();
 const valid = yield* form.valid(); // false: both fields are empty
 ```
 
-> Note: It only works with the `state` primitive from now.
-
 > Note: the members of the form tree (`valid`, `value`, `errors`, `submitting`,
 > `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on `form.name`,
 > are yieldable readers. Read them with `yield*` inside a Craft generator, for
