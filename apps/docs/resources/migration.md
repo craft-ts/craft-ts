@@ -518,6 +518,10 @@ Such a state also keeps `hasException` and `exceptions` in its type.
 - `craft-ts/no-imperative-storage-in-async-process` accepts
   `yield* LocalStorage.setItem(...)` in a loader of a service. Remove the disable
   comments that this made necessary.
+- `craft-ts/no-redundant-craft-await`, new in the `recommended` config, reports
+  `craftAwait` around an HTTP request that a loader returns at once. Return
+  `yield* request` itself, and remove any reaction to `CRAFT_PROMISE_REJECTED`
+  that only covered it.
 
 ### The head and the language of the page
 
@@ -532,7 +536,8 @@ Such a state also keeps `hasException` and `exceptions` in its type.
 
 ### The loop guard ignores ordinary lists
 
-In development, a slow list, or a query in each row, is no longer reported as a loop or a leak.
+In development, a slow list, or a query in each row, is no longer reported as a
+loop or a leak.
 
 ## Upgrading to 0.21
 
