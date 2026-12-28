@@ -1628,7 +1628,9 @@ export interface CraftComponent<
             ContentConditionsCheck<NoInfer<CallProps>, ContentRequirements>,
         ]
   ): ComponentCallNode<
-    CallProps,
+    // Never inferred from where the call is written: a callback expecting any
+    // node would make it `any`, and a missing input would go unnoticed.
+    NoInfer<CallProps>,
     ComponentDeps,
     CraftComponent<
       Props,
