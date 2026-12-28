@@ -1,3 +1,7 @@
+---
+description: "Derive a form from a state, with typed field validation and submission to a mutation."
+---
+
 # Forms
 
 There is no `FormBuilder` here. **A form is derived from a state** — its field

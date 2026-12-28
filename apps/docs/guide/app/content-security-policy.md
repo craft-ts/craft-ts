@@ -1,3 +1,7 @@
+---
+description: "The default Content Security Policy of the CraftTS server, its nonce, and Trusted Types."
+---
+
 # Content Security Policy and Trusted Types
 
 A Content Security Policy (CSP) is a response header that tells the browser what

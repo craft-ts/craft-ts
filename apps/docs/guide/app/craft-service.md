@@ -1,3 +1,7 @@
+---
+description: "Declare a service with a name and a scope, expose its primitives, and compose it with other services."
+---
+
 # craftService
 
 A service is a factory with a **name** and a **scope** — not a class. It packages

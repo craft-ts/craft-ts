@@ -1,3 +1,7 @@
+---
+description: "Hold a value owned by the application with state, and attach its methods and derived values to it."
+---
+
 # Local state
 
 `state` holds a value you own, in memory, as a signal — with its methods and

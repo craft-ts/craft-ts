@@ -1,3 +1,7 @@
+---
+description: "Every documented export of CraftTS, with the page that covers it."
+---
+
 # API index
 
 Every documented export, with the page that covers it. Use <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>F</kbd>.
