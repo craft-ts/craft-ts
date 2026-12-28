@@ -343,12 +343,36 @@
   #done i{margin-top:12px;font-family:var(--mono);font-size:31px;color:var(--muted)}
 
   /* ---------- the recipe, kept as a test ---------- */
-  #spec{left:110px;top:40px;width:1700px;height:590px}
+  #steps{left:110px;top:40px;width:560px;height:672px}
+  #steps .from{position:absolute;left:28px;top:92px;height:66px;line-height:66px;font-family:var(--mono);font-size:22px;color:var(--c-cm);white-space:nowrap}
+  #test .do{left:22px;width:516px;height:66px;border-radius:14px;gap:18px;padding-left:11px;font-size:26px}
+  #test .do b{width:122px;height:44px;border-radius:10px}
+  #test .link{left:676px;width:58px;height:66px;padding:13px 9px}
+  #spec{left:740px;top:40px;width:1070px;height:672px}
   #passed{position:absolute;right:26px;top:13px;height:52px;padding:0 24px 0 12px;border-radius:26px;background:var(--go-soft);color:var(--night);display:flex;align-items:center;gap:10px;font-family:var(--sans);font-size:25px;font-weight:700;white-space:nowrap}
   #passed span{width:32px;height:32px}
   #passed svg{stroke-width:3.6}
-  #spec .l{position:absolute;left:48px;height:66px;line-height:66px;font-family:var(--mono);font-size:33px;color:var(--c-plain);white-space:pre}
+  #spec .l{position:absolute;left:36px;height:66px;line-height:66px;font-family:var(--mono);font-size:27px;color:var(--c-plain);white-space:pre}
   #spec .c{color:var(--c-cm)}
+
+  /* ---------- the platform: the agent writes recipes, each one is kept as a test ---------- */
+  #suite .mark{left:150px;top:268px;width:132px;height:132px;padding:32px}
+  #suite .who{left:66px;width:300px;top:420px;text-align:center;font-size:40px;font-weight:600;white-space:nowrap}
+  #suite .verb{left:330px;width:230px;top:270px;text-align:center;font-size:27px;font-weight:500;color:var(--muted);white-space:nowrap}
+  #writes{left:330px;top:314px;width:230px;height:40px}
+  #writes path{fill:none;stroke:var(--ink);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+  #suite h5{position:absolute;top:94px;font-size:21px;font-weight:700;letter-spacing:4px;color:var(--subtle);white-space:nowrap}
+  .kept{position:absolute;height:92px;border-radius:20px;background:var(--raised);border:2px solid var(--line2);display:flex;align-items:center;gap:20px;padding-left:20px;font-family:var(--mono);font-size:28px;white-space:nowrap}
+  .kept .ic{width:52px;height:52px;border-radius:50%;padding:13px;flex:none;background:var(--sage);color:var(--go)}
+  .kept .ic svg{stroke-width:2.6}
+  .kept small{position:absolute;right:18px;height:36px;line-height:36px;padding:0 14px;border-radius:18px;background:var(--sage);color:var(--go);font-family:var(--sans);font-size:19px;font-weight:700;letter-spacing:1px}
+  .kept.recipe{left:590px;width:520px}
+  .kept.fresh{background:var(--sage);border-color:var(--go)}
+  .kept.fresh .ic,.kept.fresh small{background:#FFFDF8}
+  .kept.spec{left:1250px;width:560px}
+  .kept.spec .ic{background:var(--go);color:var(--on-go)}
+  .kept.spec .ic svg{stroke-width:3.2}
+  #suite .link{left:1136px;color:var(--go)}
 
   /* ---------- the agent reports ---------- */
   #report .mark{left:190px;top:128px;width:104px;height:104px;padding:25px}
@@ -388,6 +412,7 @@
   <symbol id="i-dev" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 3.8-6.5 8-6.5s7.2 2.3 8 6.5"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z"/></symbol>
   <symbol id="i-light" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15.5h3"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.500 18h.01"/></symbol>
   <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3.5l14 8.5-6.2 1.5L10 19.5z"/></symbol>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.500 10h.01M17 10h.01M7.500 14h9"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
@@ -589,7 +614,18 @@ in component: cart.</div>
   </div></section>
 
   <section class="shot night" id="test"><div class="cam">
+    <div class="sheet" id="steps"><div class="tab" data-t="recipeTab"></div><div class="from" data-t="fromTest"></div></div>
     <div class="sheet" id="spec"><div class="tab">e2e/promo-checkout.spec.ts<div id="passed"><span><svg class="i"><use href="#i-check"/></svg></span><i data-t="passed"></i></div></div></div>
+  </div></section>
+
+  <!-- the platform: the agent writes recipes, and each recipe is kept as an end-to-end test -->
+  <section class="shot" id="suite"><div class="cam">
+    <div class="abs mark"><svg class="i"><use href="#i-spark"/></svg></div>
+    <div class="abs who" data-t="agentName"></div>
+    <div class="abs verb" data-t="writesVerb"></div>
+    <svg class="abs" id="writes" viewBox="0 0 230 40"><path d="M6 20H222M200 6l22 14-22 14"/></svg>
+    <h5 style="left:590px" data-t="recipesHead"></h5>
+    <h5 style="left:1250px" data-t="testsHead"></h5>
   </div></section>
 
   <section class="shot" id="report"><div class="cam">
@@ -645,6 +681,8 @@ const WORDS = {
     pageRight: 'The page is right', backWrong: 'The back-end is wrong',
     sides: [['Page', 'shows the total'], ['Back-end', 'computes the total']], answer: 'total 36.00',
     recorded: 'WHAT WAS RECORDED', recipeHead: 'THE RECIPE',
+    recipeTab: 'recipe · promo-checkout', fromTest: '5 steps · from the agent’s own test',
+    agentName: 'The agent', writesVerb: 'writes', recipesHead: 'RECIPES', testsHead: 'END-TO-END TESTS', verified: 'verified',
     seen: ['open /cart', 'click <em>"Add one"</em>', 'type <em>"WELCOME10"</em>', 'click <em>"Apply"</em>', 'check the total'],
     seenAnswer: 'back-end: total 36.00', seenBad: '€36.00, not €32.40',
     mocked: '1 · BACK-END MOCKED', live: '2 · LIVE BACK-END', fixed: 'LIVE BACK-END, FIXED', mockCall: 'mock: total 32.40', liveCall: 'total: 36.00',
@@ -663,7 +701,8 @@ const WORDS = {
       recipe: ['Recipe', 'The recording becomes a <em>recipe</em>', 'The same steps, as a script. It runs again at will, with no test to redo by hand.', []],
       split: ['Replay', 'It comes from the <em>back-end</em>', 'Same page, same steps. Only the back-end changes.', []],
       finish: ['Recipe', 'And it finishes the job', 'Run again on the fixed back-end, then on to the end: validate the cart, pay.', []],
-      test: ['Regression test', 'Kept as an <em>end-to-end test</em>', 'The recipe exports to Playwright. This bug cannot come back unnoticed.', []],
+      test: ['End-to-end test', 'The recipe becomes a <em>test</em>', 'Exported to Playwright, step for step. This bug cannot come back unnoticed.', []],
+      suite: ['Built into CraftTS', 'A platform for <em>recipes</em>', 'The agent has the tools to write, replay and repair them. Each one serves as an end-to-end test.', [['check', 'written by the agent'], ['check', 'replayed, mocked or live'], ['check', 'exported to Playwright']]],
       prod: ['Ship', 'Production mode', 'The dev tooling is switched off. What ships is lean.', []],
       engines: ['Runs on', 'Same app, <em>another engine</em>', 'The renderer targets a host, not the DOM.', []],
     },
@@ -694,6 +733,8 @@ const WORDS = {
     pageRight: 'La page est juste', backWrong: 'Le back-end a tort',
     sides: [['Page', 'affiche le total'], ['Back-end', 'calcule le total']], answer: 'total 36.00',
     recorded: 'CE QUI A ÉTÉ ENREGISTRÉ', recipeHead: 'LA RECETTE',
+    recipeTab: 'recette · promo-checkout', fromTest: '5 étapes · tirées du test de l’agent',
+    agentName: 'L’agent', writesVerb: 'écrit', recipesHead: 'RECETTES', testsHead: 'TESTS DE BOUT EN BOUT', verified: 'vérifiée',
     seen: ['ouvre /cart', 'clic <em>« Ajouter »</em>', 'saisie <em>« WELCOME10 »</em>', 'clic <em>« Appliquer »</em>', 'vérifie le total'],
     seenAnswer: 'back-end : total 36.00', seenBad: '36,00 €, pas 32,40 €',
     mocked: '1 · BACK-END SIMULÉ', live: '2 · VRAI BACK-END', fixed: 'VRAI BACK-END, CORRIGÉ', mockCall: 'mock : total 32.40', liveCall: 'total : 36.00',
@@ -712,7 +753,8 @@ const WORDS = {
       recipe: ['Recette', 'L’enregistrement devient une <em>recette</em>', 'Les mêmes étapes, sous forme de script. Elle se rejoue à volonté, sans refaire le test à la main.', []],
       split: ['Rejeu', 'Ça vient du <em>back-end</em>', 'Même page, mêmes étapes. Seul le back-end change.', []],
       finish: ['Recette', 'Et elle termine le travail', 'Rejouée sur le back-end corrigé, puis jusqu’au bout : valider le panier, payer.', []],
-      test: ['Test de non-régression', 'Gardée comme <em>test de bout en bout</em>', 'La recette s’exporte vers Playwright. Ce bug ne reviendra pas sans être vu.', []],
+      test: ['Test de bout en bout', 'La recette devient un <em>test</em>', 'Exportée vers Playwright, étape par étape. Ce bug ne reviendra pas sans être vu.', []],
+      suite: ['Fourni par CraftTS', 'Une plateforme de <em>recettes</em>', 'L’agent a les outils pour les écrire, les rejouer et les réparer. Chacune sert de test de bout en bout.', [['check', 'écrites par l’agent'], ['check', 'rejouées, back-end simulé ou réel'], ['check', 'exportées vers Playwright']]],
       prod: ['Livraison', 'Mode production', 'L’outillage de dev est coupé. Ce qui part est léger.', []],
       engines: ['Tourne sur', 'Même app, <em>autre moteur</em>', 'Le moteur de rendu vise un hôte, pas le DOM.', []],
     },
@@ -738,14 +780,14 @@ const CUT = [
   ['title', 2], ['ask', 6], ['reply', 4], ['editor', 6.5],
   ['check', 6.5], ['error', 6], ['fix', 4.5],
   ['erase', 4], ['served', 5.5], ['lint', 5.5], ['graph', 5.5], ['same', 5.5], ['montage', 4],
-  ['e2e', 8.5], ['total', 2.5], ['which', 7.5], ['session', 5.5], ['recipe', 8], ['split', 10.5], ['patch', 5], ['finish', 7], ['test', 6.5],
+  ['e2e', 8.5], ['total', 2.5], ['which', 7.5], ['session', 5.5], ['recipe', 8], ['split', 10.5], ['patch', 5], ['finish', 7], ['test', 8.5], ['suite', 9.5],
   ['report', 4], ['ship', 2.5], ['prod', 5.5], ['engines', 5.5], ['outro', 7.5],
 ];
 const DURATION = CUT.reduce((sum, [, beats]) => sum + beats * BEAT, 0) + .6;
 /** How full the music is under each shot: 0 a held chord, 3 everything. */
 const LEVEL = {
   title: 0, ask: 1, reply: 1, editor: 2, check: 2, error: 1, fix: 2, erase: 2, served: 3, lint: 3, graph: 2, same: 2, montage: 3,
-  e2e: 2, total: 0, which: 0, session: 1, recipe: 1, split: 1, patch: 2, finish: 3, test: 3, report: 1, ship: 1, prod: 3, engines: 3, outro: 2,
+  e2e: 2, total: 0, which: 0, session: 1, recipe: 1, split: 1, patch: 2, finish: 3, test: 3, suite: 2, report: 1, ship: 1, prod: 3, engines: 3, outro: 2,
 };
 /** When things happen inside a shot, in seconds from its first frame. The picture and the sound both read this. */
 const AT = {
@@ -769,7 +811,8 @@ const AT = {
   split: { mock: [.5, 1.7], live: [2.3, 3.5], card: 3.9 },
   patch: { del: .55, type: [.9, 1.9] },
   finish: { ok: [.5, .8, 1.1, 1.9, 2.6], card: .35 },
-  test: { lines: .15, stamp: 1.2, card: 1.45 },
+  test: { lines: .45, every: .26, stamp: 2.5, card: .6 },
+  suite: { old: .25, writes: .7, fresh: 1.05, tests: 1.5, every: .15, card: 1.2 },
   report: { rows: .5 },
   ship: { type: [.15, .65], send: 1.0 },
   prod: { flip: .7, fall: 1.25, card: .3 },
@@ -972,15 +1015,36 @@ halves.forEach(half => { $('b', half.call).textContent = half.ok ? L.mockCall : 
 /* ---- the recipe, exported as a test ---- */
 const c = x => `<span class="c">${x}</span>`;
 const SPEC = [
-  `${f('test')}(${s("'the promo code holds through checkout'")}, ${k('async')} ({ page }) ${p('=>')} {`,
+  `${f('test')}(${s("'the promo code holds'")}, ${k('async')} ({ page }) ${p('=>')} {`,
   `  ${k('await')} page.${f('goto')}(${s("'/cart'")});`,
   `  ${k('await')} page.${f('getByRole')}(${s("'button'")}, { name: ${s("'Add one'")} }).${f('click')}();`,
   `  ${k('await')} page.${f('getByLabel')}(${s("'Promo code'")}).${f('fill')}(${s("'WELCOME10'")});`,
   `  ${k('await')} page.${f('getByRole')}(${s("'button'")}, { name: ${s("'Apply'")} }).${f('click')}();`,
-  `  ${k('await')} ${f('expect')}(page.${f('getByText')}(${s("'€32.40'")})).${f('toBeVisible')}();`,
+  `  ${k('await')} ${f('expect')}(page.${f('getByText')}(${s(`'${L.money(32.4)}'`)})).${f('toBeVisible')}();`,
   `});`,
 ];
-const specLines = SPEC.map((src, index) => { const node = $('#spec').appendChild(el('div', 'l', src)); node.style.top = `${98 + index * 66}px`; return node; });
+/** Inside the two windows, a step of the recipe and the line it is exported to sit at the same height. */
+const specTop = index => (index === 0 ? 92 : index === SPEC.length - 1 ? 590 : 176 + (index - 1) * 84);
+const specLines = SPEC.map((src, index) => { const node = $('#spec').appendChild(el('div', 'l', src)); node.style.top = `${specTop(index)}px`; return node; });
+const exported = RECIPE.map(([verb, target, value], index) => {
+  const step = $('#steps').appendChild(el('div', `do ${verb}`, `<b>${verb}</b>${target}${value ? `<i>${value}</i>` : ''}`));
+  const link = $('#test .cam').appendChild(el('div', 'link', icon('arrow')));
+  step.style.top = `${specTop(index + 1)}px`; link.style.top = `${40 + specTop(index + 1)}px`;
+  return { step, link };
+});
+
+/* ---- the platform: the recipes of the project, and the test each one is kept as ---- */
+const KEPT = ['promo-checkout', 'sign-in', 'guest-checkout', 'order-history'];
+const kept = KEPT.map((name, index) => {
+  const stage = $('#suite .cam');
+  const recipe = stage.appendChild(el('div', `kept recipe${index ? '' : ' fresh'}`, `<span class="ic">${icon('list')}</span>${name}<small>${L.verified}</small>`));
+  const link = stage.appendChild(el('div', 'link', icon('arrow')));
+  const spec = stage.appendChild(el('div', 'kept spec', `<span class="ic">${icon('check')}</span>${name}.spec.ts`));
+  recipe.style.top = link.style.top = spec.style.top = `${146 + index * 112}px`;
+  return { recipe, link, spec };
+});
+const writes = $('#writes path');
+writes.style.strokeDasharray = writes.getTotalLength();
 const dids = L.dids.map((text, index) => { const node = $('#dids').appendChild(el('div', 'did', `<i>${icon('check')}</i>${text}`)); node.style.top = `${292 + index * 112}px`; return node; });
 const gear = L.gear.map(name => $('#gear').appendChild(el('div', 'gear', `<i></i>${name}`)));
 const hosts = $$('.host');
@@ -1267,13 +1331,33 @@ const DRAW = {
     card('finish', u, AT.finish.card);
   },
 
-  /* And the recipe stays: exported, it is the end-to-end test of this bug. */
+  /* And the recipe stays: exported line for line, it is the end-to-end test of this bug. */
   test(u, d, shot) {
-    const a = AT.test;
-    look(shot, lerp(16, -16, u / d), 0, lerp(1, 1.03, u / d));
-    specLines.forEach((line, index) => rise(line, P(u, a.lines + index * .09, .28), 14));
+    const a = AT.test, last = specLines.length - 1;
+    look(shot, lerp(12, -12, u / d), 0, lerp(1, 1.025, u / d));
+    rise($('#steps'), P(u, .02, .35), 16); rise($('#spec'), P(u, .12, .35), 16);
+    specLines.forEach((line, index) => rise(line, P(u, a.lines + index * a.every, .28), 14));
+    exported.forEach(({ link }, index) => pop(link, u, a.lines + (index + 1) * a.every - .08));
     slam($('#passed'), u, a.stamp);
     card('test', u, a.card);
+  },
+
+  /* Not a trick of this story: the tools are part of CraftTS. The agent writes recipes, and each one is kept as a test. */
+  suite(u, d, shot) {
+    const a = AT.suite;
+    look(shot, 0, 0, lerp(1, 1.025, u / d));
+    pop($('.mark', shot), u, .05); rise($('.who', shot), P(u, .15, .3), 12);
+    $$('h5', shot).forEach((head, index) => rise(head, P(u, (index ? a.tests : a.old) - .1, .3), 8));
+    writes.style.strokeDashoffset = (writes.getTotalLength() * (1 - P(u, a.writes, .35, E.io))).toFixed(1);
+    rise($('.verb', shot), P(u, a.writes, .3), 8);
+    kept.forEach(({ recipe, link, spec }, index) => {
+      // The recipes of the project are there already; the agent's new one lands on top of them.
+      index ? put(recipe, P(u, a.old + index * .08, .3)) : pop(recipe, u, a.fresh);
+      const at = a.tests + index * a.every;
+      pop(link, u, at);
+      put(spec, clamp((u - at - .06) / .1), `translateX(${((1 - P(u, at + .06, .3)) * -36).toFixed(1)}px)`);
+    });
+    card('suite', u, a.card);
   },
 
   report(u, d, shot) {
@@ -1357,7 +1441,8 @@ const CUES = {
   split: () => [AT.split.mock, AT.split.live].flatMap((time, side) => [...RECIPE.map((step, index) => [time[0] + index * (time[1] - time[0] - .25) / 5, 'click']), [time[1], side ? 'wrong' : 'right']]),
   patch: () => [[.05, 'pop', { note: 0 }], keys(AT.patch.type, 14, true)],
   finish: () => [...AT.finish.ok.map((at, index) => [at, 'pop', { note: index + 2 }]), [AT.finish.ok[4] + .08, 'right']],
-  test: () => [[AT.test.lines, 'scroll', { until: AT.test.lines + .7 }], [AT.test.stamp, 'right'], [AT.test.stamp, 'thud', { small: true }]],
+  test: () => [...SPEC.map((line, index) => [AT.test.lines + index * AT.test.every, 'pop', { note: index }]), [AT.test.stamp, 'right'], [AT.test.stamp, 'thud', { small: true }]],
+  suite: () => [[.05, 'pop', { note: 0 }], [AT.suite.fresh, 'right', { small: true }], ...KEPT.map((name, index) => [AT.suite.tests + index * AT.suite.every, 'pop', { note: 3 + index }])],
   report: () => [[.05, 'pop', { note: 0 }], ...[0, 1, 2].map(index => [AT.report.rows + index * .3, 'pop', { note: 2 + index * 2 }])],
   ship: () => [keys(AT.ship.type, L.ship.length), [AT.ship.send, 'send']],
   prod: () => [[AT.prod.flip, 'clack'], ...[0, 1, 2, 3].map(index => [AT.prod.fall + index * .16, 'fall', { note: index }])],
