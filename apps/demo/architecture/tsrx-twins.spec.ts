@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   interactiveElementNamedViolations,
   type DependencyGraph,
@@ -22,7 +22,7 @@ describe('the .tsrx twin pages', () => {
     edges: [{ from: 'third-page', to: 'task-board-tsrx', kind: 'depends-on' }],
   } as unknown as DependencyGraph;
 
-  it('leaves out the two named copies, and checks a third page', () => {
+  test('leaves out the two named copies, and checks a third page', () => {
     const filtered = withoutTsrxTwin(graph);
 
     expect(
