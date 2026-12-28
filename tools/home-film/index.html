@@ -259,45 +259,66 @@
   #doubt{left:-38px;right:-38px;top:6px;bottom:6px;border-radius:34px;border:8px solid var(--bad)}
   #wanted{right:240px;top:660px;height:88px;padding:0 36px;border-radius:22px;background:var(--bad-bg);border:3px solid var(--bad-line);color:var(--bad);display:flex;align-items:center;font-family:var(--mono);font-size:46px;font-weight:500;white-space:nowrap}
 
-  /* ---------- the recorded session becomes a recipe ---------- */
-  .frame{position:absolute;left:0;width:500px;height:320px;border-radius:20px;background:#FFFDF8;color:var(--ink);overflow:hidden}
-  .frame h2{position:absolute;left:30px;top:18px;font-family:var(--serif);font-weight:500;font-size:38px}
-  .frame .row{left:30px;right:30px;font-size:27px}
-  .frame .code{position:absolute;left:30px;top:126px;height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line2);background:var(--raised);font-family:var(--mono);font-size:23px;line-height:40px;letter-spacing:1px}
-  .frame .hair{left:30px;right:30px;top:232px}
-  #recipe .from{left:110px;top:44px;font-size:21px;font-weight:700;letter-spacing:4px;color:var(--c-cm)}
-  #takes{left:110px;top:92px;transform:scale(.58);transform-origin:0 0}
-  #arrow{left:440px;top:318px;width:100px;height:100px;color:var(--go-soft)}
-  #arrow svg{stroke-width:2.2}
-  .sheet{position:absolute;border-radius:28px;background:#0E1813;border:2px solid var(--night-line);overflow:hidden}
-  .sheet .tab{position:absolute;left:0;top:0;right:0;height:78px;border-bottom:2px solid var(--night-line);display:flex;align-items:center;gap:16px;padding-left:44px;font-family:var(--mono);font-size:28px;color:var(--c-pn)}
-  .sheet .tab::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--go-soft)}
-  #sheet2{left:590px;top:44px;width:1220px;height:636px}
-  .do{position:absolute;left:34px;right:34px;height:86px;border-radius:18px;background:#1B2C23;border:2px solid var(--night-line);display:flex;align-items:center;gap:28px;padding-left:18px;font-family:var(--mono);font-size:34px;color:var(--c-plain);white-space:nowrap}
-  .do b{width:176px;height:54px;border-radius:12px;background:var(--night-add);color:var(--c-kw);display:flex;align-items:center;justify-content:center;font-weight:500}
+  /* ---------- the agent wonders where the fault is ---------- */
+  #which .mark{left:190px;top:112px;width:104px;height:104px;padding:25px}
+  #which .words{left:336px;font-size:64px;font-weight:500;white-space:nowrap}
+  .side{position:absolute;top:420px;width:440px;height:230px;border-radius:28px;background:var(--raised);border:2.5px solid var(--line2);display:flex;align-items:center;gap:28px;padding-left:36px}
+  .side .ic{width:92px;height:92px;color:var(--muted);flex:none}
+  .side .ic svg{stroke-width:1.7}
+  .side b{display:block;font-size:50px;font-weight:600;line-height:1.05}
+  .side span{display:block;margin-top:10px;font-family:var(--mono);font-size:25px;color:var(--subtle);white-space:nowrap}
+  .side u{position:absolute;right:-26px;top:-26px;width:76px;height:76px;border-radius:50%;background:var(--ochre-soft);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:800;text-decoration:none}
+  #which .aside{color:var(--ink)}
+  #asked{left:776px;width:388px;top:452px;text-align:center;font-family:var(--mono);font-size:26px;color:var(--muted);white-space:nowrap}
+  #flow{left:776px;top:496px;width:388px;height:78px}
+  #flow path{fill:none;stroke:var(--ink);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+  #answer{left:776px;width:388px;top:584px;display:flex;justify-content:center}
+  #answer span{padding:6px 18px;border-radius:12px;background:var(--bad-bg);border:2px solid var(--bad-line);color:var(--bad);font-family:var(--mono);font-size:30px;font-weight:600;white-space:nowrap}
+
+  /* ---------- what was recorded, and the recipe written from it, row by row ---------- */
+  #script h5{position:absolute;top:44px;font-size:21px;font-weight:700;letter-spacing:4px;color:var(--c-cm);white-space:nowrap}
+  .seen{position:absolute;left:110px;width:770px;height:92px;border-radius:20px;background:#1B2C23;border:2px solid var(--night-line);display:flex;align-items:center;gap:22px;padding-left:20px;font-family:var(--mono);font-size:31px;color:var(--c-plain);white-space:nowrap}
+  .seen .ic{width:54px;height:54px;border-radius:50%;background:var(--night-add);color:var(--c-kw);padding:13px;flex:none}
+  .seen .ic svg{stroke-width:2.6}
+  .seen em{font-style:normal;color:var(--c-fn)}
+  .seen small{position:absolute;right:16px;font-size:20px;color:var(--bad-soft);background:#3A2226;border-radius:10px;padding:7px 12px}
+  .seen.bad{border-color:var(--bad-soft)}
+  .seen.bad .ic{background:var(--bad-soft);color:var(--night)}
+  .link{position:absolute;left:886px;width:88px;height:92px;color:var(--go-soft);padding:22px 16px}
+  .link svg{stroke-width:2.6}
+  .do{position:absolute;left:980px;width:830px;height:92px;border-radius:20px;background:#1B2C23;border:2px solid var(--night-line);display:flex;align-items:center;gap:28px;padding-left:20px;font-family:var(--mono);font-size:34px;color:var(--c-plain);white-space:nowrap}
+  .do b{width:176px;height:56px;border-radius:12px;background:var(--night-add);color:var(--c-kw);display:flex;align-items:center;justify-content:center;font-weight:500}
   .do.expect b{background:#3A3320;color:var(--ochre-soft)}
   .do i{color:var(--c-fn)}
 
-  /* ---------- the same recipe, on two back-ends ---------- */
+  /* ---------- a file of code, as a window: the test the recipe is exported to ---------- */
+  .sheet{position:absolute;border-radius:28px;background:#0E1813;border:2px solid var(--night-line);overflow:hidden}
+  .sheet .tab{position:absolute;left:0;top:0;right:0;height:78px;border-bottom:2px solid var(--night-line);display:flex;align-items:center;gap:16px;padding-left:44px;font-family:var(--mono);font-size:28px;color:var(--c-pn)}
+  .sheet .tab::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--go-soft)}
+
+  /* ---------- the same recipe, run on two back-ends ---------- */
   #split .half{position:absolute;top:0;width:960px;height:700px}
-  .mode{position:absolute;left:100px;top:48px;height:60px;padding:0 28px 0 24px;border-radius:30px;display:flex;align-items:center;gap:14px;font-size:24px;font-weight:700;letter-spacing:3px;white-space:nowrap}
+  .mode{position:absolute;left:100px;top:38px;height:58px;padding:0 28px 0 24px;border-radius:29px;display:flex;align-items:center;gap:14px;font-size:24px;font-weight:700;letter-spacing:3px;white-space:nowrap}
   .mode::before{content:"";width:14px;height:14px;border-radius:50%;background:currentColor}
   .mode.mock{background:var(--sage);border:2px solid var(--sage2);color:var(--go)}
   .mode.live{background:var(--ochre-bg);border:2px solid var(--ochre-line);color:var(--ochre)}
-  #split .run{position:absolute;left:100px;top:126px;width:760px;height:6px;border-radius:3px;background:var(--line)}
-  #split .run i{position:absolute;left:0;top:0;height:6px;border-radius:3px;background:var(--go);width:0}
-  #split .window{left:100px;top:150px;width:760px;height:372px}
+  .pills{position:absolute;left:100px;top:116px;width:760px;display:flex;gap:15px}
+  .pill{position:relative;width:140px;height:46px;border-radius:12px;background:var(--raised);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:21px;color:var(--subtle)}
+  .pill::before{content:"";position:absolute;inset:-2px;border-radius:12px;background:var(--sage);border:2px solid var(--go);opacity:var(--ok,0)}
+  .pill::after{content:"";position:absolute;inset:-2px;border-radius:12px;background:var(--bad-bg);border:2px solid var(--bad);opacity:var(--ko,0)}
+  .pill span{position:relative;z-index:1}
+  #split .window{left:100px;top:186px;width:760px;height:372px}
   #split .bar{height:50px;padding:0 20px} #split .bar > i{width:12px;height:12px} #split .bar span{margin-left:12px;height:32px;line-height:32px;padding:0 18px;font-size:18px}
   #split .page{position:absolute;left:0;top:50px;right:0;bottom:0}
   #split h2{left:44px;top:16px;font-size:46px}
   #split .row{left:44px;right:44px;font-size:30px}
   #split .hair{left:44px;right:44px;top:212px}
-  .call{position:absolute;left:100px;width:760px;top:546px;height:72px;border-radius:16px;background:var(--night);color:var(--c-plain);display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-family:var(--mono);font-size:27px;white-space:nowrap}
+  .call{position:absolute;left:100px;width:760px;top:580px;height:68px;border-radius:16px;background:var(--night);color:var(--c-plain);display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-family:var(--mono);font-size:27px;white-space:nowrap}
   .call b{font-weight:500}
-  .verdict{position:absolute;left:818px;top:108px;width:84px;height:84px;border-radius:50%;padding:19px}
-  .verdict svg{stroke-width:3.4}
+  .verdict{position:absolute;right:100px;top:38px;height:58px;border-radius:29px;padding:0 26px 0 9px;display:flex;align-items:center;gap:13px;font-size:26px;font-weight:600;white-space:nowrap;transform-origin:100% 50%}
+  .verdict svg{width:40px;height:40px;padding:9px;border-radius:50%;background:rgba(255,255,255,.2);stroke-width:3.6}
   .verdict.ok{background:var(--go);color:var(--on-go)} .verdict.ko{background:var(--bad);color:var(--on-go)}
-  #split .divide{left:959px;top:40px;width:2px;height:590px;background:var(--line)}
+  #split .divide{left:959px;top:36px;width:2px;height:620px;background:var(--line)}
 
   /* ---------- the patch ---------- */
   #patch .mark{left:166px;top:150px;width:88px;height:88px;padding:21px;background:#F2EEE3;color:var(--night)}
@@ -308,12 +329,13 @@
   #patch .ins{top:548px;color:var(--c-kw);background:var(--night-add)}
 
   /* ---------- the recipe finishes the journey ---------- */
-  #finish .window{left:840px;top:40px;width:970px;height:610px}
+  #finish .mode{left:840px;top:34px}
+  #finish .window{left:840px;top:110px;width:970px;height:546px}
   #finish .screen{position:absolute;inset:0}
   #finish h2{left:64px;top:24px;font-size:58px}
   #finish .row{left:64px;right:64px;font-size:35px}
   #finish .hair{left:64px;right:64px;top:258px}
-  #pay{left:64px;right:64px;top:392px;height:88px;border-radius:17px;font-size:36px}
+  #pay{left:64px;right:64px;top:368px;height:84px;border-radius:17px;font-size:36px}
   #done{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
   #done span{width:136px;height:136px;border-radius:50%;background:var(--go);color:var(--on-go);padding:32px}
   #done svg{stroke-width:3}
@@ -366,6 +388,9 @@
   <symbol id="i-dev" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 3.8-6.5 8-6.5s7.2 2.3 8 6.5"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z"/></symbol>
   <symbol id="i-light" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15.5h3"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3.5l14 8.5-6.2 1.5L10 19.5z"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.500 10h.01M17 10h.01M7.500 14h9"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
   <symbol id="i-browser" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M2.5 9h19M6 6.5h.01M9 6.5h.01"/></symbol>
   <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="7" rx="2.2"/><rect x="3" y="13.5" width="18" height="7" rx="2.2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/></symbol>
   <symbol id="i-term" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M7 10l3 2.5-3 2.5M12.5 15H17"/></symbol>
@@ -482,17 +507,28 @@ in component: cart.</div>
     <div class="abs" id="wanted" data-t="wanted"></div>
   </div></section>
 
-  <section class="shot night" id="recipe"><div class="cam">
-    <div class="abs from" data-t="recorded"></div>
-    <div class="abs" id="takes"></div>
-    <div class="abs" id="arrow"><svg class="i" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></div>
-    <div class="sheet" id="sheet2"><div class="tab" data-t="recipeTab"></div></div>
+  <!-- the agent wonders: the page shows what the back-end answers, so which of the two is wrong? -->
+  <section class="shot" id="which"><div class="cam">
+    <div class="abs mark"><svg class="i"><use href="#i-spark"/></svg></div>
+    <div class="abs words" style="top:122px" data-t="doubt1"></div>
+    <div class="abs words" style="top:206px" data-t="doubt2"></div>
+    <div class="side" style="left:336px"><div class="ic"><svg class="i"><use href="#i-browser"/></svg></div><div><b></b><span></span></div><u>?</u></div>
+    <div class="side" style="left:1164px"><div class="ic"><svg class="i"><use href="#i-server"/></svg></div><div><b></b><span></span></div><u>?</u></div>
+    <div class="abs" id="asked">POST /api/cart</div>
+    <svg class="abs" id="flow" viewBox="0 0 388 78"><path d="M18 18H370M348 4l22 14-22 14"/><path d="M370 60H18M40 46L18 60l22 14"/></svg>
+    <div class="abs" id="answer"><span data-t="answer"></span></div>
+  </div><div class="abs aside" data-t="toKnow"></div></section>
+
+  <!-- what was recorded while the agent tested, then the recipe written from it, row by row -->
+  <section class="shot night" id="script"><div class="cam">
+    <h5 style="left:110px" data-t="recorded"></h5>
+    <h5 style="left:980px" data-t="recipeHead"></h5>
   </div></section>
 
   <!-- the same recipe, run on a mocked back-end, then on the live one -->
   <section class="shot" id="split"><div class="cam">
     <div class="half" style="left:0">
-      <div class="mode mock" data-t="mocked"></div><div class="run"><i></i></div>
+      <div class="mode mock" data-t="mocked"></div><div class="pills"></div>
       <div class="window"><div class="bar"><i></i><i></i><i></i><span>localhost:4200/cart</span></div><div class="page">
         <h2 data-t="uiCart"></h2>
         <div class="row" style="top:88px;font-weight:600"><span class="items3"></span><span class="m36"></span></div>
@@ -500,11 +536,11 @@ in component: cart.</div>
         <div class="hair"></div>
         <div class="row" style="top:232px;font-size:40px;font-weight:700"><span data-t="uiTotal"></span><span class="sum" style="font-size:48px"><i class="fine"></i><span class="t"></span></span></div>
       </div></div>
-      <div class="verdict ok"><svg class="i"><use href="#i-check"/></svg></div>
+      <div class="verdict ok"><svg class="i"><use href="#i-check"/></svg><span data-t="pageRight"></span></div>
       <div class="call"><span>POST /api/cart</span><b></b></div>
     </div>
     <div class="half" style="left:960px">
-      <div class="mode live" data-t="live"></div><div class="run"><i></i></div>
+      <div class="mode live" data-t="live"></div><div class="pills"></div>
       <div class="window"><div class="bar"><i></i><i></i><i></i><span>localhost:4200/cart</span></div><div class="page">
         <h2 data-t="uiCart"></h2>
         <div class="row" style="top:88px;font-weight:600"><span class="items3"></span><span class="m36"></span></div>
@@ -512,7 +548,7 @@ in component: cart.</div>
         <div class="hair"></div>
         <div class="row" style="top:232px;font-size:40px;font-weight:700"><span data-t="uiTotal"></span><span class="sum" style="font-size:48px"><i></i><span class="t"></span></span></div>
       </div></div>
-      <div class="verdict ko"><svg class="i"><use href="#i-cross"/></svg></div>
+      <div class="verdict ko"><svg class="i"><use href="#i-cross"/></svg><span data-t="backWrong"></span></div>
       <div class="call"><span>POST /api/cart</span><b></b></div>
     </div>
     <div class="abs divide"></div>
@@ -529,6 +565,7 @@ in component: cart.</div>
   <!-- the recipe replays up to the fix, then goes on to the end of the journey -->
   <section class="shot" id="finish"><div class="cam">
     <div class="journey"></div>
+    <div class="mode mock" data-t="fixed"></div>
     <div class="window"><div class="bar"><i></i><i></i><i></i><span id="where"></span></div>
       <div class="page">
         <div class="screen" id="s-cart">
@@ -604,8 +641,13 @@ const WORDS = {
     journeyHead: 'THE JOURNEY TO TEST',
     journey: ['Add to cart', 'Apply the promo code', 'Check the total', 'Validate the cart', 'Pay'],
     wanted: 'expected €32.40',
-    recorded: 'THE RECORDED SESSION', recipeTab: 'recipe · promo-checkout',
-    mocked: 'BACK-END MOCKED', live: 'LIVE BACK-END', mockCall: 'mock: total 32.40', liveCall: 'total: 36.00',
+    doubt1: 'The total is wrong.', doubt2: 'Is it the page, or the back-end?', toKnow: 'To find out, it replays what it just did.',
+    pageRight: 'The page is right', backWrong: 'The back-end is wrong',
+    sides: [['Page', 'shows the total'], ['Back-end', 'computes the total']], answer: 'total 36.00',
+    recorded: 'WHAT WAS RECORDED', recipeHead: 'THE RECIPE',
+    seen: ['open /cart', 'click <em>"Add one"</em>', 'type <em>"WELCOME10"</em>', 'click <em>"Apply"</em>', 'check the total'],
+    seenAnswer: 'back-end: total 36.00', seenBad: '€36.00, not €32.40',
+    mocked: '1 · BACK-END MOCKED', live: '2 · LIVE BACK-END', fixed: 'LIVE BACK-END, FIXED', mockCall: 'mock: total 32.40', liveCall: 'total: 36.00',
     found: 'Found it: the server prices the cart without the discount.',
     passed: 'passed', done: 'Done.',
     dids: ['Tested end to end', 'Back-end pricing fixed', 'Regression test added'],
@@ -617,9 +659,10 @@ const WORDS = {
       graph: ['Architecture', 'Rules on the graph', 'What may depend on what, asserted on the static graph of the app.', [['check', 'no cycles'], ['check', 'routes prove providers'], ['check', 'checkout kept off admin']]],
       same: ['Same data', 'One compiler behind all three', 'The lint rules and the graph read what the type check reads.', []],
       e2e: ['End to end', 'The agent tests it itself', 'It drives the real page, step by step. The session is recorded.', []],
-      recipe: ['Recipe', 'The session becomes a recipe', 'Its recorded steps, replayable at will. No need to test it all again.', []],
-      split: ['Replay', 'It comes from the <em>back-end</em>', 'The same recipe, on a mocked back-end, then on the live one.', []],
-      finish: ['Recipe', 'And it finishes the job', 'Replayed up to the fix, then on to the end: validate the cart, pay.', []],
+      session: ['Recording', 'It was all recorded', 'Every step of the test, and every answer of the back-end.', []],
+      recipe: ['Recipe', 'The recording becomes a <em>recipe</em>', 'The same steps, as a script. It runs again at will, with no test to redo by hand.', []],
+      split: ['Replay', 'It comes from the <em>back-end</em>', 'Same page, same steps. Only the back-end changes.', []],
+      finish: ['Recipe', 'And it finishes the job', 'Run again on the fixed back-end, then on to the end: validate the cart, pay.', []],
       test: ['Regression test', 'Kept as an <em>end-to-end test</em>', 'The recipe exports to Playwright. This bug cannot come back unnoticed.', []],
       prod: ['Ship', 'Production mode', 'The dev tooling is switched off. What ships is lean.', []],
       engines: ['Runs on', 'Same app, <em>another engine</em>', 'The renderer targets a host, not the DOM.', []],
@@ -629,7 +672,6 @@ const WORDS = {
     rec: 'REC', uiCart: 'Cart', uiItems: n => `${n} items`, uiPromo: 'Promo code', uiApply: 'Apply', uiAdd: 'Add one',
     uiDiscount: 'Discount −10 %', uiTotal: 'Total', money: v => `€${v.toFixed(2)}`,
     uiCheckout: 'Checkout', uiToPay: 'To pay', uiPay: 'Pay', uiConfirmed: 'Order confirmed', uiPaid: '€32.40 paid',
-    events: ['click addToCart', 'type promoCode', 'click applyPromo'],
     gear: ['tracing', 'session recording', 'replay bridge', 'dev-only checks'],
     h1: 'Browser', h2: 'Server', h3: 'Terminal', h4Sub: 'another engine',
   },
@@ -648,8 +690,13 @@ const WORDS = {
     journeyHead: 'LE PARCOURS À TESTER',
     journey: ['Ajouter au panier', 'Appliquer le code promo', 'Vérifier le total', 'Valider le panier', 'Payer'],
     wanted: 'attendu 32,40 €',
-    recorded: 'LA SESSION ENREGISTRÉE', recipeTab: 'recette · promo-checkout',
-    mocked: 'BACK-END SIMULÉ', live: 'VRAI BACK-END', mockCall: 'mock : total 32.40', liveCall: 'total : 36.00',
+    doubt1: 'Le total est faux.', doubt2: 'La page, ou le back-end ?', toKnow: 'Pour le savoir, il rejoue ce qu’il vient de faire.',
+    pageRight: 'La page est juste', backWrong: 'Le back-end a tort',
+    sides: [['Page', 'affiche le total'], ['Back-end', 'calcule le total']], answer: 'total 36.00',
+    recorded: 'CE QUI A ÉTÉ ENREGISTRÉ', recipeHead: 'LA RECETTE',
+    seen: ['ouvre /cart', 'clic <em>« Ajouter »</em>', 'saisie <em>« WELCOME10 »</em>', 'clic <em>« Appliquer »</em>', 'vérifie le total'],
+    seenAnswer: 'back-end : total 36.00', seenBad: '36,00 €, pas 32,40 €',
+    mocked: '1 · BACK-END SIMULÉ', live: '2 · VRAI BACK-END', fixed: 'VRAI BACK-END, CORRIGÉ', mockCall: 'mock : total 32.40', liveCall: 'total : 36.00',
     found: 'Trouvé : le serveur calcule le prix sans la remise.',
     passed: 'réussi', done: 'Terminé.',
     dids: ['Testé de bout en bout', 'Prix corrigé côté back-end', 'Test de non-régression ajouté'],
@@ -661,9 +708,10 @@ const WORDS = {
       graph: ['Architecture', 'Des règles sur le graphe', 'Qui peut dépendre de quoi, vérifié sur le graphe statique de l’app.', [['check', 'aucun cycle'], ['check', 'providers prouvés'], ['check', 'checkout isolé d’admin']]],
       same: ['Mêmes données', 'Un seul compilateur pour les trois', 'Les règles de lint et le graphe lisent ce que lit la vérification des types.', []],
       e2e: ['De bout en bout', 'L’agent teste lui-même', 'Il pilote la vraie page, pas à pas. La session est enregistrée.', []],
-      recipe: ['Recette', 'La session devient une recette', 'Ses étapes enregistrées, rejouables à volonté. Inutile de tout retester.', []],
-      split: ['Rejeu', 'Ça vient du <em>back-end</em>', 'La même recette, sur un back-end simulé, puis sur le vrai.', []],
-      finish: ['Recette', 'Et elle termine le travail', 'Rejouée jusqu’au correctif, puis jusqu’au bout : valider le panier, payer.', []],
+      session: ['Enregistrement', 'Tout a été enregistré', 'Chaque étape du test, et chaque réponse du back-end.', []],
+      recipe: ['Recette', 'L’enregistrement devient une <em>recette</em>', 'Les mêmes étapes, sous forme de script. Elle se rejoue à volonté, sans refaire le test à la main.', []],
+      split: ['Rejeu', 'Ça vient du <em>back-end</em>', 'Même page, mêmes étapes. Seul le back-end change.', []],
+      finish: ['Recette', 'Et elle termine le travail', 'Rejouée sur le back-end corrigé, puis jusqu’au bout : valider le panier, payer.', []],
       test: ['Test de non-régression', 'Gardée comme <em>test de bout en bout</em>', 'La recette s’exporte vers Playwright. Ce bug ne reviendra pas sans être vu.', []],
       prod: ['Livraison', 'Mode production', 'L’outillage de dev est coupé. Ce qui part est léger.', []],
       engines: ['Tourne sur', 'Même app, <em>autre moteur</em>', 'Le moteur de rendu vise un hôte, pas le DOM.', []],
@@ -673,7 +721,6 @@ const WORDS = {
     rec: 'REC', uiCart: 'Panier', uiItems: n => `${n} articles`, uiPromo: 'Code promo', uiApply: 'Appliquer', uiAdd: 'Ajouter',
     uiDiscount: 'Remise −10 %', uiTotal: 'Total', money: v => `${v.toFixed(2).replace('.', ',')} €`,
     uiCheckout: 'Paiement', uiToPay: 'À payer', uiPay: 'Payer', uiConfirmed: 'Commande confirmée', uiPaid: '32,40 € payés',
-    events: ['clic addToCart', 'saisie promoCode', 'clic applyPromo'],
     gear: ['traces', 'enregistrement', 'pont de rejeu', 'contrôles de dev'],
     h1: 'Navigateur', h2: 'Serveur', h3: 'Terminal', h4Sub: 'un autre moteur',
   },
@@ -691,14 +738,14 @@ const CUT = [
   ['title', 2], ['ask', 6], ['reply', 4], ['editor', 6.5],
   ['check', 6.5], ['error', 6], ['fix', 4.5],
   ['erase', 4], ['served', 5.5], ['lint', 5.5], ['graph', 5.5], ['same', 5.5], ['montage', 4],
-  ['e2e', 8.5], ['total', 2.5], ['recipe', 6], ['split', 7], ['patch', 5], ['finish', 7], ['test', 6.5],
-  ['report', 4.5], ['ship', 2.5], ['prod', 5.5], ['engines', 5.5], ['outro', 7.5],
+  ['e2e', 8.5], ['total', 2.5], ['which', 7.5], ['session', 5.5], ['recipe', 8], ['split', 10.5], ['patch', 5], ['finish', 7], ['test', 6.5],
+  ['report', 4], ['ship', 2.5], ['prod', 5.5], ['engines', 5.5], ['outro', 7.5],
 ];
 const DURATION = CUT.reduce((sum, [, beats]) => sum + beats * BEAT, 0) + .6;
 /** How full the music is under each shot: 0 a held chord, 3 everything. */
 const LEVEL = {
   title: 0, ask: 1, reply: 1, editor: 2, check: 2, error: 1, fix: 2, erase: 2, served: 3, lint: 3, graph: 2, same: 2, montage: 3,
-  e2e: 2, total: 0, recipe: 1, split: 1, patch: 2, finish: 3, test: 3, report: 1, ship: 1, prod: 3, engines: 3, outro: 2,
+  e2e: 2, total: 0, which: 0, session: 1, recipe: 1, split: 1, patch: 2, finish: 3, test: 3, report: 1, ship: 1, prod: 3, engines: 3, outro: 2,
 };
 /** When things happen inside a shot, in seconds from its first frame. The picture and the sound both read this. */
 const AT = {
@@ -716,8 +763,10 @@ const AT = {
   montage: { beat: .45 },
   e2e: { add: .9, field: 1.5, type: [1.7, 2.3], apply: 2.7, fail: 3.4, card: .3 },
   total: { ring: .3 },
-  recipe: { steps: .5, every: .22, card: 1.5 },
-  split: { mock: [.4, 1.2], live: [1.5, 2.3], card: 2.5 },
+  which: { line2: .7, sides: 1.2, flow: 1.6, ask: 2.3, next: 3 },
+  session: { rows: .3, every: .3, card: .2 },
+  recipe: { rows: .4, every: .32, card: .3 },
+  split: { mock: [.5, 1.7], live: [2.3, 3.5], card: 3.9 },
   patch: { del: .55, type: [.9, 1.9] },
   finish: { ok: [.5, .8, 1.1, 1.9, 2.6], card: .35 },
   test: { lines: .15, stamp: 1.2, card: 1.45 },
@@ -774,10 +823,13 @@ const fill = (selector, text) => { for (const node of $$(selector)) node.textCon
 fill('.items2', L.uiItems(2)); fill('.items3', L.uiItems(3));
 fill('.m24', L.money(24)); fill('.m36', L.money(36)); fill('.m32', L.money(32.4)); fill('.d36', `−${L.money(3.6)}`);
 
+/** Which element plays a shot: the developer's two lines share the composer, the recording and its recipe one table. */
+const STAGE_OF = { ask: 'say', ship: 'say', session: 'script', recipe: 'script' };
+
 /* ---- the cards ---- */
 const cards = {};
 for (const [key, [what, name, sentence, traits]] of Object.entries(L.cards)) {
-  cards[key] = $(`#${key}`).appendChild(el('div', 'third', `<small>${what}</small><b>${name}</b><p>${sentence}</p><div class="traits">${traits.map(([glyph, text]) => `<span>${icon(glyph)}${text}</span>`).join('')}</div>`));
+  cards[key] = $(`#${STAGE_OF[key] ?? key}`).appendChild(el('div', 'third', `<small>${what}</small><b>${name}</b><p>${sentence}</p><div class="traits">${traits.map(([glyph, text]) => `<span>${icon(glyph)}${text}</span>`).join('')}</div>`));
 }
 /** A card comes in three beats; its traits follow, one by one, from `traitsAt`. */
 const card = (key, u, at, traitsAt = at + .55, every = .16) => {
@@ -889,22 +941,30 @@ const setStep = (row, state, u, since) => {
   row.style.color = state === 'ko' ? 'var(--bad)' : 'var(--ink)';
 };
 
-/* ---- the recorded session, and the recipe written from it ---- */
-const takes = L.events.map((name, index) => {
-  const code = index > 0 ? '<div class="code">WELCOME10</div>' : '';
-  const discount = index > 1 ? `<div class="row" style="top:186px;color:var(--go);font-weight:600"><span>${L.uiDiscount}</span><span>−${L.money(3.6)}</span></div>` : '';
-  const node = $('#takes').appendChild(el('div', 'frame', `<h2>${L.uiCart}</h2><div class="row" style="top:76px;font-weight:600"><span>${L.uiItems(3)}</span><span>${L.money(36)}</span></div>${code}${discount}<div class="hair"></div><div class="row" style="top:250px;font-size:36px;font-weight:700"><span>${L.uiTotal}</span><span>${L.money(36)}</span></div>`));
-  node.style.top = `${index * 344}px`;
-  return node;
-});
+/* ---- where the fault may be ---- */
+$$('.side').forEach((side, index) => { $('b', side).textContent = L.sides[index][0]; $('span', side).textContent = L.sides[index][1]; });
+const flow = $$('#flow path');
+for (const path of flow) path.style.strokeDasharray = path.getTotalLength();
+
+/* ---- what was recorded, and the recipe written from it: five rows, side by side ---- */
 const RECIPE = [['goto', '/cart'], ['act', 'add-to-cart'], ['act', 'promo-code', '"WELCOME10"'], ['act', 'apply-promo'], ['expect', 'total', L.money(32.4)]];
-const recipeRows = RECIPE.map(([verb, target, value], index) => {
-  const node = $('#sheet2').appendChild(el('div', `do ${verb}`, `<b>${verb}</b>${target}${value ? `<i>${value}</i>` : ''}`));
-  node.style.top = `${106 + index * 102}px`;
-  return node;
+const SEEN_ICON = ['browser', 'cursor', 'keys', 'cursor', 'cross'];
+const table = $('#script .cam');
+const rows = RECIPE.map(([verb, target, value], index) => {
+  const top = `${96 + index * 110}px`;
+  const aside = index === 3 ? `<small>${L.seenAnswer}</small>` : index === 4 ? `<small>${L.seenBad}</small>` : '';
+  const seen = table.appendChild(el('div', `seen${index === 4 ? ' bad' : ''}`, `<span class="ic">${icon(SEEN_ICON[index])}</span><span>${L.seen[index]}</span>${aside}`));
+  const link = table.appendChild(el('div', 'link', icon('arrow')));
+  const step = table.appendChild(el('div', `do ${verb}`, `<b>${verb}</b>${target}${value ? `<i>${value}</i>` : ''}`));
+  seen.style.top = link.style.top = step.style.top = top;
+  return { seen, link, step };
 });
+const [recordedHead, recipeHead] = $$('#script h5');
+
+/* ---- the two runs of the recipe ---- */
 const halves = $$('#split .half').map((root, index) => ({
-  run: $('.run i', root), total: $('.t', root), ring: $('.sum > i', root), verdict: $('.verdict', root), call: $('.call', root),
+  pills: RECIPE.map(([verb]) => $('.pills', root).appendChild(el('div', 'pill', `<span>${verb}</span>`))),
+  total: $('.t', root), ring: $('.sum > i', root), verdict: $('.verdict', root), call: $('.call', root),
   time: index === 0 ? AT.split.mock : AT.split.live, ok: index === 0,
 }));
 halves.forEach(half => { $('b', half.call).textContent = half.ok ? L.mockCall : L.liveCall; $('b', half.call).style.color = half.ok ? 'var(--c-kw)' : 'var(--bad-soft)'; });
@@ -1123,24 +1183,54 @@ const DRAW = {
     pop($('#wanted'), u, AT.total.ring);
   },
 
-  /* Rather than test it all again: the recorded session, written down as a recipe. */
-  recipe(u, d, shot) {
-    const a = AT.recipe;
-    look(shot, lerp(14, -14, u / d), 0, lerp(1, 1.03, u / d));
-    rise($('.from', shot), P(u, .05, .3), 10);
-    takes.forEach((take, index) => put(take, clamp((u - index * .08) / .12), `translateX(${((1 - P(u, index * .08, .35)) * -40).toFixed(1)}px)`));
-    pop($('#arrow'), u, .3);
-    rise($('#sheet2'), P(u, .2, .4), 26);
-    recipeRows.forEach((row, index) => put(row, clamp((u - a.steps - index * a.every) / .1), `translateX(${((1 - P(u, a.steps + index * a.every, .3)) * 46).toFixed(1)}px)`));
-    card('recipe', u, a.card);
+  /* The page shows what the back-end answers: which of the two is wrong? */
+  which(u, d, shot) {
+    const a = AT.which, [first, second] = $$('.words', shot);
+    look(shot, 0, 0, lerp(1, 1.03, u / d));
+    pop($('.mark', shot), u, .05); rise(first, P(u, .12, .3), 14); rise(second, P(u, a.line2, .35), 14);
+    $$('.side', shot).forEach((side, index) => {
+      put(side, clamp((u - a.sides - index * .15) / .1), `translateY(${((1 - P(u, a.sides + index * .15, .4, E.back)) * 40).toFixed(1)}px)`);
+      // The two question marks take turns: the agent does not know yet.
+      const turn = Math.max(0, Math.sin((u - a.ask) * 4.2 + index * Math.PI));
+      put($('u', side), clamp((u - a.ask - index * .2) / .1), `scale(${(lerp(.4, 1, P(u, a.ask + index * .2, .32, E.back)) * (1 + turn * .14)).toFixed(3)})`);
+    });
+    // The page asks, the back-end answers: the wrong total is in the answer, but who made it wrong?
+    flow.forEach((path, index) => { path.style.strokeDashoffset = (path.getTotalLength() * (1 - P(u, a.flow + index * .35, .35, E.io))).toFixed(1); });
+    rise($('#asked'), P(u, a.flow, .3), 8);
+    pop($('#answer span'), u, a.flow + .6);
+    rise($('.aside', shot), P(u, a.next, .45), 18);
+  },
+
+  /* First what was recorded, alone and closer. Then the whole table: the recipe is written beside it, row by row. */
+  script(u, d, shot, key) {
+    const written = key === 'recipe', a = AT[key];
+    if (written) look(shot, lerp(10, -10, u / d), 0, lerp(1, 1.025, u / d));
+    else look(shot, lerp(508, 490, u / d), 34, lerp(1.07, 1.09, u / d));
+    rise(recordedHead, written ? 1 : P(u, .05, .3), 10);
+    put(recipeHead, written ? P(u, .2, .3) : 0);
+    rows.forEach(({ seen, link, step }, index) => {
+      const at = a.rows + index * a.every;
+      put(seen, written ? 1 : clamp((u - at) / .1), `translateX(${(written ? 0 : (1 - P(u, at, .3)) * -40).toFixed(1)}px)`);
+      written ? pop(link, u, at) : put(link, 0);
+      put(step, written ? clamp((u - at - .12) / .1) : 0, `translateX(${(written ? (1 - P(u, at + .12, .3)) * 46 : 0).toFixed(1)}px)`);
+    });
+    cards.session.style.visibility = cards.recipe.style.visibility = 'hidden';
+    cards[key].style.visibility = 'inherit';
+    card(key, u, a.card);
   },
 
   /* The same recipe twice: with the answers of the back-end mocked, then with the live back-end. */
   split(u, d, shot) {
-    look(shot, 0, 0, lerp(1, 1.03, u / d));
-    halves.forEach(({ run, total, ring, verdict, call, time, ok }) => {
-      const over = u >= time[1];
-      run.style.width = `${(P(u, time[0], time[1] - time[0], E.io) * 100).toFixed(1)}%`;
+    look(shot, 0, 0, lerp(1, 1.025, u / d));
+    halves.forEach(({ pills, total, ring, verdict, call, time, ok }) => {
+      const over = u >= time[1], each = (time[1] - time[0] - .25) / pills.length;
+      pills.forEach((pill, index) => {
+        // Each step of the recipe passes in turn; on the live back-end, the last one does not.
+        const fails = !ok && index === pills.length - 1, done = P(u, time[0] + index * each, .12);
+        pill.style.setProperty('--ok', fails ? 0 : done.toFixed(3));
+        pill.style.setProperty('--ko', fails ? P(u, time[1], .12).toFixed(3) : 0);
+        pill.style.color = fails ? (over ? 'var(--bad)' : 'var(--subtle)') : done > .5 ? 'var(--go)' : 'var(--subtle)';
+      });
       total.textContent = over ? L.money(ok ? 32.4 : 36) : '…';
       total.style.color = !over ? 'var(--subtle)' : ok ? 'var(--go)' : 'var(--bad)';
       put(ring, over ? P(u, time[1], .2) : 0);
@@ -1226,8 +1316,6 @@ const DRAW = {
   },
 };
 
-/** Which element plays a shot: the developer's two lines share the composer. */
-const STAGE_OF = { ask: 'say', ship: 'say' };
 const SHOTS = [];
 CUT.reduce((from, [key, beats]) => {
   const part = STAGE_OF[key] ?? key;
@@ -1263,8 +1351,10 @@ const CUES = {
   montage: () => [...[0, 1, 2].map(index => [index * AT.montage.beat, 'hit', { note: index * 2 }]), [3 * AT.montage.beat, 'ready']],
   e2e: () => [[AT.e2e.add, 'click'], [AT.e2e.add, 'pop', { note: 0 }], [AT.e2e.field, 'click'], keys(AT.e2e.type, 9), [AT.e2e.apply, 'click'], [AT.e2e.apply, 'pop', { note: 2 }], [AT.e2e.fail, 'wrong']],
   total: () => [[0, 'thud'], [AT.total.ring, 'wrong', { small: true }]],
-  recipe: () => [[.2, 'sweep', { length: .3 }], ...RECIPE.map((step, index) => [AT.recipe.steps + index * AT.recipe.every, 'pop', { note: index }])],
-  split: () => [[AT.split.mock[0], 'scroll', { until: AT.split.mock[1] }], [AT.split.mock[1], 'right'], [AT.split.live[0], 'scroll', { until: AT.split.live[1] }], [AT.split.live[1], 'wrong']],
+  which: () => [[.05, 'pop', { note: 0 }], [AT.which.sides, 'pop', { note: 1 }], [AT.which.sides + .15, 'pop', { note: 2 }], [AT.which.flow + .6, 'wrong', { small: true }], [AT.which.ask, 'thud', { small: true }], [AT.which.next, 'glint']],
+  session: () => RECIPE.map((step, index) => [AT.session.rows + index * AT.session.every, index === 4 ? 'wrong' : 'pop', index === 4 ? { small: true } : { note: index }]),
+  recipe: () => [[.15, 'sweep', { length: .3 }], ...RECIPE.map((step, index) => [AT.recipe.rows + .12 + index * AT.recipe.every, 'pop', { note: index + 2 }])],
+  split: () => [AT.split.mock, AT.split.live].flatMap((time, side) => [...RECIPE.map((step, index) => [time[0] + index * (time[1] - time[0] - .25) / 5, 'click']), [time[1], side ? 'wrong' : 'right']]),
   patch: () => [[.05, 'pop', { note: 0 }], keys(AT.patch.type, 14, true)],
   finish: () => [...AT.finish.ok.map((at, index) => [at, 'pop', { note: index + 2 }]), [AT.finish.ok[4] + .08, 'right']],
   test: () => [[AT.test.lines, 'scroll', { until: AT.test.lines + .7 }], [AT.test.stamp, 'right'], [AT.test.stamp, 'thud', { small: true }]],
