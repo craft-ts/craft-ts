@@ -128,7 +128,7 @@ module.exports = withTypes({
       derivedCall:
         'Do not call a derived helper or data transformation from a reactive Craft template binding. Expose the value through an insertion or service computed, then bind that value.',
       composedText:
-        'Do not compose text in a reactive Craft template binding. Expose the text through an insertion or service computed, then bind that value.',
+        'Do not compose text in a reactive Craft template binding. Expose the text, or its translation, through an insertion or service computed, then bind that value.',
       arithmetic:
         'Do not calculate in a reactive Craft template binding. Expose the result through an insertion or service computed, then bind that value.',
       missingTypeInfo:

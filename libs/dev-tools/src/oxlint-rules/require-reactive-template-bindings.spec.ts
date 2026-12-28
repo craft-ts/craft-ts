@@ -530,7 +530,7 @@ const DECLARATIONS = `
       declare function craftComponent(...args: unknown[]): unknown;
 `;
 const COMPOSED =
-  'Do not compose text in a reactive Craft template binding. Expose the text through an insertion or service computed, then bind that value.';
+  'Do not compose text in a reactive Craft template binding. Expose the text, or its translation, through an insertion or service computed, then bind that value.';
 const ARITHMETIC =
   'Do not calculate in a reactive Craft template binding. Expose the result through an insertion or service computed, then bind that value.';
 
