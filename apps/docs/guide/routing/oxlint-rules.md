@@ -750,7 +750,9 @@ declare module '*.tsrx';
 There is no replacement to write: remove the declaration and declare the
 content mapper in the tsconfig (see [`.tsrx` files](/guide/components/tsrx)).
 
-The rule covers any pattern a `.tsrx` path would match, `'*'` included.
+The rule covers a pattern that names `.tsrx`, or that can match a relative
+`.tsrx` import, `'*'` and `'./pages/*'` included. `'virtual:*'` and `'assets/*'`
+are accepted.
 `loadCraftComponent` also refuses a component typed `any`, whatever left it
 untyped.
 

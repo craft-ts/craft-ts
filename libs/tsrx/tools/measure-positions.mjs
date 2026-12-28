@@ -3,6 +3,7 @@
 // restaurée après chaque cas.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { replaced } from './replaced.mjs';
 
 const page = 'apps/demo/src/app/examples/tsrx/loading-orders-tsrx.tsrx';
 const original = readFileSync(page, 'utf8');
@@ -22,24 +23,19 @@ const cases = [
     'recentOrders.refreh}',
     'refreh',
   ],
-  [
-    'texte réactif',
-    '(yield* order()).customer',
-    '(yield* order()).custmer',
-    'custmer',
-  ],
-  ['dans un générateur', 'item.city', 'item.cty', 'cty'],
+  ['texte réactif', '{order.customer}', '{order.custmer}', 'custmer'],
+  ['dans un générateur', 'yield* order.id()', 'yield* order.idd()', 'idd'],
   ['clé de @for', 'key order.id)', 'key order.idd)', 'idd'],
   [
     'source de @for',
-    'of LoadingOrdersView.recentOrders.settledValue',
-    'of LoadingOrdersView.recentOrders.settledVal',
-    'settledVal',
+    'recentOrders.orderRows)',
+    'recentOrders.orderRow)',
+    'orderRow)',
   ],
   [
     'condition de @if',
-    '(yield* order()).sent',
-    '(yield* order()).snet',
+    "'orderSent', order.sent",
+    "'orderSent', order.snet",
     'snet',
   ],
   [
@@ -50,14 +46,14 @@ const cases = [
   ],
   [
     'propriété de composant mal écrite',
-    '<dispatchReceipt\n                  orderId=',
-    '<dispatchReceipt\n                  orderIdd=',
+    '<dispatchReceipt orderId=',
+    '<dispatchReceipt orderIdd=',
     'orderIdd',
   ], // écart connu : signalé sur la balise, comme l'hyperscript sur l'objet
   [
     'type d’une propriété de composant',
-    '<dispatchRecentOrderButton\n                  orderId={(yield* order()).id}',
-    '<dispatchRecentOrderButton\n                  orderId={(yield* order()).city}',
+    '<dispatchRecentOrderButton orderId={order.id}',
+    '<dispatchRecentOrderButton orderId={order.customer}',
     'orderId',
   ],
   [
@@ -69,15 +65,15 @@ const cases = [
   ['syntaxe : balise mal fermée', '</ul>', '</ol>', '</'],
   [
     'syntaxe : accolade oubliée',
-    '{(yield* order()).amount}</span>',
-    '{(yield* order()).amount</span>',
+    '{order.amount}</span>',
+    '{order.amount</span>',
     '<',
   ],
   [
     'refus : @if sans nom',
-    "@if ('orderSent', (yield* order()).sent)",
-    '@if ((yield* order()).sent)',
-    '(yield',
+    "@if ('orderSent', order.sent)",
+    '@if (!order.sent)',
+    '!order',
   ],
   [
     'refus : <style>',
@@ -97,9 +93,8 @@ let exact = 0;
 try {
   for (const [name, from, to, word] of cases) {
     const start = original.indexOf(from);
-    if (start < 0) throw new Error(`introuvable : ${from}`);
-    const changed =
-      original.slice(0, start) + to + original.slice(start + from.length);
+    const changed = replaced(original, from, to);
+    if (!to.includes(word)) throw new Error(`introuvable : ${word}`);
     const expected = place(changed, start + to.indexOf(word));
     writeFileSync(page, changed);
     const run = spawnSync(

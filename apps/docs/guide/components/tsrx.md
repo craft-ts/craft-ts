@@ -80,6 +80,18 @@ rejected: use `@if` or `ifNode`.
 `JSX.Element` type, which would lose the dependencies and exceptions of the
 component, so a missing provider would no longer be reported.
 
+## What the compiler keeps and refuses
+
+- Type arguments on a component tag stay on the call:
+  `<Row<Task> task={task} />` compiles to `Row<Task>({ task: task })`. They are
+  refused on an element.
+- A block accepts `const` declarations before its markup. A `const` cannot reuse
+  the item or index name of its `@for`.
+- `use={…}` passes one value to `.pipe(…)`.
+- An attribute is written once. `onClick` and `click` are the same attribute.
+- A name that the compiler writes (`ifNode`, `forNode`, an element,
+  `CraftNodeChildren`) cannot be declared locally: rename your variable.
+
 ## State in the component
 
 To get started, a component of a `.tsrx` file may hold its own data. No service

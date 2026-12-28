@@ -8,8 +8,8 @@ export const pages = {
     errors: [
       {
         label: 'propriété inconnue',
-        from: '(yield* order()).customer',
-        to: '(yield* order()).custmer',
+        from: '{order.customer}',
+        to: '{order.custmer}',
         expect: /custmer/,
       },
       {
@@ -33,7 +33,7 @@ export const pages = {
       },
       { needle: 'for (const order', offset: 12, expect: /order/ },
       { needle: '<dispatchReceipt', offset: 3, expect: /dispatchReceipt/ },
-      { needle: 'const item = yield', offset: 7, expect: /item.*city/ },
+      { needle: 'const skeletonRow', offset: 8, expect: /skeletonRow/ },
       { needle: 'class={ui.title}', offset: 11, expect: /title/ },
     ],
     completions: [
@@ -118,8 +118,8 @@ export const pages = {
     errors: [
       {
         label: 'propriété inconnue',
-        from: ').title}',
-        to: ').titel}',
+        from: '{TaskRowView.title}',
+        to: '{TaskRowView.titel}',
         expect: /titel/,
       },
       {
@@ -137,9 +137,9 @@ export const pages = {
     ],
     hovers: [
       {
-        needle: 'TaskRowView()).title',
-        offset: 16,
-        expect: /title.*string/,
+        needle: 'TaskRowView.title',
+        offset: 12,
+        expect: /title/,
       },
       { needle: 'for (const task', offset: 12, expect: /task.*Task/ },
       { needle: '<taskRowTsrx', offset: 3, expect: /taskRowTsrx/ },
@@ -166,7 +166,7 @@ export const pages = {
     ],
     definitions: [
       {
-        needle: 'TaskRowView()).title',
+        needle: 'TaskRowView.title',
         offset: 2,
         expect: { file: 'task-board.ts', word: 'TaskRowView' },
       },

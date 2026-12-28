@@ -7,6 +7,7 @@ import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start } from './lsp-client.mjs';
 import { pages } from './editor-pages.mjs';
+import { replaced } from './replaced.mjs';
 
 const name = process.argv[2] ?? 'orders';
 const { page, errors, hovers, completions, definitions, renames } = pages[name];
@@ -50,7 +51,7 @@ let items = await diagnostics();
 check(items.length === 0, 'page intacte', show(items, original));
 
 for (const { label, from, to, expect } of errors) {
-  const text = original.replace(from, to);
+  const text = replaced(original, from, to);
   lsp.change(page, text);
   items = await diagnostics();
   check(
@@ -77,7 +78,7 @@ for (const { needle, offset, expect } of hovers) {
 }
 
 for (const { label, from, to, after, expect, max = 100 } of completions) {
-  const text = from ? original.replace(from, to) : original;
+  const text = from ? replaced(original, from, to) : original;
   lsp.change(page, text);
   const result = await lsp
     .request('textDocument/completion', {
@@ -157,3 +158,4 @@ for (const { needle, offset, word, to, files, count, open = [] } of renames) {
 
 await lsp.stop();
 console.log(`\n${failures.length} échec(s)`);
+if (failures.length) process.exitCode = 1;

@@ -72,13 +72,16 @@ try {
     const context = await browser.newContext();
     const page = await context.newPage();
     const problems = [];
+    let errors = 0;
     page.on('console', (message) => {
       if (['error', 'warning'].includes(message.type()))
         problems.push(`${message.type()}: ${message.text()}`);
+      if (message.type() === 'error') errors += 1;
     });
-    page.on('pageerror', (error) =>
-      problems.push(`pageerror: ${error.message}`),
-    );
+    page.on('pageerror', (error) => {
+      problems.push(`pageerror: ${error.message}`);
+      errors += 1;
+    });
     try {
       const response = await page.goto(
         `http://localhost:${port}/__hydrate/${name}`,
@@ -89,8 +92,13 @@ try {
       await page.waitForTimeout(2000);
       const state = await page.evaluate(() => window.hydration());
       const action = await interactions[name.split('-')[0]](page);
+      const sound =
+        state.kept === state.served &&
+        state.mismatches.length === 0 &&
+        errors === 0;
+      if (!sound) failed += 1;
       console.log(
-        `${name} : ${state.kept}/${state.served} éléments du serveur conservés, ${state.mismatches.length} désaccord(s), ${problems.length} message(s) de console ; ${action}`,
+        `${name} : ${sound ? '' : 'ÉCHEC, '}${state.kept}/${state.served} éléments du serveur conservés, ${state.mismatches.length} désaccord(s), ${errors} erreur(s) et ${problems.length} message(s) de console ; ${action}`,
       );
       for (const line of [...state.mismatches, ...problems].slice(0, 5))
         console.log(`  ${line.slice(0, 240)}`);
