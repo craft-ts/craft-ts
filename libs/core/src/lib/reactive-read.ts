@@ -495,7 +495,10 @@ export type YieldableReactiveObject<Shape> = {
                 : Shape[Key]
             : Shape[Key] extends object
               ? YieldableReactiveProperties<Shape[Key]>
-              : Shape[Key];
+              : // The mark of `CraftField`: these members are read with `yield*`.
+                Key extends 'ɵreads'
+                ? 'read with yield*'
+                : Shape[Key];
 };
 
 export type ReactiveReadEdge = Readonly<{

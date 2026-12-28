@@ -159,7 +159,7 @@ export class CraftFieldBinding<T> {
   private readonly element: HTMLElement;
   private readonly renderer: CraftDomAdapter;
   private readonly injector: CraftInjector;
-  private readonly field: CraftField<T>;
+  private readonly field: Omit<CraftField<T>, 'ɵreads'>;
   private readonly customValueControl: CraftValueControl<unknown> | null;
   private readonly customCheckboxControl: CraftCheckboxControl | null;
 
@@ -167,7 +167,7 @@ export class CraftFieldBinding<T> {
     element: HTMLElement,
     renderer: CraftDomAdapter,
     injector: CraftInjector,
-    field: CraftField<T>,
+    field: Omit<CraftField<T>, 'ɵreads'>,
     customValueControl: CraftValueControl<unknown> | null = null,
     customCheckboxControl: CraftCheckboxControl | null = null,
     createEffect?: CraftNodeEffectFactory,
@@ -739,7 +739,8 @@ export class CraftFieldBinding<T> {
 /** Mounts the complete native/custom-control field synchronization contract. */
 export function bindCraftField<T>(
   element: HTMLElement,
-  field: CraftField<T>,
+  // Either view of a field: the binding restores the direct reads itself.
+  field: Omit<CraftField<T>, 'ɵreads'>,
   renderer: CraftDomAdapter,
   injector: CraftInjector,
   customValueControl: CraftValueControl<unknown> | null = null,
