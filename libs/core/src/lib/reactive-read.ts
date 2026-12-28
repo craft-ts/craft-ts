@@ -468,34 +468,39 @@ export type YieldableReactiveObject<Shape> = {
   // A deep reader is already the member's final shape: re-branding
   // it as a plain reactive signal would drop the deep item readers
   // a `forNode` over it relies on.
-  [Key in keyof Shape]: Shape[Key] extends {
-    readonly [DEEP_YIELDABLE]: true;
-  }
-    ? Shape[Key]
-    : Shape[Key] extends SourceBranded
-      ? Shape[Key] extends Signal<any>
-        ? YieldableReactiveSignal<Shape[Key], Key extends string ? Key : string>
-        : Shape[Key]
-      : Shape[Key] extends Signal<any>
-        ? Shape[Key] extends YieldableReactiveValue<any, any>
-          ? Shape[Key]
-          : YieldableReactiveSignal<
+  [Key in keyof Shape]: Key extends 'ɵreads'
+    ? 'read with yield*'
+    : Shape[Key] extends {
+          readonly [DEEP_YIELDABLE]: true;
+        }
+      ? Shape[Key]
+      : Shape[Key] extends SourceBranded
+        ? Shape[Key] extends Signal<any>
+          ? YieldableReactiveSignal<
               Shape[Key],
               Key extends string ? Key : string
             >
-        : Shape[Key] extends YieldableReactiveValue<any, any>
-          ? Shape[Key]
-          : Shape[Key] extends (...args: any[]) => any
-            ? Key extends 'select' | 'selectOrCreate'
-              ? (
-                  ...args: Parameters<Shape[Key]>
-                ) => YieldableReactiveProperties<ReturnType<Shape[Key]>>
-              : Key extends 'reload' | 'refresh'
-                ? YieldableReactiveAction<Shape[Key]>
-                : Shape[Key]
-            : Shape[Key] extends object
-              ? YieldableReactiveProperties<Shape[Key]>
-              : Shape[Key];
+          : Shape[Key]
+        : Shape[Key] extends Signal<any>
+          ? Shape[Key] extends YieldableReactiveValue<any, any>
+            ? Shape[Key]
+            : YieldableReactiveSignal<
+                Shape[Key],
+                Key extends string ? Key : string
+              >
+          : Shape[Key] extends YieldableReactiveValue<any, any>
+            ? Shape[Key]
+            : Shape[Key] extends (...args: any[]) => any
+              ? Key extends 'select' | 'selectOrCreate'
+                ? (
+                    ...args: Parameters<Shape[Key]>
+                  ) => YieldableReactiveProperties<ReturnType<Shape[Key]>>
+                : Key extends 'reload' | 'refresh'
+                  ? YieldableReactiveAction<Shape[Key]>
+                  : Shape[Key]
+              : Shape[Key] extends object
+                ? YieldableReactiveProperties<Shape[Key]>
+                : Shape[Key];
 };
 
 export type ReactiveReadEdge = Readonly<{
