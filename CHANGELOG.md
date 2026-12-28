@@ -1,3 +1,10 @@
+## Unreleased
+
+### 📝 Notes
+
+- **Upgrading:** the breaking changes and what to change in an application are in the "Upgrading to 0.22" section of the migration page of the documentation.
+- **browser:** `@craft-ts/browser` appears in the commit list, but it is still a private prototype and is not published on npm.
+
 ## 0.21.0 (2026-12-27)
 
 ### 🚀 Features
