@@ -188,6 +188,9 @@ export const { FolderLayoutViewState, provideFolderLayoutViewState } =
           yield* collapsed.reveal(side, links);
         },
       );
+      yield* craftComputed('hashLabel', function* () {
+        return `Graph ${yield* inputs.sourceGraphHash()} · configuration ${yield* inputs.configHash()}`;
+      });
       yield* craftComputed('summary', function* () {
         const { collisions } = yield* trees();
         const currentEntries = yield* entries();
@@ -209,7 +212,7 @@ export const { FolderLayoutViewState, provideFolderLayoutViewState } =
 
 export const FolderLayoutView = craftComponent(
   'FolderLayoutView',
-  (inputs: {
+  (_inputs: {
     readonly entries: Input<readonly FolderLayoutEntry[]>;
     readonly sourceGraphHash: Input<string>;
     readonly configHash: Input<string>;
@@ -276,7 +279,7 @@ export const FolderLayoutView = craftComponent(
         }),
       ]),
       p({ class: folderLayout.hash }, function* () {
-        return `Graph ${yield* inputs.sourceGraphHash()} · configuration ${yield* inputs.configHash()}`;
+        return yield* (yield* FolderLayoutViewState()).hashLabel();
       }),
     ]),
 ).pipe(withProviders((inputs) => [provideFolderLayoutViewState(inputs)]));
