@@ -35,8 +35,9 @@ the three things the old VitePress theme carried as Vue components. Everything e
 
 The front page also shows a film between its cards and its text (`src/components/home-film.ts`):
 one feature request, followed from the chat to production. It is a video rendered from
-`tools/home-film/index.html`, which plays in a browser as it is. After changing it, render and
-publish it again:
+`tools/home-film/index.html`, which plays in a browser as it is (without its sound, which
+`tools/home-film/sound.mjs` synthesizes on the beat the film is cut on). After changing either,
+render and publish the film again:
 
 ```bash
 node tools/home-film/render.mjs video --publish   # apps/docs/public/assets/home-film.mp4 and its poster

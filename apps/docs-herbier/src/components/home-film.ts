@@ -37,7 +37,7 @@ export const HomeFilm = craftComponent(
           width: 1920,
           height: 1080,
           'aria-label':
-            'A developer asks a coding agent for a feature. The agent writes it, and the type check, tsrs, catches its mistake at once. The app is served as it is, with only its types erased; Oxlint and the architecture rules pass. The developer tries the app and reports a wrong total: the agent replays the recorded session, fixes it, and proves the fix on the same recording. The app ships in production mode, and runs on more than one engine.',
+            'A developer asks a coding agent for a feature. The agent writes it, and the type check, tsrs, catches its mistake at once. The app is served as it is, with only its types erased; Oxlint and the architecture rules pass. The agent then tests the feature end to end and finds a wrong total. It turns the recorded session into a recipe, replays it on a mocked back-end and on the live one, and finds the fault in the back-end. Once fixed, the recipe finishes the journey, down to the payment, and is kept as an end-to-end regression test. The app ships in production mode, and runs on more than one engine.',
         },
         [
           source({
@@ -48,7 +48,7 @@ export const HomeFilm = craftComponent(
       ),
       figcaption(
         { class: homeFilmUi.caption },
-        'From a prompt to production: one feature request, followed shot by shot. A little over a minute, no sound.',
+        'From a prompt to production: one feature request, followed shot by shot. A minute and twenty seconds, with sound.',
       ),
     ]);
   },
