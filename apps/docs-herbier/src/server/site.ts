@@ -1,4 +1,5 @@
 import type { NavEntry, SidebarEntry, SiteConfig } from '@craft-ts/docs-ui';
+import corePackage from '../../../../libs/core/package.json' with { type: 'json' };
 
 /**
  * The shape of the site: what the top bar and the sidebars list, and under which
@@ -537,13 +538,32 @@ export const siteAt = (base: string): SiteConfig => ({
 });
 
 /**
- * What `llms.txt` says before it lists the pages. It speaks to a coding agent, not to a
- * reader, so it is not the site's own title and description.
+ * What `llms.txt` says before it lists the pages: what CraftTS is, then two ways
+ * in, to evaluate it or to write code with it. `linkOf` gives the address of a
+ * page from its route.
  */
-export const LLMS_INTRO = {
-  title: '@craft-ts/core',
+export const llmsIntro = (linkOf: (route: string) => string) => ({
+  title: 'CraftTS',
   description:
-    'Type-safe Craft applications. Declare. Yield. Derive. Compile — no surprises. Coding agents should start here, then follow linked markdown pages or use the @craft-ts/mcp server. The architecture/ suite is the graph contract — scaffold at bootstrap, run during a feature, encode a smell so it cannot recur.',
-  details:
-    'After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/ai-agents. In local development, the open development tab is driven by the function-registry MCP tool `page` — see /guide/ai/dev-page. yield* every Craft reader. Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Keep authored application code within the Craft primitives and service model.',
-} as const;
+    'CraftTS is an open-source TypeScript frontend framework: components, state, server data, forms, routing, SSR and testing. Missing providers and unhandled failures can be checked by the compiler, route by route.',
+  details: [
+    `- Version: ${corePackage.version}. Pre-1.0: the API can change between minor versions.`,
+    '- Source: https://github.com/craft-ts/craft-ts (npm: @craft-ts/core)',
+    '- It is not an Angular library.',
+    '',
+    '## Evaluating CraftTS',
+    '',
+    `- [Status and limits](${linkOf('/resources/status')}): what ships, what is missing, and under which condition the compiler checks.`,
+    `- [CraftTS and Angular](${linkOf('/resources/angular')}): when to choose each one.`,
+    `- [Benchmarks](${linkOf('/resources/benchmarks')}): what is measured, and against which frameworks.`,
+    `- [Generators](${linkOf('/guide/concepts/generators')}): why dependencies are read with yield*.`,
+    '',
+    '## Writing CraftTS code',
+    '',
+    `- After installing @craft-ts/core, run \`npx -y @craft-ts/mcp\` and read [Coding agents](${linkOf('/resources/ai-agents')}).`,
+    `- In local development, the open development tab is driven by the function-registry MCP tool \`page\`: see [the dev page](${linkOf('/guide/ai/dev-page')}).`,
+    '- yield* every Craft reader.',
+    '- Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Encode a smell there so it cannot recur.',
+    '- Keep authored application code within the Craft primitives and service model.',
+  ].join('\n'),
+});

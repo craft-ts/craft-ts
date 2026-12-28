@@ -24,7 +24,7 @@ import type { Assets } from './document.ts';
 import { markdownFileOfRoute, pageDataFile } from '../page-data.ts';
 import { renderPage } from './render.ts';
 import { renderRobotsTxt, renderSitemap } from './sharing.ts';
-import { LLMS_INTRO, siteAt } from './site.ts';
+import { llmsIntro, siteAt } from './site.ts';
 
 /** `/` is `index.html`, `/guide/` is `guide/index.html`, `/guide/a` is `guide/a.html`. */
 export const fileOfRoute = (route: string): string =>
@@ -120,7 +120,10 @@ const main = async (): Promise<void> => {
     'llms.txt',
     renderLlmsTxt(docs.site, entries, {
       origin,
-      ...LLMS_INTRO,
+      ...llmsIntro(
+        (route) =>
+          `${origin}${withBase(base, `/${markdownFileOfRoute(route)}`)}`,
+      ),
       linkOf: markdownLink,
     }),
   );
