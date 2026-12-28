@@ -216,10 +216,7 @@ module.exports = withTypes({
           !isPresentationCall(node) &&
           !isReactiveRead(node) &&
           // Already reported with the whole text or calculation around it.
-          !(
-            isPartOfComputation(node) &&
-            !isTechnicalIdentifier(node, template)
-          )
+          !(isPartOfComputation(node) && !isTechnicalIdentifier(node, template))
         ) {
           context.report({ node, messageId: 'derivedCall' });
         }
@@ -528,8 +525,9 @@ module.exports = withTypes({
       }
       if (name === 'exhaustive') {
         // `matchNode.exhaustive` reads its source from its first argument;
-        // `catchNode.exhaustive` takes only the handlers, which build nodes.
-        return isCatchNodeExhaustive(call) || argumentIndex !== 0;
+        // `catchNode.exhaustive` and `fieldErrorNode.exhaustive` take only
+        // the handlers, which build nodes.
+        return takesOnlyNodeHandlers(call) || argumentIndex !== 0;
       }
       // A heading's content function is its text binding, exactly like a
       // paragraph's: the helper only picks the rank.
@@ -537,11 +535,11 @@ module.exports = withTypes({
       return Boolean(name && STRUCTURAL_HELPERS.has(name));
     }
 
-    function isCatchNodeExhaustive(call) {
+    function takesOnlyNodeHandlers(call) {
       return (
         call.callee.type === 'MemberExpression' &&
         call.callee.object.type === 'Identifier' &&
-        call.callee.object.name === 'catchNode'
+        ['catchNode', 'fieldErrorNode'].includes(call.callee.object.name)
       );
     }
 

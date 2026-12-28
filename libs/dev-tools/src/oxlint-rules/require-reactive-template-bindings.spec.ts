@@ -328,6 +328,27 @@ describe('require-reactive-template-bindings', () => {
     ]);
   });
 
+  it('treats the handlers of fieldErrorNode.exhaustive as templates', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      craftComponent('Demo', () =>
+        form().pipe(
+          fieldErrorNode.exhaustive({
+            password: {
+              minLength: ({ exception }: { exception: { payload: number } }) =>
+                p(\`Use at least \${exception.payload} characters.\`),
+              required: () => p(count()),
+            },
+          }),
+        ),
+      );
+    `);
+
+    expect(messages).toEqual([
+      'Do not read a reactive value directly while building a Craft template. Wrap the rendered expression in a binding callback, for example `() => value()`.',
+    ]);
+  });
+
   it('reports text composed inside a binding', async () => {
     const messages = await lintFixture(`
       ${DECLARATIONS}
