@@ -6,8 +6,6 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { RuleLinter } from './rule-linter';
 
 const require = createRequire(import.meta.url);
-const noCraftComputedSideEffects = require('./no-craft-computed-side-effects.cjs');
-const preferComputedLocalDependency = require('./prefer-computed-local-dependency.cjs');
 
 // The two rules share one predicate: prefer-computed-local-dependency may only
 // ask to move a dependency into a computed when no-craft-computed-side-effects
@@ -204,6 +202,155 @@ describe('computed read safety (prefer-computed-local-dependency + no-craft-comp
       ]);
     });
 
+    const reading = (parameters: string, before = '') => `
+      ${I18N_PRELUDE}
+      export const { Cart } = craftService({ name: 'Cart', providedIn: 'global' }, function* () {
+        const runtime = createI18nRuntime({ locales: [en] });
+        const language = yield* state('language', 'en');
+        const t = runtime.bind(language);
+        const total = yield* state('total', 3, function* ({ set }) {
+          yield* craftExpose('bump', () => set(4));
+        });
+        const doubled = yield* craftComputed('doubled', function* () {
+          return (yield* total()) * 2;
+        });
+        ${before}
+        yield* craftComputed('summary', function* () {
+          return yield* t('items', ${parameters})();
+        });
+        yield* craftExpose('t', t);
+      });
+    `;
+
+    it.each([
+      ['a state', reading('{ count: total }')],
+      ['a computed', reading('{ count: doubled }')],
+      [
+        'an inline generator that only reads',
+        reading('{ count: function* () { return yield* total(); } }'),
+      ],
+      [
+        'a local generator that only reads',
+        reading(
+          '{ count: count2 }',
+          'const count2 = function* () { return yield* total(); };',
+        ),
+      ],
+      [
+        'parameters held in a constant',
+        reading('params', 'const params = { count: total };'),
+      ],
+    ])('accepts a reader parameter that is %s', async (_name, source) => {
+      expect(await lintFixture(source)).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a generator of this file that writes',
+        reading(
+          '{ count: bumped }',
+          `const bumped = function* () {
+            yield* total.bump();
+            return yield* total();
+          };`,
+        ),
+      ],
+      ['a generator imported from elsewhere', reading('{ count: imported }')],
+      [
+        'held in a constant beside a writer',
+        reading(
+          'params',
+          `const params = {
+            count: function* () {
+              yield* total.bump();
+              return 1;
+            },
+          };`,
+        ),
+      ],
+    ])('refuses a reader parameter: %s', async (name, source) => {
+      const imports = name.includes('imported');
+      const messages = await lintFixture(
+        imports ? `import { imported } from './imported';\n${source}` : source,
+        imports
+          ? {
+              'imported.ts':
+                'export function* imported(): Generator<never, number, unknown> { return 1; }\n',
+            }
+          : {},
+      );
+
+      expect(messages).toContainEqual({
+        ruleId: SIDE_EFFECTS,
+        message: expect.stringContaining(
+          'is a reader that is not proven to be a pure read',
+        ),
+      });
+    });
+
+    it('judges the parameters of a translation built outside the computed', async () => {
+      const messages = await lintFixture(`
+        ${I18N_PRELUDE}
+        export const { Cart } = craftService({ name: 'Cart', providedIn: 'global' }, function* () {
+          const runtime = createI18nRuntime({ locales: [en] });
+          const language = yield* state('language', 'en');
+          const t = runtime.bind(language);
+          const total = yield* state('total', 3, function* ({ set }) {
+            yield* craftExpose('bump', () => set(4));
+          });
+          const bumped = function* () {
+            yield* total.bump();
+            return 1;
+          };
+          const writing = t('items', { count: bumped });
+          yield* craftComputed('summary', function* () {
+            return yield* writing();
+          });
+        });
+      `);
+
+      expect(messages).toEqual([
+        {
+          ruleId: SIDE_EFFECTS,
+          message: expect.stringContaining('parameter `count`'),
+        },
+      ]);
+    });
+
+    it('accepts reader parameters in a template, with no warning', async () => {
+      const rules = [
+        'no-craft-computed-side-effects',
+        'prefer-computed-local-dependency',
+        'require-reactive-template-bindings',
+        'require-yieldable-template-method',
+        'no-i18n-composition',
+      ];
+      const messages = await lintFixture(
+        `
+        ${I18N_PRELUDE}
+        import { craftComponent, div, p } from '@craft-ts/component';
+
+        const runtime = createI18nRuntime({ locales: [en] });
+        const t = runtime.bind(function* () {});
+        export const { Cart } = craftService({ name: 'Cart', providedIn: 'global' }, function* () {
+          yield* state('count', 1);
+        });
+        export const Page = craftComponent('Page', function* () {
+          const local = yield* state('local', 2);
+          return div([
+            p(t('items', { count: Cart.count })),
+            p(t('items', { count: local })),
+            p(t('items', { count: function* () { return yield* Cart.count(); } })),
+          ]);
+        });
+      `,
+        {},
+        rules,
+      );
+
+      expect(messages).toEqual([]);
+    });
+
     it('rejects a message whose DI-aware token resolves a service inside the computed', async () => {
       const messages = await lintFixture(`
         import { abstract, craftComputed, craftService, state } from '@craft-ts/core';
@@ -241,7 +388,14 @@ describe('computed read safety (prefer-computed-local-dependency + no-craft-comp
   });
 });
 
-async function lintFixture(source: string, files: Record<string, string> = {}) {
+async function lintFixture(
+  source: string,
+  files: Record<string, string> = {},
+  rules = [
+    'no-craft-computed-side-effects',
+    'prefer-computed-local-dependency',
+  ],
+) {
   const directory = await mkdtemp(join(repoRoot, '.tmp-computed-read-safety-'));
   tempDirectories.push(directory);
 
@@ -267,6 +421,10 @@ async function lintFixture(source: string, files: Record<string, string> = {}) {
           ],
           '@craft-ts/core': [join(repoRoot, 'libs/core/src/index.ts')],
           '@craft-ts/i18n': [join(repoRoot, 'libs/i18n/src/index.ts')],
+          '@craft-ts/component': [
+            join(repoRoot, 'libs/component/src/index.ts'),
+          ],
+          '@craft-ts/style': [join(repoRoot, 'libs/style/src/index.ts')],
         },
       },
       include: ['fixture.ts', ...Object.keys(files)],
@@ -279,18 +437,10 @@ async function lintFixture(source: string, files: Record<string, string> = {}) {
 
   const linter = new RuleLinter({
     cwd: directory,
-    plugins: {
-      'craft-ts': {
-        rules: {
-          'no-craft-computed-side-effects': noCraftComputedSideEffects,
-          'prefer-computed-local-dependency': preferComputedLocalDependency,
-        },
-      },
-    },
-    rules: {
-      [SIDE_EFFECTS]: 'error',
-      [LOCAL_DEPENDENCY]: 'error',
-    },
+    plugins: { 'craft-ts': require('./index.cjs') },
+    rules: Object.fromEntries(
+      rules.map((rule) => [`craft-ts/${rule}`, 'error']),
+    ),
   });
 
   const [result] = linter.lintFiles(['fixture.ts']);

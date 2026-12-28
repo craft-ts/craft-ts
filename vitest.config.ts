@@ -35,6 +35,7 @@ export default defineConfig({
       ),
       '@craft-ts/ai/style': path.join(workspaceRoot, 'libs/ai/src/style.ts'),
       '@craft-ts/ai': path.join(workspaceRoot, 'libs/ai/src/index.ts'),
+      '@craft-ts/i18n': path.join(workspaceRoot, 'libs/i18n/src/index.ts'),
       '@craft-ts/style': path.join(workspaceRoot, 'libs/style/src/index.ts'),
       'test-type': path.join(workspaceRoot, 'libs/test-type/src/index.ts'),
     },

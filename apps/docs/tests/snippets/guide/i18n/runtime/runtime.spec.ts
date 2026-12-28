@@ -1,4 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { renderCraftComponent } from '@craft-ts/component/testing';
 import { en, fr, locales } from '../catalog/order-catalog';
 
 // #region create
@@ -76,7 +78,29 @@ export const { I18n } = craftService(
 );
 // #endregion reactive
 
+// #region reader-parameter
+import { craftComponent, p } from '@craft-ts/component';
+
+export const { Cart } = craftService(
+  { name: 'Cart', providedIn: 'global' },
+  function* () {
+    yield* state('count', 1);
+  },
+);
+
+// No computed: the message reads the count, and follows it.
+export const CartLine = craftComponent('CartLine', () =>
+  p(I18n.translate('order.items', { count: Cart.count })),
+);
+// #endregion reader-parameter
+
 describe('guide/i18n/runtime.md', () => {
+  it('reads a parameter given as a reader', async () => {
+    const view = await renderCraftComponent(CartLine);
+    expect(view.element.textContent).toBe('1 item is in the order.');
+    view.destroy();
+  });
+
   it('translates against the active locale', () => {
     const runtime = createI18nRuntime({ locales, defaultLocale: 'en-US' });
     expect(runtime.t('order.total', { amount: 1234.5 })).toContain('1,234.50');

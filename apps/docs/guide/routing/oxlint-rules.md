@@ -2826,15 +2826,15 @@ parent pass the finished label.
 
 With [`@craft-ts/i18n`](/guide/i18n/runtime#reactive-translation), the message
 in the catalogue composes the text. Give the translation directly to the
-template when its parameters are fixed, and call it in the computed when they
-are reactive:
+template, passing a reader for each reactive parameter. Keep the computed for a
+summary that is reused:
 
 ```ts
 // catalogue: items: plural(count, { one: msg`${count} item`, other: msg`${count} items` })
-p(I18n.translate('cart.title'));
+p(I18n.translate('cart.items', { count: Cart.count }));
 
 const summary = yield* craftComputed('summary', function* () {
-  return yield* t('cart.items', { count: yield* count() })();
+  return yield* t('cart.items', { count: count })();
 });
 p(summary);
 ```
