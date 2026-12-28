@@ -6,9 +6,11 @@ import { TsrxCompileError } from './error.ts';
 import {
   edited,
   faults,
+  hyperscriptPage,
   refused,
   routes,
   service,
+  typeArguments,
   style,
   writings,
 } from './guarantees.fixture.ts';
@@ -47,14 +49,24 @@ beforeAll(() => {
     write(`${prefix}-witness.tsrx`, page);
     write(
       `${prefix}-witness.routes.ts`,
-      routes.replace('__PAGE__', `${prefix}-witness`),
+      routes.replace('__PAGE__', `${prefix}-witness.tsrx`),
     );
     faults.forEach(({ edits }, index) => {
       const name = `${prefix}-fault${index}`;
       write(`${name}.tsrx`, edited(page, edits));
-      write(`${name}.routes.ts`, routes.replace('__PAGE__', name));
+      write(`${name}.routes.ts`, routes.replace('__PAGE__', `${name}.tsrx`));
     });
   }
+  write('hs-witness.ts', hyperscriptPage);
+  write('hs-witness.routes.ts', routes.replace('__PAGE__', 'hs-witness'));
+  [...faults, refused].forEach(({ hyperscript }, index) => {
+    write(`hs-fault${index}.ts`, edited(hyperscriptPage, hyperscript.edits));
+    write(
+      `hs-fault${index}.routes.ts`,
+      routes.replace('__PAGE__', `hs-fault${index}`),
+    );
+  });
+  for (const [name, text] of Object.entries(typeArguments)) write(name, text);
   write(
     'tsconfig.json',
     JSON.stringify({
@@ -122,5 +134,50 @@ describe.each(writings)('garanties de types, $writing', ({ prefix, page }) => {
     expect(() => compile(source, 'page.tsrx')).toThrow(
       `(page.tsrx:${lineOf(source, refused.at)}:`,
     );
+  });
+});
+
+describe('témoin hyperscript', () => {
+  it('ne dit rien de la page témoin ni de ses routes', () => {
+    expect(of('hs-witness.ts'), output).toEqual([]);
+    expect(of('hs-witness.routes.ts'), output).toEqual([]);
+  });
+
+  it.each(faults.map((fault, index) => ({ ...fault, index })))(
+    'signale avec le même code : $name',
+    ({ index, code, in: where, hyperscript }) => {
+      const file = `hs-fault${index}${where ? '.routes.ts' : '.ts'}`;
+      const line = lineOf(sources.get(file) ?? '', hyperscript.at);
+
+      expect(of(file), output).toContainEqual({ file, line, code });
+    },
+  );
+
+  it(`refuse aussi : ${refused.name}`, () => {
+    const file = `hs-fault${faults.length}.ts`;
+    const line = lineOf(sources.get(file) ?? '', refused.hyperscript.at);
+
+    expect(
+      of(file).map((diagnostic) => diagnostic.line),
+      output,
+    ).toContain(line);
+  });
+});
+
+describe('arguments de type d’un composant', () => {
+  it.each(['box', 'row'])('%s : accepte le cas valide', (name) => {
+    expect(of(`${name}-valid.tsrx`), output).toEqual([]);
+  });
+
+  it.each([
+    ['box-wrong', 'TS2322'],
+    ['box-unknown', 'TS2304'],
+    ['row-wrong', 'TS2322'],
+  ])('%s : %s, comme dans un `.ts`', (name, code) => {
+    for (const file of [`${name}.tsrx`, `${name}-witness.ts`])
+      expect(
+        of(file).map((diagnostic) => diagnostic.code),
+        output,
+      ).toEqual([code]);
   });
 });

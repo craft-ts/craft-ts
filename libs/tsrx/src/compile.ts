@@ -9,7 +9,12 @@ import {
   type Position,
   type SourceMap,
 } from './output.ts';
-import { declaredNames, isComponentImport, patternNames } from './scope.ts';
+import {
+  declaredNames,
+  declaresType,
+  isComponentImport,
+  patternNames,
+} from './scope.ts';
 
 export interface CompileResult {
   readonly code: string;
@@ -177,10 +182,18 @@ export function compile(source: string, filename: string): CompileResult {
       : { type: 'Keyword', start, end: start + word.length };
   };
 
-  const use = (helper: string): string => {
+  /** Un nom que le compilateur écrit ne doit désigner que celui du paquet. */
+  const use = (helper: string, at: Node): string => {
+    if (bound(helper)) captured(helper, at);
     needed.add(helper);
     return helper;
   };
+
+  const captured = (name: string, at: Node): never =>
+    fail(
+      `le nom \`${name}\` est déjà lié dans ce fichier et masquerait celui que le compilateur écrit : renommer la variable`,
+      at,
+    );
 
   /** Copie de la source, le balisage imbriqué étant traduit. */
   function code(node: Node): Part[] {
@@ -220,12 +233,14 @@ export function compile(source: string, filename: string): CompileResult {
     if (node.type !== 'CallExpression') return undefined;
     const callee = child(node, 'callee');
     if (!callee || prop(callee, 'name') !== 'craftComponent') return undefined;
-    if (!needed.has('craftComponent')) return undefined;
+    if (!needed.has('craftComponent') || bound('craftComponent'))
+      return undefined;
     const factory = list(node, 'arguments')[1];
     const body = factory ? child(factory, 'body') : undefined;
     if (
       factory?.type !== 'FunctionExpression' ||
       prop(factory, 'generator') !== true ||
+      prop(factory, 'async') === true ||
       child(factory, 'id') ||
       child(factory, 'returnType') ||
       child(factory, 'typeParameters') ||
@@ -372,9 +387,14 @@ export function compile(source: string, filename: string): CompileResult {
   }
 
   /** `(x)` d'une branche : déclarations `const`, puis le balisage rendu. */
-  function branch(block: Node, parameters: string): Part[] {
+  function branch(
+    block: Node,
+    parameters: readonly Part[],
+    names: readonly string[] = [],
+  ): Part[] {
+    const arrowHead = [...parameters, gen(' => ')];
     if (block.type !== 'BlockStatement')
-      return [gen(`${parameters} => `), ...markup(block)];
+      return [...arrowHead, ...markup(block)];
     return scoped(block, () => {
       const setup: Node[] = [];
       const output: Node[] = [];
@@ -398,17 +418,30 @@ export function compile(source: string, filename: string): CompileResult {
             '`yield*` est impossible dans le corps d’une branche : lire dans le balisage',
             statement,
           );
+        const redeclared = list(statement, 'declarations')
+          .flatMap((declaration) => patternNames(child(declaration, 'id')))
+          .find((name) => names.includes(name));
+        if (redeclared)
+          fail(
+            `\`${redeclared}\` est déjà un paramètre de la boucle : choisir un autre nom`,
+            statement,
+          );
         setup.push(statement);
       }
       const rendered =
         output.length === 1
           ? markup(output[0])
           : [gen('['), ...join(output.map(markup), ', '), gen(']')];
-      if (setup.length === 0) return [gen(`${parameters} => `), ...rendered];
+      if (setup.length === 0) return [...arrowHead, ...rendered];
       return [
-        gen(`${parameters} => { `),
-        ...join(setup.map(code), ' '),
-        gen(' return '),
+        ...arrowHead,
+        gen('{ '),
+        // La fin de ligne de la source n'est pas copiée : chaque `const` se ferme.
+        ...setup.flatMap((statement) => [
+          ...code(statement),
+          gen(source[statement.end - 1] === ';' ? ' ' : '; '),
+        ]),
+        gen('return '),
         ...rendered,
         gen('; }'),
       ];
@@ -460,16 +493,16 @@ export function compile(source: string, filename: string): CompileResult {
               ),
             ),
           ]
-        : [gen(', '), ...branch(alternate, '()')]
+        : [gen(', '), ...branch(alternate, [gen('()')])]
       : [];
 
     return [
-      at(use('ifNode'), word),
+      at(use('ifNode', word), word),
       gen('('),
       ...(name ? [...code(name), gen(', ')] : []),
       ...value(condition, parenthesis),
       gen(', '),
-      ...branch(consequent, '()'),
+      ...branch(consequent, [gen('()')]),
       ...otherwise,
       gen(')'),
     ];
@@ -493,6 +526,7 @@ export function compile(source: string, filename: string): CompileResult {
       return fail('la clé d’un `@for` ne peut pas lire avec `yield*`', key);
 
     const word = keyword('@for', node.start, node);
+    const forNode = use('forNode', word);
     const source_ = value(right, {
       type: 'Braces',
       start: right.start,
@@ -517,11 +551,11 @@ export function compile(source: string, filename: string): CompileResult {
             gen(', '),
             at('empty', keyword('@empty', body.end, empty)),
             gen(': '),
-            ...branch(empty, '()'),
+            ...branch(empty, [gen('()')]),
           ]
         : [];
       return [
-        at(use('forNode'), word),
+        at(forNode, word),
         gen('('),
         ...source_,
         gen(', { '),
@@ -542,9 +576,11 @@ export function compile(source: string, filename: string): CompileResult {
   }
 
   function forBody(body: Node, names: readonly Node[]): Part[] {
-    const params = join(names.map(code), ', ');
-    const [, ...rest] = branch(body, '');
-    return [gen('('), ...params, gen(') => '), ...rest];
+    return branch(
+      body,
+      [gen('('), ...join(names.map(code), ', '), gen(')')],
+      names.flatMap(patternNames),
+    );
   }
 
   function element(node: Node): Part[] {
@@ -570,7 +606,7 @@ export function compile(source: string, filename: string): CompileResult {
             `le nom \`${tagText}\` est déjà lié dans ce fichier et masquerait la balise <${tagText}> : renommer la variable`,
             tag,
           );
-        use(tagText);
+        needed.add(tagText);
       } else if (bound(tagText) || imported.has(tagText)) component = true;
       else
         return fail(
@@ -580,6 +616,13 @@ export function compile(source: string, filename: string): CompileResult {
     } else if (!/\./.test(tagText) && !bound(root) && !imported.has(root)) {
       return fail(`le composant \`${root}\` n’est pas en portée`, tag);
     }
+
+    const typeArguments = child(opening, 'typeArguments');
+    if (typeArguments && !component)
+      return fail(
+        `<${tagText}> n’accepte pas d’arguments de type`,
+        typeArguments,
+      );
 
     let nodeName: Part[] | undefined;
     const properties: Part[][] = [];
@@ -610,12 +653,19 @@ export function compile(source: string, filename: string): CompileResult {
             '`use` attend `use={directive}`, sans `yield*`',
             attribute,
           );
-        pipes.push(at('.pipe(', nameNode), ...code(expression), gen(')'));
+        // `value` garde les parenthèses : `(a, b)` reste un seul argument.
+        pipes.push(
+          at('.pipe(', nameNode),
+          ...value(expression, attribute),
+          gen(')'),
+        );
         continue;
       }
-      if (seen.has(name))
-        return fail(`attribut \`${name}\` écrit deux fois`, nameNode);
-      seen.add(name);
+      const event = !component && /^on[A-Z]/.test(name);
+      const propertyName = event ? name.slice(2).toLowerCase() : name;
+      if (seen.has(propertyName))
+        return fail(`attribut \`${propertyName}\` écrit deux fois`, nameNode);
+      seen.add(propertyName);
       if (name === 'node') {
         const label = raw?.type === 'Literal' ? prop(raw, 'value') : undefined;
         if (!raw || typeof label !== 'string' || !label)
@@ -639,8 +689,6 @@ export function compile(source: string, filename: string): CompileResult {
           nameNode,
         );
 
-      const event = !component && /^on[A-Z]/.test(name);
-      const propertyName = event ? name.slice(2).toLowerCase() : name;
       const written = /^[A-Za-z_$][\w$]*$/.test(propertyName)
         ? propertyName
         : JSON.stringify(propertyName);
@@ -664,7 +712,8 @@ export function compile(source: string, filename: string): CompileResult {
     }
 
     const items = childrenOf(node);
-    const open = at('(', { start: tag.end, end: tag.end + 1 });
+    const head = typeArguments?.end ?? tag.end;
+    const open = at('(', { start: head, end: head + 1 });
     const close = at(')', { start: node.end - 1, end: node.end });
     const callee = code(tag);
     const props =
@@ -679,7 +728,8 @@ export function compile(source: string, filename: string): CompileResult {
           node,
         );
       // Sur un composant, les directives s'appliquent avant l'appel.
-      return [...callee, ...pipes, open, ...(props ?? []), close];
+      const generics = typeArguments ? code(typeArguments) : [];
+      return [...callee, ...pipes, ...generics, open, ...(props ?? []), close];
     }
 
     const [only] = items;
@@ -700,6 +750,8 @@ export function compile(source: string, filename: string): CompileResult {
           if (!SELF_EVIDENT_CHILDREN.has(only.bare.type)) {
             // Sans propriétés, l'hyperscript prendrait un objet pour des
             // propriétés : le type l'interdit, sans rien ajouter à l'exécution.
+            if (declaresType(program, 'CraftNodeChildren'))
+              captured('CraftNodeChildren', only.bare);
             neededTypes.add('CraftNodeChildren');
             args.push([
               gen('('),

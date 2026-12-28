@@ -39,6 +39,13 @@ export function declaredNames(node: Node): string[] {
     list(container, 'body').flatMap(statementNames);
   switch (node.type) {
     case 'Program':
+      return [...statements(node), ...hoistedNames(node)];
+    case 'SwitchStatement':
+      return list(node, 'cases').flatMap((branch) =>
+        list(branch, 'consequent').flatMap(statementNames),
+      );
+    case 'ClassExpression':
+      return patternNames(child(node, 'id'));
     case 'BlockStatement':
     case 'TSModuleBlock':
     case 'StaticBlock':
@@ -49,6 +56,7 @@ export function declaredNames(node: Node): string[] {
       return [
         ...patternNames(child(node, 'id')),
         ...list(node, 'params').flatMap(patternNames),
+        ...hoistedNames(node),
       ];
     case 'CatchClause':
       return patternNames(child(node, 'param'));
@@ -70,6 +78,46 @@ export function declaredNames(node: Node): string[] {
   }
 }
 
+/** Les `var` remontent jusqu'à la fonction, quel que soit leur bloc. */
+function hoistedNames(node: Node): string[] {
+  return childNodes(node).flatMap((next) => {
+    if (/Function(Declaration|Expression)$/.test(next.type)) return [];
+    return [
+      ...(next.type === 'VariableDeclaration' && prop(next, 'kind') === 'var'
+        ? statementNames(next)
+        : []),
+      ...hoistedNames(next),
+    ];
+  });
+}
+
+/** Vrai si le fichier déclare ce nom de type ailleurs que depuis le paquet. */
+export function declaresType(node: Node, name: string): boolean {
+  if (node.type === 'ImportDeclaration') {
+    const source = child(node, 'source');
+    const fromPackage = !!source && prop(source, 'value') === COMPONENT_MODULE;
+    return list(node, 'specifiers').some((specifier) => {
+      const local = child(specifier, 'local');
+      const imported = child(specifier, 'imported');
+      return (
+        !!local &&
+        prop(local, 'name') === name &&
+        !(fromPackage && !!imported && prop(imported, 'name') === name)
+      );
+    });
+  }
+  if (/^(TS(TypeAlias|Interface|Enum|TypeParameter)|Class)/.test(node.type)) {
+    const id = child(node, 'id');
+    const declared = id ? prop(id, 'name') : prop(node, 'name');
+    const written =
+      typeof declared === 'object' && declared !== null
+        ? prop(declared, 'name')
+        : declared;
+    if (written === name) return true;
+  }
+  return childNodes(node).some((next) => declaresType(next, name));
+}
+
 function statementNames(statement: Node): string[] {
   switch (statement.type) {
     case 'VariableDeclaration':
@@ -80,6 +128,7 @@ function statementNames(statement: Node): string[] {
     case 'ClassDeclaration':
     case 'TSEnumDeclaration':
     case 'TSModuleDeclaration':
+    case 'TSImportEqualsDeclaration':
       return patternNames(child(statement, 'id'));
     case 'ImportDeclaration':
       return list(statement, 'specifiers')

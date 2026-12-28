@@ -122,10 +122,13 @@ describe('fabrique d’un composant', () => {
   });
 
   it.each([
+    'async function* () { return <p>{yield* x()}</p>; }',
     'function* () { const a = yield* A(); return <p>{yield* a.x()}</p>; }',
     'function* () { return <p>fixe</p>; }',
   ])('reste un générateur : %s', (factory) => {
-    expect(component(factory)).toContain("craftComponent('C', function* () {");
+    expect(component(factory)).toContain(
+      `craftComponent('C', ${factory.slice(0, factory.indexOf('{'))}{`,
+    );
   });
 });
 
@@ -207,6 +210,175 @@ describe('refus', () => {
     const error = refusal(source);
     expect(error.message).toContain(reason);
     expect(error.loc).toEqual({ line, column });
+  });
+});
+
+describe('arguments de type', () => {
+  const imports = "import { Row, A, card } from './row';\n";
+
+  it.each([
+    ['<Row<{ x: 1 }> x="a" />', 'Row<{ x: 1 }>({ x: "a" })'],
+    ['<A.Row<number, string> />', 'A.Row<number, string>()'],
+    ['<card<Task> use={d} />', 'card.pipe(d)<Task>()'],
+  ])('%s', (markup, expected) => {
+    expect(body(`${imports}const v = ${markup};`)).toContain(
+      `const v = ${expected};`,
+    );
+  });
+
+  it('les relie à la source', () => {
+    const source = `${imports}const v = <Row<Missing> x="a" />;`;
+    const { code, positions } = compile(source, 'x.tsrx');
+    const at = code.indexOf('Missing');
+    const span = positions.find(
+      (p) =>
+        p.generatedStart <= at && at < p.generatedStart + p.generatedLength,
+    );
+    expect((span?.sourceStart ?? 0) + at - (span?.generatedStart ?? 0)).toBe(
+      source.indexOf('Missing'),
+    );
+  });
+
+  it('les refuse sur un élément, au lieu de les effacer', () => {
+    const error = refusal('const v = <div<number> />;');
+    expect(error.message).toContain('arguments de type');
+    expect(error.loc).toEqual({ line: 1, column: 15 });
+  });
+});
+
+describe('noms ajoutés par le compilateur', () => {
+  const condition = '<div>@if ("a", true) { <span /> }</div>';
+  const loop = '<ul>@for (const x of xs; key x) { <li /> }</ul>';
+
+  it.each([
+    ['ifNode', `const f = (ifNode: F) => ${condition};`],
+    ['forNode', `const f = (forNode: F) => ${loop};`],
+    ['ifNode', `const ifNode = g;\nconst v = ${condition};`],
+    ['forNode', `import { forNode } from './mine';\nconst v = ${loop};`],
+    [
+      'ifNode',
+      `function f() { if (a) { var ifNode = g; } return ${condition}; }`,
+    ],
+    ['forNode', `const C = class forNode { r() { return ${loop}; } };`],
+    ['ifNode', `switch (a) { case 1: const ifNode = g; v = ${condition}; }`],
+    ['p', `function f() { if (a) { var p = 1; } return <p />; }`],
+    [
+      'CraftNodeChildren',
+      'type CraftNodeChildren = any;\nconst v = <p>{x}</p>;',
+    ],
+    ['CraftNodeChildren', 'const f = <CraftNodeChildren,>() => <p>{x}</p>;'],
+  ])('refuse un nom local `%s` : %s', (name, source) => {
+    expect(refusal(source).message).toContain(`\`${name}\``);
+  });
+
+  it('accepte l’import du paquet, et un nom sans effet sur l’appel', () => {
+    expect(() =>
+      compile(
+        `import { ifNode, type CraftNodeChildren } from '@craft-ts/component';\nconst v = ${condition};\nconst w = <p>{x}</p>;`,
+        'x.tsrx',
+      ),
+    ).not.toThrow();
+    expect(() =>
+      compile(
+        'const v = <ul>@for (const forNode of xs; key forNode) { <li /> }</ul>;',
+        'x.tsrx',
+      ),
+    ).not.toThrow();
+  });
+
+  it('ne réécrit pas un `craftComponent` local', () => {
+    expect(
+      body(
+        "import { craftComponent } from '@craft-ts/component';\nfunction f(craftComponent: F) { return craftComponent('C', function* () { return <p>{yield* x()}</p>; }); }",
+      ),
+    ).toContain("craftComponent('C', function* () {");
+  });
+});
+
+describe('déclarations dans un bloc', () => {
+  /** Exécute le JavaScript produit avec des constructeurs témoins. */
+  const run = (source: string): unknown => {
+    const { code } = compile(source, 'x.tsrx');
+    const node =
+      (tag: string) =>
+      (...args: unknown[]) => [tag, ...args];
+    const names = ['div', 'ul', 'li', 'p', 'span', 'i'];
+    return new Function(
+      ...names,
+      'ifNode',
+      'forNode',
+      code
+        .replace(/^import .*\n/gm, '')
+        .replaceAll(' satisfies CraftNodeChildren', ''),
+    )(
+      ...names.map(node),
+      (_name: string, test: boolean, yes: () => unknown, no?: () => unknown) =>
+        test ? yes() : no?.(),
+      (
+        items: unknown[],
+        options: { empty?: () => unknown },
+        render: (item: unknown) => unknown,
+      ) => (items.length ? items.map(render) : options.empty?.()),
+    );
+  };
+
+  it.each(['', ';', ' // fin'])('dans `@for`, fin de ligne « %s »', (end) => {
+    expect(
+      run(
+        `return <ul>@for (const item of [{ id: 1 }]; key item.id) { const y = item.id${end}\n <li>{y}</li> }</ul>;`,
+      ),
+    ).toEqual(['ul', [['li', 1]]]);
+    expect(
+      run(
+        `return <ul>@for (const item of [2]; key item) { const y = item${end}\n const z = y + 1${end}\n <li>{z}</li> }</ul>;`,
+      ),
+    ).toEqual(['ul', [['li', 3]]]);
+  });
+
+  it('dans `@empty`, `@if`, `@else if`, `@else` et sous `use`', () => {
+    const block = (value: number) => `{ const y = ${value}\n <p>{y}</p> }`;
+    expect(
+      run(
+        `return <ul>@for (const x of []; key x) { <li /> } @empty ${block(1)}</ul>;`,
+      ),
+    ).toEqual(['ul', ['p', 1]]);
+    const chain = (a: boolean, b: boolean) =>
+      run(
+        `return <div>@if ('a', ${a}) ${block(1)} @else if ('b', ${b}) ${block(2)} @else ${block(3)}</div>;`,
+      );
+    expect(chain(true, false)).toEqual(['div', ['p', 1]]);
+    expect(chain(false, true)).toEqual(['div', ['p', 2]]);
+    expect(chain(false, false)).toEqual(['div', ['p', 3]]);
+    expect(
+      body(
+        `const v = <ul use={pendingNode()}>@for (const x of xs; key x) { const y = x\n <li>{y}</li> }</ul>;`,
+      ),
+    ).toContain(
+      '(x) => { const y = x; return li((y) satisfies CraftNodeChildren); }',
+    );
+  });
+
+  it.each([
+    'const v = <ul>@for (const x of xs; key x) { const x = 1; <li /> }</ul>;',
+    'const v = <ul>@for (const x of xs; index i; key x) { const i = 1; <li /> }</ul>;',
+  ])('refuse de redéclarer un nom de la boucle : %s', (source) => {
+    expect(refusal(source).message).toContain('déjà un paramètre');
+  });
+});
+
+describe('`use` et doublons', () => {
+  it('passe l’expression de `use` comme une seule valeur', () => {
+    expect(lower('<ul use={(a, b)} />')).toBe('ul().pipe((a, b))');
+  });
+
+  it.each([
+    ['const v = <button onClick={a} click={b} />;', 'click', 31],
+    ['const v = <button click={a} onClick={b} />;', 'click', 29],
+    ['const v = <input onKeyDown={a} onKeydown={b} />;', 'keydown', 32],
+  ])('%s', (source, name, column) => {
+    const error = refusal(source);
+    expect(error.message).toContain(`\`${name}\` écrit deux fois`);
+    expect(error.loc).toEqual({ line: 1, column });
   });
 });
 
