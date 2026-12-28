@@ -1,5 +1,4 @@
 import type { NavEntry, SidebarEntry, SiteConfig } from '@craft-ts/docs-ui';
-import corePackage from '../../../../libs/core/package.json' with { type: 'json' };
 
 /**
  * The shape of the site: what the top bar and the sidebars list, and under which
@@ -539,15 +538,18 @@ export const siteAt = (base: string): SiteConfig => ({
 
 /**
  * What `llms.txt` says before it lists the pages: what CraftTS is, then two ways
- * in, to evaluate it or to write code with it. `linkOf` gives the address of a
- * page from its route.
+ * in, to evaluate it or to write code with it. `version` is the one of the
+ * published core package, `linkOf` gives the address of a page from its route.
  */
-export const llmsIntro = (linkOf: (route: string) => string) => ({
+export const llmsIntro = (
+  version: string,
+  linkOf: (route: string) => string,
+) => ({
   title: 'CraftTS',
   description:
     'CraftTS is an open-source TypeScript frontend framework: components, state, server data, forms, routing, SSR and testing. Missing providers and unhandled failures can be checked by the compiler, route by route.',
   details: [
-    `- Version: ${corePackage.version}. Pre-1.0: the API can change between minor versions.`,
+    `- Version: ${version}. Pre-1.0: the API can change between minor versions.`,
     '- Source: https://github.com/craft-ts/craft-ts (npm: @craft-ts/core)',
     '- It is not an Angular library.',
     '',

@@ -70,6 +70,9 @@ const main = async (): Promise<void> => {
   const origin = process.env['DOCS_ORIGIN'] ?? 'https://craft-ts.github.io';
   const srcRoot = docsSource();
   const assets = assetsOf(outDir, base);
+  const { version } = JSON.parse(
+    readFileSync(path.join(srcRoot, '../../libs/core/package.json'), 'utf8'),
+  ) as { readonly version: string };
   const docs = await createDocs({ srcRoot, site: siteAt(base) });
 
   const entries: SearchEntry[] = [];
@@ -121,6 +124,7 @@ const main = async (): Promise<void> => {
     renderLlmsTxt(docs.site, entries, {
       origin,
       ...llmsIntro(
+        version,
         (route) =>
           `${origin}${withBase(base, `/${markdownFileOfRoute(route)}`)}`,
       ),

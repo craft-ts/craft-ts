@@ -60,8 +60,11 @@ describe('the limits of the route check', () => {
         'read',
         {
           type: 'button',
+          // The mistake under test: both rules refuse it, the type check does not.
+          // oxlint-disable-next-line craft-ts/require-craft-method-for-yieldable-callback
           click: () => {
             try {
+              // oxlint-disable-next-line craft-ts/require-yieldable-template-method
               craftUse(Price());
             } catch (error) {
               failure = error;

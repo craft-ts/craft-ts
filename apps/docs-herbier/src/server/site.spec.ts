@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -195,17 +195,14 @@ describe('the data a build derives from the pages', () => {
 
 describe('what llms.txt says first', () => {
   const linked: string[] = [];
-  const intro = llmsIntro((route) => {
+  const intro = llmsIntro('1.2.3', (route) => {
     linked.push(route);
     return `https://x.dev/craft${route}.md`;
   });
 
-  it('gives the version of the published package and both ways in', () => {
-    const { version } = JSON.parse(
-      readFileSync(path.join(SRC_ROOT, '../../libs/core/package.json'), 'utf8'),
-    ) as { version: string };
+  it('gives the version it is handed and both ways in', () => {
     expect(intro.title).toBe('CraftTS');
-    expect(intro.details).toContain(`- Version: ${version}. Pre-1.0`);
+    expect(intro.details).toContain('- Version: 1.2.3. Pre-1.0');
     expect(intro.details).toContain('- It is not an Angular library.');
     expect(intro.details.indexOf('## Evaluating CraftTS')).toBeLessThan(
       intro.details.indexOf('## Writing CraftTS code'),
