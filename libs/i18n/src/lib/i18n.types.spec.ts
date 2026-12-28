@@ -15,6 +15,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Equal, Expect } from 'test-type';
+import { craftService, state } from '@craft-ts/core';
 import type {
   ComponentDepsOf,
   GetDeps,
@@ -103,6 +104,94 @@ const diTranslate = diRuntime.bind(function* () {
 });
 const _diReader = diTranslate('order', { clientAmount: 1234.5 });
 type DiReaderDeps = ComponentDepsOf<typeof _diReader>;
+
+// ─── 1a. a parameter may be a Craft reader ──────────────────────────────────
+
+const { Cart } = craftService(
+  { name: 'Cart', providedIn: 'toProvide' },
+  function* () {
+    yield* state('count', 1);
+    yield* state('label', 'one');
+  },
+);
+
+const readerLocale = defineLocale('en-US', {
+  plain: msg`${count} items`,
+  priced: msg`${count} items for ${clientAmount}`,
+});
+const readerRuntime = createI18nRuntime({ locales: [readerLocale] });
+const readerTranslate = readerRuntime.bind(function* () {
+  return;
+});
+
+const _plainReader = readerTranslate('plain', { count: Cart.count });
+type _ReaderParameterIsADependency = Expect<
+  Equal<keyof ComponentDepsOf<typeof _plainReader>, 'Cart'>
+>;
+
+const _pricedReader = readerTranslate('priced', {
+  count: Cart.count,
+  clientAmount: 2,
+});
+type PricedComponentDeps = GetDeps<{
+  deps: ComponentDepsOf<typeof _pricedReader>;
+  provided: Record<never, never>;
+  publicProperties: Record<never, never>;
+}>;
+type _BothProvidersAreAsked = Expect<
+  Equal<keyof ComponentDepsOf<typeof _pricedReader>, 'Cart' | 'ClientCurrency'>
+>;
+type _RouteReportsBothMissingProviders = Expect<
+  Equal<
+    RouteCheckedDI<PricedComponentDeps, never, never, 'translation'>[number],
+    | 'Missing provider for the Cart service in translation. Fix: withProviders(() => [provideCart()])'
+    | 'Missing provider for the ClientCurrency service in translation. Fix: withProviders(() => [provideClientCurrency()])'
+  >
+>;
+
+/** Never called. */
+export function* _readerParameterFixtures() {
+  const local = yield* state('local', 1);
+  const word = yield* state('word', 'one');
+
+  readerTranslate('plain', { count: local });
+  readerTranslate('priced', { count: Cart.count, clientAmount: local });
+  readerTranslate('plain', {
+    count: function* () {
+      return yield* Cart.count();
+    },
+  });
+
+  readerTranslate('plain', {
+    // @ts-expect-error a reader of a string is not a number
+    count: word,
+  });
+  readerTranslate('plain', {
+    // @ts-expect-error a string member is not a number
+    count: Cart.label,
+  });
+  readerTranslate('plain', {
+    // @ts-expect-error an inline reader of a string is not a number
+    count: function* () {
+      return yield* word();
+    },
+  });
+  // @ts-expect-error the parameter stays required
+  readerTranslate('plain', {});
+  // @ts-expect-error the message needs its parameters
+  readerTranslate('plain');
+  readerTranslate('plain', {
+    count: Cart.count,
+    // @ts-expect-error a parameter the message does not have
+    total: Cart.count,
+  });
+  // @ts-expect-error an unknown key
+  readerTranslate('unknown', { count: Cart.count });
+  // @ts-expect-error `t` is synchronous and reads no reader
+  readerRuntime.t('plain', { count: local });
+  // @ts-expect-error neither does `translate`
+  readerRuntime.translate('plain', { count: Cart.count });
+}
 
 // ─── 1. the key set is a closed union ───────────────────────────────────────
 

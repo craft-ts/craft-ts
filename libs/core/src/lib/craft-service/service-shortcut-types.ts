@@ -28,7 +28,11 @@ import type {
   YieldableValueName,
 } from '../reactive-read';
 import type { ConcreteServiceScope } from '../craft-service.shared';
-import type { ShortcutMemberCarrier } from '../craft-primitive-gen';
+import type {
+  HasShortcutSignature,
+  ShortcutMemberCarrier,
+  SignedShortcutCall,
+} from '../craft-primitive-gen';
 import type { CRAFT_METHOD } from '../yieldable';
 import type {
   DerivedPropertiesTracking,
@@ -489,6 +493,22 @@ type ShortcutExceptions<Result> =
     ? Extract<Yielded, CraftGenExceptionMarker<unknown>>
     : never;
 
+/**
+ * Whether a shortcut has the overload that takes the service's input bindings.
+ * Beside a stated call of a service without inputs it could bind nothing, and a
+ * missing argument would be reported against it rather than against the member.
+ */
+type TakesShortcutBindings<
+  Scope extends ConcreteServiceScope,
+  Inputs extends object,
+  Member,
+> =
+  HasShortcutSignature<Member> extends true
+    ? keyof ServiceCallInputs<Scope, Inputs> extends never
+      ? false
+      : true
+    : true;
+
 export type YieldPropertyShortcut<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
@@ -509,46 +529,82 @@ export type YieldPropertyShortcut<
             Key
           >;
         }
-    : {}) & {
-    <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
-      bindings: StrictBindings<
-        Partial<PublicInputBindings<Inputs, Scope>>,
-        Config
-      >,
-    ): IsMethodShortcutMember<Output[Key]> extends true
-      ? // The bindings pick the instance; its method is called, not exposed.
-        Generator<
-          | ServiceYieldRequest<
+    : {}) &
+    (TakesShortcutBindings<Scope, Inputs, Output[Key]> extends true
+      ? {
+          <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
+            bindings: StrictBindings<
+              Partial<PublicInputBindings<Inputs, Scope>>,
+              Config
+            >,
+          ): IsMethodShortcutMember<Output[Key]> extends true
+            ? // The bindings pick the instance; its method is called, not exposed.
+              Generator<
+                | ServiceYieldRequest<
+                    Scope,
+                    MaybeErrorOutput<
+                      ServiceCallInputs<Scope, Inputs>,
+                      Config,
+                      Output
+                    >,
+                    WithSinglePropertyDerivedProperties<Metadata, Output, Key>
+                  >
+                | ShortcutExceptions<
+                    ReturnType<
+                      Extract<Output[Key], (...args: any[]) => unknown>
+                    >
+                  >,
+                Output[Key] extends (...args: any[]) => infer Result
+                  ? ResolveGeneratorResult<Result>
+                  : never,
+                unknown
+              >
+            : SinglePropertyShortcutGenerator<
+                Scope,
+                Inputs,
+                Output,
+                Metadata,
+                Config,
+                Key
+              >;
+        }
+      : {}) &
+    (keyof ServiceCallInputs<Scope, Inputs> extends never
+      ? HasShortcutSignature<Output[Key]> extends true
+        ? SignedShortcutCall<
+            Output[Key],
+            ServiceYieldRequest<
               Scope,
               MaybeErrorOutput<
                 ServiceCallInputs<Scope, Inputs>,
-                Config,
+                undefined,
                 Output
               >,
               WithSinglePropertyDerivedProperties<Metadata, Output, Key>
             >
-          | ShortcutExceptions<
-              ReturnType<Extract<Output[Key], (...args: any[]) => unknown>>
-            >,
-          Output[Key] extends (...args: any[]) => infer Result
-            ? ResolveGeneratorResult<Result>
-            : never,
-          unknown
-        >
-      : SinglePropertyShortcutGenerator<
-          Scope,
-          Inputs,
-          Output,
-          Metadata,
-          Config,
-          Key
-        >;
-  } & (keyof ServiceCallInputs<Scope, Inputs> extends never
-      ? Output[Key] extends (...args: infer Args) => infer Result
-        ? Args extends []
-          ? IsMethodShortcutMember<Output[Key]> extends true
-            ? // A method is called, even without arguments, and not exposed.
-              () => Generator<
+          >
+        : Output[Key] extends (...args: infer Args) => infer Result
+          ? Args extends []
+            ? IsMethodShortcutMember<Output[Key]> extends true
+              ? // A method is called, even without arguments, and not exposed.
+                () => Generator<
+                  | ServiceYieldRequest<
+                      Scope,
+                      MaybeErrorOutput<
+                        ServiceCallInputs<Scope, Inputs>,
+                        undefined,
+                        Output
+                      >,
+                      WithSinglePropertyDerivedProperties<Metadata, Output, Key>
+                    >
+                  | ShortcutExceptions<Result>,
+                  ResolveGeneratorResult<Result>,
+                  unknown
+                >
+              : {}
+            : (
+                ...args: Args
+              ) => Generator<
                 | ServiceYieldRequest<
                     Scope,
                     MaybeErrorOutput<
@@ -556,34 +612,17 @@ export type YieldPropertyShortcut<
                       undefined,
                       Output
                     >,
-                    WithSinglePropertyDerivedProperties<Metadata, Output, Key>
+                    WithSinglePropertyDerivedProperties<Metadata, Output, Key>,
+                    IsMethodShortcutMember<Output[Key]> extends true
+                      ? never
+                      : Key & string,
+                    ResolveGeneratorResult<Result>
                   >
                 | ShortcutExceptions<Result>,
                 ResolveGeneratorResult<Result>,
                 unknown
               >
-            : {}
-          : (
-              ...args: Args
-            ) => Generator<
-              | ServiceYieldRequest<
-                  Scope,
-                  MaybeErrorOutput<
-                    ServiceCallInputs<Scope, Inputs>,
-                    undefined,
-                    Output
-                  >,
-                  WithSinglePropertyDerivedProperties<Metadata, Output, Key>,
-                  IsMethodShortcutMember<Output[Key]> extends true
-                    ? never
-                    : Key & string,
-                  ResolveGeneratorResult<Result>
-                >
-              | ShortcutExceptions<Result>,
-              ResolveGeneratorResult<Result>,
-              unknown
-            >
-        : {}
+          : {}
       : {}) &
     ShortcutName<Output[Key], Key & string> &
     ShortcutSettledBrand<Output[Key]> &
@@ -646,34 +685,46 @@ export type NestedYieldPropertyShortcut<
           ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
           unknown
         >;
-      }) & {
-    <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
-      bindings: StrictBindings<
-        Partial<PublicInputBindings<Inputs, Scope>>,
-        Config
-      >,
-    ): Generator<
-      ServiceYieldRequest<
-        Scope,
-        NestedPropertyValue<Output[Key], NestedKey>,
-        WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
-        IsMethodShortcutMember<
+      }) &
+    (TakesShortcutBindings<
+      Scope,
+      Inputs,
+      NestedPropertyValue<Output[Key], NestedKey>
+    > extends true
+      ? {
+          <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
+            bindings: StrictBindings<
+              Partial<PublicInputBindings<Inputs, Scope>>,
+              Config
+            >,
+          ): Generator<
+            ServiceYieldRequest<
+              Scope,
+              NestedPropertyValue<Output[Key], NestedKey>,
+              WithNestedPropertyDerivedProperties<
+                Metadata,
+                Output,
+                Key,
+                NestedKey
+              >,
+              IsMethodShortcutMember<
+                NestedPropertyValue<Output[Key], NestedKey>
+              > extends true
+                ? never
+                : NestedKey & string,
+              NestedPropertyValue<Output[Key], NestedKey>
+            >,
+            ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
+            unknown
+          >;
+        }
+      : {}) &
+    (keyof ServiceCallInputs<Scope, Inputs> extends never
+      ? HasShortcutSignature<
           NestedPropertyValue<Output[Key], NestedKey>
         > extends true
-          ? never
-          : NestedKey & string,
-        NestedPropertyValue<Output[Key], NestedKey>
-      >,
-      ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
-      unknown
-    >;
-  } & (keyof ServiceCallInputs<Scope, Inputs> extends never
-      ? NestedPropertyValue<Output[Key], NestedKey> extends (
-          ...args: infer Args
-        ) => infer Result
-        ? (
-            ...args: Args
-          ) => Generator<
+        ? SignedShortcutCall<
+            NestedPropertyValue<Output[Key], NestedKey>,
             ServiceYieldRequest<
               Scope,
               MaybeErrorOutput<
@@ -686,25 +737,46 @@ export type NestedYieldPropertyShortcut<
                 Output,
                 Key,
                 NestedKey
-              >,
-              never,
-              ResolveGeneratorResult<Result>
-            >,
-            ResolveGeneratorResult<Result>,
-            unknown
-          > &
-            ShortcutSettledBrand<ResolveGeneratorResult<Result>> &
-            DeepYieldPropertyShortcuts<
-              Scope,
-              Inputs,
-              Output,
-              Metadata,
-              Key,
-              NestedKey,
-              ShortcutDefinedMembers<ResolveGeneratorResult<Result>>,
-              ShortcutDepthBudget
+              >
             >
-        : {}
+          >
+        : NestedPropertyValue<Output[Key], NestedKey> extends (
+              ...args: infer Args
+            ) => infer Result
+          ? (
+              ...args: Args
+            ) => Generator<
+              ServiceYieldRequest<
+                Scope,
+                MaybeErrorOutput<
+                  ServiceCallInputs<Scope, Inputs>,
+                  undefined,
+                  Output
+                >,
+                WithNestedPropertyDerivedProperties<
+                  Metadata,
+                  Output,
+                  Key,
+                  NestedKey
+                >,
+                never,
+                ResolveGeneratorResult<Result>
+              >,
+              ResolveGeneratorResult<Result>,
+              unknown
+            > &
+              ShortcutSettledBrand<ResolveGeneratorResult<Result>> &
+              DeepYieldPropertyShortcuts<
+                Scope,
+                Inputs,
+                Output,
+                Metadata,
+                Key,
+                NestedKey,
+                ShortcutDefinedMembers<ResolveGeneratorResult<Result>>,
+                ShortcutDepthBudget
+              >
+          : {}
       : {}) &
     ShortcutName<
       NestedPropertyValue<Output[Key], NestedKey>,
@@ -874,28 +946,36 @@ export type DeepYieldPropertyShortcut<
           ShortcutRead<Value>,
           unknown
         >;
-      }) & {
-    <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
-      bindings: StrictBindings<
-        Partial<PublicInputBindings<Inputs, Scope>>,
-        Config
-      >,
-    ): Generator<
-      ServiceYieldRequest<
-        Scope,
-        Value,
-        WithNestedPropertyDerivedProperties<Metadata, Output, Key, NestedKey>,
-        IsMethodShortcutMember<Value> extends true ? never : Name,
-        Value
-      >,
-      ShortcutRead<Value>,
-      unknown
-    >;
-  } & (keyof ServiceCallInputs<Scope, Inputs> extends never
-      ? Value extends (...args: infer Args) => infer Result
-        ? (
-            ...args: Args
-          ) => Generator<
+      }) &
+    (TakesShortcutBindings<Scope, Inputs, Value> extends true
+      ? {
+          <Config extends Partial<PublicInputBindings<Inputs, Scope>>>(
+            bindings: StrictBindings<
+              Partial<PublicInputBindings<Inputs, Scope>>,
+              Config
+            >,
+          ): Generator<
+            ServiceYieldRequest<
+              Scope,
+              Value,
+              WithNestedPropertyDerivedProperties<
+                Metadata,
+                Output,
+                Key,
+                NestedKey
+              >,
+              IsMethodShortcutMember<Value> extends true ? never : Name,
+              Value
+            >,
+            ShortcutRead<Value>,
+            unknown
+          >;
+        }
+      : {}) &
+    (keyof ServiceCallInputs<Scope, Inputs> extends never
+      ? HasShortcutSignature<Value> extends true
+        ? SignedShortcutCall<
+            Value,
             ServiceYieldRequest<
               Scope,
               MaybeErrorOutput<
@@ -909,22 +989,41 @@ export type DeepYieldPropertyShortcut<
                 Key,
                 NestedKey
               >
-            >,
-            ResolveGeneratorResult<Result>,
-            unknown
-          > &
-            ShortcutSettledBrand<ResolveGeneratorResult<Result>> &
-            DeepYieldPropertyShortcuts<
-              Scope,
-              Inputs,
-              Output,
-              Metadata,
-              Key,
-              NestedKey,
-              ShortcutDefinedMembers<ResolveGeneratorResult<Result>>,
-              Budget
             >
-        : {}
+          >
+        : Value extends (...args: infer Args) => infer Result
+          ? (
+              ...args: Args
+            ) => Generator<
+              ServiceYieldRequest<
+                Scope,
+                MaybeErrorOutput<
+                  ServiceCallInputs<Scope, Inputs>,
+                  undefined,
+                  Output
+                >,
+                WithNestedPropertyDerivedProperties<
+                  Metadata,
+                  Output,
+                  Key,
+                  NestedKey
+                >
+              >,
+              ResolveGeneratorResult<Result>,
+              unknown
+            > &
+              ShortcutSettledBrand<ResolveGeneratorResult<Result>> &
+              DeepYieldPropertyShortcuts<
+                Scope,
+                Inputs,
+                Output,
+                Metadata,
+                Key,
+                NestedKey,
+                ShortcutDefinedMembers<ResolveGeneratorResult<Result>>,
+                Budget
+              >
+          : {}
       : {}) &
     ShortcutName<Value, Name> &
     ShortcutSettledBrand<Value> &
