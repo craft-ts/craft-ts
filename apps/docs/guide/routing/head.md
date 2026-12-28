@@ -93,6 +93,8 @@ query when the server has to write it.
 
 `renderCraft` returns `headHtml` next to `html`. It is evaluated once the data
 is ready, escaped, and counted in `maxHtmlBytes`. Hydration reuses these tags.
+The browser writes its own head only once hydration is over, even when your
+server left `headHtml` out.
 
 It also returns `htmlLang`, `undefined` when no route gives a `lang`. Craft
 does not change your document, and this value is **not escaped**: escape it as
