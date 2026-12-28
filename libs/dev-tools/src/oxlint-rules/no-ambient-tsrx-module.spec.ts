@@ -24,12 +24,22 @@ describe('no-ambient-tsrx-module', () => {
     ['one file', "declare module './page.tsrx';"],
     ['a shorter suffix', "declare module '*srx';"],
     ['the catch-all', "declare module '*';"],
+    ['a folder of siblings', "declare module './pages/*';"],
+    ['a folder above', "declare module '../*';"],
+    ['an aliased extension', "declare module '@app/*.tsrx';"],
   ])('reports %s', (_name, code) => {
     expect(lint(code).map(({ messageId }) => messageId)).toEqual(['ambient']);
   });
 
   it.each([
     ['another extension', "declare module '*.css';"],
+    ['virtual modules', "declare module 'virtual:*';"],
+    [
+      'typed virtual modules',
+      "declare module 'virtual:*' { export const id: string; }",
+    ],
+    ['assets behind an alias', "declare module 'assets/*';"],
+    ['a hidden-file prefix', "declare module '.cache*';"],
     ['a package', "declare module 'some-package';"],
     ['a namespace', 'declare namespace tsrx {}'],
     ['the global scope', 'export {};\ndeclare global { interface Window {} }'],

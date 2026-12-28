@@ -4,12 +4,19 @@
  * the proofs made on the routes. Without it, the same situation is an error.
  */
 
-/** Whether a module pattern written in `declare module` covers a `.tsrx` path. */
+/**
+ * Whether a module pattern written in `declare module` covers a `.tsrx` import:
+ * it names the extension, or it can match a relative path ending with it.
+ * `virtual:*` and `assets/*` match no relative path.
+ */
 function coversTsrx(pattern) {
   if (pattern.endsWith('.tsrx')) return true;
   const star = pattern.indexOf('*');
   if (star === -1) return false;
-  return '.tsrx'.endsWith(pattern.slice(star + 1));
+  const prefix = pattern.slice(0, star);
+  return (
+    /^($|\.\.?($|\/))/.test(prefix) && '.tsrx'.endsWith(pattern.slice(star + 1))
+  );
 }
 
 module.exports = {

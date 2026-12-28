@@ -178,8 +178,6 @@ export const { demoRoutes } = craftRoutes('demo', [
   /* demo-route-end */ /* demo-route: tsrx-orders */
   {
     path: 'tsrx-orders',
-    // Le titre est dans la page `.tsrx`, qu'oxlint ne lit pas.
-    // oxlint-disable-next-line craft-ts/require-route-heading-outline
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./examples/tsrx/loading-orders-tsrx.tsrx')).then(
         ({ default: component }) => component,
@@ -190,8 +188,6 @@ export const { demoRoutes } = craftRoutes('demo', [
   /* demo-route-end */ /* demo-route: tsrx-tasks */
   {
     path: 'tsrx-tasks',
-    // Le titre est dans la page `.tsrx`, qu'oxlint ne lit pas.
-    // oxlint-disable-next-line craft-ts/require-route-heading-outline
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./examples/tsrx/task-board-tsrx.tsrx')).then(
         ({ default: component }) => component,

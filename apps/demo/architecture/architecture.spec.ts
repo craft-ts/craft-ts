@@ -29,6 +29,7 @@ import {
   routePathParamNavigationFindings,
 } from '@craft-ts/dev-tools';
 import { loadDemoArchitectureGraph } from './load-graph';
+import { withoutTsrxTwin } from './tsrx-twins';
 import { architectureWaiverList } from './waivers';
 import {
   behaviorCatalogToTypeScript,
@@ -315,23 +316,6 @@ describe('demo architecture', () => {
     assertCraftEffectNoImperativeSync(graph.graph);
   });
 
-  // The `.tsrx` pages rewrite a hyperscript page to compare the two syntaxes:
-  // same service, same controls, on a route of its own. The two rules that count
-  // call sites and control names read the graph without these copies.
-  const withoutTsrxTwin = () => {
-    const nodes = graph.graph.nodes.filter(
-      (node) => !node.filePath?.endsWith('.tsrx'),
-    );
-    const ids = new Set(nodes.map((node) => node.id));
-    return {
-      ...graph.graph,
-      nodes,
-      edges: graph.graph.edges.filter(
-        (edge) => ids.has(edge.from) && ids.has(edge.to),
-      ),
-    };
-  };
-
   it('requires a unique literal data-craft-name on every interactive element', () => {
     const duplicatesAllowedAcrossIndependentDemos = new Set([
       'reload',
@@ -356,7 +340,7 @@ describe('demo architecture', () => {
       'color',
     ]);
     const violations = interactiveElementNamedViolations(
-      withoutTsrxTwin(),
+      withoutTsrxTwin(graph.graph),
     ).filter(
       (violation) =>
         violation.kind !== 'duplicate' ||
@@ -366,7 +350,7 @@ describe('demo architecture', () => {
   });
 
   it('keeps the app declarative', () => {
-    assertDeclarativeArchitecture(withoutTsrxTwin(), {
+    assertDeclarativeArchitecture(withoutTsrxTwin(graph.graph), {
       waivers: architectureWaiverList,
       allow: [
         'addTodo',
