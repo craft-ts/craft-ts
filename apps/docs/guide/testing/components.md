@@ -1,3 +1,7 @@
+---
+description: "Test the behaviour of a component through its service, and its rendering with the template test utilities."
+---
+
 # Testing components
 
 A component is one function, so the seam is no longer inside it: it is the

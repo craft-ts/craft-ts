@@ -1,3 +1,7 @@
+---
+description: "Upgrade an application to a newer CraftTS version, or convert an existing one with the craft-migrate codemods."
+---
+
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:

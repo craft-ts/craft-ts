@@ -1,3 +1,7 @@
+---
+description: "Mount, update and teardown times of CraftTS compared with SolidJS and plain DOM code, with the method and its limits."
+---
+
 # Benchmarks
 
 How fast CraftTS mounts, updates and tears down a page, measured against
