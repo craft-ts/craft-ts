@@ -196,10 +196,12 @@ const { CurrentUser, provideCurrentUser } = craftService(
 );
 
 const ProfilePage = craftComponent('ProfilePage', () =>
-  heading(function* () {
-    const user = yield* CurrentUser();
-    return `Profile of ${user.name}`;
-  }),
+  heading([
+    'Profile of ',
+    function* () {
+      return (yield* CurrentUser()).name;
+    },
+  ]),
 );
 
 export const { profileRoutes } = craftRoutes('profile', [

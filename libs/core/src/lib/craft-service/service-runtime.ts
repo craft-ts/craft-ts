@@ -4,6 +4,7 @@
  * concrete service in an injector, host-name and host-tag injectors included.
  */
 
+import { recordInputReader } from './input-readers';
 import { ɵassertServiceHasContext } from '../host/craft-injector';
 import {
   assertInCraftContext,
@@ -893,6 +894,7 @@ function createProviders(
 
   const providers: CraftServiceProvider[] = [];
   const staticConfig = normalizeProvidedConfig(providedArgs);
+  recordInputReader(staticConfig, definition.factory);
 
   const concreteProviders: Provider[] = [
     {
@@ -1167,6 +1169,7 @@ function buildConcreteServiceInstance(
           PENDING_SERVICE_BINDINGS.get(definition.name) ??
           initialBindingsOf(definition, injector) ??
           {});
+      recordInputReader(bindings, definition.factory);
       const inputs = createInputProxy(
         bindings,
         providedConfig,

@@ -84,6 +84,9 @@ export const { DesignSystemDemoView, provideDesignSystemDemoView } =
           yield* craftComputed('tone', function* () {
             return (yield* showcase()).tone;
           });
+          yield* craftComputed('selectedToneLabel', function* () {
+            return `selected: ${(yield* showcase()).tone}`;
+          });
           yield* craftComputed('size', function* () {
             return (yield* showcase()).size;
           });
@@ -144,9 +147,10 @@ export const designSystemDemo = craftComponent('designSystemDemo', () =>
             ),
           ),
           div({ class: card.footer }, [
-            span({ class: card.body }, function* () {
-              return `selected: ${yield* DesignSystemDemoView.showcase.tone()}`;
-            }),
+            span(
+              { class: card.body },
+              DesignSystemDemoView.showcase.selectedToneLabel,
+            ),
           ]),
         ]),
 

@@ -1,4 +1,5 @@
 import {
+  craftComputed,
   craftException,
   craftGen,
   craftMethod,
@@ -51,8 +52,14 @@ export const { LoadingOrdersView, provideLoadingOrdersView } = craftService(
         },
       },
       insertQueryPipe(
-        function* ({ reload }) {
+        function* ({ reload, resource }) {
           yield* craftMethod('refresh', () => reload());
+          yield* craftComputed('orderRows', function* () {
+            return (yield* resource.settledValue()).map((order) => ({
+              ...order,
+              detailLabel: `N° ${order.id} · ${order.city}`,
+            }));
+          });
         },
         insertReactOnMutation(dispatchOrder, {
           filter: () => true,

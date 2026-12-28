@@ -28,6 +28,7 @@ export type {
 } from './lib/stream-kernel/craft-stream-carrier';
 export type { CraftStreamPipe as ɵCraftStreamPipe } from './lib/stream-kernel/craft-stream-pipe.generated';
 export { ɵinjectCraftSecurityPolicy } from './lib/craft-security';
+export { inputReadersOf as ɵinputReadersOf } from './lib/craft-service/input-readers';
 export { ɵisCraftCommonHttpHeader } from './lib/craft-http-headers';
 export { matchesResourceOriginPattern as ɵmatchesResourceOriginPattern } from './lib/craft-resource-origin';
 export {
@@ -249,6 +250,8 @@ export type {
 export type {
   RenamedReactiveValueMembers as ɵRenamedReactiveValueMembers,
   ShortcutMemberCarrier as ɵShortcutMemberCarrier,
+  ShortcutSignature as ɵShortcutSignature,
+  ShortcutSignatureCarrier as ɵShortcutSignatureCarrier,
 } from './lib/craft-primitive-gen';
 export type { RegisterForDirectValue as ɵRegisterForDirectValue } from './lib/craft-register-for';
 export type {

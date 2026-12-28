@@ -54,6 +54,9 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
     );
 
     yield* state('pipedCount', 0, function* (context) {
+      yield* craftComputed('countLabel', function* () {
+        return `Compteur : ${yield* context.state()}`;
+      });
       yield* craftPipe(
         context,
         function* ({ update }) {
@@ -67,7 +70,10 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
       );
     });
     const replaySource = yield* source$('replaySource');
-    yield* state('sourceCount', 0, function* ({ update }) {
+    yield* state('sourceCount', 0, function* ({ state: received, update }) {
+      yield* craftComputed('receivedLabel', function* () {
+        return `Événements reçus : ${yield* received()}`;
+      });
       yield* on$(replaySource, () => update((count) => count + 1));
     });
     yield* craftMethod('emitReplaySource', function* () {
@@ -138,10 +144,7 @@ const ReplayMethods = craftComponent('ReplayMethods', () =>
         'Le second membre appelle la méthode exposée par le premier. Rejoue les deux boutons, notamment l’appel composé.',
       ),
       div({ class: example.toolbar }, [
-        span(function* () {
-          const { pipedCount } = yield* ReplayMethodsView();
-          return `Compteur : ${yield* pipedCount()}`;
-        }),
+        span(ReplayMethodsView.pipedCount.countLabel),
         button(
           'pipe-add-one',
           {
@@ -173,10 +176,7 @@ const ReplayMethods = craftComponent('ReplayMethods', () =>
         'Cette action émet sur une source Craft ; son compteur confirme que le consommateur a reçu l’événement.',
       ),
       div({ class: example.toolbar }, [
-        span(function* () {
-          const { sourceCount } = yield* ReplayMethodsView();
-          return `Événements reçus : ${yield* sourceCount()}`;
-        }),
+        span(ReplayMethodsView.sourceCount.receivedLabel),
         button(
           'source-emit',
           {

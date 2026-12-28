@@ -62,7 +62,7 @@ export const loadingOrders = craftComponent('loadingOrders', () =>
       ul(
         { class: [ui.list, ui.cell] },
         forNode(
-          LoadingOrdersView.recentOrders.settledValue,
+          LoadingOrdersView.recentOrders.orderRows,
           {
             track: (order) => order.id,
             empty: () => li({ class: ui.row }, 'Aucune commande'),
@@ -74,8 +74,7 @@ export const loadingOrders = craftComponent('loadingOrders', () =>
                   return (yield* order()).customer;
                 }),
                 span({ class: ui.detail }, function* () {
-                  const item = yield* order();
-                  return 'N° ' + item.id + ' · ' + item.city;
+                  return (yield* order()).detailLabel;
                 }),
               ]),
               span({ class: ui.amount }, function* () {

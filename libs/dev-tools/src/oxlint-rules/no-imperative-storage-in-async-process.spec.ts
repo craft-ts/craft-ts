@@ -49,4 +49,42 @@ describe('no-imperative-storage-in-async-process', () => {
       `),
     ).toBe(0);
   });
+
+  describe('one key per item, saved from a craftService', () => {
+    const FORMS_AGREE = [
+      RULE,
+      'craft-ts/prefer-boundary-shortcut',
+      'craft-ts/prefer-query-inline-service-read',
+    ];
+    const reports = (loader: string) =>
+      new RuleLinter({
+        plugins: { 'craft-ts': plugin },
+        rules: Object.fromEntries(FORMS_AGREE.map((rule) => [rule, 'error'])),
+      })
+        .lintText(
+          `
+          import { asyncProcess, craftService, LocalStorage, LocalStorageService } from '@craft-ts/core';
+          craftService({ name: 'Snooze', providedIn: 'global' }, function* () {
+            yield* asyncProcess('snooze', {
+              method: (id: string) => id,
+              loader: function* ({ params }) { ${loader} },
+            });
+          });
+        `,
+          'snooze.ts',
+        )[0]
+        .messages.map((message) => message.ruleId);
+
+    it('accepts the boundary shortcut, with every storage rule on', () => {
+      expect(
+        reports('yield* LocalStorage.setItem(`snooze-${params}`, "1");'),
+      ).toEqual([]);
+    });
+
+    it('still reports the browser global', () => {
+      expect(reports('localStorage.setItem(`snooze-${params}`, "1");')).toEqual(
+        [RULE],
+      );
+    });
+  });
 });

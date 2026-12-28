@@ -498,6 +498,40 @@ export interface ShortcutMemberCarrier<Request, Member> {
   readonly [SHORTCUT_MEMBER]: () => Generator<Request, Member, unknown>;
 }
 
+/** The type-only key of {@link ShortcutSignatureCarrier}. */
+export declare const SHORTCUT_SIGNATURE: unique symbol;
+
+/**
+ * The call of a generic member, as its shortcut must type it.
+ *
+ * A shortcut rewrites the result of the member it calls, and `infer` erases the
+ * type parameters of a call on the way: only the member can restate them. It
+ * extends this interface with a generic `call` whose generator yields
+ * `this['Request']`; the shortcut then fills `Request` with its own service.
+ */
+export interface ShortcutSignature {
+  readonly Request: unknown;
+  readonly call: unknown;
+}
+
+/** Type-only: a generic member that states its {@link ShortcutSignature}. */
+export interface ShortcutSignatureCarrier<Signature extends ShortcutSignature> {
+  readonly [SHORTCUT_SIGNATURE]?: Signature;
+}
+
+/** Whether a member states its signature; an `any` member states nothing. */
+export type HasShortcutSignature<Member> = 0 extends 1 & Member
+  ? false
+  : typeof SHORTCUT_SIGNATURE extends keyof Member
+    ? true
+    : false;
+
+/** The call a member states, yielding the request of the shortcut's service. */
+export type SignedShortcutCall<Member, Request> =
+  Member extends ShortcutSignatureCarrier<infer Signature>
+    ? (Signature & { readonly Request: Request })['call']
+    : never;
+
 function shortcutMemberOf(
   value: unknown,
 ): (() => Generator<unknown, unknown, unknown>) | undefined {
