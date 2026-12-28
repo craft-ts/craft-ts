@@ -149,12 +149,18 @@ export const { ReviewQueuePanelView, provideReviewQueuePanelView } =
               id: entry.decision.id ?? '',
               cardSubject: entry.card.subject,
               scenario: scenarioOf(entry.card.subject),
+              label: `${index + 1}. ${scenarioOf(entry.card.subject)}`,
               verdict: entry.decision.verdict,
               recorded: entry,
             }));
           }),
         ),
       );
+      yield* craftComputed('nextDisabled', function* () {
+        return (
+          (yield* inputs.activeIndex()) >= (yield* inputs.cards()).length - 1
+        );
+      });
       yield* craftExpose('t', t);
       yield* craftExpose('queueValue', queueValue);
       yield* craftExpose('regenerating', regenerating);
@@ -206,7 +212,6 @@ export const ReviewQueuePanel = craftComponent(
       sessionHistory,
       reopening,
       movePrevious,
-      cards,
       moveNext,
     } = inputs;
     return aside(
@@ -440,7 +445,7 @@ export const ReviewQueuePanel = craftComponent(
                 {
                   track: (entry) => `${entry.shape}:${entry.id}`,
                 },
-                (entry, index) =>
+                (entry) =>
                   li([
                     button(
                       'ReopenReviewDecision',
@@ -457,7 +462,7 @@ export const ReviewQueuePanel = craftComponent(
                       },
                       [
                         strong({ class: shell.historyTitle }, function* () {
-                          return `${(yield* index()) + 1}. ${(yield* entry()).scenario}`;
+                          return (yield* entry()).label;
                         }),
                         small({ class: shell.historyVerdict }, function* () {
                           return (yield* t()).previousVerdict(
@@ -507,7 +512,7 @@ export const ReviewQueuePanel = craftComponent(
                 class: reviewBits.button,
                 'data-hotkey': 'j',
                 disabled: function* () {
-                  return (yield* activeIndex()) >= (yield* cards()).length - 1;
+                  return yield* (yield* ReviewQueuePanelView()).nextDisabled();
                 },
                 click: moveNext,
               },

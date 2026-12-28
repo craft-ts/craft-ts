@@ -7,9 +7,27 @@ import {
   span,
   type Input,
 } from '@craft-ts/component';
+import {
+  craftComputed,
+  craftService,
+  withProviders,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { LoadingOrdersView } from './loading-orders.service';
 import { orderUi as ui } from './loading-orders.style';
+
+const { DispatchOrderButtonView, provideDispatchOrderButtonView } =
+  craftService(
+    { name: 'dispatchOrderButtonView', providedIn: 'toProvide' },
+    function* (inputs: {
+      readonly $provided: { readonly orderId: CraftServiceInput<number> };
+    }) {
+      yield* craftComputed('dispatchLabel', function* () {
+        return `Expédier la commande ${yield* inputs.$provided.orderId()}`;
+      });
+    },
+  );
 
 // The tracked id is stable over the lifetime of this row. Its mutation has
 // its own activity, error and receipt, independent of all other shipments.
@@ -22,9 +40,7 @@ export const dispatchRecentOrderButton = craftComponent(
         type: 'button',
         class: buttonUi.root,
         'data-variant': 'secondary',
-        'aria-label': function* () {
-          return 'Expédier la commande ' + (yield* inputs.orderId());
-        },
+        'aria-label': DispatchOrderButtonView.dispatchLabel,
         disabled: LoadingOrdersView.recentOrders.isLoading,
         click: function* () {
           yield* LoadingOrdersView.dispatchOrder.mutate(
@@ -35,6 +51,8 @@ export const dispatchRecentOrderButton = craftComponent(
       'Expédier',
     );
   },
+).pipe(
+  withProviders(({ orderId }) => [provideDispatchOrderButtonView({ orderId })]),
 );
 
 export const dispatchReceipt = craftComponent(

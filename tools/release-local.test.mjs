@@ -502,6 +502,7 @@ test('does not publish the bundler manifest the documentation build leaves behin
   try {
     write(join(build, 'index.html'), '<h1>new</h1>\n');
     write(join(build, 'guide.md'), '# Guide\n');
+    write(join(build, '.nojekyll'), '');
     write(join(build, 'static/client.js'), 'client\n');
     write(join(build, '.vite/manifest.json'), '{}\n');
     write(join(target, '.git/HEAD'), 'ref: refs/heads/main\n');
@@ -510,8 +511,31 @@ test('does not publish the bundler manifest the documentation build leaves behin
 
     assert.equal(existsSync(join(target, 'index.html')), true);
     assert.equal(existsSync(join(target, 'guide.md')), true);
+    assert.equal(existsSync(join(target, '.nojekyll')), true);
     assert.equal(existsSync(join(target, 'static/client.js')), true);
     assert.equal(existsSync(join(target, '.vite')), false);
+  } finally {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test('refuses a documentation build GitHub Pages would hand to Jekyll', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'craft-docs-sync-'));
+  const build = join(temporaryRoot, 'build');
+  const target = join(temporaryRoot, 'target');
+
+  try {
+    write(join(build, 'index.html'), '<h1>new</h1>\n');
+    write(join(target, 'index.html'), '<h1>published</h1>\n');
+
+    assert.throws(
+      () => syncBuiltDocumentation(build, target),
+      /missing \.nojekyll/,
+    );
+    assert.equal(
+      readFileSync(join(target, 'index.html'), 'utf8'),
+      '<h1>published</h1>\n',
+    );
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
   }
@@ -525,6 +549,7 @@ test('replaces published documentation while preserving repository metadata', ()
   try {
     write(join(build, 'index.html'), '<h1>new</h1>\n');
     write(join(build, 'assets/app.js'), 'new-app\n');
+    write(join(build, '.nojekyll'), '');
     write(join(target, 'old.html'), 'obsolete\n');
     write(join(target, '.git/HEAD'), 'ref: refs/heads/main\n');
     write(join(target, '.github/workflows/pages.yml'), 'name: Pages\n');

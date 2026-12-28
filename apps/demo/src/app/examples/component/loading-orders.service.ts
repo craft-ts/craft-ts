@@ -52,8 +52,14 @@ export const { LoadingOrdersView, provideLoadingOrdersView } = craftService(
         },
       },
       insertQueryPipe(
-        function* ({ reload }) {
+        function* ({ reload, resource }) {
           yield* craftMethod('refresh', () => reload());
+          yield* craftComputed('orderRows', function* () {
+            return (yield* resource.settledValue()).map((order) => ({
+              ...order,
+              detailLabel: `N° ${order.id} · ${order.city}`,
+            }));
+          });
         },
         insertReactOnMutation(dispatchOrder, {
           filter: () => true,
@@ -62,15 +68,6 @@ export const { LoadingOrdersView, provideLoadingOrdersView } = craftService(
               order.id === mutationValue.id ? { ...order, sent: true } : order,
             ),
         }),
-        // The text each row shows, composed here rather than in the view.
-        function* ({ settledState }) {
-          yield* craftComputed('rows', function* () {
-            return (yield* settledState()).map((order) => ({
-              ...order,
-              detail: 'N° ' + order.id + ' · ' + order.city,
-            }));
-          });
-        },
       ),
     );
   },

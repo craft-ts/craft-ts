@@ -32,6 +32,7 @@ const COLORS = ['#0f172a', '#ef4444', '#22c55e', '#3b82f6', '#eab308'];
 const COLOR_SWATCHES = COLORS.map((color) => ({
   color,
   fill: pixelColor(color),
+  chooseLabel: `Choose ${color}`,
 }));
 const benchmarkParams =
   typeof globalThis.location !== 'undefined'
@@ -103,20 +104,34 @@ export const { PixelArtView, providePixelArtView } = craftService(
               current.map((cell) => ({ ...cell, color: EMPTY_COLOR })),
             ),
           );
-          yield* craftComputed('paintedCount', function* () {
-            return (yield* state()).filter(({ color }) => color !== EMPTY_COLOR)
-              .length;
+          const paintedCount = yield* craftComputed(
+            'paintedCount',
+            function* () {
+              return (yield* state()).filter(
+                ({ color }) => color !== EMPTY_COLOR,
+              ).length;
+            },
+          );
+          const totalPaintActions = yield* craftComputed(
+            'totalPaintActions',
+            function* () {
+              return (yield* state()).reduce(
+                (total, { paintCount }) => total + paintCount,
+                0,
+              );
+            },
+          );
+          yield* craftComputed('paintedLabel', function* () {
+            return `Painted cells: ${yield* paintedCount()}/${INDEXES.length}`;
           });
-          yield* craftComputed('totalPaintActions', function* () {
-            return (yield* state()).reduce(
-              (total, { paintCount }) => total + paintCount,
-              0,
-            );
+          yield* craftComputed('clicksLabel', function* () {
+            return ` · Clicks: ${yield* totalPaintActions()}`;
           });
           yield* craftComputed('displayCells', function* () {
             return (yield* state()).map((cell) => ({
               ...cell,
               fill: pixelColor(cell.color),
+              title: `Cell ${cell.index + 1}`,
             }));
           });
         },
@@ -144,7 +159,7 @@ const PixelArt = craftComponent('PixelArt', () =>
             return assign(pixelVars.fill, (yield* swatch()).fill);
           },
           'aria-label': function* () {
-            return `Choose ${(yield* swatch()).color}`;
+            return (yield* swatch()).chooseLabel;
           },
           *click() {
             yield* PixelArtView.ui.setActiveColor((yield* swatch()).color);
@@ -163,12 +178,8 @@ const PixelArt = craftComponent('PixelArt', () =>
       'Clear',
     ),
     p({ class: example.row }, [
-      span(function* () {
-        return `Painted cells: ${yield* PixelArtView.cells.paintedCount()}/${INDEXES.length}`;
-      }),
-      span(function* () {
-        return ` · Clicks: ${yield* PixelArtView.cells.totalPaintActions()}`;
-      }),
+      span(PixelArtView.cells.paintedLabel),
+      span(PixelArtView.cells.clicksLabel),
     ]),
     div(
       { class: pixel.grid, role: 'grid' },
@@ -184,7 +195,7 @@ const PixelArt = craftComponent('PixelArt', () =>
               return assign(pixelVars.fill, (yield* cell()).fill);
             },
             title: function* () {
-              return `Cell ${(yield* cell()).index + 1}`;
+              return (yield* cell()).title;
             },
             *click() {
               yield* PixelArtView.cells.paintCell((yield* cell()).index);

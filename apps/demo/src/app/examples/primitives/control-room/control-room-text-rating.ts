@@ -58,7 +58,9 @@ export const TextField = craftComponent(
           placeholder: inputs.hint,
           value: ControlRoomTextFieldView.text,
           input: function* (event) {
-            yield* ControlRoomTextFieldView['writeText'](event.currentTarget.value);
+            yield* ControlRoomTextFieldView['writeText'](
+              event.currentTarget.value,
+            );
           },
         }),
       ]),
@@ -71,7 +73,10 @@ export const TextField = craftComponent(
 
 // -- Rating -----------------------------------------------------------------
 
-const STARS = [1, 2, 3, 4, 5];
+const STARS = [1, 2, 3, 4, 5].map((value) => ({
+  value,
+  label: `Rate ${value}`,
+}));
 
 export const { ControlRoomRatingView, provideControlRoomRatingView } =
   craftService(
@@ -101,7 +106,7 @@ export const Rating = craftComponent(
       span({ class: example.hint }, inputs.name),
       div(
         { class: controlRoom.actions },
-        forNode(STARS, { track: (star) => star }, (star) =>
+        forNode(STARS, { track: (star) => star.value }, (star) =>
           button(
             'ratingStar',
             {
@@ -109,17 +114,17 @@ export const Rating = craftComponent(
               class: buttonUi.root,
               'data-variant': 'link',
               'aria-label': function* () {
-                return `Rate ${yield* star()}`;
+                return (yield* star()).label;
               },
               click: function* () {
-                yield* ControlRoomRatingView['rate'](yield* star());
+                yield* ControlRoomRatingView['rate']((yield* star()).value);
               },
             },
             ifNode(
               'ratingStarFilled',
               function* () {
                 return (
-                  (yield* star()) <=
+                  (yield* star()).value <=
                   (yield* ControlRoomRatingView.stars.current())
                 );
               },

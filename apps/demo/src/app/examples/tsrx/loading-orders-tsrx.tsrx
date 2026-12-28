@@ -50,11 +50,11 @@ export const loadingOrdersTsrx = craftComponent('loadingOrdersTsrx', function* (
           </div>,
       })}
       <ul class={[ui.list, ui.cell]} use={pendingNode()}>
-        @for (const order of deepYieldable(LoadingOrdersView.recentOrders.rows); key order.id) {
+        @for (const order of deepYieldable(LoadingOrdersView.recentOrders.orderRows); key order.id) {
           <li class={ui.row}>
             <div class={ui.customer}>
               <span class={ui.name}>{order.customer}</span>
-              <span class={ui.detail}>{order.detail}</span>
+              <span class={ui.detail}>{order.detailLabel}</span>
             </div>
             <span class={ui.amount}>{order.amount}</span>
             <div class={ui.action}>

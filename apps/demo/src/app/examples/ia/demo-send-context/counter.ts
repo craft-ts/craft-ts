@@ -13,6 +13,7 @@ import {
   state,
   type CraftServiceInput,
   craftMethod,
+  craftComputed,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { sendContext } from './demo-send-context.style';
@@ -25,10 +26,17 @@ export const { SendContextCounterView, provideSendContextCounterView } =
     }) {
       const { initialValue } = inputs.$provided;
 
-      yield* state('counter', yield* initialValue(), function* ({ update }) {
-        yield* craftMethod('increment', () => update((value) => value + 1));
-        yield* craftMethod('decrement', () => update((value) => value - 1));
-      });
+      yield* state(
+        'counter',
+        yield* initialValue(),
+        function* ({ state: count, update }) {
+          yield* craftComputed('valueLabel', function* () {
+            return `Value: ${yield* count()}`;
+          });
+          yield* craftMethod('increment', () => update((value) => value + 1));
+          yield* craftMethod('decrement', () => update((value) => value - 1));
+        },
+      );
       yield* craftExpose('initialValue', initialValue);
     },
   );
@@ -38,10 +46,10 @@ export const SendContextCounterComponent = craftComponent(
   (_inputs: { readonly initialValue: Input<number> }) =>
     div({ class: sendContext.card }, [
       heading('Counter'),
-      p({ class: sendContext.value }, function* () {
-        const { counter } = yield* SendContextCounterView();
-        return `Value: ${yield* counter()}`;
-      }),
+      p(
+        { class: sendContext.value },
+        SendContextCounterView.counter.valueLabel,
+      ),
       div({ class: sendContext.buttons }, [
         button(
           'increment',

@@ -63,10 +63,14 @@ export const { SearchView, provideSearchView } = craftService(
         // minimal de l'indicateur, et un clic sur la page affichée y échouerait.
         yield* craftComputed('shownPage', function* () {
           const found = yield* resource.value();
+          const page = found?.page ?? 1;
+          const pageCount = found?.pageCount ?? 1;
+          const total = found?.total ?? 0;
           return {
-            page: found?.page ?? 1,
-            pageCount: found?.pageCount ?? 1,
-            total: found?.total ?? 0,
+            page,
+            pageCount,
+            total,
+            summaryLabel: `Page ${page} sur ${pageCount} · ${total} produit${total > 1 ? 's' : ''}`,
           };
         });
       },
@@ -255,9 +259,7 @@ export const CataloguePage = craftComponent(
                       '← Précédente',
                     ),
                     span({ 'aria-live': 'polite' }, function* () {
-                      const { page, pageCount, total } =
-                        yield* searchQuery.shownPage();
-                      return `Page ${page} sur ${pageCount} · ${total} produit${total > 1 ? 's' : ''}`;
+                      return (yield* searchQuery.shownPage()).summaryLabel;
                     }),
                     button(
                       'next-page',

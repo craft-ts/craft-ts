@@ -1084,7 +1084,7 @@ What each rule does:
 - `craft-ts/no-external-state-mutator`: rejects storing a `state(...)` insertion mutator (`set`, `update`, `patch`, `reload`, `cancelLoading`, or `reset`) in a variable or property declared outside that insertion. Keep the capability private and expose a named method that calls it; aliases and destructured context bindings are followed.
 - `craft-ts/no-imported-state-actions`: rejects mutable actions on imported bindings, including inside Craft callbacks. Resolve the owner through Craft DI and pass the needed capability as an explicit function input; the rule has no autofix.
 - `craft-ts/no-state-facade`: rejects custom callable state types that combine a synchronous mutation method with a reader. Expose state operations through a `state(...)` insertion and delegate writes with `yield*`.
-- `craft-ts/require-reactive-template-bindings`: requires signals, named Craft values, and component inputs to be read inside granular binding callbacks instead of during VNode construction; also keeps derived helper calls and data transformations out of those bindings. Static values, Craft readers, presentation conversions, message-catalog interpolation, renderer calls, and event/output callbacks remain valid.
+- `craft-ts/require-reactive-template-bindings`: requires signals, named Craft values, and component inputs to be read inside granular binding callbacks instead of during VNode construction; also keeps derived helper calls, data transformations, composed text and calculations out of those bindings. Static values, Craft readers, presentation conversions, message-catalog interpolation, renderer calls, and event/output callbacks remain valid.
 - `craft-ts/require-settled-template-read`: rejects raw Craft async results rendered without an explicit state read. Bind `settledValue` so TypeScript can check loading and exception boundaries.
 - `craft-ts/no-craft-use`: warns when `craftUse(...)` appears outside a test file. In business code, prefer a named Craft primitive and `yield*` in its generator. Keep `craftUse` for synchronous test boundaries, including focused tests of a generator. `craftUse(emitOutput(...))` is accepted: a listener or a subscriber that cannot be a generator has no other way to run an output.
 - `craft-ts/require-emit-output`: requires a component output to be run with `yield* emitOutput(output, ...args)`. A direct call drops a generator or `craftMethod` handler without running it. The rule autofixes a call statement inside a generator and adds the import; elsewhere make the handler a generator, or use `craftUse(emitOutput(output))` in a listener or subscriber that cannot be one. It needs type information.
@@ -2807,6 +2807,69 @@ span({ class: ui.listLinkTitle }, function* () {
 });
 ```
 
+#### Composed text and calculations
+
+A binding reads a value; it does not build one. The rule also rejects text
+composed with `yield*` (template literal or `+`) and arithmetic on reactive
+values.
+
+Before:
+
+```ts
+p(function* () {
+  return `Painted cells: ${yield* paintedCount()}/${total}`;
+});
+progress({
+  value: function* () {
+    return (yield* done()) * 100;
+  },
+});
+```
+
+After:
+
+```ts
+const paintedLabel = yield* craftComputed('paintedLabel', function* () {
+  return `Painted cells: ${yield* paintedCount()}/${total}`;
+});
+const percent = yield* craftComputed('percent', function* () {
+  return (yield* done()) * 100;
+});
+
+p(paintedLabel);
+progress({ value: percent });
+```
+
+For a list row, prepare the label in the computed that builds the rows. For a
+component input, compute it in a service provided by the component, or let the
+parent pass the finished label.
+
+With [`@craft-ts/i18n`](/guide/i18n/runtime#reactive-translation), the message
+in the catalogue composes the text. Give the translation directly to the
+template when its parameters are fixed, and call it in the computed when they
+are reactive:
+
+```ts
+// catalogue: items: plural(count, { one: msg`${count} item`, other: msg`${count} items` })
+p(I18n.translate('cart.title'));
+
+const summary = yield* craftComputed('summary', function* () {
+  return yield* t('cart.items', { count: yield* count() })();
+});
+p(summary);
+```
+
+These remain valid:
+
+- technical identifiers: `id`, `for`, `htmlFor`, `name`, `key`, `href`, `src`,
+  `class`, `style`, `data-*`, `aria-labelledby`, `aria-describedby`,
+  `aria-controls`, `aria-owns`, `aria-activedescendant` and view transition
+  names. Text a user reads or hears (`aria-label`, `title`, `alt`,
+  `placeholder`, component inputs) is still checked;
+- arithmetic on a `forNode` position, such as `(yield* index()) + 1`;
+- a comparison such as `(yield* page()) <= 1`. A calculation inside one of its
+  operands is still reported.
+
 There is no autofix: Oxlint cannot choose the owning insertion, computed name,
 or view-model shape. Craft primitive reads and calls used to construct render
 nodes remain allowed, as do message-catalog interpolation helpers and DOM
@@ -3280,9 +3343,15 @@ forNode(users, { track: (user) => user.id }, (user, index) =>
 
 // Accepted: the binding subscribes to the current position.
 forNode(users, { track: (user) => user.id }, (user, index) =>
-  p(function* () {
-    return `${(yield* index()) + 1}: ${(yield* user()).name}`;
-  }),
+  p([
+    function* () {
+      return (yield* index()) + 1;
+    },
+    ': ',
+    function* () {
+      return (yield* user()).name;
+    },
+  ]),
 );
 
 // Accepted: forward the reader to an Input<number>.

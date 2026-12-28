@@ -14,9 +14,15 @@ const users = craftSignal([
 ]);
 const NumberedList = craftComponent('NumberedList', () =>
   forNode(users, { track: (user) => user.id }, (user, index) =>
-    p(function* () {
-      return `${(yield* index()) + 1}. ${(yield* user()).name}`;
-    }),
+    p([
+      function* () {
+        return (yield* index()) + 1;
+      },
+      '. ',
+      function* () {
+        return (yield* user()).name;
+      },
+    ]),
   ),
 );
 // #endregion reactive-index
