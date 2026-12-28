@@ -6,6 +6,7 @@
  * browser hydrates, and writes the page, the 404 and the search index next to the
  * bundle. For a coding agent it also writes the Markdown of every page (`guide/a.md`),
  * `llms.txt` and `llms-full.txt`. For crawlers, `sitemap.xml` and `robots.txt`.
+ * For GitHub Pages, `.nojekyll`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
@@ -23,7 +24,7 @@ import type { Assets } from './document.ts';
 import { markdownFileOfRoute, pageDataFile } from '../page-data.ts';
 import { renderPage } from './render.ts';
 import { renderRobotsTxt, renderSitemap } from './sharing.ts';
-import { LLMS_INTRO, siteAt } from './site.ts';
+import { llmsIntro, siteAt } from './site.ts';
 
 /** `/` is `index.html`, `/guide/` is `guide/index.html`, `/guide/a` is `guide/a.html`. */
 export const fileOfRoute = (route: string): string =>
@@ -69,6 +70,9 @@ const main = async (): Promise<void> => {
   const origin = process.env['DOCS_ORIGIN'] ?? 'https://craft-ts.github.io';
   const srcRoot = docsSource();
   const assets = assetsOf(outDir, base);
+  const { version } = JSON.parse(
+    readFileSync(path.join(srcRoot, '../../libs/core/package.json'), 'utf8'),
+  ) as { readonly version: string };
   const docs = await createDocs({ srcRoot, site: siteAt(base) });
 
   const entries: SearchEntry[] = [];
@@ -106,6 +110,9 @@ const main = async (): Promise<void> => {
   const routes = pages.map(({ route }) => route);
   write(outDir, 'sitemap.xml', renderSitemap({ origin, base, routes }));
   write(outDir, 'robots.txt', renderRobotsTxt({ origin, base }));
+  // Without it GitHub Pages runs Jekyll, which turns each `.md` into its own HTML
+  // copy of the page and serves a 404 at the address `llms.txt` gives.
+  write(outDir, '.nojekyll', '');
   // A page is linked as its Markdown, where there is one: the agent reads it, not the layout.
   const markdownLink = (page: SearchEntry): string | undefined => {
     const file = markdownFileOfRoute(page.href);
@@ -116,7 +123,11 @@ const main = async (): Promise<void> => {
     'llms.txt',
     renderLlmsTxt(docs.site, entries, {
       origin,
-      ...LLMS_INTRO,
+      ...llmsIntro(
+        version,
+        (route) =>
+          `${origin}${withBase(base, `/${markdownFileOfRoute(route)}`)}`,
+      ),
       linkOf: markdownLink,
     }),
   );

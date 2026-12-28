@@ -33,6 +33,7 @@ const COLORS = ['#0f172a', '#ef4444', '#22c55e', '#3b82f6', '#eab308'];
 const COLOR_SWATCHES = COLORS.map((color) => ({
   color,
   fill: pixelColor(color),
+  chooseLabel: `Color ${color}`,
 }));
 // One past the highest id in the grid: ids stay unique without a counter
 // living outside the state.
@@ -138,10 +139,11 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
       );
       yield* craftMethod('reset', () => set(makeGrid()));
       yield* craftComputed('displayGrid', function* () {
-        return (yield* state()).map((row) =>
-          row.map((cell) => ({
+        return (yield* state()).map((row, rowIndex) =>
+          row.map((cell, columnIndex) => ({
             ...cell,
             fill: pixelColor(cell.color),
+            positionLabel: `Cell ${rowIndex + 1}, ${columnIndex + 1}`,
           })),
         );
       });
@@ -168,7 +170,7 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
             return assign(pixelVars.fill, (yield* swatch()).fill);
           },
           'aria-label': function* () {
-            return `Color ${(yield* swatch()).color}`;
+            return (yield* swatch()).chooseLabel;
           },
           *click() {
             yield* PixelArtMatrixView.activeColor.setColor(
@@ -204,7 +206,7 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
                   return assign(pixelVars.fill, (yield* cell()).fill);
                 },
                 'aria-label': function* () {
-                  return `Cell ${(yield* rowIndex()) + 1}, ${(yield* columnIndex()) + 1}`;
+                  return (yield* cell()).positionLabel;
                 },
                 longPressDuration: LONG_PRESS_DURATION_MS,
                 *onLongPress() {

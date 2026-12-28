@@ -121,6 +121,15 @@ export const { AdminView, provideAdminView } = craftService(
     const tokenOf = function* () {
       return (yield* session.currentSession())?.token ?? '';
     };
+    yield* craftComputed('sessionSubtitle', function* () {
+      return `Session de ${(yield* session.currentSession())?.user.name ?? ''} · le serveur vérifie les droits à chaque action.`;
+    });
+    yield* craftComputed('pendingDraftLabel', function* () {
+      const name = (yield* desk.productDraft())?.name.trim();
+      return name
+        ? `Brouillon de « ${name} » non enregistré.`
+        : 'Brouillon non enregistré.';
+    });
     // Le serveur a le dernier mot : une session expirée renvoie à l'écran de
     // connexion avec la raison ; un refus de droits s'affiche comme une erreur.
     const leaveOnAuthFailure = function* (result: unknown) {
@@ -268,7 +277,8 @@ export const { AdminView, provideAdminView } = craftService(
 );
 
 const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
-  const { adminStore, adminAction } = yield* AdminView();
+  const { adminStore, adminAction, sessionSubtitle, pendingDraftLabel } =
+    yield* AdminView();
   const session = yield* Session();
   const desk = yield* AdminDesk();
   const draft = desk.productDraft;
@@ -1128,9 +1138,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
       div([
         span({ class: 'eyebrow' }, 'Atelier · gestion'),
         heading({ class: 'page-title' }, 'Administration'),
-        p({ class: 'subtitle' }, function* () {
-          return `Session de ${(yield* session.currentSession())?.user.name ?? ''} · le serveur vérifie les droits à chaque action.`;
-        }),
+        p({ class: 'subtitle' }, sessionSubtitle),
       ]),
       div({ class: 'admin-head-actions' }, [
         a(
@@ -1205,12 +1213,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
       },
       () =>
         div({ class: 'notice pending-draft', role: 'status' }, [
-          span(function* () {
-            const name = (yield* draft())?.name.trim();
-            return name
-              ? `Brouillon de « ${name} » non enregistré.`
-              : 'Brouillon non enregistré.';
-          }),
+          span(pendingDraftLabel),
           button(
             'resume-draft',
             {
@@ -1286,8 +1289,19 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
   ]);
 }).pipe(withProviders(() => [provideAdminView()]));
 
+const { AdminAccessView } = craftService(
+  { name: 'adminAccessView', providedIn: 'function' },
+  function* () {
+    const session = yield* Session();
+    yield* craftComputed('deniedMessage', function* () {
+      return `La session ouverte est celle de ${(yield* session.currentSession())?.user.name ?? ''}, un compte client. Le serveur refuserait toute modification du catalogue.`;
+    });
+  },
+);
+
 const AdminPage = craftComponent('EcommerceAdminPage', function* () {
   const session = yield* Session();
+  const { deniedMessage } = yield* AdminAccessView();
   return main([
     ifNode(
       'admin-access',
@@ -1305,9 +1319,7 @@ const AdminPage = craftComponent('EcommerceAdminPage', function* () {
             div({ class: 'empty-state' }, [
               span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🔒'),
               heading({ class: 'page-title' }, 'Accès réservé à l’équipe'),
-              p({ class: 'lead' }, function* () {
-                return `La session ouverte est celle de ${(yield* session.currentSession())?.user.name ?? ''}, un compte client. Le serveur refuserait toute modification du catalogue.`;
-              }),
+              p({ class: 'lead' }, deniedMessage),
               div({ class: 'hero-actions center' }, [
                 button(
                   'switch-account',

@@ -42,7 +42,9 @@ describe('renderLlmsTxt', () => {
     expect(text.startsWith('# @craft-ts\n\n> The site\n')).toBe(true);
     expect(text.indexOf('## Overview')).toBeLessThan(text.indexOf('## State'));
     expect(text.indexOf('## State')).toBeLessThan(text.indexOf('## Other'));
-    expect(text).toContain('- [Local](https://x.dev/craft/guide/state/local): A value.');
+    expect(text).toContain(
+      '- [Local](https://x.dev/craft/guide/state/local): A value.',
+    );
   });
 
   it('speaks to an agent in its own title, summary and details, and links the Markdown it is given', () => {
@@ -51,13 +53,52 @@ describe('renderLlmsTxt', () => {
       title: '@craft-ts/core',
       description: 'Start here.',
       details: 'Run the MCP server.',
-      linkOf: (page) => (page.href === '/orphan' ? undefined : `/craft${page.href.replace(/\/$/, '')}.md`),
+      linkOf: (page) =>
+        page.href === '/orphan'
+          ? undefined
+          : `/craft${page.href.replace(/\/$/, '')}.md`,
     });
-    expect(text.startsWith('# @craft-ts/core\n\n> Start here.\n\nRun the MCP server.\n')).toBe(true);
+    expect(
+      text.startsWith(
+        '# @craft-ts/core\n\n> Start here.\n\nRun the MCP server.\n',
+      ),
+    ).toBe(true);
     expect(text).toContain('(https://x.dev/craft/guide/state/local.md)');
     expect(text).toContain('(https://x.dev/craft/guide.md)');
     // No Markdown for that page: it falls back to the page.
     expect(text).toContain('(https://x.dev/craft/orphan)');
+  });
+});
+
+describe('the line of a page in llms.txt', () => {
+  const render = (...listed: readonly SearchEntry[]) =>
+    renderLlmsTxt(site, listed, { origin: 'https://x.dev' });
+
+  it('takes the description of the page before its first sentence', () => {
+    const text = render({
+      ...entry('/guide/state/local', 'Local', 'There are six.'),
+      description: 'State owned by one component. Read it with yield*.',
+    });
+    expect(text).toContain(
+      '/guide/state/local): State owned by one component. Read it with yield*.\n',
+    );
+    expect(text).not.toContain('There are six');
+  });
+
+  it('removes the title only where the body opens with it', () => {
+    const text = render({
+      href: '/guide/state/local',
+      title: '/',
+      headings: [],
+      text: 'Read a/b. More.',
+    });
+    expect(text).toContain('): Read a/b.\n');
+  });
+
+  it('leaves the home page out', () => {
+    const text = render(entry('/', 'Home', 'Welcome.'), ...pages);
+    expect(text).not.toContain('[Home]');
+    expect(text).toContain('[Local]');
   });
 });
 

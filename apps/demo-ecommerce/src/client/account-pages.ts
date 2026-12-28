@@ -10,12 +10,29 @@ import {
   p,
   span,
 } from '@craft-ts/component';
-import { CraftRouterLink } from '@craft-ts/core';
+import { CraftRouterLink, craftComputed, craftService } from '@craft-ts/core';
 import { LoginPanel, roleLabel } from './login-panel';
 import { Session } from './shop-state';
 
+const { LoginView } = craftService(
+  { name: 'loginView', providedIn: 'function' },
+  function* () {
+    const session = yield* Session();
+    yield* craftComputed('greeting', function* () {
+      return `Bonjour ${(yield* session.currentSession())?.user.name ?? ''} !`;
+    });
+    yield* craftComputed('sessionSummary', function* () {
+      const user = (yield* session.currentSession())?.user;
+      return user
+        ? `Session ouverte avec ${user.email} · ${roleLabel[user.role]}.`
+        : '';
+    });
+  },
+);
+
 export const LoginPage = craftComponent('EcommerceLoginPage', function* () {
   const session = yield* Session();
+  const view = yield* LoginView();
   return main([
     ifNode(
       'signed-in',
@@ -32,15 +49,8 @@ export const LoginPage = craftComponent('EcommerceLoginPage', function* () {
               );
             },
           ),
-          heading({ class: 'page-title' }, function* () {
-            return `Bonjour ${(yield* session.currentSession())?.user.name ?? ''} !`;
-          }),
-          p({ class: 'lead' }, function* () {
-            const user = (yield* session.currentSession())?.user;
-            return user
-              ? `Session ouverte avec ${user.email} · ${roleLabel[user.role]}.`
-              : '';
-          }),
+          heading({ class: 'page-title' }, view.greeting),
+          p({ class: 'lead' }, view.sessionSummary),
           div({ class: 'hero-actions center' }, [
             ifNode(
               'can-admin',

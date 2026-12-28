@@ -21,7 +21,7 @@ import {
   routeOfFile,
   type SiteData,
 } from '@craft-ts/docs-ui/node';
-import { siteAt } from './site.ts';
+import { llmsIntro, siteAt } from './site.ts';
 
 /**
  * The real docs and the real navigation of the site, run through the site
@@ -179,16 +179,39 @@ describe('the data a build derives from the pages', () => {
     expect(describeBrokenLinks(findBrokenLinks(data.pages))).toEqual([]);
   });
 
-  it('writes an llms.txt with one section per group of the sidebars and a link per page', () => {
+  it('writes an llms.txt with one section per group of the sidebars and a link per page, the home page apart', () => {
     expect(data.llms.startsWith('# @craft-ts\n')).toBe(true);
     expect(data.llms).toContain('## Core concepts');
     expect(data.llms).toContain(
       '(https://craft-ts.github.io/craft/guide/state/local-state)',
     );
-    // Each page is listed once.
+    // Each page is listed once. The home page is what the header says.
     const links =
       data.llms.match(/\]\(https:\/\/craft-ts\.github\.io[^)]*\)/g) ?? [];
     expect(new Set(links).size).toBe(links.length);
-    expect(links.length).toBe(data.pages.length);
+    expect(links.length).toBe(data.pages.length - 1);
+  });
+});
+
+describe('what llms.txt says first', () => {
+  const linked: string[] = [];
+  const intro = llmsIntro('1.2.3', (route) => {
+    linked.push(route);
+    return `https://x.dev/craft${route}.md`;
+  });
+
+  it('gives the version it is handed and both ways in', () => {
+    expect(intro.title).toBe('CraftTS');
+    expect(intro.details).toContain('- Version: 1.2.3. Pre-1.0');
+    expect(intro.details).toContain('- It is not an Angular library.');
+    expect(intro.details.indexOf('## Evaluating CraftTS')).toBeLessThan(
+      intro.details.indexOf('## Writing CraftTS code'),
+    );
+  });
+
+  it('links pages that exist', () => {
+    const routes = discoverPages(SRC_ROOT).map((page) => page.route);
+    expect(linked.length).toBeGreaterThan(5);
+    expect(linked.filter((route) => !routes.includes(route))).toEqual([]);
   });
 });

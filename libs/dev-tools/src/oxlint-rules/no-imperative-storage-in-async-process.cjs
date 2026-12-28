@@ -10,12 +10,12 @@ module.exports = {
     type: 'suggestion',
     docs: {
       description:
-        'Disallow writing browser storage from the loader of an asyncProcess.',
+        'Disallow writing browser storage from the loader of an asyncProcess, except through a Craft boundary in a craftService.',
     },
     schema: [],
     messages: {
       storage:
-        'This asyncProcess loader writes browser storage itself. Use insertPersisted(craftUnique({ storeName, key }), ...) to persist reactive state, or inject a storage adapter in a craftService for explicit storage operations.',
+        'This asyncProcess loader writes browser storage itself. Use insertPersisted(craftUnique({ storeName, key }), ...) to persist reactive state, or, for a key built from the params, declare the asyncProcess in a craftService and write with yield* LocalStorage.setItem(key, value).',
     },
   },
 
@@ -39,9 +39,10 @@ module.exports = {
       'Program:exit'() {
         const reported = new Set();
         for (const [loader, insideService] of loaders) {
-          for (const { node, kind, method, adapter } of callsOf(loader)) {
+          for (const { node, kind, method, browserGlobal } of callsOf(loader)) {
             if (kind !== 'storage' || !STORAGE_WRITES.has(method)) continue;
-            if (reported.has(node) || (adapter && insideService)) continue;
+            if (reported.has(node) || (insideService && !browserGlobal))
+              continue;
             reported.add(node);
             context.report({ node, messageId: 'storage' });
           }

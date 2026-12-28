@@ -36,8 +36,15 @@ export const { SsrClientOnlyPageView, provideSsrClientOnlyPageView } =
           return { width, visits };
         },
       });
-      yield* craftComputed('resolvedPagesClientOnlyPage', function* () {
-        return yield* settled(data);
+      const resolved = yield* craftComputed(
+        'resolvedPagesClientOnlyPage',
+        function* () {
+          return yield* settled(data);
+        },
+      );
+      yield* craftComputed('widthAndVisitsLabel', function* () {
+        const value = yield* resolved();
+        return `${value.width}px · ${value.visits} visite(s)`;
       });
     },
   );
@@ -63,11 +70,10 @@ export const ClientOnlyPage = craftComponent('SsrClientOnlyPage', () =>
             'client-only',
           ),
           h2({ class: pageStyle.cardTitle }, 'Donnée navigateur'),
-          div({ class: pageStyle.pendingBox }, function* () {
-            const value =
-              yield* SsrClientOnlyPageView.resolvedPagesClientOnlyPage();
-            return `${value.width}px · ${value.visits} visite(s)`;
-          }),
+          div(
+            { class: pageStyle.pendingBox },
+            SsrClientOnlyPageView.widthAndVisitsLabel,
+          ),
         ]),
         article({ class: pageStyle.card }, [
           h2(

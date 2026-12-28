@@ -1,3 +1,7 @@
+---
+description: "Write components as TypeScript functions, with inputs, outputs, their own providers and no separate template."
+---
+
 # Components
 
 A Craft component is a **function**, not a class. No decorator, no separate

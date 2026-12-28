@@ -217,6 +217,25 @@ type UnionToIntersection<Union> = (
   ? Intersection
   : never;
 
+/**
+ * The reader a bound generator returns: `p(I18n.translate('key'))`. The
+ * renderer drives the generator, then binds the reader it gets, so the child
+ * asks for what that reader asks for.
+ */
+type ReturnedReader<Value> =
+  IsAny<Value> extends true
+    ? never
+    : Value extends Generator<unknown, infer Returned, never>
+      ? IsAny<Returned> extends true
+        ? never
+        : Extract<Returned, (...args: never[]) => unknown>
+      : never;
+
+/** `never` has to answer `{}`: intersected, it would erase the yields' needs. */
+type ReturnedReaderDependencies<Reader> = [Reader] extends [never]
+  ? {}
+  : CraftNodeChildrenDependenciesOf<Reader>;
+
 type CraftNodeChildrenDependenciesOf<Value> =
   IsAny<Value> extends true
     ? {}
@@ -233,7 +252,8 @@ type CraftNodeChildrenDependenciesOf<Value> =
           : CraftNodeChildrenDependenciesOf<Child>
         : Value extends object
           ? Value extends Generator<infer Yielded, any, any>
-            ? ServiceDependencyMapFromYielded<Yielded>
+            ? ServiceDependencyMapFromYielded<Yielded> &
+                ReturnedReaderDependencies<ReturnedReader<Value>>
             : typeof CRAFT_NODE_DEPS extends keyof Value
               ? // Read the property itself. Through the carrier type, `infer`
                 // is constrained to `object`, `1 & Dependencies` reduces to
@@ -1365,8 +1385,20 @@ type ContentChildrenFromProps<Props extends object> =
           : never
     : never;
 
+/** The shortcuts called in an input: `Card({ label: I18n.translate('key') })`. */
+type ShortcutCallsFromProps<Props extends object> =
+  Props[keyof Props] extends infer Value
+    ? IsAny<Value> extends true
+      ? never
+      : Value extends Generator<unknown, unknown, never>
+        ? Value
+        : never
+    : never;
+
 export type ContentDependenciesFromProps<Props extends object> =
-  CraftNodeChildrenDependencies<ContentChildrenFromProps<Props>>;
+  CraftNodeChildrenDependencies<
+    ContentChildrenFromProps<Props> | ShortcutCallsFromProps<Props>
+  >;
 
 export type ContentFieldExceptionsFromProps<Props extends object> =
   CraftNodeChildrenRawFieldExceptions<ContentChildrenFromProps<Props>>;
@@ -1674,15 +1706,15 @@ type CraftNodeDirectPendingSources<
  */
 export type CraftNodeChildrenAsyncSources<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
-    ? CraftNodeDirectPendingSources<Child, true>
-    : CraftNodeDirectPendingSources<Value, true>
+    ? CraftNodeDirectPendingSources<Child | ReturnedReader<Child>, true>
+    : CraftNodeDirectPendingSources<Value | ReturnedReader<Value>, true>
   : never;
 
 /** The demands of a value placed where the phase it reads is not shown. */
 export type CraftNodeChildrenDemandedSources<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
-    ? CraftNodeDirectPendingSources<Child, false>
-    : CraftNodeDirectPendingSources<Value, false>
+    ? CraftNodeDirectPendingSources<Child | ReturnedReader<Child>, false>
+    : CraftNodeDirectPendingSources<Value | ReturnedReader<Value>, false>
   : never;
 
 /**
@@ -1751,8 +1783,8 @@ type CraftNodeDirectSettledExceptions<Value> =
 
 export type CraftNodeChildrenSettledExceptions<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
-    ? CraftNodeDirectSettledExceptions<Child>
-    : CraftNodeDirectSettledExceptions<Value>
+    ? CraftNodeDirectSettledExceptions<Child | ReturnedReader<Child>>
+    : CraftNodeDirectSettledExceptions<Value | ReturnedReader<Value>>
   : never;
 
 type CraftNodeDirectHeadingNeed<Value> =

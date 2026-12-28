@@ -18,6 +18,10 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
 import {
+  describeBrokenLinks,
+  waitForPublishedLinks,
+} from './check-published-docs.mjs';
+import {
   extractChangelogEntry,
   parseReleaseVersion,
   releaseDependencyRange,
@@ -367,6 +371,12 @@ export function syncBuiltDocumentation(buildRoot, targetDocsRoot) {
     );
   }
 
+  if (!existsSync(join(buildRoot, '.nojekyll'))) {
+    throw new Error(
+      `Documentation build is missing .nojekyll in ${buildRoot}: GitHub Pages would not serve the Markdown pages.`,
+    );
+  }
+
   const preservedEntries = new Set(['.git', '.github', 'CNAME']);
   for (const entry of readdirSync(targetDocsRoot)) {
     if (!preservedEntries.has(entry)) {
@@ -380,6 +390,20 @@ export function syncBuiltDocumentation(buildRoot, targetDocsRoot) {
       recursive: lstatSync(join(buildRoot, entry)).isDirectory(),
     });
   }
+}
+
+/**
+ * The site is deployed by GitHub after the push, so its links are only known to
+ * work once it is online. The packages are out by then: this reports, it never fails.
+ */
+async function reportPublishedDocumentation() {
+  process.stdout.write('\nChecking the published documentation links...\n');
+  const { checked, broken } = await waitForPublishedLinks();
+  process.stdout.write(
+    checked > 0 && broken.length === 0
+      ? `${checked} links of llms.txt answer.\n`
+      : `Warning: ${describeBrokenLinks({ checked, broken })}\nThe site may still be deploying. Check again with: node tools/check-published-docs.mjs\n`,
+  );
 }
 
 function git(path, args, options = {}) {
@@ -1225,6 +1249,7 @@ async function main(args) {
   }
 
   rmSync(artifactsDirectory, { recursive: true, force: true });
+  if (docsChanged) await reportPublishedDocumentation();
   process.stdout.write(
     `\nPublished ${release.version}. Documentation and StackBlitz sources are up to date.\n`,
   );

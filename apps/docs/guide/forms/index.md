@@ -1,3 +1,7 @@
+---
+description: "Derive a form from a state, with typed field validation and submission to a mutation."
+---
+
 # Forms
 
 There is no `FormBuilder` here. **A form is derived from a state** — its field
@@ -276,8 +280,6 @@ const nameField = form.selectName();
 const emailField = form.selectEmail();
 const valid = yield* form.valid(); // false: both fields are empty
 ```
-
-> Note: It only works with the `state` primitive from now.
 
 > Note: the members of the form tree (`valid`, `value`, `errors`, `submitting`,
 > `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on `form.name`,

@@ -1,5 +1,6 @@
 import { withProviders, craftExpose, craftService } from '@craft-ts/core';
 import {
+  button,
   craftComponent,
   div,
   heading,
@@ -11,12 +12,14 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
+import { buttonUi } from '@craft-ts/ui/style';
 import {
   ClientCurrency,
   provideClientCurrency,
   provideClientUnits,
 } from './i18n.service';
 import { I18n } from './i18n-runtime.service';
+import { DemoCart, provideDemoCart } from './demo-cart.service';
 import { example } from '../shared/example.style';
 
 type DemoClientId = 'acme' | 'globex';
@@ -116,6 +119,25 @@ export const TypeSafeI18nDemo = craftComponent('TypeSafeI18nDemo', () =>
         p(TypeSafeI18nDemoView.translate('page.items', { count: 1 })),
       ]),
       div({ class: example.box }, [
+        strong({ class: example.label }, 'Reactive parameter'),
+        p(
+          { id: 'i18n-cart' },
+          TypeSafeI18nDemoView.translate('page.cart', {
+            count: DemoCart.count,
+          }),
+        ),
+        button(
+          'i18n-add',
+          {
+            class: buttonUi.root,
+            id: 'i18n-add',
+            type: 'button',
+            click: DemoCart.count.add,
+          },
+          TypeSafeI18nDemoView.translate('page.addToCart'),
+        ),
+      ]),
+      div({ class: example.box }, [
         strong({ class: example.label }, 'Custom token'),
         p(TypeSafeI18nDemoView.translate('page.status', { status: 'paid' })),
         p(TypeSafeI18nDemoView.translate('page.custom')),
@@ -157,6 +179,7 @@ export const TypeSafeI18nDemo = craftComponent('TypeSafeI18nDemo', () =>
     provideTypeSafeI18nDemoView(),
     provideClientCurrency(),
     provideClientUnits(),
+    provideDemoCart(),
   ]),
 );
 

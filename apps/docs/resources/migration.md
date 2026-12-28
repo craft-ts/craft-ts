@@ -1,3 +1,7 @@
+---
+description: "Upgrade an application to a newer CraftTS version, or convert an existing one with the craft-migrate codemods."
+---
+
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:
@@ -626,6 +630,8 @@ exception it could ignore.
 
 Each rule is described in [Oxlint rules](/guide/routing/oxlint-rules).
 
+- `craft-ts/require-reactive-template-bindings` also reports text composed with
+  `yield*` and calculations in a template: move them to a `craftComputed`.
 - `craft-ts/require-emit-output`: call an output with `yield* emitOutput(output)`.
   A direct call dropped a handler written as a generator. `oxlint --fix` rewrites
   calls made in a generator.

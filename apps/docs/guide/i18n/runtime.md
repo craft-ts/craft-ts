@@ -62,8 +62,31 @@ yields like any other Craft reader. One service owns the locale for the whole
 app; components consume it rather than each building a local binding, which is
 what keeps two components from disagreeing about which language is on screen.
 
-A reader can also feed a `craftComputed` — a count label or a summary derived
-from other state:
+### A reader as a parameter
+
+A parameter takes its value, or a Craft reader of that value: a service member
+(`Cart.count`), a `state` or `craftComputed`, a component input, or an inline
+`function* () { return yield* …; }`. Both can be mixed in one call.
+
+<<< @/tests/snippets/guide/i18n/runtime/runtime.spec.ts#reader-parameter
+
+A reader of the wrong type is an error on the parameter's line, and the bound
+translator asks the route for the reader's services and the template for its
+loading states and exceptions, as `p(reader)` would.
+
+`I18n.translate(...)`, and the member a view exposes with
+`craftExpose('translate', I18n.translate)`, are checked the same way. Expose the
+translator with `craftExpose`: `craftMethod` wraps it, and the wrapper's type
+forgets which parameters go with which key.
+
+The reader is read once per render, then goes through the token's `parse` and
+`validate` like a value. Every function given as a parameter is called as a
+reader. Only a bound translator accepts one: `t` and `translate` on the runtime
+are synchronous.
+
+### A translation read by a computed
+
+Use a `craftComputed` for a summary that several places reuse:
 
 ```ts
 const language = yield* state('language', 'en');
@@ -75,8 +98,10 @@ yield* craftComputed('summary', function* () {
 
 The translator's type records the dependency it was bound to, which is how
 `craft-ts/no-craft-computed-side-effects` proves that this reader only reads:
-it accepts the reader when that dependency is a reactive Craft read and the
-message has no DI-aware token. A translator bound to any other generator, or a
+it accepts the reader when that dependency is a reactive Craft read, the
+message has no DI-aware token and every reader parameter is a pure read too (a
+`state`, `craftComputed`, input, or a generator of the same file that only
+reads). A translator bound to any other generator, or a
 message whose token resolves a service, is still rejected in a computed; read
 that one in a template binding.
 
