@@ -4,6 +4,12 @@ import { expect, it } from 'vitest';
 // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
 import { craftSignal } from '@craft-ts/core';
 import {
+  craftComputed,
+  craftService,
+  withProviders,
+  type CraftServiceInput,
+} from '@craft-ts/core';
+import {
   craftComponent,
   forNode,
   p,
@@ -17,13 +23,18 @@ const users = craftSignal([
 ]);
 
 // #region reactive-index-input
+const { PositionView, providePositionView } = craftService(
+  { name: 'PositionView', providedIn: 'toProvide' },
+  function* (inputs: { $provided: { position: CraftServiceInput<number> } }) {
+    yield* craftComputed('label', function* () {
+      return `Position ${(yield* inputs.$provided.position()) + 1}`;
+    });
+  },
+);
 const Position = craftComponent(
   'Position',
-  (inputs: { position: Input<number> }) =>
-    p(function* () {
-      return `Position ${(yield* inputs.position()) + 1}`;
-    }),
-);
+  (_inputs: { position: Input<number> }) => p(PositionView.label),
+).pipe(withProviders(({ position }) => [providePositionView({ position })]));
 const Positions = craftComponent('Positions', () =>
   forNode(users, { track: (user) => user.id }, (_user, index) =>
     Position({ position: index }),

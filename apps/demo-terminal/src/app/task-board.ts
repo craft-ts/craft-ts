@@ -20,9 +20,7 @@ export const TaskBoard = craftComponent('TerminalTaskBoard', () =>
         // wheel scrolls it.
         height: 5,
         color: 'cyan',
-        title: function* () {
-          return `Tasks · ${yield* Tasks.board.progress()}`;
-        },
+        title: Tasks.board.boardTitle,
         // One gesture, one action: the board works out what the key means.
         keydown: function* (event) {
           yield* Tasks.board.press(event.key);

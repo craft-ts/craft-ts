@@ -2,7 +2,12 @@
  * The app's state: plain Craft, nothing about the platform. The same service
  * would run in a browser app unchanged.
  */
-import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 
 export interface Task {
   readonly label: string;
@@ -53,30 +58,32 @@ function pressKey(board: Board, key: string): Board {
 export const { Tasks, provideTasks } = craftService(
   { name: 'tasks', providedIn: 'toProvide' },
   function* () {
-    yield* state(
-      'board',
-      INITIAL_BOARD,
-      function* ({ state: board, update }) {
-        yield* craftMethod('press', (key: string) => update((current) => pressKey(current, key)));
-        yield* craftMethod('select', (index: number) =>
-          update((current) => ({ ...current, selected: index })));
-        yield* craftComputed('lines', function* () {
-            const { tasks, selected } = yield* board();
-            return tasks.map((task, index) => {
-              const color: LineColor = task.done ? 'green' : 'gray';
-              return {
-                label: `${task.done ? '✔' : '·'} ${task.label}`,
-                color,
-                selected: index === selected,
-                index,
-              };
-            });
-          });
-        yield* craftComputed('progress', function* () {
-            const { tasks } = yield* board();
-            return `${tasks.filter((task) => task.done).length}/${tasks.length} done`;
-          });
-      },
-    );
+    yield* state('board', INITIAL_BOARD, function* ({ state: board, update }) {
+      yield* craftMethod('press', (key: string) =>
+        update((current) => pressKey(current, key)),
+      );
+      yield* craftMethod('select', (index: number) =>
+        update((current) => ({ ...current, selected: index })),
+      );
+      yield* craftComputed('lines', function* () {
+        const { tasks, selected } = yield* board();
+        return tasks.map((task, index) => {
+          const color: LineColor = task.done ? 'green' : 'gray';
+          return {
+            label: `${task.done ? '✔' : '·'} ${task.label}`,
+            color,
+            selected: index === selected,
+            index,
+          };
+        });
+      });
+      const progress = yield* craftComputed('progress', function* () {
+        const { tasks } = yield* board();
+        return `${tasks.filter((task) => task.done).length}/${tasks.length} done`;
+      });
+      yield* craftComputed('boardTitle', function* () {
+        return `Tasks · ${yield* progress()}`;
+      });
+    });
   },
 );

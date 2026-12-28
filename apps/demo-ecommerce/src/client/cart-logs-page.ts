@@ -53,8 +53,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                     return (yield* product()).name;
                   }),
                   span({ class: 'muted' }, function* () {
-                    const item = yield* product();
-                    return `${item.priceLabel} · ${item.stock} en stock`;
+                    return (yield* product()).stockLabel;
                   }),
                 ]),
                 button(
@@ -63,7 +62,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                     type: 'button',
                     class: 'button cart-logs-add',
                     'aria-label': function* () {
-                      return `Ajouter ${(yield* product()).name} au panier`;
+                      return (yield* product()).addLabel;
                     },
                     *click() {
                       yield* CartLogsPageState.addProduct(
@@ -80,9 +79,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
       aside({ class: 'summary cart-logs-summary' }, [
         div({ class: 'cart-logs-section-head' }, [
           heading({ level: 2, class: 'summary-title' }, 'Votre panier'),
-          span({ class: 'cart-logs-count' }, function* () {
-            return `${yield* cart.itemCount()} article(s)`;
-          }),
+          span({ class: 'cart-logs-count' }, cart.itemCountLabel),
         ]),
         div(
           { class: 'cart-logs-lines' },
@@ -103,8 +100,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                     return (yield* line()).product?.name ?? 'Produit';
                   }),
                   span({ class: 'muted' }, function* () {
-                    const value = yield* line();
-                    return `${value.quantity} × ${value.unitPriceLabel}`;
+                    return (yield* line()).quantityLabel;
                   }),
                 ]),
                 div({ class: 'cart-logs-controls' }, [
@@ -114,7 +110,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                       type: 'button',
                       class: 'stepper-button',
                       'aria-label': function* () {
-                        return `Diminuer ${(yield* line()).product?.name ?? 'le produit'}`;
+                        return (yield* line()).decreaseLabel;
                       },
                       *click() {
                         yield* CartLogsPageState.changeQuantity(
@@ -137,7 +133,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                       type: 'button',
                       class: 'stepper-button',
                       'aria-label': function* () {
-                        return `Augmenter ${(yield* line()).product?.name ?? 'le produit'}`;
+                        return (yield* line()).increaseLabel;
                       },
                       disabled: function* () {
                         const value = yield* line();
@@ -158,7 +154,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                       type: 'button',
                       class: 'cart-logs-remove',
                       'aria-label': function* () {
-                        return `Retirer ${(yield* line()).product?.name ?? 'le produit'} du panier`;
+                        return (yield* line()).removeLabel;
                       },
                       *click() {
                         yield* CartLogsPageState.removeProduct(

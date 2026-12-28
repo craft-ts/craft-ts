@@ -17,6 +17,7 @@ import {
   isGenerator,
   state,
   craftMethod,
+  craftComputed,
 } from '@craft-ts/core';
 import { componentUi } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -31,10 +32,14 @@ interface DemoUser {
   readonly name: string;
 }
 
+interface DemoUserRow extends DemoUser {
+  readonly removeLabel: string;
+}
+
 const userCard = craftComponent(
   'userCard',
   (inputs: {
-    readonly user: Input<DemoUser>;
+    readonly user: Input<DemoUserRow>;
     readonly onRemove: Output<(user: DemoUser) => void>;
   }) =>
     div(
@@ -58,7 +63,7 @@ const userCard = craftComponent(
               yield* emitRemove(inputs.onRemove, yield* inputs.user());
             },
             'aria-label': function* () {
-              return `Remove ${(yield* inputs.user()).name}`;
+              return (yield* inputs.user()).removeLabel;
             },
           },
           'Remove',
@@ -76,7 +81,13 @@ export const { ComponentDemoView, provideComponentDemoView } = craftService(
         { id: 1, name: 'Ada Lovelace' },
         { id: 2, name: 'Grace Hopper' },
       ] satisfies DemoUser[],
-      function* ({ update }) {
+      function* ({ state: users, update }) {
+        yield* craftComputed('rows', function* () {
+          return (yield* users()).map((user) => ({
+            ...user,
+            removeLabel: `Remove ${user.name}`,
+          }));
+        });
         yield* craftMethod('addUser', () =>
           update((current) => {
             const id = Math.max(0, ...current.map((user) => user.id)) + 1;
@@ -111,7 +122,7 @@ export const componentDemo = craftComponent('componentDemo', () =>
     div(
       { class: componentUi.list },
       forNode(
-        ComponentDemoView.users,
+        ComponentDemoView.users.rows,
         {
           track: (user) => user.id,
           empty: () => p({ class: componentUi.error }, 'No users'),
