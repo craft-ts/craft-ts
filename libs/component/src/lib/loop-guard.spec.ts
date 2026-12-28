@@ -149,6 +149,47 @@ describe('expectRouteToSettle', () => {
 });
 
 describe('provideCraftLoopGuard', () => {
+  it('does not take a list rendered on a slow machine for a leak', async () => {
+    const id = ++sequence;
+    const rowService = craftService(
+      { name: `loopGuardRow${id}`, providedIn: 'toProvide' },
+      function* () {
+        yield* query('detail', {
+          params: () => true as const,
+          loader: async () => 1,
+        });
+      },
+    ) as unknown as Record<string, () => Generator<unknown, unknown, unknown>>;
+    const Row = craftComponent(`LoopGuardRow${id}`, function* () {
+      yield* rowService[`LoopGuardRow${id}`]!();
+      return p('row');
+    }).pipe(
+      withProviders(() => [rowService[`provideLoopGuardRow${id}`]!()] as never),
+    );
+    const List = craftComponent(`LoopGuardList${id}`, function* () {
+      return div(Array.from({ length: 30 }, () => Row({})));
+    });
+    let at = 0;
+    const rendered = await renderCraftComponent(List, {
+      providers: provideCraftLoopGuard({
+        console: false,
+        // Every reading of the clock is 5 ms after the previous one.
+        now: () => (at += 5),
+      }) as never,
+    });
+    const guard = ɵloopGuardOf(rendered.injector)!;
+    expect(
+      guard.activity().find((entry) => entry.kind === 'instantiation')?.total,
+    ).toBe(30);
+    // Each row ran its loader once: counted, but no restart.
+    expect(
+      guard.activity().find((entry) => entry.kind === 'loader-restart'),
+    ).toMatchObject({ total: 30, inWindow: 0 });
+    expect(guard.reports()).toEqual([]);
+    dismissLoopGuardBanner();
+    rendered.destroy();
+  });
+
   it('shows an alert in the page when a suspicion is raised', async () => {
     const { Page } = sessionsPage();
     const rendered = await renderCraftComponent(Page, {
