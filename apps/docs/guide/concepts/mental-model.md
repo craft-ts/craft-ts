@@ -1,3 +1,7 @@
+---
+description: "The principles of CraftTS: declare named state, read dependencies with yield*, and derive the rest."
+---
+
 # The mental model
 
 Three words describe everything `@craft-ts` does: **declare, yield, derive.**

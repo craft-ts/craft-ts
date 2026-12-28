@@ -1,3 +1,7 @@
+---
+description: "Test a service with a register of its dependencies that the compiler checks for completeness."
+---
+
 # Testing services
 
 Most test setups let you forget a dependency and find out at runtime. This one

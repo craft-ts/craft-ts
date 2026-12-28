@@ -1,3 +1,7 @@
+---
+description: "How types, lint rules, the renderer and tests help a CraftTS application target WCAG 2.2 level AA."
+---
+
 # Accessibility
 
 Craft already enforces exhaustive exceptions, `asyncStateNode`, and reactive

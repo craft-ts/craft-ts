@@ -1,3 +1,7 @@
+---
+description: "Render a CraftTS application on the server, transfer its state and hydrate the page in the browser, with the current limits."
+---
+
 # SSR and hydration
 
 Craft can render a complete application to deterministic HTML on the server,

@@ -1,10 +1,11 @@
 /**
  * `llms.txt`: the site as a list a language model can read first.
  *
- * One section per sidebar group, one line per page with its title and, when the
- * page has one, the sentence that opens it. A page no sidebar lists still
- * appears, under "Other": a model should not miss a page because the navigation
- * forgot it.
+ * One section per sidebar group, one line per page with its title and what it is
+ * about: the `description` of its front matter, or the sentence that opens it. A
+ * page no sidebar lists still appears, under "Other": a model should not miss a
+ * page because the navigation forgot it. The home page is not listed: the header
+ * of the file says what it says.
  */
 import type { SearchEntry } from './search.ts';
 import {
@@ -37,13 +38,20 @@ const firstSentence = (text: string): string => {
   return sentence.length > 200 ? `${sentence.slice(0, 197)}…` : sentence;
 };
 
+/** The body of a page without the title it opens with. */
+const bodyOf = (page: SearchEntry): string =>
+  page.text.startsWith(page.title)
+    ? page.text.slice(page.title.length)
+    : page.text;
+
 const groupsOf = (
   entries: readonly SidebarEntry[],
   trail: readonly string[] = [],
 ): readonly { readonly name: string; readonly links: readonly string[] }[] => {
   const own = entries.flatMap((entry) => (entry.link ? [entry.link] : []));
   const groups: { name: string; links: readonly string[] }[] = [];
-  if (own.length > 0) groups.push({ name: trail.join(' — ') || 'Overview', links: own });
+  if (own.length > 0)
+    groups.push({ name: trail.join(' — ') || 'Overview', links: own });
   for (const entry of entries) {
     if (entry.items) {
       groups.push(...groupsOf(entry.items, [...trail, entry.text]));
@@ -61,7 +69,10 @@ interface Section {
  * The pages in the order of the sidebar, one section per group, then the ones no
  * sidebar lists under "Other". `llms.txt` and `llms-full.txt` both read in it.
  */
-const sectionsOf = (site: SiteConfig, pages: readonly SearchEntry[]): readonly Section[] => {
+const sectionsOf = (
+  site: SiteConfig,
+  pages: readonly SearchEntry[],
+): readonly Section[] => {
   const byRoute = new Map(
     pages.map((page) => [normalizePath(page.href, site.base), page] as const),
   );
@@ -80,7 +91,9 @@ const sectionsOf = (site: SiteConfig, pages: readonly SearchEntry[]): readonly S
       if (found.length > 0) sections.push({ name: group.name, pages: found });
     }
   }
-  const rest = pages.filter((page) => !listed.has(normalizePath(page.href, site.base)));
+  const rest = pages.filter(
+    (page) => !listed.has(normalizePath(page.href, site.base)),
+  );
   if (rest.length > 0) sections.push({ name: 'Other', pages: rest });
   return sections;
 };
@@ -92,7 +105,7 @@ export const renderLlmsTxt = (
 ): string => {
   const line = (page: SearchEntry): string => {
     const target = options.linkOf?.(page) ?? withBase(site.base, page.href);
-    const summary = firstSentence(page.text.replace(page.title, '').trim());
+    const summary = page.description ?? firstSentence(bodyOf(page));
     return `- [${page.title}](${options.origin}${target})${summary ? `: ${summary}` : ''}`;
   };
 
@@ -100,7 +113,10 @@ export const renderLlmsTxt = (
   const out: string[] = [`# ${options.title ?? site.title}`];
   if (description) out.push('', `> ${description}`);
   if (options.details) out.push('', options.details);
-  for (const section of sectionsOf(site, pages)) {
+  const listed = pages.filter(
+    (page) => normalizePath(page.href, site.base) !== '/',
+  );
+  for (const section of sectionsOf(site, listed)) {
     out.push('', `## ${section.name}`, '', ...section.pages.map(line));
   }
   return `${out.join('\n')}\n`;

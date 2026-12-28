@@ -1,3 +1,7 @@
+---
+description: "Type-checked translations: a missing key or locale entry and a wrong parameter fail before the application runs."
+---
+
 # Type-safe i18n
 
 `@craft-ts/i18n` is the CraftTS i18n integration. The catalogue remains a plain
