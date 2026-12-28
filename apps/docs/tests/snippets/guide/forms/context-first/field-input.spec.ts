@@ -6,19 +6,16 @@ import { useSnippetHarness } from '../../../snippet-harness';
 useSnippetHarness();
 
 // #region field-input
-import { craftComponent, div, input, p, type Input } from '@craft-ts/component';
+import { craftComponent, div } from '@craft-ts/component';
 import {
-  type CraftField,
-  CraftFieldDirective,
-  type CraftFieldTree,
   craftService,
   insertForm,
   insertNoopTypingAnchor,
   insertSelectFormTree,
   state,
   withProviders,
-  type YieldableReactiveProperties,
 } from '@craft-ts/core';
+import { Note, Price } from './order-fields';
 
 const { Order, provideOrder } = craftService(
   { name: 'Order', providedIn: 'toProvide' },
@@ -28,31 +25,6 @@ const { Order, provideOrder } = craftService(
       { price: 12, note: 'gift' },
       insertForm(insertSelectFormTree('price', insertNoopTypingAnchor)),
     );
-  },
-);
-
-// 1. A selected field: its members are called directly.
-const Price = craftComponent(
-  'Price',
-  (inputs: { readonly field: Input<CraftField<number>> }) =>
-    p(function* () {
-      return `Price: ${(yield* inputs.field()).value().toFixed(2)}`;
-    }),
-);
-
-// 2. A field read from the form: its members are read with `yield*`.
-const Note = craftComponent(
-  'Note',
-  function* (inputs: {
-    readonly field: Input<YieldableReactiveProperties<CraftFieldTree<string>>>;
-  }) {
-    const field = yield* inputs.field();
-    return div([
-      input('note', { type: 'text' }).pipe(CraftFieldDirective(field)),
-      p(function* () {
-        return `Note: ${yield* field.value()}`;
-      }),
-    ]);
   },
 );
 
@@ -70,11 +42,12 @@ describe('guide/forms/index.md #field-input', () => {
     await view.flush();
     const control = view.nativeElement.querySelector('input')!;
     expect(control.value).toBe('gift');
+    expect(view.nativeElement.textContent).toBe('12gift');
 
     control.value = 'card';
     control.dispatchEvent(new Event('input', { bubbles: true }));
     await view.flush();
 
-    expect(view.nativeElement.textContent).toBe('Price: 12.00Note: card');
+    expect(view.nativeElement.textContent).toBe('12card');
   });
 });

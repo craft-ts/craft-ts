@@ -64,7 +64,9 @@ const { Order, provideOrder } = craftService(
 
 const { Receipt } = craftService(
   { name: 'Receipt', providedIn: 'function' },
-  function* (_inputs: { field: CraftServiceInput<CraftField<number>> }) {},
+  function* (inputs: { field: CraftServiceInput<CraftField<number>> }) {
+    yield* inputs.field();
+  },
 );
 
 declare const injector: CraftInjector;

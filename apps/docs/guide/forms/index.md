@@ -366,6 +366,10 @@ There are two views of a field, and the input type says which one it receives.
 | A selected field, `form.selectPrice`     | `CraftField<number>` or `CraftFieldTree<number>`      | `field.value()`        |
 | A field read from the form, `form.price` | `YieldableReactiveProperties<CraftFieldTree<number>>` | `yield* field.value()` |
 
+<<< @/tests/snippets/guide/forms/context-first/order-fields.ts#order-fields
+
+The caller gives each one the view it expects:
+
 <<< @/tests/snippets/guide/forms/context-first/field-input.spec.ts#field-input
 
 `CraftFieldDirective` takes either view. The types refuse to mix them: a field

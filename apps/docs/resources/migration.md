@@ -363,7 +363,7 @@ Otherwise type the input as the view it receives, and read it with `yield*`:
 // before
 (inputs: { readonly field: Input<CraftField<number>> }) =>
   p(function* () {
-    return (yield* inputs.field()).value().toFixed(2);
+    return (yield* inputs.field()).value();
   });
 
 // after
@@ -372,7 +372,7 @@ Otherwise type the input as the view it receives, and read it with `yield*`:
 }) =>
   p(function* () {
     const field = yield* inputs.field();
-    return (yield* field.value()).toFixed(2);
+    return yield* field.value();
   });
 ```
 
