@@ -47,7 +47,6 @@ import { playButtonLabelKey } from './replay-transport';
 function recordingFacts(recorded: ReturnType<typeof session>): string {
   if (!recorded) return '';
   return [
-    // oxlint-disable-next-line craft-ts/require-i18n-text -- shortUrl is data, not copy
     shortUrl(recorded.startUrl),
     i18n.t('tabCount', { count: recorded.participants?.length ?? 1 }),
     i18n.t('eventCount', { count: recorded.events.length }),
@@ -86,7 +85,6 @@ export const { ReplayPageViewModel } = craftService(
 
     yield* craftComputed('titleText', function* () {
       const sessions = yield* savedSessions();
-      // oxlint-disable-next-line craft-ts/require-i18n-text -- the helper translates its own text
       return replaySessionTitle(
         sessions.find((item) => item.id === routeSessionId()),
         session(),
@@ -113,8 +111,7 @@ export const { ReplayPageViewModel } = craftService(
     const sourceId = yield* craftComputed('sourceId', function* () {
       const selected = yield* summaryValue();
       return selected
-        ? // oxlint-disable-next-line craft-ts/require-i18n-text -- a session id, not copy
-          sourceSessionIdOf(selected, yield* recipes())
+        ? sourceSessionIdOf(selected, yield* recipes())
         : undefined;
     });
     const sourceIdValue = sourceId;

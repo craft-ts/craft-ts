@@ -357,7 +357,6 @@ export const SessionsPage = craftComponent('SessionsPage', function* () {
               span({ class: ui.rowMeta }, function* () {
                 const item = yield* saved();
                 return [
-                  // oxlint-disable-next-line craft-ts/require-i18n-text -- shortUrl is data, not copy
                   shortUrl(item.startUrl),
                   i18n.t('tabCount', { count: item.participantCount ?? 1 }),
                   i18n.t('eventCount', { count: item.eventCount }),
