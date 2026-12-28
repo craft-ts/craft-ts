@@ -74,12 +74,10 @@ A reader of the wrong type is an error on the parameter's line, and the bound
 translator asks the route for the reader's services and the template for its
 loading states and exceptions, as `p(reader)` would.
 
-::: warning The member shortcut does not check this yet
-Through `I18n.translate(...)` the text renders and follows the reader, but the
-type drops the message's parameter types and every service the call needs, those
-of the tokens included. A wrong parameter or a missing provider is then only
-found at runtime.
-:::
+`I18n.translate(...)`, and the member a view exposes with
+`craftExpose('translate', I18n.translate)`, are checked the same way. Expose the
+translator with `craftExpose`: `craftMethod` wraps it, and the wrapper's type
+forgets which parameters go with which key.
 
 The reader is read once per render, then goes through the token's `parse` and
 `validate` like a value. Every function given as a parameter is called as a
