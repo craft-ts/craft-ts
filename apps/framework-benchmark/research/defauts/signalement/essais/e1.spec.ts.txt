@@ -1,0 +1,42 @@
+import { it } from 'vitest';
+import { craftComputed, craftSignal, craftWatch, untracked, ɵcraftRunWasReached } from '../../libs/core/src/lib/host/craft-signal';
+
+it('le drapeau, lu sur le noyau', () => {
+  const dit = (nom: string, valeur: unknown) => console.log(`@@ ${nom} : ${JSON.stringify(valeur)}`);
+  {
+    const items = craftSignal([1]); const has = craftComputed(() => items().length > 0);
+    let reached = false, runs = 0;
+    const w = craftWatch(() => { runs++; has(); items.set([1, 2]); reached = ɵcraftRunWasReached(); });
+    dit('E1 computed dont la valeur ne change pas (true -> true) : drapeau', reached);
+    items.set([1, 2, 3]);
+    dit('E1 puis une autre écriture de la source : relances de l\'effet (1 = jamais relancé, le noyau sait que rien n\'a changé)', runs);
+    w.destroy();
+  }
+  {
+    const busy = craftSignal(0); let reached = false;
+    const w = craftWatch(() => { busy(); busy.set(1); busy.set(0); reached = ɵcraftRunWasReached(); });
+    dit('E2 aller-retour 0 -> 1 -> 0 : drapeau', reached); w.destroy();
+  }
+  {
+    const s = craftSignal(0); const seen: unknown[] = [];
+    const w = craftWatch(() => { s(); s.set(1); seen.push(['effet', ɵcraftRunWasReached()]); seen.push(['dans untracked', untracked(() => ɵcraftRunWasReached())]); const c = craftComputed(() => ɵcraftRunWasReached()); seen.push(['dans un computed lu par l\'effet', c()]); });
+    dit('E3 souscripteur lu', seen); w.destroy();
+  }
+  {
+    const s = craftSignal(0); const t = craftSignal(0); const seen: unknown[] = [];
+    const inner = { destroy() {} };
+    const w = craftWatch(() => { s(); const child = craftWatch(() => { t(); seen.push(['enfant, avant écriture de s', ɵcraftRunWasReached()]); s.set(1); seen.push(['enfant, après écriture de s (lu par le parent seul)', ɵcraftRunWasReached()]); }); seen.push(['parent, après le retour de l\'enfant', ɵcraftRunWasReached()]); child.destroy(); });
+    dit('E4 effet imbriqué', seen); w.destroy(); inner.destroy();
+  }
+  {
+    const s = craftSignal(0); const again = craftSignal(0); const seen: unknown[] = [];
+    const w = craftWatch(() => { again(); if (seen.length === 0) { s.set(1); } const v = s(); seen.push([`écrit avant d'être lu, lu=${v}`, ɵcraftRunWasReached()]); });
+    again.set(1);
+    dit('E5 écrit avant lecture, puis relance', seen); w.destroy();
+  }
+  {
+    const s = craftSignal({ a: 1 }, { equal: (x, y) => x.a === y.a }); let reached = true;
+    const w = craftWatch(() => { s(); s.set({ a: 1 }); reached = ɵcraftRunWasReached(); });
+    dit('E6 écriture d\'une valeur égale (equal) : drapeau', reached); w.destroy();
+  }
+});

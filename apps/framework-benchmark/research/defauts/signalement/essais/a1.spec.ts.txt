@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, forNode, ifNode, matchNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent;
+let n = 0;
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const comp = (f: any): any => (craftComponent as any)('C' + ++n, f);
+async function cas(nom: string, page: () => { root: any; ops?: (() => void)[]; attendu?: string }) {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  let err = ''; let view: any; let attendu: string | undefined;
+  try { const p = page(); attendu = p.attendu; view = await render(comp(() => p.root())); for (const o of p.ops ?? []) o(); await tick(); } catch (e) { err = ' ERREUR ' + String((e as Error).message).slice(0, 160); }
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]'));
+  warn.mockRestore();
+  console.log(`@@ ${nom} | affiché=${JSON.stringify(view?.element.textContent)}${attendu !== undefined ? ' attendu=' + JSON.stringify(attendu) : ''} | messages=${msgs.length}${msgs[0] ? ' | ' + msgs.map((m) => m.slice(15, 75)).slice(0, 3).join(' || ') : ''}${err}`);
+  try { view?.destroy(); } catch {}
+}
+const cond = (f: () => boolean) => function* () { return f(); };
+it('fausses alertes du noyau', async () => {
+  await cas('A2 aller-retour: compteur ++ puis -- pendant le montage', () => {
+    const busy = craftSignal(0);
+    const Child = comp(function* (): any { busy.update((v) => v + 1); busy.update((v) => v - 1); return span('ok'); });
+    return { root: () => div([ifNode('b', cond(() => busy() === 0), () => Child({}), () => span('occupé'))]), attendu: 'ok' };
+  });
+  await cas('A3 condition inchangée: bloc lit items().length>0 directement, le contenu ajoute un item', () => {
+    const items = craftSignal<number[]>([1]);
+    const Child = comp(function* (): any { yield* craftEffect('w' + n, () => { items.set([1, 2]); }); return span('liste'); });
+    return { root: () => div([ifNode('b', cond(() => items().length > 0), () => Child({}), () => span('vide'))]), attendu: 'liste' };
+  });
+  await cas('A4 enregistrement: l\'enfant s\'inscrit dans un registre que le bloc a lu pour un autre champ', () => {
+    const reg = craftSignal({ open: true, mounted: 0 });
+    const Child = comp(function* (): any { reg.update((r) => ({ ...r, mounted: r.mounted + 1 })); return span('contenu'); });
+    return { root: () => div([ifNode('b', cond(() => reg().open), () => Child({}), () => span('fermé'))]), attendu: 'contenu' };
+  });
+}, 60000);
+it('cas manqués', async () => {
+  await cas('B1 forNode vide: le gabarit empty lit d, son contenu écrit d', () => {
+    const d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(7); }); return span('w'); });
+    return { root: () => div(forNode(() => [] as number[], { track: (v: number) => v, empty: () => [span('E' + d() + ' '), W({})] } as any, (() => span('r')) as any)), attendu: 'E7 w' };
+  });
+  await cas('B1b même chose plus tard (liste vidée)', () => {
+    const d = craftSignal(0), L = craftSignal([1]);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(7); }); return span('w'); });
+    return { root: () => div(forNode(() => L(), { track: (v: number) => v, empty: () => [span('E' + d() + ' '), W({})] } as any, (() => span('r')) as any)), ops: [() => L.set([])], attendu: 'E7 w' };
+  });
+  await cas('B2 forNode: track lit un état que la ligne écrit', () => {
+    const d = craftSignal(0), L = craftSignal([1, 2]);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(10); }); return span('w'); });
+    return { root: () => div(forNode(() => L(), { track: (v: number) => v + d() } as any, (() => W({})) as any)), attendu: 'ww' };
+  });
+  await cas('B4 ifNode dans une ligne de forNode dans un forNode', () => {
+    const d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(1); }); return span('open'); });
+    return { root: () => div(forNode(() => [1], { track: (v: number) => v } as any, (() => forNode(() => [1], { track: (v: number) => v } as any, (() => ifNode('b', cond(() => d() === 0), () => W({}), () => span('closed'))) as any)) as any)), attendu: 'closed' };
+  });
+  await cas('B5 texte du corps du composant (exclu exprès)', () => {
+    const d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(1); }); return span('w'); });
+    const P = comp(function* (): any { return div(['T' + d() + ' ', W({})]); });
+    return { root: () => P({}), attendu: 'T1 w' };
+  });
+}, 60000);

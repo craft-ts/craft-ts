@@ -1,0 +1,31 @@
+// @vitest-environment jsdom
+// Fausse alerte : le bloc lit un champ d'un état, le contenu qu'il monte
+// écrit un AUTRE champ du même état par une méthode. La vue est juste.
+import { craftMethod, state } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, ifNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+let n = 0;
+async function cas(nom: string, lecture: (ui: any) => any) {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const holder: any = {}; let err = ''; let view: any;
+  const Panel: any = (craftComponent as any)('Panel' + ++n, function* (): any {
+    const r = holder.ui.setLast('panel'); if (r && typeof r[Symbol.iterator] === 'function') yield* r;
+    return span('panneau');
+  });
+  const Page: any = (craftComponent as any)('Page' + n, function* (): any {
+    const ui: any = yield* (state as any)('ui', { open: true, last: '' }, function* ({ update }: any): any {
+      yield* (craftMethod as any)('setLast', (v: string) => update((s: any) => ({ ...s, last: v })));
+    });
+    holder.ui = ui;
+    return div([ifNode('open', lecture(ui), () => Panel({}), () => span('fermé')), span(function* (): any { return ' last=' + (yield* ui()).last; })]);
+  });
+  try { view = await (renderCraftComponent as any)(Page); } catch (e) { err = ' ERREUR ' + String((e as Error).message).slice(0, 200); }
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]'));
+  warn.mockRestore();
+  console.log(`@@ ${nom} | affiché=${JSON.stringify(view?.element.textContent)} attendu="panneau last=panel" | messages=${msgs.length}${msgs[0] ? ' | ' + msgs[0].replace(/#\d+/g, '').slice(15, 70) : ''}${err}`);
+  try { view?.destroy(); } catch {}
+}
+it('un autre champ du même état', async () => {
+  await cas('le bloc lit (yield* ui()).open', (ui) => function* (): any { return (yield* ui()).open; });
+});

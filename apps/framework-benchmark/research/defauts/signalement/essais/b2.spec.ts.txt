@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+// La relecture en développement valide l'écriture en attente dans le noyau.
+// En production, c'est la prochaine LECTURE de l'état écrit, par n'importe
+// qui, qui réveille le bloc en retard (shallowPropagate) ; en développement,
+// le bloc l'a déjà lue lui-même pendant qu'il tournait, et rien ne le réveille.
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, ifNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+let n = 0;
+async function cas(nom: string, lecteur: 'frère' | 'aucun' | 'lecture hors vue') {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const closed = craftSignal(false); const other = craftSignal(0);
+  const Panel: any = (craftComponent as any)('Panel' + ++n, function* (): any { yield* craftEffect('closeIt' + n, () => { closed.set(true); }); return span('panel'); });
+  const Page: any = (craftComponent as any)('Page' + n, function* (): any {
+    return div([
+      ifNode('showPanel', function* (): any { return !closed(); }, () => Panel({}), () => span('fermé')),
+      ...(lecteur === 'frère' ? [span(() => ' | état=' + (closed() ? 'closed' : 'open'))] : []),
+      span(() => ' | autre=' + other()),
+    ]);
+  });
+  const view: any = await (renderCraftComponent as any)(Page);
+  const t = () => JSON.stringify(view.element.textContent);
+  const auMontage = t();
+  if (lecteur === 'lecture hors vue') closed();
+  other.set(1); // une écriture sans rapport : le noyau vide sa file
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]')).length;
+  warn.mockRestore();
+  console.log(`@@ ${nom} | NODE_ENV=${process.env.NODE_ENV} | au montage ${auMontage} | après une écriture sans rapport ${t()} | messages=${msgs}`);
+  view.destroy();
+}
+it('développement et production divergent', async () => {
+  await cas('U1 une liaison voisine lit le même état après le bloc', 'frère');
+  await cas('U2 personne d\'autre ne lit l\'état', 'aucun');
+  await cas('U3 l\'état est lu hors de la vue (gestionnaire, test) puis une écriture sans rapport', 'lecture hors vue');
+});
