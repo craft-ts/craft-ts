@@ -31,9 +31,9 @@ import { ui } from '../../../shared/ui/dashboard.style';
 import { i18n } from '../../../shared/util/catalog';
 import { openLinkedTab } from '../../../shared/util/replay-browser';
 import {
-  RECIPE_RUN_STATUS,
   RECIPE_VALIDATION_LABEL,
   recipeName,
+  recipeRunStatusText,
   recipeValidationTone,
 } from '../../../shared/util/session-lineage';
 import { copyResumePrompt } from '../resume-prompt';
@@ -91,7 +91,7 @@ function recipeRunSummary(recipe: ResumeRecipeSummary): string {
     ...(latest
       ? [
           i18n.t('recipeLatestRun', {
-            detail: RECIPE_RUN_STATUS[latest.status] ?? latest.status,
+            detail: recipeRunStatusText(latest.status),
           }),
         ]
       : []),
@@ -349,7 +349,6 @@ export const ReplayResumes = craftComponent('ReplayResumes', function* () {
                   span({ class: ui.listLinkTitle }, [
                     span(function* () {
                       const recipeItem = yield* recipe();
-                      // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeName is the name or goal the user typed
                       return recipeName(recipeItem);
                     }),
                     span(

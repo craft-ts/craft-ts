@@ -20,9 +20,9 @@ import { ui } from '../../shared/ui/dashboard.style';
 import { i18n } from '../../shared/util/catalog';
 import { sessionDate } from '../../shared/util/replay-labels';
 import {
-  RECIPE_RUN_STATUS,
   RECIPE_VALIDATION_LABEL,
   recipeName,
+  recipeRunStatusText,
   recipeValidationTone,
 } from '../../shared/util/session-lineage';
 
@@ -50,7 +50,7 @@ function recipeFacts(
     ...(latest
       ? [
           i18n.t('recipeLatestRun', {
-            detail: RECIPE_RUN_STATUS[latest.status] ?? latest.status,
+            detail: recipeRunStatusText(latest.status),
           }),
         ]
       : []),
@@ -87,7 +87,6 @@ export const RecipesPage = craftComponent('RecipesPage', function* () {
               span({ class: ui.rowTitle }, [
                 span(function* () {
                   const recipeItem = yield* recipe();
-                  // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeName is the name or goal the user typed
                   return recipeName(recipeItem);
                 }),
                 span(

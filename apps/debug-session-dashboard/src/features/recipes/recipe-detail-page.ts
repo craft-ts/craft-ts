@@ -124,7 +124,6 @@ function* recipeRuns(): Generator<
 }
 
 function* recipeIssues(): Generator<unknown, string, unknown> {
-  // oxlint-disable-next-line craft-ts/require-i18n-text -- the helper translates its own text
   return recipeValidationIssues(yield* recipeDetail());
 }
 
@@ -204,7 +203,6 @@ export const RecipeDetailPage = craftComponent(
         heading({ class: ui.title }, function* () {
           const _recipeValue = yield* recipeDetail();
           const item = _recipeValue;
-          // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeName is the name or goal the user typed
           return item ? recipeName(item) : i18n.t('copy.copy035');
         }),
         span(
@@ -449,7 +447,6 @@ export const RecipeDetailPage = craftComponent(
               },
               span({ class: ui.eventName }, function* () {
                 const runItem = yield* run();
-                // oxlint-disable-next-line craft-ts/require-i18n-text -- recipeRunText translates each status and detail internally
                 return recipeRunText(runItem);
               }),
             ),
