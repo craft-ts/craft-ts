@@ -53,9 +53,11 @@ boolean check per primitive.
 
 The window is 10 seconds. A poll every 5 seconds makes 2 requests in it, so a
 legitimate poll is nowhere near a threshold, while a remount loop makes tens of
-requests per second and trips within a second. Creations a few milliseconds
-apart count as **one wave**: a list drawing 200 rows at once is one creation
-wave, not 200.
+requests per second and trips within a second. Creations made in the same
+browser task, or less than 2 ms apart, count as **one wave**: a list drawing 200
+rows at once is one creation wave, not 200, however slow the machine. For
+`instantiation`, destroying an instance ends the wave, so a loop that remounts
+synchronously is still counted.
 
 A suspicion is reported once per key per window, so a persisting loop shows its
 growing frequency and not a flood:

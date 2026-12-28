@@ -58,7 +58,11 @@ export const DEFAULT_LOOP_GUARD_THRESHOLDS: LoopGuardThresholds = {
   leakedInstances: 10,
 };
 
-/** Creations closer than this are one render wave (a list drawing its rows). */
+/**
+ * Creations closer than this are one render wave (a list drawing its rows).
+ * On a busy machine rows can be further apart, so a wave also lasts until the
+ * end of the browser task that started it: see `currentTask` below.
+ */
 const WAVE_GAP_MS = 2;
 
 export type LoopGuardExemption =
@@ -156,7 +160,12 @@ type Bucket = {
   alive: number;
   /** Wave starts of instances created in the window (rows drawn together are one). */
   aliveSince: number[];
-  startedWave: boolean;
+  /** Task in which the last creation wave started, for instantiations. */
+  waveTask: number;
+  /** Task in which the last wave of live instances started. */
+  aliveTask: number;
+  /** An instance was destroyed since the last creation wave started. */
+  releasedSinceWave: boolean;
   lastReportAt: number;
   tripped: boolean;
 };
@@ -184,6 +193,25 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
   const suspicions: LoopSuspicion[] = [];
   const listeners = new Set<(suspicion: LoopSuspicion) => void>();
   if (options.onSuspected) listeners.add(options.onSuspected);
+
+  let task = 0;
+  let taskOpen = false;
+  /**
+   * Numbers the browser tasks in which primitives are created. A timer closes
+   * the current one, after its microtasks; it is only armed by a creation and
+   * never keeps a server alive.
+   */
+  const currentTask = (): number => {
+    if (!taskOpen) {
+      taskOpen = true;
+      task += 1;
+      const timer: unknown = setTimeout(() => {
+        taskOpen = false;
+      }, 0);
+      (timer as { unref?: () => void }).unref?.();
+    }
+    return task;
+  };
 
   const exemptionOf = (
     ...candidates: readonly string[]
@@ -227,7 +255,9 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
         lastAt: Number.NEGATIVE_INFINITY,
         alive: 0,
         aliveSince: [],
-        startedWave: false,
+        waveTask: 0,
+        aliveTask: 0,
+        releasedSinceWave: false,
         lastReportAt: Number.NEGATIVE_INFINITY,
         tripped: false,
       };
@@ -308,7 +338,10 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
     }
   };
 
-  /** Counts one occurrence. `gap` collapses same-instant creations into one wave. */
+  /**
+   * Counts one occurrence. `gap` collapses creations into one wave; 0 counts
+   * every occurrence.
+   */
   const count = (
     kind: LoopGuardKind,
     name: string,
@@ -319,8 +352,18 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
     const bucket = bucketOf(kind, name, key);
     const at = now();
     bucket.total += 1;
-    bucket.startedWave = at - bucket.lastAt >= gap;
-    if (bucket.startedWave) {
+    let startsWave = at - bucket.lastAt >= gap;
+    if (gap > 0 && startsWave) {
+      // Within one task, rows of a slow list are still one wave. A destruction
+      // in between is a remount, which a synchronous loop does in one task.
+      const running = currentTask();
+      startsWave = running !== bucket.waveTask || bucket.releasedSinceWave;
+      if (startsWave) {
+        bucket.waveTask = running;
+        bucket.releasedSinceWave = false;
+      }
+    }
+    if (startsWave) {
       bucket.waves.push(at);
     }
     bucket.lastAt = at;
@@ -368,6 +411,7 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
       const existing = buckets.get(`instantiation|${key}`);
       if (existing) refuse(existing);
 
+      const previousAt = buckets.get(`instantiation|${key}`)?.lastAt;
       const creations = count(
         'instantiation',
         name,
@@ -377,7 +421,16 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
       );
       refuse(creations);
       creations.alive += 1;
-      if (creations.startedWave) creations.aliveSince.push(now());
+      // Live instances pile up over successive tasks; destructions do not
+      // split the wave here, the destroyed ones are not alive.
+      const at = creations.lastAt;
+      if (previousAt === undefined || at - previousAt >= WAVE_GAP_MS) {
+        const running = currentTask();
+        if (running !== creations.aliveTask) {
+          creations.aliveTask = running;
+          creations.aliveSince.push(at);
+        }
+      }
       trim(creations, now());
       if (exemption !== 'ignore') {
         const limit = limitFor('leaked-instance', exemption);
@@ -394,6 +447,7 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
         if (released) return;
         released = true;
         creations.alive = Math.max(0, creations.alive - 1);
+        creations.releasedSinceWave = true;
         stopWatching?.();
       };
 
@@ -481,6 +535,7 @@ export function createLoopGuard(options: LoopGuardOptions = {}): LoopGuard {
     reset() {
       buckets.clear();
       suspicions.length = 0;
+      taskOpen = false;
     },
   };
   return guard;
