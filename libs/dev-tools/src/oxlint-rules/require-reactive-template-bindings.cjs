@@ -84,6 +84,34 @@ const SAFE_TEMPLATE_CALLS = new Set([
 // from @craft-ts/style's unit constructors. Presentation, like `assign`.
 const STYLE_VALUE_NAMESPACES = new Set(['unit']);
 
+const ARITHMETIC_OPERATORS = new Set(['+', '-', '*', '/', '%', '**']);
+
+// Properties holding an identifier, not a displayed text.
+const TECHNICAL_PROPERTIES = new Set([
+  'aria-activedescendant',
+  'aria-controls',
+  'aria-describedby',
+  'aria-labelledby',
+  'aria-owns',
+  'class',
+  'for',
+  'href',
+  'htmlFor',
+  'id',
+  'key',
+  'name',
+  'src',
+  'style',
+]);
+// Helpers whose object argument holds element properties. A component's object
+// argument holds inputs, which may well be displayed.
+const ELEMENT_HELPERS = new Set([
+  ...RENDER_HELPERS,
+  'heading',
+  'headingSection',
+  'liveRegion',
+]);
+
 const { templateRegions } = require('./craft-template-region.cjs');
 
 module.exports = withTypes({
@@ -99,6 +127,10 @@ module.exports = withTypes({
         'Do not read a reactive value directly while building a Craft template. Wrap the rendered expression in a binding callback, for example `() => value()`.',
       derivedCall:
         'Do not call a derived helper or data transformation from a reactive Craft template binding. Expose the value through an insertion or service computed, then bind that value.',
+      composedText:
+        'Do not compose text in a reactive Craft template binding. Expose the text through an insertion or service computed, then bind that value.',
+      arithmetic:
+        'Do not calculate in a reactive Craft template binding. Expose the result through an insertion or service computed, then bind that value.',
       missingTypeInfo:
         'This rule requires TypeScript type information to identify reactive template values.',
     },
@@ -147,6 +179,19 @@ module.exports = withTypes({
         if (node !== region && isNestedCraftComponent(node)) {
           return 'skip';
         }
+        const computation = computationKind(node);
+        if (computation) {
+          if (
+            !isPartOfComputation(node) &&
+            !isInsideEventOrAction(node, template) &&
+            isInsideReactiveBinding(node, template) &&
+            !isTechnicalIdentifier(node, template) &&
+            !(computation === 'arithmetic' && isIndexArithmetic(node))
+          ) {
+            context.report({ node, messageId: computation });
+          }
+          return;
+        }
         if (
           node.type !== 'CallExpression' ||
           isInsideEventOrAction(node, template)
@@ -169,11 +214,137 @@ module.exports = withTypes({
           !isRenderCall(node) &&
           !isYieldedCall(node) &&
           !isPresentationCall(node) &&
-          !isReactiveRead(node)
+          !isReactiveRead(node) &&
+          // Already reported with the whole text or calculation around it.
+          !(
+            isPartOfComputation(node) &&
+            !isTechnicalIdentifier(node, template)
+          )
         ) {
           context.report({ node, messageId: 'derivedCall' });
         }
       });
+    }
+
+    // Text put together from values, or a calculation: `${a} items`, `a * 12`.
+    // A comparison is not one of them.
+    function computationKind(node) {
+      if (node.type === 'TemplateLiteral') {
+        return node.expressions.length > 0 ? 'composedText' : undefined;
+      }
+      if (
+        node.type !== 'BinaryExpression' ||
+        !ARITHMETIC_OPERATORS.has(node.operator)
+      ) {
+        return undefined;
+      }
+      return node.operator === '+' && isText(node)
+        ? 'composedText'
+        : 'arithmetic';
+    }
+
+    function isText(node) {
+      const tsNode = esTreeNodeToTSNodeMap.get(node);
+      return Boolean(
+        tsNode &&
+          checker.isTypeAssignableTo(
+            checker.getTypeAtLocation(tsNode),
+            checker.getStringType(),
+          ),
+      );
+    }
+
+    // `a + b + c` and `${a * 2} items` are one computation: only the whole is
+    // reported.
+    function isPartOfComputation(node) {
+      let current = node.parent;
+      while (current && !isFunctionNode(current)) {
+        if (computationKind(current)) return true;
+        current = current.parent;
+      }
+      return false;
+    }
+
+    function isTechnicalIdentifier(node, template) {
+      let current = node;
+      while (current?.parent && current !== template) {
+        if (isViewTransitionName(current)) return true;
+        if (isFunctionNode(current) && isTechnicalBinding(current)) return true;
+        current = current.parent;
+      }
+      return false;
+    }
+
+    // `{ class: { active: fn } }` belongs to `class`: the outermost property of
+    // the element's object decides.
+    function isTechnicalBinding(fn) {
+      let current = fn;
+      let name;
+      while (
+        current.parent?.type === 'Property' ||
+        current.parent?.type === 'ObjectExpression'
+      ) {
+        current = current.parent;
+        if (current.type === 'Property') name = propertyName(current);
+      }
+      const call = current.parent;
+      return Boolean(
+        name &&
+          (TECHNICAL_PROPERTIES.has(name) || name.startsWith('data-')) &&
+          call?.type === 'CallExpression' &&
+          ELEMENT_HELPERS.has(callName(call)),
+      );
+    }
+
+    function isViewTransitionName(node) {
+      if (node.type !== 'Property' || propertyName(node) !== 'name') {
+        return false;
+      }
+      const owner = node.parent?.parent;
+      return (
+        owner?.type === 'Property' && propertyName(owner) === 'viewTransition'
+      );
+    }
+
+    // `(yield* index()) + 1`: only the view knows the position of a row.
+    function isIndexArithmetic(node) {
+      if (node.type === 'Literal') return typeof node.value === 'number';
+      if (node.type === 'BinaryExpression') {
+        return (
+          ARITHMETIC_OPERATORS.has(node.operator) &&
+          isIndexArithmetic(node.left) &&
+          isIndexArithmetic(node.right)
+        );
+      }
+      const read = node.type === 'YieldExpression' ? node.argument : node;
+      return (
+        read?.type === 'CallExpression' &&
+        read.arguments.length === 0 &&
+        read.callee.type === 'Identifier' &&
+        isForNodeIndex(read.callee)
+      );
+    }
+
+    // The second parameter of the row template given to `forNode`.
+    function isForNodeIndex(reader) {
+      let current = reader.parent;
+      while (current) {
+        if (isFunctionNode(current)) {
+          const names = current.params.map((param) => param.name);
+          const position = names.indexOf(reader.name);
+          if (position !== -1) {
+            const call = current.parent;
+            return (
+              position === 1 &&
+              call?.type === 'CallExpression' &&
+              callName(call) === 'forNode' &&
+              call.arguments[2] === current
+            );
+          }
+        }
+        current = current.parent;
+      }
+      return false;
     }
 
     function isPresentationCall(node) {

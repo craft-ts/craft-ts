@@ -327,7 +327,191 @@ describe('require-reactive-template-bindings', () => {
       'Do not read a reactive value directly while building a Craft template. Wrap the rendered expression in a binding callback, for example `() => value()`.',
     ]);
   });
+
+  it('reports text composed inside a binding', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      craftComponent('Demo', () => [
+        p(function* () { return \`\${yield* count()} items\`; }),
+        p(function* () { return 'Order ' + (yield* count()); }),
+        p(function* () { return (yield* label()) + (yield* label()); }),
+      ]);
+    `);
+
+    expect(messages).toEqual([COMPOSED, COMPOSED, COMPOSED]);
+  });
+
+  it('reports a calculation inside a binding', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      craftComponent('Demo', () =>
+        p(function* () { return (yield* count()) * 12; }),
+      );
+    `);
+
+    expect(messages).toEqual([ARITHMETIC]);
+  });
+
+  it('reports one message per expression', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      declare function format(value: number): string;
+      craftComponent('Demo', () => [
+        p(function* () {
+          return (yield* count()) + (yield* count()) + (yield* count());
+        }),
+        p(function* () { return \`\${(yield* count()) * 2} items\`; }),
+        p(function* () { return \`\${format(yield* count())} items\`; }),
+        p(function* () { return \`\${String((yield* count()) + 1)} items\`; }),
+        p(function* () { return format(Math.round(yield* count())) + '!'; }),
+      ]);
+    `);
+
+    expect(messages).toEqual([
+      ARITHMETIC,
+      COMPOSED,
+      COMPOSED,
+      COMPOSED,
+      COMPOSED,
+    ]);
+  });
+
+  it('allows comparisons but not a calculation in an operand', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      craftComponent('Demo', () => [
+        button({
+          disabled: function* () { return (yield* count()) === 1; },
+          hidden: function* () { return (yield* count()) <= 0; },
+        }, 'Previous'),
+        button({
+          disabled: function* () {
+            return (yield* count()) >= (yield* count()) - 1;
+          },
+        }, 'Next'),
+      ]);
+    `);
+
+    expect(messages).toEqual([ARITHMETIC]);
+  });
+
+  it('allows event handlers and templates without interpolation', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      declare function log(value: string): void;
+      craftComponent('Demo', () =>
+        button({
+          click: function* () { log(\`at \${(yield* count()) + 1}\`); },
+          onSaved: () => log('saved ' + 1),
+          title: () => \`Static\`,
+        }, () => \`Save\`),
+      );
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('allows technical identifiers', async () => {
+    const properties = [
+      'id',
+      'for',
+      'htmlFor',
+      'name',
+      'key',
+      'href',
+      'src',
+      'class',
+      'style',
+      'data-row',
+      'aria-labelledby',
+      'aria-describedby',
+      'aria-controls',
+      'aria-owns',
+      'aria-activedescendant',
+    ];
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      craftComponent('Demo', () => [
+        div({
+          ${properties
+            .map(
+              (property) =>
+                `'${property}': function* () { return \`row-\${yield* count()}\`; },`,
+            )
+            .join('\n')}
+        }),
+        div({
+          class: {
+            even: function* () { return ((yield* count()) % 2) === 0; },
+          },
+        }),
+        a('photo').pipe(
+          CraftRouterLink(function* () {
+            return {
+              viewTransition: { name: \`photo-\${yield* count()}\` },
+            };
+          }),
+        ),
+      ]);
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('reports displayed properties and component inputs', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      craftComponent('Demo', () => [
+        img({
+          'aria-label': function* () { return \`Row \${yield* count()}\`; },
+          title: function* () { return \`Row \${yield* count()}\`; },
+          alt: function* () { return \`Row \${yield* count()}\`; },
+          placeholder: function* () { return \`Row \${yield* count()}\`; },
+        }),
+        Field({
+          name: function* () { return \`Row \${yield* count()}\`; },
+        }),
+      ]);
+    `);
+
+    expect(messages).toEqual(Array(5).fill(COMPOSED));
+  });
+
+  it('allows arithmetic on the index of forNode only', async () => {
+    const messages = await lintFixture(`
+      ${DECLARATIONS}
+      declare function forNode(
+        source: unknown,
+        options: unknown,
+        row: (item: unknown, index: CraftValue<number>) => unknown,
+      ): unknown;
+      craftComponent('Demo', (inputs: { position: CraftValue<number> }) => [
+        forNode(label, { track: (item) => item }, (item, index) => [
+          p(function* () { return (yield* index()) + 1; }),
+          p(function* () { return (yield* index()) * (yield* count()); }),
+          p(function* () { return \`Row \${(yield* index()) + 1}\`; }),
+        ]),
+        p(function* () { return (yield* inputs.position()) + 1; }),
+      ]);
+    `);
+
+    expect(messages).toEqual([ARITHMETIC, COMPOSED, ARITHMETIC]);
+  });
 });
+
+const DECLARATIONS = `
+      declare const YIELDABLE_VALUE: unique symbol;
+      type CraftValue<T> = (() => Generator<never, T, never>) & {
+        readonly [YIELDABLE_VALUE]: 'value';
+      };
+      declare const count: CraftValue<number>;
+      declare const label: CraftValue<string>;
+      declare function craftComponent(...args: unknown[]): unknown;
+`;
+const COMPOSED =
+  'Do not compose text in a reactive Craft template binding. Expose the text through an insertion or service computed, then bind that value.';
+const ARITHMETIC =
+  'Do not calculate in a reactive Craft template binding. Expose the result through an insertion or service computed, then bind that value.';
 
 async function lintFixture(source: string): Promise<string[]> {
   const directory = await mkdtemp(
