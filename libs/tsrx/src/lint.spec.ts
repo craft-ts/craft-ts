@@ -82,6 +82,65 @@ export default craftComponent('page', (inputs: { readonly many: boolean }) =>
     expect(lines).toEqual([5, 6]);
   }, 60_000);
 
+  it('laisse un composant porter ses données, avec les garde-fous', () => {
+    writeFileSync(
+      join(project, 'src/app/examples/page.tsrx'),
+      `import { craftComponent } from '@craft-ts/component';
+import { craftComputed, craftEffect, craftMethod, mutation, query, state } from '@craft-ts/core';
+
+export default craftComponent('page', function* () {
+  const count = yield* state('count', 0, function* ({ state: value, update }) {
+    yield* craftMethod('increment', () => update((n) => n + 1));
+    yield* craftComputed('double', function* () {
+      return (yield* value()) * 2;
+    });
+  });
+  const step = yield* state('step', 1);
+  const total = yield* craftComputed('total', function* () {
+    return (yield* count()) + (yield* step());
+  });
+  const user = yield* query('user', {
+    params: () => 1,
+    loader: function* () {
+      return { name: 'Ada' };
+    },
+  });
+  const save = yield* mutation('save', {
+    method: (id: number) => id,
+    loader: function* ({ params }) {
+      return params;
+    },
+  });
+  yield* craftEffect('watch', count);
+  return <section>
+    <button node="increment" type="button" click={count.increment}>{count.double}</button>
+    <p>{total}</p>
+    <p>{user.isLoading}</p>
+    <p>{save.isLoading}</p>
+  </section>;
+});
+`,
+    );
+    expect(lintTsrx({ project, oxlint, cwd: workspace })).toEqual([]);
+
+    writeFileSync(
+      join(project, 'src/app/examples/page.tsrx'),
+      `import { craftComponent } from '@craft-ts/component';
+import { state } from '@craft-ts/core';
+
+export default craftComponent('page', function* () {
+  const count = yield* state('count', 0);
+  const value = yield* count();
+  return <p>{value}</p>;
+});
+`,
+    );
+    const codes = lintTsrx({ project, oxlint, cwd: workspace }).map(
+      ({ line, code }) => `${line} ${code}`,
+    );
+    expect(codes).toContain('6 craft-ts(no-component-primitive-read)');
+  }, 60_000);
+
   it('rapporte un refus du compilateur à sa ligne', () => {
     writeFileSync(
       join(project, 'src/app/examples/page.tsrx'),

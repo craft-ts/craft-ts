@@ -17,6 +17,12 @@ import { compile, type CompileResult } from './compile.ts';
 import { TsrxCompileError } from './error.ts';
 import type { Position } from './output.ts';
 
+/**
+ * Règles levées dans les `.tsrx` seulement : un composant peut y dériver ses
+ * propres données, pour une prise en main sans service. L'hyperscript les garde.
+ */
+const RELAXED_RULES = new Set(['craft-ts(no-craft-computed-in-component)']);
+
 export interface LintDiagnostic {
   readonly file: string;
   /** À partir de 1 ; 0 quand le diagnostic ne désigne aucune position. */
@@ -156,6 +162,8 @@ export function lintTsrx({
 
     for (const diagnostic of report.diagnostics) {
       const { severity, code = 'oxlint', message } = diagnostic;
+      // `--allow` ne l'emporte pas sur la configuration du projet.
+      if (RELAXED_RULES.has(code)) continue;
       const copy = copies.get(resolve(cwd, diagnostic.filename));
       const span = diagnostic.labels[0]?.span;
       let at = { line: 0, column: 0 };
@@ -174,7 +182,10 @@ export function lintTsrx({
         message,
       });
     }
-    if (run.status !== 0 && !diagnostics.some((d) => d.severity === 'error'))
+    if (
+      run.status !== 0 &&
+      !report.diagnostics.some((d) => d.severity === 'error')
+    )
       throw new Error(`Oxlint a échoué (${run.status}) : ${run.stderr}`);
     return diagnostics;
   } finally {

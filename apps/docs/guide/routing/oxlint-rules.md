@@ -2219,6 +2219,9 @@ route, and UI states before replacing a matching pattern.
 `plainFrontend` presets, including generated apps. A component consumes its view service
 and renders its readers; the service owns derived values.
 
+Experimental [`.tsrx` files](/guide/components/tsrx#state-in-the-component) are
+exempt: a component may derive its own data there.
+
 Before — the component derives a filtered list from a data service:
 
 ```ts

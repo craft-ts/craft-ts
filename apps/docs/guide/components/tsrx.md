@@ -43,7 +43,8 @@ export default craftComponent('orders', function* () {
 ## Blocks or plain JSX
 
 Both writings are accepted in a `.tsrx` file, and may be mixed. They compile to
-the same hyperscript, with the same type checks and lint rules.
+the same hyperscript, with the same type checks and lint rules, except for one
+[relaxed rule](#state-in-the-component).
 
 | With blocks                                          | With plain JSX                                            |
 | ---------------------------------------------------- | --------------------------------------------------------- |
@@ -79,10 +80,53 @@ rejected: use `@if` or `ifNode`.
 `JSX.Element` type, which would lose the dependencies and exceptions of the
 component, so a missing provider would no longer be reported.
 
+## State in the component
+
+To get started, a component of a `.tsrx` file may hold its own data. No service
+is needed:
+
+```tsx
+import { craftComponent } from '@craft-ts/component';
+import { craftComputed, craftMethod, state } from '@craft-ts/core';
+
+export const Counter = craftComponent('Counter', function* () {
+  const count = yield* state('count', 0, function* ({ state: value, update }) {
+    yield* craftMethod('increment', () => update((n) => n + 1));
+    yield* craftComputed('double', function* () {
+      return (yield* value()) * 2;
+    });
+  });
+
+  return <section>
+    <button node="increment" type="button" click={count.increment}>
+      {count}
+    </button>
+    <p>{count.double}</p>
+  </section>;
+});
+```
+
+`state`, `craftComputed`, `query`, `mutation`, `asyncProcess` and `craftEffect`
+are accepted there. Each instance of the component has its own, and loses them
+when it is removed. Move them to a [service](/guide/app/craft-service) when
+another component needs them or when you want to test them without a view.
+
+`craftComputed` in a component is accepted in `.tsrx` files only: in hyperscript,
+[`no-craft-computed-in-component`](/guide/routing/oxlint-rules#keep-derived-state-in-services) still asks for a
+service.
+
+Two things to know:
+
+- Do not read a primitive in the body of the component that declares it
+  (`const value = yield* count()`): the body would run again and create a new
+  one. The lint refuses it. Bind the reader instead: `{count}`.
+- `state('count', yield* inputs.start())` is accepted, but the state restarts
+  from the new value, and local changes are lost, each time the input changes.
+
 ## Displayed text
 
-Compute displayed text in the service (`craftComputed`) rather than composing it
-in the view.
+Compute displayed text in a `craftComputed`, in the service or in the component,
+rather than composing it in the view.
 
 Two complete pages live in `apps/demo/src/app/examples/tsrx/`.
 
