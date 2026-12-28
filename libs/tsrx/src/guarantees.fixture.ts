@@ -92,6 +92,41 @@ export const board = craftComponent('board', () =>
 export default board;
 `;
 
+/** Remplace un texte présent : absent, le cas passerait à vide. */
+export function edited(
+  source: string,
+  edits: readonly (readonly [from: string, to: string])[],
+): string {
+  return edits.reduce((text, [from, to]) => {
+    if (!text.includes(from)) throw new Error(`« ${from} » absent`);
+    return text.replace(from, () => to);
+  }, source);
+}
+
+/** La même page en JSX ordinaire : `{forNode(...)}` à la place de `@for`. */
+export const jsxPage = edited(page, [
+  ['craftComponent, pendingNode', 'craftComponent, forNode, pendingNode'],
+  [
+    `@for (const task of TASKS; key task.id) {
+        <taskLine task={task} />
+      }`,
+    `{forNode(TASKS, { track: (task) => task.id }, (task) =>
+        <taskLine task={task} />
+      )}`,
+  ],
+  [
+    '@for (const order of deepYieldable(BoardView.orders.settledValue); key order.id) {',
+    '{forNode(deepYieldable(BoardView.orders.settledValue), { track: (order) => order.id }, (order) =>',
+  ],
+  ['        </li>\n      }', '        </li>\n      )}'],
+]);
+
+/** Les deux écritures d'un `.tsrx`, avec les mêmes garanties. */
+export const writings = [
+  { writing: 'blocs `@`', prefix: 'blocks', page },
+  { writing: 'JSX ordinaire', prefix: 'jsx', page: jsxPage },
+] as const;
+
 /** `__PAGE__` devient le nom du fichier de la page que ces routes chargent. */
 export const routes = `import { loadCraftComponent } from '@craft-ts/component';
 import { craftRoutes, type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';

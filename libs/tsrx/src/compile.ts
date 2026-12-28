@@ -275,7 +275,7 @@ export function compile(source: string, filename: string): CompileResult {
     }
     if (hasMarkup(expression))
       fail(
-        'du balisage dans une expression avec `yield*` n’est pas pris en charge : utiliser @if ou @for',
+        'du balisage dans une expression avec `yield*` n’est pas pris en charge : utiliser @if ou @for, ou ifNode ou forNode',
         expression,
       );
     const open = { start: braces.start, end: braces.start + 1 };

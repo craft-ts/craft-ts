@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { compile } from './compile.ts';
 import { TsrxCompileError } from './error.ts';
 import {
+  edited,
   faults,
-  page,
   refused,
   routes,
   service,
   style,
-  type Fault,
+  writings,
 } from './guarantees.fixture.ts';
 
 const workspace = join(import.meta.dirname, '../../..');
@@ -36,30 +36,25 @@ function lineOf(source: string, at: string): number {
   return found[0];
 }
 
-/** La page avec une faute. Un texte absent ferait passer le cas à vide. */
-function broken({ name, edits }: Fault): string {
-  return edits.reduce((text, [from, to]) => {
-    if (!text.includes(from)) throw new Error(`${name} : « ${from} » absent`);
-    return text.replace(from, () => to);
-  }, page);
-}
-
-// Un seul lancement de `tsc` pour la page témoin et toutes les fautes : chacune
-// a sa copie de la page et de ses routes.
+// Un seul lancement de `tsc` pour les pages témoins et toutes les fautes, dans les
+// deux écritures : chacune a sa copie de la page et de ses routes.
 beforeAll(() => {
   // Sous `apps/demo` : le mappeur et le compilateur s'y résolvent.
   folder = mkdtempSync(join(workspace, 'apps/demo/tmp-tsrx-guarantees-'));
   write('service.ts', service);
   write('style.ts', style);
-  write('witness.tsrx', page);
-  write('witness.routes.ts', routes.replace('__PAGE__', 'witness'));
-  faults.forEach((fault, index) => {
-    write(`fault${index}.tsrx`, broken(fault));
+  for (const { prefix, page } of writings) {
+    write(`${prefix}-witness.tsrx`, page);
     write(
-      `fault${index}.routes.ts`,
-      routes.replace('__PAGE__', `fault${index}`),
+      `${prefix}-witness.routes.ts`,
+      routes.replace('__PAGE__', `${prefix}-witness`),
     );
-  });
+    faults.forEach(({ edits }, index) => {
+      const name = `${prefix}-fault${index}`;
+      write(`${name}.tsrx`, edited(page, edits));
+      write(`${name}.routes.ts`, routes.replace('__PAGE__', name));
+    });
+  }
   write(
     'tsconfig.json',
     JSON.stringify({
@@ -102,10 +97,10 @@ afterAll(() => rmSync(folder, { recursive: true, force: true }));
 const of = (file: string) =>
   diagnostics.filter((diagnostic) => diagnostic.file === file);
 
-describe('garanties de types d’une page .tsrx', () => {
+describe.each(writings)('garanties de types, $writing', ({ prefix, page }) => {
   it('ne dit rien de la page témoin ni de ses routes', () => {
-    expect(of('witness.tsrx'), output).toEqual([]);
-    expect(of('witness.routes.ts'), output).toEqual([]);
+    expect(of(`${prefix}-witness.tsrx`), output).toEqual([]);
+    expect(of(`${prefix}-witness.routes.ts`), output).toEqual([]);
     expect(of('service.ts'), output).toEqual([]);
     expect(of('style.ts'), output).toEqual([]);
   });
@@ -113,7 +108,7 @@ describe('garanties de types d’une page .tsrx', () => {
   it.each(faults.map((fault, index) => ({ ...fault, index })))(
     'signale : $name',
     ({ index, at, code, in: where }) => {
-      const file = where ? `fault${index}.routes.ts` : `fault${index}.tsrx`;
+      const file = `${prefix}-fault${index}${where ? '.routes.ts' : '.tsrx'}`;
       const line = lineOf(sources.get(file) ?? '', at);
 
       expect(of(file), output).toContainEqual({ file, line, code });
@@ -121,7 +116,7 @@ describe('garanties de types d’une page .tsrx', () => {
   );
 
   it(`refuse à la compilation : ${refused.name}`, () => {
-    const source = broken(refused);
+    const source = edited(page, refused.edits);
 
     expect(() => compile(source, 'page.tsrx')).toThrow(TsrxCompileError);
     expect(() => compile(source, 'page.tsrx')).toThrow(

@@ -40,6 +40,47 @@ export default craftComponent('orders', function* () {
 }).pipe(withProviders(() => [provideOrdersView()]));
 ```
 
+## Blocks or plain JSX
+
+Both writings are accepted in a `.tsrx` file, and may be mixed. They compile to
+the same hyperscript, with the same type checks and lint rules.
+
+| With blocks                                          | With plain JSX                                            |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| `@for (const t of tasks; key t.id) { <li /> }`       | `{forNode(tasks, { track: (t) => t.id }, (t) => <li />)}` |
+| `@if ('sent', order.sent) { <a /> } @else { <b /> }` | `{ifNode('sent', order.sent, () => <a />, () => <b />)}`  |
+
+The list above in plain JSX:
+
+```tsx
+<ul>
+  {forNode(
+    deepYieldable(OrdersView.orders.rows),
+    { track: (order) => order.id, empty: () => <li>No order</li> },
+    (order) => (
+      <li>
+        {order.detail}
+        {ifNode(
+          'orderSent',
+          order.sent,
+          () => <span>Sent</span>,
+          () => <span>Pending</span>,
+        )}
+      </li>
+    ),
+  )}
+</ul>
+```
+
+As in hyperscript, `condition ? <a /> : <b />` and `condition && <a />` are
+rejected: use `@if` or `ifNode`.
+
+`.tsx` files are not supported. TypeScript gives every tag the same
+`JSX.Element` type, which would lose the dependencies and exceptions of the
+component, so a missing provider would no longer be reported.
+
+## Displayed text
+
 Compute displayed text in the service (`craftComputed`) rather than composing it
 in the view.
 

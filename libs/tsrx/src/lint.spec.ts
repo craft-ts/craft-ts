@@ -61,6 +61,27 @@ describe('lint des .tsrx', () => {
     expect(temporary()).toEqual([]);
   }, 60_000);
 
+  it('refuse les conditions de JSX ordinaire, comme en hyperscript', () => {
+    writeFileSync(
+      join(project, 'src/app/examples/page.tsrx'),
+      `import { craftComponent } from '@craft-ts/component';
+
+export default craftComponent('page', (inputs: { readonly many: boolean }) =>
+  <section>
+    {inputs.many ? <p>many</p> : <p>one</p>}
+    {inputs.many && <p>many</p>}
+  </section>,
+);
+`,
+    );
+
+    const lines = lintTsrx({ project, oxlint, cwd: workspace })
+      .filter(({ code }) => code.includes('prefer-craft-template-blocks'))
+      .map(({ line }) => line);
+
+    expect(lines).toEqual([5, 6]);
+  }, 60_000);
+
   it('rapporte un refus du compilateur à sa ligne', () => {
     writeFileSync(
       join(project, 'src/app/examples/page.tsrx'),
