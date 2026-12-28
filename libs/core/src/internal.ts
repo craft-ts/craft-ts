@@ -248,6 +248,8 @@ export type {
 export type {
   RenamedReactiveValueMembers as ɵRenamedReactiveValueMembers,
   ShortcutMemberCarrier as ɵShortcutMemberCarrier,
+  ShortcutSignature as ɵShortcutSignature,
+  ShortcutSignatureCarrier as ɵShortcutSignatureCarrier,
 } from './lib/craft-primitive-gen';
 export type { RegisterForDirectValue as ɵRegisterForDirectValue } from './lib/craft-register-for';
 export type {
