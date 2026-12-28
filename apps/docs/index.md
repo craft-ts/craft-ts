@@ -43,11 +43,13 @@ features:
     link: /guide/ai/
 ---
 
-The state and the text it shows live in a service; the component only binds them:
+<<< @/tests/snippets/home/cart-page.ts#home-cart-short
 
-<<< @/tests/snippets/home/cart-page.ts#home-cart
+---
 
-Remove `provideCart()` and the route check fails:
+## Forget a provider
+
+Remove `provideCart()` from the example above and the route check fails:
 
 ```text
 Type '["Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])"]'
@@ -64,8 +66,6 @@ Also included: [forms](/guide/forms/),
 [CSP](/guide/app/content-security-policy), [tests](/guide/testing/components),
 [measurements](/resources/benchmarks) and [the limits](/resources/status).
 Coming from Angular? See [CraftTS and Angular](/resources/angular).
-
----
 
 ## Packages
 

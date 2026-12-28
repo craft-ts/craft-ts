@@ -96,7 +96,8 @@ export const homeUi = craftStyles('docHome', {
     px(space(4)),
     py(space(8)),
     when(bp.medium, [px(space(8)), py(space(16))]),
-    when(bp.wide, [px(unit.rem(2.75))]),
+    // On a desktop the promise and the example are read together, without scrolling.
+    when(bp.wide, [px(unit.rem(2.75)), py(space(10))]),
   ],
   heroGrid: [
     display.grid,
@@ -112,7 +113,7 @@ export const homeUi = craftStyles('docHome', {
         tracks.list(unit.rem(22), tracks.minmax(space(0), tracks.fr(1))),
       ),
       gap(space(12)),
-      // Code can be taller than the screen: centred, the title would leave it.
+      // On a low screen the code can be taller: centred, the title would leave it.
       alignItems.start,
     ]),
   ],
