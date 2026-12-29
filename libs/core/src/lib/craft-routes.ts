@@ -159,7 +159,9 @@ type ComponentDepsMap<RouteDefinition> =
       ? typeof CRAFT_COMPONENT_DEPS extends keyof Component
         ? ComponentDepsOf<Component>
         : {}
-      : RouteDefinition extends { loadComponent: (...args: any[]) => infer Out }
+      : RouteDefinition extends {
+            loadComponent: (...args: never[]) => infer Out;
+          }
         ? typeof CRAFT_COMPONENT_DEPS extends keyof Awaited<Out>
           ? ComponentDepsOf<Awaited<Out>>
           : {}
@@ -1851,7 +1853,7 @@ type CompiledChildrenNeeds<RouteDefinition> = RouteDefinition extends {
   children: infer Children extends readonly unknown[];
 }
   ? CraftRouteListNeeds<Children>
-  : RouteDefinition extends { loadChildren: (...args: any[]) => infer Output }
+  : RouteDefinition extends { loadChildren: (...args: never[]) => infer Output }
     ? LoadedChildren<Output> extends infer Children extends readonly unknown[]
       ? CraftRouteListNeeds<Children>
       : never
@@ -1941,7 +1943,7 @@ type RouteScreens<
         >
       : never)
   | (RouteDefinition extends {
-      providersFn: (...args: any[]) => infer Providers;
+      providersFn: (...args: never[]) => infer Providers;
     }
       ? ProvidedRouteScreens<
           CraftNeedsOfProviders<Providers>,
@@ -2006,7 +2008,7 @@ type ProvidedRouteScreens<
 /** The components a handler gives to `renderComponent(...)`. */
 type RenderedByHandler<Handler> = Handler extends (
   ...args: any[]
-) => Generator<any, infer Outcome, any>
+) => Generator<unknown, infer Outcome, never>
   ? Outcome extends { kind: 'render' }
     ? CraftNeedsKey extends keyof Outcome
       ? CraftNeedsOf<Outcome>

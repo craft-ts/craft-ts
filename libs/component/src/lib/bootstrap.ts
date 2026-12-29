@@ -184,9 +184,19 @@ export function ɵstartCraftApp(options: {
 export function bootstrapCraft<const Config extends CraftBootConfig>(
   options: BootstrapCraftOptions<CheckedAppConfig<Config>>,
 ): CraftAppRef {
+  return ɵbootstrapCheckedCraft({
+    ...options,
+    config: options.config as CraftBootConfig,
+  });
+}
+
+/** The start itself, once the types have accepted the configuration. */
+export function ɵbootstrapCheckedCraft(
+  options: BootstrapCraftOptions,
+): CraftAppRef {
   const platform = createBrowserPlatform(window);
   const injector = ɵcreateCraftApplicationInjector(
-    options.config as CraftBootConfig,
+    options.config,
     [provideCraftPlatform(platform)],
     options.mode,
   );

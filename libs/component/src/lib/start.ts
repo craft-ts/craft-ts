@@ -1,6 +1,6 @@
 import type { CheckedAppConfig } from '@craft-ts/core';
 import {
-  bootstrapCraft,
+  ɵbootstrapCheckedCraft,
   type CraftBootConfig,
   type CraftAppRef,
 } from './bootstrap';
@@ -41,8 +41,8 @@ export function startCraft<
     return hydrateCraft<Config, Props>({ ...options, host });
   }
 
-  return bootstrapCraft<Config>({
-    config: options.config as unknown as CheckedAppConfig<Config>,
+  return ɵbootstrapCheckedCraft({
+    config: options.config as CraftBootConfig,
     host,
     mode: options.mode,
   });
