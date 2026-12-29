@@ -2456,7 +2456,10 @@ export function primitiveMethodUsageViolations(
             // call it.
             edge.details?.['forwardedAlias'] !== true,
         )
-        .sort((left, right) => callRank.get(left)! - callRank.get(right)!)
+        .sort(
+          (left, right) =>
+            (callRank.get(left) ?? 0) - (callRank.get(right) ?? 0),
+        )
         .flatMap((edge) => {
           const detailedSites = readPrimitiveMethodCallSites(
             edge.details?.['callSites'],
