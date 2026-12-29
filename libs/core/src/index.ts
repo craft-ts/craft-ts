@@ -21,6 +21,7 @@ export type {
   CraftRoutesNeed,
   CraftScreenComponentOf,
   CraftScreenNeed,
+  CraftUncheckedAppConfig,
 } from './lib/app-needs';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';

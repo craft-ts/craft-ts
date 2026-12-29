@@ -293,8 +293,24 @@ type ComponentProvidedNames<Component> =
         : Extract<keyof Provided, string>
     : never;
 
+/**
+ * Marks a config the start call must not check. Only `uncheckedAppConfig(...)`
+ * of `@craft-ts/component/testing` returns it.
+ */
+export type CraftUncheckedAppConfig = {
+  /** @internal phantom — nothing exists at runtime */
+  readonly __craftUncheckedAppConfig__: true;
+};
+
 /** Everything missing from an application, one message each; `never` when complete. */
-export type CraftAppMissing<Config, RootInputs extends string = never> =
+export type CraftAppMissing<
+  Config,
+  RootInputs extends string = never,
+> = keyof CraftUncheckedAppConfig extends keyof Config
+  ? never
+  : CraftCheckedMissing<Config, RootInputs>;
+
+type CraftCheckedMissing<Config, RootInputs extends string> =
   ConfigNeeds<Config> extends infer Needs
     ?
         | RootMessages<Needs>

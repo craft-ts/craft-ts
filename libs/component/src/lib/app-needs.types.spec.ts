@@ -19,11 +19,15 @@ import {
   type CraftCompiledRoute,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 import { bootstrapCraft } from './bootstrap';
 import { loadCraftComponent, provideCraftRootComponent } from './bridge';
 import { craftComponent } from './component';
 import { CraftRouterOutlet } from './craft-router-outlet';
 import { div, p } from './hyperscript';
+import { hydrateCraft } from './hydrate';
+import { renderCraft } from './server-render';
+import { startCraft } from './start';
 import type { CraftComponent, Input } from './types';
 
 // The call that starts an application checks every route, every screen and the
@@ -366,6 +370,32 @@ describe('a type that no longer says what it holds', () => {
     );
     expectTypeOf<CraftAppMissing<typeof accepted>>().toBeNever();
     expectTypeOf<CraftAppMissing<typeof refused>>().toEqualTypeOf<
+      MissingCart<'path: "cart"'>
+    >();
+  });
+});
+
+describe('an unchecked config, for tests', () => {
+  it('is accepted by the start calls and keeps the rest of its type', () => {
+    const config = app(cartRoutes.toRoutes());
+    const unchecked = uncheckedAppConfig(config);
+    expectTypeOf(unchecked).toExtend<typeof config>();
+    expectTypeOf(unchecked).not.toBeAny();
+    expectTypeOf<CraftAppMissing<typeof unchecked>>().toBeNever();
+    const start = () => [
+      bootstrapCraft({ config: unchecked }),
+      hydrateCraft({ config: unchecked }),
+      renderCraft({ config: unchecked }),
+      startCraft({ config: unchecked }),
+    ];
+    void start;
+  });
+
+  it('is checked again once providers are added to it', () => {
+    const piped = uncheckedAppConfig(app(cartRoutes.toRoutes())).pipe(
+      withProviders(() => [provideOther()]),
+    );
+    expectTypeOf<CraftAppMissing<typeof piped>>().toEqualTypeOf<
       MissingCart<'path: "cart"'>
     >();
   });
