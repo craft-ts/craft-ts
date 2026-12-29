@@ -102,8 +102,8 @@ type ShortcutRead<Yielded> =
     ? Member
     : never;
 
-/** What an answer reads, and lets out. */
-type AnswerYields<Handler> = Handler extends (
+/** What an answer, or a reaction of `navigateWhen`, reads and lets out. */
+export type AnswerYields<Handler> = Handler extends (
   data: never,
 ) => Generator<infer Yielded, unknown, never>
   ? Yielded
@@ -124,15 +124,26 @@ type AnswerWaitedSources<Yielded> =
       CraftSettledReplacedSourcesOf<ShortcutRead<Yielded>>
     >;
 
-type AnswerRefusal<Yielded> = [
+/** Why a function of the route that runs at once cannot do what it does. */
+export type CraftSyncRefusal<
+  Yielded,
+  What extends string,
+  Why extends string,
+> = [
   Extract<Yielded, RuntimePromiseAwaitRequest | RuntimeTemporalAwaitRequest>,
 ] extends [never]
   ? [AnswerExceptionCodes<Yielded>] extends [never]
-    ? [AnswerWaitedSources<Yielded>] extends [never]
-      ? never
-      : `This answer waits for "${AnswerWaitedSources<Yielded>}", which may still be loading. Read value() instead of settledValue(), and answer for the missing value`
-    : `This answer lets the exception "${AnswerExceptionCodes<Yielded>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`
-  : 'This answer is synchronous: a link needs its address at once. Move craftAwait / craftSleep to a query of a service, and read it here';
+    ? never
+    : `This ${What} lets the exception "${AnswerExceptionCodes<Yielded>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`
+  : `This ${What} is synchronous: ${Why}. Move craftAwait / craftSleep to a query of a service, and read it here`;
+
+type AnswerRefusal<Yielded> = [
+  CraftSyncRefusal<Yielded, 'answer', 'a link needs its address at once'>,
+] extends [never]
+  ? [AnswerWaitedSources<Yielded>] extends [never]
+    ? never
+    : `This answer waits for "${AnswerWaitedSources<Yielded>}", which may still be loading. Read value() instead of settledValue(), and answer for the missing value`
+  : CraftSyncRefusal<Yielded, 'answer', 'a link needs its address at once'>;
 
 /**
  * An answer gives an address at once; nobody is there to handle its exceptions,

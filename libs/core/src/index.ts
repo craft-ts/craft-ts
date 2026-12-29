@@ -1009,6 +1009,11 @@ export {
   type CraftNavigationYieldRequest,
   type CraftParentRouteAnswer,
 } from './lib/craft-navigation';
+export type {
+  CraftNavigateWhenAnswer,
+  CraftNavigateWhenReaction,
+  CraftNavigateWhenTable,
+} from './lib/craft-navigate-when';
 export * from './lib/craft-router';
 export {
   withScrollRestoration,

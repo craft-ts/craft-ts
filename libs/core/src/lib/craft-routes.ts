@@ -1,3 +1,7 @@
+import type {
+  CraftNavigateWhenCheck,
+  CraftNavigateWhenTable,
+} from './craft-navigate-when';
 import {
   inject,
   CraftInjector,
@@ -827,6 +831,17 @@ type RouteNavigationHandlerDepsMap<RouteDefinition> = RouteDefinition extends {
     >
   : {};
 
+/** Service dependencies yielded by a route's `navigateWhen`. */
+type RouteNavigateWhenDepsMap<RouteDefinition> = RouteDefinition extends {
+  navigateWhen: infer Reactions extends object;
+}
+  ? ServiceDependencyMapFromYielded<
+      {
+        [Name in keyof Reactions]: ExceptionHandlerYielded<Reactions[Name]>;
+      }[keyof Reactions]
+    >
+  : {};
+
 type QueryParamsDependenciesFromOutput<Output> = Output extends object
   ? ExtractDeps<Output>
   : {};
@@ -904,6 +919,7 @@ type RouteFunctionsDepsMap<RouteDefinition> = Simplify<
     | RouteHeadDepsMap<RouteDefinition>
     | RouteExceptionHandlerDepsMap<RouteDefinition>
     | RouteNavigationHandlerDepsMap<RouteDefinition>
+    | RouteNavigateWhenDepsMap<RouteDefinition>
     | QueryParamsDepsMap<RouteDefinition>
     | RouteRedirectToDepsMap<RouteDefinition>
     | RouteProvidersDepsMap<RouteDefinition>
@@ -1005,6 +1021,7 @@ type RouteHttpDepsMap<RouteDefinition> = HttpDepsMapFromRequests<
   | HttpRequestsFromDepsMap<RouteHeadDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteExceptionHandlerDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteNavigationHandlerDepsMap<RouteDefinition>>
+  | HttpRequestsFromDepsMap<RouteNavigateWhenDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<QueryParamsDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteRedirectToDepsMap<RouteDefinition>>
 >;
@@ -1021,6 +1038,7 @@ type ShouldExposeRouteDeps<RouteDefinition> =
     : RouteDefinition extends
           | { handleExceptions: object }
           | { handleNavigations: object }
+          | { navigateWhen: object }
       ? true
       : RouteDefinition extends
             | { holdUntil: CraftRouteHoldUntil }
@@ -1284,6 +1302,14 @@ type CraftRouteUxFields = {
    * `parentRoute`.
    */
   handleNavigations?: CraftNavigationTable;
+  /**
+   * When the route leaves its page by itself: `orderPaid` returns the page to
+   * go to once the order is paid, and `undefined` until then. It fires when a
+   * reaction goes from nothing to a destination while the page is on screen,
+   * never for what was already true on arrival. The page left is replaced in the
+   * history; `replaceUrl: false` keeps it.
+   */
+  navigateWhen?: CraftNavigateWhenTable;
   pendingComponent?: CraftPendingComponentInput;
   errorComponent?: CraftExceptionComponentInput;
   stayMs?: number;
@@ -1481,6 +1507,7 @@ type CraftRouteLoaderHelperConstraint = {
   errorComponent?: CraftExceptionComponentInput;
   // Keeps `to: 'home'` a path instead of a string.
   handleNavigations?: CraftNavigationTable;
+  navigateWhen?: CraftNavigateWhenTable;
   stayMs?: number;
   blankMs?: number;
   pendingMinMs?: number;
@@ -1652,6 +1679,13 @@ type RouteNavigationsCheck<Def, Own, Below> = ([keyof Own] extends [never]
   (Def extends { handleNavigations: infer Handlers }
     ? { handleNavigations: CraftAnswersCheck<Handlers> }
     : unknown);
+
+/** What each reaction of `navigateWhen` must be. */
+type RouteNavigateWhenCheck<Def> = Def extends {
+  navigateWhen: infer Reactions;
+}
+  ? { navigateWhen: CraftNavigateWhenCheck<Reactions> }
+  : unknown;
 
 type ExceptionCode<Exception> = Exception extends {
   _tag: infer Code extends string;
@@ -3570,7 +3604,12 @@ function createLoadComponent(
 // reachable codes.
 export function craftRoute<
   const Path extends string,
-  const Def extends object | { handleNavigations?: CraftNavigationTable },
+  const Def extends
+    | object
+    | {
+        handleNavigations?: CraftNavigationTable;
+        navigateWhen?: CraftNavigateWhenTable;
+      },
   const Codes extends ExceptionCode<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>
   > = ExceptionCode<Extract<RouteExceptionUnion<Def>, AnyCraftException>>,
@@ -3600,7 +3639,8 @@ export function craftRoute<
       Def,
       NavigationsOfPage<Deps, Page, Pending, Failed, Handlers>,
       NavigationsBelow<Children, Loaded>
-    >,
+    > &
+    RouteNavigateWhenCheck<Def>,
   handlers: TypedExceptionHandlers<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>,
     Codes,
@@ -3643,7 +3683,8 @@ export function craftRoute<
       Def,
       NavigationsOfPage<Deps, Page, Pending, Failed>,
       NavigationsBelow<Children, Loaded>
-    >,
+    > &
+    RouteNavigateWhenCheck<Def>,
 ): RouteWithProvidersBuilder<Simplify<Def & { path: Path }>>;
 export function craftRoute(
   path: string,
@@ -3986,6 +4027,7 @@ export function craftRoutes<
       stripSearchParams,
       withLoaderViewTransitionImage,
       handleNavigations,
+      navigateWhen,
       ...hostRoute
     } = route;
     const factoryProviders = providersFn
@@ -4014,6 +4056,7 @@ export function craftRoutes<
       canMatch !== undefined ||
       holdUntil !== undefined ||
       head !== undefined ||
+      navigateWhen !== undefined ||
       retainSearchParams !== undefined ||
       stripSearchParams !== undefined ||
       Object.keys(route.pathParams ?? {}).length > 0;
@@ -4036,6 +4079,7 @@ export function craftRoutes<
           ),
           holdUntil: toHoldUntilStepFactory(route.path, holdUntil),
           head,
+          navigateWhen,
           handleExceptions: (handleExceptions ??
             {}) as CraftRouteExceptionHandlerMap,
           pathParams: route.pathParams as
