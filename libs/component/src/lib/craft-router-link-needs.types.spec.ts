@@ -74,6 +74,19 @@ const Loop = craftComponent('Loop', () =>
     ),
   ),
 );
+const LoopRow = craftComponent('LoopRow', () =>
+  ul(
+    forNode([{ id: 'p1' }], { track: (item) => item.id }, (row) =>
+      li(
+        a({}, 'Open').pipe(
+          CraftRouterLink(function* () {
+            return (yield* OpenProduct())((yield* row()).id);
+          }),
+        ),
+      ),
+    ),
+  ),
+);
 const Condition = craftComponent('Condition', () =>
   div([
     ifNode(Label.shown, () => a({}, 'Open').pipe(CraftRouterLink(productLink))),
@@ -121,6 +134,7 @@ describe('a link keeps what its generator needs', () => {
       craftRoute('root', { ...loadCraftComponent(async () => Root) }),
       craftRoute('deep', { ...loadCraftComponent(async () => Deep) }),
       craftRoute('loop', { ...loadCraftComponent(async () => Loop) }),
+      craftRoute('loop-row', { ...loadCraftComponent(async () => LoopRow) }),
       craftRoute('condition', {
         ...loadCraftComponent(async () => Condition),
       }).withProviders(() => [provideLabel()]),
@@ -130,7 +144,14 @@ describe('a link keeps what its generator needs', () => {
     const config = app(pageRoutes.toRoutes());
     expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
       MissingTarget<
-        'inline' | 'root' | 'deep' | 'loop' | 'condition' | 'sealed' | 'again'
+        | 'inline'
+        | 'root'
+        | 'deep'
+        | 'loop'
+        | 'loop-row'
+        | 'condition'
+        | 'sealed'
+        | 'again'
       >
     >();
     // @ts-expect-error nobody provides OpenProduct
@@ -156,6 +177,9 @@ describe('a link keeps what its generator needs', () => {
       ]),
       craftRoute('loop', {
         ...loadCraftComponent(async () => Loop.pipe(withTarget)),
+      }),
+      craftRoute('loop-row', {
+        ...loadCraftComponent(async () => LoopRow.pipe(withTarget)),
       }),
       craftRoute('condition', {
         ...loadCraftComponent(async () => Condition.pipe(withTarget)),
