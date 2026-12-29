@@ -309,6 +309,59 @@ describe('who answers', () => {
     expect(page.href('.outer')).toBe('/nav-list/other');
   });
 
+  it('the table a component renders now: its address and the click', async () => {
+    const moved = craftSignal(false);
+    const Menu = craftComponent('NavMenu', () =>
+      nav([a('local', { class: 'local' }, 'Menu')]),
+    );
+    const Page = craftComponent('NavReplaced', () => {
+      const to = moved() ? 'nav-list/other' : 'nav-list';
+      return div([handleNavigations(Menu(), { local: () => ({ to }) })]);
+    });
+    const { navReplacedRoutes } = craftRoutes('navReplaced', [
+      craftRoute('nav-replaced', { ...loadCraftComponent(async () => Page) }),
+      craftRoute('nav-list/other', {
+        ...loadCraftComponent(async () => Detail),
+        handleNavigations: { back: () => ({ to: 'nav-list' }) },
+      }),
+    ]);
+    const page = await open(navReplacedRoutes.toRoutes(), '/nav-replaced');
+    await expect.poll(() => page.href('.local')).toBe('/nav-list');
+    const link = page.link('.local');
+    moved.set(true);
+    await expect.poll(() => page.href('.local')).toBe('/nav-list/other');
+    expect(page.link('.local')).toBe(link);
+    expect(click(link)).toBe(true);
+    await expect.poll(page.text).toContain('Retour');
+    expect(window.location.pathname).toBe('/nav-list/other');
+  });
+
+  it('without asking again when the same table comes back', async () => {
+    const title = craftSignal('one');
+    let asked = 0;
+    const answers = {
+      local: () => {
+        asked += 1;
+        return { to: 'nav-list' } as const;
+      },
+    };
+    const Menu = craftComponent('NavSameMenu', () =>
+      nav([a('local', { class: 'local' }, 'Menu')]),
+    );
+    const Page = craftComponent('NavSame', () => {
+      const shown = title();
+      return div([p(shown), handleNavigations(Menu(), { ...answers })]);
+    });
+    const { navSameRoutes } = craftRoutes('navSame', [
+      craftRoute('nav-same', { ...loadCraftComponent(async () => Page) }),
+    ]);
+    const page = await open(navSameRoutes.toRoutes(), '/nav-same');
+    await expect.poll(() => page.href('.local')).toBe('/nav-list');
+    title.set('two');
+    await expect.poll(page.text).toContain('two');
+    expect(asked).toBe(1);
+  });
+
   it('a parent route, for the children that leave it the name', async () => {
     const Shell = craftComponent('NavShell', () => main([CraftRouterOutlet()]));
     const { navChildRoutes } = craftRoutes('navChild', [
