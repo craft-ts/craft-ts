@@ -1,3 +1,10 @@
+## Unreleased
+
+### ⚠️ Breaking changes
+
+- **core:** `CraftRouterLink` keeps the services its generator reads. A page whose link reads a service nobody provides is now refused at compile time, naming its path; it used to compile, then fail while rendering.
+- **component:** in a `forNode` row, reading `row()` or `index()` no longer hides the services read by the same generator, in a link, an attribute or a text. As a consequence `TemplateRendersStateWhen` no longer answers `true` for any state name when the row reads its state in a generator.
+
 ## 0.23.0 (2026-12-29)
 
 ### ⚠️ Breaking changes
