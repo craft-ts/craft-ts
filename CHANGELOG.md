@@ -10,6 +10,7 @@
 - **browser:** `elementSize`, `elementVisibility`, `reachEnd` and `dismissable` keep the services their callbacks and their conditions read: a missing one is refused at compile time.
 - **component:** `input(...)` keeps the services its attributes and its events read, like any other element: a missing one is refused at compile time, naming its path. The loading states and exceptions its attributes read are now checked too.
 - **component:** `img`, `area`, and any element without children placed in a list (`div([textarea({ value: Page.text })])`), keep what their attributes and their events read: a missing service is refused at compile time, and so is a loading state nobody shows.
+- **component:** `fieldErrorNode.exhaustive` and `fieldErrorNode.partial` keep the services their error screens read, on an element as on a component: a missing one is refused at compile time, naming its path.
 
 ## 0.23.0 (2026-12-29)
 

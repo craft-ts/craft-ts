@@ -629,6 +629,20 @@ export type CraftDirectiveTemplateDependencies<Directive> =
       : Dependencies
     : never;
 
+/**
+ * What a component needs once a directive is applied to it. The two maps are
+ * intersected, never put in a union: a union of maps only keeps the keys both
+ * share, which would drop what the template and the directive each need alone.
+ */
+type WithDirectiveDependencies<
+  TemplateDependencies extends object,
+  Directive,
+> = [CraftDirectiveTemplateDependencies<Directive>] extends [never]
+  ? TemplateDependencies
+  : [TemplateDependencies] extends [never]
+    ? CraftDirectiveTemplateDependencies<Directive>
+    : TemplateDependencies & CraftDirectiveTemplateDependencies<Directive>;
+
 export function isCraftDirective(value: unknown): value is CraftDirective {
   return typeof value === 'function' && CRAFT_DIRECTIVE in value;
 }
@@ -1463,7 +1477,7 @@ type ComponentDependenciesAfterPipe<
           ComponentOperatorProviders<Directive>
         >,
         PropsFromFactory<NextFactory>,
-        TemplateDependencies | CraftDirectiveTemplateDependencies<Directive>
+        WithDirectiveDependencies<TemplateDependencies, Directive>
       >
 >;
 
@@ -1493,7 +1507,7 @@ type PipedComponent<
       Meta,
       RootFactory,
       SealDependencyMap<
-        TemplateDependencies | CraftDirectiveTemplateDependencies<Directive>
+        WithDirectiveDependencies<TemplateDependencies, Directive>
       >,
       Template,
       Name,
