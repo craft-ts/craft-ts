@@ -2013,6 +2013,44 @@ describe('analyzeDependencyGraph service access', () => {
       expect(edgesBetween(graph, 'Badge', 'provides', 'unitsView')).toEqual([]);
     });
 
+    it('recognizes a provider renamed by another module', async () => {
+      const root = await fixture({
+        'views.ts': VIEWS,
+        'barrel.ts':
+          "export { provideStatusView as wireStatus } from './views';",
+        'badge.ts': `
+          ${CRAFT_STUBS}
+          import { withProviders } from '@craft-ts/core';
+          import { wireStatus } from './barrel';
+          import * as barrel from './barrel';
+          import { StatusView, provideOtherView as other } from './views';
+          export const Badge = craftComponent('Badge', () =>
+            span({}, StatusView.emoji),
+          ).pipe(withProviders(() => [wireStatus()]));
+          export const Spaced = craftComponent('Spaced', () => []).pipe(
+            withProviders(() => [barrel.wireStatus(), other()]),
+          );
+        `,
+      });
+
+      const graph = analyzeDependencyGraph({
+        rootDir: root,
+        tsConfigFilePath: 'tsconfig.json',
+      });
+
+      expect(edgesBetween(graph, 'Badge', 'provides', 'statusView')).toEqual([
+        expect.objectContaining({
+          details: { helper: 'wireStatus', via: 'withProviders' },
+        }),
+      ]);
+      expect(
+        edgesBetween(graph, 'Spaced', 'provides', 'statusView'),
+      ).toHaveLength(1);
+      expect(
+        edgesBetween(graph, 'Spaced', 'provides', 'otherView'),
+      ).toHaveLength(1);
+    });
+
     it('draws provides for the providers of both withDynamicProviders branches', async () => {
       const root = await fixture({
         'views.ts': VIEWS,
