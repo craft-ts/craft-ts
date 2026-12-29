@@ -1078,7 +1078,7 @@ What each rule does:
 - `craft-ts/prefer-craft-computed-for-reactive-generator`: reports a zero-argument generator exposed as a service value when its only statement returns a value derived from a `yield*` read. Declare that value with `yield* craftComputed(name, function* () { ... })`; parameterized generators and multi-step workflows are unaffected.
 - `craft-ts/prefer-craft-computed-for-reactive-array-length`: reports `.length` reads from reactive array readers in consumers. Expose a boolean or count through `craftComputed` in the owning service; `.length` inside that computed is allowed, and no autofix is offered because the scalar API needs a domain-specific name.
 - `craft-ts/prefer-computed-local-dependency`: reports a dependency yielded outside a `craftComputed` when every use of that dependency is inside that computed and `craft-ts/no-craft-computed-side-effects` would accept it there (a reactive read, `CraftRouter()`, `CraftGlobalError()`, a proven i18n reader — see [Only provable reads go inside a `craftComputed`](#only-provable-reads-go-inside-a-craftcomputed)). Yield it in a generator callback there so the computed records its own dependency; no autofix is offered because the callback may need to become a generator. A service whose resolution is not proven pure stays resolved by the enclosing body.
-- `craft-ts/require-craft-component-for-exported-node-factory`: requires an exported function that directly returns a Craft node, such as `button(...)`, to be declared with `craftComponent(...)` so Craft directives and composition remain available
+- `craft-ts/require-craft-component-for-exported-node-factory`: requires an exported function that directly returns a Craft node, such as `button(...)`, to be declared with `craftComponent(...)` so Craft directives and composition remain available. It also reports any function, exported or not, that places a parameter annotated `CraftNodeChildren`, `CraftNodeChild` or `unknown` in a template: the annotation erases what the content needs (see [A layout takes its content through a slot](#layout-content-slot))
 
 ### Declare only `state` inside an insertion {#primitive-in-insertion}
 
@@ -1328,6 +1328,46 @@ export const FilterButton = craftComponent(
 
 The rule also follows named exports such as `export { filterButton }` and
 checks exported arrow functions.
+
+#### A layout takes its content through a slot {#layout-content-slot}
+
+A node carries in its type the services, loading states and exceptions of what
+it contains. A parameter annotated `CraftNodeChildren` accepts any node and
+remembers none of this, so the application compiles without the provider that
+the content needs. The same rule therefore reports a function that frames content
+received this way, even when it is private to the file:
+
+```ts
+// ❌ craft-ts/require-craft-component-for-exported-node-factory
+function page(heading: string, body: CraftNodeChildren) {
+  return section([h1(heading), body]);
+}
+
+page('Cart', p(Cart.total)); // Nothing reports a missing provideCart()
+```
+
+Declare a component with a `ContentSlot`, and pass the content with
+`content(() => …)`:
+
+```ts
+// ✅
+const Page = craftComponent(
+  'Page',
+  (inputs: { readonly heading: Input<string>; readonly body: ContentSlot }) =>
+    section([h1(inputs.heading), renderContent(inputs.body)]),
+);
+
+Page({ heading: 'Cart', body: content(() => p(Cart.total)) });
+```
+
+A generic parameter is not a way out: the element helpers check their children
+with a conditional type, which TypeScript cannot resolve inside a generic
+function. See [content projection](/guide/components/content-projection).
+
+The rule follows a type alias or an interface declared in the same file, not an
+imported one, and it does not read return annotations. Let TypeScript infer the
+return type of a function that builds nodes: `(): CraftNodeChildren` erases the
+same information.
 
 - `craft-ts/no-type-assertions-in-template`: forbids `as ...` and angle-bracket type assertions in Craft templates (`as const` is allowed); fix the type in the component's service or expose a correctly typed derived value
 - `craft-ts/no-explicit-craft-template-return-type`: forbids explicit return annotations on render callbacks inside `craftComponent(...)`. A broad annotation such as `(): CraftNodeChildren` widens the concrete node type, breaks dependency and type-safe DI inference, and can surface as a runtime error. Let the callback return type be inferred:
@@ -1640,7 +1680,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-inline-style`: restricts `style:` to `assign(...)` from `@craft-ts/style` — or an array of them, an object spreading only them, a conditional whose branches are all of them, or a function that only returns them. What varies at runtime is a typed variable (`cssVars` + `assign`), read by a sheet; `attrs.style` is always refused
 - `craft-ts/no-component-css`: forbids every `.css` import except `virtual:craft-style.css`. Global rules go in [`craftGlobalStyles`](/guide/style/foundation), fonts in `defineFont`
 - `craft-ts/no-forbidden-oxlint-disable`: requires a reason on every directive that disables a design-system rule — `// oxlint-disable-next-line craft-ts/no-raw-class -- markdown output carries its own classes`. The reason is what the reviewer decides on in Review Attest. It also forbids disabling the rules listed in `.craft/oxlint-disable-policy.json`. A blanket `oxlint-disable` silences this rule too, so it cannot be reported here; Review Attest lists it
-- `craft-ts/no-raw-css-value`: forbids a string or number literal as an argument to a `@craft-ts/style` helper — `p('12px')`, `bg('red')`. If the scale is missing the step, add it to the scale; if the value genuinely cannot be proven, `unsafeLength('13px', reason)` compiles and makes the debt countable in the [graph](/guide/style/testing#what-the-graph-adds). A variable read written as a string — `color('var(--host-accent)')` — is reported as `rawVar`: declare the variable with `cssVars(...)` when the view owns it; when the host page owns it, import the host's CraftTS style contract, or write an adapter that provides one ([variables owned by the host page](/guide/style/tokens#host-variables))
+- `craft-ts/no-raw-css-value`: forbids a string or number literal as an argument to a `@craft-ts/style` helper — `p('12px')`, `bg('red')`. The reason given to `asyncSlot.shift('…')` is a sentence, not a value, and is accepted. If the scale is missing the step, add it to the scale; if the value genuinely cannot be proven, `unsafeLength('13px', reason)` compiles and makes the debt countable in the [graph](/guide/style/testing#what-the-graph-adds). A variable read written as a string — `color('var(--host-accent)')` — is reported as `rawVar`: declare the variable with `cssVars(...)` when the view owns it; when the host page owns it, import the host's CraftTS style contract, or write an adapter that provides one ([variables owned by the host page](/guide/style/tokens#host-variables))
 - `craft-ts/no-free-has`: forbids a hand-written `:has()` in styles. It reaches across the component boundary, so what a component looks like depends on markup it does not own — a state the matrix cannot enumerate. Use the `descendant` axis, which is a closed set and carries its own test driver
 - `craft-ts/style-file-boundary`: restricts a `*.style.ts` to style-vocabulary imports. The [build plugin](/guide/style/setup) imports the file in Node to read what it registered, so an application import would run application code at build time. A relative import of another style module may use the NodeNext spelling (`./tokens.style.js`) only when it reaches a typed `*.style.ts` source or `*.style.d.ts` declaration; see [Style modules imported with NodeNext](#style-modules-imported-with-nodenext)
 - `craft-ts/craft-signal-source-name-match`: requires `signalSource(name, ...)` to take a string literal matching the variable or class property it is assigned to, so the name in a trace is the name in the source. A computed name defeats the [architecture graph](/guide/testing/architecture), which reads these names statically

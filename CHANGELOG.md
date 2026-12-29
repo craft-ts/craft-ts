@@ -3,6 +3,8 @@
 ### 📝 Notes
 
 - **dev-tools:** the generated architecture suite now loads the dependency graph once per run and reads it back from a cache. An existing project keeps its own files and keeps working, but `craft-migrate-architecture --check` reports them as drifted. To take the faster version, run `craft-migrate-architecture --write` and review the diff: it overwrites the generated files. Spec files you added to that suite then share one process, so keep mutable state inside the tests.
+- **dev-tools:** `craft-ts/require-craft-component-for-exported-node-factory` now also reports a function, exported or not, that places a parameter annotated `CraftNodeChildren`, `CraftNodeChild` or `unknown` in a template. The annotation erased the services, loading states and exceptions of the content, so a missing provider was not reported. Declare the layout with `craftComponent` and a `ContentSlot`, and pass the content with `content(() => …)`. This can reveal errors that the annotation was hiding.
+- **dev-tools:** `craft-ts/no-raw-css-value` accepts the reason given to `asyncSlot.shift('…')`.
 
 ## 0.22.0 (2026-12-28)
 
