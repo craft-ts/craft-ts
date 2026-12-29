@@ -2,10 +2,12 @@ import {
   craftAppConfig,
   craftComputed,
   craftException,
+  craftMethod,
   craftRoute,
   craftRoutes,
   craftService,
   deepYieldable,
+  navigate,
   parentRoute,
   provideCraftRouter,
   query,
@@ -22,7 +24,7 @@ import { craftComponent } from './component';
 import { CraftRouterOutlet } from './craft-router-outlet';
 import { forNode } from './for-node';
 import { handleNavigations } from './handle-navigations';
-import { a, div, ul } from './hyperscript';
+import { a, button, div, ul } from './hyperscript';
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -332,5 +334,64 @@ describe('an answer that may raise an exception', () => {
         },
       },
     });
+  });
+});
+
+describe('a service that navigates from above the answer is refused', () => {
+  it('global, or provided at the root', () => {
+    // @ts-expect-error navigate in a service above the routes
+    craftService({ name: 'G1', providedIn: 'global' }, function* () {
+      yield* craftMethod('leave', function* () {
+        yield* navigate('leave');
+      });
+    });
+    // @ts-expect-error in the method of a state too
+    craftService({ name: 'G2', providedIn: 'global' }, function* () {
+      yield* state('step', 0, function* () {
+        yield* craftMethod('leave', function* () {
+          yield* navigate('leave');
+        });
+      });
+    });
+    craftService(
+      { name: 'G3', providedIn: 'manuallyProvidedAtRoot' },
+      // @ts-expect-error navigate in a service above the routes
+      function* () {
+        yield* craftMethod('leave', function* () {
+          yield* navigate('leave');
+        });
+      },
+    );
+  });
+
+  const { Checkout, provideCheckout } = craftService(
+    { name: 'Checkout', providedIn: 'toProvide' },
+    function* () {
+      yield* craftMethod('leave', function* () {
+        yield* navigate('leave');
+      });
+    },
+  );
+  const Pay = craftComponent('Pay', function* () {
+    return button(
+      'pay',
+      { type: 'button', click: (yield* Checkout()).leave },
+      'Pay',
+    );
+  });
+
+  it('provided above the component that answers', () => {
+    handleNavigations(Pay(), {
+      // @ts-expect-error The service "Checkout" is provided above this answer
+      leave: () => ({ to: 'svc-login' }),
+    });
+  });
+  it('but not below it, nor on the route', () => {
+    const PayAlone = Pay.pipe(withProviders(() => [provideCheckout()]));
+    handleNavigations(PayAlone(), { leave: () => ({ to: 'svc-login' }) });
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Pay),
+      handleNavigations: { leave: () => ({ to: 'svc-login' }) },
+    }).withProviders(() => [provideCheckout()]);
   });
 });

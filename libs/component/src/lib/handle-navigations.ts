@@ -5,6 +5,7 @@ import type {
 import type {
   ɵCraftAnsweredNavigationKeys,
   ɵCraftAnswersRaising,
+  ɵCraftNavigationsAskedFromAbove,
   ɵCraftNavigationsOfDeps,
 } from '@craft-ts/core/internal';
 import {
@@ -72,6 +73,17 @@ type RaisingAnswersCheck<Handlers> = string extends keyof Handlers
     ? unknown
     : ɵCraftAnswersRaising<Handlers>;
 
+/** Same reserve while the handlers are being typed. */
+type AskedFromAboveCheck<Handlers, Needs> = string extends keyof Handlers
+  ? unknown
+  : Needs extends { missingProvider: infer Missing }
+    ? [keyof ɵCraftNavigationsAskedFromAbove<Missing, keyof Handlers>] extends [
+        never,
+      ]
+      ? unknown
+      : ɵCraftNavigationsAskedFromAbove<Missing, keyof Handlers>
+    : unknown;
+
 /**
  * Answers navigations of `children` before the route does: a layout answers for
  * its menu, a dialog for its close link. A navigation left out of the table goes
@@ -93,7 +105,8 @@ export function handleNavigations<
   handlers: Handlers &
     Partial<NavigationsOfChildren<Children>> &
     UnknownAnswersCheck<Handlers, keyof NavigationsOfChildren<Children>> &
-    RaisingAnswersCheck<Handlers>,
+    RaisingAnswersCheck<Handlers> &
+    AskedFromAboveCheck<Handlers, NeedsOfChildren<Children>>,
 ): NavigationsNode<
   WithoutAnswered<
     NeedsOfChildren<Children, YieldedBy<Handlers>>,

@@ -186,6 +186,18 @@ export type CraftNavigationsOf<Component> = CraftNavigationsOfDeps<
   ComponentDepsOf<Component>
 >;
 
+/**
+ * A service sees the answers above it. One that is still missing below a table
+ * is provided above that table: the names it asks for there, with what to do.
+ */
+export type CraftNavigationsAskedFromAbove<Missing, Names> = {
+  [Key in keyof Missing as Missing[Key] extends {
+    dependencies: infer Needs;
+  }
+    ? Extract<keyof CraftNavigationsOfMissing<Needs>, Names>
+    : never]: `The service "${Key & string}" asks for this navigation and is provided above this answer, where it cannot see it. Provide it below, or answer on the route`;
+};
+
 /** The provider names a table of answers stands for: not `parentRoute`. */
 export type CraftAnsweredNavigationKeys<Handlers> = {
   [Name in keyof Handlers]: Handlers[Name] extends CraftParentRouteAnswer
@@ -277,7 +289,7 @@ function answerNavigation(
     }
   }
   throw new Error(
-    `Navigation "${name}" is not answered: no route or component above it lists "${name}" in handleNavigations. Fix: handleNavigations: { ${name}: () => ({ to: '…' }) } on the route.`,
+    `Navigation "${name}" is not answered: no route or component above it lists "${name}" in handleNavigations. Fix: handleNavigations: { ${name}: () => ({ to: '…' }) } on the route. A service only sees the answers above the place that provides it.`,
   );
 }
 
