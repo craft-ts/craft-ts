@@ -40,7 +40,7 @@ craftRoute('search', {
 ```
 
 The page reads it with `yield* searchFilters()`; the route creates the state for
-its own URL and `RouteCheckedDI` knows it provides it.
+its own URL and the start call knows it provides it.
 
 ## After — use a route-provided service
 

@@ -75,9 +75,8 @@ resolves the typed exception object for a code on a route from the collection's 
 (no type checker required — the rule builds the reference from the collection variable and the
 path/code literals).
 
-The screen itself still needs an armed `RouteExceptionComponentCheckedDI` in
-`app.config.ts`. [Architecture tests](/guide/testing/architecture#assertroutediproofs)
-fail if that proof is missing.
+The screen itself is checked by the [start call](/guide/routing/setup), with the
+services of the app. You write no proof for it.
 
 ## A page that fails to render
 
@@ -110,4 +109,4 @@ fallback UI.
 - [Route exception handling](/guide/routing/exception-handling) — where `globalError()` is returned
 - [Route load errors](/guide/routing/route-load-errors)
 - [Non-blocking navigation](/guide/routing/pending-ui)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the error-screen proof armed
+- [Architecture rules](/guide/testing/architecture) — keep exception handling complete

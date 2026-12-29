@@ -168,7 +168,7 @@ ternary is the wrong tool for **structure**, is in
 
 To load a component lazily, return its module from the `deferNode` loader and
 name the export with `.pick` — the component's dependency contract then
-reaches the parent's DI proof:
+reaches the check of the parent:
 
 ```ts
 deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(

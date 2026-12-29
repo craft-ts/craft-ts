@@ -267,12 +267,10 @@ whole app, whether or not that was intended. Use `toProvide` for state or
 context, and `function` for reusable per-call logic — see
 [Service scopes](/guide/app/service-scopes).
 
-**`toProvide` without the provider.** A missing provider fails at runtime, unless
-the [route DI check](/guide/routing/setup) is armed: it then reports it at
-compile time.
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) keep that
-check from quietly disappearing — a `CanRun` alias that nobody references still
-compiles.
+**`toProvide` without the provider.** The
+[start call](/guide/routing/setup) reports it at compile time when the service is
+reached from a route, a screen or the root component. Outside of those, it fails
+at runtime.
 
 **Exposing the whole world.** What a service yields is its API. Keep what
 consumers do not need in `craftPrivate(...)`; consumers that need more can

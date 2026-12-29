@@ -10,11 +10,32 @@ architecture — no hidden runtime dependencies or direct transport calls — an
 
 ::: warning An Oxlint error is not a compile error
 A missing autofix does not break the build. If you skip the quick fix after
-changing route metadata, the same-file DI proof or exhaustiveness check may be
-missing. Run `oxlint --fix` in CI so those proofs stay armed.
+changing route metadata, the exhaustiveness check may be missing. Run
+`oxlint --fix` in CI so it stays in place.
 :::
 
 The plugin is exposed from `@craft-ts/dev-tools/oxlint-rules`.
+
+## Keep the start check on {#unchecked-app-config}
+
+`craft-ts/no-unchecked-app-config-outside-tests` is an error in the
+`recommended` preset. `uncheckedAppConfig` makes `bootstrapCraft`,
+`hydrateCraft`, `renderCraft` and `startCraft` accept a config without checking
+its services. The rule reports every use of it from `@craft-ts/component`
+outside test files: `*.spec.*`, `*.test.*`, and the `e2e` and `tests` folders.
+
+```ts
+// main.ts — refused
+import { uncheckedAppConfig } from '@craft-ts/component/testing';
+
+bootstrapCraft({ config: uncheckedAppConfig(appConfig) });
+```
+
+Pass the config itself, and provide what the type check reports as missing:
+
+```ts
+bootstrapCraft({ config: appConfig });
+```
 
 ## Route app-local links through Craft
 
@@ -728,9 +749,8 @@ import { sealComponent } from '@craft-ts/component';
 export const Panel = sealComponent(PanelImpl);
 ```
 
-Why: a DI proof (`RouteCheckedDI`) on a component typed this way, or on any
-component rendering it, used to answer `true` with a provider missing. The
-proof now fails closed with a message, and the rule reports the annotation in
+Why: a check on a component typed this way, or on any component rendering it,
+used to pass with a provider missing. The check now fails closed with a message, and the rule reports the annotation in
 the editor first. An assertion (`… as CraftComponent<…>`) is reported the same
 way.
 
@@ -802,8 +822,7 @@ deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
 Why: written in a template, the `.then` callback is checked after the call
 around it has fixed its types. The loaded component then falls back to a
 component with no contract, and the services it needs vanish from the
-parent's DI proof (`RouteCheckedDI` now fails on it instead of answering
-`true`). With `.pick`, the component is read from the module's type: its
+check of the parent (which now fails on it instead of passing). With `.pick`, the component is read from the module's type: its
 contract reaches the parent, `'lazyMessage'` must be an export that is a Craft
 component, and `props` must match its inputs.
 
@@ -1050,8 +1069,7 @@ export default defineConfig({
     'craft-ts/require-assert-exhaustive-route-exceptions': 'error',
     'craft-ts/require-craft-exception-handler': 'error',
     'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
-    'craft-ts/require-exception-component-di-check': 'error',
-    'craft-ts/require-pending-component-di-check': 'error',
+    'craft-ts/no-unchecked-app-config-outside-tests': 'error',
     'craft-ts/require-child-route-mount-check': 'error',
     'craft-ts/require-lazy-load-with-retry': 'error',
     'craft-ts/global-exception-registry-match': 'error',
@@ -1678,8 +1696,6 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/require-assert-exhaustive-route-exceptions`: adds the collection-level `assertExhaustiveRouteExceptions(...)` safety net
 - `craft-ts/require-craft-exception-handler`: enforces `craftExceptionHandler(function* (...) {})`; simple handlers are autofixed and ambiguous raw redirects are reported for manual migration
 - `craft-ts/require-catch-tag-exhaustive-reaction`: rejects empty `catchTag.exhaustive` handlers and bare `return;` statements so each caught exception triggers a real reaction
-- `craft-ts/require-exception-component-di-check`: generates O(1) `RouteExceptionComponentCheckedDI` checks for `renderComponent`, route-level `errorComponent`, `withErrorComponent`, `withRouteLoadError`, and route-local `provideRouteLoadErrorComponent`
-- `craft-ts/require-pending-component-di-check`: generates the independent `RouteCheckedDI` check for each `pendingComponent`
 - `craft-ts/no-raw-class`: requires every `class:` binding — on an element, in `attrs`, on a component `host` — to trace back to a sheet imported from a `*.style` module: `sheet.key`, a `const` bound to one, an array of them, a typed input (a parameter or a member of one), or a function that only returns one. A string, a template literal, a conditional or an object of booleans is refused. A class assembled at render time is a visual state nothing recorded, so the [visual matrix](/guide/style/testing) would enumerate what the sheets declare while the DOM shows something else; and a sheet declared outside a `*.style.ts` is never evaluated by the build, so its class has no CSS. Make the variation an axis and set a `data-*` attribute. A class from the `/style` entry of a package outside `@craft-ts` (`@acme/kit/style`) is refused with its own message: wrap what you need in a [local CraftTS adapter](#external-style-entries)
 - `craft-ts/no-inline-style`: restricts `style:` to `assign(...)` from `@craft-ts/style` — or an array of them, an object spreading only them, a conditional whose branches are all of them, or a function that only returns them. What varies at runtime is a typed variable (`cssVars` + `assign`), read by a sheet; `attrs.style` is always refused
 - `craft-ts/no-component-css`: forbids every `.css` import except `virtual:craft-style.css`. Global rules go in [`craftGlobalStyles`](/guide/style/foundation), fonts in `defineFont`
@@ -3299,13 +3315,17 @@ A primitive, service member, component or directive takes its name as a string. 
 | `craft-ts/no-direct-random-globals`               | no `crypto.randomUUID()`, `crypto.getRandomValues()` or other direct randomness in a Craft module; use `CraftRandomRuntime`              | `error`       |
 | `craft-ts/app-start-registry-match`               | a `craftService` using `onAppStart` is registered in `CraftAppStartRegistry`                                                             | `warn`        |
 
-### Route DI checks
+### Route checks
 
-| Rule                                         | What it asks                                                                                                 | `recommended` |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------- |
-| `craft-ts/require-cascade-route-di-check`    | every `craftRoutes` collection has a `ValidateCascadeRoutesFile` + `CanRun` check in the same file           | `off`         |
-| `craft-ts/no-manual-route-provider-list`     | the application provider names given to `RouteCheckedDI` are derived from the app config, not listed by hand | `error`       |
-| `craft-ts/no-widened-route-provider-context` | the provider names of `RouteCheckedDI` are not widened to `string` or `any`                                  | `error`       |
+The [start call](/guide/routing/setup) checks providers and inputs. These rules
+keep that check from being bypassed, and keep hand-written `RouteCheckedDI`
+proofs honest where a project still has them.
+
+| Rule                                             | What it asks                                                                                                 | `recommended` |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------- |
+| `craft-ts/no-unchecked-app-config-outside-tests` | `uncheckedAppConfig`, which turns the start check off, is used in test files only                            | `error`       |
+| `craft-ts/no-manual-route-provider-list`         | the application provider names given to `RouteCheckedDI` are derived from the app config, not listed by hand | `error`       |
+| `craft-ts/no-widened-route-provider-context`     | the provider names of `RouteCheckedDI` are not widened to `string` or `any`                                  | `error`       |
 
 ### Security
 

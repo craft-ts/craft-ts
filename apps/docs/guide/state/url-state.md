@@ -475,7 +475,7 @@ const pagination = yield* PaginationQueryParams();
 ```
 
 The route creates the state for its own URL and provides it to the page it
-renders, so `RouteCheckedDI` and `ValidateCascadeRoutesFile` refuse a page that
+renders, so the start call refuses a page that
 reads a definition its route does not list. A route can list several
 definitions, one set of keys each; two definitions of one route cannot own the
 same key (a compile error naming the key and both definitions), and none can use

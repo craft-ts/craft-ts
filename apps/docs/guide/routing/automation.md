@@ -1,7 +1,7 @@
 # CLI automation
 
-Writing a typed route by hand means the route, its lazy component loader and
-the DI check must agree. Use `loadCraftComponent(...)` for Craft components;
+Writing a typed route by hand means the route, its lazy component loader and the
+parent mount must agree. Use `loadCraftComponent(...)` for Craft components;
 the helper carries their dependency contract into the route. The CLI writes
 ordinary editable TypeScript for Craft components.
 
@@ -118,7 +118,7 @@ npx craft-migrate \
 
 Resolve every manual diagnostic before considering the migration complete.
 In particular, verify Craft component loaders, inherited route providers, lazy
-child collections, and the file-level DI checks.
+child collections, and that the app still type-checks at its start call.
 
 ## Add a CI check
 
@@ -136,22 +136,14 @@ npx craft-migrate \
 Finish with the application's normal lint, type-check, test, and build commands.
 See the [complete migration guide](/resources/migration) for the post-codemod checklist.
 
-## Make the DI contract enforceable
+## Where the routes are checked
 
-The CLI writes the route loader and the DI proof. Craft component routes use
-`loadCraftComponent(...)` to carry their dependency contract. The proofs are
-unused type aliases: omit one and the project still compiles. That
-is the one fragile step in an otherwise compile-time guarantee.
+The CLI writes the route loader and no check. Craft component routes use
+`loadCraftComponent(...)` to carry their dependency contract, and
+[the start call](/guide/routing/setup#_1-start-the-app-the-routes-are-checked-there)
+reads it. A route added by the CLI is checked by your usual type check.
 
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) close it.
-`assertRouteDiProofs` walks the static graph and fails unless every routed
-component — including lazy `loadChildren` collections — every pending or error
-screen, and every `craftAppConfig` error surface is hooked to an armed mapper.
-TypeScript still judges whether a dependency is provided; the architecture
-suite judges whether that judgement was invoked.
-
-Add `assertRouteDiProofs` to the app's architecture suite and run it in CI.
-That is the application-facing check for the routing contract.
+Old hand-written proofs keep compiling, and the commands leave them as they are.
 
 ## Compiler fixture suite (optional)
 
@@ -163,9 +155,8 @@ exceptions, local recovery and exhaustive handlers. Invalid fixtures are
 expected to fail, and their diagnostics are matched with the expected `path`,
 `pending component` or `exception component` context.
 
-Use it when you need to regression-test the type machinery itself — not as the
-app's proof that _your_ routes still carry `CanRun`. Architecture tests cover
-that.
+Use it when you need to regression-test the type machinery itself. Your own
+routes are already checked by the type check of your start call.
 
 ```json
 {
@@ -191,5 +182,5 @@ chunk-loading scenarios remain covered by the browser tests.
 ## See Also
 
 - [Routing setup](/guide/routing/setup) — what the CLI generates for you
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` is the app-facing routing check
+- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps exception handling complete
 - [Scaling routes](/guide/routing/scaling) — `craft route split`

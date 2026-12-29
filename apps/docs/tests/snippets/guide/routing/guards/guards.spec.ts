@@ -4,6 +4,7 @@ import { renderCraftComponent } from '@craft-ts/component/testing';
 import {
   craftUse,
   provideCraftRouter,
+  type CraftCompiledRoute,
   type CraftRouteExceptionType,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
@@ -251,7 +252,7 @@ export const { betaRoutes } = craftRoutes('beta', [
 ]);
 // #endregion can-match
 
-async function mount(routes: ReturnType<typeof adminRoutes.toRoutes>) {
+async function mount(routes: CraftCompiledRoute[]) {
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: provideCraftRouter(routes) as never,
   });

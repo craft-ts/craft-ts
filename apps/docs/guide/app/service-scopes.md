@@ -96,7 +96,7 @@ resolved. `appStart: true` makes the service eager during app initialization.
 - Use `function` for reusable per-call work composed by other services. Each
   `X(inputs)` call creates its own service context, so it is not a shared store
   for a component's state.
-- Be careful with `toProvide`: a missing provider is a runtime failure unless the route DI check is armed. The [route DI check](/guide/routing/setup) and [architecture tests](/guide/testing/architecture#assertroutediproofs) keep that proof in place.
+- Be careful with `toProvide`: a missing provider is reported at compile time by the [start call](/guide/routing/setup), for what a route, a screen or the root component reaches.
 - Use `global` when the instance is intentionally shared application-wide.
 - Use `manuallyProvidedAtRoot` only when an explicit root provider is needed,
   including when a global service must depend on a configured provider.

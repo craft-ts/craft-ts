@@ -261,7 +261,7 @@ import {
 
 `analyzeDependencyGraph` reads the application sources with the TypeScript
 program — routes, services, components, HTTP calls, `craftUnique` identities,
-route DI proofs (`CanRun`, `RouteCheckedDI`) —
+hand-written DI proofs where a project still has them —
 and builds a graph of nodes and edges.
 
 `createArchitectureGraph` wraps that graph with typed lookups. Names come from
@@ -272,11 +272,11 @@ A rule is then a Vitest assertion on those lookups. The suite lives next to
 `e2e/`, in an `architecture/` folder, and runs in Node — no `TestBed`, no
 browser.
 
-Oxlint already forbids local slips (`inject`, raw `HttpClient`) and can generate
-the route proof blocks. Architecture tests catch **graph-wide** slips those
+Oxlint already forbids local slips (`inject`, raw `HttpClient`). Architecture
+tests catch **graph-wide** slips those
 rules cannot see: a feature leaking into another, an endpoint called from two
-APIs, a duplicate storage key, a route or `app.config` error screen whose DI
-proof was never armed. See [Oxlint rules](/guide/routing/oxlint-rules).
+APIs, a duplicate storage key, a route collection that lost its exception
+assert. See [Oxlint rules](/guide/routing/oxlint-rules).
 
 ## The graph vocabulary
 
@@ -319,7 +319,7 @@ be treated as interchangeable dependency arrows:
 | `loads`, `renders`, `contains`, `provides`  | Structural ownership or composition                              | Which component does a route load? Which service is provided by a route or component? |
 | `depends-on`, `calls`                       | A unit reaches another unit or invokes a boundary/method         | Can this feature depend on that feature? Who calls HTTP or a mutation?                |
 | `reads`, `writes`, `subscribes`, `triggers` | Data-flow and reactive behaviour                                 | Is a computed pure? Does a mutation refresh a query?                                  |
-| `checks`, `uses-property`                   | Proof and member-level usage                                     | Is a route DI proof armed? Which service member is actually selected?                 |
+| `checks`, `uses-property`                   | Proof and member-level usage                                     | Is exception coverage asserted? Which service member is actually selected?            |
 | Extension relations                         | Backend-specific facts, for example `exposes-data`, `flows-data` | Can a classified value reach an external output?                                      |
 
 The direction matters: `from --kind--> to` is the fact asserted by the
@@ -354,13 +354,13 @@ tests](/guide/testing/components) and e2e tests.
 Start at the smallest graph level that expresses the invariant, then widen only
 when the invariant is genuinely architectural:
 
-| Granularity      | Example assertion                                                     | Best for                                   |
-| ---------------- | --------------------------------------------------------------------- | ------------------------------------------ |
-| Node property    | every `unique` is static; every interactive element has a name        | Presence, identity and declaration rules   |
-| Direct edge      | a `mutation` has a `triggers` edge to a query                         | Required relationships and ownership       |
-| Neighbourhood    | a service calling HTTP is a `browserBoundary`                         | Local boundary policies                    |
-| Path or subgraph | no exclusive path links `admin` and `checkout`; no `depends-on` cycle | Feature isolation, reachability and cycles |
-| Whole graph      | every endpoint is unique; every route has its DI proof                | Global invariants and completeness         |
+| Granularity      | Example assertion                                                       | Best for                                   |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| Node property    | every `unique` is static; every interactive element has a name          | Presence, identity and declaration rules   |
+| Direct edge      | a `mutation` has a `triggers` edge to a query                           | Required relationships and ownership       |
+| Neighbourhood    | a service calling HTTP is a `browserBoundary`                           | Local boundary policies                    |
+| Path or subgraph | no exclusive path links `admin` and `checkout`; no `depends-on` cycle   | Feature isolation, reachability and cycles |
+| Whole graph      | every endpoint is unique; every route collection asserts its exceptions | Global invariants and completeness         |
 
 The public API mirrors those levels: use `graph.nodes(kind)` and
 `graph.edges(kind)` for typed collections, `node.incoming()` / `node.outgoing()`
@@ -641,34 +641,34 @@ prevents and the smallest useful test. Start with the [declarative
 baseline](/guide/testing/architecture/declarative-baseline), then add the
 rules that express your application's boundaries.
 
-| Helper                                                                                             | Fails when                                                                                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                                                                                                 |
-| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | two Craft services share a name, or two primitives of one service or component do                                                                                                                                                                      |
-| [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                                                                                               |
-| `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                                                                                             |
-| [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                                                                                             |
-| [`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)             | an exposed primitive insertion method is used from more than one call site                                                                                                                                                                             |
-| [`assertNoUnusedPrimitiveMethods`](/guide/testing/architecture/unused-primitive-method)            | an exposed primitive insertion method has no call site anywhere in the project                                                                                                                                                                         |
-| [`assertNoDependencyCycles`](/guide/testing/architecture/dependency-cycles)                        | a directed cycle exists on `depends-on` (services, components, computeds)                                                                                                                                                                              |
-| [`assertMutationHasReactOn`](/guide/testing/architecture/mutation-reactions)                       | a `mutation` has no query `insertReactOnMutation` edge (`allow` skips named fire-and-forget mutations)                                                                                                                                                 |
-| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service                                                                           |
-| [`assertDeclarativeArchitecture`](/guide/testing/architecture/declarative-baseline)                | any of the baseline checks fail                                                                                                                                                                                                                        |
-| [`assertRouteDiProofs`](/guide/testing/architecture/route-di-proofs)                               | a routed component, pending UI or error screen has no armed `CanRun` mapper, a collection is missing `assertExhaustiveRouteExceptions`, or `app.config.ts` registers a global / route-load error screen without its `RouteExceptionComponentCheckedDI` |
-| [`assertRouteComponentsInSeparateFiles`](/guide/testing/architecture/route-component-files)        | a route loads its page component from the routing file, or multiple routed page components share one component file                                                                                                                                    |
-| `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                                                                                                   |
-| [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                                                                                             |
-| [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                                                                                                      |
-| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache` or `insertPersisted` is used without wrapping the identity in `craftUnique`                                                                                                                                             |
-| [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                                                                                                        |
-| [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                                                                                           |
-| [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                                                                                                       |
-| [`assertInteractiveElementNamed`](/guide/testing/architecture/interactive-element-names)           | an interactive element lacks a literal name or duplicates a `data-craft-name`                                                                                                                                                                          |
-| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                                                                                              |
-| [`assertQueryMutationHasServerState`](/guide/testing/architecture/server-state-loader)             | a `query` or `mutation` does not reach an allowed server-state boundary                                                                                                                                                                                |
-| [`assertPrimitiveLoaderRequirements`](/guide/testing/architecture/primitive-loader-requirements)   | a selected primitive does not declare an allowed dependency boundary                                                                                                                                                                                   |
-| [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state) | a `query` or `asyncProcess` params graph depends on a `state` instead of URL-backed `queryParams`                                                                                                                                                      |
-| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership)      | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                                                                                           |
+| Helper                                                                                             | Fails when                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                       |
+| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | two Craft services share a name, or two primitives of one service or component do                                                                                            |
+| [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                     |
+| `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                   |
+| [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                   |
+| [`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)             | an exposed primitive insertion method is used from more than one call site                                                                                                   |
+| [`assertNoUnusedPrimitiveMethods`](/guide/testing/architecture/unused-primitive-method)            | an exposed primitive insertion method has no call site anywhere in the project                                                                                               |
+| [`assertNoDependencyCycles`](/guide/testing/architecture/dependency-cycles)                        | a directed cycle exists on `depends-on` (services, components, computeds)                                                                                                    |
+| [`assertMutationHasReactOn`](/guide/testing/architecture/mutation-reactions)                       | a `mutation` has no query `insertReactOnMutation` edge (`allow` skips named fire-and-forget mutations)                                                                       |
+| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service |
+| [`assertDeclarativeArchitecture`](/guide/testing/architecture/declarative-baseline)                | any of the baseline checks fail                                                                                                                                              |
+| [`assertRouteDiProofs`](/guide/testing/architecture/route-di-proofs)                               | a route collection is missing `assertExhaustiveRouteExceptions`                                                                                                              |
+| [`assertRouteComponentsInSeparateFiles`](/guide/testing/architecture/route-component-files)        | a route loads its page component from the routing file, or multiple routed page components share one component file                                                          |
+| `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                         |
+| [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                   |
+| [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                            |
+| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache` or `insertPersisted` is used without wrapping the identity in `craftUnique`                                                                   |
+| [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                              |
+| [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                 |
+| [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                             |
+| [`assertInteractiveElementNamed`](/guide/testing/architecture/interactive-element-names)           | an interactive element lacks a literal name or duplicates a `data-craft-name`                                                                                                |
+| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                    |
+| [`assertQueryMutationHasServerState`](/guide/testing/architecture/server-state-loader)             | a `query` or `mutation` does not reach an allowed server-state boundary                                                                                                      |
+| [`assertPrimitiveLoaderRequirements`](/guide/testing/architecture/primitive-loader-requirements)   | a selected primitive does not declare an allowed dependency boundary                                                                                                         |
+| [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state) | a `query` or `asyncProcess` params graph depends on a `state` instead of URL-backed `queryParams`                                                                            |
+| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership)      | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                 |
 
 ### `noExclusiveLink`
 
@@ -1064,31 +1064,19 @@ if it adds project-specific assertions.
 
 ### `assertRouteDiProofs`
 
-The routing DI contract is type-level by design. `CanRun`, `RouteCheckedDI` and
-`RouteExceptionComponentCheckedDI` are unused aliases unless they stay in the
-file: comment one out and TypeScript still compiles. That is the one fragile
-step in an otherwise compile-time guarantee.
-
-This helper makes that step a test failure. It walks the static graph and
-requires every routed component — including lazy `loadChildren` collections,
-which a parent proof never covers — every pending or error screen, and every
-`craftAppConfig` error surface to be hooked to an armed mapper. A mapper
-without `CanRun` is dead: the graph indexes it, then this rule fails.
-TypeScript still judges whether a dependency is provided; the architecture
-suite judges whether that judgement was invoked.
+`assertExhaustiveRouteExceptions(routes)` is what makes the type check refuse an
+unhandled exception code. It is a line you can delete without a compile error,
+so this assertion walks the static graph and requires it on every route
+collection, lazy `loadChildren` collections included.
 
 ```typescript
-it('requires a DI proof on every routed component and app-config error screen', () => {
+it('requires exhaustive route exception handling', () => {
   assertRouteDiProofs(graph.graph);
 });
 ```
 
-A missing proof, an unarmed mapper, a pending/error screen without its own
-`RouteCheckedDI`, a collection without `assertExhaustiveRouteExceptions`, or an
-`app.config.ts` that registers `provideCraftGlobalErrorComponent` /
-`provideCraftRouteLoadErrorComponent` (or `withErrorComponent` /
-`withRouteLoadError`) without an armed `RouteExceptionComponentCheckedDI` fails
-with the file:line of the hole.
+It asks for no DI proof. Services and inputs are checked by
+[the start call](/guide/routing/setup).
 
 ### `assertRouteComponentsInSeparateFiles`
 
@@ -1494,9 +1482,8 @@ the new name typechecks.
 `static: false` and `assertCraftUnique` fails — the graph cannot prove
 uniqueness.
 
-**A commented `CanRun` still type-checks.** Unused aliases are not errors.
-`assertRouteDiProofs` is the CI counterpart — that is the whole point of the
-helper.
+**A deleted `assertExhaustiveRouteExceptions` still type-checks.**
+`assertRouteDiProofs` is the CI counterpart.
 
 **These tests are not e2e.** They never boot the app. Pair them with
 [service](/guide/testing/services) and [component](/guide/testing/components)

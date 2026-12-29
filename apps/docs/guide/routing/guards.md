@@ -493,5 +493,5 @@ for. Guards stop at the first failure and hand off to a handler.
 ## See Also
 
 - [Route Providers](/guide/routing/route-providers) — consume guarded data in route providers
-- [Setup](/guide/routing/setup) — per-route DI checks
+- [Setup](/guide/routing/setup) — how routes are checked
 - [craftService](/guide/app/craft-service) — services yielded inside guards

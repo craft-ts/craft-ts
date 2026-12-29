@@ -6,10 +6,6 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteCheckedDI,
-  type RouteProvidedNamesOf,
 } from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
@@ -69,42 +65,6 @@ export const { appRoutes } = craftRoutes('app', [
 ]);
 
 assertExhaustiveRouteExceptions(appRoutes);
-
-type _CheckHomePageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./home-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: home-page'
->;
-type _CanRunHomePage = CanRun<_CheckHomePageDI>;
-
-type _CheckAboutPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./about-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: about-page'
->;
-type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
-
-type _CheckServicesPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./services-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: services-page'
->;
-type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
-
-type TasksRoute = Extract<
-  (typeof appRoutes)['_routes'][number],
-  { path: 'tasks' }
->;
-type _CheckTasksPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./tasks/tasks'))['default']>,
-  'CraftRouter' | RouteProvidedNamesOf<TasksRoute>,
-  never,
-  'component: tasks'
->;
-type _CanRunTasksPage = CanRun<_CheckTasksPageDI>;
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
