@@ -1,4 +1,4 @@
-import type { Provider } from '@craft-ts/core';
+import type { Provider, EmptyComponentDependencies } from '@craft-ts/core';
 import {
   provideCraftRootComponent,
   startCraft,
@@ -9,7 +9,7 @@ import { createFakeElementBrowser } from './fake-element-browser';
 
 /** A spec application on a fake browser. */
 export function startOnFakeBrowser(
-  root: CraftComponent<object>,
+  root: CraftComponent<object, EmptyComponentDependencies>,
   providers: readonly Provider[] = [],
 ) {
   document.body.replaceChildren(document.createElement('craft-root'));

@@ -8,7 +8,7 @@ import {
   type CraftAppRef,
 } from './bootstrap';
 import { craftComponent } from './component';
-import { provideCraftRootComponent } from './craft-host-tokens';
+import { provideCraftRootComponent } from './bridge';
 import { hydrateCraft } from './hydrate';
 import { button, p } from './hyperscript';
 import { createCraftTextHost, textUi } from './render/text-host';
@@ -31,7 +31,10 @@ let apps = 0;
 function appShowing(value: () => string, ...start: (() => unknown)[]) {
   const App = craftComponent(`StartWaitApp${++apps}`, () => p(value()));
   return {
-    providers: [provideCraftRootComponent(App), ...start.map(provideAppStart)],
+    providers: [
+      provideCraftRootComponent(App),
+      ...start.map(provideAppStart),
+    ] as const,
   };
 }
 
@@ -236,7 +239,7 @@ describe('waiting for the start work before the first render', () => {
       button({ click: () => clicked() }, 'go'),
     );
     const rendered = await renderCraft({
-      config: { providers: [provideCraftRootComponent(App)] },
+      config: { providers: [provideCraftRootComponent(App)] as const },
     });
     document.body.innerHTML = rendered.html;
     const serverButton = document.querySelector('button')!;
@@ -247,7 +250,7 @@ describe('waiting for the start work before the first render', () => {
         providers: [
           provideCraftRootComponent(App),
           provideAppStart(() => work.promise),
-        ],
+        ] as const,
       },
     });
     app = hydrated;
@@ -285,7 +288,7 @@ describe('waiting for the start work before the first render', () => {
       button({ click: () => clicked() }, 'go'),
     );
     const rendered = await renderCraft({
-      config: { providers: [provideCraftRootComponent(App)] },
+      config: { providers: [provideCraftRootComponent(App)] as const },
     });
     document.body.innerHTML = rendered.html;
     const work = deferred();
@@ -295,7 +298,7 @@ describe('waiting for the start work before the first render', () => {
         providers: [
           provideCraftRootComponent(App),
           provideAppStart(() => work.promise),
-        ],
+        ] as const,
       },
     });
 

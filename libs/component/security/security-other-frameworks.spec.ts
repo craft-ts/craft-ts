@@ -6,7 +6,7 @@
 import { provideCraftSecurityPolicy } from '@craft-ts/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent } from '../src/lib/component';
-import { provideCraftRootComponent } from '../src/lib/craft-host-tokens';
+import { provideCraftRootComponent } from '../src/lib/bridge';
 import { div, h } from '../src/lib/hyperscript';
 import { ɵsafeResourceUrlWithin } from '../src/lib/security';
 import { renderCraft } from '../src/lib/server-render';
@@ -42,7 +42,9 @@ async function onServer(template: () => Child): Promise<string> {
     div([template() as never]),
   );
   const { html } = await renderCraft({
-    config: { providers: [provideCraftRootComponent(component), ...providers] },
+    config: {
+      providers: [provideCraftRootComponent(component), ...providers] as const,
+    },
   });
   // The transfer script is the framework's own: only the page is judged.
   return html.slice(0, html.indexOf('<script id="__CRAFT_TRANSFER__"'));

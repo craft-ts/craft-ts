@@ -1,11 +1,25 @@
 ## Unreleased
 
+### ⚠️ Breaking changes
+
+- **component:** `bootstrapCraft`, `hydrateCraft`, `renderCraft` and `startCraft` now check the config they receive: every route, lazy child route, pending screen, error screen and the root component must find its services and inputs. A missing one is a type error that names the service, the route and the fix. Hand-written `CanRun` proofs of routes keep compiling and can be deleted. The "Upgrading to 0.23" section of the migration page lists what to change.
+- **core:** `provideCraftRouter(...)` refuses a list annotated `CraftCompiledRoute[]`, which says nothing about its routes. Pass `routes.toRoutes()` directly.
+- **core:** a provider that may be left out of a route (`flag ? [provideX()] : []`) no longer counts as provided. `RouteProvidedServiceNamesOf` follows the same rule. Choose between two implementations instead.
+- **dev-tools:** `require-cascade-route-di-check`, `require-pending-component-di-check` and `require-exception-component-di-check` are removed. Delete them from any Oxlint config that names them.
+- **dev-tools:** `assertRouteDiProofs` only requires `assertExhaustiveRouteExceptions`; the only violation kind left is `missing-exception-assert`.
+- **dev-tools:** the JSON result of route verification no longer has `routeChecks`, and route migration no longer reports `PARENT_CONTEXT_UNKNOWN`. `--parent-names` is accepted and ignored.
+
 ### 📝 Notes
 
+- **component:** `uncheckedAppConfig(config)`, in `@craft-ts/component/testing`, starts an app that a test leaves incomplete on purpose. The new rule `craft-ts/no-unchecked-app-config-outside-tests`, an error in `recommended`, refuses it elsewhere.
+- **core:** a provider typed `unknown` or `any` no longer hides what the rest of the list needs, and a screen listed beside plain providers in a variable keeps its needs.
+- **dev-tools:** project and route generators no longer write route DI proofs.
 - **dev-tools:** the generated architecture suite no longer writes the seven `rules/` specs that `assertArchitecture` already runs. Existing files are left in place; the architecture guide lists the ones you can remove.
 - **dev-tools:** the architecture rule `no-event-only-craft-method` is now off by default; the Oxlint rule of the same name covers it. A project that does not run that lint turns it on with `severity: { 'no-event-only-craft-method': 'error' }`.
 - **dev-tools:** `no-craft-primitive-type-assertion`, `provide-host-name-match-component`, `require-component-monitoring` and `no-authored-craft-token` are no longer in any Oxlint preset. They are still exported: enable them by name to keep them. Without the first one, a chained assertion such as `state(...) as unknown as T` is reported by `no-type-assertions-in-craft-code` only, so not in the files where that rule is off.
 - **dev-tools:** `prefer-query-params-for-filter-state` and `prefer-query-method-over-state-trigger` no longer give diverging advice on the same `state`. A `state` that only feeds resource `params` is reported by the second only, at `error`; an `oxlint-disable` comment or an `off` aimed at the first no longer needs to cover it, and one aimed at the second is what silences it. Both messages give the choice between `queryParams` and `method`.
+- **dev-tools:** `craft-ts/require-craft-component-for-exported-node-factory` now also reports a function, exported or not, that places a parameter annotated `CraftNodeChildren`, `CraftNodeChild` or `unknown` in a template. The annotation erased the services, loading states and exceptions of the content, so a missing provider was not reported. Declare the layout with `craftComponent` and a `ContentSlot`, and pass the content with `content(() => …)`. This can reveal errors that the annotation was hiding.
+- **dev-tools:** `craft-ts/no-raw-css-value` accepts the reason given to `asyncSlot.shift('…')`.
 
 ## 0.22.1 (2026-12-29)
 

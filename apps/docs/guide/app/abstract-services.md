@@ -38,7 +38,7 @@ const user = yield* User();
 ```
 
 The factory can be a **generator** that yields other services. Everything it yields is tracked, so
-the resulting provider participates in the cascade DI check just like a regular service:
+the resulting provider participates in the route check just like a regular service:
 
 ```typescript
 const { Greeting } = craftService(

@@ -73,4 +73,4 @@ the router and bundler can discover the lazy boundary.
 
 - [Routing setup](/guide/routing/setup)
 - [Scaling routes](/guide/routing/scaling)
-- [Route DI proofs](./route-di-proofs)
+- [Route exception coverage](./route-di-proofs)

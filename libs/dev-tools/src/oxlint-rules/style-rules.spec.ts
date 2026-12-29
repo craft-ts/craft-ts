@@ -259,6 +259,34 @@ describe('no-raw-css-value', () => {
     expect(result.messages).toEqual([]);
   });
 
+  it('accepts the sentence that explains an accepted layout shift', async () => {
+    const result = await lint(
+      rawValueRule,
+      `
+      import { asyncSlot, craftStyles } from '@craft-ts/style';
+      export const sheet = craftStyles('page', {
+        waiting: [asyncSlot.shift('The rows land where the loader stands.')],
+      });
+    `,
+      'page.style.ts',
+    );
+
+    expect(result.messages).toEqual([]);
+  });
+
+  it('still reports a raw length given to the slot itself', async () => {
+    const result = await lint(
+      rawValueRule,
+      `
+      import { asyncSlot, craftStyles } from '@craft-ts/style';
+      export const sheet = craftStyles('page', { waiting: [asyncSlot('12rem')] });
+    `,
+      'page.style.ts',
+    );
+
+    expect(result.messages).toHaveLength(1);
+  });
+
   it('accepts the names and numbers the foundation constructors take', async () => {
     const result = await lint(
       rawValueRule,

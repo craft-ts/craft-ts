@@ -4,10 +4,10 @@ import { type CraftServiceProvider, ɵcraftValueService } from './craft-service'
 /**
  * What a route mounts. The renderer package owns the concrete component type.
  */
-export type CraftRouteTarget = {
+export type CraftRouteTarget<Component = unknown> = {
   readonly kind: 'craft';
   /** Opaque in core; `@craft-ts/component` owns the concrete renderer. */
-  readonly component: unknown;
+  readonly component: Component;
 };
 
 /**
@@ -54,7 +54,9 @@ export function ɵinjectCraftRouteTargetIn(
   return runInCraftContext(injector, () => ɵinjectCraftRouteTarget());
 }
 
-export function craftRouteTarget(component: unknown): CraftRouteTarget {
+export function craftRouteTarget<Component>(
+  component: Component,
+): CraftRouteTarget<Component> {
   return { kind: 'craft', component };
 }
 

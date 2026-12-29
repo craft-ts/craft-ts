@@ -28,6 +28,7 @@ import {
 import { loadCraftComponent } from './bridge';
 import { runInCraftContext } from './host-runtime';
 import { renderCraftComponent } from './testing';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 /**
  * The answer of a chain started ahead of time is for an outlet mounted in the
@@ -371,14 +372,14 @@ describe('server render then hydration with a nested guard', () => {
   const App = craftComponent('LateOutletApp', () => div([CraftRouterOutlet()]));
 
   it('asks the guard of the child once on each side', async () => {
-    const config = {
+    const config = uncheckedAppConfig({
       providers: [
         provideCraftRootComponent(App),
         provideCraftRouter(
           team(Shell, counted({ canActivate: signalGuard('child') })),
         ),
       ],
-    };
+    });
     const { html } = await renderCraft({
       config,
       url: '/team/page',

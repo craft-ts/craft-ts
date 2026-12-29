@@ -34,12 +34,14 @@ function screen(initial: string) {
       h('title', { id: 'name' }, ['page ', () => text()]),
     ]);
   });
-  const config = { providers: [provideCraftRootComponent(Screen)] };
+  const config = {
+    providers: [provideCraftRootComponent(Screen)] as const,
+  };
   return { config, text, more };
 }
 
-async function serve(config: ReturnType<typeof screen>['config']) {
-  const { html } = await renderCraft({ config });
+async function serve(rendered: ReturnType<typeof renderCraft>) {
+  const { html } = await rendered;
   const page = new DOMParser().parseFromString(html, 'text/html');
   // The parsed nodes, not their serialization, which would drop a line break.
   document.body.replaceChildren(...page.body.childNodes);
@@ -57,7 +59,7 @@ describe('elements whose content the parser reads as text', () => {
   beforeEach(() => document.body.replaceChildren());
 
   it('writes their text without comments, and raw text unescaped', async () => {
-    await serve(screen('x').config);
+    await serve(renderCraft({ config: screen('x').config }));
 
     expect(contents()).toEqual([
       'x',
@@ -69,14 +71,14 @@ describe('elements whose content the parser reads as text', () => {
   });
 
   it('keeps the first line break of a textarea', async () => {
-    await serve(screen('\nsecond').config);
+    await serve(renderCraft({ config: screen('\nsecond').config }));
 
     expect(document.querySelector('#area')!.textContent).toBe('\nsecond');
   });
 
   it('hydrates without a mismatch and keeps the text reactive', async () => {
     const { config, text, more } = screen('server');
-    await serve(config);
+    await serve(renderCraft({ config }));
 
     const app = hydrateCraft({ config });
     await app.ready;
@@ -105,7 +107,7 @@ describe('elements whose content the parser reads as text', () => {
 
   it('keeps what was typed in a textarea before hydration', async () => {
     const { config } = screen('server');
-    await serve(config);
+    await serve(renderCraft({ config }));
     const area = document.querySelector('#area') as HTMLTextAreaElement;
     area.value = 'typed';
 
@@ -124,7 +126,11 @@ describe('elements whose content the parser reads as text', () => {
       const Screen = craftComponent(`Escape${++names}`, function* () {
         return div([h(tag as 'textarea', { id: 'holder' }, attack)]);
       });
-      await serve({ providers: [provideCraftRootComponent(Screen)] });
+      await serve(
+        renderCraft({
+          config: { providers: [provideCraftRootComponent(Screen)] as const },
+        }),
+      );
 
       expect(document.querySelector('#out')).toBeNull();
       expect(document.querySelector('#holder')!.textContent).toBe(attack);
@@ -150,7 +156,11 @@ describe('elements whose content the parser reads as text', () => {
           h('p', { id: 'after' }, 'after'),
         ]);
       });
-      await serve({ providers: [provideCraftRootComponent(Screen)] });
+      await serve(
+        renderCraft({
+          config: { providers: [provideCraftRootComponent(Screen)] as const },
+        }),
+      );
 
       expect(document.querySelector('#out')).toBeNull();
       expect(document.querySelector('#after')!.textContent).toBe('after');

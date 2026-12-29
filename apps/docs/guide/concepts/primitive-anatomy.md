@@ -34,7 +34,7 @@ const tasks = yield* state('tasks', []);
 ```
 
 `yield*` also folds whatever the primitive depends on into the enclosing
-dependency tree, which is what the route DI check and the test registers read.
+dependency tree, which is what the start check and the test registers read.
 
 ## It resolves to the primitive reference
 
@@ -106,7 +106,7 @@ yield* query('userQuery', {
 
 A primitive is created lazily, when `yield*` runs it, so the pipe can add its
 providers before creation. The services those piped providers satisfy are
-removed from the host service's dependencies: the DI proof happens at the
+removed from the host service's dependencies: they are discharged at the
 `yield*`. The callback is read once, so the list is stable.
 Insertions have no scope of their own and inherit their
 primitive's. See [where to declare providers](/guide/app/service-scopes#where-to-declare-providers)

@@ -1,5 +1,6 @@
 import {
   button,
+  content,
   craftComponent,
   form,
   input,
@@ -28,7 +29,7 @@ import {
 } from '@craft-ts/core';
 import { uploadAvatar } from '../upload/avatar.fn-client';
 import { page as pageStyle } from '../ssr-lab.style';
-import { page } from './page-layout';
+import { PageLayout } from './page-layout';
 
 type Draft = { caption: string; photo: File | undefined };
 
@@ -111,65 +112,68 @@ function refusal(tag: string): string {
 }
 
 export const UploadPage = craftComponent('SsrUploadPage', () =>
-  page(
-    'Fonction serveur avec fichier',
-    'Envoi de fichier vers une fonction serveur',
-    'Le fichier part en multipart. La fonction déclare sa taille maximale : le serveur compte les octets et coupe à cette limite.',
-    section({ class: pageStyle.card }, [
-      form(
-        'upload',
-        {
-          class: pageStyle.form,
-          *submit(event) {
-            event.preventDefault();
-            yield* SsrUploadPageView.submit();
-          },
-        },
-        [
-          label({ htmlFor: 'caption', class: pageStyle.label }, 'Légende'),
-          input('caption', {
-            class: pageStyle.input,
-            id: 'caption',
-          }).pipe(CraftFieldDirective(SsrUploadPageView.captionField)),
-          label({ htmlFor: 'photo', class: pageStyle.label }, [
-            'Image (PNG ou JPEG, 200 Ko au plus)',
-          ]),
-          input('photo', {
-            class: pageStyle.input,
-            id: 'photo',
-            type: 'file',
-            accept: 'image/png,image/jpeg',
-            change: SsrUploadPageView.choosePhoto,
-          }),
-          button(
-            'send',
-            { class: pageStyle.button, type: 'submit' },
-            'Envoyer',
-          ),
-        ],
-      ),
-      p({ class: pageStyle.text }, [
-        'Fichiers enregistrés depuis cette page : ',
-        SsrUploadPageView.count,
-      ]),
-      matchNode.exhaustive(SsrUploadPageView.phase, 'phase', {
-        Idle: () => p({ class: pageStyle.text }, 'Aucun envoi.'),
-        Sending: () => p({ class: pageStyle.text }, 'Envoi en cours…'),
-        Stored: (stored) =>
-          p(
-            { class: pageStyle.text, 'data-testid': 'upload-result' },
-            stored.message,
-          ),
-        Refused: (refused) =>
-          p(
-            {
-              class: pageStyle.text,
-              role: 'alert',
-              'data-testid': 'upload-error',
+  PageLayout({
+    eyebrow: 'Fonction serveur avec fichier',
+    heading: 'Envoi de fichier vers une fonction serveur',
+    intro:
+      'Le fichier part en multipart. La fonction déclare sa taille maximale : le serveur compte les octets et coupe à cette limite.',
+    body: content(() =>
+      section({ class: pageStyle.card }, [
+        form(
+          'upload',
+          {
+            class: pageStyle.form,
+            *submit(event) {
+              event.preventDefault();
+              yield* SsrUploadPageView.submit();
             },
-            refused.message,
-          ),
-      }),
-    ]),
-  ),
+          },
+          [
+            label({ htmlFor: 'caption', class: pageStyle.label }, 'Légende'),
+            input('caption', {
+              class: pageStyle.input,
+              id: 'caption',
+            }).pipe(CraftFieldDirective(SsrUploadPageView.captionField)),
+            label({ htmlFor: 'photo', class: pageStyle.label }, [
+              'Image (PNG ou JPEG, 200 Ko au plus)',
+            ]),
+            input('photo', {
+              class: pageStyle.input,
+              id: 'photo',
+              type: 'file',
+              accept: 'image/png,image/jpeg',
+              change: SsrUploadPageView.choosePhoto,
+            }),
+            button(
+              'send',
+              { class: pageStyle.button, type: 'submit' },
+              'Envoyer',
+            ),
+          ],
+        ),
+        p({ class: pageStyle.text }, [
+          'Fichiers enregistrés depuis cette page : ',
+          SsrUploadPageView.count,
+        ]),
+        matchNode.exhaustive(SsrUploadPageView.phase, 'phase', {
+          Idle: () => p({ class: pageStyle.text }, 'Aucun envoi.'),
+          Sending: () => p({ class: pageStyle.text }, 'Envoi en cours…'),
+          Stored: (stored) =>
+            p(
+              { class: pageStyle.text, 'data-testid': 'upload-result' },
+              stored.message,
+            ),
+          Refused: (refused) =>
+            p(
+              {
+                class: pageStyle.text,
+                role: 'alert',
+                'data-testid': 'upload-error',
+              },
+              refused.message,
+            ),
+        }),
+      ]),
+    ),
+  }),
 ).pipe(withProviders(() => [provideSsrUploadPageView()]));

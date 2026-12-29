@@ -15,6 +15,7 @@ import {
   tr,
   type CraftComponent,
 } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 let names = 0;
 
@@ -24,7 +25,9 @@ async function hydrated(template: () => unknown) {
     `HydrateTable${++names}`,
     template as never,
   ) as CraftComponent<any>;
-  const config = { providers: [provideCraftRootComponent(App)] };
+  const config = uncheckedAppConfig({
+    providers: [provideCraftRootComponent(App)],
+  });
   const { html } = await renderCraft({ config });
   const host = new DOMParser()
     .parseFromString(html, 'text/html')

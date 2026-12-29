@@ -198,13 +198,15 @@ describe('onAppStart doc page', () => {
 describe('Type-safe DI/Routes setup doc page', () => {
   const content = readDoc('../guide/routing/setup.md');
 
-  it('documents the app-level DI check and crafted routes setup', () => {
+  it('documents the start check and crafted routes setup', () => {
     expect(content).toContain('# Routing setup');
     expect(content).toContain(
       'This guide assumes an app that consumes `@craft-ts/core`.',
     );
-    expect(content).toContain('type _CheckAppDI = RouteCheckedDI<');
-    expect(content).toContain('type _CanRunApp = CanRun<_CheckAppDI>;');
+    expect(content).toContain(
+      '## 1. Start the app: the routes are checked there',
+    );
+    expect(content).toContain('`uncheckedAppConfig`');
     expect(content).toContain(
       '`loadCraftComponent(...)` wires the lazy component and its dependency contract together.',
     );
@@ -229,7 +231,7 @@ describe('Oxlint rules doc page', () => {
   it('documents the plugin entry point and the enforced rules', () => {
     expect(content).toContain('@craft-ts/dev-tools/oxlint-rules');
     expect(content).toContain(
-      "'craft-ts/require-pending-component-di-check': 'error'",
+      "'craft-ts/no-unchecked-app-config-outside-tests': 'error'",
     );
     expect(content).toContain('Several rules do more than complain');
   });
@@ -401,11 +403,8 @@ describe('architecture rules doc page', () => {
     expect(content).toContain('assertNoDependencyCycles');
     expect(content).toContain('assertDeclarativeArchitecture');
     expect(content).toContain('assertRouteDiProofs');
-    expect(content).toContain('RouteExceptionComponentCheckedDI');
-    expect(content).toContain('provideCraftGlobalErrorComponent');
-    expect(content).toContain(
-      'TypeScript still judges whether a dependency is provided',
-    );
+    expect(content).toContain('assertExhaustiveRouteExceptions');
+    expect(content).toContain('It asks for no DI proof.');
     expect(content).toContain('assertPathBoundaries');
     expect(content).toContain('assertMutationHasReactOn');
     expect(content).toContain('assertPersistedPrimitiveHasUnique');

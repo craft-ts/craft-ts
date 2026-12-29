@@ -195,7 +195,7 @@ If the callback only uses `Console`, the owning service dependency graph include
 This means startup-only dependencies are still visible to:
 
 - `GetServiceDependencies<typeof X>`
-- route/app DI checks built on top of service metadata
+- the [start check](/guide/routing/setup), which reads service metadata
 - test helpers that inspect crafted dependency graphs
 
 ## Runtime Behavior

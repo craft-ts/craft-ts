@@ -10,6 +10,20 @@ export {
   type CraftDiDiagnosticDescription,
 } from './lib/diagnostics';
 export * from './lib/app-checked-di';
+export type {
+  CheckedAppConfig,
+  CraftAppMissing,
+  CraftNeedsCarrier,
+  CraftNeedsProvider,
+  CraftNeedsOf,
+  CraftNeedsOfProviders,
+  CraftRootNeed,
+  CraftRouteListNeeds,
+  CraftRoutesNeed,
+  CraftScreenComponentOf,
+  CraftScreenNeed,
+  CraftUncheckedAppConfig,
+} from './lib/app-needs';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';
 export type {
@@ -535,6 +549,7 @@ export {
   untracked as craftUntracked,
   type CraftProviders,
   type Provider,
+  type ValueProvider,
   type Signal,
   type EffectRef,
 } from './lib/host/craft-compat';
@@ -1062,6 +1077,7 @@ export {
   CraftPendingMinMs,
   CraftErrorComponent,
   type CraftLoadingFeature,
+  type CraftNeedsLoadingFeature,
 } from './lib/craft-pending';
 export {
   withA11yNavigationFocus,

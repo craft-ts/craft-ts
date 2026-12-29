@@ -26,6 +26,7 @@ import {
   type RenderCraftResult,
 } from '../index';
 import { slotted } from './async-slot.fixture';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 type Visitor = 'ana' | 'bob';
 
@@ -242,9 +243,9 @@ describe('SSR route isolation', () => {
     routes: readonly CraftCompiledRoute[],
     urlOf: (visitor: Visitor) => string,
   ) {
-    const config = {
+    const config = uncheckedAppConfig({
       providers: [provideCraftRootComponent(App), provideCraftRouter(routes)],
-    };
+    });
     const request = (visitor: Visitor) =>
       renderCraft({
         config,

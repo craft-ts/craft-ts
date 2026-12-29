@@ -27,6 +27,7 @@ import {
   type CraftComponent,
 } from '../index';
 import { slotted } from './async-slot.fixture';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 /**
  * A server renders every request in one process. These renders run side by
@@ -35,7 +36,9 @@ import { slotted } from './async-slot.fixture';
  */
 describe('SSR request isolation', () => {
   function configFor(component: CraftComponent<any>) {
-    return { providers: [provideCraftRootComponent(component)] };
+    return uncheckedAppConfig({
+      providers: [provideCraftRootComponent(component)],
+    });
   }
 
   function idsOf(html: string): string[] {

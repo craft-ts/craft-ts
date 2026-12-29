@@ -34,9 +34,6 @@ import {
   withTransitionTimings,
   type AppProvidedDependencyValuesOf,
   type AppProvidedServiceNamesOf,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteExceptionComponentCheckedDI,
   craftException,
   craftRouteTarget,
   provideCraftSecurityPolicy,
@@ -44,7 +41,7 @@ import {
 } from '@craft-ts/core';
 import { provideCraftDevToolsHook } from '@craft-ts/core/devtools';
 import { App } from './app';
-import { demoRouteList } from './app.routes';
+import { demoRoutes } from './app.routes';
 import { provideDemoDebugSessionCapture } from './debug-session-entry';
 import { provideMcpExperimentation } from './function-registry-entry';
 import { provideLogForwarding, provideLogServerUrl } from './log-forwarder';
@@ -128,7 +125,7 @@ export const appConfig = craftAppConfig({
     provideCraftRouteLoadErrorComponent(MyRouteLoadErrorScreen),
     // Routing + non-blocking outlet config in one provider.
     provideCraftRouter(
-      demoRouteList,
+      demoRoutes.toRoutes(),
       // Outlet-driven View Transitions: unlike Angular's withViewTransitions()
       // (which brackets only the synchronous URL commit), the CraftRouterOutlet
       // drives document.startViewTransition() around its OWN swaps, so the
@@ -177,19 +174,3 @@ export const appConfig = craftAppConfig({
 
 export type AppProvidedNames = AppProvidedServiceNamesOf<typeof appConfig>;
 export type AppProvidedValues = AppProvidedDependencyValuesOf<typeof appConfig>;
-
-type _CheckGlobalErrorDI = RouteExceptionComponentCheckedDI<
-  ComponentDepsOf<typeof MyGlobalErrorScreen>,
-  'CraftGlobalError',
-  never,
-  'global error component'
->;
-type _CanRunGlobalError = CanRun<_CheckGlobalErrorDI>;
-
-type _CheckGlobalRouteLoadErrorDI = RouteExceptionComponentCheckedDI<
-  ComponentDepsOf<typeof MyRouteLoadErrorScreen>,
-  'CraftRouteLoadError' | 'CraftRouteLoadRecovery',
-  never,
-  'global route load error component'
->;
-type _CanRunGlobalRouteLoadError = CanRun<_CheckGlobalRouteLoadErrorDI>;

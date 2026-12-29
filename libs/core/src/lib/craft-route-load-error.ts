@@ -10,9 +10,16 @@ import {
   signal,
   type Signal,
   type Type,
+  type ValueProvider,
   type WritableSignal,
 } from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
+import type {
+  CraftNeedsCarrier,
+  CraftNeedsProvider,
+  CraftScreenComponentOf,
+  CraftScreenNeed,
+} from './app-needs';
 import { craftException, isCraftException } from './craft-exception';
 import {
   ɵinjectCraftDynamicImport,
@@ -208,10 +215,19 @@ export function injectCraftRouteLoadRecovery(): CraftRouteLoadRecovery {
   return ɵinjectCraftRouteLoadRecovery();
 }
 
-export function provideRouteLoadErrorComponent(
-  component: CraftExceptionComponentDescriptor,
-) {
-  return provideCraftRouteLoadErrorConfig(component);
+export function provideRouteLoadErrorComponent<
+  const Descriptor extends CraftExceptionComponentDescriptor,
+>(
+  component: Descriptor,
+): CraftNeedsProvider<
+  CraftScreenNeed<
+    CraftScreenComponentOf<Descriptor>,
+    'route load error component',
+    'CraftRouteLoadError' | 'CraftRouteLoadRecovery' | 'CraftGlobalError'
+  >
+> {
+  // One provider entry: `CraftServiceProvider` would also say "or a list of them".
+  return provideCraftRouteLoadErrorConfig(component) as ValueProvider;
 }
 
 export function provideRouteLoadRetry(retry: CraftRouteLoadRetryConfig) {
@@ -247,9 +263,18 @@ export type CraftRouteLoadErrorConfig = CraftExceptionComponentDescriptor & {
   readonly retry?: CraftRouteLoadRetryConfig;
 };
 
-export function withRouteLoadError(
-  config: CraftRouteLoadErrorConfig,
-): RouteLoadErrorFeature {
+export function withRouteLoadError<
+  const Config extends CraftRouteLoadErrorConfig,
+>(
+  config: Config,
+): Omit<RouteLoadErrorFeature, 'routerFeatures'> &
+  CraftNeedsCarrier<
+    CraftScreenNeed<
+      CraftScreenComponentOf<Config>,
+      'route load error component',
+      'CraftRouteLoadError' | 'CraftRouteLoadRecovery' | 'CraftGlobalError'
+    >
+  > {
   const providers = [
     provideCraftRouteLoadErrorConfig(config),
     ...(config.retry ? [routeLoadRetryProvider(config.retry)] : []),

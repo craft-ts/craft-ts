@@ -64,6 +64,8 @@ export const tabsUi = craftStyles('docTabs', {
     // On the code surface the strip and the block are one card.
     when(surface.code, [
       bg(theme.code),
+      // Whatever a panel shows without a colour of its own stays readable.
+      color(herbier.text.codePlain),
       radius(radii.md),
       shadow({ y: unit.px(14), blur: unit.px(30), color: theme.shadow }),
       // The block inside is flat: the card around it carries the corner and the shadow.
@@ -103,7 +105,10 @@ export const tabsUi = craftStyles('docTabs', {
       duration: duration.fast,
       easing: ease,
     }),
-    when(interaction.hover, [color(theme.ink), borderBlockEndColor(theme.line)]),
+    when(interaction.hover, [
+      color(theme.ink),
+      borderBlockEndColor(theme.line),
+    ]),
     when(selected.true, [
       color(theme.ink),
       fontWeight(weight.semibold),

@@ -8,6 +8,7 @@ import {
   isCraftGenShortCircuit,
   isCraftNotSettled,
   withProviders,
+  type CraftRouter,
   type EmptyComponentDependencies,
 } from '@craft-ts/core';
 import { CraftUnhandledExceptionError } from './catch-node';
@@ -26,6 +27,16 @@ import type { ComponentNode } from './render/vnode';
  * route-scoped injector supplied by the controller.
  */
 type CraftRouterOutletTemplate = () => unknown;
+
+/**
+ * The outlet shows the current match of the router: an application whose
+ * providers no longer prove one is refused. The routes themselves are checked
+ * on their own.
+ */
+type CraftRouterOutletDependencies = Omit<
+  EmptyComponentDependencies,
+  'missingProvider'
+> & { missingProvider: { CraftRouter: CraftRouter } };
 
 /**
  * A failure nothing else answers for: not a typed exception, not a value still
@@ -80,9 +91,8 @@ export const CraftRouterOutlet = craftComponent(
   },
 ).pipe(
   withProviders(() => [provideCraftRouterOutletState()]),
-) as CraftComponent<
+) as unknown as CraftComponent<
   Record<never, never>,
-  // The outlet depends on nothing itself; each route is checked on its own.
-  EmptyComponentDependencies,
+  CraftRouterOutletDependencies,
   CraftRouterOutletTemplate
 >;

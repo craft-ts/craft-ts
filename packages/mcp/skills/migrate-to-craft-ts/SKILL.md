@@ -117,7 +117,7 @@ cannot be inferred safely. Preserve unrelated user changes.
 
 - Complete unresolved guards, redirects, lazy collections, inherited
   providers, and dynamic route diagnostics manually.
-- Mount Craft components with `loadCraftComponent(...)` and keep per-route `RouteCheckedDI` checks.
+- Mount Craft components with `loadCraftComponent(...)` and write no DI proof: the start call checks the routes.
 - Prefer provider names and `ProvidedValues = never` after direct Angular DI is
   removed.
 - Use `ComponentDepsOf` and `loadCraftComponent` so route checks derive their contract from the component.

@@ -1,5 +1,6 @@
 import {
   button,
+  content,
   craftComponent,
   form,
   input,
@@ -29,7 +30,7 @@ import {
 } from '@craft-ts/core';
 import { addAnimal } from '../animal/add-animal.fn-client';
 import { page as pageStyle } from '../ssr-lab.style';
-import { page } from './page-layout';
+import { PageLayout } from './page-layout';
 
 type Draft = { name: string; photo: File | undefined };
 
@@ -123,64 +124,71 @@ function refusal(tag: string): string {
 
 export const AnimalPage = craftComponent('SsrAnimalPage', function* () {
   const attributes = yield* formProps(addAnimal, { files: true });
-  return page(
-    'Formulaire sans JavaScript',
-    'Ajouter un animal',
-    'Avant l’hydratation, ou sans JavaScript, le navigateur poste le formulaire et le serveur répond. Ensuite, CraftTS envoie la même fonction serveur.',
-    section({ class: pageStyle.card }, [
-      form(
-        'animal',
-        {
-          ...attributes,
-          class: pageStyle.form,
-          *submit(event) {
-            event.preventDefault();
-            yield* SsrAnimalPageView.submitAnimal();
-          },
-        },
-        [
-          label({ htmlFor: 'name', class: pageStyle.label }, 'Nom'),
-          input('name', {
-            class: pageStyle.input,
-            id: 'name',
-            name: 'name',
-          }).pipe(CraftFieldDirective(SsrAnimalPageView.nameField)),
-          label({ htmlFor: 'photo', class: pageStyle.label }, [
-            'Photo (PNG ou JPEG, 200 Ko au plus)',
-          ]),
-          input('animalPhoto', {
-            class: pageStyle.input,
-            id: 'photo',
-            name: 'photo',
-            type: 'file',
-            accept: 'image/png,image/jpeg',
-            change: SsrAnimalPageView.chooseAnimalPhoto,
-          }),
-          button('add', { class: pageStyle.button, type: 'submit' }, 'Ajouter'),
-        ],
-      ),
-      p({ class: pageStyle.text }, [
-        'Animaux ajoutés ici : ',
-        SsrAnimalPageView.animalCount,
-      ]),
-      matchNode.exhaustive(SsrAnimalPageView.animalPhase, 'phase', {
-        Idle: () => p({ class: pageStyle.text }, 'Aucun envoi.'),
-        Sending: () => p({ class: pageStyle.text }, 'Envoi en cours…'),
-        Added: (added) =>
-          p(
-            { class: pageStyle.text, 'data-testid': 'animal-result' },
-            added.message,
-          ),
-        Refused: (refused) =>
-          p(
-            {
-              class: pageStyle.text,
-              role: 'alert',
-              'data-testid': 'animal-error',
+  return PageLayout({
+    eyebrow: 'Formulaire sans JavaScript',
+    heading: 'Ajouter un animal',
+    intro:
+      'Avant l’hydratation, ou sans JavaScript, le navigateur poste le formulaire et le serveur répond. Ensuite, CraftTS envoie la même fonction serveur.',
+    body: content(() =>
+      section({ class: pageStyle.card }, [
+        form(
+          'animal',
+          {
+            ...attributes,
+            class: pageStyle.form,
+            *submit(event) {
+              event.preventDefault();
+              yield* SsrAnimalPageView.submitAnimal();
             },
-            refused.message,
-          ),
-      }),
-    ]),
-  );
+          },
+          [
+            label({ htmlFor: 'name', class: pageStyle.label }, 'Nom'),
+            input('name', {
+              class: pageStyle.input,
+              id: 'name',
+              name: 'name',
+            }).pipe(CraftFieldDirective(SsrAnimalPageView.nameField)),
+            label({ htmlFor: 'photo', class: pageStyle.label }, [
+              'Photo (PNG ou JPEG, 200 Ko au plus)',
+            ]),
+            input('animalPhoto', {
+              class: pageStyle.input,
+              id: 'photo',
+              name: 'photo',
+              type: 'file',
+              accept: 'image/png,image/jpeg',
+              change: SsrAnimalPageView.chooseAnimalPhoto,
+            }),
+            button(
+              'add',
+              { class: pageStyle.button, type: 'submit' },
+              'Ajouter',
+            ),
+          ],
+        ),
+        p({ class: pageStyle.text }, [
+          'Animaux ajoutés ici : ',
+          SsrAnimalPageView.animalCount,
+        ]),
+        matchNode.exhaustive(SsrAnimalPageView.animalPhase, 'phase', {
+          Idle: () => p({ class: pageStyle.text }, 'Aucun envoi.'),
+          Sending: () => p({ class: pageStyle.text }, 'Envoi en cours…'),
+          Added: (added) =>
+            p(
+              { class: pageStyle.text, 'data-testid': 'animal-result' },
+              added.message,
+            ),
+          Refused: (refused) =>
+            p(
+              {
+                class: pageStyle.text,
+                role: 'alert',
+                'data-testid': 'animal-error',
+              },
+              refused.message,
+            ),
+        }),
+      ]),
+    ),
+  });
 }).pipe(withProviders(() => [provideSsrAnimalPageView()]));

@@ -8,12 +8,15 @@ useSnippetHarness();
 
 // #region route-params
 import {
+  bootstrapCraft,
   CraftRouterOutlet,
   craftComponent,
   heading,
   loadCraftComponent,
+  provideCraftRootComponent,
 } from '@craft-ts/component';
 import {
+  craftAppConfig,
   craftComputed,
   craftRoute,
   craftRoutes,
@@ -22,8 +25,6 @@ import {
   provideCraftRouter,
   queryParams,
   withProviders,
-  type CanRun,
-  type ValidateCascadeRoutesFile,
 } from '@craft-ts/core';
 
 const pageCodec = {
@@ -75,13 +76,15 @@ export const { Directory, provideDirectory } = craftService(
   },
 );
 
-// A page reading a definition its route does not list is a compile error here.
-type _CheckApp = ValidateCascadeRoutesFile<
-  'CraftRouter' | 'CraftActivatedRoute',
-  never,
-  typeof appRoutes
->;
-type _CanRunApp = CanRun<_CheckApp>;
+// The start call checks the list: a page reading a definition its route does not
+// declare is a compile error there.
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [
+    provideCraftRootComponent(craftComponent('App', () => CraftRouterOutlet())),
+    provideCraftRouter(appRoutes.toRoutes()),
+  ]),
+);
+export const start = () => bootstrapCraft({ config: appConfig });
 // #endregion route-params
 
 afterEach(() => document.body.replaceChildren());

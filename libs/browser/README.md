@@ -155,9 +155,20 @@ browser.clipboardWrites; // the texts written so far
 
 ```ts
 import { provideCraftBrowser } from '@craft-ts/browser';
-import { startCraft } from '@craft-ts/component';
+import {
+  craftComponent,
+  h1,
+  provideCraftRootComponent,
+  startCraft,
+} from '@craft-ts/component';
 
-startCraft({ config: { providers: [...provideCraftBrowser()] } });
+const App = craftComponent('app', () => h1({}, 'Hello'));
+
+startCraft({
+  config: {
+    providers: [provideCraftRootComponent(App), ...provideCraftBrowser()],
+  },
+});
 ```
 
 With `provideCraftBrowser()`, a debug session records the value and each change,

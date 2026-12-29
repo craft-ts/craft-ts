@@ -42,7 +42,7 @@ each boundary takes.
 | Obligation     | Raised by                                                             | Taken by                                                                                                      | Checked                                                                                               |
 | -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | exception      | returning a `craftException`, delegating to a program that can fail   | `catchTag` on a program or a stream; `catchNode` in a template; `handleExceptions` on a route                 | by `craftComponent` for a template; by `craftRoute` and `assertExhaustiveRouteExceptions` for a route |
-| requirement    | yielding a service declared `providedIn: 'toProvide'` or `'abstract'` | `.pipe(withProviders(...))` on a component, a primitive or `craftAppConfig`; `.withProviders(...)` on a route | where you ask: `RouteCheckedDI` with `CanRun`, next to the route                                      |
+| requirement    | yielding a service declared `providedIn: 'toProvide'` or `'abstract'` | `.pipe(withProviders(...))` on a component, a primitive or `craftAppConfig`; `.withProviders(...)` on a route | by the start call: `bootstrapCraft` and its siblings                                                  |
 | pending source | reading `settledValue`, or `settled(resource)` in a `craftComputed`   | `asyncStateNode` in the template that renders it                                                              | by `craftComponent`                                                                                   |
 
 A service that is `providedIn: 'global'` is nobody's to provide: yielding it
@@ -102,8 +102,9 @@ what its guards, held queries, exception handlers and providers yield, less what
 the route and its parents provide. A route mounted by `loadChildren` is picked
 by its full path, the one `META_DATA` lists: `'team/:teamId/users'`.
 
-`RequirementsOf` tells you what is left; `RouteCheckedDI` is still what turns a
-requirement nobody provides into a compile error.
+`RequirementsOf` tells you what is left; the
+[start call](/guide/routing/setup) is what turns a requirement nobody provides
+into a compile error.
 
 ## The readers
 
@@ -147,7 +148,7 @@ The same words are used across the documentation and the error messages.
 - **Requirement** — a dependency somebody still has to provide.
 - **Provider** — what answers a requirement.
 - **Missing provider** — a requirement that reached the top with no provider;
-  what `RouteCheckedDI` reports.
+  what the start call reports.
 - **Pending source** — an async source a template has to cover, by its name.
 - **Boundary** — the place that takes an obligation off a contract.
 

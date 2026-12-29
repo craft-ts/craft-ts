@@ -1,73 +1,33 @@
-# Route DI proofs and exception coverage
+# Route exception coverage
 
-`assertRouteDiProofs` keeps type-level routing guarantees armed at runtime in
-CI. It checks that routed components, lazy route collections, pending screens
-and error screens have a live mapper connected to a `CanRun` proof:
+`assertRouteDiProofs` checks that every `craftRoutes` collection, lazy
+`loadChildren` collections included, is followed by
+`assertExhaustiveRouteExceptions`:
 
 <<< @/tests/snippets/guide/testing/architecture/route-di-proofs.spec.ts#example
 
 ## What it prevents
 
-`RouteCheckedDI` is intentionally an unused type alias:
+`assertExhaustiveRouteExceptions(appRoutes)` makes the type check refuse a
+reachable exception code with no handler. Delete the line and the project still
+compiles. This assertion fails instead, with the collection, the file and the
+line:
 
-```typescript
-type Check = RouteCheckedDI<ComponentDeps, 'CraftRouter', never, 'tasks'>;
-type CanRunCheck = CanRun<Check>;
+```text
+Route collection adminRoutes is missing assertExhaustiveRouteExceptions. (src/app/admin/admin.routes.ts:4)
 ```
 
-If somebody comments out `CanRunCheck`, TypeScript still compiles. The proof no
-longer runs, and a later missing provider can become a runtime navigation
-failure. `assertRouteDiProofs` spots the unarmed mapper by inspecting the graph.
+## Providers are checked at the start call
 
-The proof may live in the routes file, or in the `craftAppConfig` file that
-imports the collection. The second form lets the proof read the provided names
-from the config without an import cycle:
+The name is historical: the function no longer asks for a DI proof. Services and
+inputs are checked by
+[the start call](/guide/routing/setup#_1-start-the-app-the-routes-are-checked-there),
+for every route, screen and root component. You write nothing for it, so there
+is nothing to delete by mistake.
 
-```typescript
-// app.config.ts
-type _CanRunAppRoutes = CanRun<
-  ValidateCascadeRoutesFile<
-    | AppProvidedServiceNamesOf<typeof appConfig>
-    | 'CraftRouter'
-    | 'CraftActivatedRoute',
-    AppProvidedDependencyValuesOf<typeof appConfig>,
-    typeof appRoutes
-  >
->;
-```
-
-The same applies to a child route file: a parent cascade proof cannot cover a
-lazy `loadChildren` collection that was added later.
-
-## It also covers error surfaces
-
-The rule requires checks for:
-
-- routed components;
-- pending components;
-- route and global error components;
-- route-load error components;
-- `assertExhaustiveRouteExceptions` on route collections.
-
-Without the error-screen checks, the happy route can be type-safe while the
-first missing provider renders an unverified fallback.
-
-## The expected pairing
-
-```typescript
-type CheckTasks = RouteCheckedDI<
-  ComponentDepsOf<typeof Tasks>,
-  'CraftRouter',
-  never,
-  'tasks'
->;
-type CanRunTasks = CanRun<CheckTasks>;
-
-assertExhaustiveRouteExceptions(appRoutes);
-```
-
-TypeScript checks whether the provider is available; this rule checks that the
-application actually invoked that judgement.
+Hand-written `CanRun` proofs of routes keep compiling and can be removed.
+`CanRun` is still the way to
+[check a child component mounted alone](/guide/testing/components).
 
 ## See also
 

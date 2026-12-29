@@ -1,9 +1,4 @@
-import {
-  content,
-  craftComponent,
-  div,
-  type CraftNodeChild,
-} from '@craft-ts/component';
+import { content, craftComponent, div, headingRoot } from '@craft-ts/component';
 import {
   withProviders,
   craftExpose,
@@ -107,9 +102,9 @@ const components = (base: string): DocComponents => ({
   SessionLoop: () => SessionLoop({}),
 });
 
-const body = (site: SiteConfig, page: PageData): CraftNodeChild => {
+const body = (site: SiteConfig, page: PageData) => {
   const registry = components(site.base);
-  const read = (blocks: PageData['blocks']): CraftNodeChild =>
+  const read = (blocks: PageData['blocks']) =>
     DocPage({
       blocks: function* () {
         return blocks;
@@ -208,7 +203,7 @@ export const DocsRoot = craftComponent(
       badge: function* () {
         return 'Beta';
       },
-      body: content(() => body(site, page)),
+      body: content(() => headingRoot([body(site, page)])),
     });
     return div([layout]);
   },
