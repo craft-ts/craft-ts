@@ -216,8 +216,8 @@ the before pattern is repeated in a component template.
 
 Don't store a filtered view just to get a named insertion. If an address book and a
 filter each own state, leave their rows in a `craftComputed`. Expose a read-only
-rendering view of that computed from the model with `deepYieldable(function* ()
-{ return yield* DirectoryView.rows(); })`. Pass that view to `forNode` and bind
+rendering view of that computed from the model with `deepYieldable(DirectoryView.rows)`.
+Pass that view to `forNode` and bind
 its item properties directly; avoid repeating `deepYieldable(row)` in the
 template. The selector still owns the same data and the track key stays stable.
 

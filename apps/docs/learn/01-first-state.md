@@ -77,8 +77,8 @@ At the call site you pass the reader itself, as in
   `yield* tasks()` inside a generator, and pass `tasks` itself to a binding such
   as `forNode`.
 
-Each item handed to `forNode` is a reader too: `yield* task()` reads it, which is
-why the text of the `li` is a generator. `track` is the stable identity that lets
+`insertDeepYieldable()` makes each field of an item a reader of its own, so
+`li(task.title)` binds the title directly, with no generator. `track` is the stable identity that lets
 the renderer reuse and move nodes.
 
 ## Give the page a URL
