@@ -160,6 +160,36 @@ describe('demo e-commerce pages', () => {
     expect(card('Espresso')).not.toContain('Promo');
   });
 
+  it('links each card to its product page, a formula to its composer', async () => {
+    open('/');
+    await shows('Espresso');
+    const links = (name: string) => {
+      const card = [...element.querySelectorAll('.card')].find(
+        (candidate) =>
+          candidate.querySelector('.card-title')?.textContent === name,
+      );
+      return [...(card?.querySelectorAll('a') ?? [])].map((link) => [
+        link.getAttribute('aria-label') ?? link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]);
+    };
+
+    expect(links('Espresso')).toEqual([
+      ['Voir Espresso', '/produit/espresso'],
+      ['Espresso', '/produit/espresso'],
+    ]);
+    expect(links('La pause café')).toEqual([
+      ['Voir La pause café', '/formule/pause-cafe'],
+      ['La pause café', '/formule/pause-cafe'],
+      ['Composer →', '/formule/pause-cafe'],
+    ]);
+
+    element.querySelector<HTMLAnchorElement>('.card a.add-button')?.click();
+    CraftTestBed.tick();
+    await shows('Composez votre formule');
+    expect(window.location.pathname).toBe('/formule/pause-cafe');
+  });
+
   it('signs a member of the team in, then out', async () => {
     const [account] = demoAccounts;
     open('/connexion');
