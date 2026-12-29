@@ -6,6 +6,20 @@
 - **component:** `a('name', {}, …)` without `href` nor `CraftRouterLink(...)` is now a navigation its route must answer. A link that only had a name for tests must be answered or given an `href`.
 - **dev-tools:** the architecture rule on unique names accepts several links that name the same navigation. A name shared with a button, a link with an `href` or a `CraftRouterLink` is still refused.
 - **core:** the services read by the guards and the head of a route are checked even when its page already misses that service or another one. An unprovided service that the check overlooked is now refused at compile time, naming its path.
+
+### 📝 Notes
+
+- **component, core:** a link can name what it does, and its route answers where that goes: `a('openProduct', { data: ProductView.openProductData }, 'Open')`, then `handleNavigations: { openProduct: ({ productId }) => ({ to: 'products/:productId', params: { productId } }) }`. Names, data, paths and parameters are inferred and checked; a missing answer does not compile. Answers may read services, `historyBack({ fallback })` returns to the previous page, `navigate('name', data)` asks the same table without a link, `handleNavigations(children, table)` answers in a component, and `parentRoute` leaves a name to the route above. `CraftRouterLink` is unchanged. See the new "Named navigations" page.
+- **component:** `Panel().pipe(renameNavigations({ back: 'closePanel' }))` gives another name to the navigations that rise from a node.
+- **component:** links are marked `data-status="pending"` by address, named ones included; clicking a `historyBack` link marks the history-back links while the previous page is on its way.
+- **component:** a node directive whose effect reads a value still loading waits for it, like an attribute, instead of breaking the page.
+- **dev-tools:** `anchor-has-href` accepts a named link, `a('back', {}, 'Back')`: the types already require its address from the route.
+- **core:** when a route is refused inside `craftRoutes(...)`, the message at the start of the application says to correct that route first.
+
+## 0.24.0 (2026-12-29)
+
+### ⚠️ Breaking changes
+
 - **core:** `CraftRouterLink` keeps the services its generator reads. A page whose link reads a service nobody provides is now refused at compile time, naming its path; it used to compile, then fail while rendering.
 - **component:** in a `forNode` row, reading `row()` or `index()` no longer hides the services read by the same generator, in a link, an attribute or a text. As a consequence `TemplateRendersStateWhen` no longer answers `true` for any state name when the row reads its state in a generator.
 - **core:** `CraftFieldDirective(Service.field)`, or a generator that returns a field, keeps the service it reads. A page that binds a field of a service nobody provides is now refused at compile time, naming its path. `CraftCallbackYields` gives a directive of your own the same check for the callbacks it takes.
@@ -22,14 +36,32 @@
 
 ### 📝 Notes
 
-- **component, core:** a link can name what it does, and its route answers where that goes: `a('openProduct', { data: ProductView.openProductData }, 'Open')`, then `handleNavigations: { openProduct: ({ productId }) => ({ to: 'products/:productId', params: { productId } }) }`. Names, data, paths and parameters are inferred and checked; a missing answer does not compile. Answers may read services, `historyBack({ fallback })` returns to the previous page, `navigate('name', data)` asks the same table without a link, `handleNavigations(children, table)` answers in a component, and `parentRoute` leaves a name to the route above. `CraftRouterLink` is unchanged. See the new "Named navigations" page.
-- **component:** `Panel().pipe(renameNavigations({ back: 'closePanel' }))` gives another name to the navigations that rise from a node.
-- **component:** links are marked `data-status="pending"` by address, named ones included; clicking a `historyBack` link marks the history-back links while the previous page is on its way.
-- **component:** a node directive whose effect reads a value still loading waits for it, like an attribute, instead of breaking the page.
-- **dev-tools:** `anchor-has-href` accepts a named link, `a('back', {}, 'Back')`: the types already require its address from the route.
-- **core:** when a route is refused inside `craftRoutes(...)`, the message at the start of the application says to correct that route first.
 - **core:** the check of the start call no longer stops with TS2589 on a large route collection ([#259](https://github.com/craft-ts/craft-ts/issues/259)). Its cost grew with the square of the number of routes; it is now the sum of the routes. A collection of 1,000 minimal routes, or of 500 routes with services, guards and screens, stays under a third of TypeScript's limit. Existing messages are the same.
 - **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
+
+### Liste des commits
+
+#### 🩹 Fixes
+
+- **browser:** keep the services the element directives read ([35561c2e1](https://github.com/craft-ts/craft-ts/commit/35561c2e1))
+- **component:** garder les services lus avec `row()` dans forNode ([5eba4a997](https://github.com/craft-ts/craft-ts/commit/5eba4a997))
+- **component:** keep the services an event action reads ([555de2898](https://github.com/craft-ts/craft-ts/commit/555de2898))
+- **component:** keep the services an input reads ([eb0da6fd2](https://github.com/craft-ts/craft-ts/commit/eb0da6fd2))
+- **component:** keep the services an element without children reads ([8b0a520c1](https://github.com/craft-ts/craft-ts/commit/8b0a520c1))
+- **component:** keep the services an error screen of a field reads ([8a63d8c6c](https://github.com/craft-ts/craft-ts/commit/8a63d8c6c))
+- **component:** keep the services a fallback reads ([af033fc5f](https://github.com/craft-ts/craft-ts/commit/af033fc5f))
+- **component:** keep the services a directive adds to a component ([db3b211be](https://github.com/craft-ts/craft-ts/commit/db3b211be))
+- **component:** écrire les dépendances résolues dans les fichiers de déclaration ([a65fc4d10](https://github.com/craft-ts/craft-ts/commit/a65fc4d10))
+- **core:** keep the service a bound field is read from ([c05ae9cab](https://github.com/craft-ts/craft-ts/commit/c05ae9cab))
+- **core:** keep the services the drag and swipe callbacks read ([8b26c478a](https://github.com/craft-ts/craft-ts/commit/8b26c478a))
+- **core:** keep what a handler reads beside a state method ([ca0ba02db](https://github.com/craft-ts/craft-ts/commit/ca0ba02db))
+- **core:** check a large route collection at start without TS2589 ([a48a06282](https://github.com/craft-ts/craft-ts/commit/a48a06282))
+- **demo-ecommerce:** open products with real links ([1e9a43502](https://github.com/craft-ts/craft-ts/commit/1e9a43502))
+- **router:** faire remonter les services lus dans un lien ([486116683](https://github.com/craft-ts/craft-ts/commit/486116683))
+
+### ❤️ Thank You
+
+- Romain
 
 ## 0.23.0 (2026-12-29)
 
