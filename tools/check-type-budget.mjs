@@ -25,6 +25,10 @@
  * between several by default, and the count then depends on that sharing: the
  * same slope reads 1830, 2397 or 2867 for one unchanged cost of 1848.
  *
+ * Two cover the call that starts an application: a thousand minimal routes,
+ * then five hundred realistic ones, in one collection. They count that call
+ * alone, by subtracting the same fixture without it.
+ *
  * Two more cover the providers of an application: how many it can list
  * (`app-providers`, and a variant led by a provider of a large type), and what
  * an open value one of them supplies discharges (`empty-provider-refuses`: the
@@ -327,6 +331,109 @@ export const proven: Exact<Proof, true> = true;`);
   return lines.join('\n');
 }
 
+const START_IMPORTS = `import { craftAppConfig, craftException, craftExceptionHandler, craftExpose, craftRoute, craftRoutes, craftRouteTarget, provideCraftRouter } from '@craft-ts/core';
+import { bootstrapCraft, CraftRouterOutlet, loadCraftComponent, provideCraftRootComponent } from '../../libs/component/src/index';`;
+
+/**
+ * The call that starts an application. Without it, the same fixture is the
+ * baseline: what is left is the cost of the start check, which TypeScript
+ * limits to five million instantiations.
+ */
+const START_CALL = `export const start = () => bootstrapCraft({ config });`;
+
+/** `count` routes of one collection that need nothing. */
+function minimalApp(count) {
+  const routes = Array.from(
+    { length: count },
+    (_, index) =>
+      `  craftRoute('page-${index}', { ...loadCraftComponent(async () => Page) }),`,
+  );
+  return `${START_IMPORTS}
+const Page = craftComponent('Page', () => p('page'));
+const App = craftComponent('App', () => div([CraftRouterOutlet()]));
+const { appRoutes } = craftRoutes('app', [
+${routes.join('\n')}
+]);
+const config = craftAppConfig().pipe(withProviders(() => [provideCraftRootComponent(App), provideCraftRouter(appRoutes.toRoutes())]));`;
+}
+
+/**
+ * `count` routes of one collection, as an application has them: every page is
+ * its own component and reads two of the forty services the application
+ * provides. Some routes take a parameter, provide a service, hold a guard, a
+ * handled exception, a pending screen or an error screen, and one collection
+ * of children goes three levels down.
+ */
+function realisticApp(count) {
+  const services = Array.from({ length: 40 }, (_, index) => index);
+  const lines = [
+    START_IMPORTS,
+    ...services.map(
+      (
+        index,
+      ) => `const { S${index}, provideS${index} } = craftService({ name: 'S${index}', providedIn: 'toProvide' }, function* () {
+${index < 10 ? '' : `  const dep = yield* S${index % 10}();\n  yield* craftExpose('dep', () => dep.value());\n`}  yield* craftExpose('value', () => ${index});
+});`,
+    ),
+    `const Pending = craftComponent('Pending', function* () { const s = yield* S1(); return p(String(s.value())); });
+const Failed = craftComponent('Failed', function* () { const s = yield* S2(); return p(String(s.value())); });
+const App = craftComponent('App', function* () { const s = yield* S3(); return div([p(String(s.value())), CraftRouterOutlet()]); });`,
+  ];
+  const route = (id, children) => {
+    const [first, second] = [id % 40, (id * 7 + 3) % 40];
+    const own = id % 3 === 0;
+    const param = id % 2 === 0;
+    if (own) {
+      lines.push(
+        `const { Own${id}, provideOwn${id} } = craftService({ name: 'Own${id}', providedIn: 'toProvide' }, function* () { yield* craftExpose('text', () => 'own'); });`,
+      );
+    }
+    lines.push(`const Page${id} = craftComponent('Page${id}', function* (${param ? 'inputs: { id: Input<string> }' : ''}) {
+  const first = yield* S${first}();
+  const second = yield* S${second}();
+${own ? `  const own = yield* Own${id}();\n` : ''}  return section([p(String(first.value() + second.value()))${param ? ', p(inputs.id)' : ''}${own ? ', p(own.text())' : ''}]);
+});`);
+    const fields = [`...loadCraftComponent(async () => Page${id})`];
+    if (id % 3 === 1) {
+      fields.push(
+        `pendingComponent: craftRouteTarget(Pending)`,
+        `errorComponent: { component: Failed }`,
+      );
+    }
+    if (id % 8 === 0) {
+      fields.push(
+        `canActivate: function* () { const s = yield* S${first}(); return s.value() > 100 ? craftException({ _tag: 'NOPE' }) : true; }`,
+      );
+    } else if (id % 4 === 0) {
+      fields.push(
+        `canActivate: function* () { const s = yield* S${first}(); return s.value() < 100; }`,
+      );
+    }
+    if (children) fields.push(`loadChildren: async () => ${children}Routes`);
+    const handlers =
+      id % 8 === 0
+        ? `, { NOPE: craftExceptionHandler(function* ({ renderComponent }) { return renderComponent({ component: Failed }); }) }`
+        : '';
+    return `  craftRoute('r${id}${param ? '/:id' : ''}', { ${fields.join(', ')} }${handlers})${own ? `.withProviders(() => [provideOwn${id}()])` : ''},`;
+  };
+  const collection = (name, from, length, children) => {
+    const routes = Array.from({ length }, (_, index) =>
+      route(from + index, index === 0 ? children : undefined),
+    );
+    lines.push(
+      `const { ${name}Routes } = craftRoutes('${name}', [\n${routes.join('\n')}\n]);`,
+    );
+  };
+  collection('third', count + 20, 5);
+  collection('second', count + 10, 5, 'third');
+  collection('first', count, 5, 'second');
+  collection('app', 0, count, 'first');
+  lines.push(
+    `const config = craftAppConfig().pipe(withProviders(() => [provideCraftRootComponent(App), provideCraftRouter(appRoutes.toRoutes()), ${services.map((index) => `provideS${index}()`).join(', ')}]));`,
+  );
+  return lines.join('\n');
+}
+
 /**
  * An application providing a service with no output, and a route whose
  * component needs a service nobody provides. The open value the first one
@@ -523,7 +630,9 @@ ${proof('Exported')}`,
     name: 'query-pipe',
     description: 'a query whose typed pipe stacks five insertions',
     depths: [5],
-    totalBudget: 2_190_000,
+    // 2_190_000 before issue #259: checking the declarations of the start check
+    // adds 86 256 once per program, whatever the number of routes.
+    totalBudget: 2_276_000,
     source: () => queryPipe(),
   },
   {
@@ -556,6 +665,31 @@ ${proof('Exported')}`,
     depths: [200],
     totalBudget: 7_250_000,
     source: (depth) => flatRoutes(depth),
+  },
+  {
+    name: 'start-minimal-routes',
+    description:
+      'the start check of a thousand minimal routes in one collection (issue #259)',
+    depths: [200, 1000],
+    // 904_672 and 898 when the scenario was added, plus 15%. Before, a hundred
+    // routes read 455_837, and four hundred and fifty stopped with TS2589.
+    totalBudget: 1_040_000,
+    perLevelBudget: 1_035,
+    baseline: (depth) => minimalApp(depth),
+    source: (depth) => `${minimalApp(depth)}\n${START_CALL}`,
+  },
+  {
+    name: 'start-realistic-routes',
+    description:
+      'the start check of five hundred realistic routes in one collection (issue #259)',
+    depths: [100, 500],
+    // 1_513_720 when the scenario was added. The total stays under a third of
+    // the five million where TypeScript stops: that is the margin to keep.
+    totalBudget: 1_660_000,
+    // 2_643 when the scenario was added, plus 15%.
+    perLevelBudget: 3_040,
+    baseline: (depth) => realisticApp(depth),
+    source: (depth) => `${realisticApp(depth)}\n${START_CALL}`,
   },
   {
     name: 'app-providers',
@@ -772,14 +906,26 @@ const report = [];
 let failed = false;
 for (const scenario of scenarios) {
   if (only && scenario.name !== only) continue;
-  const runs = scenario.depths.map((depth) =>
-    compile(
+  const runs = scenario.depths.map((depth) => {
+    const run = compile(
       scenario.name,
       depth,
       scenario.source(depth),
       scenario.emitDeclarations,
-    ),
-  );
+    );
+    if (!scenario.baseline) return run;
+    // Only what the scenario adds to its baseline counts.
+    const baseline = compile(
+      `${scenario.name}-baseline`,
+      depth,
+      scenario.baseline(depth),
+    );
+    return {
+      depth,
+      errors: [...run.errors, ...baseline.errors],
+      instantiations: run.instantiations - baseline.instantiations,
+    };
+  });
   const failures = [];
   for (const run of runs) {
     if (run.errors.length > 0) {
