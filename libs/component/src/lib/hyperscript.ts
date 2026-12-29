@@ -670,7 +670,9 @@ type AnchorProps = ElementPropsContext<'a'> & {
    */
   readonly data?: object;
   /** The address of a link is its `href`, where the types see it. */
-  readonly attrs?: { readonly href?: never };
+  readonly attrs?: {
+    readonly href?: 'Write href beside attrs: the types must see the address of a link';
+  };
 };
 
 /** Whether every form of the props has an address: `undefined` is none. */
