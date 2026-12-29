@@ -500,6 +500,8 @@ type GraphBuilder = {
   appConfigs: AppConfigInfo[];
   serviceByHelperKey: Map<string, ServiceInfo>;
   servicesByHelperName: Map<string, ServiceInfo[]>;
+  /** The names a provider can be called by, read once by `providerNames`. */
+  providerNames?: ReadonlySet<string>;
   /** Every read of a service's accessor, for `linkServiceReferences`. */
   serviceReferences: ServiceReference[];
   componentByVariable: Map<string, ComponentInfo>;
@@ -2401,7 +2403,18 @@ function findProvidedService(
   builder: GraphBuilder,
   call: CallExpression,
 ): ServiceInfo | undefined {
-  const symbol = call.getExpression().getSymbol();
+  const expression = call.getExpression();
+  // Resolving a symbol asks the compiler: leave out the callees that cannot be
+  // a provider by their name.
+  const callee = Node.isIdentifier(expression)
+    ? expression.getText()
+    : Node.isPropertyAccessExpression(expression)
+      ? expression.getName()
+      : undefined;
+  if (callee !== undefined && !providerNames(builder).has(callee)) {
+    return undefined;
+  }
+  const symbol = expression.getSymbol();
   const key = symbolKey(symbol);
   const service = key ? builder.serviceByHelperKey.get(key) : undefined;
   if (!service) return undefined;
@@ -2415,6 +2428,49 @@ function findProvidedService(
   return name === `provide${label.charAt(0).toUpperCase()}${label.slice(1)}`
     ? service
     : undefined;
+}
+
+/**
+ * The name each `provide…` helper is bound to, plus every name an import or an
+ * export can give something else: a renamed re-export in one file changes what
+ * another file calls.
+ */
+function providerNames(builder: GraphBuilder): ReadonlySet<string> {
+  if (builder.providerNames) return builder.providerNames;
+  const names = new Set<string>();
+  for (const [helper, services] of builder.servicesByHelperName) {
+    for (const { call } of services) {
+      const binding = findBindingElement(
+        call
+          .getFirstAncestorByKind(SyntaxKind.VariableDeclaration)
+          ?.getNameNode(),
+        helper,
+      );
+      if (binding?.getPropertyNameNode()?.getText().startsWith('provide')) {
+        names.add(helper);
+      }
+    }
+    if (helper.startsWith('provide')) names.add(helper);
+  }
+  for (const sourceFile of builder.project.getSourceFiles()) {
+    for (const kind of [
+      SyntaxKind.ImportSpecifier,
+      SyntaxKind.ExportSpecifier,
+    ] as const) {
+      for (const specifier of descendantsOfKind(sourceFile, kind)) {
+        const alias = specifier.getAliasNode();
+        if (alias) names.add(alias.getText());
+      }
+    }
+    for (const declaration of sourceFile.getImportDeclarations()) {
+      const byDefault = declaration.getDefaultImport();
+      if (byDefault) names.add(byDefault.getText());
+    }
+  }
+  // `ns.default()` calls a default export through its namespace.
+  names.add('default');
+  builder.providerNames = names;
+  return names;
 }
 
 /** `a.pipe(x).pipe(y)` → `a`, for a component or a `craftComponent(...)` call. */
@@ -8112,20 +8168,24 @@ function addServiceDependency(
     ? propertyAccessChain(memberAccess)?.slice(1).join('.')
     : undefined;
   if (memberAccess && memberPath) {
-    const memberNode = addNode(builder, {
-      id: `property:${service.node.id}:${memberPath}`,
-      kind: 'property',
-      label: `${service.node.label}.${memberPath}`,
-      filePath: service.node.filePath,
-      line: service.node.line,
-      details: {
-        member: memberPath,
-        access: 'call',
-        usedAt: memberAccess.getSourceFile().getFilePath(),
-        usedAtLine: memberAccess.getStartLineNumber(),
-        type: memberAccess.getType().getText(memberAccess),
-      },
-    });
+    const memberId = `property:${service.node.id}:${memberPath}`;
+    // The first use describes the member: printing its type again is wasted.
+    const memberNode =
+      builder.nodes.get(memberId) ??
+      addNode(builder, {
+        id: memberId,
+        kind: 'property',
+        label: `${service.node.label}.${memberPath}`,
+        filePath: service.node.filePath,
+        line: service.node.line,
+        details: {
+          member: memberPath,
+          access: 'call',
+          usedAt: memberAccess.getSourceFile().getFilePath(),
+          usedAtLine: memberAccess.getStartLineNumber(),
+          type: memberAccess.getType().getText(memberAccess),
+        },
+      });
     addEdge(builder, service.node.id, memberNode.id, 'contains', 'type', {
       member: memberPath,
     });

@@ -167,8 +167,8 @@ whatever your own loading code does.
 :::
 
 A lazily obtained locale is not present at construction, so it is **not**
-covered by the startup parity check. Keep it covered by `npm run i18n:check`,
-which reads the files rather than the runtime.
+covered by the startup parity check. Cover it with `assertLocaleParity` in a
+test that imports its catalogue.
 
 ## Next
 

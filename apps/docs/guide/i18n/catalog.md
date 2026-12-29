@@ -68,10 +68,14 @@ key name.
 npm run i18n:check
 ```
 
-Runs catalogue validation and locale parity as an ordinary command, so CI and a
-pre-commit hook can see what `tsc` sees. Under the hood it is
-`validateCatalog` / `assertValidCatalog` (also exported from
-`@craft-ts/i18n/testing`) and `validateLocaleParity` / `assertLocaleParity`.
+Type-checks `tsconfig.app.json` without emitting, and does nothing else: a
+missing key, a wrong parameter or a mismatched locale is a type error. If your
+`typecheck` script already compiles that same `tsconfig`, run one of the two in
+CI, not both.
+
+For what the types cannot see, such as a catalogue built from data, call
+`assertValidCatalog` and `assertLocaleParity` (also exported from
+`@craft-ts/i18n/testing`) in a test.
 
 When it fails, it names the key and the locale. Add the key; do not loosen the
 catalogue's type to make the message go away.

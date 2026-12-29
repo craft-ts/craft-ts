@@ -398,6 +398,7 @@ function componentTemplateMount<Component extends CraftComponent<any>, Context>(
     parent,
     context,
     runtime.providers,
+    { scopeNames: new Map() },
   );
 
   return { host, mounted, mocks: runtime.mocks, parent };
@@ -697,6 +698,9 @@ export async function renderCraftComponent<
     host,
     parent,
     (options.props ?? {}) as PropsOf<Component>,
+    // One render, one page: test files that share a process may each declare a
+    // component of the same name.
+    { scopeNames: new Map() },
   );
   const detectChanges = () => parent.get(ɵEffectScheduler).flush();
   let destroyed = false;
@@ -766,6 +770,9 @@ export async function renderCraftComponentOnTestHost<
     root as unknown as Element,
     parent,
     (options.props ?? {}) as PropsOf<Component>,
+    // One render, one page: test files that share a process may each declare a
+    // component of the same name.
+    { scopeNames: new Map() },
   );
   const detectChanges = () => parent.get(ɵEffectScheduler).flush();
   let destroyed = false;

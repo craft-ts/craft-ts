@@ -16,6 +16,7 @@ import { forNode } from './for-node';
 import { markYieldableValue } from '@craft-ts/core';
 import {
   renderCraftComponent,
+  renderCraftComponentOnTestHost,
   setupCraftComponentTemplateTest,
   setupCraftDirectiveTemplateTest,
 } from './testing';
@@ -26,6 +27,36 @@ import type { LocatorContentNamesFor } from './locator';
 describe('Craft component and directive testing utilities', () => {
   beforeEach(() => {
     document.body.replaceChildren();
+  });
+
+  it('lets each render declare its own component of a given name', async () => {
+    const first = craftComponent('Host', () => div({}, 'first'));
+    const second = craftComponent('Host', () => div({}, 'second'));
+
+    const one = await renderCraftComponent(first);
+    const two = await renderCraftComponent(second);
+    const three = await renderCraftComponentOnTestHost(first);
+    const four = await setupCraftComponentTemplateTest.byRegister(
+      craftComponent('Host', () => div({}, 'template')),
+      { inputs: {}, register: {} },
+    );
+
+    expect(two.element.textContent).toBe('second');
+    expect(four.element.textContent).toBe('template');
+    four.destroy();
+    one.destroy();
+    two.destroy();
+    three.destroy();
+  });
+
+  it('still refuses two components of one name in the same render', async () => {
+    const first = craftComponent('Twin', () => div({}, 'first'));
+    const second = craftComponent('Twin', () => div({}, 'second'));
+    const parent = craftComponent('TwinParent', () =>
+      div({}, [first(), second()]),
+    );
+
+    await expect(renderCraftComponent(parent)).rejects.toThrow(/already used/);
   });
 
   it('tests the service a component provides, on its own', async () => {

@@ -49,12 +49,16 @@ A key is its dotted path: `order.total` reaches
 - [Tokens](./tokens.md) — the shipped semantic tokens, and how to add your own.
 - [The runtime](./runtime.md) — `createI18nRuntime`, `t`, `bind`, lazy locales.
 
-Two checks belong in CI, and `craft create` wires both:
+Two checks belong in CI:
 
 ```bash
-npm run i18n:check
+npm run typecheck
 npm run i18n:test
 ```
+
+`npm run i18n:check` type-checks `tsconfig.app.json` and nothing else. It is
+there for a project whose CI does not already type-check it; a project generated
+by `craft create` does, so its workflow leaves it out.
 
 A working example lives in the demo, at `apps/demo/src/app/examples/i18n/`.
 

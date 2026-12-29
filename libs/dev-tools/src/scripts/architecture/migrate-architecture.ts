@@ -427,11 +427,12 @@ function loadGraphSource(context: ArchitectureContext): string {
   if (!context.style) {
     return `import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { env } from 'node:process';
 import {
-  analyzeDependencyGraph,
   architectureCatalogToTypeScript,
   buildArchitectureCatalog,
   createArchitectureGraph,
+  loadCachedDependencyGraph,
 } from '@craft-ts/dev-tools';
 import { architectureCatalog } from './catalog';
 
@@ -442,10 +443,15 @@ let cached: ReturnType<typeof createArchitectureGraph> | undefined;
 
 export async function loadArchitectureGraph() {
   if (cached) return cached;
-  const graph = analyzeDependencyGraph({
-    rootDir: workspaceRoot,
-    tsConfigFilePath: '${context.graphTsConfigRel}',
-  });
+  // Read back from the cache as long as neither the program nor the analyser
+  // changed. NX_SKIP_NX_CACHE=true builds it again.
+  const { graph } = await loadCachedDependencyGraph(
+    {
+      rootDir: workspaceRoot,
+      tsConfigFilePath: '${context.graphTsConfigRel}',
+    },
+    { enabled: env['NX_SKIP_NX_CACHE'] !== 'true' },
+  );
   writeFileSync(
     catalogPath,
     \`// Generated. Do not edit.\\n\${architectureCatalogToTypeScript(buildArchitectureCatalog(graph))}\`,
@@ -458,11 +464,12 @@ export async function loadArchitectureGraph() {
   return `import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
+import { env } from 'node:process';
 import {
-  analyzeDependencyGraph,
   architectureCatalogToTypeScript,
   buildArchitectureCatalog,
   createArchitectureGraph,
+  loadCachedDependencyGraph,
   mergeStyleDump,
 } from '@craft-ts/dev-tools';
 import { loadStyleDump } from '@craft-ts/style/vite';
@@ -481,10 +488,15 @@ let cached: ReturnType<typeof createArchitectureGraph> | undefined;
 
 export async function loadArchitectureGraph() {
   if (cached) return cached;
-  const graph = analyzeDependencyGraph({
-    rootDir: workspaceRoot,
-    tsConfigFilePath: '${context.graphTsConfigRel}',
-  });
+  // Read back from the cache as long as neither the program nor the analyser
+  // changed. NX_SKIP_NX_CACHE=true builds it again.
+  const { graph } = await loadCachedDependencyGraph(
+    {
+      rootDir: workspaceRoot,
+      tsConfigFilePath: '${context.graphTsConfigRel}',
+    },
+    { enabled: env['NX_SKIP_NX_CACHE'] !== 'true' },
+  );
   writeFileSync(
     catalogPath,
     \`// Generated. Do not edit.\\n\${architectureCatalogToTypeScript(buildArchitectureCatalog(graph))}\`,
@@ -605,6 +617,10 @@ export default defineConfig(() => ({
     testTimeout: 180_000,
     hookTimeout: 180_000,
     include: ['architecture/**/*.spec.ts'],
+    // Every spec file reads the same graph: one process that keeps its modules
+    // loads it once for the whole run.
+    isolate: false,
+    maxWorkers: 1,
   },
 }));
 `;
@@ -623,6 +639,10 @@ export default defineConfig(() => ({
     testTimeout: 180_000,
     hookTimeout: 180_000,
     include: ['architecture/**/*.spec.ts'],
+    // Every spec file reads the same graph: one process that keeps its modules
+    // loads it once for the whole run.
+    isolate: false,
+    maxWorkers: 1,
   },
 }));
 `;
