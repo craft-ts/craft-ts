@@ -30,13 +30,23 @@
  * an open value one of them supplies discharges (`empty-provider-refuses`: the
  * proof must still refuse a service nobody provides, with the exact message).
  *
+ * The last one weighs what a library publishes: it emits the declarations of
+ * `libs/ui` and caps the size of the heaviest file.
+ *
  * Usage:
  *   node tools/check-type-budget.mjs            # check every scenario
  *   node tools/check-type-budget.mjs --json     # machine-readable report
  *   node tools/check-type-budget.mjs --only sealed-union
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tscBinary } from './tsc.mjs';
@@ -611,6 +621,19 @@ ${proof('Exported')}`,
   },
 ];
 
+// Weight of the declaration files a library publishes. An alias that copies the
+// props and the children of a node doubles them at every level of the template.
+const declarationBudgets = [
+  {
+    name: 'ui-declarations',
+    description: 'heaviest declaration file of libs/ui',
+    project: 'libs/ui',
+    // season-picker.d.ts reads 124_907 bytes. It was 502_979 while a node wrote
+    // its dependencies as an alias over its props and its children.
+    maxBytes: 150_000,
+  },
+];
+
 // -----------------------------------------------------------------------------
 // Running
 // -----------------------------------------------------------------------------
@@ -678,6 +701,70 @@ function compile(name, depth, source, emitDeclarations) {
   return { depth, errors, instantiations };
 }
 
+/**
+ * Emits the declarations of a library from its sources and weighs each file.
+ * Every error counts here: a type too long to be written (TS7056) is reported
+ * on the library, not on a fixture.
+ */
+function weighDeclarations({ name, project, maxBytes }) {
+  const config = join(workDir, `${name}.tsconfig.json`);
+  const outDir = join(workDir, name);
+  const sources = join(repoRoot, project, 'src');
+  writeFileSync(
+    config,
+    JSON.stringify(
+      {
+        extends: join(repoRoot, project, 'tsconfig.lib.json'),
+        compilerOptions: {
+          noEmit: false,
+          declaration: true,
+          declarationMap: false,
+          emitDeclarationOnly: true,
+          composite: false,
+          incremental: false,
+          outDir,
+          rootDir: repoRoot,
+        },
+        include: [`${sources}/**/*.ts`],
+        exclude: [`${sources}/**/*.spec.ts`, `${sources}/**/*.test.ts`],
+        references: [],
+      },
+      null,
+      2,
+    ),
+  );
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [tscPath, '-p', config, '--checkers', '1', '--pretty', 'false'],
+    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  const errors = `${stdout}${stderr}`
+    .split('\n')
+    .filter((line) => /error TS\d+/.test(line));
+  const emitted = join(outDir, project, 'src');
+  const files = existsSync(emitted)
+    ? readdirSync(emitted, { recursive: true })
+        .filter((file) => file.endsWith('.d.ts'))
+        .map((file) => ({ file, bytes: statSync(join(emitted, file)).size }))
+        .sort((a, b) => b.bytes - a.bytes)
+    : [];
+  return {
+    files,
+    failures: [
+      ...errors.slice(0, 5).map((line) => line.slice(0, 300)),
+      ...(errors.length === 0 && status !== 0
+        ? [`the compiler stopped with status ${status}`]
+        : []),
+      ...(files.length === 0 ? ['no declaration file was written'] : []),
+      ...files
+        .filter(({ bytes }) => bytes > maxBytes)
+        .map(
+          ({ file, bytes }) => `${file}: ${bytes} bytes, budget ${maxBytes}`,
+        ),
+    ],
+  };
+}
+
 rmSync(workDir, { recursive: true, force: true });
 mkdirSync(workDir, { recursive: true });
 
@@ -735,14 +822,29 @@ for (const scenario of scenarios) {
   });
 }
 
+for (const budget of declarationBudgets) {
+  if (only && budget.name !== only) continue;
+  const { files, failures } = weighDeclarations(budget);
+  if (failures.length > 0) failed = true;
+  report.push({
+    name: budget.name,
+    description: budget.description,
+    runs: [],
+    heaviest: files[0],
+    failures,
+  });
+}
+
 if (asJson) {
   console.log(JSON.stringify(report, null, 2));
 } else {
   for (const entry of report) {
     const status = entry.failures.length === 0 ? 'ok  ' : 'FAIL';
-    const runs = entry.runs
-      .map((run) => `depth ${run.depth}: ${run.instantiations} inst`)
-      .join(', ');
+    const runs = entry.heaviest
+      ? `${entry.heaviest.file}: ${entry.heaviest.bytes} bytes`
+      : entry.runs
+          .map((run) => `depth ${run.depth}: ${run.instantiations} inst`)
+          .join(', ');
     const slope =
       entry.perLevel === undefined ? '' : `, ${entry.perLevel}/level`;
     console.log(

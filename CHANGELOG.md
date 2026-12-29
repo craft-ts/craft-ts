@@ -8,6 +8,16 @@
 - **component:** `eventAction({ click: { action } })` keeps the services its actions read, with the same answer as an ordinary `click`: a missing one is refused at compile time.
 - **core:** `drag` and `swipe` keep the services their callbacks read: a missing one is refused at compile time.
 - **browser:** `elementSize`, `elementVisibility`, `reachEnd` and `dismissable` keep the services their callbacks and their conditions read: a missing one is refused at compile time.
+- **component:** `input(...)` keeps the services its attributes and its events read, like any other element: a missing one is refused at compile time, naming its path. The loading states and exceptions its attributes read are now checked too.
+- **component:** `img`, `area`, and any element without children placed in a list (`div([textarea({ value: Page.text })])`), keep what their attributes and their events read: a missing service is refused at compile time, and so is a loading state nobody shows.
+- **component:** `fieldErrorNode.exhaustive` and `fieldErrorNode.partial` keep the services their error screens read, on an element as on a component: a missing one is refused at compile time, naming its path.
+- **component:** `catchNode.exhaustive` and `catchTag.exhaustive` keep the services their handlers read: a fallback that reads a service nobody provides is refused at compile time, naming its path.
+- **component:** a component given a `craftDirective` whose template reads a service needs that service, beside its own: a missing one is refused at compile time. `.pipe(first, second)` with two directives returns the same type as `.pipe(first).pipe(second)`, where it used to forget the inputs, services and exceptions of the component.
+- **core:** calling a method of a state (`yield* picks.picked.forget()`) no longer hides what the same generator reads beside it. A service read in that handler and provided nowhere is now refused at compile time, naming its path.
+
+### 📝 Notes
+
+- **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
 
 ## 0.23.0 (2026-12-29)
 

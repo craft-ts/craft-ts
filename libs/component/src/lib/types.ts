@@ -629,6 +629,20 @@ export type CraftDirectiveTemplateDependencies<Directive> =
       : Dependencies
     : never;
 
+/**
+ * What a component needs once a directive is applied to it. The two maps are
+ * intersected, never put in a union: a union of maps only keeps the keys both
+ * share, which would drop what the template and the directive each need alone.
+ */
+type WithDirectiveDependencies<
+  TemplateDependencies extends object,
+  Directive,
+> = [CraftDirectiveTemplateDependencies<Directive>] extends [never]
+  ? TemplateDependencies
+  : [TemplateDependencies] extends [never]
+    ? CraftDirectiveTemplateDependencies<Directive>
+    : TemplateDependencies & CraftDirectiveTemplateDependencies<Directive>;
+
 export function isCraftDirective(value: unknown): value is CraftDirective {
   return typeof value === 'function' && CRAFT_DIRECTIVE in value;
 }
@@ -824,7 +838,8 @@ export type ComponentOperator<
   Providers extends
     readonly CraftServiceProvider[] = readonly CraftServiceProvider[],
   Codes extends string = never,
-> = CraftDirective & {
+  TemplateDependencies extends object = {},
+> = CraftDirective<TemplateDecorator, TemplateDependencies> & {
   readonly [COMPONENT_OPERATOR_PROVIDERS]: Providers;
   readonly [COMPONENT_OPERATOR_CODES]: Codes;
   readonly [COMPONENT_OPERATOR]: ComponentCompositionDefinition &
@@ -1463,7 +1478,7 @@ type ComponentDependenciesAfterPipe<
           ComponentOperatorProviders<Directive>
         >,
         PropsFromFactory<NextFactory>,
-        TemplateDependencies | CraftDirectiveTemplateDependencies<Directive>
+        WithDirectiveDependencies<TemplateDependencies, Directive>
       >
 >;
 
@@ -1493,7 +1508,7 @@ type PipedComponent<
       Meta,
       RootFactory,
       SealDependencyMap<
-        TemplateDependencies | CraftDirectiveTemplateDependencies<Directive>
+        WithDirectiveDependencies<TemplateDependencies, Directive>
       >,
       Template,
       Name,
@@ -1527,6 +1542,13 @@ declare const CONTEXT_ONLY: unique symbol;
 type ContextualProviders<Input> = ProvidersOperator<Input, never> & {
   readonly [CONTEXT_ONLY]: never;
 };
+
+type ContextualPair<Input> =
+  | readonly [PipeableDirective, ContextualProviders<Input>]
+  | readonly [
+      ContextualProviders<Input>,
+      PipeableDirective | ContextualProviders<Input>,
+    ];
 
 type ResolvePipeDirective<Operator extends PipeableDirective> =
   Operator extends CraftDirective
@@ -1573,6 +1595,55 @@ type ComponentWithProviderPair<
   Template,
   Name
 >;
+
+/** Two operators in one `.pipe(...)`: the same result as two `.pipe(...)`. */
+type ComponentWithDirectivePair<
+  Factory extends ComponentFactory,
+  Meta extends ComponentMeta,
+  Operators extends readonly [PipeableDirective, PipeableDirective],
+  RootFactory extends ComponentFactory,
+  ExistingComponentDeps extends object,
+  ExistingExceptions extends string,
+  ExistingFieldExceptions,
+  TemplateDependencies extends object,
+  Template extends ComponentTemplate,
+  Name extends string,
+> =
+  // Resolved at the call only: spelled out on the interface, it would be
+  // compared again for every pair of component types.
+  [
+    ResolvePipeDirective<Operators[0]>,
+    ResolvePipeDirective<Operators[1]>,
+  ] extends [
+    infer First extends CraftDirective,
+    infer Second extends CraftDirective,
+  ]
+    ? PipedComponent<
+        Factory,
+        Meta,
+        Second,
+        RootFactory,
+        ComponentDependenciesAfterPipe<
+          Factory,
+          Meta,
+          First,
+          RootFactory,
+          ExistingComponentDeps,
+          TemplateDependencies
+        >,
+        | ComponentExceptionsAfterOperator<
+            Factory,
+            Meta,
+            First,
+            ExistingExceptions
+          >
+        | ComponentFieldExceptionFallbackExceptionCodes<First>,
+        ComponentFieldExceptionsAfterOperator<ExistingFieldExceptions, First>,
+        WithDirectiveDependencies<TemplateDependencies, First>,
+        Template,
+        Name
+      >
+    : never;
 
 type ProviderPairCheck<
   Factory extends ComponentFactory,
@@ -1732,14 +1803,24 @@ export interface CraftComponent<
       Template,
       Name
     >;
-    // Preserve the established directive-only overload. The contextual arms
-    // do not accept a concrete provider list; the typed overloads do that.
-    (
-      ...directives: readonly [
-        PipeableDirective | ContextualProviders<TemplateInput<Factory>>,
-        PipeableDirective | ContextualProviders<TemplateInput<Factory>>,
-      ]
-    ): CraftComponent<any, any>;
+    // Never selected: it only gives the arguments of a pair their contextual
+    // types, which TS takes from the first overload that has two parameters.
+    (...operators: ContextualPair<TemplateInput<Factory>>): never;
+    <First extends PipeableDirective, Second extends PipeableDirective>(
+      first: First,
+      second: Second,
+    ): ComponentWithDirectivePair<
+      Factory,
+      Meta,
+      readonly [First, Second],
+      RootFactory,
+      ComponentDeps,
+      InitializationExceptions,
+      FieldExceptions,
+      TemplateDependencies,
+      Template,
+      Name
+    >;
     <
       const First extends readonly CraftServiceProvider[],
       const Second extends readonly CraftServiceProvider[],

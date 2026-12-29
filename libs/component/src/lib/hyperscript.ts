@@ -377,13 +377,13 @@ export interface TagHelper<Tag extends ElementTagName> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeDependencies<NoInfer<Props>, Children>,
+    CraftNodeDependencies<NoInfer<Props>, NoInfer<Children>>,
     Tag,
     NoInfer<Props>,
-    Children,
+    NoInfer<Children>,
     string | undefined,
     string,
-    CraftNodeChildrenHandledExceptionCodes<Children>,
+    CraftNodeChildrenHandledExceptionCodes<NoInfer<Children>>,
     never
   >;
   <const Name extends string, const Props extends ElementPropsContext<Tag>>(
@@ -529,7 +529,7 @@ export type InputNode<
   Children extends CraftNodeChildren,
   Name extends string | undefined = string | undefined,
 > = ElementNode<
-  CraftNodeChildrenDependencies<Children>,
+  CraftNodeDependencies<Props, Children>,
   'input',
   NoInfer<Props>,
   Children,
@@ -539,16 +539,44 @@ export type InputNode<
   never
 >;
 
+/**
+ * Infers `Props` from an argument without adding anything to what it accepts:
+ * TypeScript infers into both branches, and the resolved one is `unknown`. The
+ * attributes therefore stay checked, and completed, by `InputCallProps` alone.
+ */
+type InferredFrom<Props> = [Props] extends [never] ? Props : unknown;
+
+/**
+ * The attributes received, whichever position they came in. Without a name,
+ * `Name` is inferred as `string | undefined`: both positions then count, and the
+ * one left out is `{}`.
+ */
+type ReceivedInputProps<Name, Unnamed extends object, Named extends object> = [
+  Name,
+] extends [string]
+  ? Named
+  : [keyof HProps<Named>] extends [never]
+    ? HProps<Unnamed>
+    : HProps<Unnamed> & HProps<Named>;
+
 export interface InputTagHelper {
   <
     const T extends InputTypeArg = 'text',
     const Name extends string | undefined = undefined,
+    const Unnamed extends object = {},
+    const Named extends object = {},
   >(
-    first?: InputCallProps<T> | Name | CraftNodeChildren | null,
-    second?: Name extends string ? InputCallProps<T> | null : CraftNodeChildren,
+    first?:
+      | (InputCallProps<T> & InferredFrom<Unnamed>)
+      | Name
+      | CraftNodeChildren
+      | null,
+    second?: Name extends string
+      ? (InputCallProps<T> & InferredFrom<Named>) | null
+      : CraftNodeChildren,
     third?: CraftNodeChildren,
   ): InputNode<
-    InputCallProps<T>,
+    NoInfer<ReceivedInputProps<Name, Unnamed, Named>>,
     Name extends string ? readonly [] : CraftNodeChildren,
     Name
   >;
@@ -576,22 +604,22 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<Children>,
+    CraftNodeDependencies<NoInfer<Props>, NoInfer<Children>>,
     Tag,
-    Props,
-    Children,
+    NoInfer<Props>,
+    NoInfer<Children>,
     string | undefined,
     string,
-    CraftNodeChildrenHandledExceptionCodes<Children>,
+    CraftNodeChildrenHandledExceptionCodes<NoInfer<Children>>,
     never
   >;
   <const Name extends string, const Props extends object>(
     name: Name,
     props: WithRequiredAlt<Tag, Props>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<readonly []>,
+    CraftNodeDependencies<NoInfer<Props>, readonly []>,
     Tag,
-    Props,
+    NoInfer<Props>,
     readonly [],
     Name,
     string,
@@ -609,9 +637,9 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<Children>,
+    CraftNodeDependencies<NoInfer<Props>, Children>,
     Tag,
-    Props,
+    NoInfer<Props>,
     Children,
     Name,
     string,

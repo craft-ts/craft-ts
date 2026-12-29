@@ -41,7 +41,7 @@ export const ProductPage = craftComponent('EcommerceProductPage', function* () {
     storeQuery.products,
     promoNow,
   );
-  return main([
+  return main({ 'aria-busy': storeQuery.isLoading }, [
     a('back-catalog', { class: 'text-link back-link' }, '← La boutique').pipe(
       CraftRouterLink({ to: 'catalogue' }),
     ),

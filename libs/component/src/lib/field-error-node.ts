@@ -15,9 +15,11 @@ import {
   COMPONENT_FIELD_ERROR_NODE,
   FIELD_ERROR_NODE_DIRECTIVE,
   type CraftDirective,
+  type TemplateDecorator,
 } from './types';
 import type {
   CraftNodeChildren,
+  CraftNodeChildrenDependencies,
   CraftNodeChildrenFieldExceptions,
 } from './render/vnode';
 
@@ -253,7 +255,14 @@ export type FieldExceptionHandlerFieldExceptions<Handlers> =
 export type FieldErrorDirective<
   Handlers extends FieldExceptionHandlers,
   Exhaustive extends boolean = boolean,
-> = CraftDirective & {
+> = CraftDirective<
+  TemplateDecorator,
+  // The error screen is rendered where the directive is applied: what its
+  // handlers read is needed there.
+  CraftNodeChildrenDependencies<
+    FieldExceptionHandlerChildren<Handlers[keyof Handlers]>
+  >
+> & {
   readonly [COMPONENT_FIELD_ERROR_NODE]: true;
   readonly [FIELD_ERROR_NODE_DIRECTIVE]: {
     readonly handlers: Handlers;
