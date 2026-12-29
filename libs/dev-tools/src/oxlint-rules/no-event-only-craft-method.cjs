@@ -40,8 +40,11 @@ module.exports = {
         }
         const callback = [...node.arguments].reverse().find(isFunction);
         if (!callback || callback.body.type !== 'BlockStatement') return;
-        const eventName = callback.params[0]?.name;
-        if (!eventName || callback.params[0].type !== 'Identifier') return;
+        let parameter = callback.params[0];
+        // `event = fallback` declares the same event parameter.
+        if (parameter?.type === 'AssignmentPattern') parameter = parameter.left;
+        if (parameter?.type !== 'Identifier') return;
+        const eventName = parameter.name;
         const statements = callback.body.body;
         if (statements.length < 2) return;
         if (

@@ -262,8 +262,6 @@ describe('waivers', () => {
       target: '*' as const,
       reason: 'Not migrated to @craft-ts/style yet.',
     };
-    // Read through the report: on a literal graph, `no-event-only-craft-method`
-    // fails on its own for want of a tsconfig to read.
     expect(rulesOf(failing(), [waiver] as never[])).toEqual({});
     expect(
       rulesOf(graphOf([]), [waiver] as never[])['architecture-waivers'],

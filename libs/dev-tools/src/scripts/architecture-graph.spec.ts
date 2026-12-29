@@ -23,6 +23,7 @@ import {
   assertMutationHasReactOn,
   assertNoDependencyCycles,
   assertNoEventOnlyCraftMethods,
+  type ArchitectureViolationsOptions,
   architectureViolations,
   architectureReport,
   unusedPrimitiveMethodViolations,
@@ -670,11 +671,15 @@ describe('event-only craftMethod architecture', () => {
     expect(() => assertNoEventOnlyCraftMethods(graph.graph)).toThrow(
       /navigation\.ts:.*eventAction/,
     );
-    expect(
-      architectureViolations(graph.graph).some(
+    // The lint covers this by default: the graph check is opt-in.
+    const reports = (
+      severity?: ArchitectureViolationsOptions['severity'],
+    ): boolean =>
+      architectureViolations(graph.graph, { severity }).some(
         (violation) => violation.rule === 'no-event-only-craft-method',
-      ),
-    ).toBe(true);
+      );
+    expect(reports()).toBe(false);
+    expect(reports({ 'no-event-only-craft-method': 'error' })).toBe(true);
   });
 });
 
