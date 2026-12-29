@@ -93,10 +93,11 @@ export const appConfig = craftAppConfig().pipe(
 );
 ```
 
-Reading the routes there has a price. On the demo application, the type check
-does about 25% more type instantiations and uses about 15% more memory than with
-the annotated list. Its duration does not change. If the check becomes heavy,
-split the routes into files joined by `loadChildren`, as below.
+Reading the routes there costs little: on the demo application, less than 1% more
+type instantiations than the hand-written proofs it replaces, measured on one
+thread. A compiler that runs several threads can check the config in more than
+one of them, which uses more memory: up to 30% more on the demo. If the check
+becomes heavy, split the routes into files joined by `loadChildren`, as below.
 
 ## Scaling to hundreds of routes
 
