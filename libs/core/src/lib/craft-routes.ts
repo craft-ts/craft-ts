@@ -2468,17 +2468,16 @@ type SuspectMetaData<
   Scope[2],
   Scope[3],
   Scope[4]
-> &
-  RawLoaderField<RouteDefinition>;
+> & { rawLoader: IsRawLoader<RouteDefinition> };
 
 /** A page loaded without `loadCraftComponent`: its route does not see its links. */
-type RawLoaderField<RouteDefinition> = RouteDefinition extends {
+type IsRawLoader<RouteDefinition> = RouteDefinition extends {
   loadComponent: unknown;
 }
   ? typeof CRAFT_COMPONENT_DEPS extends keyof RouteDefinition
-    ? unknown
-    : { rawLoader: true }
-  : unknown;
+    ? false
+    : true
+  : false;
 
 type RouteIsSuspect<
   RouteDefinition,
