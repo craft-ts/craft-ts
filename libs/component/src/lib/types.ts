@@ -838,7 +838,8 @@ export type ComponentOperator<
   Providers extends
     readonly CraftServiceProvider[] = readonly CraftServiceProvider[],
   Codes extends string = never,
-> = CraftDirective & {
+  TemplateDependencies extends object = {},
+> = CraftDirective<TemplateDecorator, TemplateDependencies> & {
   readonly [COMPONENT_OPERATOR_PROVIDERS]: Providers;
   readonly [COMPONENT_OPERATOR_CODES]: Codes;
   readonly [COMPONENT_OPERATOR]: ComponentCompositionDefinition &
