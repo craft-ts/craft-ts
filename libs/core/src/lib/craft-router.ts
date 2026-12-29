@@ -76,6 +76,7 @@ import {
   craftNodeDirective,
   ɵinjectCraftNodeEffectFactoryIn,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
 } from './craft-node-directive';
 import { executeYieldable } from './yieldable';
 import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
@@ -719,21 +720,25 @@ export const CraftRouter = CraftRouterInternal as unknown as CraftRouterHelper;
 
 type CraftRouterLinkValue = CraftRouterLinkInput | null | undefined;
 
-type CraftRouterLinkBinding =
+type CraftRouterLinkBinding<Yielded> =
   | CraftRouterLinkValue
   | (() =>
       | CraftRouterLinkValue
-      | Generator<unknown, CraftRouterLinkValue, unknown>);
+      | Generator<Yielded, CraftRouterLinkValue, unknown>);
 
 /**
  * Creates a functional Craft directive for type-safe router links.
  *
  * @example
  * a({}, 'Tasks').pipe(CraftRouterLink({ to: 'tasks' }))
+ *
+ * A service read by a generator link has to be provided, like one read by an
+ * attribute.
  */
-export function CraftRouterLink(
-  link: CraftRouterLinkBinding,
-): CraftNodeDirective<Readonly<Record<never, never>>> {
+export function CraftRouterLink<Yielded = never>(
+  link: CraftRouterLinkBinding<Yielded>,
+): CraftNodeDirective<Readonly<Record<never, never>>> &
+  CraftNodeDirectiveYieldsCarrier<Yielded> {
   return craftNodeDirective<Readonly<Record<never, never>>>(
     'CraftRouterLink',
     [],

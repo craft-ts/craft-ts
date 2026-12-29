@@ -833,6 +833,8 @@ export {
   type CraftNodeDirectiveMount,
   type CraftNodeDirectiveDefinition,
   type CraftNodeDirective,
+  type CRAFT_NODE_DIRECTIVE_YIELDS,
+  type CraftNodeDirectiveYieldsCarrier,
 } from './lib/craft-node-directive';
 export { emitOutput } from './lib/emit-output';
 export {
