@@ -24,8 +24,24 @@ There is nothing to declare, import or provide for a name. `a` reads it this way
 | `a({}, 'Tasks').pipe(CraftRouterLink(…))` | A link that gives its own address; no route answers it |
 | `a({}, 'Tasks')`                          | Refused: neither a name nor an address                 |
 
-An `href` that may be `undefined` does not remove the navigation: the route still
-answers for the case without one.
+What counts is the value of `href`. When the key is missing or its value is
+`undefined`, the link has no address: the name is a navigation, and the route
+answers it. An `href` that may be `undefined` therefore still needs an answer. An
+`href` given as a function is an address, whatever it returns.
+
+The address of a link goes in `href`, not in `attrs`, where the types would not
+see it. Move it up, and leave the other attributes where they are:
+
+```ts
+// Before
+a({ attrs: { href: '/terms', 'data-key': 'terms' } }, 'Terms');
+// After
+a({ href: '/terms', attrs: { 'data-key': 'terms' } }, 'Terms');
+```
+
+The type error of a link without an address may point at the element around it.
+The lint rule `craft-ts/anchor-has-href` points at the link and says what to
+write.
 
 ## The data comes from a service
 
@@ -39,6 +55,8 @@ the component only passes it on, and its exact type reaches the answer.
   `href`: it leads nowhere until there is something to open.
 - A link without `data` gives `{}`.
 - `data: undefined` written as is is refused: no service would ever fill it.
+- The link calls the reader without argument. A function that requires one is
+  refused: write `data: () => read(row)`.
 
 ## Answer in the route
 
@@ -47,6 +65,10 @@ the component only passes it on, and its exact type reaches the answer.
 The names and the data are completed by the editor. A name left out, a name no
 link has, a field the link does not give, an unknown path or a missing parameter
 does not compile. The answer needs neither a type nor `as const`.
+
+Only a name written in the table is answered. A dictionary
+(`Record<string, …>`), an optional key or a table chosen by a condition proves
+no name: the navigation goes on rising, and the route still has to list it.
 
 `to` is checked against `CraftRouterRoutesRegistry`. Write that list out with
 [`CraftRouteRegistry`](/guide/routing/exception-handling), as for
@@ -74,13 +96,18 @@ service nobody provides is refused where the application starts, with the path o
 the route.
 
 A link needs its address at once, and nobody stands behind an answer to show a
-loader or an error. What cannot answer now is refused by the compiler:
+loader or an error. The compiler reads every form the answer may return, each
+side of a condition included, and refuses what cannot answer now:
 
 | In an answer                                  | Do instead                                           |
 | --------------------------------------------- | ---------------------------------------------------- |
 | `settledValue()`, or a computed that reads it | Read `value()` and answer for `undefined`            |
 | An exception left unhandled                   | Handle it there with `catchTag`, or read `value()`   |
 | `craftAwait`, `craftSleep`                    | Load it in a query of a service, and read that query |
+
+It can only check what it sees. An answer annotated with `CraftNavigationHandler`
+hides what it reads, and is refused: remove the annotation, or write
+`satisfies CraftNavigationHandler<…>` after the function.
 
 ## Navigate without a link
 
@@ -130,6 +157,10 @@ list or a condition. Above it, the old name no longer exists. The new name is
 written in full letters, or is a union of names, each then answered; a `string`
 is refused, since the route could not tell which name arrives.
 
+A service provided above the rename asks for the old name from up there: the
+rename does not reach it. Renaming that name is refused. Provide the service
+below the rename, or answer the name above the service.
+
 ## Show that the page is on its way
 
 While a page is waited for, its links carry `data-status="pending"`:
@@ -166,7 +197,9 @@ The mark follows the **address** of the link, not its name:
   the page and in its components, and the links to the page it returns to. The
   links to its `fallback` are not marked. Without a previous page, it goes to
   `fallback` and is marked like any other link.
-- The Back button of the browser marks only the links to the address it reaches.
+- The Back button of the browser marks only the links to the address it reaches,
+  even after a `historyBack` link whose move was refused, by
+  [a blocker](/guide/routing/navigation-behaviour) for example.
 
 The mark goes away once the page is shown, or when the navigation is cancelled,
 replaced or refused. See
@@ -179,8 +212,12 @@ replaced or refused. See
   services: nothing asks for an answer, and the link fails when it is rendered.
 - The route sees the links of a page loaded with `loadCraftComponent`, and those
   of child routes given by `children`, or by `loadChildren` returning a collection
-  or its `toRoutes()`. A bare `loadComponent` or a plain array of children is
-  refused, with what to write.
+  or its `toRoutes()`. When a page with navigations comes from a bare
+  `loadComponent`, or children from a plain array, the application does not start:
+  the message says to use `loadCraftComponent`, or a collection, first.
+- A component that answers with a table whose names are not certain (an optional
+  key, a condition) has the needs of its links kept, but the waits inside such an
+  answer are not checked. Write the table in place.
 - `renameNavigations` applies to a rendered node, not to the definition of a
   component. A `matchNode` or a `headingSection` has no `.pipe`: wrap it in an
   element.
