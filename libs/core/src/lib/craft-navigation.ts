@@ -103,8 +103,9 @@ type ShortcutRead<Yielded> =
     : never;
 
 /**
- * What an answer, or a reaction of `navigateWhen`, reads and lets out, in each form it may take: an address here,
- * a generator there. `unknown` when its type does not say.
+ * What an answer, or a reaction of `navigateWhen`, reads and lets out, in each
+ * form it may take: an address here, a generator there. `unknown` when its type
+ * does not say.
  */
 export type CraftAnswerYields<Handler> = Handler extends (
   data: never,
