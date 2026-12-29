@@ -47,7 +47,8 @@
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/src/**/*.ts",
-        "{projectRoot}/security/**/*.ts"
+        "{projectRoot}/security/**/*.ts",
+        "^production"
       ],
       "cache": true,
       "options": {

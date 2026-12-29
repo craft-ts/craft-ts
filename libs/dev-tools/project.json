@@ -57,7 +57,8 @@
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/src/**/*.ts",
         "{projectRoot}/tests/**/*.ts",
-        "{projectRoot}/vitest.config.mts"
+        "{projectRoot}/vitest.config.mts",
+        "^production"
       ],
       "cache": true
     }

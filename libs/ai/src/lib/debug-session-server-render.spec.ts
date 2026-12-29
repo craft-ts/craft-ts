@@ -9,6 +9,7 @@ import {
   settled,
   craftComputed,
   state,
+  type EmptyComponentDependencies,
 } from '@craft-ts/core';
 import { asyncSlot, craftStyles } from '@craft-ts/style';
 import {
@@ -79,7 +80,7 @@ const variants = [
 ] as const;
 
 function configFor(
-  component: CraftComponent<any>,
+  component: CraftComponent<any, EmptyComponentDependencies>,
   capture: ReturnType<typeof provideCraftDebugSessionCapture>,
 ) {
   return {

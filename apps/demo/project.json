@@ -15,7 +15,8 @@
         "{projectRoot}/tsconfig.app.json",
         "{projectRoot}/src/**/*.ts",
         "!{projectRoot}/src/**/*.spec.ts",
-        "!{projectRoot}/src/**/*.test.ts"
+        "!{projectRoot}/src/**/*.test.ts",
+        "^production"
       ],
       "cache": true,
       "options": {
@@ -45,7 +46,8 @@
         "{projectRoot}/architecture/**/*.ts",
         "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
         "{projectRoot}/src/**/*.ts",
-        "{projectRoot}/src/**/*.d.ts"
+        "{projectRoot}/src/**/*.d.ts",
+        "^production"
       ],
       "cache": true,
       "options": {
@@ -66,7 +68,8 @@
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.architecture.json",
         "{projectRoot}/architecture/**/*.ts",
-        "{workspaceRoot}/libs/dev-tools/src/**/*.ts"
+        "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
+        "^production"
       ],
       "cache": true,
       "options": {
