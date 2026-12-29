@@ -153,11 +153,13 @@ export const DocCode = craftComponent('DocCode', function* (input: CodeInput) {
       span({ class: codeUi.name }, filename),
       div({ class: codeUi.tools }, [
         span({ class: codeUi.lang }, language),
+        // Widened: the declaration file cannot hold the button's whole type a
+        // second time. It provides its own service, so nothing goes unchecked.
         DocCopyButton({
           text: function* () {
             return source;
           },
-        }),
+        }) as CraftNodeChild,
       ]),
     ]),
     // Focusable on purpose: a block that scrolls sideways must be reachable and
