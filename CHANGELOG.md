@@ -8,6 +8,7 @@
 - **component:** `eventAction({ click: { action } })` keeps the services its actions read, with the same answer as an ordinary `click`: a missing one is refused at compile time.
 - **core:** `drag` and `swipe` keep the services their callbacks read: a missing one is refused at compile time.
 - **browser:** `elementSize`, `elementVisibility`, `reachEnd` and `dismissable` keep the services their callbacks and their conditions read: a missing one is refused at compile time.
+- **component:** `input(...)` keeps the services its attributes and its events read, like any other element: a missing one is refused at compile time, naming its path. The loading states and exceptions its attributes read are now checked too.
 
 ## 0.23.0 (2026-12-29)
 
