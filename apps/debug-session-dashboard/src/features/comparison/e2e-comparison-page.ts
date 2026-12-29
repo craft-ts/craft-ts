@@ -24,6 +24,7 @@ import { buttonUi } from '@craft-ts/ui/style';
 import { ui } from '../../shared/ui/dashboard.style';
 import { i18n } from '../../shared/util/catalog';
 import { seekE2eComparisonFrame } from '../../shared/util/replay-browser';
+import { E2eComparison } from '../../shared/data-access/e2e-comparison.service';
 import { E2eComparisonPageViewModel } from './e2e-comparison-page-view-model.service';
 
 /** Places both replays on the steps a finding is about. */
@@ -44,6 +45,9 @@ export const E2eComparisonPage = craftComponent(
         class: ui.scroll,
         hidden: function* () {
           return yield* (yield* E2eComparisonPageViewModel()).pageHidden();
+        },
+        'aria-busy': function* () {
+          return yield* (yield* E2eComparison()).comparison.isLoading();
         },
         'data-lab': 'e2e-comparison-page',
       },

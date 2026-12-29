@@ -377,13 +377,13 @@ export interface TagHelper<Tag extends ElementTagName> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeDependencies<NoInfer<Props>, Children>,
+    CraftNodeDependencies<NoInfer<Props>, NoInfer<Children>>,
     Tag,
     NoInfer<Props>,
-    Children,
+    NoInfer<Children>,
     string | undefined,
     string,
-    CraftNodeChildrenHandledExceptionCodes<Children>,
+    CraftNodeChildrenHandledExceptionCodes<NoInfer<Children>>,
     never
   >;
   <const Name extends string, const Props extends ElementPropsContext<Tag>>(
@@ -604,22 +604,22 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<Children>,
+    CraftNodeDependencies<NoInfer<Props>, NoInfer<Children>>,
     Tag,
-    Props,
-    Children,
+    NoInfer<Props>,
+    NoInfer<Children>,
     string | undefined,
     string,
-    CraftNodeChildrenHandledExceptionCodes<Children>,
+    CraftNodeChildrenHandledExceptionCodes<NoInfer<Children>>,
     never
   >;
   <const Name extends string, const Props extends object>(
     name: Name,
     props: WithRequiredAlt<Tag, Props>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<readonly []>,
+    CraftNodeDependencies<NoInfer<Props>, readonly []>,
     Tag,
-    Props,
+    NoInfer<Props>,
     readonly [],
     Name,
     string,
@@ -637,9 +637,9 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<Children>,
+    CraftNodeDependencies<NoInfer<Props>, Children>,
     Tag,
-    Props,
+    NoInfer<Props>,
     Children,
     Name,
     string,
