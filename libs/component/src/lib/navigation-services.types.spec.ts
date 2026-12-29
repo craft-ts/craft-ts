@@ -29,6 +29,7 @@ import { CraftRouterOutlet } from './craft-router-outlet';
 import { forNode } from './for-node';
 import { handleNavigations } from './handle-navigations';
 import { a, button, div, ul } from './hyperscript';
+import { renameNavigations } from './rename-navigations';
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -584,6 +585,30 @@ describe('a service that navigates from above the answer is refused', () => {
       // @ts-expect-error The service "Checkout" is provided above this answer
       leave: () => ({ to: 'svc-login' }),
     });
+  });
+  it('provided above the rename of what it asks, answered here or not', () => {
+    // @ts-expect-error The service "Checkout" is provided above this new name
+    Pay().pipe(renameNavigations({ leave: 'exit' }));
+    handleNavigations(
+      // @ts-expect-error The service "Checkout" is provided above this new name
+      Pay().pipe(renameNavigations({ leave: 'exit' })),
+      { exit: () => ({ to: 'svc-login' }) },
+    );
+    // Without holding the service first.
+    const Shortcut = craftComponent('Shortcut', () =>
+      button({ type: 'button', click: Checkout.leave }, 'Pay'),
+    );
+    // @ts-expect-error The service "Checkout" is provided above this new name
+    div([Shortcut()]).pipe(renameNavigations({ leave: 'exit' }));
+  });
+  it('but a rename above the service, or of another name, is accepted', () => {
+    const PayAlone = Pay.pipe(withProviders(() => [provideCheckout()]));
+    handleNavigations(PayAlone().pipe(renameNavigations({ leave: 'exit' })), {
+      exit: () => ({ to: 'svc-login' }),
+    });
+    div([Pay(), a('help', {}, 'Aide')]).pipe(
+      renameNavigations({ help: 'openHelp' }),
+    );
   });
   it('but not below it, nor on the route', () => {
     const PayAlone = Pay.pipe(withProviders(() => [provideCheckout()]));

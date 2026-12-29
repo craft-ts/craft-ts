@@ -227,15 +227,21 @@ export type CraftNavigationsOf<Component> = CraftNavigationsOfDeps<
 >;
 
 /**
- * A service sees the answers above it. One that is still missing below a table
- * is provided above that table: the names it asks for there, with what to do.
+ * A service sees the answers, and the new names, above it. One that is still
+ * missing below a table is provided above that table: the names it asks for
+ * there, with what to do.
  */
-export type CraftNavigationsAskedFromAbove<Missing, Names> = {
+export type CraftNavigationsAskedFromAbove<
+  Missing,
+  Names,
+  Advice extends
+    string = 'this answer, where it cannot see it. Provide it below, or answer on the route',
+> = {
   [Key in keyof Missing as Missing[Key] extends {
     dependencies: infer Needs;
   }
     ? Extract<keyof CraftNavigationsOfMissing<Needs>, Names>
-    : never]: `The service "${Key & string}" asks for this navigation and is provided above this answer, where it cannot see it. Provide it below, or answer on the route`;
+    : never]: `The service "${Key & string}" asks for this navigation and is provided above ${Advice}`;
 };
 
 /** The provider names a table of answers stands for: not `parentRoute`. */
