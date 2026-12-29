@@ -56,6 +56,7 @@ It is not a type error in these cases:
 
 - **The service is provided by the component of a parent route.** The child routes do not see it: declare it on the parent route.
 - **The error screen of a child route is displayed by its parent.** It is not verified.
+- **A provider list is built outside the call**, then spread into it. When it mixes providers that carry a need with plain ones, a need can be lost without an error. Write the list inside `withProviders`, or declare it `as const`.
 - **The server renders with `renderToString`.** It is not a start call and verifies nothing.
 - **The config went through `as any`, or through `uncheckedAppConfig`.** The first hides the types; the second is meant for tests only, and `no-unchecked-app-config-outside-tests` refuses it elsewhere.
 - **A service is read with `craftUse` inside an ordinary callback.** It compiles, renders, and fails when the callback runs. The lint rules refuse it: `require-craft-method-for-yieldable-callback` and `require-yieldable-template-method` report an error, `no-craft-use` a warning. [Oxlint rules](/guide/routing/oxlint-rules)

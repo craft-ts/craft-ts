@@ -67,6 +67,8 @@ The check reads types, so keep them:
 - A service provided by the **component of a parent route** is not seen by the
   child routes. Declare it on the parent route instead.
 - The error screen of a child route that the **parent** displays is not verified.
+- A provider list built in a variable and spread into the config can lose a
+  need without an error. Write it inside `withProviders`, or add `as const`.
 - `renderToString` is not a start call: it verifies nothing.
 - `as any` on the config, or on a value inside it, disables the check.
 
