@@ -454,6 +454,7 @@
     "CRAFT_UNIQUE",
     "CRAFT_VIEW_TRANSITION_STATE_KEY",
     "CRequiredException",
+    "CascadeRouteEntryError",
     "CatchTagExhaustiveCodesCheck",
     "CatchTagExhaustiveHandlersCheck",
     "ChannelsOf",
