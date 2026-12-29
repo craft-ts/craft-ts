@@ -7,6 +7,7 @@ import {
   createCraftInjector,
   isCraftDevMode,
   runInCraftContext,
+  type CheckedAppConfig,
   type CraftHost,
   type CraftHostNodeOf,
   type CraftHostVocabularyOf,
@@ -27,12 +28,15 @@ import type { HostShowsComponent } from './template-contract';
 import { ɵinjectCraftRootComponent } from './craft-host-tokens';
 import type { CraftComponent, PropsOf } from './types';
 
-export type BootstrapCraftOptions = {
+/** What an application starts from: the result of `craftAppConfig(...)`. */
+export type CraftBootConfig = { readonly providers: readonly unknown[] };
+
+export type BootstrapCraftOptions<Config = CraftBootConfig> = {
   /**
    * The result of `craftAppConfig(...)`. Its `providers` already carry the
    * root component, the router and one ɵCRAFT_APP_START per appStart service.
    */
-  readonly config: { readonly providers: readonly unknown[] };
+  readonly config: Config;
   /**
    * Where to mount. Defaults to the first `<craft-root>` in the document, or
    * `document.body` when there is none.
@@ -62,7 +66,7 @@ function resolveHost(host: Element | undefined): Element {
 }
 
 export function ɵcreateCraftApplicationInjector(
-  config: BootstrapCraftOptions['config'],
+  config: CraftBootConfig,
   additionalProviders: readonly unknown[] = [],
   mode: CraftRuntimeMode = 'production',
 ): CraftInjector {
@@ -177,10 +181,12 @@ export function ɵstartCraftApp(options: {
  * once and the root component mounts when all of them are done: see
  * `CraftAppRef.ready`. Otherwise the mount is synchronous.
  */
-export function bootstrapCraft(options: BootstrapCraftOptions): CraftAppRef {
+export function bootstrapCraft<const Config extends CraftBootConfig>(
+  options: BootstrapCraftOptions<CheckedAppConfig<Config>>,
+): CraftAppRef {
   const platform = createBrowserPlatform(window);
   const injector = ɵcreateCraftApplicationInjector(
-    options.config,
+    options.config as CraftBootConfig,
     [provideCraftPlatform(platform)],
     options.mode,
   );

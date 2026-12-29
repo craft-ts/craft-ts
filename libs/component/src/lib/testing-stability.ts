@@ -223,7 +223,7 @@ export async function expectRouteToSettle(
   return expectPageToSettle(CraftRouterOutlet as never, {
     ...options,
     providers: [
-      ...(provideCraftRouter(routes) as never[]),
+      ...(provideCraftRouter(routes) as unknown as never[]),
       ...(options.providers ?? []),
     ],
     act: async (rendered) => {
