@@ -3,6 +3,12 @@ import { hasReplayStorageRestoreMarker } from './debug-session-browser-storage';
 /** Query marker used for URL-mode replay launches. */
 export const CRAFT_DEBUG_REPLAY_QUERY_PARAM = 'craft-debug-replay';
 
+/**
+ * Civil time of the recording's start (epoch milliseconds), beside the marker:
+ * a page can read the date while it mounts, before the session reaches it.
+ */
+export const CRAFT_DEBUG_REPLAY_DATE_QUERY_PARAM = 'craft-debug-replay-date';
+
 /** Message channel shared by the dashboard and the bridge of the target app. */
 export const CRAFT_DEBUG_REPLAY_CHANNEL = 'craft-debug-replay';
 
@@ -24,6 +30,16 @@ export function isCraftDebugReplayLaunch(): boolean {
       CRAFT_DEBUG_REPLAY_QUERY_PARAM,
     ) === '1' || hasReplayStorageRestoreMarker()
   );
+}
+
+/** The date a replay launch opens the page at, when its address says it. */
+export function craftDebugReplayLaunchDate(): number | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const value = new URLSearchParams(window.location.search).get(
+    CRAFT_DEBUG_REPLAY_DATE_QUERY_PARAM,
+  );
+  const date = value ? Number(value) : Number.NaN;
+  return Number.isFinite(date) ? date : undefined;
 }
 
 export function setCraftDebugReplayPersistencePaused(paused: boolean): void {

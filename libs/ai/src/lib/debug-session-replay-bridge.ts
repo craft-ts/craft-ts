@@ -45,6 +45,7 @@ import type { ReplayTargetResolver } from './debug-session-orchestrator';
 import { startDebugSessionDialogReplay } from './debug-session-dialogs';
 import {
   CRAFT_DEBUG_REPLAY_CHANNEL,
+  craftDebugReplayLaunchDate,
   isCraftDebugReplayLaunch,
   setCraftDebugReplayPersistencePaused,
 } from './debug-session-replay-signals';
@@ -150,7 +151,7 @@ export function provideCraftDebugReplayBridge(
         ɵclearCraftPrimitiveReplaySnapshots(ɵinjectCraftPrimitiveRegistry());
         ɵsetCraftReplayMode(true);
         launchClock = new ɵCraftReplayTemporalRuntime(0, {
-          dateOrigin: Date.now(),
+          dateOrigin: craftDebugReplayLaunchDate() ?? Date.now(),
         });
         restoreLaunchClock = activateCraftTemporalRuntime(launchClock);
       }

@@ -29,6 +29,9 @@
 - **dev-tools:** `anchor-has-href` accepts a named link, `a('back', {}, 'Back')`: the types already require its address from the route.
 - **core:** when a route is refused inside `craftRoutes(...)`, the message at the start of the application says to correct that route first.
 - **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
+- **ai:** a replayed page reads the date of its recording from its first instruction, even when it mounts before the session reaches it. A clock shown on the page no longer differs from the recording.
+- **ai:** a replay names the recorded call an action no longer makes before the state that call would have changed.
+- **ai:** a replay no longer waits ten seconds for the route of the page itself, when the pointer was already over the page while it loaded.
 
 ## 0.23.0 (2026-12-29)
 

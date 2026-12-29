@@ -23,6 +23,7 @@ import {
   describeReplayDialog,
   parseLocalTarget,
   REPLAY_CHANNEL,
+  REPLAY_DATE_QUERY_PARAM,
   REPLAY_QUERY_MARKER,
   replaySessionStartAtMs,
   terminalStateOf,
@@ -182,9 +183,10 @@ export const { ReplayPlayback } = craftService(
       try {
         const url = new URL(value);
         if (url.origin !== expectedOrigin) return;
-        // The replay marker is added by the dashboard and is not part of the
+        // The replay markers are added by the dashboard and are not part of the
         // page's meaningful location.
         url.searchParams.delete(REPLAY_QUERY_MARKER);
+        url.searchParams.delete(REPLAY_DATE_QUERY_PARAM);
         setFrameAddress(participantId, url.href);
       } catch {
         // Ignore malformed URLs from the embedded application.
