@@ -125,6 +125,22 @@ describe('demo e-commerce pages', () => {
       },
       { timeout: 5_000 },
     );
+  const addCroissant = async () => {
+    open('/produit/croissant');
+    const add = await vi.waitFor(
+      () => {
+        const found = [...element.querySelectorAll('button')].find(
+          (candidate) =>
+            candidate.textContent?.trim().startsWith('Ajouter au panier'),
+        );
+        expect(found).toBeDefined();
+        return found!;
+      },
+      { timeout: 5_000 },
+    );
+    add.click();
+    CraftTestBed.tick();
+  };
 
   it.each([
     ['/', 'Du bon, tout simplement.'],
@@ -219,20 +235,7 @@ describe('demo e-commerce pages', () => {
       return (await response.json()).lines;
     };
 
-    open('/produit/croissant');
-    const add = await vi.waitFor(
-      () => {
-        const found = [...element.querySelectorAll('button')].find(
-          (candidate) =>
-            candidate.textContent?.trim().startsWith('Ajouter au panier'),
-        );
-        expect(found).toBeDefined();
-        return found!;
-      },
-      { timeout: 5_000 },
-    );
-    add.click();
-    CraftTestBed.tick();
+    await addCroissant();
 
     await vi.waitFor(
       async () =>
@@ -241,6 +244,25 @@ describe('demo e-commerce pages', () => {
         ]),
       { timeout: 5_000 },
     );
+  }, 20_000);
+
+  it('goes to the thanks page once the order is placed, which Back does not undo', async () => {
+    await addCroissant();
+    open('/panier');
+    await shows('Croissant pur beurre');
+    open('/paiement');
+    (await button('Confirmer la commande')).click();
+    CraftTestBed.tick();
+
+    await shows('Merci pour votre commande');
+    const [, orderId] = window.location.pathname.match(/^\/merci\/(.+)$/) ?? [];
+    expect(element.textContent).toContain(
+      `Commande ${orderId?.slice(-5).toUpperCase()} · 2,40\u00a0€. Elle vous attend au comptoir.`,
+    );
+
+    window.history.back();
+    await shows('Votre panier est encore vide');
+    expect(window.location.pathname).toBe('/panier');
   }, 20_000);
 
   it('says why an order was refused, and keeps the cart', async () => {
@@ -254,20 +276,7 @@ describe('demo e-commerce pages', () => {
         : serverFetch(input, init),
     );
 
-    open('/produit/croissant');
-    const add = await vi.waitFor(
-      () => {
-        const found = [...element.querySelectorAll('button')].find(
-          (candidate) =>
-            candidate.textContent?.trim().startsWith('Ajouter au panier'),
-        );
-        expect(found).toBeDefined();
-        return found!;
-      },
-      { timeout: 5_000 },
-    );
-    add.click();
-    CraftTestBed.tick();
+    await addCroissant();
 
     open('/paiement');
     (await button('Confirmer la commande')).click();
@@ -293,20 +302,7 @@ describe('demo e-commerce pages', () => {
       return response;
     });
 
-    open('/produit/croissant');
-    const add = await vi.waitFor(
-      () => {
-        const found = [...element.querySelectorAll('button')].find(
-          (candidate) =>
-            candidate.textContent?.trim().startsWith('Ajouter au panier'),
-        );
-        expect(found).toBeDefined();
-        return found!;
-      },
-      { timeout: 5_000 },
-    );
-    add.click();
-    CraftTestBed.tick();
+    await addCroissant();
 
     open('/paiement');
     (await button('Confirmer la commande')).click();
