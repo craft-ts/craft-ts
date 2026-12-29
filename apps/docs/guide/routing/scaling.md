@@ -127,6 +127,45 @@ A service provided by the **component** of a parent route is not seen by the
 child routes: declare it on the parent route. The error screen of a child route
 that the parent displays is not verified.
 
+### How many routes the start call can check
+
+The cost of the check is the sum of the costs of the routes: twice as many
+routes cost twice as much. TypeScript allows about five million instantiations
+for one expression, and the start call is one expression. It checks every
+collection it reaches, so the nested ones count too:
+
+| Application                                                                   | Cost of the start call | Share of the limit |
+| ----------------------------------------------------------------------------- | ---------------------- | ------------------ |
+| 1,000 routes that need nothing                                                | 0.9 million            | 18 %               |
+| 500 routes with services, parameters, guards, pending and error screens       | 1.6 million            | 32 %               |
+| 1,436 such routes: 500 in the main collection, the others nested three levels | 4.2 million            | 84 %               |
+
+These figures come from generated applications of forty services. Yours depends
+on what its pages, guards and screens read. `npm run type-budget` keeps the
+first two (`start-minimal-routes` and `start-realistic-routes`).
+
+### `TS2589` on `bootstrapCraft`
+
+```text
+error TS2589: Type instantiation is excessively deep and possibly infinite.
+```
+
+On `bootstrapCraft`, `hydrateCraft`, `renderCraft` or `startCraft`, this error
+means that TypeScript stopped before the end of the check. It is not about one
+of your routes, and no message can name one: the compiler writes this error
+itself. The start call is refused, never accepted by mistake.
+
+Splitting the routes into files joined by `loadChildren` does not lower this
+cost, because the start call follows them. What helps:
+
+1. Update `@craft-ts/core`: up to 0.23.0 the cost grew with the square of the
+   length of a collection, and the error came at about 400 short routes, or
+   between 100 and 200 real ones.
+2. Look for a tree of routes nested about a hundred levels deep, which stops
+   TypeScript whatever the number of routes.
+3. Beyond that, split the application into two, each one with its own start
+   call.
+
 ## Pinning a lazy child to its mount path (`.withParent` + `assertChildRouteMounts`)
 
 Splitting into `loadChildren` keeps route ownership clear, but nothing yet

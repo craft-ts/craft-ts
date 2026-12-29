@@ -9,14 +9,14 @@ import type {
 } from './craft-app-config';
 import type { CraftServiceProvider } from './craft-service';
 import type { AnyCraftRouteDefinition } from './craft-routes';
-import type { CraftRoutesCheckedMetaData } from './craft-routes';
+import type { CraftRoutesSuspectMetaData } from './craft-routes';
 import type { ProvidedServiceNames } from './provided-service-names';
 import type { IsAnyContract } from './provided-value-discharge';
 import type {
   AppProvidedDependencyValuesOf,
   AppProvidedServiceNamesOf,
+  CascadeRouteEntryError,
   RouteCheckedDI,
-  ValidateCascadeRoutesFile,
 } from './route-checked-di';
 
 /**
@@ -208,19 +208,40 @@ type RoutesMessages<
   Name extends string,
 > = number extends Routes['length']
   ? `The routes of the "${Name}" collection could not be read. Fix: correct first the errors reported inside craftRoutes('${Name}', [...]); without any, list the routes there without widening the array`
-  :
-      | MessagesOf<
-          ValidateCascadeRoutesFile<
+  : DischargeIsUnreadable<Names, Values> extends true
+    ? // Every name or value would match, and the quick test would take every
+      // route for complete: say so, and look at the routes without them.
+      | MessagesOf<RouteCheckedDI<EmptyContract, Names, Values>>
+        | SuspectMessages<
             Names,
             Values,
-            { META_DATA: CraftRoutesCheckedMetaData<Routes, Name> }
+            CraftRoutesSuspectMetaData<Routes, Name, never, never>
           >
-        >
-      | RouteScreenMessages<
-          Names,
-          Values,
-          CraftRoutesCheckedMetaData<Routes, Name>[number]
-        >;
+    : SuspectMessages<
+        Names,
+        Values,
+        CraftRoutesSuspectMetaData<Routes, Name, Names, Values>
+      >;
+
+type EmptyContract = { deps: {}; missingProvider: {}; publicProperties: {} };
+
+type DischargeIsUnreadable<Names extends string, Values> = string extends Names
+  ? true
+  : IsAnyContract<Values> extends true
+    ? true
+    : unknown extends Values
+      ? true
+      : false;
+
+/** The messages of the routes the quick test kept; `Meta` is their union. */
+type SuspectMessages<Names extends string, Values, Meta> =
+  IsAnyContract<Meta> extends true
+    ? MessagesOf<RouteCheckedDI<Meta, Names, Values>>
+    :
+        | (Meta extends unknown
+            ? MessagesOf<CascadeRouteEntryError<Names, Values, never, Meta>>
+            : never)
+        | RouteScreenMessages<Names, Values, Meta>;
 
 type NeedMessages<
   Need,

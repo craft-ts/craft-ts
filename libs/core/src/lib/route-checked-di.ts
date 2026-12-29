@@ -455,7 +455,7 @@ export type RouteProvidedServiceNamesOf<Providers> =
 // by `RouteResolvedMissingProviderMap` inside craft-routes.ts, and the
 // component's own `provided` is folded into `GenDeps.missingProvider` at the
 // component level. So validation only needs the parent's provided names.
-type CascadeRouteEntryError<
+export type CascadeRouteEntryError<
   ParentNames extends string,
   ParentValues,
   ParentInputNames extends string,
