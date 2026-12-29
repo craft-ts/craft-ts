@@ -171,6 +171,75 @@ export type CraftAnswersCheck<Handlers> = {
     : AnswerRefusal<CraftAnswerYields<Handlers[Name]>>;
 };
 
+declare const TABLE_CONTEXT: unique symbol;
+
+/**
+ * The constraint of a table. TypeScript shows it in the place of the table while
+ * the handlers are being typed, and keeps it for a route without a table: the
+ * mark tells that there is nothing to refuse yet. `undefined` is for
+ * `ok ? { a } : {}`, whose `a` may be missing: without it, inference would give
+ * the constraint back, and the mark would let that table through.
+ */
+export type CraftTableContext<Handler> = {
+  readonly [name: string]: Handler | undefined;
+} & { readonly [TABLE_CONTEXT]?: never };
+
+/** The keys that stand for any number of names: an index signature, a pattern. */
+type OpenNames<Table> = keyof {
+  [Name in keyof Table as {} extends Record<Name, true> ? Name : never]: true;
+};
+
+type Exactly<Type> = <Other>() => Other extends Type ? 1 : 2;
+
+/**
+ * `never` for one table. Two tables are told apart by identity: one of them may
+ * be assignable to the other and still hold something else.
+ */
+type SeveralTables<Table, All = Table> = Table extends unknown
+  ? Exactly<Table> extends Exactly<All>
+    ? never
+    : true
+  : never;
+
+/**
+ * Why a table cannot be read: its names are not written, or it is one table or
+ * another. Its data, its waits and its services would then escape every check,
+ * so it is refused as a whole. `never` for a table that can be read.
+ *
+ * TypeScript reduces `ok ? table : {}` to `{}` when both are constants: a choice
+ * looks like an empty table. Where something is `Asked`, a table without a name
+ * is refused too: written on purpose, it would say nothing.
+ */
+export type CraftTableRefusal<
+  Table,
+  Choice extends string,
+  Asked extends PropertyKey = never,
+> = typeof TABLE_CONTEXT extends keyof NonNullable<Table>
+  ? never
+  : [SeveralTables<Table>] extends [never]
+    ? [OpenNames<Table>] extends [never]
+      ? [Asked] extends [never]
+        ? never
+        : [keyof Table] extends [never]
+          ? `The types see no name in this table. Remove it if it is empty. If it is one table or another, write a single table, and choose inside it: ${Choice}`
+          : never
+      : 'The names of this table are not written: nothing in it can be checked. Write the table with each of its names'
+    : `This is one table or another: nothing in it can be checked. Write a single table, and choose inside it: ${Choice}`;
+
+declare const REFUSED: unique symbol;
+
+/**
+ * What a table must be to pass: nothing more without a refusal. The message is
+ * under a symbol: a `string` type, or a `string` key, would be offered by the
+ * editor among the names to write.
+ */
+export type CraftRefusedTable<Refusal> = [Refusal] extends [never]
+  ? unknown
+  : { readonly [REFUSED]: Refusal };
+
+/** How an answer, or a reaction, chooses in the place of its table. */
+export type CraftAnswerChoice = 'go: () => ok ? … : …';
+
 export type CraftNavigationKey<Name extends string> = `navigation:${Name}`;
 
 type CraftNavigationTracking<Data> = {
@@ -278,9 +347,15 @@ export type CraftAnsweredNavigationKeys<Handlers> = CraftNavigationKey<
 // Runtime: one table per route or component that answers, chained by injector
 // -----------------------------------------------------------------------------
 
-/** What `handleNavigations` holds, whatever the names and the data. */
+/**
+ * What `handleNavigations` holds, whatever the names and the data. A name that
+ * may be missing from the table is `undefined` there: it goes on rising.
+ */
 export type CraftNavigationTable = Readonly<
-  Record<string, CraftNavigationHandler<never> | CraftParentRouteAnswer>
+  Record<
+    string,
+    CraftNavigationHandler<never> | CraftParentRouteAnswer | undefined
+  >
 >;
 
 /**

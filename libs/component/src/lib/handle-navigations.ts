@@ -3,11 +3,15 @@ import type {
   CraftNavigationHandler,
 } from '@craft-ts/core';
 import type {
+  ɵCraftAnswerChoice,
   ɵCraftAnsweredNavigationKeys,
   ɵCraftAnswersCheck,
   ɵCraftAnswerYields,
   ɵCraftNavigationsAskedFromAbove,
   ɵCraftNavigationsOfDeps,
+  ɵCraftRefusedTable,
+  ɵCraftTableContext,
+  ɵCraftTableRefusal,
 } from '@craft-ts/core/internal';
 import {
   ɵpipeableNode,
@@ -41,45 +45,48 @@ type WithoutAnswered<Needs, Answered extends PropertyKey> = Needs extends {
     }
   : never;
 
+/** The names of the table no link below has. */
+type UnknownAnswersCheck<Handlers, Known extends PropertyKey> = [
+  Exclude<keyof Handlers, Known>,
+] extends [never]
+  ? unknown
+  : {
+      [Name in Exclude<
+        keyof Handlers,
+        Known
+      >]: `No link below is named "${Name & string}"`;
+    };
+
+type AskedFromAboveCheck<Handlers, Needs> = Needs extends {
+  missingProvider: infer Missing;
+}
+  ? [keyof ɵCraftNavigationsAskedFromAbove<Missing, keyof Handlers>] extends [
+      never,
+    ]
+    ? unknown
+    : ɵCraftNavigationsAskedFromAbove<Missing, keyof Handlers>
+  : unknown;
+
 /**
- * The names of the table no link below has. The table is still any table while
- * its handlers are being typed: nothing to check yet.
+ * The table that cannot be read is refused before what it says is checked. The
+ * only `string` names left are those of the constraint, which TypeScript shows
+ * while the handlers are being typed: nothing to check yet.
  */
-type UnknownAnswersCheck<
+type AnswersTableCheck<Handlers, Children> = [
+  AnswersRefusal<Handlers, Children>,
+] extends [never]
+  ? string extends keyof Handlers
+    ? unknown
+    : UnknownAnswersCheck<Handlers, keyof NavigationsOfChildren<Children>> &
+        ɵCraftAnswersCheck<Handlers> &
+        AskedFromAboveCheck<Handlers, NeedsOfChildren<Children>>
+  : ɵCraftRefusedTable<AnswersRefusal<Handlers, Children>>;
+
+type AnswersRefusal<Handlers, Children> = ɵCraftTableRefusal<
   Handlers,
-  Known extends PropertyKey,
-> = string extends keyof Handlers
-  ? unknown
-  : [Exclude<keyof Handlers, Known>] extends [never]
-    ? unknown
-    : {
-        [Name in Exclude<
-          keyof Handlers,
-          Known
-        >]: `No link below is named "${Name & string}"`;
-      };
-
-/**
- * A dictionary has its answers checked too. The reserve is for the constraint
- * itself, the only table that takes any handler: what TypeScript shows while the
- * handlers are being typed.
- */
-type RefusedAnswersCheck<Handlers> = string extends keyof Handlers
-  ? CraftNavigationHandler<never> extends Handlers[keyof Handlers]
-    ? unknown
-    : ɵCraftAnswersCheck<Handlers>
-  : ɵCraftAnswersCheck<Handlers>;
-
-/** Same reserve while the handlers are being typed. */
-type AskedFromAboveCheck<Handlers, Needs> = string extends keyof Handlers
-  ? unknown
-  : Needs extends { missingProvider: infer Missing }
-    ? [keyof ɵCraftNavigationsAskedFromAbove<Missing, keyof Handlers>] extends [
-        never,
-      ]
-      ? unknown
-      : ɵCraftNavigationsAskedFromAbove<Missing, keyof Handlers>
-    : unknown;
+  ɵCraftAnswerChoice,
+  keyof NavigationsOfChildren<Children>
+>;
 
 /**
  * Answers navigations of `children` before the route does: a layout answers for
@@ -94,16 +101,15 @@ type AskedFromAboveCheck<Handlers, Needs> = string extends keyof Handlers
  */
 export function handleNavigations<
   const Children extends CraftNodeChildren,
-  const Handlers extends Readonly<
-    Record<string, CraftNavigationHandler<never>>
-  >,
+  const Handlers extends ɵCraftTableContext<CraftNavigationHandler<never>>,
 >(
   children: Children,
   handlers: Handlers &
-    Partial<NavigationsOfChildren<Children>> &
-    UnknownAnswersCheck<Handlers, keyof NavigationsOfChildren<Children>> &
-    RefusedAnswersCheck<Handlers> &
-    AskedFromAboveCheck<Handlers, NeedsOfChildren<Children>>,
+    // `NoInfer`: the type of an empty table would be lost, and nothing refused.
+    NoInfer<
+      AnswersTableCheck<Handlers, Children> &
+        Partial<NavigationsOfChildren<Children>>
+    >,
 ): NavigationsNode<
   WithoutAnswered<
     NeedsOfChildren<Children, ɵCraftAnswerYields<Handlers[keyof Handlers]>>,

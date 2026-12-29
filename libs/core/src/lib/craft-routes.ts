@@ -11,12 +11,16 @@ import {
 } from './host/craft-compat';
 import {
   ɵprovideCraftNavigations,
+  type CraftAnswerChoice,
   type CraftAnsweredNames,
   type CraftAnsweredNavigationKeys,
   type CraftAnswerYields,
   type CraftAnswersCheck,
   type CraftNavigationsOfDeps,
   type CraftNavigationTable,
+  type CraftRefusedTable,
+  type CraftTableContext,
+  type CraftTableRefusal,
   type CraftParentRouteAnswer,
 } from './craft-navigation';
 import type { UnionToIntersection } from './craft-service.shared';
@@ -1505,7 +1509,7 @@ type CraftRouteLoaderHelperConstraint = {
   pendingComponent?: CraftPendingComponentInput;
   errorComponent?: CraftExceptionComponentInput;
   // Keeps `to: 'home'` a path instead of a string.
-  handleNavigations?: CraftNavigationTable;
+  handleNavigations?: CraftTableContext<CraftNavigationTable[string]>;
   navigateWhen?: CraftNavigateWhenTable;
   stayMs?: number;
   blankMs?: number;
@@ -1645,15 +1649,46 @@ type UnknownAnswer<Def, Name extends string> =
 type NoLinkNamed<Name extends string> =
   `No link of this page, nor of its child routes, is named "${Name}"`;
 
+/** The table each form of the definition holds, `undefined` for one without. */
+type RouteTables<Def, Field extends string> = Def extends unknown
+  ? Field extends keyof Def
+    ? Def[Field]
+    : undefined
+  : never;
+
+/** Refuses the table that cannot be read, before anything it says is checked. */
+type RouteTableCheck<
+  Def,
+  Field extends string,
+  Asked extends PropertyKey = never,
+> = [RouteTables<Def, Field>] extends [undefined]
+  ? unknown
+  : RouteTableRefusal<Def, Field, Asked> extends infer Refusal
+    ? [Refusal] extends [never]
+      ? unknown
+      : { [Name in Field]: CraftRefusedTable<Refusal> }
+    : never;
+
+type RouteTableRefusal<
+  Def,
+  Field extends string,
+  Asked extends PropertyKey,
+> = CraftTableRefusal<RouteTables<Def, Field>, CraftAnswerChoice, Asked>;
+
 type AnsweredBy<Handler> = Handler | CraftParentRouteAnswer;
 
 /**
  * What `handleNavigations` must be: one answer per navigation of the page, and,
  * if the route wants to, one per navigation its children left to it.
  */
-type RouteNavigationsCheck<Def, Own, Below> = ([keyof Own] extends [never]
-  ? unknown
-  : { handleNavigations: { [Name in keyof Own]: AnsweredBy<Own[Name]> } }) &
+type RouteNavigationsCheck<Def, Own, Below> = RouteTableCheck<
+  Def,
+  'handleNavigations',
+  keyof Below
+> &
+  ([keyof Own] extends [never]
+    ? unknown
+    : { handleNavigations: { [Name in keyof Own]: AnsweredBy<Own[Name]> } }) &
   ([keyof Below] extends [never]
     ? unknown
     : {
@@ -4023,7 +4058,7 @@ export function craftRoute<
   const Def extends
     | object
     | {
-        handleNavigations?: CraftNavigationTable;
+        handleNavigations?: CraftTableContext<CraftNavigationTable[string]>;
         navigateWhen?: CraftNavigateWhenTable;
       },
   const Codes extends ExceptionCode<
