@@ -24,6 +24,7 @@ import {
   queryParams,
   craftComputed,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { paginationQueryParams } from '../../../query-params.utils';
 import { StatusComponent } from '../../../ui/status.component';
@@ -99,7 +100,7 @@ const ListWithPagination = craftComponent('ListWithPagination', () =>
       { class: example.table },
       tbody(
         forNode(
-          ListWithPaginationView.usersQuery.currentPageData,
+          deepYieldable(ListWithPaginationView.usersQuery.currentPageData),
           {
             track: (user) => user.id,
             empty: () =>
@@ -116,12 +117,8 @@ const ListWithPagination = craftComponent('ListWithPagination', () =>
           },
           (user) =>
             tr({ class: example.tableRow }, [
-              td({ class: example.td }, function* () {
-                return (yield* user()).id;
-              }),
-              td({ class: example.td }, function* () {
-                return (yield* user()).name;
-              }),
+              td({ class: example.td }, user.id),
+              td({ class: example.td }, user.name),
             ]),
         ),
       ),
@@ -172,9 +169,7 @@ const ListWithPagination = craftComponent('ListWithPagination', () =>
       span(
         'CurrentPage',
         { class: example.currentPage, 'data-testid': 'current-page' },
-        function* () {
-          return (yield* ListWithPaginationView.pagination()).page;
-        },
+        deepYieldable(ListWithPaginationView.pagination).page,
       ),
       button(
         'NextPage',

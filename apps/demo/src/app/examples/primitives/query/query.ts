@@ -76,22 +76,14 @@ const GlobalQuery = craftComponent(
       div({ class: example.result }, [
         'User ',
         StatusComponent({
-          status: function* () {
-            const { userQuery } = yield* GlobalQueryView();
-            return yield* userQuery.status();
-          },
+          status: GlobalQueryView.userQuery.status,
         }),
-        ifNode(
-          'hasUser',
-          function* () {
-            const { userQuery } = yield* GlobalQueryView();
-            return yield* userQuery.hasUser();
-          },
-          () =>
-            pre('QueryValue', { class: example.code }, function* () {
-              const { userQuery } = yield* GlobalQueryView();
-              return yield* userQuery.userValueJson();
-            }),
+        ifNode('hasUser', GlobalQueryView.userQuery.hasUser, () =>
+          pre(
+            'QueryValue',
+            { class: example.code },
+            GlobalQueryView.userQuery.userValueJson,
+          ),
         ),
       ]),
       p(

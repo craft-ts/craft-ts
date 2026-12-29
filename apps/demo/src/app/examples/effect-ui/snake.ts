@@ -29,6 +29,7 @@ import {
   insertStatePipe,
   on$,
   state,
+  deepYieldable,
 } from '@craft-ts/core';
 import {
   distinctUntilChanged,
@@ -107,14 +108,12 @@ const EffectSnake = craftComponent('EffectSnake', () =>
     div(
       { class: snake.board, 'data-testid': 'snake-board' },
       forNode(
-        EffectSnakeView.game.cells,
+        deepYieldable(EffectSnakeView.game.cells),
         { track: (cell) => cell.index },
         (cell) =>
           div({
             class: snake.cell,
-            'data-snakeCell': function* () {
-              return (yield* cell()).kind;
-            },
+            'data-snakeCell': cell.kind,
           }),
       ),
     ),

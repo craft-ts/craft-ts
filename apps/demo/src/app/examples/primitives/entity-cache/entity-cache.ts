@@ -16,6 +16,7 @@ import {
   query,
   state,
   withProviders,
+  deepYieldable,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { StatusComponent } from '../../../ui/status.component';
@@ -62,7 +63,7 @@ const EntityCache = craftComponent('EntityCache', () =>
       ul(
         { 'data-testid': 'users' },
         forNode(
-          EntityCacheList.entityUsersRequest.entities,
+          deepYieldable(EntityCacheList.entityUsersRequest.entities),
           { track: (user) => user.id },
           (user) =>
             li([
@@ -77,9 +78,7 @@ const EntityCache = craftComponent('EntityCache', () =>
                     yield* EntityCacheList.opened.open(yield* user());
                   },
                 },
-                function* () {
-                  return (yield* user()).name;
-                },
+                user.name,
               ),
             ]),
         ),

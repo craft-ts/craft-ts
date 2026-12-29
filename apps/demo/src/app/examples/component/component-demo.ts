@@ -18,6 +18,7 @@ import {
   state,
   craftMethod,
   craftComputed,
+  deepYieldable,
 } from '@craft-ts/core';
 import { componentUi } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -45,14 +46,10 @@ const userCard = craftComponent(
     div(
       {
         class: componentUi.user,
-        'data-user-id': function* () {
-          return (yield* inputs.user()).id;
-        },
+        'data-user-id': deepYieldable(inputs.user).id,
       },
       [
-        span(function* () {
-          return (yield* inputs.user()).name;
-        }),
+        span(deepYieldable(inputs.user).name),
         button(
           'removeUser',
           {
@@ -62,9 +59,7 @@ const userCard = craftComponent(
             *click() {
               yield* emitRemove(inputs.onRemove, yield* inputs.user());
             },
-            'aria-label': function* () {
-              return (yield* inputs.user()).removeLabel;
-            },
+            'aria-label': deepYieldable(inputs.user).removeLabel,
           },
           'Remove',
         ),
