@@ -94,6 +94,12 @@ It can only check what it sees. A reaction annotated with
 `CraftNavigateWhenReaction` hides what it reads, and is refused: write it without
 the annotation, or with `satisfies CraftNavigateWhenReaction`.
 
+The table follows the
+[rule of named navigations](/guide/routing/named-navigations): each reaction is
+written with its name, in a single table. A dictionary (`Record<string, …>`), one
+table or another (`ok ? tableA : tableB`) and an empty table are refused. Choose
+inside the reaction: `leave: () => ok ? … : undefined`.
+
 Keep what a page must do before it is left, such as emptying the cart, in the
 mutation: a reaction only says where to go.
 
