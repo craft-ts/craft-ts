@@ -1038,7 +1038,6 @@ export default defineConfig({
     'craft-ts/no-type-assertions-in-resource-loader': 'error',
     'craft-ts/no-explicit-resource-loader-type': 'error',
     'craft-ts/no-explicit-craft-insertion-type': 'error',
-    'craft-ts/no-craft-primitive-type-assertion': 'error',
     'craft-ts/prefer-insert-deep-yieldable': 'error',
     'craft-ts/no-imperative-template-action-chain': 'error',
     'craft-ts/no-dom-closest-in-template-handler': 'error',
@@ -1614,7 +1613,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/no-type-assertions-in-craft-code`: forbids TypeScript type assertions in authored Craft code, angle-bracket assertions included. `as const` is allowed, and so is the narrow empty seed where an initial value is declared (`state('draft', undefined as Draft | undefined)`, `state('status', null as Status | null)`): the literal is `undefined` or `null`, the asserted union contains that same empty member, and the assertion is a variable initializer, class field, call argument, or a member of an object/array literal in one of those positions. A return value, an assignment, an operand, `null as T`, or a chained `as unknown as T` is still refused. Use correct API typing or `satisfies` for shape validation. Low-level technical adapters may disable this rule locally when an explicit runtime boundary cast is unavoidable.
 - `craft-ts/no-explicit-resource-loader-type`: forbids explicit parameter and return annotations on `query`, `mutation`, and `asyncProcess` loaders; let the resource infer its contract from `params`, `method`, and the yielded operations instead of writing `Generator<...>` or `{ params: string }`
 - `craft-ts/no-explicit-craft-insertion-type`: forbids explicit parameter and return annotations on the insertions passed to `insert*Pipe` and on the members of `craftPipe(context, ...)`; let the primitive infer the insertion context and what the insertion yields
-- `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract
+- `craft-ts/no-craft-primitive-type-assertion`: forbids chained assertions such as `as unknown as Generator<...>` around Craft primitive generators, which can hide the inferred output and dependency contract. It is in no preset, because `no-type-assertions-in-craft-code` already reports those assertions: enable it by name in the files where you turn that general rule off
 - `craft-ts/prefer-insert-deep-yieldable`: rejects adapting a property of a primitive result with `deepYieldable(...)`; add `insertDeepYieldable()` to the primitive and read the property directly. A property published by `craftComputed(...)` in the primitive's insertion is not reported: a `craftComputed` takes no insertion, so `deepYieldable(...)` at the read site is its form. See [A `craftComputed` is read differently](#a-craftcomputed-is-read-differently)
 - `craft-ts/no-imperative-template-action-chain`: forbids chaining multiple Craft actions in one template event callback, or in a generator passed as a component prop (`trigger: function* () { … }`); it also follows named event handlers from the legacy four-argument `craftComponent(...)` form. Emit one `source$` event and let the query, mutation, and state react through `on$`. With type information, any `yield*` of a service method counts as an action (`yield* View.label.recordConfirm()`), whatever its name; `yield*` of a reactive reader does not (`const user = yield* View.user()`), so a handler can read as many values as it needs around a single action. To act on a list item, read the item and call one action with its data: see [Act on a list item without the DOM](#template-item-action)
 - `craft-ts/no-dom-closest-in-template-handler`: forbids `.closest(...)` inside a template event handler (a DOM event property, `onXxx`, or a generator prop such as `trigger: function* () {}`). It is the symptom of an item's data written into the DOM (`value`, `data-id`) and read back from `event.target`; read the item in the handler instead, see [Act on a list item without the DOM](#template-item-action)
@@ -3304,11 +3303,13 @@ These are opt-in: `craftRules.configs.i18n` and `craftRules.configs.typedCss`.
 
 ### Framework and Angular sources
 
+These are in no preset: enable them by name where they apply.
+
 | Rule                                         | What it asks                                                                               | `recommended` |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------- |
-| `craft-ts/provide-host-name-match-component` | an Angular `@Component` or `@Directive` provides `provideHostName('ClassName')`            | `warn`        |
-| `craft-ts/require-component-monitoring`      | an Angular `@Component` or `@Directive` declares `componentMonitoring()`                   | `warn`        |
-| `craft-ts/no-authored-craft-token`           | guards the `libs/core` and `libs/component` sources against the removed token architecture | `error`       |
+| `craft-ts/provide-host-name-match-component` | an Angular `@Component` or `@Directive` provides `provideHostName('ClassName')`            | —             |
+| `craft-ts/require-component-monitoring`      | an Angular `@Component` or `@Directive` declares `componentMonitoring()`                   | —             |
+| `craft-ts/no-authored-craft-token`           | guards the `libs/core` and `libs/component` sources against the removed token architecture | —             |
 
 ## Adopting them progressively
 
