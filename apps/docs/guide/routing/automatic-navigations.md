@@ -50,12 +50,17 @@ screen**, once. It fires again only after it has returned to nothing.
 | `settledValue()` of a mutation nobody called              | Nothing yet                                                       |
 | The page is left                                          | Its reactions stop                                                |
 | The page is a parent of the one shown                     | Its reactions run whichever child is shown                        |
-| Two reactions are ready together                          | The outer route first, then the order they are written in         |
+| One change makes several reactions ready                  | One departure: the first wins, the others are dropped             |
 | A live guard refuses the page in the same change          | The guard decides                                                 |
 | A [blocker](/guide/routing/navigation-behaviour) holds it | The visitor decides; if they stay, it is not tried again          |
 | The address is already the current one                    | No navigation                                                     |
 | Pages send to each other without end                      | Stopped after 20 in a row, with an error that names the reactions |
 | Server rendering                                          | Not run. The browser follows them once it has taken over the page |
+
+The first reaction is the one of the outermost route, then the first one written
+in the table. The others do not wait for their turn, even when the page around
+them stays on screen: each fires again once it has returned to nothing. When a
+reason matters more than another, write it first.
 
 ::: warning A query that loads on arrival
 `value()` is `undefined` while a query loads, which reads as "nothing". When the
@@ -76,13 +81,18 @@ destination to keep it. Back then shows the page again, and it stays.
 ## What a reaction may do
 
 It reads, and returns. It runs again each time something it reads changes, so the
-compiler refuses:
+compiler reads every form it may return, each side of a condition included, and
+refuses:
 
 | In a reaction               | Do instead                                           |
 | --------------------------- | ---------------------------------------------------- |
 | `navigate('name')`          | Return the destination                               |
 | `craftAwait`, `craftSleep`  | Load it in a query of a service, and read that query |
 | An exception left unhandled | Read `value()`, or handle it with `catchTag`         |
+
+It can only check what it sees. A reaction annotated with
+`CraftNavigateWhenReaction` hides what it reads, and is refused: write it without
+the annotation, or with `satisfies CraftNavigateWhenReaction`.
 
 Keep what a page must do before it is left, such as emptying the cart, in the
 mutation: a reaction only says where to go.
