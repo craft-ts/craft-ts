@@ -38,6 +38,17 @@ export type CraftNeedsCarrier<Needs> = {
   readonly [Key in CraftNeedsKey]?: (needs: Needs) => Needs;
 };
 
+/**
+ * One provider that carries a need. It leaves out `multi`, which every plain
+ * provider type declares: a list built in a variable keeps both entries, where
+ * TypeScript would otherwise reduce the carrier to the plain provider beside it
+ * and forget the need.
+ */
+export type CraftNeedsProvider<Needs> = {
+  readonly provide: object;
+  readonly useValue: unknown;
+} & CraftNeedsCarrier<Needs>;
+
 /** The routes of one `craftRoutes` collection. */
 export type CraftRoutesNeed<Routes, Name extends string> = {
   readonly need: 'routes';

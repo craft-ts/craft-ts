@@ -247,6 +247,15 @@ export interface CraftLoadingFeature {
 }
 
 /**
+ * A loading feature that shows a component. Without the optional members of the
+ * plain feature, for the reason given on `CraftNeedsProvider`.
+ */
+export type CraftNeedsLoadingFeature = Omit<
+  CraftLoadingFeature,
+  'routerFeatures' | 'recoveryRoute'
+>;
+
+/**
  * Builds an opaque {@link CraftLoadingFeature} from a provider list. Shared with
  * sibling loading features (e.g. `withCraftViewTransitions`) so they all flow
  * through {@link provideCraftLoading} / {@link isCraftLoadingFeature}.
@@ -279,7 +288,7 @@ export function withPendingComponent<
   const Component extends CraftRouteTargetInput,
 >(
   component: Component,
-): CraftLoadingFeature &
+): CraftNeedsLoadingFeature &
   CraftNeedsCarrier<
     CraftScreenNeed<
       CraftScreenComponentOf<Component>,
@@ -336,7 +345,7 @@ export function withErrorComponent<
   const Descriptor extends CraftExceptionComponentDescriptor,
 >(
   component: Descriptor,
-): CraftLoadingFeature &
+): CraftNeedsLoadingFeature &
   CraftNeedsCarrier<
     CraftScreenNeed<
       CraftScreenComponentOf<Descriptor>,

@@ -9,6 +9,7 @@ import {
   craftRouteTarget,
   craftService,
   CraftRouter,
+  provideAppStart,
   provideCraftLoading,
   provideCraftRouter,
   provideCraftSsrPolicy,
@@ -18,13 +19,20 @@ import {
   withPendingComponent,
   withProviders,
   withRouteLoadError,
+  withTransitionTimings,
   type CraftAppMissing,
   type CraftCompiledRoute,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
 import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 import { bootstrapCraft } from './bootstrap';
-import { loadCraftComponent, provideCraftRootComponent } from './bridge';
+import {
+  loadCraftComponent,
+  provideCraftGlobalErrorComponent,
+  provideCraftPendingComponent,
+  provideCraftRootComponent,
+  provideCraftRouteLoadErrorComponent,
+} from './bridge';
 import { craftComponent } from './component';
 import { CraftRouterOutlet } from './craft-router-outlet';
 import { div, p } from './hyperscript';
@@ -399,6 +407,90 @@ describe('the screens', () => {
     expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
       MissingCart<'the route load error component of path: "local"'>
     >();
+    expectTypeOf<CraftAppMissing<typeof provided>>().toBeNever();
+  });
+
+  it('keeps the screens of a list built outside of the call', () => {
+    const besideAppStart = [
+      provideRouteLoadErrorComponent({ component: Page }),
+      provideAppStart(() => undefined),
+    ];
+    const besideService = [
+      provideOther(),
+      provideCraftGlobalErrorComponent(Page),
+    ];
+    const besideNested = [
+      provideRouteLoadRetry({ attempts: 1, delayMs: 1 }),
+      provideCraftPendingComponent(Page),
+    ];
+    const besidePlainValue = [
+      { provide: {}, useValue: 1 },
+      provideCraftRouteLoadErrorComponent(Page),
+    ];
+    const features = [
+      withTransitionTimings({ stayMs: 1 }),
+      withErrorComponent({ component: Page }),
+    ];
+    const loadFeatures = [
+      withTransitionTimings({ stayMs: 1 }),
+      withRouteLoadError({ component: Page }),
+    ];
+    const pendingFeatures = [
+      withTransitionTimings({ stayMs: 1 }),
+      withPendingComponent(Page),
+    ];
+    const base = app(plainRoutes.toRoutes());
+    const first = base.pipe(withProviders(() => [...besideAppStart]));
+    const second = base.pipe(withProviders(() => [...besideService]));
+    const third = base.pipe(withProviders(() => [...besideNested]));
+    const fourth = base.pipe(withProviders(() => [...besidePlainValue]));
+    const direct = base.pipe(withProviders(() => besideAppStart));
+    const root = [
+      provideAppStart(() => undefined),
+      provideCraftRootComponent(Page),
+    ];
+    const rooted = craftAppConfig().pipe(withProviders(() => [...root]));
+    const routed = <const Features extends readonly unknown[]>(
+      ...listed: Features
+    ) =>
+      craftAppConfig().pipe(
+        withProviders(() => [
+          provideCraftRootComponent(App),
+          provideCraftRouter(plainRoutes.toRoutes(), ...listed),
+        ]),
+      );
+    const fifth = routed(...features);
+    const sixth = routed(...loadFeatures);
+    const seventh = routed(...pendingFeatures);
+    expectTypeOf<CraftAppMissing<typeof base>>().toBeNever();
+    expectTypeOf<CraftAppMissing<typeof first>>().toEqualTypeOf<
+      MissingCart<'the route load error component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof direct>>().toEqualTypeOf<
+      MissingCart<'the route load error component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof second>>().toEqualTypeOf<
+      MissingCart<'the global error component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof third>>().toEqualTypeOf<
+      MissingCart<'the application pending component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof fourth>>().toEqualTypeOf<
+      MissingCart<'the route load error component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof rooted>>().toEqualTypeOf<
+      MissingCart<'the root component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof fifth>>().toEqualTypeOf<
+      MissingCart<'the global error component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof sixth>>().toEqualTypeOf<
+      MissingCart<'the route load error component'>
+    >();
+    expectTypeOf<CraftAppMissing<typeof seventh>>().toEqualTypeOf<
+      MissingCart<'the application pending component'>
+    >();
+    const provided = first.pipe(withCart);
     expectTypeOf<CraftAppMissing<typeof provided>>().toBeNever();
   });
 

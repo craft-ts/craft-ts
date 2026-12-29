@@ -14,6 +14,7 @@ export type {
   CheckedAppConfig,
   CraftAppMissing,
   CraftNeedsCarrier,
+  CraftNeedsProvider,
   CraftNeedsOf,
   CraftNeedsOfProviders,
   CraftRootNeed,
@@ -1076,6 +1077,7 @@ export {
   CraftPendingMinMs,
   CraftErrorComponent,
   type CraftLoadingFeature,
+  type CraftNeedsLoadingFeature,
 } from './lib/craft-pending';
 export {
   withA11yNavigationFocus,

@@ -4,7 +4,7 @@ import {
   type ComponentDepsCarrier,
   type ComponentDepsOf,
   type ComponentExceptionsCarrier,
-  type CraftNeedsCarrier,
+  type CraftNeedsProvider,
   type CraftRootNeed,
   type CraftScreenNeed,
   type CraftRouteLazyLoadHelpers,
@@ -206,9 +206,7 @@ export function craftComponentRouteData(
 
 export function provideCraftRootComponent<
   Component extends CraftComponent<any>,
->(
-  component: Component,
-): ValueProvider & CraftNeedsCarrier<CraftRootNeed<Component>> {
+>(component: Component): CraftNeedsProvider<CraftRootNeed<Component>> {
   return provideRootComponentService(component) as ValueProvider;
 }
 
@@ -216,10 +214,9 @@ export function provideCraftGlobalErrorComponent<
   Component extends CraftComponent<any>,
 >(
   component: Component,
-): ValueProvider &
-  CraftNeedsCarrier<
-    CraftScreenNeed<Component, 'global error component', 'CraftGlobalError'>
-  > {
+): CraftNeedsProvider<
+  CraftScreenNeed<Component, 'global error component', 'CraftGlobalError'>
+> {
   return provideGlobalErrorComponentService(component) as ValueProvider;
 }
 
@@ -227,14 +224,13 @@ export function provideCraftRouteLoadErrorComponent<
   Component extends CraftComponent<any>,
 >(
   component: Component,
-): ValueProvider &
-  CraftNeedsCarrier<
-    CraftScreenNeed<
-      Component,
-      'route load error component',
-      'CraftRouteLoadError' | 'CraftRouteLoadRecovery' | 'CraftGlobalError'
-    >
-  > {
+): CraftNeedsProvider<
+  CraftScreenNeed<
+    Component,
+    'route load error component',
+    'CraftRouteLoadError' | 'CraftRouteLoadRecovery' | 'CraftGlobalError'
+  >
+> {
   return provideRouteLoadErrorComponentService(component) as ValueProvider;
 }
 
@@ -242,10 +238,9 @@ export function provideCraftPendingComponent<
   Component extends CraftComponent<any>,
 >(
   component: Component,
-): ValueProvider &
-  CraftNeedsCarrier<
-    CraftScreenNeed<Component, 'application pending component'>
-  > {
+): CraftNeedsProvider<
+  CraftScreenNeed<Component, 'application pending component'>
+> {
   return providePendingComponentService(component) as ValueProvider;
 }
 

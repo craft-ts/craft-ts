@@ -16,6 +16,7 @@ import {
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 import type {
   CraftNeedsCarrier,
+  CraftNeedsProvider,
   CraftScreenComponentOf,
   CraftScreenNeed,
 } from './app-needs';
@@ -218,14 +219,13 @@ export function provideRouteLoadErrorComponent<
   const Descriptor extends CraftExceptionComponentDescriptor,
 >(
   component: Descriptor,
-): ValueProvider &
-  CraftNeedsCarrier<
-    CraftScreenNeed<
-      CraftScreenComponentOf<Descriptor>,
-      'route load error component',
-      'CraftRouteLoadError' | 'CraftRouteLoadRecovery' | 'CraftGlobalError'
-    >
-  > {
+): CraftNeedsProvider<
+  CraftScreenNeed<
+    CraftScreenComponentOf<Descriptor>,
+    'route load error component',
+    'CraftRouteLoadError' | 'CraftRouteLoadRecovery' | 'CraftGlobalError'
+  >
+> {
   // One provider entry: `CraftServiceProvider` would also say "or a list of them".
   return provideCraftRouteLoadErrorConfig(component) as ValueProvider;
 }
@@ -267,7 +267,7 @@ export function withRouteLoadError<
   const Config extends CraftRouteLoadErrorConfig,
 >(
   config: Config,
-): RouteLoadErrorFeature &
+): Omit<RouteLoadErrorFeature, 'routerFeatures'> &
   CraftNeedsCarrier<
     CraftScreenNeed<
       CraftScreenComponentOf<Config>,
