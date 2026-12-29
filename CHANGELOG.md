@@ -12,6 +12,7 @@
 - **component:** `img`, `area`, and any element without children placed in a list (`div([textarea({ value: Page.text })])`), keep what their attributes and their events read: a missing service is refused at compile time, and so is a loading state nobody shows.
 - **component:** `fieldErrorNode.exhaustive` and `fieldErrorNode.partial` keep the services their error screens read, on an element as on a component: a missing one is refused at compile time, naming its path.
 - **component:** `catchNode.exhaustive` and `catchTag.exhaustive` keep the services their handlers read: a fallback that reads a service nobody provides is refused at compile time, naming its path.
+- **component:** a component given a `craftDirective` whose template reads a service needs that service, beside its own: a missing one is refused at compile time. `.pipe(first, second)` with two directives returns the same type as `.pipe(first).pipe(second)`, where it used to forget the inputs, services and exceptions of the component.
 
 ## 0.23.0 (2026-12-29)
 
