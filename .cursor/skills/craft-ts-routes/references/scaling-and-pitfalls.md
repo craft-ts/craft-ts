@@ -1,21 +1,12 @@
 # Scaling routes
 
-`RouteCheckedDI` checks one routed component at a time and does not recurse through sibling routes.
-Use one `RouteCheckedDI` / `CanRun` pair per routed component.
+The start call checks every route, so there is nothing to thread between files. Never annotate the
+compiled list as `CraftCompiledRoute[]` to lighten it: the start call refuses it. On the demo app the
+full list costs about 25% more type instantiations and 15% more memory than the annotated one, with
+the same duration. When a route file gets too heavy, split it into child collections.
 
-Split features into child collections joined by `loadChildren` when that improves code-splitting or
-ownership:
+## Child collections
 
-```
-app.routes.ts
-├── billing.routes.ts       # each routed component has RouteCheckedDI + CanRun
-├── admin.routes.ts         # each routed component has RouteCheckedDI + CanRun
-└── reporting.routes.ts
-```
-
-A parent does not cover components in a lazy child. Keep each child's route checks beside the
-components they validate, and thread app plus ancestor route providers through `ParentNames` and
-`ParentValues`.
-
-Do not cast away a DI error with `any` or `@ts-ignore`, and do not omit `CanRun`: it consumes the
-check and turns a mismatch into a compile error.
+The start call follows `loadChildren`. It sees the providers of the parent routes, not those of a
+parent route's component: declare those on the parent route. Do not cast away a DI error with `any`
+or `@ts-ignore`.

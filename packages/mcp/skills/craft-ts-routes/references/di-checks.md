@@ -1,29 +1,49 @@
-# Route DI checks
+# Route checks
 
-Use `ComponentDepsOf` directly on the Craft component. A separate generated alias can become stale
-and must not be used as the input to `RouteCheckedDI`.
+The call that starts the app (`bootstrapCraft`, `hydrateCraft`, `renderCraft`, `startCraft`) checks
+every route, pending screen, error screen and the root component, including lazy child collections.
+Write no proof by hand.
 
 ```ts
-import type { CanRun, RouteCheckedDI } from '@craft-ts/core';
+const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App), provideCraftRouter(appRoutes.toRoutes())]),
+);
 
-type DetailDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./detail'))['default']>,
-  AppProvidedNames | 'FeatureStore',
-  AppProvidedValues,
-  'Detail'
->;
-type _CanRunDetail = CanRun<DetailDI>;
+bootstrapCraft({ config: appConfig });
 ```
 
-For lazy components, `loadCraftComponent` carries the same inferred contract onto the route. Keep
-one DI check in every `craftRoutes` file, including collections mounted through `loadChildren`.
+A gap is a type error on that call, and the message carries the fix:
+
+```text
+Missing provider for the cart service in path: "cart". Fix: withProviders(() => [provideCart()])
+Input "id" is not provided in path: "detail"
+Missing provider for the cart service in the pending component of path: "pending". Fix: withProviders(() => [provideCart()])
+```
+
+## Keep the check effective
+
+- Pass `routes.toRoutes()` directly. A list annotated as `CraftCompiledRoute[]` is refused.
+- For a conditional provider, choose the implementation (`flag ? provideFake() : provideReal()`),
+  never `flag ? provideFake() : []`.
+- Never silence it with `any`. `uncheckedAppConfig` (from `@craft-ts/component/testing`) is for tests
+  only; `craft-ts/no-unchecked-app-config-outside-tests` refuses it elsewhere.
+
+## What it does not see
+
+- A service provided by the component of a parent route is not seen by the child routes: declare it
+  on the parent route.
+- The error screen of a child route displayed by its parent.
+- `renderToString`, which is not a start call.
 
 ## What discharges a requirement
 
-- A Craft service leaves the proof by its **name** only (`provide{Name}()` in the app config, an
-  ancestor route or the component). A provided value never discharges it, whatever its type.
+- A Craft service is matched by its **name** only (`provide{Name}()` in the app config, an ancestor
+  route or the component). A provided value never discharges it, whatever its type.
 - An Effect requirement is discharged by a provided **value** that carries every member of the
-  service. An open value (`{}`, `object`, `Record<string, …>`, a weak type, a
-  service's metadata) discharges nothing.
-- A provider with no output still discharges its own name and no other: a service nobody provides
-  stays refused (`Missing provider for the B service in path: "page". Fix: withProviders(() => [provideB()])`).
+  service. An open value (`{}`, `object`, `Record<string, …>`, a weak type, a service's metadata)
+  discharges nothing.
+
+## Existing projects
+
+Hand-written `CanRun` proofs of routes keep compiling and can be deleted. Keep the `CanRun` checks of
+child components (`ChildMountCheckedDI`).
