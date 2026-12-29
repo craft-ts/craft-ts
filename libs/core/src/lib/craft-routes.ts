@@ -76,10 +76,10 @@ import type {
   RouteExceptionUnion,
 } from './craft-route-exceptions';
 import { getServiceMetaData, ɵcraftValueService } from './craft-service';
+import type { ProvidedServiceNames } from './provided-service-names';
 import type {
   SERVICE_HELPER_DEPENDENCIES,
   BrandedServiceProvider,
-  ProvidedServiceNames,
   NamedBrandedServiceProvider,
   CraftServiceApi,
   GetServiceDependencies,
@@ -629,9 +629,9 @@ type RouteProvidersArray<Providers> = Providers extends readonly unknown[]
     ? Result
     : never;
 
-// Only the names a provider proves count (see `ProvidedServiceNames`): an
-// unbranded provider, or one whose name widened to `string`, takes nothing off
-// the providers a route is still missing.
+// Only the names a provider list proves count (see `ProvidedServiceNames`): a
+// conditional or widened list, an unbranded provider, or one whose name widened
+// to `string`, takes nothing off the providers a route is still missing.
 type RouteProvidedServiceNames<Providers> = ProvidedServiceNames<
   RouteProvidersArray<Providers>
 >;

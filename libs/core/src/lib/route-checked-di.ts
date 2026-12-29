@@ -3,11 +3,11 @@ import type {
   MissingProvidersFromDepsMap,
   UnknownComponentContractKey,
 } from './branded-component/branded-component';
-import type { NamedBrandedServiceProvider } from './craft-service';
 import type {
   AppConfigProvidedDependencyValuesKey,
   AppConfigProvidedServiceNamesKey,
 } from './craft-app-config';
+import type { ProvidedServiceNames } from './provided-service-names';
 import type {
   IsAnyContract,
   NamesMatchingProvidedValues,
@@ -433,23 +433,15 @@ export type AppProvidedDependencyValuesOf<AppConfigResult> =
     : never;
 
 /**
- * Extracts the union of service names from a route's `providers` array.
+ * Extracts the service names a route's `providers` array proves. A conditional
+ * or widened list proves none (see `ProvidedServiceNames`).
  *
  * Usage:
  *   const providers = [provideMyService()] as const;
  *   type MyRouteProvidedNames = RouteProvidedServiceNamesOf<typeof providers>;
  */
 export type RouteProvidedServiceNamesOf<Providers> =
-  Providers extends readonly unknown[]
-    ? RouteProvidedServiceNamesFromEntry<Providers[number]>
-    : never;
-
-type RouteProvidedServiceNamesFromEntry<Entry> =
-  Entry extends NamedBrandedServiceProvider<infer Name, any, any>
-    ? Name
-    : Entry extends readonly unknown[]
-      ? RouteProvidedServiceNamesOf<Entry>
-      : never;
+  ProvidedServiceNames<Providers>;
 
 // -----------------------------------------------------------------------------
 // ValidateCascadeRoutesFile — one type alias per route file (zero per-route

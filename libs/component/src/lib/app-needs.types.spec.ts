@@ -1,4 +1,5 @@
 import {
+  abstract,
   craftAppConfig,
   craftException,
   craftExceptionHandler,
@@ -162,6 +163,123 @@ describe('the services of a page', () => {
     expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
       MissingCart<'path: "cart"'>
     >();
+  });
+});
+
+describe('a provider that may be left out', () => {
+  const flag = Math.random() > 2;
+  const page = () => ({ ...loadCraftComponent(async () => Page) });
+
+  it('does not count on a route, however the list is written', () => {
+    const { branchesRoutes } = craftRoutes('branches', [
+      craftRoute('cart', page()).withProviders(() =>
+        flag ? [provideCart()] : [],
+      ),
+    ]);
+    const { memberRoutes } = craftRoutes('member', [
+      craftRoute('cart', page()).withProviders(() => [
+        flag ? provideCart() : [],
+      ]),
+    ]);
+    const { spreadRoutes } = craftRoutes('spread', [
+      craftRoute('cart', page()).withProviders(() => [
+        ...(flag ? [provideCart()] : []),
+      ]),
+    ]);
+    const { otherRoutes } = craftRoutes('other', [
+      craftRoute('cart', page()).withProviders(() => [
+        flag ? provideCart() : provideOther(),
+      ]),
+    ]);
+    const branches = app(branchesRoutes.toRoutes());
+    const member = app(memberRoutes.toRoutes());
+    const spread = app(spreadRoutes.toRoutes());
+    const other = app(otherRoutes.toRoutes());
+    type Missing = MissingCart<'path: "cart"'>;
+    expectTypeOf<CraftAppMissing<typeof branches>>().toEqualTypeOf<Missing>();
+    expectTypeOf<CraftAppMissing<typeof member>>().toEqualTypeOf<Missing>();
+    expectTypeOf<CraftAppMissing<typeof spread>>().toEqualTypeOf<Missing>();
+    expectTypeOf<CraftAppMissing<typeof other>>().toEqualTypeOf<Missing>();
+  });
+
+  it('is not passed on to the child routes', () => {
+    const { shopRoutes } = craftRoutes('shop', [
+      craftRoute('shop', {
+        ...loadCraftComponent(async () => App),
+        loadChildren: async () => cartRoutes,
+      }).withProviders(() => (flag ? [provideCart()] : [])),
+    ]);
+    const config = app(shopRoutes.toRoutes());
+    expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
+      MissingCart<'path: "shop/cart"'>
+    >();
+  });
+
+  it('counts when every branch provides the service', () => {
+    const { Price, providePrice } = craftService(
+      { name: 'price', providedIn: 'abstract' },
+      abstract<{ value: number }>(),
+    );
+    const Priced = craftComponent('Priced', function* () {
+      const price = yield* Price();
+      return p(String(price.value));
+    });
+    const one = () =>
+      providePrice(function* () {
+        return { value: 1 };
+      });
+    const two = () =>
+      providePrice(function* () {
+        return { value: 2 };
+      });
+    const { entryRoutes } = craftRoutes('entry', [
+      craftRoute('price', {
+        ...loadCraftComponent(async () => Priced),
+      }).withProviders(() => [flag ? one() : two()]),
+    ]);
+    const { listRoutes } = craftRoutes('list', [
+      craftRoute('price', {
+        ...loadCraftComponent(async () => Priced),
+      }).withProviders(() => (flag ? [one()] : [two()])),
+    ]);
+    const { noneRoutes } = craftRoutes('none', [
+      craftRoute('price', { ...loadCraftComponent(async () => Priced) }),
+    ]);
+    const entry = app(entryRoutes.toRoutes());
+    const list = app(listRoutes.toRoutes());
+    const none = app(noneRoutes.toRoutes());
+    expectTypeOf<CraftAppMissing<typeof entry>>().toBeNever();
+    expectTypeOf<CraftAppMissing<typeof list>>().toBeNever();
+    expectTypeOf<CraftAppMissing<typeof none>>().not.toBeNever();
+  });
+
+  it('follows the same rule through .pipe(withProviders(...))', () => {
+    const maybe = withProviders(() => (flag ? [provideCart()] : []));
+    const maybeMember = withProviders(() => [flag ? provideCart() : []]);
+    const either = withProviders(() => [flag ? provideCart() : provideCart()]);
+    const config = app(cartRoutes.toRoutes());
+    const piped = config.pipe(maybe);
+    const pipedMember = config.pipe(maybeMember);
+    const accepted = config.pipe(either);
+    type Missing = MissingCart<'path: "cart"'>;
+    expectTypeOf<CraftAppMissing<typeof piped>>().toEqualTypeOf<Missing>();
+    expectTypeOf<
+      CraftAppMissing<typeof pipedMember>
+    >().toEqualTypeOf<Missing>();
+    expectTypeOf<CraftAppMissing<typeof accepted>>().toBeNever();
+
+    const Maybe = Page.pipe(maybeMember);
+    const Either = Page.pipe(either);
+    const { maybeRoutes } = craftRoutes('maybe', [
+      craftRoute('cart', { ...loadCraftComponent(async () => Maybe) }),
+    ]);
+    const { eitherRoutes } = craftRoutes('either', [
+      craftRoute('cart', { ...loadCraftComponent(async () => Either) }),
+    ]);
+    const refused = app(maybeRoutes.toRoutes());
+    const allowed = app(eitherRoutes.toRoutes());
+    expectTypeOf<CraftAppMissing<typeof refused>>().not.toBeNever();
+    expectTypeOf<CraftAppMissing<typeof allowed>>().toBeNever();
   });
 });
 
