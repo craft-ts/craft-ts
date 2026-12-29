@@ -333,9 +333,13 @@ export {
   ɵprovideCraftNavigations,
 } from './lib/craft-navigation';
 export type {
+  CraftAnswerChoice as ɵCraftAnswerChoice,
   CraftAnsweredNavigationKeys as ɵCraftAnsweredNavigationKeys,
   CraftAnswersCheck as ɵCraftAnswersCheck,
   CraftAnswerYields as ɵCraftAnswerYields,
   CraftNavigationsAskedFromAbove as ɵCraftNavigationsAskedFromAbove,
   CraftNavigationsOfDeps as ɵCraftNavigationsOfDeps,
+  CraftRefusedTable as ɵCraftRefusedTable,
+  CraftTableContext as ɵCraftTableContext,
+  CraftTableRefusal as ɵCraftTableRefusal,
 } from './lib/craft-navigation';

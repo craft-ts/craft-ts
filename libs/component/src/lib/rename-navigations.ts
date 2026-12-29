@@ -2,6 +2,8 @@ import type { UnionToIntersection } from '@craft-ts/core';
 import {
   ɵCraftNavigationNames,
   type ɵCraftNavigationsAskedFromAbove,
+  type ɵCraftRefusedTable,
+  type ɵCraftTableRefusal,
 } from '@craft-ts/core/internal';
 import type {
   NavigationsOfChildren,
@@ -21,6 +23,11 @@ type UnknownNamesCheck<Renamed, Known extends PropertyKey> = [
         readonly ERROR: `No link below is named "${Name & string}"`;
       };
     };
+
+/** The table whose names cannot be read is refused before what it says. */
+type NamesTableCheck<Renamed> = ɵCraftRefusedTable<
+  ɵCraftTableRefusal<Renamed, "go: ok ? 'one' : 'other'">
+>;
 
 /**
  * The names of the table given a new one nobody can read in the types: a
@@ -110,10 +117,8 @@ export type RenamedNavigations<
   Renamed,
   Extract<keyof NavigationsOfChildren<Self>, string>
 > & {
-  readonly names: UnknownNamesCheck<
-    Renamed,
-    keyof NavigationsOfChildren<Self>
-  > &
+  readonly names: NamesTableCheck<Renamed> &
+    UnknownNamesCheck<Renamed, keyof NavigationsOfChildren<Self>> &
     WrittenNamesCheck<Renamed> &
     RenamedFromAboveCheck<Renamed, NeedsOfChildren<Self>>;
 };
@@ -152,7 +157,8 @@ export function renameNavigations<
 >(
   names: Renamed & {
     readonly [Name in NoInfer<Known>]?: string;
-  } & UnknownNamesCheck<Renamed, NoInfer<Known>> &
+  } & NamesTableCheck<Renamed> &
+    UnknownNamesCheck<Renamed, NoInfer<Known>> &
     WrittenNamesCheck<Renamed>,
 ): RenameNavigations<Renamed, Known> {
   return new ɵCraftNavigationNames(names);

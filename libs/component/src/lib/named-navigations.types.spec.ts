@@ -358,8 +358,9 @@ describe('a table whose names are not all written', () => {
   const home = () => ({ to: 'named-home' }) as const;
   const anyName: Record<string, typeof home> = {};
 
-  it('answers none of them in a component: the need goes on rising', () => {
+  it('answers none of them in a component, where it is refused', () => {
     const Open = craftComponent('OpenTable', () =>
+      // @ts-expect-error the names are not written
       handleNavigations(Leaf(), anyName),
     );
     expectTypeOf<NamesOf<typeof Open>>().toEqualTypeOf<'go'>();
@@ -379,6 +380,7 @@ describe('a table whose names are not all written', () => {
     );
     expectTypeOf<NamesOf<typeof Maybe>>().toEqualTypeOf<'go'>();
     const Either = craftComponent('EitherTable', () =>
+      // @ts-expect-error one table or another
       handleNavigations(Leaf(), Math.random() > 2 ? { go: home } : {}),
     );
     expectTypeOf<NamesOf<typeof Either>>().toEqualTypeOf<'go'>();
