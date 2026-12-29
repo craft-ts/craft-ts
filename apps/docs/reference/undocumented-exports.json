@@ -488,6 +488,7 @@
     "CraftAppConfigResult",
     "CraftAppStartRegistry",
     "CraftBlankMs",
+    "CraftCallbackYields",
     "CraftChannels",
     "CraftChannelsCarrier",
     "CraftCheckboxControl",

@@ -104,6 +104,22 @@ export type CraftNodeDirectiveYieldsCarrier<Yielded = never> = {
   readonly [CRAFT_NODE_DIRECTIVE_YIELDS]?: Yielded;
 };
 
+/**
+ * What a callback given to a directive asks for, from the type of its result.
+ * Same answer as the callback bound to a DOM event such as `click`: only one
+ * that returns its generator is driven with certainty.
+ *
+ * An unknown request answers `never`, or it would absorb the requests of the
+ * other callbacks of the same directive.
+ */
+export type CraftCallbackYields<Result> = [Result] extends [
+  Generator<infer Yielded, unknown, never>,
+]
+  ? unknown extends Yielded
+    ? never
+    : Yielded
+  : never;
+
 /** Creates a functional directive mounted directly on a rendered DOM node. */
 export function craftNodeDirective<
   const Props extends Readonly<Record<string, unknown>>,

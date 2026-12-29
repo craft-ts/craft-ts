@@ -1,9 +1,17 @@
-import { craftNodeDirective, type CraftNodeDirective } from '@craft-ts/core';
+import {
+  craftNodeDirective,
+  type CraftCallbackYields,
+  type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
+} from '@craft-ts/core';
 
 export const EVENT_ACTION = Symbol('craft-event-action');
 
-export type EventActionOptions<EventType extends Event = Event> = {
-  readonly action: (event: EventType) => unknown;
+export type EventActionOptions<
+  EventType extends Event = Event,
+  Result = unknown,
+> = {
+  readonly action: (event: EventType) => Result;
   readonly preventDefault?: boolean;
   readonly stopPropagation?: boolean;
   readonly stopImmediatePropagation?: boolean;
@@ -15,14 +23,37 @@ export type EventActions = {
   >;
 };
 
-export type EventActionDirective = CraftNodeDirective<
-  Readonly<Record<never, never>>
-> & {
-  readonly [EVENT_ACTION]: EventActions;
+/** The same actions, keeping what each one returns under the name of its event. */
+type EventActionsReturning<Results> = {
+  readonly [Name in keyof Results &
+    keyof GlobalEventHandlersEventMap]?: EventActionOptions<
+    GlobalEventHandlersEventMap[Name],
+    Results[Name]
+  >;
 };
 
-/** Binds an action and its DOM event modifiers to the same element listener. */
-export function eventAction(actions: EventActions): EventActionDirective {
+type EventActionYields<Results> = {
+  [Name in keyof Results]: CraftCallbackYields<Results[Name]>;
+}[keyof Results];
+
+export type EventActionDirective<Yielded = never> = CraftNodeDirective<
+  Readonly<Record<never, never>>
+> &
+  CraftNodeDirectiveYieldsCarrier<Yielded> & {
+    readonly [EVENT_ACTION]: EventActions;
+  };
+
+/**
+ * Binds an action and its DOM event modifiers to the same element listener.
+ *
+ * A service read by an action has to be provided, like one read by an ordinary
+ * event attribute.
+ */
+export function eventAction<
+  Results extends { readonly [Name in keyof EventActions]?: unknown },
+>(
+  actions: EventActionsReturning<Results> & EventActions,
+): EventActionDirective<EventActionYields<Results>> {
   const directive = craftNodeDirective<Readonly<Record<never, never>>>(
     'eventAction',
     [],

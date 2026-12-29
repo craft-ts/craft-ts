@@ -2,7 +2,9 @@ import {
   craftNodeDirective,
   craftUntracked,
   executeYieldable,
+  type CraftCallbackYields,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
 } from '@craft-ts/core';
 import { ɵinjectCraftNodeEffectFactoryIn } from '@craft-ts/core/internal';
 import {
@@ -36,14 +38,22 @@ import {
  * );
  * ```
  */
-export function reachEnd(
+export function reachEnd<
+  ReachResult,
+  EnabledResult extends
+    | boolean
+    | Generator<unknown, boolean, unknown> = boolean,
+>(
   options: Omit<CraftVisibilityOptions, 'threshold'> &
     Readonly<{
       /** Read reactively; true when absent. */
-      reachEndEnabled?: () => boolean | Generator<unknown, boolean, unknown>;
-      onReachEnd: (element: Element) => unknown;
+      reachEndEnabled?: () => EnabledResult;
+      onReachEnd: (element: Element) => ReachResult;
     }>,
-): CraftNodeDirective<Readonly<Record<never, never>>> {
+): CraftNodeDirective<Readonly<Record<never, never>>> &
+  CraftNodeDirectiveYieldsCarrier<
+    CraftCallbackYields<ReachResult> | CraftCallbackYields<EnabledResult>
+  > {
   return craftNodeDirective('reachEnd', [], (context) => {
     if (ɵisServer()) return;
     const { element, injector } = context;
