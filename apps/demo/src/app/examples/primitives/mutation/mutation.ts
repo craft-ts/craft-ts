@@ -108,22 +108,14 @@ const MutationDemoComponent = craftComponent(
       div({ class: example.text }, [
         'User ',
         StatusComponent({
-          status: function* () {
-            const { userQuery } = yield* MutationDemoView();
-            return yield* userQuery.status();
-          },
+          status: MutationDemoView.userQuery.status,
         }),
-        ifNode(
-          'hasUser',
-          function* () {
-            const { userQuery } = yield* MutationDemoView();
-            return yield* userQuery.hasUser();
-          },
-          () =>
-            pre('UserValue', { class: example.code }, function* () {
-              const { userQuery } = yield* MutationDemoView();
-              return yield* userQuery.userValueJson();
-            }),
+        ifNode('hasUser', MutationDemoView.userQuery.hasUser, () =>
+          pre(
+            'UserValue',
+            { class: example.code },
+            MutationDemoView.userQuery.userValueJson,
+          ),
         ),
       ]),
       p(
@@ -148,10 +140,7 @@ const MutationDemoComponent = craftComponent(
             class: buttonUi.root,
             'data-variant': 'secondary',
             'data-testid': 'update-user-name',
-            disabled: function* () {
-              const { updateUserName } = yield* MutationDemoView();
-              return yield* updateUserName.isLoading();
-            },
+            disabled: MutationDemoView.updateUserName.isLoading,
             click: function* () {
               // This example intentionally demonstrates direct mutation wiring;
               // the form-based variant is covered by the full-demo example.
@@ -164,10 +153,7 @@ const MutationDemoComponent = craftComponent(
           [
             'Update name ',
             StatusComponent({
-              status: function* () {
-                const { updateUserName } = yield* MutationDemoView();
-                return yield* updateUserName.status();
-              },
+              status: MutationDemoView.updateUserName.status,
             }),
           ],
         ),

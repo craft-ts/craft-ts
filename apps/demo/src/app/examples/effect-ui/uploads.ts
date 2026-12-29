@@ -36,6 +36,7 @@ import {
   state,
   type CraftServiceInput,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
@@ -126,9 +127,10 @@ const EffectUploadRow = craftComponent(
         ),
       }),
       div({ class: example.row }, [
-        span({ class: example.itemTitle }, function* () {
-          return (yield* inputs.upload()).fileName;
-        }),
+        span(
+          { class: example.itemTitle },
+          deepYieldable(inputs.upload).fileName,
+        ),
         span({ class: example.hint }, EffectUploadRowView.sizeLabel),
         span(
           { class: badgeUi.root, 'data-tone': 'info' },

@@ -6,22 +6,16 @@ import {
   li,
   ul,
 } from '@craft-ts/component';
-import { state } from '@craft-ts/core';
+import { insertDeepYieldable, state } from '@craft-ts/core';
 import { surface } from '../ui/ui.style';
 import { initialTasks } from './task';
 
 export const TasksPage = craftComponent('TasksPage', function* () {
-  const tasks = yield* state('tasks', initialTasks);
+  const tasks = yield* state('tasks', initialTasks, insertDeepYieldable());
 
   return div({ class: surface.card }, [
     heading({ 'aria-label': 'Tasks' }, 'Tasks'),
-    ul(
-      forNode(tasks, { track: (task) => task.id }, (task) =>
-        li(function* () {
-          return (yield* task()).title;
-        }),
-      ),
-    ),
+    ul(forNode(tasks, { track: (task) => task.id }, (task) => li(task.title))),
   ]);
 });
 

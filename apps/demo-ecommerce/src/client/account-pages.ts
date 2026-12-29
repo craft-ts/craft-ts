@@ -52,17 +52,12 @@ export const LoginPage = craftComponent('EcommerceLoginPage', function* () {
           heading({ class: 'page-title' }, view.greeting),
           p({ class: 'lead' }, view.sessionSummary),
           div({ class: 'hero-actions center' }, [
-            ifNode(
-              'can-admin',
-              function* () {
-                return yield* session.isStaff();
-              },
-              () =>
-                a(
-                  'go-admin',
-                  { class: 'button' },
-                  'Ouvrir l’administration →',
-                ).pipe(CraftRouterLink({ to: 'admin' })),
+            ifNode('can-admin', session.isStaff, () =>
+              a(
+                'go-admin',
+                { class: 'button' },
+                'Ouvrir l’administration →',
+              ).pipe(CraftRouterLink({ to: 'admin' })),
             ),
             a(
               'go-shop',
