@@ -482,6 +482,124 @@ describe('navigateWhen', () => {
     await expect.poll(path).toBe('/nw/thanks/o1');
   });
 
+  describe('one change, one departure', () => {
+    const Area = craftComponent('NwOneArea', () =>
+      div([
+        p('NwOneArea'),
+        button({ class: 'mark', click: () => Order.paid.markPaid('o1') }, 'P'),
+        button(
+          { class: 'unmark', click: () => Order.paid.markPaid(undefined) },
+          'I',
+        ),
+        CraftRouterOutlet(),
+      ]),
+    );
+    // The page around stays on screen: its other reactions could go second.
+    const toSecondChild = function* () {
+      return (yield* Order.paid())
+        ? ({ to: 'nw/area/two' } as const)
+        : undefined;
+    };
+    const toOther = function* () {
+      return (yield* Order.paid()) ? ({ to: 'nw/other' } as const) : undefined;
+    };
+    const { nwOneChildRoutes } = craftRoutes('nwOneChild', [
+      craftRoute('one', {
+        ...loadCraftComponent(async () => page('NwOne')),
+        navigateWhen: { child: toOther },
+      }),
+      craftRoute('two', { ...loadCraftComponent(async () => page('NwTwo')) }),
+    ]);
+    const { nwQuietChildRoutes } = craftRoutes('nwQuietChild', [
+      craftRoute('one', { ...loadCraftComponent(async () => page('NwOne')) }),
+      craftRoute('two', { ...loadCraftComponent(async () => page('NwTwo')) }),
+    ]);
+    const area = { ...loadCraftComponent(async () => Area) };
+    const cases = [
+      {
+        of: 'two reactions of the parent',
+        routes: craftRoutes('nwOneTwo', [
+          craftRoute('nw/area', {
+            ...area,
+            children: nwQuietChildRoutes.toRoutes(),
+            navigateWhen: { first: toSecondChild, second: toOther },
+          }),
+          ...others,
+        ]).nwOneTwoRoutes.toRoutes(),
+      },
+      {
+        of: 'three reactions of the parent',
+        routes: craftRoutes('nwOneThree', [
+          craftRoute('nw/area', {
+            ...area,
+            children: nwQuietChildRoutes.toRoutes(),
+            navigateWhen: {
+              first: toSecondChild,
+              second: toOther,
+              third: thanksOnce,
+            },
+          }),
+          ...others,
+        ]).nwOneThreeRoutes.toRoutes(),
+      },
+      {
+        of: 'the parent and its child',
+        routes: craftRoutes('nwOneBoth', [
+          craftRoute('nw/area', {
+            ...area,
+            children: nwOneChildRoutes.toRoutes(),
+            navigateWhen: { first: toSecondChild },
+          }),
+          ...others,
+        ]).nwOneBothRoutes.toRoutes(),
+      },
+    ];
+
+    it.each(cases)('$of: the first wins', async ({ routes }) => {
+      const view = await open(routes, '/nw/area/one');
+      await expect.poll(view.text).toContain('NwOne');
+      const starts: string[] = [];
+      view.router.events?.subscribe((event) => {
+        if (event.type === 'NavigationStart') starts.push(event.url);
+      });
+      view.click('.mark');
+      await expect.poll(view.text).toContain('NwTwo');
+      await quiet();
+      expect(path()).toBe('/nw/area/two');
+      expect(starts).toEqual(['/nw/area/two']);
+      expect(traced).toEqual(['first → /nw/area/two']);
+    });
+
+    it('a reaction that lost goes on the next change', async () => {
+      const { nwOneNextRoutes } = craftRoutes('nwOneNext', [
+        craftRoute('nw/area', {
+          ...area,
+          children: nwQuietChildRoutes.toRoutes(),
+          navigateWhen: {
+            first: function* () {
+              return (yield* Order.paid()) && path() === '/nw/area/one'
+                ? { to: 'nw/area/two' }
+                : undefined;
+            },
+            second: toOther,
+          },
+        }),
+        ...others,
+      ]);
+      const view = await open(nwOneNextRoutes.toRoutes(), '/nw/area/one');
+      await expect.poll(view.text).toContain('NwOne');
+      view.click('.mark');
+      await expect.poll(view.text).toContain('NwTwo');
+      await quiet();
+      view.click('.unmark');
+      await quiet();
+      expect(path()).toBe('/nw/area/two');
+      view.click('.mark');
+      await expect.poll(path).toBe('/nw/other');
+      expect(traced).toEqual(['first → /nw/area/two', 'second → /nw/other']);
+    });
+  });
+
   it('stops two pages that send to each other, and says which', async () => {
     const { Beat, provideBeat } = craftService(
       { name: 'Beat', providedIn: 'toProvide' },

@@ -148,6 +148,9 @@ const CRAFT_NAVIGATE_WHEN = ɵcraftAppState('CraftNavigateWhen', () => {
       schedule();
       return;
     }
+    // One change, one departure: what else it made ready lost to this one. A
+    // page that stays, around the one left, would send the visitor on again.
+    ready.clear();
     const now = temporal.now();
     if (now - lastAt > CHAIN_GAP_MS) chain = [];
     lastAt = now;
@@ -155,7 +158,6 @@ const CRAFT_NAVIGATE_WHEN = ɵcraftAppState('CraftNavigateWhen', () => {
     if (chain.length > ɵCRAFT_MAX_REDIRECTS) {
       errorHandler.handleError(ɵnavigateWhenLoopError(chain));
       chain = [];
-      ready.clear();
       return;
     }
     navigating = true;
