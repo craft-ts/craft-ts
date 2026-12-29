@@ -9,6 +9,9 @@ import type {
   MergeChannelUnion,
   SealChannels,
   SERVICE_HELPER_DEPENDENCIES,
+  CraftLinkAddressCarrier,
+  CraftNavigationKey,
+  CraftNavigationTable,
   CraftNodeDirective,
   CRAFT_NODE_DIRECTIVE_YIELDS,
   CraftLazyLoadHelpers,
@@ -35,6 +38,7 @@ import {
   isCraftNodeDirective,
   isGenerator,
 } from '@craft-ts/core';
+import { ɵCRAFT_NAMED_LINK } from '@craft-ts/core/internal';
 import type {
   CraftComponent,
   CraftDirectiveTemplateDependencies,
@@ -313,6 +317,10 @@ type CraftBindingDependenciesOf<Value> = Value extends (
     ? {}
     : ServiceDependencyMapFromYielded<Yielded>
   : {};
+
+/** The services read by generators the renderer drives, merged. */
+export type CraftBindingDependencies<Value> =
+  MergedCraftNodeChildrenDependencies<Value>;
 
 type MergedCraftNodeChildrenDependencies<Value> = {
   [Key in keyof UnionToIntersection<
@@ -747,6 +755,19 @@ type CraftNodeDirectiveDependencies<Directive> =
       : never
     : never;
 
+/** A link with an address of its own no longer asks for the one of its name. */
+type DependenciesOnceLinked<
+  Dependencies,
+  Directive,
+  LocalName extends string | undefined,
+> = keyof CraftLinkAddressCarrier extends keyof Directive
+  ? Dependencies extends unknown
+    ? CraftNavigationKey<Extract<LocalName, string>> extends keyof Dependencies
+      ? never
+      : Dependencies
+    : never
+  : Dependencies;
+
 export type PipedCraftNodeDirective<
   Dependencies extends object,
   Exceptions extends string,
@@ -760,7 +781,8 @@ export type PipedCraftNodeDirective<
   Children extends CraftNodeChildren = CraftNodeChildren,
   LocalName extends string | undefined = string | undefined,
 > = ElementNode<
-  Dependencies | CraftNodeDirectiveDependencies<Directive>,
+  | DependenciesOnceLinked<Dependencies, Directive, LocalName>
+  | CraftNodeDirectiveDependencies<Directive>,
   Tag,
   Props,
   Children,
@@ -1244,6 +1266,30 @@ export interface HeadingSectionNode<
   readonly children: Children;
 }
 
+/**
+ * Answers navigations of its subtree without a DOM wrapper: the component above
+ * a link speaks before the route. What it does not answer goes on rising.
+ */
+export interface NavigationsNode<
+  Dependencies extends object = {},
+  Children extends CraftNodeChildren = CraftNodeChildren,
+> extends CraftNodeDepsCarrier<Dependencies>,
+    CraftChannelsCarrier<CraftNodeChildrenChannels<Children>>,
+    CraftNodeExceptionsCarrier<CraftNodeChildrenExceptions<Children>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Children>>,
+    CraftNodeSettledExceptionsCarrier<
+      CraftNodeChildrenSettledExceptions<Children>
+    >,
+    CraftNodeHeadingNeedCarrier<CraftNodeChildrenHeadingNeed<Children>>,
+    CraftNodeFieldExceptionsCarrier<
+      CraftNodeChildrenRawFieldExceptions<Children>
+    > {
+  readonly kind: 'navigations';
+  readonly [CRAFT_NODE]: true;
+  readonly table: CraftNavigationTable;
+  readonly children: Children;
+}
+
 export type DeferTrigger = 'immediate' | 'idle' | 'viewport' | 'interaction';
 
 export interface DeferNode<
@@ -1384,6 +1430,7 @@ export type CraftNode =
   | IfNode<any, any, any, any>
   | HeadingNode<any, any, any>
   | HeadingSectionNode<any, any>
+  | NavigationsNode<any, any>
   | DeferNode<any, any, any>
   | CatchNode<any, any>
   | PendingNode<any, any, any, any>
@@ -2169,10 +2216,22 @@ function applyCraftNodeDirective(
     ...node,
     props,
     [CRAFT_NODE_DIRECTIVES]: [
-      ...(node[CRAFT_NODE_DIRECTIVES] ?? []),
+      ...withoutNamedLink(node[CRAFT_NODE_DIRECTIVES] ?? [], definition.name),
       { directive, inputs },
     ],
   });
+}
+
+/** `CraftRouterLink` gives the address: the name of the link asks for none. */
+function withoutNamedLink<
+  Applied extends { readonly directive: CraftNodeDirective<any> },
+>(applied: readonly Applied[], added: string): readonly Applied[] {
+  return added === 'CraftRouterLink'
+    ? applied.filter(
+        ({ directive }) =>
+          directive[CRAFT_NODE_DIRECTIVE].name !== ɵCRAFT_NAMED_LINK,
+      )
+    : applied;
 }
 
 /**

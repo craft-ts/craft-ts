@@ -9,6 +9,7 @@ import {
   ɵdestroyCraftOwner,
   ɵregisterCraftTarget,
   ɵchildCraftRenderIdentity,
+  ɵprovideCraftNavigations,
 } from '@craft-ts/core/internal';
 import {
   executeTemplateTrace,
@@ -32,6 +33,7 @@ import {
   type CraftNode,
   type CraftNodeChildren,
   type HeadingSectionNode,
+  type NavigationsNode,
   type ProjectionNode,
   type PortalNode,
   type TemplateNode,
@@ -848,6 +850,58 @@ export class HeadingSectionRenderedNode implements RenderedNode {
       () => {
         this.view.destroy(detached);
       },
+    ]);
+  }
+}
+
+export class NavigationsRenderedNode implements RenderedNode {
+  readonly kind = 'navigations';
+  private readonly view: FragmentRenderedNode;
+  private readonly answers: CraftInjector;
+  private node: NavigationsNode;
+
+  constructor(
+    node: NavigationsNode,
+    parent: NativeParent,
+    before: NativeNode | null,
+    context: RenderContext,
+  ) {
+    this.node = node;
+    this.answers = createCraftChildInjector(
+      [ɵprovideCraftNavigations(() => this.node.table)],
+      context.injector,
+      'CraftNavigations',
+    );
+    this.view = createFragment(
+      parent,
+      before,
+      childContext(context, { injector: this.answers }),
+      node.children,
+      'craft-navigations',
+    );
+  }
+
+  firstNode(): NativeNode {
+    return this.view.firstNode();
+  }
+
+  lastNode(): NativeNode {
+    return this.view.lastNode();
+  }
+
+  patch(node: CraftNode): boolean {
+    if (node.kind !== 'navigations') return false;
+    this.node = node;
+    this.view.patchChildren(node.children);
+    return true;
+  }
+
+  destroy(detached?: boolean): void {
+    ɵdestroyCraftOwner(this, [
+      () => {
+        this.view.destroy(detached);
+      },
+      () => this.answers.destroy(),
     ]);
   }
 }

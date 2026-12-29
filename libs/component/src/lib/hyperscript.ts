@@ -10,7 +10,8 @@ import type {
   ElementNode,
   RequireCaughtComponentExceptions,
 } from './render/vnode';
-import type { Yieldable } from '@craft-ts/core';
+import type { CraftNavigationNeedMap, Yieldable } from '@craft-ts/core';
+import { ɵcraftNamedLink } from '@craft-ts/core/internal';
 import { ɵElementVNode } from './render/vnode';
 
 type ClassValueResult =
@@ -421,19 +422,25 @@ export interface TagHelper<Tag extends ElementTagName> {
   >;
 }
 
+/** Whether what follows a string is its props: the string is then a name. */
+function isNamedProps<Props extends object>(
+  second: Props | CraftNodeChildren | null | undefined,
+): second is Props | null {
+  return (
+    second === null ||
+    (typeof second === 'object' &&
+      !Array.isArray(second) &&
+      !('kind' in second))
+  );
+}
+
 function tagHelper<Tag extends ElementTagName>(tag: Tag): TagHelper<Tag> {
   return ((
     first?: string | ElementPropsContext<Tag> | CraftNodeChildren | null,
     second?: ElementPropsContext<Tag> | CraftNodeChildren | null,
     third?: CraftNodeChildren,
   ) => {
-    if (
-      typeof first === 'string' &&
-      (second === null ||
-        (typeof second === 'object' &&
-          !Array.isArray(second) &&
-          !('kind' in second)))
-    ) {
+    if (typeof first === 'string' && isNamedProps(second)) {
       return hNamed(tag, first, second, third);
     }
 
@@ -648,7 +655,123 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
   >;
 }
 
-export const a = tagHelper('a');
+type AnchorProps = ElementPropsContext<'a'> & {
+  /**
+   * What the link gives to its navigation: an object, or the function or the
+   * generator that reads it. `null` while it is not known: the link then leads
+   * nowhere.
+   */
+  readonly data?: object;
+};
+
+/** What a named link gives to the route: what `data` is, or returns. */
+type NavigationDataOf<Props> = Props extends { readonly data: infer Source }
+  ? Source extends (...args: never[]) => infer Result
+    ? NonNullable<
+        Result extends Generator<unknown, infer Returned, never>
+          ? Returned
+          : Result
+      >
+    : NonNullable<Source>
+  : {};
+
+/** With an `href`, the name is only a name; without one, it is a navigation. */
+type NamedLinkNeed<Name extends string, Props> = 'href' extends keyof Props
+  ? never
+  : CraftNavigationNeedMap<Name, NavigationDataOf<Props>>;
+
+/** A link that cannot be a child yet: `.pipe(CraftRouterLink(…))` completes it. */
+export interface CraftIncompleteLink<Node extends { readonly pipe: unknown }> {
+  readonly ERROR_this_link_leads_nowhere: "Name its navigation, a('back', …), or give it an href, a({ href: '…' }, …)";
+  readonly pipe: Node['pipe'];
+}
+
+type AnchorNode<
+  Props extends object,
+  Children extends CraftNodeChildren,
+  Name extends string | undefined,
+  Need extends object = never,
+> = ElementNode<
+  CraftNodeDependencies<Props, Children> | Need,
+  'a',
+  Props,
+  Children,
+  Name,
+  string,
+  CraftNodeChildrenHandledExceptionCodes<Children>,
+  never
+>;
+
+/**
+ * A link says where it leads in one of two ways:
+ *
+ * - `a('back', …)` names its navigation, which the route answers in
+ *   `handleNavigations`, with what `data` gives;
+ * - `a({ href: 'https://…' }, …)` leaves the application, or goes to an anchor
+ *   of the page. A name given beside an `href` only names the link.
+ */
+export interface AnchorTagHelper {
+  <const Children extends CraftNodeChildren = CraftNodeChildren>(
+    children?: Children &
+      CraftNodeChildren &
+      RequireCaughtComponentExceptions<NoInfer<Children>>,
+  ): CraftIncompleteLink<
+    AnchorNode<Record<never, never>, Children, string | undefined>
+  >;
+  <
+    const Props extends AnchorProps,
+    const Children extends CraftNodeChildren = CraftNodeChildren,
+  >(
+    props: Props | null,
+    children?: Children &
+      CraftNodeChildren &
+      RequireCaughtComponentExceptions<NoInfer<Children>>,
+  ): 'href' extends keyof Props
+    ? AnchorNode<NoInfer<Props>, Children, string | undefined>
+    : CraftIncompleteLink<
+        AnchorNode<NoInfer<Props>, Children, string | undefined>
+      >;
+  <const Name extends string, const Props extends AnchorProps>(
+    name: Name,
+    props: Props | null,
+  ): AnchorNode<
+    NoInfer<Props>,
+    readonly [],
+    Name,
+    NamedLinkNeed<Name, NoInfer<Props>>
+  >;
+  <
+    const Name extends string,
+    const Props extends AnchorProps,
+    const Children extends CraftNodeChildren,
+  >(
+    name: Name,
+    props: Props | null,
+    children: Children &
+      CraftNodeChildren &
+      RequireCaughtComponentExceptions<NoInfer<Children>>,
+  ): AnchorNode<
+    NoInfer<Props>,
+    Children,
+    Name,
+    NamedLinkNeed<Name, NoInfer<Props>>
+  >;
+}
+
+const anchor = tagHelper('a');
+
+export const a = ((
+  first?: string | AnchorProps | CraftNodeChildren | null,
+  second?: AnchorProps | CraftNodeChildren | null,
+  third?: CraftNodeChildren,
+) => {
+  if (typeof first !== 'string' || !isNamedProps(second)) {
+    return anchor(first as never, second as never);
+  }
+  const { data, ...props } = second ?? {};
+  const link = anchor(first, props, third as never);
+  return 'href' in props ? link : link.pipe(ɵcraftNamedLink(first, data));
+}) as unknown as AnchorTagHelper;
 export const article = tagHelper('article');
 export const aside = tagHelper('aside');
 export const button = tagHelper('button');
