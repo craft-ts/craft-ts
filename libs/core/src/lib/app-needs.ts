@@ -207,7 +207,7 @@ type RoutesMessages<
   Routes extends readonly AnyCraftRouteDefinition[],
   Name extends string,
 > = number extends Routes['length']
-  ? `The routes of the "${Name}" collection are not visible to the type check. Fix: list them in craftRoutes('${Name}', [...]) without widening the array`
+  ? `The routes of the "${Name}" collection could not be read. Fix: correct first the errors reported inside craftRoutes('${Name}', [...]); without any, list the routes there without widening the array`
   :
       | MessagesOf<
           ValidateCascadeRoutesFile<

@@ -177,6 +177,31 @@ describe('renameNavigations', () => {
       .pipe(renameNavigations({ back: 'closeAgain' }));
   });
 
+  it('refuses a new name the route could not read', () => {
+    const text = 'closePanel' as string;
+    const pattern: `close${string}` = 'closePanel';
+    // @ts-expect-error write the new name in full letters
+    Panel().pipe(renameNavigations({ back: text }));
+    // @ts-expect-error write the new name in full letters
+    Panel().pipe(renameNavigations({ back: pattern }));
+    const maybe: { back?: 'closePanel' } = {};
+    // @ts-expect-error renamed or not: the route could not tell
+    Panel().pipe(renameNavigations(maybe));
+  });
+
+  it('asks an answer for each name of a union', () => {
+    const either = 'closePanel' as 'closePanel' | 'closeDrawer';
+    const Page = craftComponent('RenamedEither', () =>
+      div([Panel().pipe(renameNavigations({ back: either }))]),
+    );
+    expectTypeOf<NamesOf<typeof Page>>().toEqualTypeOf<
+      'closePanel' | 'closeDrawer' | 'open'
+    >();
+    expectTypeOf<DataOf<typeof Page, 'closeDrawer'>>().toEqualTypeOf<{
+      from: string;
+    }>();
+  });
+
   it('twice, exchanged, or towards a name that is already there', () => {
     const _Twice = craftComponent('RenamedTwice', () =>
       div([

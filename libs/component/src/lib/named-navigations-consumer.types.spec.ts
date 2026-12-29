@@ -2,7 +2,7 @@
 import {
   LibraryCard,
   LibraryPanel,
-} from '../../declaration-emit/src/review-navigations-library.types.spec';
+} from '../../declaration-emit/src/named-navigations-library.types.spec';
 import {
   craftRoute,
   craftRoutes,
@@ -21,7 +21,7 @@ type Exact<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
     ? true
     : false;
-function exact<T extends true>() {}
+const exact = <_Equal extends true>(): void => undefined;
 for (const Page of [LibraryCard, LibraryPanel] as const) {
   exact<Exact<keyof CraftNavigationsOf<typeof Page>, 'x'>>();
   const { consumerRoutes } = craftRoutes('consumer', [

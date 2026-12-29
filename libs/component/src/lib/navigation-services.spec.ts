@@ -320,6 +320,7 @@ describe('a value that is still loading', () => {
       craftRoute('svcrun', {
         ...loadCraftComponent(async () => Waiting),
         handleNavigations: {
+          // @ts-expect-error This answer waits for "offer". Kept to show what runs.
           openOffer: function* () {
             const { offer } = yield* Offer();
             const { productId } = yield* offer.settledValue();

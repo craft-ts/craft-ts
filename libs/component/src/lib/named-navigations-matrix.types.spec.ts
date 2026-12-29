@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// Characterization of dd6392085. Some cases intentionally exercise rejected
-// programs or pin unsafe behavior. Remove the expect-error comments to inspect
-// diagnostics. Every check uses the very same handler at runtime and in types.
+// Every way to name a navigation, give it data, rename it and answer it, both in
+// the types and at runtime: the handler the types check is the one that runs.
+// An `@ts-expect-error` starts with the name of its case; such a program is
+// refused, and what follows shows what it would do if a cast let it through.
 // S = service state, C = computed, F = forNode. The suffix indexes the fields
 // declared in Rv. Each link gets a fresh mount before its click.
 // Keep the repeated routes explicit to test contextual inference at each site.
@@ -1370,15 +1371,16 @@ function verify(
 // Dynamic
 {
   const Page = craftComponent('RvDynamic', () =>
+    // @ts-expect-error Dynamic (TS2769, TS2322)
     Leaf().pipe(renameNavigations({ x: 'y' as string })),
   );
   const { reviewRoutes } = craftRoutes('review', [
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error Dynamic on dd6392085 (TS7006)
+        // @ts-expect-error Dynamic (TS7006)
         y: (d) => {
-          // @ts-expect-error Dynamic on dd6392085 (TS2344)
+          // @ts-expect-error Dynamic (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'y');
         },
@@ -1394,13 +1396,12 @@ function verify(
     Leaf().pipe(renameNavigations({ x: mode() === 'a' ? 'y' : 'z' })),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error UnionName on dd6392085 (TS2322)
+    // @ts-expect-error UnionName (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
+      // @ts-expect-error UnionName (TS2322)
       handleNavigations: {
-        // @ts-expect-error UnionName on dd6392085 (TS2322, TS7006)
         y: (d) => {
-          // @ts-expect-error UnionName on dd6392085 (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'y');
         },
@@ -1799,13 +1800,13 @@ function verify(
 {
   const Page = craftComponent('RvAny', () => div([Leaf() as any]));
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error Any on dd6392085 (TS2322)
+    // @ts-expect-error Any (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error Any on dd6392085 (TS2322)
+        // @ts-expect-error Any (TS2322)
         x: (d) => {
-          // @ts-expect-error Any on dd6392085 (TS2344)
+          // @ts-expect-error Any (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'x');
         },
@@ -1824,13 +1825,13 @@ function verify(
     })(),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error Node on dd6392085 (TS2322)
+    // @ts-expect-error Node (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error Node on dd6392085 (TS2322)
+        // @ts-expect-error Node (TS2322)
         x: (d) => {
-          // @ts-expect-error Node on dd6392085 (TS2344)
+          // @ts-expect-error Node (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'x');
         },
@@ -1849,13 +1850,13 @@ function verify(
     })(),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error Child on dd6392085 (TS2322)
+    // @ts-expect-error Child (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error Child on dd6392085 (TS2322)
+        // @ts-expect-error Child (TS2322)
         x: (d) => {
-          // @ts-expect-error Child on dd6392085 (TS2344)
+          // @ts-expect-error Child (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'x');
         },
@@ -2132,7 +2133,6 @@ function verify(
 {
   const Page = craftComponent('RvRender', () => a('x', { data: one }, 'A'));
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error Render on dd6392085 (TS2322)
     craftRoute(
       'rvstart',
       {
@@ -2141,9 +2141,7 @@ function verify(
           return yield* fail();
         },
         handleNavigations: {
-          // @ts-expect-error Render on dd6392085 (TS2322)
           x: (d) => {
-            // @ts-expect-error Render on dd6392085 (TS2344)
             exact<Exact<typeof d, A>>();
             return target(d, 'x');
           },
@@ -2304,6 +2302,7 @@ const { GlobalRv } = craftService(
 // DirectUndefined
 {
   const Page = craftComponent('RvDirectUndefined', () =>
+    // @ts-expect-error DirectUndefined (TS2345)
     a('x', { data: undefined }, 'Z'),
   );
   const { reviewRoutes } = craftRoutes('review', [
@@ -2311,7 +2310,7 @@ const { GlobalRv } = craftService(
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
         x: (d) => {
-          exact<Exact<typeof d, never>>();
+          exact<Exact<typeof d, {}>>();
           return target(d, 'x');
         },
       },
@@ -2362,13 +2361,10 @@ const { GlobalRv } = craftService(
     a('x', { data: one, ...(mode() === 'a' ? {} : { href: '/other' }) }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OptionalHref on dd6392085 (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error OptionalHref on dd6392085 (TS2322)
         x: (d) => {
-          // @ts-expect-error OptionalHref on dd6392085 (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'x');
         },
@@ -2388,7 +2384,7 @@ const { GlobalRv } = craftService(
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
         x: (d) => {
-          exact<Exact<typeof d, {}>>();
+          exact<Exact<typeof d, A | {}>>();
           return target(d, 'x');
         },
       },
@@ -2397,17 +2393,37 @@ const { GlobalRv } = craftService(
   verify('OptionalData', reviewRoutes.toRoutes(), [one], [], '/rvstart');
 }
 
+// OptionalField
+{
+  const sometimes: { data?: A } = { data: one };
+  const Page = craftComponent('RvOptionalField', () =>
+    a('x', mode() === 'a' ? sometimes : {}, 'A'),
+  );
+  const { reviewRoutes } = craftRoutes('review', [
+    craftRoute('rvstart', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        x: (d) => {
+          exact<Exact<typeof d, A | {}>>();
+          return target(d, 'x');
+        },
+      },
+    }).withProviders(() => [provideRv()]),
+  ]);
+  verify('OptionalField', reviewRoutes.toRoutes(), [one], [], '/rvstart');
+}
+
 // UnknownRename
 {
   const Page = craftComponent('RvUnknownRename', () =>
-    // @ts-expect-error UnknownRename on dd6392085 (TS2769, TS2322)
+    // @ts-expect-error UnknownRename (TS2769, TS2322)
     Leaf().pipe(renameNavigations({ oops: 'y' })),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error UnknownRename on dd6392085 (TS2322)
+    // @ts-expect-error UnknownRename (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
-      // @ts-expect-error UnknownRename on dd6392085 (TS2322)
+      // @ts-expect-error UnknownRename (TS2322)
       handleNavigations: {
         x: (d) => {
           exact<Exact<typeof d, A>>();
@@ -2423,7 +2439,7 @@ const { GlobalRv } = craftService(
 {
   const Page = craftComponent('RvExtra', () => a('x', { data: one }, 'A'));
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error Extra on dd6392085 (TS2322)
+    // @ts-expect-error Extra (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
@@ -2431,7 +2447,7 @@ const { GlobalRv } = craftService(
           exact<Exact<typeof d, A>>();
           return target(d, 'x');
         },
-        // @ts-expect-error Extra on dd6392085 (TS2322)
+        // @ts-expect-error Extra (TS2322)
         oops: () => ({ to: 'rvstart' }),
       },
     }).withProviders(() => [provideRv()]),
@@ -2445,19 +2461,14 @@ const { GlobalRv } = craftService(
     Leaf().pipe(renameNavigations({ x: mode() === 'a' ? 'y' : 'z' })),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error UnionBoth on dd6392085 (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error UnionBoth on dd6392085 (TS2322, TS7006)
         y: (d) => {
-          // @ts-expect-error UnionBoth on dd6392085 (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'y');
         },
-        // @ts-expect-error UnionBoth on dd6392085 (TS2322, TS7006)
         z: (d) => {
-          // @ts-expect-error UnionBoth on dd6392085 (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'z');
         },
@@ -3766,9 +3777,11 @@ const D5 = craftComponent('RvD5', () => D4());
     a('x', { data: one, ...(mode() === 'a' ? {} : { href: '/other' }) }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
+    // @ts-expect-error OmitHref (TS2345)
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error OmitHref (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('OmitHref', reviewRoutes.toRoutes(), /not answered/, '/rvstart');
@@ -3777,14 +3790,15 @@ const D5 = craftComponent('RvD5', () => D4());
 // OmitDynamic
 {
   const Page = craftComponent('RvOmitDynamic', () =>
+    // @ts-expect-error OmitDynamic (TS2769, TS2322)
     Leaf().pipe(renameNavigations({ x: 'y' as string })),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OmitDynamic on dd6392085 (TS2345)
+    // @ts-expect-error OmitDynamic (TS2345)
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitDynamic on dd6392085 (TS2322)
+  // @ts-expect-error OmitDynamic (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('OmitDynamic', reviewRoutes.toRoutes(), /not answered/, '/rvstart');
@@ -3794,11 +3808,11 @@ const D5 = craftComponent('RvD5', () => D4());
 {
   const Page = craftComponent('RvOmitNull', () => a('x', null, 'A'));
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OmitNull on dd6392085 (TS2345)
+    // @ts-expect-error OmitNull (TS2345)
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitNull on dd6392085 (TS2322)
+  // @ts-expect-error OmitNull (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('OmitNull', reviewRoutes.toRoutes(), /not answered/, '/rvstart');
@@ -3808,11 +3822,11 @@ const D5 = craftComponent('RvD5', () => D4());
 {
   const Page = craftComponent('RvOmitNormal', () => Leaf());
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OmitNormal on dd6392085 (TS2345)
+    // @ts-expect-error OmitNormal (TS2345)
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitNormal on dd6392085 (TS2322)
+  // @ts-expect-error OmitNormal (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('OmitNormal', reviewRoutes.toRoutes(), /not answered/, '/rvstart');
@@ -3833,7 +3847,7 @@ const D5 = craftComponent('RvD5', () => D4());
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitLocalService on dd6392085 (TS2322)
+  // @ts-expect-error OmitLocalService (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused(
@@ -3860,7 +3874,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitRouteService on dd6392085 (TS2322)
+  // @ts-expect-error OmitRouteService (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused(
@@ -3894,6 +3908,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error OmitParentService (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused(
@@ -3921,7 +3936,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitField on dd6392085 (TS2322)
+  // @ts-expect-error OmitField (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('OmitField', reviewRoutes.toRoutes(), /Rv|provider/i, '/rvstart');
@@ -3933,10 +3948,10 @@ const D5 = craftComponent('RvD5', () => D4());
     div([a('x', { data: one }, 'A'), a('y', { data: two }, 'B')]),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OmitPartial on dd6392085 (TS2322)
+    // @ts-expect-error OmitPartial (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
-      // @ts-expect-error OmitPartial on dd6392085 (TS2322)
+      // @ts-expect-error OmitPartial (TS2322)
       handleNavigations: {
         x: (d) => {
           exact<Exact<typeof d, A>>();
@@ -3946,7 +3961,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitPartial on dd6392085 (TS2322)
+  // @ts-expect-error OmitPartial (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('OmitPartial', reviewRoutes.toRoutes(), /not answered/, '/rvstart');
@@ -3955,11 +3970,13 @@ const D5 = craftComponent('RvD5', () => D4());
 // OmitUndefined
 {
   const Page = craftComponent('RvOmitUndefined', () =>
+    // @ts-expect-error OmitUndefined (TS2345)
     a('x', { data: undefined }, 'Z'),
   );
   const { reviewRoutes } = craftRoutes('review', [
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
+      // @ts-expect-error OmitUndefined (TS2322)
       handleNavigations: { x: (d: B) => target(d.sku.toFixed()) },
     }),
   ]);
@@ -3975,11 +3992,11 @@ const D5 = craftComponent('RvD5', () => D4());
     a('x', { data: one }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OmitWrongPath on dd6392085 (TS2322)
+    // @ts-expect-error OmitWrongPath (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error OmitWrongPath on dd6392085 (TS2322)
+        // @ts-expect-error OmitWrongPath (TS2322)
         x: (d) => {
           exact<Exact<typeof d, A>>();
           return { to: 'wrong' };
@@ -3988,7 +4005,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitWrongPath on dd6392085 (TS2322)
+  // @ts-expect-error OmitWrongPath (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   it('WrongPath', async () => {
@@ -4007,11 +4024,11 @@ const D5 = craftComponent('RvD5', () => D4());
     a('x', { data: one }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OmitWrongParams on dd6392085 (TS2322)
+    // @ts-expect-error OmitWrongParams (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error OmitWrongParams on dd6392085 (TS2322)
+        // @ts-expect-error OmitWrongParams (TS2322)
         x: (d) => {
           exact<Exact<typeof d, A>>();
           return { to: 'rv/:id', params: { bad: d.id } };
@@ -4020,7 +4037,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitWrongParams on dd6392085 (TS2322)
+  // @ts-expect-error OmitWrongParams (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('WrongParams', reviewRoutes.toRoutes(), /Missing route param/);
@@ -4038,7 +4055,7 @@ const D5 = craftComponent('RvD5', () => D4());
         x: (d) => {
           exact<Exact<typeof d, A>>();
           return historyBack({
-            // @ts-expect-error OmitWrongBack on dd6392085 (TS2353)
+            // @ts-expect-error OmitWrongBack (TS2353)
             fallback: { to: 'rv/:id', params: { bad: d.id } },
           });
         },
@@ -4057,11 +4074,11 @@ const D5 = craftComponent('RvD5', () => D4());
     a('x', { data: one }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error OmitWrongGen on dd6392085 (TS2322)
+    // @ts-expect-error OmitWrongGen (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error OmitWrongGen on dd6392085 (TS2322)
+        // @ts-expect-error OmitWrongGen (TS2322)
         x: function* (d) {
           exact<Exact<typeof d, A>>();
           yield* GlobalRv.item();
@@ -4071,7 +4088,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error OmitWrongGen on dd6392085 (TS2322)
+  // @ts-expect-error OmitWrongGen (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   it('WrongGen', async () => {
@@ -4105,13 +4122,14 @@ const D5 = craftComponent('RvD5', () => D4());
   });
   const { reviewRoutes } = craftRoutes('review', [parent]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error LoadMissing (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
 
   exact<
     Exact<
       keyof (typeof reviewRoutes.META_DATA)[0]['missingProvider'],
-      'CraftRouter'
+      'CraftRouter' | 'Rv'
     >
   >();
   exact<Exact<keyof (typeof reviewRoutes.META_DATA)[0]['deps'], 'Rv'>>();
@@ -4144,13 +4162,14 @@ const D5 = craftComponent('RvD5', () => D4());
   });
   const { reviewRoutes } = craftRoutes('review', [parent]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error ArrMissing (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
 
   exact<
     Exact<
       keyof (typeof reviewRoutes.META_DATA)[0]['missingProvider'],
-      'CraftRouter'
+      'CraftRouter' | 'Rv'
     >
   >();
   exact<Exact<keyof (typeof reviewRoutes.META_DATA)[0]['deps'], 'Rv'>>();
@@ -4183,13 +4202,14 @@ const D5 = craftComponent('RvD5', () => D4());
   });
   const { reviewRoutes } = craftRoutes('review', [parent]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error ParentExplicit (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
 
   exact<
     Exact<
       keyof (typeof reviewRoutes.META_DATA)[0]['missingProvider'],
-      'CraftRouter'
+      'CraftRouter' | 'Rv'
     >
   >();
   exact<Exact<keyof (typeof reviewRoutes.META_DATA)[0]['deps'], 'Rv'>>();
@@ -4222,13 +4242,14 @@ const D5 = craftComponent('RvD5', () => D4());
   });
   const { reviewRoutes } = craftRoutes('review', [parent]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error ParentShort (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
 
   exact<
     Exact<
       keyof (typeof reviewRoutes.META_DATA)[0]['missingProvider'],
-      'CraftRouter'
+      'CraftRouter' | 'Rv'
     >
   >();
   exact<Exact<keyof (typeof reviewRoutes.META_DATA)[0]['deps'], 'Rv'>>();
@@ -4250,7 +4271,7 @@ const D5 = craftComponent('RvD5', () => D4());
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
         x: (d) => {
-          exact<Exact<typeof d, {}>>();
+          exact<Exact<typeof d, A | {}>>();
           return target(d, 'x');
         },
       },
@@ -4391,9 +4412,7 @@ const D5 = craftComponent('RvD5', () => D4());
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error NewName on dd6392085 (TS2322)
         y: () => target(one, 'y'),
-        // @ts-expect-error NewName on dd6392085 (TS2322)
         z: () => target(one, 'z'),
       },
     }).withProviders(() => [provideRv()]),
@@ -4404,6 +4423,7 @@ const D5 = craftComponent('RvD5', () => D4());
 // StringName
 {
   const Page = craftComponent('RvStringName', () =>
+    // @ts-expect-error StringName (TS2769, TS2322)
     Leaf().pipe(renameNavigations({ x: 'y' as string })),
   );
   const { reviewRoutes } = craftRoutes('review', [
@@ -4417,8 +4437,9 @@ const D5 = craftComponent('RvD5', () => D4());
 
 // StringTypo
 {
-  const name: string = 'y';
+  const name = 'y' as string;
   const Page = craftComponent('RvStringTypo', () =>
+    // @ts-expect-error StringTypo (TS2769, TS2322)
     Leaf().pipe(renameNavigations({ x: name })),
   );
   const { reviewRoutes } = craftRoutes('review', [
@@ -4428,7 +4449,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error StringTypo on dd6392085 (TS2322)
+  // @ts-expect-error StringTypo (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('StringTypo', reviewRoutes.toRoutes(), /not answered/);
@@ -4525,7 +4546,7 @@ const D5 = craftComponent('RvD5', () => D4());
       {
         type: 'button',
         *click() {
-          // @ts-expect-error ButtonUndefined on dd6392085 (TS2345)
+          // @ts-expect-error ButtonUndefined (TS2345)
           yield* navigate('x', undefined);
         },
       },
@@ -4537,7 +4558,7 @@ const D5 = craftComponent('RvD5', () => D4());
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
         x: (d) => {
-          // @ts-expect-error ButtonUndefined on dd6392085 (TS2344)
+          // @ts-expect-error ButtonUndefined (TS2344)
           exact<Exact<typeof d, {}>>();
           return target(d, 'x');
         },
@@ -4550,7 +4571,7 @@ const D5 = craftComponent('RvD5', () => D4());
 // DirectNull
 {
   const Page = craftComponent('RvDirectNull', () =>
-    // @ts-expect-error DirectNull on dd6392085 (TS2322)
+    // @ts-expect-error DirectNull (TS2322)
     a('x', { data: null }, 'Z'),
   );
   const { reviewRoutes } = craftRoutes('review', [
@@ -4619,9 +4640,11 @@ const D5 = craftComponent('RvD5', () => D4());
     a('x', { data: one }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
+    // @ts-expect-error HandlerException (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
+        // @ts-expect-error HandlerException (TS2322)
         x: function* (d) {
           exact<Exact<typeof d, A>>();
           yield* fail();
@@ -4721,6 +4744,7 @@ const D5 = craftComponent('RvD5', () => D4());
   let caught = '';
   const { SvcFromGlobal } = craftService(
     { name: 'SvcFromGlobal', providedIn: 'global' },
+    // @ts-expect-error FromGlobal (TS2769)
     function* () {
       yield* craftMethod('go', function* () {
         yield* navigate('x', one);
@@ -4734,6 +4758,7 @@ const D5 = craftComponent('RvD5', () => D4());
         type: 'button',
         click: () => {
           try {
+            // @ts-expect-error FromGlobal (TS18046)
             svc.go();
           } catch (e) {
             caught = String(e);
@@ -4745,10 +4770,13 @@ const D5 = craftComponent('RvD5', () => D4());
   });
   const Page = craftComponent('RvPageFromGlobal', () => Child());
   const { reviewRoutes } = craftRoutes('review', [
+    // @ts-expect-error FromGlobal (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
+        // @ts-expect-error FromGlobal (TS2322)
         x: (d) => {
+          // @ts-expect-error FromGlobal (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d, 'x');
         },
@@ -4756,6 +4784,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error FromGlobal (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   it('FromGlobal', async () => {
@@ -4795,6 +4824,7 @@ const D5 = craftComponent('RvD5', () => D4());
   });
   const Page = craftComponent('RvPageAboveLocal', () =>
     handleNavigations(Child(), {
+      // @ts-expect-error AboveLocal (TS2322)
       x: (d) => {
         exact<Exact<typeof d, A>>();
         return target(d, 'x');
@@ -4823,6 +4853,7 @@ const D5 = craftComponent('RvD5', () => D4());
     craftRoute('rvsafe', { ...loadCraftComponent(async () => Empty) }),
     craftRoute(
       'rvstart',
+      // @ts-expect-error RenderOmitted (TS2345)
       {
         ...loadCraftComponent(async () => Empty),
         canActivate: function* () {
@@ -4837,7 +4868,7 @@ const D5 = craftComponent('RvD5', () => D4());
     ),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error RenderOmitted on dd6392085 (TS2322)
+  // @ts-expect-error RenderOmitted (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   it('RenderOmitted', async () => {
@@ -4855,9 +4886,11 @@ const D5 = craftComponent('RvD5', () => D4());
     a('x', { data: one }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
+    // @ts-expect-error HandlerAwait (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
+        // @ts-expect-error HandlerAwait (TS2322)
         x: function* (d) {
           exact<Exact<typeof d, A>>();
           const item = yield* craftAwait(Promise.resolve(d));
@@ -4899,11 +4932,11 @@ const D5 = craftComponent('RvD5', () => D4());
     a('x', { data: one }, 'A'),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error HandlerWrongField on dd6392085 (TS2322)
+    // @ts-expect-error HandlerWrongField (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
       handleNavigations: {
-        // @ts-expect-error HandlerWrongField on dd6392085 (TS2322)
+        // @ts-expect-error HandlerWrongField (TS2322)
         x: function* (d) {
           exact<Exact<typeof d, A>>();
           const item = yield* Rv.item();
@@ -4921,7 +4954,7 @@ const D5 = craftComponent('RvD5', () => D4());
   const { reviewRoutes } = craftRoutes('review', [
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
-      // @ts-expect-error BadData on dd6392085 (TS2322)
+      // @ts-expect-error BadData (TS2322)
       handleNavigations: { x: (d: B) => target(d) },
     }).withProviders(() => [provideRv()]),
   ]);
@@ -4936,7 +4969,7 @@ const D5 = craftComponent('RvD5', () => D4());
   const { reviewRoutes } = craftRoutes('review', [
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
-      // @ts-expect-error NoDataUnion on dd6392085 (TS2322)
+      // @ts-expect-error NoDataUnion (TS2322)
       handleNavigations: { x: (d: A) => target(d) },
     }).withProviders(() => [provideRv()]),
   ]);
@@ -4951,7 +4984,7 @@ const D5 = craftComponent('RvD5', () => D4());
   const { reviewRoutes } = craftRoutes('review', [
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
-      // @ts-expect-error PairWrong on dd6392085 (TS2322)
+      // @ts-expect-error PairWrong (TS2322)
       handleNavigations: { x: (d: A) => target(d) },
     }).withProviders(() => [provideRv()]),
   ]);
@@ -4986,8 +5019,9 @@ const D5 = craftComponent('RvD5', () => D4());
 
 // ValidString
 {
-  const name: string = 'y';
+  const name = 'y' as string;
   const Page = craftComponent('RvValidString', () =>
+    // @ts-expect-error ValidString (TS2769, TS2322)
     Leaf().pipe(renameNavigations({ x: name })),
   );
   const { reviewRoutes } = craftRoutes('review', [
@@ -4997,7 +5031,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error ValidString on dd6392085 (TS2322)
+  // @ts-expect-error ValidString (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   verify('ValidString', reviewRoutes.toRoutes(), [one], ['y']);
@@ -5020,6 +5054,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error CommonService (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('CommonService', reviewRoutes.toRoutes(), /RvServiceToken/);
@@ -5043,9 +5078,11 @@ const D5 = craftComponent('RvD5', () => D4());
     },
   );
   const { reviewRoutes } = craftRoutes('review', [
+    // @ts-expect-error QueryHandler (TS2322)
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Leaf),
       handleNavigations: {
+        // @ts-expect-error QueryHandler (TS2322)
         x: function* (d) {
           exact<Exact<typeof d, A>>();
           const item = yield* Loading.selected();
@@ -5054,19 +5091,24 @@ const D5 = craftComponent('RvD5', () => D4());
       },
     }).withProviders(() => [provideLoading()]),
   ]);
-  refused('QueryHandler', reviewRoutes.toRoutes(), /not settled/);
+  it('QueryHandler', async () => {
+    // Refused above; a cast would leave the link inactive, not break the page.
+    const { el } = await mount(reviewRoutes.toRoutes());
+    await expect.poll(() => !!el.querySelector('a')).toBe(true);
+    expect(el.querySelector('a')!.hasAttribute('href')).toBe(false);
+  });
 }
 
 // RawLazyAnswer
 {
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error RawLazyAnswer on dd6392085 (TS2322)
+    // @ts-expect-error RawLazyAnswer (TS2322)
     craftRoute('rvstart', {
       loadComponent: async () => Leaf,
       handleNavigations: {
-        // @ts-expect-error RawLazyAnswer on dd6392085 (TS2322)
+        // @ts-expect-error RawLazyAnswer (TS2322)
         x: (d) => {
-          // @ts-expect-error RawLazyAnswer on dd6392085 (TS2344)
+          // @ts-expect-error RawLazyAnswer (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d);
         },
@@ -5074,7 +5116,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error RawLazyAnswer on dd6392085 (TS2322)
+  // @ts-expect-error RawLazyAnswer (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   verify('RawLazyAnswer', reviewRoutes.toRoutes(), [one], [], '/rvstart');
@@ -5086,7 +5128,7 @@ const D5 = craftComponent('RvD5', () => D4());
     craftRoute('rvstart', { loadComponent: async () => Leaf }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error RawLazyOmit on dd6392085 (TS2322)
+  // @ts-expect-error RawLazyOmit (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('RawLazyOmit', reviewRoutes.toRoutes(), /not answered/, '/rvstart');
@@ -5095,13 +5137,13 @@ const D5 = craftComponent('RvD5', () => D4());
 // RawArrayAnswer
 {
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error RawArrayAnswer on dd6392085 (TS2322)
+    // @ts-expect-error RawArrayAnswer (TS2322)
     craftRoute('rvstart', {
       loadChildren: async () => [{ path: 'sub', component: Leaf }],
       handleNavigations: {
-        // @ts-expect-error RawArrayAnswer on dd6392085 (TS2322)
+        // @ts-expect-error RawArrayAnswer (TS2322)
         x: (d) => {
-          // @ts-expect-error RawArrayAnswer on dd6392085 (TS2344)
+          // @ts-expect-error RawArrayAnswer (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d);
         },
@@ -5109,7 +5151,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error RawArrayAnswer on dd6392085 (TS2322)
+  // @ts-expect-error RawArrayAnswer (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   verify('RawArrayAnswer', reviewRoutes.toRoutes(), [one], [], '/rvstart/sub');
@@ -5123,7 +5165,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error RawArrayOmit on dd6392085 (TS2322)
+  // @ts-expect-error RawArrayOmit (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused(
@@ -5137,15 +5179,15 @@ const D5 = craftComponent('RvD5', () => D4());
 // RawLoadAnswer
 {
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error RawLoadAnswer on dd6392085 (TS2322)
+    // @ts-expect-error RawLoadAnswer (TS2322)
     craftRoute('rvstart', {
       loadChildren: async () => [
         { path: 'sub', ...loadCraftComponent(async () => Leaf) },
       ],
       handleNavigations: {
-        // @ts-expect-error RawLoadAnswer on dd6392085 (TS2322)
+        // @ts-expect-error RawLoadAnswer (TS2322)
         x: (d) => {
-          // @ts-expect-error RawLoadAnswer on dd6392085 (TS2344)
+          // @ts-expect-error RawLoadAnswer (TS2344)
           exact<Exact<typeof d, A>>();
           return target(d);
         },
@@ -5153,7 +5195,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error RawLoadAnswer on dd6392085 (TS2322)
+  // @ts-expect-error RawLoadAnswer (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   verify('RawLoadAnswer', reviewRoutes.toRoutes(), [one], [], '/rvstart/sub');
@@ -5169,7 +5211,7 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error RawLoadOmit on dd6392085 (TS2322)
+  // @ts-expect-error RawLoadOmit (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused(
@@ -5189,11 +5231,11 @@ const D5 = craftComponent('RvD5', () => D4());
     })(),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error MissingVariable on dd6392085 (TS2345)
+    // @ts-expect-error MissingVariable (TS2345)
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error MissingVariable on dd6392085 (TS2322)
+  // @ts-expect-error MissingVariable (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('MissingVariable', reviewRoutes.toRoutes(), /not answered/);
@@ -5205,11 +5247,11 @@ const D5 = craftComponent('RvD5', () => D4());
     div([one].map((item) => a('x', { data: item }, 'A'))),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error MissingMap on dd6392085 (TS2345)
+    // @ts-expect-error MissingMap (TS2345)
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error MissingMap on dd6392085 (TS2322)
+  // @ts-expect-error MissingMap (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('MissingMap', reviewRoutes.toRoutes(), /not answered/);
@@ -5221,11 +5263,11 @@ const D5 = craftComponent('RvD5', () => D4());
     div([...(mode() === 'a' ? [Leaf()] : [])]),
   );
   const { reviewRoutes } = craftRoutes('review', [
-    // @ts-expect-error MissingSpread on dd6392085 (TS2345)
+    // @ts-expect-error MissingSpread (TS2345)
     craftRoute('rvstart', { ...loadCraftComponent(async () => Page) }),
   ]);
   const config = application(reviewRoutes.toRoutes());
-  // @ts-expect-error MissingSpread on dd6392085 (TS2322)
+  // @ts-expect-error MissingSpread (TS2322)
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   refused('MissingSpread', reviewRoutes.toRoutes(), /not answered/);

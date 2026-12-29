@@ -4,7 +4,7 @@ import type {
 } from '@craft-ts/core';
 import type {
   ɵCraftAnsweredNavigationKeys,
-  ɵCraftAnswersRaising,
+  ɵCraftAnswersCheck,
   ɵCraftNavigationsAskedFromAbove,
   ɵCraftNavigationsOfDeps,
 } from '@craft-ts/core/internal';
@@ -67,11 +67,9 @@ type UnknownAnswersCheck<
       };
 
 /** Same reserve while the handlers are being typed. */
-type RaisingAnswersCheck<Handlers> = string extends keyof Handlers
+type RefusedAnswersCheck<Handlers> = string extends keyof Handlers
   ? unknown
-  : [keyof ɵCraftAnswersRaising<Handlers>] extends [never]
-    ? unknown
-    : ɵCraftAnswersRaising<Handlers>;
+  : ɵCraftAnswersCheck<Handlers>;
 
 /** Same reserve while the handlers are being typed. */
 type AskedFromAboveCheck<Handlers, Needs> = string extends keyof Handlers
@@ -105,7 +103,7 @@ export function handleNavigations<
   handlers: Handlers &
     Partial<NavigationsOfChildren<Children>> &
     UnknownAnswersCheck<Handlers, keyof NavigationsOfChildren<Children>> &
-    RaisingAnswersCheck<Handlers> &
+    RefusedAnswersCheck<Handlers> &
     AskedFromAboveCheck<Handlers, NeedsOfChildren<Children>>,
 ): NavigationsNode<
   WithoutAnswered<

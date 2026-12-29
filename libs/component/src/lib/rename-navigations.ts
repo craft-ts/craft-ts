@@ -19,6 +19,31 @@ type UnknownNamesCheck<Renamed, Known extends PropertyKey> = [
       };
     };
 
+/**
+ * The names of the table given a new one nobody can read in the types: a
+ * `string`, or a name that may be missing, hides which navigation the route has
+ * to answer.
+ */
+type WrittenNamesCheck<Renamed> = [HiddenNames<Renamed>] extends [never]
+  ? unknown
+  : {
+      [Name in HiddenNames<Renamed>]: {
+        readonly ERROR: `Write the new name of "${Name & string}" in full letters, or as a union of names: a string, or a name that may be missing, hides it from the route`;
+      };
+    };
+
+/**
+ * `Record` keeps an index signature, not a key, for `string` and its patterns.
+ * A name that may be missing from the table is as unreadable.
+ */
+type HiddenNames<Renamed> = {
+  [Name in keyof Renamed]-?: undefined extends Renamed[Name]
+    ? Name
+    : {} extends Record<Extract<Renamed[Name], string>, true>
+      ? Name
+      : never;
+}[keyof Renamed];
+
 /** The needs, with each renamed navigation under its new name. */
 type WithRenamed<Needs, Renamed extends Names> = Needs extends {
   missingProvider: infer Missing;
@@ -34,12 +59,13 @@ type WithRenamed<Needs, Renamed extends Names> = Needs extends {
 
 /**
  * Two names given the same new one intersect their needs, like two links of the
- * same name: the answer receives the union of the data.
+ * same name: the answer receives the union of the data. A name given one of
+ * several asks for each of them.
  */
 type RenamedNeeds<Missing, Renamed extends Names> = {
   [New in Renamed[keyof Renamed] as `navigation:${New}`]: UnionToIntersection<
     {
-      [Old in keyof Renamed]: Renamed[Old] extends New
+      [Old in keyof Renamed]: New extends Renamed[Old]
         ? Missing[`navigation:${Old & string}` & keyof Missing]
         : never;
     }[keyof Renamed]
@@ -66,7 +92,8 @@ export interface RenameNavigationsPipe {
       readonly names: UnknownNamesCheck<
         Renamed,
         keyof NavigationsOfChildren<Self>
-      >;
+      > &
+        WrittenNamesCheck<Renamed>;
     },
   ): NavigationsNode<
     WithRenamed<NeedsOfChildren<Self>, Renamed>,
@@ -91,7 +118,8 @@ export function renameNavigations<
 >(
   names: Renamed & {
     readonly [Name in NoInfer<Known>]?: string;
-  } & UnknownNamesCheck<Renamed, NoInfer<Known>>,
+  } & UnknownNamesCheck<Renamed, NoInfer<Known>> &
+    WrittenNamesCheck<Renamed>,
 ): RenameNavigations<Renamed, Known> {
   return new ɵCraftNavigationNames(names);
 }

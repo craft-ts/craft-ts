@@ -1,5 +1,8 @@
 import type { ComponentDepsOf } from './branded-component/branded-component';
-import { SERVICE_YIELD_REQUEST_MARKER } from './craft-generator-runtime';
+import {
+  SERVICE_YIELD_REQUEST_MARKER,
+  type RuntimePromiseAwaitRequest,
+} from './craft-generator-runtime';
 import type { ExtractCraftGenExceptions } from './craft-gen';
 import {
   craftNodeDirective,
@@ -20,6 +23,8 @@ import type { AnyServiceTrackingMetadata } from './craft-service/service-types';
 import {
   isCraftNotSettled,
   type CraftSettledExceptionsOf,
+  type CraftSettledReplacedSourcesOf,
+  type CraftWaitedSourcesOf,
 } from './craft-settled';
 import {
   CraftInjector,
@@ -28,6 +33,7 @@ import {
   runInCraftContext,
 } from './host/craft-compat';
 import { untracked } from './host/craft-signal';
+import type { RuntimeTemporalAwaitRequest } from './temporal-runtime';
 import { executeYieldable } from './yieldable';
 
 // -----------------------------------------------------------------------------
@@ -96,27 +102,52 @@ type ShortcutRead<Yielded> =
     ? Member
     : never;
 
-/** The codes of the exceptions an answer lets out. */
-type AnswerExceptionCodes<Handler> = Handler extends (
+/** What an answer reads, and lets out. */
+type AnswerYields<Handler> = Handler extends (
   data: never,
 ) => Generator<infer Yielded, unknown, never>
-  ? Extract<
-      | ExtractCraftGenExceptions<Yielded>
-      | CraftSettledExceptionsOf<ShortcutRead<Yielded>>,
-      { readonly _tag: string }
-    >['_tag']
+  ? Yielded
   : never;
 
+/** The codes of the exceptions an answer lets out. */
+type AnswerExceptionCodes<Yielded> = Extract<
+  | ExtractCraftGenExceptions<Yielded>
+  | CraftSettledExceptionsOf<ShortcutRead<Yielded>>,
+  { readonly _tag: string }
+>['_tag'];
+
+/** The async sources without which an answer has nothing to say. */
+type AnswerWaitedSources<Yielded> =
+  | CraftWaitedSourcesOf<Yielded>
+  | Exclude<
+      CraftWaitedSourcesOf<ShortcutRead<Yielded>>,
+      CraftSettledReplacedSourcesOf<ShortcutRead<Yielded>>
+    >;
+
+type AnswerRefusal<Yielded> = [
+  Extract<Yielded, RuntimePromiseAwaitRequest | RuntimeTemporalAwaitRequest>,
+] extends [never]
+  ? [AnswerExceptionCodes<Yielded>] extends [never]
+    ? [AnswerWaitedSources<Yielded>] extends [never]
+      ? never
+      : `This answer waits for "${AnswerWaitedSources<Yielded>}", which may still be loading. Read value() instead of settledValue(), and answer for the missing value`
+    : `This answer lets the exception "${AnswerExceptionCodes<Yielded>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`
+  : 'This answer is synchronous: a link needs its address at once. Move craftAwait / craftSleep to a query of a service, and read it here';
+
 /**
- * An answer gives an address or nothing yet; nobody is there to handle its
- * exceptions. The names of the answers that let one out, with what to do.
+ * An answer gives an address at once; nobody is there to handle its exceptions,
+ * nor to show that it waits. One that does neither meets what to do instead.
+ *
+ * One property per answer, read only when that answer is compared: looking at
+ * them all to list the refused ones would open the type of the answers while
+ * the routes, whose registry it reads, are still being typed.
  */
-export type CraftAnswersRaising<Handlers> = {
-  [Name in keyof Handlers as [AnswerExceptionCodes<Handlers[Name]>] extends [
-    never,
-  ]
-    ? never
-    : Name]: `This answer lets the exception "${AnswerExceptionCodes<Handlers[Name]>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`;
+export type CraftAnswersCheck<Handlers> = {
+  [Name in keyof Handlers]: [
+    AnswerRefusal<AnswerYields<Handlers[Name]>>,
+  ] extends [never]
+    ? unknown
+    : AnswerRefusal<AnswerYields<Handlers[Name]>>;
 };
 
 export type CraftNavigationKey<Name extends string> = `navigation:${Name}`;

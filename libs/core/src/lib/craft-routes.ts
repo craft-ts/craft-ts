@@ -8,7 +8,7 @@ import {
 import {
   ɵprovideCraftNavigations,
   type CraftAnsweredNavigationKeys,
-  type CraftAnswersRaising,
+  type CraftAnswersCheck,
   type CraftNavigationsOfDeps,
   type CraftNavigationTable,
   type CraftParentRouteAnswer,
@@ -1526,12 +1526,34 @@ type NavigationsOfScreen<Input> = [Input] extends [never]
   ? {}
   : CraftNavigationsOfDeps<ComponentDepsOf<CraftScreenComponentOf<Input>>>;
 
+/** The navigations of the components given to `renderComponent(...)`. */
+type NavigationsOfHandlers<Handlers> =
+  UnionToIntersection<
+    {
+      [Code in keyof Handlers]: RenderedByHandler<
+        Handlers[Code]
+      > extends infer Component
+        ? [Component] extends [never]
+          ? never
+          : CraftNavigationsOfDeps<CraftScreenContractOf<Component>>
+        : never;
+    }[keyof Handlers]
+  > extends infer Navigations extends object
+    ? Navigations
+    : {};
+
 /** The navigations a route must answer: its page's and its own screens'. */
-type NavigationsOfPage<Deps, Page, Pending, Failed> =
-  CraftNavigationsOfDeps<Deps> &
-    NavigationsOfScreen<Page> &
-    NavigationsOfScreen<Pending> &
-    NavigationsOfScreen<Failed>;
+type NavigationsOfPage<
+  Deps,
+  Page,
+  Pending,
+  Failed,
+  Handlers = {},
+> = CraftNavigationsOfDeps<Deps> &
+  NavigationsOfScreen<Page> &
+  NavigationsOfScreen<Pending> &
+  NavigationsOfScreen<Failed> &
+  NavigationsOfHandlers<Handlers>;
 
 /** The navigations the routes of one level leave to the route above them. */
 type NavigationsLeftByRoutes<Routes> = UnionToIntersection<
@@ -1544,6 +1566,15 @@ type NavigationsLeftByRoutes<Routes> = UnionToIntersection<
 
 type NavigationsLeftByRoute<Route> = Omit<
   CraftNavigationsOfDeps<ComponentDepsMap<Route>> &
+    NavigationsOfScreen<
+      Route extends { pendingComponent: infer Pending } ? Pending : never
+    > &
+    NavigationsOfScreen<
+      Route extends { errorComponent: infer Failed } ? Failed : never
+    > &
+    NavigationsOfHandlers<
+      Route extends { handleExceptions: infer Handlers } ? Handlers : {}
+    > &
     NavigationsBelow<
       Route extends { children: infer Children } ? Children : never,
       Route extends { loadChildren: (...args: never[]) => infer Loaded }
@@ -1576,6 +1607,19 @@ type NavigationsBelow<Children, Loaded> = [Children, Loaded] extends [
 type RoutesOfNeeds<Needs> =
   Needs extends CraftRoutesNeed<infer Routes, infer _Name> ? Routes : never;
 
+/** Why a name of the table is not a navigation: nobody asks for it, or nobody sees who does. */
+type UnknownAnswer<Def, Name extends string> =
+  CraftErasedRoutesNeed extends CompiledChildrenNeeds<Def>
+    ? `The links of the child routes are not visible here. Fix: load them from a collection, loadChildren: async () => childRoutes.toRoutes(), with childRoutes from craftRoutes(...)`
+    : Def extends { loadComponent: unknown }
+      ? typeof CRAFT_COMPONENT_DEPS extends keyof Def
+        ? NoLinkNamed<Name>
+        : `The links of the page are not visible here. Fix: ...loadCraftComponent(() => import('./page')) instead of loadComponent`
+      : NoLinkNamed<Name>;
+
+type NoLinkNamed<Name extends string> =
+  `No link of this page, nor of its child routes, is named "${Name}"`;
+
 type AnsweredBy<Handler> = Handler | CraftParentRouteAnswer;
 
 /**
@@ -1598,14 +1642,12 @@ type RouteNavigationsCheck<Def, Own, Below> = ([keyof Own] extends [never]
             [Name in Exclude<
               keyof Handlers,
               keyof Own | keyof Below
-            >]: `No link of this page, nor of its child routes, is named "${Name & string}"`;
+            >]: UnknownAnswer<Def, Name & string>;
           };
         }
     : unknown) &
   (Def extends { handleNavigations: infer Handlers }
-    ? [keyof CraftAnswersRaising<Handlers>] extends [never]
-      ? unknown
-      : { handleNavigations: CraftAnswersRaising<Handlers> }
+    ? { handleNavigations: CraftAnswersCheck<Handlers> }
     : unknown);
 
 type ExceptionCode<Exception> = Exception extends {
@@ -3553,7 +3595,7 @@ export function craftRoute<
     AnyRouteField &
     RouteNavigationsCheck<
       Def,
-      NavigationsOfPage<Deps, Page, Pending, Failed>,
+      NavigationsOfPage<Deps, Page, Pending, Failed, Handlers>,
       NavigationsBelow<Children, Loaded>
     >,
   handlers: TypedExceptionHandlers<

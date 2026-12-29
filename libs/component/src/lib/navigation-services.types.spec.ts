@@ -1,11 +1,13 @@
 import {
   craftAppConfig,
+  craftAwait,
   craftComputed,
   craftException,
   craftMethod,
   craftRoute,
   craftRoutes,
   craftService,
+  craftSleep,
   deepYieldable,
   navigate,
   parentRoute,
@@ -334,6 +336,106 @@ describe('an answer that may raise an exception', () => {
         },
       },
     });
+  });
+});
+
+describe('an answer that waits', () => {
+  const { Offers, provideOffers } = craftService(
+    { name: 'Offers', providedIn: 'toProvide' },
+    function* () {
+      const offer = yield* query('offer', {
+        params: () => true,
+        loader: async () => ({ productId: 'p1' }),
+      });
+      yield* craftComputed('settledId', function* () {
+        return (yield* offer.settledValue()).productId;
+      });
+      yield* craftComputed('knownId', function* () {
+        return (yield* offer.value())?.productId;
+      });
+    },
+  );
+
+  it('for a loading value is refused, however it reads it', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer waits for "offer".
+        openProduct: function* () {
+          const { productId } = yield* Offers.offer.settledValue();
+          return { to: 'svc-product/:productId', params: { productId } };
+        },
+      },
+    });
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer waits for "offer".
+        openProduct: function* () {
+          const { offer } = yield* Offers();
+          const { productId } = yield* offer.settledValue();
+          return { to: 'svc-product/:productId', params: { productId } };
+        },
+      },
+    });
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer waits for "offer".
+        openProduct: function* () {
+          const productId = yield* Offers.settledId();
+          return { to: 'svc-product/:productId', params: { productId } };
+        },
+      },
+    });
+    handleNavigations(Page(), {
+      // @ts-expect-error This answer waits for "offer".
+      openProduct: function* () {
+        const productId = yield* Offers.settledId();
+        return { to: 'svc-product/:productId', params: { productId } };
+      },
+    });
+  });
+
+  it('for a promise or a delay is refused, even with its failure handled', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer is synchronous.
+        openProduct: function* ({ productId }) {
+          const id = yield* craftAwait(Promise.resolve(productId));
+          return { to: 'svc-product/:productId', params: { productId: id } };
+        },
+      },
+    });
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer is synchronous.
+        openProduct: function* ({ productId }) {
+          yield* craftSleep(10);
+          return { to: 'svc-product/:productId', params: { productId } };
+        },
+      },
+    });
+  });
+
+  it('is accepted once it answers for the missing value', () => {
+    const { offerRoutes } = craftRoutes('offer', [
+      craftRoute('a', {
+        ...loadCraftComponent(async () => Page),
+        handleNavigations: {
+          openProduct: function* () {
+            const productId = yield* Offers.knownId();
+            return productId
+              ? { to: 'svc-product/:productId', params: { productId } }
+              : { to: 'svc-login' };
+          },
+        },
+      }).withProviders(() => [provideProductView(), provideOffers()]),
+    ]);
+    const config = app(offerRoutes.toRoutes());
+    expectTypeOf<CraftAppMissing<typeof config>>().toBeNever();
   });
 });
 

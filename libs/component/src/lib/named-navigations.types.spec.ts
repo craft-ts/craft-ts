@@ -339,6 +339,125 @@ describe('a component above the link answers first', () => {
   });
 });
 
+describe('a link that leads nowhere', () => {
+  it('is no child: a name or an address is missing', () => {
+    // @ts-expect-error no name, no href
+    div([a({ class: 'x' }, 'Voir')]);
+    // @ts-expect-error no name, no href
+    div([a('Voir')]);
+    // @ts-expect-error a pipe that gives no address changes nothing
+    div([a({ class: 'x' }, 'Voir').pipe(eventAction({}))]);
+    div([a('Voir').pipe(CraftRouterLink({ to: 'named-home' }))]);
+    div([
+      a({ class: 'x' }, 'Voir')
+        .pipe(eventAction({}))
+        .pipe(CraftRouterLink({ to: 'named-home' })),
+    ]);
+  });
+
+  it('nor one whose address hides in its attributes', () => {
+    // @ts-expect-error write href beside attrs
+    a('home', { attrs: { href: '/named-home' } }, 'Accueil');
+    div([a('home', { attrs: { 'aria-current': 'page' }, href: '/x' }, 'X')]);
+  });
+
+  it('nor one without data to give', () => {
+    // @ts-expect-error remove data, or read it from a service
+    a('open', { data: undefined }, 'Voir');
+  });
+});
+
+describe('a link that may have an address, or data', () => {
+  it('is still a navigation, for the form that has none', () => {
+    const props: { href?: string } = {};
+    const Page = craftComponent('MaybeHref', () => a('open', props, 'Voir'));
+    expectTypeOf<NamesOf<typeof Page>>().toEqualTypeOf<'open'>();
+  });
+  it('gives {} beside the data it may have', () => {
+    const props: { data?: { id: string } } = {};
+    const Page = craftComponent('MaybeData', () => a('open', props, 'Voir'));
+    expectTypeOf<DataOf<typeof Page, 'open'>>().toEqualTypeOf<
+      { id: string } | {}
+    >();
+  });
+});
+
+describe('the screens of a route', () => {
+  const Refused = craftComponent('Refused', () =>
+    div([a('openRow', { data: () => ({ rowId: 'r1' }) }, 'Voir')]),
+  );
+  const Empty = craftComponent('Empty', () => div([]));
+  const guarded = {
+    ...loadCraftComponent(async () => Empty),
+    canActivate: function* () {
+      return craftException({ _tag: 'NotAllowed' });
+    },
+  };
+  const screen = {
+    NotAllowed: craftExceptionHandler(function* ({ renderComponent }) {
+      return renderComponent({ component: Refused });
+    }),
+  };
+
+  it('have links the route answers, with their data', () => {
+    craftRoute(
+      'a',
+      {
+        ...guarded,
+        handleNavigations: {
+          openRow: ({ rowId }) => {
+            expectTypeOf(rowId).toEqualTypeOf<string>();
+            return {
+              to: 'named-product/:productId',
+              params: { productId: rowId },
+            };
+          },
+        },
+      },
+      screen,
+    );
+    // @ts-expect-error openRow is not answered
+    craftRoute('a', guarded, screen);
+  });
+
+  it('may leave them to the parent route', () => {
+    const { screenRoutes } = craftRoutes('screen', [
+      craftRoute(
+        'refused',
+        { ...guarded, handleNavigations: { openRow: parentRoute } },
+        screen,
+      ),
+      craftRoute('waiting', {
+        ...loadCraftComponent(async () => Empty),
+        pendingComponent: Refused,
+        handleNavigations: { openRow: parentRoute },
+      }),
+    ]);
+    craftRoute('parent', {
+      ...loadCraftComponent(async () => App),
+      children: screenRoutes.toRoutes(),
+      handleNavigations: {
+        openRow: ({ rowId }) => {
+          expectTypeOf(rowId).toEqualTypeOf<string>();
+          return { to: 'named-home' };
+        },
+      },
+    });
+  });
+});
+
+describe('links the route cannot see', () => {
+  it('are refused with the form that shows them', () => {
+    craftRoute('a', {
+      loadComponent: async () => Loop,
+      handleNavigations: {
+        // @ts-expect-error Fix: ...loadCraftComponent(() => import('./page'))
+        openRow: () => ({ to: 'named-home' }),
+      },
+    });
+  });
+});
+
 describe('a parent route answers for its children', () => {
   const { childRoutes } = craftRoutes('child', [
     craftRoute('one', {
