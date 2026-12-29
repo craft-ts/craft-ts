@@ -670,22 +670,42 @@ type AnchorProps = ElementPropsContext<'a'> & {
    */
   readonly data?: object;
   /** The address of a link is its `href`, where the types see it. */
-  readonly attrs?: { readonly href?: never };
+  readonly attrs?: {
+    readonly href?: 'Write href beside attrs: the types must see the address of a link';
+  };
 };
 
-/** Whether every form of the props has an address. */
+/** Whether every form of the props has an address: `undefined` is none. */
 type HasHref<Props> = [
-  Props extends { readonly href: unknown } ? never : Props,
+  Props extends { readonly href: infer Href }
+    ? Extract<Href, undefined>
+    : Props,
 ] extends [never]
   ? true
   : false;
 
-/** `data: undefined` written as is: no service will ever give this data. */
+/**
+ * `data: undefined` written as is, no service will ever give this data; and a
+ * reader that waits for an argument.
+ */
 type WrittenDataCheck<Props> = Props extends { readonly data: undefined }
   ? {
       readonly ERROR_this_link_gives_no_data: 'Remove data, or read it from a service: data: Service.field';
     }
-  : unknown;
+  : Props extends { readonly data?: infer Source }
+    ? [ReaderWithArgument<Source>] extends [never]
+      ? unknown
+      : {
+          readonly data?: 'The link calls this function without argument. Fix: data: () => read(row)';
+        }
+    : unknown;
+
+/** A function the link cannot call: it needs what nobody gives it. */
+type ReaderWithArgument<Source> = Source extends (...args: never[]) => unknown
+  ? Source extends () => unknown
+    ? never
+    : Source
+  : never;
 
 /**
  * What a named link gives to the route: what `data` is, or returns. A link that
@@ -834,7 +854,7 @@ export interface AnchorTagHelper {
 /** Whether what follows a string is its props: the string is then a name. */
 function isNamedLinkProps(
   second: unknown,
-): second is { readonly data?: object } | null {
+): second is { readonly data?: object; readonly href?: unknown } | null {
   return (
     second === null ||
     (typeof second === 'object' &&
@@ -856,11 +876,14 @@ function anchorHelper(anchor: TagHelper<'a'>): object {
     }
     const { data, ...props } = second ?? {};
     const link = anchor(first, props, third as never);
-    return 'href' in props ? link : link.pipe(ɵcraftNamedLink(first, data));
+    return props.href === undefined
+      ? link.pipe(ɵcraftNamedLink(first, data))
+      : link;
   };
 }
 
-export const a = anchorHelper(tagHelper('a'));
+// Pure: an application that has no link leaves the router out of its bundle.
+export const a = /* @__PURE__ */ anchorHelper(/* @__PURE__ */ tagHelper('a'));
 export const article = tagHelper('article');
 export const aside = tagHelper('aside');
 export const button = tagHelper('button');

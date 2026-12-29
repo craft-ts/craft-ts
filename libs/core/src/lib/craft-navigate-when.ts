@@ -1,5 +1,5 @@
 import type {
-  AnswerYields,
+  CraftAnswerYields,
   CraftNavigationYieldRequest,
   CraftSyncRefusal,
 } from './craft-navigation';
@@ -52,10 +52,10 @@ export type CraftNavigateWhenTable = Readonly<
  */
 export type CraftNavigateWhenCheck<Reactions> = {
   [Name in keyof Reactions]: [
-    ReactionRefusal<AnswerYields<Reactions[Name]>>,
+    ReactionRefusal<CraftAnswerYields<Reactions[Name]>>,
   ] extends [never]
     ? unknown
-    : ReactionRefusal<AnswerYields<Reactions[Name]>>;
+    : ReactionRefusal<CraftAnswerYields<Reactions[Name]>>;
 };
 
 type ReactionRefusal<Yielded> =

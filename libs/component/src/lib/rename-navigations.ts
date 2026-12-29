@@ -1,5 +1,8 @@
 import type { UnionToIntersection } from '@craft-ts/core';
-import { ɵCraftNavigationNames } from '@craft-ts/core/internal';
+import {
+  ɵCraftNavigationNames,
+  type ɵCraftNavigationsAskedFromAbove,
+} from '@craft-ts/core/internal';
 import type {
   NavigationsOfChildren,
   NeedsOfChildren,
@@ -43,6 +46,24 @@ type HiddenNames<Renamed> = {
       ? Name
       : never;
 }[keyof Renamed];
+
+/**
+ * A service provided above the pipe asks for the old name there: the new one
+ * would have an answer that the service never reaches.
+ */
+type RenamedFromAboveCheck<Renamed, Needs> = Needs extends {
+  missingProvider: infer Missing;
+}
+  ? ɵCraftNavigationsAskedFromAbove<
+      Missing,
+      keyof Renamed,
+      'this new name, where it cannot see it. Provide it below, or keep the name'
+    > extends infer Asked
+    ? [keyof Asked] extends [never]
+      ? unknown
+      : { [Name in keyof Asked]: { readonly ERROR: Asked[Name] } }
+    : never
+  : unknown;
 
 /** The needs, with each renamed navigation under its new name. */
 type WithRenamed<Needs, Renamed extends NavigationNames> = Needs extends {
@@ -93,7 +114,8 @@ export type RenamedNavigations<
     Renamed,
     keyof NavigationsOfChildren<Self>
   > &
-    WrittenNamesCheck<Renamed>;
+    WrittenNamesCheck<Renamed> &
+    RenamedFromAboveCheck<Renamed, NeedsOfChildren<Self>>;
 };
 
 /** The node `Self`, asking for its navigations under their new names. */

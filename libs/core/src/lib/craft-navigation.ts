@@ -102,11 +102,16 @@ type ShortcutRead<Yielded> =
     ? Member
     : never;
 
-/** What an answer, or a reaction of `navigateWhen`, reads and lets out. */
-export type AnswerYields<Handler> = Handler extends (
+/**
+ * What an answer, or a reaction of `navigateWhen`, reads and lets out, in each form it may take: an address here,
+ * a generator there. `unknown` when its type does not say.
+ */
+export type CraftAnswerYields<Handler> = Handler extends (
   data: never,
-) => Generator<infer Yielded, unknown, never>
-  ? Yielded
+) => infer Answer
+  ? Answer extends Generator<infer Yielded, unknown, never>
+    ? Yielded
+    : never
   : never;
 
 /** The codes of the exceptions an answer lets out. */
@@ -137,7 +142,11 @@ export type CraftSyncRefusal<
     : `This ${What} lets the exception "${AnswerExceptionCodes<Yielded>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`
   : `This ${What} is synchronous: ${Why}. Move craftAwait / craftSleep to a query of a service, and read it here`;
 
-type AnswerRefusal<Yielded> = [
+type AnswerRefusal<Yielded> = unknown extends Yielded
+  ? 'The type of this answer hides what it reads: it could wait or fail. Write it without the annotation, or replace the annotation with "satisfies CraftNavigationHandler<…>"'
+  : CheckedAnswerRefusal<Yielded>;
+
+type CheckedAnswerRefusal<Yielded> = [
   CraftSyncRefusal<Yielded, 'answer', 'a link needs its address at once'>,
 ] extends [never]
   ? [AnswerWaitedSources<Yielded>] extends [never]
@@ -155,10 +164,10 @@ type AnswerRefusal<Yielded> = [
  */
 export type CraftAnswersCheck<Handlers> = {
   [Name in keyof Handlers]: [
-    AnswerRefusal<AnswerYields<Handlers[Name]>>,
+    AnswerRefusal<CraftAnswerYields<Handlers[Name]>>,
   ] extends [never]
     ? unknown
-    : AnswerRefusal<AnswerYields<Handlers[Name]>>;
+    : AnswerRefusal<CraftAnswerYields<Handlers[Name]>>;
 };
 
 export type CraftNavigationKey<Name extends string> = `navigation:${Name}`;
@@ -229,23 +238,40 @@ export type CraftNavigationsOf<Component> = CraftNavigationsOfDeps<
 >;
 
 /**
- * A service sees the answers above it. One that is still missing below a table
- * is provided above that table: the names it asks for there, with what to do.
+ * A service sees the answers, and the new names, above it. One that is still
+ * missing below a table is provided above that table: the names it asks for
+ * there, with what to do.
  */
-export type CraftNavigationsAskedFromAbove<Missing, Names> = {
+export type CraftNavigationsAskedFromAbove<
+  Missing,
+  Names,
+  Advice extends
+    string = 'this answer, where it cannot see it. Provide it below, or answer on the route',
+> = {
   [Key in keyof Missing as Missing[Key] extends {
     dependencies: infer Needs;
   }
     ? Extract<keyof CraftNavigationsOfMissing<Needs>, Names>
-    : never]: `The service "${Key & string}" asks for this navigation and is provided above this answer, where it cannot see it. Provide it below, or answer on the route`;
+    : never]: `The service "${Key & string}" asks for this navigation and is provided above ${Advice}`;
 };
 
-/** The provider names a table of answers stands for: not `parentRoute`. */
-export type CraftAnsweredNavigationKeys<Handlers> = {
-  [Name in keyof Handlers]: Handlers[Name] extends CraftParentRouteAnswer
+/**
+ * The names a table surely answers. A dictionary (`Record<string, …>`) has none
+ * for certain, nor has a property that may be missing, or that may be
+ * `parentRoute`: those needs go on rising.
+ */
+export type CraftAnsweredNames<Handlers> = keyof {
+  [Name in keyof Handlers as {} extends Pick<Handlers, Name>
     ? never
-    : CraftNavigationKey<Extract<Name, string>>;
-}[keyof Handlers];
+    : [Extract<Handlers[Name], CraftParentRouteAnswer>] extends [never]
+      ? Name
+      : never]: true;
+};
+
+/** The provider names a table of answers stands for. */
+export type CraftAnsweredNavigationKeys<Handlers> = CraftNavigationKey<
+  Extract<CraftAnsweredNames<Handlers>, string>
+>;
 
 // -----------------------------------------------------------------------------
 // Runtime: one table per route or component that answers, chained by injector

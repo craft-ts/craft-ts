@@ -11,7 +11,9 @@ import {
 } from './host/craft-compat';
 import {
   ɵprovideCraftNavigations,
+  type CraftAnsweredNames,
   type CraftAnsweredNavigationKeys,
+  type CraftAnswerYields,
   type CraftAnswersCheck,
   type CraftNavigationsOfDeps,
   type CraftNavigationTable,
@@ -817,7 +819,7 @@ type RouteNavigationHandlerDepsMap<RouteDefinition> = RouteDefinition extends {
 }
   ? ServiceDependencyMapFromYielded<
       {
-        [Name in keyof Handlers]: ExceptionHandlerYielded<Handlers[Name]>;
+        [Name in keyof Handlers]: CraftAnswerYields<Handlers[Name]>;
       }[keyof Handlers]
     >
   : {};
@@ -1609,11 +1611,7 @@ type NavigationsLeftByRoute<Route> = Omit<
         : never
     >,
   Route extends { handleNavigations: infer Handlers }
-    ? {
-        [Name in keyof Handlers]: Handlers[Name] extends CraftParentRouteAnswer
-          ? never
-          : Name;
-      }[keyof Handlers]
+    ? CraftAnsweredNames<Handlers>
     : never
 >;
 
@@ -2470,7 +2468,17 @@ type SuspectMetaData<
   Scope[2],
   Scope[3],
   Scope[4]
->;
+> &
+  RawLoaderField<RouteDefinition>;
+
+/** A page loaded without `loadCraftComponent`: its route does not see its links. */
+type RawLoaderField<RouteDefinition> = RouteDefinition extends {
+  loadComponent: unknown;
+}
+  ? typeof CRAFT_COMPONENT_DEPS extends keyof RouteDefinition
+    ? unknown
+    : { rawLoader: true }
+  : unknown;
 
 type RouteIsSuspect<
   RouteDefinition,

@@ -7,6 +7,7 @@ import {
   craftRoute,
   craftRoutes,
   craftService,
+  craftSignal,
   craftSleep,
   deepYieldable,
   navigate,
@@ -18,6 +19,7 @@ import {
   type ComponentDepsOf,
   type CraftAppMissing,
   type CraftCompiledRoute,
+  type CraftNavigationHandler,
   type CraftNavigationsOf,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
@@ -27,6 +29,7 @@ import { CraftRouterOutlet } from './craft-router-outlet';
 import { forNode } from './for-node';
 import { handleNavigations } from './handle-navigations';
 import { a, button, div, ul } from './hyperscript';
+import { renameNavigations } from './rename-navigations';
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
@@ -439,6 +442,101 @@ describe('an answer that waits', () => {
   });
 });
 
+describe('an answer with several forms has each of them checked', () => {
+  const signedIn = craftSignal(true);
+  const opens = ({ productId }: OpenProductData) =>
+    ({ to: 'svc-product/:productId', params: { productId } }) as const;
+  function* delayed(data: OpenProductData) {
+    yield* craftSleep(2);
+    return opens(data);
+  }
+  function* failing(data: OpenProductData) {
+    yield* Account.userId();
+    return opens(data);
+  }
+  function* reading(data: OpenProductData) {
+    return (yield* Access.isOpen()) ? opens(data) : opens(data);
+  }
+
+  it('an address or a wait, whatever the order', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer is synchronous.
+        openProduct: (data) => (signedIn() ? opens(data) : delayed(data)),
+      },
+    });
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer is synchronous.
+        openProduct: (data) => (signedIn() ? delayed(data) : reading(data)),
+      },
+    });
+    handleNavigations(Page(), {
+      // @ts-expect-error This answer is synchronous.
+      openProduct: (data) => (signedIn() ? opens(data) : delayed(data)),
+    });
+  });
+
+  it('an address or an exception', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer lets the exception "NoUser" out.
+        openProduct: (data) => (signedIn() ? opens(data) : failing(data)),
+      },
+    });
+  });
+
+  it('and what each reads is a need', () => {
+    const { formRoutes } = craftRoutes('form', [
+      craftRoute('a', {
+        ...loadCraftComponent(async () => Page),
+        handleNavigations: {
+          openProduct: (data) => (signedIn() ? opens(data) : reading(data)),
+        },
+      }).withProviders(() => [provideProductView()]),
+    ]);
+    const config = app(formRoutes.toRoutes());
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Missing provider for the Access service in path: "a". Fix: withProviders(() => [provideAccess()])'>();
+  });
+});
+
+describe('an answer that hides what it reads is refused', () => {
+  const annotated: CraftNavigationHandler<OpenProductData> = function* (data) {
+    yield* craftSleep(2);
+    return {
+      to: 'svc-product/:productId',
+      params: { productId: data.productId },
+    };
+  };
+  const satisfying = (({ productId }) => ({
+    to: 'svc-product/:productId',
+    params: { productId },
+  })) satisfies CraftNavigationHandler<OpenProductData>;
+
+  it('by an annotation, on the route and in a component', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      // @ts-expect-error This answer hides what it reads.
+      handleNavigations: { openProduct: annotated },
+    });
+    // @ts-expect-error This answer hides what it reads.
+    handleNavigations(Page(), { openProduct: annotated });
+  });
+
+  it('but not one checked with satisfies', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: { openProduct: satisfying },
+    });
+    handleNavigations(Page(), { openProduct: satisfying });
+  });
+});
+
 describe('a service that navigates from above the answer is refused', () => {
   it('global, or provided at the root', () => {
     // @ts-expect-error navigate in a service above the routes
@@ -487,6 +585,30 @@ describe('a service that navigates from above the answer is refused', () => {
       // @ts-expect-error The service "Checkout" is provided above this answer
       leave: () => ({ to: 'svc-login' }),
     });
+  });
+  it('provided above the rename of what it asks, answered here or not', () => {
+    // @ts-expect-error The service "Checkout" is provided above this new name
+    Pay().pipe(renameNavigations({ leave: 'exit' }));
+    handleNavigations(
+      // @ts-expect-error The service "Checkout" is provided above this new name
+      Pay().pipe(renameNavigations({ leave: 'exit' })),
+      { exit: () => ({ to: 'svc-login' }) },
+    );
+    // Without holding the service first.
+    const Shortcut = craftComponent('Shortcut', () =>
+      button({ type: 'button', click: Checkout.leave }, 'Pay'),
+    );
+    // @ts-expect-error The service "Checkout" is provided above this new name
+    div([Shortcut()]).pipe(renameNavigations({ leave: 'exit' }));
+  });
+  it('but a rename above the service, or of another name, is accepted', () => {
+    const PayAlone = Pay.pipe(withProviders(() => [provideCheckout()]));
+    handleNavigations(PayAlone().pipe(renameNavigations({ leave: 'exit' })), {
+      exit: () => ({ to: 'svc-login' }),
+    });
+    div([Pay(), a('help', {}, 'Aide')]).pipe(
+      renameNavigations({ help: 'openHelp' }),
+    );
   });
   it('but not below it, nor on the route', () => {
     const PayAlone = Pay.pipe(withProviders(() => [provideCheckout()]));

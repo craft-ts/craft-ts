@@ -4821,11 +4821,13 @@ const D5 = craftComponent('RvD5', () => D4());
     }),
   );
   const { reviewRoutes } = craftRoutes('review', [
+    // @ts-expect-error AboveLocal: the refused table answers nothing
     craftRoute('rvstart', {
       ...loadCraftComponent(async () => Page),
     }).withProviders(() => [provideSvcAboveLocal()]),
   ]);
   const config = application(reviewRoutes.toRoutes());
+  // @ts-expect-error AboveLocal: nor at startup
   const check: never = null! as CraftAppMissing<typeof config>;
   void check;
   it('AboveLocal', async () => {

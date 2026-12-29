@@ -8,6 +8,7 @@ import {
   craftRouteTarget,
   CraftRouterLink,
   craftService,
+  craftSleep,
   historyBack,
   navigate,
   parentRoute,
@@ -17,6 +18,7 @@ import {
   type ComponentDepsOf,
   type CraftAppMissing,
   type CraftCompiledRoute,
+  type CraftNavigationHandler,
   type CraftNavigationsOf,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
@@ -26,8 +28,20 @@ import { CraftRouterOutlet } from './craft-router-outlet';
 import { eventAction } from './event-action';
 import { forNode } from './for-node';
 import { handleNavigations } from './handle-navigations';
-import { a, button, div, img, li, main, nav, section, ul } from './hyperscript';
+import {
+  a,
+  h,
+  button,
+  div,
+  img,
+  li,
+  main,
+  nav,
+  section,
+  ul,
+} from './hyperscript';
 import { ifNode } from './if-node';
+import { renameNavigations } from './rename-navigations';
 import type { Input } from './types';
 import { sealComponent } from './sealed-component';
 
@@ -339,6 +353,84 @@ describe('a component above the link answers first', () => {
   });
 });
 
+describe('a table whose names are not all written', () => {
+  const Leaf = craftComponent('OpenLeaf', () => div([a('go', {}, 'Voir')]));
+  const home = () => ({ to: 'named-home' }) as const;
+  const anyName: Record<string, typeof home> = {};
+
+  it('answers none of them in a component: the need goes on rising', () => {
+    const Open = craftComponent('OpenTable', () =>
+      handleNavigations(Leaf(), anyName),
+    );
+    expectTypeOf<NamesOf<typeof Open>>().toEqualTypeOf<'go'>();
+    const { openTableRoutes } = craftRoutes('openTable', [
+      // @ts-expect-error the route must list "go"
+      craftRoute('open', { ...loadCraftComponent(async () => Open) }),
+    ]);
+    const config = app(openTableRoutes.toRoutes());
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Navigation "go" is not answered in path: "open". Fix: list "go" in handleNavigations of this route, or of a route above it'>();
+  });
+  it('answers the ones it surely has', () => {
+    const some: { readonly go?: typeof home } = {};
+    const Maybe = craftComponent('MaybeTable', () =>
+      handleNavigations(Leaf(), some),
+    );
+    expectTypeOf<NamesOf<typeof Maybe>>().toEqualTypeOf<'go'>();
+    const Either = craftComponent('EitherTable', () =>
+      handleNavigations(Leaf(), Math.random() > 2 ? { go: home } : {}),
+    );
+    expectTypeOf<NamesOf<typeof Either>>().toEqualTypeOf<'go'>();
+    const Spread = craftComponent('SpreadTable', () =>
+      handleNavigations(Leaf(), { ...anyName, go: home }),
+    );
+    expectTypeOf<NamesOf<typeof Spread>>().toBeNever();
+  });
+  it('still has its answers checked', () => {
+    const waiting: Record<
+      string,
+      () => Generator<
+        CraftYieldOf<typeof craftSleep>,
+        { readonly to: 'named-home' },
+        never
+      >
+    > = {};
+    // @ts-expect-error This answer is synchronous.
+    handleNavigations(Leaf(), waiting);
+    const hidden: Record<string, CraftNavigationHandler<{}>> = {};
+    // @ts-expect-error nobody can check these answers
+    handleNavigations(Leaf(), hidden);
+  });
+  it('is refused on a route, and for new names', () => {
+    craftRoute('open', {
+      ...loadCraftComponent(async () => Leaf),
+      // @ts-expect-error the route must list "go"
+      handleNavigations: anyName,
+    });
+    const names: Record<string, 'exit'> = {};
+    // @ts-expect-error no name of the table is known
+    Leaf().pipe(renameNavigations(names));
+  });
+  it('leaves to the route above the name it may leave', () => {
+    const { mayLeaveRoutes } = craftRoutes('mayLeave', [
+      craftRoute('open', {
+        ...loadCraftComponent(async () => Leaf),
+        handleNavigations: { go: Math.random() > 2 ? home : parentRoute },
+      }),
+    ]);
+    const config = app(mayLeaveRoutes.toRoutes());
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Navigation "go" is not answered in path: "open". Fix: list "go" in handleNavigations of this route, or of a route above it'>();
+  });
+});
+
+type CraftYieldOf<Program extends (...args: never[]) => unknown> =
+  ReturnType<Program> extends Generator<infer Yielded, unknown, never>
+    ? Yielded
+    : never;
+
 describe('a link that leads nowhere', () => {
   it('is no child: a name or an address is missing', () => {
     // @ts-expect-error no name, no href
@@ -365,6 +457,23 @@ describe('a link that leads nowhere', () => {
     // @ts-expect-error remove data, or read it from a service
     a('open', { data: undefined }, 'Voir');
   });
+
+  it('nor one whose data reader waits for an argument nobody gives', () => {
+    const read = (row: { id: string }) => ({ id: row.id });
+    function* readLater(row: { id: string }) {
+      return row;
+    }
+    // @ts-expect-error a link calls its reader without argument
+    a('open', { data: read }, 'Voir');
+    // @ts-expect-error nor without children
+    a('open', { data: read });
+    // @ts-expect-error nor when the reader may be missing
+    a('open', {} as { data?: typeof read }, 'Voir');
+    // @ts-expect-error a generator neither
+    a('open', { data: readLater }, 'Voir');
+    a('open', { data: (row?: { id: string }) => ({ id: row?.id }) }, 'Voir');
+    a('open', { data: () => read({ id: 'p1' }) }, 'Voir');
+  });
 });
 
 describe('a link that may have an address, or data', () => {
@@ -372,6 +481,23 @@ describe('a link that may have an address, or data', () => {
     const props: { href?: string } = {};
     const Page = craftComponent('MaybeHref', () => a('open', props, 'Voir'));
     expectTypeOf<NamesOf<typeof Page>>().toEqualTypeOf<'open'>();
+  });
+  it('nor is an address that is undefined one', () => {
+    const maybe = { href: undefined } as { href: string | undefined };
+    const Page = craftComponent('UndefinedHref', () =>
+      div([
+        a('open', maybe, 'Voir'),
+        a('close', { href: undefined }, 'Fermer'),
+        a('read', { href: () => undefined }, 'Lire'),
+      ]),
+    );
+    expectTypeOf<NamesOf<typeof Page>>().toEqualTypeOf<'open' | 'close'>();
+    // @ts-expect-error without a name, it leads nowhere
+    div([a({ href: undefined }, 'Voir')]);
+    // @ts-expect-error nor when the address may be missing
+    div([a(maybe, 'Voir')]);
+    // @ts-expect-error h('a', …) follows the same rule
+    div([h('a', maybe, 'Voir')]);
   });
   it('gives {} beside the data it may have', () => {
     const props: { data?: { id: string } } = {};
@@ -522,6 +648,23 @@ describe('a parent route answers for its children', () => {
     expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
       | 'Navigation "openProduct" is not answered in path: "direct/one". Fix: list "openProduct" in handleNavigations of this route, or of a route above it'
       | 'Navigation "piped" is not answered in path: "direct/two". Fix: list "piped" in handleNavigations of this route, or of a route above it'
+    >();
+  });
+});
+
+describe('a page the route loads without loadCraftComponent', () => {
+  const Leaf = craftComponent('RawLeaf', function* () {
+    const id = yield* Product.id();
+    return a('go', { title: id }, 'Voir');
+  });
+  it('is told to use it first: the route does not see the links', () => {
+    const { rawRoutes } = craftRoutes('raw', [
+      craftRoute('page', { loadComponent: () => Promise.resolve(Leaf) }),
+    ]);
+    const config = app(rawRoutes.toRoutes());
+    expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
+      | `Navigation "go" is not answered in path: "page". Fix: ...loadCraftComponent(() => import('./page')) instead of loadComponent, then list "go" in handleNavigations of this route, or of a route above it`
+      | 'Missing provider for the Product service in path: "page". Fix: withProviders(() => [provideProduct()])'
     >();
   });
 });

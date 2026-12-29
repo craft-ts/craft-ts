@@ -5,6 +5,7 @@ import type {
 import type {
   ɵCraftAnsweredNavigationKeys,
   ɵCraftAnswersCheck,
+  ɵCraftAnswerYields,
   ɵCraftNavigationsAskedFromAbove,
   ɵCraftNavigationsOfDeps,
 } from '@craft-ts/core/internal';
@@ -14,14 +15,6 @@ import {
   type CraftNodeChildrenDependencies,
   type NavigationsNode,
 } from './render/vnode';
-
-type YieldedBy<Handlers> = Handlers[keyof Handlers] extends (
-  data: never,
-) => infer Answer
-  ? Answer extends Generator<infer Yielded, unknown, unknown>
-    ? Yielded
-    : never
-  : never;
 
 /** What a component rendering these children, and only them, would need. */
 export type NeedsOfChildren<
@@ -66,9 +59,15 @@ type UnknownAnswersCheck<
         >]: `No link below is named "${Name & string}"`;
       };
 
-/** Same reserve while the handlers are being typed. */
+/**
+ * A dictionary has its answers checked too. The reserve is for the constraint
+ * itself, the only table that takes any handler: what TypeScript shows while the
+ * handlers are being typed.
+ */
 type RefusedAnswersCheck<Handlers> = string extends keyof Handlers
-  ? unknown
+  ? CraftNavigationHandler<never> extends Handlers[keyof Handlers]
+    ? unknown
+    : ɵCraftAnswersCheck<Handlers>
   : ɵCraftAnswersCheck<Handlers>;
 
 /** Same reserve while the handlers are being typed. */
@@ -107,7 +106,7 @@ export function handleNavigations<
     AskedFromAboveCheck<Handlers, NeedsOfChildren<Children>>,
 ): NavigationsNode<
   WithoutAnswered<
-    NeedsOfChildren<Children, YieldedBy<Handlers>>,
+    NeedsOfChildren<Children, ɵCraftAnswerYields<Handlers[keyof Handlers]>>,
     ɵCraftAnsweredNavigationKeys<Handlers>
   >,
   Children

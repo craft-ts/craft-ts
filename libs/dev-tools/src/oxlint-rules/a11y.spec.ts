@@ -230,6 +230,43 @@ describe('craft-ts a11y', () => {
     });
   });
 
+  describe('anchor-has-href, on an address the types refuse', () => {
+    it('says every way to give a link its address', async () => {
+      const [result] = await lint(
+        `div([a({}, 'Home'), a({ href: undefined }, 'Home'), h('a', 'Home')]);`,
+        'anchor-has-href',
+      );
+      expect(messages(result)).toHaveLength(3);
+      for (const message of messages(result)) {
+        expect(message).toContain('href');
+        expect(message).toContain('name its navigation');
+        expect(message).toContain('.pipe(CraftRouterLink(');
+      }
+    });
+
+    it('asks to move the href of attrs, with or without a name', async () => {
+      const [result] = await lint(
+        `a({ attrs: { href: '/x' } }, 'X');
+         a('go', { attrs: { 'data-key': 'k', href: link } }, 'X');
+         h('a', { attrs: { href: '/x' } }, 'X');`,
+        'anchor-has-href',
+      );
+      expect(messages(result)).toHaveLength(3);
+      for (const message of messages(result)) {
+        expect(message).toContain('beside attrs');
+      }
+    });
+
+    it('allows the other attributes', async () => {
+      const [result] = await lint(
+        `a({ attrs: { 'aria-current': 'page' }, href: '/x' }, 'X');
+         link({ attrs: { href: '/x.css' } });`,
+        'anchor-has-href',
+      );
+      expect(messages(result)).toEqual([]);
+    });
+  });
+
   describe('button-has-type', () => {
     it('requires type', async () => {
       const [result] = await lint(`button('Save');`, 'button-has-type');

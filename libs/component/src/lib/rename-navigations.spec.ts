@@ -206,6 +206,30 @@ describe('renameNavigations', () => {
     expect(page.href('.above .open')).toBe('/ren-two');
   });
 
+  it('follows the names the component gives now', async () => {
+    const confirmed = craftSignal(false);
+    const Leaf = craftComponent('RenLeafNow', () =>
+      div([a('back', { class: 'back' }, 'Retour')]),
+    );
+    const Page = craftComponent('RenNow', () => {
+      const next: 'stay' | 'leave' = confirmed() ? 'leave' : 'stay';
+      return main([Leaf().pipe(renameNavigations({ back: next }))]);
+    });
+    const { renNowRoutes } = craftRoutes('renNow', [
+      craftRoute('ren', {
+        ...loadCraftComponent(async () => Page),
+        handleNavigations: {
+          stay: () => ({ to: 'ren-one' }),
+          leave: () => ({ to: 'ren-two' }),
+        },
+      }),
+    ]);
+    const page = await open(renNowRoutes.toRoutes(), '/ren');
+    await expect.poll(() => page.href('.back')).toBe('/ren-one');
+    confirmed.set(true);
+    await expect.poll(() => page.href('.back')).toBe('/ren-two');
+  });
+
   it('is what a parent route answers', async () => {
     const Shell = craftComponent('RenShell', () => main([CraftRouterOutlet()]));
     const Page = craftComponent('RenLeaf', () =>
