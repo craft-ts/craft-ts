@@ -5,6 +5,7 @@
 - **core:** `CraftRouterLink` keeps the services its generator reads. A page whose link reads a service nobody provides is now refused at compile time, naming its path; it used to compile, then fail while rendering.
 - **component:** in a `forNode` row, reading `row()` or `index()` no longer hides the services read by the same generator, in a link, an attribute or a text. As a consequence `TemplateRendersStateWhen` no longer answers `true` for any state name when the row reads its state in a generator.
 - **core:** `CraftFieldDirective(Service.field)`, or a generator that returns a field, keeps the service it reads. A page that binds a field of a service nobody provides is now refused at compile time, naming its path. `CraftCallbackYields` gives a directive of your own the same check for the callbacks it takes.
+- **component:** `eventAction({ click: { action } })` keeps the services its actions read, with the same answer as an ordinary `click`: a missing one is refused at compile time.
 
 ## 0.23.0 (2026-12-29)
 
