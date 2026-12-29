@@ -1,12 +1,13 @@
 import {
   button,
+  content,
   craftComponent,
   div,
   heading,
+  headingSection,
   nav,
   section,
   span,
-  type CraftNodeChild,
 } from '@craft-ts/component';
 import { DocIcon, type IconName } from '@craft-ts/ui';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -25,29 +26,7 @@ import { ReplayJournal } from './replay-journal';
 import { ReplayResumes } from './replay-resumes';
 import { ReplayReview } from './replay-review';
 import { ReplaySidePanelViewModel } from './replay-side-panel-view-model.service';
-
-const TAB_TITLES: Readonly<Record<SideTab, string>> = {
-  journal: i18n.t('tabJournalTitle'),
-  review: i18n.t('tabReviewTitle'),
-  resumes: i18n.t('tabResumesTitle'),
-  details: i18n.t('tabDetailsTitle'),
-};
-
-/** The view of the panel that one tab shows; the others stay built, hidden. */
-function tabPanel(tab: SideTab, body: CraftNodeChild) {
-  return div(
-    {
-      class: ui.sidePanelBody,
-      role: 'region',
-      'aria-label': TAB_TITLES[tab],
-      'data-side-tab': tab,
-      hidden: function* () {
-        return sideTab() !== tab;
-      },
-    },
-    body,
-  );
-}
+import { ReplayTabPanel } from './replay-tab-panel';
 
 /** The panel at the side of the stage: one of the four views of the rail. */
 export const ReplaySidePanel = craftComponent('ReplaySidePanel', function* () {
@@ -82,10 +61,32 @@ export const ReplaySidePanel = craftComponent('ReplaySidePanel', function* () {
     },
     [
       head,
-      tabPanel('journal', ReplayJournal({})),
-      tabPanel('review', ReplayReview({})),
-      tabPanel('resumes', ReplayResumes({})),
-      tabPanel('details', ReplayDetails({})),
+      headingSection([
+        ReplayTabPanel({
+          tab: 'journal',
+          label: i18n.t('tabJournalTitle'),
+          closed: ReplaySidePanelViewModel.journalClosed,
+          body: content(() => ReplayJournal({})),
+        }),
+        ReplayTabPanel({
+          tab: 'review',
+          label: i18n.t('tabReviewTitle'),
+          closed: ReplaySidePanelViewModel.reviewClosed,
+          body: content(() => ReplayReview({})),
+        }),
+        ReplayTabPanel({
+          tab: 'resumes',
+          label: i18n.t('tabResumesTitle'),
+          closed: ReplaySidePanelViewModel.resumesClosed,
+          body: content(() => ReplayResumes({})),
+        }),
+        ReplayTabPanel({
+          tab: 'details',
+          label: i18n.t('tabDetailsTitle'),
+          closed: ReplaySidePanelViewModel.detailsClosed,
+          body: content(() => ReplayDetails({})),
+        }),
+      ]),
     ],
   );
 });

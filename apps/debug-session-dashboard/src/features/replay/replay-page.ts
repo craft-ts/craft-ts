@@ -1,7 +1,6 @@
 import {
   content,
   craftComponent,
-  type CraftNodeChildren,
   div,
   heading,
   headingRoot,
@@ -20,7 +19,7 @@ import { ReplayPlaybar, ReplayStage } from './stage/replay-stage';
 function replayPageChildren(
   titleText: Input<string>,
   retryThumbnails: Input<() => void>,
-): CraftNodeChildren {
+) {
   return [
     headingRoot([
       ReplayHead({
