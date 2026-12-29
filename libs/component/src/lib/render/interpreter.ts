@@ -55,6 +55,8 @@ export type InterpretedRenderOptions = Readonly<{
   hydration?: HydrationCursor;
   emitHydrationKeys?: boolean;
   ssr?: CraftSsrCoordinator;
+  /** Where component names are unique, see `scopeIdFor`. */
+  scopeNames?: Map<string, object>;
 }>;
 
 export function mountInterpretedComponent<Props extends object>(
@@ -62,6 +64,7 @@ export function mountInterpretedComponent<Props extends object>(
   host: Element,
   injector: CraftInjector,
   props: Props,
+  options: Pick<InterpretedRenderOptions, 'scopeNames'> = {},
 ): MountedCraftComponent<Props> {
   const craftInjector = injector;
   const renderer = asRenderer(
@@ -72,7 +75,7 @@ export function mountInterpretedComponent<Props extends object>(
     host,
     craftInjector,
     props,
-    { renderer },
+    { ...options, renderer },
   );
 }
 
@@ -102,6 +105,7 @@ export function mountInterpretedComponentWithOptions<Props extends object>(
         hydration: options.hydration,
         emitHydrationKeys: options.emitHydrationKeys,
         ssr: options.ssr,
+        scopeNames: options.scopeNames,
       }),
       hostNode(host),
     );
@@ -132,6 +136,7 @@ export function mountInterpretedComponentTemplate<Context>(
   injector: CraftInjector,
   context: Context,
   additionalProviders: readonly CraftServiceProvider[] = [],
+  options: Pick<InterpretedRenderOptions, 'scopeNames'> = {},
 ): MountedCraftTemplate<Context> {
   const craftInjector = injector;
   const renderer = asRenderer(
@@ -148,6 +153,7 @@ export function mountInterpretedComponentTemplate<Context>(
         renderer,
         injector: craftInjector,
         mode: 'create',
+        scopeNames: options.scopeNames,
         identity: createCraftRenderIdentity([
           component[CRAFT_COMPONENT].name,
           0,

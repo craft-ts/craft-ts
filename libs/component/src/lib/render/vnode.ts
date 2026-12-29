@@ -226,10 +226,26 @@ type ReturnedReader<Value> =
   IsAny<Value> extends true
     ? never
     : Value extends Generator<unknown, infer Returned, never>
-      ? IsAny<Returned> extends true
-        ? never
-        : Extract<Returned, (...args: never[]) => unknown>
+      ? ReaderOf<Returned>
       : never;
+
+type ReaderOf<Returned> =
+  IsAny<Returned> extends true
+    ? never
+    : Extract<Returned, (...args: never[]) => unknown>;
+
+/**
+ * A value and the reader it returns, if any.
+ *
+ * One distributive type rather than `Value | ReturnedReader<Value>`: in a
+ * generic signature that union keeps two unresolved members, and every
+ * distributive type reading it is then built twice, reader or not. `any` stays
+ * `any`, the answer of both branches.
+ */
+type WithReturnedReader<Value> =
+  Value extends Generator<unknown, infer Returned, never>
+    ? Value | ReaderOf<Returned>
+    : Value;
 
 /** `never` has to answer `{}`: intersected, it would erase the yields' needs. */
 type ReturnedReaderDependencies<Reader> = [Reader] extends [never]
@@ -1706,15 +1722,15 @@ type CraftNodeDirectPendingSources<
  */
 export type CraftNodeChildrenAsyncSources<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
-    ? CraftNodeDirectPendingSources<Child | ReturnedReader<Child>, true>
-    : CraftNodeDirectPendingSources<Value | ReturnedReader<Value>, true>
+    ? CraftNodeDirectPendingSources<WithReturnedReader<Child>, true>
+    : CraftNodeDirectPendingSources<WithReturnedReader<Value>, true>
   : never;
 
 /** The demands of a value placed where the phase it reads is not shown. */
 export type CraftNodeChildrenDemandedSources<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
-    ? CraftNodeDirectPendingSources<Child | ReturnedReader<Child>, false>
-    : CraftNodeDirectPendingSources<Value | ReturnedReader<Value>, false>
+    ? CraftNodeDirectPendingSources<WithReturnedReader<Child>, false>
+    : CraftNodeDirectPendingSources<WithReturnedReader<Value>, false>
   : never;
 
 /**
@@ -1783,8 +1799,8 @@ type CraftNodeDirectSettledExceptions<Value> =
 
 export type CraftNodeChildrenSettledExceptions<Value> = Value extends unknown
   ? Value extends readonly (infer Child)[]
-    ? CraftNodeDirectSettledExceptions<Child | ReturnedReader<Child>>
-    : CraftNodeDirectSettledExceptions<Value | ReturnedReader<Value>>
+    ? CraftNodeDirectSettledExceptions<WithReturnedReader<Child>>
+    : CraftNodeDirectSettledExceptions<WithReturnedReader<Value>>
   : never;
 
 type CraftNodeDirectHeadingNeed<Value> =

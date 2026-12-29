@@ -250,9 +250,10 @@ export function buildArchitectureCatalog(
       .filter((node) => node.kind === 'unique')
       .map((node) => String(node.details?.['canonical'] ?? node.label)),
   );
+  const provisionEdges = graph.edges.filter((edge) => edge.kind === 'provides');
+  const provisions = indexEdges(provisionEdges, 'from');
   const providedNames = uniqueSorted(
-    graph.edges
-      .filter((edge) => edge.kind === 'provides')
+    provisionEdges
       .map((edge) => nodesById.get(edge.to)?.label)
       .filter((label): label is string => Boolean(label)),
   );
@@ -271,7 +272,7 @@ export function buildArchitectureCatalog(
         browserBoundaryServices.push(node.label);
       }
     }
-    const provided = providedLabels(graph, nodesById, node.id);
+    const provided = providedLabels(provisions, nodesById, node.id);
     if (provided.length === 0) continue;
     if (node.kind === 'route')
       routeProviders[routePath(node)] = uniqueSorted(provided);
@@ -471,13 +472,19 @@ export function createArchitectureGraph<
         .map(wrap);
     },
     usingHttp() {
+      const calls = indexEdges(
+        graph.edges.filter((edge) => edge.kind === 'calls'),
+        'from',
+      );
       return graph.nodes
         .filter(
           (node) =>
             node.details?.['craftHttpClient'] === true ||
-            outgoingOf(graph, node.id, 'calls').some(
-              (edge) => nodesById.get(edge.to)?.kind === 'http-endpoint',
-            ),
+            calls
+              .get(node.id)
+              ?.some(
+                (edge) => nodesById.get(edge.to)?.kind === 'http-endpoint',
+              ),
         )
         .map(wrap);
     },
@@ -496,13 +503,14 @@ export function createArchitectureGraph<
           )
           .map((node) => node.id),
       );
-      return graph.nodes
-        .filter((node) =>
-          outgoingOf(graph, node.id, 'depends-on').some((edge) =>
-            boundaryIds.has(edge.to),
-          ),
-        )
-        .map(wrap);
+      const dependents = new Set(
+        graph.edges
+          .filter(
+            (edge) => edge.kind === 'depends-on' && boundaryIds.has(edge.to),
+          )
+          .map((edge) => edge.from),
+      );
+      return graph.nodes.filter((node) => dependents.has(node.id)).map(wrap);
     },
     craftMethods() {
       return graph.nodes
@@ -2203,6 +2211,7 @@ export function craftComputedPureViolations(
   graph: DependencyGraph,
 ): CraftComputedPureViolation[] {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const outgoing = indexEdges(graph.edges, 'from');
   return graph.nodes
     .filter(
       (node) =>
@@ -2210,12 +2219,8 @@ export function craftComputedPureViolations(
         node.details?.['primitive'] === 'craftComputed',
     )
     .flatMap((node) =>
-      graph.edges
-        .filter(
-          (edge) =>
-            edge.from === node.id &&
-            (edge.kind === 'calls' || edge.kind === 'writes'),
-        )
+      (outgoing.get(node.id) ?? [])
+        .filter((edge) => edge.kind === 'calls' || edge.kind === 'writes')
         .map((edge) => {
           const target = nodesById.get(edge.to);
           const name =
@@ -2269,6 +2274,18 @@ export function sourceTriggerOwnershipViolations(
     graph.nodes.filter((node) => node.kind === 'source').map((node) => node.id),
   );
 
+  const outgoing = indexEdges(graph.edges, 'from');
+  const incoming = indexEdges(graph.edges, 'to');
+  const templateEventTargets = graph.edges
+    .filter(
+      (edge) =>
+        (edge.kind === 'calls' || edge.kind === 'uses-property') &&
+        nodesById.get(edge.from)?.kind === 'component' &&
+        edge.details?.['usage'] === 'template' &&
+        typeof edge.details?.['templateEventHandlerId'] === 'string',
+    )
+    .map((edge) => edge.to);
+
   const reachesWriter = (
     from: string,
     writer: DependencyGraphNode,
@@ -2280,17 +2297,16 @@ export function sourceTriggerOwnershipViolations(
     const target = nodesById.get(from);
     const methodName = writer.details?.['name'];
     if (target?.kind === 'property' && typeof methodName === 'string') {
-      const owner = graph.edges.find(
-        (edge) => edge.kind === 'contains' && edge.to === target.id,
-      );
+      const owner = incoming
+        .get(target.id)
+        ?.find((edge) => edge.kind === 'contains');
       const member =
         target.details?.['member'] ?? target.label.split('.').at(-1);
       if (member === methodName && owner?.from === writer.details?.['ownerId'])
         return true;
     }
-    return graph.edges.some(
+    return (outgoing.get(from) ?? []).some(
       (edge) =>
-        edge.from === from &&
         edge.kind === 'calls' &&
         (edge.details?.['forwardedAlias'] === true ||
           (nodesById.get(from)?.kind === 'primitive' &&
@@ -2309,17 +2325,7 @@ export function sourceTriggerOwnershipViolations(
       typeof edge.details?.['templateEventHandlerId'] === 'string';
     const methodUsedByTemplate =
       writer.kind === 'primitive' &&
-      graph.edges.some((candidate) => {
-        if (
-          (candidate.kind !== 'calls' && candidate.kind !== 'uses-property') ||
-          nodesById.get(candidate.from)?.kind !== 'component' ||
-          candidate.details?.['usage'] !== 'template' ||
-          typeof candidate.details?.['templateEventHandlerId'] !== 'string'
-        ) {
-          return false;
-        }
-        return reachesWriter(candidate.to, writer);
-      });
+      templateEventTargets.some((target) => reachesWriter(target, writer));
     if (directTemplateAction || methodUsedByTemplate) return [];
 
     const callSite = edge.details?.['callSite'];
@@ -2382,7 +2388,7 @@ export type PrimitiveMethodUsageViolation = {
  * craftMethod primitive its owner contains.
  */
 function primitiveMethodNodeIds(
-  graph: DependencyGraph,
+  outgoing: ReadonlyMap<string, readonly DependencyGraphEdge[]>,
   nodesById: ReadonlyMap<string, DependencyGraphNode>,
   propertyId: string,
   primitiveId: string,
@@ -2390,11 +2396,10 @@ function primitiveMethodNodeIds(
 ): ReadonlySet<string> {
   return new Set([
     propertyId,
-    ...graph.edges
+    ...(outgoing.get(primitiveId) ?? [])
       .filter(
         (edge) =>
           edge.kind === 'contains' &&
-          edge.from === primitiveId &&
           nodesById.get(edge.to)?.details?.['primitive'] === 'craftMethod' &&
           nodesById.get(edge.to)?.details?.['name'] === method,
       )
@@ -2410,6 +2415,12 @@ export function primitiveMethodUsageViolations(
     string,
     { primitive: DependencyGraphNode; method: string }
   >();
+  const outgoing = indexEdges(graph.edges, 'from');
+  const incoming = indexEdges(graph.edges, 'to');
+  // Call sites are reported in graph order, across all targets of a method.
+  const calls = graph.edges.filter((edge) => edge.kind === 'calls');
+  const callRank = new Map(calls.map((edge, rank) => [edge, rank]));
+  const callsTo = indexEdges(calls, 'to');
 
   for (const property of graph.nodes) {
     if (
@@ -2418,9 +2429,9 @@ export function primitiveMethodUsageViolations(
     ) {
       continue;
     }
-    const ownerEdge = graph.edges.find(
-      (edge) => edge.kind === 'contains' && edge.to === property.id,
-    );
+    const ownerEdge = incoming
+      .get(property.id)
+      ?.find((edge) => edge.kind === 'contains');
     const primitive = ownerEdge ? nodesById.get(ownerEdge.from) : undefined;
     if (!primitive || primitive.kind !== 'primitive') continue;
     const method = property.details?.['member'];
@@ -2431,21 +2442,21 @@ export function primitiveMethodUsageViolations(
   return [...methodProperties.entries()].flatMap(
     ([propertyId, { primitive, method }]) => {
       const targets = primitiveMethodNodeIds(
-        graph,
+        outgoing,
         nodesById,
         propertyId,
         primitive.id,
         method,
       );
-      const callSites = graph.edges
+      const callSites = [...targets]
+        .flatMap((target) => callsTo.get(target) ?? [])
         .filter(
           (edge) =>
-            edge.kind === 'calls' &&
-            targets.has(edge.to) &&
             // `craftExpose('push', toasts.push)` names the method, it does not
             // call it.
             edge.details?.['forwardedAlias'] !== true,
         )
+        .sort((left, right) => callRank.get(left)! - callRank.get(right)!)
         .flatMap((edge) => {
           const detailedSites = readPrimitiveMethodCallSites(
             edge.details?.['callSites'],
@@ -2512,6 +2523,8 @@ export function unusedPrimitiveMethodViolations(
   graph: DependencyGraph,
 ): UnusedPrimitiveMethodViolation[] {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const outgoing = indexEdges(graph.edges, 'from');
+  const incoming = indexEdges(graph.edges, 'to');
   return graph.nodes.flatMap((property) => {
     if (
       property.kind !== 'property' ||
@@ -2519,9 +2532,9 @@ export function unusedPrimitiveMethodViolations(
     ) {
       return [];
     }
-    const ownerEdge = graph.edges.find(
-      (edge) => edge.kind === 'contains' && edge.to === property.id,
-    );
+    const ownerEdge = incoming
+      .get(property.id)
+      ?.find((edge) => edge.kind === 'contains');
     const primitive = ownerEdge ? nodesById.get(ownerEdge.from) : undefined;
     const method = property.details?.['member'];
     if (
@@ -2533,15 +2546,15 @@ export function unusedPrimitiveMethodViolations(
       return [];
     }
     const targets = primitiveMethodNodeIds(
-      graph,
+      outgoing,
       nodesById,
       property.id,
       primitive.id,
       method,
     );
     if (
-      graph.edges.some(
-        (edge) => edge.kind !== 'contains' && targets.has(edge.to),
+      [...targets].some((target) =>
+        incoming.get(target)?.some((edge) => edge.kind !== 'contains'),
       )
     ) {
       return [];
@@ -3204,20 +3217,20 @@ export function inputActionFormViolations(
   };
 
   const violations: InputActionFormViolation[] = [];
+  const outgoing = indexEdges(graph.edges, 'from');
   for (const component of graph.nodes) {
     if (component.kind !== 'component') continue;
 
-    const inputEdges = graph.edges.filter(
+    const componentEdges = outgoing.get(component.id) ?? [];
+    const inputEdges = componentEdges.filter(
       (edge) =>
-        edge.from === component.id &&
         edge.details?.['usage'] === 'template' &&
         hasTemplateContext(edge, 'input-value'),
     );
     if (inputEdges.length === 0) continue;
 
-    const actionEdges = graph.edges.filter(
+    const actionEdges = componentEdges.filter(
       (edge) =>
-        edge.from === component.id &&
         edge.details?.['usage'] === 'template' &&
         hasTemplateContext(edge, 'button-action') &&
         (edge.kind === 'calls' ||
@@ -3232,9 +3245,8 @@ export function inputActionFormViolations(
     const inputRoots = new Set(
       inputEdges.map((edge) => primitiveRoot(edge.to)),
     );
-    const inputReadsByHandler = graph.edges.filter(
+    const inputReadsByHandler = componentEdges.filter(
       (edge) =>
-        edge.from === component.id &&
         edge.details?.['usage'] === 'template' &&
         hasTemplateContext(edge, 'button-action') &&
         inputRoots.has(primitiveRoot(edge.to)),
@@ -3251,9 +3263,8 @@ export function inputActionFormViolations(
         return false;
       }
 
-      const readsInputInActionMethod = graph.edges.some(
+      const readsInputInActionMethod = (outgoing.get(actionRoot) ?? []).some(
         (dependency) =>
-          dependency.from === actionRoot &&
           dependency.details?.['resourceRole'] === 'method' &&
           inputRoots.has(primitiveRoot(dependency.to)),
       );
@@ -5568,14 +5579,31 @@ function graphOf(
   return graph;
 }
 
+/**
+ * Edges grouped by one of their ends, in graph order, so that a walk does not
+ * scan the whole graph at each step. Callers build it for their own run: a
+ * graph may be edited between two of them.
+ */
+function indexEdges(
+  edges: readonly DependencyGraphEdge[],
+  end: 'from' | 'to',
+): ReadonlyMap<string, readonly DependencyGraphEdge[]> {
+  const index = new Map<string, DependencyGraphEdge[]>();
+  for (const edge of edges) {
+    const group = index.get(edge[end]);
+    if (group) group.push(edge);
+    else index.set(edge[end], [edge]);
+  }
+  return index;
+}
+
 function providedLabels(
-  graph: DependencyGraph,
+  provisions: ReadonlyMap<string, readonly DependencyGraphEdge[]>,
   nodesById: Map<string, DependencyGraphNode>,
   ownerId: string,
 ): string[] {
   return uniqueSorted(
-    graph.edges
-      .filter((edge) => edge.kind === 'provides' && edge.from === ownerId)
+    (provisions.get(ownerId) ?? [])
       .map((edge) => {
         const node = nodesById.get(edge.to);
         const providerName = node?.details?.['providerName'];

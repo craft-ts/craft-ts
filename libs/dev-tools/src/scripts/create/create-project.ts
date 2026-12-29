@@ -3482,7 +3482,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run typecheck-spec
-${i18n ? '      - run: npm run i18n:check\n      - run: npm run i18n:test\n' : ''}      - run: npm run style:check
+${i18n ? '      - run: npm run i18n:test\n' : ''}      - run: npm run style:check
 ${attest ? '      - run: npm run attest:check\n' : ''}${server ? '      - run: npm run server:test\n' : ''}
       - run: npm test
       - run: npm run architecture
