@@ -5,6 +5,7 @@ import type {
 import type {
   ɵCraftAnsweredNavigationKeys,
   ɵCraftAnswersCheck,
+  ɵCraftAnswerYields,
   ɵCraftNavigationsAskedFromAbove,
   ɵCraftNavigationsOfDeps,
 } from '@craft-ts/core/internal';
@@ -14,14 +15,6 @@ import {
   type CraftNodeChildrenDependencies,
   type NavigationsNode,
 } from './render/vnode';
-
-type YieldedBy<Handlers> = Handlers[keyof Handlers] extends (
-  data: never,
-) => infer Answer
-  ? Answer extends Generator<infer Yielded, unknown, unknown>
-    ? Yielded
-    : never
-  : never;
 
 /** What a component rendering these children, and only them, would need. */
 export type NeedsOfChildren<
@@ -107,7 +100,7 @@ export function handleNavigations<
     AskedFromAboveCheck<Handlers, NeedsOfChildren<Children>>,
 ): NavigationsNode<
   WithoutAnswered<
-    NeedsOfChildren<Children, YieldedBy<Handlers>>,
+    NeedsOfChildren<Children, ɵCraftAnswerYields<Handlers[keyof Handlers]>>,
     ɵCraftAnsweredNavigationKeys<Handlers>
   >,
   Children

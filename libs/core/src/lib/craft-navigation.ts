@@ -102,11 +102,16 @@ type ShortcutRead<Yielded> =
     ? Member
     : never;
 
-/** What an answer reads, and lets out. */
-type AnswerYields<Handler> = Handler extends (
+/**
+ * What an answer reads, and lets out, in each form it may take: an address here,
+ * a generator there. `unknown` when its type does not say.
+ */
+export type CraftAnswerYields<Handler> = Handler extends (
   data: never,
-) => Generator<infer Yielded, unknown, never>
-  ? Yielded
+) => infer Answer
+  ? Answer extends Generator<infer Yielded, unknown, never>
+    ? Yielded
+    : never
   : never;
 
 /** The codes of the exceptions an answer lets out. */
@@ -124,7 +129,11 @@ type AnswerWaitedSources<Yielded> =
       CraftSettledReplacedSourcesOf<ShortcutRead<Yielded>>
     >;
 
-type AnswerRefusal<Yielded> = [
+type AnswerRefusal<Yielded> = unknown extends Yielded
+  ? 'The type of this answer hides what it reads: it could wait or fail. Write it without the annotation, or replace the annotation with "satisfies CraftNavigationHandler<…>"'
+  : CheckedAnswerRefusal<Yielded>;
+
+type CheckedAnswerRefusal<Yielded> = [
   Extract<Yielded, RuntimePromiseAwaitRequest | RuntimeTemporalAwaitRequest>,
 ] extends [never]
   ? [AnswerExceptionCodes<Yielded>] extends [never]
@@ -144,10 +153,10 @@ type AnswerRefusal<Yielded> = [
  */
 export type CraftAnswersCheck<Handlers> = {
   [Name in keyof Handlers]: [
-    AnswerRefusal<AnswerYields<Handlers[Name]>>,
+    AnswerRefusal<CraftAnswerYields<Handlers[Name]>>,
   ] extends [never]
     ? unknown
-    : AnswerRefusal<AnswerYields<Handlers[Name]>>;
+    : AnswerRefusal<CraftAnswerYields<Handlers[Name]>>;
 };
 
 export type CraftNavigationKey<Name extends string> = `navigation:${Name}`;

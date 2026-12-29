@@ -7,6 +7,7 @@ import {
   craftRoute,
   craftRoutes,
   craftService,
+  craftSignal,
   craftSleep,
   deepYieldable,
   navigate,
@@ -18,6 +19,7 @@ import {
   type ComponentDepsOf,
   type CraftAppMissing,
   type CraftCompiledRoute,
+  type CraftNavigationHandler,
   type CraftNavigationsOf,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
@@ -436,6 +438,101 @@ describe('an answer that waits', () => {
     ]);
     const config = app(offerRoutes.toRoutes());
     expectTypeOf<CraftAppMissing<typeof config>>().toBeNever();
+  });
+});
+
+describe('an answer with several forms has each of them checked', () => {
+  const signedIn = craftSignal(true);
+  const opens = ({ productId }: OpenProductData) =>
+    ({ to: 'svc-product/:productId', params: { productId } }) as const;
+  function* delayed(data: OpenProductData) {
+    yield* craftSleep(2);
+    return opens(data);
+  }
+  function* failing(data: OpenProductData) {
+    yield* Account.userId();
+    return opens(data);
+  }
+  function* reading(data: OpenProductData) {
+    return (yield* Access.isOpen()) ? opens(data) : opens(data);
+  }
+
+  it('an address or a wait, whatever the order', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer is synchronous.
+        openProduct: (data) => (signedIn() ? opens(data) : delayed(data)),
+      },
+    });
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer is synchronous.
+        openProduct: (data) => (signedIn() ? delayed(data) : reading(data)),
+      },
+    });
+    handleNavigations(Page(), {
+      // @ts-expect-error This answer is synchronous.
+      openProduct: (data) => (signedIn() ? opens(data) : delayed(data)),
+    });
+  });
+
+  it('an address or an exception', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: {
+        // @ts-expect-error This answer lets the exception "NoUser" out.
+        openProduct: (data) => (signedIn() ? opens(data) : failing(data)),
+      },
+    });
+  });
+
+  it('and what each reads is a need', () => {
+    const { formRoutes } = craftRoutes('form', [
+      craftRoute('a', {
+        ...loadCraftComponent(async () => Page),
+        handleNavigations: {
+          openProduct: (data) => (signedIn() ? opens(data) : reading(data)),
+        },
+      }).withProviders(() => [provideProductView()]),
+    ]);
+    const config = app(formRoutes.toRoutes());
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Missing provider for the Access service in path: "a". Fix: withProviders(() => [provideAccess()])'>();
+  });
+});
+
+describe('an answer that hides what it reads is refused', () => {
+  const annotated: CraftNavigationHandler<OpenProductData> = function* (data) {
+    yield* craftSleep(2);
+    return {
+      to: 'svc-product/:productId',
+      params: { productId: data.productId },
+    };
+  };
+  const satisfying = (({ productId }) => ({
+    to: 'svc-product/:productId',
+    params: { productId },
+  })) satisfies CraftNavigationHandler<OpenProductData>;
+
+  it('by an annotation, on the route and in a component', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      // @ts-expect-error This answer hides what it reads.
+      handleNavigations: { openProduct: annotated },
+    });
+    // @ts-expect-error This answer hides what it reads.
+    handleNavigations(Page(), { openProduct: annotated });
+  });
+
+  it('but not one checked with satisfies', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => Page),
+      handleNavigations: { openProduct: satisfying },
+    });
+    handleNavigations(Page(), { openProduct: satisfying });
   });
 });
 

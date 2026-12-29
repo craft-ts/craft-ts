@@ -8,6 +8,7 @@ import {
 import {
   ɵprovideCraftNavigations,
   type CraftAnsweredNavigationKeys,
+  type CraftAnswerYields,
   type CraftAnswersCheck,
   type CraftNavigationsOfDeps,
   type CraftNavigationTable,
@@ -813,7 +814,7 @@ type RouteNavigationHandlerDepsMap<RouteDefinition> = RouteDefinition extends {
 }
   ? ServiceDependencyMapFromYielded<
       {
-        [Name in keyof Handlers]: ExceptionHandlerYielded<Handlers[Name]>;
+        [Name in keyof Handlers]: CraftAnswerYields<Handlers[Name]>;
       }[keyof Handlers]
     >
   : {};
