@@ -1,4 +1,4 @@
-## Unreleased
+## 0.23.0 (2026-12-29)
 
 ### ⚠️ Breaking changes
 
@@ -22,6 +22,51 @@
 - **dev-tools:** `prefer-query-params-for-filter-state` and `prefer-query-method-over-state-trigger` no longer give diverging advice on the same `state`. A `state` that only feeds resource `params` is reported by the second only, at `error`; an `oxlint-disable` comment or an `off` aimed at the first no longer needs to cover it, and one aimed at the second is what silences it. Both messages give the choice between `queryParams` and `method`.
 - **dev-tools:** `craft-ts/require-craft-component-for-exported-node-factory` now also reports a function, exported or not, that places a parameter annotated `CraftNodeChildren`, `CraftNodeChild` or `unknown` in a template. The annotation erased the services, loading states and exceptions of the content, so a missing provider was not reported. Declare the layout with `craftComponent` and a `ContentSlot`, and pass the content with `content(() => …)`. This can reveal errors that the annotation was hiding.
 - **dev-tools:** `craft-ts/no-raw-css-value` accepts the reason given to `asyncSlot.shift('…')`.
+
+### Liste des commits
+
+#### 🚀 Features
+
+- ⚠️ **component:** check every route and screen where the app starts ([087ddbf86](https://github.com/craft-ts/craft-ts/commit/087ddbf86))
+- **component:** add uncheckedAppConfig to start an unchecked app in tests ([08c5c05e4](https://github.com/craft-ts/craft-ts/commit/08c5c05e4))
+- **core:** carry what routes and screens need in the app config type ([984365c59](https://github.com/craft-ts/craft-ts/commit/984365c59))
+- **dev-tools:** report a layout function that erases the needs of its content ([505379665](https://github.com/craft-ts/craft-ts/commit/505379665))
+- ⚠️ **dev-tools:** stop requiring and generating route DI proofs ([c11d6ec07](https://github.com/craft-ts/craft-ts/commit/c11d6ec07))
+
+#### 🩹 Fixes
+
+- settle the checks broken by the typed start call ([f3eb0d06b](https://github.com/craft-ts/craft-ts/commit/f3eb0d06b))
+- check the specs again when a dependency changes ([b2fd3ee0a](https://github.com/craft-ts/craft-ts/commit/b2fd3ee0a))
+- **core:** stop unfolding a plain provider listed on a route ([a88758566](https://github.com/craft-ts/craft-ts/commit/a88758566))
+- ⚠️ **core:** stop counting a conditional route provider as provided ([b71aeb2ba](https://github.com/craft-ts/craft-ts/commit/b71aeb2ba))
+- **core:** keep the needs of a list that holds an unknown provider ([e0e7540a0](https://github.com/craft-ts/craft-ts/commit/e0e7540a0))
+- **core:** keep the need of a screen listed beside a plain provider in a variable ([dc3b981b6](https://github.com/craft-ts/craft-ts/commit/dc3b981b6))
+- **demo:** make the two failing nightly scenarios pass again ([294bb46d3](https://github.com/craft-ts/craft-ts/commit/294bb46d3))
+- **demo-ssr:** make the page layout a component with a content slot ([1fac12462](https://github.com/craft-ts/craft-ts/commit/1fac12462))
+- **dev-tools:** give one piece of advice per state used as resource params ([dc7026cb5](https://github.com/craft-ts/craft-ts/commit/dc7026cb5))
+- **dev-tools:** accept the reason given to asyncSlot.shift in style files ([ca0c38e49](https://github.com/craft-ts/craft-ts/commit/ca0c38e49))
+- **i18n:** stop walking the catalogue again at each translation ([130eb9c91](https://github.com/craft-ts/craft-ts/commit/130eb9c91))
+- **ui:** keep the declaration of the code block writable ([8d3204819](https://github.com/craft-ts/craft-ts/commit/8d3204819))
+
+#### 🔥 Performance
+
+- **dev-tools:** stop generating architecture specs that assertArchitecture already runs ([1ef9676bd](https://github.com/craft-ts/craft-ts/commit/1ef9676bd))
+- **dev-tools:** leave the event-only wrapper check to Oxlint by default ([eae34ab4f](https://github.com/craft-ts/craft-ts/commit/eae34ab4f))
+- **dev-tools:** take four rules out of the Oxlint presets ([ae86352f1](https://github.com/craft-ts/craft-ts/commit/ae86352f1))
+
+#### ⚠️ Breaking Changes
+
+- **dev-tools:** stop requiring and generating route DI proofs ([c11d6ec07](https://github.com/craft-ts/craft-ts/commit/c11d6ec07))
+  remove require-cascade-route-di-check,
+  require-pending-component-di-check and require-exception-component-di-check from
+  Oxlint configs that name them.
+- **core:** stop counting a conditional route provider as provided ([b71aeb2ba](https://github.com/craft-ts/craft-ts/commit/b71aeb2ba))
+- **component:** check every route and screen where the app starts ([087ddbf86](https://github.com/craft-ts/craft-ts/commit/087ddbf86))
+  bootstrapCraft, hydrateCraft, renderCraft and startCraft refuse a config with a missing provider, or whose type no longer says which routes and root component it holds.
+
+### ❤️ Thank You
+
+- Romain
 
 ## 0.22.1 (2026-12-29)
 
