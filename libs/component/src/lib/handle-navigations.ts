@@ -59,9 +59,15 @@ type UnknownAnswersCheck<
         >]: `No link below is named "${Name & string}"`;
       };
 
-/** Same reserve while the handlers are being typed. */
+/**
+ * A dictionary has its answers checked too. The reserve is for the constraint
+ * itself, the only table that takes any handler: what TypeScript shows while the
+ * handlers are being typed.
+ */
 type RefusedAnswersCheck<Handlers> = string extends keyof Handlers
-  ? unknown
+  ? CraftNavigationHandler<never> extends Handlers[keyof Handlers]
+    ? unknown
+    : ɵCraftAnswersCheck<Handlers>
   : ɵCraftAnswersCheck<Handlers>;
 
 /** Same reserve while the handlers are being typed. */

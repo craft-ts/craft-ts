@@ -244,12 +244,23 @@ export type CraftNavigationsAskedFromAbove<
     : never]: `The service "${Key & string}" asks for this navigation and is provided above ${Advice}`;
 };
 
-/** The provider names a table of answers stands for: not `parentRoute`. */
-export type CraftAnsweredNavigationKeys<Handlers> = {
-  [Name in keyof Handlers]: Handlers[Name] extends CraftParentRouteAnswer
+/**
+ * The names a table surely answers. A dictionary (`Record<string, …>`) has none
+ * for certain, nor has a property that may be missing, or that may be
+ * `parentRoute`: those needs go on rising.
+ */
+export type CraftAnsweredNames<Handlers> = keyof {
+  [Name in keyof Handlers as {} extends Pick<Handlers, Name>
     ? never
-    : CraftNavigationKey<Extract<Name, string>>;
-}[keyof Handlers];
+    : [Extract<Handlers[Name], CraftParentRouteAnswer>] extends [never]
+      ? Name
+      : never]: true;
+};
+
+/** The provider names a table of answers stands for. */
+export type CraftAnsweredNavigationKeys<Handlers> = CraftNavigationKey<
+  Extract<CraftAnsweredNames<Handlers>, string>
+>;
 
 // -----------------------------------------------------------------------------
 // Runtime: one table per route or component that answers, chained by injector

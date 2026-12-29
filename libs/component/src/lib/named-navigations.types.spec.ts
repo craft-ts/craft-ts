@@ -8,6 +8,7 @@ import {
   craftRouteTarget,
   CraftRouterLink,
   craftService,
+  craftSleep,
   historyBack,
   navigate,
   parentRoute,
@@ -17,6 +18,7 @@ import {
   type ComponentDepsOf,
   type CraftAppMissing,
   type CraftCompiledRoute,
+  type CraftNavigationHandler,
   type CraftNavigationsOf,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
@@ -28,6 +30,7 @@ import { forNode } from './for-node';
 import { handleNavigations } from './handle-navigations';
 import { a, button, div, img, li, main, nav, section, ul } from './hyperscript';
 import { ifNode } from './if-node';
+import { renameNavigations } from './rename-navigations';
 import type { Input } from './types';
 import { sealComponent } from './sealed-component';
 
@@ -338,6 +341,84 @@ describe('a component above the link answers first', () => {
     >().toEqualTypeOf<'Product'>();
   });
 });
+
+describe('a table whose names are not all written', () => {
+  const Leaf = craftComponent('OpenLeaf', () => div([a('go', {}, 'Voir')]));
+  const home = () => ({ to: 'named-home' }) as const;
+  const anyName: Record<string, typeof home> = {};
+
+  it('answers none of them in a component: the need goes on rising', () => {
+    const Open = craftComponent('OpenTable', () =>
+      handleNavigations(Leaf(), anyName),
+    );
+    expectTypeOf<NamesOf<typeof Open>>().toEqualTypeOf<'go'>();
+    const { openTableRoutes } = craftRoutes('openTable', [
+      // @ts-expect-error the route must list "go"
+      craftRoute('open', { ...loadCraftComponent(async () => Open) }),
+    ]);
+    const config = app(openTableRoutes.toRoutes());
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Navigation "go" is not answered in path: "open". Fix: list "go" in handleNavigations of this route, or of a route above it'>();
+  });
+  it('answers the ones it surely has', () => {
+    const some: { readonly go?: typeof home } = {};
+    const Maybe = craftComponent('MaybeTable', () =>
+      handleNavigations(Leaf(), some),
+    );
+    expectTypeOf<NamesOf<typeof Maybe>>().toEqualTypeOf<'go'>();
+    const Either = craftComponent('EitherTable', () =>
+      handleNavigations(Leaf(), Math.random() > 2 ? { go: home } : {}),
+    );
+    expectTypeOf<NamesOf<typeof Either>>().toEqualTypeOf<'go'>();
+    const Spread = craftComponent('SpreadTable', () =>
+      handleNavigations(Leaf(), { ...anyName, go: home }),
+    );
+    expectTypeOf<NamesOf<typeof Spread>>().toBeNever();
+  });
+  it('still has its answers checked', () => {
+    const waiting: Record<
+      string,
+      () => Generator<
+        CraftYieldOf<typeof craftSleep>,
+        { readonly to: 'named-home' },
+        never
+      >
+    > = {};
+    // @ts-expect-error This answer is synchronous.
+    handleNavigations(Leaf(), waiting);
+    const hidden: Record<string, CraftNavigationHandler<{}>> = {};
+    // @ts-expect-error nobody can check these answers
+    handleNavigations(Leaf(), hidden);
+  });
+  it('is refused on a route, and for new names', () => {
+    craftRoute('open', {
+      ...loadCraftComponent(async () => Leaf),
+      // @ts-expect-error the route must list "go"
+      handleNavigations: anyName,
+    });
+    const names: Record<string, 'exit'> = {};
+    // @ts-expect-error no name of the table is known
+    Leaf().pipe(renameNavigations(names));
+  });
+  it('leaves to the route above the name it may leave', () => {
+    const { mayLeaveRoutes } = craftRoutes('mayLeave', [
+      craftRoute('open', {
+        ...loadCraftComponent(async () => Leaf),
+        handleNavigations: { go: Math.random() > 2 ? home : parentRoute },
+      }),
+    ]);
+    const config = app(mayLeaveRoutes.toRoutes());
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Navigation "go" is not answered in path: "open". Fix: list "go" in handleNavigations of this route, or of a route above it'>();
+  });
+});
+
+type CraftYieldOf<Program extends (...args: never[]) => unknown> =
+  ReturnType<Program> extends Generator<infer Yielded, unknown, never>
+    ? Yielded
+    : never;
 
 describe('a link that leads nowhere', () => {
   it('is no child: a name or an address is missing', () => {

@@ -7,6 +7,7 @@ import {
 } from './host/craft-compat';
 import {
   ɵprovideCraftNavigations,
+  type CraftAnsweredNames,
   type CraftAnsweredNavigationKeys,
   type CraftAnswerYields,
   type CraftAnswersCheck,
@@ -1583,11 +1584,7 @@ type NavigationsLeftByRoute<Route> = Omit<
         : never
     >,
   Route extends { handleNavigations: infer Handlers }
-    ? {
-        [Name in keyof Handlers]: Handlers[Name] extends CraftParentRouteAnswer
-          ? never
-          : Name;
-      }[keyof Handlers]
+    ? CraftAnsweredNames<Handlers>
     : never
 >;
 
