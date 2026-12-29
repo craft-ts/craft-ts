@@ -632,7 +632,9 @@ ${proof('Exported')}`,
     depths: [5],
     // 2_190_000 before issue #259: checking the declarations of the start check
     // adds 86 256 once per program, whatever the number of routes.
-    totalBudget: 2_276_000,
+    // 2_301_351 with the named navigations, 47 588 more once per program that
+    // imports `a`. The ceiling is that figure and 1 %.
+    totalBudget: 2_325_000,
     source: () => queryPipe(),
   },
   {
