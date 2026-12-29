@@ -82,10 +82,14 @@ The routes given to provideCraftRouter(...) are not visible to the type check. F
 Pass the list directly:
 
 ```ts
+import { App } from './app';
 import { demoRoutes } from './app.routes';
 
 export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [provideCraftRouter(demoRoutes.toRoutes())]),
+  withProviders(() => [
+    provideCraftRootComponent(App),
+    provideCraftRouter(demoRoutes.toRoutes()),
+  ]),
 );
 ```
 

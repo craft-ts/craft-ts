@@ -3,7 +3,7 @@
     "craft-ts": 102
   },
   "apps/demo": {
-    "craft-ts": 45
+    "craft-ts": 44
   },
   "apps/demo-terminal": {
     "craft-ts": 1

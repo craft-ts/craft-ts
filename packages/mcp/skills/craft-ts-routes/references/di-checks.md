@@ -33,8 +33,6 @@ Missing provider for the cart service in the pending component of path: "pending
 - A service provided by the component of a parent route is not seen by the child routes: declare it
   on the parent route.
 - The error screen of a child route displayed by its parent.
-- A provider list built in a variable and spread into the config can lose a need: write it inside
-  `withProviders`, or add `as const`.
 - `renderToString`, which is not a start call.
 
 ## What discharges a requirement

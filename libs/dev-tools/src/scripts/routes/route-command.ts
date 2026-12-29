@@ -52,7 +52,6 @@ const nodeRouteFileSystem: RouteFileSystem = {
   },
 };
 
-/** What every mounted page gets from the router, whatever the app provides. */
 export type RouteCommandDiagnostic = {
   code:
     | 'AMBIGUOUS_PARENT'

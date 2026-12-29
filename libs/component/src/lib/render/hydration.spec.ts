@@ -10,7 +10,6 @@ import {
   provideCraftRootComponent,
   renderCraft,
   span,
-  type CraftComponent,
 } from '../../index';
 import { createHydrationCursor, HydrationMismatchError } from './hydration';
 

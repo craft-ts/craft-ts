@@ -230,10 +230,20 @@ The `bootstrapCraft` and `startCraft` entry points explicitly select the
 execution mode:
 
 ```ts
-import { bootstrapCraft } from '@craft-ts/component';
-import { craftAppConfig } from '@craft-ts/core';
+import {
+  bootstrapCraft,
+  craftComponent,
+  h1,
+  provideCraftRootComponent,
+} from '@craft-ts/component';
+import { craftAppConfig, withProviders } from '@craft-ts/core';
 
-const appConfig = craftAppConfig(); // usually app/app.config.ts
+const App = craftComponent('app', () => h1({}, 'Hello'));
+
+// usually app/app.config.ts
+const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App)]),
+);
 
 bootstrapCraft({
   config: appConfig,
