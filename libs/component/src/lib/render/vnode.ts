@@ -10,6 +10,7 @@ import type {
   SealChannels,
   SERVICE_HELPER_DEPENDENCIES,
   CraftNodeDirective,
+  CRAFT_NODE_DIRECTIVE_YIELDS,
   CraftLazyLoadHelpers,
   CRAFT_COMPONENT_DEPS,
   CatchTagExhaustiveCodesCheck,
@@ -729,6 +730,23 @@ type PipedNodeWithoutPending<
           Channels
         >;
 
+/**
+ * The services a node directive reads once mounted, `never` when it states
+ * none: the node then keeps its own dependencies untouched.
+ */
+type CraftNodeDirectiveDependencies<Directive> =
+  typeof CRAFT_NODE_DIRECTIVE_YIELDS extends keyof Directive
+    ? Directive extends {
+        readonly [CRAFT_NODE_DIRECTIVE_YIELDS]?: infer Yielded;
+      }
+      ? [Yielded] extends [never]
+        ? never
+        : IsAny<Yielded> extends true
+          ? never
+          : ServiceDependencyMapFromYielded<Yielded>
+      : never
+    : never;
+
 export type PipedCraftNodeDirective<
   Dependencies extends object,
   Exceptions extends string,
@@ -742,7 +760,7 @@ export type PipedCraftNodeDirective<
   Children extends CraftNodeChildren = CraftNodeChildren,
   LocalName extends string | undefined = string | undefined,
 > = ElementNode<
-  Dependencies,
+  Dependencies | CraftNodeDirectiveDependencies<Directive>,
   Tag,
   Props,
   Children,

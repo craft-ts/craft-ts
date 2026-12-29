@@ -93,6 +93,17 @@ export interface CraftNodeDirective<
   readonly [CRAFT_NODE_DIRECTIVE]: CraftNodeDirectiveDefinition<Props>;
 }
 
+export declare const CRAFT_NODE_DIRECTIVE_YIELDS: unique symbol;
+
+/**
+ * Type-only carrier for what a directive asks for once it is mounted: the
+ * yields of the generator it was given. `.pipe(...)` adds their services to the
+ * node, so a missing provider is refused like one read by an attribute.
+ */
+export type CraftNodeDirectiveYieldsCarrier<Yielded = never> = {
+  readonly [CRAFT_NODE_DIRECTIVE_YIELDS]?: Yielded;
+};
+
 /** Creates a functional directive mounted directly on a rendered DOM node. */
 export function craftNodeDirective<
   const Props extends Readonly<Record<string, unknown>>,
