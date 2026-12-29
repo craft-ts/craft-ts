@@ -58,7 +58,11 @@ export type CraftNavigateWhenCheck<Reactions> = {
     : ReactionRefusal<CraftAnswerYields<Reactions[Name]>>;
 };
 
-type ReactionRefusal<Yielded> =
+type ReactionRefusal<Yielded> = unknown extends Yielded
+  ? 'The type of this reaction hides what it reads: it could wait or fail. Write it without the annotation, or replace the annotation with "satisfies CraftNavigateWhenReaction"'
+  : CheckedReactionRefusal<Yielded>;
+
+type CheckedReactionRefusal<Yielded> =
   | CraftSyncRefusal<
       Yielded,
       'reaction',

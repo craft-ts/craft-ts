@@ -6,6 +6,8 @@ import {
   craftRoute,
   craftRoutes,
   craftService,
+  craftSignal,
+  craftSleep,
   mutation,
   navigate,
   provideCraftRouter,
@@ -14,6 +16,7 @@ import {
   withProviders,
   type CraftAppMissing,
   type CraftCompiledRoute,
+  type CraftNavigateWhenReaction,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
 import { loadCraftComponent, provideCraftRootComponent } from './bridge';
@@ -148,6 +151,44 @@ describe('a route that goes away by itself', () => {
           yield* navigate('login');
           return undefined;
         },
+      },
+    });
+  });
+
+  const paid = craftSignal(false);
+  function* delayed() {
+    yield* craftSleep(1);
+    return { to: 'nwt-login' } as const;
+  }
+
+  it('neither waits on one of its branches', () => {
+    craftRoute('nwt-pay', {
+      ...page,
+      navigateWhen: {
+        // @ts-expect-error This reaction is synchronous
+        conditional: () => (paid() ? delayed() : undefined),
+        // @ts-expect-error This reaction is synchronous
+        otherAddress: () => (paid() ? delayed() : { to: 'nwt-login' as const }),
+        plain: () => (paid() ? { to: 'nwt-login' } : undefined),
+      },
+    });
+  });
+
+  it('nor hides what it reads behind an annotation', () => {
+    const annotated: CraftNavigateWhenReaction = function* () {
+      return paid() ? yield* delayed() : undefined;
+    };
+    const checked = function* () {
+      return (yield* Session.isOver())
+        ? ({ to: 'nwt-login' } as const)
+        : undefined;
+    } satisfies CraftNavigateWhenReaction;
+    craftRoute('nwt-pay', {
+      ...page,
+      navigateWhen: {
+        // @ts-expect-error The type of this reaction hides what it reads
+        annotated,
+        checked,
       },
     });
   });
