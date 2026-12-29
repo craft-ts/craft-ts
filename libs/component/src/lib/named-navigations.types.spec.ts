@@ -28,7 +28,18 @@ import { CraftRouterOutlet } from './craft-router-outlet';
 import { eventAction } from './event-action';
 import { forNode } from './for-node';
 import { handleNavigations } from './handle-navigations';
-import { a, button, div, img, li, main, nav, section, ul } from './hyperscript';
+import {
+  a,
+  h,
+  button,
+  div,
+  img,
+  li,
+  main,
+  nav,
+  section,
+  ul,
+} from './hyperscript';
 import { ifNode } from './if-node';
 import { renameNavigations } from './rename-navigations';
 import type { Input } from './types';
@@ -470,6 +481,23 @@ describe('a link that may have an address, or data', () => {
     const props: { href?: string } = {};
     const Page = craftComponent('MaybeHref', () => a('open', props, 'Voir'));
     expectTypeOf<NamesOf<typeof Page>>().toEqualTypeOf<'open'>();
+  });
+  it('nor is an address that is undefined one', () => {
+    const maybe = { href: undefined } as { href: string | undefined };
+    const Page = craftComponent('UndefinedHref', () =>
+      div([
+        a('open', maybe, 'Voir'),
+        a('close', { href: undefined }, 'Fermer'),
+        a('read', { href: () => undefined }, 'Lire'),
+      ]),
+    );
+    expectTypeOf<NamesOf<typeof Page>>().toEqualTypeOf<'open' | 'close'>();
+    // @ts-expect-error without a name, it leads nowhere
+    div([a({ href: undefined }, 'Voir')]);
+    // @ts-expect-error nor when the address may be missing
+    div([a(maybe, 'Voir')]);
+    // @ts-expect-error h('a', …) follows the same rule
+    div([h('a', maybe, 'Voir')]);
   });
   it('gives {} beside the data it may have', () => {
     const props: { data?: { id: string } } = {};

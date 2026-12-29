@@ -673,9 +673,11 @@ type AnchorProps = ElementPropsContext<'a'> & {
   readonly attrs?: { readonly href?: never };
 };
 
-/** Whether every form of the props has an address. */
+/** Whether every form of the props has an address: `undefined` is none. */
 type HasHref<Props> = [
-  Props extends { readonly href: unknown } ? never : Props,
+  Props extends { readonly href: infer Href }
+    ? Extract<Href, undefined>
+    : Props,
 ] extends [never]
   ? true
   : false;
@@ -850,7 +852,7 @@ export interface AnchorTagHelper {
 /** Whether what follows a string is its props: the string is then a name. */
 function isNamedLinkProps(
   second: unknown,
-): second is { readonly data?: object } | null {
+): second is { readonly data?: object; readonly href?: unknown } | null {
   return (
     second === null ||
     (typeof second === 'object' &&
@@ -872,7 +874,9 @@ function anchorHelper(anchor: TagHelper<'a'>): object {
     }
     const { data, ...props } = second ?? {};
     const link = anchor(first, props, third as never);
-    return 'href' in props ? link : link.pipe(ɵcraftNamedLink(first, data));
+    return props.href === undefined
+      ? link.pipe(ɵcraftNamedLink(first, data))
+      : link;
   };
 }
 

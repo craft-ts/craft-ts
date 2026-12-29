@@ -156,6 +156,21 @@ describe('a named link', () => {
     expect(page.link('.open')!.hasAttribute('aria-current')).toBe(false);
   });
 
+  it('asks the route when its address is undefined', async () => {
+    const written: { href?: string } = { href: undefined };
+    const Page = craftComponent('NavUndefined', () =>
+      a('list', { class: 'list', ...written }, 'Liste'),
+    );
+    const { navUndefinedRoutes } = craftRoutes('navUndefined', [
+      craftRoute('nav-undefined', {
+        ...loadCraftComponent(async () => Page),
+        handleNavigations: { list: () => ({ to: 'nav-list' }) },
+      }),
+    ]);
+    const page = await open(navUndefinedRoutes.toRoutes(), '/nav-undefined');
+    await expect.poll(() => page.href('.list')).toBe('/nav-list');
+  });
+
   it('keeps an address written beside its name', async () => {
     const Page = craftComponent('NavHref', () =>
       div([
