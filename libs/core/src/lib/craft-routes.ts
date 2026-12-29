@@ -8,6 +8,7 @@ import {
 import {
   ɵprovideCraftNavigations,
   type CraftAnsweredNavigationKeys,
+  type CraftAnswersRaising,
   type CraftNavigationsOfDeps,
   type CraftNavigationTable,
   type CraftParentRouteAnswer,
@@ -1600,6 +1601,11 @@ type RouteNavigationsCheck<Def, Own, Below> = ([keyof Own] extends [never]
             >]: `No link of this page, nor of its child routes, is named "${Name & string}"`;
           };
         }
+    : unknown) &
+  (Def extends { handleNavigations: infer Handlers }
+    ? [keyof CraftAnswersRaising<Handlers>] extends [never]
+      ? unknown
+      : { handleNavigations: CraftAnswersRaising<Handlers> }
     : unknown);
 
 type ExceptionCode<Exception> = Exception extends {

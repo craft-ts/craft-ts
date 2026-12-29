@@ -334,5 +334,6 @@ export {
 } from './lib/craft-navigation';
 export type {
   CraftAnsweredNavigationKeys as ɵCraftAnsweredNavigationKeys,
+  CraftAnswersRaising as ɵCraftAnswersRaising,
   CraftNavigationsOfDeps as ɵCraftNavigationsOfDeps,
 } from './lib/craft-navigation';

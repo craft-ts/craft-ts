@@ -1,5 +1,6 @@
 import type { ComponentDepsOf } from './branded-component/branded-component';
 import { SERVICE_YIELD_REQUEST_MARKER } from './craft-generator-runtime';
+import type { ExtractCraftGenExceptions } from './craft-gen';
 import {
   craftNodeDirective,
   type CraftNodeDirective,
@@ -14,6 +15,12 @@ import type {
   ServiceTrackingMetadata,
   ServiceYieldRequest,
 } from './craft-service';
+import type { ConcreteServiceScope } from './craft-service.shared';
+import type { AnyServiceTrackingMetadata } from './craft-service/service-types';
+import {
+  isCraftNotSettled,
+  type CraftSettledExceptionsOf,
+} from './craft-settled';
 import {
   CraftInjector,
   CraftToken,
@@ -76,6 +83,41 @@ export type CraftParentRouteAnswer = typeof parentRoute;
 export type CraftNavigationHandler<Data> = (
   data: Data,
 ) => CraftNavigationAnswer | Generator<unknown, CraftNavigationAnswer, never>;
+
+/** What a service gives without being held first: `yield* Session.userId()`. */
+type ShortcutRead<Yielded> =
+  Yielded extends ServiceYieldRequest<
+    ConcreteServiceScope,
+    unknown,
+    AnyServiceTrackingMetadata,
+    string,
+    infer Member
+  >
+    ? Member
+    : never;
+
+/** The codes of the exceptions an answer lets out. */
+type AnswerExceptionCodes<Handler> = Handler extends (
+  data: never,
+) => Generator<infer Yielded, unknown, never>
+  ? Extract<
+      | ExtractCraftGenExceptions<Yielded>
+      | CraftSettledExceptionsOf<ShortcutRead<Yielded>>,
+      { readonly _tag: string }
+    >['_tag']
+  : never;
+
+/**
+ * An answer gives an address or nothing yet; nobody is there to handle its
+ * exceptions. The names of the answers that let one out, with what to do.
+ */
+export type CraftAnswersRaising<Handlers> = {
+  [Name in keyof Handlers as [AnswerExceptionCodes<Handlers[Name]>] extends [
+    never,
+  ]
+    ? never
+    : Name]: `This answer lets the exception "${AnswerExceptionCodes<Handlers[Name]>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`;
+};
 
 export type CraftNavigationKey<Name extends string> = `navigation:${Name}`;
 
@@ -203,11 +245,12 @@ export function ɵprovideCraftNavigations(read: CraftNavigationScope['read']) {
   };
 }
 
+/** `null` while the answer waits for a value that is still loading. */
 function answerNavigation(
   name: string,
   data: unknown,
   injector: CraftInjector,
-): CraftNavigationAnswer {
+): CraftNavigationAnswer | null {
   let scope = runInCraftContext(injector, () =>
     inject(CRAFT_NAVIGATION_SCOPE, { optional: true }),
   );
@@ -220,11 +263,17 @@ function answerNavigation(
     }
     const handler = Object.hasOwn(table, name) ? table[name] : undefined;
     if (typeof handler === 'function') {
-      return executeYieldable(
-        handler as (data: unknown) => CraftNavigationAnswer,
-        [data],
-        scope.injector,
-      );
+      try {
+        return executeYieldable(
+          handler as (data: unknown) => CraftNavigationAnswer,
+          [data],
+          scope.injector,
+        );
+      } catch (error) {
+        // It waits for a value that is loading: nowhere to go, for now.
+        if (isCraftNotSettled(error)) return null;
+        throw error;
+      }
     }
   }
   throw new Error(
@@ -268,7 +317,7 @@ export function ɵcraftNamedLink(
             typeof data === 'function'
               ? executeYieldable(data as () => unknown, [], context.injector)
               : (data ?? {});
-          // The data is not there yet: a link that leads nowhere, for now.
+          // Without its data yet, or its answer: a link that leads nowhere.
           answer =
             value === null || value === undefined
               ? null
@@ -291,7 +340,8 @@ export function ɵcraftNamedLink(
  * ```
  *
  * Resolves to `true` once the navigation has ended, like
- * `CraftRouter.navigate`. The browser does not say when it has gone back: that
+ * `CraftRouter.navigate`, and to `false` when it did not happen, or while the
+ * answer waits for a value that is loading. The browser does not say when it has gone back: that
  * answer resolves to `true` at once.
  */
 export function navigate<const Name extends string>(
@@ -316,6 +366,7 @@ export function* navigate(
     resolve: (injector: CraftInjector) =>
       untracked(() => {
         const answer = answerNavigation(name, data, injector);
+        if (!answer) return Promise.resolve(false);
         const back = isHistoryBack(answer);
         if (back && goBack(injector)) return Promise.resolve(true);
         const router = runInCraftContext(

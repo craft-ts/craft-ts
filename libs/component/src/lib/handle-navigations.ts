@@ -4,6 +4,7 @@ import type {
 } from '@craft-ts/core';
 import type {
   ɵCraftAnsweredNavigationKeys,
+  ɵCraftAnswersRaising,
   ɵCraftNavigationsOfDeps,
 } from '@craft-ts/core/internal';
 import {
@@ -64,6 +65,13 @@ type UnknownAnswersCheck<
         >]: `No link below is named "${Name & string}"`;
       };
 
+/** Same reserve while the handlers are being typed. */
+type RaisingAnswersCheck<Handlers> = string extends keyof Handlers
+  ? unknown
+  : [keyof ɵCraftAnswersRaising<Handlers>] extends [never]
+    ? unknown
+    : ɵCraftAnswersRaising<Handlers>;
+
 /**
  * Answers navigations of `children` before the route does: a layout answers for
  * its menu, a dialog for its close link. A navigation left out of the table goes
@@ -84,7 +92,8 @@ export function handleNavigations<
   children: Children,
   handlers: Handlers &
     Partial<NavigationsOfChildren<Children>> &
-    UnknownAnswersCheck<Handlers, keyof NavigationsOfChildren<Children>>,
+    UnknownAnswersCheck<Handlers, keyof NavigationsOfChildren<Children>> &
+    RaisingAnswersCheck<Handlers>,
 ): NavigationsNode<
   WithoutAnswered<
     NeedsOfChildren<Children, YieldedBy<Handlers>>,
