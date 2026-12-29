@@ -622,12 +622,16 @@ button {
 }
 .card-visual {
   position: relative;
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
   display: block;
   width: 100%;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+/* La carte rogne ce qui dépasse : l'anneau de focus se dessine à l'intérieur. */
+.card-visual:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
 }
 .corner-tag {
   position: absolute;
@@ -723,11 +727,9 @@ button {
   flex: 1;
 }
 .card-title {
-  border: 0;
-  background: none;
-  padding: 0;
+  display: block;
   text-align: left;
-  cursor: pointer;
+  text-decoration: none;
   font:
     600 21px 'Playfair Display',
     serif;
