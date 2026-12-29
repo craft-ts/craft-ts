@@ -1,9 +1,5 @@
-const { isFunctionNode } = require('./craft-insertion-utils.cjs');
-const {
-  STORAGE_WRITES,
-  createBrowserBoundaries,
-} = require('./browser-boundary-calls.cjs');
-const { loaderOf } = require('./resource-loader-utils.cjs');
+const { savesToStorage } = require('./resource-loader-utils.cjs');
+const { createStateOnlyParams } = require('./state-only-params.cjs');
 
 const CORE_PACKAGE = '@craft-ts/core';
 
@@ -14,12 +10,12 @@ module.exports = {
     type: 'suggestion',
     docs: {
       description:
-        'Prefer queryParams over state values used as query or asyncProcess params.',
+        'Prefer queryParams, or the `method` option, over state values used as query or asyncProcess params.',
     },
     schema: [],
     messages: {
       stateInParams:
-        "Resource params for {{primitive}}(...) depend on state '{{states}}'. Prefer queryParams(...) for values that should survive reloads and be represented in the URL.",
+        "Resource params for {{primitive}}(...) depend on state '{{states}}'. Use queryParams(...) if the value must survive a reload or be shared by URL; otherwise trigger {{primitive}} with its own `method` option instead of a state().",
     },
   },
 
@@ -29,22 +25,30 @@ module.exports = {
     const derivedFactories = new Set();
     const resourceFactories = new Map();
     const bindings = new Map();
-    const { resolveReference, callsOf } = createBrowserBoundaries(sourceCode);
+    const stateOnlyParams = createStateOnlyParams(sourceCode);
 
-    // An asyncProcess that saves has nothing to put in the URL.
-    const savesToStorage = (call) => {
-      const loader = resolveReference(loaderOf(call));
-      return (
-        isFunctionNode(loader) &&
-        callsOf(loader).some(
-          ({ kind, method }) =>
-            kind === 'storage' && STORAGE_WRITES.has(method),
-        )
-      );
+    // `prefer-query-method-over-state-trigger` owns the state that only feeds
+    // params, and its message carries the same choice.
+    const speaksElsewhere = (binding) => {
+      let node = binding.node;
+      while (node && node.type !== 'VariableDeclarator') {
+        if (
+          node.type !== 'CallExpression' &&
+          node.type !== 'YieldExpression' &&
+          !node.type.startsWith('TS')
+        ) {
+          return false;
+        }
+        node = node.parent;
+      }
+      return Boolean(node && stateOnlyParams.onlyParamsUsage(node));
     };
 
     return {
+      MemberExpression: stateOnlyParams.trackMemberExpression,
+
       ImportDeclaration(node) {
+        stateOnlyParams.trackImport(node);
         if (node.importKind === 'type') return;
         const packageName = node.source.value;
         if (packageName !== CORE_PACKAGE) {
@@ -132,12 +136,18 @@ module.exports = {
         walkResourceCalls(
           sourceCode.ast,
           (primitive, paramsProperty, call) => {
-            if (primitive === 'asyncProcess' && savesToStorage(call)) return;
+            if (
+              primitive === 'asyncProcess' &&
+              savesToStorage(sourceCode, call)
+            ) {
+              return;
+            }
 
             const states = collectStateDependencies(
               paramsProperty.value,
               bindings,
               sourceCode,
+              speaksElsewhere,
             );
             if (states.size === 0) return;
 
@@ -218,6 +228,7 @@ function collectStateDependencies(
   node,
   bindings,
   sourceCode,
+  speaksElsewhere,
   visited = new Set(),
 ) {
   const states = new Set();
@@ -254,7 +265,7 @@ function collectStateDependencies(
     const binding = bindings.get(variable.name);
     if (!binding) return;
     if (binding.kind === 'state') {
-      states.add(binding.name);
+      if (!speaksElsewhere(binding)) states.add(binding.name);
       return;
     }
 

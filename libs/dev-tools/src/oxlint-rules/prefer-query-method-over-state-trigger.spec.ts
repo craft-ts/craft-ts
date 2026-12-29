@@ -51,7 +51,7 @@ describe('prefer-query-method-over-state-trigger', () => {
     `);
 
     expect(messages).toEqual([
-      "'request' is only used to feed 'params' into query(...); it is never read for anything else. Drop the state() and trigger query directly with its own `method` option instead.",
+      "'request' is only used to feed 'params' into query(...); it is never read for anything else. Use queryParams(...) if the value must survive a reload or be shared by URL; otherwise drop the state() and trigger query directly with its own `method` option.",
     ]);
   });
 
