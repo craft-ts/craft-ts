@@ -15,10 +15,15 @@ export const CRAFT_NODE_DIRECTIVE = Symbol.for(
   '@craft-ts/core/craft-node-directive',
 );
 
-/** Creates a reactive effect owned by the current node-directive mount. */
+/**
+ * Creates a reactive effect owned by the current node-directive mount. It waits
+ * and fails like an attribute of the element: what it reads may still be
+ * loading. `clear` then undoes what the last run wrote.
+ */
 export type CraftNodeEffectFactory = (
   name: string,
   effectFn: () => void,
+  clear?: () => void,
 ) => EffectRef;
 
 const craftNodeEffectFactoryService = ɵcraftValueService(

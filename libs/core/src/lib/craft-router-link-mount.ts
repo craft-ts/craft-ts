@@ -72,15 +72,20 @@ export function ɵmountCraftRouterLink(
     }
   };
 
+  const leadNowhere = () => {
+    currentInput = undefined;
+    currentUrlTree = undefined;
+    context.renderer.removeAttribute(context.element, 'href');
+    syncAriaCurrent();
+  };
+
   const hrefEffect = ɵinjectCraftNodeEffectFactoryIn(context.injector)(
     'router-link-href',
     () => {
       currentInput = link.read();
 
       if (!currentInput) {
-        currentUrlTree = undefined;
-        context.renderer.removeAttribute(context.element, 'href');
-        syncAriaCurrent();
+        leadNowhere();
         return;
       }
 
@@ -95,6 +100,7 @@ export function ɵmountCraftRouterLink(
       );
       syncAriaCurrent();
     },
+    leadNowhere,
   );
 
   const navigation = router.events.subscribe((event) => {
