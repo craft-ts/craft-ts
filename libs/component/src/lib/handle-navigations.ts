@@ -73,18 +73,19 @@ type AskedFromAboveCheck<Handlers, Needs> = Needs extends {
  * while the handlers are being typed: nothing to check yet.
  */
 type AnswersTableCheck<Handlers, Children> = [
-  AnswersRefusal<Handlers>,
+  AnswersRefusal<Handlers, Children>,
 ] extends [never]
   ? string extends keyof Handlers
     ? unknown
     : UnknownAnswersCheck<Handlers, keyof NavigationsOfChildren<Children>> &
         ɵCraftAnswersCheck<Handlers> &
         AskedFromAboveCheck<Handlers, NeedsOfChildren<Children>>
-  : ɵCraftRefusedTable<AnswersRefusal<Handlers>>;
+  : ɵCraftRefusedTable<AnswersRefusal<Handlers, Children>>;
 
-type AnswersRefusal<Handlers> = ɵCraftTableRefusal<
+type AnswersRefusal<Handlers, Children> = ɵCraftTableRefusal<
   Handlers,
-  ɵCraftAnswerChoice
+  ɵCraftAnswerChoice,
+  keyof NavigationsOfChildren<Children>
 >;
 
 /**
@@ -104,7 +105,7 @@ export function handleNavigations<
 >(
   children: Children,
   handlers: Handlers &
-    // `NoInfer`: the type of an empty table would be lost.
+    // `NoInfer`: the type of an empty table would be lost, and nothing refused.
     NoInfer<
       AnswersTableCheck<Handlers, Children> &
         Partial<NavigationsOfChildren<Children>>

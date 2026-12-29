@@ -210,6 +210,37 @@ describe('a table nobody could check, above a route that answers', () => {
   });
 });
 
+describe('a choice TypeScript reduces to an empty table', () => {
+  // `cond ? { go } : {}` between two constants has the type `{}`: the names are
+  // already lost when the check runs.
+  const slow = { go: waitAndGo };
+  const empty = {};
+  const choose = (condition: boolean) => (condition ? slow : empty);
+
+  it('is refused in a component where a link asks', () => {
+    // @ts-expect-error the types see no name in this table
+    handleNavigations(Leaf(), choose(true));
+  });
+  it('is refused on a route whose links, or those of its children, ask', () => {
+    // @ts-expect-error the names of the page are missing
+    craftRoute('t', { ...page, handleNavigations: choose(true) });
+    const { risingRoutes } = craftRoutes('rising', [
+      craftRoute('c', {
+        ...page,
+        handleNavigations: { go: parentRoute, more: parentRoute },
+      }),
+    ]);
+    const children = { loadChildren: async () => risingRoutes.toRoutes() };
+    // @ts-expect-error the types see no name in this table
+    craftRoute('t', { ...children, handleNavigations: choose(true) });
+  });
+  it('is refused for new names', () => {
+    const one = { go: 'exit' } as const;
+    // @ts-expect-error the types see no name in this table
+    Leaf().pipe(renameNavigations(flag ? one : empty));
+  });
+});
+
 describe('a name that may be missing', () => {
   it('goes on rising, and its answer is checked', () => {
     const maybe: { readonly go?: typeof readAndGo } = {};
@@ -286,7 +317,7 @@ describe('a table the types can read', () => {
     handleNavigations(Leaf(), imported);
     handleNavigations(Leaf(), checked);
     handleNavigations(Leaf(), tableOf(home));
-    handleNavigations(Leaf(), {});
+    handleNavigations(div('No link'), {});
     handleNavigations(Leaf(), {
       go: ({ seq }) => {
         expectTypeOf(seq).toEqualTypeOf<42>();

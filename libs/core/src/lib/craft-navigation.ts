@@ -193,15 +193,24 @@ type SeveralTables<Table, All = Table> = Table extends unknown
  * Why a table cannot be read: its names are not written, or it is one table or
  * another. Its data, its waits and its services would then escape every check,
  * so it is refused as a whole. `never` for a table that can be read.
+ *
+ * TypeScript reduces `ok ? table : {}` to `{}` when both are constants: a choice
+ * looks like an empty table. Where something is `Asked`, a table without a name
+ * is refused too: written on purpose, it would say nothing.
  */
 export type CraftTableRefusal<
   Table,
   Choice extends string,
+  Asked extends PropertyKey = never,
 > = typeof TABLE_CONTEXT extends keyof NonNullable<Table>
   ? never
   : [SeveralTables<Table>] extends [never]
     ? [OpenNames<Table>] extends [never]
-      ? never
+      ? [Asked] extends [never]
+        ? never
+        : [keyof Table] extends [never]
+          ? `The types see no name in this table. Remove it if it is empty. If it is one table or another, write a single table, and choose inside it: ${Choice}`
+          : never
       : 'The names of this table are not written: nothing in it can be checked. Write the table with each of its names'
     : `This is one table or another: nothing in it can be checked. Write a single table, and choose inside it: ${Choice}`;
 

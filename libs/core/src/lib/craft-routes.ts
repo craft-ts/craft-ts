@@ -1630,20 +1630,23 @@ type RouteTables<Def, Field extends string> = Def extends unknown
   : never;
 
 /** Refuses the table that cannot be read, before anything it says is checked. */
-type RouteTableCheck<Def, Field extends string> = [
-  RouteTables<Def, Field>,
-] extends [undefined]
+type RouteTableCheck<
+  Def,
+  Field extends string,
+  Asked extends PropertyKey = never,
+> = [RouteTables<Def, Field>] extends [undefined]
   ? unknown
-  : RouteTableRefusal<Def, Field> extends infer Refusal
+  : RouteTableRefusal<Def, Field, Asked> extends infer Refusal
     ? [Refusal] extends [never]
       ? unknown
       : { [Name in Field]: CraftRefusedTable<Refusal> }
     : never;
 
-type RouteTableRefusal<Def, Field extends string> = CraftTableRefusal<
-  RouteTables<Def, Field>,
-  CraftAnswerChoice
->;
+type RouteTableRefusal<
+  Def,
+  Field extends string,
+  Asked extends PropertyKey,
+> = CraftTableRefusal<RouteTables<Def, Field>, CraftAnswerChoice, Asked>;
 
 type AnsweredBy<Handler> = Handler | CraftParentRouteAnswer;
 
@@ -1653,7 +1656,8 @@ type AnsweredBy<Handler> = Handler | CraftParentRouteAnswer;
  */
 type RouteNavigationsCheck<Def, Own, Below> = RouteTableCheck<
   Def,
-  'handleNavigations'
+  'handleNavigations',
+  keyof Below
 > &
   ([keyof Own] extends [never]
     ? unknown
