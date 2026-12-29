@@ -1,5 +1,14 @@
 const { isComponentFactory } = require('./component-factory-utils.cjs');
 const { isHttpClientRequest } = require('./craft-http-client-utils.cjs');
+const { boundaryShortcuts } = require('./prefer-boundary-shortcut.cjs');
+
+// The shortcuts `prefer-boundary-shortcut` asks for, by boundary.
+const BOUNDARY_METHODS = new Map(
+  [...boundaryShortcuts.values()].map(({ boundary, methods }) => [
+    boundary,
+    methods,
+  ]),
+);
 
 const ACTION_METHODS = new Set([
   'set',
@@ -47,6 +56,7 @@ module.exports = {
         if (!object) return;
         if (!isImportedBinding(object, sourceCode)) return;
         if (isDelegatedTemplateAction(node, sourceCode)) return;
+        if (isBoundaryShortcut(node, callee, method, sourceCode)) return;
         if (isHttpClientRequest({ ...node, callee })) return;
 
         context.report({
@@ -79,6 +89,20 @@ function isDelegatedTemplateAction(call, sourceCode) {
         ancestor.callee.type === 'Identifier' &&
         isComponentFactory(ancestor.callee.name),
     );
+}
+
+/** `yield* CraftRandomRuntime.next()`, the boundary imported from the core. */
+function isBoundaryShortcut(call, callee, method, sourceCode) {
+  const parent = call.parent;
+  if (parent?.type !== 'YieldExpression' || !parent.delegate) return false;
+  if (callee.object.type !== 'Identifier') return false;
+  const definition = findImportedDefinition(callee.object, sourceCode);
+  return (
+    definition?.parent.source.value === '@craft-ts/core' &&
+    Boolean(
+      BOUNDARY_METHODS.get(definition.node.imported?.name)?.includes(method),
+    )
+  );
 }
 
 function isImportedBinding(identifier, sourceCode) {

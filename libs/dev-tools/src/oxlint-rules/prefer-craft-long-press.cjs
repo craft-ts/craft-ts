@@ -25,6 +25,12 @@ module.exports = {
     const filename = context.getFilename().replaceAll('\\', '/');
     if (filename.endsWith('/libs/core/src/lib/craft-long-press.ts')) return {};
 
+    // Walking the tree is costly: skip a file that cannot name both events.
+    const { text } = context.sourceCode;
+    const mentions = (events) =>
+      [...events].some((name) => text.includes(name));
+    if (!mentions(START_EVENTS) || !mentions(END_EVENTS)) return {};
+
     let reported = false;
 
     return {

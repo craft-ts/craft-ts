@@ -88,6 +88,21 @@ describe('no-invalid-insertion-pipe', () => {
         };`);
   });
 
+  it('offers no fix where removing the wrapper would not parse', async () => {
+    const source = `import { insertStatePipe } from '@craft-ts/core';
+
+insertStatePipe(function* ({ set }) {
+  yield* set(0);
+});
+insertStatePipe(function* () { yield* one(); }).toString();
+const all = insertStatePipe(...insertions);
+`;
+    const { messages, output } = await lintFixture(source, { fix: true });
+
+    expect(messages).toHaveLength(3);
+    expect(output).toBe(source);
+  });
+
   it('allows meaningful multiple insertions and non-callback insertions', async () => {
     const { messages } = await lintFixture(`
       import { insertQueryPipe } from '@craft-ts/core';
