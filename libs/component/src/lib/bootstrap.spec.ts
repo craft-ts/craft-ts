@@ -8,8 +8,10 @@ import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootstrapCraft, type CraftAppRef } from './bootstrap';
 import { craftComponent } from './component';
-import { provideCraftRootComponent } from './craft-host-tokens';
+import { provideCraftRootComponent } from './bridge';
+import { provideCraftRootComponent as provideAnyRootFactory } from './craft-host-tokens';
 import { p } from './hyperscript';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 describe('bootstrapCraft', () => {
   let app: CraftAppRef | undefined;
@@ -115,12 +117,14 @@ describe('bootstrapCraft', () => {
     let thrown: unknown;
     try {
       app = bootstrapCraft({
-        config: craftAppConfig().pipe(
-          withProviders(() => [
-            provideCraftRootComponent(() => {
-              throw failure;
-            }),
-          ]),
+        config: uncheckedAppConfig(
+          craftAppConfig().pipe(
+            withProviders(() => [
+              provideAnyRootFactory(() => {
+                throw failure;
+              }),
+            ]),
+          ),
         ),
       });
     } catch (error) {
@@ -137,7 +141,9 @@ describe('bootstrapCraft', () => {
   it('still says so when no root component is provided', () => {
     expect(() =>
       bootstrapCraft({
-        config: craftAppConfig().pipe(withProviders(() => [])),
+        config: uncheckedAppConfig(
+          craftAppConfig().pipe(withProviders(() => [])),
+        ),
       }),
     ).toThrow(/found no root component/);
   });

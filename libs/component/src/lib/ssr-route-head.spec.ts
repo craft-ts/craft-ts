@@ -111,7 +111,7 @@ function zooConfig(parent: 'eager' | 'lazy' | 'closed') {
       provideCraftRootComponent(App),
       provideCraftRouter(zooRoutes.toRoutes()),
       provideCraftPublicOrigin('https://refuge.example'),
-    ],
+    ] as const,
   };
 }
 
@@ -207,7 +207,7 @@ function langConfig() {
     providers: [
       provideCraftRootComponent(App),
       provideCraftRouter(ssrLangRoutes.toRoutes()),
-    ],
+    ] as const,
   };
 }
 
@@ -215,7 +215,7 @@ const hostile = {
   providers: [
     provideCraftRootComponent(App),
     provideCraftRouter(ssrHeadHostileRoutes.toRoutes()),
-  ],
+  ] as const,
 };
 
 const config = {
@@ -223,7 +223,7 @@ const config = {
     provideCraftRootComponent(App),
     provideCraftRouter(ssrHeadRoutes.toRoutes()),
     provideCraftPublicOrigin('https://refuge.example'),
-  ],
+  ] as const,
 };
 
 describe('SSR head of a route', () => {
@@ -243,7 +243,7 @@ describe('SSR head of a route', () => {
           provideCraftRootComponent(App),
           provideCraftRouter(ssrHeadGraphRoutes.toRoutes()),
           provideCraftPublicOrigin('https://refuge.example'),
-        ],
+        ] as const,
       },
       url: '/graph',
     });
@@ -295,7 +295,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(ssrHeadRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/animals/42',
     });
@@ -325,7 +325,7 @@ describe('SSR head of a route', () => {
       providers: [
         provideCraftRootComponent(App),
         provideCraftRouter(ssrHeadLazyRoutes.toRoutes()),
-      ],
+      ] as const,
     };
     const first = renderCraft({ config: lazy, url: '/animals/1' });
     const second = renderCraft({ config: lazy, url: '/animals/2' });
@@ -417,7 +417,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(rootedRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/shop/cart',
     });
@@ -435,7 +435,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(titledRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/cart',
     });
@@ -463,7 +463,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(onceRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/once',
     });

@@ -15,6 +15,7 @@ import {
   provideCraftRootComponent,
   renderCraft,
 } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 /** Drawn once per creation: only a transfer gives the browser the same one. */
 let draws = 0;
@@ -47,9 +48,9 @@ describe('SSR snapshot of a page under a route', () => {
     ['tab/:id?', '/tab', snapOptionalRoutes.toRoutes()],
     ['**', '/unknown', snapAnyRoutes.toRoutes()],
   ])('transfers the state of %s', async (path, url, routes) => {
-    const config = {
+    const config = uncheckedAppConfig({
       providers: [provideCraftRootComponent(App), provideCraftRouter(routes)],
-    };
+    });
     const { html } = await renderCraft({
       config,
       url,

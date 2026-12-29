@@ -24,6 +24,7 @@ import {
   renderCraft,
 } from '../index';
 import { slotted } from './async-slot.fixture';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 /**
  * Concurrency control: many requests on one configuration, every wait released
@@ -277,7 +278,7 @@ const { ctlParentRoutes } = craftRoutes('ctlParent', [
   }),
 ]);
 
-const config = {
+const config = uncheckedAppConfig({
   providers: [
     provideCraftRootComponent(App),
     provideCraftRouter([
@@ -285,7 +286,7 @@ const config = {
       ...ctlParentRoutes.toRoutes(),
     ]),
   ],
-};
+});
 
 const KINDS = [
   { label: 'account of', url: (t: string) => `/guarded-account?visitor=${t}` },
