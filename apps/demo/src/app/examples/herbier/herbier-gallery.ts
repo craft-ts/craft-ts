@@ -9,12 +9,13 @@ import {
   div,
   forNode,
   heading,
+  headingSection,
   p,
-  section,
   span,
 } from '@craft-ts/component';
 import { withProviders } from '@craft-ts/core';
 import { example } from '../shared/example.style';
+import { GalleryGroup, GalleryStackedGroup } from './herbier-gallery-group';
 import { gallery } from './herbier-gallery.style';
 import {
   DocBadge,
@@ -81,18 +82,6 @@ const SNIPPET: readonly CodeLine[] = [
   },
 ];
 
-const group = (title: string, children: unknown[]) =>
-  section({ class: gallery.group }, [
-    heading({ class: example.subtitle }, title),
-    div({ class: gallery.row }, children as never),
-  ]);
-
-const stackedGroup = (title: string, children: unknown[]) =>
-  section({ class: gallery.group }, [
-    heading({ class: example.subtitle }, title),
-    div({ class: example.stack }, children as never),
-  ]);
-
 /**
  * The Herbier design system, one of each: the components that live in
  * `src/app/herbier`, in the states the examples use them in. The examples
@@ -106,169 +95,198 @@ export const HerbierGallery = craftComponent('HerbierGallery', function* () {
       { class: example.text },
       'The components the examples are built with. Switch the season or the mode in the bar and every one of them follows.',
     ),
-    group('Buttons', [
-      ...VARIANTS.map((variant) =>
-        DocButton({
-          label: read(variant),
-          variant: read(variant),
-          disabled: read(false),
-          loading: read(false),
-          press: noop,
-        }),
-      ),
-      DocButton({
-        label: read('Saving'),
-        variant: read('primary' as const),
-        disabled: read(false),
-        loading: read(true),
-        press: noop,
-      }),
-      DocButton({
-        label: read('Disabled'),
-        variant: read('secondary' as const),
-        disabled: read(true),
-        loading: read(false),
-        press: noop,
-      }),
-      DocIconButton({
-        label: read('Copy'),
-        icon: read('copy' as const),
-        disabled: read(false),
-        press: noop,
-      }),
-    ]),
-    group(
-      'Badges',
-      TONES.map((tone) => DocBadge({ tone: read(tone), label: read(tone) })),
-    ),
-    group(
-      'Callouts',
-      TONES.map((tone) =>
-        DocCallout({
-          tone: read(tone),
-          caption: read(tone.toUpperCase()),
-          body: content(() =>
-            p('The dependency graph is visible to the compiler.'),
+    headingSection([
+      GalleryGroup({
+        heading: 'Buttons',
+        body: content(() => [
+          ...VARIANTS.map((variant) =>
+            DocButton({
+              label: read(variant),
+              variant: read(variant),
+              disabled: read(false),
+              loading: read(false),
+              press: noop,
+            }),
           ),
-        }),
-      ),
-    ),
-    group('Fields', [
-      DocField({
-        label: read('Name'),
-        fieldId: read('gallery-name'),
-        value: read(''),
-        placeholder: read('Ada Lovelace'),
-        hint: read('As it appears on the card'),
-        invalid: read(false),
-        disabled: read(false),
-        focusOnOpen: read(false),
-        edit: noop,
-      }),
-      DocField({
-        label: read('Invalid'),
-        fieldId: read('gallery-invalid'),
-        value: read('x'),
-        placeholder: read(''),
-        hint: read('This value was refused'),
-        invalid: read(true),
-        disabled: read(false),
-        focusOnOpen: read(false),
-        edit: noop,
-      }),
-      DocSwitch({
-        label: read('Optimistic update'),
-        controlId: read('gallery-switch'),
-        on: read(true),
-        disabled: read(false),
-        toggle: noop,
-      }),
-    ]),
-    stackedGroup('Tabs and code', [
-      DocTabs({
-        group: read('gallery'),
-        surface: read('page' as const),
-        items: read([
-          { id: 'a', label: 'State', render: () => p('A state is a signal.') },
-          {
-            id: 'b',
-            label: 'Query',
-            render: () => p('A query loads server data.'),
-          },
+          DocButton({
+            label: read('Saving'),
+            variant: read('primary' as const),
+            disabled: read(false),
+            loading: read(true),
+            press: noop,
+          }),
+          DocButton({
+            label: read('Disabled'),
+            variant: read('secondary' as const),
+            disabled: read(true),
+            loading: read(false),
+            press: noop,
+          }),
+          DocIconButton({
+            label: read('Copy'),
+            icon: read('copy' as const),
+            disabled: read(false),
+            press: noop,
+          }),
         ]),
       }),
-      DocCode({
-        lines: read(SNIPPET),
-        filename: read('counter.ts'),
-        language: read('ts'),
-        numbered: read(true),
-        firstLine: read(1),
-      }),
-    ]),
-    group('Menu and tooltip', [
-      DocMenu({
-        label: read('Packages'),
-        menuId: read('gallery-menu'),
-        items: read([
-          {
-            label: '@craft-ts/core',
-            href: 'https://www.npmjs.com/package/@craft-ts/core',
-            hint: '',
-          },
-          {
-            label: '@craft-ts/style',
-            href: 'https://www.npmjs.com/package/@craft-ts/style',
-            hint: 'npm',
-          },
-        ]),
-      }),
-      DocTooltip({
-        tip: read('Copy code'),
-        tipId: read('gallery-tip'),
+      GalleryGroup({
+        heading: 'Badges',
         body: content(() =>
-          button(
-            'galleryTip',
-            {
-              class: buttonUi.root,
-              'data-variant': 'secondary',
-              type: 'button',
-              'aria-describedby': 'gallery-tip',
-            },
-            'Hover or focus me',
+          TONES.map((tone) =>
+            DocBadge({ tone: read(tone), label: read(tone) }),
+          ),
+        ),
+      }),
+      GalleryGroup({
+        heading: 'Callouts',
+        body: content(() =>
+          TONES.map((tone) =>
+            DocCallout({
+              tone: read(tone),
+              caption: read(tone.toUpperCase()),
+              body: content(() =>
+                p('The dependency graph is visible to the compiler.'),
+              ),
+            }),
+          ),
+        ),
+      }),
+      GalleryGroup({
+        heading: 'Fields',
+        body: content(() => [
+          DocField({
+            label: read('Name'),
+            fieldId: read('gallery-name'),
+            value: read(''),
+            placeholder: read('Ada Lovelace'),
+            hint: read('As it appears on the card'),
+            invalid: read(false),
+            disabled: read(false),
+            focusOnOpen: read(false),
+            edit: noop,
+          }),
+          DocField({
+            label: read('Invalid'),
+            fieldId: read('gallery-invalid'),
+            value: read('x'),
+            placeholder: read(''),
+            hint: read('This value was refused'),
+            invalid: read(true),
+            disabled: read(false),
+            focusOnOpen: read(false),
+            edit: noop,
+          }),
+          DocSwitch({
+            label: read('Optimistic update'),
+            controlId: read('gallery-switch'),
+            on: read(true),
+            disabled: read(false),
+            toggle: noop,
+          }),
+        ]),
+      }),
+      GalleryStackedGroup({
+        heading: 'Tabs and code',
+        body: content(() => [
+          DocTabs({
+            group: read('gallery'),
+            surface: read('page' as const),
+            items: read([
+              {
+                id: 'a',
+                label: 'State',
+                render: () => p('A state is a signal.'),
+              },
+              {
+                id: 'b',
+                label: 'Query',
+                render: () => p('A query loads server data.'),
+              },
+            ]),
+          }),
+          DocCode({
+            lines: read(SNIPPET),
+            filename: read('counter.ts'),
+            language: read('ts'),
+            numbered: read(true),
+            firstLine: read(1),
+          }),
+        ]),
+      }),
+      GalleryGroup({
+        heading: 'Menu and tooltip',
+        body: content(() => [
+          DocMenu({
+            label: read('Packages'),
+            menuId: read('gallery-menu'),
+            items: read([
+              {
+                label: '@craft-ts/core',
+                href: 'https://www.npmjs.com/package/@craft-ts/core',
+                hint: '',
+              },
+              {
+                label: '@craft-ts/style',
+                href: 'https://www.npmjs.com/package/@craft-ts/style',
+                hint: 'npm',
+              },
+            ]),
+          }),
+          DocTooltip({
+            tip: read('Copy code'),
+            tipId: read('gallery-tip'),
+            body: content(() =>
+              button(
+                'galleryTip',
+                {
+                  class: buttonUi.root,
+                  'data-variant': 'secondary',
+                  type: 'button',
+                  'aria-describedby': 'gallery-tip',
+                },
+                'Hover or focus me',
+              ),
+            ),
+          }),
+        ]),
+      }),
+      GalleryGroup({
+        heading: 'Toasts',
+        body: content(() => [
+          forNode(TOASTS, { track: (toast) => toast.tone }, (toast) =>
+            button(
+              'pushToast',
+              {
+                class: buttonUi.root,
+                'data-variant': 'secondary',
+                type: 'button',
+                click: function* () {
+                  yield* (yield* DocToastQueue()).push(
+                    (yield* toast()).tone,
+                    (yield* toast()).message,
+                  );
+                },
+              },
+              function* () {
+                return (yield* toast()).label;
+              },
+            ),
+          ),
+        ]),
+      }),
+      GalleryGroup({
+        heading: 'Icons',
+        body: content(() =>
+          ICON_NAMES.map((name) =>
+            span({ class: gallery.icon }, [
+              DocIcon({ name: read(name), size: read('lg' as const) }),
+              span({ class: example.hint }, name),
+            ]),
           ),
         ),
       }),
     ]),
-    group('Toasts', [
-      forNode(TOASTS, { track: (toast) => toast.tone }, (toast) =>
-        button(
-          'pushToast',
-          {
-            class: buttonUi.root,
-            'data-variant': 'secondary',
-            type: 'button',
-            click: function* () {
-              yield* (yield* DocToastQueue()).push(
-                (yield* toast()).tone,
-                (yield* toast()).message,
-              );
-            },
-          },
-          function* () {
-            return (yield* toast()).label;
-          },
-        ),
-      ),
-    ]),
-    group(
-      'Icons',
-      ICON_NAMES.map((name) =>
-        span({ class: gallery.icon }, [
-          DocIcon({ name: read(name), size: read('lg' as const) }),
-          span({ class: example.hint }, name),
-        ]),
-      ),
-    ),
     DocToastRegion({}),
   ]);
 }).pipe(withProviders(() => [provideDocToastQueue()]));
