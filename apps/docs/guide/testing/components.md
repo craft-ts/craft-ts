@@ -25,6 +25,9 @@ import {
 Each also exposes a `.byRegister(...)` form, which makes the services used by
 the rendered code explicit.
 
+Component names must be unique within one render, not across renders: test files
+that share a process (`isolate: false`) may each declare their own `Host`.
+
 ## The component's service
 
 `setupCraftServiceTestingByRegister` runs the service alone and returns what it
