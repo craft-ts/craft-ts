@@ -16,6 +16,7 @@ import {
   craftService,
   emitOutput,
   type CraftServiceInput,
+  deepYieldable,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { componentUi, projectionDemo } from './component-demos.style';
@@ -40,7 +41,7 @@ export const DataTable = craftGenericComponent(
     table({ class: projectionDemo.card }, [
       caption(DataTableContext.title),
       tbody(
-        forNode(inputs.rows, { track: (row) => row.id }, (row) =>
+        forNode(deepYieldable(inputs.rows), { track: (row) => row.id }, (row) =>
           tr(
             td(
               { class: componentUi.list },
@@ -54,9 +55,7 @@ export const DataTable = craftGenericComponent(
                     yield* emitOutput(inputs.picked, yield* row());
                   },
                 },
-                function* () {
-                  return (yield* row()).name;
-                },
+                row.name,
               ),
             ),
           ),

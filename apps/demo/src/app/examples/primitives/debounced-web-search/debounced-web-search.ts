@@ -31,6 +31,7 @@ import {
   state,
   craftExpose,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 // Insertion helpers must return a computed signal.
 // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
@@ -351,7 +352,7 @@ const DebouncedWebSearch = craftComponent('DebouncedWebSearch', () =>
         ul(
           { class: example.list },
           forNode(
-            DebouncedWebSearchView.searchQuery.resultBooks,
+            deepYieldable(DebouncedWebSearchView.searchQuery.resultBooks),
             { track: (book) => book.key },
             (book) =>
               article({ class: bookSearch.book }, [
@@ -375,13 +376,9 @@ const DebouncedWebSearch = craftComponent('DebouncedWebSearch', () =>
                       target: '_blank',
                       rel: 'noreferrer',
                     },
-                    function* () {
-                      return (yield* book()).title;
-                    },
+                    book.title,
                   ),
-                  small({ class: example.hint }, function* () {
-                    return (yield* book()).metadata;
-                  }),
+                  small({ class: example.hint }, book.metadata),
                 ]),
               ]),
           ),

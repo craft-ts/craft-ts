@@ -88,10 +88,7 @@ const ViewTransitionsSkeletonComponent = craftComponent(
         [
           ifNode(
             'hasImage',
-            function* () {
-              const { hasImage } = yield* PhotoSkeletonView();
-              return yield* hasImage();
-            },
+            PhotoSkeletonView.hasImage,
             () =>
               img({
                 class: vt.heroImage,

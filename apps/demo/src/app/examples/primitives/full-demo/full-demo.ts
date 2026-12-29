@@ -28,6 +28,7 @@ import {
   type ValidatedFormValue,
   craftPrivate,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { StatusComponent } from '../../../ui/status.component';
 import { example } from '../../shared/example.style';
@@ -155,13 +156,11 @@ const FullDemo = craftComponent('FullDemo', () =>
     ul(
       { class: example.list },
       forNode(
-        FullDemoView.todos.value,
+        deepYieldable(FullDemoView.todos.value),
         { track: (todo) => todo.id, empty: () => p('No todos.') },
         (todo) =>
           li({ class: example.item }, [
-            span('TodoTitle', {}, function* () {
-              return (yield* todo()).title;
-            }),
+            span('TodoTitle', {}, todo.title),
             button(
               'RemoveTodoButton',
               {
@@ -170,7 +169,7 @@ const FullDemo = craftComponent('FullDemo', () =>
                 type: 'button',
                 disabled: FullDemoView.removeTodo.isLoading,
                 *click() {
-                  yield* FullDemoView.removeTodo.mutate((yield* todo()).id);
+                  yield* FullDemoView.removeTodo.mutate(yield* todo.id());
                 },
               },
               'Remove',

@@ -27,6 +27,7 @@ import {
   query,
   queryParams,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { paginationQueryParams } from '../../../query-params.utils';
 import { StatusComponent } from '../../../ui/status.component';
@@ -129,16 +130,14 @@ const GranularMutation = craftComponent('GranularMutation', () =>
               ]),
               tbody(
                 forNode(
-                  GranularMutationView.usersQuery.currentPageData,
+                  deepYieldable(
+                    GranularMutationView.usersQuery.currentPageData,
+                  ),
                   { track: (user) => user.id },
                   (user) =>
                     tr({ class: example.tableRow }, [
-                      td({ class: example.td }, function* () {
-                        return (yield* user()).id;
-                      }),
-                      td({ class: example.td }, function* () {
-                        return (yield* user()).name;
-                      }),
+                      td({ class: example.td }, user.id),
+                      td({ class: example.td }, user.name),
                       td(
                         { class: example.td },
                         button(
@@ -226,9 +225,7 @@ const GranularMutation = craftComponent('GranularMutation', () =>
             span(
               'CurrentPage',
               { class: example.currentPage, 'data-testid': 'current-page' },
-              function* () {
-                return (yield* GranularMutationView.pagination()).page;
-              },
+              deepYieldable(GranularMutationView.pagination).page,
             ),
             button(
               'NextPage',

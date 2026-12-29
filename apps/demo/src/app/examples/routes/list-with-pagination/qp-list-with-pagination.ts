@@ -22,6 +22,7 @@ import {
   insertQueryCache,
   craftUnique,
   query,
+  deepYieldable,
 } from '@craft-ts/core';
 import { routePaginationQueryParams } from './qp-list-with-pagination.route';
 import { StatusComponent } from '../../../ui/status.component';
@@ -73,16 +74,12 @@ const QpListWithPagination = craftComponent('QpListWithPagination', () =>
       { class: example.table },
       tbody(
         forNode(
-          QpListWithPaginationView.usersQuery.currentPageData,
+          deepYieldable(QpListWithPaginationView.usersQuery.currentPageData),
           { track: (user) => user.id },
           (user) =>
             tr({ class: example.tableRow }, [
-              td({ class: example.td }, function* () {
-                return (yield* user()).id;
-              }),
-              td({ class: example.td }, function* () {
-                return (yield* user()).name;
-              }),
+              td({ class: example.td }, user.id),
+              td({ class: example.td }, user.name),
             ]),
         ),
       ),
