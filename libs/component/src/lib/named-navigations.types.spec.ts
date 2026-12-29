@@ -382,8 +382,6 @@ describe('a link that may have an address, or data', () => {
   });
 });
 
-const Waiting = craftComponent('Waiting', () => a('cancel', {}, 'Annuler'));
-
 describe('the screens of a route', () => {
   const Refused = craftComponent('Refused', () =>
     div([a('openRow', { data: () => ({ rowId: 'r1' }) }, 'Voir')]),

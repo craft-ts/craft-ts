@@ -9,6 +9,7 @@ import {
   provideCraftRouter,
   type CraftNavigationsOf,
 } from '@craft-ts/core';
+// oxlint-disable-next-line @nx/enforce-module-boundaries -- this spec stands for an application that consumes a built library, so it imports the package.
 import { loadCraftComponent, CraftRouterOutlet } from '@craft-ts/component';
 import { renderCraftComponent } from './testing';
 import { it, expect } from 'vitest';

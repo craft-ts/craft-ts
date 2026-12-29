@@ -2013,7 +2013,6 @@ function verify(
   ]);
   // Parent
   {
-    const Page = craftComponent('RvParent', () => a('x', { data: one }, 'A'));
     const { reviewRoutes } = craftRoutes('review', [
       craftRoute('rvstart', {
         ...loadCraftComponent(async () => App),
@@ -2040,7 +2039,6 @@ function verify(
   ]);
   // Load
   {
-    const Page = craftComponent('RvLoad', () => a('x', { data: one }, 'A'));
     const { reviewRoutes } = craftRoutes('review', [
       craftRoute('rvstart', {
         ...loadCraftComponent(async () => App),
@@ -2067,7 +2065,6 @@ function verify(
   ]);
   // Array
   {
-    const Page = craftComponent('RvArray', () => a('x', { data: one }, 'A'));
     const { reviewRoutes } = craftRoutes('review', [
       craftRoute('rvstart', {
         ...loadCraftComponent(async () => App),
@@ -3712,9 +3709,6 @@ const D5 = craftComponent('RvD5', () => D4());
   ]);
   // Inherited
   {
-    const Page = craftComponent('RvInherited', () =>
-      a('x', { data: one }, 'A'),
-    );
     const { reviewRoutes } = craftRoutes('review', [
       craftRoute('rvstart', {
         ...loadCraftComponent(async () => App),
@@ -4696,7 +4690,6 @@ const D5 = craftComponent('RvD5', () => D4());
 
 // FromRoute
 {
-  let caught = '';
   const { SvcFromRoute, provideSvcFromRoute } = craftService(
     { name: 'SvcFromRoute', providedIn: 'toProvide' },
     function* () {
@@ -4711,11 +4704,7 @@ const D5 = craftComponent('RvD5', () => D4());
       {
         type: 'button',
         click: () => {
-          try {
-            svc.go();
-          } catch (e) {
-            caught = String(e);
-          }
+          svc.go();
         },
       },
       'go',
