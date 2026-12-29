@@ -1423,21 +1423,13 @@ type ReactiveTranslationArguments<
         NoExcessParams<Args, TranslationParams<Locales[number], Key>>,
     ];
 
-/** The reader of one reactive translation, with what this call depends on. */
-type ReactiveTranslationReader<
-  Locales extends readonly LocaleDefinition[],
-  Dependency,
-  Key extends string,
-  Args,
-> = TranslationReader<
-  Simplify<
-    TranslationDependencies<Locales[number], Key> & ParamsDependencies<Args>
-  >,
-  Dependency,
-  ParamsYielded<Args>,
-  Extract<Args[keyof Args], (...args: never[]) => unknown>,
-  TranslationDependencies<Locales[number], Key>
->;
+/*
+ * Both signatures below write `TranslationReader<…>` out in full, on purpose.
+ * The arguments of an alias are part of the identity of the type it names: an
+ * alias taking `Key` and `Args` would give every key a reader of its own, and
+ * the element showing it a type of its own to check, even when nothing in the
+ * readers differs.
+ */
 
 /** The translator's call, as `I18n.translate(...)` keeps it. */
 interface ReactiveTranslatorSignature<
@@ -1454,7 +1446,16 @@ interface ReactiveTranslatorSignature<
     ...params: ReactiveTranslationArguments<Locales, Key & string, Args>
   ) => Generator<
     this['Request'],
-    ReactiveTranslationReader<Locales, Dependency, Key & string, Args>,
+    TranslationReader<
+      Simplify<
+        TranslationDependencies<Locales[number], Key & string> &
+          ParamsDependencies<Args>
+      >,
+      Dependency,
+      ParamsYielded<Args>,
+      Extract<Args[keyof Args], (...args: never[]) => unknown>,
+      TranslationDependencies<Locales[number], Key & string>
+    >,
     unknown
   >;
 }
@@ -1472,7 +1473,16 @@ export type ReactiveTranslator<
   >(
     key: Key,
     ...params: ReactiveTranslationArguments<Locales, Key & string, Args>
-  ): ReactiveTranslationReader<Locales, Dependency, Key & string, Args>;
+  ): TranslationReader<
+    Simplify<
+      TranslationDependencies<Locales[number], Key & string> &
+        ParamsDependencies<Args>
+    >,
+    Dependency,
+    ParamsYielded<Args>,
+    Extract<Args[keyof Args], (...args: never[]) => unknown>,
+    TranslationDependencies<Locales[number], Key & string>
+  >;
 } & ComponentDepsCarrier<
   TranslationDependencies<Locales[number], TranslationKey<Locales[number]>>
 > &
