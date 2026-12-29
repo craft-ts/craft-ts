@@ -5,6 +5,11 @@ import {
   type Provider,
   type Signal,
 } from './host/craft-compat';
+import type {
+  CraftNeedsCarrier,
+  CraftScreenComponentOf,
+  CraftScreenNeed,
+} from './app-needs';
 import { ɵcraftValueService } from './craft-service';
 import type { CraftExceptionComponentDescriptor } from './craft-route-exceptions';
 import {
@@ -270,9 +275,17 @@ export function isCraftLoadingFeature(
 }
 
 /** Override the pending component shown while a route chain is in flight. */
-export function withPendingComponent(
-  component: CraftRouteTargetInput,
-): CraftLoadingFeature {
+export function withPendingComponent<
+  const Component extends CraftRouteTargetInput,
+>(
+  component: Component,
+): CraftLoadingFeature &
+  CraftNeedsCarrier<
+    CraftScreenNeed<
+      CraftScreenComponentOf<Component>,
+      'application pending component'
+    >
+  > {
   return craftLoadingFeature([pendingComponent.provide(component) as Provider]);
 }
 
@@ -319,9 +332,18 @@ export function withTransitionTimings(thresholds: {
 }
 
 /** Register the application-wide global error component (see `globalError()`). */
-export function withErrorComponent(
-  component: CraftExceptionComponentDescriptor,
-): CraftLoadingFeature {
+export function withErrorComponent<
+  const Descriptor extends CraftExceptionComponentDescriptor,
+>(
+  component: Descriptor,
+): CraftLoadingFeature &
+  CraftNeedsCarrier<
+    CraftScreenNeed<
+      CraftScreenComponentOf<Descriptor>,
+      'global error component',
+      'CraftGlobalError'
+    >
+  > {
   return craftLoadingFeature([errorComponent.provide(component) as Provider]);
 }
 

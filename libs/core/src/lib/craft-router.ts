@@ -10,9 +10,14 @@ import {
   inject,
   runInCraftContext,
   getCraftRootDefaultProviders,
-  type CraftProviders,
+  type CraftProviderValue,
   type Provider,
 } from './host/craft-compat';
+import type {
+  CraftNeedsCarrier,
+  CraftNeedsOf,
+  CraftRouteListNeeds,
+} from './app-needs';
 import {
   ɵCRAFT_MAX_REDIRECTS,
   ɵredirectLoopError,
@@ -41,6 +46,8 @@ import {
 } from './host/craft-router-model';
 import { provideCraftActivatedRoute } from './craft-activated-route';
 import {
+  type CraftServiceProvider,
+  type NamedBrandedServiceProvider,
   type ServiceTrackingMetadata,
   type ServiceYieldRequest,
   type ServiceHelperDependencies,
@@ -565,10 +572,17 @@ export type CraftRouterHelper = WithInternalHelperDependencies<
  * )
  * ```
  */
-export function provideCraftRouter(
-  routes: readonly CraftCompiledRoute[] | readonly { readonly path?: string }[],
-  ...features: Array<CraftLoadingFeature | unknown>
-): (Provider | CraftProviders)[] {
+export function provideCraftRouter<
+  const Routes extends
+    | readonly CraftCompiledRoute[]
+    | readonly { readonly path?: string }[],
+  const Features extends readonly unknown[],
+>(
+  routes: Routes,
+  ...features: Features
+): CraftRouterProviders<
+  CraftRouteListNeeds<Routes> | CraftNeedsOf<Features[number]>
+> {
   const loadingFeatures: CraftLoadingFeature[] = [];
   const configuredRoutes = [...(routes as readonly CraftCompiledRoute[])];
   const useHashLocation = features.some(isCraftHashLocationFeature);
@@ -586,10 +600,9 @@ export function provideCraftRouter(
   // Here rather than at the first navigation, where the page would stay blank.
   assertCompiledSteps(configuredRoutes);
 
-  return [
+  const others: Provider[] = [
     ...getCraftRootDefaultProviders(),
     ...features.filter(isQueryDefaults),
-    routerService.provideCraftRouter() as unknown as Provider,
     ...provideCraftRouterRuntime(
       configuredRoutes,
       useHashLocation,
@@ -598,7 +611,32 @@ export function provideCraftRouter(
     ...ɵprovideCraftViewTransitionDefaults(),
     ...provideCraftLoading(...loadingFeatures),
   ];
+
+  // The needs exist in the types only.
+  return [
+    routerService.provideCraftRouter(),
+    provideRouterActivatedRoute(),
+    others,
+  ] as unknown as CraftRouterProviders<
+    CraftRouteListNeeds<Routes> | CraftNeedsOf<Features[number]>
+  >;
 }
+
+/**
+ * The providers of `provideCraftRouter(...)`. A tuple of a known length: spread
+ * next to another list, an array would merge with it and prove nothing. The
+ * first entry carries what the routes and the screens need.
+ */
+export type CraftRouterProviders<Needs> = [
+  NamedBrandedServiceProvider<'CraftRouter', 'toProvide', CraftRouter> &
+    CraftNeedsCarrier<Needs>,
+  NamedBrandedServiceProvider<
+    'CraftActivatedRoute',
+    'toProvide',
+    CraftRouteContext
+  >,
+  CraftProviderValue[],
+];
 
 const CRAFT_HASH_LOCATION_FEATURE = Symbol('craft-hash-location-feature');
 
@@ -1041,6 +1079,38 @@ const createCraftRouterMemory = (): CraftRouterMemory => ({
   match: craftSignal<CraftSignal<CraftMatch | null> | null>(null),
 });
 
+/**
+ * The Craft router owns the activated route: it is the leaf of the snapshot
+ * built from the current match, and empty before the first one.
+ */
+function provideRouterActivatedRoute(): CraftServiceProvider {
+  return provideCraftActivatedRoute((): CraftRouteContext => {
+    const leafOf = (snapshot: CraftRouteSnapshot) => {
+      let node = snapshot;
+      while (node.firstChild) node = node.firstChild;
+      return node;
+    };
+    const installedMatch = inject(CRAFT_ROUTER_MEMORY).match;
+    const snapshot = () => {
+      const current = installedMatch()?.() ?? null;
+      return current
+        ? leafOf(matchToRouterStateSnapshot(current).root)
+        : emptyActivatedRouteSnapshot();
+    };
+    return {
+      get snapshot() {
+        return snapshot();
+      },
+      get pathFromRoot() {
+        return snapshot().pathFromRoot.map((node) => ({
+          snapshot: node,
+          pathFromRoot: [],
+        }));
+      },
+    };
+  });
+}
+
 function provideCraftRouterRuntime(
   routes: readonly CraftCompiledRoute[] = [],
   useHashLocation = false,
@@ -1215,33 +1285,6 @@ function provideCraftRouterRuntime(
       });
       return match;
     }) as unknown as CraftSignal<CraftMatch | null>) as unknown as Provider,
-    // The Craft router owns the activated route: it is the leaf of the
-    // snapshot built from the current match, and empty before the first one.
-    provideCraftActivatedRoute((): CraftRouteContext => {
-      const leafOf = (snapshot: CraftRouteSnapshot) => {
-        let node = snapshot;
-        while (node.firstChild) node = node.firstChild;
-        return node;
-      };
-      const installedMatch = inject(CRAFT_ROUTER_MEMORY).match;
-      const snapshot = () => {
-        const current = installedMatch()?.() ?? null;
-        return current
-          ? leafOf(matchToRouterStateSnapshot(current).root)
-          : emptyActivatedRouteSnapshot();
-      };
-      return {
-        get snapshot() {
-          return snapshot();
-        },
-        get pathFromRoot() {
-          return snapshot().pathFromRoot.map((node) => ({
-            snapshot: node,
-            pathFromRoot: [],
-          }));
-        },
-      };
-    }),
     provideCraftPreparedRouteChains(
       () => inject(CRAFT_ROUTER_MEMORY).preparedChains,
     ) as unknown as Provider,

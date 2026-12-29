@@ -27,6 +27,7 @@ import type {
   ComponentExceptionsCarrier,
   ComponentDepsOf,
   ExtractDeps,
+  UnknownComponentDependencies,
 } from './branded-component/branded-component';
 import {
   craftException,
@@ -40,6 +41,18 @@ import {
 } from './craft-generator-runtime';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
+import type {
+  CraftErasedRoutesNeed,
+  CraftNeedsCarrier,
+  CraftNeedsKey,
+  CraftNeedsOf,
+  CraftNeedsOfProviders,
+  CraftRouteListNeeds,
+  CraftRoutesNeed,
+  CraftScreenComponentOf,
+  CraftScreenContractOf,
+  CraftScreenNeed,
+} from './app-needs';
 import type {
   DepsMap,
   HttpDepsMapFromRequests,
@@ -78,6 +91,7 @@ import {
   CRAFT_SERVICE_PROVIDER_BRAND,
   type MergeObjectUnion,
   type Simplify,
+  type UnionToTuple,
 } from './craft-service.shared';
 import { provideHostName } from './host-tag';
 import {
@@ -145,7 +159,11 @@ type ComponentDepsMap<RouteDefinition> =
       ? typeof CRAFT_COMPONENT_DEPS extends keyof Component
         ? ComponentDepsOf<Component>
         : {}
-      : {};
+      : RouteDefinition extends { loadComponent: (...args: any[]) => infer Out }
+        ? typeof CRAFT_COMPONENT_DEPS extends keyof Awaited<Out>
+          ? ComponentDepsOf<Awaited<Out>>
+          : {}
+        : {};
 type ProvidedMap<ComponentDeps> = ComponentDeps extends {
   provided: infer Provided extends object;
 }
@@ -533,9 +551,10 @@ type RouteProvidedPublicPropertyValuesWithInherited<
 type RouteSatisfiedPublicPropertyNames<
   RouteDefinition,
   InheritedPublicProperties extends object = {},
+  ComponentDeps = ComponentDepsMap<RouteDefinition>,
 > = {
   [Key in Extract<
-    keyof PublicPropertiesMap<ComponentDepsMap<RouteDefinition>>,
+    keyof PublicPropertiesMap<ComponentDeps>,
     string
   >]: Key extends keyof RouteProvidedPublicPropertyValuesWithInherited<
     RouteDefinition,
@@ -545,25 +564,24 @@ type RouteSatisfiedPublicPropertyNames<
         RouteDefinition,
         InheritedPublicProperties
       >[Key] extends PublicPropertyValue<
-        PublicPropertiesMap<ComponentDepsMap<RouteDefinition>>[Key]
+        PublicPropertiesMap<ComponentDeps>[Key]
       >
       ? Key
       : never
     : never;
-}[Extract<
-  keyof PublicPropertiesMap<ComponentDepsMap<RouteDefinition>>,
-  string
->];
+}[Extract<keyof PublicPropertiesMap<ComponentDeps>, string>];
 
 type UnmatchedRoutePublicProperties<
   RouteDefinition,
   InheritedPublicProperties extends object = {},
+  ComponentDeps = ComponentDepsMap<RouteDefinition>,
 > = Simplify<
   Omit<
-    PublicPropertiesMap<ComponentDepsMap<RouteDefinition>>,
+    PublicPropertiesMap<ComponentDeps>,
     RouteSatisfiedPublicPropertyNames<
       RouteDefinition,
-      InheritedPublicProperties
+      InheritedPublicProperties,
+      ComponentDeps
     >
   >
 >;
@@ -571,7 +589,12 @@ type UnmatchedRoutePublicProperties<
 type RemainingRoutePublicProperties<
   RouteDefinition,
   InheritedPublicProperties extends object = {},
-> = UnmatchedRoutePublicProperties<RouteDefinition, InheritedPublicProperties>;
+  ComponentDeps = ComponentDepsMap<RouteDefinition>,
+> = UnmatchedRoutePublicProperties<
+  RouteDefinition,
+  InheritedPublicProperties,
+  ComponentDeps
+>;
 
 type RoutePublicPropertyErrorMessage<InputName extends string> =
   `The input ${InputName} is not matching any route param or data property`;
@@ -1089,6 +1112,12 @@ type CraftRouteMetaDataEntry<
     path: ResolvedPath;
   } & QueryParamsMetaDataField<RouteDefinition> &
     RoutePathParamsMetaDataField<RouteDefinition> &
+    RouteScreensField<
+      RouteDefinition,
+      RouteCollectionName,
+      InheritedServiceNames,
+      InheritedPublicProperties
+    > &
     ResolveCraftRouteMetaDataComponentDeps<
       RouteDefinition,
       RouteCollectionName,
@@ -1795,7 +1824,11 @@ type CraftRoutesMetaDataChildWorkItem<
   RouteDefinition extends AnyCraftRouteDefinition,
   Parent extends CraftRoutesMetaDataWorkItem,
 > = [LoadChildrenRoutes<RouteDefinition>] extends [never]
-  ? readonly []
+  ? CompiledChildrenNeeds<RouteDefinition> extends infer Needs
+    ? [Needs] extends [never]
+      ? readonly []
+      : CompiledChildrenWorkItems<UnionToTuple<Needs>, RouteDefinition, Parent>
+    : readonly []
   : readonly [
       [
         LoadChildrenRoutes<RouteDefinition>,
@@ -1812,6 +1845,205 @@ type CraftRoutesMetaDataChildWorkItem<
         RouteInheritedHttpDeps<RouteDefinition, Parent[6]>,
       ],
     ];
+
+/** The collections behind `children: x.toRoutes()` or a loader of such a list. */
+type CompiledChildrenNeeds<RouteDefinition> = RouteDefinition extends {
+  children: infer Children extends readonly unknown[];
+}
+  ? CraftRouteListNeeds<Children>
+  : RouteDefinition extends { loadChildren: (...args: any[]) => infer Output }
+    ? LoadedChildren<Output> extends infer Children extends readonly unknown[]
+      ? CraftRouteListNeeds<Children>
+      : never
+    : never;
+
+type CompiledChildrenWorkItems<
+  Needs,
+  RouteDefinition,
+  Parent extends CraftRoutesMetaDataWorkItem,
+> = Needs extends readonly [infer Head, ...infer Tail]
+  ? Head extends CraftRoutesNeed<
+      infer Routes extends readonly AnyCraftRouteDefinition[],
+      infer Name
+    >
+    ? readonly [
+        [
+          Routes,
+          Name,
+          JoinRoutePaths<Parent[2], RoutePath<RouteDefinition>>,
+          RouteInheritedServiceNames<RouteDefinition, Parent[1], Parent[3]>,
+          RouteInheritedPublicProperties<RouteDefinition, Parent[4]>,
+          RouteInheritedMissingProviders<
+            RouteDefinition,
+            Parent[1],
+            Parent[3],
+            Parent[5]
+          >,
+          RouteInheritedHttpDeps<RouteDefinition, Parent[6]>,
+        ],
+        ...CompiledChildrenWorkItems<Tail, RouteDefinition, Parent>,
+      ]
+    : CompiledChildrenWorkItems<Tail, RouteDefinition, Parent>
+  : readonly [];
+
+/**
+ * What a route renders besides its page — pending, error and exception
+ * screens — and what of it no type describes. Only a route that has some gets
+ * the field.
+ */
+type RouteScreensField<
+  RouteDefinition,
+  RouteCollectionName extends string,
+  InheritedServiceNames extends string,
+  InheritedPublicProperties extends object,
+> = [
+  RouteScreens<
+    RouteDefinition,
+    RouteCollectionName,
+    InheritedServiceNames,
+    InheritedPublicProperties
+  >,
+] extends [never]
+  ? {}
+  : {
+      screens: RouteScreens<
+        RouteDefinition,
+        RouteCollectionName,
+        InheritedServiceNames,
+        InheritedPublicProperties
+      >;
+    };
+
+type RouteScreens<
+  RouteDefinition,
+  RouteCollectionName extends string,
+  InheritedServiceNames extends string,
+  InheritedPublicProperties extends object,
+> =
+  | (RouteDefinition extends { pendingComponent: infer Input }
+      ? RouteScreen<
+          CraftScreenComponentOf<Input>,
+          'pending component',
+          RouteDefinition,
+          RouteCollectionName,
+          InheritedServiceNames,
+          InheritedPublicProperties
+        >
+      : never)
+  | (RouteDefinition extends { errorComponent: infer Input }
+      ? RouteScreen<
+          CraftScreenComponentOf<Input>,
+          'error component',
+          RouteDefinition,
+          RouteCollectionName,
+          InheritedServiceNames | 'CraftGlobalError',
+          InheritedPublicProperties
+        >
+      : never)
+  | (RouteDefinition extends {
+      providersFn: (...args: any[]) => infer Providers;
+    }
+      ? ProvidedRouteScreens<
+          CraftNeedsOfProviders<Providers>,
+          RouteDefinition,
+          RouteCollectionName,
+          InheritedServiceNames,
+          InheritedPublicProperties
+        >
+      : never)
+  | (RouteDefinition extends { handleExceptions: infer Handlers extends object }
+      ? {
+          [Code in keyof Handlers]: RenderedByHandler<
+            Handlers[Code]
+          > extends infer Component
+            ? [Component] extends [never]
+              ? never
+              : RouteScreen<
+                  Component,
+                  `${Extract<Code, string>} screen`,
+                  RouteDefinition,
+                  RouteCollectionName,
+                  InheritedServiceNames | 'CraftGlobalError',
+                  InheritedPublicProperties
+                >
+            : never;
+        }[keyof Handlers]
+      : never)
+  | (RouteDefinition extends { component: object } | { loadComponent: unknown }
+      ? ComponentDepsMap<RouteDefinition> extends
+          | { deps: unknown }
+          | { missingProvider: unknown }
+        ? never
+        : { label: 'component' } & UnknownComponentDependencies
+      : never)
+  | (CraftErasedRoutesNeed extends CompiledChildrenNeeds<RouteDefinition>
+      ? { label: 'children'; erasedChildren: true }
+      : never);
+
+/** The screens a route provides: `provideRouteLoadErrorComponent(...)`. */
+type ProvidedRouteScreens<
+  Needs,
+  RouteDefinition,
+  RouteCollectionName extends string,
+  InheritedServiceNames extends string,
+  InheritedPublicProperties extends object,
+> =
+  Needs extends CraftScreenNeed<
+    infer Component,
+    infer Label,
+    infer Names extends string
+  >
+    ? RouteScreen<
+        Component,
+        Label,
+        RouteDefinition,
+        RouteCollectionName,
+        InheritedServiceNames | Names,
+        InheritedPublicProperties
+      >
+    : never;
+
+/** The components a handler gives to `renderComponent(...)`. */
+type RenderedByHandler<Handler> = Handler extends (
+  ...args: any[]
+) => Generator<any, infer Outcome, any>
+  ? Outcome extends { kind: 'render' }
+    ? CraftNeedsKey extends keyof Outcome
+      ? CraftNeedsOf<Outcome>
+      : // Built by hand: the component is there, its contract is not.
+        unknown
+    : never
+  : never;
+
+type RouteScreen<
+  Component,
+  Label extends string,
+  RouteDefinition,
+  RouteCollectionName extends string,
+  AvailableServiceNames extends string,
+  InheritedPublicProperties extends object,
+> = Component extends unknown
+  ? CraftScreenContractOf<Component> extends infer Contract
+    ? {
+        label: Label;
+        missingProvider: Omit<
+          MissingProviderMap<Contract>,
+          | AvailableServiceNames
+          | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
+          | RouteCollectionViewTransitionServiceName<
+              RouteCollectionName,
+              RoutePath<RouteDefinition>
+            >
+        >;
+        // The outlet gives a screen the same inputs as the page.
+        publicProperties: RemainingRoutePublicProperties<
+          RouteDefinition,
+          InheritedPublicProperties,
+          Contract
+        >;
+      }
+    : never
+  : never;
 
 type CraftRoutesMetaDataFromQueue<
   Queue extends readonly CraftRoutesMetaDataWorkItem[],
@@ -1884,10 +2116,27 @@ type CraftRoutesMetaDataWithContext<
   ]
 >;
 
-export type CraftRoutesMetaData<
+/** The metadata with the `screens` of each route, which the app check reads. */
+export type CraftRoutesCheckedMetaData<
   Routes extends readonly AnyCraftRouteDefinition[],
   Name extends string = string,
 > = CraftRoutesMetaDataWithContext<Routes, Name, '', never, {}, {}, {}>;
+
+/** The public metadata: what each route's page needs, without its screens. */
+export type CraftRoutesMetaData<
+  Routes extends readonly AnyCraftRouteDefinition[],
+  Name extends string = string,
+> = WithoutScreens<CraftRoutesCheckedMetaData<Routes, Name>>;
+
+type WithoutScreens<Meta> = {
+  [Index in keyof Meta]: Meta[Index] extends { screens: unknown }
+    ? {
+        [Key in keyof Meta[Index] as Key extends 'screens'
+          ? never
+          : Key]: Meta[Index][Key];
+      }
+    : Meta[Index];
+};
 
 type StripHelperDependencies<Output> = Output extends {
   readonly [SERVICE_HELPER_DEPENDENCIES]?: unknown;
@@ -2147,8 +2396,11 @@ type RouteSelfProvidedBaseNames<RouteDefinition> =
 // type fully before contextually typing `cb`, so the route-scoped helpers are
 // fully typed (this is impossible with an inline object-literal callback, where the
 // callback parameter cannot depend on the same literal's inferred type).
+//
+// `const` keeps one type per listed provider: TypeScript would otherwise merge a
+// provider that carries a need into a plain one, and the need would be lost.
 export type RouteWithProvidersBuilder<RouteDefinition> = RouteDefinition & {
-  withProviders: <Providers extends CraftHostRouteProviders>(
+  withProviders: <const Providers extends CraftHostRouteProviders>(
     factory: (helpers: RouteProviderHelpers<RouteDefinition>) => Providers,
   ) => Simplify<
     RouteDefinition & {
@@ -2379,7 +2631,8 @@ export type CraftRoutesApp<
   readonly __craftParentMount?: ParentMount;
   /** @internal phantom property for fast type inference — do not use at runtime */
   readonly _routes: Routes;
-  toRoutes(): CraftCollectionRoute[];
+  toRoutes(): (CraftCollectionRoute &
+    CraftNeedsCarrier<CraftRoutesNeed<Routes, Name>>)[];
   /**
    * Full per-route metadata — includes `path`, `queryParams`, and the shape
    * derived from the component's dependencies (`deps`, `missingProvider`, `httpDeps`,
