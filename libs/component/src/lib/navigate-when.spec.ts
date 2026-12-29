@@ -199,6 +199,22 @@ describe('navigateWhen', () => {
     expect(traced).toEqual(['orderPaid → /nw/thanks/o7']);
   });
 
+  it('skips a reaction whose name is there without a reaction', async () => {
+    const promo: { promoOver?: typeof thanksOnce } = { promoOver: undefined };
+    const { nwOptionalRoutes } = craftRoutes('nwOptional', [
+      craftRoute('nw/pay', {
+        ...loadCraftComponent(async () => Pay),
+        navigateWhen: { ...promo, orderPaid: thanksOnce },
+      }),
+      ...others,
+    ]);
+    const view = await openPay(nwOptionalRoutes.toRoutes());
+    view.click('.mark');
+    await expect.poll(path).toBe('/nw/thanks/o1');
+    expect(traced).toEqual(['orderPaid → /nw/thanks/o1']);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('reads a settled value: nothing before the first call, then waits for it', async () => {
     const { nwSettledRoutes } = craftRoutes('nwSettled', [
       craftRoute('nw/pay', {

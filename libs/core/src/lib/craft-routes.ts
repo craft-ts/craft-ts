@@ -1510,7 +1510,7 @@ type CraftRouteLoaderHelperConstraint = {
   errorComponent?: CraftExceptionComponentInput;
   // Keeps `to: 'home'` a path instead of a string.
   handleNavigations?: CraftTableContext<CraftNavigationTable[string]>;
-  navigateWhen?: CraftNavigateWhenTable;
+  navigateWhen?: CraftTableContext<CraftNavigateWhenTable[string]>;
   stayMs?: number;
   blankMs?: number;
   pendingMinMs?: number;
@@ -1660,10 +1660,11 @@ type RouteTables<Def, Field extends string> = Def extends unknown
 type RouteTableCheck<
   Def,
   Field extends string,
-  Asked extends PropertyKey = never,
+  Choice extends string,
+  Asked extends PropertyKey,
 > = [RouteTables<Def, Field>] extends [undefined]
   ? unknown
-  : RouteTableRefusal<Def, Field, Asked> extends infer Refusal
+  : RouteTableRefusal<Def, Field, Choice, Asked> extends infer Refusal
     ? [Refusal] extends [never]
       ? unknown
       : { [Name in Field]: CraftRefusedTable<Refusal> }
@@ -1672,8 +1673,9 @@ type RouteTableCheck<
 type RouteTableRefusal<
   Def,
   Field extends string,
+  Choice extends string,
   Asked extends PropertyKey,
-> = CraftTableRefusal<RouteTables<Def, Field>, CraftAnswerChoice, Asked>;
+> = CraftTableRefusal<RouteTables<Def, Field>, Choice, Asked>;
 
 type AnsweredBy<Handler> = Handler | CraftParentRouteAnswer;
 
@@ -1684,6 +1686,7 @@ type AnsweredBy<Handler> = Handler | CraftParentRouteAnswer;
 type RouteNavigationsCheck<Def, Own, Below> = RouteTableCheck<
   Def,
   'handleNavigations',
+  CraftAnswerChoice,
   keyof Below
 > &
   ([keyof Own] extends [never]
@@ -1710,12 +1713,19 @@ type RouteNavigationsCheck<Def, Own, Below> = RouteTableCheck<
     ? { handleNavigations: CraftAnswersCheck<Handlers> }
     : unknown);
 
-/** What each reaction of `navigateWhen` must be. */
-type RouteNavigateWhenCheck<Def> = Def extends {
-  navigateWhen: infer Reactions;
-}
-  ? { navigateWhen: CraftNavigateWhenCheck<Reactions> }
-  : unknown;
+/**
+ * What each reaction of `navigateWhen` must be. No link asks for a reaction: an
+ * empty table is always refused, it may be a choice TypeScript has reduced.
+ */
+type RouteNavigateWhenCheck<Def> = RouteTableCheck<
+  Def,
+  'navigateWhen',
+  'leave: () => ok ? … : undefined',
+  'leave'
+> &
+  (Def extends { navigateWhen: infer Reactions }
+    ? { navigateWhen: CraftNavigateWhenCheck<Reactions> }
+    : unknown);
 
 type ExceptionCode<Exception> = Exception extends {
   _tag: infer Code extends string;
@@ -4059,7 +4069,7 @@ export function craftRoute<
     | object
     | {
         handleNavigations?: CraftTableContext<CraftNavigationTable[string]>;
-        navigateWhen?: CraftNavigateWhenTable;
+        navigateWhen?: CraftTableContext<CraftNavigateWhenTable[string]>;
       },
   const Codes extends ExceptionCode<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>

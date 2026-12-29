@@ -207,3 +207,98 @@ describe('a route that goes away by itself', () => {
     });
   });
 });
+
+describe('a table the types cannot read', () => {
+  const leave = () =>
+    Math.random() > 2 ? ({ to: 'nwt-login' } as const) : undefined;
+  function* waits() {
+    yield* craftSleep(1);
+    return leave();
+  }
+  const flag = Math.random() > 2;
+  const either = <One, Other>(one: One, other: Other): One | Other =>
+    flag ? one : other;
+
+  it('is refused for a dictionary: the names are not written', () => {
+    const byReason: Record<string, typeof leave> = {};
+    const byPattern: { readonly [Name in `on${string}`]: typeof leave } = {};
+    const anyReaction: Record<string, CraftNavigateWhenReaction> = {};
+    const beside: {
+      readonly [name: string]: typeof leave;
+      readonly paid: typeof leave;
+    } = { paid: leave };
+    // @ts-expect-error the names are not written
+    craftRoute('nwt-pay', { ...page, navigateWhen: byReason });
+    // @ts-expect-error nor are those of a pattern
+    craftRoute('nwt-pay', { ...page, navigateWhen: byPattern });
+    // @ts-expect-error nor when any reaction is taken
+    craftRoute('nwt-pay', { ...page, navigateWhen: anyReaction });
+    // @ts-expect-error nor beside a written one
+    craftRoute('nwt-pay', { ...page, navigateWhen: beside });
+    // @ts-expect-error nor on a route with exception handlers
+    craftRoute('nwt-pay', { ...page, navigateWhen: beside }, {});
+  });
+
+  it('is refused for a choice, which hides a service or a wait', () => {
+    const gated = { orderPaid };
+    const other = { wait: () => undefined };
+    const slow = { paid: waits };
+    const empty = {};
+    const choose = (service: boolean) => (service ? gated : other);
+    const chooseSlow = (wait: boolean) => (wait ? slow : empty);
+    // @ts-expect-error one table only
+    craftRoute('nwt-pay', { ...page, navigateWhen: choose(true) });
+    // @ts-expect-error TypeScript reduces this one to an empty table
+    craftRoute('nwt-pay', { ...page, navigateWhen: chooseSlow(true) });
+    // @ts-expect-error nor beside an empty one
+    craftRoute('nwt-pay', { ...page, navigateWhen: either(gated, empty) });
+    // @ts-expect-error nor written in place
+    craftRoute('nwt-pay', { ...page, navigateWhen: flag ? { leave } : {} });
+    craftRoute('nwt-pay', {
+      ...page,
+      // @ts-expect-error nor when both have the same names
+      navigateWhen: either({ orderPaid }, { orderPaid: leave }),
+    });
+    // @ts-expect-error nor when it may be missing
+    craftRoute('nwt-pay', { ...page, navigateWhen: flag ? gated : undefined });
+    const maybe: { navigateWhen?: typeof gated } = {};
+    // @ts-expect-error nor in a field that may be missing
+    craftRoute('nwt-pay', { ...page, ...maybe });
+    // @ts-expect-error nor empty: it says nothing
+    craftRoute('nwt-pay', { ...page, navigateWhen: {} });
+  });
+
+  it('is checked for a name that may be missing', () => {
+    const slow: { paid?: typeof waits } = {};
+    // @ts-expect-error This reaction is synchronous
+    craftRoute('nwt-pay', { ...page, navigateWhen: slow });
+    const hidden: { paid?: CraftNavigateWhenReaction } = {};
+    // @ts-expect-error The type of this reaction hides what it reads
+    craftRoute('nwt-pay', { ...page, navigateWhen: hidden });
+    const maybe: { orderPaid?: typeof orderPaid } = {};
+    const { nwtMaybeRoutes } = craftRoutes('nwtMaybe', [
+      craftRoute('nwt-pay', { ...page, navigateWhen: maybe }),
+    ]);
+    const config = app(nwtMaybeRoutes.toRoutes());
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Missing provider for the Checkout service in path: "nwt-pay". Fix: withProviders(() => [provideCheckout()])'>();
+  });
+
+  it('is accepted once its names are written', () => {
+    const checked = { leave } satisfies Record<
+      string,
+      CraftNavigateWhenReaction
+    >;
+    const tableOf = <Reaction extends CraftNavigateWhenReaction>(
+      reaction: Reaction,
+    ) => ({ leave: reaction });
+    craftRoute('nwt-pay', { ...page, navigateWhen: checked });
+    craftRoute('nwt-pay', { ...page, navigateWhen: tableOf(leave) });
+    craftRoute('nwt-pay', {
+      ...page,
+      navigateWhen: { leave: () => (flag ? leave() : undefined) },
+    });
+    craftRoute('nwt-pay', page);
+  });
+});

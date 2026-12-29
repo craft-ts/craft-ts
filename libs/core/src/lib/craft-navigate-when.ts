@@ -39,9 +39,12 @@ export type CraftNavigateWhenReaction = () =>
   | CraftNavigateWhenAnswer
   | Generator<unknown, CraftNavigateWhenAnswer, never>;
 
-/** What `navigateWhen` holds: a name for each reason to leave the page. */
+/**
+ * What `navigateWhen` holds: a name for each reason to leave the page. A name
+ * may be there without its reaction: it is then skipped.
+ */
 export type CraftNavigateWhenTable = Readonly<
-  Record<string, CraftNavigateWhenReaction>
+  Record<string, CraftNavigateWhenReaction | undefined>
 >;
 
 /**
@@ -263,7 +266,8 @@ export function ɵinstallNavigateWhen(
   injector: CraftInjector,
 ): readonly { destroy(): void }[] {
   return levels.flatMap((level) =>
-    Object.entries(level.meta?.navigateWhen ?? {}).map(([name, react]) => {
+    Object.entries(level.meta?.navigateWhen ?? {}).flatMap(([name, react]) => {
+      if (!react) return [];
       const { install, errorHandler } = ɵinjectCraftAppState(
         CRAFT_NAVIGATE_WHEN,
         injector,
