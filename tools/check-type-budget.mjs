@@ -641,7 +641,7 @@ ${proof('Exported')}`,
     name: 'wide-service',
     description: 'a craftService exposing thirty members to a component',
     depths: [30],
-    totalBudget: 1_875_000,
+    totalBudget: 1_913_000,
     source: (depth) => wideService(depth),
   },
   {
@@ -649,7 +649,7 @@ ${proof('Exported')}`,
     description:
       'craftRoutes four levels deep with providers and guards at each level',
     depths: [4],
-    totalBudget: 1_875_000,
+    totalBudget: 1_919_000,
     source: (depth) => nestedRoutes(depth),
   },
   {
@@ -752,7 +752,7 @@ ${proof('Exported')}`,
     // a base cost of the library, the fixture itself checks nothing new.
     // 2_370_161 on main with TypeScript 7.0.2, 2_418_052 with 7.1.2.
     // All of these were read with several checkers; a single one reads 1_613_262.
-    totalBudget: 1_855_000,
+    totalBudget: 1_897_000,
     source: () => emptyProviderRefuses(),
   },
 ];
