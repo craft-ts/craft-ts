@@ -20,6 +20,7 @@ import {
   craftComputed,
   craftService,
   isCraftException,
+  deepYieldable,
 } from '@craft-ts/core';
 import { euros, failureOf, lineKey } from './shop-format';
 import { Cart, PromoClock } from './shop-state';
@@ -91,6 +92,7 @@ export const CheckoutPage = craftComponent(
     const { placeOrderProcess } = yield* StorefrontView();
     const cart = yield* Cart();
     const checkout = yield* CheckoutPageView();
+    const checkoutLines = deepYieldable(checkout.checkoutLines);
     return main([
       ifNode(
         'order-placed',
@@ -130,7 +132,7 @@ export const CheckoutPage = craftComponent(
                 ul(
                   { class: 'checkout-lines' },
                   forNode(
-                    checkout.checkoutLines,
+                    checkoutLines,
                     {
                       track: (line) => lineKey(line.line),
                       empty: () =>
@@ -138,12 +140,8 @@ export const CheckoutPage = craftComponent(
                     },
                     (line) =>
                       li([
-                        span(function* () {
-                          return (yield* line()).nameLabel;
-                        }),
-                        span({ class: 'price' }, function* () {
-                          return (yield* line()).totalLabel;
-                        }),
+                        span(line.nameLabel),
+                        span({ class: 'price' }, line.totalLabel),
                       ]),
                   ),
                 ),

@@ -125,10 +125,7 @@ const CraftServiceUserDetailComponent = craftComponent(
       div({ class: example.box, 'data-testid': 'user-card' }, [
         ifNode(
           'hasValue',
-          function* () {
-            const { hasValue } = yield* CraftServiceUserDetailView();
-            return yield* hasValue();
-          },
+          CraftServiceUserDetailView.hasValue,
           () =>
             h('dl', { class: example.definitions }, [
               h('dt', { class: example.term }, 'ID'),

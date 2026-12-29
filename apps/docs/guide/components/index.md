@@ -246,8 +246,9 @@ for them, then mounts the root component into `<craft-root>` (or the element you
 ## Pitfalls
 
 **Reading a reader outside a binding.** `h1(tasks().length)` evaluates once at
-build time. Pass the reader (`p(tasks.remaining)`) or use a generator:
-`h1(function* () { return yield* tasks.remaining(); })`.
+build time. Pass the reader itself: `p(tasks.remaining)`. A text or a
+calculation composed from readers belongs in a `craftComputed` of the service,
+whose reader you pass the same way.
 
 **Forgetting `track` in `forNode`.** Without a stable identity the renderer cannot
 reuse, move or remove the right node.

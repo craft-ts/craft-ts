@@ -184,13 +184,8 @@ const RegisterForDemo = craftComponent('RegisterForDemo', () =>
     ]),
     div(
       { class: example.tiles },
-      forNode(
-        function* () {
-          const { counterChildIds } = yield* RegisterForDemoView();
-          return yield* counterChildIds();
-        },
-        { track: (id) => id },
-        () => CounterChild({}),
+      forNode(RegisterForDemoView.counterChildIds, { track: (id) => id }, () =>
+        CounterChild({}),
       ),
     ),
   ]),

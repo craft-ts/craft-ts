@@ -190,10 +190,8 @@ ifNode(
 );
 
 ul([
-  forNode(todos, { track: (todo) => todo.id }, (todo) =>
-    li(function* () {
-      return (yield* todo()).title;
-    }),
+  forNode(deepYieldable(todos), { track: (todo) => todo.id }, (todo) =>
+    li(todo.title),
   ),
 ]);
 ```

@@ -19,6 +19,7 @@ import {
   on$,
   source$,
   state,
+  deepYieldable,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
@@ -47,6 +48,8 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
             return (yield* state()).map((cell, index) => ({
               index,
               label: `${cell.name}: ${cell.actions} action(s)`,
+              testId: `cell-${index}`,
+              actionTestId: `record-cell-action-${index}`,
             }));
           });
         },
@@ -101,32 +104,26 @@ const ReplayMethods = craftComponent('ReplayMethods', () =>
       div(
         { class: example.stack },
         forNode(
-          ReplayMethodsView.cells.cellSummaries,
+          deepYieldable(ReplayMethodsView.cells.cellSummaries),
           { track: (item) => item.index },
           (item) =>
             div(
               {
                 class: example.toolbar,
-                'data-testid': function* () {
-                  return `cell-${(yield* item()).index}`;
-                },
+                'data-testid': item.testId,
               },
               [
-                span(function* () {
-                  return (yield* item()).label;
-                }),
+                span(item.label),
                 button(
                   'recordCellAction',
                   {
                     class: buttonUi.root,
                     'data-variant': 'secondary',
                     type: 'button',
-                    'data-testid': function* () {
-                      return `record-cell-action-${(yield* item()).index}`;
-                    },
+                    'data-testid': item.actionTestId,
                     click: function* () {
                       yield* ReplayMethodsView.cells.recordCellAction(
-                        (yield* item()).index,
+                        yield* item.index(),
                       );
                     },
                   },

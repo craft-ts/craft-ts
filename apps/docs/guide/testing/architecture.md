@@ -1081,9 +1081,7 @@ export const UserPage = craftComponent(
   'UserPage',
   function* () {
     const { userId } = yield* UserService();
-    return div(function* () {
-      return yield* userId();
-    });
+    return div(userId);
   },
 );
 ```
@@ -1131,9 +1129,7 @@ export const UserPage = craftComponent(
   'UserPage',
   function* () {
     const { userId } = yield* UserService();
-    return div(function* () {
-      return yield* userId();
-    });
+    return div(userId);
   },
 );
 ```
