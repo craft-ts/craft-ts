@@ -390,11 +390,17 @@ catalog in the nearest Oxlint config. `--write` overwrites the scaffold.
 `--check` fails when the suite is missing or the generated tooling files
 drifted. `craft-migrate --write` runs this as its last step.
 
-Keep the rules and app-specific lookups in one `architecture.spec.ts` file when
-the graph is expensive to analyze. `loadArchitectureGraph()` caches only within
-one Vitest worker; separate spec files rebuild the TypeScript graph separately.
-The three demo apps use this single-file layout, which performs one graph
-analysis per app run.
+Analysing the graph is the expensive part of the suite, so the generated files
+pay for it as rarely as they can. The Vitest config runs every spec file in one
+process that keeps its modules (`isolate: false`, `maxWorkers: 1`), so
+`loadArchitectureGraph()` loads the graph once per run. Across runs, the graph
+is read back from `~/.cache/craft-ts` (under `XDG_CACHE_HOME` when set) as long
+as neither the TypeScript program nor the analyser changed. A CI job that starts
+from an empty home builds it once unless that directory is kept. Set
+`NX_SKIP_NX_CACHE=true` to build it again.
+
+Spec files that share a process also share module state: keep mutable state
+inside the tests.
 
 ### 1. Analysis tsconfig
 
@@ -457,6 +463,10 @@ export default defineConfig(() => ({
     testTimeout: 180_000,
     hookTimeout: 180_000,
     include: ['architecture/**/*.spec.ts'],
+    // Every spec file reads the same graph: one process that keeps its modules
+    // loads it once for the whole run.
+    isolate: false,
+    maxWorkers: 1,
   },
 }));
 ```
@@ -469,11 +479,12 @@ accordingly; `beforeAll` uses `hookTimeout`.
 ```typescript
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { env } from 'node:process';
 import {
-  analyzeDependencyGraph,
   architectureCatalogToTypeScript,
   buildArchitectureCatalog,
   createArchitectureGraph,
+  loadCachedDependencyGraph,
   mergeStyleDump,
 } from '@craft-ts/dev-tools';
 import { loadStyleDump } from '@craft-ts/style/vite';
@@ -482,11 +493,17 @@ import { architectureCatalog } from './catalog';
 const workspaceRoot = resolve(import.meta.dirname, '../../..');
 const catalogPath = join(import.meta.dirname, 'catalog.ts');
 
+let cached: ReturnType<typeof createArchitectureGraph> | undefined;
+
 export async function loadArchitectureGraph() {
-  const graph = analyzeDependencyGraph({
-    rootDir: workspaceRoot,
-    tsConfigFilePath: 'apps/your-app/tsconfig.graph.json',
-  });
+  if (cached) return cached;
+  const { graph } = await loadCachedDependencyGraph(
+    {
+      rootDir: workspaceRoot,
+      tsConfigFilePath: 'apps/your-app/tsconfig.graph.json',
+    },
+    { enabled: env['NX_SKIP_NX_CACHE'] !== 'true' },
+  );
   writeFileSync(
     catalogPath,
     `// Generated. Do not edit.\n${architectureCatalogToTypeScript(buildArchitectureCatalog(graph))}`,
@@ -494,10 +511,11 @@ export async function loadArchitectureGraph() {
   // The style half: every *.style.ts, evaluated by the same code the build
   // runs. The catalog stays built from the code graph alone.
   const styleDump = await loadStyleDump(join(workspaceRoot, 'apps/your-app/src'));
-  return createArchitectureGraph(
+  cached = createArchitectureGraph(
     mergeStyleDump(graph, styleDump),
     architectureCatalog,
   );
+  return cached;
 }
 ```
 
