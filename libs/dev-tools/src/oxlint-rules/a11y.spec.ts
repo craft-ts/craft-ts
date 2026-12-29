@@ -219,6 +219,15 @@ describe('craft-ts a11y', () => {
       );
       expect(result.messages).toEqual([]);
     });
+
+    it('allows a named link, answered by its route', async () => {
+      const [result] = await lint(
+        `a('openHome', {}, 'Home'); a('back', null, 'Back'); a({}, 'Home');`,
+        'anchor-has-href',
+      );
+      expect(messages(result)).toHaveLength(1);
+      expect(messages(result)[0]).toContain('name its navigation');
+    });
   });
 
   describe('button-has-type', () => {

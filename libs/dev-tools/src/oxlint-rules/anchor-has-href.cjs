@@ -12,12 +12,12 @@ module.exports = {
     type: 'problem',
     docs: {
       description:
-        'Require href on anchors, or an interactive role plus keyboard handling if the element is a button in disguise.',
+        'Require href or a navigation name on anchors, or an interactive role plus keyboard handling if the element is a button in disguise.',
     },
     schema: [],
     messages: {
       missingHref:
-        '<a> must have href, or role="button" with click and keydown (prefer a real <button>).',
+        '<a> must have href, name its navigation (a("back", {}, …)), or have role="button" with click and keydown (prefer a real <button>).',
     },
   },
   create(context) {
@@ -26,6 +26,8 @@ module.exports = {
       CallExpression(node) {
         const call = parseHyperscriptCall(node);
         if (!call || call.tag !== 'a') return;
+        // A named link asks its route for the address: the types check the answer.
+        if (call.name) return;
         if (hasProp(call.props, 'href') || hasCraftRouterLinkPipe(node)) return;
         const role = staticPropString(call.props, 'role');
         const hasClick =
