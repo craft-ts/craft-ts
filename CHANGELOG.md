@@ -7,6 +7,7 @@
 - **core:** `CraftFieldDirective(Service.field)`, or a generator that returns a field, keeps the service it reads. A page that binds a field of a service nobody provides is now refused at compile time, naming its path. `CraftCallbackYields` gives a directive of your own the same check for the callbacks it takes.
 - **component:** `eventAction({ click: { action } })` keeps the services its actions read, with the same answer as an ordinary `click`: a missing one is refused at compile time.
 - **core:** `drag` and `swipe` keep the services their callbacks read: a missing one is refused at compile time.
+- **browser:** `elementSize`, `elementVisibility`, `reachEnd` and `dismissable` keep the services their callbacks and their conditions read: a missing one is refused at compile time.
 
 ## 0.23.0 (2026-12-29)
 

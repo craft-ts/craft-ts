@@ -2,7 +2,9 @@ import {
   CRAFT_TEMPORAL_RUNTIME,
   craftNodeDirective,
   DestroyRef,
+  type CraftCallbackYields,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
   type TemporalTaskHandle,
 } from '@craft-ts/core';
 import {
@@ -35,11 +37,12 @@ type ResizeObserverConstructor = new (
  * div({}).pipe(elementSize({ onElementSize: ({ width }) => width }));
  * ```
  */
-export function elementSize(
+export function elementSize<SizeResult>(
   options: Readonly<{
-    onElementSize: (size: CraftElementSize, element: Element) => unknown;
+    onElementSize: (size: CraftElementSize, element: Element) => SizeResult;
   }>,
-): CraftNodeDirective<Readonly<Record<never, never>>> {
+): CraftNodeDirective<Readonly<Record<never, never>>> &
+  CraftNodeDirectiveYieldsCarrier<CraftCallbackYields<SizeResult>> {
   return craftNodeDirective('elementSize', [], (context) => {
     if (ɵisServer()) return;
     const { element, injector } = context;

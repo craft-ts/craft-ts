@@ -1,7 +1,9 @@
 import {
   craftNodeDirective,
   isCraftDevMode,
+  type CraftCallbackYields,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
 } from '@craft-ts/core';
 import {
   ɵattachWhenLive,
@@ -96,15 +98,16 @@ export function ɵobserveVisibility(
  * );
  * ```
  */
-export function elementVisibility(
+export function elementVisibility<VisibilityResult>(
   options: CraftVisibilityOptions &
     Readonly<{
       onElementVisibility: (
         visibility: CraftElementVisibility,
         element: Element,
-      ) => unknown;
+      ) => VisibilityResult;
     }>,
-): CraftNodeDirective<Readonly<Record<never, never>>> {
+): CraftNodeDirective<Readonly<Record<never, never>>> &
+  CraftNodeDirectiveYieldsCarrier<CraftCallbackYields<VisibilityResult>> {
   return craftNodeDirective('elementVisibility', [], (context) => {
     if (ɵisServer()) return;
     const { element } = context;

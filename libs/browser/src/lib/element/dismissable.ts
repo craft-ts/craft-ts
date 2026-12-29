@@ -2,7 +2,9 @@ import {
   craftNodeDirective,
   craftUntracked,
   executeYieldable,
+  type CraftCallbackYields,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
 } from '@craft-ts/core';
 import { ɵinjectCraftNodeEffectFactoryIn } from '@craft-ts/core/internal';
 import { ɵpushDismissLayer } from './dismiss-layers';
@@ -29,13 +31,21 @@ export type CraftDismissal = Readonly<{
  * div({}).pipe(dismissable({ onDismiss: ({ reason }) => reason }));
  * ```
  */
-export function dismissable(
+export function dismissable<
+  DismissResult,
+  EnabledResult extends
+    | boolean
+    | Generator<unknown, boolean, unknown> = boolean,
+>(
   options: Readonly<{
     /** Read reactively; true when absent. */
-    dismissEnabled?: () => boolean | Generator<unknown, boolean, unknown>;
-    onDismiss: (dismissal: CraftDismissal, element: Element) => unknown;
+    dismissEnabled?: () => EnabledResult;
+    onDismiss: (dismissal: CraftDismissal, element: Element) => DismissResult;
   }>,
-): CraftNodeDirective<Readonly<Record<never, never>>> {
+): CraftNodeDirective<Readonly<Record<never, never>>> &
+  CraftNodeDirectiveYieldsCarrier<
+    CraftCallbackYields<DismissResult> | CraftCallbackYields<EnabledResult>
+  > {
   return craftNodeDirective('dismissable', [], (context) => {
     if (ɵisServer()) return;
     const { element, injector } = context;
