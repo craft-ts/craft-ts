@@ -4089,6 +4089,8 @@ export function interactiveElementNamedViolations(
 
   for (const [name, nodes] of byName) {
     if (nodes.length <= 1) continue;
+    // Links of the same name ask for the same navigation.
+    if (nodes.every((node) => node.details?.['navigation'] === true)) continue;
     violations.push({
       kind: 'duplicate',
       id: nodes[0]?.id ?? name,
