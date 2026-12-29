@@ -416,6 +416,51 @@ export const mistyped = p(I18n.translate('counted', { count: 'two' }));
 export const unknownKey = p(I18n.translate('g0.none'));`;
 }
 
+/**
+ * `count` rounds of three translations — without parameter, with one, and by
+ * the translator itself — on one catalogue of 258 groups, three levels deep, in
+ * two languages. The catalogue does not change with `count`, so the slope is
+ * the cost of the calls: they must not walk the catalogue again.
+ */
+function translationCalls(count) {
+  const level = (size, prefix, content) =>
+    Array.from(
+      { length: size },
+      (_, index) => `${prefix}${index}: { ${content} }`,
+    ).join(', ');
+  const catalog = level(
+    6,
+    'a',
+    level(6, 'b', level(6, 'c', 'plain: msg`text`, counted: msg`${count} x`')),
+  );
+  const calls = Array.from({ length: count }, (_, index) => {
+    const group = `a${index % 6}.b${index % 5}.c${index % 4}`;
+    return `  I18n.translate('${group}.plain');
+  I18n.translate('${group}.counted', { count: 1 });
+  translate('${group}.plain');`;
+  });
+  return `import { craftExpose } from '@craft-ts/core';
+import { createI18nRuntime, defineLocale, integer, msg } from '@craft-ts/i18n';
+const count = integer('count');
+const en = defineLocale('en-US', { ${catalog} });
+const fr = defineLocale('fr-FR', { ${catalog} });
+const runtime = createI18nRuntime({ locales: [en, fr] as const, defaultLocale: 'en-US' });
+const { I18n } = craftService({ name: 'I18n', providedIn: 'global' }, function* () {
+  const language = yield* state('language', 'en-US' as const);
+  yield* craftExpose('translate', runtime.bind(language));
+});
+const translate = runtime.bind(function* () {});
+export function calls() {
+${calls.join('\n')}
+  // @ts-expect-error the message needs its count
+  I18n.translate('a0.b0.c0.counted');
+  // @ts-expect-error a group is not a message
+  I18n.translate('a0.b0.c0');
+  // @ts-expect-error no message has this key
+  I18n.translate('a0.b0.c0.none');
+}`;
+}
+
 const scenarios = [
   {
     name: 'chain',
@@ -534,6 +579,16 @@ ${proof('Exported')}`,
     // 3_795 when the scenario was added, plus 15%; 24_187 with a type per key.
     perLevelBudget: 4_365,
     source: (depth) => translations(depth),
+  },
+  {
+    name: 'translation-calls',
+    description:
+      'translations of one deep catalogue in two languages, three calls a round',
+    depths: [50, 250],
+    // 221 when the scenario was added, plus 15%; 3_318 when each call walked
+    // the catalogue.
+    perLevelBudget: 254,
+    source: (depth) => translationCalls(depth),
   },
   {
     name: 'empty-provider-refuses',

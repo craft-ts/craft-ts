@@ -11,6 +11,8 @@
 
 ### 📝 Notes
 
+- **i18n:** a call of a translator no longer makes the compiler walk the whole catalogue again. The cost was per call and grew with the number of groups in the catalogue, so a large application with nested keys type-checks noticeably faster. Nothing changes in the code or in the errors.
+- **dev-tools:** the `typecheck` script of a generated project runs `tsrs` with `--checkers 1`: about the same time, for half the memory or less. In an existing project, add the option to `scripts/typecheck.mjs`.
 - **component:** `uncheckedAppConfig(config)`, in `@craft-ts/component/testing`, starts an app that a test leaves incomplete on purpose. The new rule `craft-ts/no-unchecked-app-config-outside-tests`, an error in `recommended`, refuses it elsewhere.
 - **core:** a provider typed `unknown` or `any` no longer hides what the rest of the list needs, and a screen listed beside plain providers in a variable keeps its needs.
 - **dev-tools:** project and route generators no longer write route DI proofs.

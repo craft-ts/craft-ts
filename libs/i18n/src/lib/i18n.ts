@@ -835,11 +835,20 @@ export function defineLocaleLike<
 
 type CatalogOf<T> =
   T extends LocaleDefinition<string, infer CatalogValue> ? CatalogValue : T;
-type CatalogKeys<T, Prefix extends string = ''> = {
+/**
+ * The dotted path of every message of `T`.
+ *
+ * Each level writes its keys relative to itself and the level above prefixes
+ * them. Do not hand the prefix down as a type parameter instead: this type is
+ * the constraint of `Key` in every translator, and the compiler would then
+ * build each group of the catalogue again at each call (`translation-calls` in
+ * `tools/check-type-budget.mjs`).
+ */
+type CatalogKeys<T> = {
   [Key in keyof T & string]: T[Key] extends Message | PluralMessage
-    ? `${Prefix}${Key}`
+    ? Key
     : T[Key] extends object
-      ? CatalogKeys<T[Key], `${Prefix}${Key}.`>
+      ? `${Key}.${CatalogKeys<T[Key]>}`
       : never;
 }[keyof T & string];
 export type TranslationKey<C> = CatalogKeys<CatalogOf<C>>;

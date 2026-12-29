@@ -34,7 +34,8 @@
         "{workspaceRoot}/tools/check-type-budget.mjs",
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/src/**/*.ts",
-        "{workspaceRoot}/libs/core/src/**/*.ts"
+        "{workspaceRoot}/libs/core/src/**/*.ts",
+        "{workspaceRoot}/libs/i18n/src/**/*.ts"
       ],
       "cache": true,
       "options": {
