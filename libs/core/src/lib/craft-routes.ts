@@ -36,6 +36,7 @@ import type {
   ComponentExceptionsCarrier,
   ComponentDepsOf,
   ExtractDeps,
+  MissingProvidersFromDepsMap,
   UnknownComponentDependencies,
 } from './branded-component/branded-component';
 import {
@@ -893,9 +894,10 @@ type RouteRedirectToDepsMap<RouteDefinition> = RouteDefinition extends {
   ? RedirectToDependenciesFromReturn<Result>
   : {};
 
-type RouteDepsMap<RouteDefinition> = Simplify<
+// What the functions written on the route read: its guards, its answers, its
+// head, … — everything but its page.
+type RouteFunctionsDepsMap<RouteDefinition> = Simplify<
   MergeObjectUnion<
-    | DepsMap<ComponentDepsMap<RouteDefinition>>
     | RouteGuardDepsMap<RouteDefinition>
     | RouteHoldUntilDepsMap<RouteDefinition>
     | RouteHeadDepsMap<RouteDefinition>
@@ -904,6 +906,13 @@ type RouteDepsMap<RouteDefinition> = Simplify<
     | QueryParamsDepsMap<RouteDefinition>
     | RouteRedirectToDepsMap<RouteDefinition>
     | RouteProvidersDepsMap<RouteDefinition>
+  >
+>;
+
+type RouteDepsMap<RouteDefinition> = Simplify<
+  MergeObjectUnion<
+    | DepsMap<ComponentDepsMap<RouteDefinition>>
+    | RouteFunctionsDepsMap<RouteDefinition>
   >
 >;
 
@@ -1060,14 +1069,39 @@ type ResolveCraftRouteMetaDataMissingProvider<
   RouteCollectionName extends string,
   InheritedServiceNames extends string,
   InheritedMissingProviders extends object,
-> = MergeRouteMissingProviderValues<
-  InheritedMissingProviders,
-  RouteResolvedMissingProviderMap<
-    RouteDefinition,
-    RouteCollectionName,
-    InheritedServiceNames
-  >
+> = WithRouteFunctionsMissingProviders<
+  MergeRouteMissingProviderValues<
+    InheritedMissingProviders,
+    RouteResolvedMissingProviderMap<
+      RouteDefinition,
+      RouteCollectionName,
+      InheritedServiceNames
+    >
+  >,
+  RouteDefinition,
+  RouteCollectionName,
+  InheritedServiceNames
 >;
+
+// The check reads `missingProvider` when an entry has one, and only then
+// ignores `deps`: a page that misses a service must not hide what the guards,
+// the head or the navigation answers of its route miss.
+type WithRouteFunctionsMissingProviders<
+  PageMissingProviders extends object,
+  RouteDefinition,
+  RouteCollectionName extends string,
+  InheritedServiceNames extends string,
+> = [keyof PageMissingProviders] extends [never]
+  ? {}
+  : MergeRouteMissingProviderValues<
+      StripRouteProvidedDepsMap<
+        MissingProvidersFromDepsMap<RouteFunctionsDepsMap<RouteDefinition>>,
+        | InheritedServiceNames
+        | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
+        | RouteSelfProvidedBaseNames<RouteDefinition>
+      >,
+      PageMissingProviders
+    >;
 
 type ResolveCraftRouteMetaDataComponentDeps<
   RouteDefinition,
