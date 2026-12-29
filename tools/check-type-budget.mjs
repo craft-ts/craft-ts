@@ -376,6 +376,46 @@ export const refused = T0({ rows: function* () { return items; }, label: functio
   return lines.join('\n');
 }
 
+/**
+ * `count` components, each one showing eight translations of its own through
+ * the shortcut of a service (`p(I18n.translate('key'))`). Readers with the same
+ * content have to be one type: a type per key makes the compiler check every
+ * element again. The refused calls prove the key and its parameters are still
+ * checked.
+ */
+function translations(count) {
+  const groups = [];
+  const components = [];
+  for (let index = 0; index < count; index += 1) {
+    const keys = Array.from({ length: 8 }, (_, key) => key);
+    groups.push(
+      `  g${index}: { ${keys.map((key) => `k${key}: msg\`text ${index} ${key}\``).join(', ')} },`,
+    );
+    components.push(
+      `export const T${index} = craftComponent('T${index}', () => section([${keys.map((key) => `p(I18n.translate('g${index}.k${key}'))`).join(', ')}]));`,
+    );
+  }
+  return `import { craftExpose } from '@craft-ts/core';
+import { createI18nRuntime, defineCatalog, defineLocale, integer, msg } from '@craft-ts/i18n';
+const en = defineLocale('en-US', defineCatalog({
+  counted: msg\`\${integer('count')} items\`,
+${groups.join('\n')}
+}));
+const { I18n } = craftService({ name: 'I18n', providedIn: 'global' }, function* () {
+  const runtime = createI18nRuntime({ locales: [en] as const, defaultLocale: 'en-US' });
+  const language = yield* state('language', 'en-US' as const);
+  yield* craftExpose('translate', runtime.bind(language));
+});
+${components.join('\n')}
+export const counted = p(I18n.translate('counted', { count: 2 }));
+// @ts-expect-error the message needs its count
+export const missing = p(I18n.translate('counted'));
+// @ts-expect-error the count is a number
+export const mistyped = p(I18n.translate('counted', { count: 'two' }));
+// @ts-expect-error no message has this key
+export const unknownKey = p(I18n.translate('g0.none'));`;
+}
+
 const scenarios = [
   {
     name: 'chain',
@@ -485,6 +525,15 @@ ${proof('Exported')}`,
     // 2_070_674 when the scenario was added, plus 15%.
     totalBudget: 2_381_000,
     source: (depth) => genericComponents(depth),
+  },
+  {
+    name: 'translations',
+    description:
+      'components showing eight translations each through a service shortcut',
+    depths: [20, 40],
+    // 3_795 when the scenario was added, plus 15%; 24_187 with a type per key.
+    perLevelBudget: 4_365,
+    source: (depth) => translations(depth),
   },
   {
     name: 'empty-provider-refuses',
