@@ -435,25 +435,19 @@ export interface TagHelper<Tag extends ElementTagName> {
   >;
 }
 
-/** Whether what follows a string is its props: the string is then a name. */
-function isNamedProps<Props extends object>(
-  second: Props | CraftNodeChildren | null | undefined,
-): second is Props | null {
-  return (
-    second === null ||
-    (typeof second === 'object' &&
-      !Array.isArray(second) &&
-      !('kind' in second))
-  );
-}
-
 function tagHelper<Tag extends ElementTagName>(tag: Tag): TagHelper<Tag> {
   return ((
     first?: string | ElementPropsContext<Tag> | CraftNodeChildren | null,
     second?: ElementPropsContext<Tag> | CraftNodeChildren | null,
     third?: CraftNodeChildren,
   ) => {
-    if (typeof first === 'string' && isNamedProps(second)) {
+    if (
+      typeof first === 'string' &&
+      (second === null ||
+        (typeof second === 'object' &&
+          !Array.isArray(second) &&
+          !('kind' in second)))
+    ) {
       return hNamed(tag, first, second, third);
     }
 
@@ -837,20 +831,36 @@ export interface AnchorTagHelper {
   >;
 }
 
-const anchor = tagHelper('a');
+/** Whether what follows a string is its props: the string is then a name. */
+function isNamedLinkProps(
+  second: unknown,
+): second is { readonly data?: object } | null {
+  return (
+    second === null ||
+    (typeof second === 'object' &&
+      !Array.isArray(second) &&
+      !('kind' in second))
+  );
+}
 
-export const a = ((
-  first?: string | AnchorProps | CraftNodeChildren | null,
-  second?: AnchorProps | CraftNodeChildren | null,
-  third?: CraftNodeChildren,
-) => {
-  if (typeof first !== 'string' || !isNamedProps(second)) {
-    return anchor(first as never, second as never);
-  }
-  const { data, ...props } = second ?? {};
-  const link = anchor(first, props, third as never);
-  return 'href' in props ? link : link.pipe(ɵcraftNamedLink(first, data));
-}) as unknown as AnchorTagHelper;
+function anchorHelper(anchor: TagHelper<'a'>): AnchorTagHelper;
+function anchorHelper(anchor: TagHelper<'a'>): object {
+  return (
+    first?: string | AnchorProps | CraftNodeChildren | null,
+    // `unknown`: its narrowed type would cost every program that has a link.
+    second?: unknown,
+    third?: CraftNodeChildren,
+  ) => {
+    if (typeof first !== 'string' || !isNamedLinkProps(second)) {
+      return anchor(first as never, second as never);
+    }
+    const { data, ...props } = second ?? {};
+    const link = anchor(first, props, third as never);
+    return 'href' in props ? link : link.pipe(ɵcraftNamedLink(first, data));
+  };
+}
+
+export const a = anchorHelper(tagHelper('a'));
 export const article = tagHelper('article');
 export const aside = tagHelper('aside');
 export const button = tagHelper('button');

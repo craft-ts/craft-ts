@@ -423,12 +423,12 @@ export type ValidateCraftServiceInputScope<
 type NavigationsAskedBy<Yielded> =
   Yielded extends ServiceTrackedDepsRequest<infer Needs>
     ? NavigationNamesOf<keyof Needs>
-    : Yielded extends ServiceYieldRequest<any, any, infer Metadata, any, any>
-      ? Metadata extends { name: infer Name }
+    : Yielded extends ServiceAppStartRequest<infer AppStartYielded>
+      ? NavigationsAskedBy<AppStartYielded>
+      : Yielded extends {
+            readonly [SERVICE_YIELD_METADATA]?: { name: infer Name };
+          }
         ? NavigationNamesOf<Name>
-        : never
-      : Yielded extends ServiceAppStartRequest<infer AppStartYielded>
-        ? NavigationsAskedBy<AppStartYielded>
         : never;
 
 type NavigationNamesOf<Key> = Key extends `navigation:${infer Name}`

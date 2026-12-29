@@ -6,7 +6,7 @@ import type {
 } from './handle-navigations';
 import type { CraftNode, NavigationsNode } from './render/vnode';
 
-type Names = Readonly<Record<string, string>>;
+export type NavigationNames = Readonly<Record<string, string>>;
 
 /** The names of the table the node does not ask for. */
 type UnknownNamesCheck<Renamed, Known extends PropertyKey> = [
@@ -45,7 +45,7 @@ type HiddenNames<Renamed> = {
 }[keyof Renamed];
 
 /** The needs, with each renamed navigation under its new name. */
-type WithRenamed<Needs, Renamed extends Names> = Needs extends {
+type WithRenamed<Needs, Renamed extends NavigationNames> = Needs extends {
   missingProvider: infer Missing;
 }
   ? Omit<Needs, 'missingProvider'> & {
@@ -62,7 +62,7 @@ type WithRenamed<Needs, Renamed extends Names> = Needs extends {
  * same name: the answer receives the union of the data. A name given one of
  * several asks for each of them.
  */
-type RenamedNeeds<Missing, Renamed extends Names> = {
+type RenamedNeeds<Missing, Renamed extends NavigationNames> = {
   [New in Renamed[keyof Renamed] as `navigation:${New}`]: UnionToIntersection<
     {
       [Old in keyof Renamed]: New extends Renamed[Old]
@@ -74,31 +74,43 @@ type RenamedNeeds<Missing, Renamed extends Names> = {
 
 /** What `renameNavigations(...)` gives to `.pipe(...)`. */
 export interface RenameNavigations<
-  Renamed extends Names = Names,
+  Renamed extends NavigationNames = NavigationNames,
   Known extends string = string,
 > extends ɵCraftNavigationNames<Renamed> {
   /** Types only: the names the node asks for. */
   readonly known?: Known;
 }
 
+/** What the pipe of the node `Self` takes: names the node asks for. */
+export type RenamedNavigations<
+  Self,
+  Renamed extends NavigationNames,
+> = RenameNavigations<
+  Renamed,
+  Extract<keyof NavigationsOfChildren<Self>, string>
+> & {
+  readonly names: UnknownNamesCheck<
+    Renamed,
+    keyof NavigationsOfChildren<Self>
+  > &
+    WrittenNamesCheck<Renamed>;
+};
+
+/** The node `Self`, asking for its navigations under their new names. */
+export type RenamedNavigationsNode<
+  Self,
+  Renamed extends NavigationNames,
+> = NavigationsNode<
+  WithRenamed<NeedsOfChildren<Self>, Renamed>,
+  Extract<Self, CraftNode>
+>;
+
 /** The `.pipe(renameNavigations(...))` of a node, whatever the node. */
 export interface RenameNavigationsPipe {
-  <Self, const Renamed extends Names>(
+  <Self, const Renamed extends NavigationNames>(
     this: Self,
-    names: RenameNavigations<
-      Renamed,
-      Extract<keyof NavigationsOfChildren<Self>, string>
-    > & {
-      readonly names: UnknownNamesCheck<
-        Renamed,
-        keyof NavigationsOfChildren<Self>
-      > &
-        WrittenNamesCheck<Renamed>;
-    },
-  ): NavigationsNode<
-    WithRenamed<NeedsOfChildren<Self>, Renamed>,
-    Extract<Self, CraftNode>
-  >;
+    names: RenamedNavigations<Self, Renamed>,
+  ): RenamedNavigationsNode<Self, Renamed>;
 }
 
 /**
@@ -113,7 +125,7 @@ export interface RenameNavigationsPipe {
  * Above the pipe, `back` no longer exists: the route answers `closePanel`.
  */
 export function renameNavigations<
-  const Renamed extends Names,
+  const Renamed extends NavigationNames,
   const Known extends string = string,
 >(
   names: Renamed & {

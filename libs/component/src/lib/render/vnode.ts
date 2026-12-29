@@ -42,7 +42,12 @@ import {
   ɵCRAFT_NAMED_LINK,
   ɵCraftNavigationNames,
 } from '@craft-ts/core/internal';
-import type { RenameNavigationsPipe } from '../rename-navigations';
+import type {
+  NavigationNames,
+  RenamedNavigations,
+  RenamedNavigationsNode,
+  RenameNavigationsPipe,
+} from '../rename-navigations';
 import type {
   CraftComponent,
   CraftDirectiveTemplateDependencies,
@@ -818,7 +823,13 @@ export type CraftNodePipe<
   Tag extends string = string,
   Props extends object = Readonly<Record<string, unknown>>,
   LocalName extends string | undefined = string | undefined,
-> = RenameNavigationsPipe & {
+> = {
+  // The signature of `RenameNavigationsPipe`, written out: an intersection with
+  // it costs every program that compares two nodes, renamed or not.
+  <Self, const Renamed extends NavigationNames>(
+    this: Self,
+    names: RenamedNavigations<Self, Renamed>,
+  ): RenamedNavigationsNode<Self, Renamed>;
   <Directive extends CraftDirective>(
     directive: (Directive extends ScheduleForDirective ? never : Directive) &
       (Directive extends CatchDirective<infer Handlers extends CatchHandlers>
@@ -2037,8 +2048,9 @@ Object.defineProperty(ɵPipeableNode.prototype, CRAFT_NODE, { value: true });
 /** A node of these fields, with the shared `pipe` of {@link ɵPipeableNode}. */
 export function ɵpipeableNode<Node extends CraftNode>(
   fields: Omit<Node, 'pipe' | typeof CRAFT_NODE>,
-): Node {
-  return Object.assign(new ɵPipeableNode(), fields) as unknown as Node;
+): Node;
+export function ɵpipeableNode(fields: object): object {
+  return Object.assign(new ɵPipeableNode(), fields);
 }
 
 /** The element node `h()` builds. */
@@ -2260,7 +2272,11 @@ function applyCraftNodeDirective(
 
 /** `CraftRouterLink` gives the address: the name of the link asks for none. */
 function withoutNamedLink<
-  Applied extends { readonly directive: CraftNodeDirective<any> },
+  Applied extends {
+    readonly directive: {
+      readonly [CRAFT_NODE_DIRECTIVE]: { readonly name: string };
+    };
+  },
 >(applied: readonly Applied[], added: string): readonly Applied[] {
   return added === 'CraftRouterLink'
     ? applied.filter(
