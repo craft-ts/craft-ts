@@ -22,6 +22,7 @@ import {
   craftSleep,
   isCraftException,
   query,
+  deepYieldable,
 } from '@craft-ts/core';
 import { searchCatalog } from './api';
 import { Cart, PromoClock } from './shop-state';
@@ -125,9 +126,7 @@ export const CataloguePage = craftComponent(
           type: 'search',
           'aria-label': 'Rechercher un produit',
           placeholder: 'Rechercher un produit',
-          value: function* () {
-            return yield* filters.q();
-          },
+          value: filters.q,
           input(event) {
             const value = event.currentTarget.value;
             return filters.search(value);
@@ -157,7 +156,7 @@ export const CataloguePage = craftComponent(
             'Tout',
           ),
           forNode(
-            storeQuery.categories,
+            deepYieldable(storeQuery.categories),
             { track: (category) => category.id },
             (category) =>
               button(
@@ -171,12 +170,10 @@ export const CataloguePage = craftComponent(
                       : 'false';
                   },
                   *click() {
-                    yield* filters.choose((yield* category()).id);
+                    yield* filters.choose(yield* category.id());
                   },
                 },
-                function* () {
-                  return (yield* category()).name;
-                },
+                category.name,
               ),
           ),
         ],
@@ -258,9 +255,10 @@ export const CataloguePage = craftComponent(
                       },
                       '← Précédente',
                     ),
-                    span({ 'aria-live': 'polite' }, function* () {
-                      return (yield* searchQuery.shownPage()).summaryLabel;
-                    }),
+                    span(
+                      { 'aria-live': 'polite' },
+                      deepYieldable(searchQuery.shownPage).summaryLabel,
+                    ),
                     button(
                       'next-page',
                       {

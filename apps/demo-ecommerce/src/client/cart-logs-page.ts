@@ -1,3 +1,4 @@
+import { deepYieldable } from '@craft-ts/core';
 import {
   button,
   craftComponent,
@@ -38,7 +39,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
         div(
           { class: 'cart-logs-product-list' },
           forNode(
-            cart.products,
+            deepYieldable(cart.products),
             { track: (product) => product.id },
             (product) =>
               article({ class: 'cart-logs-product' }, [
@@ -49,25 +50,17 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                   },
                 ),
                 div({ class: 'cart-logs-product-copy' }, [
-                  strong(function* () {
-                    return (yield* product()).name;
-                  }),
-                  span({ class: 'muted' }, function* () {
-                    return (yield* product()).stockLabel;
-                  }),
+                  strong(product.name),
+                  span({ class: 'muted' }, product.stockLabel),
                 ]),
                 button(
                   'add-to-observed-cart',
                   {
                     type: 'button',
                     class: 'button cart-logs-add',
-                    'aria-label': function* () {
-                      return (yield* product()).addLabel;
-                    },
+                    'aria-label': product.addLabel,
                     *click() {
-                      yield* CartLogsPageState.addProduct(
-                        (yield* product()).id,
-                      );
+                      yield* CartLogsPageState.addProduct(yield* product.id());
                     },
                   },
                   'Ajouter',
@@ -84,7 +77,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
         div(
           { class: 'cart-logs-lines' },
           forNode(
-            cart.observedLines,
+            deepYieldable(cart.observedLines),
             {
               track: (line) => line.productId,
               empty: () =>
@@ -99,9 +92,7 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                   strong(function* () {
                     return (yield* line()).product?.name ?? 'Produit';
                   }),
-                  span({ class: 'muted' }, function* () {
-                    return (yield* line()).quantityLabel;
-                  }),
+                  span({ class: 'muted' }, line.quantityLabel),
                 ]),
                 div({ class: 'cart-logs-controls' }, [
                   button(
@@ -109,12 +100,10 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                     {
                       type: 'button',
                       class: 'stepper-button',
-                      'aria-label': function* () {
-                        return (yield* line()).decreaseLabel;
-                      },
+                      'aria-label': line.decreaseLabel,
                       *click() {
                         yield* CartLogsPageState.changeQuantity(
-                          (yield* line()).productId,
+                          yield* line.productId(),
                           -1,
                         );
                       },
@@ -132,16 +121,14 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                     {
                       type: 'button',
                       class: 'stepper-button',
-                      'aria-label': function* () {
-                        return (yield* line()).increaseLabel;
-                      },
+                      'aria-label': line.increaseLabel,
                       disabled: function* () {
                         const value = yield* line();
                         return value.quantity >= (value.product?.stock ?? 0);
                       },
                       *click() {
                         yield* CartLogsPageState.changeQuantity(
-                          (yield* line()).productId,
+                          yield* line.productId(),
                           1,
                         );
                       },
@@ -153,12 +140,10 @@ export const CartLogsPage = craftComponent('CartLogsPage', function* () {
                     {
                       type: 'button',
                       class: 'cart-logs-remove',
-                      'aria-label': function* () {
-                        return (yield* line()).removeLabel;
-                      },
+                      'aria-label': line.removeLabel,
                       *click() {
                         yield* CartLogsPageState.removeProduct(
-                          (yield* line()).productId,
+                          yield* line.productId(),
                         );
                       },
                     },
