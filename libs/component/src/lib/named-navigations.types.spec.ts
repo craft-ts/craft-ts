@@ -652,6 +652,23 @@ describe('a parent route answers for its children', () => {
   });
 });
 
+describe('a page the route loads without loadCraftComponent', () => {
+  const Leaf = craftComponent('RawLeaf', function* () {
+    const id = yield* Product.id();
+    return a('go', { title: id }, 'Voir');
+  });
+  it('is told to use it first: the route does not see the links', () => {
+    const { rawRoutes } = craftRoutes('raw', [
+      craftRoute('page', { loadComponent: () => Promise.resolve(Leaf) }),
+    ]);
+    const config = app(rawRoutes.toRoutes());
+    expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
+      | `Navigation "go" is not answered in path: "page". Fix: ...loadCraftComponent(() => import('./page')) instead of loadComponent, then list "go" in handleNavigations of this route, or of a route above it`
+      | 'Missing provider for the Product service in path: "page". Fix: withProviders(() => [provideProduct()])'
+    >();
+  });
+});
+
 describe('a navigation without a link', () => {
   it('has the same table, from a button or a service', () => {
     const { Checkout, provideCheckout } = craftService(

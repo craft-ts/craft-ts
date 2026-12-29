@@ -233,13 +233,26 @@ type DischargeIsUnreadable<Names extends string, Values> = string extends Names
       ? true
       : false;
 
+/**
+ * A route refuses the names of a page it loads without `loadCraftComponent`: it
+ * does not see its links. The loader is then the first thing to correct.
+ */
+type RawLoaderFirst<Meta, Message> = Meta extends { rawLoader: true }
+  ? Message extends `Navigation ${infer Where}. Fix: list ${infer Answer}`
+    ? `Navigation ${Where}. Fix: ...loadCraftComponent(() => import('./page')) instead of loadComponent, then list ${Answer}`
+    : Message
+  : Message;
+
 /** The messages of the routes the quick test kept; `Meta` is their union. */
 type SuspectMessages<Names extends string, Values, Meta> =
   IsAnyContract<Meta> extends true
     ? MessagesOf<RouteCheckedDI<Meta, Names, Values>>
     :
         | (Meta extends unknown
-            ? MessagesOf<CascadeRouteEntryError<Names, Values, never, Meta>>
+            ? RawLoaderFirst<
+                Meta,
+                MessagesOf<CascadeRouteEntryError<Names, Values, never, Meta>>
+              >
             : never)
         | RouteScreenMessages<Names, Values, Meta>;
 
