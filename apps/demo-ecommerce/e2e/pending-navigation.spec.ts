@@ -3,12 +3,15 @@ import { craftSession, expect, test } from './fixtures';
 
 /** Holds the JavaScript of a page back, as a slow network does. */
 async function holdPage(page: Page, file: string) {
-  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  let release: (() => void) | undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route(`**/client/${file}.ts*`, async (route) => {
     await released;
     await route.continue();
   });
-  return release;
+  return () => release?.();
 }
 
 /** The address of each link of the page, and whether its page is awaited. */
