@@ -35,7 +35,7 @@ describe('require-primitive-generator-unwrap', () => {
     });
 
     expect(messages).toEqual([
-      "'mutation(...)' returns a primitive generator that must be consumed: use `yield* mutation(...)` inside a generator factory, or `craftUse(mutation(...))` elsewhere.",
+      "'mutation(...)' returns a primitive generator that must be consumed: use `yield* mutation(...)` inside a generator factory.",
     ]);
   });
 
@@ -143,7 +143,7 @@ describe('require-primitive-generator-unwrap', () => {
     });
 
     expect(messages).toEqual([
-      "'state(...)' returns a primitive generator that must be consumed: use `yield* state(...)` inside a generator factory, or `craftUse(state(...))` elsewhere.",
+      "'state(...)' returns a primitive generator that must be consumed: use `yield* state(...)` inside a generator factory.",
     ]);
   });
 
@@ -161,7 +161,7 @@ describe('require-primitive-generator-unwrap', () => {
     });
 
     expect(messages).toEqual([
-      "'state(...)' returns a primitive generator that must be consumed: use `yield* state(...)` inside a generator factory, or `craftUse(state(...))` elsewhere.",
+      "'state(...)' returns a primitive generator that must be consumed: use `yield* state(...)` inside a generator factory.",
     ]);
   });
 
@@ -202,10 +202,14 @@ describe('require-primitive-generator-unwrap', () => {
     expect(output).toContain('...(yield* mutation({');
   });
 
-  it('autofixes with craftUse outside a generator and imports it', async () => {
+  it.each([
+    'src/app/counter.spec.ts',
+    'src/app/counter.test.ts',
+    'src/__tests__/counter.ts',
+  ])('autofixes with craftUse in the test file %s', async (file) => {
     const { output } = await lintFixture(
       {
-        'src/app/counter.ts': `
+        [file]: `
         import { state } from '@craft-ts/core';
 
         export class CounterComponent {
@@ -221,6 +225,27 @@ describe('require-primitive-generator-unwrap', () => {
       "import { state, craftUse } from '@craft-ts/core';",
     );
   });
+
+  it('neither writes nor advises craftUse where no-craft-use refuses it', async () => {
+    const { messages, output } = await lintFixture(
+      {
+        'src/app/counter.ts': `
+        import { state } from '@craft-ts/core';
+
+        export class CounterComponent {
+          readonly counter = state(0);
+        }
+      `,
+      },
+      { fix: true },
+    );
+
+    expect(messages).toEqual([
+      "'state(...)' returns a primitive generator that must be consumed: use `yield* state(...)` inside a generator factory.",
+    ]);
+    expect(output).not.toContain('craftUse');
+  });
+
   it('reports craftComputed, craftMethod and craftEffect, now primitive generators', async () => {
     const { messages, output } = await lintFixture(
       {
@@ -241,9 +266,11 @@ export class Page {
       { fix: true },
     );
 
-    expect(messages).toEqual([]);
+    expect(messages).toEqual([
+      "'craftComputed(...)' returns a primitive generator that must be consumed: use `yield* craftComputed(...)` inside a generator factory.",
+    ]);
     expect(output)
-      .toBe(`import { craftComputed, craftEffect, craftMethod, craftService, craftUse } from '@craft-ts/core';
+      .toBe(`import { craftComputed, craftEffect, craftMethod, craftService } from '@craft-ts/core';
 
 export const todo = craftService({ name: 'Todo', providedIn: 'global' }, function* () {
   yield* craftComputed('count', () => 1);
@@ -252,7 +279,7 @@ export const todo = craftService({ name: 'Todo', providedIn: 'global' }, functio
 });
 
 export class Page {
-  readonly total = craftUse(craftComputed('total', this, () => 1));
+  readonly total = craftComputed('total', this, () => 1);
 }
 `);
   });

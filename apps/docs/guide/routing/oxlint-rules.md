@@ -3247,7 +3247,7 @@ A primitive, service member, component or directive takes its name as a string. 
 
 | Rule                                              | What it asks                                                                                                                             | `recommended` |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `craft-ts/require-primitive-generator-unwrap`     | a primitive call returns a generator: consume it with `yield*` in a generator factory, or `craftUse(...)` elsewhere                     | `warn`        |
+| `craft-ts/require-primitive-generator-unwrap`     | a primitive call returns a generator: consume it with `yield*` in a generator factory; `craftUse(...)` is advised and autofixed in tests | `warn`        |
 | `craft-ts/no-craft-use-in-template`               | no `craftUse(...)` while a component template is built; pass the reactive reader                                                         | —             |
 | `craft-ts/no-template-elements-in-craft-service`  | template nodes and blocks stay in `craftComponent`, not in `craftService`                                                                | `error`       |
 | `craft-ts/no-server-function-outside-resource`    | a server-function call is returned by a `query`, `mutation` or `asyncProcess` loader                                                     | `error`       |
