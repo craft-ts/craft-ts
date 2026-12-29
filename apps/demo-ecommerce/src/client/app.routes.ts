@@ -4,6 +4,7 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
+  historyBack,
 } from '@craft-ts/core';
 import { catalogueQueryParams } from './catalogue-query-params';
 import { productIdPathParam } from './product-id-path-params';
@@ -14,6 +15,17 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./home-page')).then((module) => module.HomePage),
     ),
+    handleNavigations: {
+      openShop: () => ({ to: 'catalogue' }),
+      openProduct: ({ productId, kind }) =>
+        kind === 'formule'
+          ? { to: 'formule/:productId', params: { productId } }
+          : { to: 'produit/:productId', params: { productId } },
+      composeFormula: () => ({
+        to: 'formule/:productId',
+        params: { productId: 'pause-cafe' },
+      }),
+    },
   }),
   craftRoute(
     'catalogue',
@@ -24,6 +36,12 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
         ),
       ),
       queryParams: [catalogueQueryParams],
+      handleNavigations: {
+        openProduct: ({ productId, kind }) =>
+          kind === 'formule'
+            ? { to: 'formule/:productId', params: { productId } }
+            : { to: 'produit/:productId', params: { productId } },
+      },
     },
     {
       // La page affiche elle-même la panne et propose de réessayer : rester.
@@ -36,12 +54,25 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./product-page')).then((module) => module.ProductPage),
     ),
+    handleNavigations: {
+      back: () => historyBack({ fallback: { to: 'catalogue' } }),
+      openShop: () => ({ to: 'catalogue' }),
+      openProduct: ({ productId, kind }) =>
+        kind === 'formule'
+          ? { to: 'formule/:productId', params: { productId } }
+          : { to: 'produit/:productId', params: { productId } },
+    },
     pathParams: { productId: productIdPathParam },
   }),
   craftRoute('formule/:productId', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./formula-page')).then((module) => module.FormulaPage),
     ),
+    handleNavigations: {
+      back: () => historyBack({ fallback: { to: 'catalogue' } }),
+      openShop: () => ({ to: 'catalogue' }),
+      formulaAdded: () => ({ to: 'panier' }),
+    },
     pathParams: { productId: productIdPathParam },
   }),
   craftRoute('panier', {

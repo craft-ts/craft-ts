@@ -12,7 +12,7 @@ import {
   span,
   ul,
 } from '@craft-ts/component';
-import { withProviders, CraftRouterLink } from '@craft-ts/core';
+import { deepYieldable, withProviders } from '@craft-ts/core';
 import { Cart, PromoClock } from './shop-state';
 import { pricingOf } from './pricing';
 import { StorefrontView, provideStorefrontView } from './storefront-view';
@@ -28,7 +28,7 @@ export const ProductPage = craftComponent('EcommerceProductPage', function* () {
   const { storeQuery } = yield* StorefrontView();
   const {
     currentProduct: product,
-    relatedProducts,
+    relatedCards,
     categoryLabel,
     stockLevel,
     stockLabel: productStockLabel,
@@ -42,9 +42,7 @@ export const ProductPage = craftComponent('EcommerceProductPage', function* () {
     promoNow,
   );
   return main({ 'aria-busy': storeQuery.isLoading }, [
-    a('back-catalog', { class: 'text-link back-link' }, '← La boutique').pipe(
-      CraftRouterLink({ to: 'catalogue' }),
-    ),
+    a('back', { class: 'text-link back-link' }, '← La boutique'),
     ifNode(
       storeQuery.isLoading,
       () =>
@@ -83,7 +81,13 @@ export const ProductPage = craftComponent('EcommerceProductPage', function* () {
                   },
                   () => ul({ class: 'formula-rules' }, formulaGroupsLabel),
                 ),
-                addToCartControl(cart, pricing, product, 'large'),
+                addToCartControl(
+                  cart,
+                  pricing,
+                  product,
+                  ProductView.openProductData,
+                  'large',
+                ),
                 ul({ class: 'reassurance' }, [
                   li('🕖 Préparé le matin même'),
                   li('🛍 Retrait offert au comptoir'),
@@ -99,16 +103,14 @@ export const ProductPage = craftComponent('EcommerceProductPage', function* () {
                 { class: 'muted' },
                 'Il a peut-être quitté la carte. Jetez un œil au reste de la boutique.',
               ),
-              a('missing-shop', { class: 'button' }, 'Voir la boutique').pipe(
-                CraftRouterLink({ to: 'catalogue' }),
-              ),
+              a('openShop', { class: 'button' }, 'Voir la boutique'),
             ]),
         ),
     ),
     ifNode(
       'has-related',
       function* () {
-        return (yield* relatedProducts()).length > 0;
+        return (yield* relatedCards()).length > 0;
       },
       () =>
         section({ class: 'related' }, [
@@ -117,8 +119,10 @@ export const ProductPage = craftComponent('EcommerceProductPage', function* () {
           ]),
           div(
             { class: 'grid' },
-            forNode(relatedProducts, { track: (item) => item.id }, (item) =>
-              productCard(cart, pricing, storeQuery.categories, item),
+            forNode(
+              deepYieldable(relatedCards),
+              { track: (card) => card.product.id },
+              (card) => productCard(cart, pricing, storeQuery.categories, card),
             ),
           ),
         ]),

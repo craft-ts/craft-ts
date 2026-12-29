@@ -9,11 +9,7 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
-import {
-  CraftRouterLink,
-  type CraftRouterLinkInput,
-  type GetServiceOutput,
-} from '@craft-ts/core';
+import type { GetServiceOutput } from '@craft-ts/core';
 import {
   categoryName,
   categoryTone,
@@ -29,17 +25,20 @@ import {
 } from '../shared/promotion';
 import type { Category, Product } from '../shared/model';
 import type { Pricing, Read } from './pricing';
+import type { openProductDataOf } from './storefront-view';
 import { isAvailable } from '../shared/model';
-
-/** La fiche d'un produit : la composition pour une formule. */
-export function productDestination(product: Product): CraftRouterLinkInput {
-  return product.kind === 'formule'
-    ? { to: 'formule/:productId', params: { productId: product.id } }
-    : { to: 'produit/:productId', params: { productId: product.id } };
-}
 
 /** Le service Cart, que les pages passent aux gabarits partagés. */
 type CartApi = GetServiceOutput<typeof Cart>;
+
+/** Ce que la route demande pour ouvrir un produit. */
+type OpenProductData = ReturnType<typeof openProductDataOf>;
+
+/** Ce que lit une carte ; le service de la page le prépare. */
+interface ProductCard {
+  readonly product: Read<Product>;
+  readonly openProductData: Read<OpenProductData>;
+}
 
 /** La promotion de la semaine et le temps qu'il lui reste, à la seconde. */
 export function promoBanner(
@@ -156,6 +155,7 @@ export function addToCartControl(
   cart: CartApi,
   pricing: Pricing,
   product: Read<Product | undefined>,
+  openProductData: Read<OpenProductData | undefined>,
   size: 'compact' | 'large',
 ) {
   return ifNode(
@@ -220,14 +220,13 @@ export function addToCartControl(
         },
         () =>
           a(
-            'add-product',
-            { class: 'button add-button', 'data-size': size },
+            'openProduct',
+            {
+              class: 'button add-button',
+              'data-size': size,
+              data: openProductData,
+            },
             'Composer →',
-          ).pipe(
-            CraftRouterLink(function* () {
-              const value = yield* product();
-              return value && productDestination(value);
-            }),
           ),
         () =>
           button(
@@ -266,11 +265,8 @@ export function productCard(
   cart: CartApi,
   pricing: Pricing,
   categories: Read<readonly Category[]>,
-  product: Read<Product>,
+  { product, openProductData }: ProductCard,
 ) {
-  const productLink = function* () {
-    return productDestination(yield* product());
-  };
   return article(
     {
       class: 'card',
@@ -280,8 +276,9 @@ export function productCard(
     },
     [
       a(
-        'open-visual',
+        'openProduct',
         {
+          data: openProductData,
           class: 'card-visual',
           'aria-label': function* () {
             return `Voir ${(yield* product()).name}`;
@@ -318,7 +315,7 @@ export function productCard(
               }),
           ),
         ],
-      ).pipe(CraftRouterLink(productLink)),
+      ),
       div({ class: 'card-body' }, [
         span({ class: 'badge' }, function* () {
           return categoryName(
@@ -326,9 +323,13 @@ export function productCard(
             (yield* product()).categoryId,
           );
         }),
-        a('open-title', { class: 'card-title' }, function* () {
-          return (yield* product()).name;
-        }).pipe(CraftRouterLink(productLink)),
+        a(
+          'openProduct',
+          { data: openProductData, class: 'card-title' },
+          function* () {
+            return (yield* product()).name;
+          },
+        ),
         p({ class: 'card-text' }, function* () {
           return (yield* product()).description;
         }),
@@ -353,7 +354,7 @@ export function productCard(
               },
             ),
           ]),
-          addToCartControl(cart, pricing, product, 'compact'),
+          addToCartControl(cart, pricing, product, openProductData, 'compact'),
         ]),
       ]),
     ],
