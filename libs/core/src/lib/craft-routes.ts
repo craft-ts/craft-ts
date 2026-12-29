@@ -830,7 +830,7 @@ type RouteNavigateWhenDepsMap<RouteDefinition> = RouteDefinition extends {
 }
   ? ServiceDependencyMapFromYielded<
       {
-        [Name in keyof Reactions]: ExceptionHandlerYielded<Reactions[Name]>;
+        [Name in keyof Reactions]: CraftAnswerYields<Reactions[Name]>;
       }[keyof Reactions]
     >
   : {};

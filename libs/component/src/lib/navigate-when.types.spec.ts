@@ -103,6 +103,20 @@ describe('a route that goes away by itself', () => {
     expectTypeOf<CraftAppMissing<typeof config>>().not.toBeNever();
   });
 
+  it('nor when only one of its branches reads it', () => {
+    const { nwtBranchRoutes } = craftRoutes('nwtBranch', [
+      craftRoute('nwt-pay', {
+        ...page,
+        navigateWhen: {
+          orderPaid: () => (Math.random() > 2 ? orderPaid() : undefined),
+        },
+      }),
+    ]);
+    const config = app(nwtBranchRoutes.toRoutes());
+    expectTypeOf<CraftAppMissing<typeof config>>().toExtend<string>();
+    expectTypeOf<CraftAppMissing<typeof config>>().not.toBeNever();
+  });
+
   it('goes to an address of the application, with its parameters', () => {
     craftRoute('nwt-pay', {
       ...page,
