@@ -66,9 +66,19 @@ The names and the data are completed by the editor. A name left out, a name no
 link has, a field the link does not give, an unknown path or a missing parameter
 does not compile. The answer needs neither a type nor `as const`.
 
-Only a name written in the table is answered. A dictionary
-(`Record<string, …>`), an optional key or a table chosen by a condition proves
-no name: the navigation goes on rising, and the route still has to list it.
+Write the table with its names, and choose inside the answer. Two kinds of table
+cannot be read by the types, and are refused:
+
+| Refused                                      | Write instead                     |
+| -------------------------------------------- | --------------------------------- |
+| A dictionary: `Record<string, …>`            | The table, with each of its names |
+| One table or another: `ok ? tableA : tableB` | One table: `go: () => ok ? … : …` |
+
+The rule is the same for `handleNavigations`, on a route or in a component, and
+for `renameNavigations`. A table imported from another file, checked with
+`satisfies` or built by a generic function is accepted. A key that may be missing
+answers nothing: its answer is checked, and the navigation goes on rising. An
+empty table is refused where a link asks for an answer: remove it.
 
 `to` is checked against `CraftRouterRoutesRegistry`. Write that list out with
 [`CraftRouteRegistry`](/guide/routing/exception-handling), as for
@@ -215,9 +225,9 @@ replaced or refused. See
   or its `toRoutes()`. When a page with navigations comes from a bare
   `loadComponent`, or children from a plain array, the application does not start:
   the message says to use `loadCraftComponent`, or a collection, first.
-- A component that answers with a table chosen by a condition has the needs of its
-  links kept, but the waits inside its answers are not checked. Write the table in
-  place, with the condition inside the answer.
+- TypeScript sometimes drops what makes a table unreadable before the check runs:
+  `{ ...dictionary, go }` keeps only `go`, and `ok ? { go } : { go, more }`, between
+  two constants with the same answer for `go`, keeps only the first table.
 - `renameNavigations` applies to a rendered node, not to the definition of a
   component. A `matchNode` or a `headingSection` has no `.pipe`: wrap it in an
   element.
