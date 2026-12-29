@@ -24,9 +24,11 @@ import type {
 } from './host/craft-router-model';
 import type {
   CRAFT_COMPONENT_DEPS,
+  CRAFT_COMPONENT_EXCEPTIONS,
   ComponentExceptionsCarrier,
   ComponentDepsOf,
   ExtractDeps,
+  MissingProvidersFromDepsMap,
   UnknownComponentDependencies,
 } from './branded-component/branded-component';
 import {
@@ -78,11 +80,13 @@ import type {
 import { getServiceMetaData, ɵcraftValueService } from './craft-service';
 import type { ProvidedServiceNames } from './provided-service-names';
 import type {
+  IsAnyContract,
+  NamesMatchingProvidedValues,
+} from './provided-value-discharge';
+import type {
   SERVICE_HELPER_DEPENDENCIES,
-  BrandedServiceProvider,
+  CompleteServiceDependencyMapFromYielded,
   NamedBrandedServiceProvider,
-  CraftServiceApi,
-  GetServiceDependencies,
   ServiceDependencyMapFromYielded,
   ServiceTrackingMetadata,
   ServiceYieldRequest,
@@ -643,7 +647,9 @@ type RouteProvidedServiceNames<Providers> = ProvidedServiceNames<
 type RouteProvidersYielded<Providers> =
   RouteProvidersArray<Providers> extends readonly (infer Entry)[]
     ? typeof CRAFT_SERVICE_PROVIDER_BRAND extends keyof Entry
-      ? Entry extends BrandedServiceProvider<any, any, any, infer Yielded>
+      ? Entry extends {
+          readonly [CRAFT_SERVICE_PROVIDER_BRAND]?: { yielded: infer Yielded };
+        }
         ? Yielded
         : never
       : never
@@ -758,24 +764,10 @@ type HasGeneratorGuard<RouteDefinition> = true extends
   ? true
   : false;
 
-type GuardServiceDependencies<Output, Yielded> = GetServiceDependencies<
-  CraftServiceApi<
-    'craftRouteGuard',
-    'function',
-    {},
-    Output,
-    ServiceTrackingMetadata<'craftRouteGuard', 'function', Output, Yielded>
-  >['CraftRouteGuard']
->;
-
 type GuardDependenciesFromReturn<Result> = [Result] extends [never]
   ? {}
-  : [Result] extends [Generator<infer Yielded, infer Output, any>]
-    ? GuardServiceDependencies<Output, Yielded> extends {
-        dependencies: infer Dependencies extends object;
-      }
-      ? Dependencies
-      : {}
+  : [Result] extends [Generator<infer Yielded, any, any>]
+    ? CompleteServiceDependencyMapFromYielded<Yielded>
     : {};
 
 type RouteGuardDepsMap<RouteDefinition> = Simplify<
@@ -873,18 +865,39 @@ type RouteRedirectToDepsMap<RouteDefinition> = RouteDefinition extends {
   ? RedirectToDependenciesFromReturn<Result>
   : {};
 
+// Services read by the functions of a route — everything but its page — as a
+// union of maps. The one list: the metadata merges it, the quick test of the
+// start check reads its members one by one.
+type RouteFunctionsDeps<RouteDefinition> =
+  | RouteGuardDepsMap<RouteDefinition>
+  | RouteHoldUntilDepsMap<RouteDefinition>
+  | RouteHeadDepsMap<RouteDefinition>
+  | RouteExceptionHandlerDepsMap<RouteDefinition>
+  | QueryParamsDepsMap<RouteDefinition>
+  | RouteRedirectToDepsMap<RouteDefinition>
+  | RouteProvidersDepsMap<RouteDefinition>;
+
+type RouteFunctionsDepsMap<RouteDefinition> = Simplify<
+  MergeObjectUnion<RouteFunctionsDeps<RouteDefinition>>
+>;
+
 type RouteDepsMap<RouteDefinition> = Simplify<
   MergeObjectUnion<
     | DepsMap<ComponentDepsMap<RouteDefinition>>
-    | RouteGuardDepsMap<RouteDefinition>
-    | RouteHoldUntilDepsMap<RouteDefinition>
-    | RouteHeadDepsMap<RouteDefinition>
-    | RouteExceptionHandlerDepsMap<RouteDefinition>
-    | QueryParamsDepsMap<RouteDefinition>
-    | RouteRedirectToDepsMap<RouteDefinition>
-    | RouteProvidersDepsMap<RouteDefinition>
+    | RouteFunctionsDepsMap<RouteDefinition>
   >
 >;
+
+// What the provider lists of a route prove.
+type RouteProviderListNames<RouteDefinition> =
+  | RouteProvidedServiceNames<
+      RouteDefinition extends { providers: infer Providers } ? Providers : never
+    >
+  | RouteProvidedServiceNames<
+      RouteDefinition extends { providersFn: infer Providers }
+        ? Providers
+        : never
+    >;
 
 // What the route provides to the components it renders, and to its children:
 // its auto-provisioned services, the definitions listed in `queryParams` and
@@ -900,14 +913,7 @@ type RouteSelfProvidedServiceNames<
   | RouteAutoProvidedServiceNames<RouteDefinition, RouteCollectionName>
   | QueryParamsServiceNames<RouteDefinition>
   | RoutePathParamsServiceNames<RouteDefinition>
-  | RouteProvidedServiceNames<
-      RouteDefinition extends { providers: infer Providers } ? Providers : never
-    >
-  | RouteProvidedServiceNames<
-      RouteDefinition extends { providersFn: infer Providers }
-        ? Providers
-        : never
-    >;
+  | RouteProviderListNames<RouteDefinition>;
 
 /**
  * The service names one route provides to the components it renders: the
@@ -1922,54 +1928,21 @@ type RouteScreens<
   InheritedServiceNames extends string,
   InheritedPublicProperties extends object,
 > =
-  | (RouteDefinition extends { pendingComponent: infer Input }
-      ? RouteScreen<
-          CraftScreenComponentOf<Input>,
-          'pending component',
-          RouteDefinition,
-          RouteCollectionName,
-          InheritedServiceNames,
-          InheritedPublicProperties
+  | (RouteScreenNeeds<RouteDefinition> extends infer Needs
+      ? Needs extends CraftScreenNeed<
+          infer Component,
+          infer Label,
+          infer Names extends string
         >
-      : never)
-  | (RouteDefinition extends { errorComponent: infer Input }
-      ? RouteScreen<
-          CraftScreenComponentOf<Input>,
-          'error component',
-          RouteDefinition,
-          RouteCollectionName,
-          InheritedServiceNames | 'CraftGlobalError',
-          InheritedPublicProperties
-        >
-      : never)
-  | (RouteDefinition extends {
-      providersFn: (...args: never[]) => infer Providers;
-    }
-      ? ProvidedRouteScreens<
-          CraftNeedsOfProviders<Providers>,
-          RouteDefinition,
-          RouteCollectionName,
-          InheritedServiceNames,
-          InheritedPublicProperties
-        >
-      : never)
-  | (RouteDefinition extends { handleExceptions: infer Handlers extends object }
-      ? {
-          [Code in keyof Handlers]: RenderedByHandler<
-            Handlers[Code]
-          > extends infer Component
-            ? [Component] extends [never]
-              ? never
-              : RouteScreen<
-                  Component,
-                  `${Extract<Code, string>} screen`,
-                  RouteDefinition,
-                  RouteCollectionName,
-                  InheritedServiceNames | 'CraftGlobalError',
-                  InheritedPublicProperties
-                >
-            : never;
-        }[keyof Handlers]
+        ? RouteScreen<
+            Component,
+            Label,
+            RouteDefinition,
+            RouteCollectionName,
+            InheritedServiceNames | Names,
+            InheritedPublicProperties
+          >
+        : never
       : never)
   | (RouteDefinition extends { component: object } | { loadComponent: unknown }
       ? ComponentDepsMap<RouteDefinition> extends
@@ -1982,28 +1955,43 @@ type RouteScreens<
       ? { label: 'children'; erasedChildren: true }
       : never);
 
-/** The screens a route provides: `provideRouteLoadErrorComponent(...)`. */
-type ProvidedRouteScreens<
-  Needs,
-  RouteDefinition,
-  RouteCollectionName extends string,
-  InheritedServiceNames extends string,
-  InheritedPublicProperties extends object,
-> =
-  Needs extends CraftScreenNeed<
-    infer Component,
-    infer Label,
-    infer Names extends string
-  >
-    ? RouteScreen<
-        Component,
-        Label,
-        RouteDefinition,
-        RouteCollectionName,
-        InheritedServiceNames | Names,
-        InheritedPublicProperties
-      >
-    : never;
+/**
+ * Every component a route renders besides its page, with the services the
+ * router gives it. The one list the messages and the quick test of the start
+ * check both read: a screen added here is seen by both.
+ */
+type RouteScreenNeeds<RouteDefinition> =
+  | (RouteDefinition extends { pendingComponent: infer Input }
+      ? CraftScreenNeed<CraftScreenComponentOf<Input>, 'pending component'>
+      : never)
+  | (RouteDefinition extends { errorComponent: infer Input }
+      ? CraftScreenNeed<
+          CraftScreenComponentOf<Input>,
+          'error component',
+          'CraftGlobalError'
+        >
+      : never)
+  // The screens a route provides: `provideRouteLoadErrorComponent(...)`.
+  | (RouteDefinition extends {
+      providersFn: (...args: never[]) => infer Providers;
+    }
+      ? Extract<CraftNeedsOfProviders<Providers>, { need: 'screen' }>
+      : never)
+  | (RouteDefinition extends { handleExceptions: infer Handlers extends object }
+      ? {
+          [Code in keyof Handlers]: RenderedByHandler<
+            Handlers[Code]
+          > extends infer Component
+            ? [Component] extends [never]
+              ? never
+              : CraftScreenNeed<
+                  Component,
+                  `${Extract<Code, string>} screen`,
+                  'CraftGlobalError'
+                >
+            : never;
+        }[keyof Handlers]
+      : never);
 
 /** The components a handler gives to `renderComponent(...)`. */
 type RenderedByHandler<Handler> = Handler extends (
@@ -2118,17 +2106,447 @@ type CraftRoutesMetaDataWithContext<
   ]
 >;
 
-/** The metadata with the `screens` of each route, which the app check reads. */
-export type CraftRoutesCheckedMetaData<
+// -----------------------------------------------------------------------------
+// The start check: which routes may miss something
+// -----------------------------------------------------------------------------
+
+/**
+ * The metadata of the routes that may miss something, `never` when every route
+ * finds what it needs. The start call turns only these into messages.
+ *
+ * An application is nearly always complete, and `META_DATA` is expensive: it
+ * writes, for each route, the whole tree of its dependencies. So each route is
+ * first compared by name with what is provided. That quick test may suspect a
+ * route that is fine (the full check then says nothing), never the opposite:
+ * whatever it cannot read (`any`, an index signature, an unknown contract)
+ * makes the route a suspect.
+ *
+ * The tree is read one level of `loadChildren` at a time, each collection
+ * through a mapped type. No list grows from one route to the next, so the cost
+ * is the sum of the routes.
+ */
+export type CraftRoutesSuspectMetaData<
   Routes extends readonly AnyCraftRouteDefinition[],
-  Name extends string = string,
-> = CraftRoutesMetaDataWithContext<Routes, Name, '', never, {}, {}, {}>;
+  Name extends string,
+  AppNames extends string,
+  Values,
+> = SuspectsByLevel<
+  CheckedCollection<Routes, [Name, '', never, {}, {}, never]>,
+  AppNames,
+  Values
+>;
+
+/**
+ * What a collection inherits: its name, the path, the services, the inputs and
+ * the missing providers of its parents, and `true` when there are some of the
+ * latter (`never` otherwise).
+ */
+type CollectionScope = readonly [
+  Name: string,
+  Path: string,
+  Names: string,
+  PublicProperties: object,
+  Missing: object,
+  Open: true,
+];
+
+/**
+ * The routes stay beside the scope, never in it: each route reads the scope,
+ * and TypeScript would visit the whole list again for every one of them.
+ */
+type CheckedCollection<
+  Routes extends readonly AnyCraftRouteDefinition[],
+  Scope extends CollectionScope,
+> = { routes: Routes; scope: Scope };
+
+type SuspectsByLevel<
+  Level,
+  AppNames extends string,
+  Values,
+  Suspects = never,
+> = [Level] extends [never]
+  ? Suspects
+  : SuspectsByLevel<
+      ChildCollections<Level, AppNames, Values>,
+      AppNames,
+      Values,
+      Suspects | CollectionSuspects<Level, AppNames, Values>
+    >;
+
+type CollectionSuspects<
+  Collection,
+  AppNames extends string,
+  Values,
+> = Collection extends {
+  routes: infer Routes extends readonly unknown[];
+  scope: infer Scope extends CollectionScope;
+}
+  ? number extends Routes['length']
+    ? // A nested list without a fixed length: one entry stands for its routes.
+      SuspectMetaData<Routes[number], Scope, string>
+    : SuspectOfEachRoute<Routes, Scope, AppNames, Values>[number]
+  : never;
+
+type SuspectOfEachRoute<
+  Routes extends readonly unknown[],
+  Scope extends CollectionScope,
+  AppNames extends string,
+  Values,
+> = {
+  [Index in keyof Routes]: RouteIsSuspect<
+    Routes[Index],
+    Scope,
+    AppNames,
+    Values
+  > extends false
+    ? never
+    : SuspectMetaData<
+        Routes[Index],
+        Scope,
+        JoinRoutePaths<Scope[1], RoutePath<Routes[Index]>>
+      >;
+};
+
+type SuspectMetaData<
+  RouteDefinition,
+  Scope extends CollectionScope,
+  Path extends string,
+> = CraftRouteMetaDataEntry<
+  RouteDefinition,
+  Scope[0],
+  Path,
+  Scope[2],
+  Scope[3],
+  Scope[4]
+>;
+
+type RouteIsSuspect<
+  RouteDefinition,
+  Scope extends CollectionScope,
+  AppNames extends string,
+  Values,
+> = [Scope[5]] extends [never]
+  ? NeedsStayOpen<
+      RenderedOpenNeeds<RouteDefinition, AppNames | Scope[2], never, Scope[3]>,
+      FunctionsOpenNeeds<RouteDefinition, AppNames | Scope[2], never>,
+      RouteDefinition,
+      Scope,
+      AppNames,
+      Values
+    >
+  : true;
+
+/**
+ * Whether what the application leaves open stays so once the route's own
+ * services are counted: from the cheapest list to the dearest, each read only
+ * when something is still open.
+ */
+type NeedsStayOpen<
+  Rendered,
+  InFunctions,
+  RouteDefinition,
+  Scope extends CollectionScope,
+  AppNames extends string,
+  Values,
+> = [Rendered | InFunctions] extends [never]
+  ? false
+  : [
+        Exclude<
+          Rendered | InFunctions,
+          RouteProviderListNames<RouteDefinition>
+        >,
+      ] extends [never]
+    ? false
+    : [
+          | Exclude<
+              Rendered,
+              RouteSelfProvidedServiceNames<RouteDefinition, Scope[0]>
+            >
+          | Exclude<
+              InFunctions,
+              | RouteSelfProvidedServiceNames<RouteDefinition, Scope[0]>
+              | RouteSelfProvidedBaseNames<RouteDefinition>
+            >,
+        ] extends [never]
+      ? false
+      : [Values] extends [never]
+        ? true
+        : NeedsStayOpenWithValues<
+            RouteDefinition,
+            Scope,
+            | AppNames
+            | Scope[2]
+            | RouteSelfProvidedServiceNames<RouteDefinition, Scope[0]>,
+            Values
+          >;
+
+type NeedsStayOpenWithValues<
+  RouteDefinition,
+  Scope extends CollectionScope,
+  Names extends string,
+  Values,
+> = [
+  | RenderedOpenNeeds<RouteDefinition, Names, Values, Scope[3]>
+  | FunctionsOpenNeeds<
+      RouteDefinition,
+      Names | RouteSelfProvidedBaseNames<RouteDefinition>,
+      Values
+    >,
+] extends [never]
+  ? false
+  : true;
+
+/**
+ * What the page, the screens and the children of a route need beyond `Names`:
+ * service names, or `true` for an input nothing gives and for what cannot be
+ * read. An input is never named: a service of the same name would discharge it.
+ */
+type RenderedOpenNeeds<
+  RouteDefinition,
+  Names extends string,
+  Values,
+  InheritedPublicProperties extends object,
+> =
+  IsAnyContract<RouteDefinition> extends true
+    ? true
+    :
+        | PageOpenNeeds<
+            RouteDefinition,
+            ComponentDepsMap<RouteDefinition>,
+            Names,
+            Values,
+            InheritedPublicProperties
+          >
+        | ([Exclude<keyof RouteDefinition, RouteFieldWithoutNeeds>] extends [
+            never,
+          ]
+            ? never
+            : ScreenOpenNeeds<
+                RouteScreenNeeds<RouteDefinition>,
+                RouteDefinition,
+                Names,
+                Values,
+                InheritedPublicProperties
+              >)
+        | ([
+            Extract<keyof RouteDefinition, 'children' | 'loadChildren'>,
+          ] extends [never]
+            ? never
+            : CraftErasedRoutesNeed extends CompiledChildrenNeeds<RouteDefinition>
+              ? true
+              : never);
+
+/** What the functions of a route need beyond `Names`, read like above. */
+type FunctionsOpenNeeds<RouteDefinition, Names extends string, Values> = [
+  Exclude<keyof RouteDefinition, RouteFieldWithoutNeeds>,
+] extends [never]
+  ? never
+  : EachMapOpenNeeds<RouteFunctionsDeps<RouteDefinition>, Names, Values>;
+
+type EachMapOpenNeeds<Maps, Names extends string, Values> =
+  IsAnyContract<Maps> extends true
+    ? true
+    : Maps extends object
+      ? [keyof Maps] extends [never]
+        ? never
+        : MapOpenNeeds<MissingProvidersFromDepsMap<Maps>, Names, Values>
+      : never;
+
+/**
+ * The route fields that hold neither a function nor a screen. A field missing
+ * from this list is read by the check, at worst for nothing: list one here only
+ * when nothing in it can need a service.
+ */
+type RouteFieldWithoutNeeds =
+  | 'path'
+  | 'title'
+  | 'data'
+  | 'component'
+  | 'loadComponent'
+  | 'children'
+  | 'loadChildren'
+  | 'withProviders'
+  | 'ɵrouteTargetProviders'
+  | typeof CRAFT_COMPONENT_DEPS
+  | typeof CRAFT_COMPONENT_EXCEPTIONS;
+
+type PageOpenNeeds<
+  RouteDefinition,
+  Contract,
+  Names extends string,
+  Values,
+  InheritedPublicProperties extends object,
+> = Contract extends { missingProvider: infer Missing }
+  ?
+      | MapOpenNeeds<Missing, Names, Values>
+      | InputOpenNeeds<RouteDefinition, Contract, InheritedPublicProperties>
+  : // No contract: a route without a page, or a page nobody can read.
+    [keyof Contract] extends [never]
+    ? RouteDefinition extends { component: object } | { loadComponent: unknown }
+      ? true
+      : never
+    : true;
+
+type ScreenOpenNeeds<
+  Screens,
+  RouteDefinition,
+  Names extends string,
+  Values,
+  InheritedPublicProperties extends object,
+> = Screens extends {
+  component: infer Component;
+  names: infer Given extends string;
+}
+  ? CraftScreenContractOf<Component> extends infer Contract
+    ? Contract extends { missingProvider: infer Missing }
+      ?
+          | MapOpenNeeds<Missing, Names | Given, Values>
+          | InputOpenNeeds<RouteDefinition, Contract, InheritedPublicProperties>
+      : true
+    : never
+  : never;
+
+type InputOpenNeeds<
+  RouteDefinition,
+  Contract,
+  InheritedPublicProperties extends object,
+> = [keyof PublicPropertiesMap<Contract>] extends [never]
+  ? never
+  : [
+        Exclude<
+          keyof PublicPropertiesMap<Contract>,
+          RouteSatisfiedPublicPropertyNames<
+            RouteDefinition,
+            InheritedPublicProperties,
+            Contract
+          >
+        >,
+      ] extends [never]
+    ? never
+    : true;
+
+/** The entries of a missing-provider map that neither a name nor a value discharges. */
+type MapOpenNeeds<Missing, Names extends string, Values> =
+  IsAnyContract<Missing> extends true
+    ? true
+    : string extends keyof Missing
+      ? true
+      : IsAnyContract<Missing[keyof Missing]> extends true
+        ? true
+        : [Exclude<keyof Missing, Names>] extends [never]
+          ? never
+          : [Values] extends [never]
+            ? Exclude<keyof Missing, Names>
+            : Exclude<
+                keyof Missing,
+                | Names
+                | NamesMatchingProvidedValues<
+                    StripRouteProvidedDepsMap<Missing & object, Names>,
+                    Values
+                  >
+              >;
+
+/** The collections the routes of a level load or list, with what they inherit. */
+type ChildCollections<Level, AppNames extends string, Values> = Level extends {
+  routes: infer Routes extends readonly unknown[];
+  scope: infer Scope extends CollectionScope;
+}
+  ? number extends Routes['length']
+    ? never
+    : ChildrenOfEachRoute<Routes, Scope, AppNames, Values>[number]
+  : never;
+
+type ChildrenOfEachRoute<
+  Routes extends readonly unknown[],
+  Parent extends CollectionScope,
+  AppNames extends string,
+  Values,
+> = {
+  [Index in keyof Routes]: [
+    Extract<keyof Routes[Index], 'children' | 'loadChildren'>,
+  ] extends [never]
+    ? never
+    : ChildrenOfRoute<Routes[Index], Parent, AppNames, Values>;
+};
+
+type ChildrenOfRoute<
+  RouteDefinition,
+  Parent extends CollectionScope,
+  AppNames extends string,
+  Values,
+> = (
+  [LoadChildrenRoutes<RouteDefinition>] extends [never]
+    ? CompiledChildrenNeeds<RouteDefinition>
+    : CraftRoutesNeed<
+        LoadChildrenRoutes<RouteDefinition>,
+        LoadChildrenRouteCollectionName<RouteDefinition>
+      >
+) extends infer Need
+  ? Need extends CraftRoutesNeed<
+      infer Routes extends readonly AnyCraftRouteDefinition[],
+      infer Name
+    >
+    ? CheckedCollection<
+        Routes,
+        ScopeOfChildren<
+          RouteDefinition,
+          Name,
+          Parent,
+          RouteInheritedServiceNames<RouteDefinition, Parent[0], Parent[2]>,
+          AppNames,
+          Values
+        >
+      >
+    : never
+  : never;
+
+/**
+ * The children repeat what their parent's page misses. An app that provides it
+ * leaves nothing to repeat, and the map is not built.
+ */
+type ScopeOfChildren<
+  RouteDefinition,
+  Name extends string,
+  Parent extends CollectionScope,
+  Names extends string,
+  AppNames extends string,
+  Values,
+> = [
+  MapOpenNeeds<
+    MissingProviderMap<ComponentDepsMap<RouteDefinition>>,
+    AppNames | Names,
+    Values
+  >,
+] extends [never]
+  ? [
+      Name,
+      JoinRoutePaths<Parent[1], RoutePath<RouteDefinition>>,
+      Names,
+      RouteInheritedPublicProperties<RouteDefinition, Parent[3]>,
+      Parent[4],
+      Parent[5],
+    ]
+  : [
+      Name,
+      JoinRoutePaths<Parent[1], RoutePath<RouteDefinition>>,
+      Names,
+      RouteInheritedPublicProperties<RouteDefinition, Parent[3]>,
+      RouteInheritedMissingProviders<
+        RouteDefinition,
+        Parent[0],
+        Parent[2],
+        Parent[4]
+      >,
+      true,
+    ];
 
 /** The public metadata: what each route's page needs, without its screens. */
 export type CraftRoutesMetaData<
   Routes extends readonly AnyCraftRouteDefinition[],
   Name extends string = string,
-> = WithoutScreens<CraftRoutesCheckedMetaData<Routes, Name>>;
+> = WithoutScreens<
+  CraftRoutesMetaDataWithContext<Routes, Name, '', never, {}, {}, {}>
+>;
 
 type WithoutScreens<Meta> = {
   [Index in keyof Meta]: Meta[Index] extends { screens: unknown }
