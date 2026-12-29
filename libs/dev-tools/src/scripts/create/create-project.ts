@@ -1004,10 +1004,12 @@ function writeStatus(status) {
 writeStatus('running');
 const projects = ${JSON.stringify(projects)};
 let exitCode = 0;
+// One checker: several each resolve the same Craft types again, for about the
+// same time and two to three times the memory.
 for (const project of projects) {
   const result = spawnSync(process.execPath, [
     tsrs,
-    '-p', project, '--noEmit', '--pretty', 'false',
+    '-p', project, '--noEmit', '--pretty', 'false', '--checkers', '1',
   ], { cwd: projectRoot, stdio: 'inherit' });
   if (result.status !== 0) exitCode = result.status ?? 1;
 }

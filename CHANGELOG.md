@@ -2,6 +2,8 @@
 
 ### 📝 Notes
 
+- **i18n:** a call of a translator no longer makes the compiler walk the whole catalogue again. The cost was per call and grew with the number of groups in the catalogue, so a large application with nested keys type-checks noticeably faster. Nothing changes in the code or in the errors.
+- **dev-tools:** the `typecheck` script of a generated project runs `tsrs` with `--checkers 1`: about the same time, for half the memory or less. In an existing project, add the option to `scripts/typecheck.mjs`.
 - **dev-tools:** the generated architecture suite no longer writes the seven `rules/` specs that `assertArchitecture` already runs. Existing files are left in place; the architecture guide lists the ones you can remove.
 - **dev-tools:** the architecture rule `no-event-only-craft-method` is now off by default; the Oxlint rule of the same name covers it. A project that does not run that lint turns it on with `severity: { 'no-event-only-craft-method': 'error' }`.
 - **dev-tools:** `no-craft-primitive-type-assertion`, `provide-host-name-match-component`, `require-component-monitoring` and `no-authored-craft-token` are no longer in any Oxlint preset. They are still exported: enable them by name to keep them. Without the first one, a chained assertion such as `state(...) as unknown as T` is reported by `no-type-assertions-in-craft-code` only, so not in the files where that rule is off.
