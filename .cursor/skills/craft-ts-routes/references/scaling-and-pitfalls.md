@@ -2,7 +2,7 @@
 
 The start call checks every route, so there is nothing to thread between files. Never annotate the
 compiled list as `CraftCompiledRoute[]` to lighten it: the start call refuses it. On the demo app the
-full list costs about 25% more type instantiations and 15% more memory than the annotated one, with
+full list costs less than 1% more type instantiations than hand-written proofs (one thread), with
 the same duration. When a route file gets too heavy, split it into child collections.
 
 ## Child collections
