@@ -382,6 +382,8 @@ describe('a link that may have an address, or data', () => {
   });
 });
 
+const Waiting = craftComponent('Waiting', () => a('cancel', {}, 'Annuler'));
+
 describe('the screens of a route', () => {
   const Refused = craftComponent('Refused', () =>
     div([a('openRow', { data: () => ({ rowId: 'r1' }) }, 'Voir')]),
@@ -597,15 +599,18 @@ describe('what a link may be', () => {
   });
 });
 
+const WaitingScreen = craftComponent('Waiting', () =>
+  a('cancel', {}, 'Annuler'),
+);
+
 describe('the screens of a route', () => {
   const Failed = craftComponent('Failed', () =>
     div([a('retry', { data: { from: 'error' } }, 'Encore')]),
   );
-  const Waiting = craftComponent('Waiting', () => a('cancel', {}, 'Annuler'));
   it('are answered by the route that shows them', () => {
     craftRoute('a', {
       ...loadCraftComponent(async () => Deep),
-      pendingComponent: craftRouteTarget(Waiting),
+      pendingComponent: craftRouteTarget(WaitingScreen),
       errorComponent: { component: Failed },
       handleNavigations: {
         back: () => ({ to: 'named-home' }),
@@ -626,6 +631,29 @@ describe('the screens of a route', () => {
         openProduct: () => ({ to: 'named-home' }),
       },
     });
+  });
+});
+
+describe('a screen whose type was lost to a cast', () => {
+  it('asks for nothing, and hides nothing the page asks', () => {
+    craftRoute('a', {
+      ...loadCraftComponent(async () => WaitingScreen),
+      pendingComponent: async () => ({ default: WaitingScreen as never }),
+      errorComponent: { component: WaitingScreen as never },
+      handleNavigations: { cancel: () => ({ to: 'named-home' }) },
+    });
+    craftRoute('a', {
+      pendingComponent: craftRouteTarget(WaitingScreen as never),
+      loadComponent: async () => WaitingScreen as never,
+    });
+    craftRoute(
+      'a',
+      // @ts-expect-error "cancel" of the page is still not answered
+      {
+        ...loadCraftComponent(async () => WaitingScreen),
+        pendingComponent: async () => ({ default: WaitingScreen as never }),
+      },
+    );
   });
 });
 

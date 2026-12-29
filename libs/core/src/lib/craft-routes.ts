@@ -1522,9 +1522,12 @@ type RouteScreensInput<Page, Pending, Failed> = {
   errorComponent?: Failed;
 };
 
+/** A screen typed `never`, as a cast makes it, says nothing of its links. */
 type NavigationsOfScreen<Input> = [Input] extends [never]
   ? {}
-  : CraftNavigationsOfDeps<ComponentDepsOf<CraftScreenComponentOf<Input>>>;
+  : [CraftScreenComponentOf<Input>] extends [never]
+    ? {}
+    : CraftNavigationsOfDeps<ComponentDepsOf<CraftScreenComponentOf<Input>>>;
 
 /** The navigations of the components given to `renderComponent(...)`. */
 type NavigationsOfHandlers<Handlers> =
