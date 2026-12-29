@@ -141,7 +141,7 @@ export function ɵmountCraftRouterLink(
 
       mouseEvent.preventDefault();
       if (link.leave?.()) {
-        pendingLinks?.followBack();
+        pendingLinks?.followBack(context.element.ownerDocument.defaultView);
         return;
       }
       void router.navigateByUrl(

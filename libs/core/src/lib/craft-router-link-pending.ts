@@ -15,7 +15,7 @@ type PendingLinks = Readonly<{
    * A link sent the browser back: the page that comes is the one all the
    * history-back links open, whatever the address they show.
    */
-  followBack(): void;
+  followBack(browser: Window | null): void;
 }>;
 
 export type PendingLink = Readonly<{
@@ -72,7 +72,6 @@ export function ɵcraftPendingLinks(
 
   router.events.subscribe((event) => {
     if (event.type !== 'NavigationStart') return;
-    // Kept after a refused move: only the browser moving again is an answer.
     goingBack = backAsked && event.trigger === 'history';
     backAsked = false;
   });
@@ -94,8 +93,13 @@ export function ɵcraftPendingLinks(
       };
     },
     sync,
-    followBack() {
+    followBack(browser) {
       backAsked = true;
+      // The router listens since before: it has let the move through by then, or
+      // refused it. Either way the next move is not the one this link asked for.
+      browser?.addEventListener('popstate', () => (backAsked = false), {
+        once: true,
+      });
     },
   };
   registries.set(tracker, registry);

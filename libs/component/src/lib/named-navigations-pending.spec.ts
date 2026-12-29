@@ -9,6 +9,7 @@ import {
   historyBack,
   parentRoute,
   provideCraftRouter,
+  type CraftRouter,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -132,7 +133,7 @@ async function open(url: string) {
   destroys.push(() => view.destroy());
   const router = runInCraftContext(
     view.injector,
-    () => ɵinjectCraftRouterRuntime()!,
+    () => ɵinjectCraftRouterRuntime() as CraftRouter,
   );
   const link = (name: string) =>
     view.element.querySelector<HTMLAnchorElement>(`.${name}`)!;
@@ -236,6 +237,26 @@ describe('data-status="pending" on a named link', () => {
     await expect.poll(page.pending).toEqual(['row-4']);
     await letThrough('/pend/slow/4');
     await expect.poll(page.pending).toEqual([]);
+  });
+
+  it('forgets a back link whose move was refused', async () => {
+    const page = await open('/pend/home');
+    page.link('open').click();
+    await letThrough('/pend/slow/1');
+    await expect.poll(page.text).toContain('Haut');
+    page.link('home').click();
+    await expect.poll(page.text).toContain('Home');
+    doors.clear();
+
+    const blocker = page.router.block({ when: () => true });
+    page.link('back').click();
+    await expect.poll(() => blocker.status()).toBe('blocked');
+    blocker.reset();
+    blocker.dispose();
+    await expect.poll(() => window.location.pathname).toBe('/pend/home');
+
+    window.history.back();
+    await expect.poll(page.pending).toEqual(['open', 'again', 'renamed']);
   });
 
   it('leaves the back links alone when the browser goes back by itself', async () => {
