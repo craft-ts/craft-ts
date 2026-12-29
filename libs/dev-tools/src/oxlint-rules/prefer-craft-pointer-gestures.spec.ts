@@ -25,6 +25,21 @@ describe('prefer-craft-pointer-gestures', () => {
     expect(recommended['craft-ts/prefer-craft-pointer-gestures']).toBe('error');
   });
 
+  it('does not walk a file whose text lacks the event names', () => {
+    const listeners = (text: string) =>
+      Object.keys(
+        rule.create({
+          getFilename: () => '/app/fixture.ts',
+          sourceCode: { text },
+        }),
+      );
+
+    expect(listeners('onKey("keydown");')).toEqual([]);
+    expect(listeners('element.addEventListener("pointermove", move);')).toEqual(
+      [],
+    );
+  });
+
   it('reports hand-written pointer coordinate tracking', async () => {
     expect(
       await lint(`

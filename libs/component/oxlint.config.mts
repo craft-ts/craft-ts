@@ -12,6 +12,8 @@ export default defineConfig({
       rules: {
         'craft-ts/require-direct-craft-component-template': 'error',
         'craft-ts/require-craft-service-input-scope': 'error',
+        // In no preset: it only guards these sources.
+        'craft-ts/no-authored-craft-token': 'error',
       },
     },
     {

@@ -23,6 +23,14 @@ module.exports = {
     if (filename.endsWith('/libs/core/src/lib/craft-pointer-gestures.ts'))
       return {};
 
+    // Walking the tree is costly: a gesture names these events as literals.
+    const { text } = context.sourceCode;
+    if (
+      !text.includes('pointerdown') ||
+      (!text.includes('pointerup') && !text.includes('pointercancel'))
+    )
+      return {};
+
     return {
       'Program:exit'(program) {
         if (!containsGesture(program)) return;

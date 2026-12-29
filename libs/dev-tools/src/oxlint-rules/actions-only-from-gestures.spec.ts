@@ -249,4 +249,33 @@ describe('actions-only-from-gestures', () => {
     `);
     expect(messages).toEqual([]);
   });
+
+  it('handles a module-level craftMethod and still reports around it', async () => {
+    const source = `
+      import { asyncProcess, craftMethod, craftService, state } from '@craft-ts/core';
+      import { ShopHttp } from './shop-http';
+
+      const cache = new Map<string, string>();
+      export const save = craftMethod('save', function* (id: number) {
+        cache.get('url');
+        return yield* ShopHttp.patch(() => ({ url: '/todos', payload: { id } }));
+      });
+      export const { View } = craftService({ name: 'view' }, function* () {
+        const total = yield* state('total', 0);
+        yield* asyncProcess('load', {
+          loader: function* () { yield* total.set(1); },
+        });
+      });
+    `;
+
+    const allowed = await lint(source);
+    expect(allowed).toHaveLength(1);
+    expect(allowed[0]).toContain("'total.set' is called from a loader");
+
+    const reported = await lint(source, { craftMethod: 'report' });
+    expect(reported).toHaveLength(2);
+    expect(reported[0]).toContain(
+      "'ShopHttp.patch' is called from a craftMethod / craftExpose",
+    );
+  });
 });

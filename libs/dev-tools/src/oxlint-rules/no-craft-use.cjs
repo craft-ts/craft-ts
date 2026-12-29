@@ -1,7 +1,12 @@
 const TEST_FILE =
   /(?:^|[\\/])__tests__(?:[\\/]|$)|\.(?:spec|test)\.[cm]?[jt]sx?$/;
 
+/** Where `craftUse(...)` is accepted; other rules must not write it elsewhere. */
+const allowsCraftUse = (filename) =>
+  filename.startsWith('<') || TEST_FILE.test(filename);
+
 module.exports = {
+  allowsCraftUse,
   meta: {
     type: 'suggestion',
     docs: {
@@ -16,7 +21,7 @@ module.exports = {
 
   create(context) {
     const filename = context.getFilename();
-    if (filename.startsWith('<') || TEST_FILE.test(filename)) return {};
+    if (allowsCraftUse(filename)) return {};
 
     const craftUseNames = new Set();
     const emitOutputNames = new Set();

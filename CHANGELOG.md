@@ -2,9 +2,43 @@
 
 ### 📝 Notes
 
-- **dev-tools:** the generated architecture suite now loads the dependency graph once per run and reads it back from a cache. An existing project keeps its own files and keeps working, but `craft-migrate-architecture --check` reports them as drifted. To take the faster version, run `craft-migrate-architecture --write` and review the diff: it overwrites the generated files. Spec files you added to that suite then share one process, so keep mutable state inside the tests.
+- **dev-tools:** the generated architecture suite no longer writes the seven `rules/` specs that `assertArchitecture` already runs. Existing files are left in place; the architecture guide lists the ones you can remove.
+- **dev-tools:** the architecture rule `no-event-only-craft-method` is now off by default; the Oxlint rule of the same name covers it. A project that does not run that lint turns it on with `severity: { 'no-event-only-craft-method': 'error' }`.
+- **dev-tools:** `no-craft-primitive-type-assertion`, `provide-host-name-match-component`, `require-component-monitoring` and `no-authored-craft-token` are no longer in any Oxlint preset. They are still exported: enable them by name to keep them. Without the first one, a chained assertion such as `state(...) as unknown as T` is reported by `no-type-assertions-in-craft-code` only, so not in the files where that rule is off.
+- **dev-tools:** `prefer-query-params-for-filter-state` and `prefer-query-method-over-state-trigger` no longer give diverging advice on the same `state`. A `state` that only feeds resource `params` is reported by the second only, at `error`; an `oxlint-disable` comment or an `off` aimed at the first no longer needs to cover it, and one aimed at the second is what silences it. Both messages give the choice between `queryParams` and `method`.
 - **dev-tools:** `craft-ts/require-craft-component-for-exported-node-factory` now also reports a function, exported or not, that places a parameter annotated `CraftNodeChildren`, `CraftNodeChild` or `unknown` in a template. The annotation erased the services, loading states and exceptions of the content, so a missing provider was not reported. Declare the layout with `craftComponent` and a `ContentSlot`, and pass the content with `content(() => …)`. This can reveal errors that the annotation was hiding.
 - **dev-tools:** `craft-ts/no-raw-css-value` accepts the reason given to `asyncSlot.shift('…')`.
+
+## 0.22.1 (2026-12-29)
+
+### 📝 Notes
+
+- **dev-tools:** the generated architecture suite now loads the dependency graph once per run and reads it back from a cache. An existing project keeps its own files and keeps working, but `craft-migrate-architecture --check` reports them as drifted. To take the faster version, run `craft-migrate-architecture --write` and review the diff: it overwrites the generated files. Spec files you added to that suite then share one process, so keep mutable state inside the tests.
+
+### Liste des commits
+
+#### 🩹 Fixes
+
+- **component:** keep component names unique per test render ([d37e0660b](https://github.com/craft-ts/craft-ts/commit/d37e0660b))
+- **dev-tools:** stop no-state-facade crashing on member-less intersection parts ([13bc5d06e](https://github.com/craft-ts/craft-ts/commit/13bc5d06e))
+- **dev-tools:** stop actions-only-from-gestures crashing on a module-level craftMethod ([5ca06b509](https://github.com/craft-ts/craft-ts/commit/5ca06b509))
+- **dev-tools:** accept yield\* core boundary shortcuts in no-imported-state-actions ([494bf594c](https://github.com/craft-ts/craft-ts/commit/494bf594c))
+- **dev-tools:** keep the unwrap autofix from writing craftUse outside tests ([0a4566530](https://github.com/craft-ts/craft-ts/commit/0a4566530))
+- **dev-tools:** offer no insertion-pipe autofix that would not parse ([64878b7db](https://github.com/craft-ts/craft-ts/commit/64878b7db))
+- **dev-tools:** drop the redundant i18n check from the generated workflow ([9e025054a](https://github.com/craft-ts/craft-ts/commit/9e025054a))
+
+#### 🔥 Performance
+
+- **component:** read a value and its returned reader as one type ([2259e0770](https://github.com/craft-ts/craft-ts/commit/2259e0770))
+- **dev-tools:** skip files without gesture events in the Craft gesture rules ([21234559a](https://github.com/craft-ts/craft-ts/commit/21234559a))
+- **dev-tools:** index graph edges in architecture rules ([9138ec3f0](https://github.com/craft-ts/craft-ts/commit/9138ec3f0))
+- **dev-tools:** avoid two needless costs while building the graph ([12e876de9](https://github.com/craft-ts/craft-ts/commit/12e876de9))
+- **dev-tools:** build the graph once per run in generated architecture suites ([6309d04f9](https://github.com/craft-ts/craft-ts/commit/6309d04f9))
+- **i18n:** share one reader type between translations alike ([22f01272b](https://github.com/craft-ts/craft-ts/commit/22f01272b))
+
+### ❤️ Thank You
+
+- Romain
 
 ## 0.22.0 (2026-12-28)
 

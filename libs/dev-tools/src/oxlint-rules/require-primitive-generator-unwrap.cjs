@@ -1,3 +1,5 @@
+const { allowsCraftUse } = require('./no-craft-use.cjs');
+
 const DEFAULT_PRIMITIVES = [
   'state',
   'query',
@@ -48,6 +50,8 @@ module.exports = {
     ],
     messages: {
       requireUnwrap:
+        "'{{name}}(...)' returns a primitive generator that must be consumed: use `yield* {{name}}(...)` inside a generator factory.",
+      requireUnwrapInTest:
         "'{{name}}(...)' returns a primitive generator that must be consumed: use `yield* {{name}}(...)` inside a generator factory, or `craftUse({{name}}(...))` elsewhere.",
     },
   },
@@ -55,6 +59,9 @@ module.exports = {
     const options = context.options[0] ?? {};
     const primitives = new Set(options.primitives ?? DEFAULT_PRIMITIVES);
     const sourceCode = context.sourceCode ?? context.getSourceCode();
+    const craftUseAllowed = allowsCraftUse(
+      context.filename ?? context.getFilename(),
+    );
 
     return {
       CallExpression(node) {
@@ -93,7 +100,7 @@ module.exports = {
 
         context.report({
           node,
-          messageId: 'requireUnwrap',
+          messageId: craftUseAllowed ? 'requireUnwrapInTest' : 'requireUnwrap',
           data: { name: primitiveName },
           fix(fixer) {
             const text = sourceCode.getText(node);
@@ -104,6 +111,8 @@ module.exports = {
                 : `yield* ${text}`;
               return [fixer.replaceText(node, wrapped)];
             }
+
+            if (!craftUseAllowed) return null;
 
             const fixes = [fixer.replaceText(node, `craftUse(${text})`)];
             const importFix = createCraftUseImportFix(fixer, sourceCode);

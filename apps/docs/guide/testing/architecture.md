@@ -384,7 +384,8 @@ npx craft-migrate-architecture \
 
 That writes `tsconfig.graph.json`, `tsconfig.architecture.json`,
 `vitest.architecture.config.ts`, the `architecture/` suite (loader, catalog,
-baseline rules, and an `architecture.spec.ts`), an
+the `rules/` specs, and an `architecture.spec.ts` calling
+`assertArchitecture`), an
 Nx `architecture` target or a `package.json` script, and ignores the generated
 catalog in the nearest Oxlint config. `--write` overwrites the scaffold.
 `--check` fails when the suite is missing or the generated tooling files
@@ -401,6 +402,30 @@ from an empty home builds it once unless that directory is kept. Set
 
 Spec files that share a process also share module state: keep mutable state
 inside the tests.
+
+### Spec files you can remove
+
+Earlier versions of the migrator also wrote a spec file for seven rules that
+`assertArchitecture` already runs, with the same `error` severity. Those files
+ignore `waivers.ts`, so a waiver that satisfied `architecture.spec.ts` still
+failed there. They are no longer generated, and the migrator never deletes a
+file of yours. In `architecture/rules/`, you can remove:
+
+| File                                 | Rule name for a waiver        |
+| ------------------------------------ | ----------------------------- |
+| `craft-unique.spec.ts`               | `craft-unique`                |
+| `http-endpoint-unique.spec.ts`       | `http-endpoint-unique`        |
+| `craft-computed-pure.spec.ts`        | `craft-computed-pure`         |
+| `primitive-method-usage.spec.ts`     | `primitive-methods-used-once` |
+| `no-unused-primitive-method.spec.ts` | `no-unused-primitive-methods` |
+| `no-dependency-cycles.spec.ts`       | `no-dependency-cycles`        |
+| `mutation-react-on.spec.ts`          | `mutation-react-on`           |
+
+Before removing them, check that `architecture.spec.ts` calls
+`assertArchitecture` without switching any of these rules off. If you edited one
+of the files, for example with an `allow` list for `mutation-react-on`, move
+that exception to [a waiver](#waivers) first. The helpers themselves are still
+exported.
 
 ### 1. Analysis tsconfig
 
@@ -859,6 +884,21 @@ assertDeclarativeArchitecture(graph.graph, {
 
 `'off'` does not run the rule, and the waivers written for it are then not
 read, so they are not reported as stale.
+
+### `no-event-only-craft-method`: off by default
+
+The Oxlint rule `craft-ts/no-event-only-craft-method` reports these wrappers in
+the editor, so `assertArchitecture` no longer checks them a second time. Turn the
+graph check on in a project that does not run that lint:
+
+```typescript
+assertArchitecture(graph.graph, {
+  severity: { 'no-event-only-craft-method': 'error' },
+  waivers: architectureWaiverList,
+});
+```
+
+While it is off, a waiver written for it has no effect: you can remove it.
 
 ### `client-storage-write-ownership`: review overlapping writes
 

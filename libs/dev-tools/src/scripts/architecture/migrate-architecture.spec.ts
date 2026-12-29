@@ -64,28 +64,20 @@ describe('architecture migration', () => {
     expect(result.exitCode).toBe(0);
     expect(existsSync(join(root, 'architecture/load-graph.ts'))).toBe(true);
     expect(existsSync(join(root, 'architecture/catalog.ts'))).toBe(true);
-    expect(
-      existsSync(join(root, 'architecture/rules/craft-unique.spec.ts')),
-    ).toBe(true);
-    expect(
-      existsSync(join(root, 'architecture/rules/http-endpoint-unique.spec.ts')),
-    ).toBe(true);
-    expect(
-      existsSync(join(root, 'architecture/rules/craft-computed-pure.spec.ts')),
-    ).toBe(true);
-    expect(
-      existsSync(
-        join(root, 'architecture/rules/primitive-method-usage.spec.ts'),
-      ),
-    ).toBe(true);
-    expect(
-      existsSync(
-        join(root, 'architecture/rules/no-unused-primitive-method.spec.ts'),
-      ),
-    ).toBe(true);
-    expect(
-      existsSync(join(root, 'architecture/rules/no-dependency-cycles.spec.ts')),
-    ).toBe(true);
+    // `assertArchitecture` already runs these, and reads the waivers.
+    for (const replayed of [
+      'craft-unique',
+      'http-endpoint-unique',
+      'craft-computed-pure',
+      'primitive-method-usage',
+      'no-unused-primitive-method',
+      'no-dependency-cycles',
+      'mutation-react-on',
+    ]) {
+      expect(
+        existsSync(join(root, `architecture/rules/${replayed}.spec.ts`)),
+      ).toBe(false);
+    }
     expect(
       existsSync(join(root, 'architecture/rules/route-di-proofs.spec.ts')),
     ).toBe(true);
@@ -95,9 +87,6 @@ describe('architecture migration', () => {
         'utf8',
       ),
     ).toContain("entryPoints: ['src/main.ts']");
-    expect(
-      existsSync(join(root, 'architecture/rules/mutation-react-on.spec.ts')),
-    ).toBe(true);
     expect(
       existsSync(
         join(root, 'architecture/rules/resource-params-query-state.spec.ts'),

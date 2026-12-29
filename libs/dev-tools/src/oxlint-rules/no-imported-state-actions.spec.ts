@@ -117,6 +117,40 @@ describe(ruleName, () => {
     ]);
   });
 
+  it('accepts a delegated call on a boundary of @craft-ts/core', async () => {
+    const result = await lint(`
+      import {
+        CraftRandomRuntime,
+        LocalStorage as Storage,
+      } from '@craft-ts/core';
+      export function* sample() {
+        yield* Storage.clear();
+        return 2 * (yield* CraftRandomRuntime.next());
+      }
+    `);
+
+    expect(result.messages).toEqual([]);
+  });
+
+  it('reports a boundary name without yield* or from another module', async () => {
+    const result = await lint(`
+      import { CraftRandomRuntime, status } from '@craft-ts/core';
+      import { LocalStorage } from './storage';
+      export function* sample() {
+        CraftRandomRuntime.next();
+        yield CraftRandomRuntime.next();
+        yield* LocalStorage.clear();
+        yield* status.set('ready');
+        yield* CraftRandomRuntime.seed.next();
+        yield* CraftRandomRuntime.set(1);
+      }
+    `);
+
+    expect(result.messages.map(({ line }) => line)).toEqual([
+      5, 6, 7, 8, 9, 10,
+    ]);
+  });
+
   it('is enabled at error in the recommended preset', () => {
     expect(plugin.configs.recommended.rules[`craft-ts/${ruleName}`]).toBe(
       'error',
