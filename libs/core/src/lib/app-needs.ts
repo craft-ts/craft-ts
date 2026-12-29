@@ -82,14 +82,17 @@ type CarriedNeeds<Carried> = Carried extends (needs: infer Needs) => unknown
 
 /**
  * The needs of a provider list, however nested or conditional its entries are.
- * Read with `[number]`: `infer Entry` would merge an entry that carries a need
- * into a plain provider listed beside it.
+ * Read entry by entry: `infer Entry` would merge an entry that carries a need
+ * into a plain provider listed beside it, and `Providers[number]` would let one
+ * entry typed `unknown` or `any` hide the needs of all the others.
  */
 export type CraftNeedsOfProviders<
   Providers,
   Depth extends readonly unknown[] = [],
 > = Providers extends readonly unknown[]
-  ? CraftNeedsOfEntry<Providers[number], Depth>
+  ? {
+      [Index in keyof Providers]: CraftNeedsOfEntry<Providers[Index], Depth>;
+    }[number]
   : never;
 
 type CraftNeedsOfEntry<Entry, Depth extends readonly unknown[]> =

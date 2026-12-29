@@ -9,7 +9,9 @@ import {
   craftRouteTarget,
   craftService,
   CraftRouter,
+  provideCraftLoading,
   provideCraftRouter,
+  provideCraftSsrPolicy,
   provideRouteLoadErrorComponent,
   provideRouteLoadRetry,
   withErrorComponent,
@@ -516,5 +518,36 @@ describe('an unchecked config, for tests', () => {
     expectTypeOf<CraftAppMissing<typeof piped>>().toEqualTypeOf<
       MissingCart<'path: "cart"'>
     >();
+  });
+});
+
+describe('a provider typed unknown or any', () => {
+  const { opaqueRoutes } = craftRoutes('opaque', [
+    craftRoute('cart', { ...loadCraftComponent(async () => Page) }),
+  ]);
+  const plain: unknown = provideCraftLoading();
+  const loose = plain as any;
+
+  it('does not hide what the other providers need or render', () => {
+    const provided = craftAppConfig().pipe(
+      withProviders(() => [
+        provideCraftRootComponent(App),
+        provideCraftRouter(opaqueRoutes.toRoutes()),
+        provideCraftSsrPolicy({ mode: 'block' }),
+        loose,
+        provideCart(),
+      ]),
+    );
+    const missing = craftAppConfig().pipe(
+      withProviders(() => [
+        provideCraftRootComponent(App),
+        provideCraftRouter(opaqueRoutes.toRoutes()),
+        provideCraftSsrPolicy({ mode: 'block' }),
+        loose,
+      ]),
+    );
+
+    expectTypeOf<CraftAppMissing<typeof provided>>().toBeNever();
+    expectTypeOf<CraftAppMissing<typeof missing>>().not.toBeNever();
   });
 });
