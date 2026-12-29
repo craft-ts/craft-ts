@@ -7,7 +7,6 @@ import {
 import { provideAsyncTimings } from '@craft-ts/core';
 import {
   provideCraftDebugReplayBridge,
-  provideCraftDebugSessionCapture,
   provideSendContextEventEnricher,
   provideSendContextToAi,
 } from '@craft-ts/ai';
@@ -46,6 +45,7 @@ import {
 import { provideCraftDevToolsHook } from '@craft-ts/core/devtools';
 import { App } from './app';
 import { demoRouteList } from './app.routes';
+import { provideDemoDebugSessionCapture } from './debug-session-entry';
 import { provideMcpExperimentation } from './function-registry-entry';
 import { provideLogForwarding, provideLogServerUrl } from './log-forwarder';
 import { MyGlobalErrorScreen } from './my-global-error-screen';
@@ -58,7 +58,6 @@ const localLogServerUrl =
 const localReplayDashboardOrigin =
   import.meta.env['VITE_CRAFT_REPLAY_DASHBOARD_ORIGIN'] ??
   'http://localhost:4210';
-const localSessionCaptureEnabled = isLoopbackUrl(localLogServerUrl);
 
 const developmentProviders = import.meta.env.DEV
   ? [
@@ -77,13 +76,7 @@ const developmentProviders = import.meta.env.DEV
         ...event,
         application: 'demo',
       })),
-      provideCraftDebugSessionCapture({
-        webSocketUrl: `${localLogServerUrl.replace(/^http/, 'ws')}/sessions/ws`,
-        captureInputValues: localSessionCaptureEnabled,
-        captureSensitiveInputValues: localSessionCaptureEnabled,
-        captureBrowserStorage: localSessionCaptureEnabled,
-        captureReplayArguments: localSessionCaptureEnabled,
-      }),
+      provideDemoDebugSessionCapture(localLogServerUrl),
       provideCraftDebugReplayBridge({
         parentOrigins: [
           localReplayDashboardOrigin,
@@ -181,17 +174,6 @@ export const appConfig = craftAppConfig({
     provideCorrelationIdTracking(),
   ]),
 );
-
-function isLoopbackUrl(value: string): boolean {
-  try {
-    const hostname = new URL(value).hostname.replace(/^\[|\]$/g, '');
-    return (
-      hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
-    );
-  } catch {
-    return false;
-  }
-}
 
 export type AppProvidedNames = AppProvidedServiceNamesOf<typeof appConfig>;
 export type AppProvidedValues = AppProvidedDependencyValuesOf<typeof appConfig>;
