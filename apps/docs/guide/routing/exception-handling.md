@@ -195,11 +195,9 @@ from the routes becomes circular as soon as a page uses `CraftRouterLink`.
 }
 ```
 
-The descriptor is checked independently with the O(1)
-`RouteExceptionComponentCheckedDI`; it is not part of the routed component's
-`RouteCheckedDI` proof.
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) fail if
-that proof is missing or not armed with `CanRun`.
+The [start call](/guide/routing/setup) checks the component of the descriptor with
+the services of the route. A missing one is named with its screen:
+`Missing provider for the X service in the USER_DISABLED screen of path: "users/:userId"`.
 
 ### Handler using a craft service
 
@@ -212,7 +210,7 @@ that proof is missing or not armed with `CanRun`.
 }
 ```
 
-Dependencies yielded by handlers participate in route DI checking, like dependencies yielded by
+Dependencies yielded by handlers participate in the route check, like dependencies yielded by
 guards and held queries.
 
 ## Exhaustiveness

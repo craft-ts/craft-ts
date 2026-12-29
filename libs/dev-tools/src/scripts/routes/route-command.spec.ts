@@ -162,8 +162,11 @@ describe('craft route commands', () => {
     expect(feature).toContain("withRetry(import('./user-detail'))");
     expect(feature).toContain('({ withRetry }: CraftRouteLazyLoadHelpers)');
     expect(feature).toContain("withParent<ParentRoutes<'users'>>()");
-    // The feature inherits the context its parent declares.
-    expect(feature).toContain('ValidateCascadeRoutesFile<never, Router');
+    // The start call checks providers: the feature carries no proof, and the
+    // one the parent already had is left as it was.
+    expect(feature).not.toContain('ValidateCascadeRoutesFile');
+    expect(feature).not.toContain('CanRun');
+    expect(parent).toContain('type _CanRunApp = CanRun<_CheckAppDI>;');
   });
 
   it('is a no-op when the exact same route is added twice', async () => {
@@ -378,9 +381,7 @@ describe('craft route commands', () => {
     ]) {
       const source = await readFile(join(root, file), 'utf8');
       expect(source, file).not.toContain('@angular');
-      expect(source, file).toMatch(
-        /ValidateCascadeRoutesFile<\s*'CraftRouter' \| 'CraftActivatedRoute',\s*never,/,
-      );
+      expect(source, file).not.toContain('CanRun');
     }
   });
 
@@ -682,13 +683,10 @@ describe('craft route add keeps the file as its author wrote it', () => {
       '\t| "users/:userId"',
       '',
       'assertChildRouteMounts(appRoutes);',
-      '',
-      "type _CheckAppDI = ValidateCascadeRoutesFile<'CraftRouter' | 'CraftActivatedRoute', never, typeof appRoutes>;",
-      'type _CanRunApp = CanRun<_CheckAppDI>;',
     ]);
     // The one line that gains the names it now imports.
     expect(after).toContain(
-      'import { assertExhaustiveRouteExceptions, craftRoute, craftRoutes, assertChildRouteMounts, type ValidateCascadeRoutesFile, type CanRun } from "@craft-ts/core";',
+      'import { assertExhaustiveRouteExceptions, craftRoute, craftRoutes, assertChildRouteMounts } from "@craft-ts/core";',
     );
   });
 

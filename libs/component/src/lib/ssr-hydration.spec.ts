@@ -49,9 +49,12 @@ import {
   type Input,
 } from '../index';
 import { slotted } from './async-slot.fixture';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 function configFor(component: CraftComponent<any>) {
-  return { providers: [provideCraftRootComponent(component)] };
+  return uncheckedAppConfig({
+    providers: [provideCraftRootComponent(component)],
+  });
 }
 
 describe('Craft SSR and hydration', () => {
@@ -432,7 +435,7 @@ describe('Craft SSR and hydration', () => {
       providers: [
         provideCraftRootComponent(app),
         provideCraftSsrPolicy({ mode: 'block', timeoutMs: 5 }),
-      ],
+      ] as const,
     };
 
     await expect(
@@ -488,7 +491,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(routeDefault),
           provideCraftSsrPolicy({ mode: 'block' }),
-        ],
+        ] as const,
       },
     });
     expect(routeResult.rootHtml).toContain('route ready');
@@ -530,7 +533,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(localClient),
           provideCraftSsrPolicy({ mode: 'block' }),
-        ],
+        ] as const,
       },
     });
     expect(clientResult.rootHtml).toContain('client shell');
@@ -582,7 +585,7 @@ describe('Craft SSR and hydration', () => {
       providers: [
         provideCraftRootComponent(CraftRouterOutlet),
         ...provideCraftRouter(ssrRoutes.toRoutes()),
-      ],
+      ] as const,
     };
 
     const rendered = await renderCraft({
@@ -630,7 +633,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(CraftRouterOutlet),
           ...provideCraftRouter(scopedRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/lazy',
       securityPolicy: { transfer: { mode: 'legacy' } },
@@ -671,7 +674,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(CraftRouterOutlet),
           ...provideCraftRouter(nestedRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/parent/child',
       securityPolicy: { transfer: { mode: 'legacy' } },
@@ -724,7 +727,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(CraftRouterOutlet),
           ...provideCraftRouter(hydrationLazyRoutes.toRoutes()),
-        ],
+        ] as const,
       };
     };
 
@@ -794,7 +797,7 @@ describe('Craft SSR and hydration', () => {
           providers: [
             provideCraftRootComponent(CraftRouterOutlet),
             ...provideCraftRouter(missingPolicyRoutes.toRoutes()),
-          ],
+          ] as const,
         },
       }),
     ).rejects.toMatchObject({

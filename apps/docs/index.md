@@ -24,7 +24,7 @@ hero:
 
 features:
   - title: Forget a provider, get a type error.
-    details: On a route with its proof, the type check shows that the page gets the services it needs.
+    details: When the app starts, the type check shows that every page gets the services it needs.
     link: /guide/routing/setup
   - title: Failures are part of the type.
     details: A declared failure is returned, not thrown, and each route handles the ones it can produce.
@@ -49,15 +49,16 @@ features:
 
 ## Forget a provider
 
-Remove `provideCart()` from the example above and the route check fails:
+Remove `provideCart()` from the example above and the call that starts the app
+no longer compiles:
 
 ```text
-Type '["Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])"]'
-does not satisfy the constraint 'true'.
+Type 'CraftAppConfigResult<...>' is not assignable to type
+'"Missing provider for the cart service in path: \"cart\". Fix: withProviders(() => [provideCart()])"'.
 ```
 
-This applies to a route that has its
-[proof](/resources/status#what-the-compiler-checks-and-when).
+You write no check for it.
+[What the compiler checks](/resources/status#what-the-compiler-checks-and-when).
 
 Also included: [forms](/guide/forms/),
 [events](/guide/reactivity/from-event-to-source),

@@ -23,6 +23,7 @@ import {
   ul,
   type CraftComponent,
 } from '@craft-ts/component';
+import { uncheckedAppConfig } from '@craft-ts/component/testing';
 import {
   craftComputed,
   craftService,
@@ -32,9 +33,11 @@ import {
   withProviders,
 } from '@craft-ts/core';
 
-const configFor = (component: CraftComponent<any>) => ({
-  providers: [provideCraftRootComponent(component)],
-});
+// The component type is erased here, so the check cannot read the app.
+const configFor = (component: CraftComponent<any>) =>
+  uncheckedAppConfig({
+    providers: [provideCraftRootComponent(component)],
+  });
 
 beforeEach(() => {
   document.head.replaceChildren();

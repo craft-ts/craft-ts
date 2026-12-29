@@ -1,5 +1,7 @@
 'use strict';
 
+const { isComponentFactory } = require('./component-factory-utils.cjs');
+const { erasedContentOf } = require('./erased-content-parameters.cjs');
 const { hyperscriptOf } = require('./hyperscript-walk.cjs');
 
 module.exports = {
@@ -7,12 +9,14 @@ module.exports = {
     type: 'problem',
     docs: {
       description:
-        'Require exported functions that directly return Craft nodes to use craftComponent(...).',
+        'Require craftComponent(...) for exported functions that directly return Craft nodes, and for any function that frames content received as an annotated parameter.',
     },
     schema: [],
     messages: {
       requireComponent:
         'Exported function "{{name}}" returns a Craft node directly. Wrap it in craftComponent(...) so Craft directives and composition can be applied.',
+      requireContentSlot:
+        'Function "{{name}}" places its parameter "{{parameter}}" in a template, but the annotation {{annotation}} erases what this content needs: a missing provider, an unanswered loading state or an uncaught exception is no longer reported. Make it a component with a content slot: craftComponent("{{component}}", (inputs: { readonly {{parameter}}: ContentSlot }) => … renderContent(inputs.{{parameter}}) …), and pass {{parameter}}: content(() => …) at the call.',
     },
   },
 
@@ -22,8 +26,13 @@ module.exports = {
     const exportedNames = new Set();
     const exportedFunctions = new Set();
     const reportedFunctions = new Set();
+    const functions = [];
 
     return {
+      ':function'(node) {
+        if (!isComponentTemplate(node)) functions.push(node);
+      },
+
       FunctionDeclaration(node) {
         if (node.id) {
           functionsByName.set(node.id.name, node);
@@ -81,6 +90,27 @@ module.exports = {
           if (functionNode) exportedFunctions.add(functionNode);
         }
 
+        // First, because its message names the correction: a function reported
+        // here is not reported a second time for being exported.
+        for (const functionNode of functions) {
+          const contents = erasedContentOf(functionNode, context);
+          if (contents.length === 0) continue;
+          reportedFunctions.add(functionNode);
+          const name = functionName(functionNode, namesByFunction);
+          for (const { node, parameter, annotation } of contents) {
+            context.report({
+              node,
+              messageId: 'requireContentSlot',
+              data: {
+                name,
+                parameter,
+                annotation,
+                component: componentNameFor(name),
+              },
+            });
+          }
+        }
+
         for (const functionNode of exportedFunctions) {
           if (
             reportedFunctions.has(functionNode) ||
@@ -102,6 +132,23 @@ module.exports = {
     };
   },
 };
+
+/** The template of a component: its inputs are the business of other rules. */
+function isComponentTemplate(node) {
+  const call = node.parent;
+  return (
+    call?.type === 'CallExpression' &&
+    call.arguments.includes(node) &&
+    call.callee.type === 'Identifier' &&
+    isComponentFactory(call.callee.name)
+  );
+}
+
+function componentNameFor(name) {
+  return /^[A-Za-z_$][\w$]*$/.test(name)
+    ? name[0].toUpperCase() + name.slice(1)
+    : 'Layout';
+}
 
 function returnsCraftNodeDirectly(functionNode, context) {
   if (functionNode.type === 'ArrowFunctionExpression') {
@@ -145,7 +192,9 @@ function isFunction(node) {
 function functionName(node, namesByFunction) {
   if (node.id?.type === 'Identifier') return node.id.name;
   if (namesByFunction.has(node)) return namesByFunction.get(node);
-  return 'default export';
+  return node.parent?.type === 'ExportDefaultDeclaration'
+    ? 'default export'
+    : 'anonymous function';
 }
 
 function unwrap(node) {

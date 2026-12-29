@@ -46,7 +46,8 @@ takes the same input.
 
 Three things changed:
 
-1. The `tasks/:taskId` route, its `pathParams` and its check.
+1. The `tasks/:taskId` route and its `pathParams`. You write no check: the
+   [start call](/guide/routing/setup) refuses a missing provider or input.
 2. The loading query can fail with `TASK_NOT_FOUND`, so the route must say what to
    do with it. `noop()` mounts the page, which prints the message itself. Other
    choices, such as a redirect, are on
@@ -63,7 +64,7 @@ an unknown task.
 
 ## Let the CLI write a route
 
-The CLI can write the loader, the check and the registry entry for a component
+The CLI can write the loader and the registry entry for a component
 that already exists:
 
 ```shell
@@ -77,7 +78,7 @@ do not need it for this tutorial.
 
 - `assertExhaustiveRouteExceptions(appRoutes)`, already in the file, checks that
   every reachable exception code has a handler.
-- The checks are unused type aliases: deleting one still compiles. The
+- Deleting that assert still compiles. The
   [architecture tests](/guide/testing/architecture#assertroutediproofs) fail
   instead.
 - A slow route can show a pending screen:

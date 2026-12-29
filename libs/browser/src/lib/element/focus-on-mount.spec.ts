@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { craftComputed, craftSignal } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftSignal,
+  type EmptyComponentDependencies,
+} from '@craft-ts/core';
 import { ɵsetCraftReplayMode } from '@craft-ts/core/internal';
 import {
   craftComponent,
@@ -30,7 +34,7 @@ const Field = craftComponent('FocusField', function* () {
 });
 
 const apps: { destroy(): void }[] = [];
-const config = (root: CraftComponent<object>) => ({
+const config = (root: CraftComponent<object, EmptyComponentDependencies>) => ({
   providers: [provideCraftRootComponent(root)],
 });
 const start = () => apps.push(startCraft({ config: config(Field) }));

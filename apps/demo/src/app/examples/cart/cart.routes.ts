@@ -1,13 +1,11 @@
-// The route check of the home page example, written the way an application
-// writes it: compiling this file is the check.
+// The routes of the home page example, and the page `/cart` in the online demo.
+// The two copies of this file are kept identical by
+// `tools/release-local.test.mjs`.
 import { loadCraftComponent } from '@craft-ts/component';
 import {
   assertExhaustiveRouteExceptions,
   craftRoute,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteCheckedDI,
 } from '@craft-ts/core';
 
 export const { cartRoutes } = craftRoutes('cart', [
@@ -21,11 +19,3 @@ export const { cartRoutes } = craftRoutes('cart', [
 ]);
 
 assertExhaustiveRouteExceptions(cartRoutes);
-
-type _CheckCartDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./cart-page'))['CartPage']>,
-  'CraftRouter',
-  never,
-  'component: cart'
->;
-type _CanRunCart = CanRun<_CheckCartDI>;

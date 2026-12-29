@@ -153,6 +153,7 @@ module.exports = {
   'craft-ts/no-injection-token': 'error',
   'craft-ts/no-manual-route-provider-list': 'error',
   'craft-ts/no-widened-route-provider-context': 'error',
+  'craft-ts/no-unchecked-app-config-outside-tests': 'error',
   'craft-ts/no-async-await': 'error',
   'craft-ts/require-loop-sleep-or-stop': 'error',
   'craft-ts/require-generator-resource-loader': 'error',
@@ -160,24 +161,11 @@ module.exports = {
   'craft-ts/no-redundant-craft-await': 'error',
   'craft-ts/no-throw': 'error',
   'craft-ts/require-assert-exhaustive-route-exceptions': 'warn',
-  'craft-ts/require-pending-component-di-check': 'warn',
   'craft-ts/require-craft-exception-handler': 'warn',
   'craft-ts/require-catch-tag-exhaustive-reaction': 'error',
-  'craft-ts/require-exception-component-di-check': 'warn',
   // `assertChildRouteMounts` only reads the parent's own routes, so it is cheap.
   'craft-ts/require-child-route-mount-check': 'error',
   'craft-ts/require-lazy-load-with-retry': 'warn',
-  // Off because of the rule, not the type cost. Measured with a cascade check
-  // on every collection of apps/demo, demo-with-server-function
-  // and debug-session-dashboard: no TS2589, and tools/check-type-limits.mjs went
-  // from 580 to 582 recursiveTypeRelatedTo events (ceiling 690). Before turning
-  // it on:
-  // - it reports an inline `CanRun<ValidateCascadeRoutesFile<…>>` as missing,
-  //   the form apps/demo uses;
-  // - its autofix writes `<never, Router, …>` with `Router` imported from
-  //   '@angular/router', which does not compile (TS2307), and a check without
-  //   the mount context refuses routes that rely on it (TS2344).
-  'craft-ts/require-cascade-route-di-check': 'off',
   'craft-ts/prefer-named-html-helpers': 'error',
   'craft-ts/img-has-alt': 'error',
   'craft-ts/control-has-accessible-name': 'error',

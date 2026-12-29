@@ -235,8 +235,8 @@ export const { photosRoutes, injectPhotosPhotoIdViewTransition } = craftRoutes(
 ).withParent<ParentRoutes<'photos'>>();
 ```
 
-This collection is a lazy child mounted via `loadChildren`; its routed
-components carry their own per-route DI checks.
+This collection is a lazy child mounted via `loadChildren`; the start call checks
+its routed components too.
 Because its components depend on the `:photoId` param **and** the declared view-transition payload, it is
 only correct under the `photos` route — so it is **pinned** to that mount with
 `.withParent<ParentRoutes<'photos'>>()`, and the parent enforces it with `assertChildRouteMounts(...)`.
@@ -273,35 +273,17 @@ skip the blank phase for **every** route, not just opted-in ones.
 
 ### Verifying the skeleton's DI
 
-The pending skeleton is a real component that injects dependencies (route params, the typed payload,
-monitoring, …). It is verified independently with the per-component, O(1)
-[`RouteCheckedDI`](/guide/routing/setup) check:
+The pending skeleton is a real component that injects dependencies (route params,
+the typed payload, monitoring, …). The [start call](/guide/routing/setup) checks it
+with what its route provides. A service it injects and nobody provides is refused:
 
-```ts
-// The skeleton injects the `:photoId` param and the typed payload — both
-// auto-provided by the route, so list those service names as available; the
-// parent context (`AppValues` here) is the same one the route uses.
-type _CheckPendingDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./photo-skeleton'))['default']>,
-  'PhotosPhotoIdParams' | 'PhotosPhotoIdViewTransition',
-  AppValues,
-  'pending component: photos/:photoId'
->;
-type _CanRunPending = CanRun<_CheckPendingDI>;
+```text
+Missing provider for the X service in the pending component of path: "photos/:photoId". Fix: withProviders(() => [provideX()])
 ```
-
-A service the skeleton injects but nothing provides becomes a TypeScript error on `_CanRunPending`
-(`Missing provider for the X service in pending component: photos/:photoId`). The
-`craft-ts/require-pending-component-di-check` Oxlint rule **generates and refreshes this whole block**
-from `pendingComponent` on `--fix` — resolving the skeleton's dependency metadata and deriving the
-auto-provided service names from the route's path params + payload.
-
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) (`assertRouteDiProofs`) fail
-if that pending proof is missing or not armed with `CanRun`.
 
 ## See Also
 
 - [Route exception handling](/guide/routing/exception-handling)
 - [Route guards](/guide/routing/guards) — what the outlet is waiting on
 - [Global error component](/guide/routing/global-error-component)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the pending-component proof armed
+- [Architecture rules](/guide/testing/architecture) — assertions on the static graph

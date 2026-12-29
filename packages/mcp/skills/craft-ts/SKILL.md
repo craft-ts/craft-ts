@@ -16,7 +16,7 @@ required and must not be introduced just to solve a Craft problem.
 3. Load a workflow skill with `get_skill` when the task matches:
    - `craft-ts-architecture-tests` — scaffold or run `architecture/`, or freeze a graph smell. Not before every feature.
    - `translate-spec-to-craft-ts` — map a spec onto primitives
-   - `craft-ts-routes` — type-safe routes and DI checks
+   - `craft-ts-routes` — type-safe routes, checked at the start call
    - `craft-ts-service-migration` — Angular services → `craftService`
    - `migrate-to-craft-ts` — run `craft-migrate`, then finish diagnostics
    - `craft-ts-style` — the typed design system: sheets, axes, static text
@@ -51,7 +51,7 @@ If MCP is not configured, read https://craft-ts.github.io/craft/llms.txt and the
   (`insertStatePipe`, `insertQueryPipe`, …) still work, but on a `query` with an
   `identifier` they can reject valid code.
 - `craftService` + generated `X()` helpers. No new `inject()` / `@Injectable`.
-- `craftRoutes` + `loadCraftComponent(...)` + a per-file DI check. Split on `TS2589`.
+- `craftRoutes` + `loadCraftComponent(...)` ; the start call checks them, write no DI proof. Split on `TS2589`.
 - Component outputs: `yield* emitOutput(inputs.pick, value)`, never a direct call.
   Pass readers to a child component, not values read in the factory. A component
   with type parameters uses `craftGenericComponent(name, template, callProps)`.
@@ -212,7 +212,7 @@ failing. Then pick the remedy that matches:
 Sealing is one of these tools, not a default. `sealComponent` (from
 `@craft-ts/component`) returns the component itself; only its type changes. It
 keeps everything a parent checks — props and required inputs, the DI contract
-(`ComponentDepsOf` / `RouteCheckedDI`), initialization and field exceptions,
+(`ComponentDepsOf`), initialization and field exceptions,
 the `headingSection` need, style channels, `.pipe(...)` — and drops the shape
 of the rendered tree.
 
@@ -226,7 +226,7 @@ of the rendered tree.
   (`TemplateRendersNamedElementWhen`) stop at a sealed boundary. The test
   register (what must be mocked) is the same either way.
 - Never type a component by hand (`const X: CraftComponent<Props> = Impl`, or
-  `as CraftComponent<…>`): it drops the DI contract, so DI proofs and template
+  `as CraftComponent<…>`): it drops the DI contract, so the start check and template
   test registers then fail with an "unknown component dependency contract"
   message. `craft-ts/no-craft-component-return-type` reports it. Replace it
   with `sealComponent(Impl)`, or use `SealedComponent<typeof Impl>` when a

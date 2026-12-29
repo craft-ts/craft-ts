@@ -27,7 +27,7 @@ const { TaskList } = craftService(
 );
 ```
 
-Everything downstream reads that type: the route DI check, the testing register,
+Everything downstream reads that type: the start check, the testing register,
 the dependency snapshot.
 
 ## The rule

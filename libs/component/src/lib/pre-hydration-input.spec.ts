@@ -25,6 +25,7 @@ import {
   textarea,
   type CraftComponent,
 } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 let names = 0;
 
@@ -35,7 +36,9 @@ async function served(template: () => unknown, component?: unknown) {
       `PreHydration${++names}`,
       template as never,
     )) as CraftComponent<any>;
-  const config = { providers: [provideCraftRootComponent(App)] };
+  const config = uncheckedAppConfig({
+    providers: [provideCraftRootComponent(App)],
+  });
   const { html } = await renderCraft({ config });
   const box = document.createElement('div');
   box.innerHTML = html;
@@ -228,7 +231,7 @@ describe('input entered before hydration', () => {
       providers: [
         provideCraftRootComponent(App),
         provideCraftRouter(preHydrationLazyRoutes.toRoutes()),
-      ],
+      ] as const,
     };
     const { html } = await renderCraft({ config, url: '/home' });
     window.history.replaceState(null, '', '/home');
@@ -316,7 +319,7 @@ describe('input entered before hydration', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(preHydrationPendingRoutes.toRoutes()),
-        ],
+        ] as const,
       };
       const { html } = await renderCraft({ config, url: '/home' });
       window.history.replaceState(null, '', '/home');

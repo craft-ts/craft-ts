@@ -1067,14 +1067,7 @@ export function assertCraftHandshake(graph: DependencyGraph): void {
   throw new Error(violations.map((violation) => violation.message).join('\n'));
 }
 
-export type RouteDiProofViolationKind =
-  | 'missing-di-proof'
-  | 'unarmed-mapper'
-  | 'missing-pending-proof'
-  | 'missing-error-proof'
-  | 'missing-exception-assert'
-  | 'missing-global-error-proof'
-  | 'missing-route-load-error-proof';
+export type RouteDiProofViolationKind = 'missing-exception-assert';
 
 export type RouteDiProofViolation = {
   kind: RouteDiProofViolationKind;
@@ -1083,99 +1076,26 @@ export type RouteDiProofViolation = {
   line?: number;
 };
 
+/**
+ * Route collections with no `assertExhaustiveRouteExceptions(...)`.
+ *
+ * Services and inputs need no proof: the call that starts the application
+ * checks them. The name is kept for the suites that already import it.
+ */
 export function routeDiProofViolations(
   graph: DependencyGraph,
 ): RouteDiProofViolation[] {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const incomingChecks = new Map<string, DependencyGraphEdge[]>();
-  const incomingContains = new Map<string, DependencyGraphEdge[]>();
-  for (const edge of graph.edges) {
-    if (edge.kind === 'checks') {
-      const list = incomingChecks.get(edge.to) ?? [];
-      list.push(edge);
-      incomingChecks.set(edge.to, list);
-    }
-    if (edge.kind === 'contains') {
-      const list = incomingContains.get(edge.to) ?? [];
-      list.push(edge);
-      incomingContains.set(edge.to, list);
-    }
-  }
-
-  const isArmedMapper = (mapperId: string): boolean => {
-    return (incomingContains.get(mapperId) ?? []).some(
-      (edge) => nodesById.get(edge.from)?.details?.['mechanism'] === 'CanRun',
-    );
-  };
-
-  const location = (node: DependencyGraphNode) => ({
-    filePath: relativeGraphPath(graph, node.filePath),
-    line: node.line,
-  });
-
-  const violations: RouteDiProofViolation[] = [];
-  for (const node of graph.nodes) {
-    if (node.kind !== 'route') continue;
-    const checks = incomingChecks.get(node.id) ?? [];
-    const diChecks = checks.filter((edge) => {
-      const mechanism = nodesById.get(edge.from)?.details?.['mechanism'];
-      return (
-        mechanism === 'ValidateCascadeRoutesFile' ||
-        mechanism === 'RouteCheckedDI' ||
-        mechanism === 'RouteExceptionComponentCheckedDI'
-      );
-    });
-    const componentChecks = diChecks.filter(
-      (edge) =>
-        edge.details?.['target'] !== 'pending' &&
-        edge.details?.['target'] !== 'error',
-    );
-    if (node.details?.['hasComponent']) {
-      if (componentChecks.length === 0) {
-        violations.push({
-          kind: 'missing-di-proof',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      } else if (!componentChecks.some((edge) => isArmedMapper(edge.from))) {
-        violations.push({
-          kind: 'unarmed-mapper',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      }
-    }
-    if (node.details?.['hasPendingComponent']) {
-      const pendingChecks = diChecks.filter(
-        (edge) => edge.details?.['target'] === 'pending',
-      );
-      if (
-        pendingChecks.length === 0 ||
-        !pendingChecks.some((edge) => isArmedMapper(edge.from))
-      ) {
-        violations.push({
-          kind: 'missing-pending-proof',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      }
-    }
-    if (node.details?.['hasErrorComponent']) {
-      const errorChecks = diChecks.filter(
-        (edge) => edge.details?.['target'] === 'error',
-      );
-      if (
-        errorChecks.length === 0 ||
-        !errorChecks.some((edge) => isArmedMapper(edge.from))
-      ) {
-        violations.push({
-          kind: 'missing-error-proof',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      }
-    }
-  }
+  const asserted = new Set(
+    graph.edges
+      .filter(
+        (edge) =>
+          edge.kind === 'checks' &&
+          nodesById.get(edge.from)?.details?.['mechanism'] ===
+            'assertExhaustiveRouteExceptions',
+      )
+      .map((edge) => edge.to),
+  );
 
   const collections = new Map<string, DependencyGraphNode[]>();
   for (const node of graph.nodes) {
@@ -1185,55 +1105,20 @@ export function routeDiProofViolations(
     list.push(node);
     collections.set(key, list);
   }
-  for (const [, routes] of collections) {
+
+  const violations: RouteDiProofViolation[] = [];
+  for (const routes of collections.values()) {
     const representative = routes[0];
     if (!representative) continue;
-    const hasAssert = routes.some((route) =>
-      (incomingChecks.get(route.id) ?? []).some(
-        (edge) =>
-          nodesById.get(edge.from)?.details?.['mechanism'] ===
-          'assertExhaustiveRouteExceptions',
+    if (routes.some((route) => asserted.has(route.id))) continue;
+    violations.push({
+      kind: 'missing-exception-assert',
+      label: String(
+        representative.details?.['routesName'] ?? representative.label,
       ),
-    );
-    if (!hasAssert) {
-      violations.push({
-        kind: 'missing-exception-assert',
-        label: String(
-          representative.details?.['routesName'] ?? representative.label,
-        ),
-        ...location(representative),
-      });
-    }
-  }
-
-  for (const node of graph.nodes) {
-    if (node.kind !== 'app-config') continue;
-    const checks = incomingChecks.get(node.id) ?? [];
-    const armedTarget = (target: string) =>
-      checks.some(
-        (edge) =>
-          edge.details?.['target'] === target &&
-          nodesById.get(edge.from)?.details?.['mechanism'] ===
-            'RouteExceptionComponentCheckedDI' &&
-          isArmedMapper(edge.from),
-      );
-    if (node.details?.['hasGlobalError'] && !armedTarget('global-error')) {
-      violations.push({
-        kind: 'missing-global-error-proof',
-        label: String(node.details['globalErrorComponent'] ?? node.label),
-        ...location(node),
-      });
-    }
-    if (
-      node.details?.['hasRouteLoadError'] &&
-      !armedTarget('route-load-error')
-    ) {
-      violations.push({
-        kind: 'missing-route-load-error-proof',
-        label: String(node.details['routeLoadErrorComponent'] ?? node.label),
-        ...location(node),
-      });
-    }
+      filePath: relativeGraphPath(graph, representative.filePath),
+      line: representative.line,
+    });
   }
 
   return violations;
@@ -1249,22 +1134,7 @@ export function assertRouteDiProofs(graph: DependencyGraph): void {
           .filter(Boolean)
           .join(':');
         const suffix = at ? ` (${at})` : '';
-        switch (violation.kind) {
-          case 'missing-di-proof':
-            return `Route ${JSON.stringify(violation.label)} is missing its DI proof.${suffix}`;
-          case 'unarmed-mapper':
-            return `Route ${JSON.stringify(violation.label)} has a DI mapper that is not armed with CanRun.${suffix}`;
-          case 'missing-pending-proof':
-            return `Route ${JSON.stringify(violation.label)} is missing its pending-component DI proof.${suffix}`;
-          case 'missing-error-proof':
-            return `Route ${JSON.stringify(violation.label)} is missing its error-component DI proof.${suffix}`;
-          case 'missing-exception-assert':
-            return `Route collection ${violation.label} is missing assertExhaustiveRouteExceptions.${suffix}`;
-          case 'missing-global-error-proof':
-            return `App config is missing an armed DI proof for its global error component ${violation.label}.${suffix}`;
-          case 'missing-route-load-error-proof':
-            return `App config is missing an armed DI proof for its route-load error component ${violation.label}.${suffix}`;
-        }
+        return `Route collection ${violation.label} is missing assertExhaustiveRouteExceptions.${suffix}`;
       })
       .join('\n'),
   );
@@ -2726,7 +2596,7 @@ export function assertNoAppConfigRouteCycles(graph: DependencyGraph): void {
     violations
       .map(
         (violation) =>
-          `App config/routes dependency cycle: ${relativeGraphPath(graph, violation.appConfigFile)} -> ${relativeGraphPath(graph, violation.routeFile)} -> ${relativeGraphPath(graph, violation.appConfigFile)}. Remove the cycle so RouteCheckedDI can infer the application provider context; do not replace it with a manual provider list.`,
+          `App config/routes dependency cycle: ${relativeGraphPath(graph, violation.appConfigFile)} -> ${relativeGraphPath(graph, violation.routeFile)} -> ${relativeGraphPath(graph, violation.appConfigFile)}. Remove the cycle so the application config type can be inferred; do not replace it with a manual provider list.`,
       )
       .join('\n'),
   );

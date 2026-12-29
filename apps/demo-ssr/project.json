@@ -97,7 +97,8 @@
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.architecture.json",
         "{projectRoot}/architecture/**/*.ts",
-        "{workspaceRoot}/libs/dev-tools/src/**/*.ts"
+        "{workspaceRoot}/libs/dev-tools/src/**/*.ts",
+        "^production"
       ],
       "cache": true,
       "options": {

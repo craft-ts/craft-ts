@@ -204,10 +204,13 @@ export type BrandedServiceProvider<
  *
  * `Provider` has an `any[]` member, so the brand is looked for before the
  * array, one union member at a time, and an `any` entry names nothing.
+ *
+ * The entries are read with `[number]`: `infer Entry` would merge a named
+ * provider into a plain one listed beside it.
  */
 export type ProvidedServiceNames<Providers> =
-  Providers extends readonly (infer Entry)[]
-    ? ProvidedServiceNameOfEntry<Entry>
+  Providers extends readonly unknown[]
+    ? ProvidedServiceNameOfEntry<Providers[number]>
     : never;
 
 type ProvidedServiceNameOfEntry<Entry> = 0 extends 1 & Entry
@@ -220,7 +223,11 @@ type ProvidedServiceNameOfEntry<Entry> = 0 extends 1 & Entry
           : Name
         : never
       : Entry extends readonly unknown[]
-        ? ProvidedServiceNames<Entry>
+        ? // `CraftServiceProvider` contains `CraftServiceProvider[]`: such a list
+          // names nothing, and unfolding it would never end.
+          CraftServiceProvider extends Entry[number]
+          ? never
+          : ProvidedServiceNames<Entry>
         : never
     : never;
 

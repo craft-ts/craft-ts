@@ -19,6 +19,9 @@ export default defineConfig({
       '@craft-ts/core/internal': lib('libs/core/src/internal.ts'),
       '@craft-ts/core/server': lib('libs/core/src/server.ts'),
       '@craft-ts/core': lib('libs/core/src/index.ts'),
+      '@craft-ts/component/testing': lib(
+        'libs/component/testing/public-api.ts',
+      ),
       '@craft-ts/component': lib('libs/component/src/index.ts'),
       'test-type': lib('libs/test-type/src/index.ts'),
     },

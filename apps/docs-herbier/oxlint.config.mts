@@ -15,6 +15,8 @@ export default defineConfig({
         ...craftRules.configs.style.rules,
         ...craftRules.configs.a11y.rules,
         ...craftRules.configs.typedCss.rules,
+        // A function that frames content must not forget what the content needs.
+        'craft-ts/require-craft-component-for-exported-node-factory': 'error',
         // A site sheet reads the theme from the docs theme's style entry: still
         // vocabulary only, which is what the rule protects.
         'craft-ts/style-file-boundary': [

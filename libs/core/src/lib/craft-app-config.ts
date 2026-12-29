@@ -12,6 +12,7 @@ import {
   type ServiceReference,
 } from './craft-service';
 import { CRAFT_SERVICE_PROVIDER_BRAND } from './craft-service.shared';
+import type { CraftNeedsOfProviders } from './app-needs';
 import type { ProvidedServiceNames } from './provided-service-names';
 import { PROVIDERS_CALLBACK, type ProvidersOperator } from './with-providers';
 
@@ -110,6 +111,10 @@ export type CraftAppConfigResult<
   readonly __craftAppProvidedServiceNames__?: ConfigProvidedServiceNames<Providers>;
   /** @internal phantom — compile-time app provider values */
   readonly __craftAppProvidedDependencyValues__?: AppProvidedDependencyValues<Providers>;
+  /** @internal phantom — what the root component, the routes and the screens need */
+  readonly __craftAppNeeds__?: (
+    needs: CraftNeedsOfProviders<Providers>,
+  ) => CraftNeedsOfProviders<Providers>;
   /**
    * Adds providers to the application: `.pipe(withProviders(() => [...]))`.
    * The list is read when the operator is applied, so the providers are in the

@@ -99,10 +99,10 @@ describe('no-craft-component-return-type', () => {
 });
 
 const ERASED_ANNOTATION =
-  'Do not type a component with CraftComponent<…>: the annotation drops its dependency contract, its exceptions and its heading need, and DI proofs then refuse it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.';
+  'Do not type a component with CraftComponent<…>: the annotation drops its dependency contract, its exceptions and its heading need, and the route check then refuses it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.';
 
 const ERASED_ASSERTION =
-  'Do not assert a component to CraftComponent<…>: the assertion drops its dependency contract, its exceptions and its heading need, and DI proofs then refuse it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.';
+  'Do not assert a component to CraftComponent<…>: the assertion drops its dependency contract, its exceptions and its heading need, and the route check then refuses it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.';
 
 async function lintText(
   source: string,

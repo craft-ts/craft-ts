@@ -41,7 +41,8 @@
         "{workspaceRoot}/tsconfig.base.json",
         "{workspaceRoot}/libs/core/src/**/*.ts",
         "{projectRoot}/tsconfig.json",
-        "{projectRoot}/**/*.ts"
+        "{projectRoot}/**/*.ts",
+        "^production"
       ],
       "cache": true,
       "options": {

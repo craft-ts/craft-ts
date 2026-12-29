@@ -54,7 +54,7 @@ describe('demo e-commerce architecture', () => {
     assertCraftEffectNoNetwork(graph);
   });
 
-  it('names clickable elements, proves route DI and keeps lazy pages lazy', () => {
+  it('names clickable elements, handles route exceptions and keeps lazy pages lazy', () => {
     assertInteractiveElementNamed(graph);
     assertRouteDiProofs(graph);
     assertRouteComponentsInSeparateFiles(graph);

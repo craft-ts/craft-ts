@@ -125,8 +125,9 @@ the following before considering the migration done:
 - Migrate guards, dynamic redirects, nested route collections, inherited route
   providers, and other route diagnostics that could not be inferred safely.
 - Confirm `loadCraftComponent(...)` on Craft component routes, route provider
-  names, and file-level DI checks. Convert Angular components to Craft components
-  before migrating their routes so dependency contracts can be derived directly.
+  names, and that the app type-checks at its start call. Convert Angular
+  components to Craft components before migrating their routes so dependency
+  contracts can be derived directly.
 - Review HTTP mutations and subscriptions whose lifecycle semantics could not be
   moved automatically.
 - Add app-specific graph lookups in `architecture.spec.ts`.
@@ -320,7 +321,7 @@ export const { appRoutes } = craftRoutes('app', [
   `navigateByUrl('/fr/shops/12')`.
 - When the query fails, the browser keeps the outlet as it was: show the failure
   from the query. On a server, `renderCraft` rejects with its exception.
-- `CanRun` does not check the services read here: provide them in the
+- The type check does not see the services read here: provide them in the
   application config.
 - Write the `craftRoute(...)` calls inside `craftRoutes(...)`, as above: the
   dependency graph then shows them as one route, `page:<dynamic>`.
@@ -333,6 +334,34 @@ both declare a state called `filters`: prefix the name with its feature
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
 Since 0.21, a primitive name only has to be [unique in its
 owner](#architecture-tests-and-css-values).
+
+## Upgrading to 0.23
+
+Upgrade every `@craft-ts/*` package together.
+
+**Routes are checked when the app starts.** `bootstrapCraft`, `hydrateCraft`,
+`renderCraft` and `startCraft` now refuse a config where a route, a screen or the
+root component misses a service or an input. This can reveal real holes: the
+message says where, and how to fix it. See
+[Routing setup](/guide/routing/setup).
+
+1. Pass `routes.toRoutes()` to `provideCraftRouter(...)` directly. Remove
+   `CraftCompiledRoute[]` annotations on route lists: they are now refused.
+2. Where a provider depends on a condition, choose between two implementations
+   instead of providing nothing.
+3. Delete the route proofs (`CanRun` over `RouteCheckedDI`,
+   `ValidateCascadeRoutesFile` and the screen variants). They still compile, so
+   this can wait. Keep the `CanRun` checks of child components
+   (`ChildMountCheckedDI`).
+4. Remove `require-cascade-route-di-check`, `require-pending-component-di-check`
+   and `require-exception-component-di-check` from your Oxlint config if it names
+   them: these rules no longer exist.
+5. A test that starts an incomplete app wraps its config in
+   `uncheckedAppConfig`, from `@craft-ts/component/testing`.
+
+`assertRouteDiProofs` keeps its name and now only requires
+`assertExhaustiveRouteExceptions`. `craft-migrate-routes --parent-names` is
+accepted and ignored.
 
 ## Upgrading to 0.22
 

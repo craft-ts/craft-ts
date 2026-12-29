@@ -8,6 +8,7 @@ import {
   createCraftRenderIdentity,
   createServerPlatform,
   serializeCraftTransferSnapshot,
+  type CheckedAppConfig,
   type CraftInjector,
   type CraftSecurityPolicy,
   type CraftSecurityPolicyInput,
@@ -29,6 +30,7 @@ import {
 import {
   ɵcreateCraftApplicationInjector,
   ɵrunCraftAppInitializers,
+  type CraftBootConfig,
 } from './bootstrap';
 import { runInCraftContext } from '@craft-ts/core';
 import {
@@ -50,10 +52,13 @@ import { CRAFT_COMPONENT, type CraftComponent, type PropsOf } from './types';
 
 export const CRAFT_TRANSFER_SCRIPT_ID = '__CRAFT_TRANSFER__';
 
-export type RenderCraftOptions = Readonly<{
-  config: { readonly providers: readonly unknown[] };
+export type RenderCraftOptions<
+  Config = CraftBootConfig,
+  Props extends object = object,
+> = Readonly<{
+  config: Config;
   url?: string;
-  props?: object;
+  props?: Props;
   timeoutMs?: number;
   signal?: AbortSignal;
   includeSnapshotScript?: boolean;
@@ -87,7 +92,20 @@ export type RenderCraftResult = Readonly<{
 }>;
 
 /** Renders one fully isolated Craft application request to deterministic HTML. */
-export async function renderCraft(
+export async function renderCraft<
+  const Config extends CraftBootConfig,
+  Props extends object = {},
+>(
+  options: RenderCraftOptions<
+    CheckedAppConfig<Config, Extract<keyof Props, string>>,
+    Props
+  >,
+): Promise<RenderCraftResult> {
+  return renderCraftApp(options as RenderCraftOptions);
+}
+
+/** `renderCraft` for a config whose needs nothing checks. */
+async function renderCraftApp(
   options: RenderCraftOptions,
 ): Promise<RenderCraftResult> {
   const requestedPolicy = options.securityPolicy
@@ -240,7 +258,7 @@ export async function renderToString<Component extends CraftComponent<any>>(
   component: Component,
   options: RenderToStringOptions<Component> = {},
 ): Promise<string> {
-  const result = await renderCraft({
+  const result = await renderCraftApp({
     config: {
       providers: [
         provideCraftRootComponent(component),

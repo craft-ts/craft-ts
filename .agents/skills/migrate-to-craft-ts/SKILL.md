@@ -165,7 +165,7 @@ craftRoute('admin', { ...loadCraftComponent(loader) }, handleExceptions).withPro
 
 - Complete unresolved guards, redirects, lazy collections, inherited
   providers, and dynamic route diagnostics manually.
-- Mount Craft components with the unary `loadCraftComponent(loader)`; route providers go only through `craftRoute(...).withProviders(...)`. Keep per-route `RouteCheckedDI` checks.
+- Mount Craft components with the unary `loadCraftComponent(loader)`; route providers go only through `craftRoute(...).withProviders(...)`. Write no DI proof: the start call checks the routes.
 - Prefer provider names and `ProvidedValues = never` after direct Angular DI is
   removed.
 - Use `ComponentDepsOf` and `loadCraftComponent` so route checks derive their contract from the component.

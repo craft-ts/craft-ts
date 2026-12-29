@@ -7,10 +7,7 @@ import {
   craftRoute,
   craftSleep,
   viewTransitionPayload,
-  type CanRun,
-  type ComponentDepsOf,
   type ParentRoutes,
-  type RouteCheckedDI,
 } from '@craft-ts/core';
 import {
   loadCraftComponent,
@@ -56,33 +53,30 @@ export const { viewTransitionsRoutes } = craftRoutes('viewTransitions', [
       ),
     ),
   },
-  craftRoute(
-    ':photoId',
-    {
-      ...loadCraftComponent(({ withRetry }) =>
-        withRetry(import('./photo-detail')).then(
-          ({ default: component }) => component,
-        ),
+  craftRoute(':photoId', {
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./photo-detail')).then(
+        ({ default: component }) => component,
       ),
-      // The route DECLARES the shared-element payload shape (mirrors how
-      // `queryParams` declares query-params shape): every link/navigation must pass
-      // `viewTransition: { name; image } | null`; the skeleton reads the
-      // shared payload from the Craft view-transition injection token.
-      withLoaderViewTransitionImage: viewTransitionPayload<{
-        name: string;
-        image: string | null;
-      }>(),
-      pendingComponent: craftRouteTarget(PhotoSkeleton),
-      // `holdUntil` is intentionally handled by CraftRouterOutlet after the URL
-      // commits: a blocking guard would activate the route only once it
-      // settled, leaving the pending component with no outlet to render into.
-      // The route names the slow query; the access check cannot fail here, so
-      // the route declares no exception.
-      holdUntil: function* () {
-        return (yield* ViewTransitionAccess()).viewTransitionAccess;
-      },
+    ),
+    // The route DECLARES the shared-element payload shape (mirrors how
+    // `queryParams` declares query-params shape): every link/navigation must pass
+    // `viewTransition: { name; image } | null`; the skeleton reads the
+    // shared payload from the Craft view-transition injection token.
+    withLoaderViewTransitionImage: viewTransitionPayload<{
+      name: string;
+      image: string | null;
+    }>(),
+    pendingComponent: craftRouteTarget(PhotoSkeleton),
+    // `holdUntil` is intentionally handled by CraftRouterOutlet after the URL
+    // commits: a blocking guard would activate the route only once it
+    // settled, leaving the pending component with no outlet to render into.
+    // The route names the slow query; the access check cannot fail here, so
+    // the route declares no exception.
+    holdUntil: function* () {
+      return (yield* ViewTransitionAccess()).viewTransitionAccess;
     },
-  ).withProviders(() => [provideCraftPendingComponent(PhotoSkeleton)]),
+  }).withProviders(() => [provideCraftPendingComponent(PhotoSkeleton)]),
   // Pin this lazy child collection to its mount path: the `loadChildren` slot of
   // the `view-transitions` route in `app.routes` only accepts a collection
   // branded for that exact path — a wrong placement is a compile error.
@@ -90,32 +84,3 @@ export const { viewTransitionsRoutes } = craftRoutes('viewTransitions', [
 
 // Required-handler safety net for routes authored with the 2-arg `craftRoute()` form.
 assertExhaustiveRouteExceptions(viewTransitionsRoutes);
-
-// O(1) component DI checks for this lazy collection. They use the contracts
-// inferred directly from the SFCs without expanding the slow hold graph.
-type _CheckViewTransitionsGalleryDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./gallery'))['default']>,
-  'CraftRouter',
-  never,
-  'component: view-transitions gallery'
->;
-type _CanRunViewTransitionsGallery = CanRun<_CheckViewTransitionsGalleryDI>;
-
-type _CheckViewTransitionsDetailDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./photo-detail'))['default']>,
-  'CraftRouter',
-  never,
-  'component: view-transitions/:photoId',
-  'photoId'
->;
-type _CanRunViewTransitionsDetail = CanRun<_CheckViewTransitionsDetailDI>;
-
-// The pending skeleton receives both values from the route host.
-type _CheckViewTransitionsPendingDI = RouteCheckedDI<
-  ComponentDepsOf<typeof PhotoSkeleton>,
-  'ViewTransitionsPhotoIdParams' | 'ViewTransitionsPhotoIdViewTransition',
-  never,
-  'pending component: view-transitions/:photoId',
-  'photoId' | 'viewTransition'
->;
-type _CanRunViewTransitionsPending = CanRun<_CheckViewTransitionsPendingDI>;

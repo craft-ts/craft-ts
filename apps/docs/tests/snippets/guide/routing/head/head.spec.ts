@@ -6,6 +6,7 @@ useSnippetHarness();
 
 // #region route
 import {
+  craftAppConfig,
   craftRoute,
   craftRoutes,
   craftService,
@@ -14,6 +15,7 @@ import {
   provideCraftRouter,
   query,
   craftRouteHead,
+  withProviders,
 } from '@craft-ts/core';
 import {
   craftComponent,
@@ -63,13 +65,13 @@ export const { shelterRoutes } = craftRoutes('shelter', [
 
 const App = craftComponent('ShelterApp', () => CraftRouterOutlet());
 
-export const config = {
-  providers: [
+export const config = craftAppConfig().pipe(
+  withProviders(() => [
     provideCraftRootComponent(App),
     provideCraftRouter(shelterRoutes.toRoutes()),
     provideCraftPublicOrigin('https://shelter.example'),
-  ],
-};
+  ]),
+);
 // #endregion route
 
 // #region server

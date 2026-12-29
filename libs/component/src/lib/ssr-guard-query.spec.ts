@@ -18,6 +18,7 @@ import {
   provideCraftRootComponent,
   renderCraft,
 } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 let calls: string[] = [];
 
@@ -44,9 +45,10 @@ const { SsrGuardStore } = craftService(
 const App = craftComponent('SsrGuardApp', () => div([CraftRouterOutlet()]));
 const Home = craftComponent('SsrGuardHome', () => p('home page'));
 
-const configFor = (routes: readonly CraftCompiledRoute[]) => ({
-  providers: [provideCraftRootComponent(App), provideCraftRouter(routes)],
-});
+const configFor = (routes: readonly CraftCompiledRoute[]) =>
+  uncheckedAppConfig({
+    providers: [provideCraftRootComponent(App), provideCraftRouter(routes)],
+  });
 
 const { ssrHoldRoutes } = craftRoutes('ssrHold', [
   craftRoute('home', {

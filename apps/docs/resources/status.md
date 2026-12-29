@@ -48,16 +48,18 @@ minor version can change the API.
 
 ## What the compiler checks, and when
 
-A missing provider is a type error **when the route has its proof**: a
-`CanRun` alias over `RouteCheckedDI`, or over `ValidateCascadeRoutesFile` for a
-whole route file. [Routing setup](/guide/routing/setup)
+A missing provider or input is a type error at the start call: `bootstrapCraft`,
+`hydrateCraft`, `renderCraft` and `startCraft` check every route, screen and root
+component. [Routing setup](/guide/routing/setup)
 
 It is not a type error in these cases:
 
-- **The proof is absent or commented out.** TypeScript says nothing and the failure waits for run time. `assertRouteDiProofs` requires the proof; a project made by `craft create` runs it. [Route DI proofs](/guide/testing/architecture/route-di-proofs)
+- **The service is provided by the component of a parent route.** The child routes do not see it: declare it on the parent route.
+- **The error screen of a child route is displayed by its parent.** It is not verified.
+- **The server renders with `renderToString`.** It is not a start call and verifies nothing.
+- **The config went through `as any`, or through `uncheckedAppConfig`.** The first hides the types; the second is meant for tests only, and `no-unchecked-app-config-outside-tests` refuses it elsewhere.
 - **A service is read with `craftUse` inside an ordinary callback.** It compiles, renders, and fails when the callback runs. The lint rules refuse it: `require-craft-method-for-yieldable-callback` and `require-yieldable-template-method` report an error, `no-craft-use` a warning. [Oxlint rules](/guide/routing/oxlint-rules)
-- **Two services have the same name.** The proof matches names, so it accepts the wrong one, and the page fails when it starts. `assertRuntimeEntityNamesUnique`, part of the default architecture report, forbids the duplicate. [Unique runtime names](/guide/testing/architecture/runtime-entity-names)
+- **Two services have the same name.** The check matches names, so it accepts the wrong one, and the page fails when it starts. `assertRuntimeEntityNamesUnique`, part of the default architecture report, forbids the duplicate. [Unique runtime names](/guide/testing/architecture/runtime-entity-names)
 
-Very large route collections have a second condition: beyond about 300 routes
-in one collection, split the proof. TypeScript can also give up on part of a
-very large type without an error. [Scaling routes](/guide/routing/scaling)
+TypeScript can also give up on part of a very large type without an error.
+[Scaling routes](/guide/routing/scaling)

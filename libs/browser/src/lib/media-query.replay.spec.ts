@@ -12,6 +12,7 @@ import {
   runInCraftContext,
   VirtualCraftTemporalRuntime,
   type Provider,
+  type EmptyComponentDependencies,
 } from '@craft-ts/core';
 import {
   ɵinjectDebugSessionRecorder,
@@ -61,7 +62,7 @@ const cleanups: (() => void)[] = [];
 /** Boots an application driven by a fake dashboard, as in the replay iframe. */
 function start(
   browser: ReturnType<typeof createFakeBrowser>,
-  root: CraftComponent<object> = App,
+  root: CraftComponent<object, EmptyComponentDependencies> = App,
   providers: Provider[] = [],
 ) {
   document.body.innerHTML = '<craft-root></craft-root>';
@@ -290,7 +291,9 @@ const WindowSize = craftComponent('WindowSize', function* () {
 });
 
 /** A page whose window size is recorded, on a clock only the test moves. */
-function resizable(root: CraftComponent<object> = WindowSize) {
+function resizable(
+  root: CraftComponent<object, EmptyComponentDependencies> = WindowSize,
+) {
   const temporal = new VirtualCraftTemporalRuntime();
   const browser = createFakeBrowser({
     windowSize: { width: 400, height: 800 },
@@ -402,7 +405,9 @@ describe('the recording of a window being resized', () => {
   });
 
   describe('when the recording starts again', () => {
-    function restartable(root?: CraftComponent<object>) {
+    function restartable(
+      root?: CraftComponent<object, EmptyComponentDependencies>,
+    ) {
       const started = resizable(root);
       const session = sessionOf(started.page.app);
       return {

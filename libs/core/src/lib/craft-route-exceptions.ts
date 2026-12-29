@@ -6,6 +6,7 @@ import {
   type Type,
   type WritableSignal,
 } from './host/craft-compat';
+import type { CraftNeedsCarrier, CraftScreenComponentOf } from './app-needs';
 import { ɵcraftValueService } from './craft-service';
 import {
   CraftRouter,
@@ -141,9 +142,10 @@ export type CraftExceptionHandlerContext<Exception extends AnyCraftException> =
       target: CraftUrlTree | string,
     ): CraftExceptionOutcomeOf<'redirect'>;
     /** Outcome: render a dedicated, DI-checked component (`{ component }` or `{ loadComponent }`) in place of the target. */
-    renderComponent(
-      component: CraftExceptionComponentDescriptor,
-    ): CraftExceptionOutcomeOf<'render'>;
+    renderComponent<const Descriptor extends CraftExceptionComponentDescriptor>(
+      component: Descriptor,
+    ): CraftExceptionOutcomeOf<'render'> &
+      CraftNeedsCarrier<CraftScreenComponentOf<Descriptor>>;
     /** Outcome: render the application-wide error component, which reads the exception typed. */
     globalError(): CraftExceptionOutcomeOf<'global'>;
     /** Outcome: cancel the navigation and keep the page the user is on (the URL is restored). */

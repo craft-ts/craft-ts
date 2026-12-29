@@ -30,7 +30,8 @@
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/tests/**/*.ts",
-        "{projectRoot}/vitest.config.mts"
+        "{projectRoot}/vitest.config.mts",
+        "^production"
       ],
       "cache": true,
       "options": {
@@ -42,7 +43,8 @@
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.architecture-docs.json",
-        "{projectRoot}/tests/snippets/guide/testing/architecture/**/*.ts"
+        "{projectRoot}/tests/snippets/guide/testing/architecture/**/*.ts",
+        "^production"
       ],
       "options": {
         "command": "node tools/tsc.mjs -p apps/docs/tsconfig.architecture-docs.json --noEmit --pretty false"

@@ -222,10 +222,7 @@ export async function expectRouteToSettle(
 ): Promise<PageStabilityReport> {
   return expectPageToSettle(CraftRouterOutlet as never, {
     ...options,
-    providers: [
-      ...(provideCraftRouter(routes) as never[]),
-      ...(options.providers ?? []),
-    ],
+    providers: [...provideCraftRouter(routes), ...(options.providers ?? [])],
     act: async (rendered) => {
       const router = runInCraftContext(rendered.injector, () =>
         ɵinjectCraftRouterRuntime(),

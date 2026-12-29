@@ -10,9 +10,6 @@ import {
   craftSleep,
   retry,
   craftUntilSettled,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteCheckedDI,
 } from '@craft-ts/core';
 import { loadCraftComponent } from '@craft-ts/component';
 import { SlowReport } from './slow-report';
@@ -111,14 +108,3 @@ export const { slowPageRoutes } = craftRoutes('slowPage', [
 
 // Required-handler safety net for routes authored with the 2-arg `craftRoute()` form.
 assertExhaustiveRouteExceptions(slowPageRoutes);
-
-// O(1) component DI check for this lazy collection. Keeping the check local
-// avoids expanding the already-deep guard/holdUntil dependency graph a second
-// time while still validating the component contract inferred from the SFC.
-type _CheckSlowPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./slow-page'))['default']>,
-  never,
-  never,
-  'component: slow-page'
->;
-type _CanRunSlowPage = CanRun<_CheckSlowPageDI>;

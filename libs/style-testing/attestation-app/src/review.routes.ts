@@ -1,10 +1,5 @@
 import { loadCraftComponent } from '@craft-ts/component';
-import {
-  assertExhaustiveRouteExceptions,
-  craftRoutes,
-  type CanRun,
-  type ValidateCascadeRoutesFile,
-} from '@craft-ts/core';
+import { assertExhaustiveRouteExceptions, craftRoutes } from '@craft-ts/core';
 
 const loadReviewRouteMarker = () =>
   loadCraftComponent(({ withRetry }) =>
@@ -50,10 +45,3 @@ export const { reviewRoutes } = craftRoutes('review', [
 ]);
 
 assertExhaustiveRouteExceptions(reviewRoutes);
-
-type _CheckReviewDI = ValidateCascadeRoutesFile<
-  never,
-  never,
-  typeof reviewRoutes
->;
-type _CanRunReview = CanRun<_CheckReviewDI>;

@@ -2718,7 +2718,7 @@ type ComponentDepsOf<T> = T;
 `;
 
 describe('route DI proofs', () => {
-  it('rejects a component route with no CanRun proof', async () => {
+  it('asks no DI proof of a component route, only the exception assert', async () => {
     const graph = await graphOf({
       'app.ts': `
         ${ROUTE_STUBS}
@@ -2737,11 +2737,13 @@ describe('route DI proofs', () => {
       `,
     });
 
-    const violations = routeDiProofViolations(graph.graph);
-    expect(violations.map((violation) => violation.kind)).toContain(
-      'missing-di-proof',
+    // The start call checks providers; exception coverage is still asserted.
+    expect(routeDiProofViolations(graph.graph).map(({ kind }) => kind)).toEqual(
+      ['missing-exception-assert'],
     );
-    expect(() => assertRouteDiProofs(graph.graph)).toThrow(/users/i);
+    expect(() => assertRouteDiProofs(graph.graph)).toThrow(
+      /appRoutes is missing assertExhaustiveRouteExceptions/,
+    );
   });
 
   it('accepts a cascade mapper armed with CanRun and an exception assert', async () => {
@@ -2786,8 +2788,8 @@ describe('route DI proofs', () => {
     );
   });
 
-  it('accepts a cascade armed in the app config that imports the routes', async () => {
-    const files = (proof: string) => ({
+  it('asks no proof from an app config that imports the routes', async () => {
+    const graph = await graphOf({
       'app.routes.ts': `
         ${ROUTE_STUBS}
         export const { appRoutes } = craftRoutes('app', [
@@ -2802,10 +2804,7 @@ describe('route DI proofs', () => {
         import { appRoutes } from './app.routes';
         declare function craftAppConfig(value: unknown): unknown;
         declare function provideCraftRouter(value: unknown): unknown;
-        type CanRun<T> = T;
-        type ValidateCascadeRoutesFile<Names, Values, Routes> = true;
         export const appConfig = craftAppConfig({ providers: [provideCraftRouter(appRoutes)] });
-        ${proof}
       `,
       'users.ts': `
         ${STUBS}
@@ -2815,34 +2814,11 @@ describe('route DI proofs', () => {
       `,
     });
 
-    const armed = await graphOf(
-      files(
-        'type _CanRunApp = CanRun<ValidateCascadeRoutesFile<never, unknown, typeof appRoutes>>;',
-      ),
-    );
-    expect(routeDiProofViolations(armed.graph)).toEqual([]);
-    expect(appConfigRouteCycleViolations(armed.graph)).toEqual([]);
-
-    const unarmed = await graphOf(
-      files(
-        'type _Check = ValidateCascadeRoutesFile<never, unknown, typeof appRoutes>;',
-      ),
-    );
-    expect(
-      routeDiProofViolations(unarmed.graph).map(({ kind }) => kind),
-    ).toEqual(['unarmed-mapper']);
-
-    const other = await graphOf(
-      files(
-        'declare const otherRoutes: unknown; type _CanRunApp = CanRun<ValidateCascadeRoutesFile<never, unknown, typeof otherRoutes>>;',
-      ),
-    );
-    expect(routeDiProofViolations(other.graph).map(({ kind }) => kind)).toEqual(
-      ['missing-di-proof'],
-    );
+    expect(routeDiProofViolations(graph.graph)).toEqual([]);
+    expect(appConfigRouteCycleViolations(graph.graph)).toEqual([]);
   });
 
-  it('rejects a cascade mapper that is not armed with CanRun', async () => {
+  it('leaves an old proof alone, even one not armed with CanRun', async () => {
     const graph = await graphOf({
       'app.ts': `
         ${ROUTE_STUBS}
@@ -2863,12 +2839,8 @@ describe('route DI proofs', () => {
       `,
     });
 
-    expect(
-      routeDiProofViolations(graph.graph).map((violation) => violation.kind),
-    ).toContain('unarmed-mapper');
-    expect(() => assertRouteDiProofs(graph.graph)).toThrow(
-      /not armed with CanRun/i,
-    );
+    expect(routeDiProofViolations(graph.graph)).toEqual([]);
+    expect(() => assertRouteDiProofs(graph.graph)).not.toThrow();
   });
 
   it('follows a type alias wrapping RouteCheckedDI', async () => {
@@ -2907,7 +2879,7 @@ describe('route DI proofs', () => {
     expect(() => assertRouteDiProofs(graph.graph)).not.toThrow();
   });
 
-  it('does not let a parent collection cover a loadChildren child', async () => {
+  it('does not let a parent assert cover a loadChildren child', async () => {
     const graph = await graphOf({
       'app.ts': `
         ${ROUTE_STUBS}
@@ -2938,13 +2910,10 @@ describe('route DI proofs', () => {
       `,
     });
 
-    const violations = routeDiProofViolations(graph.graph);
-    expect(violations.map((violation) => violation.kind)).toEqual(
-      expect.arrayContaining(['missing-di-proof', 'missing-exception-assert']),
+    expect(() => assertRouteDiProofs(graph.graph)).toThrow(
+      /adminRoutes is missing assertExhaustiveRouteExceptions/,
     );
-    expect(violations.some((violation) => violation.label === 'users')).toBe(
-      true,
-    );
+    expect(routeDiProofViolations(graph.graph)).toHaveLength(1);
   });
 
   it('accepts a lazy child collection that carries its own proofs', async () => {
@@ -3116,7 +3085,7 @@ describe('route DI proofs', () => {
     ).toEqual([]);
   });
 
-  it('requires a pending-component RouteCheckedDI in addition to the target proof', async () => {
+  it('asks no proof for a pending component', async () => {
     const graph = await graphOf({
       'app.ts': `
         ${ROUTE_STUBS}
@@ -3145,9 +3114,7 @@ describe('route DI proofs', () => {
       `,
     });
 
-    expect(
-      routeDiProofViolations(graph.graph).map((violation) => violation.kind),
-    ).toContain('missing-pending-proof');
+    expect(routeDiProofViolations(graph.graph)).toEqual([]);
   });
 
   it('accepts an armed pending-component RouteCheckedDI', async () => {
@@ -3190,7 +3157,7 @@ describe('route DI proofs', () => {
     expect(() => assertRouteDiProofs(graph.graph)).not.toThrow();
   });
 
-  it('requires an error-component proof when the route declares errorComponent', async () => {
+  it('asks no proof for an error component', async () => {
     const graph = await graphOf({
       'app.ts': `
         ${ROUTE_STUBS}
@@ -3219,9 +3186,7 @@ describe('route DI proofs', () => {
       `,
     });
 
-    expect(
-      routeDiProofViolations(graph.graph).map((violation) => violation.kind),
-    ).toContain('missing-error-proof');
+    expect(routeDiProofViolations(graph.graph)).toEqual([]);
   });
 });
 
@@ -3236,7 +3201,7 @@ declare function withRouteLoadError(config: unknown): unknown;
 `;
 
 describe('app config DI proofs', () => {
-  it('rejects a global error screen registered without an armed CanRun', async () => {
+  it('asks no proof for a global error screen registered in the config', async () => {
     const graph = await graphOf({
       'app.config.ts': `
         ${APP_CONFIG_STUBS}
@@ -3249,13 +3214,11 @@ describe('app config DI proofs', () => {
       `,
     });
 
-    expect(
-      routeDiProofViolations(graph.graph).map((violation) => violation.kind),
-    ).toContain('missing-global-error-proof');
-    expect(() => assertRouteDiProofs(graph.graph)).toThrow(/global error/i);
+    expect(routeDiProofViolations(graph.graph)).toEqual([]);
+    expect(() => assertRouteDiProofs(graph.graph)).not.toThrow();
   });
 
-  it('rejects a route-load error screen registered without an armed CanRun', async () => {
+  it('asks no proof for a route-load error screen registered in the config', async () => {
     const graph = await graphOf({
       'app.config.ts': `
         ${APP_CONFIG_STUBS}
@@ -3268,10 +3231,8 @@ describe('app config DI proofs', () => {
       `,
     });
 
-    expect(
-      routeDiProofViolations(graph.graph).map((violation) => violation.kind),
-    ).toContain('missing-route-load-error-proof');
-    expect(() => assertRouteDiProofs(graph.graph)).toThrow(/route-load error/i);
+    expect(routeDiProofViolations(graph.graph)).toEqual([]);
+    expect(() => assertRouteDiProofs(graph.graph)).not.toThrow();
   });
 
   it('accepts armed RouteExceptionComponentCheckedDI proofs next to craftAppConfig', async () => {

@@ -40,9 +40,9 @@ This application uses `@craft-ts/core`.
 - Skills: `node_modules/@craft-ts/mcp/skills`
 
 `yield*` every Craft reader. Keep authored code within Craft's primitives and
-service model. Mount Craft components with `loadCraftComponent(...)` and keep a
-per-file `RouteCheckedDI` / `CanRun` proof: the component carries its dependency
-contract into the route. The `architecture/` suite is the graph contract: scaffold
+service model. Mount Craft components with `loadCraftComponent(...)`: the
+component carries its dependency contract into the route, and the start call
+(`bootstrapCraft` and its siblings) checks it. Write no route DI proof. The `architecture/` suite is the graph contract: scaffold
 at bootstrap, run it during a feature. Do not add an architecture rule for
 the feature.
 ```
@@ -113,7 +113,7 @@ Skills follow the [Agent Skills](https://agentskills.io/specification) layout
 | `migrate-to-craft-ts`         | `craft-migrate` then manual diagnostics                                                 |
 
 The [architecture suite](/guide/testing/architecture) is the app's graph
-contract (unique HTTP, unique identities, armed route DI proofs, folder
+contract (unique HTTP, unique identities, exception coverage, folder
 lanes). Scaffold it at app start or at the end of `craft-migrate`. During a
 feature, run the suite that already exists. Do not add an architecture rule for the feature.
 Add a new `it()` only when a bad pattern is spotted, so it cannot recur. If
