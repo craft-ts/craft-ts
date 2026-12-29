@@ -215,9 +215,9 @@ replaced or refused. See
   or its `toRoutes()`. When a page with navigations comes from a bare
   `loadComponent`, or children from a plain array, the application does not start:
   the message says to use `loadCraftComponent`, or a collection, first.
-- A component that answers with a table whose names are not certain (an optional
-  key, a condition) has the needs of its links kept, but the waits inside such an
-  answer are not checked. Write the table in place.
+- A component that answers with a table chosen by a condition has the needs of its
+  links kept, but the waits inside its answers are not checked. Write the table in
+  place, with the condition inside the answer.
 - `renameNavigations` applies to a rendered node, not to the definition of a
   component. A `matchNode` or a `headingSection` has no `.pipe`: wrap it in an
   element.
