@@ -62,9 +62,9 @@ describe('routes migration', () => {
     expect(output).toMatch(/craftRoute\(["']["'], \{/);
     expect(output).toContain('...loadCraftComponent');
     expect(output).toMatch(/withRetry\(import\(["']\.\/profile-page["']\)\)/);
-    expect(output).toContain(
-      'type _CheckProfileDI = ValidateCascadeRoutesFile<never, Router, typeof routes>;',
-    );
+    // The start call checks providers: no hand-written proof.
+    expect(output).not.toContain('ValidateCascadeRoutesFile');
+    expect(output).not.toContain('CanRun');
     expect(output).not.toContain('Routes }');
 
     expect(migrateRoutesSourceFile(sourceFile)).toEqual([]);
@@ -143,9 +143,9 @@ describe('routes migration', () => {
     const output = sourceFile.getFullText();
 
     expect(output).toMatch(/\.withParent<ParentRoutes<["']profile["']>>\(\)/);
-    expect(output).toMatch(
-      /ValidateCascadeRoutesFile<["']AuthenticatedUser["'], Router, typeof adminRoutes>/,
-    );
+    // `parentNames` is still accepted, and no longer writes anything.
+    expect(output).not.toContain('ValidateCascadeRoutesFile');
+    expect(output).not.toContain('AuthenticatedUser');
   });
 
   it('keeps nested Angular routes intact and recommends a lazy split', () => {

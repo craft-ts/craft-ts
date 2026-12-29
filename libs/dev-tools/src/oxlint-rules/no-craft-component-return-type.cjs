@@ -14,9 +14,9 @@ module.exports = {
       forbidden:
         'Do not annotate a craftComponent result. Keep the inferred type so its dependency and template contracts remain available.',
       erasedAnnotation:
-        'Do not type a component with CraftComponent<…>: the annotation drops its dependency contract, its exceptions and its heading need, and DI proofs then refuse it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.',
+        'Do not type a component with CraftComponent<…>: the annotation drops its dependency contract, its exceptions and its heading need, and the route check then refuses it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.',
       erasedAssertion:
-        'Do not assert a component to CraftComponent<…>: the assertion drops its dependency contract, its exceptions and its heading need, and DI proofs then refuse it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.',
+        'Do not assert a component to CraftComponent<…>: the assertion drops its dependency contract, its exceptions and its heading need, and the route check then refuses it. Keep the inferred type, or seal it at the boundary with sealComponent(Component) to keep every contract without the template tree.',
       removeAnnotation: 'Remove the annotation and keep the inferred type.',
     },
   },

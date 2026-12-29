@@ -79,7 +79,7 @@ Options:
   --no-oxlint                  Do not run Oxlint --fix after writes.
   --collection-name <name>     Override the inferred root routes name.
   --parent-mount <path>        Pin a route collection to its parent mount.
-  --parent-names <a,b>         Named providers inherited by the route collection.
+  --parent-names <a,b>         Ignored: the start call checks providers.
 `);
 }
 

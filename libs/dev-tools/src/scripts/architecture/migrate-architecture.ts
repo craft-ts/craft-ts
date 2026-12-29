@@ -63,7 +63,7 @@ const RULES = [
     file: 'route-di-proofs.spec.ts',
     helper: 'assertRouteDiProofs',
     describe: 'assertRouteDiProofs',
-    it: 'requires a DI proof on every routed component and app-config error screen',
+    it: 'requires exhaustive route exception handling',
     call: 'assertRouteDiProofs(graph.graph)',
   },
   {

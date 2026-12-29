@@ -7,7 +7,7 @@ describe('assertRouteDiProofs', () => {
   beforeAll(async () => {
     graph = await loadArchitectureGraph();
   }, 180_000);
-  it('requires a DI proof on every routed component and app-config error screen', () => {
+  it('requires exhaustive route exception handling', () => {
     assertRouteDiProofs(graph.graph);
   });
 });

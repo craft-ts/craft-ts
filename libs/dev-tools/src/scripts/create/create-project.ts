@@ -480,8 +480,11 @@ bootstrapCraft.
     When a form commits a draft on submit, bind its fields with insertForm and
     CraftFieldDirective. Keep native submit for local actions; use insertFormSubmit
     to connect a mutation. A lone live input does not require a form.
-5. Use craftComponent, craftRoutes, ComponentDepsOf and the route DI proof;
-   do not introduce Angular decorators or inject().
+5. Use craftComponent and craftRoutes; do not introduce Angular decorators or
+   inject(). Write no route DI proof: bootstrapCraft checks that every route,
+   screen and root component finds its services. Pass routes.toRoutes()
+   directly, without annotating the list, and never use uncheckedAppConfig
+   outside tests.
 6. Keep translations in src/i18n/catalog.ts. Add locales with
    defineLocaleLike and project-specific tokens in project-tokens.ts.
    @craft-ts/i18n integrates with CraftTS: a token may resolve a service or
@@ -2177,14 +2180,6 @@ const NOT_FOUND_ROUTE = `  // Any other address. Keep it last: a route written a
     ),
   }, {}),`;
 
-const NOT_FOUND_PROOF = `type _CheckNotFoundPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./not-found-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: not-found-page'
->;
-type _CanRunNotFoundPage = CanRun<_CheckNotFoundPageDI>;`;
-
 function routesTs(context: TemplateContext): string {
   if (!context.config.demoPages) return domainRoutesTs(context);
   const httpErrorHandler =
@@ -2212,10 +2207,7 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
   type CraftRouteExceptionType,
-  type RouteCheckedDI,
 ${ROUTE_REGISTRY_IMPORTS}} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
@@ -2254,32 +2246,6 @@ ${NOT_FOUND_ROUTE}
 
 assertExhaustiveRouteExceptions(appRoutes);
 
-type _CheckHomePageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./home-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: home-page'
->;
-type _CanRunHomePage = CanRun<_CheckHomePageDI>;
-
-type _CheckAboutPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./about-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: about-page'
->;
-type _CanRunAboutPage = CanRun<_CheckAboutPageDI>;
-
-type _CheckServicesPageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./services-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: services-page'
->;
-type _CanRunServicesPage = CanRun<_CheckServicesPageDI>;
-
-${NOT_FOUND_PROOF}
-
 ${routePathList(['', 'about', 'services', '**'])}
 
 declare module '@craft-ts/core' {
@@ -2297,16 +2263,12 @@ ${registry}
 
 function domainRoutesTs(context: TemplateContext): string {
   const domain = context.config.domain;
-  const type = typeNameForTemplate(domain);
   return `/* oxlint-disable require-yield -- Route exception outcomes are synchronous by design. */
 import { loadCraftComponent } from '@craft-ts/component';
 import {
   assertExhaustiveRouteExceptions,
   craftRoute,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteCheckedDI,
 ${ROUTE_REGISTRY_IMPORTS}} from '@craft-ts/core';
 
 export const { appRoutes } = craftRoutes('app', [
@@ -2328,16 +2290,6 @@ ${NOT_FOUND_ROUTE}
 ]);
 
 assertExhaustiveRouteExceptions(appRoutes);
-
-type _Check${type}PageDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./features/${domain}/${domain}-page'))['default']>,
-  'CraftRouter',
-  never,
-  'component: ${domain}-page'
->;
-type _CanRun${type}Page = CanRun<_Check${type}PageDI>;
-
-${NOT_FOUND_PROOF}
 
 ${routePathList(['', domain, '**'])}
 
@@ -3662,7 +3614,7 @@ function readme(context: TemplateContext): string {
     '',
     'architecture/ is the dependency-graph contract. It runs without booting the',
     'browser and catches duplicate HTTP ownership, dependency cycles, declarative',
-    'graph violations, unnamed interactive elements and missing route DI proofs.',
+    'graph violations, unnamed interactive elements and missing exception handling.',
     'Run it after structural changes. Add a rule only for a recurring product',
     'invariant that the baseline helpers do not cover; do not add one test per',
     'feature.',

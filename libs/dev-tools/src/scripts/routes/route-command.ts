@@ -53,8 +53,6 @@ const nodeRouteFileSystem: RouteFileSystem = {
 };
 
 /** What every mounted page gets from the router, whatever the app provides. */
-const ROUTER_NAMES = "'CraftRouter' | 'CraftActivatedRoute'";
-
 export type RouteCommandDiagnostic = {
   code:
     | 'AMBIGUOUS_PARENT'
@@ -246,11 +244,7 @@ export async function runRouteAdd(
       ? new Set<string>()
       : await captureRouteOxlintBaseline(rootDir, sourceRoot, plan.files);
 
-  const targetCollection = ensureFeatureCollection(
-    project,
-    featureDecision,
-    parent.collection,
-  );
+  const targetCollection = ensureFeatureCollection(project, featureDecision);
   if (hasRoutePath(targetCollection.routes, featureDecision.localRoutePath)) {
     if (
       routeMatchesRequest(
@@ -445,27 +439,18 @@ export async function runRouteSplit(
     .getImportDeclarations()
     .map((declaration) => declaration.getText())
     .join('\n');
-  const context = readCascadeContext(parent.collection);
   const target = project.createSourceFile(
     targetFilePath,
     `${imports}\n\nexport const { ${routesName} } = craftRoutes(${quote(collectionName)}, [\n${movedText
       .map((text) => `  ${text}`)
       .join(',\n')}\n]).withParent<ParentRoutes<${quote(prefix)}>>();\n\n` +
-      `assertExhaustiveRouteExceptions(${routesName});\n\n` +
-      `type _Check${toPascalCase(collectionName)}DI = ValidateCascadeRoutesFile<${
-        context.names
-      }, ${context.values}, typeof ${routesName}>;\n` +
-      `type _CanRun${toPascalCase(collectionName)} = CanRun<_Check${toPascalCase(
-        collectionName,
-      )}DI>;\n`,
+      `assertExhaustiveRouteExceptions(${routesName});\n`,
     { overwrite: false },
   );
   rewriteRelativeSpecifiers(target, parent.collection.sourceFile.getFilePath());
   ensureImport(target, 'craftRoutes');
   ensureImport(target, 'assertExhaustiveRouteExceptions');
   ensureTypeImport(target, 'ParentRoutes');
-  ensureTypeImport(target, 'ValidateCascadeRoutesFile');
-  ensureTypeImport(target, 'CanRun');
   rewireMovedHelpers(project, parent.collection, target, helperRenames);
   if (matches.some((element) => element.getText().includes('loadChildren'))) {
     ensureChildMountCheck(target, routesName);
@@ -855,7 +840,6 @@ function decideFeatureTarget(
 function ensureFeatureCollection(
   project: Project,
   decision: ReturnType<typeof decideFeatureTarget>,
-  parent: RouteCollection,
 ): RouteCollection {
   const existing = discoverRouteCollections(
     project,
@@ -867,24 +851,17 @@ function ensureFeatureCollection(
   );
   if (existing) return existing;
   const routesName = `${uncapitalize(toPascalCase(decision.collectionName))}Routes`;
-  const context = readCascadeContext(parent);
   const parentSuffix = decision.parentMount
     ? `.withParent<ParentRoutes<${quote(decision.parentMount)}>>()`
     : '';
   const sourceFile = project.createSourceFile(
     decision.targetFilePath,
-    `import { assertExhaustiveRouteExceptions, craftRoutes, type CanRun, type ParentRoutes, type ValidateCascadeRoutesFile } from '@craft-ts/core';\n` +
+    `import { assertExhaustiveRouteExceptions, craftRoutes, type ParentRoutes } from '@craft-ts/core';\n` +
       `\n` +
       `export const { ${routesName} } = craftRoutes(${quote(
         decision.collectionName,
       )}, [])${parentSuffix};\n\n` +
-      `assertExhaustiveRouteExceptions(${routesName});\n\n` +
-      `type _Check${toPascalCase(
-        decision.collectionName,
-      )}DI = ValidateCascadeRoutesFile<${context.names}, ${context.values}, typeof ${routesName}>;\n` +
-      `type _CanRun${toPascalCase(decision.collectionName)} = CanRun<_Check${toPascalCase(
-        decision.collectionName,
-      )}DI>;\n`,
+      `assertExhaustiveRouteExceptions(${routesName});\n`,
     { overwrite: false },
   );
   const created = discoverRouteCollections(
@@ -1019,45 +996,6 @@ function ensureCollectionBookkeeping(collection: RouteCollection): void {
       `assertExhaustiveRouteExceptions(${collection.routesName});`,
     ]);
   }
-  if (!hasCascadeCheck(collection)) {
-    ensureTypeImport(collection.sourceFile, 'ValidateCascadeRoutesFile');
-    ensureTypeImport(collection.sourceFile, 'CanRun');
-    const suffix = toPascalCase(collection.collectionName);
-    appendStatements(collection.sourceFile, [
-      `type _Check${suffix}DI = ValidateCascadeRoutesFile<${ROUTER_NAMES}, never, typeof ${collection.routesName}>;`,
-      `type _CanRun${suffix} = CanRun<_Check${suffix}DI>;`,
-    ]);
-  }
-}
-
-function hasCascadeCheck(collection: RouteCollection): boolean {
-  return collection.sourceFile.getTypeAliases().some((alias) => {
-    const type = alias.getTypeNode();
-    return (
-      Node.isTypeReference(type) &&
-      type.getTypeName().getText() === 'ValidateCascadeRoutesFile' &&
-      type.getTypeArguments()[2]?.getText() ===
-        `typeof ${collection.routesName}`
-    );
-  });
-}
-
-function readCascadeContext(collection: RouteCollection): {
-  names: string;
-  values: string;
-} {
-  for (const alias of collection.sourceFile.getTypeAliases()) {
-    const type = alias.getTypeNode();
-    if (!Node.isTypeReference(type)) continue;
-    if (type.getTypeName().getText() !== 'ValidateCascadeRoutesFile') continue;
-    const args = type.getTypeArguments();
-    if (args[2]?.getText() !== `typeof ${collection.routesName}`) continue;
-    return {
-      names: args[0]?.getText() ?? ROUTER_NAMES,
-      values: args[1]?.getText() ?? 'never',
-    };
-  }
-  return { names: ROUTER_NAMES, values: 'never' };
 }
 
 type RoutePathList = {
