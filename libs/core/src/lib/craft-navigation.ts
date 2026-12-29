@@ -1,0 +1,306 @@
+import type { ComponentDepsOf } from './branded-component/branded-component';
+import { SERVICE_YIELD_REQUEST_MARKER } from './craft-generator-runtime';
+import {
+  craftNodeDirective,
+  type CraftNodeDirective,
+} from './craft-node-directive';
+import type { CraftRouter, CraftRouterLinkInput } from './craft-router';
+import { ɵmountCraftRouterLink } from './craft-router-link-mount';
+import {
+  ɵinjectCraftHistory,
+  ɵinjectCraftRouterRuntime,
+} from './craft-router-tokens';
+import type {
+  ServiceTrackingMetadata,
+  ServiceYieldRequest,
+} from './craft-service';
+import {
+  CraftInjector,
+  CraftToken,
+  inject,
+  runInCraftContext,
+} from './host/craft-compat';
+import { untracked } from './host/craft-signal';
+import { executeYieldable } from './yieldable';
+
+// -----------------------------------------------------------------------------
+// Answers
+// -----------------------------------------------------------------------------
+
+/** The answer that goes back to the previous page. See {@link historyBack}. */
+export interface CraftHistoryBack {
+  readonly kind: 'craft-history-back';
+  /** Where the link points, and where it goes without a previous page. */
+  readonly fallback: CraftRouterLinkInput;
+}
+
+/** What a route, or a component above the link, answers to a navigation. */
+export type CraftNavigationAnswer = CraftRouterLinkInput | CraftHistoryBack;
+
+/**
+ * Answers a navigation with the browser's previous page. A link needs an
+ * address, for a middle click, a crawler or a page opened from a mail: it
+ * carries the one of `fallback`, which is also where a plain click goes when
+ * no page of the application comes before this one.
+ *
+ * ```ts
+ * handleNavigations: {
+ *   back: () => historyBack({ fallback: { to: 'products' } }),
+ * }
+ * ```
+ */
+export function historyBack(options: {
+  readonly fallback: CraftRouterLinkInput;
+}): CraftHistoryBack {
+  return { kind: 'craft-history-back', fallback: options.fallback };
+}
+
+/**
+ * A child route's answer that leaves the navigation to the route above it. The
+ * parent then answers for all its children, and the start of the application is
+ * refused when no route above does.
+ */
+export const parentRoute = { kind: 'craft-parent-route' } as const;
+
+export type CraftParentRouteAnswer = typeof parentRoute;
+
+// -----------------------------------------------------------------------------
+// The need, carried by the dependency maps
+// -----------------------------------------------------------------------------
+
+/**
+ * The function that answers a navigation. Two links of the same name with
+ * different data intersect their needs: TypeScript then gives the handler the
+ * union of the data, and refuses one that only accepts part of it.
+ */
+export type CraftNavigationHandler<Data> = (
+  data: Data,
+) => CraftNavigationAnswer | Generator<unknown, CraftNavigationAnswer, never>;
+
+export type CraftNavigationKey<Name extends string> = `navigation:${Name}`;
+
+type CraftNavigationTracking<Data> = {
+  derivedPropertiesUsed: { navigation: CraftNavigationHandler<Data> };
+  derivedPropertiesExposed: {};
+};
+
+/**
+ * A navigation is a need, like a service nobody provided yet. It has the shape
+ * of a dependency node, so the dependency maps carry it from the link to the
+ * route without knowing about navigations.
+ */
+export interface CraftNavigationNeed<Data>
+  extends CraftNavigationTracking<Data> {
+  providedIn: 'toProvide';
+  dependencies: {};
+  browserBoundary: false;
+  appStart: false;
+}
+
+/** The dependency map of one named link. */
+export type CraftNavigationNeedMap<Name extends string, Data> = {
+  [Key in CraftNavigationKey<Name>]: CraftNavigationNeed<Data>;
+};
+
+/** What `yield* navigate('name', data)` asks for. */
+export type CraftNavigationYieldRequest<
+  Name extends string,
+  Data,
+> = ServiceYieldRequest<
+  'toProvide',
+  Promise<boolean>,
+  ServiceTrackingMetadata<
+    CraftNavigationKey<Name>,
+    'toProvide',
+    Promise<boolean>,
+    never,
+    CraftNavigationTracking<Data>,
+    never,
+    false,
+    false
+  >
+>;
+
+/** The handler of each navigation in a map of missing providers. */
+export type CraftNavigationsOfMissing<Missing> = {
+  [Key in keyof Missing as Key extends CraftNavigationKey<infer Name>
+    ? Name
+    : never]: Missing[Key] extends {
+    derivedPropertiesUsed: { navigation: infer Handler };
+  }
+    ? Handler
+    : never;
+};
+
+/** The navigations a component contract leaves to what is above it. */
+export type CraftNavigationsOfDeps<Deps> = Deps extends {
+  missingProvider: infer Missing;
+}
+  ? CraftNavigationsOfMissing<Missing>
+  : {};
+
+/** The navigations a component leaves to what is above it. */
+export type CraftNavigationsOf<Component> = CraftNavigationsOfDeps<
+  ComponentDepsOf<Component>
+>;
+
+/** The provider names a table of answers stands for: not `parentRoute`. */
+export type CraftAnsweredNavigationKeys<Handlers> = {
+  [Name in keyof Handlers]: Handlers[Name] extends CraftParentRouteAnswer
+    ? never
+    : CraftNavigationKey<Extract<Name, string>>;
+}[keyof Handlers];
+
+// -----------------------------------------------------------------------------
+// Runtime: one table per route or component that answers, chained by injector
+// -----------------------------------------------------------------------------
+
+/** What `handleNavigations` holds, whatever the names and the data. */
+export type CraftNavigationTable = Readonly<
+  Record<string, CraftNavigationHandler<never> | CraftParentRouteAnswer>
+>;
+
+interface CraftNavigationScope {
+  /** Read at each answer: a component may render another table. */
+  readonly read: () => CraftNavigationTable;
+  /** Where the answers run: they read what the route provides. */
+  readonly injector: CraftInjector;
+  readonly parent: CraftNavigationScope | null;
+}
+
+const CRAFT_NAVIGATION_SCOPE = new CraftToken<CraftNavigationScope>(
+  'CraftNavigationScope',
+);
+
+/** The provider that makes an injector answer the navigations below it. */
+export function ɵprovideCraftNavigations(read: () => CraftNavigationTable) {
+  return {
+    provide: CRAFT_NAVIGATION_SCOPE,
+    useFactory: (): CraftNavigationScope => ({
+      read,
+      injector: inject(CraftInjector),
+      parent: inject(CRAFT_NAVIGATION_SCOPE, {
+        optional: true,
+        skipSelf: true,
+      }),
+    }),
+  };
+}
+
+function answerNavigation(
+  name: string,
+  data: unknown,
+  injector: CraftInjector,
+): CraftNavigationAnswer {
+  let scope = runInCraftContext(injector, () =>
+    inject(CRAFT_NAVIGATION_SCOPE, { optional: true }),
+  );
+  for (; scope; scope = scope.parent) {
+    const table = scope.read();
+    const handler = Object.hasOwn(table, name) ? table[name] : undefined;
+    if (typeof handler === 'function') {
+      return executeYieldable(
+        handler as (data: unknown) => CraftNavigationAnswer,
+        [data],
+        scope.injector,
+      );
+    }
+  }
+  throw new Error(
+    `Navigation "${name}" is not answered: no route or component above it lists "${name}" in handleNavigations. Fix: handleNavigations: { ${name}: () => ({ to: '…' }) } on the route.`,
+  );
+}
+
+function isHistoryBack(
+  answer: CraftNavigationAnswer,
+): answer is CraftHistoryBack {
+  return 'kind' in answer && answer.kind === 'craft-history-back';
+}
+
+function goBack(injector: CraftInjector): boolean {
+  return runInCraftContext(
+    injector,
+    () => ɵinjectCraftHistory()?.back?.() ?? false,
+  );
+}
+
+/** The name of the directive behind `a('name', …)`. */
+export const ɵCRAFT_NAMED_LINK = 'CraftNamedLink';
+
+/**
+ * What `a('name', { data })` mounts: the link asks the nearest answer above it
+ * for its address, again each time the data or what the answer reads changes.
+ */
+export function ɵcraftNamedLink(
+  name: string,
+  data: unknown,
+): CraftNodeDirective<Readonly<Record<never, never>>> {
+  return craftNodeDirective<Readonly<Record<never, never>>>(
+    ɵCRAFT_NAMED_LINK,
+    [],
+    (context) => {
+      let answer: CraftNavigationAnswer | null = null;
+      return ɵmountCraftRouterLink(context, {
+        read: () => {
+          const value =
+            typeof data === 'function'
+              ? executeYieldable(data as () => unknown, [], context.injector)
+              : (data ?? {});
+          // The data is not there yet: a link that leads nowhere, for now.
+          answer =
+            value === null || value === undefined
+              ? null
+              : answerNavigation(name, value, context.injector);
+          return answer && isHistoryBack(answer) ? answer.fallback : answer;
+        },
+        leave: () =>
+          answer !== null && isHistoryBack(answer) && goBack(context.injector),
+      });
+    },
+  );
+}
+
+/**
+ * Asks for a navigation without a link: after a mutation, from a button, from a
+ * service. It has the names, the data and the answers of the links.
+ *
+ * ```ts
+ * button({ *click() { yield* navigate('openProduct', { productId }); } }, 'Open')
+ * ```
+ *
+ * Resolves to `true` once the navigation has ended, like
+ * `CraftRouter.navigate`. The browser does not say when it has gone back: that
+ * answer resolves to `true` at once.
+ */
+export function navigate<const Name extends string>(
+  name: Name,
+): Generator<CraftNavigationYieldRequest<Name, {}>, Promise<boolean>, unknown>;
+export function navigate<const Name extends string, Data extends object>(
+  name: Name,
+  data: Data,
+): Generator<
+  CraftNavigationYieldRequest<Name, Data>,
+  Promise<boolean>,
+  unknown
+>;
+export function* navigate(
+  name: string,
+  data: object = {},
+): Generator<unknown, Promise<boolean>, Promise<boolean>> {
+  return yield {
+    [SERVICE_YIELD_REQUEST_MARKER]: true,
+    name: `navigation:${name}`,
+    providedIn: 'toProvide',
+    resolve: (injector: CraftInjector) =>
+      untracked(() => {
+        const answer = answerNavigation(name, data, injector);
+        const back = isHistoryBack(answer);
+        if (back && goBack(injector)) return Promise.resolve(true);
+        const router = runInCraftContext(
+          injector,
+          () => ɵinjectCraftRouterRuntime() as CraftRouter,
+        );
+        return router.navigate(back ? answer.fallback : answer);
+      }),
+  };
+}

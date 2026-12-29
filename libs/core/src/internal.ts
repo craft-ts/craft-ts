@@ -325,3 +325,13 @@ export {
 export { ɵkeepTemplateFieldState } from './lib/form/field-state-attributes';
 // Named by the declarations of a package that exports a `craftAwait` program.
 export { ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER } from './lib/craft-generator-runtime';
+// Behind `a('name', …)` and `handleNavigations(children, …)` in `@craft-ts/component`.
+export {
+  ɵcraftNamedLink,
+  ɵCRAFT_NAMED_LINK,
+  ɵprovideCraftNavigations,
+} from './lib/craft-navigation';
+export type {
+  CraftAnsweredNavigationKeys as ɵCraftAnsweredNavigationKeys,
+  CraftNavigationsOfDeps as ɵCraftNavigationsOfDeps,
+} from './lib/craft-navigation';

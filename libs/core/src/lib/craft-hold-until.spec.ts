@@ -256,8 +256,8 @@ describe('holdUntil — typage', () => {
 
   it('refuses the removed `resolve` field', () => {
     craftRoute('slow', {
-      // @ts-expect-error `resolve` is gone: name the query with `holdUntil`
       component: Stub,
+      // @ts-expect-error `resolve` is gone: name the query with `holdUntil`
       resolve: function* () {
         return 1;
       },

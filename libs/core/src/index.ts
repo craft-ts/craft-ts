@@ -994,6 +994,21 @@ export {
   type UnknownComponentDependencies,
 } from './lib/branded-component/branded-component';
 export * from './lib/craft-app-config';
+export {
+  historyBack,
+  navigate,
+  parentRoute,
+  type CraftHistoryBack,
+  type CraftNavigationAnswer,
+  type CraftNavigationHandler,
+  type CraftNavigationKey,
+  type CraftNavigationNeed,
+  type CraftNavigationNeedMap,
+  type CraftNavigationsOf,
+  type CraftNavigationTable,
+  type CraftNavigationYieldRequest,
+  type CraftParentRouteAnswer,
+} from './lib/craft-navigation';
 export * from './lib/craft-router';
 export {
   withScrollRestoration,

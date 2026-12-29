@@ -178,7 +178,9 @@ type InjectedErrorMessage<
   Name extends string,
   Context extends string,
   Dependency,
-> = `Missing provider for the ${Name} service in ${Context}${ProviderFix<Name, Dependency>}`;
+> = Name extends `navigation:${infer Navigation}`
+  ? `Navigation "${Navigation}" is not answered in ${Context}. Fix: list "${Navigation}" in handleNavigations of this route, or of a route above it`
+  : `Missing provider for the ${Name} service in ${Context}${ProviderFix<Name, Dependency>}`;
 
 type InputErrorMessagesFromNames<
   Names extends readonly unknown[],
