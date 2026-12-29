@@ -17,6 +17,7 @@
 
 ### 📝 Notes
 
+- **core:** the check of the start call no longer stops with TS2589 on a large route collection ([#259](https://github.com/craft-ts/craft-ts/issues/259)). Its cost grew with the square of the number of routes; it is now the sum of the routes. A collection of 1,000 minimal routes, or of 500 routes with services, guards and screens, stays under a third of TypeScript's limit. The messages are the same and no application code changes. The check also reports a service missing from a guard, a title or a provider of a child route when the page of a parent route reads a service the application provides: it used to say nothing there.
 - **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
 
 ## 0.23.0 (2026-12-29)
