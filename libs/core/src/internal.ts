@@ -329,6 +329,7 @@ export { ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER } from './lib/craft-generator-runt
 export {
   ɵcraftNamedLink,
   ɵCRAFT_NAMED_LINK,
+  ɵCraftNavigationNames,
   ɵprovideCraftNavigations,
 } from './lib/craft-navigation';
 export type {

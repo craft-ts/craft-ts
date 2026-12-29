@@ -7,7 +7,7 @@ import type {
   ɵCraftNavigationsOfDeps,
 } from '@craft-ts/core/internal';
 import {
-  CRAFT_NODE,
+  ɵpipeableNode,
   type CraftNodeChildren,
   type CraftNodeChildrenDependencies,
   type NavigationsNode,
@@ -22,7 +22,10 @@ type YieldedBy<Handlers> = Handlers[keyof Handlers] extends (
   : never;
 
 /** What a component rendering these children, and only them, would need. */
-type NeedsOfChildren<Children, Yielded = never> = CraftComponentDependencies<
+export type NeedsOfChildren<
+  Children,
+  Yielded = never,
+> = CraftComponentDependencies<
   Yielded,
   unknown,
   readonly [],
@@ -30,7 +33,7 @@ type NeedsOfChildren<Children, Yielded = never> = CraftComponentDependencies<
   CraftNodeChildrenDependencies<Children>
 >;
 
-type NavigationsOfChildren<Children> = ɵCraftNavigationsOfDeps<
+export type NavigationsOfChildren<Children> = ɵCraftNavigationsOfDeps<
   NeedsOfChildren<Children>
 >;
 
@@ -89,5 +92,5 @@ export function handleNavigations<
   >,
   Children
 > {
-  return { kind: 'navigations', [CRAFT_NODE]: true, table: handlers, children };
+  return ɵpipeableNode({ kind: 'navigations', table: handlers, children });
 }

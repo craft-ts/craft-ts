@@ -160,9 +160,25 @@ export type CraftNavigationTable = Readonly<
   Record<string, CraftNavigationHandler<never> | CraftParentRouteAnswer>
 >;
 
+/**
+ * A scope that answers nothing: the navigations below it go on rising under
+ * another name.
+ */
+export class ɵCraftNavigationNames<
+  const Names extends Readonly<Record<string, string>> = Readonly<
+    Record<string, string>
+  >,
+> {
+  readonly names: Names;
+
+  constructor(names: Names) {
+    this.names = names;
+  }
+}
+
 interface CraftNavigationScope {
   /** Read at each answer: a component may render another table. */
-  readonly read: () => CraftNavigationTable;
+  readonly read: () => CraftNavigationTable | ɵCraftNavigationNames;
   /** Where the answers run: they read what the route provides. */
   readonly injector: CraftInjector;
   readonly parent: CraftNavigationScope | null;
@@ -172,8 +188,8 @@ const CRAFT_NAVIGATION_SCOPE = new CraftToken<CraftNavigationScope>(
   'CraftNavigationScope',
 );
 
-/** The provider that makes an injector answer the navigations below it. */
-export function ɵprovideCraftNavigations(read: () => CraftNavigationTable) {
+/** The provider that makes an injector answer, or rename, the navigations below it. */
+export function ɵprovideCraftNavigations(read: CraftNavigationScope['read']) {
   return {
     provide: CRAFT_NAVIGATION_SCOPE,
     useFactory: (): CraftNavigationScope => ({
@@ -197,6 +213,11 @@ function answerNavigation(
   );
   for (; scope; scope = scope.parent) {
     const table = scope.read();
+    if (table instanceof ɵCraftNavigationNames) {
+      // One lookup for one scope: exchanging two names does not loop.
+      if (Object.hasOwn(table.names, name)) name = table.names[name];
+      continue;
+    }
     const handler = Object.hasOwn(table, name) ? table[name] : undefined;
     if (typeof handler === 'function') {
       return executeYieldable(

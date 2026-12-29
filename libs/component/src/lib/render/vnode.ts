@@ -38,7 +38,11 @@ import {
   isCraftNodeDirective,
   isGenerator,
 } from '@craft-ts/core';
-import { ɵCRAFT_NAMED_LINK } from '@craft-ts/core/internal';
+import {
+  ɵCRAFT_NAMED_LINK,
+  ɵCraftNavigationNames,
+} from '@craft-ts/core/internal';
+import type { RenameNavigationsPipe } from '../rename-navigations';
 import type {
   CraftComponent,
   CraftDirectiveTemplateDependencies,
@@ -814,7 +818,7 @@ export type CraftNodePipe<
   Tag extends string = string,
   Props extends object = Readonly<Record<string, unknown>>,
   LocalName extends string | undefined = string | undefined,
-> = {
+> = RenameNavigationsPipe & {
   <Directive extends CraftDirective>(
     directive: (Directive extends ScheduleForDirective ? never : Directive) &
       (Directive extends CatchDirective<infer Handlers extends CatchHandlers>
@@ -1048,6 +1052,7 @@ export interface CatchNode<
   readonly source: CraftNode;
   readonly handlers: Handlers;
   readonly position: Position;
+  readonly pipe: RenameNavigationsPipe;
 }
 
 export interface FieldErrorNode<
@@ -1214,6 +1219,7 @@ export interface IfNode<
   readonly conditionName: ConditionName;
   readonly whenTrue: () => TrueChildren;
   readonly whenFalse?: () => FalseChildren;
+  readonly pipe: RenameNavigationsPipe;
 }
 
 /**
@@ -1294,8 +1300,16 @@ export interface NavigationsNode<
     > {
   readonly kind: 'navigations';
   readonly [CRAFT_NODE]: true;
-  readonly table: CraftNavigationTable;
+  readonly table: CraftNavigationTable | ɵCraftNavigationNames;
   readonly children: Children;
+  readonly pipe: CraftNodePipe<
+    Dependencies,
+    CraftNodeChildrenExceptions<Children>,
+    CraftNodeChildrenRawFieldExceptions<Children>,
+    CraftNodeChildrenAsyncSources<Children>,
+    CraftNodeChildrenSettledExceptions<Children>,
+    CraftNodeChildrenChannels<Children>
+  >;
 }
 
 export type DeferTrigger = 'immediate' | 'idle' | 'viewport' | 'interaction';
@@ -1320,6 +1334,7 @@ export interface DeferNode<
   readonly placeholder?: () => CraftNodeChildren;
   readonly loading?: () => CraftNodeChildren;
   readonly error?: (error: unknown) => CraftNodeChildren;
+  readonly pipe: RenameNavigationsPipe;
 }
 
 /**
@@ -1987,6 +2002,7 @@ function withPipe(node: any): any {
     // The next directive wraps this node: it must be a marked one too.
     pipe: ((
       directive:
+        | ɵCraftNavigationNames
         | CraftDirective
         | CraftNodeDirective<any>
         | ScheduleForDirective
@@ -2005,6 +2021,7 @@ export class ɵPipeableNode {
 
   pipe(
     directive:
+      | ɵCraftNavigationNames
       | CraftDirective
       | CraftNodeDirective<any>
       | ScheduleForDirective
@@ -2016,6 +2033,13 @@ export class ɵPipeableNode {
 
 // On the prototype: a node pays nothing for its mark.
 Object.defineProperty(ɵPipeableNode.prototype, CRAFT_NODE, { value: true });
+
+/** A node of these fields, with the shared `pipe` of {@link ɵPipeableNode}. */
+export function ɵpipeableNode<Node extends CraftNode>(
+  fields: Omit<Node, 'pipe' | typeof CRAFT_NODE>,
+): Node {
+  return Object.assign(new ɵPipeableNode(), fields) as unknown as Node;
+}
 
 /** The element node `h()` builds. */
 export class ɵElementVNode extends ɵPipeableNode {
@@ -2056,11 +2080,16 @@ export class ɵComponentVNode extends ɵPipeableNode {
 export function pipeCraftNode(
   node: CraftNode,
   directive:
+    | ɵCraftNavigationNames
     | CraftDirective
     | CraftNodeDirective<any>
     | ScheduleForDirective
     | CraftHostType<unknown>,
 ): CraftNode {
+  if (directive instanceof ɵCraftNavigationNames) {
+    return withPipe({ kind: 'navigations', table: directive, children: node });
+  }
+
   if (isEventActionDirective(directive)) {
     return applyEventAction(node, directive[EVENT_ACTION]);
   }
@@ -2104,13 +2133,12 @@ export function pipeCraftNode(
       readonly handlers: CatchHandlers;
       readonly position: CatchPosition;
     };
-    return {
+    return withPipe({
       kind: 'catch',
-      [CRAFT_NODE]: true,
       source: node,
       handlers: definition.handlers,
       position: definition.position,
-    } as CatchNode;
+    } as CatchNode);
   }
 
   const pendingNodeDefinition = (
