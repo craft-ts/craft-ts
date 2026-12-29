@@ -365,6 +365,23 @@ describe('a link that leads nowhere', () => {
     // @ts-expect-error remove data, or read it from a service
     a('open', { data: undefined }, 'Voir');
   });
+
+  it('nor one whose data reader waits for an argument nobody gives', () => {
+    const read = (row: { id: string }) => ({ id: row.id });
+    function* readLater(row: { id: string }) {
+      return row;
+    }
+    // @ts-expect-error a link calls its reader without argument
+    a('open', { data: read }, 'Voir');
+    // @ts-expect-error nor without children
+    a('open', { data: read });
+    // @ts-expect-error nor when the reader may be missing
+    a('open', {} as { data?: typeof read }, 'Voir');
+    // @ts-expect-error a generator neither
+    a('open', { data: readLater }, 'Voir');
+    a('open', { data: (row?: { id: string }) => ({ id: row?.id }) }, 'Voir');
+    a('open', { data: () => read({ id: 'p1' }) }, 'Voir');
+  });
 });
 
 describe('a link that may have an address, or data', () => {

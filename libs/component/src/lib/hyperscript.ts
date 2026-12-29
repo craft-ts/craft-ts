@@ -680,12 +680,28 @@ type HasHref<Props> = [
   ? true
   : false;
 
-/** `data: undefined` written as is: no service will ever give this data. */
+/**
+ * `data: undefined` written as is, no service will ever give this data; and a
+ * reader that waits for an argument.
+ */
 type WrittenDataCheck<Props> = Props extends { readonly data: undefined }
   ? {
       readonly ERROR_this_link_gives_no_data: 'Remove data, or read it from a service: data: Service.field';
     }
-  : unknown;
+  : Props extends { readonly data?: infer Source }
+    ? [ReaderWithArgument<Source>] extends [never]
+      ? unknown
+      : {
+          readonly data?: 'The link calls this function without argument. Fix: data: () => read(row)';
+        }
+    : unknown;
+
+/** A function the link cannot call: it needs what nobody gives it. */
+type ReaderWithArgument<Source> = Source extends (...args: never[]) => unknown
+  ? Source extends () => unknown
+    ? never
+    : Source
+  : never;
 
 /**
  * What a named link gives to the route: what `data` is, or returns. A link that
