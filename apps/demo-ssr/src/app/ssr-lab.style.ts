@@ -11,6 +11,7 @@ import {
   alignContent,
   alignItems,
   ariaCurrent,
+  asyncSlot,
   at,
   bg,
   blockSize,
@@ -353,6 +354,12 @@ const pulse = keyframes('ssrLabPulse', {
 
 export const page = craftStyles('ssrPage', {
   root: [display.grid, gap(space(6))],
+  /** The blocks of a page whose data arrives after its own feedback. */
+  waitingSections: [
+    display.grid,
+    gap(space(6)),
+    asyncSlot.shift('The lab shows the pending block making way for the data.'),
+  ],
   hero: [display.grid, gap(space(2)), maxInlineSize(unit.rem(52))],
   eyebrow: [
     font(text.xs),
@@ -388,6 +395,9 @@ export const page = craftStyles('ssrPage', {
     ]),
   ],
   notFound: [justifyItems.start],
+  waitingCard: [
+    asyncSlot.shift('The loading line stands where the product list lands.'),
+  ],
   cardTitle: [font(text.lg), fontWeight(num(700))],
   text: [color(tone.body), lineHeight(num(1.55))],
   list: [
