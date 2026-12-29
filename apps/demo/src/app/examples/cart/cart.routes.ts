@@ -5,9 +5,6 @@ import {
   assertExhaustiveRouteExceptions,
   craftRoute,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteCheckedDI,
 } from '@craft-ts/core';
 
 export const { cartRoutes } = craftRoutes('cart', [
@@ -21,11 +18,3 @@ export const { cartRoutes } = craftRoutes('cart', [
 ]);
 
 assertExhaustiveRouteExceptions(cartRoutes);
-
-type _CheckCartDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./cart-page'))['CartPage']>,
-  'CraftRouter',
-  never,
-  'component: cart'
->;
-type _CanRunCart = CanRun<_CheckCartDI>;

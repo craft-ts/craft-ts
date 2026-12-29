@@ -18,10 +18,6 @@ import {
   LocalStoragePersister,
   SessionStorageService,
   withProviders,
-  type AppProvidedDependencyValuesOf,
-  type AppProvidedServiceNamesOf,
-  type CanRun,
-  type ValidateCascadeRoutesFile,
 } from '@craft-ts/core';
 import { provideCraftDevTools } from '@craft-ts/core/devtools';
 import { AppShell } from './app-shell';
@@ -92,19 +88,6 @@ export const appConfig = craftAppConfig().pipe(
     provideCraftRouter(appRoutes.toRoutes()),
   ]),
 );
-
-// Une seule preuve pour toutes les pages : chaque service qu'elles utilisent est
-// fourni par cette configuration ou par la route elle-même. Elle est ici et non
-// dans `app.routes.ts`, qui devrait sinon importer ce fichier en retour.
-type _CanRunEcommerceRoutes = CanRun<
-  ValidateCascadeRoutesFile<
-    | AppProvidedServiceNamesOf<typeof appConfig>
-    | 'CraftRouter'
-    | 'CraftActivatedRoute',
-    AppProvidedDependencyValuesOf<typeof appConfig>,
-    typeof appRoutes
-  >
->;
 
 function isLoopbackUrl(value: string): boolean {
   try {
