@@ -262,13 +262,16 @@ export const CASES = {
   rows: () => ({ providers: [provideCraftRootComponent(Rows)] }),
   numbers: () => ({ providers: [provideCraftRootComponent(Numbers)] }),
   media: () => ({
-    providers: [provideCraftRootComponent(Media), ...provideCraftBrowser()],
+    providers: [
+      provideCraftRootComponent(Media),
+      ...provideCraftBrowser(),
+    ] as const,
   }),
   replayed: () => ({
-    providers: [provideCraftRootComponent(Replayed), ...replayable()],
+    providers: [provideCraftRootComponent(Replayed), ...replayable()] as const,
   }),
   copy: () => ({
-    providers: [provideCraftRootComponent(Copy), ...replayable()],
+    providers: [provideCraftRootComponent(Copy), ...replayable()] as const,
   }),
 } as const;
 
