@@ -1,3 +1,9 @@
+## Unreleased
+
+### 📝 Notes
+
+- **dev-tools:** the generated architecture suite now loads the dependency graph once per run and reads it back from a cache. An existing project keeps its own files and keeps working, but `craft-migrate-architecture --check` reports them as drifted. To take the faster version, run `craft-migrate-architecture --write` and review the diff: it overwrites the generated files. Spec files you added to that suite then share one process, so keep mutable state inside the tests.
+
 ## 0.22.0 (2026-12-28)
 
 ### 📝 Notes
