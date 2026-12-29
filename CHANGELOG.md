@@ -1,4 +1,4 @@
-## Unreleased
+## 0.24.0 (2026-12-29)
 
 ### ⚠️ Breaking changes
 
@@ -20,6 +20,30 @@
 
 - **core:** the check of the start call no longer stops with TS2589 on a large route collection ([#259](https://github.com/craft-ts/craft-ts/issues/259)). Its cost grew with the square of the number of routes; it is now the sum of the routes. A collection of 1,000 minimal routes, or of 500 routes with services, guards and screens, stays under a third of TypeScript's limit. Existing messages are the same.
 - **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
+
+### Liste des commits
+
+#### 🩹 Fixes
+
+- **browser:** keep the services the element directives read ([35561c2e1](https://github.com/craft-ts/craft-ts/commit/35561c2e1))
+- **component:** garder les services lus avec `row()` dans forNode ([5eba4a997](https://github.com/craft-ts/craft-ts/commit/5eba4a997))
+- **component:** keep the services an event action reads ([555de2898](https://github.com/craft-ts/craft-ts/commit/555de2898))
+- **component:** keep the services an input reads ([eb0da6fd2](https://github.com/craft-ts/craft-ts/commit/eb0da6fd2))
+- **component:** keep the services an element without children reads ([8b0a520c1](https://github.com/craft-ts/craft-ts/commit/8b0a520c1))
+- **component:** keep the services an error screen of a field reads ([8a63d8c6c](https://github.com/craft-ts/craft-ts/commit/8a63d8c6c))
+- **component:** keep the services a fallback reads ([af033fc5f](https://github.com/craft-ts/craft-ts/commit/af033fc5f))
+- **component:** keep the services a directive adds to a component ([db3b211be](https://github.com/craft-ts/craft-ts/commit/db3b211be))
+- **component:** écrire les dépendances résolues dans les fichiers de déclaration ([a65fc4d10](https://github.com/craft-ts/craft-ts/commit/a65fc4d10))
+- **core:** keep the service a bound field is read from ([c05ae9cab](https://github.com/craft-ts/craft-ts/commit/c05ae9cab))
+- **core:** keep the services the drag and swipe callbacks read ([8b26c478a](https://github.com/craft-ts/craft-ts/commit/8b26c478a))
+- **core:** keep what a handler reads beside a state method ([ca0ba02db](https://github.com/craft-ts/craft-ts/commit/ca0ba02db))
+- **core:** check a large route collection at start without TS2589 ([a48a06282](https://github.com/craft-ts/craft-ts/commit/a48a06282))
+- **demo-ecommerce:** open products with real links ([1e9a43502](https://github.com/craft-ts/craft-ts/commit/1e9a43502))
+- **router:** faire remonter les services lus dans un lien ([486116683](https://github.com/craft-ts/craft-ts/commit/486116683))
+
+### ❤️ Thank You
+
+- Romain
 
 ## 0.23.0 (2026-12-29)
 
