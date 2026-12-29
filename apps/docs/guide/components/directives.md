@@ -123,10 +123,12 @@ event pipeline, including event hooks and generator callbacks. Use the event
 name as the key, such as `click`, `submit`, or `keydown`. Do not also put that
 event in the element's props; `eventAction` rejects duplicate handlers.
 
-The recommended Oxlint rule `craft-ts/no-event-only-craft-method` and the
-default architecture rule `no-event-only-craft-method` report a `craftMethod`
-that only modifies an event and delegates to one action, even when that method
-is declared in a different file from the element.
+The recommended Oxlint rule `craft-ts/no-event-only-craft-method` reports a
+`craftMethod` that only modifies an event and delegates to one action, even when
+that method is declared in a different file from the element. The architecture
+rule of the same name makes the same check and is off by default: turn it on
+with `severity: { 'no-event-only-craft-method': 'error' }` in a project that does
+not run the lint.
 
 ```ts
 import {

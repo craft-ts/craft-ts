@@ -5240,6 +5240,9 @@ export const DEFAULT_ARCHITECTURE_RULE_SEVERITY: Partial<
   Record<ArchitectureRuleName, ArchitectureRuleSeverity>
 > = {
   'no-unused-service': 'warn',
+  // The Oxlint rule of the same name reports it in the editor. An application
+  // that does not run the lint turns this one on.
+  'no-event-only-craft-method': 'off',
   'client-storage-write-ownership': 'warn',
   // Runtime wrappers can span many injection contexts. Start opt-in until
   // each finding has been reviewed against the application's injector tree.
@@ -5317,7 +5320,13 @@ export function architectureReport(
     ['server-function-architecture', assertServerFunctionArchitecture],
     ['input-action-forms', assertInputActionForms],
   ];
+  const severityOf = (rule: string): ArchitectureRuleSeverity =>
+    options.severity?.[rule as ArchitectureRuleName] ??
+    DEFAULT_ARCHITECTURE_RULE_SEVERITY[rule as ArchitectureRuleName] ??
+    'error';
   const findings: WaivableFinding[] = rules.flatMap(([rule, assert]) => {
+    // Some of these rules read every source again: skip the work too.
+    if (severityOf(rule) === 'off') return [];
     try {
       assert(graph);
       return [];
@@ -5363,10 +5372,6 @@ export function architectureReport(
   for (const [rule, find] of STYLE_ARCHITECTURE_RULES) {
     for (const finding of find(graph)) findings.push({ rule, ...finding });
   }
-  const severityOf = (rule: string): ArchitectureRuleSeverity =>
-    options.severity?.[rule as ArchitectureRuleName] ??
-    DEFAULT_ARCHITECTURE_RULE_SEVERITY[rule as ArchitectureRuleName] ??
-    'error';
   for (const [rule, find] of [
     ...SERVICE_ARCHITECTURE_RULES,
     ...STABILITY_ARCHITECTURE_RULES,

@@ -4,6 +4,7 @@
 
 - **dev-tools:** the generated architecture suite now loads the dependency graph once per run and reads it back from a cache. An existing project keeps its own files and keeps working, but `craft-migrate-architecture --check` reports them as drifted. To take the faster version, run `craft-migrate-architecture --write` and review the diff: it overwrites the generated files. Spec files you added to that suite then share one process, so keep mutable state inside the tests.
 - **dev-tools:** the generated architecture suite no longer writes the seven `rules/` specs that `assertArchitecture` already runs. Existing files are left in place; the architecture guide lists the ones you can remove.
+- **dev-tools:** the architecture rule `no-event-only-craft-method` is now off by default; the Oxlint rule of the same name covers it. A project that does not run that lint turns it on with `severity: { 'no-event-only-craft-method': 'error' }`.
 
 ## 0.22.0 (2026-12-28)
 

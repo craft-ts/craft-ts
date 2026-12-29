@@ -885,6 +885,21 @@ assertDeclarativeArchitecture(graph.graph, {
 `'off'` does not run the rule, and the waivers written for it are then not
 read, so they are not reported as stale.
 
+### `no-event-only-craft-method`: off by default
+
+The Oxlint rule `craft-ts/no-event-only-craft-method` reports these wrappers in
+the editor, so `assertArchitecture` no longer checks them a second time. Turn the
+graph check on in a project that does not run that lint:
+
+```typescript
+assertArchitecture(graph.graph, {
+  severity: { 'no-event-only-craft-method': 'error' },
+  waivers: architectureWaiverList,
+});
+```
+
+While it is off, a waiver written for it has no effect: you can remove it.
+
 ### `client-storage-write-ownership`: review overlapping writes
 
 The architecture report warns when two independent operations derive a new
