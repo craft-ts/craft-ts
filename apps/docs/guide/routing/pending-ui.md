@@ -63,8 +63,9 @@ keeps its state for the duration of the window.
 ## The link that was followed: `data-status="pending"`
 
 The pending component says that a page is loading; the link says which one.
-While a page is waited for, every `CraftRouterLink` leading to its URL (same
-path, search params and `#hash`) carries `data-status="pending"`. There is
+While a page is waited for, every `CraftRouterLink` and every
+[named link](/guide/routing/named-navigations#show-that-the-page-is-on-its-way)
+leading to its URL (same path, search params and `#hash`) carries `data-status="pending"`. There is
 nothing to wire, only to style:
 
 ```css

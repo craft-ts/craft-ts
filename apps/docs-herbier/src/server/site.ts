@@ -124,6 +124,7 @@ const guideSidebar: readonly SidebarEntry[] = [
     items: [
       { text: 'Setup', link: '/guide/routing/setup' },
       { text: 'CLI automation', link: '/guide/routing/automation' },
+      { text: 'Named navigations', link: '/guide/routing/named-navigations' },
       { text: 'Route providers', link: '/guide/routing/route-providers' },
       { text: 'Route guards', link: '/guide/routing/guards' },
       {

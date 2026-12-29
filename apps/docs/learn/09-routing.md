@@ -38,6 +38,9 @@ against the declared paths: a mistyped path or a missing `taskId` does not
 compile. To navigate from code, `yield* CraftRouter.navigate({ to: 'tasks' })`
 takes the same input.
 
+A page can also name its links and leave the addresses to its route:
+[Named navigations](/guide/routing/named-navigations).
+
 ## The check that pays for all of this
 
 `src/app/app.routes.ts`:

@@ -2,6 +2,10 @@
 
 ### ⚠️ Breaking changes
 
+- **component:** a link that has neither a name nor an address is refused: `a({}, 'Tasks')`, `a('Tasks')`, `h('a', 'Tasks')`. Name its navigation, give it an `href`, or pipe `CraftRouterLink(...)`. `attrs: { href }` is refused on `a`: write `href` beside `attrs`.
+- **component:** `a('name', {}, …)` without `href` nor `CraftRouterLink(...)` is now a navigation its route must answer. A link that only had a name for tests must be answered or given an `href`.
+- **dev-tools:** the architecture rule on unique names accepts several links that name the same navigation. A name shared with a button, a link with an `href` or a `CraftRouterLink` is still refused.
+- **core:** the services read by the guards and the head of a route are checked even when its page already misses that service or another one. An unprovided service that the check overlooked is now refused at compile time, naming its path.
 - **core:** `CraftRouterLink` keeps the services its generator reads. A page whose link reads a service nobody provides is now refused at compile time, naming its path; it used to compile, then fail while rendering.
 - **component:** in a `forNode` row, reading `row()` or `index()` no longer hides the services read by the same generator, in a link, an attribute or a text. As a consequence `TemplateRendersStateWhen` no longer answers `true` for any state name when the row reads its state in a generator.
 - **core:** `CraftFieldDirective(Service.field)`, or a generator that returns a field, keeps the service it reads. A page that binds a field of a service nobody provides is now refused at compile time, naming its path. `CraftCallbackYields` gives a directive of your own the same check for the callbacks it takes.
@@ -17,6 +21,12 @@
 
 ### 📝 Notes
 
+- **component, core:** a link can name what it does, and its route answers where that goes: `a('openProduct', { data: ProductView.openProductData }, 'Open')`, then `handleNavigations: { openProduct: ({ productId }) => ({ to: 'products/:productId', params: { productId } }) }`. Names, data, paths and parameters are inferred and checked; a missing answer does not compile. Answers may read services, `historyBack({ fallback })` returns to the previous page, `navigate('name', data)` asks the same table without a link, `handleNavigations(children, table)` answers in a component, and `parentRoute` leaves a name to the route above. `CraftRouterLink` is unchanged. See the new "Named navigations" page.
+- **component:** `Panel().pipe(renameNavigations({ back: 'closePanel' }))` gives another name to the navigations that rise from a node.
+- **component:** links are marked `data-status="pending"` by address, named ones included; clicking a `historyBack` link marks the history-back links while the previous page is on its way.
+- **component:** a node directive whose effect reads a value still loading waits for it, like an attribute, instead of breaking the page.
+- **dev-tools:** `anchor-has-href` accepts a named link, `a('back', {}, 'Back')`: the types already require its address from the route.
+- **core:** when a route is refused inside `craftRoutes(...)`, the message at the start of the application says to correct that route first.
 - **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
 
 ## 0.23.0 (2026-12-29)

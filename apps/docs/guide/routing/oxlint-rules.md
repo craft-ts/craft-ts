@@ -60,6 +60,13 @@ a('hero-shop', {}, 'Découvrir la boutique').pipe(
 );
 ```
 
+Or name what the link does, and let its route answer with the address: see
+[Named navigations](/guide/routing/named-navigations).
+
+```ts
+a('openShop', {}, 'Découvrir la boutique');
+```
+
 External destinations remain native links:
 
 ```ts
