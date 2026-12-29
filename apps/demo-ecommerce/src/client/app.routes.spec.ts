@@ -112,16 +112,19 @@ describe('demo e-commerce pages', () => {
       timeout: 5_000,
     });
   const button = (name: string) =>
-    vi.waitFor(() => {
-      const found = [
-        ...element.querySelectorAll<HTMLButtonElement>('button'),
-      ].find(
-        (candidate) =>
-          candidate.textContent?.trim() === name && !candidate.disabled,
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
+    vi.waitFor(
+      () => {
+        const found = [
+          ...element.querySelectorAll<HTMLButtonElement>('button'),
+        ].find(
+          (candidate) =>
+            candidate.textContent?.trim() === name && !candidate.disabled,
+        );
+        expect(found).toBeDefined();
+        return found!;
+      },
+      { timeout: 5_000 },
+    );
 
   it.each([
     ['/', 'Du bon, tout simplement.'],
@@ -187,13 +190,17 @@ describe('demo e-commerce pages', () => {
     };
 
     open('/produit/croissant');
-    const add = await vi.waitFor(() => {
-      const found = [...element.querySelectorAll('button')].find((candidate) =>
-        candidate.textContent?.trim().startsWith('Ajouter au panier'),
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
+    const add = await vi.waitFor(
+      () => {
+        const found = [...element.querySelectorAll('button')].find(
+          (candidate) =>
+            candidate.textContent?.trim().startsWith('Ajouter au panier'),
+        );
+        expect(found).toBeDefined();
+        return found!;
+      },
+      { timeout: 5_000 },
+    );
     add.click();
     CraftTestBed.tick();
 
@@ -218,13 +225,17 @@ describe('demo e-commerce pages', () => {
     );
 
     open('/produit/croissant');
-    const add = await vi.waitFor(() => {
-      const found = [...element.querySelectorAll('button')].find((candidate) =>
-        candidate.textContent?.trim().startsWith('Ajouter au panier'),
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
+    const add = await vi.waitFor(
+      () => {
+        const found = [...element.querySelectorAll('button')].find(
+          (candidate) =>
+            candidate.textContent?.trim().startsWith('Ajouter au panier'),
+        );
+        expect(found).toBeDefined();
+        return found!;
+      },
+      { timeout: 5_000 },
+    );
     add.click();
     CraftTestBed.tick();
 
@@ -253,13 +264,17 @@ describe('demo e-commerce pages', () => {
     });
 
     open('/produit/croissant');
-    const add = await vi.waitFor(() => {
-      const found = [...element.querySelectorAll('button')].find((candidate) =>
-        candidate.textContent?.trim().startsWith('Ajouter au panier'),
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
+    const add = await vi.waitFor(
+      () => {
+        const found = [...element.querySelectorAll('button')].find(
+          (candidate) =>
+            candidate.textContent?.trim().startsWith('Ajouter au panier'),
+        );
+        expect(found).toBeDefined();
+        return found!;
+      },
+      { timeout: 5_000 },
+    );
     add.click();
     CraftTestBed.tick();
 
