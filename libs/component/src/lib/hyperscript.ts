@@ -860,7 +860,8 @@ function anchorHelper(anchor: TagHelper<'a'>): object {
   };
 }
 
-export const a = anchorHelper(tagHelper('a'));
+// Pure: an application that has no link leaves the router out of its bundle.
+export const a = /* @__PURE__ */ anchorHelper(/* @__PURE__ */ tagHelper('a'));
 export const article = tagHelper('article');
 export const aside = tagHelper('aside');
 export const button = tagHelper('button');
