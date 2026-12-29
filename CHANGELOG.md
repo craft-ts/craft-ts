@@ -15,6 +15,10 @@
 - **component:** a component given a `craftDirective` whose template reads a service needs that service, beside its own: a missing one is refused at compile time. `.pipe(first, second)` with two directives returns the same type as `.pipe(first).pipe(second)`, where it used to forget the inputs, services and exceptions of the component.
 - **core:** calling a method of a state (`yield* picks.picked.forget()`) no longer hides what the same generator reads beside it. A service read in that handler and provided nowhere is now refused at compile time, naming its path.
 
+### 📝 Notes
+
+- **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
+
 ## 0.23.0 (2026-12-29)
 
 ### ⚠️ Breaking changes

@@ -322,11 +322,19 @@ type CraftBindingDependenciesOf<Value> = Value extends (
 export type CraftBindingDependencies<Value> =
   MergedCraftNodeChildrenDependencies<Value>;
 
-type MergedCraftNodeChildrenDependencies<Value> = {
-  [Key in keyof UnionToIntersection<
+/**
+ * The conditional is what keeps declaration files small. Written as a plain
+ * mapped type, a node prints as `CraftNodeDependencies<Props, Children>`: the
+ * whole subtree, copied again at every level, until the compiler gives up
+ * (TS7056). `infer` drops that alias, so the resolved map is printed instead.
+ * It also computes the intersection once.
+ */
+type MergedCraftNodeChildrenDependencies<Value> =
+  UnionToIntersection<
     CraftNodeChildrenDependenciesOf<Value>
-  >]: UnionToIntersection<CraftNodeChildrenDependenciesOf<Value>>[Key];
-} & {};
+  > extends infer Dependencies
+    ? { [Key in keyof Dependencies]: Dependencies[Key] }
+    : never;
 
 /**
  * Prop values carry dependencies too: a reader bound to `title`, `aria-label`
