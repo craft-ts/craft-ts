@@ -13,7 +13,9 @@ import { executeYieldable } from '../yieldable';
 import {
   ɵinjectCraftNodeEffectFactoryIn,
   craftNodeDirective,
+  type CraftCallbackYields,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
   type CraftNodeEffectFactory,
 } from '../craft-node-directive';
 import {
@@ -770,6 +772,11 @@ export type BoundCraftFieldDirective<Field> = CraftNodeDirective<
         : Field
     >
   > &
+  CraftNodeDirectiveYieldsCarrier<
+    Field extends (...args: never[]) => infer Result
+      ? CraftCallbackYields<Result>
+      : never
+  > &
   CraftFieldExceptionSourceCarrier;
 
 const functionalFieldDirectives = new WeakMap<
@@ -799,7 +806,8 @@ type CraftFieldValueOf<Field> = Field extends {
 /**
  * A service shortcut to a field selector (`View.loginForm.form.selectEmail`):
  * the selector runs at mount, in the node's injector, so a service-driven
- * template binds a selected field without the service republishing it.
+ * template binds a selected field without the service republishing it. That
+ * service has to be provided, like one read by an attribute.
  */
 export function CraftFieldDirective<
   Selector extends () => Generator<

@@ -835,6 +835,7 @@ export {
   type CraftNodeDirective,
   type CRAFT_NODE_DIRECTIVE_YIELDS,
   type CraftNodeDirectiveYieldsCarrier,
+  type CraftCallbackYields,
 } from './lib/craft-node-directive';
 export { emitOutput } from './lib/emit-output';
 export {
