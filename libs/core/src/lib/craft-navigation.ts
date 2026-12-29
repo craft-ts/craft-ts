@@ -261,6 +261,7 @@ export function ɵcraftNamedLink(
     [],
     (context) => {
       let answer: CraftNavigationAnswer | null = null;
+      const goesBack = () => answer !== null && isHistoryBack(answer);
       return ɵmountCraftRouterLink(context, {
         read: () => {
           const value =
@@ -274,8 +275,8 @@ export function ɵcraftNamedLink(
               : answerNavigation(name, value, context.injector);
           return answer && isHistoryBack(answer) ? answer.fallback : answer;
         },
-        leave: () =>
-          answer !== null && isHistoryBack(answer) && goBack(context.injector),
+        goesBack,
+        leave: () => goesBack() && goBack(context.injector),
       });
     },
   );

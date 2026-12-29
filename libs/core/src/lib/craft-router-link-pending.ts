@@ -1,3 +1,4 @@
+import type { CraftRouter } from './craft-router';
 import { untracked } from './host/craft-signal';
 
 /**
@@ -10,10 +11,17 @@ type PendingLinks = Readonly<{
   register(link: PendingLink): () => void;
   /** Call when the address of a registered link changes. */
   sync(link: PendingLink): void;
+  /**
+   * A link sent the browser back: the page that comes is the one all the
+   * history-back links open, whatever the address they show.
+   */
+  followBack(): void;
 }>;
 
 export type PendingLink = Readonly<{
   href: () => string | undefined;
+  /** Whether a click goes to the previous page rather than to `href`. */
+  goesBack?: () => boolean;
   element: Element;
   set(pending: boolean): void;
 }>;
@@ -26,7 +34,7 @@ const registries = new WeakMap<WaitingSource, PendingLinks>();
 
 export function ɵcraftPendingLinks(
   tracker: WaitingSource,
-  router: Readonly<{ url: string }>,
+  router: Pick<CraftRouter, 'url' | 'events'>,
 ): PendingLinks {
   const existing = registries.get(tracker);
   if (existing) return existing;
@@ -37,11 +45,16 @@ export function ɵcraftPendingLinks(
   /** The address shown as pending. */
   let shown: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** A link asked for the previous page; then: that page is on its way. */
+  let backAsked = false;
+  let goingBack = false;
 
   const sync = (link: PendingLink) => {
     const href = link.href();
     const pending =
-      shown !== undefined && href !== undefined && comparable(href) === shown;
+      shown !== undefined &&
+      ((goingBack && link.goesBack?.() === true) ||
+        (href !== undefined && comparable(href) === shown));
     const current = link.element.getAttribute('data-status');
     if (pending) {
       if (current !== null) return;
@@ -57,6 +70,12 @@ export function ɵcraftPendingLinks(
     for (const link of links) sync(link);
   };
 
+  router.events.subscribe((event) => {
+    if (event.type !== 'NavigationStart') return;
+    // Kept after a refused move: only the browser moving again is an answer.
+    goingBack = backAsked && event.trigger === 'history';
+    backAsked = false;
+  });
   tracker.subscribeWaiting((waiting) => {
     clearTimeout(timer);
     const url = waiting ? comparable(untracked(() => router.url)) : undefined;
@@ -75,6 +94,9 @@ export function ɵcraftPendingLinks(
       };
     },
     sync,
+    followBack() {
+      backAsked = true;
+    },
   };
   registries.set(tracker, registry);
   return registry;

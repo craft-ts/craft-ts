@@ -23,7 +23,9 @@ export function ɵmountCraftRouterLink(
   link: {
     /** Where the link leads; read again when what it reads changes. */
     readonly read: () => CraftRouterLinkInput | null | undefined;
-    /** Answers a plain click itself: `true` when it did. */
+    /** Whether a plain click goes to the previous page, when there is one. */
+    readonly goesBack?: () => boolean;
+    /** Sends the browser back on a plain click: `true` when it did. */
     readonly leave?: () => boolean;
   },
 ): () => void {
@@ -38,6 +40,7 @@ export function ɵmountCraftRouterLink(
       : ɵcraftPendingLinks(ɵinjectCraftRouteActivationTracker(), router);
   const pendingLink: PendingLink = {
     href: () => currentUrlTree?.toString(),
+    goesBack: link.goesBack,
     element: context.element,
     set: (pending) =>
       pending
@@ -131,7 +134,10 @@ export function ɵmountCraftRouterLink(
       }
 
       mouseEvent.preventDefault();
-      if (link.leave?.()) return;
+      if (link.leave?.()) {
+        pendingLinks?.followBack();
+        return;
+      }
       void router.navigateByUrl(
         currentUrlTree,
         getNavigationBehaviorOptions(currentInput),
