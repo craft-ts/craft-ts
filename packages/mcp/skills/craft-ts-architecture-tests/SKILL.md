@@ -51,8 +51,8 @@ npx craft-migrate-architecture --project tsconfig.app.json --root src --write
 
 That writes the Vitest/Node suite, catalog, baseline rules, and an Nx
 `architecture` target or package script. Enable the scaffolded helpers
-(`assertDeclarativeArchitecture`, `assertRouteDiProofs`, and the files under
-`architecture/rules/`). Point CI at `npx nx architecture <app>` (or
+(`assertArchitecture` in `architecture.spec.ts`, `assertRouteDiProofs` and the
+other files under `architecture/rules/`). Point CI at `npx nx architecture <app>` (or
 `npx vitest run --config vitest.architecture.config.ts`).
 
 If this comes up **mid-feature**, report the gap and offer the scaffold. Do

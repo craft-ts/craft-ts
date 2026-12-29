@@ -53,48 +53,6 @@ const USER_OWNED = new Set(['architecture/waivers.ts']);
 
 const RULES = [
   {
-    file: 'craft-unique.spec.ts',
-    helper: 'assertCraftUnique',
-    describe: 'assertCraftUnique',
-    it: 'requires craftUnique identities to appear once',
-    call: 'assertCraftUnique(graph.graph)',
-  },
-  {
-    file: 'http-endpoint-unique.spec.ts',
-    helper: 'assertHttpEndpointUnique',
-    describe: 'assertHttpEndpointUnique',
-    it: 'owns each HTTP endpoint once',
-    call: 'assertHttpEndpointUnique(graph.graph)',
-  },
-  {
-    file: 'craft-computed-pure.spec.ts',
-    helper: 'assertCraftComputedPure',
-    describe: 'assertCraftComputedPure',
-    it: 'keeps craftComputed free of methods and source$ writes',
-    call: 'assertCraftComputedPure(graph.graph)',
-  },
-  {
-    file: 'primitive-method-usage.spec.ts',
-    helper: 'assertPrimitiveMethodsUsedOnce',
-    describe: 'assertPrimitiveMethodsUsedOnce',
-    it: 'requires each exposed primitive method to have one call site',
-    call: 'assertPrimitiveMethodsUsedOnce(graph.graph)',
-  },
-  {
-    file: 'no-unused-primitive-method.spec.ts',
-    helper: 'assertNoUnusedPrimitiveMethods',
-    describe: 'assertNoUnusedPrimitiveMethods',
-    it: 'requires every exposed primitive method to be used',
-    call: 'assertNoUnusedPrimitiveMethods(graph.graph)',
-  },
-  {
-    file: 'no-dependency-cycles.spec.ts',
-    helper: 'assertNoDependencyCycles',
-    describe: 'assertNoDependencyCycles',
-    it: 'forbids depends-on cycles',
-    call: 'assertNoDependencyCycles(graph.graph)',
-  },
-  {
     file: 'app-config-route-cycles.spec.ts',
     helper: 'assertNoAppConfigRouteCycles',
     describe: 'assertNoAppConfigRouteCycles',
@@ -114,13 +72,6 @@ const RULES = [
     describe: 'assertLazyRouteTargetsStayLazy',
     it: 'keeps lazy route modules outside the eager application import graph',
     call: "assertLazyRouteTargetsStayLazy(graph.graph, { entryPoints: ['main.ts'] })",
-  },
-  {
-    file: 'mutation-react-on.spec.ts',
-    helper: 'assertMutationHasReactOn',
-    describe: 'assertMutationHasReactOn',
-    it: 'requires a query to react to each mutation',
-    call: 'assertMutationHasReactOn(graph.graph)',
   },
   {
     file: 'resource-params-query-state.spec.ts',
@@ -542,7 +493,8 @@ import { loadArchitectureGraph } from './load-graph';
 import { architectureWaiverList } from './waivers';
 
 /**
- * App-specific lookups. Common architecture rules live in \`rules/\`.
+ * App-specific lookups. \`assertArchitecture\` runs the base rules and reads
+ * \`waivers.ts\`; \`rules/\` holds the checks it does not run.
  */
 describe('architecture', () => {
   let graph: Awaited<ReturnType<typeof loadArchitectureGraph>>;
