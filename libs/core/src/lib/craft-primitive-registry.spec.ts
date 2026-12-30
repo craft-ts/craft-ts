@@ -588,3 +588,154 @@ describe('priming repeated rows', () => {
     expect(await mount(2)).toEqual({ 2: 'initial 2' });
   });
 });
+
+describe('registering next to live primitives', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const users = (host: number) => `component:Users#${host} / state:users`;
+
+  function setup() {
+    const { injector } = setupCraftServiceTest();
+    const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
+    const register = (base: string) => {
+      let current: unknown = 'initial';
+      const { address, release } = registry.register(base, {
+        kind: 'state',
+        name: 'users',
+        hostTags: base.split(' / ').slice(0, -1),
+        read: () => current,
+        write: (value) => {
+          current = value;
+        },
+      });
+      return { address, release, read: () => current };
+    };
+    return { registry, register };
+  }
+
+  it('does not walk the live primitives when nothing is to be replayed', () => {
+    const work = (live: number) => {
+      const { register } = setup();
+      for (let index = 0; index < live; index++) {
+        register(`component:Row#${index} / state:label${index}`);
+      }
+      // Normalizing an address splits it; walking the entries reads their keys.
+      const split = vi.spyOn(String.prototype, 'split');
+      const keys = vi.spyOn(Map.prototype, 'keys');
+      register(users(1)).release();
+      const counts = {
+        splits: split.mock.calls.length,
+        walked: keys.mock.contexts.reduce<number>(
+          (total, map) => total + (map instanceof Map ? map.size : 0),
+          0,
+        ),
+      };
+      split.mockRestore();
+      keys.mockRestore();
+      return counts;
+    };
+
+    const alone = work(0);
+
+    // The spies see the registry work: a zero here would prove nothing.
+    expect(alone.splits).toBeGreaterThan(0);
+    expect(alone.walked).toBe(0);
+    expect(work(50)).toEqual(alone);
+  });
+
+  it('starts from the initializer without a snapshot, whatever is live', () => {
+    const { register } = setup();
+
+    const first = register(users(1));
+    const sameBase = register(users(1));
+    const otherHost = register(users(2));
+
+    expect([first, sameBase, otherHost].map(({ address }) => address)).toEqual([
+      `${users(1)}#1`,
+      `${users(1)}#2`,
+      `${users(2)}#1`,
+    ]);
+    for (const { read } of [first, sameBase, otherHost]) {
+      expect(read()).toBe('initial');
+    }
+  });
+
+  it('restores an exact address while an equivalent primitive is live', () => {
+    const { registry, register } = setup();
+    const previous = register(users(1));
+    registry.restore({ [`${users(2)}#1`]: 'recorded' });
+
+    // Restored on the only live candidate, then on the instance it names.
+    expect(previous.read()).toBe('recorded');
+    expect(register(users(2)).read()).toBe('recorded');
+  });
+
+  it('restores by declaration when only unrelated primitives are live', () => {
+    const { registry, register } = setup();
+    register('component:Other#1 / state:users');
+    registry.restore({ [`${users(9)}#1`]: 'recorded' });
+
+    expect(register(users(1)).read()).toBe('recorded');
+  });
+
+  it('restores nothing when the snapshot holds several candidates', () => {
+    const { registry, register } = setup();
+    registry.restore({ [`${users(8)}#1`]: 'a', [`${users(9)}#1`]: 'b' });
+
+    expect(register(users(1)).read()).toBe('initial');
+  });
+
+  it('keeps a live equivalent from sharing a snapshot loaded after it', () => {
+    const { registry, register } = setup();
+    // Registered while no snapshot existed, so without being looked up.
+    const previous = register(users(1));
+    registry.restore({ [`${users(9)}#1`]: 'recorded' });
+
+    const replacement = register(users(2));
+
+    expect(previous.read()).toBe('recorded');
+    expect(replacement.read()).toBe('initial');
+    previous.release();
+    expect(replacement.read()).toBe('initial');
+    expect(register(users(3)).read()).toBe('initial');
+  });
+
+  it('starts from the initializer again once the snapshots are cleared', () => {
+    const { registry, register } = setup();
+    registry.restore({ [`${users(9)}#1`]: 'recorded' });
+    registry.clearReplaySnapshots();
+
+    expect(register(users(1)).read()).toBe('initial');
+  });
+
+  it('primes a primitive without a snapshot while unrelated ones are live', () => {
+    const { registry, register } = setup();
+    register('component:Other#1 / state:users');
+    registry.prime({ [`${users(9)}#1`]: 'primed' });
+
+    expect(register(users(1)).read()).toBe('primed');
+  });
+
+  it('takes a primed value back when an equivalent primitive is live', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { registry, register } = setup();
+    const previous = register(users(1));
+    registry.prime({ [`${users(9)}#1`]: 'primed' });
+
+    const replacement = register(users(2));
+    expect(replacement.read()).toBe('primed');
+    await Promise.resolve();
+
+    expect(previous.read()).toBe('initial');
+    expect(replacement.read()).toBe('initial');
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefers a replay snapshot to a primed value', () => {
+    const { registry, register } = setup();
+    registry.prime({ [`${users(9)}#1`]: 'primed' });
+    registry.restore({ [`${users(9)}#1`]: 'recorded' });
+
+    expect(register(users(1)).read()).toBe('recorded');
+  });
+});
