@@ -14,3 +14,10 @@ export const LibraryCard = craftComponent('RvLibraryCard', () =>
 export const LibraryPanel = sealComponent(
   craftComponent('RvLibraryPanel', () => LibraryCard()),
 );
+/** Tables a library shares: one of its own, one made for the caller. */
+export const libraryAnswers = {
+  x: (ticket: Ticket) => ({ to: 'rv/:id', params: { id: ticket.id } }) as const,
+};
+export const libraryAnswersOf = <Answer extends (ticket: Ticket) => unknown>(
+  answer: Answer,
+) => ({ x: answer });

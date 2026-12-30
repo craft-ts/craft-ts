@@ -2,6 +2,8 @@
 import {
   LibraryCard,
   LibraryPanel,
+  libraryAnswers,
+  libraryAnswersOf,
 } from '../../declaration-emit/src/named-navigations-library.types.spec';
 import {
   craftRoute,
@@ -10,7 +12,11 @@ import {
   type CraftNavigationsOf,
 } from '@craft-ts/core';
 // oxlint-disable-next-line @nx/enforce-module-boundaries -- this spec stands for an application that consumes a built library, so it imports the package.
-import { loadCraftComponent, CraftRouterOutlet } from '@craft-ts/component';
+import {
+  CraftRouterOutlet,
+  handleNavigations,
+  loadCraftComponent,
+} from '@craft-ts/component';
 import { renderCraftComponent } from './testing';
 import { it, expect } from 'vitest';
 declare module '@craft-ts/core' {
@@ -51,3 +57,16 @@ for (const Page of [LibraryCard, LibraryPanel] as const) {
     }
   });
 }
+it('accepts the tables of a library, in a component and on a route', () => {
+  const page = loadCraftComponent(async () => LibraryPanel);
+  handleNavigations(LibraryCard(), libraryAnswers);
+  craftRoute('lib', { ...page, handleNavigations: libraryAnswers });
+  const made = libraryAnswersOf(
+    () => ({ to: 'rv/:id', params: { id: 'a' } }) as const,
+  );
+  handleNavigations(LibraryCard(), made);
+  craftRoute('lib', { ...page, handleNavigations: made });
+  const wrong = libraryAnswersOf(() => ({ to: 'nowhere' }) as const);
+  // @ts-expect-error -- the answer of a library is still checked
+  craftRoute('lib', { ...page, handleNavigations: wrong });
+});
