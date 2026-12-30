@@ -1,0 +1,4 @@
+import base from '../../../libs/component/vitest.config';
+import * as path from 'node:path';
+export default { ...base, root: path.resolve(__dirname, '../../..'), cacheDir: path.join(__dirname, '.vite2'),
+  test: { ...base.test, include: ['tmp/defauts-coeur/relecture/*.comp.ts'], exclude: [], setupFiles: [] } };

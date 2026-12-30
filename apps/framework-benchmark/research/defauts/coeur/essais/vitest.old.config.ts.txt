@@ -1,0 +1,5 @@
+import base from '../../../libs/core/vitest.config';
+import * as path from 'node:path';
+const old = { name: 'old', enforce: 'pre' as const, resolveId(id: string) { if (id.endsWith('/preserved-resource')) console.log('ALIASED', id); return id.endsWith('/preserved-resource') ? path.join(__dirname, 'old-preserved.ts') : undefined; } };
+export default { ...base, plugins: [old, ...((base as any).plugins ?? [])], root: path.resolve(__dirname, '../../..'), cacheDir: path.join(__dirname, '.viteold'),
+  test: { ...base.test, include: ['tmp/defauts-coeur/relecture/*.spec.ts'], exclude: [] } };

@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import { craftUse, craftService, provideComponentRegister, createComponentRegister, provideCraftRouter, query, state, withProviders, craftSignal, DestroyRef, runInCraftContext as run } from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime, ɵinject as inject, ɵinjectCraftPrimitiveRegistry } from '@craft-ts/core/internal';
+import { craftComponent } from '../../../libs/component/src/lib/component';
+import { CraftRouterOutlet } from '../../../libs/component/src/lib/craft-router-outlet';
+import { div, p, forNode, ifNode } from '../../../libs/component/src/index';
+import { renderCraftComponent } from '../../../libs/component/src/lib/testing';
+const kernel = vi.hoisted(() => { vi.resetModules(); return { live: 0 }; });
+vi.mock('alien-signals', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('alien-signals')>();
+  return { ...actual, effect: (fn: () => void) => { const stop = actual.effect(fn); kernel.live++; let s = false;
+    return () => { if (!s) kernel.live--; s = true; stop(); }; } };
+});
+const drain = (g: any) => { if (typeof g?.next !== 'function') return g; let r = g.next(); for (let i = 0; !r.done && i < 9; i++) r = g.next(r.value); return r.value; };
+const render = renderCraftComponent as any;
+const settle = async (view: any) => { for (let i = 0; i < 5; i++) { await view.flush(); await new Promise((r) => setTimeout(r)); } };
+it('two routes, each with a query service', async () => {
+  const mk = (name: string) => { const s = craftService({ name, providedIn: 'toProvide' }, function* () {
+    yield* query('list', { params: () => 'open', loader: async () => ['of ' + name] }); }) as any; return [s[name[0].toUpperCase() + name.slice(1)], s['provide' + name[0].toUpperCase() + name.slice(1)]]; };
+  const page = (name: string) => { const [S, provideS] = mk(name); return (craftComponent(name + 'Page', () => div([p(function* (): any { const { list } = yield* S(); return String((yield* list.value()) ?? ''); })])) as any).pipe(withProviders(() => [provideS()])); };
+  const view = await render(CraftRouterOutlet, { providers: provideCraftRouter([{ path: '', component: page('orders') }, { path: 'draft', component: page('drafts') }] as never) });
+  const router = run(view.injector, () => ɵinjectCraftRouterRuntime()!) as any;
+  const reg = run(view.injector, () => ɵinjectCraftPrimitiveRegistry()) as any;
+  const go = async (u: string) => { await router.navigateByUrl(u); await settle(view); };
+  await go('/'); const counts: number[] = [], occ: number[] = [], texts: string[] = [];
+  for (let i = 0; i < 10; i++) { await go('/draft'); texts.push(view.element.textContent); await go('/'); texts.push(view.element.textContent); counts.push(kernel.live); occ.push(reg.occurrences.size); }
+  console.log('ROUTES live', counts.join(' '), '| occurrences', occ.join(' '), '|', [...new Set(texts)].join(','));
+  view.destroy?.();
+});
+it('a row or a branch leaves while its hook reads the query', async () => {
+  const log: string[] = [];
+  const Row = craftComponent('Row', function* (): any {
+    const q: any = yield* query('note', { params: () => 'p', loader: async () => 'loaded' });
+    inject(DestroyRef).onDestroy(() => log.push(`${craftUse(q.status())}/${craftUse(q.value())}`));
+    return div('row');
+  }) as any;
+  const items = craftSignal([1, 2]); const on = craftSignal(true);
+  const Root = craftComponent('Root', () => div([forNode(() => items(), { track: (x: any) => x }, () => Row({})) as any, ifNode('on', (function* () { return on(); }) as any, (() => Row({})) as any) as any])) as any;
+  let view: any; try { view = await render(Root); } catch (e) { console.log('HOOK render failed', String(e)); return; }
+  await settle(view); items.set([1]); await settle(view); const f = log.splice(0); on.set(false); await settle(view);
+  console.log('HOOK forNode', f, 'ifNode', log.splice(0));
+});
+let v = 0;
+for (const kind of ['inline state in a branch', 'inline state, row removed first', 'lazy provided service', 'lazy provided service, row removed first']) it(kind, async () => {
+  const id0 = ++v; const open: any = {}; let line = 0; let rows: any;
+  const svc = craftService({ name: 'memo' + id0, providedIn: 'toProvide' }, function* () { yield* state('note', ''); }) as any;
+  const S = svc['Memo' + id0], provideS = svc['provideMemo' + id0];
+  const inner = kind.startsWith('inline') ? () => state('note', '') : () => S();
+  const Line = (craftComponent('Line' + id0, function* (): any { const id = ++line; open[id] = craftSignal(false);
+    return div([ifNode('open', (function* () { return open[id](); }) as any, () => p(function* (): any { yield* inner() as any; return ' open' + id; }))] as any); }) as any).pipe(withProviders(() => [provideS()]));
+  const Acc = craftComponent('Acc' + id0, () => div([forNode(() => rows(), { track: (x: any) => x }, () => Line({}))] as any)) as any;
+  const mount = async () => { line = 0; rows = craftSignal([1, 2, 3]); const view = await render(Acc, { providers: [provideComponentRegister(createComponentRegister())] }); await settle(view);
+    return { view, reg: run(view.injector, () => ɵinjectCraftPrimitiveRegistry()) as any, set: async (id: number, x: boolean) => { open[id].set(x); await settle(view); } }; };
+  const a = await mount(); await a.set(3, true); const o3 = Object.keys(a.reg.capture());
+  if (kind.endsWith('first')) { rows.set([1, 2]); await settle(a.view); } else await a.set(3, false);
+  await a.set(1, true); await a.set(2, true);
+  a.reg.list().forEach((e: any, i: number) => e.write('w' + i)); const snap = a.reg.capture(); a.view.destroy();
+  const b = await mount(); await b.set(1, true); await b.set(2, true); b.reg.restore(snap);
+  console.log('ACCORDION', kind, '\n ACCORDION after opening 3', o3, '\n ACCORDION recorded', JSON.stringify(snap), '\n ACCORDION fresh', JSON.stringify(b.reg.capture()));
+});
+
+it('hook on route leave, and whole view destroyed', async () => {
+  const log: string[] = [];
+  const Page = craftComponent('HookPage', function* (): any {
+    const q: any = yield* query('note', { params: () => 'p', loader: async () => 'loaded' });
+    inject(DestroyRef).onDestroy(() => log.push(`${craftUse(q.status())}/${craftUse(q.value())}`)); return div('page'); }) as any;
+  const Other = craftComponent('OtherPage', () => div('other')) as any;
+  const view = await render(CraftRouterOutlet, { providers: provideCraftRouter([{ path: '', component: Page }, { path: 'o', component: Other }] as never) });
+  const router = run(view.injector, () => ɵinjectCraftRouterRuntime()!) as any;
+  await router.navigateByUrl('/'); await settle(view); await router.navigateByUrl('/o'); await settle(view); const r = log.splice(0);
+  await router.navigateByUrl('/'); await settle(view); view.destroy();
+  console.log('HOOK route', r, 'view destroyed', log);
+});

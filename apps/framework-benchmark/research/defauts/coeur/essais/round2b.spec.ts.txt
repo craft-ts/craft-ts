@@ -1,0 +1,61 @@
+import { signal, createCraftChildInjector, DestroyRef } from '../../../libs/core/src/lib/host/craft-compat';
+import { craftBatch, craftWatch, craftSignal, craftComputed } from '../../../libs/core/src/lib/host/craft-signal';
+import { setupCraftServiceTest } from '../../../libs/core/src/lib/setup-craft-service-test';
+import { preservedResource as neu } from '../../../libs/core/src/lib/preserved-resource';
+import { preservedResource as old } from './old-preserved';
+const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+function side(make: any, stream: boolean, dflt: any, eq: any) {
+  const { injector } = setupCraftServiceTest(); const page = createCraftChildInjector([], injector, 'page');
+  const params = signal<any>('p0'); const jobs: any[] = []; const seen: string[] = []; const trig = craftSignal(0);
+  const load = ({ params: p }: any) => new Promise((ok, ko) => { const s = craftSignal<any>({ value: 'first' }); jobs.push({ p, s, ok: (v: any) => { if (stream) { s.set({ value: v }); ok(s); } else ok(v); }, ko: (e: any) => { if (stream) { s.set({ error: e }); ok(s); } else ko(e); } }); });
+  const res = page.run(() => make({ params, defaultValue: dflt, equal: eq, ...(stream ? { stream: load } : { loader: load }) })) as any;
+  const read = () => { let v: any; try { v = res.value(); } catch (e) { v = 'T' + e; } let raw: any; try { raw = res.snapshot().value } catch {} return JSON.stringify([res.status(), v ?? null, res.hasValue(), res.isLoading(), String(res.error()), res.state() ?? null, raw ?? null]); };
+  const w = craftWatch(() => { seen.push(read()); });
+  page.run(() => page.get(DestroyRef)).onDestroy(() => seen.push('hook:' + read()));
+  let job: any; const w2 = craftWatch(() => { if (trig()) job?.(); });
+  return { page, params, jobs, seen, res, read, w, fx: (f: any) => { job = f; trig.set(trig() + 1); job = undefined; }, stop: () => { w.destroy(); w2.destroy(); } };
+}
+const ops = ['param', 'undef', 'ok', 'ko', 'reload', 'cancel', 'set', 'same', 'update', 'throwupdate'];
+for (const inBatch of [false, true]) it('public-writes batch=' + inBatch, async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const diffs = new Map<string, { n: number; ex: string }>(); let steps = 0, deadSteps = 0, aliveNotif = 0;
+  for (let seed = 1; seed <= 6000; seed++) {
+    const r = rng(seed); const dflt = seed % 2 ? undefined : 'D'; const stream = seed % 3 === 0; const eq = seed % 5 === 0 ? (a: any, b: any) => String(a)[0] === String(b)[0] : undefined;
+    const a = side(old, stream, dflt, eq), b = side(neu, stream, dflt, eq); let dead = false; const trail: string[] = [];
+    for (let i = 0; i < 24; i++) {
+      const group: [string, number, string][] = []; const n = inBatch ? 1 + Math.floor(r() * 3) : 1;
+      for (let k = 0; k < n; k++) { let op = ops[Math.floor(r() * ops.length)]; const x = r(); if (x < 0.06) { op = dead ? 'set' : 'kill'; } else if (x < 0) op = 'destroy'; if (op === 'kill') dead = true; group.push([op, r(), 'v' + i + k]); }
+      const mode = r(); const viaEffect = mode < 0.15; const noflush = mode > 0.7; trail.push(group.map((g) => g[0]).join('+') + (viaEffect ? '(fx)' : '') + (noflush ? '(sync)' : '')); const errs: string[] = [];
+      for (const s of [a, b]) { try {
+        const go = () => { for (const [op, pick, v] of group) { const j = s.jobs[Math.floor(pick * s.jobs.length)];
+          ({ param: () => s.params.set('p' + (i % 3)), undef: () => s.params.set(undefined), ok: () => j?.ok(v), ko: () => j?.ko(new Error(v)), reload: () => s.res.reload(), cancel: () => s.res.cancelLoading(), set: () => s.res.set(v), same: () => s.res.set('same'), update: () => s.res.update((q: any) => q + '+'), throwupdate: () => { try { s.res.update(() => { throw new Error('u'); }); } catch { /**/ } }, vset: () => s.res.value.set('V' + v), vupdate: () => s.res.value.update((q: any) => q + '*'), restore: () => s.res.restore('r' + v), restoreError: () => s.res.restoreError(new Error('x')), kill: () => s.page.destroy(), destroy: () => s.res.destroy() } as any)[op](); } };
+        const run = () => (inBatch ? craftBatch(go) : go()); viaEffect ? s.fx(run) : run(); errs.push('');
+      } catch (e) { errs.push(String(e)); } }
+      if (!noflush) await flush(); steps++; if (dead) deadSteps++;
+      const x = a.read(), y = b.read(); const sx = a.seen.splice(0).join('|'), sy = b.seen.splice(0).join('|');
+      if (!dead && sx !== sy) aliveNotif++;
+      const hx = sx.split('|').filter((q) => q.startsWith('hook')).join(), hy = sy.split('|').filter((q) => q.startsWith('hook')).join();
+      if (x !== y || errs[0] !== errs[1] || hx !== hy || a.jobs.length !== b.jobs.length || sx.split('|').at(-1) !== sy.split('|').at(-1)) {
+        const key = `${dead ? 'dead' : 'ALIVE'} last=${trail.at(-1)} ${x !== y ? 'STATE' : hx !== hy ? 'HOOK' : 'other'}`;
+        const d = diffs.get(key) ?? { n: 0, ex: `seed ${seed} stream=${stream} eq=${!!eq} ${trail.slice(-6)} | old ${x} | new ${y} | seen ${sx} // ${sy} | ${errs}` }; d.n++; diffs.set(key, d); break;
+      }
+    }
+    a.stop(); b.stop();
+  }
+  console.log(`R2 batch=${inBatch} steps ${steps} dead ${deadSteps} aliveNotif ${aliveNotif} killInSameStep ${[...diffs.keys()].filter((k) => k.includes("kill")).length} kinds ${diffs.size} total ${[...diffs.values()].reduce((q, d) => q + d.n, 0)}`); for (const [k, d] of [...diffs].sort((p, q) => q[1].n - p[1].n).filter(([k], i) => i < 3 || k.includes("kill")).slice(0, 14)) console.log(k, d.n, '\n   ', d.ex);
+}, 600000);
+it('targeted', async () => {
+  const mk = async (make: any) => { const s = side(make, false, undefined, undefined); s.jobs[0].ok('loaded'); await flush(); s.page.destroy(); await flush(); s.seen.splice(0); return s; };
+  const out: any = {};
+  for (const [n, m] of [['old', old], ['new', neu]] as const) { const o: any = (out[n] = {});
+    let s = await mk(m); craftBatch(() => { s.res.set('late'); s.res.destroy(); }); o.batchSetDestroy = s.read();
+    s = await mk(m); s.res.set('A'); craftBatch(() => { s.res.value.set('V'); s.res.set('B'); s.res.set('A'); }); o.backToSame = s.read();
+    s = await mk(m); craftBatch(() => { s.res.set('B'); s.res.value.set('V'); }); o.setThenValue = s.read();
+    s = await mk(m); try { o.inComputed = craftComputed(() => { s.res.set('C'); return s.res.value(); })(); } catch (e) { o.inComputed = String(e); } o.afterComputed = s.read();
+    s = await mk(m); s.seen.splice(0); s.res.set('N'); o.notif = s.seen.length;
+    // provider-owned resource read by a survivor
+    s = side(m, false, undefined, undefined); s.jobs[0].ok('loaded'); await flush(); s.page.destroy(); o.survivorNow = s.read(); s.res.set('sync'); o.syncSet = s.read(); await flush(); o.survivorLater = s.read();
+  }
+  for (const k of Object.keys(out.old)) console.log('T', k, JSON.stringify(out.old[k]) === JSON.stringify(out.new[k]) ? 'same' : 'DIFF', out.old[k], out.new[k]);
+});
