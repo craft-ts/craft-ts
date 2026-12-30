@@ -130,6 +130,9 @@ A service that navigates must live where the answer can be seen: provided by the
 route, or by a component below the one that answers. In a global service, or one
 provided at the root, `navigate` is refused.
 
+To leave a page because a service has changed, with nobody asking, use
+[`navigateWhen`](/guide/routing/automatic-navigations).
+
 ## Who answers
 
 The closest one above the link: a component, then the route, then the routes

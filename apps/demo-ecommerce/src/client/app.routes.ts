@@ -5,9 +5,15 @@ import {
   craftRoute,
   craftRoutes,
   historyBack,
+  type CraftRouteRegistry,
 } from '@craft-ts/core';
 import { catalogueQueryParams } from './catalogue-query-params';
+import {
+  orderIdPathParam,
+  paidTotalQueryParams,
+} from './order-confirmation-params';
 import { productIdPathParam } from './product-id-path-params';
+import { StorefrontView, provideStorefrontView } from './storefront-view';
 import { provideCartLogsPageState } from './cart-logs-state';
 
 export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
@@ -93,6 +99,25 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
         (module) => module.CheckoutPage,
       ),
     ),
+    navigateWhen: {
+      orderPlaced: function* () {
+        const order = yield* StorefrontView.placeOrderProcess.placedOrder();
+        return order
+          ? {
+              to: 'merci/:orderId',
+              params: { orderId: order.id },
+              queryParams: { total: order.total },
+            }
+          : undefined;
+      },
+    },
+  }).withProviders(() => [provideStorefrontView()]),
+  craftRoute('merci/:orderId', {
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./thanks-page')).then((module) => module.ThanksPage),
+    ),
+    pathParams: { orderId: orderIdPathParam },
+    queryParams: [paidTotalQueryParams],
   }),
   craftRoute('connexion', {
     ...loadCraftComponent(({ withRetry }) =>
@@ -118,13 +143,15 @@ type EcommerceRoutePath =
   | 'panier'
   | 'panier-logs'
   | 'paiement'
+  | 'merci/:orderId'
   | 'connexion'
   | 'admin';
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    Ecommerce: readonly {
-      [Path in EcommerceRoutePath]: { path: Path };
-    }[EcommerceRoutePath][];
+    Ecommerce: CraftRouteRegistry<
+      EcommerceRoutePath,
+      { 'merci/:orderId': { queryParams: { total: string | number } } }
+    >;
   }
 }

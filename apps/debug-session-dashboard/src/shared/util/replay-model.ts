@@ -19,6 +19,8 @@ import type {
 export const REPLAY_CHANNEL = 'craft-debug-replay';
 /** Added to the replayed page's address so its bridge knows it is being driven. */
 export const REPLAY_QUERY_MARKER = 'craft-debug-replay';
+/** Beside the marker: the date the replayed page opens at, in epoch milliseconds. */
+export const REPLAY_DATE_QUERY_PARAM = 'craft-debug-replay-date';
 
 export type ReplayParticipantState =
   | 'visible'
@@ -459,6 +461,20 @@ function archiveOrigin(clock: RecordingClock): number {
   return archived !== undefined && Number.isFinite(archived)
     ? archived
     : createdAtOrigin(clock);
+}
+
+/**
+ * Marks an address as a replay's, at the date of the recording: the page can
+ * read the date while it mounts, before the session reaches it.
+ */
+export function markReplayUrl(
+  url: URL,
+  events: readonly SendContextEvent[],
+): void {
+  url.searchParams.set(REPLAY_QUERY_MARKER, '1');
+  const date = smallest(events.map((event) => event.timestamp));
+  if (Number.isFinite(date))
+    url.searchParams.set(REPLAY_DATE_QUERY_PARAM, String(date));
 }
 
 /** When a tab joined the shared timeline, in milliseconds from its start. */

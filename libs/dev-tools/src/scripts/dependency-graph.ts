@@ -5,10 +5,12 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   CallExpression,
   FunctionDeclaration,
+  MethodDeclaration,
   Node,
   ObjectLiteralExpression,
   Project,
   PropertyAccessExpression,
+  PropertyAssignment,
   SourceFile,
   Symbol as TsMorphSymbol,
   SymbolFlags,
@@ -5202,6 +5204,10 @@ function analyzeRoutes(builder: GraphBuilder): void {
       if (route.exceptionHandlers) {
         hooks.set('handleExceptions', route.exceptionHandlers);
       }
+      // One node per reaction: its name says why the route goes away.
+      for (const reaction of navigateWhenReactions(route.object)) {
+        hooks.set(`navigateWhen.${reaction.getName()}`, reaction);
+      }
       for (const [name, declaration] of hooks) {
         const hook = addNode(
           builder,
@@ -5219,6 +5225,25 @@ function analyzeRoutes(builder: GraphBuilder): void {
       }
     }
   }
+}
+
+/** The reactions of `navigateWhen: { orderPaid: … }`, written as fields or methods. */
+function navigateWhenReactions(
+  route: ObjectLiteralExpression,
+): (PropertyAssignment | MethodDeclaration)[] {
+  const table = route.getProperty('navigateWhen');
+  const reactions = unwrapExpression(
+    Node.isPropertyAssignment(table) ? table.getInitializer() : undefined,
+  );
+  return Node.isObjectLiteralExpression(reactions)
+    ? reactions
+        .getProperties()
+        .filter(
+          (property) =>
+            Node.isPropertyAssignment(property) ||
+            Node.isMethodDeclaration(property),
+        )
+    : [];
 }
 
 /** The components and child routes a route declaration imports lazily. */

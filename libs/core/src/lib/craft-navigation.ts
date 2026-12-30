@@ -103,8 +103,9 @@ type ShortcutRead<Yielded> =
     : never;
 
 /**
- * What an answer reads, and lets out, in each form it may take: an address here,
- * a generator there. `unknown` when its type does not say.
+ * What an answer, or a reaction of `navigateWhen`, reads and lets out, in each
+ * form it may take: an address here, a generator there. `unknown` when its type
+ * does not say.
  */
 export type CraftAnswerYields<Handler> = Handler extends (
   data: never,
@@ -129,19 +130,30 @@ type AnswerWaitedSources<Yielded> =
       CraftSettledReplacedSourcesOf<ShortcutRead<Yielded>>
     >;
 
+/** Why a function of the route that runs at once cannot do what it does. */
+export type CraftSyncRefusal<
+  Yielded,
+  What extends string,
+  Why extends string,
+> = [
+  Extract<Yielded, RuntimePromiseAwaitRequest | RuntimeTemporalAwaitRequest>,
+] extends [never]
+  ? [AnswerExceptionCodes<Yielded>] extends [never]
+    ? never
+    : `This ${What} lets the exception "${AnswerExceptionCodes<Yielded>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`
+  : `This ${What} is synchronous: ${Why}. Move craftAwait / craftSleep to a query of a service, and read it here`;
+
 type AnswerRefusal<Yielded> = unknown extends Yielded
   ? 'The type of this answer hides what it reads: it could wait or fail. Write it without the annotation, or replace the annotation with "satisfies CraftNavigationHandler<…>"'
   : CheckedAnswerRefusal<Yielded>;
 
 type CheckedAnswerRefusal<Yielded> = [
-  Extract<Yielded, RuntimePromiseAwaitRequest | RuntimeTemporalAwaitRequest>,
+  CraftSyncRefusal<Yielded, 'answer', 'a link needs its address at once'>,
 ] extends [never]
-  ? [AnswerExceptionCodes<Yielded>] extends [never]
-    ? [AnswerWaitedSources<Yielded>] extends [never]
-      ? never
-      : `This answer waits for "${AnswerWaitedSources<Yielded>}", which may still be loading. Read value() instead of settledValue(), and answer for the missing value`
-    : `This answer lets the exception "${AnswerExceptionCodes<Yielded>}" out. Handle it here: read value() instead of settledValue(), or use catchTag`
-  : 'This answer is synchronous: a link needs its address at once. Move craftAwait / craftSleep to a query of a service, and read it here';
+  ? [AnswerWaitedSources<Yielded>] extends [never]
+    ? never
+    : `This answer waits for "${AnswerWaitedSources<Yielded>}", which may still be loading. Read value() instead of settledValue(), and answer for the missing value`
+  : CraftSyncRefusal<Yielded, 'answer', 'a link needs its address at once'>;
 
 /**
  * An answer gives an address at once; nobody is there to handle its exceptions,

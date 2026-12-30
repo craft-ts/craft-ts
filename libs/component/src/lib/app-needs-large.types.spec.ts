@@ -230,6 +230,37 @@ describe('one fault among 400 routes', () => {
     void start;
   });
 
+  it('a reaction that leaves the page', () => {
+    const leaves = <const Path extends string>(path: Path) =>
+      craftRoute(path, {
+        ...plain(),
+        navigateWhen: {
+          cartReady: function* () {
+            const cart = yield* Cart();
+            return cart.value
+              ? { to: 'large-shop/:id', params: { id: String(cart.value) } }
+              : undefined;
+          },
+        },
+      });
+    const { bigRoutes } = craftRoutes('big', [
+      leaves('first'),
+      ...half,
+      leaves('middle'),
+      ...half,
+      leaves('last'),
+    ]);
+    const config = app(bigRoutes.toRoutes());
+    const provided = config.pipe(withCart);
+    expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
+      MissingCart<`path: "${Position}"`>
+    >();
+    expectTypeOf<CraftAppMissing<typeof provided>>().toBeNever();
+    // @ts-expect-error three reactions read the cart
+    const start = () => bootstrapCraft({ config });
+    void start;
+  });
+
   it('an input the route does not give', () => {
     const detail = () => ({ ...loadCraftComponent(async () => Detail) });
     const { bigRoutes } = craftRoutes('big', [

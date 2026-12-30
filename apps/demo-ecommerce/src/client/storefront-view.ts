@@ -71,13 +71,23 @@ export const { StorefrontView, provideStorefrontView } = craftService(
         });
       },
     );
-    yield* mutation('placeOrderProcess', {
-      method: (lines: readonly CartLine[]) => lines,
-      loader: function* ({ params: lines }) {
-        const order = yield* placeOrder({ lines });
-        if (!isCraftException(order)) yield* (yield* Cart()).cartLines.clear();
-        return order;
+    yield* mutation(
+      'placeOrderProcess',
+      {
+        method: (lines: readonly CartLine[]) => lines,
+        loader: function* ({ params: lines }) {
+          const order = yield* placeOrder({ lines });
+          if (!isCraftException(order))
+            yield* (yield* Cart()).cartLines.clear();
+          return order;
+        },
       },
-    });
+      function* ({ resource }) {
+        yield* craftComputed('placedOrder', function* () {
+          const order = yield* resource.value();
+          return order && !isCraftException(order) ? order : undefined;
+        });
+      },
+    );
   },
 );

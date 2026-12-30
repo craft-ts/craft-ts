@@ -23,7 +23,7 @@ import {
   isRecord,
   parseLocalTarget,
   participantStartAtMs,
-  REPLAY_QUERY_MARKER,
+  markReplayUrl,
   replaySessionStartAtMs,
   type ReplayFrameConnection,
 } from '../util/replay-model';
@@ -398,8 +398,7 @@ export const { ReplaySession } = craftService(
         }
         if (!sharedTimeline && mode === 'url')
           setStates({ targetUrl: target.url.href });
-        if (useRecordedUrl)
-          target.url.searchParams.set(REPLAY_QUERY_MARKER, '1');
+        if (useRecordedUrl) markReplayUrl(target.url, replaySession.events);
         const participantTimelineOriginMs = participantStartAtMs(
           participantId,
           replaySession,

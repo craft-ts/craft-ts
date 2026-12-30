@@ -6373,8 +6373,15 @@ describe("mode: 'interaction'", () => {
     markup?: string;
     stateSource?: 'recomputed';
     bound?: boolean;
+    recorded?: SendContextReplayExport;
   };
-  const run = async ({ wired, markup, stateSource, bound = true }: Harness) => {
+  const run = async ({
+    wired,
+    markup,
+    stateSource,
+    bound = true,
+    recorded = session(),
+  }: Harness) => {
     document.body.innerHTML =
       markup ??
       '<button id="add">Add</button><input id="name"><button id="done">Done</button>';
@@ -6401,7 +6408,7 @@ describe("mode: 'interaction'", () => {
     document.querySelector('#name')?.addEventListener('input', (event) => {
       if (bound) live[NAME] = (event.target as HTMLInputElement).value;
     });
-    const replay = createReplayController(session(), {
+    const replay = createReplayController(recorded, {
       mode: 'interaction',
       settleTimeoutMs: 100,
       interactionTargetTimeoutMs: 200,
@@ -6442,6 +6449,38 @@ describe("mode: 'interaction'", () => {
   it('stops on a button whose handler no longer makes the recorded call', async () => {
     const result = await run({ wired: false });
     expect(result.invoked).toEqual([]);
+    expect(result.difference).toMatchObject({
+      eventId: 'add-click',
+      expected: { calls: [ADD] },
+      actual: { calls: [], missing: [ADD] },
+    });
+  });
+
+  it('names the missing call before the state the call would have changed', async () => {
+    // A page the call leads to creates its primitives: their event carries the
+    // whole state, and is checked in the middle of the interval.
+    const recorded = session();
+    const [click, call, ...rest] = recorded.events;
+    const result = await run({
+      wired: false,
+      recorded: {
+        ...recorded,
+        events: [
+          click!,
+          call!,
+          {
+            id: 'page-params-created',
+            sequence: 3,
+            timestamp: 1_001,
+            kind: 'primitive',
+            phase: 'emitted',
+            name: 'queryParams',
+            state: { [NAME]: 'changed by the call' },
+          },
+          ...rest.map((event) => ({ ...event, sequence: event.sequence + 1 })),
+        ],
+      },
+    });
     expect(result.difference).toMatchObject({
       eventId: 'add-click',
       expected: { calls: [ADD] },
@@ -7599,6 +7638,7 @@ describe('the routes activated after the first recorded action', () => {
       completed(): boolean;
       warnings: string[];
     }) => Promise<void>,
+    launched: Readonly<{ pageActivated: boolean }> | undefined = undefined,
   ): Promise<void> {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const published: Published[] = [];
@@ -7609,6 +7649,15 @@ describe('the routes activated after the first recorded action', () => {
       {
         mode: 'interaction',
         publishedActivations: () => published,
+        ...(launched
+          ? {
+              launch: {
+                clock: new ɵCraftReplayTemporalRuntime(0),
+                pageActivated: launched.pageActivated,
+                release: () => undefined,
+              },
+            }
+          : {}),
         onWarning: (message) => warnings.push(message),
         onProgress: (_index, _total, progress) => {
           if (progress === 'completed') completed = true;
@@ -7648,6 +7697,37 @@ describe('the routes activated after the first recorded action', () => {
       expect(completed()).toBe(true);
       expect(warnings).toEqual([]);
     });
+  });
+
+  it('does not wait for the page itself when it was active before the session came', async () => {
+    // The pointer was over the page while it loaded: the hover is recorded
+    // before the activation of the page.
+    await replayToTheEnd(
+      async ({ completed, warnings }) => {
+        await pump(2_000);
+
+        expect(completed()).toBe(true);
+        expect(
+          warnings.filter((warning) => warning.startsWith('La route')),
+        ).toEqual([]);
+      },
+      { pageActivated: true },
+    );
+  });
+
+  it('waits for the page when the session came before its activation', async () => {
+    await replayToTheEnd(
+      async ({ publish, completed }) => {
+        await pump(2_000);
+        expect(completed()).toBe(false);
+
+        publish({ routePath: 'users/:userId', routeCollection: 'layout' });
+        await pump(100);
+
+        expect(completed()).toBe(true);
+      },
+      { pageActivated: false },
+    );
   });
 
   it('completes with a warning when the page never activates it', async () => {
