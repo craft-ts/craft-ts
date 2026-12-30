@@ -173,9 +173,13 @@ export {
   type HandlerExceptions,
   type CatchTagExhaustiveCodesCheck,
   type CatchTagExhaustiveHandlersCheck,
+  type CatchTagException,
+  type CraftReachableTags,
+  type CraftReachableTagsCheck,
   catchTag,
   type CraftRetryPolicy,
 } from './lib/craft-program-operators';
+export type { CraftTechnicalExceptionPayloads } from './lib/craft-technical-exceptions';
 export {
   createTemporalSleepRequest,
   isTemporalAwaitRequest,
