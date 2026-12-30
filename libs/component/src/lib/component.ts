@@ -47,6 +47,8 @@ import type {
   DoubleHandledDemands,
   HandledCodes,
   HandledDemands,
+  HandlerFailureTags,
+  HandlerWait,
   IdleNames,
   InitialNames,
   MutationNames,
@@ -134,11 +136,21 @@ type ValidateAsyncSlots<
     NamesOfDemands<HandledDemands<Sources> | LocalDemands<Sources>>,
     NamesOfDemands<Present>
   >,
-> = ([MissingActivity] extends [never]
+> = ([HandlerFailureTags<Sources>] extends [never]
   ? unknown
   : {
-      readonly ERROR_displayed_query_mutation_requires_loading_handler: MissingActivity;
+      readonly ERROR_handler_exception_must_be_caught_in_the_handler: HandlerFailureTags<Sources>;
     }) &
+  ([Extract<Sources, HandlerWait>] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_handler_cannot_wait: 'A handler runs at once: start a mutation from it instead of returning a program that waits.';
+      }) &
+  ([MissingActivity] extends [never]
+    ? unknown
+    : {
+        readonly ERROR_displayed_query_mutation_requires_loading_handler: MissingActivity;
+      }) &
   ([InitialNames<Remaining>] extends [never]
     ? unknown
     : {

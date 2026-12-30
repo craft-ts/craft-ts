@@ -11,13 +11,12 @@ import {
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
 import { catchNode } from './catch-node';
-import { craftComponent } from './component';
+import { craftComponent, type ComponentTemplateErrors } from './component';
 import { eventAction } from './event-action';
 import { button, div, p } from './hyperscript';
-import type { CraftNodeChildrenSettledExceptions } from './render/vnode';
 
 // The handler of a node directive raises like the handler of a `click`: the
-// exception has to be caught above, or inside the handler.
+// exception has to be caught inside the handler.
 
 declare const flag: boolean;
 
@@ -28,7 +27,12 @@ const expire = craftGen(function* () {
   return craftException({ _tag: 'EXPIRED' });
 });
 
-type Raised<Node> = CraftNodeChildrenSettledExceptions<Node>;
+type Raised<Node> =
+  ComponentTemplateErrors<() => Node> extends {
+    readonly ERROR_handler_exception_must_be_caught_in_the_handler: infer Tag;
+  }
+    ? Tag
+    : never;
 
 describe('the exceptions of a node directive handler', () => {
   it('are those of the same handler on a click', () => {
@@ -50,28 +54,25 @@ describe('the exceptions of a node directive handler', () => {
     expectTypeOf<Raised<typeof nodes.eventAction>>().toEqualTypeOf<'REFUSED'>();
   });
 
-  it('are refused without a catchNode', () => {
-    // @ts-expect-error 'REFUSED' has no catchNode
+  it('are refused', () => {
+    // @ts-expect-error 'REFUSED' must be caught in the handler
     craftComponent('Swipe', () =>
       div('x').pipe(swipe({ onSwipe: () => refuse() })),
     );
-    // @ts-expect-error 'REFUSED' has no catchNode
+    // @ts-expect-error 'REFUSED' must be caught in the handler
     craftComponent('Drag', () =>
       div('x').pipe(drag({ onDrop: () => refuse() })),
     );
-    // @ts-expect-error 'REFUSED' has no catchNode
+    // @ts-expect-error 'REFUSED' must be caught in the handler
     craftComponent('EventAction', () =>
       div('x').pipe(eventAction({ click: { action: () => refuse() } })),
     );
   });
 
-  it('are handled by a catchNode above', () => {
-    craftComponent('Caught', () =>
-      div([
-        div([div('x').pipe(swipe({ onSwipe: () => refuse() }))]).pipe(
-          catchNode.exhaustive({ REFUSED: () => p('refused') }),
-        ),
-      ]),
+  it('never reach a catchNode above', () => {
+    div([div('x').pipe(swipe({ onSwipe: () => refuse() }))]).pipe(
+      // @ts-expect-error nothing rendered here raises 'REFUSED'
+      catchNode.exhaustive({ REFUSED: () => p('refused') }),
     );
   });
 
@@ -133,11 +134,15 @@ describe('the exceptions of a node directive handler', () => {
           swipe({
             onSwipe: function* () {
               (yield* Open())();
-              yield* refuse();
+              yield* refuse().pipe(
+                catchTag('REFUSED', function* () {
+                  return null;
+                }),
+              );
             },
           }),
         ),
-      ]).pipe(catchNode.exhaustive({ REFUSED: () => p('refused') })),
+      ]),
     );
     type Deps = ComponentDepsOf<typeof Component>;
     expectTypeOf<

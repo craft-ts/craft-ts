@@ -48,6 +48,7 @@ import type {
   CraftNodeDepsCarrier,
   ComponentNode,
   ComponentTemplateChannels,
+  ComponentCallHandlerFailures,
   ContentDependenciesFromProps,
   CraftTextValue,
   ElementNodeBase,
@@ -1335,7 +1336,7 @@ export type ComponentCallNode<
         Component,
         ContentDependenciesFromProps<CallProps>,
         InputExceptions,
-        never,
+        ComponentCallHandlerFailures<CallProps, InputProps>,
         never,
         Channels
       > &

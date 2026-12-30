@@ -1,5 +1,6 @@
 import {
   abstract,
+  catchTag,
   craftComputed,
   craftException,
   craftGen,
@@ -18,6 +19,7 @@ import { copyText } from '../../index';
 import {
   bootstrapCraft,
   button,
+  catchNode,
   craftComponent,
   CraftRouterOutlet,
   div,
@@ -350,33 +352,104 @@ describe('an element directive that needs nothing', () => {
   });
 });
 
-describe('an element directive keeps what its callbacks may raise', () => {
+describe('an element directive answers for what its callbacks raise', () => {
   const refuse = craftGen(function* () {
     return craftException({ _tag: 'REFUSED' });
   });
+  const flag = Boolean(1);
 
   it('refuses a forgotten exception from every callback, as a click does', () => {
-    // @ts-expect-error 'REFUSED' has no catchNode
+    // @ts-expect-error 'REFUSED' is not caught in the handler
     craftComponent('Click', () => button({ click: () => refuse() }));
-    // @ts-expect-error 'REFUSED' has no catchNode
+    // @ts-expect-error 'REFUSED' is not caught in the handler
     craftComponent('Size', () =>
       div('x').pipe(elementSize({ onElementSize: () => refuse() })),
     );
-    // @ts-expect-error 'REFUSED' has no catchNode
+    // @ts-expect-error 'REFUSED' is not caught in the handler
     craftComponent('Visibility', () =>
       div('x').pipe(elementVisibility({ onElementVisibility: () => refuse() })),
     );
-    // @ts-expect-error 'REFUSED' has no catchNode
+    // @ts-expect-error 'REFUSED' is not caught in the handler
     craftComponent('Reach', () =>
       div('x').pipe(reachEnd({ onReachEnd: () => refuse() })),
     );
-    // @ts-expect-error 'REFUSED' has no catchNode
+    // @ts-expect-error 'REFUSED' is not caught in the handler
     craftComponent('Dismiss', () =>
       div('x').pipe(dismissable({ onDismiss: () => refuse() })),
     );
-    // @ts-expect-error the clipboard exceptions have no catchNode
+    // @ts-expect-error 'REFUSED' is raised by one branch only
+    craftComponent('DismissBranch', () =>
+      div('x').pipe(
+        dismissable({ onDismiss: () => (flag ? refuse() : undefined) }),
+      ),
+    );
+  });
+
+  it('refuses a program that waits, on one branch too', () => {
+    // @ts-expect-error copyText waits
+    craftComponent('Click', () => button({ click: () => copyText('a') }));
+    // @ts-expect-error copyText waits
+    craftComponent('Branch', () =>
+      button({ click: () => (flag ? copyText('a') : undefined) }),
+    );
+    // @ts-expect-error copyText waits
+    craftComponent('Generator', () =>
+      button({
+        click: function* () {
+          if (flag) yield* copyText('a');
+        },
+      }),
+    );
+    // @ts-expect-error copyText waits
     craftComponent('Copy', () =>
       div('x').pipe(dismissable({ onDismiss: () => copyText('a') })),
     );
+    // @ts-expect-error copyText waits
+    craftComponent('CopyBranch', () =>
+      div('x').pipe(
+        reachEnd({ onReachEnd: () => (flag ? copyText('a') : undefined) }),
+      ),
+    );
+  });
+
+  it('accepts a callback that catches its exception', () => {
+    const caught = () =>
+      refuse().pipe(
+        catchTag('REFUSED', function* () {
+          return undefined;
+        }),
+      );
+    craftComponent('Caught', () =>
+      button({ click: caught })
+        .pipe(elementSize({ onElementSize: caught }))
+        .pipe(elementVisibility({ onElementVisibility: caught }))
+        .pipe(reachEnd({ onReachEnd: caught }))
+        .pipe(dismissable({ onDismiss: caught })),
+    );
+  });
+
+  it('leaves to a catchNode what a condition raises, not what a callback does', () => {
+    const condition = function* () {
+      yield* refuse();
+      return true;
+    };
+    // @ts-expect-error 'REFUSED' has no catchNode
+    craftComponent('Forgotten', () =>
+      div('x').pipe(
+        dismissable({ dismissEnabled: condition, onDismiss: () => 1 }),
+      ),
+    );
+    craftComponent('Handled', () =>
+      div('x')
+        .pipe(dismissable({ dismissEnabled: condition, onDismiss: () => 1 }))
+        .pipe(reachEnd({ reachEndEnabled: condition, onReachEnd: () => 1 }))
+        .pipe(catchNode.exhaustive({ REFUSED: () => div('refused') })),
+    );
+    const both = () =>
+      div('x')
+        .pipe(dismissable({ dismissEnabled: condition, onDismiss: refuse }))
+        .pipe(catchNode.exhaustive({ REFUSED: () => div('refused') }));
+    // @ts-expect-error the callback raises 'REFUSED' too
+    craftComponent('Both', both);
   });
 });

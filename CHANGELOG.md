@@ -25,7 +25,8 @@
 - **A resource typed with a readonly exception list** (`ResourceLike`) now gives
   `craftUntilSettled` the exceptions `AnyCraftException` instead of `never`: a
   route that awaits it must handle them.
-- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler with `catchTag`. An asynchronous program such as `copyText` cannot run in a handler (it throws there, although it compiles): call a method that starts a `mutation`, and read `copy.exceptions()`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
+- **component, core, browser: an exception raised by a handler must be caught in the handler**, with `catchTag`. This covers DOM events such as `click`, node directives (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) and the `Output`s of a component. A `catchNode` or an `asyncStateNode` above never received it, and no longer satisfies the compiler: `ERROR_handler_exception_must_be_caught_in_the_handler` names the tag. It also applies when only one branch raises, `click: () => (ok ? save() : undefined)`.
+- **component, core, browser: a handler that returns a program that waits is refused**, with `ERROR_handler_cannot_wait`. `click: () => copyText('a')` used to compile, then threw. Call a method that starts a `mutation`, and read its `exceptions()`.
 
 ### 📝 Notes
 
