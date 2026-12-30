@@ -1,6 +1,8 @@
 import {
   abstract,
   craftComputed,
+  craftException,
+  craftGen,
   state,
   craftAppConfig,
   craftRoute,
@@ -12,6 +14,7 @@ import {
   type CraftAppMissing,
   type CraftCompiledRoute,
 } from '@craft-ts/core';
+import { copyText } from '../../index';
 import {
   bootstrapCraft,
   button,
@@ -344,5 +347,36 @@ describe('an element directive that needs nothing', () => {
       },
       onDismiss: () => 1,
     });
+  });
+});
+
+describe('an element directive keeps what its callbacks may raise', () => {
+  const refuse = craftGen(function* () {
+    return craftException({ _tag: 'REFUSED' });
+  });
+
+  it('refuses a forgotten exception from every callback, as a click does', () => {
+    // @ts-expect-error 'REFUSED' has no catchNode
+    craftComponent('Click', () => button({ click: () => refuse() }));
+    // @ts-expect-error 'REFUSED' has no catchNode
+    craftComponent('Size', () =>
+      div('x').pipe(elementSize({ onElementSize: () => refuse() })),
+    );
+    // @ts-expect-error 'REFUSED' has no catchNode
+    craftComponent('Visibility', () =>
+      div('x').pipe(elementVisibility({ onElementVisibility: () => refuse() })),
+    );
+    // @ts-expect-error 'REFUSED' has no catchNode
+    craftComponent('Reach', () =>
+      div('x').pipe(reachEnd({ onReachEnd: () => refuse() })),
+    );
+    // @ts-expect-error 'REFUSED' has no catchNode
+    craftComponent('Dismiss', () =>
+      div('x').pipe(dismissable({ onDismiss: () => refuse() })),
+    );
+    // @ts-expect-error the clipboard exceptions have no catchNode
+    craftComponent('Copy', () =>
+      div('x').pipe(dismissable({ onDismiss: () => copyText('a') })),
+    );
   });
 });

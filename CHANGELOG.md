@@ -2,6 +2,7 @@
 
 ### ⚠️ Breaking changes
 
+- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler, `() => copyText('a').pipe(catchTag.exhaustive({ CLIPBOARD_DENIED: …, CLIPBOARD_UNAVAILABLE: … }))`, or put a `catchNode` above, as for a `click`.
 - **component:** a link that has neither a name nor an address is refused: `a({}, 'Tasks')`, `a('Tasks')`, `h('a', 'Tasks')`. Name its navigation, give it an `href`, or pipe `CraftRouterLink(...)`. `attrs: { href }` is refused on `a`: write `href` beside `attrs`, `a({ href: '/terms', attrs: { 'data-key': 'terms' } }, 'Terms')`. The lint rule `anchor-has-href` points at these links.
 - **component:** `a('name', {}, …)` without `href` nor `CraftRouterLink(...)` is now a navigation its route must answer. An `href` whose value is `undefined` counts as none. A link that only had a name for tests must be answered or given an `href`.
 - **dev-tools:** the architecture rule on unique names accepts several links that name the same navigation. A name shared with a button, a link with an `href` or a `CraftRouterLink` is still refused.
