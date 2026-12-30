@@ -157,8 +157,9 @@ export const CopyLink = craftComponent('CopyLink', () =>
     reason in `payload.cause`.
 - A debug session records that the mutation ran and how it ended, not its
   argument. A text you keep in a `state` is recorded like any other state.
-- While a replay is under way, `copyText` succeeds without writing. Once the
-  replay has completed, the page is live again.
+- While a replay is under way, `copyText` never writes to the clipboard, and a
+  recorded failure is shown again. Once the replay has completed, the page is
+  live again.
 
 With the fake browser:
 

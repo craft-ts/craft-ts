@@ -126,9 +126,10 @@ What a replay does:
   recorded: a replay shows their `server` value.
 - While a window is dragged, the page follows every change but the session
   keeps one window size per 80 ms, the last one included.
-- `copyText` succeeds without writing. A session records that the mutation ran
-  and how it ended, not its argument; a text you keep in a `state` is recorded
-  like any other state.
+- `copyText` never writes to the clipboard. A session records that the mutation
+  ran and how it ended, not its argument: a replay shows a recorded failure
+  again, with the name and message of its cause. A text you keep in a `state` is
+  recorded like any other state.
 - Element directives observe nothing while a replay is under way.
 
 ## Limits
