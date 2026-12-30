@@ -4,7 +4,7 @@
   "sourceRoot": "libs/browser/src",
   "prefix": "craft",
   "projectType": "library",
-  "tags": ["type:lib"],
+  "tags": ["type:lib", "publish:public"],
   "targets": {
     "build": {
       "executor": "./tools/tsc7:build",
@@ -14,6 +14,11 @@
         "main": "libs/browser/src/index.ts",
         "tsConfig": "libs/browser/tsconfig.lib.prod.json",
         "assets": ["libs/browser/README.md", "libs/browser/LICENSE"]
+      }
+    },
+    "nx-release-publish": {
+      "options": {
+        "packageRoot": "dist/{projectRoot}"
       }
     },
     "test": {

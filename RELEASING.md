@@ -1,6 +1,6 @@
 # Releasing CraftTS
 
-Nineteen packages share one version and one Git tag. `releasePackages` in
+Twenty packages share one version and one Git tag. `releasePackages` in
 [`tools/release.mjs`](tools/release.mjs) is the source of truth for that list —
 `nx.json` (`release.projects`) is aligned on it, and every step below is derived
 from it rather than from a hand-kept enumeration.
@@ -11,6 +11,7 @@ from it rather than from a hand-kept enumeration.
 | `@craft-ts/component`             | `craft-ts-component`      | `libs/component`                 |
 | `@craft-ts/ai`                    | `craft-ts-ai`             | `libs/ai`                        |
 | `@craft-ts/stream`                | `craft-ts-stream`         | `libs/stream`                    |
+| `@craft-ts/browser`               | `craft-ts-browser`        | `libs/browser`                   |
 | `@craft-ts/dev-tools`             | `dev-tools`               | `libs/dev-tools`                 |
 | `@craft-ts/deploy`                | `craft-ts-deploy`         | `libs/deploy`                    |
 | `@craft-ts/attest`                | `craft-ts-attest`         | `libs/attest`                    |
@@ -121,11 +122,11 @@ change; only affected projects and invalidated tasks run again. Do not use
 
 After showing the resolved version, it asks for confirmation and:
 
-1. updates the nineteen package manifests and `CHANGELOG.md`: the hand-written
+1. updates the twenty package manifests and `CHANGELOG.md`: the hand-written
    `## Unreleased` section found right under the new version is merged into it,
    above the generated commits (`### Liste des commits`), so the GitHub release
    notes include it;
-2. rebuilds the nineteen npm packages and the documentation (`docs-herbier`, the
+2. rebuilds the twenty npm packages and the documentation (`docs-herbier`, the
    site drawn with `@craft-ts/docs-ui`);
 3. mirrors `apps/demo/src` and `apps/demo/public` into `craft-ts-demo`; the
    design system the examples are written with is installed from npm
@@ -144,7 +145,7 @@ After showing the resolved version, it asks for confirmation and:
    Markdown of each page);
 7. commits the three workspaces;
 8. pushes the three commits;
-9. publishes all nineteen packages to npm and, for a stable release, moves the
+9. publishes all twenty packages to npm and, for a stable release, moves the
    `beta` and `next` dist-tags;
 10. refreshes `package-lock.json` and commits it as
     `chore(release): refresh lockfile for <version>` (no commit when nothing
