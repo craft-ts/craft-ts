@@ -1,5 +1,5 @@
 import {
-  effect,
+  ɵdataEffect,
   inject,
   CraftInjector,
   linkedSignal,
@@ -85,7 +85,7 @@ export function createStoragePersister(
       diffNewKeys(Array.from(currentSource?.keys() ?? []), previous?.value),
   });
 
-  effect(() => {
+  ɵdataEffect(() => {
     if (!newQueryKeysForNestedEffect()?.newKeys) {
       return;
     }
@@ -200,7 +200,7 @@ export function createStoragePersister(
       diffNewKeys(Array.from(currentSource?.keys() ?? []), previous?.value),
   });
 
-  effect(() => {
+  ɵdataEffect(() => {
     if (!newQueryByIdKeysForNestedEffect()?.newKeys) {
       return;
     }

@@ -1,5 +1,5 @@
 import {
-  effect,
+  ɵdataEffect,
   EffectCleanupRegisterFn,
   EffectRef,
   CraftInjector,
@@ -28,7 +28,7 @@ export function nestedEffect<T, R, GroupIdentifier extends string>(
   const injector = CraftInjector.create({
     providers: [
       dynamicEffectRefInstanceService.provideDynamicEffectRefInstance(() =>
-        effect(effectFn, { injector: parentInjector }),
+        ɵdataEffect(effectFn, { injector: parentInjector }),
       ),
     ],
     parent: parentInjector,

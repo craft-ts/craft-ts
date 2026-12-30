@@ -9,7 +9,18 @@ import type {
   IfNode,
 } from './render/vnode';
 
+/** The condition of the form that is given its name. */
+type NamedCondition = Yieldable<[], unknown, any>;
+
 type Condition<Name extends string> = NamedYieldableValue<Name, () => unknown>;
+
+export interface IfOptions {
+  /**
+   * Holds the branch the node leaves in reserve instead of destroying it: its
+   * DOM leaves the document and its effects stop, and it comes back as it was.
+   */
+  readonly keepAlive?: boolean;
+}
 
 type BranchDependencies<Branch> = Branch extends (
   ...args: any[]
@@ -22,11 +33,51 @@ export function ifNode<
   Name extends string,
   ConditionFactory extends Condition<Name>,
   TrueBranch extends () => CraftNodeChildren,
+>(
+  condition: Condition<Name> & ConditionFactory,
+  whenTrue: TrueBranch,
+  options: IfOptions,
+): IfNode<
+  Name,
+  // The same node as without a false branch and without options.
+  CraftNodeChildrenDependencies<ConditionFactory> &
+    (BranchDependencies<TrueBranch> | BranchDependencies<undefined>),
+  ReturnType<TrueBranch>,
+  never,
+  CraftNodeChildrenDemandedSources<ConditionFactory>,
+  CraftNodeChildrenSettledExceptions<ConditionFactory>
+>;
+
+export function ifNode<
+  Name extends string,
+  ConditionFactory extends NamedCondition,
+  TrueBranch extends () => CraftNodeChildren,
+>(
+  conditionName: Name,
+  condition: ConditionFactory,
+  whenTrue: TrueBranch,
+  options: IfOptions,
+): IfNode<
+  Name,
+  // The same node as without a false branch and without options.
+  CraftNodeChildrenDependencies<ConditionFactory> &
+    (BranchDependencies<TrueBranch> | BranchDependencies<undefined>),
+  ReturnType<TrueBranch>,
+  never,
+  CraftNodeChildrenDemandedSources<ConditionFactory>,
+  CraftNodeChildrenSettledExceptions<ConditionFactory>
+>;
+
+export function ifNode<
+  Name extends string,
+  ConditionFactory extends Condition<Name>,
+  TrueBranch extends () => CraftNodeChildren,
   FalseBranch extends (() => CraftNodeChildren) | undefined = undefined,
 >(
   condition: Condition<Name> & ConditionFactory,
   whenTrue: TrueBranch,
   whenFalse?: FalseBranch,
+  options?: IfOptions,
 ): IfNode<
   Name,
   // The condition is always read: its services add to those of the branches.
@@ -40,7 +91,7 @@ export function ifNode<
 
 export function ifNode<
   Name extends string,
-  ConditionFactory extends Yieldable<[], unknown, any>,
+  ConditionFactory extends NamedCondition,
   TrueBranch extends () => CraftNodeChildren,
   FalseBranch extends (() => CraftNodeChildren) | undefined = undefined,
 >(
@@ -48,6 +99,7 @@ export function ifNode<
   condition: ConditionFactory,
   whenTrue: TrueBranch,
   whenFalse?: FalseBranch,
+  options?: IfOptions,
 ): IfNode<
   Name,
   CraftNodeChildrenDependencies<ConditionFactory> &
@@ -67,22 +119,27 @@ export function ifNode(
     readonly ERROR_ifNode_condition_has_no_name: "give it one as the first argument: ifNode('name', condition, whenTrue, whenFalse)";
   },
   whenTrue: () => CraftNodeChildren,
-  whenFalse?: () => CraftNodeChildren,
+  whenFalseOrOptions?: (() => CraftNodeChildren) | IfOptions,
+  options?: IfOptions,
 ): never;
 
 export function ifNode(
   conditionOrName: Condition<string> | Yieldable<[], unknown, unknown> | string,
-  conditionOrWhenTrue: Yieldable<[], unknown, any> | (() => CraftNodeChildren),
-  whenTrueOrFalse:
-    | (() => CraftNodeChildren)
-    | (() => CraftNodeChildren)
-    | undefined,
-  whenFalse?: (() => CraftNodeChildren) | undefined,
+  conditionOrWhenTrue: NamedCondition | (() => CraftNodeChildren),
+  whenTrueOrFalse?: (() => CraftNodeChildren) | IfOptions,
+  whenFalseOrOptions?: (() => CraftNodeChildren) | IfOptions,
+  namedOptions?: IfOptions,
 ): IfNode<any, any, any, any> {
   const hasExplicitName = typeof conditionOrName === 'string';
   const condition = hasExplicitName ? conditionOrWhenTrue : conditionOrName;
   const whenTrue = hasExplicitName ? whenTrueOrFalse : conditionOrWhenTrue;
-  const falseBranch = hasExplicitName ? whenFalse : whenTrueOrFalse;
+  // What follows the true branch: the false branch, or the options.
+  const next = hasExplicitName ? whenFalseOrOptions : whenTrueOrFalse;
+  const after = hasExplicitName ? namedOptions : whenFalseOrOptions;
+  const optionsFirst = typeof next === 'object' && next !== null;
+  const falseBranch = optionsFirst ? undefined : next;
+  const trailing = optionsFirst ? next : after;
+  const options = typeof trailing === 'object' ? trailing : undefined;
   const conditionName = hasExplicitName
     ? conditionOrName
     : getConditionName(condition);
@@ -97,6 +154,7 @@ export function ifNode(
     conditionName,
     whenTrue: whenTrue as () => CraftNodeChildren,
     whenFalse: falseBranch as (() => CraftNodeChildren) | undefined,
+    ...(options?.keepAlive ? { keepAlive: true as const } : {}),
   });
 }
 

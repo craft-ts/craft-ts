@@ -1,7 +1,7 @@
 import {
   CraftInjector,
   DestroyRef,
-  effect,
+  ɵdataEffect,
   inject,
   runInCraftContext,
 } from './host/craft-compat';
@@ -372,7 +372,7 @@ function trackEntries(
   );
   destroyRef.onDestroy(() => subscription.unsubscribe());
 
-  effect(() => {
+  ɵdataEffect(() => {
     const present = new Set<string>();
     for (const [key, ref] of target.all()) {
       if (!ref) continue;

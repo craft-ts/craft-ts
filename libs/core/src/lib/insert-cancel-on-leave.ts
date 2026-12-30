@@ -1,4 +1,4 @@
-import { effect, untracked } from './host/craft-compat';
+import { ɵdataEffect, untracked } from './host/craft-compat';
 import type {
   InsertionByIdParams,
   ResourceExceptionConstraints,
@@ -57,7 +57,7 @@ export function insertCancelOnLeave() {
     const params = rawReactiveFacade(resourceParamsSrc);
     let current: Identifier | undefined;
 
-    effect(() => {
+    ɵdataEffect(() => {
       const next = params();
       const key = next == null ? undefined : identifier(next);
       untracked(() => {

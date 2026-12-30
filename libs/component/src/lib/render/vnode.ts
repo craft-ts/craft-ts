@@ -1253,6 +1253,8 @@ export interface ForNode<
   readonly track: (item: Item, index: number) => Key;
   readonly empty?: () => EmptyChildren;
   readonly schedule?: Schedule;
+  /** How many rows that left are held in reserve. Absent: none. */
+  readonly keepAlive?: number;
   readonly itemTemplate: (
     item: InputValue<Item>,
     index: InputValue<number>,
@@ -1317,6 +1319,8 @@ export interface IfNode<
   readonly conditionName: ConditionName;
   readonly whenTrue: () => TrueChildren;
   readonly whenFalse?: () => FalseChildren;
+  /** Present when the branch the node leaves is held in reserve. */
+  readonly keepAlive?: true;
   readonly pipe: RenameNavigationsPipe;
 }
 

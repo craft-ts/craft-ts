@@ -20,6 +20,8 @@ import {
   craftLinkedSignal,
   craftSignal,
   craftWatch,
+  ɵcraftDataWatch,
+  ɵcraftViewWatch,
   isCraftSignal,
   untracked as craftUntracked,
   type CraftSignal,
@@ -820,7 +822,32 @@ function ambientInjector(): CraftInjector | undefined {
   }
 }
 
+/**
+ * An effect of application code: suspended with the kept view it is created
+ * in, if any.
+ */
 export function effect(
+  fn: (onCleanup: EffectCleanupRegisterFn) => void,
+  options?: CreateEffectOptions,
+): EffectRef {
+  return ownedEffect(ɵcraftViewWatch, fn, options);
+}
+
+/**
+ * An {@link effect} a primitive creates for its own data (a load, a cache, a
+ * persistence, a reaction to a source). It is not work of the view it happens
+ * to be created in: it keeps running while that view is kept in reserve. In a
+ * reserve, it still runs after what guards the view (see `ɵcraftDataWatch`).
+ */
+export function ɵdataEffect(
+  fn: (onCleanup: EffectCleanupRegisterFn) => void,
+  options?: CreateEffectOptions,
+): EffectRef {
+  return ownedEffect(ɵcraftDataWatch, fn, options);
+}
+
+function ownedEffect(
+  start: typeof craftWatch,
   fn: (onCleanup: EffectCleanupRegisterFn) => void,
   options?: CreateEffectOptions,
 ): EffectRef {
@@ -829,7 +856,7 @@ export function effect(
   const run = () => {
     // The kernel re-runs the body from the write that invalidated it, in the
     // writer's injection context or in none: each run opens the owner's.
-    const watch = craftWatch(() => {
+    const watch = start(() => {
       const cleanups: Array<() => void> = [];
       const pass = () =>
         fn((cleanup) => {

@@ -217,6 +217,96 @@ describe('a block written to while it renders', () => {
     view.destroy();
   });
 
+  describe('an ifNode that keeps its branches', () => {
+    /** The block of the first test, with `keepAlive`. */
+    function keptBlock(name: string, step: () => number) {
+      const written = craftSignal(0);
+      const Writer = writerOf(`${name}Writer`, written, 1);
+      return craftComponent(`${name}Block`, function* () {
+        return div([
+          ifNode(
+            'reached',
+            function* () {
+              return step() > 1 && written() < 1;
+            },
+            () => Writer({}),
+            () => span('closed'),
+            { keepAlive: true },
+          ),
+        ]);
+      });
+    }
+
+    it('says it as an ordinary ifNode does', async () => {
+      const step = craftSignal(1);
+      const view = await renderCraftComponent(keptBlock('ReachedKept', step));
+      expect(reports()).toEqual([]);
+
+      step.set(2);
+
+      expect(reports()).toEqual([
+        expect.stringMatching(
+          /^\[craft render\] component:ReachedKeptBlock > ifNode "reached" had read a state that was written while it rendered/,
+        ),
+      ]);
+      expect(view.element.textContent).toBe('open');
+      view.destroy();
+    });
+
+    it('says nothing when a branch leaves, is held, and comes back', async () => {
+      const step = craftSignal(1);
+      const elsewhere = craftSignal(0);
+      const Writer = writerOf('ReachedKeptQuietWriter', elsewhere, 1);
+      const Page = craftComponent('ReachedKeptQuietPage', function* () {
+        return div([
+          ifNode(
+            'quiet',
+            function* () {
+              return step() > 1;
+            },
+            () => Writer({}),
+            () => span('closed'),
+            { keepAlive: true },
+          ),
+        ]);
+      });
+      const view = await renderCraftComponent(Page);
+      const shown: string[] = [];
+
+      for (const next of [2, 1, 2, 1]) {
+        step.set(next);
+        shown.push(view.element.textContent ?? '');
+      }
+
+      expect(shown).toEqual(['open', 'closed', 'open', 'closed']);
+      expect(reports()).toEqual([]);
+      view.destroy();
+    });
+
+    it('does in production what it does in development', async () => {
+      const run = async (name: string) => {
+        const step = craftSignal(1);
+        const view = await renderCraftComponent(keptBlock(name, step));
+        const shown: string[] = [];
+        for (const next of [2, 1, 2]) {
+          step.set(next);
+          shown.push(view.element.textContent ?? '');
+        }
+        view.destroy();
+        return shown;
+      };
+      const development = await run('ReachedKeptDev');
+      expect(reports()).toHaveLength(1);
+      warn.mockClear();
+      vi.stubEnv('NODE_ENV', 'production');
+
+      const production = await run('ReachedKeptProd');
+
+      expect(production).toEqual(development);
+      expect(reports()).toEqual([]);
+    });
+  });
+
   describe('in production', () => {
     /** What a page shows at each step, and how often its condition ran. */
     type Run = { readonly shown: string[]; readonly conditions: number };

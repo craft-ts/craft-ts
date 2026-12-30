@@ -1,7 +1,7 @@
 import {
   CraftErrorHandler,
   DestroyRef,
-  effect,
+  ɵdataEffect,
   inject,
   CraftInjector,
   type ResourceLoaderParams,
@@ -14,7 +14,10 @@ import {
   craftBatch,
   craftComputed,
   craftSignal,
-  craftWatch,
+  ɵcraftDataWatch,
+  ɵcraftViewWatch,
+  ɵcurrentReserve,
+  ɵwhenAwake,
   untracked,
 } from './host/craft-signal';
 import { CraftResourceRef } from './util/craft-resource-ref';
@@ -41,6 +44,11 @@ export type CraftResourceOptions<Value, Params> = Omit<
   /** @internal Loader lifecycle for the owning primitive. */
   attempts?: ResourceAttemptChannel<Value>;
   attemptIdentifier?: string;
+  /**
+   * @internal The params change on a call or a source emission, not with the
+   * state: the watch then keeps running while a view is kept in reserve.
+   */
+  ɵparamsAreEvents?: boolean;
   /**
    * @internal Whether new params are the ones already in force. By reference
    * without it. Never asked about `undefined`, which means idle.
@@ -311,7 +319,7 @@ export function craftResource<Value, Params>(
           ) {
             return;
           }
-          const streamEffect = effect(
+          const streamEffect = ɵdataEffect(
             () => {
               if (
                 destroyed ||
@@ -399,9 +407,15 @@ export function craftResource<Value, Params>(
   // keeps the resource in step with it. This used to be a linked signal,
   // an effect reading it, and a craft watch underneath — three ways of noticing
   // the same change, needed only while two reactive systems had to agree.
+  // Params read from the state belong to the view the resource is created in: a
+  // view kept in reserve must not read what its condition now excludes. A call
+  // or a source emission is an event, and still loads.
+  const watchParams = options.ɵparamsAreEvents
+    ? ɵcraftDataWatch
+    : ɵcraftViewWatch;
   const startParamsWatch = () =>
     options.params
-      ? craftWatch(() => {
+      ? watchParams(() => {
           // Reading params can publish state of its own (a schema refusal being
           // lifted): readers must not see it before the resource has followed.
           craftBatch(() => {
@@ -410,7 +424,10 @@ export function craftResource<Value, Params>(
           });
         })
       : undefined;
-  let paramsWatch: ReturnType<typeof craftWatch> | undefined;
+  let paramsWatch: ReturnType<typeof ɵcraftViewWatch> | undefined;
+  // A deferred first observation starts outside of the view it belongs to.
+  const reserve = ɵcurrentReserve();
+  let cancelStart: (() => void) | undefined;
   const platform = ɵinjectCraftPlatform();
   const abortForRequest = () =>
     abortActiveAttempt('requestAborted', platform?.requestSignal?.reason);
@@ -438,8 +455,11 @@ export function craftResource<Value, Params>(
     // request. Subsequent param changes remain fully synchronous.
     deferred = true;
     queueMicrotask(() => {
-      deferred = false;
-      if (!destroyed) paramsWatch = startParamsWatch();
+      if (destroyed) return;
+      cancelStart = ɵwhenAwake(reserve, () => {
+        deferred = false;
+        paramsWatch = startParamsWatch();
+      });
     });
   } else {
     paramsWatch = startParamsWatch();
@@ -478,6 +498,7 @@ export function craftResource<Value, Params>(
           errorState.set(undefined);
           statusState.set('idle');
         }),
+      () => cancelStart?.(),
       () => paramsWatch?.destroy(),
       () =>
         platform?.requestSignal?.removeEventListener('abort', abortForRequest),

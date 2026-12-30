@@ -1,4 +1,4 @@
-import { effect, untracked, WritableSignal } from '../host/craft-compat';
+import { ɵdataEffect, untracked, WritableSignal } from '../host/craft-compat';
 import { ReadonlySource } from './source.type';
 
 export const SourceBrand = Symbol('SourceBrand');
@@ -93,7 +93,7 @@ export function createMethodHandlers<State>(
   );
 
   methodsConnectedToSource.forEach((sourceSignal) => {
-    effect(() => {
+    ɵdataEffect(() => {
       const newValue = sourceSignal();
       untracked(() => {
         if (newValue !== undefined) {

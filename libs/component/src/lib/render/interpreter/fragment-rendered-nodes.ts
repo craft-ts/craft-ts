@@ -7,6 +7,8 @@
 import {
   ɵrunCraftCleanups,
   ɵdestroyCraftOwner,
+  ɵcurrentReserve,
+  ɵonReserveChange,
   ɵregisterCraftTarget,
   ɵchildCraftRenderIdentity,
   ɵprovideCraftNavigations,
@@ -47,6 +49,7 @@ import {
   type NativeAnchor,
   insertBefore,
   removeNode,
+  detachRange,
 } from './host-nodes';
 import {
   type RenderContext,
@@ -587,6 +590,8 @@ export class PortalRenderedNode implements RenderedNode {
   private readonly context: RenderContext;
   private view: FragmentRenderedNode | undefined;
   private target: NativeElement | undefined;
+  private unwatch: (() => void) | undefined;
+  private away = false;
 
   constructor(
     node: PortalNode,
@@ -650,6 +655,24 @@ export class PortalRenderedNode implements RenderedNode {
       ]);
       throw error;
     }
+    // The content lives under its target: holding the view around the anchor
+    // would leave it on screen.
+    const reserve = ɵcurrentReserve();
+    if (reserve) {
+      this.unwatch = ɵonReserveChange(reserve, (held) => this.follow(held));
+    }
+  }
+
+  private follow(held: boolean): void {
+    const view = this.view;
+    if (!view || !this.target) return;
+    if (held) {
+      detachRange(this.context.renderer, view.firstNode(), view.lastNode());
+      this.away = true;
+    } else if (this.away) {
+      view.moveToParent(this.target);
+      this.away = false;
+    }
   }
 
   firstNode(): NativeNode {
@@ -690,6 +713,7 @@ export class PortalRenderedNode implements RenderedNode {
   destroy(detached?: boolean): void {
     ɵdestroyCraftOwner(this, [
       () => this.effectRef.destroy(),
+      () => this.unwatch?.(),
       // The content lives under its target, not under the anchor: it is
       // taken out even when the anchor leaves with an ancestor.
       () => this.clearContent(),

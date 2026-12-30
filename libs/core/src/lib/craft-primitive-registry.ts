@@ -1,6 +1,6 @@
 import {
   DestroyRef,
-  effect,
+  ɵdataEffect,
   inject,
   runInCraftContext,
   untracked,
@@ -722,7 +722,7 @@ export function ɵregisterCraftPrimitive(
     // An unsettled resource becomes observable once its value is readable.
   }
   const changeWatch = effectInjector
-    ? effect(
+    ? ɵdataEffect(
         () => {
           let current: Observed;
           try {

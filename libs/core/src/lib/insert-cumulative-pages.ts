@@ -1,4 +1,4 @@
-import { computed, effect, signal, untracked } from './host/craft-compat';
+import { computed, ɵdataEffect, signal, untracked } from './host/craft-compat';
 import type { Signal } from './host/craft-compat';
 import { craftExpose } from './craft-primitive-gen';
 import type { ExposeRequestsOfRecord } from './insertion-exposure';
@@ -131,7 +131,7 @@ export function insertCumulativePages<
 
     // A params change that `extend` did not make (a new filter) restarts the
     // extent; going back to a page of the extent drops the pages after it.
-    effect(() => {
+    ɵdataEffect(() => {
       const current = params();
       const id = current == null ? undefined : identifier(current);
       untracked(() => {

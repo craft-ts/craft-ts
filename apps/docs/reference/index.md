@@ -62,30 +62,31 @@ already receive those methods as arguments — see
 
 ## Composition
 
-| Symbol                                                      | What it does                                                | Page                                                       |
-| ----------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
-| `craftPipe`                                                 | Composes several insertions into one                        | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `craftPrivate`                                              | Keeps a primitive internal to a craftService or insertion   | [craftService](/guide/app/craft-service)                   |
-| `craftExpose`                                               | Exposes any value on a craftService or insertion            | [Insertions](/guide/concepts/insertions)                   |
-| `insertStatePipe`                                           | Composes several `state` insertions                         | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertQueryPipe`                                           | Composes several `query` insertions                         | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertMutationPipe`                                        | Composes several `mutation` insertions                      | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertQueryParamsPipe`                                     | Composes several `queryParams` insertions                   | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertAsyncProcessPipe`                                    | Composes several `asyncProcess` insertions                  | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `insertStateMachinePipe`                                    | Composes several `craftStateMachine` insertions             | [Composing insertions](/guide/concepts/insertion-pipes)    |
-| `craftGen`                                                  | A standalone tracked generator                              | [Generators](/guide/concepts/generators)                   |
-| `craftMatch`                                                | Exhaustive pattern matching                                 | [Pattern matching](/guide/advanced/pattern-matching)       |
-| `.pipe(...)`                                                | Program operators on a craft generator                      | [Program operators](/guide/advanced/program-operators)     |
-| `catchTag`, `retry`                                         | Operators for `.pipe(...)`                                  | [Program operators](/guide/advanced/program-operators)     |
-| `withProviders`, `withDynamicProviders`, `DynamicProviders` | Providers of a component, stable or chosen from its inputs  | [Customization](/guide/components/customization)           |
-| `ProvidedServiceNames` (`@craft-ts/core`)                   | Service names guaranteed by a fixed provider list           | [Service providers](/guide/app/craft-service)              |
-| `CraftComponentMissingProviders` (`@craft-ts/component`)    | Services a test still needs to provide for a component      | [Customization](/guide/components/customization)           |
-| `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                 | [Content projection](/guide/components/content-projection) |
-| `craftGenericComponent`, `callProps`                        | A component with type parameters, such as a table           | [Generic components](/guide/components/generic-components) |
-| `GenericComponentScope`, `SealedGenericNode`                | Types behind `providers` and sealed generic components      | [Generic components](/guide/components/generic-components) |
-| `safeLocalImageUrl`                                         | Checks a `blob:` or `data:` image URL for `<img src>`       | [File uploads](/guide/app/file-uploads#preview)            |
-| `canvas`, `video`, `source`, `kbd`                          | Typed helpers for these HTML elements                       | [Components](/guide/components/#what-it-returns)           |
-| `linearGradient`, `stop`, `tspan`, `svgText`                | Typed helpers for these SVG elements; `svgText` is `<text>` | [Components](/guide/components/#what-it-returns)           |
+| Symbol                                                      | What it does                                                  | Page                                                                                                         |
+| ----------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `craftPipe`                                                 | Composes several insertions into one                          | [Composing insertions](/guide/concepts/insertion-pipes)                                                      |
+| `craftPrivate`                                              | Keeps a primitive internal to a craftService or insertion     | [craftService](/guide/app/craft-service)                                                                     |
+| `craftExpose`                                               | Exposes any value on a craftService or insertion              | [Insertions](/guide/concepts/insertions)                                                                     |
+| `insertStatePipe`                                           | Composes several `state` insertions                           | [Composing insertions](/guide/concepts/insertion-pipes)                                                      |
+| `insertQueryPipe`                                           | Composes several `query` insertions                           | [Composing insertions](/guide/concepts/insertion-pipes)                                                      |
+| `insertMutationPipe`                                        | Composes several `mutation` insertions                        | [Composing insertions](/guide/concepts/insertion-pipes)                                                      |
+| `insertQueryParamsPipe`                                     | Composes several `queryParams` insertions                     | [Composing insertions](/guide/concepts/insertion-pipes)                                                      |
+| `insertAsyncProcessPipe`                                    | Composes several `asyncProcess` insertions                    | [Composing insertions](/guide/concepts/insertion-pipes)                                                      |
+| `insertStateMachinePipe`                                    | Composes several `craftStateMachine` insertions               | [Composing insertions](/guide/concepts/insertion-pipes)                                                      |
+| `craftGen`                                                  | A standalone tracked generator                                | [Generators](/guide/concepts/generators)                                                                     |
+| `craftMatch`                                                | Exhaustive pattern matching                                   | [Pattern matching](/guide/advanced/pattern-matching)                                                         |
+| `.pipe(...)`                                                | Program operators on a craft generator                        | [Program operators](/guide/advanced/program-operators)                                                       |
+| `catchTag`, `retry`                                         | Operators for `.pipe(...)`                                    | [Program operators](/guide/advanced/program-operators)                                                       |
+| `withProviders`, `withDynamicProviders`, `DynamicProviders` | Providers of a component, stable or chosen from its inputs    | [Customization](/guide/components/customization)                                                             |
+| `ProvidedServiceNames` (`@craft-ts/core`)                   | Service names guaranteed by a fixed provider list             | [Service providers](/guide/app/craft-service)                                                                |
+| `CraftComponentMissingProviders` (`@craft-ts/component`)    | Services a test still needs to provide for a component        | [Customization](/guide/components/customization)                                                             |
+| `renderContent`, `KeyedComponentNode`                       | Renders keyed content passed to a component                   | [Content projection](/guide/components/content-projection)                                                   |
+| `craftGenericComponent`, `callProps`                        | A component with type parameters, such as a table             | [Generic components](/guide/components/generic-components)                                                   |
+| `GenericComponentScope`, `SealedGenericNode`                | Types behind `providers` and sealed generic components        | [Generic components](/guide/components/generic-components)                                                   |
+| `IfOptions` (`@craft-ts/component`)                         | Options of `ifNode`: `keepAlive` holds the branch that leaves | [Keeping a view that leaves](/guide/components/fine-grained-reactivity#keeping-a-view-that-leaves-keepalive) |
+| `safeLocalImageUrl`                                         | Checks a `blob:` or `data:` image URL for `<img src>`         | [File uploads](/guide/app/file-uploads#preview)                                                              |
+| `canvas`, `video`, `source`, `kbd`                          | Typed helpers for these HTML elements                         | [Components](/guide/components/#what-it-returns)                                                             |
+| `linearGradient`, `stop`, `tspan`, `svgText`                | Typed helpers for these SVG elements; `svgText` is `<text>`   | [Components](/guide/components/#what-it-returns)                                                             |
 
 ## Insertions
 
