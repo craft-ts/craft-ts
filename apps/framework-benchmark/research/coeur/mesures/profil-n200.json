@@ -1,0 +1,1644 @@
+{
+  "avertissement": "Temps indicatifs.",
+  "n": 200,
+  "repetitions": 10,
+  "intervalleMicrosecondes": 100,
+  "navigateur": "159.0.8154.112",
+  "chargeMachine": {
+    "debut": [1.76, 1.1, 1.72],
+    "fin": [1.46, 1.08, 1.7]
+  },
+  "controles": [
+    {
+      "variante": "main",
+      "phase": "demarrage",
+      "sommeDesPostes": 224.37,
+      "total": 224.37,
+      "partDivers": 0.65,
+      "ok": true
+    },
+    {
+      "variante": "borne",
+      "phase": "demarrage",
+      "sommeDesPostes": 167.29,
+      "total": 167.27,
+      "partDivers": 0.91,
+      "ok": true
+    },
+    {
+      "variante": "main",
+      "phase": "aller",
+      "sommeDesPostes": 129.89,
+      "total": 129.87,
+      "partDivers": 0.07,
+      "ok": true
+    },
+    {
+      "variante": "borne",
+      "phase": "aller",
+      "sommeDesPostes": 114.85,
+      "total": 114.85,
+      "partDivers": 0.11,
+      "ok": true
+    },
+    {
+      "variante": "main",
+      "phase": "retour",
+      "sommeDesPostes": 179.83,
+      "total": 179.83,
+      "partDivers": 0.07,
+      "ok": true
+    },
+    {
+      "variante": "borne",
+      "phase": "retour",
+      "sommeDesPostes": 130.39,
+      "total": 130.39,
+      "partDivers": 0.11,
+      "ok": true
+    }
+  ],
+  "resultats": {
+    "main": {
+      "demarrage": {
+        "total": {
+          "moyenne": 224.37,
+          "mediane": 216.08
+        },
+        "postes": {
+          "registre et adresses": {
+            "moyenne": 15.2,
+            "mediane": 14.54,
+            "part": 6.77
+          },
+          "injection et services": {
+            "moyenne": 17.29,
+            "mediane": 17.04,
+            "part": 7.71
+          },
+          "création des états": {
+            "moyenne": 36.6,
+            "mediane": 34.94,
+            "part": 16.31
+          },
+          "pilote des générateurs": {
+            "moyenne": 6.3,
+            "mediane": 6.5,
+            "part": 2.81
+          },
+          "signaux et effets": {
+            "moyenne": 9.23,
+            "mediane": 9.16,
+            "part": 4.11
+          },
+          "rendu": {
+            "moyenne": 47.76,
+            "mediane": 47.98,
+            "part": 21.29
+          },
+          "liens et crochets du rejeu": {
+            "moyenne": 11.72,
+            "mediane": 11.32,
+            "part": 5.22
+          },
+          "ramasse-miettes": {
+            "moyenne": 21.58,
+            "mediane": 20.96,
+            "part": 9.62
+          },
+          "mise en page et script de mesure": {
+            "moyenne": 11.71,
+            "mediane": 11.61,
+            "part": 5.22
+          },
+          "page": {
+            "moyenne": 5.04,
+            "mediane": 5,
+            "part": 2.25
+          },
+          "routeur, requête, chargement": {
+            "moyenne": 11.66,
+            "mediane": 11.39,
+            "part": 5.2
+          },
+          "analyse du script et natif sans pile": {
+            "moyenne": 28.82,
+            "mediane": 28.69,
+            "part": 12.85
+          },
+          "divers": {
+            "moyenne": 1.46,
+            "mediane": 1.45,
+            "part": 0.65
+          }
+        },
+        "details": {
+          "liens et crochets du rejeu : contexte": {
+            "moyenne": 0.99,
+            "mediane": 1.05,
+            "part": 0.44
+          },
+          "liens et crochets du rejeu : enveloppes": {
+            "moyenne": 2.22,
+            "mediane": 2.18,
+            "part": 0.99
+          },
+          "liens et crochets du rejeu : identité": {
+            "moyenne": 0.67,
+            "mediane": 0.69,
+            "part": 0.3
+          },
+          "liens et crochets du rejeu : instantanés": {
+            "moyenne": 3.15,
+            "mediane": 3.23,
+            "part": 1.4
+          },
+          "liens et crochets du rejeu : liens": {
+            "moyenne": 0.92,
+            "mediane": 0.92,
+            "part": 0.41
+          },
+          "liens et crochets du rejeu : noms": {
+            "moyenne": 0.52,
+            "mediane": 0.45,
+            "part": 0.23
+          },
+          "liens et crochets du rejeu : étiquettes": {
+            "moyenne": 2.89,
+            "mediane": 2.83,
+            "part": 1.29
+          },
+          "registre et adresses : registre": {
+            "moyenne": 14.81,
+            "mediane": 13.93,
+            "part": 6.6
+          },
+          "rendu : dont DOM natif": {
+            "moyenne": 8.65,
+            "mediane": 9.13,
+            "part": 3.86
+          }
+        },
+        "fonctions": [
+          {
+            "fonction": "(program)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 25.94
+          },
+          {
+            "fonction": "(garbage collector)",
+            "poste": "ramasse-miettes",
+            "ms": 21.58
+          },
+          {
+            "fonction": "finir",
+            "poste": "mise en page et script de mesure",
+            "ms": 9.94
+          },
+          {
+            "fonction": "insertBefore",
+            "poste": "rendu",
+            "ms": 5.65
+          },
+          {
+            "fonction": "(anonyme)  ../../../../pages/profil/main/main.ts",
+            "poste": "page",
+            "ms": 4.34
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 4.31
+          },
+          {
+            "fonction": "createFacade  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 4.09
+          },
+          {
+            "fonction": "createYieldableReactiveValue  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 3.96
+          },
+          {
+            "fonction": "markNamedReactiveProperties  core/src/lib/yieldable.ts",
+            "poste": "création des états",
+            "ms": 3.59
+          },
+          {
+            "fonction": "brand  core/src/lib/host/craft-signal.ts",
+            "poste": "signaux et effets",
+            "ms": 2.64
+          },
+          {
+            "fonction": "createStateRef  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 2.64
+          },
+          {
+            "fonction": "ɵnormalizePrimitiveAddress  core/src/lib/craft-primitive-registry.ts",
+            "poste": "registre et adresses",
+            "ms": 2.63
+          },
+          {
+            "fonction": "get  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 2.59
+          },
+          {
+            "fonction": "patchProperties  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 2.56
+          },
+          {
+            "fonction": "setAttribute  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 2.34
+          },
+          {
+            "fonction": "(anonyme)  (sans source)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 2.32
+          },
+          {
+            "fonction": "runCraftGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 2.3
+          },
+          {
+            "fonction": "mountNode  component/src/lib/render/interpreter/mount-node.ts",
+            "poste": "rendu",
+            "ms": 2.17
+          },
+          {
+            "fonction": "ElementRenderedNode  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 2.16
+          },
+          {
+            "fonction": "createLazyNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 1.93
+          },
+          {
+            "fonction": "ComponentRenderedNode  component/src/lib/render/interpreter/component-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.92
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 1.61
+          },
+          {
+            "fonction": "ownKeys  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 1.58
+          },
+          {
+            "fonction": "run  core/src/lib/host/craft-injector.ts",
+            "poste": "injection et services",
+            "ms": 1.5
+          },
+          {
+            "fonction": "register  core/src/lib/craft-primitive-registry.ts",
+            "poste": "registre et adresses",
+            "ms": 1.41
+          },
+          {
+            "fonction": "ɵcreateHostTaggedInjector  core/src/lib/craft-service/service-runtime.ts",
+            "poste": "injection et services",
+            "ms": 1.37
+          },
+          {
+            "fonction": "reassertSelectValue  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 1.37
+          },
+          {
+            "fonction": "flattenProviders  core/src/lib/host/craft-compat.ts",
+            "poste": "injection et services",
+            "ms": 1.34
+          },
+          {
+            "fonction": "patchRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 1.34
+          },
+          {
+            "fonction": "insertions.reduce.rawInsertionsOutput  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 1.26
+          }
+        ]
+      },
+      "aller": {
+        "total": {
+          "moyenne": 129.87,
+          "mediane": 134.17
+        },
+        "postes": {
+          "registre et adresses": {
+            "moyenne": 8.29,
+            "mediane": 8.42,
+            "part": 6.38
+          },
+          "injection et services": {
+            "moyenne": 8.38,
+            "mediane": 8.37,
+            "part": 6.45
+          },
+          "création des états": {
+            "moyenne": 16.5,
+            "mediane": 16.81,
+            "part": 12.71
+          },
+          "pilote des générateurs": {
+            "moyenne": 2.89,
+            "mediane": 2.59,
+            "part": 2.22
+          },
+          "signaux et effets": {
+            "moyenne": 5.28,
+            "mediane": 5,
+            "part": 4.07
+          },
+          "rendu": {
+            "moyenne": 25.15,
+            "mediane": 24.93,
+            "part": 19.37
+          },
+          "liens et crochets du rejeu": {
+            "moyenne": 3.65,
+            "mediane": 3.49,
+            "part": 2.81
+          },
+          "ramasse-miettes": {
+            "moyenne": 5.8,
+            "mediane": 5.53,
+            "part": 4.46
+          },
+          "mise en page et script de mesure": {
+            "moyenne": 6.63,
+            "mediane": 6.76,
+            "part": 5.1
+          },
+          "page": {
+            "moyenne": 1.94,
+            "mediane": 2.07,
+            "part": 1.49
+          },
+          "routeur, requête, chargement": {
+            "moyenne": 2.73,
+            "mediane": 2.66,
+            "part": 2.1
+          },
+          "analyse du script et natif sans pile": {
+            "moyenne": 42.56,
+            "mediane": 41.74,
+            "part": 32.77
+          },
+          "divers": {
+            "moyenne": 0.09,
+            "mediane": 0.08,
+            "part": 0.07
+          }
+        },
+        "details": {
+          "liens et crochets du rejeu : contexte": {
+            "moyenne": 0.31,
+            "mediane": 0.26,
+            "part": 0.24
+          },
+          "liens et crochets du rejeu : enveloppes": {
+            "moyenne": 0.33,
+            "mediane": 0.33,
+            "part": 0.25
+          },
+          "liens et crochets du rejeu : identité": {
+            "moyenne": 0.21,
+            "mediane": 0.18,
+            "part": 0.17
+          },
+          "liens et crochets du rejeu : instantanés": {
+            "moyenne": 0.74,
+            "mediane": 0.71,
+            "part": 0.57
+          },
+          "liens et crochets du rejeu : liens": {
+            "moyenne": 0.43,
+            "mediane": 0.36,
+            "part": 0.33
+          },
+          "liens et crochets du rejeu : noms": {
+            "moyenne": 0.32,
+            "mediane": 0.3,
+            "part": 0.25
+          },
+          "liens et crochets du rejeu : étiquettes": {
+            "moyenne": 1.3,
+            "mediane": 1.47,
+            "part": 1
+          },
+          "registre et adresses : registre": {
+            "moyenne": 6.2,
+            "mediane": 6.06,
+            "part": 4.77
+          },
+          "rendu : dont DOM natif": {
+            "moyenne": 6.27,
+            "mediane": 6.13,
+            "part": 4.83
+          }
+        },
+        "fonctions": [
+          {
+            "fonction": "(program)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 42.44
+          },
+          {
+            "fonction": "finir",
+            "poste": "mise en page et script de mesure",
+            "ms": 5.88
+          },
+          {
+            "fonction": "(garbage collector)",
+            "poste": "ramasse-miettes",
+            "ms": 5.8
+          },
+          {
+            "fonction": "ɵnormalizePrimitiveAddress  core/src/lib/craft-primitive-registry.ts",
+            "poste": "registre et adresses",
+            "ms": 3.39
+          },
+          {
+            "fonction": "insertBefore",
+            "poste": "rendu",
+            "ms": 2.5
+          },
+          {
+            "fonction": "createFacade  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 2.38
+          },
+          {
+            "fonction": "createYieldableReactiveValue  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 2.36
+          },
+          {
+            "fonction": "(anonyme)  ../../../../pages/profil/main/main.ts",
+            "poste": "page",
+            "ms": 1.91
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 1.76
+          },
+          {
+            "fonction": "removeChild",
+            "poste": "rendu",
+            "ms": 1.52
+          },
+          {
+            "fonction": "createStateRef  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 1.49
+          },
+          {
+            "fonction": "destroy  core/src/lib/host/craft-injector.ts",
+            "poste": "injection et services",
+            "ms": 1.48
+          },
+          {
+            "fonction": "markNamedReactiveProperties  core/src/lib/yieldable.ts",
+            "poste": "création des états",
+            "ms": 1.45
+          },
+          {
+            "fonction": "destroy  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.4
+          },
+          {
+            "fonction": "brand  core/src/lib/host/craft-signal.ts",
+            "poste": "signaux et effets",
+            "ms": 1.23
+          },
+          {
+            "fonction": "patchProperties  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.11
+          },
+          {
+            "fonction": "mountNode  component/src/lib/render/interpreter/mount-node.ts",
+            "poste": "rendu",
+            "ms": 1.09
+          },
+          {
+            "fonction": "register  core/src/lib/craft-primitive-registry.ts",
+            "poste": "registre et adresses",
+            "ms": 0.93
+          },
+          {
+            "fonction": "runCraftCleanups  core/src/lib/lifecycle.ts",
+            "poste": "injection et services",
+            "ms": 0.92
+          },
+          {
+            "fonction": "ElementRenderedNode  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 0.91
+          },
+          {
+            "fonction": "patchRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 0.89
+          },
+          {
+            "fonction": "drivePendingGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 0.87
+          },
+          {
+            "fonction": "ComponentRenderedNode  component/src/lib/render/interpreter/component-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 0.83
+          },
+          {
+            "fonction": "runCraftGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 0.81
+          },
+          {
+            "fonction": "get  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 0.79
+          },
+          {
+            "fonction": "destroyRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 0.77
+          },
+          {
+            "fonction": "reassertSelectValue  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 0.75
+          },
+          {
+            "fonction": "createLazyNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 0.74
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/host/craft-compat.ts",
+            "poste": "injection et services",
+            "ms": 0.73
+          },
+          {
+            "fonction": "ownKeys  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 0.69
+          }
+        ]
+      },
+      "retour": {
+        "total": {
+          "moyenne": 179.83,
+          "mediane": 175.61
+        },
+        "postes": {
+          "registre et adresses": {
+            "moyenne": 11.7,
+            "mediane": 11.38,
+            "part": 6.5
+          },
+          "injection et services": {
+            "moyenne": 8.63,
+            "mediane": 8.44,
+            "part": 4.8
+          },
+          "création des états": {
+            "moyenne": 29.45,
+            "mediane": 27.24,
+            "part": 16.38
+          },
+          "pilote des générateurs": {
+            "moyenne": 3.96,
+            "mediane": 3.71,
+            "part": 2.2
+          },
+          "signaux et effets": {
+            "moyenne": 6.33,
+            "mediane": 6.04,
+            "part": 3.52
+          },
+          "rendu": {
+            "moyenne": 32.24,
+            "mediane": 29.99,
+            "part": 17.93
+          },
+          "liens et crochets du rejeu": {
+            "moyenne": 6.57,
+            "mediane": 6.36,
+            "part": 3.65
+          },
+          "ramasse-miettes": {
+            "moyenne": 9.44,
+            "mediane": 9.33,
+            "part": 5.25
+          },
+          "mise en page et script de mesure": {
+            "moyenne": 9.67,
+            "mediane": 9.89,
+            "part": 5.38
+          },
+          "page": {
+            "moyenne": 3.76,
+            "mediane": 3.74,
+            "part": 2.09
+          },
+          "routeur, requête, chargement": {
+            "moyenne": 1.38,
+            "mediane": 1.36,
+            "part": 0.77
+          },
+          "analyse du script et natif sans pile": {
+            "moyenne": 56.57,
+            "mediane": 51.17,
+            "part": 31.46
+          },
+          "divers": {
+            "moyenne": 0.13,
+            "mediane": 0.08,
+            "part": 0.07
+          }
+        },
+        "details": {
+          "liens et crochets du rejeu : contexte": {
+            "moyenne": 0.48,
+            "mediane": 0.36,
+            "part": 0.27
+          },
+          "liens et crochets du rejeu : enveloppes": {
+            "moyenne": 0.89,
+            "mediane": 0.89,
+            "part": 0.5
+          },
+          "liens et crochets du rejeu : identité": {
+            "moyenne": 0.36,
+            "mediane": 0.36,
+            "part": 0.2
+          },
+          "liens et crochets du rejeu : instantanés": {
+            "moyenne": 1.56,
+            "mediane": 1.48,
+            "part": 0.87
+          },
+          "liens et crochets du rejeu : liens": {
+            "moyenne": 1.23,
+            "mediane": 1.36,
+            "part": 0.69
+          },
+          "liens et crochets du rejeu : noms": {
+            "moyenne": 0.34,
+            "mediane": 0.31,
+            "part": 0.19
+          },
+          "liens et crochets du rejeu : étiquettes": {
+            "moyenne": 1.62,
+            "mediane": 1.59,
+            "part": 0.9
+          },
+          "registre et adresses : registre": {
+            "moyenne": 10.68,
+            "mediane": 10.13,
+            "part": 5.94
+          },
+          "rendu : dont DOM natif": {
+            "moyenne": 10.82,
+            "mediane": 10.49,
+            "part": 6.01
+          }
+        },
+        "fonctions": [
+          {
+            "fonction": "(program)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 56.47
+          },
+          {
+            "fonction": "(garbage collector)",
+            "poste": "ramasse-miettes",
+            "ms": 9.44
+          },
+          {
+            "fonction": "finir",
+            "poste": "mise en page et script de mesure",
+            "ms": 9.1
+          },
+          {
+            "fonction": "insertBefore",
+            "poste": "rendu",
+            "ms": 5.25
+          },
+          {
+            "fonction": "createFacade  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 5.09
+          },
+          {
+            "fonction": "createYieldableReactiveValue  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 3.84
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 3.7
+          },
+          {
+            "fonction": "(anonyme)  ../../../../pages/profil/main/main.ts",
+            "poste": "page",
+            "ms": 3.33
+          },
+          {
+            "fonction": "createStateRef  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 2.83
+          },
+          {
+            "fonction": "brand  core/src/lib/host/craft-signal.ts",
+            "poste": "signaux et effets",
+            "ms": 2.8
+          },
+          {
+            "fonction": "markNamedReactiveProperties  core/src/lib/yieldable.ts",
+            "poste": "création des états",
+            "ms": 2.76
+          },
+          {
+            "fonction": "ɵnormalizePrimitiveAddress  core/src/lib/craft-primitive-registry.ts",
+            "poste": "registre et adresses",
+            "ms": 2.68
+          },
+          {
+            "fonction": "createLazyNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 1.94
+          },
+          {
+            "fonction": "setAttribute",
+            "poste": "rendu",
+            "ms": 1.87
+          },
+          {
+            "fonction": "get  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 1.83
+          },
+          {
+            "fonction": "runCraftGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 1.46
+          },
+          {
+            "fonction": "register  core/src/lib/craft-primitive-registry.ts",
+            "poste": "registre et adresses",
+            "ms": 1.37
+          },
+          {
+            "fonction": "createElement",
+            "poste": "rendu",
+            "ms": 1.27
+          },
+          {
+            "fonction": "patchProperties  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.23
+          },
+          {
+            "fonction": "declare  core/src/lib/host/craft-injector.ts",
+            "poste": "injection et services",
+            "ms": 1.23
+          },
+          {
+            "fonction": "mountNode  component/src/lib/render/interpreter/mount-node.ts",
+            "poste": "rendu",
+            "ms": 1.19
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/craft-primitive-registry.ts",
+            "poste": "registre et adresses",
+            "ms": 1.16
+          },
+          {
+            "fonction": "reassertSelectValue  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 1.12
+          },
+          {
+            "fonction": "ɵlinkCraftReplayTarget  core/src/lib/craft-replay-target.ts",
+            "poste": "liens et crochets du rejeu",
+            "ms": 1.11
+          },
+          {
+            "fonction": "ComponentRenderedNode  component/src/lib/render/interpreter/component-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.11
+          },
+          {
+            "fonction": "ownKeys  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 1.06
+          },
+          {
+            "fonction": "ɵcreateHostTaggedInjector  core/src/lib/craft-service/service-runtime.ts",
+            "poste": "injection et services",
+            "ms": 1.03
+          },
+          {
+            "fonction": "createNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 0.98
+          },
+          {
+            "fonction": "flattenProviders  core/src/lib/host/craft-compat.ts",
+            "poste": "injection et services",
+            "ms": 0.88
+          },
+          {
+            "fonction": "patchRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 0.87
+          }
+        ]
+      }
+    },
+    "borne": {
+      "demarrage": {
+        "total": {
+          "moyenne": 167.27,
+          "mediane": 163.39
+        },
+        "postes": {
+          "registre et adresses": {
+            "moyenne": 0.04,
+            "mediane": 0,
+            "part": 0.02
+          },
+          "injection et services": {
+            "moyenne": 11.58,
+            "mediane": 11.25,
+            "part": 6.92
+          },
+          "création des états": {
+            "moyenne": 30.96,
+            "mediane": 29.64,
+            "part": 18.51
+          },
+          "pilote des générateurs": {
+            "moyenne": 4.81,
+            "mediane": 4.61,
+            "part": 2.88
+          },
+          "signaux et effets": {
+            "moyenne": 9.98,
+            "mediane": 10.35,
+            "part": 5.96
+          },
+          "rendu": {
+            "moyenne": 41.23,
+            "mediane": 40.63,
+            "part": 24.65
+          },
+          "liens et crochets du rejeu": {
+            "moyenne": 0.82,
+            "mediane": 0.85,
+            "part": 0.49
+          },
+          "ramasse-miettes": {
+            "moyenne": 11.43,
+            "mediane": 11.56,
+            "part": 6.83
+          },
+          "mise en page et script de mesure": {
+            "moyenne": 10.79,
+            "mediane": 10.63,
+            "part": 6.45
+          },
+          "page": {
+            "moyenne": 4.28,
+            "mediane": 4.05,
+            "part": 2.56
+          },
+          "routeur, requête, chargement": {
+            "moyenne": 11.8,
+            "mediane": 10.9,
+            "part": 7.05
+          },
+          "analyse du script et natif sans pile": {
+            "moyenne": 28.05,
+            "mediane": 27.63,
+            "part": 16.77
+          },
+          "divers": {
+            "moyenne": 1.52,
+            "mediane": 1.37,
+            "part": 0.91
+          }
+        },
+        "details": {
+          "liens et crochets du rejeu : enveloppes": {
+            "moyenne": 0.08,
+            "mediane": 0,
+            "part": 0.05
+          },
+          "liens et crochets du rejeu : identité": {
+            "moyenne": 0.02,
+            "mediane": 0,
+            "part": 0.01
+          },
+          "liens et crochets du rejeu : instantanés": {
+            "moyenne": 0.17,
+            "mediane": 0.17,
+            "part": 0.1
+          },
+          "liens et crochets du rejeu : étiquettes": {
+            "moyenne": 0.17,
+            "mediane": 0.17,
+            "part": 0.1
+          },
+          "registre et adresses : registre": {
+            "moyenne": 0.04,
+            "mediane": 0,
+            "part": 0.02
+          },
+          "rendu : dont DOM natif": {
+            "moyenne": 7.04,
+            "mediane": 7.16,
+            "part": 4.21
+          }
+        },
+        "fonctions": [
+          {
+            "fonction": "(program)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 24.94
+          },
+          {
+            "fonction": "(garbage collector)",
+            "poste": "ramasse-miettes",
+            "ms": 11.43
+          },
+          {
+            "fonction": "finir",
+            "poste": "mise en page et script de mesure",
+            "ms": 9.32
+          },
+          {
+            "fonction": "insertBefore",
+            "poste": "rendu",
+            "ms": 4.56
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 3.68
+          },
+          {
+            "fonction": "createFacade  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 3.68
+          },
+          {
+            "fonction": "(anonyme)  ../../../../pages/profil/borne/main.ts",
+            "poste": "page",
+            "ms": 3.67
+          },
+          {
+            "fonction": "createYieldableReactiveValue  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 3.52
+          },
+          {
+            "fonction": "markNamedReactiveProperties  core/src/lib/yieldable.ts",
+            "poste": "création des états",
+            "ms": 3.03
+          },
+          {
+            "fonction": "brand  core/src/lib/host/craft-signal.ts",
+            "poste": "signaux et effets",
+            "ms": 2.56
+          },
+          {
+            "fonction": "(anonyme)  (sans source)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 2.5
+          },
+          {
+            "fonction": "get  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 2.24
+          },
+          {
+            "fonction": "ElementRenderedNode  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 2.18
+          },
+          {
+            "fonction": "patchProperties  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 2.07
+          },
+          {
+            "fonction": "mountNode  component/src/lib/render/interpreter/mount-node.ts",
+            "poste": "rendu",
+            "ms": 2
+          },
+          {
+            "fonction": "createLazyNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 1.89
+          },
+          {
+            "fonction": "createStateRef  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 1.85
+          },
+          {
+            "fonction": "ComponentRenderedNode  component/src/lib/render/interpreter/component-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.78
+          },
+          {
+            "fonction": "runCraftGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 1.62
+          },
+          {
+            "fonction": "setAttribute  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 1.58
+          },
+          {
+            "fonction": "ownKeys  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 1.47
+          },
+          {
+            "fonction": "patchRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 1.31
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/query.ts",
+            "poste": "routeur, requête, chargement",
+            "ms": 1.27
+          },
+          {
+            "fonction": "reassertSelectValue  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 1.27
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 1.25
+          },
+          {
+            "fonction": "run  core/src/lib/host/craft-injector.ts",
+            "poste": "injection et services",
+            "ms": 1.21
+          },
+          {
+            "fonction": "craftDiError  core/src/lib/host/craft-injector.ts",
+            "poste": "injection et services",
+            "ms": 1.14
+          },
+          {
+            "fonction": "drivePendingGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 1.13
+          },
+          {
+            "fonction": "(anonyme)  component/src/lib/render/interpreter/control-flow-rendered-nodes.ts",
+            "poste": "rendu",
+            "ms": 1.13
+          },
+          {
+            "fonction": "createNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 1.08
+          }
+        ]
+      },
+      "aller": {
+        "total": {
+          "moyenne": 114.85,
+          "mediane": 105.13
+        },
+        "postes": {
+          "registre et adresses": {
+            "moyenne": 0.03,
+            "mediane": 0,
+            "part": 0.03
+          },
+          "injection et services": {
+            "moyenne": 4.03,
+            "mediane": 3.32,
+            "part": 3.51
+          },
+          "création des états": {
+            "moyenne": 18.49,
+            "mediane": 15.38,
+            "part": 16.1
+          },
+          "pilote des générateurs": {
+            "moyenne": 3.31,
+            "mediane": 2.7,
+            "part": 2.88
+          },
+          "signaux et effets": {
+            "moyenne": 5.94,
+            "mediane": 5.14,
+            "part": 5.17
+          },
+          "rendu": {
+            "moyenne": 28.2,
+            "mediane": 22.02,
+            "part": 24.55
+          },
+          "liens et crochets du rejeu": {
+            "moyenne": 0.17,
+            "mediane": 0.14,
+            "part": 0.15
+          },
+          "ramasse-miettes": {
+            "moyenne": 5.36,
+            "mediane": 5.35,
+            "part": 4.67
+          },
+          "mise en page et script de mesure": {
+            "moyenne": 7.78,
+            "mediane": 7.11,
+            "part": 6.77
+          },
+          "page": {
+            "moyenne": 2.13,
+            "mediane": 1.66,
+            "part": 1.86
+          },
+          "routeur, requête, chargement": {
+            "moyenne": 3.27,
+            "mediane": 3.02,
+            "part": 2.85
+          },
+          "analyse du script et natif sans pile": {
+            "moyenne": 36.02,
+            "mediane": 35.3,
+            "part": 31.37
+          },
+          "divers": {
+            "moyenne": 0.12,
+            "mediane": 0.11,
+            "part": 0.11
+          }
+        },
+        "details": {
+          "liens et crochets du rejeu : enveloppes": {
+            "moyenne": 0.08,
+            "mediane": 0,
+            "part": 0.07
+          },
+          "liens et crochets du rejeu : liens": {
+            "moyenne": 0.02,
+            "mediane": 0,
+            "part": 0.02
+          },
+          "liens et crochets du rejeu : étiquettes": {
+            "moyenne": 0.08,
+            "mediane": 0,
+            "part": 0.07
+          },
+          "registre et adresses : registre": {
+            "moyenne": 0.03,
+            "mediane": 0,
+            "part": 0.03
+          },
+          "rendu : dont DOM natif": {
+            "moyenne": 7.09,
+            "mediane": 6.18,
+            "part": 6.17
+          }
+        },
+        "fonctions": [
+          {
+            "fonction": "(program)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 35.97
+          },
+          {
+            "fonction": "finir",
+            "poste": "mise en page et script de mesure",
+            "ms": 6.77
+          },
+          {
+            "fonction": "(garbage collector)",
+            "poste": "ramasse-miettes",
+            "ms": 5.36
+          },
+          {
+            "fonction": "createFacade  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 2.87
+          },
+          {
+            "fonction": "createYieldableReactiveValue  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 2.62
+          },
+          {
+            "fonction": "insertBefore",
+            "poste": "rendu",
+            "ms": 2.6
+          },
+          {
+            "fonction": "markNamedReactiveProperties  core/src/lib/yieldable.ts",
+            "poste": "création des états",
+            "ms": 2.17
+          },
+          {
+            "fonction": "(anonyme)  ../../../../pages/profil/borne/main.ts",
+            "poste": "page",
+            "ms": 2.08
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 2.05
+          },
+          {
+            "fonction": "removeChild",
+            "poste": "rendu",
+            "ms": 1.82
+          },
+          {
+            "fonction": "brand  core/src/lib/host/craft-signal.ts",
+            "poste": "signaux et effets",
+            "ms": 1.56
+          },
+          {
+            "fonction": "mountNode  component/src/lib/render/interpreter/mount-node.ts",
+            "poste": "rendu",
+            "ms": 1.25
+          },
+          {
+            "fonction": "createStateRef  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 1.21
+          },
+          {
+            "fonction": "destroy  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.2
+          },
+          {
+            "fonction": "ComponentRenderedNode  component/src/lib/render/interpreter/component-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.16
+          },
+          {
+            "fonction": "patchProperties  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 1.09
+          },
+          {
+            "fonction": "runCraftGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 1.09
+          },
+          {
+            "fonction": "createLazyNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 1.06
+          },
+          {
+            "fonction": "get  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 1.02
+          },
+          {
+            "fonction": "destroyRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 1.01
+          },
+          {
+            "fonction": "ElementRenderedNode  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 0.91
+          },
+          {
+            "fonction": "ownKeys  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 0.85
+          },
+          {
+            "fonction": "drivePendingGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 0.82
+          },
+          {
+            "fonction": "patchRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 0.82
+          },
+          {
+            "fonction": "insertions.reduce.rawInsertionsOutput  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 0.77
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/host/craft-signal.ts",
+            "poste": "signaux et effets",
+            "ms": 0.68
+          },
+          {
+            "fonction": "setAttribute",
+            "poste": "rendu",
+            "ms": 0.66
+          },
+          {
+            "fonction": "ɵexecuteFactoryIn  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 0.65
+          },
+          {
+            "fonction": "removeEventListener",
+            "poste": "rendu",
+            "ms": 0.62
+          },
+          {
+            "fonction": "createElement",
+            "poste": "rendu",
+            "ms": 0.6
+          }
+        ]
+      },
+      "retour": {
+        "total": {
+          "moyenne": 130.39,
+          "mediane": 129.02
+        },
+        "postes": {
+          "registre et adresses": {
+            "moyenne": 0.04,
+            "mediane": 0,
+            "part": 0.03
+          },
+          "injection et services": {
+            "moyenne": 2.77,
+            "mediane": 2.36,
+            "part": 2.12
+          },
+          "création des états": {
+            "moyenne": 23.7,
+            "mediane": 23.38,
+            "part": 18.17
+          },
+          "pilote des générateurs": {
+            "moyenne": 3.67,
+            "mediane": 3.87,
+            "part": 2.81
+          },
+          "signaux et effets": {
+            "moyenne": 5.17,
+            "mediane": 5.37,
+            "part": 3.96
+          },
+          "rendu": {
+            "moyenne": 26.71,
+            "mediane": 26.21,
+            "part": 20.49
+          },
+          "liens et crochets du rejeu": {
+            "moyenne": 0.13,
+            "mediane": 0.09,
+            "part": 0.1
+          },
+          "ramasse-miettes": {
+            "moyenne": 9.81,
+            "mediane": 9.6,
+            "part": 7.52
+          },
+          "mise en page et script de mesure": {
+            "moyenne": 8.25,
+            "mediane": 8.16,
+            "part": 6.33
+          },
+          "page": {
+            "moyenne": 2.86,
+            "mediane": 2.9,
+            "part": 2.19
+          },
+          "routeur, requête, chargement": {
+            "moyenne": 1.31,
+            "mediane": 1.27,
+            "part": 1
+          },
+          "analyse du script et natif sans pile": {
+            "moyenne": 45.83,
+            "mediane": 46.87,
+            "part": 35.15
+          },
+          "divers": {
+            "moyenne": 0.14,
+            "mediane": 0.17,
+            "part": 0.11
+          }
+        },
+        "details": {
+          "liens et crochets du rejeu : enveloppes": {
+            "moyenne": 0.03,
+            "mediane": 0,
+            "part": 0.03
+          },
+          "liens et crochets du rejeu : identité": {
+            "moyenne": 0.05,
+            "mediane": 0,
+            "part": 0.03
+          },
+          "liens et crochets du rejeu : étiquettes": {
+            "moyenne": 0.04,
+            "mediane": 0,
+            "part": 0.03
+          },
+          "registre et adresses : registre": {
+            "moyenne": 0.03,
+            "mediane": 0,
+            "part": 0.02
+          },
+          "rendu : dont DOM natif": {
+            "moyenne": 8.92,
+            "mediane": 8.75,
+            "part": 6.84
+          }
+        },
+        "fonctions": [
+          {
+            "fonction": "(program)",
+            "poste": "analyse du script et natif sans pile",
+            "ms": 45.75
+          },
+          {
+            "fonction": "(garbage collector)",
+            "poste": "ramasse-miettes",
+            "ms": 9.81
+          },
+          {
+            "fonction": "finir",
+            "poste": "mise en page et script de mesure",
+            "ms": 7.63
+          },
+          {
+            "fonction": "insertBefore",
+            "poste": "rendu",
+            "ms": 4.6
+          },
+          {
+            "fonction": "createFacade  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 4.02
+          },
+          {
+            "fonction": "createYieldableReactiveValue  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 3.35
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 3.08
+          },
+          {
+            "fonction": "(anonyme)  ../../../../pages/profil/borne/main.ts",
+            "poste": "page",
+            "ms": 2.51
+          },
+          {
+            "fonction": "markNamedReactiveProperties  core/src/lib/yieldable.ts",
+            "poste": "création des états",
+            "ms": 2.48
+          },
+          {
+            "fonction": "brand  core/src/lib/host/craft-signal.ts",
+            "poste": "signaux et effets",
+            "ms": 2.14
+          },
+          {
+            "fonction": "get  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 1.8
+          },
+          {
+            "fonction": "createLazyNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 1.55
+          },
+          {
+            "fonction": "setAttribute",
+            "poste": "rendu",
+            "ms": 1.3
+          },
+          {
+            "fonction": "reassertSelectValue  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 1.27
+          },
+          {
+            "fonction": "runCraftGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 1.05
+          },
+          {
+            "fonction": "mountNode  component/src/lib/render/interpreter/mount-node.ts",
+            "poste": "rendu",
+            "ms": 1.04
+          },
+          {
+            "fonction": "patchProperties  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 0.99
+          },
+          {
+            "fonction": "patchRenderedChildren  component/src/lib/render/interpreter/rendered-children.ts",
+            "poste": "rendu",
+            "ms": 0.94
+          },
+          {
+            "fonction": "drivePendingGenerator  core/src/lib/craft-generator-runtime.ts",
+            "poste": "pilote des générateurs",
+            "ms": 0.92
+          },
+          {
+            "fonction": "isIteratorLike  core/src/lib/craft-generator-markers.ts",
+            "poste": "pilote des générateurs",
+            "ms": 0.91
+          },
+          {
+            "fonction": "createNamedPrimitiveGen  core/src/lib/craft-primitive-gen.ts",
+            "poste": "création des états",
+            "ms": 0.9
+          },
+          {
+            "fonction": "removeChild",
+            "poste": "rendu",
+            "ms": 0.87
+          },
+          {
+            "fonction": "ownKeys  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 0.87
+          },
+          {
+            "fonction": "createStateRef  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 0.82
+          },
+          {
+            "fonction": "ComponentRenderedNode  component/src/lib/render/interpreter/component-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 0.82
+          },
+          {
+            "fonction": "ElementRenderedNode  component/src/lib/render/interpreter/element-rendered-node.ts",
+            "poste": "rendu",
+            "ms": 0.73
+          },
+          {
+            "fonction": "(anonyme)  core/src/lib/state.ts",
+            "poste": "création des états",
+            "ms": 0.62
+          },
+          {
+            "fonction": "reactiveReader  core/src/lib/reactive-read.ts",
+            "poste": "création des états",
+            "ms": 0.62
+          },
+          {
+            "fonction": "insertBefore  core/src/lib/host/craft-dom.ts",
+            "poste": "rendu",
+            "ms": 0.59
+          },
+          {
+            "fonction": "createElement",
+            "poste": "rendu",
+            "ms": 0.58
+          }
+        ]
+      }
+    }
+  }
+}

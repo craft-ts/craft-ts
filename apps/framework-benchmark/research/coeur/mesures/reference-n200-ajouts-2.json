@@ -1,0 +1,844 @@
+{
+  "passes": 15,
+  "charges": 5,
+  "n": 200,
+  "variantes": [
+    "main",
+    "temoin",
+    "page-p1-etat-en-plus",
+    "page-p2-etat-et-methode-en-plus",
+    "page-p3-computed-en-plus",
+    "page-p4-service-en-plus"
+  ],
+  "navigateur": "159.0.8154.112",
+  "chargeMachine": {
+    "debut": [1.23, 1.4, 1.49],
+    "fin": [1.55, 1.47, 1.5]
+  },
+  "octets": {
+    "main": 397106,
+    "temoin": 397106,
+    "page-p1-etat-en-plus": 397146,
+    "page-p2-etat-et-methode-en-plus": 397254,
+    "page-p3-computed-en-plus": 397186,
+    "page-p4-service-en-plus": 397271
+  },
+  "domsDifferents": [],
+  "temoin": {
+    "demarrage": {
+      "ecarts": [
+        3.9, 5, 0.3, 3.6, 15.4, 3.1, 4.8, 1.9, 2.8, 2.5, 1.4, 11.6, 8.7, 2.2,
+        9.2
+      ],
+      "median": 3.620178041321942,
+      "maximum": 15.43624161124546
+    },
+    "aller": {
+      "ecarts": [
+        12.1, 2.9, 0.3, 1.6, 6.4, 19, 13.8, 0.7, 10, 7.8, 0.4, 22.7, 9.1, 3.6,
+        6.9
+      ],
+      "median": 6.8914956014273105,
+      "maximum": 22.660098523598826
+    },
+    "retour": {
+      "ecarts": [
+        0.5, 7, 6.1, 26.3, 7.1, 3.3, 0.3, 26.2, 47.9, 17.3, 16.2, 12.1, 4.2,
+        5.9, 13
+      ],
+      "median": 7.111597373131495,
+      "maximum": 47.9297365120414
+    }
+  },
+  "lectures": {
+    "main": {
+      "demarrage": {
+        "mediane": 160.8,
+        "rapportAMain": 1,
+        "rapportASolid": null,
+        "ecartPourcent": 0,
+        "ecartApparie": 0,
+        "lisible": null
+      },
+      "aller": {
+        "mediane": 68.3,
+        "rapportAMain": 1,
+        "rapportASolid": null,
+        "ecartPourcent": 0,
+        "ecartApparie": 0,
+        "lisible": null
+      },
+      "retour": {
+        "mediane": 93.8,
+        "rapportAMain": 1,
+        "rapportASolid": null,
+        "ecartPourcent": 0,
+        "ecartApparie": 0,
+        "lisible": null
+      }
+    },
+    "temoin": {
+      "demarrage": {
+        "mediane": 155.4,
+        "rapportAMain": 0.966,
+        "rapportASolid": null,
+        "ecartPourcent": -3.4,
+        "ecartApparie": -1.4,
+        "lisible": null
+      },
+      "aller": {
+        "mediane": 70.6,
+        "rapportAMain": 1.034,
+        "rapportASolid": null,
+        "ecartPourcent": 3.4,
+        "ecartApparie": 0.7,
+        "lisible": null
+      },
+      "retour": {
+        "mediane": 93.5,
+        "rapportAMain": 0.997,
+        "rapportASolid": null,
+        "ecartPourcent": -0.3,
+        "ecartApparie": 4.2,
+        "lisible": null
+      }
+    },
+    "page-p1-etat-en-plus": {
+      "demarrage": {
+        "mediane": 180.2,
+        "rapportAMain": 1.121,
+        "rapportASolid": null,
+        "ecartPourcent": 12.1,
+        "ecartApparie": 12.5,
+        "lisible": true
+      },
+      "aller": {
+        "mediane": 81,
+        "rapportAMain": 1.186,
+        "rapportASolid": null,
+        "ecartPourcent": 18.6,
+        "ecartApparie": 19.1,
+        "lisible": false
+      },
+      "retour": {
+        "mediane": 110.1,
+        "rapportAMain": 1.174,
+        "rapportASolid": null,
+        "ecartPourcent": 17.4,
+        "ecartApparie": 17.4,
+        "lisible": false
+      }
+    },
+    "page-p2-etat-et-methode-en-plus": {
+      "demarrage": {
+        "mediane": 198.6,
+        "rapportAMain": 1.235,
+        "rapportASolid": null,
+        "ecartPourcent": 23.5,
+        "ecartApparie": 18.7,
+        "lisible": true
+      },
+      "aller": {
+        "mediane": 82.6,
+        "rapportAMain": 1.209,
+        "rapportASolid": null,
+        "ecartPourcent": 20.9,
+        "ecartApparie": 19.9,
+        "lisible": true
+      },
+      "retour": {
+        "mediane": 111.6,
+        "rapportAMain": 1.19,
+        "rapportASolid": null,
+        "ecartPourcent": 19,
+        "ecartApparie": 16.8,
+        "lisible": false
+      }
+    },
+    "page-p3-computed-en-plus": {
+      "demarrage": {
+        "mediane": 176.2,
+        "rapportAMain": 1.096,
+        "rapportASolid": null,
+        "ecartPourcent": 9.6,
+        "ecartApparie": 7.4,
+        "lisible": false
+      },
+      "aller": {
+        "mediane": 73,
+        "rapportAMain": 1.069,
+        "rapportASolid": null,
+        "ecartPourcent": 6.9,
+        "ecartApparie": 7.1,
+        "lisible": false
+      },
+      "retour": {
+        "mediane": 103.1,
+        "rapportAMain": 1.099,
+        "rapportASolid": null,
+        "ecartPourcent": 9.9,
+        "ecartApparie": 12.7,
+        "lisible": false
+      }
+    },
+    "page-p4-service-en-plus": {
+      "demarrage": {
+        "mediane": 175.8,
+        "rapportAMain": 1.093,
+        "rapportASolid": null,
+        "ecartPourcent": 9.3,
+        "ecartApparie": 5.8,
+        "lisible": false
+      },
+      "aller": {
+        "mediane": 74.9,
+        "rapportAMain": 1.097,
+        "rapportASolid": null,
+        "ecartPourcent": 9.7,
+        "ecartApparie": 9,
+        "lisible": false
+      },
+      "retour": {
+        "mediane": 99.9,
+        "rapportAMain": 1.065,
+        "rapportASolid": null,
+        "ecartPourcent": 6.5,
+        "ecartApparie": 8.8,
+        "lisible": false
+      }
+    }
+  },
+  "brut": [
+    {
+      "passe": 0,
+      "variante": "main",
+      "demarrage": 162.70000000018626,
+      "aller": 69.5,
+      "retour": 94.5
+    },
+    {
+      "passe": 0,
+      "variante": "temoin",
+      "demarrage": 169,
+      "aller": 77.90000000037253,
+      "retour": 95
+    },
+    {
+      "passe": 0,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 196.59999999962747,
+      "aller": 84.09999999962747,
+      "retour": 108.6000000005588
+    },
+    {
+      "passe": 0,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 209.59999999962747,
+      "aller": 85.80000000074506,
+      "retour": 111.6000000005588
+    },
+    {
+      "passe": 0,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 180.70000000018626,
+      "aller": 75.3999999994412,
+      "retour": 106.5
+    },
+    {
+      "passe": 0,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 176.79999999981374,
+      "aller": 71.59999999962747,
+      "retour": 109.90000000037253
+    },
+    {
+      "passe": 1,
+      "variante": "main",
+      "demarrage": 176.09999999962747,
+      "aller": 72.59999999962747,
+      "retour": 104.3999999994412
+    },
+    {
+      "passe": 1,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 186.29999999981374,
+      "aller": 77.69999999925494,
+      "retour": 103.59999999962747
+    },
+    {
+      "passe": 1,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 178.90000000037253,
+      "aller": 76.1000000005588,
+      "retour": 108.20000000018626
+    },
+    {
+      "passe": 1,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 218.29999999981374,
+      "aller": 83.40000000037253,
+      "retour": 114.79999999981374
+    },
+    {
+      "passe": 1,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 195.09999999962747,
+      "aller": 75.3999999994412,
+      "retour": 119.20000000018626
+    },
+    {
+      "passe": 1,
+      "variante": "temoin",
+      "demarrage": 184.90000000037253,
+      "aller": 74.70000000018626,
+      "retour": 111.70000000018626
+    },
+    {
+      "passe": 2,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 194.20000000018626,
+      "aller": 84.5,
+      "retour": 128
+    },
+    {
+      "passe": 2,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 206.19999999925494,
+      "aller": 88.70000000018626,
+      "retour": 128
+    },
+    {
+      "passe": 2,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 192.40000000037253,
+      "aller": 87.29999999981374,
+      "retour": 113.90000000037253
+    },
+    {
+      "passe": 2,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 184.5,
+      "aller": 87.29999999981374,
+      "retour": 111.5
+    },
+    {
+      "passe": 2,
+      "variante": "main",
+      "demarrage": 179.09999999962747,
+      "aller": 73.09999999962747,
+      "retour": 99.6000000005588
+    },
+    {
+      "passe": 2,
+      "variante": "temoin",
+      "demarrage": 178.6000000005588,
+      "aller": 73.29999999981374,
+      "retour": 105.69999999925494
+    },
+    {
+      "passe": 3,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 200.59999999962747,
+      "aller": 84.70000000018626,
+      "retour": 117.29999999981374
+    },
+    {
+      "passe": 3,
+      "variante": "temoin",
+      "demarrage": 162.40000000037253,
+      "aller": 69.79999999981374,
+      "retour": 93.80000000074506
+    },
+    {
+      "passe": 3,
+      "variante": "main",
+      "demarrage": 168.5,
+      "aller": 70.90000000037253,
+      "retour": 127.20000000018626
+    },
+    {
+      "passe": 3,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 184.70000000018626,
+      "aller": 86.19999999925494,
+      "retour": 130.3999999994412
+    },
+    {
+      "passe": 3,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 176.20000000018626,
+      "aller": 75.8999999994412,
+      "retour": 112.70000000018626
+    },
+    {
+      "passe": 3,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 202.6000000005588,
+      "aller": 96.1000000005588,
+      "retour": 132.69999999925494
+    },
+    {
+      "passe": 4,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 179.20000000018626,
+      "aller": 73,
+      "retour": 103.09999999962747
+    },
+    {
+      "passe": 4,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 177.59999999962747,
+      "aller": 82.59999999962747,
+      "retour": 114
+    },
+    {
+      "passe": 4,
+      "variante": "main",
+      "demarrage": 163.8999999994412,
+      "aller": 68.29999999981374,
+      "retour": 91.40000000037253
+    },
+    {
+      "passe": 4,
+      "variante": "temoin",
+      "demarrage": 189.20000000018626,
+      "aller": 72.69999999925494,
+      "retour": 97.8999999994412
+    },
+    {
+      "passe": 4,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 198.20000000018626,
+      "aller": 85.20000000018626,
+      "retour": 118.6000000005588
+    },
+    {
+      "passe": 4,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 222.1000000005588,
+      "aller": 89.59999999962747,
+      "retour": 123.79999999981374
+    },
+    {
+      "passe": 5,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 190.1000000005588,
+      "aller": 81.1000000005588,
+      "retour": 100.3999999994412
+    },
+    {
+      "passe": 5,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 205.29999999981374,
+      "aller": 80.79999999981374,
+      "retour": 150.09999999962747
+    },
+    {
+      "passe": 5,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 180.20000000018626,
+      "aller": 85.8999999994412,
+      "retour": 103.40000000037253
+    },
+    {
+      "passe": 5,
+      "variante": "temoin",
+      "demarrage": 154.6000000005588,
+      "aller": 75.79999999981374,
+      "retour": 84.8999999994412
+    },
+    {
+      "passe": 5,
+      "variante": "main",
+      "demarrage": 149.90000000037253,
+      "aller": 63.700000000186265,
+      "retour": 82.19999999925494
+    },
+    {
+      "passe": 5,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 147.1000000005588,
+      "aller": 62.200000000186265,
+      "retour": 88.19999999925494
+    },
+    {
+      "passe": 6,
+      "variante": "main",
+      "demarrage": 155.5,
+      "aller": 57.09999999962747,
+      "retour": 93.80000000074506
+    },
+    {
+      "passe": 6,
+      "variante": "temoin",
+      "demarrage": 148.09999999962747,
+      "aller": 65,
+      "retour": 93.5
+    },
+    {
+      "passe": 6,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 171.09999999962747,
+      "aller": 81,
+      "retour": 110.09999999962747
+    },
+    {
+      "passe": 6,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 175.3999999994412,
+      "aller": 68.40000000037253,
+      "retour": 93.5
+    },
+    {
+      "passe": 6,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 178.6000000005588,
+      "aller": 76.3999999994412,
+      "retour": 101.5
+    },
+    {
+      "passe": 6,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 177.59999999962747,
+      "aller": 80.6000000005588,
+      "retour": 102.09999999962747
+    },
+    {
+      "passe": 7,
+      "variante": "main",
+      "demarrage": 165.20000000018626,
+      "aller": 71.5,
+      "retour": 86.5
+    },
+    {
+      "passe": 7,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 183.69999999925494,
+      "aller": 78.09999999962747,
+      "retour": 100.70000000018626
+    },
+    {
+      "passe": 7,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 180.3999999994412,
+      "aller": 77.90000000037253,
+      "retour": 106.79999999981374
+    },
+    {
+      "passe": 7,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 178.09999999962747,
+      "aller": 80.20000000018626,
+      "retour": 104.6000000005588
+    },
+    {
+      "passe": 7,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 167.09999999962747,
+      "aller": 75.79999999981374,
+      "retour": 118.5
+    },
+    {
+      "passe": 7,
+      "variante": "temoin",
+      "demarrage": 168.30000000074506,
+      "aller": 72,
+      "retour": 109.20000000018626
+    },
+    {
+      "passe": 8,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 165.09999999962747,
+      "aller": 90.59999999962747,
+      "retour": 94.40000000037253
+    },
+    {
+      "passe": 8,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 169.29999999981374,
+      "aller": 69.69999999925494,
+      "retour": 146.90000000037253
+    },
+    {
+      "passe": 8,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 162.1000000005588,
+      "aller": 63.799999999813735,
+      "retour": 95.3999999994412
+    },
+    {
+      "passe": 8,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 162.40000000037253,
+      "aller": 82.69999999925494,
+      "retour": 93.8999999994412
+    },
+    {
+      "passe": 8,
+      "variante": "main",
+      "demarrage": 156.09999999962747,
+      "aller": 68.29999999981374,
+      "retour": 79.70000000018626
+    },
+    {
+      "passe": 8,
+      "variante": "temoin",
+      "demarrage": 151.69999999925494,
+      "aller": 61.5,
+      "retour": 117.90000000037253
+    },
+    {
+      "passe": 9,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 176.20000000018626,
+      "aller": 74.80000000074506,
+      "retour": 99.29999999981374
+    },
+    {
+      "passe": 9,
+      "variante": "temoin",
+      "demarrage": 145.8999999994412,
+      "aller": 59.299999999813735,
+      "retour": 82.5
+    },
+    {
+      "passe": 9,
+      "variante": "main",
+      "demarrage": 149.70000000018626,
+      "aller": 64.29999999981374,
+      "retour": 99.70000000018626
+    },
+    {
+      "passe": 9,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 155.30000000074506,
+      "aller": 66,
+      "retour": 88.5
+    },
+    {
+      "passe": 9,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 163.90000000037253,
+      "aller": 67.20000000018626,
+      "retour": 109.40000000037253
+    },
+    {
+      "passe": 9,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 162,
+      "aller": 63.59999999962747,
+      "retour": 85.5
+    },
+    {
+      "passe": 10,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 169.6000000005588,
+      "aller": 71.09999999962747,
+      "retour": 99.29999999981374
+    },
+    {
+      "passe": 10,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 170.79999999981374,
+      "aller": 70,
+      "retour": 98.40000000037253
+    },
+    {
+      "passe": 10,
+      "variante": "main",
+      "demarrage": 157.5,
+      "aller": 70.90000000037253,
+      "retour": 104.70000000018626
+    },
+    {
+      "passe": 10,
+      "variante": "temoin",
+      "demarrage": 155.29999999981374,
+      "aller": 70.59999999962747,
+      "retour": 87.69999999925494
+    },
+    {
+      "passe": 10,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 194.79999999981374,
+      "aller": 80.79999999981374,
+      "retour": 112.79999999981374
+    },
+    {
+      "passe": 10,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 198.6000000005588,
+      "aller": 85,
+      "retour": 109.5
+    },
+    {
+      "passe": 11,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 172.09999999962747,
+      "aller": 67.79999999981374,
+      "retour": 101.20000000018626
+    },
+    {
+      "passe": 11,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 246.29999999981374,
+      "aller": 82.59999999962747,
+      "retour": 112.79999999981374
+    },
+    {
+      "passe": 11,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 184.1000000005588,
+      "aller": 87.8999999994412,
+      "retour": 127.1000000005588
+    },
+    {
+      "passe": 11,
+      "variante": "temoin",
+      "demarrage": 179.5,
+      "aller": 74.70000000018626,
+      "retour": 90.79999999981374
+    },
+    {
+      "passe": 11,
+      "variante": "main",
+      "demarrage": 160.79999999981374,
+      "aller": 60.89999999944121,
+      "retour": 81
+    },
+    {
+      "passe": 11,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 151.70000000018626,
+      "aller": 64.5,
+      "retour": 93.90000000037253
+    },
+    {
+      "passe": 12,
+      "variante": "main",
+      "demarrage": 152.20000000018626,
+      "aller": 59.200000000186265,
+      "retour": 78.70000000018626
+    },
+    {
+      "passe": 12,
+      "variante": "temoin",
+      "demarrage": 138.90000000037253,
+      "aller": 53.799999999813735,
+      "retour": 82
+    },
+    {
+      "passe": 12,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 167.40000000037253,
+      "aller": 70.5,
+      "retour": 88.79999999981374
+    },
+    {
+      "passe": 12,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 180.70000000018626,
+      "aller": 83.80000000074506,
+      "retour": 91.90000000037253
+    },
+    {
+      "passe": 12,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 145.80000000074506,
+      "aller": 66,
+      "retour": 83.5
+    },
+    {
+      "passe": 12,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 151.09999999962747,
+      "aller": 64.5,
+      "retour": 84.29999999981374
+    },
+    {
+      "passe": 13,
+      "variante": "main",
+      "demarrage": 148.40000000037253,
+      "aller": 64.09999999962747,
+      "retour": 81.09999999962747
+    },
+    {
+      "passe": 13,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 162.79999999981374,
+      "aller": 74.8999999994412,
+      "retour": 93.5
+    },
+    {
+      "passe": 13,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 149.90000000037253,
+      "aller": 57.30000000074506,
+      "retour": 80.70000000018626
+    },
+    {
+      "passe": 13,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 157.79999999981374,
+      "aller": 70,
+      "retour": 92.09999999962747
+    },
+    {
+      "passe": 13,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 166.90000000037253,
+      "aller": 72.20000000018626,
+      "retour": 109.19999999925494
+    },
+    {
+      "passe": 13,
+      "variante": "temoin",
+      "demarrage": 145.19999999925494,
+      "aller": 66.3999999994412,
+      "retour": 85.90000000037253
+    },
+    {
+      "passe": 14,
+      "variante": "page-p1-etat-en-plus",
+      "demarrage": 159.40000000037253,
+      "aller": 66.5,
+      "retour": 94.29999999981374
+    },
+    {
+      "passe": 14,
+      "variante": "page-p2-etat-et-methode-en-plus",
+      "demarrage": 165,
+      "aller": 78,
+      "retour": 96.19999999925494
+    },
+    {
+      "passe": 14,
+      "variante": "page-p3-computed-en-plus",
+      "demarrage": 148.20000000018626,
+      "aller": 68.59999999962747,
+      "retour": 116.20000000018626
+    },
+    {
+      "passe": 14,
+      "variante": "page-p4-service-en-plus",
+      "demarrage": 175.80000000074506,
+      "aller": 70.90000000037253,
+      "retour": 99.90000000037253
+    },
+    {
+      "passe": 14,
+      "variante": "main",
+      "demarrage": 171.09999999962747,
+      "aller": 68.20000000018626,
+      "retour": 100.09999999962747
+    },
+    {
+      "passe": 14,
+      "variante": "temoin",
+      "demarrage": 155.40000000037253,
+      "aller": 63.5,
+      "retour": 87.09999999962747
+    }
+  ],
+  "note": "Série du coordinateur. Chaque passe est la médiane de cinq chargements ; le détail par chargement est retiré."
+}
