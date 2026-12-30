@@ -61,7 +61,8 @@ function* readAndGo() {
   yield* Proof.entry();
   return home();
 }
-declare const flag: boolean;
+// A boolean for the types, whatever its value: these tests also run.
+const flag = Boolean(1);
 const either = <One, Other>(one: One, other: Other): One | Other =>
   flag ? one : other;
 
