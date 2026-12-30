@@ -33,6 +33,8 @@
 
 ### 📝 Notes
 
+- **core, ai:** a debug session records the failures of a `query`, a `mutation` and an `asyncProcess` without `identifier`, and its replay shows them: returned `craftException`, refused params and thrown error, without running the loader. Recordings made before still replay, and show no failure. Comparing such an old recording with a newer baseline reports the missing failure as a divergence. The texts of a recorded exception payload are masked like error messages.
+- **core:** an error thrown by the loader or the stream of a `query`, `mutation` or `asyncProcess` is no longer silent: it goes to `CraftErrorHandler` (`console.error` by default), once. A thrown value that is not an `Error` is now kept as the `cause` of the resource's error. Tests that expect a quiet console with a throwing loader see this output.
 - **browser:** an invalid `rootSelector`, `rootMargin` or `threshold` of `elementVisibility` or `reachEnd` now throws an `Error` naming the directive, the option and its value, with the browser's error as `cause`.
 - **browser:** the fake browser rejects a copy with the cause you choose: `createFakeBrowser({ clipboard: { rejects: new TypeError('defect') } })`.
 

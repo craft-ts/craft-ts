@@ -1,3 +1,5 @@
+import type { CraftExceptionMarker } from './craft-primitive-registry';
+import type { ResourceExceptionReplay } from './resource-exception-replay';
 import {
   inject,
   untracked,
@@ -34,6 +36,8 @@ export type PrimitiveResourceRuntimeContext<
   restore?(value: unknown, id?: string): unknown;
   /** Restores a loader failure without rerunning the loader. */
   restoreError?(error: unknown, id?: string): unknown;
+  /** Restores a recorded Craft exception without rerunning the loader. */
+  restoreException?(marker: CraftExceptionMarker): void;
   status?(id?: string): string;
   error?(id?: string): unknown;
   /** The Craft exception the resource currently ends in, if any. */
@@ -129,6 +133,12 @@ export function ɵobservePrimitiveResourceRuntimeContext(
       ...(context.restoreError
         ? { restoreError: (error: unknown) => context.restoreError!(error) }
         : {}),
+      ...(context.restoreException
+        ? {
+            restoreException: (marker: CraftExceptionMarker) =>
+              context.restoreException!(marker),
+          }
+        : {}),
       reload: () => context.reload?.() ?? false,
       ...(context.status ? { status: () => context.status!() } : {}),
       ...(context.error ? { error: () => context.error!() } : {}),
@@ -141,6 +151,7 @@ export function ɵobservePrimitiveResourceRuntimeContext(
 export function ɵcreatePrimitiveResourceRuntimeContext(
   kind: PrimitiveResourceRuntimeKind,
   target: WritableResourceTarget,
+  replay?: ResourceExceptionReplay,
 ): PrimitiveResourceRuntimeContext {
   return {
     kind,
@@ -152,17 +163,23 @@ export function ɵcreatePrimitiveResourceRuntimeContext(
     // Read lazily: query and mutation attach `exception` to the target after
     // this context is created.
     exception: () => {
+      if (replay) return replay.exception();
       const exception = (target as { exception?: unknown }).exception;
       return typeof exception === 'function' ? exception() : undefined;
     },
+    ...(replay
+      ? { restoreException: (marker) => replay.restoreException(marker) }
+      : {}),
     restore: (value, id) => {
       const resolved = rootTarget(target, id);
+      replay?.clearException();
       return resolved.restore ? resolved.restore(value) : resolved.set(value);
     },
     ...(target.restoreError
       ? {
           restoreError: (error: unknown, id?: string) => {
             const resolved = rootTarget(target, id);
+            replay?.clearException();
             return resolved.restoreError!(error);
           },
         }
