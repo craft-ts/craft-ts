@@ -6,6 +6,7 @@ import {
   type Type,
   type WritableSignal,
 } from './host/craft-compat';
+import type { CraftNeedsCarrier, CraftScreenComponentOf } from './app-needs';
 import { ɵcraftValueService } from './craft-service';
 import {
   CraftRouter,
@@ -16,6 +17,7 @@ import {
 } from './craft-router';
 import type { AnyCraftException, CraftException } from './craft-exception';
 import type { ExtractCraftGenExceptions } from './craft-gen';
+import type { UnwrapCanActivateReturn } from './craft-routes';
 import type { ResourceExceptionUnion } from './craft-until-settled';
 import type { ComponentExceptionsOf } from './branded-component/branded-component';
 import type { PathParamsDecodeExceptions } from './path-params';
@@ -141,9 +143,10 @@ export type CraftExceptionHandlerContext<Exception extends AnyCraftException> =
       target: CraftUrlTree | string,
     ): CraftExceptionOutcomeOf<'redirect'>;
     /** Outcome: render a dedicated, DI-checked component (`{ component }` or `{ loadComponent }`) in place of the target. */
-    renderComponent(
-      component: CraftExceptionComponentDescriptor,
-    ): CraftExceptionOutcomeOf<'render'>;
+    renderComponent<const Descriptor extends CraftExceptionComponentDescriptor>(
+      component: Descriptor,
+    ): CraftExceptionOutcomeOf<'render'> &
+      CraftNeedsCarrier<CraftScreenComponentOf<Descriptor>>;
     /** Outcome: render the application-wide error component, which reads the exception typed. */
     globalError(): CraftExceptionOutcomeOf<'global'>;
     /** Outcome: cancel the navigation and keep the page the user is on (the URL is restored). */
@@ -242,17 +245,32 @@ type CraftExceptionForCode<Exception, Code extends string> = Extract<
   { _tag: Code }
 >;
 
-/** `Yielded` of a generator-returning route field (canActivate/canMatch). */
-type RouteFieldYielded<Field> = Field extends (
+/**
+ * `Yielded` of a guard (canActivate/canMatch), on each side of a condition that
+ * returns a generator here and a plain value there.
+ */
+type RouteFieldYielded<Field> = Field extends (...args: any[]) => infer Result
+  ? Result extends Generator<infer Yielded, any, any>
+    ? Yielded
+    : never
+  : never;
+
+/** The `craftException`s a guard returns: `return craftException({ … })`. */
+type RouteFieldReturnedExceptions<Field> = Field extends (
   ...args: any[]
-) => Generator<infer Yielded, any, any>
-  ? Yielded
+) => infer Result
+  ? UnwrapCanActivateReturn<Result> extends infer Answer
+    ? // An answer typed `any` says nothing.
+      0 extends 1 & Answer
+      ? never
+      : Extract<Answer, AnyCraftException>
+    : never
   : never;
 
 /** The `craftException`s a single guard field may produce. */
-type RouteFieldExceptions<Field> = ExtractCraftGenExceptions<
-  RouteFieldYielded<Field>
->;
+type RouteFieldExceptions<Field> =
+  | ExtractCraftGenExceptions<RouteFieldYielded<Field>>
+  | RouteFieldReturnedExceptions<Field>;
 
 /**
  * The `craftException`s a `holdUntil` field may produce: the markers it yields

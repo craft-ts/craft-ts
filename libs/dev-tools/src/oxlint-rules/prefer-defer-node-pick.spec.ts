@@ -8,7 +8,7 @@ const recommended = require('./recommended-config.cjs');
 const plugin = require('./index.cjs');
 
 const message = (name: string) =>
-  `Do not select the component inside the deferNode loader with \`.then(...)\`: in a template, the loaded component loses its type and its services vanish from the parent's DI proof. Return the module and name the export: \`deferNode(({ withRetry }) => withRetry(import('./module'))).pick('${name}', options)\`.`;
+  `Do not select the component inside the deferNode loader with \`.then(...)\`: in a template, the loaded component loses its type and its services vanish from the check of the parent. Return the module and name the export: \`deferNode(({ withRetry }) => withRetry(import('./module'))).pick('${name}', options)\`.`;
 
 describe('prefer-defer-node-pick', () => {
   it('is exported and enabled by the recommended config at error severity', () => {

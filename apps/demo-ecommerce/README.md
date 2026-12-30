@@ -36,7 +36,7 @@ Les réponses des routes e-commerce sont du texte JSON. `src/shared/scenario-cat
 
 En développement, le catalogue ciblé est publié sur `GET /__craft/scenarios`. Utilise `?route=/paiement`, `?operationId=ecommerce.catalog.search` ou `?q=product manager` pour une recherche compacte, puis `?operationId=…&scenarioId=…` pour obtenir un scénario et sa réponse au format transport. Le MCP du registre expose les mêmes opérations avec `scenario.search` et `scenario.get` quand l'onglet de la démo est connecté. Les valeurs d'identité du catalogue sont synthétiques et ne permettent pas de se connecter au serveur.
 
-Les routes sont celles de `src/client/app.routes.ts` : `/`, `/catalogue`, `/produit/:productId`, `/formule/:productId`, `/panier`, `/panier-logs`, `/paiement`, `/connexion` et `/admin`. Chaque opération garde sa page principale dans `route` et liste dans `routes` toutes les pages qui peuvent l'appeler : le catalogue et la synchronisation du panier servent toute la boutique, la session courante est lue sur chaque page. `?route=` accepte un chemin concret (`/produit/croissant`) et ignore la query string ; il renvoie toutes les opérations qu'une recette simulée doit couvrir sur cette page.
+Les routes sont celles de `src/client/app.routes.ts` : `/`, `/catalogue`, `/produit/:productId`, `/formule/:productId`, `/panier`, `/panier-logs`, `/paiement`, `/merci/:orderId`, `/connexion` et `/admin`. Chaque opération garde sa page principale dans `route` et liste dans `routes` toutes les pages qui peuvent l'appeler : le catalogue et la synchronisation du panier servent toute la boutique, la session courante est lue sur chaque page. `?route=` accepte un chemin concret (`/produit/croissant`) et ignore la query string ; il renvoie toutes les opérations qu'une recette simulée doit couvrir sur cette page.
 
 L'histoire du paiement se compose de trois scénarios cohérents :
 
@@ -70,7 +70,7 @@ Le serveur délivre un jeton de session à la connexion et le vérifie dans chaq
 
 - **Boutique** : filtres par catégorie ; le bouton « Ajouter » devient un sélecteur de quantité dès que le produit est dans le panier, et le compteur du panier, dans l’en-tête, suit.
 - **Fiche produit** (`/produit/:productId`) et **composition de formule** (`/formule/:productId`) : choix par étapes, récapitulatif à jour et bouton actif seulement quand chaque groupe est complet.
-- **Panier et paiement** : quantités modifiables sur place, confirmation affichée sur la page de paiement.
+- **Panier et paiement** : quantités modifiables sur place ; une fois la commande passée, la route `paiement` mène d’elle-même à `/merci/:orderId` (`navigateWhen`).
 - **Administration** : produits (création, modification, suppression, stock ±1 sur la ligne), catégories et commandes. Les groupes d’une formule se règlent par ligne (catégorie, minimum, maximum).
 
 ## Données et règles

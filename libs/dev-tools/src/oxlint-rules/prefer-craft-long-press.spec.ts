@@ -25,6 +25,21 @@ describe('prefer-craft-long-press', () => {
     expect(recommended['craft-ts/prefer-craft-long-press']).toBe('error');
   });
 
+  it('does not walk a file whose text lacks the event names', () => {
+    const listeners = (text: string) =>
+      Object.keys(
+        rule.create({
+          getFilename: () => '/app/fixture.ts',
+          sourceCode: { text },
+        }),
+      );
+
+    expect(listeners('onKey("keydown");')).toEqual([]);
+    expect(
+      listeners('element.addEventListener("pointerdown", start);'),
+    ).toEqual([]);
+  });
+
   it('reports a hand-written pointer hold with a timer and cancellation', async () => {
     const messages = await lint(`
       function mount(element: Element) {

@@ -1,7 +1,12 @@
+---
+description: "Upgrade an application to a newer CraftTS version, or convert an existing one with the craft-migrate codemods."
+---
+
 # Migrating an existing application
 
 Already using CraftTS? Go to the entry for the version after yours:
-[0.21](#upgrading-to-0-21), [0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
+[0.22](#upgrading-to-0-22), [0.21](#upgrading-to-0-21),
+[0.18](#upgrading-to-0-18), [0.17](#upgrading-to-0-17),
 [0.16](#upgrading-to-0-16), [0.15](#upgrading-to-0-15) or
 [0.14](#upgrading-to-0-14).
 
@@ -120,8 +125,9 @@ the following before considering the migration done:
 - Migrate guards, dynamic redirects, nested route collections, inherited route
   providers, and other route diagnostics that could not be inferred safely.
 - Confirm `loadCraftComponent(...)` on Craft component routes, route provider
-  names, and file-level DI checks. Convert Angular components to Craft components
-  before migrating their routes so dependency contracts can be derived directly.
+  names, and that the app type-checks at its start call. Convert Angular
+  components to Craft components before migrating their routes so dependency
+  contracts can be derived directly.
 - Review HTTP mutations and subscriptions whose lifecycle semantics could not be
   moved automatically.
 - Add app-specific graph lookups in `architecture.spec.ts`.
@@ -185,10 +191,8 @@ ifNode(
 );
 
 ul([
-  forNode(todos, { track: (todo) => todo.id }, (todo) =>
-    li(function* () {
-      return (yield* todo()).title;
-    }),
+  forNode(deepYieldable(todos), { track: (todo) => todo.id }, (todo) =>
+    li(todo.title),
   ),
 ]);
 ```
@@ -317,7 +321,7 @@ export const { appRoutes } = craftRoutes('app', [
   `navigateByUrl('/fr/shops/12')`.
 - When the query fails, the browser keeps the outlet as it was: show the failure
   from the query. On a server, `renderCraft` rejects with its exception.
-- `CanRun` does not check the services read here: provide them in the
+- The type check does not see the services read here: provide them in the
   application config.
 - Write the `craftRoute(...)` calls inside `craftRoutes(...)`, as above: the
   dependency graph then shows them as one route, `page:<dynamic>`.
@@ -330,6 +334,237 @@ both declare a state called `filters`: prefix the name with its feature
 [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names).
 Since 0.21, a primitive name only has to be [unique in its
 owner](#architecture-tests-and-css-values).
+
+## Upgrading to 0.23
+
+Upgrade every `@craft-ts/*` package together.
+
+**Routes are checked when the app starts.** `bootstrapCraft`, `hydrateCraft`,
+`renderCraft` and `startCraft` now refuse a config where a route, a screen or the
+root component misses a service or an input. This can reveal real holes: the
+message says where, and how to fix it. See
+[Routing setup](/guide/routing/setup).
+
+1. Pass `routes.toRoutes()` to `provideCraftRouter(...)` directly. Remove
+   `CraftCompiledRoute[]` annotations on route lists: they are now refused.
+2. Where a provider depends on a condition, choose between two implementations
+   instead of providing nothing.
+3. Delete the route proofs (`CanRun` over `RouteCheckedDI`,
+   `ValidateCascadeRoutesFile` and the screen variants). They still compile, so
+   this can wait. Keep the `CanRun` checks of child components
+   (`ChildMountCheckedDI`).
+4. Remove `require-cascade-route-di-check`, `require-pending-component-di-check`
+   and `require-exception-component-di-check` from your Oxlint config if it names
+   them: these rules no longer exist.
+5. A test that starts an incomplete app wraps its config in
+   `uncheckedAppConfig`, from `@craft-ts/component/testing`.
+
+`assertRouteDiProofs` keeps its name and now only requires
+`assertExhaustiveRouteExceptions`. `craft-migrate-routes --parent-names` is
+accepted and ignored.
+
+## Upgrading to 0.22
+
+Upgrade every `@craft-ts/*` package together. Coming from an older version,
+apply the earlier entries first.
+
+### Text and calculations leave the template bindings
+
+**Breaking for lint.** `craft-ts/require-reactive-template-bindings`, an error in
+the `recommended` config, now also reports text composed with `yield*` and
+arithmetic on a reactive value: `Do not compose text in a reactive Craft template
+binding.` or `Do not calculate in a reactive Craft template binding.` The
+application still compiles and runs. There is no automatic fix: move the
+expression to a computed of the service.
+
+```ts
+// before
+p(function* () {
+  return `${yield* Cart.count()} items`;
+});
+
+// after: in the Cart service
+yield* craftComputed('countLabel', function* () {
+  return `${yield* count()} items`;
+});
+// in the template
+p(Cart.countLabel);
+```
+
+Identifiers, `href`, `class`, `style`, `data-*` and the position of a `forNode`
+row are still accepted. The handlers of `fieldErrorNode.exhaustive` are now
+checked as templates. See
+[Composed text and calculations](/guide/routing/oxlint-rules#composed-text-and-calculations).
+
+### A form field read without a selector is not a `CraftField`
+
+**Breaking.** The members of `form.price` return generators: they are read with
+`yield*`. The types still accepted that field as a `CraftField<number>`, so a
+component that called `field.value()` showed `NaN` or an empty text, without any
+error. It now does not compile, as a component input, a service input or an
+assignment. The message contains
+`Types of property 'ɵreads' are incompatible`.
+
+```ts
+// before: compiles, shows NaN
+PriceBox({ field: Order.draft.form.price });
+```
+
+If the branch is declared with `selectFormTree`, give the selected field:
+
+```ts
+// after
+PriceBox({ field: Order.draft.form.selectPrice });
+```
+
+Otherwise type the input as the view it receives, and read it with `yield*`:
+
+```ts
+// before
+(inputs: { readonly field: Input<CraftField<number>> }) =>
+  p(function* () {
+    return (yield* inputs.field()).value();
+  });
+
+// after
+(inputs: {
+  readonly field: Input<YieldableReactiveProperties<CraftFieldTree<number>>>;
+}) =>
+  p(function* () {
+    const field = yield* inputs.field();
+    return yield* field.value();
+  });
+```
+
+A component that only handed the field to `CraftFieldDirective` worked and no
+longer compiles: apply one of the same two changes. See
+[Give a field to a component](/guide/forms/#give-a-field-to-a-component).
+
+### A component called in a list of children or a callback requires its inputs
+
+**Breaking.** A missing input was accepted when the call was in an array of
+children, the direct result of a `forNode` callback, or the first branch of an
+`ifNode` that has a second one. The component rendered without it. It is now the
+same error as elsewhere: `Property 'task' is missing in type '{}'`.
+
+```ts
+// before: both compile, `task` is missing
+ul([TaskRow({})]);
+forNode(tasks, { track }, () => TaskRow({}));
+
+// after
+ul([TaskRow({ task })]);
+forNode(tasks, { track }, (task) => TaskRow({ task }));
+```
+
+### `I18n.translate(...)` checks its parameters and its services
+
+**Breaking.** This concerns a translator exposed by a service with `craftExpose`
+and called through the service. Most wrong calls compiled:
+
+```ts
+I18n.translate('items'); // Expected 2 arguments, but got 1.
+I18n.translate('items', {}); // Property 'count' is missing in type '{}'
+I18n.translate('items', { count: 'one' }); // Type 'string' is not assignable to type 'number | …'
+I18n.translate('items', { count: 1, extra: 1 }); // Type 'number' is not assignable to type 'never'.
+```
+
+- Give exactly the parameters of the message. A parameter can now be a
+  [reader](/guide/i18n/runtime#a-reader-as-a-parameter), such as
+  `{ count: Cart.count }`. The template must then handle the loading states and
+  exceptions of that reader:
+  `ERROR_async_source_loading_without_a_handler` or
+  `ERROR_settled_read_exception_not_caught_by_a_catchNode`.
+- `I18n.translate({})` no longer compiles. Read the service in a generator
+  instead: `const { translate } = yield* I18n();`.
+
+The route check now also sees the services read by a token of the message, and
+those of any service member that returns a reader, in a child or in a component
+input. The application failed at run time without them; it now fails to compile
+with `Missing provider for the Currency service in …`. Provide the service:
+
+```ts
+// before: compiles, `Currency` has no provider
+const Total = craftComponent('Total', () =>
+  p(I18n.translate('total', { amount: 1 })),
+);
+
+// after
+const ProvidedTotal = Total.pipe(withProviders(() => [provideCurrency()]));
+```
+
+### The missing-provider message has a new text
+
+**Breaking for type tests.** Only a test that expects the exact text, or a script
+that searches for it, is concerned. On a route, the message also names the
+correction when a component can provide the service without an argument:
+
+```ts
+// before
+'The Cart service is not provided in path: "cart"';
+
+// after
+'Missing provider for the Cart service in path: "cart". Fix: withProviders(() => [provideCart()])';
+```
+
+The application-level check uses the new text without `Fix`. The message about a
+missing input (`Input "userId" is not provided in …`) is unchanged.
+
+### A state with a schema and an insertion uses the schema's output type
+
+**Breaking** when the schema changes the type of the value. The insertion was
+typed with the input of the schema, while the state holds its output. A schema
+that reads a `number` and gives a `string` now reports `Argument of type 'number'
+is not assignable to parameter of type 'string'`. The error is right: `set`,
+`update` and the reads work on the output.
+
+```ts
+// label: StandardSchemaV1<number, string>
+// before
+state('value', { $self: 1, schema: label }, function* ({ set }) {
+  yield* craftMethod('reset', () => set(0));
+});
+
+// after
+state('value', { $self: 1, schema: label }, function* ({ set }) {
+  yield* craftMethod('reset', () => set(''));
+});
+```
+
+Such a state also keeps `hasException` and `exceptions` in its type.
+
+### Other lint rules
+
+- `craft-ts/require-i18n-text` (`i18n` config) now reads the body of an imported
+  helper instead of trusting its return type. A helper that returns a price or a
+  date is no longer reported. One that returns written text now is, even when
+  called without arguments: move its text to the catalogue.
+- `craft-ts/no-invalid-insertion-pipe` reports a second insertion given to
+  `query`, `mutation` or `asyncProcess`, and names the pipe to use, such as
+  `insertQueryPipe(first, second)`.
+- `craft-ts/no-imperative-storage-in-async-process` accepts
+  `yield* LocalStorage.setItem(...)` in a loader of a service. Remove the disable
+  comments that this made necessary.
+- `craft-ts/no-redundant-craft-await`, new in the `recommended` config, reports
+  `craftAwait` around an HTTP request that a loader returns at once. Return
+  `yield* request` itself, and remove any reaction to `CRAFT_PROMISE_REJECTED`
+  that only covered it.
+
+### The head and the language of the page
+
+- After a server render, the browser writes the `head` of the routes only once
+  hydration is over. It already waited when the server had written `headHtml`;
+  it now also does when it had not. A test that reads `document.title` right
+  after `hydrateCraft` must wait.
+- A route can give the `lang` of its document, and `renderCraft` returns it as
+  `htmlLang`. Nothing changes for an application that gives none, but a
+  handwritten `RenderCraftResult` needs the property. See
+  [Head per route](/guide/routing/head#the-language-of-the-page).
+
+### The loop guard ignores ordinary lists
+
+In development, a slow list, or a query in each row, is no longer reported as a
+loop or a leak.
 
 ## Upgrading to 0.21
 

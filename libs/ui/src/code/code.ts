@@ -148,22 +148,22 @@ export const DocCode = craftComponent('DocCode', function* (input: CodeInput) {
 
   const source = codeText(lines);
 
-  const parts: CraftNodeChild[] = [
+  return div({ class: codeUi.root }, [
     div({ class: codeUi.bar }, [
       span({ class: codeUi.name }, filename),
       div({ class: codeUi.tools }, [
         span({ class: codeUi.lang }, language),
+        // Widened: the declaration file cannot hold the button's whole type a
+        // second time. It provides its own service, so nothing goes unchecked.
         DocCopyButton({
           text: function* () {
             return source;
           },
-        }),
+        }) as CraftNodeChild,
       ]),
     ]),
-  ];
-  // Focusable on purpose: a block that scrolls sideways must be reachable and
-  // scrollable from the keyboard.
-  parts.push(
+    // Focusable on purpose: a block that scrolls sideways must be reachable and
+    // scrollable from the keyboard.
     pre({ class: codeUi.body, tabindex: 0, 'aria-label': filename || 'Code' }, [
       h(
         'code',
@@ -172,6 +172,5 @@ export const DocCode = craftComponent('DocCode', function* (input: CodeInput) {
         ),
       ),
     ]),
-  );
-  return div({ class: codeUi.root }, parts);
+  ]);
 });

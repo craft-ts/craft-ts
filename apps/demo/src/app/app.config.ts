@@ -7,7 +7,6 @@ import {
 import { provideAsyncTimings } from '@craft-ts/core';
 import {
   provideCraftDebugReplayBridge,
-  provideCraftDebugSessionCapture,
   provideSendContextEventEnricher,
   provideSendContextToAi,
 } from '@craft-ts/ai';
@@ -35,9 +34,6 @@ import {
   withTransitionTimings,
   type AppProvidedDependencyValuesOf,
   type AppProvidedServiceNamesOf,
-  type CanRun,
-  type ComponentDepsOf,
-  type RouteExceptionComponentCheckedDI,
   craftException,
   craftRouteTarget,
   provideCraftSecurityPolicy,
@@ -45,7 +41,8 @@ import {
 } from '@craft-ts/core';
 import { provideCraftDevToolsHook } from '@craft-ts/core/devtools';
 import { App } from './app';
-import { demoRouteList } from './app.routes';
+import { demoRoutes } from './app.routes';
+import { provideDemoDebugSessionCapture } from './debug-session-entry';
 import { provideMcpExperimentation } from './function-registry-entry';
 import { provideLogForwarding, provideLogServerUrl } from './log-forwarder';
 import { MyGlobalErrorScreen } from './my-global-error-screen';
@@ -58,7 +55,6 @@ const localLogServerUrl =
 const localReplayDashboardOrigin =
   import.meta.env['VITE_CRAFT_REPLAY_DASHBOARD_ORIGIN'] ??
   'http://localhost:4210';
-const localSessionCaptureEnabled = isLoopbackUrl(localLogServerUrl);
 
 const developmentProviders = import.meta.env.DEV
   ? [
@@ -77,13 +73,7 @@ const developmentProviders = import.meta.env.DEV
         ...event,
         application: 'demo',
       })),
-      provideCraftDebugSessionCapture({
-        webSocketUrl: `${localLogServerUrl.replace(/^http/, 'ws')}/sessions/ws`,
-        captureInputValues: localSessionCaptureEnabled,
-        captureSensitiveInputValues: localSessionCaptureEnabled,
-        captureBrowserStorage: localSessionCaptureEnabled,
-        captureReplayArguments: localSessionCaptureEnabled,
-      }),
+      provideDemoDebugSessionCapture(localLogServerUrl),
       provideCraftDebugReplayBridge({
         parentOrigins: [
           localReplayDashboardOrigin,
@@ -135,7 +125,7 @@ export const appConfig = craftAppConfig({
     provideCraftRouteLoadErrorComponent(MyRouteLoadErrorScreen),
     // Routing + non-blocking outlet config in one provider.
     provideCraftRouter(
-      demoRouteList,
+      demoRoutes.toRoutes(),
       // Outlet-driven View Transitions: unlike Angular's withViewTransitions()
       // (which brackets only the synchronous URL commit), the CraftRouterOutlet
       // drives document.startViewTransition() around its OWN swaps, so the
@@ -182,32 +172,5 @@ export const appConfig = craftAppConfig({
   ]),
 );
 
-function isLoopbackUrl(value: string): boolean {
-  try {
-    const hostname = new URL(value).hostname.replace(/^\[|\]$/g, '');
-    return (
-      hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
-    );
-  } catch {
-    return false;
-  }
-}
-
 export type AppProvidedNames = AppProvidedServiceNamesOf<typeof appConfig>;
 export type AppProvidedValues = AppProvidedDependencyValuesOf<typeof appConfig>;
-
-type _CheckGlobalErrorDI = RouteExceptionComponentCheckedDI<
-  ComponentDepsOf<typeof MyGlobalErrorScreen>,
-  'CraftGlobalError',
-  never,
-  'global error component'
->;
-type _CanRunGlobalError = CanRun<_CheckGlobalErrorDI>;
-
-type _CheckGlobalRouteLoadErrorDI = RouteExceptionComponentCheckedDI<
-  ComponentDepsOf<typeof MyRouteLoadErrorScreen>,
-  'CraftRouteLoadError' | 'CraftRouteLoadRecovery',
-  never,
-  'global route load error component'
->;
-type _CanRunGlobalRouteLoadError = CanRun<_CheckGlobalRouteLoadErrorDI>;

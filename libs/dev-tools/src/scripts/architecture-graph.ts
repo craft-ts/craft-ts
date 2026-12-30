@@ -250,9 +250,10 @@ export function buildArchitectureCatalog(
       .filter((node) => node.kind === 'unique')
       .map((node) => String(node.details?.['canonical'] ?? node.label)),
   );
+  const provisionEdges = graph.edges.filter((edge) => edge.kind === 'provides');
+  const provisions = indexEdges(provisionEdges, 'from');
   const providedNames = uniqueSorted(
-    graph.edges
-      .filter((edge) => edge.kind === 'provides')
+    provisionEdges
       .map((edge) => nodesById.get(edge.to)?.label)
       .filter((label): label is string => Boolean(label)),
   );
@@ -271,7 +272,7 @@ export function buildArchitectureCatalog(
         browserBoundaryServices.push(node.label);
       }
     }
-    const provided = providedLabels(graph, nodesById, node.id);
+    const provided = providedLabels(provisions, nodesById, node.id);
     if (provided.length === 0) continue;
     if (node.kind === 'route')
       routeProviders[routePath(node)] = uniqueSorted(provided);
@@ -471,13 +472,19 @@ export function createArchitectureGraph<
         .map(wrap);
     },
     usingHttp() {
+      const calls = indexEdges(
+        graph.edges.filter((edge) => edge.kind === 'calls'),
+        'from',
+      );
       return graph.nodes
         .filter(
           (node) =>
             node.details?.['craftHttpClient'] === true ||
-            outgoingOf(graph, node.id, 'calls').some(
-              (edge) => nodesById.get(edge.to)?.kind === 'http-endpoint',
-            ),
+            calls
+              .get(node.id)
+              ?.some(
+                (edge) => nodesById.get(edge.to)?.kind === 'http-endpoint',
+              ),
         )
         .map(wrap);
     },
@@ -496,13 +503,14 @@ export function createArchitectureGraph<
           )
           .map((node) => node.id),
       );
-      return graph.nodes
-        .filter((node) =>
-          outgoingOf(graph, node.id, 'depends-on').some((edge) =>
-            boundaryIds.has(edge.to),
-          ),
-        )
-        .map(wrap);
+      const dependents = new Set(
+        graph.edges
+          .filter(
+            (edge) => edge.kind === 'depends-on' && boundaryIds.has(edge.to),
+          )
+          .map((edge) => edge.from),
+      );
+      return graph.nodes.filter((node) => dependents.has(node.id)).map(wrap);
     },
     craftMethods() {
       return graph.nodes
@@ -1059,14 +1067,7 @@ export function assertCraftHandshake(graph: DependencyGraph): void {
   throw new Error(violations.map((violation) => violation.message).join('\n'));
 }
 
-export type RouteDiProofViolationKind =
-  | 'missing-di-proof'
-  | 'unarmed-mapper'
-  | 'missing-pending-proof'
-  | 'missing-error-proof'
-  | 'missing-exception-assert'
-  | 'missing-global-error-proof'
-  | 'missing-route-load-error-proof';
+export type RouteDiProofViolationKind = 'missing-exception-assert';
 
 export type RouteDiProofViolation = {
   kind: RouteDiProofViolationKind;
@@ -1075,99 +1076,26 @@ export type RouteDiProofViolation = {
   line?: number;
 };
 
+/**
+ * Route collections with no `assertExhaustiveRouteExceptions(...)`.
+ *
+ * Services and inputs need no proof: the call that starts the application
+ * checks them. The name is kept for the suites that already import it.
+ */
 export function routeDiProofViolations(
   graph: DependencyGraph,
 ): RouteDiProofViolation[] {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const incomingChecks = new Map<string, DependencyGraphEdge[]>();
-  const incomingContains = new Map<string, DependencyGraphEdge[]>();
-  for (const edge of graph.edges) {
-    if (edge.kind === 'checks') {
-      const list = incomingChecks.get(edge.to) ?? [];
-      list.push(edge);
-      incomingChecks.set(edge.to, list);
-    }
-    if (edge.kind === 'contains') {
-      const list = incomingContains.get(edge.to) ?? [];
-      list.push(edge);
-      incomingContains.set(edge.to, list);
-    }
-  }
-
-  const isArmedMapper = (mapperId: string): boolean => {
-    return (incomingContains.get(mapperId) ?? []).some(
-      (edge) => nodesById.get(edge.from)?.details?.['mechanism'] === 'CanRun',
-    );
-  };
-
-  const location = (node: DependencyGraphNode) => ({
-    filePath: relativeGraphPath(graph, node.filePath),
-    line: node.line,
-  });
-
-  const violations: RouteDiProofViolation[] = [];
-  for (const node of graph.nodes) {
-    if (node.kind !== 'route') continue;
-    const checks = incomingChecks.get(node.id) ?? [];
-    const diChecks = checks.filter((edge) => {
-      const mechanism = nodesById.get(edge.from)?.details?.['mechanism'];
-      return (
-        mechanism === 'ValidateCascadeRoutesFile' ||
-        mechanism === 'RouteCheckedDI' ||
-        mechanism === 'RouteExceptionComponentCheckedDI'
-      );
-    });
-    const componentChecks = diChecks.filter(
-      (edge) =>
-        edge.details?.['target'] !== 'pending' &&
-        edge.details?.['target'] !== 'error',
-    );
-    if (node.details?.['hasComponent']) {
-      if (componentChecks.length === 0) {
-        violations.push({
-          kind: 'missing-di-proof',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      } else if (!componentChecks.some((edge) => isArmedMapper(edge.from))) {
-        violations.push({
-          kind: 'unarmed-mapper',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      }
-    }
-    if (node.details?.['hasPendingComponent']) {
-      const pendingChecks = diChecks.filter(
-        (edge) => edge.details?.['target'] === 'pending',
-      );
-      if (
-        pendingChecks.length === 0 ||
-        !pendingChecks.some((edge) => isArmedMapper(edge.from))
-      ) {
-        violations.push({
-          kind: 'missing-pending-proof',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      }
-    }
-    if (node.details?.['hasErrorComponent']) {
-      const errorChecks = diChecks.filter(
-        (edge) => edge.details?.['target'] === 'error',
-      );
-      if (
-        errorChecks.length === 0 ||
-        !errorChecks.some((edge) => isArmedMapper(edge.from))
-      ) {
-        violations.push({
-          kind: 'missing-error-proof',
-          label: String(node.details['path'] ?? node.label),
-          ...location(node),
-        });
-      }
-    }
-  }
+  const asserted = new Set(
+    graph.edges
+      .filter(
+        (edge) =>
+          edge.kind === 'checks' &&
+          nodesById.get(edge.from)?.details?.['mechanism'] ===
+            'assertExhaustiveRouteExceptions',
+      )
+      .map((edge) => edge.to),
+  );
 
   const collections = new Map<string, DependencyGraphNode[]>();
   for (const node of graph.nodes) {
@@ -1177,55 +1105,20 @@ export function routeDiProofViolations(
     list.push(node);
     collections.set(key, list);
   }
-  for (const [, routes] of collections) {
+
+  const violations: RouteDiProofViolation[] = [];
+  for (const routes of collections.values()) {
     const representative = routes[0];
     if (!representative) continue;
-    const hasAssert = routes.some((route) =>
-      (incomingChecks.get(route.id) ?? []).some(
-        (edge) =>
-          nodesById.get(edge.from)?.details?.['mechanism'] ===
-          'assertExhaustiveRouteExceptions',
+    if (routes.some((route) => asserted.has(route.id))) continue;
+    violations.push({
+      kind: 'missing-exception-assert',
+      label: String(
+        representative.details?.['routesName'] ?? representative.label,
       ),
-    );
-    if (!hasAssert) {
-      violations.push({
-        kind: 'missing-exception-assert',
-        label: String(
-          representative.details?.['routesName'] ?? representative.label,
-        ),
-        ...location(representative),
-      });
-    }
-  }
-
-  for (const node of graph.nodes) {
-    if (node.kind !== 'app-config') continue;
-    const checks = incomingChecks.get(node.id) ?? [];
-    const armedTarget = (target: string) =>
-      checks.some(
-        (edge) =>
-          edge.details?.['target'] === target &&
-          nodesById.get(edge.from)?.details?.['mechanism'] ===
-            'RouteExceptionComponentCheckedDI' &&
-          isArmedMapper(edge.from),
-      );
-    if (node.details?.['hasGlobalError'] && !armedTarget('global-error')) {
-      violations.push({
-        kind: 'missing-global-error-proof',
-        label: String(node.details['globalErrorComponent'] ?? node.label),
-        ...location(node),
-      });
-    }
-    if (
-      node.details?.['hasRouteLoadError'] &&
-      !armedTarget('route-load-error')
-    ) {
-      violations.push({
-        kind: 'missing-route-load-error-proof',
-        label: String(node.details['routeLoadErrorComponent'] ?? node.label),
-        ...location(node),
-      });
-    }
+      filePath: relativeGraphPath(graph, representative.filePath),
+      line: representative.line,
+    });
   }
 
   return violations;
@@ -1241,22 +1134,7 @@ export function assertRouteDiProofs(graph: DependencyGraph): void {
           .filter(Boolean)
           .join(':');
         const suffix = at ? ` (${at})` : '';
-        switch (violation.kind) {
-          case 'missing-di-proof':
-            return `Route ${JSON.stringify(violation.label)} is missing its DI proof.${suffix}`;
-          case 'unarmed-mapper':
-            return `Route ${JSON.stringify(violation.label)} has a DI mapper that is not armed with CanRun.${suffix}`;
-          case 'missing-pending-proof':
-            return `Route ${JSON.stringify(violation.label)} is missing its pending-component DI proof.${suffix}`;
-          case 'missing-error-proof':
-            return `Route ${JSON.stringify(violation.label)} is missing its error-component DI proof.${suffix}`;
-          case 'missing-exception-assert':
-            return `Route collection ${violation.label} is missing assertExhaustiveRouteExceptions.${suffix}`;
-          case 'missing-global-error-proof':
-            return `App config is missing an armed DI proof for its global error component ${violation.label}.${suffix}`;
-          case 'missing-route-load-error-proof':
-            return `App config is missing an armed DI proof for its route-load error component ${violation.label}.${suffix}`;
-        }
+        return `Route collection ${violation.label} is missing assertExhaustiveRouteExceptions.${suffix}`;
       })
       .join('\n'),
   );
@@ -2203,6 +2081,7 @@ export function craftComputedPureViolations(
   graph: DependencyGraph,
 ): CraftComputedPureViolation[] {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const outgoing = indexEdges(graph.edges, 'from');
   return graph.nodes
     .filter(
       (node) =>
@@ -2210,12 +2089,8 @@ export function craftComputedPureViolations(
         node.details?.['primitive'] === 'craftComputed',
     )
     .flatMap((node) =>
-      graph.edges
-        .filter(
-          (edge) =>
-            edge.from === node.id &&
-            (edge.kind === 'calls' || edge.kind === 'writes'),
-        )
+      (outgoing.get(node.id) ?? [])
+        .filter((edge) => edge.kind === 'calls' || edge.kind === 'writes')
         .map((edge) => {
           const target = nodesById.get(edge.to);
           const name =
@@ -2269,6 +2144,18 @@ export function sourceTriggerOwnershipViolations(
     graph.nodes.filter((node) => node.kind === 'source').map((node) => node.id),
   );
 
+  const outgoing = indexEdges(graph.edges, 'from');
+  const incoming = indexEdges(graph.edges, 'to');
+  const templateEventTargets = graph.edges
+    .filter(
+      (edge) =>
+        (edge.kind === 'calls' || edge.kind === 'uses-property') &&
+        nodesById.get(edge.from)?.kind === 'component' &&
+        edge.details?.['usage'] === 'template' &&
+        typeof edge.details?.['templateEventHandlerId'] === 'string',
+    )
+    .map((edge) => edge.to);
+
   const reachesWriter = (
     from: string,
     writer: DependencyGraphNode,
@@ -2280,17 +2167,16 @@ export function sourceTriggerOwnershipViolations(
     const target = nodesById.get(from);
     const methodName = writer.details?.['name'];
     if (target?.kind === 'property' && typeof methodName === 'string') {
-      const owner = graph.edges.find(
-        (edge) => edge.kind === 'contains' && edge.to === target.id,
-      );
+      const owner = incoming
+        .get(target.id)
+        ?.find((edge) => edge.kind === 'contains');
       const member =
         target.details?.['member'] ?? target.label.split('.').at(-1);
       if (member === methodName && owner?.from === writer.details?.['ownerId'])
         return true;
     }
-    return graph.edges.some(
+    return (outgoing.get(from) ?? []).some(
       (edge) =>
-        edge.from === from &&
         edge.kind === 'calls' &&
         (edge.details?.['forwardedAlias'] === true ||
           (nodesById.get(from)?.kind === 'primitive' &&
@@ -2309,17 +2195,7 @@ export function sourceTriggerOwnershipViolations(
       typeof edge.details?.['templateEventHandlerId'] === 'string';
     const methodUsedByTemplate =
       writer.kind === 'primitive' &&
-      graph.edges.some((candidate) => {
-        if (
-          (candidate.kind !== 'calls' && candidate.kind !== 'uses-property') ||
-          nodesById.get(candidate.from)?.kind !== 'component' ||
-          candidate.details?.['usage'] !== 'template' ||
-          typeof candidate.details?.['templateEventHandlerId'] !== 'string'
-        ) {
-          return false;
-        }
-        return reachesWriter(candidate.to, writer);
-      });
+      templateEventTargets.some((target) => reachesWriter(target, writer));
     if (directTemplateAction || methodUsedByTemplate) return [];
 
     const callSite = edge.details?.['callSite'];
@@ -2382,7 +2258,7 @@ export type PrimitiveMethodUsageViolation = {
  * craftMethod primitive its owner contains.
  */
 function primitiveMethodNodeIds(
-  graph: DependencyGraph,
+  outgoing: ReadonlyMap<string, readonly DependencyGraphEdge[]>,
   nodesById: ReadonlyMap<string, DependencyGraphNode>,
   propertyId: string,
   primitiveId: string,
@@ -2390,11 +2266,10 @@ function primitiveMethodNodeIds(
 ): ReadonlySet<string> {
   return new Set([
     propertyId,
-    ...graph.edges
+    ...(outgoing.get(primitiveId) ?? [])
       .filter(
         (edge) =>
           edge.kind === 'contains' &&
-          edge.from === primitiveId &&
           nodesById.get(edge.to)?.details?.['primitive'] === 'craftMethod' &&
           nodesById.get(edge.to)?.details?.['name'] === method,
       )
@@ -2410,6 +2285,12 @@ export function primitiveMethodUsageViolations(
     string,
     { primitive: DependencyGraphNode; method: string }
   >();
+  const outgoing = indexEdges(graph.edges, 'from');
+  const incoming = indexEdges(graph.edges, 'to');
+  // Call sites are reported in graph order, across all targets of a method.
+  const calls = graph.edges.filter((edge) => edge.kind === 'calls');
+  const callRank = new Map(calls.map((edge, rank) => [edge, rank]));
+  const callsTo = indexEdges(calls, 'to');
 
   for (const property of graph.nodes) {
     if (
@@ -2418,9 +2299,9 @@ export function primitiveMethodUsageViolations(
     ) {
       continue;
     }
-    const ownerEdge = graph.edges.find(
-      (edge) => edge.kind === 'contains' && edge.to === property.id,
-    );
+    const ownerEdge = incoming
+      .get(property.id)
+      ?.find((edge) => edge.kind === 'contains');
     const primitive = ownerEdge ? nodesById.get(ownerEdge.from) : undefined;
     if (!primitive || primitive.kind !== 'primitive') continue;
     const method = property.details?.['member'];
@@ -2431,20 +2312,23 @@ export function primitiveMethodUsageViolations(
   return [...methodProperties.entries()].flatMap(
     ([propertyId, { primitive, method }]) => {
       const targets = primitiveMethodNodeIds(
-        graph,
+        outgoing,
         nodesById,
         propertyId,
         primitive.id,
         method,
       );
-      const callSites = graph.edges
+      const callSites = [...targets]
+        .flatMap((target) => callsTo.get(target) ?? [])
         .filter(
           (edge) =>
-            edge.kind === 'calls' &&
-            targets.has(edge.to) &&
             // `craftExpose('push', toasts.push)` names the method, it does not
             // call it.
             edge.details?.['forwardedAlias'] !== true,
+        )
+        .sort(
+          (left, right) =>
+            (callRank.get(left) ?? 0) - (callRank.get(right) ?? 0),
         )
         .flatMap((edge) => {
           const detailedSites = readPrimitiveMethodCallSites(
@@ -2512,6 +2396,8 @@ export function unusedPrimitiveMethodViolations(
   graph: DependencyGraph,
 ): UnusedPrimitiveMethodViolation[] {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const outgoing = indexEdges(graph.edges, 'from');
+  const incoming = indexEdges(graph.edges, 'to');
   return graph.nodes.flatMap((property) => {
     if (
       property.kind !== 'property' ||
@@ -2519,9 +2405,9 @@ export function unusedPrimitiveMethodViolations(
     ) {
       return [];
     }
-    const ownerEdge = graph.edges.find(
-      (edge) => edge.kind === 'contains' && edge.to === property.id,
-    );
+    const ownerEdge = incoming
+      .get(property.id)
+      ?.find((edge) => edge.kind === 'contains');
     const primitive = ownerEdge ? nodesById.get(ownerEdge.from) : undefined;
     const method = property.details?.['member'];
     if (
@@ -2533,15 +2419,15 @@ export function unusedPrimitiveMethodViolations(
       return [];
     }
     const targets = primitiveMethodNodeIds(
-      graph,
+      outgoing,
       nodesById,
       property.id,
       primitive.id,
       method,
     );
     if (
-      graph.edges.some(
-        (edge) => edge.kind !== 'contains' && targets.has(edge.to),
+      [...targets].some((target) =>
+        incoming.get(target)?.some((edge) => edge.kind !== 'contains'),
       )
     ) {
       return [];
@@ -2710,7 +2596,7 @@ export function assertNoAppConfigRouteCycles(graph: DependencyGraph): void {
     violations
       .map(
         (violation) =>
-          `App config/routes dependency cycle: ${relativeGraphPath(graph, violation.appConfigFile)} -> ${relativeGraphPath(graph, violation.routeFile)} -> ${relativeGraphPath(graph, violation.appConfigFile)}. Remove the cycle so RouteCheckedDI can infer the application provider context; do not replace it with a manual provider list.`,
+          `App config/routes dependency cycle: ${relativeGraphPath(graph, violation.appConfigFile)} -> ${relativeGraphPath(graph, violation.routeFile)} -> ${relativeGraphPath(graph, violation.appConfigFile)}. Remove the cycle so the application config type can be inferred; do not replace it with a manual provider list.`,
       )
       .join('\n'),
   );
@@ -3204,20 +3090,20 @@ export function inputActionFormViolations(
   };
 
   const violations: InputActionFormViolation[] = [];
+  const outgoing = indexEdges(graph.edges, 'from');
   for (const component of graph.nodes) {
     if (component.kind !== 'component') continue;
 
-    const inputEdges = graph.edges.filter(
+    const componentEdges = outgoing.get(component.id) ?? [];
+    const inputEdges = componentEdges.filter(
       (edge) =>
-        edge.from === component.id &&
         edge.details?.['usage'] === 'template' &&
         hasTemplateContext(edge, 'input-value'),
     );
     if (inputEdges.length === 0) continue;
 
-    const actionEdges = graph.edges.filter(
+    const actionEdges = componentEdges.filter(
       (edge) =>
-        edge.from === component.id &&
         edge.details?.['usage'] === 'template' &&
         hasTemplateContext(edge, 'button-action') &&
         (edge.kind === 'calls' ||
@@ -3232,9 +3118,8 @@ export function inputActionFormViolations(
     const inputRoots = new Set(
       inputEdges.map((edge) => primitiveRoot(edge.to)),
     );
-    const inputReadsByHandler = graph.edges.filter(
+    const inputReadsByHandler = componentEdges.filter(
       (edge) =>
-        edge.from === component.id &&
         edge.details?.['usage'] === 'template' &&
         hasTemplateContext(edge, 'button-action') &&
         inputRoots.has(primitiveRoot(edge.to)),
@@ -3251,9 +3136,8 @@ export function inputActionFormViolations(
         return false;
       }
 
-      const readsInputInActionMethod = graph.edges.some(
+      const readsInputInActionMethod = (outgoing.get(actionRoot) ?? []).some(
         (dependency) =>
-          dependency.from === actionRoot &&
           dependency.details?.['resourceRole'] === 'method' &&
           inputRoots.has(primitiveRoot(dependency.to)),
       );
@@ -4205,6 +4089,8 @@ export function interactiveElementNamedViolations(
 
   for (const [name, nodes] of byName) {
     if (nodes.length <= 1) continue;
+    // Links of the same name ask for the same navigation.
+    if (nodes.every((node) => node.details?.['navigation'] === true)) continue;
     violations.push({
       kind: 'duplicate',
       id: nodes[0]?.id ?? name,
@@ -5229,6 +5115,9 @@ export const DEFAULT_ARCHITECTURE_RULE_SEVERITY: Partial<
   Record<ArchitectureRuleName, ArchitectureRuleSeverity>
 > = {
   'no-unused-service': 'warn',
+  // The Oxlint rule of the same name reports it in the editor. An application
+  // that does not run the lint turns this one on.
+  'no-event-only-craft-method': 'off',
   'client-storage-write-ownership': 'warn',
   // Runtime wrappers can span many injection contexts. Start opt-in until
   // each finding has been reviewed against the application's injector tree.
@@ -5306,7 +5195,13 @@ export function architectureReport(
     ['server-function-architecture', assertServerFunctionArchitecture],
     ['input-action-forms', assertInputActionForms],
   ];
+  const severityOf = (rule: string): ArchitectureRuleSeverity =>
+    options.severity?.[rule as ArchitectureRuleName] ??
+    DEFAULT_ARCHITECTURE_RULE_SEVERITY[rule as ArchitectureRuleName] ??
+    'error';
   const findings: WaivableFinding[] = rules.flatMap(([rule, assert]) => {
+    // Some of these rules read every source again: skip the work too.
+    if (severityOf(rule) === 'off') return [];
     try {
       assert(graph);
       return [];
@@ -5352,10 +5247,6 @@ export function architectureReport(
   for (const [rule, find] of STYLE_ARCHITECTURE_RULES) {
     for (const finding of find(graph)) findings.push({ rule, ...finding });
   }
-  const severityOf = (rule: string): ArchitectureRuleSeverity =>
-    options.severity?.[rule as ArchitectureRuleName] ??
-    DEFAULT_ARCHITECTURE_RULE_SEVERITY[rule as ArchitectureRuleName] ??
-    'error';
   for (const [rule, find] of [
     ...SERVICE_ARCHITECTURE_RULES,
     ...STABILITY_ARCHITECTURE_RULES,
@@ -5568,14 +5459,31 @@ function graphOf(
   return graph;
 }
 
+/**
+ * Edges grouped by one of their ends, in graph order, so that a walk does not
+ * scan the whole graph at each step. Callers build it for their own run: a
+ * graph may be edited between two of them.
+ */
+function indexEdges(
+  edges: readonly DependencyGraphEdge[],
+  end: 'from' | 'to',
+): ReadonlyMap<string, readonly DependencyGraphEdge[]> {
+  const index = new Map<string, DependencyGraphEdge[]>();
+  for (const edge of edges) {
+    const group = index.get(edge[end]);
+    if (group) group.push(edge);
+    else index.set(edge[end], [edge]);
+  }
+  return index;
+}
+
 function providedLabels(
-  graph: DependencyGraph,
+  provisions: ReadonlyMap<string, readonly DependencyGraphEdge[]>,
   nodesById: Map<string, DependencyGraphNode>,
   ownerId: string,
 ): string[] {
   return uniqueSorted(
-    graph.edges
-      .filter((edge) => edge.kind === 'provides' && edge.from === ownerId)
+    (provisions.get(ownerId) ?? [])
       .map((edge) => {
         const node = nodesById.get(edge.to);
         const providerName = node?.details?.['providerName'];

@@ -1,3 +1,4 @@
+import { ɵcreateResourceExceptionReplay } from './resource-exception-replay';
 import type { RefusesQueryCache, RefusesStaleTime } from './reload-policy';
 import {
   createResourceAttemptEvents,
@@ -1788,6 +1789,12 @@ function createAsyncProcessRef<
     : undefined;
 
   const attempts = createResourceAttemptEvents<AsyncProcesstate>();
+  const exceptionReplay = ɵcreateResourceExceptionReplay({
+    setLoaderException,
+    setParamsException: (exception) => methodParamsException.set(exception),
+    target: () => resourceTarget,
+    currentException: () => exceptions().list[0],
+  });
   const wrappedLoader =
     'loader' in AsyncProcessConfig && AsyncProcessConfig.loader
       ? ((async (param: ResourceLoaderParams<any>) => {
@@ -1801,6 +1808,7 @@ function createAsyncProcessRef<
           const rawParams = unwrapMethodParams(param.params);
           const loaderParam = { ...param, params: rawParams };
           setLoaderException(undefined, getIdentifierFromParams(rawParams));
+          const noteException = exceptionReplay.attempt();
 
           try {
             const step = await executeGeneratorCompatibleFactoryAsync({
@@ -1822,7 +1830,7 @@ function createAsyncProcessRef<
             if (step.kind === 'shortCircuit') {
               attempts.noteFailure(param.abortSignal, step.exception);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
+              noteException(
                 enrichResourceException(step.exception, {
                   scope: 'loader',
                   identifier: exceptionId,
@@ -1837,7 +1845,7 @@ function createAsyncProcessRef<
             if (isCraftException(result)) {
               attempts.noteFailure(param.abortSignal, result);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
+              noteException(
                 enrichResourceException(result, {
                   scope: 'loader',
                   identifier: exceptionId,
@@ -1858,7 +1866,7 @@ function createAsyncProcessRef<
               if (!parsed.accepted) {
                 attempts.noteFailure(param.abortSignal, parsed.exception);
                 const exceptionId = getIdentifierFromParams(rawParams);
-                setLoaderException(
+                noteException(
                   enrichResourceException(parsed.exception, {
                     scope: 'loader',
                     identifier: exceptionId,
@@ -1871,7 +1879,7 @@ function createAsyncProcessRef<
             }
 
             const successId = getIdentifierFromParams(rawParams);
-            setLoaderException(undefined, successId);
+            noteException(undefined, successId);
             return validatedResult;
           } catch (error) {
             if (!isCraftException(error)) {
@@ -2056,6 +2064,7 @@ function createAsyncProcessRef<
         : ɵcreatePrimitiveResourceRuntimeContext(
             'asyncProcess',
             resourceTarget as any,
+            exceptionReplay,
           ),
       name,
       attempts.events,

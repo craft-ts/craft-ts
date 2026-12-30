@@ -17,6 +17,7 @@ import {
   parseUrl,
   provideCraftRouter,
   query,
+  type CraftCompiledRoute,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -31,6 +32,7 @@ import {
 } from '../index';
 import { runInCraftContext } from './host-runtime';
 import { renderCraftComponent } from './testing';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 interface Page {
   path: string;
@@ -172,7 +174,10 @@ async function untilAnswers(count: number): Promise<void> {
   while (answers.length < count) await tick();
 }
 
-async function open(url: string, routes = runtimeAppRoutes.toRoutes()) {
+async function open(
+  url: string,
+  routes: readonly CraftCompiledRoute[] = runtimeAppRoutes.toRoutes(),
+) {
   window.history.replaceState(null, '', url);
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [provideCraftRouter(routes), provideRuntimePage()] as never,
@@ -325,7 +330,7 @@ describe('routes known only at run time', () => {
         provideCraftRootComponent(App),
         provideCraftRouter(runtimeAppRoutes.toRoutes()),
         provideRuntimePage(),
-      ],
+      ] as const,
     };
     const render = (url: string) =>
       renderCraft({ config, url, timeoutMs: 1_000 });
@@ -381,12 +386,12 @@ describe('routes known only at run time', () => {
           { path: 'home', component: NotFound },
         ]);
         const request = renderCraft({
-          config: {
+          config: uncheckedAppConfig({
             providers: [
               provideCraftRootComponent(RedirectingApp),
               provideCraftRouter(runtimeLeftRoutes.toRoutes()),
             ],
-          },
+          }),
           url: '/gone/away',
           timeoutMs: 1_000,
         });

@@ -7,6 +7,7 @@ describe('CraftTS SSR demo', () => {
     const result = await renderPage(new URL('http://localhost/'));
 
     expect(result.status).toBe(200);
+    expect(result.html).toContain('<html lang="fr">');
     expect(result.html).toContain('<craft-root data-craft-hk="SsrLabApp/0">');
     expect(result.html).toContain('Comprendre SSR par l’expérience');
     expect(result.html).toContain('__CRAFT_TRANSFER__');

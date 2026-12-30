@@ -142,7 +142,7 @@ export function craftGenericComponent<
       NoInfer<CallProps>,
       ContentRequirementsOfContext<Inputs>
     >,
-) => GenericCallNode<CallProps, Name, Inputs, Rendered, Providers>;
+) => GenericCallNode<NoInfer<CallProps>, Name, Inputs, Rendered, Providers>;
 export function craftGenericComponent<
   Name extends string,
   Inputs extends object,

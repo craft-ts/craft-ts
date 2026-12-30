@@ -149,6 +149,7 @@ const shopRoutes = [
 ] as const;
 const allRoutes = [
   ...shopRoutes,
+  '/merci/:orderId',
   '/panier-logs',
   '/connexion',
   '/admin',

@@ -6,6 +6,7 @@ import type {
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
 import type { AnyPathParamsDefinition } from './path-params';
 import type { CraftRouteHeadDefinition } from './craft-route-head-host';
+import type { CraftNavigateWhenTable } from './craft-navigate-when';
 import type {
   CraftExceptionComponentInput,
   CraftPendingComponentInput,
@@ -77,6 +78,8 @@ export interface CraftRouteMeta {
   readonly holdUntil?: CraftRouteStepFactory;
   /** What the route says about its document, evaluated once its page is shown. */
   readonly head?: CraftRouteHeadDefinition;
+  /** The reasons to leave the page by itself, followed while it is on screen. */
+  readonly navigateWhen?: CraftNavigateWhenTable;
   /** Exhaustive exception handlers keyed by code. */
   readonly handleExceptions: CraftRouteExceptionHandlerMap;
   /** Where the outlet writes the `canActivate` success value. */

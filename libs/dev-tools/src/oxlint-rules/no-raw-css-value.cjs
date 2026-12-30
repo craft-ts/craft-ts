@@ -77,6 +77,20 @@ const PRIMITIVE_NAMESPACES = new Set([
   'tracks',
 ]);
 
+/**
+ * `asyncSlot.shift('why')`: the one member of a style namespace whose argument
+ * is a sentence. The reason is mandatory, so a literal is the only way to
+ * write it.
+ */
+const isAsyncSlotReason = (callee) =>
+  callee.type === 'MemberExpression' &&
+  !callee.computed &&
+  callee.property.name === 'shift' &&
+  (callee.object.type === 'Identifier'
+    ? callee.object.name === 'asyncSlot'
+    : callee.object.type === 'MemberExpression' &&
+      callee.object.property.name === 'asyncSlot');
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -153,6 +167,7 @@ module.exports = {
       },
       CallExpression(node) {
         if (!isStyleHelper(node.callee)) return;
+        if (isAsyncSlotReason(node.callee)) return;
         for (const argument of node.arguments) {
           const isLiteral =
             argument.type === 'Literal' &&

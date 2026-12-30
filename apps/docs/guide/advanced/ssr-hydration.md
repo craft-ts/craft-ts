@@ -1,3 +1,7 @@
+---
+description: "Render a CraftTS application on the server, transfer its state and hydrate the page in the browser, with the current limits."
+---
+
 # SSR and hydration
 
 Craft can render a complete application to deterministic HTML on the server,
@@ -25,8 +29,11 @@ const rendered = await renderCraft({
   timeoutMs: 5_000,
 });
 
+// `htmlLang` is not escaped: only what reads as a language tag is written.
+const lang = rendered.htmlLang?.match(/^[a-z\d-]+$/i)?.[0] ?? 'en';
+
 return new Response(
-  `<!doctype html><html><body>${rendered.html}</body></html>`,
+  `<!doctype html><html lang="${lang}"><head>${rendered.headHtml}</head><body>${rendered.html}</body></html>`,
   {
     headers: { 'content-type': 'text/html; charset=utf-8' },
   },
@@ -43,8 +50,8 @@ rejects pending SSR work with the signal reason. A blocking render that exceeds
 A route policy may set a shorter `timeoutMs` for the sources it blocks.
 
 The title, description, canonical link and JSON-LD of the matched routes are not
-part of `html`: write `rendered.headHtml` inside `<head>`. See
-[Head per route](/guide/routing/head).
+part of `html`: write `rendered.headHtml` inside `<head>`, and
+`rendered.htmlLang` on `<html>`. See [Head per route](/guide/routing/head).
 
 ## Per-request state
 

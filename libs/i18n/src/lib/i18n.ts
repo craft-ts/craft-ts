@@ -835,11 +835,20 @@ export function defineLocaleLike<
 
 type CatalogOf<T> =
   T extends LocaleDefinition<string, infer CatalogValue> ? CatalogValue : T;
-type CatalogKeys<T, Prefix extends string = ''> = {
+/**
+ * The dotted path of every message of `T`.
+ *
+ * Each level writes its keys relative to itself and the level above prefixes
+ * them. Do not hand the prefix down as a type parameter instead: this type is
+ * the constraint of `Key` in every translator, and the compiler would then
+ * build each group of the catalogue again at each call (`translation-calls` in
+ * `tools/check-type-budget.mjs`).
+ */
+type CatalogKeys<T> = {
   [Key in keyof T & string]: T[Key] extends Message | PluralMessage
-    ? `${Prefix}${Key}`
+    ? Key
     : T[Key] extends object
-      ? CatalogKeys<T[Key], `${Prefix}${Key}.`>
+      ? `${Key}.${CatalogKeys<T[Key]>}`
       : never;
 }[keyof T & string];
 export type TranslationKey<C> = CatalogKeys<CatalogOf<C>>;
@@ -1423,21 +1432,13 @@ type ReactiveTranslationArguments<
         NoExcessParams<Args, TranslationParams<Locales[number], Key>>,
     ];
 
-/** The reader of one reactive translation, with what this call depends on. */
-type ReactiveTranslationReader<
-  Locales extends readonly LocaleDefinition[],
-  Dependency,
-  Key extends string,
-  Args,
-> = TranslationReader<
-  Simplify<
-    TranslationDependencies<Locales[number], Key> & ParamsDependencies<Args>
-  >,
-  Dependency,
-  ParamsYielded<Args>,
-  Extract<Args[keyof Args], (...args: never[]) => unknown>,
-  TranslationDependencies<Locales[number], Key>
->;
+/*
+ * Both signatures below write `TranslationReader<…>` out in full, on purpose.
+ * The arguments of an alias are part of the identity of the type it names: an
+ * alias taking `Key` and `Args` would give every key a reader of its own, and
+ * the element showing it a type of its own to check, even when nothing in the
+ * readers differs.
+ */
 
 /** The translator's call, as `I18n.translate(...)` keeps it. */
 interface ReactiveTranslatorSignature<
@@ -1454,7 +1455,16 @@ interface ReactiveTranslatorSignature<
     ...params: ReactiveTranslationArguments<Locales, Key & string, Args>
   ) => Generator<
     this['Request'],
-    ReactiveTranslationReader<Locales, Dependency, Key & string, Args>,
+    TranslationReader<
+      Simplify<
+        TranslationDependencies<Locales[number], Key & string> &
+          ParamsDependencies<Args>
+      >,
+      Dependency,
+      ParamsYielded<Args>,
+      Extract<Args[keyof Args], (...args: never[]) => unknown>,
+      TranslationDependencies<Locales[number], Key & string>
+    >,
     unknown
   >;
 }
@@ -1472,7 +1482,16 @@ export type ReactiveTranslator<
   >(
     key: Key,
     ...params: ReactiveTranslationArguments<Locales, Key & string, Args>
-  ): ReactiveTranslationReader<Locales, Dependency, Key & string, Args>;
+  ): TranslationReader<
+    Simplify<
+      TranslationDependencies<Locales[number], Key & string> &
+        ParamsDependencies<Args>
+    >,
+    Dependency,
+    ParamsYielded<Args>,
+    Extract<Args[keyof Args], (...args: never[]) => unknown>,
+    TranslationDependencies<Locales[number], Key & string>
+  >;
 } & ComponentDepsCarrier<
   TranslationDependencies<Locales[number], TranslationKey<Locales[number]>>
 > &

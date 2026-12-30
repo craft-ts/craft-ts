@@ -123,10 +123,12 @@ event pipeline, including event hooks and generator callbacks. Use the event
 name as the key, such as `click`, `submit`, or `keydown`. Do not also put that
 event in the element's props; `eventAction` rejects duplicate handlers.
 
-The recommended Oxlint rule `craft-ts/no-event-only-craft-method` and the
-default architecture rule `no-event-only-craft-method` report a `craftMethod`
-that only modifies an event and delegates to one action, even when that method
-is declared in a different file from the element.
+The recommended Oxlint rule `craft-ts/no-event-only-craft-method` reports a
+`craftMethod` that only modifies an event and delegates to one action, even when
+that method is declared in a different file from the element. The architecture
+rule of the same name makes the same check and is off by default: turn it on
+with `severity: { 'no-event-only-craft-method': 'error' }` in a project that does
+not run the lint.
 
 ```ts
 import {
@@ -171,9 +173,7 @@ const Card = craftComponent(
   'Card',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -215,9 +215,7 @@ const Card = craftComponent(
   'Card',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -249,9 +247,7 @@ const hasPermissionInput = craftDirective('hasPermissionInput', {}, {
 const Card = craftComponent(
   'Card',
   ({ user }: { readonly user: Input<User> }) =>
-    div(function* () {
-      return (yield* user()).name;
-    }),
+    div(deepYieldable(user).name),
 ).pipe(hasPermissionInput);
 
 Card({
@@ -287,9 +283,7 @@ const EditableCard = craftComponent(
   'EditableCard',
   function* (_inputs: { readonly user: Input<User> }) {
     const { user } = yield* UserPanelView();
-    return div(function* () {
-      return (yield* user()).name;
-    });
+    return div(deepYieldable(user).name);
   },
 )
   .pipe(withProviders(({ user }) => [provideUserPanelView({ user })]))
@@ -375,7 +369,9 @@ Field({
 });
 ```
 
-The input is typed: a number field is refused here.
+The input is typed: a number field is refused here. It receives a selected field.
+For `form.a`, read from the form without a selector, see
+[Give a field to a component](/guide/forms/#give-a-field-to-a-component).
 
 ## Composition rules
 

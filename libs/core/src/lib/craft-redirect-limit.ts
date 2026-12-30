@@ -10,3 +10,10 @@ export const ɵredirectLoopError = (addresses: readonly string[]): Error =>
       `through ${addresses.slice(-4).join(' → ')}. A \`redirectTo\` or a ` +
       'guard sends back to an address that redirects again.',
   );
+
+export const ɵnavigateWhenLoopError = (reactions: readonly string[]): Error =>
+  new Error(
+    `Stopped after ${ɵCRAFT_MAX_REDIRECTS} automatic navigations in a row, the ` +
+      `last ones through ${reactions.slice(-4).join(' → ')}. A \`navigateWhen\` ` +
+      'leads to a page whose own `navigateWhen` leads back.',
+  );

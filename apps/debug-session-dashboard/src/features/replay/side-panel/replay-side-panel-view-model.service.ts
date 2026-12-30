@@ -53,6 +53,10 @@ export const { ReplaySidePanelViewModel } = craftService(
 
     yield* craftComputed('panelClosed', () => !sidePanelOpen());
     yield* craftComputed('panelTitle', () => TAB_TITLES[sideTab()]);
+    yield* craftComputed('journalClosed', () => sideTab() !== 'journal');
+    yield* craftComputed('reviewClosed', () => sideTab() !== 'review');
+    yield* craftComputed('resumesClosed', () => sideTab() !== 'resumes');
+    yield* craftComputed('detailsClosed', () => sideTab() !== 'details');
     yield* craftComputed('journalCount', () => errorCount());
     yield* craftComputed('journalAlert', () => errorCount() > 0);
     yield* craftComputed(

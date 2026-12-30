@@ -200,7 +200,7 @@ export class ComponentRenderedNode implements RenderedNode {
     const ownScope = scopeIdFor(
       definition.scopeDefinition,
       definition.name,
-      context.ssr?.scopeNames,
+      context.scopeNames ?? context.ssr?.scopeNames,
     );
     this.traceState = { renderCount: 0 };
     const componentRenderContext = childContext(context, {

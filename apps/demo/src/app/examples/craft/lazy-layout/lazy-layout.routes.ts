@@ -2,10 +2,7 @@ import { loadCraftComponent } from '@craft-ts/component';
 import {
   assertExhaustiveRouteExceptions,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
   type ParentRoutes,
-  type RouteCheckedDI,
 } from '@craft-ts/core';
 
 export const { lazyLayoutRoutes } = craftRoutes('lazyLayout', [
@@ -19,12 +16,3 @@ export const { lazyLayoutRoutes } = craftRoutes('lazyLayout', [
   },
 ]).withParent<ParentRoutes<'craft/lazy-layout/:teamId'>>();
 assertExhaustiveRouteExceptions(lazyLayoutRoutes);
-
-type _CheckLazyLayoutDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./lazy-layout-child'))['default']>,
-  never,
-  never,
-  'component: craft/lazy-layout/:teamId/users/:userId',
-  'teamId' | 'someParentRouteData'
->;
-type _CanRunLazyLayout = CanRun<_CheckLazyLayoutDI>;

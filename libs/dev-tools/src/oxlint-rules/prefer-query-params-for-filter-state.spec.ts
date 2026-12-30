@@ -12,11 +12,14 @@ describe('prefer-query-params-for-filter-state', () => {
       import { query } from '@craft-ts/core';
 
       const selectedFilter = state('selectedFilter', 'all');
+      // Read elsewhere: a state that only feeds params belongs to
+      // prefer-query-method-over-state-trigger.
+      selectedFilter();
       query('users', { params: selectedFilter, loader: loadUsers });
     `);
 
     expect(messages).toEqual([
-      "Resource params for query(...) depend on state 'selectedFilter'. Prefer queryParams(...) for values that should survive reloads and be represented in the URL.",
+      "Resource params for query(...) depend on state 'selectedFilter'. Use queryParams(...) if the value must survive a reload or be shared by URL; otherwise trigger query with its own `method` option instead of a state().",
     ]);
   });
 
@@ -25,6 +28,7 @@ describe('prefer-query-params-for-filter-state', () => {
       import { asyncProcess, state } from '@craft-ts/core';
 
       const open = state('open', false);
+      open();
       asyncProcess('save', {
         params: open,
         loader: async ({ params }) => localStorage.setItem('panel', params),
@@ -52,7 +56,7 @@ describe('prefer-query-params-for-filter-state', () => {
     `);
 
     expect(messages).toEqual([
-      "Resource params for query(...) depend on state 'page, search'. Prefer queryParams(...) for values that should survive reloads and be represented in the URL.",
+      "Resource params for query(...) depend on state 'page, search'. Use queryParams(...) if the value must survive a reload or be shared by URL; otherwise trigger query with its own `method` option instead of a state().",
     ]);
   });
 
@@ -66,7 +70,7 @@ describe('prefer-query-params-for-filter-state', () => {
     `);
 
     expect(messages).toEqual([
-      "Resource params for query(...) depend on state 'search'. Prefer queryParams(...) for values that should survive reloads and be represented in the URL.",
+      "Resource params for query(...) depend on state 'search'. Use queryParams(...) if the value must survive a reload or be shared by URL; otherwise trigger query with its own `method` option instead of a state().",
     ]);
   });
 
@@ -89,6 +93,7 @@ describe('prefer-query-params-for-filter-state', () => {
       const panelState = state('panelState', 'closed');
       const search = state('search', '');
       const routeFilters = queryParams('filters', { state: {} });
+      search();
       asyncProcess('search', {
         params: () => search(),
         loader: runSearch,
@@ -97,7 +102,7 @@ describe('prefer-query-params-for-filter-state', () => {
     `);
 
     expect(messages).toEqual([
-      "Resource params for asyncProcess(...) depend on state 'search'. Prefer queryParams(...) for values that should survive reloads and be represented in the URL.",
+      "Resource params for asyncProcess(...) depend on state 'search'. Use queryParams(...) if the value must survive a reload or be shared by URL; otherwise trigger asyncProcess with its own `method` option instead of a state().",
     ]);
   });
 });

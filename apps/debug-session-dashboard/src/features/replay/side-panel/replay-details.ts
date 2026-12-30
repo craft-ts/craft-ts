@@ -1,14 +1,17 @@
 import { i18n } from '../../../shared/util/catalog';
 import {
   button,
+  content,
   craftComponent,
   div,
   heading,
   input,
   option,
   p,
+  renderContent,
   select,
-  type CraftNodeChild,
+  type ContentSlot,
+  type Input,
 } from '@craft-ts/component';
 import { buttonUi } from '@craft-ts/ui/style';
 import { ui } from '../../../shared/ui/dashboard.style';
@@ -22,14 +25,25 @@ import {
 } from '../../../shared/state/replay-state';
 import { ReplayDetailsViewModel } from './replay-details-view-model.service';
 
+/** One line of the details: what it is, and the value read for it. */
+const ReplayFact = craftComponent(
+  'ReplayFact',
+  (inputs: {
+    readonly name: Input<string>;
+    readonly hook: Input<string | undefined>;
+    readonly body: ContentSlot;
+  }) =>
+    div({ class: ui.fact }, [
+      p({ class: ui.factLabel }, inputs.name),
+      p(
+        { class: ui.factValue, 'data-lab': inputs.hook },
+        renderContent(inputs.body),
+      ),
+    ]),
+);
+
 /** The details of the open session, and where its replay starts from. */
 export const ReplayDetails = craftComponent('ReplayDetails', function* () {
-  const fact = (name: string, value: CraftNodeChild, hook?: string) =>
-    div({ class: ui.fact }, [
-      p({ class: ui.factLabel }, name),
-      p({ class: ui.factValue, 'data-lab': hook }, value),
-    ]);
-
   const target = div([
     p({ class: ui.fieldLabel }, i18n.t('copy.copy046')),
     input('targetUrl', {
@@ -57,7 +71,8 @@ export const ReplayDetails = craftComponent('ReplayDetails', function* () {
         value: startMode,
         *change(event) {
           (yield* ReplayState()).imperative.setStates({
-            startMode: event.currentTarget.value === 'snapshot' ? 'snapshot' : 'url',
+            startMode:
+              event.currentTarget.value === 'snapshot' ? 'snapshot' : 'url',
           });
           (yield* ReplaySession()).scheduleReplayPreparation();
         },
@@ -104,24 +119,45 @@ export const ReplayDetails = craftComponent('ReplayDetails', function* () {
       div({ class: ui.sideStack, 'data-lab': 'left' }, [
         div({ class: ui.sideSection }, [
           heading({ class: ui.sideSectionTitle }, i18n.t('copy.copy053')),
-          fact('Page de départ', function* () {
-            return yield* (yield* ReplayDetailsViewModel()).sessionStartUrl();
+          ReplayFact({
+            name: 'Page de départ',
+            hook: undefined,
+            body: content(
+              () =>
+                function* () {
+                  return yield* (yield* ReplayDetailsViewModel()).sessionStartUrl();
+                },
+            ),
           }),
-          fact('Contenu', function* () {
-            return yield* (yield* ReplayDetailsViewModel()).recordingLabel();
+          ReplayFact({
+            name: 'Contenu',
+            hook: undefined,
+            body: content(
+              () =>
+                function* () {
+                  return yield* (yield* ReplayDetailsViewModel()).recordingLabel();
+                },
+            ),
           }),
-          fact(
-            'Fenêtre',
-            function* () {
-              return yield* (yield* ReplayDetailsViewModel()).viewportLabel();
-            },
-            'viewport-caption',
-          ),
+          ReplayFact({
+            name: 'Fenêtre',
+            hook: 'viewport-caption',
+            body: content(
+              () =>
+                function* () {
+                  return yield* (yield* ReplayDetailsViewModel()).viewportLabel();
+                },
+            ),
+          }),
           environment,
         ]),
         div({ class: ui.sideSection }, [
           heading({ class: ui.sideSectionTitle }, i18n.t('copy.copy054')),
-          fact('État', status, 'status'),
+          ReplayFact({
+            name: 'État',
+            hook: 'status',
+            body: content(() => status),
+          }),
           target,
           start,
           p({ class: ui.lede }, i18n.t('copy.copy055')),

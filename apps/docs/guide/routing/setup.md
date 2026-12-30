@@ -1,9 +1,12 @@
+---
+description: "Set up routes so that a missing provider, a misspelled input or a route that points at nothing fails the type check."
+---
+
 # Routing setup
 
-Four steps turn route definitions into routes the compiler checks: a
-missing provider, a misspelled input or a route pointing at nothing becomes a
-build error instead of a blank screen. Architecture tests then keep those
-proofs from quietly disappearing.
+Define your routes, start the app, and the type check refuses a missing provider,
+a misspelled input or a route that points at nothing. A build error replaces a
+blank screen. You write no check by hand.
 
 **Do this once per app**, then let [the CLI](/guide/routing/automation) write
 new routes for you.
@@ -24,33 +27,52 @@ npm install @craft-ts/core @craft-ts/component
 npm install -D @craft-ts/dev-tools
 ```
 
-## 1. Add a DI check to every routed component
+## 1. Start the app: the routes are checked there
 
-DI is checked next to the route it covers. Every routed component must pair its
-`RouteCheckedDI` check with `CanRun`; checks do not cross a `loadChildren`
-boundary. One `ValidateCascadeRoutesFile` alias can prove every route of a file
-at once, with the providers, path params and data each route declares: see
-[One proof per route file](/guide/routing/scaling#one-proof-per-route-file).
+Put the root component and the router in the config, then pass the config to the
+start call:
 
 <<< @/tests/snippets/guide/routing/setup/approutes.spec.ts#approutes
 
-`RouteCheckedDI` compares the dependency contract derived from the Craft component with:
+`bootstrapCraft`, `hydrateCraft`, `renderCraft` and `startCraft` check the config
+they receive. Every route, pending screen, error screen and the root component
+must find the services and inputs they need, including in lazy child routes.
 
-- the dependencies declared by the routed component
-- the providers available from the app, parent mount, route and component
+When something is missing, the call does not compile. The message says what is
+missing, where, and how to fix it:
 
-If a route depends on a service that is not provided, or if a routed component expects an input that
-the route does not supply, `_CanRunApp` turns that mismatch into a TypeScript error in the routes file.
+```text
+Missing provider for the cart service in path: "cart". Fix: withProviders(() => [provideCart()])
+Input "id" is not provided in path: "detail"
+Missing provider for the cart service in the pending component of path: "pending". Fix: withProviders(() => [provideCart()])
+```
 
-The message names the correction when `withProviders` is one. It gives none for a service whose
-provider takes an argument (a `$provided` input, an `abstract` service, a value the route creates),
-for a `manuallyProvidedAtRoot` or `appStart` service, or for a name that is not an identifier. The
-helper named is the one `craftService` returns: if you renamed it while destructuring, use your name.
+Add the provider to the app, to the route or to the component, or declare the
+input on the route. The message gives no fix for a service whose provider takes an
+argument, for a `manuallyProvidedAtRoot` or `appStart` service, or for a name
+that is not an identifier. The helper named is the one `craftService` returns: if
+you renamed it while destructuring, use your name.
 
-Typical errors look like:
+The check reads types, so keep them:
 
-- `Missing provider for the Counter service in path: "some-path". Fix: withProviders(() => [provideCounter()])`
-- `Input "userId" is not provided in path: "some-path"`
+- Pass `routes.toRoutes()` to `provideCraftRouter(...)` directly. A list
+  annotated as `CraftCompiledRoute[]` is refused, because its type says nothing
+  about its routes.
+- When a provider depends on a condition, choose between two implementations.
+  `flag ? provideFake() : provideReal()` is checked; `flag ? provideFake() : []`
+  provides nothing in one case.
+
+### What the check does not see
+
+- A service provided by the **component of a parent route** is not seen by the
+  child routes. Declare it on the parent route instead.
+- The error screen of a child route that the **parent** displays is not verified.
+- `renderToString` is not a start call: it verifies nothing.
+- `as any` on the config, or on a value inside it, disables the check.
+
+A test that starts an app which is incomplete on purpose wraps its config in
+`uncheckedAppConfig`, from `@craft-ts/component/testing`. It is for tests only:
+the `craft-ts/no-unchecked-app-config-outside-tests` rule refuses it elsewhere.
 
 ## 2. Define routes with `craftRoute` and collect them with `craftRoutes`
 
@@ -65,8 +87,8 @@ update both the import and every call site.
 
 <<< @/tests/snippets/learn/09-routing/app-routes.ts#app-routes
 
-`loadCraftComponent(...)` wires the lazy component and its dependency contract together. The
-per-route `RouteCheckedDI` / `CanRun` proof remains in the route file; see the tested example in
+`loadCraftComponent(...)` wires the lazy component and its dependency contract together.
+The start call reads that contract. See the tested example in
 [Learn step 9](/learn/09-routing#the-check-that-pays-for-all-of-this).
 
 ### Prefer the route CLI for day-to-day authoring
@@ -79,8 +101,7 @@ npx craft route add /users/:userId --component src/app/users/user-detail.ts#User
 ```
 
 By default it detects the project and `craftRoutes` collections, creates one lazy routes file
-per feature, adds the lazy loader, `.withParent`, the parent mount assertion and the same-file DI
-check, then runs Oxlint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
+per feature, adds the lazy loader, `.withParent` and the parent mount assertion, then runs Oxlint and TypeScript diagnostics. Use `--dry-run` to inspect the plan,
 `--yes` for non-interactive scripts and `--json` for machine-readable output. Route targets must
 already be Craft components.
 
@@ -106,20 +127,8 @@ npx craft route split \
 The split command only moves statically analyzable routes. It reports local declarations or dynamic
 paths without mutating files, so business logic is never guessed.
 
-Then wire the crafted routes into your application config:
-
-```ts
-import {
-  craftAppConfig,
-  provideCraftRouter,
-  withProviders,
-} from '@craft-ts/core';
-import { appRoutes } from './app.routes';
-
-export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [provideCraftRouter(appRoutes.toRoutes())]),
-);
-```
+Then wire the crafted routes into your application config, as in
+[step 1](#_1-start-the-app-the-routes-are-checked-there).
 
 Notes:
 
@@ -141,36 +150,28 @@ Notes:
 
 ### When a routes file gets big
 
-`RouteCheckedDI` checks one component at a time, so its cost does not grow with
-the number of sibling routes. Split routes with `loadChildren` when code
-splitting or ownership boundaries make that useful — each child still needs
-its own per-route checks. See **[Scaling routes](/guide/routing/scaling)**.
+Split routes with `loadChildren` when code splitting or ownership boundaries make
+that useful, or when the type check gets heavy. The start call follows the child
+collections. See **[Scaling routes](/guide/routing/scaling)**.
 
 ## 3. Install the Oxlint rules
 
-Several checks in this guide enforce the same-file DI proof, the exhaustiveness
-assert and the architecture itself.
+Several rules enforce the exhaustiveness assert, the parent mount assertion and
+the architecture itself.
 
 Installing the plugin and the rule list is its own page:
 **[Oxlint rules](/guide/routing/oxlint-rules)**.
 
-## 4. Make the DI contract enforceable
+## 4. Keep exception handling complete
 
-The proofs in this guide are unused type aliases unless they stay in the file:
-comment out a `CanRun` and the project still compiles. That is the one fragile
-step in an otherwise compile-time guarantee.
-
-Architecture tests close it. `assertRouteDiProofs` walks the static graph and
-fails unless every routed component — including lazy `loadChildren`
-collections — every pending or error screen, and every `craftAppConfig` error
-surface is hooked to an armed mapper. TypeScript still judges whether a
-dependency is provided; the architecture suite judges whether that judgement
-was invoked.
+`assertExhaustiveRouteExceptions(appRoutes)` fails to compile when a reachable
+exception code has no handler. It is a line you can delete by mistake, so the
+architecture suite asserts that every route collection has it.
 
 Copy the demo layout (`apps/demo/architecture/`) and add:
 
 ```typescript
-it('requires a DI proof on every routed component and app-config error screen', () => {
+it('requires exhaustive route exception handling', () => {
   assertRouteDiProofs(graph.graph);
 });
 ```
@@ -181,7 +182,7 @@ Full setup — analysis tsconfig, catalog, Nx target — is on
 ## See Also
 
 - [CLI automation](/guide/routing/automation) — let the CLI write routes for you
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the proofs armed
+- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the exhaustiveness assert in place
 - [Route guards](/guide/routing/guards) — the next thing you'll add
 - [Head per route](/guide/routing/head) — title, description, canonical and JSON-LD
 - [Scaling routes](/guide/routing/scaling) — when one routes file gets too big

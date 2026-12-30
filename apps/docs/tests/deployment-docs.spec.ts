@@ -47,7 +47,9 @@ describe('experimental status', () => {
 
   it('warns before saying anything else', () => {
     for (const [name, page] of Object.entries(pages)) {
-      const lines = page.split('\n').filter((line) => line.trim().length > 0);
+      // The front matter is not read on the page.
+      const body = page.replace(/^---\n[\s\S]*?\n---\n/, '');
+      const lines = body.split('\n').filter((line) => line.trim().length > 0);
       expect(lines[1], `${name} buries its notice`).toContain(
         '::: warning Experimental',
       );

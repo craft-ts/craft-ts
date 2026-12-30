@@ -141,7 +141,7 @@ describe('demo architecture', () => {
     checkScope('dependency-cycles', assertNoDependencyCycles);
   });
 
-  it('requires a DI proof on every routed component and app-config error screen', () => {
+  it('requires exhaustive route exception handling', () => {
     assertRouteDiProofs(graph.graph);
   });
 

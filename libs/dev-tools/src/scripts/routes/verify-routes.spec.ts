@@ -49,6 +49,7 @@ describe('route verification', () => {
         'route-provider',
         'lazy-parent',
         'lazy-child',
+        'lazy-child-missing',
         'pending',
         'exception-components',
         'template-component',
@@ -80,7 +81,7 @@ describe('route verification', () => {
     ).toEqual(['VerifyMissingService', 'path: "missing-provider"']);
   });
 
-  it('fails when an existing component route has no active DI proof', async () => {
+  it('accepts an existing component route without a hand-written DI proof', async () => {
     const root = await createFakeProject(false);
     temporaryDirectories.push(root);
     await writeFile(
@@ -103,15 +104,8 @@ describe('route verification', () => {
       log: () => undefined,
     });
 
-    expect(result.exitCode).toBe(1);
-    expect(result.routeChecks.status).toBe('failed');
-    expect(
-      result.diagnostics.some((diagnostic) =>
-        diagnostic.includes(
-          'route "full-demo" is missing its route DI check. Add an active CanRun<RouteCheckedDI> proof in this file.',
-        ),
-      ),
-    ).toBe(true);
+    expect(result.exitCode).toBe(0);
+    expect(result.diagnostics).toEqual([]);
   }, 60_000);
 
   it('fails when existing route exception bookkeeping reports a missing assert', async () => {

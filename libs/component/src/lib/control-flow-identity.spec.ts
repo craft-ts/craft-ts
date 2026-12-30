@@ -31,6 +31,7 @@ import {
   type Input,
 } from '../index';
 import { renderCraftComponent } from './testing';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 let names = 0;
 const reader = <T>(value: T) =>
@@ -219,7 +220,9 @@ describe('content projected from a row or a handler', () => {
       `identityHydrate${++names}`,
       rowsTemplate as never,
     ) as CraftComponent<any>;
-    const config = { providers: [provideCraftRootComponent(App)] };
+    const config = uncheckedAppConfig({
+      providers: [provideCraftRootComponent(App)],
+    });
     const { html } = await renderCraft({ config });
     const host = new DOMParser()
       .parseFromString(html, 'text/html')

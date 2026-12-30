@@ -1,6 +1,23 @@
 // @vitest-environment jsdom
-import { craftComponent, p, renderCraftComponent } from '@craft-ts/component';
-import type { CanRun, ComponentDepsOf, RouteCheckedDI } from '@craft-ts/core';
+import {
+  bootstrapCraft,
+  craftComponent,
+  CraftRouterOutlet,
+  div,
+  heading,
+  loadCraftComponent,
+  p,
+  provideCraftRootComponent,
+  renderCraftComponent,
+} from '@craft-ts/component';
+import {
+  craftAppConfig,
+  craftRoute,
+  craftRoutes,
+  provideCraftRouter,
+  withProviders,
+  type CraftAppMissing,
+} from '@craft-ts/core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { useSnippetHarness } from '../snippet-harness';
 import { Cart, CartPage } from './cart-page';
@@ -10,10 +27,12 @@ useSnippetHarness();
 
 /** What the home page shows as the error. The type test below freezes it. */
 const MESSAGE =
-  'Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])';
+  'Missing provider for the cart service in path: "cart". Fix: withProviders(() => [provideCart()])';
 
 /** The same page, without `provideCart()`. */
-const Unprovided = craftComponent('CartPage', () => p(Cart.quantity.summary));
+const Unprovided = craftComponent('CartPage', () =>
+  div([heading('Cart'), p(Cart.quantity.summary)]),
+);
 
 describe('the example of the home page', () => {
   it('renders the cart and adds one', async () => {
@@ -27,25 +46,33 @@ describe('the example of the home page', () => {
     rendered.destroy();
   });
 
-  it('fails the route check without provideCart()', () => {
-    type Proof = RouteCheckedDI<
-      ComponentDepsOf<typeof Unprovided>,
-      'CraftRouter',
-      never,
-      'component: cart'
-    >;
-    expectTypeOf<Proof>().toEqualTypeOf<
-      [
-        'Missing provider for the cart service in component: cart. Fix: withProviders(() => [provideCart()])',
-      ]
-    >();
-    // @ts-expect-error the route check refuses a page whose service is missing.
-    type _CannotRun = CanRun<Proof>;
+  it('fails the start call without provideCart()', () => {
+    const { cartRoutes } = craftRoutes('cart', [
+      craftRoute('cart', {
+        ...loadCraftComponent(async () => Unprovided),
+      }),
+    ]);
+    const App = craftComponent('App', () => CraftRouterOutlet());
+    const config = craftAppConfig().pipe(
+      withProviders(() => [
+        provideCraftRootComponent(App),
+        provideCraftRouter(cartRoutes.toRoutes()),
+      ]),
+    );
+    expectTypeOf<
+      CraftAppMissing<typeof config>
+    >().toEqualTypeOf<'Missing provider for the cart service in path: "cart". Fix: withProviders(() => [provideCart()])'>();
+
+    // Never called: compiling the call is what is under test.
+    const start = () =>
+      // @ts-expect-error the start call refuses a page whose service is missing.
+      bootstrapCraft({ config });
+    expect(start).toBeTypeOf('function');
   });
 
   it('shows that message on the home page', () => {
     expect(home).toContain(
-      `Type '["${MESSAGE}"]'\ndoes not satisfy the constraint 'true'.`,
+      `is not assignable to type\n'${JSON.stringify(MESSAGE)}'.`,
     );
   });
 });

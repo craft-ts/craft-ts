@@ -1,8 +1,10 @@
 import { createCraftCleanup, runCraftCleanups } from './lifecycle';
 import {
   craftNodeDirective,
+  type CraftCallbackYields,
   type CraftNodeDirective,
   type CraftNodeDirectiveContext,
+  type CraftNodeDirectiveYieldsCarrier,
 } from './craft-node-directive';
 import { executeYieldable } from './yieldable';
 import { runCraftReplayTrigger } from './craft-replay-trigger';
@@ -29,20 +31,31 @@ export type CraftSwipeGesture = CraftPointerGesture &
     velocityPxPerMs: number;
   }>;
 
-export type CraftDragProps = Readonly<{
+export type CraftDragProps<
+  StartResult = unknown,
+  PreviewResult = unknown,
+  DropResult = unknown,
+  CancelResult = unknown,
+> = Readonly<{
   dragThreshold?: number;
   dragIgnoreSelector?: string;
-  onDragStart?: (gesture: CraftPointerGesture, element: Element) => unknown;
-  onDragPreview?: (gesture: CraftPointerGesture, element: Element) => unknown;
-  onDrop?: (gesture: CraftPointerGesture, element: Element) => unknown;
-  onDragCancel?: (gesture: CraftPointerGesture, element: Element) => unknown;
+  onDragStart?: (gesture: CraftPointerGesture, element: Element) => StartResult;
+  onDragPreview?: (
+    gesture: CraftPointerGesture,
+    element: Element,
+  ) => PreviewResult;
+  onDrop?: (gesture: CraftPointerGesture, element: Element) => DropResult;
+  onDragCancel?: (
+    gesture: CraftPointerGesture,
+    element: Element,
+  ) => CancelResult;
 }>;
 
-export type CraftSwipeProps = Readonly<{
+export type CraftSwipeProps<SwipeResult = unknown> = Readonly<{
   swipeIgnoreSelector?: string;
   swipeMinDistance?: number;
   swipeMaxDurationMs?: number;
-  onSwipe?: (gesture: CraftSwipeGesture, element: Element) => unknown;
+  onSwipe?: (gesture: CraftSwipeGesture, element: Element) => SwipeResult;
 }>;
 
 const DEFAULT_DRAG_THRESHOLD_PX = 4;
@@ -63,10 +76,29 @@ type ActivePointer = Readonly<{
  * Adds pointer dragging to a node. `onDragPreview` is for transient visual
  * feedback. Only `onDrop` and `onDragCancel` are semantic replay triggers;
  * start and preview callbacks are presentation hooks.
+ *
+ * A service read by a callback has to be provided, like one read by an event
+ * attribute.
  */
-export function drag(
-  props: CraftDragProps = {},
-): CraftNodeDirective<EmptyProps> {
+export function drag<
+  StartResult = unknown,
+  PreviewResult = unknown,
+  DropResult = unknown,
+  CancelResult = unknown,
+>(
+  props: CraftDragProps<
+    StartResult,
+    PreviewResult,
+    DropResult,
+    CancelResult
+  > = {},
+): CraftNodeDirective<EmptyProps> &
+  CraftNodeDirectiveYieldsCarrier<
+    | CraftCallbackYields<StartResult>
+    | CraftCallbackYields<PreviewResult>
+    | CraftCallbackYields<DropResult>
+    | CraftCallbackYields<CancelResult>
+  > {
   return craftNodeDirective<EmptyProps>('drag', [], (context) => {
     const temporalRuntime = context.injector.get(CRAFT_TEMPORAL_RUNTIME);
     let active: ActivePointer | undefined;
@@ -180,9 +212,10 @@ export function drag(
 }
 
 /** Recognizes a short directional pointer movement as one replayable action. */
-export function swipe(
-  props: CraftSwipeProps = {},
-): CraftNodeDirective<EmptyProps> {
+export function swipe<SwipeResult = unknown>(
+  props: CraftSwipeProps<SwipeResult> = {},
+): CraftNodeDirective<EmptyProps> &
+  CraftNodeDirectiveYieldsCarrier<CraftCallbackYields<SwipeResult>> {
   return craftNodeDirective<EmptyProps>('swipe', [], (context) => {
     const temporalRuntime = context.injector.get(CRAFT_TEMPORAL_RUNTIME);
     let active: ActivePointer | undefined;

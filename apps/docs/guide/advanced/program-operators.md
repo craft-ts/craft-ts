@@ -86,7 +86,26 @@ Type effects:
 
 - `E' = E \ code` plus whatever the handler itself may produce
 - `A' = A | handler success value`
-- the handler receives the caught exception (`_tag` + `payload`)
+- the handler receives the caught exception: `_tag` and `payload` (there is no `code`)
+
+The handler is written before the program is known, so its `payload` is typed only for the
+exceptions the core raises itself (`CRAFT_PROMISE_REJECTED`, `CRAFT_LAZY_LOAD_ERROR`,
+`CRAFT_ROUTE_LOAD_ERROR`). It is `unknown` for yours: narrow it before reading it.
+
+A tag the program cannot raise is a **compile error** at the `.pipe` site, for `catchTag` and
+for `retry({ while })`:
+
+```typescript
+// ⛔ compile error — 'NOT_FOUMD' is not a tag loadUser can raise
+loadUser(userId).pipe(catchTag('NOT_FOUMD', fallback));
+```
+
+::: warning HTTP calls
+`return yield* CraftHttpClient.get(…)` hands the request to the primitive, which raises its
+exceptions after the program has returned: no operator can see them. Wrap the call in
+`craftUntilSettled(…)` to raise them inside the program, then pipe it. A generic `HttpError`
+(network, decoding) is rethrown as an error, not as an exception.
+:::
 
 A handler can also **re-enter** the exception channel by returning a `craftException` (the new
 code is added to `E`):
@@ -171,9 +190,9 @@ canActivate: function* () {
 ```
 
 ```typescript
-export type CraftRetryPolicy = {
+export type CraftRetryPolicy<Tag extends string = string> = {
   times: number; // max RE-executions after the initial attempt
-  while?: string[]; // only retry these codes (all when omitted)
+  while?: Tag[]; // only retry these tags (all when omitted), checked at `.pipe`
   backoff?: 'none' | 'linear' | 'exponential';
   delayMs?: number; // 'none' → flat, 'linear' → delayMs * attempt,
   //                   'exponential' → delayMs * 2^(attempt-1)

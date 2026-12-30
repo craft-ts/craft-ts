@@ -169,20 +169,14 @@ const TaskRow = craftComponent(
   (_inputs: { readonly task: Input<Task> }) =>
     li({ class: taskBoard.row }, [
       div({ class: taskBoard.head }, [
-        span({ class: taskBoard.title }, function* () {
-          const { title } = yield* TaskRowView();
-          return title;
-        }),
+        span({ class: taskBoard.title }, TaskRowView.title),
         span(
           {
             class: badgeUi.root,
             'data-tone': 'info',
             'data-testid': 'task-step',
           },
-          function* () {
-            const { machine } = yield* TaskRowView();
-            return yield* machine.step();
-          },
+          TaskRowView.machine.step,
         ),
       ]),
 
@@ -191,12 +185,11 @@ const TaskRow = craftComponent(
         class: example.input,
         'data-exampleField': 'wide',
         placeholder: 'Note recorded with each move…',
-        value: function* () {
-          const { machine } = yield* TaskRowView();
-          return yield* machine.note();
-        },
+        value: TaskRowView.machine.note,
         *input(event) {
-          yield* (yield* TaskRowView()).machine.setNote(event.currentTarget.value);
+          yield* (yield* TaskRowView()).machine.setNote(
+            event.currentTarget.value,
+          );
         },
       }),
 
@@ -207,10 +200,7 @@ const TaskRow = craftComponent(
             class: buttonUi.root,
             'data-variant': 'primary',
             type: 'button',
-            disabled: function* () {
-              const { machine } = yield* TaskRowView();
-              return yield* machine.startDisabled();
-            },
+            disabled: TaskRowView.machine.startDisabled,
             click: TaskRowView.machine.start,
           },
           'Start',
@@ -221,10 +211,7 @@ const TaskRow = craftComponent(
             class: buttonUi.root,
             'data-variant': 'primary',
             type: 'button',
-            disabled: function* () {
-              const { machine } = yield* TaskRowView();
-              return yield* machine.finishDisabled();
-            },
+            disabled: TaskRowView.machine.finishDisabled,
             click: TaskRowView.machine.finish,
           },
           'Finish',
@@ -235,10 +222,7 @@ const TaskRow = craftComponent(
             type: 'button',
             class: buttonUi.root,
             'data-variant': 'secondary',
-            disabled: function* () {
-              const { machine } = yield* TaskRowView();
-              return yield* machine.reopenDisabled();
-            },
+            disabled: TaskRowView.machine.reopenDisabled,
             click: TaskRowView.machine.reopen,
           },
           'Reopen',
@@ -252,10 +236,7 @@ const TaskRow = craftComponent(
             type: 'button',
             class: buttonUi.root,
             'data-variant': 'secondary',
-            disabled: function* () {
-              const { machine } = yield* TaskRowView();
-              return yield* machine.backDisabled();
-            },
+            disabled: TaskRowView.machine.backDisabled,
             click: TaskRowView.machine.back,
           },
           '← Back',
@@ -266,18 +247,12 @@ const TaskRow = craftComponent(
             type: 'button',
             class: buttonUi.root,
             'data-variant': 'secondary',
-            disabled: function* () {
-              const { machine } = yield* TaskRowView();
-              return yield* machine.forwardDisabled();
-            },
+            disabled: TaskRowView.machine.forwardDisabled,
             click: TaskRowView.machine.forward,
           },
           'Forward →',
         ),
-        span({ class: example.hint }, function* () {
-          const { machine } = yield* TaskRowView();
-          return yield* machine.historyLabel();
-        }),
+        span({ class: example.hint }, TaskRowView.machine.historyLabel),
       ]),
     ]),
 ).pipe(withProviders(({ task }) => [provideTaskRowView({ task })]));

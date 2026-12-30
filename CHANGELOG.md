@@ -1,3 +1,334 @@
+## Unreleased
+
+### ⚠️ Breaking changes
+
+- **browser: `copyText` has a third failure, `CLIPBOARD_WRITE_FAILED`.**
+  `CLIPBOARD_DENIED` now means only that the browser refused the permission
+  (`NotAllowedError`); every other rejection or throw of the write is
+  `CLIPBOARD_WRITE_FAILED`. Both carry the reason in `payload.cause`, typed in
+  `copy.exceptions()` (a `catchTag` handler sees it as `unknown`). A
+  `catchTag.exhaustive`, a `Record` of messages or route exception handlers that
+  list the tags no longer compile: add `CLIPBOARD_WRITE_FAILED`.
+- **`catchTag`: the handler receives `_tag`, not `code`.** `exception.code` was
+  typed but always `undefined` at runtime; it no longer compiles. Write
+  `exception._tag`. `exception.payload` is now typed for `CRAFT_PROMISE_REJECTED`,
+  `CRAFT_LAZY_LOAD_ERROR` and `CRAFT_ROUTE_LOAD_ERROR`.
+- **A tag that cannot be raised is refused** by `catchTag('X', …)` and by
+  `retry({ while: ['X'] })`, for programs and (`retry`) for streams. Fix the
+  spelling or remove the stage.
+  - This includes `return yield* CraftHttpClient.get(…).pipe(…)`: the exceptions
+    of an HTTP call are raised after the program returns, so `catchTag` and
+    `retry` never saw them. Write
+    `return yield* craftUntilSettled(CraftHttpClient.get(…))` inside the program.
+    A generic `HttpError` (network, decoding) is then rethrown as an error.
+  - `CraftRetryPolicy` takes the tag type as an optional parameter.
+- **A resource typed with a readonly exception list** (`ResourceLike`) now gives
+  `craftUntilSettled` the exceptions `AnyCraftException` instead of `never`: a
+  route that awaits it must handle them.
+- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler with `catchTag`. An asynchronous program such as `copyText` cannot run in a handler (it throws there, although it compiles): call a method that starts a `mutation`, and read `copy.exceptions()`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
+
+### 📝 Notes
+
+- **core, ai:** a debug session records the failures of a `query`, a `mutation` and an `asyncProcess` without `identifier`, and its replay shows them: returned `craftException`, refused params and thrown error, without running the loader. Recordings made before still replay, and show no failure. Comparing such an old recording with a newer baseline reports the missing failure as a divergence. The texts of a recorded exception payload are masked like error messages.
+- **core:** an error thrown by the loader or the stream of a `query`, `mutation` or `asyncProcess` is no longer silent: it goes to `CraftErrorHandler` (`console.error` by default), once. A thrown value that is not an `Error` is now kept as the `cause` of the resource's error. Tests that expect a quiet console with a throwing loader see this output.
+- **browser:** an invalid `rootSelector`, `rootMargin` or `threshold` of `elementVisibility` or `reachEnd` now throws an `Error` naming the directive, the option and its value, with the browser's error as `cause`.
+- **browser:** the fake browser rejects a copy with the cause you choose: `createFakeBrowser({ clipboard: { rejects: new TypeError('defect') } })`.
+
+## 0.25.0 (2026-12-30)
+
+### ⚠️ Breaking changes
+
+- **component:** a link that has neither a name nor an address is refused: `a({}, 'Tasks')`, `a('Tasks')`, `h('a', 'Tasks')`. Name its navigation, give it an `href`, or pipe `CraftRouterLink(...)`. `attrs: { href }` is refused on `a`: write `href` beside `attrs`, `a({ href: '/terms', attrs: { 'data-key': 'terms' } }, 'Terms')`. The lint rule `anchor-has-href` points at these links.
+- **component:** `a('name', {}, …)` without `href` nor `CraftRouterLink(...)` is now a navigation its route must answer. An `href` whose value is `undefined` counts as none. A link that only had a name for tests must be answered or given an `href`.
+- **dev-tools:** the architecture rule on unique names accepts several links that name the same navigation. A name shared with a button, a link with an `href` or a `CraftRouterLink` is still refused.
+- **core:** the services read by the guards and the head of a route are checked even when its page already misses that service or another one. An unprovided service that the check overlooked is now refused at compile time, naming its path.
+- **core:** an exception a guard returns, `return craftException({ _tag: 'NOT_AUTHENTICATED' })`, now counts in `assertExhaustiveRouteExceptions`. Only the ones raised with `yield*` did: a missing handler compiled, then showed the global error page, and a right handler was refused as unexpected beside another exception of the route.
+- **core:** a service read on one side of a condition only is now checked, `canActivate: () => (ok ? check() : true)`, in `canActivate`, `canMatch` and `redirectTo`. It was overlooked when the other side was not a generator.
+
+### 📝 Notes
+
+- **component, core:** a link can name what it does, and its route answers where that goes: `a('openProduct', { data: ProductView.openProductData }, 'Open')`, then `handleNavigations: { openProduct: ({ productId }) => ({ to: 'products/:productId', params: { productId } }) }`. Names, data, paths and parameters are inferred and checked; a missing answer does not compile. The table is written with its names: a `Record<string, …>` and a choice between two tables (`ok ? tableA : tableB`) are refused, on a route, in a component and in `renameNavigations`; choose inside the answer, `go: () => ok ? … : …`. An empty table is refused where a link asks for an answer, and an optional key answers nothing. An answer that waits or fails on one of its branches is refused, and so is one annotated with `CraftNavigationHandler`, which hides it: use `satisfies`. Answers may read services, `historyBack({ fallback })` returns to the previous page, `navigate('name', data)` asks the same table without a link, `handleNavigations(children, table)` answers in a component, and `parentRoute` leaves a name to the route above. `CraftRouterLink` is unchanged. See the new "Named navigations" page.
+- **core:** a route can leave its page by itself, once a payment is made or a draft is saved: `navigateWhen: { orderPaid: function* () { const orderId = yield* Checkout.paidOrderId(); return orderId ? { to: 'thanks/:orderId', params: { orderId } } : undefined; } }`. A reaction fires when it goes from nothing to a destination while the page is on screen, never for what was already true on arrival, and replaces the page left in the history. One change gives one departure: the outermost route first, then the first reaction written; the others are dropped. A reaction that waits on one of its branches is refused, and so is one annotated with `CraftNavigateWhenReaction`: use `satisfies`. The table is written with its names: a dictionary, one table or another (`ok ? tableA : tableB`) and an empty table are refused. It does not run on the server. The router trace has a stage `navigateWhen` with the name of the reaction, and the architecture graph a node for each one. See the new "Automatic navigations" page.
+- **component:** `Panel().pipe(renameNavigations({ back: 'closePanel' }))` gives another name to the navigations that rise from a node. Renaming what a service provided above asks for is refused.
+- **component:** links are marked `data-status="pending"` by address, named ones included; clicking a `historyBack` link marks the history-back links while the previous page is on its way.
+- **component:** a node directive whose effect reads a value still loading waits for it, like an attribute, instead of breaking the page.
+- **dev-tools:** `anchor-has-href` accepts a named link, `a('back', {}, 'Back')`: the types already require its address from the route. It also refuses `attrs: { href }` and `href: undefined`, and says how to write the address.
+- **core:** when a route is refused inside `craftRoutes(...)`, the message at the start of the application says to correct that route first.
+- **ai:** a replayed page reads the date of its recording from its first instruction, even when it mounts before the session reaches it. A clock shown on the page no longer differs from the recording.
+- **ai:** a replay names the recorded call an action no longer makes before the state that call would have changed.
+- **ai:** a replay no longer waits ten seconds for the route of the page itself, when the pointer was already over the page while it loaded.
+
+### Liste des commits
+
+#### 🚀 Features
+
+- **component:** let the name of a link be a navigation ([d4605dbe2](https://github.com/craft-ts/craft-ts/commit/d4605dbe2))
+- **component:** rename the navigations of a node through a pipe ([57aff9b88](https://github.com/craft-ts/craft-ts/commit/57aff9b88))
+- **core:** answer named navigations from the route ([170bac3e6](https://github.com/craft-ts/craft-ts/commit/170bac3e6))
+- **core:** mark the history-back links while the previous page is on its way ([dd6392085](https://github.com/craft-ts/craft-ts/commit/dd6392085))
+- **core:** read services in the answer of a navigation ([5514a3aac](https://github.com/craft-ts/craft-ts/commit/5514a3aac))
+- **core:** refuse navigate in a service that lives above the routes ([02c601921](https://github.com/craft-ts/craft-ts/commit/02c601921))
+- **core:** navigateWhen, the reasons a route leaves its page by itself ([0e431930c](https://github.com/craft-ts/craft-ts/commit/0e431930c))
+- **demo-ecommerce:** the paid order leads to its own page, from the route ([96ac55e4d](https://github.com/craft-ts/craft-ts/commit/96ac55e4d))
+- **dev-tools:** let several links name the same navigation ([de1d8f9ee](https://github.com/craft-ts/craft-ts/commit/de1d8f9ee))
+
+#### 🩹 Fixes
+
+- **ai:** replay a page at the date of its recording, and name the lost call first ([bf5bf15a3](https://github.com/craft-ts/craft-ts/commit/bf5bf15a3))
+- **component:** let the effect of a node directive wait like an attribute ([385e6aba9](https://github.com/craft-ts/craft-ts/commit/385e6aba9))
+- **component:** links follow the table of navigations rendered now ([8e64fc266](https://github.com/craft-ts/craft-ts/commit/8e64fc266))
+- **component:** refuse a link whose data reader waits for an argument ([b2bdd33c0](https://github.com/craft-ts/craft-ts/commit/b2bdd33c0))
+- **component:** refuse to rename a navigation a service asks from above ([283462db1](https://github.com/craft-ts/craft-ts/commit/283462db1))
+- **component:** read an undefined address as none, in the types and on the page ([cedd9f6cd](https://github.com/craft-ts/craft-ts/commit/cedd9f6cd))
+- **component, dev-tools:** say on the anchor how to give a link its address ([995322bcd](https://github.com/craft-ts/craft-ts/commit/995322bcd))
+- **component,core:** refuse the navigations that compiled and then broke ([84b765962](https://github.com/craft-ts/craft-ts/commit/84b765962))
+- **core:** refuse what the functions of a route miss even when its page misses a service ([39c99e0f6](https://github.com/craft-ts/craft-ts/commit/39c99e0f6))
+- **core:** a screen cast to never does not make the route ask for impossible answers ([9b08afacd](https://github.com/craft-ts/craft-ts/commit/9b08afacd))
+- **core:** check every form of a navigation answer, and refuse a hidden one ([4d89b58ce](https://github.com/craft-ts/craft-ts/commit/4d89b58ce))
+- **core:** count only the names a table surely answers ([2d892552c](https://github.com/craft-ts/craft-ts/commit/2d892552c))
+- **core:** forget a back link whose move was refused ([ea775914b](https://github.com/craft-ts/craft-ts/commit/ea775914b))
+- **core:** tell a page loaded without loadCraftComponent to use it first ([f1576026c](https://github.com/craft-ts/craft-ts/commit/f1576026c))
+- **core:** leave a page once for one change, however many reactions it makes ready ([af1bf1577](https://github.com/craft-ts/craft-ts/commit/af1bf1577))
+- **core:** check every form of a reaction, and refuse a hidden one ([fc1ce58fd](https://github.com/craft-ts/craft-ts/commit/fc1ce58fd))
+- **core:** count what each branch of a navigateWhen reaction reads ([b3b15fbec](https://github.com/craft-ts/craft-ts/commit/b3b15fbec))
+- **core:** count what a guard returns, and reads on one side of a condition ([a0c137d4b](https://github.com/craft-ts/craft-ts/commit/a0c137d4b))
+- **dev-tools:** accept a named link in anchor-has-href ([1af9168b3](https://github.com/craft-ts/craft-ts/commit/1af9168b3))
+- **navigation:** refuser les tables que les types ne peuvent pas lire ([8007c25a0](https://github.com/craft-ts/craft-ts/commit/8007c25a0))
+- **navigation:** refuser la table sans nom là où un lien demande ([b15b53504](https://github.com/craft-ts/craft-ts/commit/b15b53504))
+- **navigation:** refuser les tables de navigateWhen que les types ne peuvent pas lire ([d7526ebd3](https://github.com/craft-ts/craft-ts/commit/d7526ebd3))
+
+#### 🔥 Performance
+
+- **component:** leave the code of links out of a bundle without one ([9fecb3036](https://github.com/craft-ts/craft-ts/commit/9fecb3036))
+- **component,core:** check named links and renames with fewer types, without any or double casts ([e0fd107ad](https://github.com/craft-ts/craft-ts/commit/e0fd107ad))
+- **core:** read how a page is loaded only when its route is refused ([8ca8115d1](https://github.com/craft-ts/craft-ts/commit/8ca8115d1))
+
+### ❤️ Thank You
+
+- Romain
+
+## 0.24.0 (2026-12-29)
+
+### ⚠️ Breaking changes
+
+- **core:** `CraftRouterLink` keeps the services its generator reads. A page whose link reads a service nobody provides is now refused at compile time, naming its path; it used to compile, then fail while rendering.
+- **component:** in a `forNode` row, reading `row()` or `index()` no longer hides the services read by the same generator, in a link, an attribute or a text. As a consequence `TemplateRendersStateWhen` no longer answers `true` for any state name when the row reads its state in a generator.
+- **core:** `CraftFieldDirective(Service.field)`, or a generator that returns a field, keeps the service it reads. A page that binds a field of a service nobody provides is now refused at compile time, naming its path. `CraftCallbackYields` gives a directive of your own the same check for the callbacks it takes.
+- **component:** `eventAction({ click: { action } })` keeps the services its actions read, with the same answer as an ordinary `click`: a missing one is refused at compile time.
+- **core:** `drag` and `swipe` keep the services their callbacks read: a missing one is refused at compile time.
+- **browser:** `elementSize`, `elementVisibility`, `reachEnd` and `dismissable` keep the services their callbacks and their conditions read: a missing one is refused at compile time.
+- **component:** `input(...)` keeps the services its attributes and its events read, like any other element: a missing one is refused at compile time, naming its path. The loading states and exceptions its attributes read are now checked too.
+- **component:** `img`, `area`, and any element without children placed in a list (`div([textarea({ value: Page.text })])`), keep what their attributes and their events read: a missing service is refused at compile time, and so is a loading state nobody shows.
+- **component:** `fieldErrorNode.exhaustive` and `fieldErrorNode.partial` keep the services their error screens read, on an element as on a component: a missing one is refused at compile time, naming its path.
+- **component:** `catchNode.exhaustive` and `catchTag.exhaustive` keep the services their handlers read: a fallback that reads a service nobody provides is refused at compile time, naming its path.
+- **component:** a component given a `craftDirective` whose template reads a service needs that service, beside its own: a missing one is refused at compile time. `.pipe(first, second)` with two directives returns the same type as `.pipe(first).pipe(second)`, where it used to forget the inputs, services and exceptions of the component.
+- **core:** calling a method of a state (`yield* picks.picked.forget()`) no longer hides what the same generator reads beside it. A service read in that handler and provided nowhere is now refused at compile time, naming its path.
+- **core:** the start call now reports a service missing from a guard, a head or a provider of a child route when the page of a parent route reads a service the application provides. It used to compile, then fail when the route opened.
+
+### 📝 Notes
+
+- **core:** the check of the start call no longer stops with TS2589 on a large route collection ([#259](https://github.com/craft-ts/craft-ts/issues/259)). Its cost grew with the square of the number of routes; it is now the sum of the routes. A collection of 1,000 minimal routes, or of 500 routes with services, guards and screens, stays under a third of TypeScript's limit. Existing messages are the same.
+- **component:** the declaration files of a component library are much smaller: a node now writes the services it needs, instead of copying the props and the children of its whole subtree. The two heaviest files of `@craft-ts/ui` lose about 75 % of their size. A large template that stopped the build with TS7056 ("exceeds the maximum length the compiler will serialize") can compile again without an annotation.
+
+### Liste des commits
+
+#### 🩹 Fixes
+
+- **browser:** keep the services the element directives read ([35561c2e1](https://github.com/craft-ts/craft-ts/commit/35561c2e1))
+- **component:** garder les services lus avec `row()` dans forNode ([5eba4a997](https://github.com/craft-ts/craft-ts/commit/5eba4a997))
+- **component:** keep the services an event action reads ([555de2898](https://github.com/craft-ts/craft-ts/commit/555de2898))
+- **component:** keep the services an input reads ([eb0da6fd2](https://github.com/craft-ts/craft-ts/commit/eb0da6fd2))
+- **component:** keep the services an element without children reads ([8b0a520c1](https://github.com/craft-ts/craft-ts/commit/8b0a520c1))
+- **component:** keep the services an error screen of a field reads ([8a63d8c6c](https://github.com/craft-ts/craft-ts/commit/8a63d8c6c))
+- **component:** keep the services a fallback reads ([af033fc5f](https://github.com/craft-ts/craft-ts/commit/af033fc5f))
+- **component:** keep the services a directive adds to a component ([db3b211be](https://github.com/craft-ts/craft-ts/commit/db3b211be))
+- **component:** écrire les dépendances résolues dans les fichiers de déclaration ([a65fc4d10](https://github.com/craft-ts/craft-ts/commit/a65fc4d10))
+- **core:** keep the service a bound field is read from ([c05ae9cab](https://github.com/craft-ts/craft-ts/commit/c05ae9cab))
+- **core:** keep the services the drag and swipe callbacks read ([8b26c478a](https://github.com/craft-ts/craft-ts/commit/8b26c478a))
+- **core:** keep what a handler reads beside a state method ([ca0ba02db](https://github.com/craft-ts/craft-ts/commit/ca0ba02db))
+- **core:** check a large route collection at start without TS2589 ([a48a06282](https://github.com/craft-ts/craft-ts/commit/a48a06282))
+- **demo-ecommerce:** open products with real links ([1e9a43502](https://github.com/craft-ts/craft-ts/commit/1e9a43502))
+- **router:** faire remonter les services lus dans un lien ([486116683](https://github.com/craft-ts/craft-ts/commit/486116683))
+
+### ❤️ Thank You
+
+- Romain
+
+## 0.23.0 (2026-12-29)
+
+### ⚠️ Breaking changes
+
+- **component:** `bootstrapCraft`, `hydrateCraft`, `renderCraft` and `startCraft` now check the config they receive: every route, lazy child route, pending screen, error screen and the root component must find its services and inputs. A missing one is a type error that names the service, the route and the fix. Hand-written `CanRun` proofs of routes keep compiling and can be deleted. The "Upgrading to 0.23" section of the migration page lists what to change.
+- **core:** `provideCraftRouter(...)` refuses a list annotated `CraftCompiledRoute[]`, which says nothing about its routes. Pass `routes.toRoutes()` directly.
+- **core:** a provider that may be left out of a route (`flag ? [provideX()] : []`) no longer counts as provided. `RouteProvidedServiceNamesOf` follows the same rule. Choose between two implementations instead.
+- **dev-tools:** `require-cascade-route-di-check`, `require-pending-component-di-check` and `require-exception-component-di-check` are removed. Delete them from any Oxlint config that names them.
+- **dev-tools:** `assertRouteDiProofs` only requires `assertExhaustiveRouteExceptions`; the only violation kind left is `missing-exception-assert`.
+- **dev-tools:** the JSON result of route verification no longer has `routeChecks`, and route migration no longer reports `PARENT_CONTEXT_UNKNOWN`. `--parent-names` is accepted and ignored.
+
+### 📝 Notes
+
+- **i18n:** a call of a translator no longer makes the compiler walk the whole catalogue again. The cost was per call and grew with the number of groups in the catalogue, so a large application with nested keys type-checks noticeably faster. Nothing changes in the code or in the errors.
+- **dev-tools:** the `typecheck` script of a generated project runs `tsrs` with `--checkers 1`: about the same time, for half the memory or less. In an existing project, add the option to `scripts/typecheck.mjs`.
+- **component:** `uncheckedAppConfig(config)`, in `@craft-ts/component/testing`, starts an app that a test leaves incomplete on purpose. The new rule `craft-ts/no-unchecked-app-config-outside-tests`, an error in `recommended`, refuses it elsewhere.
+- **core:** a provider typed `unknown` or `any` no longer hides what the rest of the list needs, and a screen listed beside plain providers in a variable keeps its needs.
+- **dev-tools:** project and route generators no longer write route DI proofs.
+- **dev-tools:** the generated architecture suite no longer writes the seven `rules/` specs that `assertArchitecture` already runs. Existing files are left in place; the architecture guide lists the ones you can remove.
+- **dev-tools:** the architecture rule `no-event-only-craft-method` is now off by default; the Oxlint rule of the same name covers it. A project that does not run that lint turns it on with `severity: { 'no-event-only-craft-method': 'error' }`.
+- **dev-tools:** `no-craft-primitive-type-assertion`, `provide-host-name-match-component`, `require-component-monitoring` and `no-authored-craft-token` are no longer in any Oxlint preset. They are still exported: enable them by name to keep them. Without the first one, a chained assertion such as `state(...) as unknown as T` is reported by `no-type-assertions-in-craft-code` only, so not in the files where that rule is off.
+- **dev-tools:** `prefer-query-params-for-filter-state` and `prefer-query-method-over-state-trigger` no longer give diverging advice on the same `state`. A `state` that only feeds resource `params` is reported by the second only, at `error`; an `oxlint-disable` comment or an `off` aimed at the first no longer needs to cover it, and one aimed at the second is what silences it. Both messages give the choice between `queryParams` and `method`.
+- **dev-tools:** `craft-ts/require-craft-component-for-exported-node-factory` now also reports a function, exported or not, that places a parameter annotated `CraftNodeChildren`, `CraftNodeChild` or `unknown` in a template. The annotation erased the services, loading states and exceptions of the content, so a missing provider was not reported. Declare the layout with `craftComponent` and a `ContentSlot`, and pass the content with `content(() => …)`. This can reveal errors that the annotation was hiding.
+- **dev-tools:** `craft-ts/no-raw-css-value` accepts the reason given to `asyncSlot.shift('…')`.
+
+### Liste des commits
+
+#### 🚀 Features
+
+- ⚠️ **component:** check every route and screen where the app starts ([087ddbf86](https://github.com/craft-ts/craft-ts/commit/087ddbf86))
+- **component:** add uncheckedAppConfig to start an unchecked app in tests ([08c5c05e4](https://github.com/craft-ts/craft-ts/commit/08c5c05e4))
+- **core:** carry what routes and screens need in the app config type ([984365c59](https://github.com/craft-ts/craft-ts/commit/984365c59))
+- **dev-tools:** report a layout function that erases the needs of its content ([505379665](https://github.com/craft-ts/craft-ts/commit/505379665))
+- ⚠️ **dev-tools:** stop requiring and generating route DI proofs ([c11d6ec07](https://github.com/craft-ts/craft-ts/commit/c11d6ec07))
+
+#### 🩹 Fixes
+
+- settle the checks broken by the typed start call ([f3eb0d06b](https://github.com/craft-ts/craft-ts/commit/f3eb0d06b))
+- check the specs again when a dependency changes ([b2fd3ee0a](https://github.com/craft-ts/craft-ts/commit/b2fd3ee0a))
+- **core:** stop unfolding a plain provider listed on a route ([a88758566](https://github.com/craft-ts/craft-ts/commit/a88758566))
+- ⚠️ **core:** stop counting a conditional route provider as provided ([b71aeb2ba](https://github.com/craft-ts/craft-ts/commit/b71aeb2ba))
+- **core:** keep the needs of a list that holds an unknown provider ([e0e7540a0](https://github.com/craft-ts/craft-ts/commit/e0e7540a0))
+- **core:** keep the need of a screen listed beside a plain provider in a variable ([dc3b981b6](https://github.com/craft-ts/craft-ts/commit/dc3b981b6))
+- **demo:** make the two failing nightly scenarios pass again ([294bb46d3](https://github.com/craft-ts/craft-ts/commit/294bb46d3))
+- **demo-ssr:** make the page layout a component with a content slot ([1fac12462](https://github.com/craft-ts/craft-ts/commit/1fac12462))
+- **dev-tools:** give one piece of advice per state used as resource params ([dc7026cb5](https://github.com/craft-ts/craft-ts/commit/dc7026cb5))
+- **dev-tools:** accept the reason given to asyncSlot.shift in style files ([ca0c38e49](https://github.com/craft-ts/craft-ts/commit/ca0c38e49))
+- **i18n:** stop walking the catalogue again at each translation ([130eb9c91](https://github.com/craft-ts/craft-ts/commit/130eb9c91))
+- **ui:** keep the declaration of the code block writable ([8d3204819](https://github.com/craft-ts/craft-ts/commit/8d3204819))
+
+#### 🔥 Performance
+
+- **dev-tools:** stop generating architecture specs that assertArchitecture already runs ([1ef9676bd](https://github.com/craft-ts/craft-ts/commit/1ef9676bd))
+- **dev-tools:** leave the event-only wrapper check to Oxlint by default ([eae34ab4f](https://github.com/craft-ts/craft-ts/commit/eae34ab4f))
+- **dev-tools:** take four rules out of the Oxlint presets ([ae86352f1](https://github.com/craft-ts/craft-ts/commit/ae86352f1))
+
+#### ⚠️ Breaking Changes
+
+- **dev-tools:** stop requiring and generating route DI proofs ([c11d6ec07](https://github.com/craft-ts/craft-ts/commit/c11d6ec07))
+  remove require-cascade-route-di-check,
+  require-pending-component-di-check and require-exception-component-di-check from
+  Oxlint configs that name them.
+- **core:** stop counting a conditional route provider as provided ([b71aeb2ba](https://github.com/craft-ts/craft-ts/commit/b71aeb2ba))
+- **component:** check every route and screen where the app starts ([087ddbf86](https://github.com/craft-ts/craft-ts/commit/087ddbf86))
+  bootstrapCraft, hydrateCraft, renderCraft and startCraft refuse a config with a missing provider, or whose type no longer says which routes and root component it holds.
+
+### ❤️ Thank You
+
+- Romain
+
+## 0.22.1 (2026-12-29)
+
+### 📝 Notes
+
+- **dev-tools:** the generated architecture suite now loads the dependency graph once per run and reads it back from a cache. An existing project keeps its own files and keeps working, but `craft-migrate-architecture --check` reports them as drifted. To take the faster version, run `craft-migrate-architecture --write` and review the diff: it overwrites the generated files. Spec files you added to that suite then share one process, so keep mutable state inside the tests.
+
+### Liste des commits
+
+#### 🩹 Fixes
+
+- **component:** keep component names unique per test render ([d37e0660b](https://github.com/craft-ts/craft-ts/commit/d37e0660b))
+- **dev-tools:** stop no-state-facade crashing on member-less intersection parts ([13bc5d06e](https://github.com/craft-ts/craft-ts/commit/13bc5d06e))
+- **dev-tools:** stop actions-only-from-gestures crashing on a module-level craftMethod ([5ca06b509](https://github.com/craft-ts/craft-ts/commit/5ca06b509))
+- **dev-tools:** accept yield\* core boundary shortcuts in no-imported-state-actions ([494bf594c](https://github.com/craft-ts/craft-ts/commit/494bf594c))
+- **dev-tools:** keep the unwrap autofix from writing craftUse outside tests ([0a4566530](https://github.com/craft-ts/craft-ts/commit/0a4566530))
+- **dev-tools:** offer no insertion-pipe autofix that would not parse ([64878b7db](https://github.com/craft-ts/craft-ts/commit/64878b7db))
+- **dev-tools:** drop the redundant i18n check from the generated workflow ([9e025054a](https://github.com/craft-ts/craft-ts/commit/9e025054a))
+
+#### 🔥 Performance
+
+- **component:** read a value and its returned reader as one type ([2259e0770](https://github.com/craft-ts/craft-ts/commit/2259e0770))
+- **dev-tools:** skip files without gesture events in the Craft gesture rules ([21234559a](https://github.com/craft-ts/craft-ts/commit/21234559a))
+- **dev-tools:** index graph edges in architecture rules ([9138ec3f0](https://github.com/craft-ts/craft-ts/commit/9138ec3f0))
+- **dev-tools:** avoid two needless costs while building the graph ([12e876de9](https://github.com/craft-ts/craft-ts/commit/12e876de9))
+- **dev-tools:** build the graph once per run in generated architecture suites ([6309d04f9](https://github.com/craft-ts/craft-ts/commit/6309d04f9))
+- **i18n:** share one reader type between translations alike ([22f01272b](https://github.com/craft-ts/craft-ts/commit/22f01272b))
+
+### ❤️ Thank You
+
+- Romain
+
+## 0.22.0 (2026-12-28)
+
+### 📝 Notes
+
+- **Upgrading:** the breaking changes and what to change in an application are in the "Upgrading to 0.22" section of the migration page of the documentation.
+- **browser:** `@craft-ts/browser` appears in the commit list, but it is still a private prototype and is not published on npm.
+
+### Liste des commits
+
+#### 🚀 Features
+
+- **browser:** prototype mediaQuery with server value, resume and replay ([266f1d150](https://github.com/craft-ts/craft-ts/commit/266f1d150))
+- **browser:** keep accessibility preferences out of debug sessions ([53a4dbbf3](https://github.com/craft-ts/craft-ts/commit/53a4dbbf3))
+- **browser:** add focusOnMount under @craft-ts/browser/element ([2251bdccc](https://github.com/craft-ts/craft-ts/commit/2251bdccc))
+- **browser:** add elementSize, measured with ResizeObserver ([2f9ea149d](https://github.com/craft-ts/craft-ts/commit/2f9ea149d))
+- **browser:** add elementVisibility, on IntersectionObserver ([33d2890a6](https://github.com/craft-ts/craft-ts/commit/33d2890a6))
+- **browser:** add reachEnd, built on the visibility observer ([7150acc06](https://github.com/craft-ts/craft-ts/commit/7150acc06))
+- **browser:** add reduced motion, window size and clipboard sources ([fdecbb757](https://github.com/craft-ts/craft-ts/commit/fdecbb757))
+- **browser:** sample the recording of the window size ([bb2b82e33](https://github.com/craft-ts/craft-ts/commit/bb2b82e33))
+- **browser:** add dismissable, for outside presses and Escape ([3ce6e1e28](https://github.com/craft-ts/craft-ts/commit/3ce6e1e28))
+- **browser:** record the shown value again when a recording restarts ([227a72ad0](https://github.com/craft-ts/craft-ts/commit/227a72ad0))
+- **core:** name the correction in the missing-provider proof message ([2649fa154](https://github.com/craft-ts/craft-ts/commit/2649fa154))
+- **core:** let a generic member keep its signature through a shortcut ([b1e2c8d2b](https://github.com/craft-ts/craft-ts/commit/b1e2c8d2b))
+- **demo:** open the home page cart from "Try online" ([80a5bfd5f](https://github.com/craft-ts/craft-ts/commit/80a5bfd5f))
+- **dev-tools:** report composed text and arithmetic in reactive template bindings ([87f283113](https://github.com/craft-ts/craft-ts/commit/87f283113))
+- **dev-tools:** report a redundant craftAwait around a returned HTTP request ([12bdb267f](https://github.com/craft-ts/craft-ts/commit/12bdb267f))
+- **docs-herbier:** present the framework with one sentence and describe pages to crawlers ([bf18e5ea4](https://github.com/craft-ts/craft-ts/commit/bf18e5ea4))
+- **i18n:** accept a Craft reader as a translation parameter ([56f5cfbae](https://github.com/craft-ts/craft-ts/commit/56f5cfbae))
+- **router:** set the page language from the head of a route ([0b1f00861](https://github.com/craft-ts/craft-ts/commit/0b1f00861))
+
+#### 🩹 Fixes
+
+- **ai:** do not report the recorder's own storage keys as withheld ([04863cd33](https://github.com/craft-ts/craft-ts/commit/04863cd33))
+- **ai:** release app start resources when the application is destroyed ([c6e091078](https://github.com/craft-ts/craft-ts/commit/c6e091078))
+- **ai:** destroy the debug session with its application ([895071397](https://github.com/craft-ts/craft-ts/commit/895071397))
+- **ai:** keep the debug capture off the server page ([c8c9e58a3](https://github.com/craft-ts/craft-ts/commit/c8c9e58a3))
+- **ai:** let producers record their value again when a recording starts ([eb042b027](https://github.com/craft-ts/craft-ts/commit/eb042b027))
+- **component:** write the text of style, script, textarea and title without markers ([78236c30a](https://github.com/craft-ts/craft-ts/commit/78236c30a))
+- **component:** a list row holding an asyncStateNode no longer renders in a loop ([efc637147](https://github.com/craft-ts/craft-ts/commit/efc637147))
+- ⚠️ **component:** a component call in a template callback still requires its inputs ([7014d180e](https://github.com/craft-ts/craft-ts/commit/7014d180e))
+- **component:** do not report an input its service reads later ([dd7e30169](https://github.com/craft-ts/craft-ts/commit/dd7e30169))
+- **core:** keep the schema members of a state that takes an insertion ([7c9c236be](https://github.com/craft-ts/craft-ts/commit/7c9c236be))
+- **core:** keep storing a number while a numeric field is typed through a partial value ([82dd0ccfc](https://github.com/craft-ts/craft-ts/commit/82dd0ccfc))
+- **core:** remove the correlation id popstate listener on destroy ([b01b41205](https://github.com/craft-ts/craft-ts/commit/b01b41205))
+- **core:** release random runtime overrides in any order ([9e8f65250](https://github.com/craft-ts/craft-ts/commit/9e8f65250))
+- **core:** word the application-level provider message like the route one ([a0092faa3](https://github.com/craft-ts/craft-ts/commit/a0092faa3))
+- **core:** keep one type for the members of a state holding a union ([b793cf56f](https://github.com/craft-ts/craft-ts/commit/b793cf56f))
+- ⚠️ **core:** refuse a public form field where a direct CraftField is expected ([03cf47415](https://github.com/craft-ts/craft-ts/commit/03cf47415))
+- **core:** count a slow list as one wave in the loop guard ([7a400e7c7](https://github.com/craft-ts/craft-ts/commit/7a400e7c7))
+- **core:** do not count the first loader run of an instance as a restart ([04db757ec](https://github.com/craft-ts/craft-ts/commit/04db757ec))
+- **dashboard:** translate recipe run statuses ([c2c0ab8c7](https://github.com/craft-ts/craft-ts/commit/c2c0ab8c7))
+- **demo:** read the restricted value as a plain string in its label ([e5817b02c](https://github.com/craft-ts/craft-ts/commit/e5817b02c))
+- **dev-tools:** treat fieldErrorNode handlers like catchNode handlers ([2f7a00a10](https://github.com/craft-ts/craft-ts/commit/2f7a00a10))
+- **dev-tools:** report an imported helper only when its body returns written text ([8ae0af94a](https://github.com/craft-ts/craft-ts/commit/8ae0af94a))
+- **dev-tools:** accept the storage boundary in a service loader and name the insertion pipe ([8a31aedf5](https://github.com/craft-ts/craft-ts/commit/8a31aedf5))
+- **docs:** serve the Markdown pages llms.txt links to ([fe043d19f](https://github.com/craft-ts/craft-ts/commit/fe043d19f))
+- **docs-ui:** keep the home title on screen beside tall code ([b236dffc8](https://github.com/craft-ts/craft-ts/commit/b236dffc8))
+- **i18n:** check I18n.translate like the translator it calls ([95ec6a385](https://github.com/craft-ts/craft-ts/commit/95ec6a385))
+- **packaging:** keep the build's temporary files out of the shared node_modules ([38f7687b0](https://github.com/craft-ts/craft-ts/commit/38f7687b0))
+- **release:** let a private package follow any version of the group ([7ac4afca8](https://github.com/craft-ts/craft-ts/commit/7ac4afca8))
+- **session-trace:** declare where typecheck writes so a cached run restores it ([ea9d576ac](https://github.com/craft-ts/craft-ts/commit/ea9d576ac))
+
+#### ⚠️ Breaking Changes
+
+- **core:** refuse a public form field where a direct CraftField is expected ([03cf47415](https://github.com/craft-ts/craft-ts/commit/03cf47415))
+  a field read through a service shortcut is no longer
+  assignable to CraftField. Give a declared selector, or type the input
+  YieldableReactiveProperties<CraftFieldTree<T>> and read it with yield\*.
+- **component:** a component call in a template callback still requires its inputs ([7014d180e](https://github.com/craft-ts/craft-ts/commit/7014d180e))
+
+### ❤️ Thank You
+
+- Romain
+
 ## 0.21.0 (2026-12-27)
 
 ### 🚀 Features

@@ -18,6 +18,7 @@ import {
   craftMethod,
   craftService,
   craftSleep,
+  deepYieldable,
   insertReactOnMutation,
   insertQueryPipe,
   mutation,
@@ -196,6 +197,8 @@ export const { PlaygroundView, providePlaygroundView } = craftService(
       const _pgtodosvalue = yield* pg.todos.value();
       return (_pgtodosvalue ?? []).map((todo) => ({
         ...todo,
+        icon: TODO_ICONS[String(todo.completed)],
+        textState: TODO_STATE[String(todo.completed)],
         deleteLabel: `Delete ${todo.title}`,
       }));
     });
@@ -245,7 +248,7 @@ const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
     div(
       { class: example.list },
       forNode(
-        PlaygroundView.todos,
+        deepYieldable(PlaygroundView.todos),
         { track: (todo) => todo.id, empty: () => p('No todos yet.') },
         (todo) =>
           div({ class: example.item }, [
@@ -256,25 +259,17 @@ const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
                 'data-variant': 'link',
                 type: 'button',
                 *click() {
-                  yield* PlaygroundView.pg.toggleTodo.mutate(
-                    (yield* todo()).id,
-                  );
+                  yield* PlaygroundView.pg.toggleTodo.mutate(yield* todo.id());
                 },
               },
-              function* () {
-                return TODO_ICONS[String((yield* todo()).completed)];
-              },
+              todo.icon,
             ),
             span(
               {
                 class: example.itemTitle,
-                'data-exampleText': function* () {
-                  return TODO_STATE[String((yield* todo()).completed)];
-                },
+                'data-exampleText': todo.textState,
               },
-              function* () {
-                return (yield* todo()).title;
-              },
+              todo.title,
             ),
             button(
               'delete',
@@ -282,13 +277,9 @@ const PlaygroundComponent = craftComponent('PlaygroundComponent', () =>
                 class: buttonUi.root,
                 'data-variant': 'link',
                 type: 'button',
-                'aria-label': function* () {
-                  return (yield* todo()).deleteLabel;
-                },
+                'aria-label': todo.deleteLabel,
                 *click() {
-                  yield* PlaygroundView.pg.deleteTodo.mutate(
-                    (yield* todo()).id,
-                  );
+                  yield* PlaygroundView.pg.deleteTodo.mutate(yield* todo.id());
                 },
               },
               '🗑️',

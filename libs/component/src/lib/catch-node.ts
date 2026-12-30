@@ -7,9 +7,11 @@ import {
   type ComponentExceptionHandlerDefinition,
   type ComponentExceptionHandlerEntry,
   type ComponentExceptionHandlerOptions,
-  type CraftDirective,
 } from './types';
-import type { CraftNodeChildren } from './render/vnode';
+import type {
+  CraftNodeChildren,
+  CraftNodeChildrenDependencies,
+} from './render/vnode';
 
 export const CATCH_NODE_DIRECTIVE = Symbol('craft-catch-node-directive');
 
@@ -66,14 +68,19 @@ export function resolveCatchHandler(
   };
 }
 
-export type CatchDirective<Handlers extends CatchHandlers> = CraftDirective &
-  ComponentOperator<readonly [], Extract<keyof Handlers, string>> & {
-    readonly [COMPONENT_CATCH_NODE]: true;
-    readonly [CATCH_NODE_DIRECTIVE]: {
-      readonly handlers: Handlers;
-      readonly position: CatchPosition;
-    };
+export type CatchDirective<Handlers extends CatchHandlers> = ComponentOperator<
+  readonly [],
+  Extract<keyof Handlers, string>,
+  // The fallback is built where the directive is applied: what its handlers
+  // read is needed there.
+  CraftNodeChildrenDependencies<CatchHandlerChildren<Handlers[keyof Handlers]>>
+> & {
+  readonly [COMPONENT_CATCH_NODE]: true;
+  readonly [CATCH_NODE_DIRECTIVE]: {
+    readonly handlers: Handlers;
+    readonly position: CatchPosition;
   };
+};
 
 /** A template boundary which keeps its source block and inserts a fallback. */
 export const catchNode = {

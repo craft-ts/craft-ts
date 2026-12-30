@@ -138,7 +138,6 @@ export const SuitePage = craftComponent('SuitePage', function* () {
     },
     function* () {
       const archive = yield* GoldenSuiteArchive();
-      // oxlint-disable-next-line craft-ts/require-i18n-text -- the helper translates its own text
       return replayStatusLine(
         yield* archive.suiteRun.replaying(),
         yield* archive.suiteRun.replayUnreachable(),

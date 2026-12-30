@@ -7,10 +7,18 @@ import type {
   CraftNodeDependencies,
   CraftNodeChildrenHandledExceptionCodes,
   CraftNodeChildren,
+  AppliedCraftNodeDirective,
   ElementNode,
+  PipedCraftNodeDirective,
   RequireCaughtComponentExceptions,
 } from './render/vnode';
-import type { Yieldable } from '@craft-ts/core';
+import type {
+  CraftLinkAddressCarrier,
+  CraftNavigationNeedMap,
+  EmptyChannels,
+  Yieldable,
+} from '@craft-ts/core';
+import { ɵcraftNamedLink } from '@craft-ts/core/internal';
 import { ɵElementVNode } from './render/vnode';
 
 type ClassValueResult =
@@ -212,6 +220,32 @@ type HProps<PropsOrChildren> = PropsOrChildren extends object
     : PropsOrChildren
   : Readonly<Record<never, never>>;
 
+type HElement<
+  Tag extends ElementTagName,
+  Props extends object,
+  Children extends CraftNodeChildren,
+> = ElementNode<
+  CraftNodeDependencies<Props, Children>,
+  Tag,
+  Props,
+  Children,
+  undefined,
+  string,
+  CraftNodeChildrenHandledExceptionCodes<Children>,
+  never
+>;
+
+/** `h('a', …)` follows the rule of `a(…)`: without an address, not a child. */
+type HNode<
+  Tag extends ElementTagName,
+  Props extends object,
+  Children extends CraftNodeChildren,
+> = [Tag] extends ['a']
+  ? HasHref<Props> extends true
+    ? HElement<Tag, Props, Children>
+    : CraftIncompleteLink<HElement<Tag, Props, Children>>
+  : HElement<Tag, Props, Children>;
+
 export function h<
   Tag extends ElementTagName,
   const PropsOrChildren extends
@@ -222,20 +256,10 @@ export function h<
   tag: Tag,
   propsOrChildren?: PropsOrChildren,
   maybeChildren?: MaybeChildren,
-): ElementNode<
-  CraftNodeDependencies<
-    HProps<PropsOrChildren>,
-    HChildren<Tag, PropsOrChildren, MaybeChildren>
-  >,
+): HNode<
   Tag,
   HProps<PropsOrChildren>,
-  HChildren<Tag, PropsOrChildren, MaybeChildren>,
-  undefined,
-  string,
-  CraftNodeChildrenHandledExceptionCodes<
-    HChildren<Tag, PropsOrChildren, MaybeChildren>
-  >,
-  never
+  HChildren<Tag, PropsOrChildren, MaybeChildren>
 > {
   const props = looksLikeChildren(propsOrChildren)
     ? {}
@@ -254,20 +278,10 @@ export function h<
   if (phaseSource !== undefined && phaseSource !== null) {
     registerAsyncPhase(vnode, phaseSource);
   }
-  return vnode as unknown as ElementNode<
-    CraftNodeDependencies<
-      HProps<PropsOrChildren>,
-      HChildren<Tag, PropsOrChildren, MaybeChildren>
-    >,
+  return vnode as unknown as HNode<
     Tag,
     HProps<PropsOrChildren>,
-    HChildren<Tag, PropsOrChildren, MaybeChildren>,
-    undefined,
-    string,
-    CraftNodeChildrenHandledExceptionCodes<
-      HChildren<Tag, PropsOrChildren, MaybeChildren>
-    >,
-    never
+    HChildren<Tag, PropsOrChildren, MaybeChildren>
   >;
 }
 
@@ -377,13 +391,13 @@ export interface TagHelper<Tag extends ElementTagName> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeDependencies<NoInfer<Props>, Children>,
+    CraftNodeDependencies<NoInfer<Props>, NoInfer<Children>>,
     Tag,
     NoInfer<Props>,
-    Children,
+    NoInfer<Children>,
     string | undefined,
     string,
-    CraftNodeChildrenHandledExceptionCodes<Children>,
+    CraftNodeChildrenHandledExceptionCodes<NoInfer<Children>>,
     never
   >;
   <const Name extends string, const Props extends ElementPropsContext<Tag>>(
@@ -529,7 +543,7 @@ export type InputNode<
   Children extends CraftNodeChildren,
   Name extends string | undefined = string | undefined,
 > = ElementNode<
-  CraftNodeChildrenDependencies<Children>,
+  CraftNodeDependencies<Props, Children>,
   'input',
   NoInfer<Props>,
   Children,
@@ -539,16 +553,44 @@ export type InputNode<
   never
 >;
 
+/**
+ * Infers `Props` from an argument without adding anything to what it accepts:
+ * TypeScript infers into both branches, and the resolved one is `unknown`. The
+ * attributes therefore stay checked, and completed, by `InputCallProps` alone.
+ */
+type InferredFrom<Props> = [Props] extends [never] ? Props : unknown;
+
+/**
+ * The attributes received, whichever position they came in. Without a name,
+ * `Name` is inferred as `string | undefined`: both positions then count, and the
+ * one left out is `{}`.
+ */
+type ReceivedInputProps<Name, Unnamed extends object, Named extends object> = [
+  Name,
+] extends [string]
+  ? Named
+  : [keyof HProps<Named>] extends [never]
+    ? HProps<Unnamed>
+    : HProps<Unnamed> & HProps<Named>;
+
 export interface InputTagHelper {
   <
     const T extends InputTypeArg = 'text',
     const Name extends string | undefined = undefined,
+    const Unnamed extends object = {},
+    const Named extends object = {},
   >(
-    first?: InputCallProps<T> | Name | CraftNodeChildren | null,
-    second?: Name extends string ? InputCallProps<T> | null : CraftNodeChildren,
+    first?:
+      | (InputCallProps<T> & InferredFrom<Unnamed>)
+      | Name
+      | CraftNodeChildren
+      | null,
+    second?: Name extends string
+      ? (InputCallProps<T> & InferredFrom<Named>) | null
+      : CraftNodeChildren,
     third?: CraftNodeChildren,
   ): InputNode<
-    InputCallProps<T>,
+    NoInfer<ReceivedInputProps<Name, Unnamed, Named>>,
     Name extends string ? readonly [] : CraftNodeChildren,
     Name
   >;
@@ -576,22 +618,22 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<Children>,
+    CraftNodeDependencies<NoInfer<Props>, NoInfer<Children>>,
     Tag,
-    Props,
-    Children,
+    NoInfer<Props>,
+    NoInfer<Children>,
     string | undefined,
     string,
-    CraftNodeChildrenHandledExceptionCodes<Children>,
+    CraftNodeChildrenHandledExceptionCodes<NoInfer<Children>>,
     never
   >;
   <const Name extends string, const Props extends object>(
     name: Name,
     props: WithRequiredAlt<Tag, Props>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<readonly []>,
+    CraftNodeDependencies<NoInfer<Props>, readonly []>,
     Tag,
-    Props,
+    NoInfer<Props>,
     readonly [],
     Name,
     string,
@@ -609,9 +651,9 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
       CraftNodeChildren &
       RequireCaughtComponentExceptions<NoInfer<Children>>,
   ): ElementNode<
-    CraftNodeChildrenDependencies<Children>,
+    CraftNodeDependencies<NoInfer<Props>, Children>,
     Tag,
-    Props,
+    NoInfer<Props>,
     Children,
     Name,
     string,
@@ -620,7 +662,228 @@ export interface RequiredAltTagHelper<Tag extends 'img' | 'area'> {
   >;
 }
 
-export const a = tagHelper('a');
+type AnchorProps = ElementPropsContext<'a'> & {
+  /**
+   * What the link gives to its navigation: an object, or the function or the
+   * generator that reads it. `null` while it is not known: the link then leads
+   * nowhere.
+   */
+  readonly data?: object;
+  /** The address of a link is its `href`, where the types see it. */
+  readonly attrs?: {
+    readonly href?: 'Write href beside attrs: the types must see the address of a link';
+  };
+};
+
+/** Whether every form of the props has an address: `undefined` is none. */
+type HasHref<Props> = [
+  Props extends { readonly href: infer Href }
+    ? Extract<Href, undefined>
+    : Props,
+] extends [never]
+  ? true
+  : false;
+
+/**
+ * `data: undefined` written as is, no service will ever give this data; and a
+ * reader that waits for an argument.
+ */
+type WrittenDataCheck<Props> = Props extends { readonly data: undefined }
+  ? {
+      readonly ERROR_this_link_gives_no_data: 'Remove data, or read it from a service: data: Service.field';
+    }
+  : Props extends { readonly data?: infer Source }
+    ? [ReaderWithArgument<Source>] extends [never]
+      ? unknown
+      : {
+          readonly data?: 'The link calls this function without argument. Fix: data: () => read(row)';
+        }
+    : unknown;
+
+/** A function the link cannot call: it needs what nobody gives it. */
+type ReaderWithArgument<Source> = Source extends (...args: never[]) => unknown
+  ? Source extends () => unknown
+    ? never
+    : Source
+  : never;
+
+/**
+ * What a named link gives to the route: what `data` is, or returns. A link that
+ * may have no `data` gives `{}` then, like one written without it.
+ */
+type NavigationDataOf<Props> = Props extends unknown
+  ? 'data' extends keyof Props
+    ? LinkDataFrom<Props['data']>
+    : {}
+  : never;
+
+type LinkDataFrom<Source> = Source extends (...args: never[]) => infer Result
+  ? NonNullable<
+      Result extends Generator<unknown, infer Returned, never>
+        ? Returned
+        : Result
+    >
+  : object extends Source
+    ? {}
+    : Source extends undefined
+      ? {}
+      : NonNullable<Source>;
+
+/** With an `href`, the name is only a name; without one, it is a navigation. */
+type NamedLinkNeed<Name extends string, Props> =
+  HasHref<Props> extends true
+    ? never
+    : CraftNavigationNeedMap<Name, NavigationDataOf<Props>>;
+
+/** The node, once the directive is on it. */
+type PipedLink<Node, Directive extends LinkDirective> =
+  Node extends ElementNode<
+    infer Dependencies,
+    infer Tag,
+    infer Props,
+    infer Children,
+    infer LocalName,
+    infer Exceptions,
+    infer _Handled,
+    infer FieldExceptions,
+    infer PendingSources,
+    infer SettledExceptions
+  >
+    ? PipedCraftNodeDirective<
+        Dependencies,
+        Exceptions,
+        FieldExceptions,
+        Directive,
+        PendingSources,
+        SettledExceptions,
+        EmptyChannels,
+        Tag,
+        Props,
+        Children,
+        LocalName
+      >
+    : never;
+
+type LinkDirective = AppliedCraftNodeDirective['directive'];
+
+/**
+ * A link that cannot be a child yet. `.pipe(CraftRouterLink(…))` completes it;
+ * any other directive leaves it incomplete.
+ */
+export interface CraftIncompleteLink<Node> {
+  readonly ERROR_this_link_leads_nowhere: "Name its navigation, a('back', …), or give it an href, a({ href: '…' }, …)";
+  readonly pipe: <Directive extends LinkDirective>(
+    directive: Directive,
+  ) => keyof CraftLinkAddressCarrier extends keyof Directive
+    ? PipedLink<Node, Directive>
+    : CraftIncompleteLink<PipedLink<Node, Directive>>;
+}
+
+type AnchorNode<
+  Props extends object,
+  Children extends CraftNodeChildren,
+  Name extends string | undefined,
+  Need extends object = never,
+> = ElementNode<
+  CraftNodeDependencies<Props, Children> | Need,
+  'a',
+  Props,
+  Children,
+  Name,
+  string,
+  CraftNodeChildrenHandledExceptionCodes<Children>,
+  never
+>;
+
+/**
+ * A link says where it leads in one of two ways:
+ *
+ * - `a('back', …)` names its navigation, which the route answers in
+ *   `handleNavigations`, with what `data` gives;
+ * - `a({ href: 'https://…' }, …)` leaves the application, or goes to an anchor
+ *   of the page. A name given beside an `href` only names the link.
+ */
+export interface AnchorTagHelper {
+  <const Children extends CraftNodeChildren = CraftNodeChildren>(
+    children?: Children &
+      CraftNodeChildren &
+      RequireCaughtComponentExceptions<NoInfer<Children>>,
+  ): CraftIncompleteLink<
+    AnchorNode<Record<never, never>, Children, string | undefined>
+  >;
+  <
+    const Props extends AnchorProps,
+    const Children extends CraftNodeChildren = CraftNodeChildren,
+  >(
+    props: Props | null,
+    children?: Children &
+      CraftNodeChildren &
+      RequireCaughtComponentExceptions<NoInfer<Children>>,
+  ): HasHref<Props> extends true
+    ? AnchorNode<NoInfer<Props>, Children, string | undefined>
+    : CraftIncompleteLink<
+        AnchorNode<NoInfer<Props>, Children, string | undefined>
+      >;
+  <const Name extends string, const Props extends AnchorProps>(
+    name: Name,
+    props: (Props & WrittenDataCheck<NoInfer<Props>>) | null,
+  ): AnchorNode<
+    NoInfer<Props>,
+    readonly [],
+    Name,
+    NamedLinkNeed<Name, NoInfer<Props>>
+  >;
+  <
+    const Name extends string,
+    const Props extends AnchorProps,
+    const Children extends CraftNodeChildren,
+  >(
+    name: Name,
+    props: (Props & WrittenDataCheck<NoInfer<Props>>) | null,
+    children: Children &
+      CraftNodeChildren &
+      RequireCaughtComponentExceptions<NoInfer<Children>>,
+  ): AnchorNode<
+    NoInfer<Props>,
+    Children,
+    Name,
+    NamedLinkNeed<Name, NoInfer<Props>>
+  >;
+}
+
+/** Whether what follows a string is its props: the string is then a name. */
+function isNamedLinkProps(
+  second: unknown,
+): second is { readonly data?: object; readonly href?: unknown } | null {
+  return (
+    second === null ||
+    (typeof second === 'object' &&
+      !Array.isArray(second) &&
+      !('kind' in second))
+  );
+}
+
+function anchorHelper(anchor: TagHelper<'a'>): AnchorTagHelper;
+function anchorHelper(anchor: TagHelper<'a'>): object {
+  return (
+    first?: string | AnchorProps | CraftNodeChildren | null,
+    // `unknown`: its narrowed type would cost every program that has a link.
+    second?: unknown,
+    third?: CraftNodeChildren,
+  ) => {
+    if (typeof first !== 'string' || !isNamedLinkProps(second)) {
+      return anchor(first as never, second as never);
+    }
+    const { data, ...props } = second ?? {};
+    const link = anchor(first, props, third as never);
+    return props.href === undefined
+      ? link.pipe(ɵcraftNamedLink(first, data))
+      : link;
+  };
+}
+
+// Pure: an application that has no link leaves the router out of its bundle.
+export const a = /* @__PURE__ */ anchorHelper(/* @__PURE__ */ tagHelper('a'));
 export const article = tagHelper('article');
 export const aside = tagHelper('aside');
 export const button = tagHelper('button');

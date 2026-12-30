@@ -6,6 +6,7 @@ import {
   createBrowserPlatform,
   createCraftRenderIdentity,
   primeCraftTransferSnapshot,
+  type CheckedAppConfig,
   type CraftTransferSnapshot,
 } from '@craft-ts/core';
 import {
@@ -19,6 +20,7 @@ import {
 import {
   type CraftAppRef,
   type BootstrapCraftOptions,
+  type CraftBootConfig,
   ɵcreateCraftApplicationInjector,
   ɵstartCraftApp,
 } from './bootstrap';
@@ -35,10 +37,13 @@ import { CRAFT_TRANSFER_SCRIPT_ID } from './server-render';
 import { capturePreHydrationInput } from './pre-hydration-input';
 import { CRAFT_COMPONENT, type CraftComponent } from './types';
 
-export type HydrateCraftOptions = BootstrapCraftOptions &
+export type HydrateCraftOptions<
+  Config = CraftBootConfig,
+  Props extends object = object,
+> = BootstrapCraftOptions<Config> &
   Readonly<{
     snapshot?: CraftTransferSnapshot;
-    props?: object;
+    props?: Props;
     onMismatch?: (error: HydrationMismatchError) => void;
     removeTransferScript?: boolean;
   }>;
@@ -63,8 +68,14 @@ function restoreAddress(win: Window, path: string): void {
  * A promise or a stream returned by a start function delays the claim: the
  * server HTML stays visible but inert until `ready` resolves.
  */
-export function hydrateCraft(
-  options: HydrateCraftOptions,
+export function hydrateCraft<
+  const Config extends CraftBootConfig,
+  Props extends object = {},
+>(
+  options: HydrateCraftOptions<
+    CheckedAppConfig<Config, Extract<keyof Props, string>>,
+    Props
+  >,
 ): HydratedCraftAppRef {
   const host =
     options.host ?? document.querySelector('craft-root') ?? document.body;
@@ -78,7 +89,7 @@ export function hydrateCraft(
   const platform = createBrowserPlatform(win, { hydrating: true });
   const hydrationRuntime = createHydrationRuntime();
   const injector = ɵcreateCraftApplicationInjector(
-    options.config,
+    options.config as CraftBootConfig,
     [
       provideCraftPlatform(platform),
       provideCraftHydrationRuntime(hydrationRuntime),

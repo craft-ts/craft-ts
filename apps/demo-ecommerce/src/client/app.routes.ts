@@ -4,9 +4,16 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
+  historyBack,
+  type CraftRouteRegistry,
 } from '@craft-ts/core';
 import { catalogueQueryParams } from './catalogue-query-params';
+import {
+  orderIdPathParam,
+  paidTotalQueryParams,
+} from './order-confirmation-params';
 import { productIdPathParam } from './product-id-path-params';
+import { StorefrontView, provideStorefrontView } from './storefront-view';
 import { provideCartLogsPageState } from './cart-logs-state';
 
 export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
@@ -14,6 +21,17 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./home-page')).then((module) => module.HomePage),
     ),
+    handleNavigations: {
+      openShop: () => ({ to: 'catalogue' }),
+      openProduct: ({ productId, kind }) =>
+        kind === 'formule'
+          ? { to: 'formule/:productId', params: { productId } }
+          : { to: 'produit/:productId', params: { productId } },
+      composeFormula: () => ({
+        to: 'formule/:productId',
+        params: { productId: 'pause-cafe' },
+      }),
+    },
   }),
   craftRoute(
     'catalogue',
@@ -24,6 +42,12 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
         ),
       ),
       queryParams: [catalogueQueryParams],
+      handleNavigations: {
+        openProduct: ({ productId, kind }) =>
+          kind === 'formule'
+            ? { to: 'formule/:productId', params: { productId } }
+            : { to: 'produit/:productId', params: { productId } },
+      },
     },
     {
       // La page affiche elle-même la panne et propose de réessayer : rester.
@@ -36,12 +60,25 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./product-page')).then((module) => module.ProductPage),
     ),
+    handleNavigations: {
+      back: () => historyBack({ fallback: { to: 'catalogue' } }),
+      openShop: () => ({ to: 'catalogue' }),
+      openProduct: ({ productId, kind }) =>
+        kind === 'formule'
+          ? { to: 'formule/:productId', params: { productId } }
+          : { to: 'produit/:productId', params: { productId } },
+    },
     pathParams: { productId: productIdPathParam },
   }),
   craftRoute('formule/:productId', {
     ...loadCraftComponent(({ withRetry }) =>
       withRetry(import('./formula-page')).then((module) => module.FormulaPage),
     ),
+    handleNavigations: {
+      back: () => historyBack({ fallback: { to: 'catalogue' } }),
+      openShop: () => ({ to: 'catalogue' }),
+      formulaAdded: () => ({ to: 'panier' }),
+    },
     pathParams: { productId: productIdPathParam },
   }),
   craftRoute('panier', {
@@ -62,6 +99,25 @@ export const { ecommerceRoutes: appRoutes } = craftRoutes('ecommerce', [
         (module) => module.CheckoutPage,
       ),
     ),
+    navigateWhen: {
+      orderPlaced: function* () {
+        const order = yield* StorefrontView.placeOrderProcess.placedOrder();
+        return order
+          ? {
+              to: 'merci/:orderId',
+              params: { orderId: order.id },
+              queryParams: { total: order.total },
+            }
+          : undefined;
+      },
+    },
+  }).withProviders(() => [provideStorefrontView()]),
+  craftRoute('merci/:orderId', {
+    ...loadCraftComponent(({ withRetry }) =>
+      withRetry(import('./thanks-page')).then((module) => module.ThanksPage),
+    ),
+    pathParams: { orderId: orderIdPathParam },
+    queryParams: [paidTotalQueryParams],
   }),
   craftRoute('connexion', {
     ...loadCraftComponent(({ withRetry }) =>
@@ -87,13 +143,15 @@ type EcommerceRoutePath =
   | 'panier'
   | 'panier-logs'
   | 'paiement'
+  | 'merci/:orderId'
   | 'connexion'
   | 'admin';
 
 declare module '@craft-ts/core' {
   interface CraftRouterRoutesRegistry {
-    Ecommerce: readonly {
-      [Path in EcommerceRoutePath]: { path: Path };
-    }[EcommerceRoutePath][];
+    Ecommerce: CraftRouteRegistry<
+      EcommerceRoutePath,
+      { 'merci/:orderId': { queryParams: { total: string | number } } }
+    >;
   }
 }

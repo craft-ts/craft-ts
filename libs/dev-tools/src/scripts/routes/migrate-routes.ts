@@ -359,16 +359,6 @@ export function migrateRoutesSourceFile(
 
     if (hasBlockingAngularRoute(array, context, '')) continue;
 
-    if (options.parentMount && options.parentNames === undefined) {
-      diagnostics.push({
-        code: 'PARENT_CONTEXT_UNKNOWN',
-        filePath: sourceFile.getFilePath(),
-        routePath: options.parentMount,
-        message:
-          'Le contexte DI du parent n’est pas déclaré. Passez --parent-names (une valeur vide confirme explicitement qu’aucun provider nommé n’est hérité).',
-      });
-    }
-
     const arrayTextBefore = array.getText();
     for (const element of [...array.getElements()]) {
       if (Node.isObjectLiteralExpression(element)) {
@@ -404,7 +394,6 @@ export function migrateRoutesSourceFile(
         '@craft-ts/component',
       );
     if (options.parentMount) ensureTypeImport(sourceFile, 'ParentRoutes');
-    addDiCheck(sourceFile, exportedName, collectionName, options.parentNames);
     removeUnusedAngularRoutesImport(sourceFile);
     migratedCollections.push(exportedName);
   }
@@ -852,24 +841,6 @@ function resolveModuleSourceFile(
   return undefined;
 }
 
-function addDiCheck(
-  sourceFile: SourceFile,
-  routesName: string,
-  collectionName: string,
-  parentNames: readonly string[] | undefined,
-): void {
-  ensureTypeImport(sourceFile, 'CanRun');
-  ensureTypeImport(sourceFile, 'ValidateCascadeRoutesFile');
-  ensureTypeImport(sourceFile, 'Router', '@angular/router');
-  const suffix = toPascalCase(collectionName);
-  const names = parentNames?.length
-    ? parentNames.map((name) => JSON.stringify(name)).join(' | ')
-    : 'never';
-  sourceFile.addStatements(
-    `\ntype _Check${suffix}DI = ValidateCascadeRoutesFile<${names}, Router, typeof ${routesName}>;\nexport type _CanRun${suffix} = CanRun<_Check${suffix}DI>;`,
-  );
-}
-
 function ensureValueImport(
   sourceFile: SourceFile,
   name: string,
@@ -1002,11 +973,6 @@ function toCamelCase(value: string): string {
   return value.replace(/[-_.]+([a-zA-Z0-9])/g, (_, character: string) =>
     character.toUpperCase(),
   );
-}
-
-function toPascalCase(value: string): string {
-  const camel = toCamelCase(value);
-  return camel.charAt(0).toUpperCase() + camel.slice(1);
 }
 
 function joinRoute(parent: string, child: string): string {

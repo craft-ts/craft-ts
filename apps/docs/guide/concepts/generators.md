@@ -1,3 +1,7 @@
+---
+description: "Why CraftTS uses generators: each yield* records a dependency in the type, so the compiler and the tests can see it."
+---
+
 # Generators and `yield*`
 
 `yield*` is the one mechanism the whole library rests on. This page explains what
@@ -23,7 +27,7 @@ const { TaskList } = craftService(
 );
 ```
 
-Everything downstream reads that type: the route DI check, the testing register,
+Everything downstream reads that type: the start check, the testing register,
 the dependency snapshot.
 
 ## The rule

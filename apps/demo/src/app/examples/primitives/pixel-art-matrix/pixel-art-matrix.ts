@@ -16,6 +16,7 @@ import {
   longPress,
   state,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
 import { example } from '../../shared/example.style';
@@ -193,7 +194,7 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
     div(
       { class: pixel.matrix },
       forNode(
-        PixelArtMatrixView.grid.displayGrid,
+        deepYieldable(PixelArtMatrixView.grid.displayGrid),
         { track: trackGridRow },
         (row, rowIndex) =>
           div({ class: pixel.row, 'data-testid': 'matrix-row' }, [
@@ -205,14 +206,12 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
                 style: function* () {
                   return assign(pixelVars.fill, (yield* cell()).fill);
                 },
-                'aria-label': function* () {
-                  return (yield* cell()).positionLabel;
-                },
+                'aria-label': cell.positionLabel,
                 longPressDuration: LONG_PRESS_DURATION_MS,
                 *onLongPress() {
                   yield* PixelArtMatrixView.grid.paintColumn(
                     yield* columnIndex(),
-                    (yield* cell()).color,
+                    yield* cell.color(),
                   );
                 },
                 *click() {
@@ -225,7 +224,7 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
                   event.preventDefault();
                   yield* PixelArtMatrixView.grid.paintRow(
                     yield* rowIndex(),
-                    (yield* cell()).color,
+                    yield* cell.color(),
                   );
                 },
               }).pipe(longPress),

@@ -7,9 +7,7 @@ import {
   craftExceptionHandler,
   craftRoute,
   craftRoutes,
-  type CanRun,
   type ParentRoutes,
-  type ValidateCascadeRoutesFile,
 } from '@craft-ts/core';
 
 // --- Effect UI examples ----------------------------------------------------
@@ -205,15 +203,3 @@ export const { effectUiRoutes, EffectPeopleQueryParams } = craftRoutes(
 ).withParent<ParentRoutes<'effect-ui'>>();
 
 assertExhaustiveRouteExceptions(effectUiRoutes);
-
-// One DI proof for every page of the collection. The collection is mounted
-// under `effect-ui` with no provider of its own, so each page may rely on the
-// router services and on what its route provides (`queryParams`, `pathParams`,
-// `.withProviders(...)`), nothing else.
-type _CanRunEffectUiRoutes = CanRun<
-  ValidateCascadeRoutesFile<
-    'CraftRouter' | 'CraftActivatedRoute',
-    never,
-    typeof effectUiRoutes
-  >
->;

@@ -18,6 +18,7 @@ import {
   CraftRouterLink,
   craftComputed,
   craftService,
+  deepYieldable,
 } from '@craft-ts/core';
 import { euros, lineKey } from './shop-format';
 import { Cart, PromoClock, quantityInCart } from './shop-state';
@@ -83,6 +84,7 @@ export const { CartPageView, provideCartPageView } = craftService(
 export const CartPage = craftComponent('EcommerceCartPage', function* () {
   const cart = yield* Cart();
   const cartPage = yield* CartPageView();
+  const displayLines = deepYieldable(cartPage.displayLines);
   return main([
     span({ class: 'eyebrow' }, 'Avant de se régaler'),
     heading({ class: 'page-title' }, 'Votre panier'),
@@ -108,13 +110,11 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
           div(
             { class: 'cart-lines' },
             forNode(
-              cartPage.displayLines,
+              displayLines,
               { track: (line) => lineKey(line.line) },
               (line) =>
                 article({ class: 'cart-line' }, [
-                  productVisual(function* () {
-                    return (yield* line()).product;
-                  }, 'thumb'),
+                  productVisual(line.product, 'thumb'),
                   div({ class: 'cart-line-info' }, [
                     strong(function* () {
                       return (
@@ -122,9 +122,7 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
                         'Produit retiré de la carte'
                       );
                     }),
-                    span({ class: 'muted' }, function* () {
-                      return (yield* line()).summaryLabel;
-                    }),
+                    span({ class: 'muted' }, line.summaryLabel),
                     div({ class: 'stepper', 'data-size': 'compact' }, [
                       button(
                         'line-decrease',
@@ -134,7 +132,7 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
                           'aria-label': 'Retirer un exemplaire',
                           *click() {
                             yield* cart.cartLines.decreaseLine(
-                              lineKey((yield* line()).line),
+                              lineKey(yield* line.line()),
                             );
                           },
                         },
@@ -149,12 +147,10 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
                           type: 'button',
                           class: 'stepper-button',
                           'aria-label': 'Ajouter un exemplaire',
-                          disabled: function* () {
-                            return (yield* line()).cannotIncrease;
-                          },
+                          disabled: line.cannotIncrease,
                           *click() {
                             yield* cart.cartLines.increaseLine(
-                              lineKey((yield* line()).line),
+                              lineKey(yield* line.line()),
                             );
                           },
                         },
@@ -163,9 +159,7 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
                     ]),
                   ]),
                   div({ class: 'cart-line-end' }, [
-                    span({ class: 'price' }, function* () {
-                      return (yield* line()).totalLabel;
-                    }),
+                    span({ class: 'price' }, line.totalLabel),
                     button(
                       'remove-line',
                       {
@@ -174,7 +168,7 @@ export const CartPage = craftComponent('EcommerceCartPage', function* () {
                         'aria-label': 'Retirer du panier',
                         *click() {
                           yield* cart.cartLines.remove(
-                            lineKey((yield* line()).line),
+                            lineKey(yield* line.line()),
                           );
                         },
                       },

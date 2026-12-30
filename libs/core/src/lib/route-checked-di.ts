@@ -3,11 +3,11 @@ import type {
   MissingProvidersFromDepsMap,
   UnknownComponentContractKey,
 } from './branded-component/branded-component';
-import type { NamedBrandedServiceProvider } from './craft-service';
 import type {
   AppConfigProvidedDependencyValuesKey,
   AppConfigProvidedServiceNamesKey,
 } from './craft-app-config';
+import type { ProvidedServiceNames } from './provided-service-names';
 import type {
   IsAnyContract,
   NamesMatchingProvidedValues,
@@ -178,7 +178,9 @@ type InjectedErrorMessage<
   Name extends string,
   Context extends string,
   Dependency,
-> = `Missing provider for the ${Name} service in ${Context}${ProviderFix<Name, Dependency>}`;
+> = Name extends `navigation:${infer Navigation}`
+  ? `Navigation "${Navigation}" is not answered in ${Context}. Fix: list "${Navigation}" in handleNavigations of this route, or of a route above it`
+  : `Missing provider for the ${Name} service in ${Context}${ProviderFix<Name, Dependency>}`;
 
 type InputErrorMessagesFromNames<
   Names extends readonly unknown[],
@@ -433,23 +435,15 @@ export type AppProvidedDependencyValuesOf<AppConfigResult> =
     : never;
 
 /**
- * Extracts the union of service names from a route's `providers` array.
+ * Extracts the service names a route's `providers` array proves. A conditional
+ * or widened list proves none (see `ProvidedServiceNames`).
  *
  * Usage:
  *   const providers = [provideMyService()] as const;
  *   type MyRouteProvidedNames = RouteProvidedServiceNamesOf<typeof providers>;
  */
 export type RouteProvidedServiceNamesOf<Providers> =
-  Providers extends readonly unknown[]
-    ? RouteProvidedServiceNamesFromEntry<Providers[number]>
-    : never;
-
-type RouteProvidedServiceNamesFromEntry<Entry> =
-  Entry extends NamedBrandedServiceProvider<infer Name, any, any>
-    ? Name
-    : Entry extends readonly unknown[]
-      ? RouteProvidedServiceNamesOf<Entry>
-      : never;
+  ProvidedServiceNames<Providers>;
 
 // -----------------------------------------------------------------------------
 // ValidateCascadeRoutesFile — one type alias per route file (zero per-route
@@ -461,7 +455,7 @@ type RouteProvidedServiceNamesFromEntry<Entry> =
 // by `RouteResolvedMissingProviderMap` inside craft-routes.ts, and the
 // component's own `provided` is folded into `GenDeps.missingProvider` at the
 // component level. So validation only needs the parent's provided names.
-type CascadeRouteEntryError<
+export type CascadeRouteEntryError<
   ParentNames extends string,
   ParentValues,
   ParentInputNames extends string,

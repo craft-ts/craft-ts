@@ -74,7 +74,6 @@ import {
 } from './render-context';
 import {
   createRenderEffect,
-  createEffectInInjector,
   executeTemplateCallback,
   readResolvedBinding,
   runResolvedAction,
@@ -122,11 +121,14 @@ class CraftNodeDirectiveMount {
     this.environmentInjector = createCraftChildInjector(
       [
         { provide: HostElementRef, useValue: new HostElementRef(element) },
-        provideCraftNodeEffectFactory((name: string, effectFn: () => void) =>
-          createEffectInInjector(
-            context.injector,
-            `node-directive-${name}`,
-            effectFn,
+        provideCraftNodeEffectFactory((name, effectFn, clear) =>
+          untracked(() =>
+            createRenderEffect(
+              context,
+              `node-directive-${name}`,
+              effectFn,
+              clear,
+            ),
           ),
         ),
         ...(context.fieldExceptionBoundary

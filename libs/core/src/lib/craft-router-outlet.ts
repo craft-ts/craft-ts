@@ -43,6 +43,10 @@ import {
   type CraftRouteLoadError,
 } from './craft-route-load-error';
 import { type CraftRouteMeta } from './craft-route-meta';
+import {
+  ɵinstallNavigateWhen,
+  ɵretryNavigateWhen,
+} from './craft-navigate-when';
 import { ɵCRAFT_HEAD_STORE } from './craft-route-head-host';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
@@ -220,6 +224,13 @@ type CraftRouteLoadErrorComponentReader = () => CraftRouteTargetInput | null;
  */
 const GUARD_ANSWER = { replaceUrl: true, ɵignoreBlockers: true } as const;
 
+let builtOutlets = 0;
+
+const hasNavigateWhen = (
+  scope: CraftRouteScope | null | undefined,
+): scope is CraftRouteScope =>
+  !!scope?.levels.some(({ meta }) => meta?.navigateWhen);
+
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
@@ -312,6 +323,8 @@ export class CraftRouterOutletController {
   /** The page of the activation under way: the outlets it mounts as it renders may use its chains. */
   private _page: CraftPageRender = { state: 'awaited' };
   private _navId = 0;
+  /** Outlets are built from the outside in: an outer one before those inside it. */
+  private readonly rank = ++builtOutlets;
   private _stayTimer: TemporalTaskHandle | null = null;
   private _blankTimer: TemporalTaskHandle | null = null;
   private _pendingCommitTimer: TemporalTaskHandle | null = null;
@@ -336,6 +349,8 @@ export class CraftRouterOutletController {
   private _showsChildrenLoadError = false;
   private readonly namedRouteLoadErrorComponent: CraftRouteLoadErrorComponentReader;
   private _frozen = false;
+  /** Live guards whose refusal is being handled: the page may be about to go. */
+  private _refusalsUnderWay = 0;
   private _displayVersion = 0;
   private _routeNavigationId: number | undefined;
 
@@ -693,6 +708,7 @@ export class CraftRouterOutletController {
           this._redirections = [];
           this.publishHead();
           this.publishRouteActivation('activated');
+          this.installNavigateWhen();
         },
         this._page,
       );
@@ -1120,6 +1136,7 @@ export class CraftRouterOutletController {
           this._redirections = [];
           this.publishHead();
           this.publishRouteActivation('activated');
+          this.installNavigateWhen();
         },
         this._page,
       );
@@ -1287,6 +1304,41 @@ export class CraftRouterOutletController {
     }
   }
 
+  /** The page is there: follows the reasons its routes give to leave it. */
+  private installNavigateWhen(): void {
+    const scope = this._scope;
+    if (
+      !hasNavigateWhen(scope) ||
+      // The browser decides, once it has taken over the page.
+      this.platform?.kind === 'server'
+    ) {
+      return;
+    }
+    const navId = this._navId;
+    const install = () => {
+      if (this._navId !== navId || this._admission !== 'admitted') return;
+      this._reactiveWatches.push(
+        ...ɵinstallNavigateWhen(
+          scope.levels,
+          {
+            rank: this.rank,
+            isOnScreen: () =>
+              this._navId === navId &&
+              this._admission === 'admitted' &&
+              this._refusalsUnderWay === 0 &&
+              serializeLocation(untracked(scope.incoming)) === this.router.url,
+          },
+          this.rootInjector,
+        ),
+      );
+    };
+    if (this.platform?.hydrating && this.hydrationRuntime) {
+      void this.hydrationRuntime.whenSettled().then(install);
+    } else {
+      install();
+    }
+  }
+
   private clearTarget(): void {
     this.headStore.remove(this);
     craftBatch(() => {
@@ -1350,19 +1402,26 @@ export class CraftRouterOutletController {
     level: CraftRouteLevel & { readonly meta: CraftRouteMeta },
   ): Promise<void> {
     const navId = this._navId;
-    const outcome = await this.chainRunner(
-      {
-        guard: (function* () {
-          return exception;
-        })(),
-      },
-      level.injector,
-      this.router as import('./craft-router').CraftRouter,
-      level.meta.handleExceptions,
-      'active',
-    );
-    // Left meanwhile: the answer is about a page that is gone.
-    if (this._navId === navId) this.applyOutcome(outcome, level, true);
+    this._refusalsUnderWay++;
+    try {
+      const outcome = await this.chainRunner(
+        {
+          guard: (function* () {
+            return exception;
+          })(),
+        },
+        level.injector,
+        this.router as import('./craft-router').CraftRouter,
+        level.meta.handleExceptions,
+        'active',
+      );
+      // Left meanwhile: the answer is about a page that is gone.
+      if (this._navId === navId) this.applyOutcome(outcome, level, true);
+    } finally {
+      this._refusalsUnderWay--;
+      // The page stays: what made it leave by itself in the meantime counts.
+      if (hasNavigateWhen(this._scope)) ɵretryNavigateWhen(this.rootInjector);
+    }
   }
 
   private shouldSkipBlank(meta: DisplaySettings): boolean {

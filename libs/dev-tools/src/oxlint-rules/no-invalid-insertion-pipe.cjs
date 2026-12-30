@@ -91,7 +91,7 @@ module.exports = {
             node,
             messageId: 'multipleInsertions',
             data: { name: pipeName },
-            ...(node.arguments.length === 1
+            ...(canUnwrap(node)
               ? {
                   fix(fixer) {
                     return fixer.replaceText(
@@ -117,6 +117,22 @@ module.exports = {
     };
   },
 };
+
+/**
+ * Whether the pipe can be replaced by its only argument. A spread only parses
+ * inside a call, and `function* () {}` does not parse at the start of a
+ * statement.
+ */
+function canUnwrap(call) {
+  if (call.arguments.length !== 1) return false;
+  if (call.arguments[0].type === 'SpreadElement') return false;
+  let current = call.parent;
+  while (current && current.range[0] === call.range[0]) {
+    if (current.type === 'ExpressionStatement') return false;
+    current = current.parent;
+  }
+  return true;
+}
 
 /** The name `@craft-ts/core` exports the callee under. */
 function getImportedName(callee, bindings, namespaceBindings) {

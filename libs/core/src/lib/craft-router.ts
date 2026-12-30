@@ -10,9 +10,14 @@ import {
   inject,
   runInCraftContext,
   getCraftRootDefaultProviders,
-  type CraftProviders,
+  type CraftProviderValue,
   type Provider,
 } from './host/craft-compat';
+import type {
+  CraftNeedsCarrier,
+  CraftNeedsOf,
+  CraftRouteListNeeds,
+} from './app-needs';
 import {
   ɵCRAFT_MAX_REDIRECTS,
   ɵredirectLoopError,
@@ -41,6 +46,8 @@ import {
 } from './host/craft-router-model';
 import { provideCraftActivatedRoute } from './craft-activated-route';
 import {
+  type CraftServiceProvider,
+  type NamedBrandedServiceProvider,
   type ServiceTrackingMetadata,
   type ServiceYieldRequest,
   type ServiceHelperDependencies,
@@ -61,22 +68,19 @@ import {
 import { ɵreadBrowserDocumentTitle } from './browser-boundaries';
 import {
   ɵprovideCraftViewTransitionDefaults,
-  CRAFT_VIEW_TRANSITION_STATE_KEY,
+  ɵwithViewTransitionState,
   type CraftViewTransitionInput,
   type ViewTransitionPayloadDef,
 } from './craft-view-transition';
 import {
   craftNodeDirective,
-  ɵinjectCraftNodeEffectFactoryIn,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
 } from './craft-node-directive';
 import { executeYieldable } from './yieldable';
 import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
 import { ɵinjectCraftRouteActivationTracker } from './craft-route-activation';
-import {
-  ɵcraftPendingLinks,
-  type PendingLink,
-} from './craft-router-link-pending';
+import { ɵmountCraftRouterLink } from './craft-router-link-mount';
 import {
   installCraftScrollRestoration,
   isCraftScrollRestorationFeature,
@@ -133,7 +137,6 @@ import {
   provideCraftMatch,
   CraftRouterRuntime,
   provideCraftRouterRuntimeValue,
-  ɵinjectCraftRouterRuntime,
   type CraftNavigation,
   type CraftNavigationExtras,
   type CraftRouterNavigationApi,
@@ -436,9 +439,6 @@ type CraftRouterInputWithOptionalQueryParams = {
   viewTransition?: CraftViewTransitionInput;
 };
 
-type CraftRouterInputExtras = CraftRouterInputWithOptionalQueryParams &
-  CraftNavigationExtras;
-
 const routerService = ɵcraftValueService(
   { name: 'CraftRouter', providedIn: 'toProvide' },
   function* () {
@@ -565,10 +565,17 @@ export type CraftRouterHelper = WithInternalHelperDependencies<
  * )
  * ```
  */
-export function provideCraftRouter(
-  routes: readonly CraftCompiledRoute[] | readonly { readonly path?: string }[],
-  ...features: Array<CraftLoadingFeature | unknown>
-): (Provider | CraftProviders)[] {
+export function provideCraftRouter<
+  const Routes extends
+    | readonly CraftCompiledRoute[]
+    | readonly { readonly path?: string }[],
+  const Features extends readonly unknown[],
+>(
+  routes: Routes,
+  ...features: Features
+): CraftRouterProviders<
+  CraftRouteListNeeds<Routes> | CraftNeedsOf<Features[number]>
+> {
   const loadingFeatures: CraftLoadingFeature[] = [];
   const configuredRoutes = [...(routes as readonly CraftCompiledRoute[])];
   const useHashLocation = features.some(isCraftHashLocationFeature);
@@ -586,10 +593,9 @@ export function provideCraftRouter(
   // Here rather than at the first navigation, where the page would stay blank.
   assertCompiledSteps(configuredRoutes);
 
-  return [
+  const others: Provider[] = [
     ...getCraftRootDefaultProviders(),
     ...features.filter(isQueryDefaults),
-    routerService.provideCraftRouter() as unknown as Provider,
     ...provideCraftRouterRuntime(
       configuredRoutes,
       useHashLocation,
@@ -598,7 +604,32 @@ export function provideCraftRouter(
     ...ɵprovideCraftViewTransitionDefaults(),
     ...provideCraftLoading(...loadingFeatures),
   ];
+
+  // The needs exist in the types only.
+  return [
+    routerService.provideCraftRouter(),
+    provideRouterActivatedRoute(),
+    others,
+  ] as unknown as CraftRouterProviders<
+    CraftRouteListNeeds<Routes> | CraftNeedsOf<Features[number]>
+  >;
 }
+
+/**
+ * The providers of `provideCraftRouter(...)`. A tuple of a known length: spread
+ * next to another list, an array would merge with it and prove nothing. The
+ * first entry carries what the routes and the screens need.
+ */
+export type CraftRouterProviders<Needs> = [
+  NamedBrandedServiceProvider<'CraftRouter', 'toProvide', CraftRouter> &
+    CraftNeedsCarrier<Needs>,
+  NamedBrandedServiceProvider<
+    'CraftActivatedRoute',
+    'toProvide',
+    CraftRouteContext
+  >,
+  CraftProviderValue[],
+];
 
 const CRAFT_HASH_LOCATION_FEATURE = Symbol('craft-hash-location-feature');
 
@@ -681,183 +712,46 @@ export const CraftRouter = CraftRouterInternal as unknown as CraftRouterHelper;
 
 type CraftRouterLinkValue = CraftRouterLinkInput | null | undefined;
 
-type CraftRouterLinkBinding =
+type CraftRouterLinkBinding<Yielded> =
   | CraftRouterLinkValue
   | (() =>
       | CraftRouterLinkValue
-      | Generator<unknown, CraftRouterLinkValue, unknown>);
+      | Generator<Yielded, CraftRouterLinkValue, unknown>);
+
+export { shouldHandleCraftRouterLinkClick } from './craft-router-link-mount';
+
+declare const CRAFT_LINK_ADDRESS: unique symbol;
+
+/** Marks a directive that gives a link its address: its name asks for nothing. */
+export type CraftLinkAddressCarrier = {
+  readonly [CRAFT_LINK_ADDRESS]?: true;
+};
 
 /**
  * Creates a functional Craft directive for type-safe router links.
  *
  * @example
  * a({}, 'Tasks').pipe(CraftRouterLink({ to: 'tasks' }))
+ *
+ * A service read by a generator link has to be provided, like one read by an
+ * attribute.
  */
-export function CraftRouterLink(
-  link: CraftRouterLinkBinding,
-): CraftNodeDirective<Readonly<Record<never, never>>> {
+export function CraftRouterLink<Yielded = never>(
+  link: CraftRouterLinkBinding<Yielded>,
+): CraftNodeDirective<Readonly<Record<never, never>>> &
+  CraftNodeDirectiveYieldsCarrier<Yielded> &
+  CraftLinkAddressCarrier {
   return craftNodeDirective<Readonly<Record<never, never>>>(
     'CraftRouterLink',
     [],
-    (context) => {
-      const router = ɵinjectCraftRouterRuntime() as CraftRouter;
-      let currentInput: CraftRouterLinkInput | null | undefined;
-      let currentUrlTree: CraftUrlTree | undefined;
-
-      // Nothing waits on a server: the attribute is for the browser alone.
-      const pendingLinks =
-        ɵinjectCraftPlatform()?.kind === 'server'
-          ? undefined
-          : ɵcraftPendingLinks(ɵinjectCraftRouteActivationTracker(), router);
-      const pendingLink: PendingLink = {
-        href: () => currentUrlTree?.toString(),
-        element: context.element,
-        set: (pending) =>
-          pending
-            ? context.renderer.setAttribute(
-                context.element,
-                'data-status',
-                'pending',
-              )
-            : context.renderer.removeAttribute(context.element, 'data-status'),
-      };
-      const removePendingLink = pendingLinks?.register(pendingLink);
-
-      const syncAriaCurrent = () => {
-        pendingLinks?.sync(pendingLink);
-        if (!currentUrlTree) {
-          context.renderer.removeAttribute(context.element, 'aria-current');
-          return;
-        }
-        const active = router.isActive(currentUrlTree, {
-          paths: 'exact',
-          queryParams: 'ignored',
-          fragment: 'ignored',
-          matrixParams: 'ignored',
-        });
-        if (active) {
-          context.renderer.setAttribute(
-            context.element,
-            'aria-current',
-            'page',
-          );
-        } else {
-          context.renderer.removeAttribute(context.element, 'aria-current');
-        }
-      };
-
-      const hrefEffect = ɵinjectCraftNodeEffectFactoryIn(context.injector)(
-        'router-link-href',
-        () => {
-          const candidate = link;
-          currentInput =
-            typeof candidate === 'function'
-              ? executeYieldable(candidate, [], context.injector)
-              : candidate;
-
-          if (!currentInput) {
-            currentUrlTree = undefined;
-            context.renderer.removeAttribute(context.element, 'href');
-            syncAriaCurrent();
-            return;
-          }
-
-          currentUrlTree = router.createUrlTree(currentInput);
-          if (currentInput.preload === 'render') {
-            void router.preload(currentUrlTree);
-          }
-          context.renderer.setAttribute(
-            context.element,
-            'href',
-            router.serializeUrl(currentUrlTree),
-          );
-          syncAriaCurrent();
-        },
-      );
-
-      const navigation = router.events.subscribe((event) => {
-        if (event.type === 'NavigationEnd') syncAriaCurrent();
-      });
-
-      let intentTimer: ReturnType<typeof setTimeout> | undefined;
-      const cancelIntent = () => clearTimeout(intentTimer);
-      const startIntent = () => {
-        if (currentInput?.preload !== 'intent' || !currentUrlTree) return;
-        cancelIntent();
-        const tree = currentUrlTree;
-        intentTimer = setTimeout(
-          () => void router.preload(tree),
-          currentInput.preloadDelay ?? 50,
-        );
-      };
-      const removeIntentListeners = [
-        context.renderer.listen(context.element, 'mouseenter', startIntent),
-        context.renderer.listen(context.element, 'focus', startIntent),
-        context.renderer.listen(context.element, 'touchstart', startIntent),
-        context.renderer.listen(context.element, 'mouseleave', cancelIntent),
-        context.renderer.listen(context.element, 'blur', cancelIntent),
-      ];
-
-      const removeClickListener = context.renderer.listen(
-        context.element,
-        'click',
-        (event) => {
-          const mouseEvent = event as MouseEvent;
-          if (
-            !currentInput ||
-            !currentUrlTree ||
-            !shouldHandleCraftRouterLinkClick(mouseEvent, context.element)
-          ) {
-            return;
-          }
-
-          mouseEvent.preventDefault();
-          void router.navigateByUrl(
-            currentUrlTree,
-            getNavigationBehaviorOptions(currentInput),
-          );
-        },
-        // Intercept before a user click handler can synchronously destroy the
-        // anchor (for example, a menu item that closes its containing panel).
-        { capture: true },
-      );
-      return () => {
-        cancelIntent();
-        removePendingLink?.();
-        for (const remove of removeIntentListeners) remove();
-        removeClickListener();
-        navigation.unsubscribe();
-        hrefEffect.destroy();
-      };
-    },
+    (context) =>
+      ɵmountCraftRouterLink(context, {
+        read: () =>
+          typeof link === 'function'
+            ? executeYieldable(link, [], context.injector)
+            : link,
+      }),
   );
-}
-
-export function shouldHandleCraftRouterLinkClick(
-  event: MouseEvent,
-  element: Element,
-): boolean {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey ||
-    event.metaKey
-  ) {
-    return false;
-  }
-
-  const target = element.getAttribute('target');
-  if (target && target.toLowerCase() !== '_self') return false;
-  if (element.hasAttribute('download')) return false;
-  if (
-    element.hasAttribute('disabled') ||
-    element.getAttribute('aria-disabled') === 'true'
-  ) {
-    return false;
-  }
-  return true;
 }
 
 function emptyParamMap(): CraftParamMap {
@@ -1041,6 +935,38 @@ const createCraftRouterMemory = (): CraftRouterMemory => ({
   match: craftSignal<CraftSignal<CraftMatch | null> | null>(null),
 });
 
+/**
+ * The Craft router owns the activated route: it is the leaf of the snapshot
+ * built from the current match, and empty before the first one.
+ */
+function provideRouterActivatedRoute(): CraftServiceProvider {
+  return provideCraftActivatedRoute((): CraftRouteContext => {
+    const leafOf = (snapshot: CraftRouteSnapshot) => {
+      let node = snapshot;
+      while (node.firstChild) node = node.firstChild;
+      return node;
+    };
+    const installedMatch = inject(CRAFT_ROUTER_MEMORY).match;
+    const snapshot = () => {
+      const current = installedMatch()?.() ?? null;
+      return current
+        ? leafOf(matchToRouterStateSnapshot(current).root)
+        : emptyActivatedRouteSnapshot();
+    };
+    return {
+      get snapshot() {
+        return snapshot();
+      },
+      get pathFromRoot() {
+        return snapshot().pathFromRoot.map((node) => ({
+          snapshot: node,
+          pathFromRoot: [],
+        }));
+      },
+    };
+  });
+}
+
 function provideCraftRouterRuntime(
   routes: readonly CraftCompiledRoute[] = [],
   useHashLocation = false,
@@ -1215,33 +1141,6 @@ function provideCraftRouterRuntime(
       });
       return match;
     }) as unknown as CraftSignal<CraftMatch | null>) as unknown as Provider,
-    // The Craft router owns the activated route: it is the leaf of the
-    // snapshot built from the current match, and empty before the first one.
-    provideCraftActivatedRoute((): CraftRouteContext => {
-      const leafOf = (snapshot: CraftRouteSnapshot) => {
-        let node = snapshot;
-        while (node.firstChild) node = node.firstChild;
-        return node;
-      };
-      const installedMatch = inject(CRAFT_ROUTER_MEMORY).match;
-      const snapshot = () => {
-        const current = installedMatch()?.() ?? null;
-        return current
-          ? leafOf(matchToRouterStateSnapshot(current).root)
-          : emptyActivatedRouteSnapshot();
-      };
-      return {
-        get snapshot() {
-          return snapshot();
-        },
-        get pathFromRoot() {
-          return snapshot().pathFromRoot.map((node) => ({
-            snapshot: node,
-            pathFromRoot: [],
-          }));
-        },
-      };
-    }),
     provideCraftPreparedRouteChains(
       () => inject(CRAFT_ROUTER_MEMORY).preparedChains,
     ) as unknown as Provider,
@@ -1430,7 +1329,7 @@ function createNativeCraftRouter(
     const withVt = extras
       ? {
           ...extras,
-          state: withViewTransitionState(
+          state: ɵwithViewTransitionState(
             extras as { viewTransition?: CraftViewTransitionInput },
             extras.state,
           ),
@@ -1686,27 +1585,4 @@ function resolveRouteParamValue(
   }
 
   return encodeURIComponent(String(value));
-}
-
-function getNavigationBehaviorOptions(
-  input: CraftRouterInputExtras,
-): CraftNavigationExtras {
-  return {
-    replaceUrl: input.replaceUrl,
-    skipLocationChange: input.skipLocationChange,
-    state: withViewTransitionState(input, input.state),
-  };
-}
-
-function withViewTransitionState(
-  input: { viewTransition?: CraftViewTransitionInput },
-  state: { [k: string]: unknown } | undefined,
-): { [k: string]: unknown } | undefined {
-  if (input.viewTransition === undefined) {
-    return state;
-  }
-  return {
-    ...(state ?? {}),
-    [CRAFT_VIEW_TRANSITION_STATE_KEY]: input.viewTransition,
-  };
 }

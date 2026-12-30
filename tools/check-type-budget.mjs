@@ -25,18 +25,32 @@
  * between several by default, and the count then depends on that sharing: the
  * same slope reads 1830, 2397 or 2867 for one unchanged cost of 1848.
  *
+ * Two cover the call that starts an application: a thousand minimal routes,
+ * then five hundred realistic ones, in one collection. They count that call
+ * alone, by subtracting the same fixture without it.
+ *
  * Two more cover the providers of an application: how many it can list
  * (`app-providers`, and a variant led by a provider of a large type), and what
  * an open value one of them supplies discharges (`empty-provider-refuses`: the
  * proof must still refuse a service nobody provides, with the exact message).
+ *
+ * The last one weighs what a library publishes: it emits the declarations of
+ * `libs/ui` and caps the size of the heaviest file.
  *
  * Usage:
  *   node tools/check-type-budget.mjs            # check every scenario
  *   node tools/check-type-budget.mjs --json     # machine-readable report
  *   node tools/check-type-budget.mjs --only sealed-union
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tscBinary } from './tsc.mjs';
@@ -317,6 +331,109 @@ export const proven: Exact<Proof, true> = true;`);
   return lines.join('\n');
 }
 
+const START_IMPORTS = `import { craftAppConfig, craftException, craftExceptionHandler, craftExpose, craftRoute, craftRoutes, craftRouteTarget, provideCraftRouter } from '@craft-ts/core';
+import { bootstrapCraft, CraftRouterOutlet, loadCraftComponent, provideCraftRootComponent } from '../../libs/component/src/index';`;
+
+/**
+ * The call that starts an application. Without it, the same fixture is the
+ * baseline: what is left is the cost of the start check, which TypeScript
+ * limits to five million instantiations.
+ */
+const START_CALL = `export const start = () => bootstrapCraft({ config });`;
+
+/** `count` routes of one collection that need nothing. */
+function minimalApp(count) {
+  const routes = Array.from(
+    { length: count },
+    (_, index) =>
+      `  craftRoute('page-${index}', { ...loadCraftComponent(async () => Page) }),`,
+  );
+  return `${START_IMPORTS}
+const Page = craftComponent('Page', () => p('page'));
+const App = craftComponent('App', () => div([CraftRouterOutlet()]));
+const { appRoutes } = craftRoutes('app', [
+${routes.join('\n')}
+]);
+const config = craftAppConfig().pipe(withProviders(() => [provideCraftRootComponent(App), provideCraftRouter(appRoutes.toRoutes())]));`;
+}
+
+/**
+ * `count` routes of one collection, as an application has them: every page is
+ * its own component and reads two of the forty services the application
+ * provides. Some routes take a parameter, provide a service, hold a guard, a
+ * handled exception, a pending screen or an error screen, and one collection
+ * of children goes three levels down.
+ */
+function realisticApp(count) {
+  const services = Array.from({ length: 40 }, (_, index) => index);
+  const lines = [
+    START_IMPORTS,
+    ...services.map(
+      (
+        index,
+      ) => `const { S${index}, provideS${index} } = craftService({ name: 'S${index}', providedIn: 'toProvide' }, function* () {
+${index < 10 ? '' : `  const dep = yield* S${index % 10}();\n  yield* craftExpose('dep', () => dep.value());\n`}  yield* craftExpose('value', () => ${index});
+});`,
+    ),
+    `const Pending = craftComponent('Pending', function* () { const s = yield* S1(); return p(String(s.value())); });
+const Failed = craftComponent('Failed', function* () { const s = yield* S2(); return p(String(s.value())); });
+const App = craftComponent('App', function* () { const s = yield* S3(); return div([p(String(s.value())), CraftRouterOutlet()]); });`,
+  ];
+  const route = (id, children) => {
+    const [first, second] = [id % 40, (id * 7 + 3) % 40];
+    const own = id % 3 === 0;
+    const param = id % 2 === 0;
+    if (own) {
+      lines.push(
+        `const { Own${id}, provideOwn${id} } = craftService({ name: 'Own${id}', providedIn: 'toProvide' }, function* () { yield* craftExpose('text', () => 'own'); });`,
+      );
+    }
+    lines.push(`const Page${id} = craftComponent('Page${id}', function* (${param ? 'inputs: { id: Input<string> }' : ''}) {
+  const first = yield* S${first}();
+  const second = yield* S${second}();
+${own ? `  const own = yield* Own${id}();\n` : ''}  return section([p(String(first.value() + second.value()))${param ? ', p(inputs.id)' : ''}${own ? ', p(own.text())' : ''}]);
+});`);
+    const fields = [`...loadCraftComponent(async () => Page${id})`];
+    if (id % 3 === 1) {
+      fields.push(
+        `pendingComponent: craftRouteTarget(Pending)`,
+        `errorComponent: { component: Failed }`,
+      );
+    }
+    if (id % 8 === 0) {
+      fields.push(
+        `canActivate: function* () { const s = yield* S${first}(); return s.value() > 100 ? craftException({ _tag: 'NOPE' }) : true; }`,
+      );
+    } else if (id % 4 === 0) {
+      fields.push(
+        `canActivate: function* () { const s = yield* S${first}(); return s.value() < 100; }`,
+      );
+    }
+    if (children) fields.push(`loadChildren: async () => ${children}Routes`);
+    const handlers =
+      id % 8 === 0
+        ? `, { NOPE: craftExceptionHandler(function* ({ renderComponent }) { return renderComponent({ component: Failed }); }) }`
+        : '';
+    return `  craftRoute('r${id}${param ? '/:id' : ''}', { ${fields.join(', ')} }${handlers})${own ? `.withProviders(() => [provideOwn${id}()])` : ''},`;
+  };
+  const collection = (name, from, length, children) => {
+    const routes = Array.from({ length }, (_, index) =>
+      route(from + index, index === 0 ? children : undefined),
+    );
+    lines.push(
+      `const { ${name}Routes } = craftRoutes('${name}', [\n${routes.join('\n')}\n]);`,
+    );
+  };
+  collection('third', count + 20, 5);
+  collection('second', count + 10, 5, 'third');
+  collection('first', count, 5, 'second');
+  collection('app', 0, count, 'first');
+  lines.push(
+    `const config = craftAppConfig().pipe(withProviders(() => [provideCraftRootComponent(App), provideCraftRouter(appRoutes.toRoutes()), ${services.map((index) => `provideS${index}()`).join(', ')}]));`,
+  );
+  return lines.join('\n');
+}
+
 /**
  * An application providing a service with no output, and a route whose
  * component needs a service nobody provides. The open value the first one
@@ -376,6 +493,91 @@ export const refused = T0({ rows: function* () { return items; }, label: functio
   return lines.join('\n');
 }
 
+/**
+ * `count` components, each one showing eight translations of its own through
+ * the shortcut of a service (`p(I18n.translate('key'))`). Readers with the same
+ * content have to be one type: a type per key makes the compiler check every
+ * element again. The refused calls prove the key and its parameters are still
+ * checked.
+ */
+function translations(count) {
+  const groups = [];
+  const components = [];
+  for (let index = 0; index < count; index += 1) {
+    const keys = Array.from({ length: 8 }, (_, key) => key);
+    groups.push(
+      `  g${index}: { ${keys.map((key) => `k${key}: msg\`text ${index} ${key}\``).join(', ')} },`,
+    );
+    components.push(
+      `export const T${index} = craftComponent('T${index}', () => section([${keys.map((key) => `p(I18n.translate('g${index}.k${key}'))`).join(', ')}]));`,
+    );
+  }
+  return `import { craftExpose } from '@craft-ts/core';
+import { createI18nRuntime, defineCatalog, defineLocale, integer, msg } from '@craft-ts/i18n';
+const en = defineLocale('en-US', defineCatalog({
+  counted: msg\`\${integer('count')} items\`,
+${groups.join('\n')}
+}));
+const { I18n } = craftService({ name: 'I18n', providedIn: 'global' }, function* () {
+  const runtime = createI18nRuntime({ locales: [en] as const, defaultLocale: 'en-US' });
+  const language = yield* state('language', 'en-US' as const);
+  yield* craftExpose('translate', runtime.bind(language));
+});
+${components.join('\n')}
+export const counted = p(I18n.translate('counted', { count: 2 }));
+// @ts-expect-error the message needs its count
+export const missing = p(I18n.translate('counted'));
+// @ts-expect-error the count is a number
+export const mistyped = p(I18n.translate('counted', { count: 'two' }));
+// @ts-expect-error no message has this key
+export const unknownKey = p(I18n.translate('g0.none'));`;
+}
+
+/**
+ * `count` rounds of three translations — without parameter, with one, and by
+ * the translator itself — on one catalogue of 258 groups, three levels deep, in
+ * two languages. The catalogue does not change with `count`, so the slope is
+ * the cost of the calls: they must not walk the catalogue again.
+ */
+function translationCalls(count) {
+  const level = (size, prefix, content) =>
+    Array.from(
+      { length: size },
+      (_, index) => `${prefix}${index}: { ${content} }`,
+    ).join(', ');
+  const catalog = level(
+    6,
+    'a',
+    level(6, 'b', level(6, 'c', 'plain: msg`text`, counted: msg`${count} x`')),
+  );
+  const calls = Array.from({ length: count }, (_, index) => {
+    const group = `a${index % 6}.b${index % 5}.c${index % 4}`;
+    return `  I18n.translate('${group}.plain');
+  I18n.translate('${group}.counted', { count: 1 });
+  translate('${group}.plain');`;
+  });
+  return `import { craftExpose } from '@craft-ts/core';
+import { createI18nRuntime, defineLocale, integer, msg } from '@craft-ts/i18n';
+const count = integer('count');
+const en = defineLocale('en-US', { ${catalog} });
+const fr = defineLocale('fr-FR', { ${catalog} });
+const runtime = createI18nRuntime({ locales: [en, fr] as const, defaultLocale: 'en-US' });
+const { I18n } = craftService({ name: 'I18n', providedIn: 'global' }, function* () {
+  const language = yield* state('language', 'en-US' as const);
+  yield* craftExpose('translate', runtime.bind(language));
+});
+const translate = runtime.bind(function* () {});
+export function calls() {
+${calls.join('\n')}
+  // @ts-expect-error the message needs its count
+  I18n.translate('a0.b0.c0.counted');
+  // @ts-expect-error a group is not a message
+  I18n.translate('a0.b0.c0');
+  // @ts-expect-error no message has this key
+  I18n.translate('a0.b0.c0.none');
+}`;
+}
+
 const scenarios = [
   {
     name: 'chain',
@@ -428,14 +630,18 @@ ${proof('Exported')}`,
     name: 'query-pipe',
     description: 'a query whose typed pipe stacks five insertions',
     depths: [5],
-    totalBudget: 2_190_000,
+    // 2_190_000 before issue #259: checking the declarations of the start check
+    // adds 86 256 once per program, whatever the number of routes.
+    // 2_301_351 with the named navigations, 47 588 more once per program that
+    // imports `a`. The ceiling is that figure and 1 %.
+    totalBudget: 2_325_000,
     source: () => queryPipe(),
   },
   {
     name: 'wide-service',
     description: 'a craftService exposing thirty members to a component',
     depths: [30],
-    totalBudget: 1_875_000,
+    totalBudget: 1_913_000,
     source: (depth) => wideService(depth),
   },
   {
@@ -443,7 +649,7 @@ ${proof('Exported')}`,
     description:
       'craftRoutes four levels deep with providers and guards at each level',
     depths: [4],
-    totalBudget: 1_875_000,
+    totalBudget: 1_919_000,
     source: (depth) => nestedRoutes(depth),
   },
   {
@@ -461,6 +667,31 @@ ${proof('Exported')}`,
     depths: [200],
     totalBudget: 7_250_000,
     source: (depth) => flatRoutes(depth),
+  },
+  {
+    name: 'start-minimal-routes',
+    description:
+      'the start check of a thousand minimal routes in one collection (issue #259)',
+    depths: [200, 1000],
+    // 904_672 and 898 when the scenario was added, plus 15%. Before, a hundred
+    // routes read 455_837, and four hundred and fifty stopped with TS2589.
+    totalBudget: 1_040_000,
+    perLevelBudget: 1_035,
+    baseline: (depth) => minimalApp(depth),
+    source: (depth) => `${minimalApp(depth)}\n${START_CALL}`,
+  },
+  {
+    name: 'start-realistic-routes',
+    description:
+      'the start check of five hundred realistic routes in one collection (issue #259)',
+    depths: [100, 500],
+    // 1_513_720 when the scenario was added. The total stays under a third of
+    // the five million where TypeScript stops: that is the margin to keep.
+    totalBudget: 1_660_000,
+    // 2_643 when the scenario was added, plus 15%.
+    perLevelBudget: 3_040,
+    baseline: (depth) => realisticApp(depth),
+    source: (depth) => `${realisticApp(depth)}\n${START_CALL}`,
   },
   {
     name: 'app-providers',
@@ -487,6 +718,25 @@ ${proof('Exported')}`,
     source: (depth) => genericComponents(depth),
   },
   {
+    name: 'translations',
+    description:
+      'components showing eight translations each through a service shortcut',
+    depths: [20, 40],
+    // 3_795 when the scenario was added, plus 15%; 24_187 with a type per key.
+    perLevelBudget: 4_365,
+    source: (depth) => translations(depth),
+  },
+  {
+    name: 'translation-calls',
+    description:
+      'translations of one deep catalogue in two languages, three calls a round',
+    depths: [50, 250],
+    // 221 when the scenario was added, plus 15%; 3_318 when each call walked
+    // the catalogue.
+    perLevelBudget: 254,
+    source: (depth) => translationCalls(depth),
+  },
+  {
     name: 'empty-provider-refuses',
     description:
       'an application providing a service with no output still refuses a service nobody provides, with the exact message',
@@ -502,8 +752,21 @@ ${proof('Exported')}`,
     // a base cost of the library, the fixture itself checks nothing new.
     // 2_370_161 on main with TypeScript 7.0.2, 2_418_052 with 7.1.2.
     // All of these were read with several checkers; a single one reads 1_613_262.
-    totalBudget: 1_855_000,
+    totalBudget: 1_897_000,
     source: () => emptyProviderRefuses(),
+  },
+];
+
+// Weight of the declaration files a library publishes. An alias that copies the
+// props and the children of a node doubles them at every level of the template.
+const declarationBudgets = [
+  {
+    name: 'ui-declarations',
+    description: 'heaviest declaration file of libs/ui',
+    project: 'libs/ui',
+    // season-picker.d.ts reads 124_907 bytes. It was 502_979 while a node wrote
+    // its dependencies as an alias over its props and its children.
+    maxBytes: 150_000,
   },
 ];
 
@@ -574,6 +837,70 @@ function compile(name, depth, source, emitDeclarations) {
   return { depth, errors, instantiations };
 }
 
+/**
+ * Emits the declarations of a library from its sources and weighs each file.
+ * Every error counts here: a type too long to be written (TS7056) is reported
+ * on the library, not on a fixture.
+ */
+function weighDeclarations({ name, project, maxBytes }) {
+  const config = join(workDir, `${name}.tsconfig.json`);
+  const outDir = join(workDir, name);
+  const sources = join(repoRoot, project, 'src');
+  writeFileSync(
+    config,
+    JSON.stringify(
+      {
+        extends: join(repoRoot, project, 'tsconfig.lib.json'),
+        compilerOptions: {
+          noEmit: false,
+          declaration: true,
+          declarationMap: false,
+          emitDeclarationOnly: true,
+          composite: false,
+          incremental: false,
+          outDir,
+          rootDir: repoRoot,
+        },
+        include: [`${sources}/**/*.ts`],
+        exclude: [`${sources}/**/*.spec.ts`, `${sources}/**/*.test.ts`],
+        references: [],
+      },
+      null,
+      2,
+    ),
+  );
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [tscPath, '-p', config, '--checkers', '1', '--pretty', 'false'],
+    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  const errors = `${stdout}${stderr}`
+    .split('\n')
+    .filter((line) => /error TS\d+/.test(line));
+  const emitted = join(outDir, project, 'src');
+  const files = existsSync(emitted)
+    ? readdirSync(emitted, { recursive: true })
+        .filter((file) => file.endsWith('.d.ts'))
+        .map((file) => ({ file, bytes: statSync(join(emitted, file)).size }))
+        .sort((a, b) => b.bytes - a.bytes)
+    : [];
+  return {
+    files,
+    failures: [
+      ...errors.slice(0, 5).map((line) => line.slice(0, 300)),
+      ...(errors.length === 0 && status !== 0
+        ? [`the compiler stopped with status ${status}`]
+        : []),
+      ...(files.length === 0 ? ['no declaration file was written'] : []),
+      ...files
+        .filter(({ bytes }) => bytes > maxBytes)
+        .map(
+          ({ file, bytes }) => `${file}: ${bytes} bytes, budget ${maxBytes}`,
+        ),
+    ],
+  };
+}
+
 rmSync(workDir, { recursive: true, force: true });
 mkdirSync(workDir, { recursive: true });
 
@@ -581,14 +908,26 @@ const report = [];
 let failed = false;
 for (const scenario of scenarios) {
   if (only && scenario.name !== only) continue;
-  const runs = scenario.depths.map((depth) =>
-    compile(
+  const runs = scenario.depths.map((depth) => {
+    const run = compile(
       scenario.name,
       depth,
       scenario.source(depth),
       scenario.emitDeclarations,
-    ),
-  );
+    );
+    if (!scenario.baseline) return run;
+    // Only what the scenario adds to its baseline counts.
+    const baseline = compile(
+      `${scenario.name}-baseline`,
+      depth,
+      scenario.baseline(depth),
+    );
+    return {
+      depth,
+      errors: [...run.errors, ...baseline.errors],
+      instantiations: run.instantiations - baseline.instantiations,
+    };
+  });
   const failures = [];
   for (const run of runs) {
     if (run.errors.length > 0) {
@@ -631,14 +970,29 @@ for (const scenario of scenarios) {
   });
 }
 
+for (const budget of declarationBudgets) {
+  if (only && budget.name !== only) continue;
+  const { files, failures } = weighDeclarations(budget);
+  if (failures.length > 0) failed = true;
+  report.push({
+    name: budget.name,
+    description: budget.description,
+    runs: [],
+    heaviest: files[0],
+    failures,
+  });
+}
+
 if (asJson) {
   console.log(JSON.stringify(report, null, 2));
 } else {
   for (const entry of report) {
     const status = entry.failures.length === 0 ? 'ok  ' : 'FAIL';
-    const runs = entry.runs
-      .map((run) => `depth ${run.depth}: ${run.instantiations} inst`)
-      .join(', ');
+    const runs = entry.heaviest
+      ? `${entry.heaviest.file}: ${entry.heaviest.bytes} bytes`
+      : entry.runs
+          .map((run) => `depth ${run.depth}: ${run.instantiations} inst`)
+          .join(', ');
     const slope =
       entry.perLevel === undefined ? '' : `, ${entry.perLevel}/level`;
     console.log(

@@ -1,8 +1,6 @@
 import {
   content,
   craftComponent,
-  type CraftComponent,
-  type CraftNodeChildren,
   div,
   heading,
   headingRoot,
@@ -21,7 +19,7 @@ import { ReplayPlaybar, ReplayStage } from './stage/replay-stage';
 function replayPageChildren(
   titleText: Input<string>,
   retryThumbnails: Input<() => void>,
-): CraftNodeChildren {
+) {
   return [
     headingRoot([
       ReplayHead({
@@ -50,28 +48,23 @@ function replayPageChildren(
  * live app at the moment shown; the stage and its timeline take the rest; the
  * rail at the edge opens the journal, the gaps, the resumes and the details.
  */
-// The explicit boundary avoids a TS2589 in this composed page template.
-// oxlint-disable-next-line craft-ts/no-craft-component-return-type
-export const ReplayPage: CraftComponent = craftComponent(
-  'ReplayPage',
-  function* () {
-    // This page fans the active replay state into child panels and the title slot.
-    // oxlint-disable-next-line craft-ts/no-component-service-binding
-    const view = yield* ReplayPageViewModel();
-    // oxlint-disable-next-line craft-ts/no-component-service-binding
-    const route = yield* ReplayRoute();
-    return div(
-      {
-        class: ui.page,
-        'data-lab': 'detail-page',
-        'data-replay-state': function* () {
-          return yield* (yield* ReplayState()).imperative.replayState();
-        },
-        hidden: view.pageIsHidden,
+export const ReplayPage = craftComponent('ReplayPage', function* () {
+  // This page fans the active replay state into child panels and the title slot.
+  // oxlint-disable-next-line craft-ts/no-component-service-binding
+  const view = yield* ReplayPageViewModel();
+  // oxlint-disable-next-line craft-ts/no-component-service-binding
+  const route = yield* ReplayRoute();
+  return div(
+    {
+      class: ui.page,
+      'data-lab': 'detail-page',
+      'data-replay-state': function* () {
+        return yield* (yield* ReplayState()).imperative.replayState();
       },
-      replayPageChildren(view.titleText, function* () {
-        return route.retryThumbnails;
-      }),
-    );
-  },
-);
+      hidden: view.pageIsHidden,
+    },
+    replayPageChildren(view.titleText, function* () {
+      return route.retryThumbnails;
+    }),
+  );
+});

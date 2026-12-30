@@ -6,11 +6,12 @@ import type {
   ForNode,
 } from './render/vnode';
 import { CRAFT_NODE, pipeCraftNode } from './render/vnode';
-import type { InputValue } from './types';
 import {
   YIELDABLE_VALUE,
   type DeepYieldableMarker,
   type DeepYieldableValue,
+  type ReactiveReadRequest,
+  type Yieldable,
 } from '@craft-ts/core';
 
 export interface ForOptions<Item, Key> {
@@ -70,12 +71,16 @@ type DeepForItemPath<Source> =
     ? `${SourceName<Source>}.item`
     : 'forNode.item';
 
+// The reader handed to the row template names what it yields. An `unknown` yield
+// would absorb every service requested by the same generator.
+type ForReader<Value> = Yieldable<[], Value, ReactiveReadRequest<Value>>;
+
 type ForItemInput<Source> =
   IsAny<Source> extends true
-    ? InputValue<ForItem<Source>>
+    ? ForReader<ForItem<Source>>
     : [Source] extends [DeepYieldableMarker]
       ? DeepYieldableValue<ForItem<Source>, Source, DeepForItemPath<Source>>
-      : InputValue<ForItem<Source>>;
+      : ForReader<ForItem<Source>>;
 
 // Only the collection binding is evaluated here. Elements of a static array
 // are data, not child bindings until the row template renders them.
@@ -110,7 +115,7 @@ export function forNode<
   Options extends ForOptions<NoInfer<ForItem<Source>>, Key>,
   ItemTemplate extends (
     item: NoInfer<ForItemInput<Source>>,
-    index: InputValue<number>,
+    index: ForReader<number>,
   ) => CraftNodeChildren,
 >(
   source: Source & { readonly [YIELDABLE_VALUE]: Name },
@@ -124,7 +129,7 @@ export function forNode<
   Options extends ForOptions<NoInfer<ForItem<Source>>, Key>,
   ItemTemplate extends (
     item: NoInfer<ForItemInput<Source>>,
-    index: InputValue<number>,
+    index: ForReader<number>,
   ) => CraftNodeChildren,
 >(
   source: Source & ForSource,
@@ -138,7 +143,7 @@ export function forNode<
   Options extends ForOptions<ForItem<Source>, Key>,
   ItemTemplate extends (
     item: ForItemInput<Source>,
-    index: InputValue<number>,
+    index: ForReader<number>,
   ) => CraftNodeChildren,
 >(
   source: Source & ForSource,
@@ -170,7 +175,7 @@ export function forNode<
       | undefined,
     itemTemplate: itemTemplate as unknown as (
       item: ForItemInput<Source>,
-      index: InputValue<number>,
+      index: ForReader<number>,
     ) => ReturnType<ItemTemplate>,
   };
   Object.defineProperty(node, 'pipe', {

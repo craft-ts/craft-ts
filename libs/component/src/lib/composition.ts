@@ -1,6 +1,7 @@
 import {
   type AnyCraftException,
   type CraftServiceProvider,
+  type ServiceDependencyMapFromYielded,
 } from '@craft-ts/core';
 import type { CraftNodeChildren } from './render/vnode';
 import { applyHostPropsToChildren } from './render/vnode';
@@ -104,6 +105,19 @@ export type CatchTagHandlers<Codes extends string> = {
   ) => Generator<unknown, void, unknown>;
 };
 
+/** The operator, with what its handlers read in the component it is applied to. */
+type CatchTagOperator<Handlers extends object> = ComponentOperator<
+  readonly [],
+  Extract<keyof Handlers, string>,
+  ServiceDependencyMapFromYielded<CatchTagYielded<Handlers[keyof Handlers]>>
+>;
+
+type CatchTagYielded<Handler> = Handler extends (
+  ...args: never[]
+) => Generator<infer Yielded, unknown, unknown>
+  ? Yielded
+  : never;
+
 /** Component-logic adapter for the core catchTag exhaustive algorithm. */
 interface CatchTag {
   exhaustive<
@@ -111,7 +125,7 @@ interface CatchTag {
     const Handlers extends CatchTagHandlers<Codes> = CatchTagHandlers<Codes>,
   >(
     handlers: CatchTagHandlers<Codes> & Handlers,
-  ): ComponentOperator<readonly [], Extract<keyof Handlers, string>>;
+  ): CatchTagOperator<Handlers>;
   exhaustive<
     Component extends CraftComponent<any>,
     const Handlers extends CatchTagHandlers<
@@ -123,15 +137,13 @@ interface CatchTag {
       ComponentInitializationExceptionsOf<NoInfer<Component>>
     > &
       Handlers,
-  ): ComponentOperator<readonly [], Extract<keyof Handlers, string>>;
+  ): CatchTagOperator<Handlers>;
 }
 
 function exhaustiveCatchTag<
   Codes extends string,
   const Handlers extends CatchTagHandlers<Codes>,
->(
-  handlers: CatchTagHandlers<Codes> & Handlers,
-): ComponentOperator<readonly [], Extract<keyof Handlers, string>>;
+>(handlers: CatchTagHandlers<Codes> & Handlers): CatchTagOperator<Handlers>;
 function exhaustiveCatchTag<
   Component extends CraftComponent<any>,
   const Handlers extends CatchTagHandlers<
@@ -143,7 +155,7 @@ function exhaustiveCatchTag<
     ComponentInitializationExceptionsOf<NoInfer<Component>>
   > &
     Handlers,
-): ComponentOperator<readonly [], Extract<keyof Handlers, string>>;
+): CatchTagOperator<Handlers>;
 function exhaustiveCatchTag(
   componentOrHandlers: CraftComponent<any> | CatchTagHandlers<string>,
   maybeHandlers?: CatchTagHandlers<string>,
@@ -171,10 +183,7 @@ function createCatchTagOperator<
         ComponentExceptionGenerator
       >,
     },
-  ) as unknown as ComponentOperator<
-    readonly [],
-    Extract<keyof Handlers, string>
-  >;
+  ) as unknown as CatchTagOperator<Handlers>;
 
   Object.defineProperty(operator, COMPONENT_OPERATOR, {
     value: { kind: 'catchTag', catchTagHandlers: handlers },

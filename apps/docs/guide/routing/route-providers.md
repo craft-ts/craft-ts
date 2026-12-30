@@ -95,10 +95,8 @@ definition in `pathParams: { userId: definition }`, read with `yield* definition
 
 - **The route creates the state for its own URL** and provides it to the page it renders. There is
   no abstract service to declare and no `.withProviders(...)` bridge to copy.
-- **`RouteCheckedDI` and `ValidateCascadeRoutesFile` know it.** A page that reads a definition its
-  route does not list is refused: `Missing provider for the ContactsQueryParams service in path:
-"contacts/:userId"`. For a hand-written per-route proof, `RouteProvidedNamesOf<typeof route>`
-  is the union of the names a route provides.
+- **The start call knows it.** A page that reads a definition its route does not list is refused:
+  `Missing provider for the ContactsQueryParams service in path: "contacts/:userId"`.
 - **The keys type the navigation.** `navigate({ to: 'contacts', queryParams: { page } })` is checked
   against the keys of every definition of the route. Two definitions of one route cannot own the
   same key: the compile error names the key and both definitions.
@@ -175,7 +173,7 @@ service provided higher: by a parent route that stays on screen, or by the app.
 ## Dependency tracking & route DI
 
 Everything yielded inside a `withProviders` factory is tracked at the type level and folded into the
-route's dependency graph used by [`RouteCheckedDI`](/guide/routing/setup):
+route's dependency graph, which the [start call](/guide/routing/setup) checks:
 
 - The route's **auto-provisioned** tokens (guarded data, params, query params, data) are recognized
   as provided by the route itself — yielding them is always valid.
@@ -213,5 +211,5 @@ A component, a primitive and the app use the same operator, `.pipe(withProviders
 
 ## See Also
 
-- [Setup](/guide/routing/setup) — per-route DI checks
+- [Setup](/guide/routing/setup) — how routes are checked
 - [craftService](/guide/app/craft-service) — `providedIn: 'abstract'`, `provideX`, requirements

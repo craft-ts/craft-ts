@@ -1,3 +1,7 @@
+---
+description: "Derive a form from a state, with typed field validation and submission to a mutation."
+---
+
 # Forms
 
 There is no `FormBuilder` here. **A form is derived from a state** — its field
@@ -277,8 +281,6 @@ const emailField = form.selectEmail();
 const valid = yield* form.valid(); // false: both fields are empty
 ```
 
-> Note: It only works with the `state` primitive from now.
-
 > Note: the members of the form tree (`valid`, `value`, `errors`, `submitting`,
 > `hasSubmitExceptions`, `submitExceptions`, …), on `form` and on `form.name`,
 > are yieldable readers. Read them with `yield*` inside a Craft generator, for
@@ -355,6 +357,39 @@ declares one, and the template's value otherwise.
 For a custom control, provide `CRAFT_FIELD_VALUE_CONTROL` or
 `CRAFT_FIELD_CHECKBOX_CONTROL` on the component root. Native Craft nodes use the
 functional directive directly.
+
+### Give a field to a component
+
+A component call takes no directive: give the component the field as an input.
+There are two views of a field, and the input type says which one it receives.
+
+| The caller gives                         | The input type                                        | Read a member          |
+| ---------------------------------------- | ----------------------------------------------------- | ---------------------- |
+| A selected field, `form.selectPrice`     | `CraftField<number>` or `CraftFieldTree<number>`      | `field.value()`        |
+| A field read from the form, `form.price` | `YieldableReactiveProperties<CraftFieldTree<number>>` | `yield* field.value()` |
+
+<<< @/tests/snippets/guide/forms/context-first/order-fields.ts#order-fields
+
+The caller gives each one the view it expects:
+
+<<< @/tests/snippets/guide/forms/context-first/field-input.spec.ts#field-input
+
+`CraftFieldDirective` takes either view. The types refuse to mix them: a field
+read from the form is not a `CraftField`, because each of its members returns a
+generator.
+
+A field of a local `state` goes through a reader:
+
+```ts
+Note({
+  field: function* () {
+    return orderForm.form.note;
+  },
+});
+```
+
+`selectPrice` runs the insertions declared by `selectFormTree`, such as
+validators. Give the selected field when the branch has any.
 
 ### Render validation exceptions exhaustively
 

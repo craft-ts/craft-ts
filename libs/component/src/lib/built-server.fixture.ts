@@ -19,6 +19,7 @@ import {
   provideCraftRootComponent,
   renderCraft,
 } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 /**
  * The entry `built-server.spec.ts` bundles and runs in a process of its own.
@@ -47,7 +48,9 @@ const providers = [
 
 async function request(visitor: string, ms: number): Promise<string> {
   const { html } = await renderCraft({
-    config: { providers },
+    // `loadComponent` erases the type of `Account`, whose view reads the guard
+    // data of its own route: the check cannot read the route's screen.
+    config: uncheckedAppConfig({ providers }),
     url: `/account?visitor=${visitor}&ms=${ms}`,
     // Everything the page loaded is sent: the snapshot is checked too.
     securityPolicy: { transfer: { mode: 'legacy' } },

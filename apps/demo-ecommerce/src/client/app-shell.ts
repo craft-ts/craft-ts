@@ -10,7 +10,7 @@ import {
   nav,
   span,
 } from '@craft-ts/component';
-import { CraftRouterLink } from '@craft-ts/core';
+import { CraftRouterLink, deepYieldable } from '@craft-ts/core';
 import { Cart, Session } from './shop-state';
 
 export const AppShell = craftComponent('EcommerceAppShell', function* () {
@@ -56,9 +56,8 @@ export const AppShell = craftComponent('EcommerceAppShell', function* () {
                 span(
                   {
                     class: 'role-tag',
-                    'data-role': function* () {
-                      return (yield* session.currentSession())?.user.role;
-                    },
+                    'data-role': deepYieldable(session.currentSession).user
+                      .role,
                   },
                   function* () {
                     const role = (yield* session.currentSession())?.user.role;

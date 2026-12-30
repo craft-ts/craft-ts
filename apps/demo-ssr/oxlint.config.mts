@@ -31,6 +31,8 @@ export default defineConfig({
         'craft-ts/require-craft-service-input-scope': 'error',
         'craft-ts/require-direct-craft-component-template': 'error',
         'craft-ts/require-reactive-template-bindings': 'error',
+        'craft-ts/require-craft-component-for-exported-node-factory': 'error',
+        'craft-ts/no-reserved-component-input-name': 'error',
         'craft-ts/no-explicit-craft-insertion-type': 'error',
         'craft-ts/no-explicit-craft-template-return-type': 'error',
         'craft-ts/no-craft-primitive-type-assertion': 'error',

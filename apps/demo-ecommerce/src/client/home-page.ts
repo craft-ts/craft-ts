@@ -12,7 +12,7 @@ import {
   strong,
   ul,
 } from '@craft-ts/component';
-import { withProviders, CraftRouterLink } from '@craft-ts/core';
+import { deepYieldable, withProviders } from '@craft-ts/core';
 import { Cart, PromoClock } from './shop-state';
 import { pricingOf } from './pricing';
 import { StorefrontView, provideStorefrontView } from './storefront-view';
@@ -37,19 +37,14 @@ export const HomePage = craftComponent('EcommerceHomePage', function* () {
         ),
         div({ class: 'hero-actions' }, [
           a(
-            'hero-shop',
+            'openShop',
             { class: 'button button-light' },
             'Découvrir la boutique →',
-          ).pipe(CraftRouterLink({ to: 'catalogue' })),
+          ),
           a(
-            'hero-formula',
+            'composeFormula',
             { class: 'button button-outline' },
             'Composer une formule',
-          ).pipe(
-            CraftRouterLink({
-              to: 'formule/:productId',
-              params: { productId: 'pause-cafe' },
-            }),
           ),
         ]),
       ]),
@@ -79,16 +74,14 @@ export const HomePage = craftComponent('EcommerceHomePage', function* () {
         span({ class: 'eyebrow' }, 'À la carte'),
         heading({ level: 2, class: 'section-title' }, 'Les incontournables'),
       ]),
-      a('home-all', { class: 'text-link' }, 'Tout voir →').pipe(
-        CraftRouterLink({ to: 'catalogue' }),
-      ),
+      a('openShop', { class: 'text-link' }, 'Tout voir →'),
     ]),
     div(
       { class: 'grid' },
       forNode(
-        storeQuery.featuredProducts,
-        { track: (product) => product.id },
-        (product) => productCard(cart, pricing, storeQuery.categories, product),
+        deepYieldable(storeQuery.featuredCards),
+        { track: (card) => card.product.id },
+        (card) => productCard(cart, pricing, storeQuery.categories, card),
       ),
     ),
   ]);

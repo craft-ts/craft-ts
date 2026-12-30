@@ -172,6 +172,37 @@ describe('craft primitive registry', () => {
       expect(ɵisCraftExceptionMarker(snapshot[entry.address])).toBe(true);
     });
 
+    // What an iframe, or jsdom, throws: no instance of this realm's `Error`.
+    it('keeps the name and message of an error of another realm', () => {
+      class ForeignException {
+        get name() {
+          return 'NotAllowedError';
+        }
+        get message() {
+          return 'Write permission denied.';
+        }
+        get [Symbol.toStringTag]() {
+          return 'DOMException';
+        }
+      }
+      const { entry } = registerProcess({
+        exception: () =>
+          craftException(
+            { _tag: 'CLIPBOARD_DENIED' },
+            { cause: new ForeignException() },
+          ),
+      });
+
+      expect(registry.capture()[entry.address]).toMatchObject({
+        payload: {
+          cause: {
+            name: 'NotAllowedError',
+            message: 'Write permission denied.',
+          },
+        },
+      });
+    });
+
     it('captures an exception thrown or returned by read()', () => {
       const thrown = registerProcess({
         read: () => {

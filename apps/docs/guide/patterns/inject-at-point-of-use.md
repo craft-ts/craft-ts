@@ -56,7 +56,7 @@ job is to forward this request.
 ### The dependency graph is explicit
 
 `TaskApi.list` is part of the loader's dependency type. Craft can use
-the same information for route DI checks, test registers, and dependency
+the same information for the start check, test registers, and dependency
 snapshots. A missing provider or mock is found at the boundary where it matters.
 
 ### Dependencies stay granular

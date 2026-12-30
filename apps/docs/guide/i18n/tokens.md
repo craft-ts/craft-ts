@@ -41,7 +41,7 @@ const orderAmount = money('amount', function* () {
 ```
 
 The yielded service is part of the token's type. It is therefore propagated to
-the translation reader and then to the component/route DI check. A provider
+the translation reader and then to the start check. A provider
 missing from the reachable `craftComponent`/route scope fails compilation.
 The generator runs when the message is rendered, not when the catalogue module
 is imported.
@@ -109,10 +109,10 @@ per-region wording.
 A token formats through exactly one of the two, and both renderers take
 `resolveFormatter` first whenever it is there:
 
-| declared           | when the formatter is known                                   |
-| ------------------ | -------------------------------------------------------------- |
-| `format`           | when the catalogue is written — `formatters.money('EUR')`      |
-| `resolveFormatter` | at render time, from the injector — the client's currency      |
+| declared           | when the formatter is known                               |
+| ------------------ | --------------------------------------------------------- |
+| `format`           | when the catalogue is written — `formatters.money('EUR')` |
+| `resolveFormatter` | at render time, from the injector — the client's currency |
 
 So a token with a resolver declares no `format`. `t` still renders it if the
 resolver yields nothing; the moment it yields a service request, the message

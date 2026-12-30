@@ -196,6 +196,7 @@ describe('debug session replay bridge with a custom transport adapter', () => {
     function launchReplay(
       replay: (data: unknown) => void = () => undefined,
       providers: readonly unknown[] = [],
+      address = '/?craft-debug-replay=1',
     ) {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const originalUrl = location.href;
@@ -204,7 +205,7 @@ describe('debug session replay bridge with a custom transport adapter', () => {
         history.replaceState(null, '', originalUrl);
         vi.useRealTimers();
       });
-      history.replaceState(null, '', '/?craft-debug-replay=1');
+      history.replaceState(null, '', address);
       const target = bootReplayTarget(replay, providers);
       // What a stream or a component resolves while the page mounts.
       const clock = runInCraftContext(target.injector, () =>
@@ -269,6 +270,27 @@ describe('debug session replay bridge with a custom transport adapter', () => {
       await page.start();
 
       expect(delay.expired).toEqual([{ at: 1039, beforeReady: true }]);
+    });
+
+    it('reads the date of the recording before the session arrives, when the address says it', () => {
+      const recordedAt = Date.UTC(2026, 0, 2, 3, 4, 5);
+
+      const page = launchReplay(
+        undefined,
+        [],
+        `/?craft-debug-replay=1&craft-debug-replay-date=${recordedAt}`,
+      );
+
+      expect(page.clock.dateNow()).toBe(recordedAt);
+    });
+
+    it('opens at the current date when the address does not say one', () => {
+      const before = Date.now();
+
+      const page = launchReplay();
+
+      expect(page.clock.dateNow()).toBeGreaterThanOrEqual(before);
+      expect(page.clock.dateNow()).toBeLessThanOrEqual(Date.now());
     });
 
     it('arms the delays of a page the router mounts after the start on the recorded mount', async () => {
