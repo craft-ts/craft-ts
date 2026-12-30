@@ -375,7 +375,8 @@ type RouteDataOutput<RouteDefinition> = RouteDefinition extends {
   ? Signal<RouteData>
   : never;
 
-type UnwrapCanActivateReturn<T> =
+/** What a guard ends up answering, whatever it is wrapped in. */
+export type UnwrapCanActivateReturn<T> =
   T extends Generator<any, infer Output, any>
     ? UnwrapCanActivateReturn<Output>
     : T extends Promise<infer Inner>
@@ -772,11 +773,13 @@ type GuardReturn<Guard> = Guard extends (...args: any[]) => infer Result
   ? Result
   : never;
 
-type IsGeneratorReturn<Result> = [Result] extends [never]
+// The generators among what a function returns: a condition may return one on
+// one side, and a plain value on the other.
+type GeneratorBranches<Result> = Extract<Result, Generator<any, any, any>>;
+
+type IsGeneratorReturn<Result> = [GeneratorBranches<Result>] extends [never]
   ? false
-  : [Result] extends [Generator<any, any, any>]
-    ? true
-    : false;
+  : true;
 
 type HasGeneratorGuard<RouteDefinition> = true extends
   | IsGeneratorReturn<GuardReturn<GuardOf<RouteDefinition, 'canActivate'>>>
@@ -784,9 +787,11 @@ type HasGeneratorGuard<RouteDefinition> = true extends
   ? true
   : false;
 
-type GuardDependenciesFromReturn<Result> = [Result] extends [never]
+type GuardDependenciesFromReturn<Result> = [GeneratorBranches<Result>] extends [
+  never,
+]
   ? {}
-  : [Result] extends [Generator<infer Yielded, any, any>]
+  : GeneratorBranches<Result> extends Generator<infer Yielded, any, any>
     ? CompleteServiceDependencyMapFromYielded<Yielded>
     : {};
 

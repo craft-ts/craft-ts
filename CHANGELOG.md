@@ -6,6 +6,8 @@
 - **component:** `a('name', {}, …)` without `href` nor `CraftRouterLink(...)` is now a navigation its route must answer. An `href` whose value is `undefined` counts as none. A link that only had a name for tests must be answered or given an `href`.
 - **dev-tools:** the architecture rule on unique names accepts several links that name the same navigation. A name shared with a button, a link with an `href` or a `CraftRouterLink` is still refused.
 - **core:** the services read by the guards and the head of a route are checked even when its page already misses that service or another one. An unprovided service that the check overlooked is now refused at compile time, naming its path.
+- **core:** an exception a guard returns, `return craftException({ _tag: 'NOT_AUTHENTICATED' })`, now counts in `assertExhaustiveRouteExceptions`. Only the ones raised with `yield*` did: a missing handler compiled, then showed the global error page, and a right handler was refused as unexpected beside another exception of the route.
+- **core:** a service read on one side of a condition only is now checked, `canActivate: () => (ok ? check() : true)`, in `canActivate`, `canMatch` and `redirectTo`. It was overlooked when the other side was not a generator.
 
 ### 📝 Notes
 
