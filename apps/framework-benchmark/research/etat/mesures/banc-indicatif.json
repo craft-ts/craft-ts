@@ -1,0 +1,2325 @@
+{
+  "n": 1000,
+  "passes": 5,
+  "tours": 9,
+  "variantes": ["main", "temoin", "ensemble", "ensemble-sans-lecture"],
+  "navigateur": "159.0.8154.112",
+  "comptes": {
+    "main": {
+      "absents": ["composants"],
+      "parCas": {
+        "nu": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 5.002,
+              "new Map": 5.012,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 1.002,
+              "Object.defineProperties": 10,
+              "Object.assign": 3.002,
+              "etats": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "injecteurs": 0.002,
+              "injecteurs_etiquetes": 0.002,
+              "onDestroy_destroyRef": 3.004,
+              "onDestroy_injecteur": 0.002,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "generateurs_pilotes": 1,
+              "composants": "absent",
+              "facades": 5
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 7459,
+            "apresUsage": 7514,
+            "apresDestruction": 258
+          }
+        },
+        "insertion": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 5.002,
+              "new Map": 7.012,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 3.002,
+              "Object.defineProperties": 10,
+              "Object.assign": 4.002,
+              "etats": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "injecteurs": 2.002,
+              "injecteurs_etiquetes": 1.002,
+              "onDestroy_destroyRef": 5.004,
+              "onDestroy_injecteur": 1.002,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 5
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 9211,
+            "apresUsage": 9269,
+            "apresDestruction": 286
+          }
+        },
+        "methode": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 6.003,
+              "new Map": 9.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 10.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 7.003,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 1,
+              "injecteurs": 3.003,
+              "injecteurs_etiquetes": 2.003,
+              "onDestroy_destroyRef": 8.006,
+              "onDestroy_injecteur": 2.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 6
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 11390,
+            "apresUsage": 11522,
+            "apresDestruction": 416
+          }
+        },
+        "deux": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 7.003,
+              "new Map": 11.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 17.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 10.003,
+              "etats": 1,
+              "methodes": 2,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 2,
+              "injecteurs": 4.003,
+              "injecteurs_etiquetes": 3.003,
+              "onDestroy_destroyRef": 11.006,
+              "onDestroy_injecteur": 3.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 3,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 7
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 13470,
+            "apresUsage": 13602,
+            "apresDestruction": 429
+          }
+        },
+        "derive": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 6.003,
+              "new Map": 9.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 10.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 7.003,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 1,
+              "injecteurs": 3.003,
+              "injecteurs_etiquetes": 2.003,
+              "onDestroy_destroyRef": 8.006,
+              "onDestroy_injecteur": 2.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 6
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 11691,
+            "apresUsage": 11833,
+            "apresDestruction": 447
+          }
+        }
+      }
+    },
+    "temoin": {
+      "absents": ["composants"],
+      "parCas": {
+        "nu": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 5.002,
+              "new Map": 5.012,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 1.002,
+              "Object.defineProperties": 10,
+              "Object.assign": 3.002,
+              "etats": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "injecteurs": 0.002,
+              "injecteurs_etiquetes": 0.002,
+              "onDestroy_destroyRef": 3.004,
+              "onDestroy_injecteur": 0.002,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "generateurs_pilotes": 1,
+              "composants": "absent",
+              "facades": 5
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 7461,
+            "apresUsage": 7516,
+            "apresDestruction": 258
+          }
+        },
+        "insertion": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 5.002,
+              "new Map": 7.012,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 3.002,
+              "Object.defineProperties": 10,
+              "Object.assign": 4.002,
+              "etats": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "injecteurs": 2.002,
+              "injecteurs_etiquetes": 1.002,
+              "onDestroy_destroyRef": 5.004,
+              "onDestroy_injecteur": 1.002,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 5
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 9211,
+            "apresUsage": 9269,
+            "apresDestruction": 286
+          }
+        },
+        "methode": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 6.003,
+              "new Map": 9.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 10.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 7.003,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 1,
+              "injecteurs": 3.003,
+              "injecteurs_etiquetes": 2.003,
+              "onDestroy_destroyRef": 8.006,
+              "onDestroy_injecteur": 2.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 6
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 11391,
+            "apresUsage": 11524,
+            "apresDestruction": 415
+          }
+        },
+        "deux": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 7.003,
+              "new Map": 11.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 17.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 10.003,
+              "etats": 1,
+              "methodes": 2,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 2,
+              "injecteurs": 4.003,
+              "injecteurs_etiquetes": 3.003,
+              "onDestroy_destroyRef": 11.006,
+              "onDestroy_injecteur": 3.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 3,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 7
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 13470,
+            "apresUsage": 13602,
+            "apresDestruction": 431
+          }
+        },
+        "derive": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 6.003,
+              "new Map": 9.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 10.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 7.003,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 1,
+              "injecteurs": 3.003,
+              "injecteurs_etiquetes": 2.003,
+              "onDestroy_destroyRef": 8.006,
+              "onDestroy_injecteur": 2.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 6
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 11690,
+            "apresUsage": 11829,
+            "apresDestruction": 444
+          }
+        }
+      }
+    },
+    "ensemble": {
+      "absents": ["composants"],
+      "parCas": {
+        "nu": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.002,
+              "new Map": 1.01,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 3,
+              "Object.defineProperties": 4,
+              "Object.assign": 2,
+              "etats": 1,
+              "entrees_registre": 1,
+              "injecteurs": 0.002,
+              "injecteurs_etiquetes": 0.002,
+              "onDestroy_destroyRef": 2,
+              "lecteurs_instantane": 1,
+              "generateurs_pilotes": 1,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 3459,
+            "apresUsage": 3604,
+            "apresDestruction": 158
+          }
+        },
+        "insertion": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.002,
+              "new Map": 1.01,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 3,
+              "Object.defineProperties": 4,
+              "Object.assign": 2,
+              "etats": 1,
+              "entrees_registre": 1,
+              "injecteurs": 1.002,
+              "injecteurs_etiquetes": 1.002,
+              "onDestroy_destroyRef": 2,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 4247,
+            "apresUsage": 4391,
+            "apresDestruction": 204
+          }
+        },
+        "methode": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.003,
+              "new Map": 1.011,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 8,
+              "Object.defineProperties": 4,
+              "Object.assign": 3,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "methodes_rejeu": 1,
+              "injecteurs": 1.003,
+              "injecteurs_etiquetes": 1.003,
+              "onDestroy_destroyRef": 3,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "new Proxy": 1,
+              "new Map": 2,
+              "Object.defineProperty": 1,
+              "injecteurs": 1,
+              "injecteurs_etiquetes": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 4718,
+            "apresUsage": 5882,
+            "apresDestruction": 268
+          }
+        },
+        "deux": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.003,
+              "new Map": 1.011,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 13,
+              "Object.defineProperties": 4,
+              "Object.assign": 4,
+              "etats": 1,
+              "methodes": 2,
+              "entrees_registre": 1,
+              "methodes_rejeu": 2,
+              "injecteurs": 1.003,
+              "injecteurs_etiquetes": 1.003,
+              "onDestroy_destroyRef": 4,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 3,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "new Proxy": 2,
+              "new Map": 4,
+              "Object.defineProperty": 2,
+              "injecteurs": 2,
+              "injecteurs_etiquetes": 2,
+              "generateurs_pilotes": 4,
+              "composants": "absent",
+              "facades": 2
+            },
+            "rappeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 5170,
+            "apresUsage": 7308,
+            "apresDestruction": 308
+          }
+        },
+        "derive": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.003,
+              "new Map": 1.011,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 8,
+              "Object.defineProperties": 4,
+              "Object.assign": 3,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "methodes_rejeu": 1,
+              "injecteurs": 1.003,
+              "injecteurs_etiquetes": 1.003,
+              "onDestroy_destroyRef": 4,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "new Proxy": 1,
+              "new Map": 2,
+              "Object.defineProperty": 1,
+              "injecteurs": 1,
+              "injecteurs_etiquetes": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 5700,
+            "apresUsage": 7190,
+            "apresDestruction": 410
+          }
+        }
+      }
+    },
+    "ensemble-sans-lecture": {
+      "absents": ["composants"],
+      "parCas": {
+        "nu": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.002,
+              "new Map": 1.01,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 3,
+              "Object.defineProperties": 4,
+              "Object.assign": 2,
+              "etats": 1,
+              "entrees_registre": 1,
+              "injecteurs": 0.002,
+              "injecteurs_etiquetes": 0.002,
+              "onDestroy_destroyRef": 2,
+              "lecteurs_instantane": 1,
+              "generateurs_pilotes": 1,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 3614,
+            "apresUsage": 4024,
+            "apresDestruction": 161
+          }
+        },
+        "insertion": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.002,
+              "new Map": 1.01,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 3,
+              "Object.defineProperties": 4,
+              "Object.assign": 2,
+              "etats": 1,
+              "entrees_registre": 1,
+              "injecteurs": 1.002,
+              "injecteurs_etiquetes": 1.002,
+              "onDestroy_destroyRef": 2,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 4410,
+            "apresUsage": 4820,
+            "apresDestruction": 214
+          }
+        },
+        "methode": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.003,
+              "new Map": 1.011,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 8,
+              "Object.defineProperties": 4,
+              "Object.assign": 3,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "methodes_rejeu": 1,
+              "injecteurs": 1.003,
+              "injecteurs_etiquetes": 1.003,
+              "onDestroy_destroyRef": 3,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "new Proxy": 1,
+              "new Map": 2,
+              "Object.defineProperty": 1,
+              "injecteurs": 1,
+              "injecteurs_etiquetes": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 4882,
+            "apresUsage": 6327,
+            "apresDestruction": 280
+          }
+        },
+        "deux": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.003,
+              "new Map": 1.011,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 13,
+              "Object.defineProperties": 4,
+              "Object.assign": 4,
+              "etats": 1,
+              "methodes": 2,
+              "entrees_registre": 1,
+              "methodes_rejeu": 2,
+              "injecteurs": 1.003,
+              "injecteurs_etiquetes": 1.003,
+              "onDestroy_destroyRef": 4,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 3,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "new Proxy": 2,
+              "new Map": 4,
+              "Object.defineProperty": 2,
+              "injecteurs": 2,
+              "injecteurs_etiquetes": 2,
+              "generateurs_pilotes": 4,
+              "composants": "absent",
+              "facades": 2
+            },
+            "rappeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "detruire": {
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 5334,
+            "apresUsage": 7746,
+            "apresDestruction": 319
+          }
+        },
+        "derive": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 1.003,
+              "new Map": 1.011,
+              "new Set": 0.003,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 8,
+              "Object.defineProperties": 4,
+              "Object.assign": 3,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "methodes_rejeu": 1,
+              "injecteurs": 1.003,
+              "injecteurs_etiquetes": 1.003,
+              "onDestroy_destroyRef": 4,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "new Proxy": 1,
+              "new Map": 2,
+              "Object.defineProperty": 1,
+              "injecteurs": 1,
+              "injecteurs_etiquetes": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 1
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 5702,
+            "apresUsage": 7191,
+            "apresDestruction": 410
+          }
+        }
+      }
+    }
+  },
+  "temps": {
+    "main": {
+      "nu": {
+        "creer": 32.9,
+        "lire": 1.5,
+        "relire": 0.7,
+        "appeler": 0.5,
+        "rappeler": 0.3,
+        "detruire": 1.2
+      },
+      "insertion": {
+        "creer": 37.3,
+        "lire": 1.1,
+        "relire": 0.4,
+        "appeler": 0.4,
+        "rappeler": 0.3,
+        "detruire": 2.5
+      },
+      "methode": {
+        "creer": 49.8,
+        "lire": 1.4,
+        "relire": 0.7,
+        "appeler": 3.9,
+        "rappeler": 3.2,
+        "detruire": 2.7
+      },
+      "deux": {
+        "creer": 57.1,
+        "lire": 1.4,
+        "relire": 0.7,
+        "appeler": 5.4,
+        "rappeler": 5.3,
+        "detruire": 4
+      },
+      "derive": {
+        "creer": 50.9,
+        "lire": 1.5,
+        "relire": 0.6,
+        "appeler": 4.4,
+        "rappeler": 4.7,
+        "detruire": 2.9
+      }
+    },
+    "temoin": {
+      "nu": {
+        "creer": 35.9,
+        "lire": 1.4,
+        "relire": 0.7,
+        "appeler": 0.5,
+        "rappeler": 0.3,
+        "detruire": 1.4
+      },
+      "insertion": {
+        "creer": 37.7,
+        "lire": 1.2,
+        "relire": 0.5,
+        "appeler": 0.5,
+        "rappeler": 0.3,
+        "detruire": 2.4
+      },
+      "methode": {
+        "creer": 44.8,
+        "lire": 1.3,
+        "relire": 0.7,
+        "appeler": 3.7,
+        "rappeler": 2.9,
+        "detruire": 2.7
+      },
+      "deux": {
+        "creer": 52.7,
+        "lire": 1.4,
+        "relire": 0.6,
+        "appeler": 5.6,
+        "rappeler": 5.6,
+        "detruire": 4.2
+      },
+      "derive": {
+        "creer": 48.1,
+        "lire": 1.3,
+        "relire": 0.6,
+        "appeler": 4,
+        "rappeler": 3.3,
+        "detruire": 3.2
+      }
+    },
+    "ensemble": {
+      "nu": {
+        "creer": 11.9,
+        "lire": 1.5,
+        "relire": 0.7,
+        "appeler": 0.5,
+        "rappeler": 0.3,
+        "detruire": 0.6
+      },
+      "insertion": {
+        "creer": 11,
+        "lire": 1.1,
+        "relire": 0.3,
+        "appeler": 0.5,
+        "rappeler": 0.2,
+        "detruire": 0.6
+      },
+      "methode": {
+        "creer": 12.6,
+        "lire": 1.2,
+        "relire": 0.3,
+        "appeler": 4.3,
+        "rappeler": 1.9,
+        "detruire": 0.8
+      },
+      "deux": {
+        "creer": 22,
+        "lire": 1.3,
+        "relire": 0.4,
+        "appeler": 6.5,
+        "rappeler": 3.3,
+        "detruire": 0.9
+      },
+      "derive": {
+        "creer": 20.7,
+        "lire": 2.1,
+        "relire": 0.5,
+        "appeler": 7.5,
+        "rappeler": 5.3,
+        "detruire": 1.4
+      }
+    },
+    "ensemble-sans-lecture": {
+      "nu": {
+        "creer": 13,
+        "lire": 2.1,
+        "relire": 0.9,
+        "appeler": 0.5,
+        "rappeler": 0.3,
+        "detruire": 0.7
+      },
+      "insertion": {
+        "creer": 18.5,
+        "lire": 1.9,
+        "relire": 0.5,
+        "appeler": 0.5,
+        "rappeler": 0.3,
+        "detruire": 0.8
+      },
+      "methode": {
+        "creer": 12.7,
+        "lire": 1.5,
+        "relire": 0.4,
+        "appeler": 4.5,
+        "rappeler": 2,
+        "detruire": 0.8
+      },
+      "deux": {
+        "creer": 17.7,
+        "lire": 1.9,
+        "relire": 0.4,
+        "appeler": 7.1,
+        "rappeler": 3.7,
+        "detruire": 1.1
+      },
+      "derive": {
+        "creer": 15.6,
+        "lire": 1.8,
+        "relire": 0.4,
+        "appeler": 6.7,
+        "rappeler": 3.5,
+        "detruire": 1.2
+      }
+    }
+  },
+  "octetsScript": {
+    "main": 136951,
+    "temoin": 136951,
+    "ensemble": 139284,
+    "ensemble-sans-lecture": 139236
+  },
+  "brut": [
+    {
+      "passe": 0,
+      "variante": "main",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.2999999998137355,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.09999999962747097
+        },
+        "nu": {
+          "creer": 30.200000000186265,
+          "lire": 1.2999999998137355,
+          "relire": 0.599999999627471,
+          "appeler": 0.5,
+          "rappeler": 0.20000000018626451,
+          "detruire": 1.2000000001862645
+        },
+        "insertion": {
+          "creer": 33.40000000037253,
+          "lire": 1,
+          "relire": 0.39999999944120646,
+          "appeler": 0.40000000037252903,
+          "rappeler": 0.2999999998137355,
+          "detruire": 2.300000000745058
+        },
+        "methode": {
+          "creer": 45.19999999925494,
+          "lire": 1.300000000745058,
+          "relire": 0.599999999627471,
+          "appeler": 3.5,
+          "rappeler": 3.1000000005587935,
+          "detruire": 2.5
+        },
+        "deux": {
+          "creer": 50.5,
+          "lire": 1.3999999994412065,
+          "relire": 0.5,
+          "appeler": 5.400000000372529,
+          "rappeler": 5.2999999998137355,
+          "detruire": 3.7000000001862645
+        },
+        "derive": {
+          "creer": 51.200000000186265,
+          "lire": 1.5,
+          "relire": 0.7000000001862645,
+          "appeler": 4.5,
+          "rappeler": 3.1000000005587935,
+          "detruire": 2.6000000005587935
+        }
+      }
+    },
+    {
+      "passe": 0,
+      "variante": "temoin",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.5,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.19999999925494194
+        },
+        "nu": {
+          "creer": 31,
+          "lire": 1.400000000372529,
+          "relire": 0.599999999627471,
+          "appeler": 0.599999999627471,
+          "rappeler": 0.30000000074505806,
+          "detruire": 1.2000000001862645
+        },
+        "insertion": {
+          "creer": 36.5,
+          "lire": 1,
+          "relire": 0.40000000037252903,
+          "appeler": 0.5,
+          "rappeler": 0.20000000018626451,
+          "detruire": 2.6000000005587935
+        },
+        "methode": {
+          "creer": 42.299999999813735,
+          "lire": 1.2999999998137355,
+          "relire": 0.7000000001862645,
+          "appeler": 3.6000000005587935,
+          "rappeler": 2.7000000001862645,
+          "detruire": 2.5
+        },
+        "deux": {
+          "creer": 52.5,
+          "lire": 1.2000000001862645,
+          "relire": 0.599999999627471,
+          "appeler": 5.1000000005587935,
+          "rappeler": 4.599999999627471,
+          "detruire": 3.2999999998137355
+        },
+        "derive": {
+          "creer": 44.299999999813735,
+          "lire": 1.2000000001862645,
+          "relire": 0.5,
+          "appeler": 3.2999999998137355,
+          "rappeler": 2.7999999998137355,
+          "detruire": 2.7000000001862645
+        }
+      }
+    },
+    {
+      "passe": 0,
+      "variante": "ensemble",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.40000000037252903,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.10000000055879354
+        },
+        "nu": {
+          "creer": 13.099999999627471,
+          "lire": 1.400000000372529,
+          "relire": 0.7000000001862645,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7000000001862645
+        },
+        "insertion": {
+          "creer": 11.700000000186265,
+          "lire": 1.1000000005587935,
+          "relire": 0.39999999944120646,
+          "appeler": 0.5,
+          "rappeler": 0.20000000018626451,
+          "detruire": 0.7999999998137355
+        },
+        "methode": {
+          "creer": 12.299999999813735,
+          "lire": 1.2000000001862645,
+          "relire": 0.599999999627471,
+          "appeler": 4.5,
+          "rappeler": 1.900000000372529,
+          "detruire": 1.199999999254942
+        },
+        "deux": {
+          "creer": 23.799999999813735,
+          "lire": 1.400000000372529,
+          "relire": 0.599999999627471,
+          "appeler": 7.2000000001862645,
+          "rappeler": 3.7000000001862645,
+          "detruire": 1.099999999627471
+        },
+        "derive": {
+          "creer": 21.09999999962747,
+          "lire": 2.099999999627471,
+          "relire": 0.599999999627471,
+          "appeler": 7.5,
+          "rappeler": 5.2999999998137355,
+          "detruire": 1.5
+        }
+      }
+    },
+    {
+      "passe": 0,
+      "variante": "ensemble-sans-lecture",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.39999999944120646,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.10000000055879354
+        },
+        "nu": {
+          "creer": 17.40000000037253,
+          "lire": 2.7000000001862645,
+          "relire": 1.1000000005587935,
+          "appeler": 0.8999999994412065,
+          "rappeler": 0.5,
+          "detruire": 0.7999999998137355
+        },
+        "insertion": {
+          "creer": 22.40000000037253,
+          "lire": 2.5,
+          "relire": 0.7000000001862645,
+          "appeler": 0.6999999992549419,
+          "rappeler": 0.39999999944120646,
+          "detruire": 1.2000000001862645
+        },
+        "methode": {
+          "creer": 15.099999999627471,
+          "lire": 2,
+          "relire": 0.40000000037252903,
+          "appeler": 4.5,
+          "rappeler": 1.900000000372529,
+          "detruire": 1.5
+        },
+        "deux": {
+          "creer": 15.200000000186265,
+          "lire": 1.900000000372529,
+          "relire": 0.40000000037252903,
+          "appeler": 6.7999999998137355,
+          "rappeler": 3.6000000005587935,
+          "detruire": 1.2000000001862645
+        },
+        "derive": {
+          "creer": 22.40000000037253,
+          "lire": 2,
+          "relire": 0.30000000074505806,
+          "appeler": 5.199999999254942,
+          "rappeler": 3.400000000372529,
+          "detruire": 1.2000000001862645
+        }
+      }
+    },
+    {
+      "passe": 1,
+      "variante": "ensemble-sans-lecture",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.2999999998137355,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.19999999925494194
+        },
+        "nu": {
+          "creer": 11.900000000372529,
+          "lire": 1.7999999998137355,
+          "relire": 0.5,
+          "appeler": 0.5,
+          "rappeler": 0.20000000018626451,
+          "detruire": 0.7000000001862645
+        },
+        "insertion": {
+          "creer": 15.400000000372529,
+          "lire": 1.7999999998137355,
+          "relire": 0.5,
+          "appeler": 0.5,
+          "rappeler": 0.20000000018626451,
+          "detruire": 1
+        },
+        "methode": {
+          "creer": 11.700000000186265,
+          "lire": 1.3999999994412065,
+          "relire": 0.30000000074505806,
+          "appeler": 4.3999999994412065,
+          "rappeler": 2,
+          "detruire": 0.8999999994412065
+        },
+        "deux": {
+          "creer": 23.800000000745058,
+          "lire": 1.8999999994412065,
+          "relire": 0.5,
+          "appeler": 9.199999999254942,
+          "rappeler": 3.7000000001862645,
+          "detruire": 1
+        },
+        "derive": {
+          "creer": 15.900000000372529,
+          "lire": 1.7999999998137355,
+          "relire": 0.2999999998137355,
+          "appeler": 6.2000000001862645,
+          "rappeler": 3.699999999254942,
+          "detruire": 1.400000000372529
+        }
+      }
+    },
+    {
+      "passe": 1,
+      "variante": "ensemble",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.599999999627471,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.20000000018626451
+        },
+        "nu": {
+          "creer": 12.100000000558794,
+          "lire": 1.5,
+          "relire": 0.7000000001862645,
+          "appeler": 0.599999999627471,
+          "rappeler": 0.40000000037252903,
+          "detruire": 0.6999999992549419
+        },
+        "insertion": {
+          "creer": 11.599999999627471,
+          "lire": 1.1000000005587935,
+          "relire": 0.40000000037252903,
+          "appeler": 0.599999999627471,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7999999998137355
+        },
+        "methode": {
+          "creer": 15.5,
+          "lire": 1.2000000001862645,
+          "relire": 0.40000000037252903,
+          "appeler": 4.300000000745058,
+          "rappeler": 2,
+          "detruire": 1
+        },
+        "deux": {
+          "creer": 22.59999999962747,
+          "lire": 1.2000000001862645,
+          "relire": 0.40000000037252903,
+          "appeler": 6.2999999998137355,
+          "rappeler": 3.599999999627471,
+          "detruire": 1.2000000001862645
+        },
+        "derive": {
+          "creer": 22.40000000037253,
+          "lire": 2.2000000001862645,
+          "relire": 0.40000000037252903,
+          "appeler": 9.700000000186265,
+          "rappeler": 8.5,
+          "detruire": 1.599999999627471
+        }
+      }
+    },
+    {
+      "passe": 1,
+      "variante": "temoin",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.5,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.09999999962747097
+        },
+        "nu": {
+          "creer": 39.200000000186265,
+          "lire": 1.6000000005587935,
+          "relire": 0.7999999998137355,
+          "appeler": 0.5,
+          "rappeler": 0.39999999944120646,
+          "detruire": 1.5
+        },
+        "insertion": {
+          "creer": 39.10000000055879,
+          "lire": 1.099999999627471,
+          "relire": 0.5,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 2.2000000001862645
+        },
+        "methode": {
+          "creer": 44.69999999925494,
+          "lire": 1.300000000745058,
+          "relire": 0.599999999627471,
+          "appeler": 3.7000000001862645,
+          "rappeler": 2.7999999998137355,
+          "detruire": 2.599999999627471
+        },
+        "deux": {
+          "creer": 53,
+          "lire": 1.2999999998137355,
+          "relire": 0.599999999627471,
+          "appeler": 5.7000000001862645,
+          "rappeler": 5.599999999627471,
+          "detruire": 4
+        },
+        "derive": {
+          "creer": 63.59999999962747,
+          "lire": 1.7999999998137355,
+          "relire": 1.1000000005587935,
+          "appeler": 6.7000000001862645,
+          "rappeler": 6.3999999994412065,
+          "detruire": 6.1000000005587935
+        }
+      }
+    },
+    {
+      "passe": 1,
+      "variante": "main",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.5,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.09999999962747097
+        },
+        "nu": {
+          "creer": 32,
+          "lire": 1.5,
+          "relire": 0.7000000001862645,
+          "appeler": 0.5,
+          "rappeler": 0.30000000074505806,
+          "detruire": 1.2999999998137355
+        },
+        "insertion": {
+          "creer": 41.5,
+          "lire": 1.2999999998137355,
+          "relire": 0.599999999627471,
+          "appeler": 0.6000000005587935,
+          "rappeler": 0.40000000037252903,
+          "detruire": 2.900000000372529
+        },
+        "methode": {
+          "creer": 53.5,
+          "lire": 1.7999999998137355,
+          "relire": 0.8000000007450581,
+          "appeler": 5.3999999994412065,
+          "rappeler": 4.2000000001862645,
+          "detruire": 3.300000000745058
+        },
+        "deux": {
+          "creer": 57.60000000055879,
+          "lire": 1.400000000372529,
+          "relire": 0.7000000001862645,
+          "appeler": 6.400000000372529,
+          "rappeler": 5.2999999998137355,
+          "detruire": 4.2999999998137355
+        },
+        "derive": {
+          "creer": 47.799999999813735,
+          "lire": 1.2000000001862645,
+          "relire": 0.5,
+          "appeler": 3.7000000001862645,
+          "rappeler": 3.7000000001862645,
+          "detruire": 3
+        }
+      }
+    },
+    {
+      "passe": 2,
+      "variante": "main",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.39999999944120646,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.10000000055879354
+        },
+        "nu": {
+          "creer": 38.10000000055879,
+          "lire": 1.5,
+          "relire": 0.7000000001862645,
+          "appeler": 0.7000000001862645,
+          "rappeler": 0.40000000037252903,
+          "detruire": 1.400000000372529
+        },
+        "insertion": {
+          "creer": 39.5,
+          "lire": 1.300000000745058,
+          "relire": 0.40000000037252903,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 3
+        },
+        "methode": {
+          "creer": 52.39999999944121,
+          "lire": 1.300000000745058,
+          "relire": 0.6999999992549419,
+          "appeler": 3.8999999994412065,
+          "rappeler": 3.5,
+          "detruire": 2.7999999998137355
+        },
+        "deux": {
+          "creer": 69.09999999962747,
+          "lire": 1.5,
+          "relire": 0.7999999998137355,
+          "appeler": 5.900000000372529,
+          "rappeler": 7.8999999994412065,
+          "detruire": 5.099999999627471
+        },
+        "derive": {
+          "creer": 49.200000000186265,
+          "lire": 1.3999999994412065,
+          "relire": 0.5,
+          "appeler": 4.3999999994412065,
+          "rappeler": 4.8999999994412065,
+          "detruire": 2.800000000745058
+        }
+      }
+    },
+    {
+      "passe": 2,
+      "variante": "temoin",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.599999999627471,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.20000000018626451
+        },
+        "nu": {
+          "creer": 41.5,
+          "lire": 1.6000000005587935,
+          "relire": 0.7999999998137355,
+          "appeler": 0.5,
+          "rappeler": 0.30000000074505806,
+          "detruire": 1.599999999627471
+        },
+        "insertion": {
+          "creer": 47.10000000055879,
+          "lire": 1.5,
+          "relire": 0.8999999994412065,
+          "appeler": 0.7000000001862645,
+          "rappeler": 0.6000000005587935,
+          "detruire": 3.7999999998137355
+        },
+        "methode": {
+          "creer": 66.79999999981374,
+          "lire": 1.7000000001862645,
+          "relire": 1,
+          "appeler": 5.800000000745058,
+          "rappeler": 5.6000000005587935,
+          "detruire": 5.7999999998137355
+        },
+        "deux": {
+          "creer": 79.90000000037253,
+          "lire": 2,
+          "relire": 1.2999999998137355,
+          "appeler": 9.100000000558794,
+          "rappeler": 8.899999999441206,
+          "detruire": 7.099999999627471
+        },
+        "derive": {
+          "creer": 65.90000000037253,
+          "lire": 1.7000000001862645,
+          "relire": 1,
+          "appeler": 6.5,
+          "rappeler": 6.8999999994412065,
+          "detruire": 5.2999999998137355
+        }
+      }
+    },
+    {
+      "passe": 2,
+      "variante": "ensemble",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.40000000037252903,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.09999999962747097
+        },
+        "nu": {
+          "creer": 15.5,
+          "lire": 1.599999999627471,
+          "relire": 0.7999999998137355,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7999999998137355
+        },
+        "insertion": {
+          "creer": 10.800000000745058,
+          "lire": 1.099999999627471,
+          "relire": 0.2999999998137355,
+          "appeler": 0.39999999944120646,
+          "rappeler": 0.20000000018626451,
+          "detruire": 0.7000000001862645
+        },
+        "methode": {
+          "creer": 13.700000000186265,
+          "lire": 1.1000000005587935,
+          "relire": 0.30000000074505806,
+          "appeler": 4.2999999998137355,
+          "rappeler": 1.900000000372529,
+          "detruire": 1
+        },
+        "deux": {
+          "creer": 14.5,
+          "lire": 1.2999999998137355,
+          "relire": 0.39999999944120646,
+          "appeler": 6.7000000001862645,
+          "rappeler": 3.1000000005587935,
+          "detruire": 1
+        },
+        "derive": {
+          "creer": 22.700000000186265,
+          "lire": 2.5,
+          "relire": 0.6999999992549419,
+          "appeler": 9.300000000745058,
+          "rappeler": 5.5,
+          "detruire": 2.2000000001862645
+        }
+      }
+    },
+    {
+      "passe": 2,
+      "variante": "ensemble-sans-lecture",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.5,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.10000000055879354
+        },
+        "nu": {
+          "creer": 13.5,
+          "lire": 2.1000000005587935,
+          "relire": 0.7000000001862645,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7999999998137355
+        },
+        "insertion": {
+          "creer": 19,
+          "lire": 1.900000000372529,
+          "relire": 0.5,
+          "appeler": 0.39999999944120646,
+          "rappeler": 0.39999999944120646,
+          "detruire": 0.900000000372529
+        },
+        "methode": {
+          "creer": 16.5,
+          "lire": 1.5,
+          "relire": 0.40000000037252903,
+          "appeler": 4.8999999994412065,
+          "rappeler": 2.099999999627471,
+          "detruire": 1
+        },
+        "deux": {
+          "creer": 18.200000000186265,
+          "lire": 1.5,
+          "relire": 0.2999999998137355,
+          "appeler": 7.099999999627471,
+          "rappeler": 4,
+          "detruire": 1.2999999998137355
+        },
+        "derive": {
+          "creer": 17,
+          "lire": 2.1000000005587935,
+          "relire": 0.40000000037252903,
+          "appeler": 7,
+          "rappeler": 4.7999999998137355,
+          "detruire": 1.6000000005587935
+        }
+      }
+    },
+    {
+      "passe": 3,
+      "variante": "ensemble-sans-lecture",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.5,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.10000000055879354
+        },
+        "nu": {
+          "creer": 14.200000000186265,
+          "lire": 2.5,
+          "relire": 1,
+          "appeler": 0.5,
+          "rappeler": 0.40000000037252903,
+          "detruire": 0.7999999998137355
+        },
+        "insertion": {
+          "creer": 20.59999999962747,
+          "lire": 2.2000000001862645,
+          "relire": 0.5,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 1.099999999627471
+        },
+        "methode": {
+          "creer": 13.200000000186265,
+          "lire": 2.099999999627471,
+          "relire": 0.5,
+          "appeler": 6.199999999254942,
+          "rappeler": 2,
+          "detruire": 0.900000000372529
+        },
+        "deux": {
+          "creer": 28.90000000037253,
+          "lire": 2.5,
+          "relire": 0.5,
+          "appeler": 10.900000000372529,
+          "rappeler": 4.7999999998137355,
+          "detruire": 1.7000000001862645
+        },
+        "derive": {
+          "creer": 16.09999999962747,
+          "lire": 1.7999999998137355,
+          "relire": 0.39999999944120646,
+          "appeler": 7.2000000001862645,
+          "rappeler": 3.5,
+          "detruire": 1.400000000372529
+        }
+      }
+    },
+    {
+      "passe": 3,
+      "variante": "ensemble",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.5,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.10000000055879354
+        },
+        "nu": {
+          "creer": 12.400000000372529,
+          "lire": 1.7000000001862645,
+          "relire": 0.599999999627471,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7000000001862645
+        },
+        "insertion": {
+          "creer": 12.299999999813735,
+          "lire": 1.099999999627471,
+          "relire": 0.30000000074505806,
+          "appeler": 0.40000000037252903,
+          "rappeler": 0.20000000018626451,
+          "detruire": 0.8999999994412065
+        },
+        "methode": {
+          "creer": 13.100000000558794,
+          "lire": 1.2999999998137355,
+          "relire": 0.2999999998137355,
+          "appeler": 4.3999999994412065,
+          "rappeler": 1.800000000745058,
+          "detruire": 0.8999999994412065
+        },
+        "deux": {
+          "creer": 24.59999999962747,
+          "lire": 1.2000000001862645,
+          "relire": 0.40000000037252903,
+          "appeler": 6.2999999998137355,
+          "rappeler": 3.2999999998137355,
+          "detruire": 1
+        },
+        "derive": {
+          "creer": 20.59999999962747,
+          "lire": 1.7999999998137355,
+          "relire": 0.5,
+          "appeler": 7.1000000005587935,
+          "rappeler": 3.599999999627471,
+          "detruire": 1.5
+        }
+      }
+    },
+    {
+      "passe": 3,
+      "variante": "temoin",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.39999999944120646,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.09999999962747097
+        },
+        "nu": {
+          "creer": 36.299999999813735,
+          "lire": 1.2000000001862645,
+          "relire": 0.6999999992549419,
+          "appeler": 0.6000000005587935,
+          "rappeler": 0.2999999998137355,
+          "detruire": 1.400000000372529
+        },
+        "insertion": {
+          "creer": 38,
+          "lire": 1.199999999254942,
+          "relire": 0.40000000037252903,
+          "appeler": 0.5,
+          "rappeler": 0.30000000074505806,
+          "detruire": 2.400000000372529
+        },
+        "methode": {
+          "creer": 45.19999999925494,
+          "lire": 1.2999999998137355,
+          "relire": 0.6999999992549419,
+          "appeler": 3.400000000372529,
+          "rappeler": 2.8999999994412065,
+          "detruire": 2.7999999998137355
+        },
+        "deux": {
+          "creer": 54.09999999962747,
+          "lire": 1.3999999994412065,
+          "relire": 0.5,
+          "appeler": 5.300000000745058,
+          "rappeler": 5.6000000005587935,
+          "detruire": 5.099999999627471
+        },
+        "derive": {
+          "creer": 48.5,
+          "lire": 1.2999999998137355,
+          "relire": 0.6000000005587935,
+          "appeler": 4,
+          "rappeler": 3.300000000745058,
+          "detruire": 3
+        }
+      }
+    },
+    {
+      "passe": 3,
+      "variante": "main",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.5,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.09999999962747097
+        },
+        "nu": {
+          "creer": 33.40000000037253,
+          "lire": 1.599999999627471,
+          "relire": 0.7999999998137355,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 1.2999999998137355
+        },
+        "insertion": {
+          "creer": 34.200000000186265,
+          "lire": 1.099999999627471,
+          "relire": 0.40000000037252903,
+          "appeler": 0.40000000037252903,
+          "rappeler": 0.2999999998137355,
+          "detruire": 2.5
+        },
+        "methode": {
+          "creer": 45.5,
+          "lire": 1.5,
+          "relire": 0.6999999992549419,
+          "appeler": 3.3999999994412065,
+          "rappeler": 3.2000000001862645,
+          "detruire": 2.400000000372529
+        },
+        "deux": {
+          "creer": 66.3999999994412,
+          "lire": 1.5,
+          "relire": 0.7000000001862645,
+          "appeler": 5.3999999994412065,
+          "rappeler": 5.7999999998137355,
+          "detruire": 4.1000000005587935
+        },
+        "derive": {
+          "creer": 58,
+          "lire": 1.6000000005587935,
+          "relire": 0.6000000005587935,
+          "appeler": 4,
+          "rappeler": 4.7000000001862645,
+          "detruire": 4.2000000001862645
+        }
+      }
+    },
+    {
+      "passe": 4,
+      "variante": "main",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.599999999627471,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.10000000055879354
+        },
+        "nu": {
+          "creer": 38.39999999944121,
+          "lire": 2.099999999627471,
+          "relire": 1.2999999998137355,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 1.2999999998137355
+        },
+        "insertion": {
+          "creer": 37.89999999944121,
+          "lire": 1.1000000005587935,
+          "relire": 0.40000000037252903,
+          "appeler": 0.40000000037252903,
+          "rappeler": 0.2999999998137355,
+          "detruire": 2.599999999627471
+        },
+        "methode": {
+          "creer": 50.40000000037253,
+          "lire": 1.400000000372529,
+          "relire": 0.7000000001862645,
+          "appeler": 4.2000000001862645,
+          "rappeler": 3,
+          "detruire": 2.7999999998137355
+        },
+        "deux": {
+          "creer": 53.90000000037253,
+          "lire": 1.2000000001862645,
+          "relire": 0.6999999992549419,
+          "appeler": 5.199999999254942,
+          "rappeler": 4.900000000372529,
+          "detruire": 3.300000000745058
+        },
+        "derive": {
+          "creer": 67.40000000037253,
+          "lire": 1.7999999998137355,
+          "relire": 1.1000000005587935,
+          "appeler": 7,
+          "rappeler": 6.7000000001862645,
+          "detruire": 5.7999999998137355
+        }
+      }
+    },
+    {
+      "passe": 4,
+      "variante": "temoin",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.40000000037252903,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.09999999962747097
+        },
+        "nu": {
+          "creer": 33.89999999944121,
+          "lire": 1.400000000372529,
+          "relire": 0.7000000001862645,
+          "appeler": 0.5,
+          "rappeler": 0.30000000074505806,
+          "detruire": 1.5
+        },
+        "insertion": {
+          "creer": 38.10000000055879,
+          "lire": 1.2000000001862645,
+          "relire": 0.5,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 2.599999999627471
+        },
+        "methode": {
+          "creer": 45.30000000074506,
+          "lire": 1.6000000005587935,
+          "relire": 0.599999999627471,
+          "appeler": 4.7000000001862645,
+          "rappeler": 3.6000000005587935,
+          "detruire": 3.5
+        },
+        "deux": {
+          "creer": 53.09999999962747,
+          "lire": 1.3999999994412065,
+          "relire": 0.599999999627471,
+          "appeler": 5.6000000005587935,
+          "rappeler": 5.400000000372529,
+          "detruire": 4.2999999998137355
+        },
+        "derive": {
+          "creer": 46.90000000037253,
+          "lire": 1.2999999998137355,
+          "relire": 0.6000000005587935,
+          "appeler": 3.6000000005587935,
+          "rappeler": 3.2000000001862645,
+          "detruire": 3.300000000745058
+        }
+      }
+    },
+    {
+      "passe": 4,
+      "variante": "ensemble",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.2999999998137355,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.19999999925494194
+        },
+        "nu": {
+          "creer": 11.699999999254942,
+          "lire": 1.400000000372529,
+          "relire": 0.7000000001862645,
+          "appeler": 0.6000000005587935,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7000000001862645
+        },
+        "insertion": {
+          "creer": 10.5,
+          "lire": 1.199999999254942,
+          "relire": 0.2999999998137355,
+          "appeler": 0.5,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7000000001862645
+        },
+        "methode": {
+          "creer": 11.799999999813735,
+          "lire": 1.2000000001862645,
+          "relire": 0.2999999998137355,
+          "appeler": 4.2000000001862645,
+          "rappeler": 1.800000000745058,
+          "detruire": 0.900000000372529
+        },
+        "deux": {
+          "creer": 14.200000000186265,
+          "lire": 1.2999999998137355,
+          "relire": 0.40000000037252903,
+          "appeler": 6.5,
+          "rappeler": 3.2999999998137355,
+          "detruire": 0.8999999994412065
+        },
+        "derive": {
+          "creer": 18.200000000186265,
+          "lire": 1.7000000001862645,
+          "relire": 0.5,
+          "appeler": 7.099999999627471,
+          "rappeler": 3.400000000372529,
+          "detruire": 1.2999999998137355
+        }
+      }
+    },
+    {
+      "passe": 4,
+      "variante": "ensemble-sans-lecture",
+      "cas": {
+        "proprietaire": {
+          "creer": 0.40000000037252903,
+          "lire": 0,
+          "relire": 0,
+          "appeler": 0,
+          "rappeler": 0,
+          "detruire": 0.20000000018626451
+        },
+        "nu": {
+          "creer": 11.899999999441206,
+          "lire": 2,
+          "relire": 0.900000000372529,
+          "appeler": 0.6000000005587935,
+          "rappeler": 0.2999999998137355,
+          "detruire": 0.7000000001862645
+        },
+        "insertion": {
+          "creer": 16.90000000037253,
+          "lire": 1.7000000001862645,
+          "relire": 0.6000000005587935,
+          "appeler": 0.5,
+          "rappeler": 0.30000000074505806,
+          "detruire": 0.7000000001862645
+        },
+        "methode": {
+          "creer": 11.700000000186265,
+          "lire": 1.400000000372529,
+          "relire": 0.40000000037252903,
+          "appeler": 4,
+          "rappeler": 1.7000000001862645,
+          "detruire": 0.8000000007450581
+        },
+        "deux": {
+          "creer": 14.299999999813735,
+          "lire": 1.5,
+          "relire": 0.2999999998137355,
+          "appeler": 6.7999999998137355,
+          "rappeler": 3.2999999998137355,
+          "detruire": 0.900000000372529
+        },
+        "derive": {
+          "creer": 13.099999999627471,
+          "lire": 1.7000000001862645,
+          "relire": 0.39999999944120646,
+          "appeler": 6.7000000001862645,
+          "rappeler": 3.2000000001862645,
+          "detruire": 1.1000000005587935
+        }
+      }
+    }
+  ],
+  "chargeMachine": {
+    "debut": [1.95, 2.94, 3.19],
+    "fin": [2.27, 2.81, 3.13]
+  }
+}

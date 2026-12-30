@@ -1,0 +1,20 @@
+diff --git a/libs/core/src/lib/state.ts b/libs/core/src/lib/state.ts
+index cc69f2f4..50d6eab8 100644
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -602,8 +602,13 @@ export function state(
+   const name = isNamed ? nameOrStateConfig : 'state';
+   const config = isNamed ? stateConfig : nameOrStateConfig;
+   return isNamed
+-    ? createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+-        createStateRef(name, config, scopeProviders, ...insertions),
++    ? createLazyNamedPrimitiveGen(
++        name,
++        (scopeProviders) =>
++          createStateRef(name, config, scopeProviders, ...insertions),
++        // The facade names each member when it is read: naming them here would
++        // build a facade for every one of them, and read the state.
++        { markMembers: false },
+       )
+     : createPrimitiveGen(
+         untracked(() => createStateRef(name, config, [], ...[])),

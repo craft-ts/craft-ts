@@ -1,0 +1,177 @@
+diff --git a/libs/core/src/lib/craft-primitive-registry.ts b/libs/core/src/lib/craft-primitive-registry.ts
+index 3ef0b566..e8544477 100644
+--- a/libs/core/src/lib/craft-primitive-registry.ts
++++ b/libs/core/src/lib/craft-primitive-registry.ts
+@@ -6,6 +6,7 @@ import {
+   untracked,
+   type CraftInjector,
+ } from './host/craft-compat';
++import { ɵcurrentReserve, ɵrunInReserve } from './host/craft-signal';
+ import { ɵcraftValueService } from './craft-service';
+ import { ɵHOST_TAG_LIST } from './craft-service';
+ import { ɵcurrentInjector, ɵloopGuardPrimitiveCreated } from './loop-guard';
+@@ -173,6 +174,8 @@ export type CraftPrimitiveRestoreMetadata = Readonly<
+ class CraftPrimitiveRegistryState {
+   private readonly entries = new Map<string, CraftPrimitiveEntry>();
+   private readonly changeListeners = new Set<(address: string) => void>();
++  /** Starts the watch of the primitives nobody has listened to yet. */
++  private readonly idleWatches = new Set<() => void>();
+   private readonly occurrences = new Map<string, number>();
+   private readonly primedValues = new Map<string, unknown>();
+   /** Every address the server rendered, by declaration, while they matter. */
+@@ -299,9 +302,25 @@ class CraftPrimitiveRegistryState {
+ 
+   onChange(listener: (address: string) => void): () => void {
+     this.changeListeners.add(listener);
++    const idle = [...this.idleWatches];
++    this.idleWatches.clear();
++    for (const start of idle) start();
+     return () => this.changeListeners.delete(listener);
+   }
+ 
++  /**
++   * Runs `start` once somebody listens to changes: now, or at the first
++   * {@link onChange}. Returns what forgets it.
++   */
++  whenListened(start: () => void): () => void {
++    if (this.changeListeners.size > 0) {
++      start();
++      return () => undefined;
++    }
++    this.idleWatches.add(start);
++    return () => this.idleWatches.delete(start);
++  }
++
+   publishChange(address: string): void {
+     if (!this.entries.has(address)) return;
+     for (const listener of this.changeListeners) listener(address);
+@@ -595,6 +614,12 @@ type RegisterOptions = Readonly<{
+   error?(): unknown;
+   exception?(): unknown;
+   transfer?: boolean;
++  /**
++   * The value only changes when it is written: nothing has to follow it until
++   * somebody listens to changes. A derived value is always followed, since
++   * being followed is what makes it settle at each change of its source.
++   */
++  written?: boolean;
+   /** The loader runs of a resource, for the dev loop guard. */
+   attempts?: ResourceAttemptEvents;
+   /** Resolved from the ambient injection context when omitted. */
+@@ -713,50 +738,63 @@ export function ɵregisterCraftPrimitive(
+   });
+   let previous: Observed;
+   let hasPrevious = false;
+-  try {
+-    // Only changeWatch owns these dependencies. Subscribing the registering
+-    // component here would recreate an inline query whenever it settles.
+-    previous = untracked(observe);
+-    hasPrevious = true;
+-  } catch {
+-    // An unsettled resource becomes observable once its value is readable.
+-  }
+-  const changeWatch = effectInjector
+-    ? ɵdataEffect(
+-        () => {
+-          let current: Observed;
+-          try {
+-            current = observe();
+-          } catch {
+-            return;
+-          }
+-          if (!hasPrevious) {
+-            previous = current;
+-            hasPrevious = true;
+-            return;
+-          }
+-          if (
+-            Object.is(previous.value, current.value) &&
+-            previous.status === current.status &&
+-            Object.is(previous.error, current.error) &&
+-            Object.is(previous.exception, current.exception)
+-          )
+-            return;
++  let changeWatch: { destroy(): void } | undefined;
++  const watchChanges = () => {
++    try {
++      // Only changeWatch owns these dependencies. Subscribing the registering
++      // component here would recreate an inline query whenever it settles.
++      previous = untracked(observe);
++      hasPrevious = true;
++    } catch {
++      // An unsettled resource becomes observable once its value is readable.
++    }
++    if (!effectInjector) return;
++    changeWatch = ɵdataEffect(
++      () => {
++        let current: Observed;
++        try {
++          current = observe();
++        } catch {
++          return;
++        }
++        if (!hasPrevious) {
+           previous = current;
+-          if (
+-            options.kind !== 'state' &&
+-            current.status !== 'resolved' &&
+-            current.status !== 'error' &&
+-            current.status !== 'exception'
+-          )
+-            return;
+-          registry.publishChange(address);
+-        },
+-        { injector: effectInjector },
+-      )
+-    : undefined;
++          hasPrevious = true;
++          return;
++        }
++        if (
++          Object.is(previous.value, current.value) &&
++          previous.status === current.status &&
++          Object.is(previous.error, current.error) &&
++          Object.is(previous.exception, current.exception)
++        )
++          return;
++        previous = current;
++        if (
++          options.kind !== 'state' &&
++          current.status !== 'resolved' &&
++          current.status !== 'error' &&
++          current.status !== 'exception'
++        )
++          return;
++        registry.publishChange(address);
++      },
++      { injector: effectInjector },
++    );
++  };
++  let forgetWatch: (() => void) | undefined;
++  if (options.written) {
++    // Started later, it still belongs to the reserve of the view creating it.
++    const reserve = ɵcurrentReserve();
++    forgetWatch = registry.whenListened(() =>
++      ɵrunInReserve(reserve, watchChanges),
++    );
++  } else {
++    watchChanges();
++  }
+   if (destroyRef) {
+     destroyRef.onDestroy(() => {
++      forgetWatch?.();
+       changeWatch?.destroy();
+       release();
+       tracking?.release();
+diff --git a/libs/core/src/lib/state.ts b/libs/core/src/lib/state.ts
+index cc69f2f4..98182f7a 100644
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -1023,6 +1023,7 @@ function createStateRef<StateType>(
+     name,
+     read: () => stateSignal(),
+     write: (value) => setState(value as StateType),
++    written: !isSignalState,
+     ...(injector ? { injector } : {}),
+   });
+ 

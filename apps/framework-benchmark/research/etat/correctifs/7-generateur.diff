@@ -1,0 +1,82 @@
+diff --git a/libs/core/src/lib/craft-primitive-gen.ts b/libs/core/src/lib/craft-primitive-gen.ts
+index 72c95943..8d01138a 100644
+--- a/libs/core/src/lib/craft-primitive-gen.ts
++++ b/libs/core/src/lib/craft-primitive-gen.ts
+@@ -399,6 +399,22 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
+     markMembers?: boolean;
+   },
+ ): NamedCraftPrimitiveGen<Name, Ref> {
++  const namedRef = nameRef(name, ref, options);
++  const gen = (function* () {
++    yield exposeRequest(name, namedRef);
++    return namedRef;
++  })();
++
++  return Object.assign(gen, {
++    [CRAFT_PRIMITIVE_GEN_MARKER]: true,
++  }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
++}
++
++function nameRef<Ref>(
++  name: string,
++  ref: Ref,
++  options: Parameters<typeof createNamedPrimitiveGen>[2],
++): Ref {
+   // Creating a primitive never subscribes whoever creates it: a component
+   // factory runs inside its render effect, and reading a member of a reactive
+   // ref reads its value. A subscription there runs the factory again, which
+@@ -406,26 +422,26 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
+   if (options?.markMembers !== false) {
+     untracked(() => markNamedReactiveProperties(ref));
+   }
+-  const namedRef = isSignal(ref) ? markYieldableValue(ref, name) : ref;
+-  const gen = (function* () {
+-    // One object, two roles: the tracked-deps no-op every driver knows, and
+-    // the exposure a `craftService` collects.
+-    yield {
+-      [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true,
+-      [CRAFT_EXPOSE_MARKER]: true,
+-      providedIn: 'global',
+-      resolve: () => undefined,
+-      name,
+-      ref: namedRef,
+-    } as never;
+-    return namedRef;
+-  })();
++  return isSignal(ref) ? markYieldableValue(ref, name) : ref;
++}
+ 
+-  return Object.assign(gen, {
+-    [CRAFT_PRIMITIVE_GEN_MARKER]: true,
+-  }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
++/**
++ * One object, two roles: the tracked-deps no-op every driver knows, and the
++ * exposure a `craftService` collects.
++ */
++function exposeRequest(name: string, ref: unknown): never {
++  return {
++    [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true,
++    [CRAFT_EXPOSE_MARKER]: true,
++    providedIn: 'global',
++    resolve: resolveNothing,
++    name,
++    ref,
++  } as never;
+ }
+ 
++const resolveNothing = () => undefined;
++
+ /**
+  * A named primitive whose ref is created when `yield*` drives it, not when it
+  * is called: what `.pipe(withProviders(...))` adds is in the scope before the
+@@ -453,7 +469,9 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
+     const ref = declarationInjector
+       ? runInCraftContext(declarationInjector, create)
+       : create();
+-    return yield* createNamedPrimitiveGen(name, ref, options);
++    const namedRef = nameRef(name, ref, options);
++    yield exposeRequest(name, namedRef);
++    return namedRef;
+   })();
+ 
+   return Object.assign(gen, {

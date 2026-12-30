@@ -1,0 +1,184 @@
+diff --git a/libs/core/src/lib/craft-method-replay-registry.ts b/libs/core/src/lib/craft-method-replay-registry.ts
+index 927a20d5..05b78c9e 100644
+--- a/libs/core/src/lib/craft-method-replay-registry.ts
++++ b/libs/core/src/lib/craft-method-replay-registry.ts
+@@ -4,6 +4,7 @@ import {
+   runInCraftContext,
+ } from './host/craft-compat';
+ import { ɵHOST_TAG_LIST, ɵcraftValueService } from './craft-service';
++import { ɵmergeHostTags } from './craft-service/host-tags';
+ 
+ export type CraftReplayMethod = (
+   receiver: unknown,
+@@ -21,9 +22,37 @@ export type CraftMethodReplayRegistry = Readonly<{
+ export function ɵregisterCraftReplayMethod(
+   injector: CraftInjector,
+   invoke: CraftReplayMethod,
++): void {
++  registerReplayMethod(
++    injector,
++    () => injector.get(ɵHOST_TAG_LIST, []),
++    invoke,
++  );
++}
++
++/**
++ * {@link ɵregisterCraftReplayMethod} for a method whose own injector does not
++ * exist yet: the address it will have under `owner`, until `owner` ends.
++ */
++export function ɵregisterCraftReplayMethodUnder(
++  owner: CraftInjector,
++  hostName: string,
++  invoke: CraftReplayMethod,
++): void {
++  registerReplayMethod(
++    owner,
++    () => ɵmergeHostTags(owner, () => hostName),
++    invoke,
++  );
++}
++
++function registerReplayMethod(
++  injector: CraftInjector,
++  hostTags: () => readonly string[],
++  invoke: CraftReplayMethod,
+ ): void {
+   try {
+-    const address = injector.get(ɵHOST_TAG_LIST, []).join(' / ');
++    const address = hostTags().join(' / ');
+     const registry = runInCraftContext(injector, () =>
+       ɵinjectCraftMethodReplayRegistry(),
+     );
+diff --git a/libs/core/src/lib/craft-method.ts b/libs/core/src/lib/craft-method.ts
+index 44e7a510..291d5807 100644
+--- a/libs/core/src/lib/craft-method.ts
++++ b/libs/core/src/lib/craft-method.ts
+@@ -14,8 +14,12 @@ import type {
+ } from './craft-service';
+ import { ɵcreateHostTaggedInjector } from './craft-service';
+ import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
+-import { injectFnWrapper } from './fn-wrapper';
+-import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
++import { injectFnWrapper, ɵIDENTITY_FN_ADAPTER } from './fn-wrapper';
++import {
++  ɵregisterCraftReplayMethod,
++  ɵregisterCraftReplayMethodUnder,
++} from './craft-method-replay-registry';
++import { ɵcurrentReserve, ɵrunInReserve } from './host/craft-signal';
+ import { ɵinsertionMethodRuntimeContextToken } from './insertion-runtime';
+ import {
+   CRAFT_METHOD,
+@@ -213,65 +217,59 @@ function createCraftMethodRef<This, Args extends unknown[], Yielded, Result>(
+     ɵinsertionMethodRuntimeContextToken(),
+     null,
+   );
+-  const extraProviders = [
+-    ...(insertionRuntimeContext
+-      ? [
+-          insertionRuntimeContext(
+-            (maybeFactory ?? selfOrFactory) as (...args: never[]) => unknown,
+-          ),
+-        ]
+-      : []),
+-    ...scopeProviders,
+-  ];
+-  const methodInjector = ɵcreateHostTaggedInjector(
+-    injector,
+-    `method:${resolvedName}`,
+-    extraProviders,
+-  );
+-  // Wrapped INSIDE the method injector: wrap observers resolve the method's
+-  // providers (its runtime context included) when they see the factory.
+-  const wrapFn = <Factory extends (...args: never[]) => unknown>(
+-    factory: Factory,
+-  ): Factory =>
+-    runInCraftContext(methodInjector, () => injectFnWrapper()(factory));
+-
+-  if (maybeFactory) {
+-    const self = selfOrFactory as This;
+-    const factory = wrapFn(maybeFactory);
+-    const callable = (...args: Args) =>
+-      executeCraftMethod(factory, methodInjector, self, args);
+-    ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) =>
+-      callable(...(args as Args)),
+-    );
+-
+-    return markYieldableValue(
+-      markYieldableMethod(
+-        markCraftMethod(callable) as TrackedCraftMethod<
+-          CraftMethodWithoutReceiver<Args, Result>,
+-          Yielded
+-        >,
+-      ),
+-      resolvedName,
++  const method = (maybeFactory ?? selfOrFactory) as CraftMethodGenerator<
++    This,
++    Args,
++    Yielded,
++    Result
++  >;
++  const hostName = `method:${resolvedName}`;
++  const createMethodInjector = () =>
++    ɵcreateHostTaggedInjector(injector, hostName, [
++      ...(insertionRuntimeContext ? [insertionRuntimeContext(method)] : []),
++      ...scopeProviders,
++    ]);
++  // Nothing wraps nor observes functions here, and the method brings no
++  // provider that could: its injector is only needed to run it.
++  const runsUnwrapped =
++    scopeProviders.length === 0 && injectFnWrapper() === ɵIDENTITY_FN_ADAPTER;
++  let methodInjector: CraftInjector | undefined;
++  let factory = method;
++  if (!runsUnwrapped) {
++    methodInjector = createMethodInjector();
++    // Wrapped INSIDE the method injector: wrap observers resolve the method's
++    // providers (its runtime context included) when they see the factory.
++    factory = runInCraftContext(methodInjector, () =>
++      injectFnWrapper()(method),
+     );
+   }
+-
+-  const factory = wrapFn(
+-    selfOrFactory as CraftMethodGenerator<This, Args, Yielded, Result>,
+-  );
+-  const callable = function (this: This, ...args: Args) {
+-    return executeCraftMethod(factory, methodInjector, this, args);
++  // The injector belongs to where the method was declared, whoever calls it
++  // first: same owner, same reserve of a kept view.
++  const reserve = ɵcurrentReserve();
++  const getMethodInjector = (): CraftInjector => {
++    if (methodInjector) return methodInjector;
++    // Called for the first time after its owner ended: a destroyed method
++    // injector would only answer what its owner still does.
++    if (injector.destroyed) return injector;
++    return (methodInjector = ɵrunInReserve(reserve, () =>
++      runInCraftContext(injector, createMethodInjector),
++    ));
+   };
+-  ɵregisterCraftReplayMethod(methodInjector, (receiver, args) =>
+-    callable.apply(receiver as This, args as Args),
+-  );
++
++  const self = selfOrFactory as This;
++  const callable: (this: This, ...args: Args) => Result = maybeFactory
++    ? (...args: Args) =>
++        executeCraftMethod(factory, getMethodInjector(), self, args)
++    : function (this: This, ...args: Args) {
++        return executeCraftMethod(factory, getMethodInjector(), this, args);
++      };
++  const replay = (receiver: unknown, args: readonly unknown[]) =>
++    callable.apply(receiver as This, args as Args);
++  if (methodInjector) ɵregisterCraftReplayMethod(methodInjector, replay);
++  else ɵregisterCraftReplayMethodUnder(injector, hostName, replay);
+ 
+   return markYieldableValue(
+-    markYieldableMethod(
+-      markCraftMethod(callable) as TrackedCraftMethod<
+-        CraftMethodWithReceiver<This, Args, Result>,
+-        Yielded
+-      >,
+-    ),
++    markYieldableMethod(markCraftMethod(callable)),
+     resolvedName,
+   );
+ }

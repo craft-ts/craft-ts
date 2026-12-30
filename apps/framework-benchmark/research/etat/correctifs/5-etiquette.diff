@@ -1,0 +1,228 @@
+diff --git a/libs/core/src/lib/craft-service/service-runtime.ts b/libs/core/src/lib/craft-service/service-runtime.ts
+index a79a2475..c38937a1 100644
+--- a/libs/core/src/lib/craft-service/service-runtime.ts
++++ b/libs/core/src/lib/craft-service/service-runtime.ts
+@@ -8,8 +8,12 @@ import { recordInputReader } from './input-readers';
+ import { ɵassertServiceHasContext } from '../host/craft-injector';
+ import {
+   assertInCraftContext,
+-  createCraftChildInjector,
+   DestroyRef,
++  ɵcreatePreparedChildInjector,
++  ɵendsWithDestroyRefOf,
++  ɵextendChildInjectorProviders,
++  ɵinjectorInstance,
++  ɵprepareChildInjectorProviders,
+   CraftInjector,
+   inject,
+   CraftToken,
+@@ -1282,6 +1286,35 @@ export function ɵprovideHostName(name: string): Provider[] {
+   ];
+ }
+ 
++/** What a tagged injector says of the host it stands for. */
++type HostTag = Readonly<{ name: string; tags: readonly string[] }>;
++
++const hostTagOf = (injector: CraftInjector): HostTag =>
++  ɵinjectorInstance(injector) as HostTag;
++
++let hostTagProviders:
++  | ReturnType<typeof ɵprepareChildInjectorProviders>
++  | undefined;
++
++/** Prepared once: what differs from a host to the next is its `HostTag`. */
++function preparedHostTagProviders() {
++  return (hostTagProviders ??= ɵprepareChildInjectorProviders(
++    [
++      ɵprovideServiceReading(
++        ɵHOST_NAME_META_DATA,
++        (injector) => hostTagOf(injector).name,
++      ),
++    ],
++    [
++      {
++        token: ɵHOST_TAG_LIST,
++        useFactory: (injector) => hostTagOf(injector).tags,
++        ɵtransient: true,
++      },
++    ],
++  ));
++}
++
+ export function ɵcreateHostTaggedInjector(
+   injector: CraftInjector,
+   hostName: string,
+@@ -1294,13 +1327,16 @@ export function ɵcreateHostTaggedInjector(
+ 
+   let parentDestroyRef: DestroyRef | null = null;
+   try {
+-    parentDestroyRef = inject(DestroyRef, { optional: true });
++    const ambient = inject(CraftInjector);
++    // Destroyed as a child of `injector` already, when that is what the
++    // ambient DestroyRef ends too.
++    if (!ɵendsWithDestroyRefOf(ambient, injector)) {
++      parentDestroyRef = inject(DestroyRef, { optional: true });
++    }
+   } catch {
+     // not in an injection context
+   }
+ 
+-  // EXPERIMENT (option A): stamp the instance ordinal that provideHostName's
+-  // factory would have produced, which this useValue would otherwise discard.
+   // A host that can exist several times at once carries which one it is, the
+   // way a component tag already does. A singleton does not: a number on a host
+   // there is exactly one of reads as noise, and would change every log line and
+@@ -1311,24 +1347,25 @@ export function ɵcreateHostTaggedInjector(
+       : hostName,
+   );
+ 
+-  const envInjector = createCraftChildInjector(
+-    [
+-      ɵprovideHostName(hostName),
+-      { provide: ɵHOST_TAG_LIST, useValue: mergedTags },
+-      ...extraProviders,
+-    ],
+-    injector as CraftInjector,
+-    `HostTag(${hostName})`,
++  const prepared = preparedHostTagProviders();
++  const envInjector = ɵcreatePreparedChildInjector(
++    extraProviders.length > 0
++      ? ɵextendChildInjectorProviders(prepared, extraProviders)
++      : prepared,
++    injector,
++    { name: hostName, tags: mergedTags } satisfies HostTag,
+   );
+ 
+-  const detachFromParent = parentDestroyRef?.onDestroy(() => {
+-    if (!envInjector.destroyed) {
+-      envInjector.destroy();
+-    }
+-  });
+-  // Short-lived effects/hosts can end before the surrounding component. Do
+-  // not keep their already destroyed tagged injector in its destroy callbacks.
+-  envInjector.get(DestroyRef).onDestroy(() => detachFromParent?.());
++  if (parentDestroyRef) {
++    const detachFromParent = parentDestroyRef.onDestroy(() => {
++      if (!envInjector.destroyed) {
++        envInjector.destroy();
++      }
++    });
++    // Short-lived effects/hosts can end before the surrounding component. Do
++    // not keep their already destroyed tagged injector in its destroy callbacks.
++    envInjector.get(DestroyRef).onDestroy(() => detachFromParent());
++  }
+ 
+   return envInjector;
+ }
+diff --git a/libs/core/src/lib/host/craft-compat.ts b/libs/core/src/lib/host/craft-compat.ts
+index d49403fb..1d732a7b 100644
+--- a/libs/core/src/lib/host/craft-compat.ts
++++ b/libs/core/src/lib/host/craft-compat.ts
+@@ -8,6 +8,7 @@ import {
+   createCraftInjector,
+   getCurrentCraftInjector,
+   ɵcreateChildFromProviderSet,
++  ɵextendCraftProviders,
+   ɵprepareCraftProviders,
+   type CraftInjector as CraftInjectorApi,
+   type CraftInjectToken,
+@@ -696,6 +697,49 @@ export function ɵcreatePreparedChildInjector(
+   return child;
+ }
+ 
++/** `prepared` with `providers` of one injector added to them. */
++export function ɵextendChildInjectorProviders(
++  prepared: ɵCraftProviderSet,
++  providers: readonly unknown[],
++): ɵCraftProviderSet {
++  return ɵextendCraftProviders(prepared, toCraftProviders(providers));
++}
++
++/**
++ * Whether `injector` is destroyed with the `DestroyRef` that `ambient` answers:
++ * that ref is the one attached to an injector above `injector`, which destroys
++ * its children before it calls the ref. Registering the destruction of a child
++ * of `injector` on it would then be done twice.
++ */
++export function ɵendsWithDestroyRefOf(
++  ambient: CraftInjector,
++  injector: CraftInjector,
++): boolean {
++  type Declaring = DestroyRefHolder & {
++    ɵdeclared?(token: object): CraftProvider | undefined;
++  };
++  let owner: Declaring | null | undefined = ambient;
++  let declared: CraftProvider | undefined;
++  while (owner) {
++    // Not a native injector: nothing says what it does of its children.
++    if (!owner.ɵdeclared) return false;
++    declared = owner.ɵdeclared(DestroyRef);
++    if (declared) break;
++    owner = owner.ɵparent;
++  }
++  if (!owner || !declared) return false;
++  const attached =
++    declared === ATTACHED_DESTROY_REF ||
++    ('useValue' in declared && declared.useValue === owner.ɵdestroyRef);
++  if (!attached) return false;
++  let current: Declaring | null | undefined = injector;
++  while (current && current !== owner) {
++    if (!current.ɵdeclared) return false;
++    current = current.ɵparent;
++  }
++  return current === owner;
++}
++
+ /** What the creator of `injector` attached to it, if anything. */
+ export function ɵinjectorInstance(injector: CraftInjector): unknown {
+   return (injector as CraftInjector & { ɵinstance?: unknown }).ɵinstance;
+diff --git a/libs/core/src/lib/host/craft-injector.ts b/libs/core/src/lib/host/craft-injector.ts
+index 102848c2..8ee69552 100644
+--- a/libs/core/src/lib/host/craft-injector.ts
++++ b/libs/core/src/lib/host/craft-injector.ts
+@@ -177,9 +177,12 @@ const NO_DECLARATIONS: Declarations = new Map();
+ /** Passed down a lookup that was given no fallback: a miss throws. */
+ const NO_FALLBACK = Symbol('CraftInjector.noFallback');
+ 
+-function declare(providers: readonly CraftProvider[]): Declarations {
+-  if (providers.length === 0) return NO_DECLARATIONS;
+-  const declarations: Declarations = new Map();
++function declare(
++  providers: readonly CraftProvider[],
++  base: Declarations = NO_DECLARATIONS,
++): Declarations {
++  if (providers.length === 0) return base;
++  const declarations: Declarations = new Map(base);
+   for (const provider of providers) {
+     const token = provider.token;
+     if (provider.multi || provider.collection) {
+@@ -217,6 +220,17 @@ export function ɵprepareCraftProviders(
+   return { providers: kept, declarations: declare(kept) };
+ }
+ 
++/** `set` with `providers` declared after its own; `set` itself is left alone. */
++export function ɵextendCraftProviders(
++  set: ɵCraftProviderSet,
++  providers: readonly CraftProvider[],
++): ɵCraftProviderSet {
++  return {
++    providers: [...set.providers, ...providers],
++    declarations: declare(providers, set.declarations),
++  };
++}
++
+ /**
+  * A child of `parent` built from prepared declarations. A parent that is not a
+  * native injector creates the child its own way, from the same providers.
+@@ -382,6 +396,11 @@ class NativeCraftInjector implements CraftInjector {
+     throw missingProviderError(token);
+   }
+ 
++  /** @internal What this very injector declares for `token`. */
++  ɵdeclared(token: object): CraftProvider | undefined {
++    return this.declarations.get(token)?.provider;
++  }
++
+   getOptional<T>(token: object): T | null {
+     if (token === this) {
+       return this as unknown as T;
