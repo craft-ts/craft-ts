@@ -6,7 +6,7 @@ import {
   untracked,
   type CraftInjector,
 } from './host/craft-compat';
-import { ɵcraftValueService } from './craft-service';
+import { ɵwithoutReactiveMembers, ɵcraftValueService } from './craft-service';
 import { ɵHOST_TAG_LIST } from './craft-service';
 import { ɵcurrentInjector, ɵloopGuardPrimitiveCreated } from './loop-guard';
 import { ɵwithCraftReplay } from './craft-replay';
@@ -239,15 +239,10 @@ class CraftPrimitiveRegistryState {
     const exactReplayAddress = this.replaySnapshotValues.has(address)
       ? address
       : undefined;
-    const normalizedAddress = ɵnormalizePrimitiveAddress(address);
     const hasEquivalentLivePrimitive =
       // Only a snapshot has a value to withhold, and most sessions have none:
       // do not walk every live primitive for each one created.
-      this.replaySnapshotValues.size > 0 &&
-      [...this.entries.keys()].some(
-        (candidate) =>
-          ɵnormalizePrimitiveAddress(candidate) === normalizedAddress,
-      );
+      this.replaySnapshotValues.size > 0 && this.hasLiveEquivalent(address);
     // A normalized replay address can identify a primitive only across
     // lifetimes. While an equivalent instance is still registered, the value
     // belongs to that instance; a route swap may create its replacement
@@ -287,6 +282,13 @@ class CraftPrimitiveRegistryState {
         }
       },
     };
+  }
+
+  private hasLiveEquivalent(address: string): boolean {
+    const normalized = ɵnormalizePrimitiveAddress(address);
+    return [...this.entries.keys()].some(
+      (candidate) => ɵnormalizePrimitiveAddress(candidate) === normalized,
+    );
   }
 
   list(): readonly CraftPrimitiveEntry[] {
@@ -418,6 +420,8 @@ class CraftPrimitiveRegistryState {
   }
 
   private primeEntry(entry: CraftPrimitiveEntry): void {
+    // Only a hydration primes values: without one, no address to compare.
+    if (this.primedInstances.size === 0) return;
     const declaration = ɵnormalizePrimitiveAddress(entry.address);
     const instances = this.primedInstances.get(declaration);
     if (!instances) return;
@@ -501,6 +505,7 @@ class CraftPrimitiveRegistryState {
   }
 
   private resolveReplaySnapshotAddress(address: string): string | undefined {
+    if (this.replaySnapshotValues.size === 0) return undefined;
     if (this.replaySnapshotValues.has(address)) return address;
     const normalized = ɵnormalizePrimitiveAddress(address);
     const matches = [...this.replaySnapshotValues.keys()].filter(
@@ -551,7 +556,7 @@ export function ɵnormalizePrimitiveAddress(address: string): string {
 
 const craftPrimitiveRegistryService = ɵcraftValueService(
   { name: 'CraftPrimitiveRegistry', providedIn: 'global' },
-  () => new CraftPrimitiveRegistryState(),
+  () => ɵwithoutReactiveMembers(new CraftPrimitiveRegistryState()),
 ) as unknown as {
   CraftPrimitiveRegistry: () => Generator<
     never,

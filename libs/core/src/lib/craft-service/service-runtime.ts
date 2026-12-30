@@ -1102,6 +1102,17 @@ const ENGINE_BUILT_SERVICES = new WeakSet<object>();
 /** The engine-built instances already named. */
 const NAMED_SERVICES = new WeakSet<object>();
 
+/**
+ * Craft's own registries hold no reactive member, now or later: there is
+ * nothing to name, and they are resolved for each primitive created.
+ */
+export function ɵwithoutReactiveMembers<Service extends object>(
+  service: Service,
+): Service {
+  NAMED_SERVICES.add(service);
+  return service;
+}
+
 /** Names the reactive members of a resolved service, once when engine-built. */
 function nameServiceMembers(value: unknown): unknown {
   // Inline on purpose: as a type predicate function, this check raises the type

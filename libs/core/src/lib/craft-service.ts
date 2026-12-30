@@ -112,6 +112,7 @@ export {
   ɵHOST_NAME_META_DATA,
   ɵprovideHostName,
   ɵcreateHostTaggedInjector,
+  ɵwithoutReactiveMembers,
 } from './craft-service/service-runtime';
 export { createExposedServiceValue } from './craft-service/service-exposure';
 export {
