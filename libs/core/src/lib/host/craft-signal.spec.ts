@@ -8,6 +8,7 @@ import {
   isCraftSignal,
   untracked,
   ɵcraftDetachedEffect,
+  ɵcraftRunWasReached,
 } from './craft-signal';
 import { RAW_REACTIVE_VALUE } from '../reactive-read';
 
@@ -316,5 +317,121 @@ describe('a cleanup that throws', () => {
     expect(neighbour).toEqual([0, 1]);
     expect(() => first.destroy()).toThrow('cleanup');
     second.destroy();
+  });
+});
+
+describe('a watcher destroyed during its own run', () => {
+  it('runs the cleanup of that run once, after its body', () => {
+    const source = craftSignal(0);
+    const relay = craftSignal(0);
+    const log: string[] = [];
+    const watch = craftWatch(() => {
+      const current = source();
+      log.push(`run ${current}`);
+      relay.set(current);
+      log.push(`end ${current}`);
+      return () => log.push(`cleanup ${current}`);
+    });
+    const destroyer = craftWatch(() => {
+      if (relay() === 1) watch.destroy();
+    });
+
+    source.set(1);
+    expect(log).toEqual([
+      'run 0',
+      'end 0',
+      'cleanup 0',
+      'run 1',
+      'end 1',
+      'cleanup 1',
+    ]);
+
+    source.set(2);
+    watch.destroy();
+    expect(log).toHaveLength(6);
+    destroyer.destroy();
+  });
+
+  it('raises the failure of that cleanup at the write, after the neighbours ran', () => {
+    const source = craftSignal(0);
+    const neighbour: number[] = [];
+    const watch = craftWatch(() => {
+      const current = source();
+      if (current === 1) watch.destroy();
+      return () => {
+        if (current === 1) throw new Error('cleanup');
+      };
+    });
+    const second = craftWatch(() => void neighbour.push(source()));
+
+    expect(() => source.set(1)).toThrow('cleanup');
+    expect(neighbour).toEqual([0, 1]);
+    expect(() => source.set(2)).not.toThrow();
+    expect(neighbour).toEqual([0, 1, 2]);
+    second.destroy();
+  });
+});
+
+describe('a watcher reached by a write while it runs', () => {
+  it('is told once a value it has read is written', () => {
+    const source = craftSignal(0);
+    const reached: boolean[] = [];
+    const watch = craftWatch(() => {
+      source();
+      reached.push(ɵcraftRunWasReached());
+      source.set(1);
+      reached.push(ɵcraftRunWasReached());
+    });
+
+    // The kernel does not run it again for its own write.
+    expect(reached).toEqual([false, true]);
+    watch.destroy();
+  });
+
+  it('is told through a computed too', () => {
+    const source = craftSignal(0);
+    const doubled = craftComputed(() => source() * 2);
+    let reached = false;
+    const watch = craftWatch(() => {
+      doubled();
+      source.set(1);
+      reached = ɵcraftRunWasReached();
+    });
+
+    expect(reached).toBe(true);
+    watch.destroy();
+  });
+
+  it('is not told for a value written before it is read', () => {
+    const source = craftSignal(0);
+    let reached = true;
+    const watch = craftWatch(() => {
+      source.set(1);
+      source();
+      reached = ɵcraftRunWasReached();
+    });
+
+    expect(reached).toBe(false);
+    watch.destroy();
+  });
+
+  it('starts each run untold', () => {
+    const source = craftSignal(0);
+    const again = craftSignal(0);
+    const atStart: boolean[] = [];
+    const watch = craftWatch(() => {
+      atStart.push(ɵcraftRunWasReached());
+      again();
+      if (source() === 0) source.set(1);
+    });
+
+    again.set(1);
+
+    expect(atStart).toEqual([false, false]);
+    watch.destroy();
+  });
+
+  it('is false outside an effect', () => {
+    expect(ɵcraftRunWasReached()).toBe(false);
   });
 });
