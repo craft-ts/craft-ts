@@ -32,6 +32,7 @@ import {
   craftExpose,
   craftMethod,
   deepYieldable,
+  craftUntilSettled,
 } from '@craft-ts/core';
 // Insertion helpers must return a computed signal.
 // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
@@ -123,32 +124,36 @@ function isSearchResults(value: unknown): value is SearchResults {
 const searchBooks = craftGen(function* (term: string) {
   if (term.length < 2) return EMPTY_RESULTS;
 
-  return yield* CraftHttpClient.get(({ response }) => ({
-    url: `https://openlibrary.org/search.json?q=${encodeURIComponent(term)}&limit=8&fields=key,title,author_name,first_publish_year,cover_i`,
-    success: response({ decode: decodeOpenLibraryResponse }),
-    exceptions: [
-      function* ({ status }) {
-        const httpStatus = yield* status();
-        if (RETRYABLE_HTTP_STATUS_CODES.includes(httpStatus)) {
+  // `craftUntilSettled` raises the declared exceptions inside this program, where
+  // `retry` can see them.
+  return yield* craftUntilSettled(
+    CraftHttpClient.get(({ response }) => ({
+      url: `https://openlibrary.org/search.json?q=${encodeURIComponent(term)}&limit=8&fields=key,title,author_name,first_publish_year,cover_i`,
+      success: response({ decode: decodeOpenLibraryResponse }),
+      exceptions: [
+        function* ({ status }) {
+          const httpStatus = yield* status();
+          if (RETRYABLE_HTTP_STATUS_CODES.includes(httpStatus)) {
+            return craftException(
+              {
+                _tag: 'TransientHttpError',
+                scope: 'OpenLibrarySearch',
+              },
+              { status: httpStatus },
+            );
+          }
+
           return craftException(
             {
-              _tag: 'TransientHttpError',
+              _tag: 'SearchHttpError',
               scope: 'OpenLibrarySearch',
             },
             { status: httpStatus },
           );
-        }
-
-        return craftException(
-          {
-            _tag: 'SearchHttpError',
-            scope: 'OpenLibrarySearch',
-          },
-          { status: httpStatus },
-        );
-      },
-    ],
-  }));
+        },
+      ],
+    })),
+  );
 });
 
 export const { DebouncedWebSearchView } = craftService(
@@ -253,7 +258,11 @@ export const { DebouncedWebSearchView } = craftService(
         );
         yield* craftExpose(
           'hasSearchError',
-          computed(() => craftUse(rawHasException())),
+          // A network or decoding failure is an error, not an exception.
+          computed(
+            () =>
+              craftUse(rawHasException()) || rawResource.status() === 'error',
+          ),
         );
         yield* craftExpose(
           'searchFailureMessage',
@@ -264,6 +273,7 @@ export const { DebouncedWebSearchView } = craftService(
           computed(
             () =>
               !rawResource.isLoading() &&
+              rawResource.status() !== 'error' &&
               !craftUse(rawHasException()) &&
               hasResults(),
           ),
@@ -274,6 +284,7 @@ export const { DebouncedWebSearchView } = craftService(
             () =>
               craftUse(searchInput()).trim().length >= 2 &&
               !rawResource.isLoading() &&
+              rawResource.status() !== 'error' &&
               !craftUse(rawHasException()) &&
               !hasResults(),
           ),

@@ -46,6 +46,7 @@ import {
 } from '../index';
 
 const boom = () => craftException({ _tag: 'Boom' as const }, { why: 'x' });
+const other = () => craftException({ _tag: 'Other' as const }, { why: 'y' });
 
 type Recorded<A> = {
   values: A[];
@@ -566,8 +567,11 @@ describe('time', () => {
 
   it('retry honours `while` and never retries a defect', () => {
     let runs = 0;
+    // The source may raise `Other`, but raises `Boom` here.
+    const failure = (): ReturnType<typeof boom> | ReturnType<typeof other> =>
+      boom();
     const filtered = record(
-      fail(boom()).pipe(
+      fail(failure()).pipe(
         tap(() => undefined),
         retry({ times: 3, while: ['Other'] }),
       ),

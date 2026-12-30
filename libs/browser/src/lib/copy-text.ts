@@ -33,12 +33,35 @@ const writeClipboard = craftGen(function* (text: string) {
 });
 
 /**
+ * Whether the browser refused the permission to write. Read from the tag and the
+ * name, not with `instanceof`: the `DOMException` of another realm (an iframe)
+ * is not an instance of this one.
+ */
+function isPermissionRefusal(cause: unknown): boolean {
+  return (
+    Object.prototype.toString.call(cause) === '[object DOMException]' &&
+    typeof cause === 'object' &&
+    cause !== null &&
+    'name' in cause &&
+    cause.name === 'NotAllowedError'
+  );
+}
+
+/**
  * Writes `text` to the clipboard. Run it from a `mutation` or `asyncProcess`
  * loader, started by a user gesture.
  *
- * Fails with `CLIPBOARD_UNAVAILABLE` (server, insecure context, old browser) or
- * `CLIPBOARD_DENIED` (the browser refused the write). The text is not recorded
- * by this package, and nothing is written while a replay is under way.
+ * Fails with:
+ *
+ * - `CLIPBOARD_UNAVAILABLE`: no clipboard (server, insecure context, old
+ *   browser);
+ * - `CLIPBOARD_DENIED`: the browser refused the permission (`NotAllowedError`),
+ *   with the refusal in `payload.cause`;
+ * - `CLIPBOARD_WRITE_FAILED`: the write failed for any other reason, with that
+ *   reason in `payload.cause`.
+ *
+ * The text is not recorded by this package, and nothing is written while a
+ * replay is under way.
  *
  * ```ts
  * const copy = yield* mutation('copy', {
@@ -51,8 +74,16 @@ const writeClipboard = craftGen(function* (text: string) {
  */
 export function copyText(text: string) {
   return writeClipboard(text).pipe(
-    catchTag('CRAFT_PROMISE_REJECTED', function* () {
-      return craftException({ _tag: 'CLIPBOARD_DENIED', scope: 'copyText' });
+    catchTag('CRAFT_PROMISE_REJECTED', function* ({ payload: { cause } }) {
+      return isPermissionRefusal(cause)
+        ? craftException(
+            { _tag: 'CLIPBOARD_DENIED', scope: 'copyText' },
+            { cause },
+          )
+        : craftException(
+            { _tag: 'CLIPBOARD_WRITE_FAILED', scope: 'copyText' },
+            { cause },
+          );
     }),
   );
 }

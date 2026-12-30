@@ -22,7 +22,12 @@ export type CraftFakeBrowser = Readonly<{
 
 type FakeWindowSize = Readonly<{ width: number; height: number }>;
 type FakeWindowEvent = 'resize' | 'orientationchange';
-type FakeClipboard = 'granted' | 'denied' | 'unavailable';
+/** `rejects` makes every write reject with that cause. */
+type FakeClipboard =
+  | 'granted'
+  | 'denied'
+  | 'unavailable'
+  | Readonly<{ rejects: unknown }>;
 
 export function createFakeBrowser(
   options: Readonly<{
@@ -53,6 +58,7 @@ export function createFakeBrowser(
     writeText: async (text: string) => {
       if (clipboardAnswer === 'denied')
         throw new DOMException('Write permission denied.', 'NotAllowedError');
+      if (typeof clipboardAnswer === 'object') throw clipboardAnswer.rejects;
       clipboardWrites.push(text);
     },
   };

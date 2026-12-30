@@ -2,6 +2,40 @@
 
 ### ⚠️ Breaking changes
 
+- **browser: `copyText` has a third failure, `CLIPBOARD_WRITE_FAILED`.**
+  `CLIPBOARD_DENIED` now means only that the browser refused the permission
+  (`NotAllowedError`); every other rejection or throw of the write is
+  `CLIPBOARD_WRITE_FAILED`. Both carry the reason in `payload.cause`, typed in
+  `copy.exceptions()` (a `catchTag` handler sees it as `unknown`). A
+  `catchTag.exhaustive`, a `Record` of messages or route exception handlers that
+  list the tags no longer compile: add `CLIPBOARD_WRITE_FAILED`.
+- **`catchTag`: the handler receives `_tag`, not `code`.** `exception.code` was
+  typed but always `undefined` at runtime; it no longer compiles. Write
+  `exception._tag`. `exception.payload` is now typed for `CRAFT_PROMISE_REJECTED`,
+  `CRAFT_LAZY_LOAD_ERROR` and `CRAFT_ROUTE_LOAD_ERROR`.
+- **A tag that cannot be raised is refused** by `catchTag('X', …)` and by
+  `retry({ while: ['X'] })`, for programs and (`retry`) for streams. Fix the
+  spelling or remove the stage.
+  - This includes `return yield* CraftHttpClient.get(…).pipe(…)`: the exceptions
+    of an HTTP call are raised after the program returns, so `catchTag` and
+    `retry` never saw them. Write
+    `return yield* craftUntilSettled(CraftHttpClient.get(…))` inside the program.
+    A generic `HttpError` (network, decoding) is then rethrown as an error.
+  - `CraftRetryPolicy` takes the tag type as an optional parameter.
+- **A resource typed with a readonly exception list** (`ResourceLike`) now gives
+  `craftUntilSettled` the exceptions `AnyCraftException` instead of `never`: a
+  route that awaits it must handle them.
+- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler, `() => copyText('a').pipe(catchTag.exhaustive({ CLIPBOARD_DENIED: …, CLIPBOARD_UNAVAILABLE: …, CLIPBOARD_WRITE_FAILED: … }))`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
+
+### 📝 Notes
+
+- **browser:** an invalid `rootSelector`, `rootMargin` or `threshold` of `elementVisibility` or `reachEnd` now throws an `Error` naming the directive, the option and its value, with the browser's error as `cause`.
+- **browser:** the fake browser rejects a copy with the cause you choose: `createFakeBrowser({ clipboard: { rejects: new TypeError('defect') } })`.
+
+## 0.25.0 (2026-12-30)
+
+### ⚠️ Breaking changes
+
 - **component:** a link that has neither a name nor an address is refused: `a({}, 'Tasks')`, `a('Tasks')`, `h('a', 'Tasks')`. Name its navigation, give it an `href`, or pipe `CraftRouterLink(...)`. `attrs: { href }` is refused on `a`: write `href` beside `attrs`, `a({ href: '/terms', attrs: { 'data-key': 'terms' } }, 'Terms')`. The lint rule `anchor-has-href` points at these links.
 - **component:** `a('name', {}, …)` without `href` nor `CraftRouterLink(...)` is now a navigation its route must answer. An `href` whose value is `undefined` counts as none. A link that only had a name for tests must be answered or given an `href`.
 - **dev-tools:** the architecture rule on unique names accepts several links that name the same navigation. A name shared with a button, a link with an `href` or a `CraftRouterLink` is still refused.
@@ -23,6 +57,55 @@
 - **ai:** a replayed page reads the date of its recording from its first instruction, even when it mounts before the session reaches it. A clock shown on the page no longer differs from the recording.
 - **ai:** a replay names the recorded call an action no longer makes before the state that call would have changed.
 - **ai:** a replay no longer waits ten seconds for the route of the page itself, when the pointer was already over the page while it loaded.
+
+### Liste des commits
+
+#### 🚀 Features
+
+- **component:** let the name of a link be a navigation ([d4605dbe2](https://github.com/craft-ts/craft-ts/commit/d4605dbe2))
+- **component:** rename the navigations of a node through a pipe ([57aff9b88](https://github.com/craft-ts/craft-ts/commit/57aff9b88))
+- **core:** answer named navigations from the route ([170bac3e6](https://github.com/craft-ts/craft-ts/commit/170bac3e6))
+- **core:** mark the history-back links while the previous page is on its way ([dd6392085](https://github.com/craft-ts/craft-ts/commit/dd6392085))
+- **core:** read services in the answer of a navigation ([5514a3aac](https://github.com/craft-ts/craft-ts/commit/5514a3aac))
+- **core:** refuse navigate in a service that lives above the routes ([02c601921](https://github.com/craft-ts/craft-ts/commit/02c601921))
+- **core:** navigateWhen, the reasons a route leaves its page by itself ([0e431930c](https://github.com/craft-ts/craft-ts/commit/0e431930c))
+- **demo-ecommerce:** the paid order leads to its own page, from the route ([96ac55e4d](https://github.com/craft-ts/craft-ts/commit/96ac55e4d))
+- **dev-tools:** let several links name the same navigation ([de1d8f9ee](https://github.com/craft-ts/craft-ts/commit/de1d8f9ee))
+
+#### 🩹 Fixes
+
+- **ai:** replay a page at the date of its recording, and name the lost call first ([bf5bf15a3](https://github.com/craft-ts/craft-ts/commit/bf5bf15a3))
+- **component:** let the effect of a node directive wait like an attribute ([385e6aba9](https://github.com/craft-ts/craft-ts/commit/385e6aba9))
+- **component:** links follow the table of navigations rendered now ([8e64fc266](https://github.com/craft-ts/craft-ts/commit/8e64fc266))
+- **component:** refuse a link whose data reader waits for an argument ([b2bdd33c0](https://github.com/craft-ts/craft-ts/commit/b2bdd33c0))
+- **component:** refuse to rename a navigation a service asks from above ([283462db1](https://github.com/craft-ts/craft-ts/commit/283462db1))
+- **component:** read an undefined address as none, in the types and on the page ([cedd9f6cd](https://github.com/craft-ts/craft-ts/commit/cedd9f6cd))
+- **component, dev-tools:** say on the anchor how to give a link its address ([995322bcd](https://github.com/craft-ts/craft-ts/commit/995322bcd))
+- **component,core:** refuse the navigations that compiled and then broke ([84b765962](https://github.com/craft-ts/craft-ts/commit/84b765962))
+- **core:** refuse what the functions of a route miss even when its page misses a service ([39c99e0f6](https://github.com/craft-ts/craft-ts/commit/39c99e0f6))
+- **core:** a screen cast to never does not make the route ask for impossible answers ([9b08afacd](https://github.com/craft-ts/craft-ts/commit/9b08afacd))
+- **core:** check every form of a navigation answer, and refuse a hidden one ([4d89b58ce](https://github.com/craft-ts/craft-ts/commit/4d89b58ce))
+- **core:** count only the names a table surely answers ([2d892552c](https://github.com/craft-ts/craft-ts/commit/2d892552c))
+- **core:** forget a back link whose move was refused ([ea775914b](https://github.com/craft-ts/craft-ts/commit/ea775914b))
+- **core:** tell a page loaded without loadCraftComponent to use it first ([f1576026c](https://github.com/craft-ts/craft-ts/commit/f1576026c))
+- **core:** leave a page once for one change, however many reactions it makes ready ([af1bf1577](https://github.com/craft-ts/craft-ts/commit/af1bf1577))
+- **core:** check every form of a reaction, and refuse a hidden one ([fc1ce58fd](https://github.com/craft-ts/craft-ts/commit/fc1ce58fd))
+- **core:** count what each branch of a navigateWhen reaction reads ([b3b15fbec](https://github.com/craft-ts/craft-ts/commit/b3b15fbec))
+- **core:** count what a guard returns, and reads on one side of a condition ([a0c137d4b](https://github.com/craft-ts/craft-ts/commit/a0c137d4b))
+- **dev-tools:** accept a named link in anchor-has-href ([1af9168b3](https://github.com/craft-ts/craft-ts/commit/1af9168b3))
+- **navigation:** refuser les tables que les types ne peuvent pas lire ([8007c25a0](https://github.com/craft-ts/craft-ts/commit/8007c25a0))
+- **navigation:** refuser la table sans nom là où un lien demande ([b15b53504](https://github.com/craft-ts/craft-ts/commit/b15b53504))
+- **navigation:** refuser les tables de navigateWhen que les types ne peuvent pas lire ([d7526ebd3](https://github.com/craft-ts/craft-ts/commit/d7526ebd3))
+
+#### 🔥 Performance
+
+- **component:** leave the code of links out of a bundle without one ([9fecb3036](https://github.com/craft-ts/craft-ts/commit/9fecb3036))
+- **component,core:** check named links and renames with fewer types, without any or double casts ([e0fd107ad](https://github.com/craft-ts/craft-ts/commit/e0fd107ad))
+- **core:** read how a page is loaded only when its route is refused ([8ca8115d1](https://github.com/craft-ts/craft-ts/commit/8ca8115d1))
+
+### ❤️ Thank You
+
+- Romain
 
 ## 0.24.0 (2026-12-29)
 
