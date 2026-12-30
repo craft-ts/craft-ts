@@ -152,6 +152,8 @@ libs/
 │                        harness in /testing, the dev tools in /devtools
 ├── component/           @craft-ts/component — the renderer and typed templates
 ├── stream/              @craft-ts/stream — typed streams
+├── browser/             @craft-ts/browser — browser values, clipboard and element
+│                        directives
 ├── style/               @craft-ts/style — the typed design system
 ├── style-testing/       @craft-ts/style-testing — the visual scenario matrix
 │                        and the review application

@@ -129,6 +129,7 @@
       "craft-ts-component",
       "craft-ts-ai",
       "craft-ts-stream",
+      "craft-ts-browser",
       "dev-tools",
       "craft-ts-deploy",
       "craft-ts-attest",

@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 🚀 Features
+
+- **browser:** first publication of `@craft-ts/browser`: media queries, `preferredColorScheme`, `preferredReducedMotion` and `windowSize` as read-only values with a mandatory `server` value; `copyText`; the element directives `elementSize`, `elementVisibility`, `reachEnd`, `focusOnMount` and `dismissable` (`@craft-ts/browser/element`); `createFakeBrowser` and `createFakeElementBrowser` (`@craft-ts/browser/testing`).
+
 ### ⚠️ Breaking changes
 
 - **browser: `copyText` has a third failure, `CLIPBOARD_WRITE_FAILED`.**

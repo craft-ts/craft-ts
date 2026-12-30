@@ -38,6 +38,18 @@ export default defineConfig(() => ({
         'libs/component/src/index.ts',
       ),
       '@craft-ts/stream': path.join(workspaceRoot, 'libs/stream/src/index.ts'),
+      '@craft-ts/browser/element': path.join(
+        workspaceRoot,
+        'libs/browser/src/element.ts',
+      ),
+      '@craft-ts/browser/testing': path.join(
+        workspaceRoot,
+        'libs/browser/src/testing.ts',
+      ),
+      '@craft-ts/browser': path.join(
+        workspaceRoot,
+        'libs/browser/src/index.ts',
+      ),
       '@craft-ts/ai/style': path.join(workspaceRoot, 'libs/ai/src/style.ts'),
       '@craft-ts/ai': path.join(workspaceRoot, 'libs/ai/src/index.ts'),
       // Longest specifier first: a Vite alias key matches by prefix, so a bare
