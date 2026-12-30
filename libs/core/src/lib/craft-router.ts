@@ -75,7 +75,7 @@ import {
 import {
   craftNodeDirective,
   type CraftNodeDirective,
-  type CraftNodeDirectiveYieldsCarrier,
+  type ɵCraftNodeDirectiveReadsCarrier,
 } from './craft-node-directive';
 import { executeYieldable } from './yieldable';
 import { ɵinjectCraftRouteChainRunner } from './craft-route-chain-runner';
@@ -739,7 +739,7 @@ export type CraftLinkAddressCarrier = {
 export function CraftRouterLink<Yielded = never>(
   link: CraftRouterLinkBinding<Yielded>,
 ): CraftNodeDirective<Readonly<Record<never, never>>> &
-  CraftNodeDirectiveYieldsCarrier<Yielded> &
+  ɵCraftNodeDirectiveReadsCarrier<Yielded> &
   CraftLinkAddressCarrier {
   return craftNodeDirective<Readonly<Record<never, never>>>(
     'CraftRouterLink',

@@ -63,6 +63,8 @@ declare const RAISED_CODE: unique symbol;
 declare const HANDLED_TWICE: unique symbol;
 declare const HIDDEN_ANSWER: unique symbol;
 declare const LOCAL_ANSWER: unique symbol;
+declare const HANDLER_FAILURE: unique symbol;
+declare const HANDLER_WAIT: unique symbol;
 type LocalAnswer<Entry> = string & { readonly [LOCAL_ANSWER]: Entry };
 
 export type ReloadDemand<Name extends string> = Name extends unknown
@@ -197,12 +199,29 @@ export type HiddenAnswerLabels<Sources> =
       : never
     : never;
 
+/**
+ * A handler (a DOM event, a node directive, an `Output`) that can raise. It
+ * runs outside of the rendering, so no boundary receives the exception: every
+ * boundary lets this token through, and `craftComponent` refuses it.
+ */
+export type HandlerFailure<Tag extends string> = Tag extends unknown
+  ? string & { readonly [HANDLER_FAILURE]: Tag }
+  : never;
+/** A handler that returns a program only the async driver runs. */
+export type HandlerWait = string & { readonly [HANDLER_WAIT]: true };
+export type HandlerFailureTags<Sources> = EntryOf<
+  Sources,
+  typeof HANDLER_FAILURE
+>;
+
 export type HandledStateToken = HandledState<string, HandledStateName>;
 
 export type AsyncStateToken =
   | MutationDemand<string>
   | MutationFailure<ExceptionToken>
   | LocalAnswer<unknown>
+  | HandlerFailure<string>
+  | HandlerWait
   | HandledStateToken
   | ShownStateToken
   | DischargedState<string, AsyncStateName>

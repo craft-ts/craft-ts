@@ -233,6 +233,8 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | `ERROR_async_state_handled_for_a_source_not_rendered_here`       | a handler for a source the component does not render                      |
 | `ERROR_async_state_idle_handled_for_a_source_that_is_never_idle` | an `idle` handler for a source that can never be idle                     |
 | `ERROR_settled_read_exception_not_caught_by_a_catchNode`         | an exception code nobody handles                                          |
+| `ERROR_handler_exception_must_be_caught_in_the_handler`          | a handler, such as a `click`, raises an exception it does not catch       |
+| `ERROR_handler_cannot_wait`                                      | a handler returns a program that waits: start a `mutation` instead        |
 | `ERROR_async_state_handles_exceptions_not_raised_here`           | an exception handler for a code the sources never raise                   |
 | `ERROR_async_state_exception_handled_twice`                      | an exception code answered by a node **and** a `catchNode`                |
 | `ERROR_async_state_answered_inside_a_pendingNode`                | an answer placed under a boundary that hides it, e.g. `users:loading`     |

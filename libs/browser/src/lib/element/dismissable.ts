@@ -6,7 +6,10 @@ import {
   type CraftNodeDirective,
   type CraftNodeDirectiveYieldsCarrier,
 } from '@craft-ts/core';
-import { ɵinjectCraftNodeEffectFactoryIn } from '@craft-ts/core/internal';
+import {
+  ɵinjectCraftNodeEffectFactoryIn,
+  type ɵCraftNodeDirectiveReadsCarrier,
+} from '@craft-ts/core/internal';
 import { ɵpushDismissLayer } from './dismiss-layers';
 import { ɵattachWhenLive, ɵemit, ɵisServer } from './element-directive';
 
@@ -43,9 +46,8 @@ export function dismissable<
     onDismiss: (dismissal: CraftDismissal, element: Element) => DismissResult;
   }>,
 ): CraftNodeDirective<Readonly<Record<never, never>>> &
-  CraftNodeDirectiveYieldsCarrier<
-    CraftCallbackYields<DismissResult> | CraftCallbackYields<EnabledResult>
-  > {
+  CraftNodeDirectiveYieldsCarrier<CraftCallbackYields<DismissResult>> &
+  ɵCraftNodeDirectiveReadsCarrier<CraftCallbackYields<EnabledResult>> {
   return craftNodeDirective('dismissable', [], (context) => {
     if (ɵisServer()) return;
     const { element, injector } = context;
