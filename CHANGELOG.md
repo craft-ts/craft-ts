@@ -1,4 +1,4 @@
-## 0.25.0 (2026-12-30)
+## Unreleased
 
 ### ⚠️ Breaking changes
 
@@ -25,7 +25,17 @@
 - **A resource typed with a readonly exception list** (`ResourceLike`) now gives
   `craftUntilSettled` the exceptions `AnyCraftException` instead of `never`: a
   route that awaits it must handle them.
-- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler, `() => copyText('a').pipe(catchTag.exhaustive({ CLIPBOARD_DENIED: …, CLIPBOARD_UNAVAILABLE: …, CLIPBOARD_WRITE_FAILED: … }))`, or put a `catchNode` above, as for a `click`.
+- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler, `() => copyText('a').pipe(catchTag.exhaustive({ CLIPBOARD_DENIED: …, CLIPBOARD_UNAVAILABLE: …, CLIPBOARD_WRITE_FAILED: … }))`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
+
+### 📝 Notes
+
+- **browser:** an invalid `rootSelector`, `rootMargin` or `threshold` of `elementVisibility` or `reachEnd` now throws an `Error` naming the directive, the option and its value, with the browser's error as `cause`.
+- **browser:** the fake browser rejects a copy with the cause you choose: `createFakeBrowser({ clipboard: { rejects: new TypeError('defect') } })`.
+
+## 0.25.0 (2026-12-30)
+
+### ⚠️ Breaking changes
+
 - **component:** a link that has neither a name nor an address is refused: `a({}, 'Tasks')`, `a('Tasks')`, `h('a', 'Tasks')`. Name its navigation, give it an `href`, or pipe `CraftRouterLink(...)`. `attrs: { href }` is refused on `a`: write `href` beside `attrs`, `a({ href: '/terms', attrs: { 'data-key': 'terms' } }, 'Terms')`. The lint rule `anchor-has-href` points at these links.
 - **component:** `a('name', {}, …)` without `href` nor `CraftRouterLink(...)` is now a navigation its route must answer. An `href` whose value is `undefined` counts as none. A link that only had a name for tests must be answered or given an `href`.
 - **dev-tools:** the architecture rule on unique names accepts several links that name the same navigation. A name shared with a button, a link with an `href` or a `CraftRouterLink` is still refused.
@@ -35,8 +45,6 @@
 
 ### 📝 Notes
 
-- **browser:** an invalid `rootSelector`, `rootMargin` or `threshold` of `elementVisibility` or `reachEnd` now throws an `Error` naming the directive, the option and its value, with the browser's error as `cause`.
-- **browser:** the fake browser rejects a copy with the cause you choose: `createFakeBrowser({ clipboard: { rejects: new TypeError('defect') } })`.
 - **component, core:** a link can name what it does, and its route answers where that goes: `a('openProduct', { data: ProductView.openProductData }, 'Open')`, then `handleNavigations: { openProduct: ({ productId }) => ({ to: 'products/:productId', params: { productId } }) }`. Names, data, paths and parameters are inferred and checked; a missing answer does not compile. The table is written with its names: a `Record<string, …>` and a choice between two tables (`ok ? tableA : tableB`) are refused, on a route, in a component and in `renameNavigations`; choose inside the answer, `go: () => ok ? … : …`. An empty table is refused where a link asks for an answer, and an optional key answers nothing. An answer that waits or fails on one of its branches is refused, and so is one annotated with `CraftNavigationHandler`, which hides it: use `satisfies`. Answers may read services, `historyBack({ fallback })` returns to the previous page, `navigate('name', data)` asks the same table without a link, `handleNavigations(children, table)` answers in a component, and `parentRoute` leaves a name to the route above. `CraftRouterLink` is unchanged. See the new "Named navigations" page.
 - **core:** a route can leave its page by itself, once a payment is made or a draft is saved: `navigateWhen: { orderPaid: function* () { const orderId = yield* Checkout.paidOrderId(); return orderId ? { to: 'thanks/:orderId', params: { orderId } } : undefined; } }`. A reaction fires when it goes from nothing to a destination while the page is on screen, never for what was already true on arrival, and replaces the page left in the history. One change gives one departure: the outermost route first, then the first reaction written; the others are dropped. A reaction that waits on one of its branches is refused, and so is one annotated with `CraftNavigateWhenReaction`: use `satisfies`. The table is written with its names: a dictionary, one table or another (`ok ? tableA : tableB`) and an empty table are refused. It does not run on the server. The router trace has a stage `navigateWhen` with the name of the reaction, and the architecture graph a node for each one. See the new "Automatic navigations" page.
 - **component:** `Panel().pipe(renameNavigations({ back: 'closePanel' }))` gives another name to the navigations that rise from a node. Renaming what a service provided above asks for is refused.
