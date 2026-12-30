@@ -116,6 +116,19 @@ function craftExceptionMarker(exception: unknown): CraftExceptionMarker {
 }
 
 /**
+ * An error of any realm. The `DOMException` of an iframe is no instance of this
+ * `Error`, and its name and message are getters a plain copy would lose.
+ */
+function isErrorObject(value: object): value is Error {
+  return (
+    value instanceof Error ||
+    /^\[object (Error|DOMException)\]$/.test(
+      Object.prototype.toString.call(value),
+    )
+  );
+}
+
+/**
  * A copy that survives JSON: errors keep their name and message, cycles and
  * functions are dropped, an invalid Date becomes the string `'Invalid Date'`
  * (what `String()` gives it) instead of failing the whole capture.
@@ -133,7 +146,7 @@ function toJsonSafe(value: unknown, seen: WeakSet<object>): unknown {
   if (seen.has(value)) return undefined;
   seen.add(value);
   try {
-    if (value instanceof Error) {
+    if (isErrorObject(value)) {
       return { name: value.name, message: value.message };
     }
     if (value instanceof Date)

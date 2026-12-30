@@ -180,7 +180,7 @@ it.each([
   ['typed', 'exception|REFUSED:password=S3CRET-message'],
   ['params', 'exception|BAD_PARAMS:'],
   ['thrown', 'exception|TypeError: boom'],
-  ['copy', 'exception|CLIPBOARD_DENIED:'],
+  ['copy', 'exception|CLIPBOARD_DENIED:Write permission denied.'],
 ] as const)(
   'replays a %s failure without running the loader',
   async (failure, expected) => {
