@@ -15,7 +15,7 @@ import {
   craftNodeDirective,
   type CraftCallbackYields,
   type CraftNodeDirective,
-  type CraftNodeDirectiveYieldsCarrier,
+  type ɵCraftNodeDirectiveReadsCarrier,
   type CraftNodeEffectFactory,
 } from '../craft-node-directive';
 import {
@@ -772,7 +772,7 @@ export type BoundCraftFieldDirective<Field> = CraftNodeDirective<
         : Field
     >
   > &
-  CraftNodeDirectiveYieldsCarrier<
+  ɵCraftNodeDirectiveReadsCarrier<
     Field extends (...args: never[]) => infer Result
       ? CraftCallbackYields<Result>
       : never

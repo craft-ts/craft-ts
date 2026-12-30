@@ -9,7 +9,9 @@ import {
   type CraftRegistrationTarget,
 } from './craft-register-for-runtime';
 import type { CraftGenExceptionMarker } from './craft-gen';
+import type { RuntimePromiseAwaitRequest } from './craft-generator-runtime';
 import type { CraftDomAdapter } from './host/craft-dom';
+import type { RuntimeTemporalAwaitRequest } from './temporal-runtime';
 
 /** Runtime marker shared by core-authored DOM directives and the Craft renderer. */
 export const CRAFT_NODE_DIRECTIVE = Symbol.for(
@@ -104,13 +106,29 @@ export declare const CRAFT_NODE_DIRECTIVE_YIELDS: unique symbol;
 /**
  * Type-only carrier for what a directive asks for once it is mounted: the
  * yields of the generator it was given. `.pipe(...)` adds their services to the
- * node, so a missing provider is refused like one read by an attribute, and
- * their exceptions, so one with no `catchNode` is refused like one raised by a
- * `click`.
+ * node, so a missing provider is refused like one read by an attribute. It
+ * refuses their exceptions and their waits like those of a `click`: a handler
+ * runs at once, and no `catchNode` receives what it raises.
  */
 export type CraftNodeDirectiveYieldsCarrier<Yielded = never> = {
   readonly [CRAFT_NODE_DIRECTIVE_YIELDS]?: Yielded;
 };
+
+export declare const ɵCRAFT_NODE_DIRECTIVE_READS: unique symbol;
+
+/**
+ * Same as {@link CraftNodeDirectiveYieldsCarrier} for what a directive reads
+ * while its node is rendered (a field, an address, a condition) and not in a
+ * handler: a `catchNode` above answers for these exceptions.
+ */
+export type ɵCraftNodeDirectiveReadsCarrier<Yielded = never> = {
+  readonly [ɵCRAFT_NODE_DIRECTIVE_READS]?: Yielded;
+};
+
+/** What only the async driver runs: a handler that yields one throws. */
+export type ɵCraftWaitRequest =
+  | RuntimePromiseAwaitRequest
+  | RuntimeTemporalAwaitRequest;
 
 /**
  * What a callback given to a directive asks for, from the type of its result.
@@ -118,8 +136,9 @@ export type CraftNodeDirectiveYieldsCarrier<Yielded = never> = {
  * that returns its generator is driven with certainty, so only that one asks for
  * its services.
  *
- * Its exceptions are another matter: a branch that returns a generator beside a
- * branch that does not can still raise, and keeps them.
+ * Its exceptions and its waits are another matter: a branch that returns a
+ * generator beside a branch that does not can still raise or wait, and keeps
+ * them.
  *
  * An unknown request answers `never`, or it would absorb the requests of the
  * other callbacks of the same directive.
@@ -130,14 +149,14 @@ export type CraftCallbackYields<Result> = [Result] extends [
   ? unknown extends Yielded
     ? never
     : Yielded
-  : CraftBranchExceptionMarkers<Result>;
+  : CraftBranchFailures<Result>;
 
-/** The exception markers of the generator members of a union of results. */
-type CraftBranchExceptionMarkers<Result> =
+/** The exceptions and waits of the generator members of a union of results. */
+type CraftBranchFailures<Result> =
   Result extends Generator<infer Yielded, unknown, never>
     ? unknown extends Yielded
       ? never
-      : Extract<Yielded, CraftGenExceptionMarker<any>>
+      : Extract<Yielded, CraftGenExceptionMarker<any> | ɵCraftWaitRequest>
     : never;
 
 /** Creates a functional directive mounted directly on a rendered DOM node. */
