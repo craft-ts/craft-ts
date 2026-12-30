@@ -73,6 +73,7 @@ export function reachEnd<
       const observe = () => {
         let wasVisible = false;
         return ɵobserveVisibility(
+          'reachEnd',
           Observer,
           element,
           options,

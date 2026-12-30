@@ -45,11 +45,81 @@ export type ɵIntersectionObserverConstructor = new (
   disconnect(): void;
 }>;
 
+function invalidOption(
+  directive: ɵVisibilityDirectiveName,
+  option: keyof CraftVisibilityOptions,
+  value: string | number | number[] | undefined,
+  cause: unknown,
+): Error {
+  const shown = Array.isArray(value)
+    ? `[${value.join(', ')}]`
+    : typeof value === 'string'
+      ? JSON.stringify(value)
+      : String(value);
+  return new Error(
+    `Craft: ${directive} received an invalid ${option}: ${shown}.`,
+    { cause },
+  );
+}
+
+/** @internal The directives that observe a visibility. */
+export type ɵVisibilityDirectiveName = 'elementVisibility' | 'reachEnd';
+
+function closestRoot(
+  directive: ɵVisibilityDirectiveName,
+  element: Element,
+  rootSelector: string,
+): Element | null {
+  try {
+    return element.closest(rootSelector);
+  } catch (cause) {
+    throw invalidOption(directive, 'rootSelector', rootSelector, cause);
+  }
+}
+
+/**
+ * The observer refuses its options without saying which in a portable way: each
+ * one is tried alone to name it.
+ */
+function createObserver(
+  directive: ɵVisibilityDirectiveName,
+  Observer: ɵIntersectionObserverConstructor,
+  callback: ConstructorParameters<ɵIntersectionObserverConstructor>[0],
+  root: Element | null,
+  { rootMargin, threshold }: CraftVisibilityOptions,
+): InstanceType<ɵIntersectionObserverConstructor> {
+  const margin = rootMargin === undefined ? {} : { rootMargin };
+  const shares = threshold === undefined ? {} : { threshold };
+  const refuses = (
+    options: Readonly<{
+      rootMargin?: string;
+      threshold?: number | number[];
+    }>,
+  ) => {
+    try {
+      new Observer(() => undefined, { root, ...options }).disconnect();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  try {
+    return new Observer(callback, { root, ...margin, ...shares });
+  } catch (cause) {
+    if (rootMargin !== undefined && refuses(margin))
+      throw invalidOption(directive, 'rootMargin', rootMargin, cause);
+    if (threshold !== undefined && refuses(shares))
+      throw invalidOption(directive, 'threshold', threshold, cause);
+    throw cause;
+  }
+}
+
 /**
  * @internal Observes one element once it has been inserted, so that its root
  * can be found among its ancestors. Returns the function that stops.
  */
 export function ɵobserveVisibility(
+  directive: ɵVisibilityDirectiveName,
   Observer: ɵIntersectionObserverConstructor,
   element: Element,
   options: CraftVisibilityOptions,
@@ -59,13 +129,17 @@ export function ɵobserveVisibility(
   let stopped = false;
   queueMicrotask(() => {
     if (stopped) return;
-    const { rootSelector, rootMargin, threshold } = options;
-    const root = rootSelector ? element.closest(rootSelector) : null;
+    const { rootSelector } = options;
+    const root = rootSelector
+      ? closestRoot(directive, element, rootSelector)
+      : null;
     if (rootSelector && !root && isCraftDevMode())
       console.warn(
         `Craft: no ancestor matches "${rootSelector}"; the viewport is used.`,
       );
-    observer = new Observer(
+    observer = createObserver(
+      directive,
+      Observer,
       (entries) => {
         const entry = entries.at(-1);
         if (entry)
@@ -74,11 +148,8 @@ export function ɵobserveVisibility(
             ratio: entry.intersectionRatio,
           });
       },
-      {
-        root,
-        ...(rootMargin === undefined ? {} : { rootMargin }),
-        ...(threshold === undefined ? {} : { threshold }),
-      },
+      root,
+      options,
     );
     observer.observe(element);
   });
@@ -119,21 +190,27 @@ export function elementVisibility<VisibilityResult>(
     let delivered: CraftElementVisibility | undefined;
 
     return ɵattachWhenLive(() =>
-      ɵobserveVisibility(Observer, element, options, (visibility) => {
-        if (
-          delivered?.isVisible === visibility.isVisible &&
-          delivered.ratio === visibility.ratio
-        )
-          return;
-        delivered = visibility;
-        ɵemit(
-          context,
-          'elementVisibility',
-          visibility,
-          options.onElementVisibility,
-          [visibility, element],
-        );
-      }),
+      ɵobserveVisibility(
+        'elementVisibility',
+        Observer,
+        element,
+        options,
+        (visibility) => {
+          if (
+            delivered?.isVisible === visibility.isVisible &&
+            delivered.ratio === visibility.ratio
+          )
+            return;
+          delivered = visibility;
+          ɵemit(
+            context,
+            'elementVisibility',
+            visibility,
+            options.onElementVisibility,
+            [visibility, element],
+          );
+        },
+      ),
     );
   });
 }

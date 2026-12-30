@@ -13,6 +13,7 @@ import {
   craftSleep,
   mutation,
   query,
+  retry,
   type Provider,
 } from '@craft-ts/core';
 import { ɵsetCraftReplayMode } from '@craft-ts/core/internal';
@@ -57,7 +58,9 @@ const Copy = craftComponent('Copy', function* () {
     );
   });
   const failure = yield* craftComputed('failure', function* () {
-    return (yield* copy.exceptions()).loader?._tag ?? 'none';
+    const loader = (yield* copy.exceptions()).loader;
+    failed = loader;
+    return loader?._tag ?? 'none';
   });
   return div([
     button(
@@ -74,14 +77,45 @@ const Copy = craftComponent('Copy', function* () {
   ]);
 });
 
+/** The failure the last rendering of `Copy` read. */
+let failed: unknown;
+
+const Retried = craftComponent('RetriedCopy', function* () {
+  const copy = yield* mutation('copy', {
+    method: (text: string) => ({ text }),
+    loader: craftGen(function* ({ params }) {
+      return yield* copyText(params.text).pipe(
+        retry({ times: 2, while: ['CLIPBOARD_DENIED'] }),
+      );
+    }),
+  });
+  const failure = yield* craftComputed('failure', function* () {
+    return (yield* copy.exceptions()).loader?._tag ?? 'none';
+  });
+  return div([
+    button(
+      {
+        click: function* () {
+          yield* copy.mutate(TEXT);
+        },
+      },
+      'copy',
+    ),
+    p(failure),
+  ]);
+});
+
 const apps: { destroy(): void }[] = [];
 const shown = () => document.querySelector('p')?.textContent;
 const click = () => document.querySelector('button')!.click();
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function start(providers: readonly Provider[]) {
+function start(
+  providers: readonly Provider[],
+  root: typeof Copy | typeof Retried = Copy,
+) {
   const app = startCraft({
-    config: { providers: [provideCraftRootComponent(Copy), ...providers] },
+    config: { providers: [provideCraftRootComponent(root), ...providers] },
   });
   apps.push(app);
   return app;
@@ -95,6 +129,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const app of apps.splice(0).reverse()) app.destroy();
   ɵsetCraftReplayMode(false);
+  failed = undefined;
   vi.restoreAllMocks();
 });
 
@@ -127,6 +162,88 @@ describe('copyText', () => {
 
     await vi.waitFor(() => expect(shown()).toBe(`idle ${code}`));
     expect(browser.clipboardWrites).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the permission is refused',
+      new DOMException('no', 'NotAllowedError'),
+      'CLIPBOARD_DENIED',
+    ],
+    [
+      'another DOMException rejects',
+      new DOMException('no', 'DataError'),
+      'CLIPBOARD_WRITE_FAILED',
+    ],
+    ['a defect rejects', new TypeError('defect'), 'CLIPBOARD_WRITE_FAILED'],
+    [
+      'an Error only borrows the name',
+      Object.assign(new Error('no'), { name: 'NotAllowedError' }),
+      'CLIPBOARD_WRITE_FAILED',
+    ],
+    ['a value that is no error rejects', null, 'CLIPBOARD_WRITE_FAILED'],
+  ])('keeps the cause when %s', async (_name, cause, _tag) => {
+    const browser = createFakeBrowser({ clipboard: { rejects: cause } });
+    start(provideCraftBrowser({ environment: browser.environment }));
+
+    click();
+
+    await vi.waitFor(() => expect(shown()).toBe(`idle ${_tag}`));
+    expect(failed).toMatchObject({ _tag, payload: { cause } });
+    expect(browser.clipboardWrites).toEqual([]);
+  });
+
+  it('sees a refusal from another realm, an iframe', async () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const ForeignException = frame.contentWindow!.window.DOMException;
+    const cause = new ForeignException('no', 'NotAllowedError');
+    expect(cause).not.toBeInstanceOf(DOMException);
+    const browser = createFakeBrowser({ clipboard: { rejects: cause } });
+    start(provideCraftBrowser({ environment: browser.environment }));
+
+    click();
+
+    await vi.waitFor(() => expect(shown()).toBe('idle CLIPBOARD_DENIED'));
+  });
+
+  it('keeps the cause of a write that throws at once', async () => {
+    const cause = new TypeError('Illegal invocation');
+    start(
+      provideCraftBrowser({
+        environment: {
+          navigator: {
+            clipboard: {
+              writeText: () => {
+                throw cause;
+              },
+            },
+          },
+        },
+      }),
+    );
+
+    click();
+
+    await vi.waitFor(() => expect(shown()).toBe('idle CLIPBOARD_WRITE_FAILED'));
+    expect(failed).toMatchObject({ payload: { cause } });
+  });
+
+  it.each([
+    [new DOMException('no', 'NotAllowedError'), 'CLIPBOARD_DENIED', 3],
+    [new TypeError('defect'), 'CLIPBOARD_WRITE_FAILED', 1],
+  ])('retries only the listed failure: %s', async (cause, _tag, attempts) => {
+    const writeText = vi.fn(() => Promise.reject(cause));
+    start(
+      provideCraftBrowser({
+        environment: { navigator: { clipboard: { writeText } } },
+      }),
+      Retried,
+    );
+
+    click();
+
+    await vi.waitFor(() => expect(shown()).toBe(_tag));
+    expect(writeText).toHaveBeenCalledTimes(attempts);
   });
 
   it('keeps the text out of the recording', async () => {
@@ -196,7 +313,13 @@ function* typeAssertions() {
   const failures = yield* copy.exceptions();
   const code = failures.loader?._tag;
   const assertion: Expect<
-    Equal<typeof code, 'CLIPBOARD_DENIED' | 'CLIPBOARD_UNAVAILABLE' | undefined>
+    Equal<
+      typeof code,
+      | 'CLIPBOARD_DENIED'
+      | 'CLIPBOARD_UNAVAILABLE'
+      | 'CLIPBOARD_WRITE_FAILED'
+      | undefined
+    >
   > = true;
   // @ts-expect-error a string is required
   copyText(1);
