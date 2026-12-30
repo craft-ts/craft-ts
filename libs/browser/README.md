@@ -1,6 +1,14 @@
 # @craft-ts/browser
 
-Browser state as craft-ts primitives. **Prototype: private, not published.**
+Browser state as craft-ts primitives: media queries, window size, clipboard and
+element directives.
+
+```bash
+npm install @craft-ts/browser
+```
+
+It needs `@craft-ts/core` of the same version.
+[Guide](https://craft-ts.github.io/craft/guide/app/browser).
 
 ```ts
 import { mediaQuery, preferredColorScheme } from '@craft-ts/browser';
@@ -87,16 +95,18 @@ import {
   craftSleep,
   mutation,
   query,
+  state,
   withProviders,
 } from '@craft-ts/core';
 
 const { ShareLink, provideShareLink } = craftService(
   { name: 'shareLink', providedIn: 'toProvide' },
   function* () {
+    const link = yield* state('link', 'https://example.com');
     const copy = yield* mutation('copy', {
-      method: (link: string) => ({ link }),
+      method: (text: string) => ({ text }),
       loader: craftGen(function* ({ params }) {
-        return yield* copyText(params.link);
+        return yield* copyText(params.text);
       }),
     });
     // Loads for two seconds after each successful copy.
@@ -128,7 +138,7 @@ const { ShareLink, provideShareLink } = craftService(
       return copied ? 'Copied' : 'Copy link';
     });
     yield* craftMethod('share', function* () {
-      yield* copy.mutate('https://example.com');
+      yield* copy.mutate(yield* link());
     });
   },
 );
@@ -211,10 +221,15 @@ browser.setMedia('(max-width: 40rem)', true);
 
 No global is replaced.
 
+A template or directive handler runs synchronously: call `copyText` from a
+`mutation` loader, never from the handler itself.
+
 ## Elements
 
 `@craft-ts/browser/element` holds node directives for one element. They do
 nothing on the server or during a replay session, and let go with their node.
+Handle an exception raised in a directive handler in the handler: a `catchNode`
+does not receive it.
 
 ```ts
 import {
@@ -228,73 +243,62 @@ import {
 } from '@craft-ts/browser/element';
 import {
   craftComputed,
+  craftMethod,
   craftService,
-  on$,
-  source$,
   state,
   withProviders,
 } from '@craft-ts/core';
-import {
-  button,
-  craftComponent,
-  div,
-  input,
-  p,
-} from '@craft-ts/component';
+import { button, craftComponent, div, input, p } from '@craft-ts/component';
 
 const { PanelView, providePanelView } = craftService(
   { name: 'panelView', providedIn: 'toProvide' },
   function* () {
-    const resized$ = yield* source$<CraftElementSize, 'resized$'>('resized$');
-    const visibility$ = yield* source$<CraftElementVisibility, 'visibility$'>(
-      'visibility$',
-    );
-    const reachedEnd$ = yield* source$('reachedEnd$');
-    const dismissed$ = yield* source$('dismissed$');
-
     const width = yield* state('width', 0, function* ({ set }) {
-      yield* on$(resized$, (size) => set(size.width));
+      yield* craftMethod('measure', (size: CraftElementSize) =>
+        set(size.width),
+      );
     });
     const seen = yield* state('seen', false, function* ({ set }) {
-      yield* on$(visibility$, ({ isVisible }) => set(isVisible));
+      yield* craftMethod('watch', ({ isVisible }: CraftElementVisibility) =>
+        set(isVisible),
+      );
     });
-    const rows = yield* state('rows', 20, function* ({ update }) {
-      yield* on$(reachedEnd$, () => update((count) => count + 20));
+    yield* state('rows', 20, function* ({ state, update }) {
+      yield* craftMethod('loadMore', () => update((count) => count + 20));
+      yield* craftComputed('more', function* () {
+        return (yield* state()) < 100;
+      });
+      yield* craftComputed('label', function* () {
+        return `${yield* state()} rows`;
+      });
     });
     yield* state('open', true, function* ({ set }) {
-      yield* on$(dismissed$, () => set(false));
-    });
-    yield* craftComputed('more', function* () {
-      return (yield* rows()) < 100;
+      yield* craftMethod('close', () => set(false));
     });
     yield* craftComputed('summary', function* () {
       return `${yield* width()}px, ${(yield* seen()) ? 'in view' : 'hidden'}`;
     });
-    yield* craftComputed('rowCount', function* () {
-      return `${yield* rows()} rows`;
-    });
+    yield* craftComputed('menuLabel', () => 'Menu');
   },
 );
 
 export const Panel = craftComponent('Panel', () =>
   div([
-    input({ name: 'search' }).pipe(focusOnMount),
-    p(PanelView.summary)
-      .pipe(elementSize({ onElementSize: PanelView.resized$.emit }))
-      .pipe(
-        elementVisibility({ onElementVisibility: PanelView.visibility$.emit }),
-      ),
-    p(PanelView.rowCount),
-    div({}).pipe(
+    input('search', { type: 'search' }).pipe(focusOnMount),
+    p({ id: 'summary' }, PanelView.summary)
+      .pipe(elementSize({ onElementSize: PanelView.width.measure }))
+      .pipe(elementVisibility({ onElementVisibility: PanelView.seen.watch })),
+    p({ id: 'rows' }, PanelView.rows.label),
+    div({ id: 'end' }).pipe(
       reachEnd({
-        reachEndEnabled: PanelView.more,
-        onReachEnd: () => PanelView.reachedEnd$.emit(),
+        reachEndEnabled: PanelView.rows.more,
+        onReachEnd: PanelView.rows.loadMore,
       }),
     ),
-    div([button({}, 'Menu')]).pipe(
+    div([button('menu', { type: 'button' }, PanelView.menuLabel)]).pipe(
       dismissable({
         dismissEnabled: PanelView.open,
-        onDismiss: () => PanelView.dismissed$.emit(),
+        onDismiss: PanelView.open.close,
       }),
     ),
   ]),

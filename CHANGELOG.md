@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 🚀 Features
+
+- **browser:** first publication of `@craft-ts/browser`: media queries, `preferredColorScheme`, `preferredReducedMotion` and `windowSize` as read-only values with a mandatory `server` value; `copyText`; the element directives `elementSize`, `elementVisibility`, `reachEnd`, `focusOnMount` and `dismissable` (`@craft-ts/browser/element`); `createFakeBrowser` and `createFakeElementBrowser` (`@craft-ts/browser/testing`).
+
 ### ⚠️ Breaking changes
 
 - **browser: `copyText` has a third failure, `CLIPBOARD_WRITE_FAILED`.**
@@ -25,7 +29,7 @@
 - **A resource typed with a readonly exception list** (`ResourceLike`) now gives
   `craftUntilSettled` the exceptions `AnyCraftException` instead of `never`: a
   route that awaits it must handle them.
-- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler, `() => copyText('a').pipe(catchTag.exhaustive({ CLIPBOARD_DENIED: …, CLIPBOARD_UNAVAILABLE: …, CLIPBOARD_WRITE_FAILED: … }))`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
+- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler with `catchTag`. An asynchronous program such as `copyText` cannot run in a handler (it throws there, although it compiles): call a method that starts a `mutation`, and read `copy.exceptions()`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
 
 ### 📝 Notes
 
