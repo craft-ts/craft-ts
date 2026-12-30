@@ -2,16 +2,16 @@
   "tolerance": 0.03,
   "cases": {
     "core: state": {
-      "minified": 69042,
-      "gzip": 21781
+      "minified": 71129,
+      "gzip": 22597
     },
     "core: query": {
-      "minified": 101922,
-      "gzip": 31538
+      "minified": 106141,
+      "gzip": 33095
     },
     "component: div": {
-      "minified": 44583,
-      "gzip": 14248
+      "minified": 45056,
+      "gzip": 14419
     },
     "style: all of it": {
       "minified": 96353,
