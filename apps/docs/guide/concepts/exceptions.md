@@ -353,6 +353,16 @@ collection omits it.
 **Throwing instead of returning.** A thrown value is an _error_: it bypasses the
 typed union and lands in the global error path. Return the `craftException`.
 
+In the loader or the stream of a `query`, a `mutation` or an `asyncProcess`, the
+thrown value goes to `CraftErrorHandler`, once, as it was thrown (`console.error`
+by default). `status()` reads `'exception'` and `exceptions()` stays empty. A
+thrown `craftException` is an error like any other thrown value. Nothing is
+reported for an attempt that was replaced, cancelled or destroyed. Code that
+reads `settledValue()` of the failed source still receives the error too.
+
+A debug session records both kinds of failure, and its replay
+[restores them](/guide/ai/recording-and-privacy#what-is-recorded).
+
 **Reusing one code for two meanings.** The code is the identity the handlers
 match on. Two different failures deserve two codes, with payloads carrying the
 detail.

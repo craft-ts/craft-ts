@@ -454,6 +454,21 @@ describe('what a name alone does not tell', () => {
     ).not.toContain('eyJ');
   });
 
+  it('reads the texts of a captured exception payload as messages', () => {
+    const marker = {
+      $craftException: 'REFUSED',
+      payload: { causes: [{ name: 'Error', message: `password=${V}` }] },
+    };
+    const session = record();
+    session.capture('primitive', 'emitted', {
+      name: 'primitive-change',
+      state: { a: marker },
+    });
+
+    expect(JSON.stringify(session.events)).not.toContain(V);
+    expect(JSON.stringify(session.events)).toContain('password=[REDACTED]');
+  });
+
   it('withholds the arguments of a method named after a secret', () => {
     const session = record();
     session.capture('craft', 'started', {

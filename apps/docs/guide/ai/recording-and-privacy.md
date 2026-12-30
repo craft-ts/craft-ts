@@ -23,6 +23,12 @@ While a recording clip is active, the recorder keeps:
   recorded even when input values are not, except in sensitive fields.
 - **State** of Craft primitives, at the first interaction and when it changes,
   and method and query calls made during an interaction.
+- **Failures** of a `query`, a `mutation` or an `asyncProcess`: the tag and the
+  payload of a `craftException`, or the name and the message of a thrown error.
+  A replay restores them, without running the loader. It restores the error as
+  a new `Error` with that name and message: an `instanceof` on your own error
+  class is false. Resources declared with an `identifier` are not restored this
+  way.
 - **HTTP calls made through the Craft HTTP client**: method, URL, params,
   payload, and the response or error.
 - **Navigation**, route activation, and component creation and destruction.
@@ -80,9 +86,10 @@ In the recorded timeline, values under names that look secret are replaced by
 `[REDACTED]` or by a reference: `password`, `passwd`, `secret`, `token`,
 `authorization`, `cookie`, API keys, private keys, and names built on them such
 as `clientSecret`. JSON Web Tokens and sensitive URL parameters are masked too.
-A field is treated as sensitive from its type, its `autocomplete`, its name, or
-the `data-craft-sensitive` attribute. When a value is withheld, the console can
-show `CRAFT_RECORDING_SENSITIVE_WITHHELD`.
+In the payload of a recorded exception, texts such as `password=…` and email
+addresses are masked too. A field is treated as sensitive from its type, its
+`autocomplete`, its name, or the `data-craft-sensitive` attribute. When a value
+is withheld, the console can show `CRAFT_RECORDING_SENSITIVE_WITHHELD`.
 
 **Send** and **Copy prompt** also mask the page itself. Tags, structure, test ids,
 classes, roles and styles stay, with the texts of buttons, headings, field
