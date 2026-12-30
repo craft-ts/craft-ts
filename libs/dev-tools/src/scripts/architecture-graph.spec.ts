@@ -4131,6 +4131,32 @@ describe('assertInteractiveElementNamed', () => {
     );
   });
 
+  it('accepts several links that name the same navigation, and only them', async () => {
+    const page = (name: string, body: string) =>
+      `export const ${name} = craftComponent('${name}', () => ${body});`;
+    const graph = await graphOf({
+      'app.ts': `
+        ${STUBS}
+        ${page('One', "a('back', {}, 'Back')")}
+        ${page('Two', "a('back', { class: 'x' }, 'Back')")}
+        ${page('Three', "a('help', {}, 'Help')")}
+        ${page('Four', "a('help', { href: '#help' }, 'Help')")}
+        ${page('Five', "a('home', {}, 'Home')")}
+        ${page('Six', "a('home', {}, 'Home').pipe(CraftRouterLink({ to: '' }))")}
+      `,
+    });
+
+    expect(
+      interactiveElementNamedViolations(graph.graph).map(({ kind, label }) => [
+        kind,
+        label,
+      ]),
+    ).toEqual([
+      ['duplicate', 'home'],
+      ['duplicate', 'help'],
+    ]);
+  });
+
   it('accepts uniquely named interactive elements and skips hidden inputs', async () => {
     const graph = await graphOf({
       'app.ts': `

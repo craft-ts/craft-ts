@@ -27,7 +27,10 @@ import type {
   RequirementScope,
   Simplify,
 } from '../craft-service.shared';
-import type { ExposedFromYielded } from '../craft-primitive-gen';
+import type {
+  ExposedFromYielded,
+  ServiceTrackedDepsRequest,
+} from '../craft-primitive-gen';
 import type { Yieldable, BrandServiceReactiveProperties } from '../yieldable';
 import {
   type SERVICE_HELPER_DEPENDENCIES,
@@ -416,7 +419,37 @@ export type ValidateCraftServiceInputScope<
       ? unknown
       : never);
 
+/** The names of the navigations a service asks for, itself or in its methods. */
+type NavigationsAskedBy<Yielded> =
+  Yielded extends ServiceTrackedDepsRequest<infer Needs>
+    ? NavigationNamesOf<keyof Needs>
+    : Yielded extends ServiceAppStartRequest<infer AppStartYielded>
+      ? NavigationsAskedBy<AppStartYielded>
+      : Yielded extends {
+            readonly [SERVICE_YIELD_METADATA]?: { name: infer Name };
+          }
+        ? NavigationNamesOf<Name>
+        : never;
+
+type NavigationNamesOf<Key> = Key extends `navigation:${infer Name}`
+  ? Name
+  : never;
+
 type ValidateYieldedScope<
+  Scope extends ConcreteServiceScope,
+  Yielded,
+  Value,
+> = [
+  Scope extends 'global' | 'manuallyProvidedAtRoot'
+    ? NavigationsAskedBy<Yielded>
+    : never,
+] extends [never]
+  ? ValidateDependencyScope<Scope, Yielded, Value>
+  : {
+      readonly ERROR_navigate_in_a_service_above_the_routes: `"${NavigationsAskedBy<Yielded>}" is answered by a route, and this service lives above them. Declare it providedIn: 'toProvide' and provide it on the route, or call navigate() from the component`;
+    };
+
+type ValidateDependencyScope<
   Scope extends ConcreteServiceScope,
   Yielded,
   Value,

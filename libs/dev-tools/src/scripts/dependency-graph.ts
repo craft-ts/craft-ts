@@ -3737,6 +3737,31 @@ export type ParsedHyperscript = {
   childrenStart: number;
 };
 
+/**
+ * `a('openProduct', …)`: the name is the navigation the route answers. With an
+ * `href` or a `CraftRouterLink`, the name only designates the element.
+ */
+function isNamedNavigation(
+  call: CallExpression,
+  { nameKind, props }: ParsedHyperscript,
+): boolean {
+  if (call.getExpression().getText() !== 'a' || nameKind !== 'literal')
+    return false;
+  if (props?.getProperty('href')) return false;
+  const access = call.getParentIfKind(SyntaxKind.PropertyAccessExpression);
+  const pipe = access?.getParentIfKind(SyntaxKind.CallExpression);
+  return !(
+    access?.getName() === 'pipe' &&
+    pipe
+      ?.getArguments()
+      .some(
+        (argument) =>
+          Node.isCallExpression(argument) &&
+          argument.getExpression().getText() === 'CraftRouterLink',
+      )
+  );
+}
+
 function collectInteractiveTemplateElements(builder: GraphBuilder): void {
   for (const component of builder.components) {
     const template = component.call.getArguments()[1];
@@ -3762,6 +3787,7 @@ function collectInteractiveTemplateElements(builder: GraphBuilder): void {
               static: parsed.nameKind !== 'non-static',
               missing: parsed.nameKind === 'missing',
               component: component.node.label,
+              ...(isNamedNavigation(node, parsed) ? { navigation: true } : {}),
             },
           },
           node,

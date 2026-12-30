@@ -207,7 +207,7 @@ type RoutesMessages<
   Routes extends readonly AnyCraftRouteDefinition[],
   Name extends string,
 > = number extends Routes['length']
-  ? `The routes of the "${Name}" collection are not visible to the type check. Fix: list them in craftRoutes('${Name}', [...]) without widening the array`
+  ? `The routes of the "${Name}" collection could not be read. Fix: correct first the errors reported inside craftRoutes('${Name}', [...]); without any, list the routes there without widening the array`
   : DischargeIsUnreadable<Names, Values> extends true
     ? // Every name or value would match, and the quick test would take every
       // route for complete: say so, and look at the routes without them.
@@ -233,13 +233,26 @@ type DischargeIsUnreadable<Names extends string, Values> = string extends Names
       ? true
       : false;
 
+/**
+ * A route refuses the names of a page it loads without `loadCraftComponent`: it
+ * does not see its links. The loader is then the first thing to correct.
+ */
+type RawLoaderFirst<Meta, Message> = Meta extends { rawLoader: true }
+  ? Message extends `Navigation ${infer Where}. Fix: list ${infer Answer}`
+    ? `Navigation ${Where}. Fix: ...loadCraftComponent(() => import('./page')) instead of loadComponent, then list ${Answer}`
+    : Message
+  : Message;
+
 /** The messages of the routes the quick test kept; `Meta` is their union. */
 type SuspectMessages<Names extends string, Values, Meta> =
   IsAnyContract<Meta> extends true
     ? MessagesOf<RouteCheckedDI<Meta, Names, Values>>
     :
         | (Meta extends unknown
-            ? MessagesOf<CascadeRouteEntryError<Names, Values, never, Meta>>
+            ? RawLoaderFirst<
+                Meta,
+                MessagesOf<CascadeRouteEntryError<Names, Values, never, Meta>>
+              >
             : never)
         | RouteScreenMessages<Names, Values, Meta>;
 

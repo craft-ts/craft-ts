@@ -20,8 +20,14 @@ import { bootstrapCraft } from './bootstrap';
 import { loadCraftComponent, provideCraftRootComponent } from './bridge';
 import { craftComponent } from './component';
 import { CraftRouterOutlet } from './craft-router-outlet';
-import { div, p } from './hyperscript';
+import { a, div, p } from './hyperscript';
 import type { CraftComponent, Input } from './types';
+
+declare module '@craft-ts/core' {
+  interface CraftRouterRoutesRegistry {
+    AppNeedsLargeTypes: readonly { path: 'large-shop/:id' }[];
+  }
+}
 
 // The start check first looks, by name, for the routes that may miss something,
 // then writes messages for those alone. A type that gives up on a long list may
@@ -192,6 +198,36 @@ describe('one fault among 400 routes', () => {
       MissingCart<`path: "${Position}"`>
     >();
     expectTypeOf<CraftAppMissing<typeof provided>>().toBeNever();
+  });
+
+  it('an answer to a navigation', () => {
+    const Opens = craftComponent('Opens', () => a('openCart', {}, 'Open'));
+    const answered = <const Path extends string>(path: Path) =>
+      craftRoute(path, {
+        ...loadCraftComponent(async () => Opens),
+        handleNavigations: {
+          openCart: function* () {
+            const cart = yield* Cart();
+            return { to: 'large-shop/:id', params: { id: String(cart.value) } };
+          },
+        },
+      });
+    const { bigRoutes } = craftRoutes('big', [
+      answered('first'),
+      ...half,
+      answered('middle'),
+      ...half,
+      answered('last'),
+    ]);
+    const config = app(bigRoutes.toRoutes());
+    const provided = config.pipe(withCart);
+    expectTypeOf<CraftAppMissing<typeof config>>().toEqualTypeOf<
+      MissingCart<`path: "${Position}"`>
+    >();
+    expectTypeOf<CraftAppMissing<typeof provided>>().toBeNever();
+    // @ts-expect-error three answers read the cart
+    const start = () => bootstrapCraft({ config });
+    void start;
   });
 
   it('an input the route does not give', () => {

@@ -16,6 +16,11 @@ export interface CraftHistory {
   replace(url: string, state?: unknown): void;
   skip(url: string, state?: unknown): void;
   /**
+   * Goes back one entry when the one before belongs to the application, and
+   * says whether it did.
+   */
+  back?(): boolean;
+  /**
    * Registers a check run before the browser's Back/Forward is applied;
    * returning `false` keeps the current entry (the browser's move is undone).
    */
@@ -404,6 +409,12 @@ export function createBrowserHistory(
       currentState = state === undefined ? null : state;
       current = parseUrl(url);
       notify('programmatic');
+    },
+    back() {
+      // The index is written by the router: above 0, the entry before is its own.
+      if (!currentIndex) return false;
+      win.history.back();
+      return true;
     },
     intercept(allow) {
       interceptors.add(allow);

@@ -357,3 +357,17 @@ export function ɵprovideCraftViewTransitionDefaults(): Provider[] {
     provideCraftStartViewTransition(defaultStartViewTransition) as Provider,
   ];
 }
+
+/** A navigation state that carries the view transition asked for. */
+export function ɵwithViewTransitionState(
+  input: { viewTransition?: CraftViewTransitionInput },
+  state: { [k: string]: unknown } | undefined,
+): { [k: string]: unknown } | undefined {
+  if (input.viewTransition === undefined) {
+    return state;
+  }
+  return {
+    ...(state ?? {}),
+    [CRAFT_VIEW_TRANSITION_STATE_KEY]: input.viewTransition,
+  };
+}

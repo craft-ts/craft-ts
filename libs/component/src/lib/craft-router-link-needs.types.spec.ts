@@ -224,6 +224,7 @@ describe('a link keeps what its generator needs', () => {
     const _Attribute = craftComponent('Same', () =>
       a(
         {
+          href: '#',
           title: function* () {
             return `${(yield* OpenProduct())('p1').to}`;
           },

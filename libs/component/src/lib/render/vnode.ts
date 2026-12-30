@@ -9,6 +9,9 @@ import type {
   MergeChannelUnion,
   SealChannels,
   SERVICE_HELPER_DEPENDENCIES,
+  CraftLinkAddressCarrier,
+  CraftNavigationKey,
+  CraftNavigationTable,
   CraftNodeDirective,
   CRAFT_NODE_DIRECTIVE_YIELDS,
   CraftLazyLoadHelpers,
@@ -35,6 +38,16 @@ import {
   isCraftNodeDirective,
   isGenerator,
 } from '@craft-ts/core';
+import {
+  ɵCRAFT_NAMED_LINK,
+  ɵCraftNavigationNames,
+} from '@craft-ts/core/internal';
+import type {
+  NavigationNames,
+  RenamedNavigations,
+  RenamedNavigationsNode,
+  RenameNavigationsPipe,
+} from '../rename-navigations';
 import type {
   CraftComponent,
   CraftDirectiveTemplateDependencies,
@@ -313,6 +326,10 @@ type CraftBindingDependenciesOf<Value> = Value extends (
     ? {}
     : ServiceDependencyMapFromYielded<Yielded>
   : {};
+
+/** The services read by generators the renderer drives, merged. */
+export type CraftBindingDependencies<Value> =
+  MergedCraftNodeChildrenDependencies<Value>;
 
 /**
  * The conditional is what keeps declaration files small. Written as a plain
@@ -755,6 +772,19 @@ type CraftNodeDirectiveDependencies<Directive> =
       : never
     : never;
 
+/** A link with an address of its own no longer asks for the one of its name. */
+type DependenciesOnceLinked<
+  Dependencies,
+  Directive,
+  LocalName extends string | undefined,
+> = keyof CraftLinkAddressCarrier extends keyof Directive
+  ? Dependencies extends unknown
+    ? CraftNavigationKey<Extract<LocalName, string>> extends keyof Dependencies
+      ? never
+      : Dependencies
+    : never
+  : Dependencies;
+
 export type PipedCraftNodeDirective<
   Dependencies extends object,
   Exceptions extends string,
@@ -768,7 +798,8 @@ export type PipedCraftNodeDirective<
   Children extends CraftNodeChildren = CraftNodeChildren,
   LocalName extends string | undefined = string | undefined,
 > = ElementNode<
-  Dependencies | CraftNodeDirectiveDependencies<Directive>,
+  | DependenciesOnceLinked<Dependencies, Directive, LocalName>
+  | CraftNodeDirectiveDependencies<Directive>,
   Tag,
   Props,
   Children,
@@ -793,6 +824,12 @@ export type CraftNodePipe<
   Props extends object = Readonly<Record<string, unknown>>,
   LocalName extends string | undefined = string | undefined,
 > = {
+  // The signature of `RenameNavigationsPipe`, written out: an intersection with
+  // it costs every program that compares two nodes, renamed or not.
+  <Self, const Renamed extends NavigationNames>(
+    this: Self,
+    names: RenamedNavigations<Self, Renamed>,
+  ): RenamedNavigationsNode<Self, Renamed>;
   <Directive extends CraftDirective>(
     directive: (Directive extends ScheduleForDirective ? never : Directive) &
       (Directive extends CatchDirective<infer Handlers extends CatchHandlers>
@@ -1026,6 +1063,7 @@ export interface CatchNode<
   readonly source: CraftNode;
   readonly handlers: Handlers;
   readonly position: Position;
+  readonly pipe: RenameNavigationsPipe;
 }
 
 export interface FieldErrorNode<
@@ -1192,6 +1230,7 @@ export interface IfNode<
   readonly conditionName: ConditionName;
   readonly whenTrue: () => TrueChildren;
   readonly whenFalse?: () => FalseChildren;
+  readonly pipe: RenameNavigationsPipe;
 }
 
 /**
@@ -1252,6 +1291,38 @@ export interface HeadingSectionNode<
   readonly children: Children;
 }
 
+/**
+ * Answers navigations of its subtree without a DOM wrapper: the component above
+ * a link speaks before the route. What it does not answer goes on rising.
+ */
+export interface NavigationsNode<
+  Dependencies extends object = {},
+  Children extends CraftNodeChildren = CraftNodeChildren,
+> extends CraftNodeDepsCarrier<Dependencies>,
+    CraftChannelsCarrier<CraftNodeChildrenChannels<Children>>,
+    CraftNodeExceptionsCarrier<CraftNodeChildrenExceptions<Children>>,
+    CraftNodePendingCarrier<CraftNodeChildrenAsyncSources<Children>>,
+    CraftNodeSettledExceptionsCarrier<
+      CraftNodeChildrenSettledExceptions<Children>
+    >,
+    CraftNodeHeadingNeedCarrier<CraftNodeChildrenHeadingNeed<Children>>,
+    CraftNodeFieldExceptionsCarrier<
+      CraftNodeChildrenRawFieldExceptions<Children>
+    > {
+  readonly kind: 'navigations';
+  readonly [CRAFT_NODE]: true;
+  readonly table: CraftNavigationTable | ɵCraftNavigationNames;
+  readonly children: Children;
+  readonly pipe: CraftNodePipe<
+    Dependencies,
+    CraftNodeChildrenExceptions<Children>,
+    CraftNodeChildrenRawFieldExceptions<Children>,
+    CraftNodeChildrenAsyncSources<Children>,
+    CraftNodeChildrenSettledExceptions<Children>,
+    CraftNodeChildrenChannels<Children>
+  >;
+}
+
 export type DeferTrigger = 'immediate' | 'idle' | 'viewport' | 'interaction';
 
 export interface DeferNode<
@@ -1274,6 +1345,7 @@ export interface DeferNode<
   readonly placeholder?: () => CraftNodeChildren;
   readonly loading?: () => CraftNodeChildren;
   readonly error?: (error: unknown) => CraftNodeChildren;
+  readonly pipe: RenameNavigationsPipe;
 }
 
 /**
@@ -1392,6 +1464,7 @@ export type CraftNode =
   | IfNode<any, any, any, any>
   | HeadingNode<any, any, any>
   | HeadingSectionNode<any, any>
+  | NavigationsNode<any, any>
   | DeferNode<any, any, any>
   | CatchNode<any, any>
   | PendingNode<any, any, any, any>
@@ -1940,6 +2013,7 @@ function withPipe(node: any): any {
     // The next directive wraps this node: it must be a marked one too.
     pipe: ((
       directive:
+        | ɵCraftNavigationNames
         | CraftDirective
         | CraftNodeDirective<any>
         | ScheduleForDirective
@@ -1958,6 +2032,7 @@ export class ɵPipeableNode {
 
   pipe(
     directive:
+      | ɵCraftNavigationNames
       | CraftDirective
       | CraftNodeDirective<any>
       | ScheduleForDirective
@@ -1969,6 +2044,14 @@ export class ɵPipeableNode {
 
 // On the prototype: a node pays nothing for its mark.
 Object.defineProperty(ɵPipeableNode.prototype, CRAFT_NODE, { value: true });
+
+/** A node of these fields, with the shared `pipe` of {@link ɵPipeableNode}. */
+export function ɵpipeableNode<Node extends CraftNode>(
+  fields: Omit<Node, 'pipe' | typeof CRAFT_NODE>,
+): Node;
+export function ɵpipeableNode(fields: object): object {
+  return Object.assign(new ɵPipeableNode(), fields);
+}
 
 /** The element node `h()` builds. */
 export class ɵElementVNode extends ɵPipeableNode {
@@ -2009,11 +2092,16 @@ export class ɵComponentVNode extends ɵPipeableNode {
 export function pipeCraftNode(
   node: CraftNode,
   directive:
+    | ɵCraftNavigationNames
     | CraftDirective
     | CraftNodeDirective<any>
     | ScheduleForDirective
     | CraftHostType<unknown>,
 ): CraftNode {
+  if (directive instanceof ɵCraftNavigationNames) {
+    return withPipe({ kind: 'navigations', table: directive, children: node });
+  }
+
   if (isEventActionDirective(directive)) {
     return applyEventAction(node, directive[EVENT_ACTION]);
   }
@@ -2057,13 +2145,12 @@ export function pipeCraftNode(
       readonly handlers: CatchHandlers;
       readonly position: CatchPosition;
     };
-    return {
+    return withPipe({
       kind: 'catch',
-      [CRAFT_NODE]: true,
       source: node,
       handlers: definition.handlers,
       position: definition.position,
-    } as CatchNode;
+    } as CatchNode);
   }
 
   const pendingNodeDefinition = (
@@ -2177,10 +2264,26 @@ function applyCraftNodeDirective(
     ...node,
     props,
     [CRAFT_NODE_DIRECTIVES]: [
-      ...(node[CRAFT_NODE_DIRECTIVES] ?? []),
+      ...withoutNamedLink(node[CRAFT_NODE_DIRECTIVES] ?? [], definition.name),
       { directive, inputs },
     ],
   });
+}
+
+/** `CraftRouterLink` gives the address: the name of the link asks for none. */
+function withoutNamedLink<
+  Applied extends {
+    readonly directive: {
+      readonly [CRAFT_NODE_DIRECTIVE]: { readonly name: string };
+    };
+  },
+>(applied: readonly Applied[], added: string): readonly Applied[] {
+  return added === 'CraftRouterLink'
+    ? applied.filter(
+        ({ directive }) =>
+          directive[CRAFT_NODE_DIRECTIVE].name !== ɵCRAFT_NAMED_LINK,
+      )
+    : applied;
 }
 
 /**

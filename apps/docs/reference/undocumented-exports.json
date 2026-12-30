@@ -580,6 +580,7 @@
     "CraftLazyLoadHelpers",
     "CraftLazyLoadRetry",
     "CraftLazyRouteDefinition",
+    "CraftLinkAddressCarrier",
     "CraftLoadRetry",
     "CraftLoadRetryConfig",
     "CraftLoadRetryContextBase",

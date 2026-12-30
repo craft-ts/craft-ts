@@ -118,7 +118,8 @@ export type CraftSettledSignal<
   ReloadSources extends string = never,
   IdleSources extends string = never,
 > = Signal<Value> &
-  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources>;
+  CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources> &
+  WaitedSource<Source>;
 
 /**
  * The brand carried by a *raw* read of an async resource (`value`, `status`,
@@ -156,6 +157,20 @@ export type SettledOriginsOf<Value> = Value extends {
 export type WithSettledOrigins<Origins> = [Origins] extends [never]
   ? {}
   : { readonly __craftSettledOrigins__: Origins };
+/**
+ * Set by a settled read only: a raw read (`value`, `status`) names the same
+ * source, but gives `undefined` instead of waiting.
+ */
+export type WaitedSource<Source extends string> = {
+  readonly __craftSettledOrigins__: { readonly waits: Source };
+};
+/** The sources a value waits for: it has none to give while they load. */
+export type CraftWaitedSourcesOf<Value> =
+  SettledOriginsOf<Value> extends infer Origins
+    ? Origins extends { readonly waits: infer Source extends string }
+      ? Source
+      : never
+    : never;
 type ExceptionOrigins<Source, Exceptions> = Exceptions extends {
   readonly _tag: infer Code extends string;
 }
@@ -190,16 +205,18 @@ export type CraftSettledYieldableValue<
 > = YieldableReactiveValue<
   Value,
   'settledState',
-  CraftSettledReadMarkers<
-    Source,
-    Exceptions,
-    ReloadSources,
-    IdleSources,
-    Origins
-  >
+  | CraftSettledReadMarkers<
+      Source,
+      Exceptions,
+      ReloadSources,
+      IdleSources,
+      Origins
+    >
+  | WaitedSource<Source>
 > &
   CraftSettledBrand<Source, Exceptions, ReloadSources, IdleSources> &
-  WithSettledOrigins<Origins>;
+  WithSettledOrigins<Origins> &
+  WaitedSource<Source>;
 
 /** Subset of pending sources that declare a background refresh trigger. */
 export type CraftSettledReloadSourcesOf<Value> =

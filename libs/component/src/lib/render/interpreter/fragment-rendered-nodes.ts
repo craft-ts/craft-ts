@@ -9,6 +9,8 @@ import {
   ɵdestroyCraftOwner,
   ɵregisterCraftTarget,
   ɵchildCraftRenderIdentity,
+  ɵprovideCraftNavigations,
+  ɵCraftNavigationNames,
 } from '@craft-ts/core/internal';
 import {
   executeTemplateTrace,
@@ -32,6 +34,7 @@ import {
   type CraftNode,
   type CraftNodeChildren,
   type HeadingSectionNode,
+  type NavigationsNode,
   type ProjectionNode,
   type PortalNode,
   type TemplateNode,
@@ -848,6 +851,85 @@ export class HeadingSectionRenderedNode implements RenderedNode {
       () => {
         this.view.destroy(detached);
       },
+    ]);
+  }
+}
+
+type NavigationsTable = NavigationsNode['table'];
+
+/**
+ * A component that renders again writes its table again: the links ask for their
+ * address only when an answer, or a name, is another one.
+ */
+function sameNavigations(one: NavigationsTable, other: NavigationsTable) {
+  if (one === other) return true;
+  const names = one instanceof ɵCraftNavigationNames;
+  if (names !== other instanceof ɵCraftNavigationNames) return false;
+  const before = navigationEntries(one);
+  const after = new Map(navigationEntries(other));
+  return (
+    before.length === after.size &&
+    before.every(([name, answer]) => after.get(name) === answer)
+  );
+}
+
+function navigationEntries(
+  table: NavigationsTable,
+): readonly (readonly [string, unknown])[] {
+  return Object.entries(
+    table instanceof ɵCraftNavigationNames ? table.names : table,
+  );
+}
+
+export class NavigationsRenderedNode implements RenderedNode {
+  readonly kind = 'navigations';
+  private readonly view: FragmentRenderedNode;
+  private readonly answers: CraftInjector;
+  private readonly table;
+
+  constructor(
+    node: NavigationsNode,
+    parent: NativeParent,
+    before: NativeNode | null,
+    context: RenderContext,
+  ) {
+    // Read by the links below: they follow the table rendered now.
+    this.table = signal(node.table, { equal: sameNavigations });
+    this.answers = createCraftChildInjector(
+      [ɵprovideCraftNavigations(this.table)],
+      context.injector,
+      'CraftNavigations',
+    );
+    this.view = createFragment(
+      parent,
+      before,
+      childContext(context, { injector: this.answers }),
+      node.children,
+      'craft-navigations',
+    );
+  }
+
+  firstNode(): NativeNode {
+    return this.view.firstNode();
+  }
+
+  lastNode(): NativeNode {
+    return this.view.lastNode();
+  }
+
+  patch(node: CraftNode): boolean {
+    if (node.kind !== 'navigations') return false;
+    this.table.set(node.table);
+    this.view.patchChildren(node.children);
+    return true;
+  }
+
+  destroy(detached?: boolean): void {
+    ɵdestroyCraftOwner(this, [
+      () => {
+        this.view.destroy(detached);
+      },
+      () => this.answers.destroy(),
     ]);
   }
 }

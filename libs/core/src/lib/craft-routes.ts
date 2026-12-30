@@ -5,6 +5,21 @@ import {
   runInCraftContext,
   type Signal,
 } from './host/craft-compat';
+import {
+  ɵprovideCraftNavigations,
+  type CraftAnswerChoice,
+  type CraftAnsweredNames,
+  type CraftAnsweredNavigationKeys,
+  type CraftAnswerYields,
+  type CraftAnswersCheck,
+  type CraftNavigationsOfDeps,
+  type CraftNavigationTable,
+  type CraftRefusedTable,
+  type CraftTableContext,
+  type CraftTableRefusal,
+  type CraftParentRouteAnswer,
+} from './craft-navigation';
+import type { UnionToIntersection } from './craft-service.shared';
 import { ɵinjectCraftAppState } from './host/craft-app-state';
 import {
   firstValueFrom,
@@ -24,6 +39,7 @@ import type {
 } from './host/craft-router-model';
 import type {
   CRAFT_COMPONENT_DEPS,
+  ComponentDepsCarrier,
   CRAFT_COMPONENT_EXCEPTIONS,
   ComponentExceptionsCarrier,
   ComponentDepsOf,
@@ -797,6 +813,17 @@ export type RouteExceptionHandlerDepsMap<RouteDefinition> =
       >
     : {};
 
+/** Service dependencies yielded by the answers of a route's navigations. */
+type RouteNavigationHandlerDepsMap<RouteDefinition> = RouteDefinition extends {
+  handleNavigations: infer Handlers extends object;
+}
+  ? ServiceDependencyMapFromYielded<
+      {
+        [Name in keyof Handlers]: CraftAnswerYields<Handlers[Name]>;
+      }[keyof Handlers]
+    >
+  : {};
+
 type QueryParamsDependenciesFromOutput<Output> = Output extends object
   ? ExtractDeps<Output>
   : {};
@@ -873,6 +900,7 @@ type RouteFunctionsDeps<RouteDefinition> =
   | RouteHoldUntilDepsMap<RouteDefinition>
   | RouteHeadDepsMap<RouteDefinition>
   | RouteExceptionHandlerDepsMap<RouteDefinition>
+  | RouteNavigationHandlerDepsMap<RouteDefinition>
   | QueryParamsDepsMap<RouteDefinition>
   | RouteRedirectToDepsMap<RouteDefinition>
   | RouteProvidersDepsMap<RouteDefinition>;
@@ -911,9 +939,17 @@ type RouteSelfProvidedServiceNames<
   RouteCollectionName extends string,
 > =
   | RouteAutoProvidedServiceNames<RouteDefinition, RouteCollectionName>
+  | RouteAnsweredNavigationKeys<RouteDefinition>
   | QueryParamsServiceNames<RouteDefinition>
   | RoutePathParamsServiceNames<RouteDefinition>
   | RouteProviderListNames<RouteDefinition>;
+
+/** The navigations a route answers, for its page, its screens and its children. */
+type RouteAnsweredNavigationKeys<RouteDefinition> = RouteDefinition extends {
+  handleNavigations: infer Handlers extends object;
+}
+  ? CraftAnsweredNavigationKeys<Handlers>
+  : never;
 
 /**
  * The service names one route provides to the components it renders: the
@@ -927,6 +963,7 @@ type RouteSelfProvidedServiceNames<
  * ```
  */
 export type RouteProvidedNamesOf<RouteDefinition> =
+  | RouteAnsweredNavigationKeys<RouteDefinition>
   | QueryParamsServiceNames<RouteDefinition>
   | RoutePathParamsServiceNames<RouteDefinition>
   | RouteProvidedServiceNames<
@@ -970,6 +1007,7 @@ type RouteHttpDepsMap<RouteDefinition> = HttpDepsMapFromRequests<
   | HttpRequestsFromDepsMap<RouteHoldUntilDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteHeadDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteExceptionHandlerDepsMap<RouteDefinition>>
+  | HttpRequestsFromDepsMap<RouteNavigationHandlerDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<QueryParamsDepsMap<RouteDefinition>>
   | HttpRequestsFromDepsMap<RouteRedirectToDepsMap<RouteDefinition>>
 >;
@@ -983,7 +1021,9 @@ type HasRedirectToGenerator<RouteDefinition> = RouteDefinition extends {
 type ShouldExposeRouteDeps<RouteDefinition> =
   ComponentDepsMap<RouteDefinition> extends { deps: object }
     ? true
-    : RouteDefinition extends { handleExceptions: object }
+    : RouteDefinition extends
+          | { handleExceptions: object }
+          | { handleNavigations: object }
       ? true
       : RouteDefinition extends
             | { holdUntil: CraftRouteHoldUntil }
@@ -1033,14 +1073,39 @@ type ResolveCraftRouteMetaDataMissingProvider<
   RouteCollectionName extends string,
   InheritedServiceNames extends string,
   InheritedMissingProviders extends object,
-> = MergeRouteMissingProviderValues<
-  InheritedMissingProviders,
-  RouteResolvedMissingProviderMap<
-    RouteDefinition,
-    RouteCollectionName,
-    InheritedServiceNames
-  >
+> = WithRouteFunctionsMissingProviders<
+  MergeRouteMissingProviderValues<
+    InheritedMissingProviders,
+    RouteResolvedMissingProviderMap<
+      RouteDefinition,
+      RouteCollectionName,
+      InheritedServiceNames
+    >
+  >,
+  RouteDefinition,
+  RouteCollectionName,
+  InheritedServiceNames
 >;
+
+// The check reads `missingProvider` when an entry has one, and only then
+// ignores `deps`: a page that misses a service must not hide what the guards,
+// the head or the navigation answers of its route miss.
+type WithRouteFunctionsMissingProviders<
+  PageMissingProviders extends object,
+  RouteDefinition,
+  RouteCollectionName extends string,
+  InheritedServiceNames extends string,
+> = [keyof PageMissingProviders] extends [never]
+  ? {}
+  : MergeRouteMissingProviderValues<
+      StripRouteProvidedDepsMap<
+        MissingProvidersFromDepsMap<RouteFunctionsDepsMap<RouteDefinition>>,
+        | InheritedServiceNames
+        | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
+        | RouteSelfProvidedBaseNames<RouteDefinition>
+      >,
+      PageMissingProviders
+    >;
 
 type ResolveCraftRouteMetaDataComponentDeps<
   RouteDefinition,
@@ -1215,6 +1280,13 @@ type CraftRouteUxFields = {
    */
   head?: CraftRouteHeadDefinition;
   handleExceptions?: object;
+  /**
+   * What each named navigation of the page does: `a('back', …)` in the page is
+   * `back: () => ({ to: 'home' })` here. The names and their data come from the
+   * component. See {@link CraftNavigationHandler}, `historyBack` and
+   * `parentRoute`.
+   */
+  handleNavigations?: CraftNavigationTable;
   pendingComponent?: CraftPendingComponentInput;
   errorComponent?: CraftExceptionComponentInput;
   stayMs?: number;
@@ -1410,6 +1482,8 @@ type CraftRouteLoaderHelperConstraint = {
   // the helper-shaped subset of its definition, losing its component target.
   pendingComponent?: CraftPendingComponentInput;
   errorComponent?: CraftExceptionComponentInput;
+  // Keeps `to: 'home'` a path instead of a string.
+  handleNavigations?: CraftTableContext<CraftNavigationTable[string]>;
   stayMs?: number;
   blankMs?: number;
   pendingMinMs?: number;
@@ -1431,6 +1505,183 @@ type CraftRouteLoaderHelperConstraint = {
   holdUntil?: CraftRouteHoldUntil;
   head?: CraftRouteHeadDefinition;
 };
+
+/**
+ * Beside an inline guard, `Def` is still `object` when the literal is first
+ * compared: its other fields would be refused as unknown ones.
+ */
+type AnyRouteField = { readonly [Field: string]: unknown };
+
+/** What the children of a route give to infer from: see {@link NavigationsBelow}. */
+type RouteChildrenInput<Children, Loaded> = {
+  children?: Children;
+  loadChildren?: (...args: never[]) => Loaded;
+};
+
+/** What a route's own components give to infer from: see {@link NavigationsOfPage}. */
+type RouteScreensInput<Page, Pending, Failed> = {
+  component?: Page;
+  pendingComponent?: Pending;
+  errorComponent?: Failed;
+};
+
+/** A screen typed `never`, as a cast makes it, says nothing of its links. */
+type NavigationsOfScreen<Input> = [Input] extends [never]
+  ? {}
+  : [CraftScreenComponentOf<Input>] extends [never]
+    ? {}
+    : CraftNavigationsOfDeps<ComponentDepsOf<CraftScreenComponentOf<Input>>>;
+
+/** The navigations of the components given to `renderComponent(...)`. */
+type NavigationsOfHandlers<Handlers> =
+  UnionToIntersection<
+    {
+      [Code in keyof Handlers]: RenderedByHandler<
+        Handlers[Code]
+      > extends infer Component
+        ? [Component] extends [never]
+          ? never
+          : CraftNavigationsOfDeps<CraftScreenContractOf<Component>>
+        : never;
+    }[keyof Handlers]
+  > extends infer Navigations extends object
+    ? Navigations
+    : {};
+
+/** The navigations a route must answer: its page's and its own screens'. */
+type NavigationsOfPage<
+  Deps,
+  Page,
+  Pending,
+  Failed,
+  Handlers = {},
+> = CraftNavigationsOfDeps<Deps> &
+  NavigationsOfScreen<Page> &
+  NavigationsOfScreen<Pending> &
+  NavigationsOfScreen<Failed> &
+  NavigationsOfHandlers<Handlers>;
+
+/** The navigations the routes of one level leave to the route above them. */
+type NavigationsLeftByRoutes<Routes> = UnionToIntersection<
+  Routes extends readonly unknown[]
+    ? {
+        [Index in keyof Routes]: NavigationsLeftByRoute<Routes[Index]>;
+      }[number]
+    : never
+>;
+
+type NavigationsLeftByRoute<Route> = Omit<
+  CraftNavigationsOfDeps<ComponentDepsMap<Route>> &
+    NavigationsOfScreen<
+      Route extends { pendingComponent: infer Pending } ? Pending : never
+    > &
+    NavigationsOfScreen<
+      Route extends { errorComponent: infer Failed } ? Failed : never
+    > &
+    NavigationsOfHandlers<
+      Route extends { handleExceptions: infer Handlers } ? Handlers : {}
+    > &
+    NavigationsBelow<
+      Route extends { children: infer Children } ? Children : never,
+      Route extends { loadChildren: (...args: never[]) => infer Loaded }
+        ? Loaded
+        : never
+    >,
+  Route extends { handleNavigations: infer Handlers }
+    ? CraftAnsweredNames<Handlers>
+    : never
+>;
+
+/** The navigations the children of a route leave to it: `parentRoute`. */
+type NavigationsBelow<Children, Loaded> = [Children, Loaded] extends [
+  never,
+  never,
+]
+  ? {}
+  : NavigationsLeftByRoutes<
+        | RoutesOfNeeds<CompiledChildrenNeeds<{ children: Children }>>
+        | RoutesOfNeeds<CompiledChildrenNeeds<{ loadChildren: () => Loaded }>>
+        | LoadChildrenRoutes<{ loadChildren: () => Loaded }>
+      > extends infer Below extends object
+    ? Below
+    : {};
+
+type RoutesOfNeeds<Needs> =
+  Needs extends CraftRoutesNeed<infer Routes, infer _Name> ? Routes : never;
+
+/** Why a name of the table is not a navigation: nobody asks for it, or nobody sees who does. */
+type UnknownAnswer<Def, Name extends string> =
+  CraftErasedRoutesNeed extends CompiledChildrenNeeds<Def>
+    ? `The links of the child routes are not visible here. Fix: load them from a collection, loadChildren: async () => childRoutes.toRoutes(), with childRoutes from craftRoutes(...)`
+    : Def extends { loadComponent: unknown }
+      ? typeof CRAFT_COMPONENT_DEPS extends keyof Def
+        ? NoLinkNamed<Name>
+        : `The links of the page are not visible here. Fix: ...loadCraftComponent(() => import('./page')) instead of loadComponent`
+      : NoLinkNamed<Name>;
+
+type NoLinkNamed<Name extends string> =
+  `No link of this page, nor of its child routes, is named "${Name}"`;
+
+/** The table each form of the definition holds, `undefined` for one without. */
+type RouteTables<Def, Field extends string> = Def extends unknown
+  ? Field extends keyof Def
+    ? Def[Field]
+    : undefined
+  : never;
+
+/** Refuses the table that cannot be read, before anything it says is checked. */
+type RouteTableCheck<
+  Def,
+  Field extends string,
+  Asked extends PropertyKey = never,
+> = [RouteTables<Def, Field>] extends [undefined]
+  ? unknown
+  : RouteTableRefusal<Def, Field, Asked> extends infer Refusal
+    ? [Refusal] extends [never]
+      ? unknown
+      : { [Name in Field]: CraftRefusedTable<Refusal> }
+    : never;
+
+type RouteTableRefusal<
+  Def,
+  Field extends string,
+  Asked extends PropertyKey,
+> = CraftTableRefusal<RouteTables<Def, Field>, CraftAnswerChoice, Asked>;
+
+type AnsweredBy<Handler> = Handler | CraftParentRouteAnswer;
+
+/**
+ * What `handleNavigations` must be: one answer per navigation of the page, and,
+ * if the route wants to, one per navigation its children left to it.
+ */
+type RouteNavigationsCheck<Def, Own, Below> = RouteTableCheck<
+  Def,
+  'handleNavigations',
+  keyof Below
+> &
+  ([keyof Own] extends [never]
+    ? unknown
+    : { handleNavigations: { [Name in keyof Own]: AnsweredBy<Own[Name]> } }) &
+  ([keyof Below] extends [never]
+    ? unknown
+    : {
+        handleNavigations?: { [Name in keyof Below]?: AnsweredBy<Below[Name]> };
+      }) &
+  (Def extends { handleNavigations: infer Handlers }
+    ? [Exclude<keyof Handlers, keyof Own | keyof Below>] extends [never]
+      ? unknown
+      : {
+          handleNavigations: {
+            [Name in Exclude<
+              keyof Handlers,
+              keyof Own | keyof Below
+            >]: UnknownAnswer<Def, Name & string>;
+          };
+        }
+    : unknown) &
+  (Def extends { handleNavigations: infer Handlers }
+    ? { handleNavigations: CraftAnswersCheck<Handlers> }
+    : unknown);
 
 type ExceptionCode<Exception> = Exception extends {
   _tag: infer Code extends string;
@@ -2218,7 +2469,16 @@ type SuspectMetaData<
   Scope[2],
   Scope[3],
   Scope[4]
->;
+> & { rawLoader: IsRawLoader<RouteDefinition> };
+
+/** A page loaded without `loadCraftComponent`: its route does not see its links. */
+type IsRawLoader<RouteDefinition> = RouteDefinition extends {
+  loadComponent: unknown;
+}
+  ? typeof CRAFT_COMPONENT_DEPS extends keyof RouteDefinition
+    ? false
+    : true
+  : false;
 
 type RouteIsSuspect<
   RouteDefinition,
@@ -3761,7 +4021,11 @@ function createLoadComponent(
 // reachable codes.
 export function craftRoute<
   const Path extends string,
-  const Def extends object,
+  const Def extends
+    | object
+    | {
+        handleNavigations?: CraftTableContext<CraftNavigationTable[string]>;
+      },
   const Codes extends ExceptionCode<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>
   > = ExceptionCode<Extract<RouteExceptionUnion<Def>, AnyCraftException>>,
@@ -3770,13 +4034,28 @@ export function craftRoute<
     Codes,
     ExceptionHandlerResults<Codes>
   >,
+  Deps extends object = {},
+  Children = never,
+  Loaded = never,
+  Page = never,
+  Pending = never,
+  Failed = never,
 >(
   path: Path,
   def: CraftRouteDefinitionInput<Def> &
     PathParamsDefinitionCheck<Path, Def> &
     QueryParamsDefinitionsCheck<Def> &
     RouteHoldUntilDefinitionCheck<Def> &
-    RouteChildrenDefinitionCheck<Def>,
+    RouteChildrenDefinitionCheck<Def> &
+    ComponentDepsCarrier<Deps> &
+    RouteChildrenInput<Children, Loaded> &
+    RouteScreensInput<Page, Pending, Failed> &
+    AnyRouteField &
+    RouteNavigationsCheck<
+      Def,
+      NavigationsOfPage<Deps, Page, Pending, Failed, Handlers>,
+      NavigationsBelow<Children, Loaded>
+    >,
   handlers: TypedExceptionHandlers<
     Extract<RouteExceptionUnion<Def>, AnyCraftException>,
     Codes,
@@ -3799,13 +4078,27 @@ export function craftRoute<
 export function craftRoute<
   const Path extends string,
   const Def extends CraftRouteLoaderHelperConstraint,
+  Deps extends object = {},
+  Children = never,
+  Loaded = never,
+  Page = never,
+  Pending = never,
+  Failed = never,
 >(
   path: Path,
   def: CraftRouteDefinitionInput<Def> &
     PathParamsDefinitionCheck<Path, Def> &
     QueryParamsDefinitionsCheck<Def> &
     RouteHoldUntilDefinitionCheck<Def> &
-    RouteChildrenDefinitionCheck<Def>,
+    RouteChildrenDefinitionCheck<Def> &
+    ComponentDepsCarrier<Deps> &
+    RouteChildrenInput<Children, Loaded> &
+    RouteScreensInput<Page, Pending, Failed> &
+    RouteNavigationsCheck<
+      Def,
+      NavigationsOfPage<Deps, Page, Pending, Failed>,
+      NavigationsBelow<Children, Loaded>
+    >,
 ): RouteWithProvidersBuilder<Simplify<Def & { path: Path }>>;
 export function craftRoute(
   path: string,
@@ -4147,6 +4440,7 @@ export function craftRoutes<
       retainSearchParams,
       stripSearchParams,
       withLoaderViewTransitionImage,
+      handleNavigations,
       ...hostRoute
     } = route;
     const factoryProviders = providersFn
@@ -4154,6 +4448,9 @@ export function craftRoutes<
       : [];
     const resolvedRouteProviders = [
       ...(route.ssr ? [provideCraftSsrPolicy(route.ssr)] : []),
+      ...(handleNavigations
+        ? [ɵprovideCraftNavigations(() => handleNavigations)]
+        : []),
       ...(routeTargetProviders ?? []),
       ...factoryProviders,
     ];
@@ -4250,7 +4547,9 @@ export function craftRoutes<
           ? [...autoProviders, ...resolvedRouteProviders]
           : undefined,
       // Marks user providers apart from the wiring: see `ɵownProviders` in host/craft-router-runtime.ts.
-      ...(factoryProviders.length > 0 ? { ɵownProviders: true } : {}),
+      ...(factoryProviders.length > 0 || handleNavigations
+        ? { ɵownProviders: true }
+        : {}),
       // A route with no steps has no meta, yet its page can fail to render.
       ...(errorComponent && !craftMeta
         ? { ɵerrorComponent: errorComponent }

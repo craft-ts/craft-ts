@@ -143,8 +143,8 @@ describe('head — types', () => {
         },
       });
       craftRoute('animals', {
-        // @ts-expect-error a title is a string, reported on the first field
         component: Stub,
+        // @ts-expect-error a title is a string
         title: () => 'Computed',
       });
     };

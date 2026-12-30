@@ -6,7 +6,6 @@
 
 import {
   ɵrunCraftCleanups,
-  ɵcraftEffectRef,
   ɵCraftRenderEffect,
   ɵinjectCraftSsrPolicy,
 } from '@craft-ts/core/internal';
@@ -28,11 +27,7 @@ import {
   type TemplateTraceContext,
   runInCraftContext,
 } from '@craft-ts/core';
-import {
-  type CraftInjector,
-  untracked,
-  type EffectRef,
-} from '../../host-runtime';
+import { untracked, type EffectRef } from '../../host-runtime';
 import { type CraftNodeChildren, withCraftRenderContext } from '../vnode';
 import { CraftUnhandledPendingError } from '../../pending-node';
 import { CraftUnhandledExceptionError } from '../../catch-node';
@@ -256,18 +251,6 @@ class RenderBindingEffect implements EffectRef {
       () => this.effect.destroy(),
     ]);
   }
-}
-
-export function createEffectInInjector(
-  injector: CraftInjector,
-  name: string,
-  effectFn: () => void,
-): EffectRef {
-  return untracked(() =>
-    runInCraftContext(injector, () =>
-      ɵcraftEffectRef(name, effectFn, { manualCleanup: true }),
-    ),
-  );
 }
 
 export function executeTemplateCallback(

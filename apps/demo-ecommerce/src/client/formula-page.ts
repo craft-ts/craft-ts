@@ -15,7 +15,7 @@ import {
   strong,
   ul,
 } from '@craft-ts/component';
-import { withProviders, CraftRouter, CraftRouterLink } from '@craft-ts/core';
+import { navigate, withProviders } from '@craft-ts/core';
 import { categoryTone, productEmoji } from './shop-format';
 import { Cart, ShopUi } from './shop-state';
 import { StorefrontView, provideStorefrontView } from './storefront-view';
@@ -37,9 +37,7 @@ const FormulaComposer = craftComponent(
     if (!formula || formula.kind !== 'formule')
       return div({ class: 'empty-state' }, [
         heading({ level: 2 }, 'Cette formule est introuvable.'),
-        a('missing-formula-shop', { class: 'button' }, 'Voir la boutique').pipe(
-          CraftRouterLink({ to: 'catalogue' }),
-        ),
+        a('openShop', { class: 'button' }, 'Voir la boutique'),
       ]);
     const displayGroups = yield* formulaDisplayGroups();
     return div({ class: 'composer' }, [
@@ -158,7 +156,7 @@ const FormulaComposer = craftComponent(
                 })),
               });
               yield* shopUi.formulaPicks.forget(formula.id);
-              yield* CraftRouter.navigate({ to: 'panier' });
+              yield* navigate('formulaAdded');
             },
           },
           formulaButtonLabel,
@@ -175,9 +173,7 @@ const FormulaComposer = craftComponent(
 export const FormulaPage = craftComponent('EcommerceFormulaPage', function* () {
   const { storeQuery } = yield* StorefrontView();
   return main({ 'aria-busy': storeQuery.isLoading }, [
-    a('formula-back', { class: 'text-link back-link' }, '← La boutique').pipe(
-      CraftRouterLink({ to: 'catalogue' }),
-    ),
+    a('back', { class: 'text-link back-link' }, '← La boutique'),
     span({ class: 'eyebrow' }, 'À composer'),
     heading({ class: 'page-title' }, 'Composez votre formule'),
     p(
