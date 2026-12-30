@@ -15,3 +15,23 @@ export function ɵtoCraftError(thrown: unknown): Error {
   }
   return new Error(message, { cause: thrown });
 }
+
+/**
+ * The error of a recording: an archive only keeps the name and the message of
+ * the one that was thrown.
+ */
+export function ɵrestoreCraftError(recorded: unknown): Error {
+  if (
+    recorded &&
+    typeof recorded === 'object' &&
+    !(recorded instanceof Error)
+  ) {
+    const { name, message } = recorded as { name?: unknown; message?: unknown };
+    if (typeof name === 'string' && typeof message === 'string') {
+      const error = new Error(message);
+      error.name = name;
+      return error;
+    }
+  }
+  return ɵtoCraftError(recorded);
+}

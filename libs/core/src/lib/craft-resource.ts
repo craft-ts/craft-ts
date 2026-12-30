@@ -22,7 +22,7 @@ import { ɵisCraftRestoringState } from './craft-replay';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { runCraftCleanups } from './lifecycle';
 import { unwrapMethodParams } from './util/method-trigger-nonce';
-import { ɵtoCraftError } from './util/craft-error';
+import { ɵrestoreCraftError, ɵtoCraftError } from './util/craft-error';
 
 import type {
   ResourceAttemptCancellation,
@@ -500,7 +500,7 @@ export function craftResource<Value, Params>(
     }
     craftBatch(() => {
       valueState.set(undefined);
-      errorState.set(ɵtoCraftError(nextError));
+      errorState.set(ɵrestoreCraftError(nextError));
       statusState.set('error');
     });
   };

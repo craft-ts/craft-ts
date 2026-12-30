@@ -360,6 +360,9 @@ thrown `craftException` is an error like any other thrown value. Nothing is
 reported for an attempt that was replaced, cancelled or destroyed. Code that
 reads `settledValue()` of the failed source still receives the error too.
 
+A debug session records both kinds of failure, and its replay
+[restores them](/guide/ai/recording-and-privacy#what-is-recorded).
+
 **Reusing one code for two meanings.** The code is the identity the handlers
 match on. Two different failures deserve two codes, with payloads carrying the
 detail.

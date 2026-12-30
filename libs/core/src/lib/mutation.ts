@@ -1,3 +1,4 @@
+import { ɵcreateResourceExceptionReplay } from './resource-exception-replay';
 import type { RefusesQueryCache, RefusesStaleTime } from './reload-policy';
 import {
   createResourceAttemptEvents,
@@ -2110,6 +2111,12 @@ function createMutationRef<
     : undefined;
   const successfulLoads = resolutions ? new WeakSet<AbortSignal>() : undefined;
   const attempts = createResourceAttemptEvents<MutationState>();
+  const exceptionReplay = ɵcreateResourceExceptionReplay({
+    setLoaderException,
+    setParamsException: (exception) => methodParamsException.set(exception),
+    target: () => resourceTarget,
+    currentException: () => exceptions().list[0],
+  });
   const wrappedLoader =
     'loader' in mutationConfig && mutationConfig.loader
       ? ((async (param: ResourceLoaderParams<any>) => {
@@ -2124,6 +2131,7 @@ function createMutationRef<
           const loaderParam = { ...param, params: rawParams };
           // A previous refusal must not mask this attempt's loading state.
           setLoaderException(undefined, getIdentifierFromParams(rawParams));
+          const noteException = exceptionReplay.attempt();
 
           try {
             const step = await executeGeneratorCompatibleFactoryAsync({
@@ -2144,7 +2152,7 @@ function createMutationRef<
             if (step.kind === 'shortCircuit') {
               attempts.noteFailure(param.abortSignal, step.exception);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
+              noteException(
                 enrichResourceException(step.exception, {
                   scope: 'loader',
                   identifier: exceptionId,
@@ -2159,7 +2167,7 @@ function createMutationRef<
             if (isCraftException(result)) {
               attempts.noteFailure(param.abortSignal, result);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
+              noteException(
                 enrichResourceException(result, {
                   scope: 'loader',
                   identifier: exceptionId,
@@ -2180,7 +2188,7 @@ function createMutationRef<
               if (!parsed.accepted) {
                 attempts.noteFailure(param.abortSignal, parsed.exception);
                 const exceptionId = getIdentifierFromParams(rawParams);
-                setLoaderException(
+                noteException(
                   enrichResourceException(parsed.exception, {
                     scope: 'loader',
                     identifier: exceptionId,
@@ -2193,7 +2201,7 @@ function createMutationRef<
             }
 
             const successId = getIdentifierFromParams(rawParams);
-            setLoaderException(undefined, successId);
+            noteException(undefined, successId);
             successfulLoads?.add(param.abortSignal);
             return validatedResult;
           } catch (error) {
@@ -2383,6 +2391,7 @@ function createMutationRef<
         : ɵcreatePrimitiveResourceRuntimeContext(
             'mutation',
             resourceTarget as any,
+            exceptionReplay,
           ),
       name,
       attempts.events,
