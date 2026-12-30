@@ -34,6 +34,7 @@ declare module '@craft-ts/core' {
       | { path: 'nw/notes/new' }
       | { path: 'nw/notes/:noteId' }
       | { path: 'nw/order/:orderId' }
+      | { path: 'nw/product/:productId' }
       | { path: 'nw/area/one' }
       | { path: 'nw/area/two' }
       | { path: 'nw/ping' }
@@ -351,6 +352,90 @@ describe('navigateWhen', () => {
     await view.router.navigateByUrl('/nw/order/o1');
     await quiet();
     expect(path()).toBe('/nw/order/o1');
+  });
+
+  describe('a call that ends after the parameters changed', () => {
+    /** `p1`, with an `add` under way that the test ends when it wants. */
+    const openProduct = async (read: 'settled' | 'value') => {
+      let end: () => void = () => undefined;
+      const { Basket, provideBasket } = craftService(
+        { name: 'Basket', providedIn: 'toProvide' },
+        function* () {
+          const add = yield* mutation('add', {
+            method: (productId: string) => productId,
+            loader: async ({ params: productId }) => {
+              await new Promise<void>((resolve) => (end = resolve));
+              return { productId };
+            },
+          });
+          yield* craftComputed('addedSoFar', function* () {
+            return (yield* add.value())?.productId;
+          });
+        },
+      );
+      const Product = craftComponent('NwProduct', () =>
+        main([
+          'NwProduct',
+          button(
+            {
+              class: 'add',
+              click: () => Basket.add.mutate(path().split('/').at(-1)!),
+            },
+            'A',
+          ),
+        ]),
+      );
+      const { nwProductRoutes } = craftRoutes('nwProduct', [
+        craftRoute('nw/product/:productId', {
+          ...loadCraftComponent(async () => Product),
+          navigateWhen: {
+            added: function* () {
+              const productId =
+                read === 'settled'
+                  ? (yield* Basket.add.settledValue()).productId
+                  : yield* Basket.addedSoFar();
+              return productId ? { to: 'nw/other' } : undefined;
+            },
+          },
+        }).withProviders(() => [provideBasket()]),
+        ...others,
+      ]);
+      const view = await open(nwProductRoutes.toRoutes(), '/nw/product/p1');
+      await expect.poll(view.text).toContain('NwProduct');
+      /** Starts an `add`, and ends it once `meanwhile` is done. */
+      const add = async (meanwhile?: () => Promise<unknown>) => {
+        view.click('.add');
+        await quiet();
+        await meanwhile?.();
+        await quiet();
+        end();
+        await quiet();
+      };
+      const showP2 = () => view.router.navigateByUrl('/nw/product/p2');
+      return { add, showP2 };
+    };
+
+    it('settledValue() leaves the page that made the call', async () => {
+      const { add } = await openProduct('settled');
+      await add();
+      expect(path()).toBe('/nw/other');
+    });
+
+    it('settledValue() stays on the page shown meanwhile, also after its own call', async () => {
+      const { add, showP2 } = await openProduct('settled');
+      await add(showP2);
+      expect(path()).toBe('/nw/product/p2');
+      // The reason never returned to nothing: documented, compare identifiers.
+      await add();
+      expect(path()).toBe('/nw/product/p2');
+    });
+
+    // Documented in guide/routing/automatic-navigations.md, not a goal.
+    it('value() takes the visitor from the page shown meanwhile', async () => {
+      const { add, showP2 } = await openProduct('value');
+      await add(showP2);
+      expect(path()).toBe('/nw/other');
+    });
   });
 
   it('follows an autosave that gives the draft its address', async () => {

@@ -48,6 +48,7 @@ screen**, once. It fires again only after it has returned to nothing.
 | The same page shows other route parameters                | A new arrival: what is already true does not count                |
 | `settledValue()` of a source still loading                | Neither a reason to go nor a reason to stay: the reaction waits   |
 | `settledValue()` of a mutation nobody called              | Nothing yet                                                       |
+| A call ends after the route parameters changed            | `value()` leaves the page now shown: compare identifiers          |
 | The page is left                                          | Its reactions stop                                                |
 | The page is a parent of the one shown                     | Its reactions run whichever child is shown                        |
 | One change makes several reactions ready                  | One departure: the first wins, the others are dropped             |
@@ -66,6 +67,24 @@ reason matters more than another, write it first.
 `value()` is `undefined` while a query loads, which reads as "nothing". When the
 answer arrives, the reaction fires, even if it was true all along. Read
 `settledValue()` when the page loads that query itself.
+:::
+
+::: warning A call that ends after the parameters changed
+The visitor adds `p1` to the basket and shows `p2` before the call ends: same
+route, same service. While it loads, `value()` is `undefined`, so nothing is
+true yet on `p2`. Then the answer about `p1` takes them away from `p2`.
+`hasValue()` does the same.
+
+Compare what was handled with the parameter of the route:
+
+<<< @/tests/snippets/guide/routing/automatic-navigations/basket.ts#basket
+
+<<< @/tests/snippets/guide/routing/automatic-navigations/automatic-navigations.spec.ts#product-route
+
+`settledValue()` also stays on `p2`, and still leaves from `p1` when the visitor
+waits there. But it then keeps holding the answer about `p1`, which never returns
+to nothing: an `add` made on `p2` no longer leaves the page. Keep it for a call
+made once for all parameters.
 :::
 
 To turn a visitor away from an address they should not see, such as the payment
