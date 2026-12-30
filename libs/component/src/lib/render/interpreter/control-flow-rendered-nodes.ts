@@ -97,7 +97,10 @@ const reportedReached = new Set<string>();
  * Only the kernel's mark is read. Reading the condition again to be sure would
  * settle the pending write and change what the page does next.
  */
-function reportReachedBlock(context: RenderContext, block: string): void {
+export function reportReachedBlock(
+  context: RenderContext,
+  block: string,
+): void {
   // Without the instance numbers: the rows of a list say it once.
   const owner = ambientOf(context).ownerTags.join(' > ').replace(/#\d+/g, '');
   const place = owner ? `${owner} > ${block}` : block;

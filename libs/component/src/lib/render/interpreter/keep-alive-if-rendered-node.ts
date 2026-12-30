@@ -4,8 +4,10 @@
  * around the shown branch, so that the server markup is the same.
  */
 
+import { isCraftDevMode } from '@craft-ts/core';
 import {
   ɵcraftPrivateCell,
+  ɵcraftRunWasReached,
   ɵdestroyCraftOwner,
   ɵrunInReserve,
   ɵwakeReserves,
@@ -31,6 +33,7 @@ import {
   mountComment,
 } from './rendered-children';
 import { FragmentRenderedNode } from './fragment-rendered-nodes';
+import { reportReachedBlock } from './control-flow-rendered-nodes';
 import { KeptView } from './kept-view';
 
 interface Branch {
@@ -83,6 +86,12 @@ export class KeepAliveIfRenderedNode implements RenderedNode {
           this.show(
             Boolean(resolveTemplateValue(this.node.condition, this.context)),
           );
+          if (ɵcraftRunWasReached() && isCraftDevMode()) {
+            reportReachedBlock(
+              this.context,
+              `ifNode "${this.node.conditionName}"`,
+            );
+          }
         },
         // A condition that is not settled shows nothing, and destroys nothing.
         () => this.show(undefined),
