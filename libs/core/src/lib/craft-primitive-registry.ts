@@ -519,7 +519,7 @@ class CraftPrimitiveRegistryState {
       entry.restoreException &&
       ɵisCraftExceptionMarker(value)
     ) {
-      ɵwithCraftReplay(() => entry.restoreException!(value));
+      ɵwithCraftReplay(() => entry.restoreException?.(value));
     } else if (
       failed &&
       entry.restoreError &&

@@ -136,7 +136,7 @@ export function ɵobservePrimitiveResourceRuntimeContext(
       ...(context.restoreException
         ? {
             restoreException: (marker: CraftExceptionMarker) =>
-              context.restoreException!(marker),
+              context.restoreException?.(marker),
           }
         : {}),
       reload: () => context.reload?.() ?? false,
