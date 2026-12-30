@@ -10,6 +10,20 @@ export {
   type CraftDiDiagnosticDescription,
 } from './lib/diagnostics';
 export * from './lib/app-checked-di';
+export type {
+  CheckedAppConfig,
+  CraftAppMissing,
+  CraftNeedsCarrier,
+  CraftNeedsProvider,
+  CraftNeedsOf,
+  CraftNeedsOfProviders,
+  CraftRootNeed,
+  CraftRouteListNeeds,
+  CraftRoutesNeed,
+  CraftScreenComponentOf,
+  CraftScreenNeed,
+  CraftUncheckedAppConfig,
+} from './lib/app-needs';
 export * from './lib/route-checked-di';
 export * from './lib/async-process';
 export type {
@@ -159,9 +173,13 @@ export {
   type HandlerExceptions,
   type CatchTagExhaustiveCodesCheck,
   type CatchTagExhaustiveHandlersCheck,
+  type CatchTagException,
+  type CraftReachableTags,
+  type CraftReachableTagsCheck,
   catchTag,
   type CraftRetryPolicy,
 } from './lib/craft-program-operators';
+export type { CraftTechnicalExceptionPayloads } from './lib/craft-technical-exceptions';
 export {
   createTemporalSleepRequest,
   isTemporalAwaitRequest,
@@ -535,6 +553,7 @@ export {
   untracked as craftUntracked,
   type CraftProviders,
   type Provider,
+  type ValueProvider,
   type Signal,
   type EffectRef,
 } from './lib/host/craft-compat';
@@ -818,6 +837,9 @@ export {
   type CraftNodeDirectiveMount,
   type CraftNodeDirectiveDefinition,
   type CraftNodeDirective,
+  type CRAFT_NODE_DIRECTIVE_YIELDS,
+  type CraftNodeDirectiveYieldsCarrier,
+  type CraftCallbackYields,
 } from './lib/craft-node-directive';
 export { emitOutput } from './lib/emit-output';
 export {
@@ -976,6 +998,26 @@ export {
   type UnknownComponentDependencies,
 } from './lib/branded-component/branded-component';
 export * from './lib/craft-app-config';
+export {
+  historyBack,
+  navigate,
+  parentRoute,
+  type CraftHistoryBack,
+  type CraftNavigationAnswer,
+  type CraftNavigationHandler,
+  type CraftNavigationKey,
+  type CraftNavigationNeed,
+  type CraftNavigationNeedMap,
+  type CraftNavigationsOf,
+  type CraftNavigationTable,
+  type CraftNavigationYieldRequest,
+  type CraftParentRouteAnswer,
+} from './lib/craft-navigation';
+export type {
+  CraftNavigateWhenAnswer,
+  CraftNavigateWhenReaction,
+  CraftNavigateWhenTable,
+} from './lib/craft-navigate-when';
 export * from './lib/craft-router';
 export {
   withScrollRestoration,
@@ -1062,6 +1104,7 @@ export {
   CraftPendingMinMs,
   CraftErrorComponent,
   type CraftLoadingFeature,
+  type CraftNeedsLoadingFeature,
 } from './lib/craft-pending';
 export {
   withA11yNavigationFocus,

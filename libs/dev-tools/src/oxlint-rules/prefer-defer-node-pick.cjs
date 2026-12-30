@@ -3,7 +3,7 @@
  * selects the component inside the loader. Written in a template, that
  * `.then` callback is checked after the call around it has fixed its types:
  * the loaded component falls back to a component with no contract, and its
- * services vanish from the parent's DI proof. The loader must return the
+ * services vanish from the check of the parent. The loader must return the
  * module, and the export is named with `.pick('X', options)`.
  */
 module.exports = {
@@ -17,9 +17,9 @@ module.exports = {
     schema: [],
     messages: {
       selectInLoader:
-        "Do not select the component inside the deferNode loader with `.then(...)`: in a template, the loaded component loses its type and its services vanish from the parent's DI proof. Return the module and name the export: `deferNode(({ withRetry }) => withRetry(import('./module'))).pick('{{name}}', options)`.",
+        "Do not select the component inside the deferNode loader with `.then(...)`: in a template, the loaded component loses its type and its services vanish from the check of the parent. Return the module and name the export: `deferNode(({ withRetry }) => withRetry(import('./module'))).pick('{{name}}', options)`.",
       selectInLoaderUnknown:
-        "Do not select the component inside the deferNode loader with `.then(...)`: in a template, the loaded component loses its type and its services vanish from the parent's DI proof. Return the module and name the export: `deferNode(({ withRetry }) => withRetry(import('./module'))).pick('ExportName', options)`.",
+        "Do not select the component inside the deferNode loader with `.then(...)`: in a template, the loaded component loses its type and its services vanish from the check of the parent. Return the module and name the export: `deferNode(({ withRetry }) => withRetry(import('./module'))).pick('ExportName', options)`.",
     },
   },
 

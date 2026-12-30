@@ -1,3 +1,4 @@
+import { i18n } from './catalog';
 import { sessionDate } from './replay-labels';
 import type {
   ResumeRecipeSummary,
@@ -137,11 +138,22 @@ export function recipeValidationTone(
       : 'info';
 }
 
-export const RECIPE_RUN_STATUS: Readonly<Record<string, string>> = {
-  running: 'en cours',
-  'waiting-human': 'attend une action',
-  'waiting-ai': 'attend l’IA',
-  completed: 'réussie',
-  failed: 'en échec',
-  cancelled: 'annulée',
-};
+/** A run's status in words; one the dashboard does not know stays as it is. */
+export function recipeRunStatusText(status: string): string {
+  switch (status) {
+    case 'running':
+      return i18n.t('recipeRunStatusRunning');
+    case 'waiting-human':
+      return i18n.t('recipeRunStatusWaitingHuman');
+    case 'waiting-ai':
+      return i18n.t('recipeRunStatusWaitingAi');
+    case 'completed':
+      return i18n.t('recipeRunStatusCompleted');
+    case 'failed':
+      return i18n.t('recipeRunStatusFailed');
+    case 'cancelled':
+      return i18n.t('recipeRunStatusCancelled');
+    default:
+      return status;
+  }
+}

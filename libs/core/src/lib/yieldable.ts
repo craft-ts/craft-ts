@@ -128,6 +128,19 @@ export type NonYieldableInsertionMethod<
   readonly [NON_YIELDABLE_INSERTION_METHOD]: true;
 };
 
+/**
+ * What a method that returns its result asks for: the yields its brand carries,
+ * nothing without one. `unknown` would absorb every other need of the generator
+ * that calls it.
+ */
+type YieldsOfMethod<Fn> = Fn extends {
+  readonly [YIELDABLE_METHOD]: { readonly yielded?: infer Yielded };
+}
+  ? unknown extends Yielded
+    ? never
+    : Exclude<Yielded, undefined>
+  : never;
+
 export type YieldableInsertionMethodOf<Fn> =
   Fn extends NonYieldableInsertionMethod<any, any>
     ? Fn
@@ -158,7 +171,7 @@ export type YieldableInsertionMethodOf<Fn> =
             : Fn extends (...args: infer Args) => infer Result
               ? Result extends Generator<infer Yielded, infer Output, unknown>
                 ? YieldableInsertionMethod<Args, Output, Yielded>
-                : YieldableInsertionMethod<Args, Result>
+                : YieldableInsertionMethod<Args, Result, YieldsOfMethod<Fn>>
               : Fn;
 
 /** Maps callable insertion outputs to methods consumed with `yield*`. */

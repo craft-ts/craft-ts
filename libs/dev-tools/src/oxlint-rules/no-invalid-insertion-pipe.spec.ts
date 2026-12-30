@@ -47,6 +47,29 @@ describe('no-invalid-insertion-pipe', () => {
     ]);
   });
 
+  it('names the pipe when a primitive receives two insertions', async () => {
+    const { messages } = await lintFixture(`
+      import * as core from '@craft-ts/core';
+      import { asyncProcess, insertMutationPipe, mutation as write, query } from '@craft-ts/core';
+      import { mutation } from './unrelated';
+
+      write('save', config, first, second);
+      query('read', config, first, second, third);
+      core.asyncProcess('run', config, first, second);
+
+      write('save', config, first);
+      write('save', config, insertMutationPipe(first, second));
+      asyncProcess('run', config);
+      mutation('save', config, first, second);
+    `);
+
+    expect(messages).toEqual([
+      "'mutation' takes one insertion. Compose them with 'insertMutationPipe': mutation(name, config, insertMutationPipe(first, second)).",
+      "'query' takes one insertion. Compose them with 'insertQueryPipe': query(name, config, insertQueryPipe(first, second)).",
+      "'asyncProcess' takes one insertion. Compose them with 'insertAsyncProcessPipe': asyncProcess(name, config, insertAsyncProcessPipe(first, second)).",
+    ]);
+  });
+
   it('reports a pipe with one insertion and removes its wrapper', async () => {
     const { messages, output } = await lintFixture(
       `
@@ -63,6 +86,21 @@ describe('no-invalid-insertion-pipe', () => {
     expect(output).toContain(`const insertion = function* () {
           yield* craftExpose('value', 1);
         };`);
+  });
+
+  it('offers no fix where removing the wrapper would not parse', async () => {
+    const source = `import { insertStatePipe } from '@craft-ts/core';
+
+insertStatePipe(function* ({ set }) {
+  yield* set(0);
+});
+insertStatePipe(function* () { yield* one(); }).toString();
+const all = insertStatePipe(...insertions);
+`;
+    const { messages, output } = await lintFixture(source, { fix: true });
+
+    expect(messages).toHaveLength(3);
+    expect(output).toBe(source);
   });
 
   it('allows meaningful multiple insertions and non-callback insertions', async () => {

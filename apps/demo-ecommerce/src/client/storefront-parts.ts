@@ -1,4 +1,5 @@
 import {
+  a,
   article,
   aside,
   button,
@@ -8,7 +9,7 @@ import {
   span,
   strong,
 } from '@craft-ts/component';
-import { CraftRouter, type GetServiceOutput } from '@craft-ts/core';
+import type { GetServiceOutput } from '@craft-ts/core';
 import {
   categoryName,
   categoryTone,
@@ -24,23 +25,20 @@ import {
 } from '../shared/promotion';
 import type { Category, Product } from '../shared/model';
 import type { Pricing, Read } from './pricing';
+import type { openProductDataOf } from './storefront-view';
 import { isAvailable } from '../shared/model';
-
-function* goToProduct(product: Product) {
-  if (product.kind === 'formule')
-    yield* CraftRouter.navigate({
-      to: 'formule/:productId',
-      params: { productId: product.id },
-    });
-  else
-    yield* CraftRouter.navigate({
-      to: 'produit/:productId',
-      params: { productId: product.id },
-    });
-}
 
 /** Le service Cart, que les pages passent aux gabarits partagés. */
 type CartApi = GetServiceOutput<typeof Cart>;
+
+/** Ce que la route demande pour ouvrir un produit. */
+type OpenProductData = ReturnType<typeof openProductDataOf>;
+
+/** Ce que lit une carte ; le service de la page le prépare. */
+interface ProductCard {
+  readonly product: Read<Product>;
+  readonly openProductData: Read<OpenProductData>;
+}
 
 /** La promotion de la semaine et le temps qu'il lui reste, à la seconde. */
 export function promoBanner(
@@ -157,6 +155,7 @@ export function addToCartControl(
   cart: CartApi,
   pricing: Pricing,
   product: Read<Product | undefined>,
+  openProductData: Read<OpenProductData | undefined>,
   size: 'compact' | 'large',
 ) {
   return ifNode(
@@ -214,33 +213,50 @@ export function addToCartControl(
         ),
       ]),
     () =>
-      button(
-        'add-product',
-        {
-          type: 'button',
-          class: 'button add-button',
-          'data-size': size,
-          disabled: function* () {
-            const value = yield* product();
-            return !value || !isAvailable(value);
-          },
-          *click() {
-            const value = yield* product();
-            if (!value) return;
-            if (value.kind === 'formule') yield* goToProduct(value);
-            else if (value.stock > 0)
-              yield* cart.cartLines.add({ productId: value.id, quantity: 1 });
-          },
-        },
+      ifNode(
+        'formula-link',
         function* () {
-          const value = yield* product();
-          if (!value) return 'Ajouter';
-          if (value.kind === 'formule') return 'Composer →';
-          if (value.stock <= 0) return 'Épuisé';
-          return size === 'large'
-            ? `Ajouter au panier · ${euros(yield* pricing.price(value))}`
-            : '+ Ajouter';
+          return (yield* product())?.kind === 'formule';
         },
+        () =>
+          a(
+            'openProduct',
+            {
+              class: 'button add-button',
+              'data-size': size,
+              data: openProductData,
+            },
+            'Composer →',
+          ),
+        () =>
+          button(
+            'add-product',
+            {
+              type: 'button',
+              class: 'button add-button',
+              'data-size': size,
+              disabled: function* () {
+                const value = yield* product();
+                return !value || !isAvailable(value);
+              },
+              *click() {
+                const value = yield* product();
+                if (value?.kind === 'simple' && value.stock > 0)
+                  yield* cart.cartLines.add({
+                    productId: value.id,
+                    quantity: 1,
+                  });
+              },
+            },
+            function* () {
+              const value = yield* product();
+              if (!value) return 'Ajouter';
+              if (value.kind === 'simple' && value.stock <= 0) return 'Épuisé';
+              return size === 'large'
+                ? `Ajouter au panier · ${euros(yield* pricing.price(value))}`
+                : '+ Ajouter';
+            },
+          ),
       ),
   );
 }
@@ -249,11 +265,8 @@ export function productCard(
   cart: CartApi,
   pricing: Pricing,
   categories: Read<readonly Category[]>,
-  product: Read<Product>,
+  { product, openProductData }: ProductCard,
 ) {
-  const openProduct = function* () {
-    yield* goToProduct(yield* product());
-  };
   return article(
     {
       class: 'card',
@@ -262,15 +275,14 @@ export function productCard(
       },
     },
     [
-      button(
-        'open-visual',
+      a(
+        'openProduct',
         {
-          type: 'button',
+          data: openProductData,
           class: 'card-visual',
           'aria-label': function* () {
             return `Voir ${(yield* product()).name}`;
           },
-          click: openProduct,
         },
         [
           productVisual(product, 'card'),
@@ -311,9 +323,9 @@ export function productCard(
             (yield* product()).categoryId,
           );
         }),
-        button(
-          'open-title',
-          { type: 'button', class: 'card-title', click: openProduct },
+        a(
+          'openProduct',
+          { data: openProductData, class: 'card-title' },
           function* () {
             return (yield* product()).name;
           },
@@ -342,7 +354,7 @@ export function productCard(
               },
             ),
           ]),
-          addToCartControl(cart, pricing, product, 'compact'),
+          addToCartControl(cart, pricing, product, openProductData, 'compact'),
         ]),
       ]),
     ],

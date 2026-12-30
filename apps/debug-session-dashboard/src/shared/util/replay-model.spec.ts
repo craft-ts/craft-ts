@@ -1,6 +1,6 @@
 import type { SendContextEvent } from '@craft-ts/ai';
 import { describe, expect, it } from 'vitest';
-import { eventSeverity } from './replay-model';
+import { eventSeverity, markReplayUrl } from './replay-model';
 
 const failed = (
   name: string,
@@ -51,5 +51,26 @@ describe('event severity', () => {
     expect(eventSeverity(failed('GET /api/cart', { status: 500 }))).toBe(
       'error',
     );
+  });
+});
+
+describe('address of a replayed page', () => {
+  it('carries the date of the first recorded event, beside the marker', () => {
+    const at = (timestamp: number) => ({ ...failed('event', {}), timestamp });
+    const url = new URL('http://localhost:4205/panier?tri=prix');
+
+    markReplayUrl(url, [at(1_798_569_023_000), at(1_798_569_022_000)]);
+
+    expect(url.search).toBe(
+      '?tri=prix&craft-debug-replay=1&craft-debug-replay-date=1798569022000',
+    );
+  });
+
+  it('only carries the marker when nothing was recorded', () => {
+    const url = new URL('http://localhost:4205/');
+
+    markReplayUrl(url, []);
+
+    expect(url.search).toBe('?craft-debug-replay=1');
   });
 });

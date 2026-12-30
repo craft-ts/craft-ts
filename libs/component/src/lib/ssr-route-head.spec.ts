@@ -111,7 +111,7 @@ function zooConfig(parent: 'eager' | 'lazy' | 'closed') {
       provideCraftRootComponent(App),
       provideCraftRouter(zooRoutes.toRoutes()),
       provideCraftPublicOrigin('https://refuge.example'),
-    ],
+    ] as const,
   };
 }
 
@@ -181,11 +181,41 @@ const { ssrHeadGraphRoutes } = craftRoutes('ssrHeadGraph', [
   },
 ]);
 
+/** Routes whose head says nothing but the lang: no tag tells the browser. */
+function langConfig() {
+  const { ssrLangChildRoutes } = craftRoutes('ssrLangChild', [
+    {
+      path: ':id',
+      loadComponent: zooChild,
+      head: craftRouteHead(function* () {
+        return { lang: 'fr' };
+      }),
+    },
+  ]);
+  const { ssrLangRoutes } = craftRoutes('ssrLang', [
+    {
+      path: 'zoo',
+      component: ZooPage,
+      children: ssrLangChildRoutes.toRoutes(),
+      head: craftRouteHead(function* () {
+        return { lang: 'en' };
+      }),
+    },
+    { path: 'cart', component: AnimalPage },
+  ]);
+  return {
+    providers: [
+      provideCraftRootComponent(App),
+      provideCraftRouter(ssrLangRoutes.toRoutes()),
+    ] as const,
+  };
+}
+
 const hostile = {
   providers: [
     provideCraftRootComponent(App),
     provideCraftRouter(ssrHeadHostileRoutes.toRoutes()),
-  ],
+  ] as const,
 };
 
 const config = {
@@ -193,7 +223,7 @@ const config = {
     provideCraftRootComponent(App),
     provideCraftRouter(ssrHeadRoutes.toRoutes()),
     provideCraftPublicOrigin('https://refuge.example'),
-  ],
+  ] as const,
 };
 
 describe('SSR head of a route', () => {
@@ -213,7 +243,7 @@ describe('SSR head of a route', () => {
           provideCraftRootComponent(App),
           provideCraftRouter(ssrHeadGraphRoutes.toRoutes()),
           provideCraftPublicOrigin('https://refuge.example'),
-        ],
+        ] as const,
       },
       url: '/graph',
     });
@@ -265,7 +295,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(ssrHeadRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/animals/42',
     });
@@ -295,7 +325,7 @@ describe('SSR head of a route', () => {
       providers: [
         provideCraftRootComponent(App),
         provideCraftRouter(ssrHeadLazyRoutes.toRoutes()),
-      ],
+      ] as const,
     };
     const first = renderCraft({ config: lazy, url: '/animals/1' });
     const second = renderCraft({ config: lazy, url: '/animals/2' });
@@ -387,7 +417,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(rootedRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/shop/cart',
     });
@@ -405,7 +435,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(titledRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/cart',
     });
@@ -433,7 +463,7 @@ describe('SSR head of a route', () => {
         providers: [
           provideCraftRootComponent(App),
           provideCraftRouter(onceRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/once',
     });
@@ -442,5 +472,57 @@ describe('SSR head of a route', () => {
     expect(heads).toBe(1);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('returns the lang of the deepest route, outside of the document', async () => {
+    const { htmlLang, headHtml, html } = await renderCraft({
+      config: langConfig(),
+      url: '/zoo/7',
+    });
+
+    expect(htmlLang).toBe('fr');
+    expect(headHtml).toBe('');
+    expect(html).not.toContain('lang=');
+  });
+
+  it('returns no lang when no route gives one', async () => {
+    const { htmlLang } = await renderCraft({
+      config: langConfig(),
+      url: '/cart',
+    });
+
+    expect(htmlLang).toBeUndefined();
+  });
+
+  it('never rewrites the lang of the server while it hydrates', async () => {
+    const { html, htmlLang } = await renderCraft({
+      config: langConfig(),
+      url: '/zoo/7',
+    });
+    window.history.replaceState(null, '', '/zoo/7');
+    document.documentElement.lang = htmlLang ?? '';
+    document.body.innerHTML = html;
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) =>
+      changes.push(...records),
+    );
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['lang'],
+    });
+
+    const hydrated = hydrateCraft({
+      config: langConfig(),
+      host: document.querySelector('craft-root')!,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    expect([...changes, ...observer.takeRecords()]).toEqual([]);
+    expect(document.documentElement.lang).toBe('fr');
+    expect(hydrated.mismatches).toEqual([]);
+    observer.disconnect();
+    hydrated.destroy();
+    window.history.replaceState(null, '', '/');
+    document.documentElement.removeAttribute('lang');
   });
 });

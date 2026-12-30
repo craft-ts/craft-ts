@@ -10,7 +10,6 @@ import {
   provideCraftRootComponent,
   renderCraft,
   span,
-  type CraftComponent,
 } from '../../index';
 import { createHydrationCursor, HydrationMismatchError } from './hydration';
 
@@ -215,7 +214,7 @@ describe('hydrating a server DOM that does not match', () => {
     ]);
   });
   const config = {
-    providers: [provideCraftRootComponent(app as CraftComponent<object>)],
+    providers: [provideCraftRootComponent(app)] as const,
   };
 
   async function serverRendered(): Promise<Element> {
@@ -269,7 +268,7 @@ describe('hydrating a server DOM that does not match', () => {
       ]);
     });
     const orderedConfig = {
-      providers: [provideCraftRootComponent(ordered as CraftComponent<object>)],
+      providers: [provideCraftRootComponent(ordered)] as const,
     };
     document.body.innerHTML = (
       await renderCraft({ config: orderedConfig })
@@ -302,7 +301,7 @@ describe('hydrating a server DOM that does not match', () => {
       ]);
     });
     const rangedConfig = {
-      providers: [provideCraftRootComponent(ranged as CraftComponent<object>)],
+      providers: [provideCraftRootComponent(ranged)] as const,
     };
     document.body.innerHTML = (
       await renderCraft({ config: rangedConfig })

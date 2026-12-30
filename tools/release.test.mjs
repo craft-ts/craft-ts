@@ -582,6 +582,7 @@ test('flags a published dependency left out of the release group', () => {
         peerDependencies: {
           '@craft-ts/core': '^0.9.3',
           '@craft-ts/style': '*',
+          '@craft-ts/ui': '^0.12.0',
         },
       },
     },
@@ -594,7 +595,8 @@ test('flags a published dependency left out of the release group', () => {
       'libs/core/package.json is published without license.',
       'libs/cli/package.json (dependencies) depends on @craft-ts/unknown, which is not released with it.',
       'libs/orphan/package.json publishes @craft-ts/orphan but is not in releasePackages; add it or mark it private.',
-      "libs/docs-ui/package.json (peerDependencies) asks @craft-ts/core@^0.9.3; expected ^0.12.0 or '*'.",
+      "libs/docs-ui/package.json (peerDependencies) asks @craft-ts/core@^0.9.3; expected '*'.",
+      "libs/docs-ui/package.json (peerDependencies) asks @craft-ts/ui@^0.12.0; expected '*'.",
     ],
   );
 });

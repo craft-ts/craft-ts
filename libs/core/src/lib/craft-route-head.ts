@@ -18,6 +18,7 @@ import {
   type CraftHeadEntry,
   type CraftHeadEnvironment,
   type CraftHeadPage,
+  type CraftHeadRender,
   type CraftHeadTag,
   type CraftJsonObject,
   type CraftRouteHead,
@@ -169,6 +170,7 @@ function evaluate(contribution: CraftHeadContribution): CraftHeadValue {
 
 interface MergedHead {
   title?: string;
+  lang?: string;
   description?: string;
   canonical?: string;
   alternates?: Readonly<Record<string, string>>;
@@ -189,6 +191,7 @@ function merge(
     const { head } = value;
     const title = head?.title ?? contribution.title;
     if (title !== undefined) merged.title = title;
+    if (head?.lang) merged.lang = head.lang;
     if (head?.description !== undefined) merged.description = head.description;
     if (head?.canonical !== undefined) merged.canonical = head.canonical;
     if (head?.alternates !== undefined) merged.alternates = head.alternates;
@@ -361,6 +364,13 @@ function openGraphTags(
   );
 }
 
+/** `null`: the document had no `lang` attribute. */
+function writeLang(element: Element, lang: string | null): void {
+  if (element.getAttribute('lang') === lang) return;
+  if (lang === null) element.removeAttribute('lang');
+  else element.setAttribute('lang', lang);
+}
+
 /** Writes the tags into `<head>`, reusing those already there. Untagged ones are never touched. */
 function reconcile(document: Document, tags: readonly CraftHeadTag[]): void {
   const existing = new Map<string, Element>();
@@ -406,6 +416,8 @@ class HeadEngine implements ɵCraftHeadEngine {
   private readonly followed = new WeakMap<CraftHeadEntry, FollowedEntry>();
   private environment: CraftHeadEnvironment | null = null;
   private scheduled = false;
+  /** What `<html lang>` held before a route gave one: set while it does. */
+  private originalLang: string | null | undefined;
   /** The document holds a head rendered by the server, not taken over yet. */
   private adopting: boolean | undefined;
 
@@ -498,20 +510,20 @@ class HeadEngine implements ɵCraftHeadEngine {
     });
   }
 
-  render(environment: CraftHeadEnvironment): readonly CraftHeadTag[] {
+  render(environment: CraftHeadEnvironment): CraftHeadRender {
     const contributions = [...this.store.entries.values()].flatMap((entry) =>
       this.contributions(entry),
     );
-    if (!contributions.some(({ head }) => head)) return [];
-    return toTags(
-      merge(
-        contributions.map((contribution) => ({
-          contribution,
-          value: untracked(() => evaluate(contribution)),
-        })),
-      ),
-      environment,
+    if (!contributions.some(({ head }) => head)) {
+      return { tags: [], lang: undefined };
+    }
+    const merged = merge(
+      contributions.map((contribution) => ({
+        contribution,
+        value: untracked(() => evaluate(contribution)),
+      })),
     );
+    return { tags: toTags(merged, environment), lang: merged.lang };
   }
 
   private write(): void {
@@ -529,7 +541,9 @@ class HeadEngine implements ɵCraftHeadEngine {
     if (!dynamic && !this.managing) return;
     // Nothing on screen yet (or between two pages): what is there stays.
     if (shown.length === 0) return;
-    this.adopting ??= !!document.head.querySelector(`[${MARKER}]`);
+    // A head that only gives a `lang` leaves no tag behind on the server.
+    this.adopting ??=
+      this.store.hydrating || !!document.head.querySelector(`[${MARKER}]`);
     // What the server rendered stays until the browser knows as much: an outer
     // page publishes before a lazy page inside it has arrived.
     if (
@@ -541,7 +555,8 @@ class HeadEngine implements ɵCraftHeadEngine {
     const adopted = this.adopting;
     this.adopting = false;
 
-    const tags = toTags(merge(shown), environment);
+    const merged = merge(shown);
+    const tags = toTags(merged, environment);
     // The title of a server rendered document is not the one to go back to.
     if (!adopted) this.store.rememberTitle(document.title);
     const title =
@@ -550,6 +565,16 @@ class HeadEngine implements ɵCraftHeadEngine {
       document.title = title;
     }
     reconcile(document, tags);
+    const root = document.documentElement;
+    if (merged.lang !== undefined) {
+      if (this.originalLang === undefined) {
+        this.originalLang = root.getAttribute('lang');
+      }
+      writeLang(root, merged.lang);
+    } else if (this.originalLang !== undefined) {
+      writeLang(root, this.originalLang);
+      this.originalLang = undefined;
+    }
     this.managing = dynamic;
   }
 }

@@ -5,10 +5,12 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   CallExpression,
   FunctionDeclaration,
+  MethodDeclaration,
   Node,
   ObjectLiteralExpression,
   Project,
   PropertyAccessExpression,
+  PropertyAssignment,
   SourceFile,
   Symbol as TsMorphSymbol,
   SymbolFlags,
@@ -500,6 +502,8 @@ type GraphBuilder = {
   appConfigs: AppConfigInfo[];
   serviceByHelperKey: Map<string, ServiceInfo>;
   servicesByHelperName: Map<string, ServiceInfo[]>;
+  /** The names a provider can be called by, read once by `providerNames`. */
+  providerNames?: ReadonlySet<string>;
   /** Every read of a service's accessor, for `linkServiceReferences`. */
   serviceReferences: ServiceReference[];
   componentByVariable: Map<string, ComponentInfo>;
@@ -2401,7 +2405,18 @@ function findProvidedService(
   builder: GraphBuilder,
   call: CallExpression,
 ): ServiceInfo | undefined {
-  const symbol = call.getExpression().getSymbol();
+  const expression = call.getExpression();
+  // Resolving a symbol asks the compiler: leave out the callees that cannot be
+  // a provider by their name.
+  const callee = Node.isIdentifier(expression)
+    ? expression.getText()
+    : Node.isPropertyAccessExpression(expression)
+      ? expression.getName()
+      : undefined;
+  if (callee !== undefined && !providerNames(builder).has(callee)) {
+    return undefined;
+  }
+  const symbol = expression.getSymbol();
   const key = symbolKey(symbol);
   const service = key ? builder.serviceByHelperKey.get(key) : undefined;
   if (!service) return undefined;
@@ -2415,6 +2430,49 @@ function findProvidedService(
   return name === `provide${label.charAt(0).toUpperCase()}${label.slice(1)}`
     ? service
     : undefined;
+}
+
+/**
+ * The name each `provide…` helper is bound to, plus every name an import or an
+ * export can give something else: a renamed re-export in one file changes what
+ * another file calls.
+ */
+function providerNames(builder: GraphBuilder): ReadonlySet<string> {
+  if (builder.providerNames) return builder.providerNames;
+  const names = new Set<string>();
+  for (const [helper, services] of builder.servicesByHelperName) {
+    for (const { call } of services) {
+      const binding = findBindingElement(
+        call
+          .getFirstAncestorByKind(SyntaxKind.VariableDeclaration)
+          ?.getNameNode(),
+        helper,
+      );
+      if (binding?.getPropertyNameNode()?.getText().startsWith('provide')) {
+        names.add(helper);
+      }
+    }
+    if (helper.startsWith('provide')) names.add(helper);
+  }
+  for (const sourceFile of builder.project.getSourceFiles()) {
+    for (const kind of [
+      SyntaxKind.ImportSpecifier,
+      SyntaxKind.ExportSpecifier,
+    ] as const) {
+      for (const specifier of descendantsOfKind(sourceFile, kind)) {
+        const alias = specifier.getAliasNode();
+        if (alias) names.add(alias.getText());
+      }
+    }
+    for (const declaration of sourceFile.getImportDeclarations()) {
+      const byDefault = declaration.getDefaultImport();
+      if (byDefault) names.add(byDefault.getText());
+    }
+  }
+  // `ns.default()` calls a default export through its namespace.
+  names.add('default');
+  builder.providerNames = names;
+  return names;
 }
 
 /** `a.pipe(x).pipe(y)` → `a`, for a component or a `craftComponent(...)` call. */
@@ -3681,6 +3739,31 @@ export type ParsedHyperscript = {
   childrenStart: number;
 };
 
+/**
+ * `a('openProduct', …)`: the name is the navigation the route answers. With an
+ * `href` or a `CraftRouterLink`, the name only designates the element.
+ */
+function isNamedNavigation(
+  call: CallExpression,
+  { nameKind, props }: ParsedHyperscript,
+): boolean {
+  if (call.getExpression().getText() !== 'a' || nameKind !== 'literal')
+    return false;
+  if (props?.getProperty('href')) return false;
+  const access = call.getParentIfKind(SyntaxKind.PropertyAccessExpression);
+  const pipe = access?.getParentIfKind(SyntaxKind.CallExpression);
+  return !(
+    access?.getName() === 'pipe' &&
+    pipe
+      ?.getArguments()
+      .some(
+        (argument) =>
+          Node.isCallExpression(argument) &&
+          argument.getExpression().getText() === 'CraftRouterLink',
+      )
+  );
+}
+
 function collectInteractiveTemplateElements(builder: GraphBuilder): void {
   for (const component of builder.components) {
     const template = component.call.getArguments()[1];
@@ -3706,6 +3789,7 @@ function collectInteractiveTemplateElements(builder: GraphBuilder): void {
               static: parsed.nameKind !== 'non-static',
               missing: parsed.nameKind === 'missing',
               component: component.node.label,
+              ...(isNamedNavigation(node, parsed) ? { navigation: true } : {}),
             },
           },
           node,
@@ -5120,6 +5204,10 @@ function analyzeRoutes(builder: GraphBuilder): void {
       if (route.exceptionHandlers) {
         hooks.set('handleExceptions', route.exceptionHandlers);
       }
+      // One node per reaction: its name says why the route goes away.
+      for (const reaction of navigateWhenReactions(route.object)) {
+        hooks.set(`navigateWhen.${reaction.getName()}`, reaction);
+      }
       for (const [name, declaration] of hooks) {
         const hook = addNode(
           builder,
@@ -5137,6 +5225,25 @@ function analyzeRoutes(builder: GraphBuilder): void {
       }
     }
   }
+}
+
+/** The reactions of `navigateWhen: { orderPaid: … }`, written as fields or methods. */
+function navigateWhenReactions(
+  route: ObjectLiteralExpression,
+): (PropertyAssignment | MethodDeclaration)[] {
+  const table = route.getProperty('navigateWhen');
+  const reactions = unwrapExpression(
+    Node.isPropertyAssignment(table) ? table.getInitializer() : undefined,
+  );
+  return Node.isObjectLiteralExpression(reactions)
+    ? reactions
+        .getProperties()
+        .filter(
+          (property) =>
+            Node.isPropertyAssignment(property) ||
+            Node.isMethodDeclaration(property),
+        )
+    : [];
 }
 
 /** The components and child routes a route declaration imports lazily. */
@@ -8112,20 +8219,24 @@ function addServiceDependency(
     ? propertyAccessChain(memberAccess)?.slice(1).join('.')
     : undefined;
   if (memberAccess && memberPath) {
-    const memberNode = addNode(builder, {
-      id: `property:${service.node.id}:${memberPath}`,
-      kind: 'property',
-      label: `${service.node.label}.${memberPath}`,
-      filePath: service.node.filePath,
-      line: service.node.line,
-      details: {
-        member: memberPath,
-        access: 'call',
-        usedAt: memberAccess.getSourceFile().getFilePath(),
-        usedAtLine: memberAccess.getStartLineNumber(),
-        type: memberAccess.getType().getText(memberAccess),
-      },
-    });
+    const memberId = `property:${service.node.id}:${memberPath}`;
+    // The first use describes the member: printing its type again is wasted.
+    const memberNode =
+      builder.nodes.get(memberId) ??
+      addNode(builder, {
+        id: memberId,
+        kind: 'property',
+        label: `${service.node.label}.${memberPath}`,
+        filePath: service.node.filePath,
+        line: service.node.line,
+        details: {
+          member: memberPath,
+          access: 'call',
+          usedAt: memberAccess.getSourceFile().getFilePath(),
+          usedAtLine: memberAccess.getStartLineNumber(),
+          type: memberAccess.getType().getText(memberAccess),
+        },
+      });
     addEdge(builder, service.node.id, memberNode.id, 'contains', 'type', {
       member: memberPath,
     });

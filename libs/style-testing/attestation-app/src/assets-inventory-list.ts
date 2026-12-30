@@ -7,6 +7,12 @@ import {
   ul,
   type Input,
 } from '@craft-ts/component';
+import {
+  craftComputed,
+  craftService,
+  withProviders,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 import type { Messages } from './messages';
 import { inventory } from './review-inventory.style';
 
@@ -15,11 +21,26 @@ export interface VisualAssetEntry {
   readonly scenarios: readonly unknown[];
 }
 
+const { AssetsInventoryView, provideAssetsInventoryView } = craftService(
+  { name: 'assetsInventoryView', providedIn: 'toProvide' },
+  function* (inputs: {
+    readonly $provided: {
+      readonly assets: CraftServiceInput<readonly VisualAssetEntry[]>;
+    };
+  }) {
+    yield* craftComputed('rows', function* () {
+      return (yield* inputs.$provided.assets()).map((asset) => ({
+        ...asset,
+        scenarioCountLabel: `${asset.scenarios.length} scenario(s)`,
+      }));
+    });
+  },
+);
+
 /** The flat list of visual-evidence assets, one row per screenshot family. */
 export const AssetsInventoryList = craftComponent(
   'AssetsInventoryList',
   function* ({
-    assets,
     t,
   }: {
     readonly assets: Input<readonly VisualAssetEntry[]>;
@@ -28,7 +49,7 @@ export const AssetsInventoryList = craftComponent(
     return ul(
       { class: inventory.list },
       forNode(
-        assets,
+        AssetsInventoryView.rows,
         {
           track: (asset) => asset.evidence,
           empty: () =>
@@ -42,10 +63,10 @@ export const AssetsInventoryList = craftComponent(
               return (yield* asset()).evidence;
             }),
             small(function* () {
-              return `${(yield* asset()).scenarios.length} scenario(s)`;
+              return (yield* asset()).scenarioCountLabel;
             }),
           ]),
       ),
     );
   },
-);
+).pipe(withProviders(({ assets }) => [provideAssetsInventoryView({ assets })]));

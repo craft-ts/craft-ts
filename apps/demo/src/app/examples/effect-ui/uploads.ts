@@ -36,6 +36,7 @@ import {
   state,
   type CraftServiceInput,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { badgeUi, buttonUi } from '@craft-ts/ui/style';
 import { example } from '../shared/example.style';
@@ -85,6 +86,9 @@ export const { EffectUploadRowView, provideEffectUploadRowView } = craftService(
   function* (inputs: {
     readonly $provided: { readonly upload: CraftServiceInput<Upload> };
   }) {
+    yield* craftComputed('sizeLabel', function* () {
+      return `${(yield* inputs.$provided.upload()).sizeMegabytes} MB`;
+    });
     yield* query(
       'transfer',
       {
@@ -123,12 +127,11 @@ const EffectUploadRow = craftComponent(
         ),
       }),
       div({ class: example.row }, [
-        span({ class: example.itemTitle }, function* () {
-          return (yield* inputs.upload()).fileName;
-        }),
-        span({ class: example.hint }, function* () {
-          return `${(yield* inputs.upload()).sizeMegabytes} MB`;
-        }),
+        span(
+          { class: example.itemTitle },
+          deepYieldable(inputs.upload).fileName,
+        ),
+        span({ class: example.hint }, EffectUploadRowView.sizeLabel),
         span(
           { class: badgeUi.root, 'data-tone': 'info' },
           EffectUploadRowView.transfer.phase,

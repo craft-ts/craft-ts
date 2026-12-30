@@ -67,9 +67,9 @@ describe('CraftRouterLink with a decoded path param', () => {
 
   it('refuses a string', () => {
     const refused = () =>
+      // @ts-expect-error the codec decodes a number
       CraftRouterLink({
         to: 'typed-link/:orderId',
-        // @ts-expect-error the codec decodes a number
         params: { orderId: 'abc' },
       });
 

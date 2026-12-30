@@ -24,8 +24,10 @@ import {
   type ComponentDepsCarrier,
   type CanRun,
   type GetServiceDependencies,
+  type ReactiveReadRequest,
   type RouteCheckedDI,
   type UnknownComponentDependencies,
+  type Yieldable,
   craftUse,
 } from '@craft-ts/core';
 import { loadCraftComponent } from './bridge';
@@ -76,7 +78,9 @@ it('exposes scheduleFor only on each nodes and preserves item/index types', () =
     [{ id: 1 }],
     { track: (item) => item.id },
     (item, index) => {
-      expectTypeOf(index).toEqualTypeOf<InputValue<number>>();
+      expectTypeOf(index).toEqualTypeOf<
+        Yieldable<[], number, ReactiveReadRequest<number>>
+      >();
       if (false) {
         // @ts-expect-error The index reader is not a scalar.
         const _incremented = index + 1;
@@ -105,7 +109,6 @@ import type {
   HostRequiredLogic,
   HostTemplate,
   Input,
-  InputValue,
   Output,
   KeyedComponentNode,
   PropsOf,
@@ -1878,14 +1881,16 @@ it('tracks translated labels exposed from nested insertSelect state', () => {
       true
     >
   >;
-  type _TranslatedLabelStateIsRenderedForNonEmptyItems = Expect<
+  // A generator that reads `label()` yields a read without a name: the contract
+  // cannot tell which state it renders. It used to answer `true` for any name.
+  type _StateReadInAGeneratorHasNoName = Expect<
     Equal<
       TemplateRendersStateWhen<
         Template,
         'translatedLabel',
         { when: { items: 'nonEmpty' } }
       >,
-      true
+      false
     >
   >;
 });

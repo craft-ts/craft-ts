@@ -1,5 +1,6 @@
 import {
   article,
+  content,
   craftComponent,
   div,
   h2,
@@ -17,7 +18,7 @@ import {
   query,
   settled,
 } from '@craft-ts/core';
-import { page } from './page-layout';
+import { PageLayout } from './page-layout';
 import { page as pageStyle } from '../ssr-lab.style';
 
 export const { SsrClientOnlyPageView, provideSsrClientOnlyPageView } =
@@ -36,50 +37,59 @@ export const { SsrClientOnlyPageView, provideSsrClientOnlyPageView } =
           return { width, visits };
         },
       });
-      yield* craftComputed('resolvedPagesClientOnlyPage', function* () {
-        return yield* settled(data);
+      const resolved = yield* craftComputed(
+        'resolvedPagesClientOnlyPage',
+        function* () {
+          return yield* settled(data);
+        },
+      );
+      yield* craftComputed('widthAndVisitsLabel', function* () {
+        const value = yield* resolved();
+        return `${value.width}px · ${value.visits} visite(s)`;
       });
     },
   );
 
 export const ClientOnlyPage = craftComponent('SsrClientOnlyPage', () =>
-  page(
-    'Route SSR : `client`',
-    'Contenu réservé au navigateur',
-    'La source ne démarre pas pendant renderCraft. Le navigateur la lance après hydrateCraft, ce qui permet d’utiliser viewport et localStorage sans bloquer le SSR.',
-    [
-      // Rendered on the server: the shell the browser replaces after hydration.
-      asyncStateNode(SsrClientOnlyPageView.clientOnlyData, {
-        loading: () =>
-          div({ class: pageStyle.pendingBox }, [
-            span('En attente de l’hydratation…'),
-            div({ class: pageStyle.skeleton }),
+  PageLayout({
+    eyebrow: 'Route SSR : `client`',
+    heading: 'Contenu réservé au navigateur',
+    intro:
+      'La source ne démarre pas pendant renderCraft. Le navigateur la lance après hydrateCraft, ce qui permet d’utiliser viewport et localStorage sans bloquer le SSR.',
+    body: content(() =>
+      div({ class: pageStyle.waitingSections }, [
+        // Rendered on the server: the shell the browser replaces after hydration.
+        asyncStateNode(SsrClientOnlyPageView.clientOnlyData, {
+          loading: () =>
+            div({ class: pageStyle.pendingBox }, [
+              span('En attente de l’hydratation…'),
+              div({ class: pageStyle.skeleton }),
+            ]),
+        }),
+        section({ class: pageStyle.grid }, [
+          article({ class: pageStyle.card, 'data-ssrCard': 'accent' }, [
+            span(
+              { class: pageStyle.badge, 'data-ssrBadge': 'client' },
+              'client-only',
+            ),
+            h2({ class: pageStyle.cardTitle }, 'Donnée navigateur'),
+            div(
+              { class: pageStyle.pendingBox },
+              SsrClientOnlyPageView.widthAndVisitsLabel,
+            ),
           ]),
-      }),
-      section({ class: pageStyle.grid }, [
-        article({ class: pageStyle.card, 'data-ssrCard': 'accent' }, [
-          span(
-            { class: pageStyle.badge, 'data-ssrBadge': 'client' },
-            'client-only',
-          ),
-          h2({ class: pageStyle.cardTitle }, 'Donnée navigateur'),
-          div({ class: pageStyle.pendingBox }, function* () {
-            const value =
-              yield* SsrClientOnlyPageView.resolvedPagesClientOnlyPage();
-            return `${value.width}px · ${value.visits} visite(s)`;
-          }),
-        ]),
-        article({ class: pageStyle.card }, [
-          h2(
-            { class: pageStyle.cardTitle },
-            'Le placeholder est rendu côté serveur',
-          ),
-          p(
-            { class: pageStyle.text },
-            'Le navigateur remplit ensuite cette zone avec ses propres capacités. Rafraîchis pour voir le compteur localStorage évoluer.',
-          ),
-        ]),
-      ]).pipe(pendingNode({ ssr: 'client' })),
-    ],
-  ),
+          article({ class: pageStyle.card }, [
+            h2(
+              { class: pageStyle.cardTitle },
+              'Le placeholder est rendu côté serveur',
+            ),
+            p(
+              { class: pageStyle.text },
+              'Le navigateur remplit ensuite cette zone avec ses propres capacités. Rafraîchis pour voir le compteur localStorage évoluer.',
+            ),
+          ]),
+        ]).pipe(pendingNode({ ssr: 'client' })),
+      ]),
+    ),
+  }),
 ).pipe(withProviders(() => [provideSsrClientOnlyPageView()]));

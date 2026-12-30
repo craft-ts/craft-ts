@@ -1,6 +1,6 @@
 ---
 name: craft-ts-service-migration
-description: Guides one-way migration of existing Angular services to @craft-ts/core craftService patterns. Use when migrating @Injectable classes, inject(...), framework services, service tests, or route DI checks.
+description: Guides one-way migration of existing Angular services to @craft-ts/core craftService patterns. Use when migrating @Injectable classes, inject(...), framework services, service tests, or the start check.
 ---
 
 # craft-ts Service Migration
@@ -12,7 +12,7 @@ Use this skill when a task touches dependency injection, service architecture, o
 - Application/domain services are authored with `craftService(...)`.
 - Dependencies are implemented as Craft services or replaced with Craft APIs; runtime Angular DI adapters are not part of the target architecture.
 - Components, route guards, resolvers, primitives, and other craft services consume generated `X()` helpers.
-- Route DI checks rely on Craft service provider names.
+- The start check relies on Craft service provider names.
 
 ## Migration Workflow
 
@@ -42,32 +42,23 @@ Use this skill when a task touches dependency injection, service architecture, o
    - Re-export cumulative route provider names only when child route files need them.
 
 6. Refresh generated artifacts:
-   - Keep route DI checks tied to the migrated Craft component with `ComponentDepsOf`.
-   - Check route files mount Craft components with `loadCraftComponent(...)` and keep per-route `RouteCheckedDI` checks.
+   - Write no route DI proof: the call that starts the app checks providers and inputs.
+   - Check route files mount Craft components with `loadCraftComponent(...)`.
    - If direct Angular tokens disappeared, remove them from `ProvidedValues`; prefer `never`.
 
 ## Route DI Rule
 
-For migrated features, prefer:
-
-```ts
-type _CheckFeatureDI = RouteCheckedDI<
-  ComponentDeps,
-  AppProvidedNames,
-  AppProvidedValues,
-  'feature'
->;
-type _CanRunFeature = CanRun<_CheckFeatureDI>;
-```
-
-Keep `ProvidedValues` limited to Craft service values. Migrate remaining framework-token dependencies before declaring a route migration complete.
+Write no proof by hand. Start the app through `bootstrapCraft` (or `hydrateCraft`, `renderCraft`,
+`startCraft`) and pass `routes.toRoutes()` to `provideCraftRouter(...)` directly. A missing provider
+is a type error on that call, with the fix in its message. Migrate remaining framework-token
+dependencies before declaring a route migration complete.
 
 ## Oxlint Expectations
 
 Ensure these rules are enabled for migrated projects:
 
 - `craft-ts/prefer-craft-http-transport`: keeps HTTP access inside craft-compatible APIs.
-- Route rules: `require-assert-exhaustive-route-exceptions`, `require-pending-component-di-check`, and `require-child-route-mount-check`.
+- Route rules: `require-assert-exhaustive-route-exceptions`, `require-child-route-mount-check`, and `no-unchecked-app-config-outside-tests`.
 
 ## Review Checklist
 
@@ -75,8 +66,7 @@ Ensure these rules are enabled for migrated projects:
 - [ ] No new app-authored `@Injectable` service where `craftService` fits.
 - [ ] Framework dependencies use Craft-native APIs or have a tracked manual migration diagnostic.
 - [ ] Consumption sites use the generated `X()` helper.
-- [ ] Route checks use provider names, with `ProvidedValues = never` after migration.
-- [ ] Route DI checks derive dependencies with `ComponentDepsOf`.
+- [ ] The call that starts the app type-checks, without `uncheckedAppConfig` outside tests.
 - [ ] Tests use Craft service testing helpers and `CraftTestBed` where needed.
 
 ## When To Push Back

@@ -4,7 +4,7 @@ import type {
 } from '../../shared/data-access/session-archive.service';
 import { i18n } from '../../shared/util/catalog';
 import { isRecord } from '../../shared/util/replay-model';
-import { RECIPE_RUN_STATUS } from '../../shared/util/session-lineage';
+import { recipeRunStatusText } from '../../shared/util/session-lineage';
 
 const dateTime = new Intl.DateTimeFormat('fr-FR', {
   day: 'numeric',
@@ -232,7 +232,7 @@ export function recipeStepView(
 export function recipeRunText(run: ResumeRecipeRunSummary): string {
   return [
     dateTime.format(new Date(run.startedAt)),
-    RECIPE_RUN_STATUS[run.status] ?? run.status,
+    recipeRunStatusText(run.status),
     ...(run.currentStep === undefined
       ? []
       : [i18n.t('recipeRunStep', { count: run.currentStep + 1 })]),

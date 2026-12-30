@@ -20,7 +20,8 @@
         "{projectRoot}/tsconfig.spec.json",
         "{projectRoot}/tsconfig.browser.json",
         "{projectRoot}/src/**/*.ts",
-        "{projectRoot}/browser/**/*.ts"
+        "{projectRoot}/browser/**/*.ts",
+        "^production"
       ],
       "cache": true,
       "options": {

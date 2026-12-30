@@ -51,8 +51,8 @@ npx craft-migrate-architecture --project tsconfig.app.json --root src --write
 
 That writes the Vitest/Node suite, catalog, baseline rules, and an Nx
 `architecture` target or package script. Enable the scaffolded helpers
-(`assertDeclarativeArchitecture`, `assertRouteDiProofs`, and the files under
-`architecture/rules/`). Point CI at `npx nx architecture <app>` (or
+(`assertArchitecture` in `architecture.spec.ts`, `assertRouteDiProofs` and the
+other files under `architecture/rules/`). Point CI at `npx nx architecture <app>` (or
 `npx vitest run --config vitest.architecture.config.ts`).
 
 If this comes up **mid-feature**, report the gap and offer the scaffold. Do
@@ -61,7 +61,7 @@ not impose it.
 ## 3. During a feature
 
 Run the existing suite. A failure is a graph slip in the **code** (or a
-disarmed DI proof), not a missing `it()`.
+missing exception assert), not a missing `it()`.
 
 ```shell
 npx nx architecture <app>
@@ -72,7 +72,7 @@ Do not add an architecture rule for the feature.
 ## 4. Encode a smell
 
 When a pattern should not recur — duplicate HTTP, feature leak, mutation
-with no `insertReactOnMutation`, duplicate `craftUnique`, commented `CanRun`,
+with no `insertReactOnMutation`, duplicate `craftUnique`, commented exception assert,
 `craftEffect` pushing into another primitive — freeze it.
 
 - If `architecture/` exists, add the matching helper (or a neighbourhood
@@ -89,7 +89,7 @@ Keep the assertion next to a comment that states the **product** invariant.
 | `depends-on` cycle                                                                                  | `assertNoDependencyCycles`          |
 | Mutation with no `insertReactOnMutation`                                                            | `assertMutationHasReactOn`          |
 | The five declarative checks together                                                                | `assertDeclarativeArchitecture`     |
-| Unarmed `CanRun` / missing route or error-screen proof                                              | `assertRouteDiProofs`               |
+| Route collection without `assertExhaustiveRouteExceptions`                                          | `assertRouteDiProofs`               |
 | `depends-on` crosses a folder allowlist                                                             | `assertPathBoundaries`              |
 | Two feature branches leak into each other                                                           | `noExclusiveLink`                   |
 | Persister without `craftUnique`                                                                     | `assertPersistedPrimitiveHasUnique` |

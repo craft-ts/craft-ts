@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  recipeRunText,
   recipeStepText,
   recipeStepView,
   shortAddress,
 } from './recipe-detail-view-model';
+import type { ResumeRecipeRunSummary } from '../../shared/data-access/session-archive.service';
 
 const CART = 'service:cart / state:cartLines / state:cartLines';
 
@@ -167,5 +169,27 @@ describe('recipe steps in business words', () => {
     expect(recipeStepText({ type: 'teleport', to: 'mars' })).toBe(
       'teleport {"to":"mars"}',
     );
+  });
+});
+
+describe('recipe runs in business words', () => {
+  const run = {
+    id: 'run-1',
+    startedAt: '2026-03-04T10:00:00.000Z',
+    updatedAt: '2026-03-04T10:01:00.000Z',
+  };
+
+  it.each([
+    ['running', 'en cours'],
+    ['waiting-human', 'attend une action'],
+    ['waiting-ai', 'attend l’IA'],
+    ['completed', 'réussie'],
+    ['failed', 'en échec'],
+    ['cancelled', 'annulée'],
+    ['paused-elsewhere', 'paused-elsewhere'],
+  ])('shows the status %s as « %s »', (status, text) => {
+    expect(
+      recipeRunText({ ...run, status } as ResumeRecipeRunSummary).split(' · '),
+    ).toContain(text);
   });
 });

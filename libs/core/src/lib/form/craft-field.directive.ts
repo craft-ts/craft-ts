@@ -13,7 +13,9 @@ import { executeYieldable } from '../yieldable';
 import {
   ɵinjectCraftNodeEffectFactoryIn,
   craftNodeDirective,
+  type CraftCallbackYields,
   type CraftNodeDirective,
+  type CraftNodeDirectiveYieldsCarrier,
   type CraftNodeEffectFactory,
 } from '../craft-node-directive';
 import {
@@ -159,7 +161,7 @@ export class CraftFieldBinding<T> {
   private readonly element: HTMLElement;
   private readonly renderer: CraftDomAdapter;
   private readonly injector: CraftInjector;
-  private readonly field: CraftField<T>;
+  private readonly field: Omit<CraftField<T>, 'ɵreads'>;
   private readonly customValueControl: CraftValueControl<unknown> | null;
   private readonly customCheckboxControl: CraftCheckboxControl | null;
 
@@ -167,7 +169,7 @@ export class CraftFieldBinding<T> {
     element: HTMLElement,
     renderer: CraftDomAdapter,
     injector: CraftInjector,
-    field: CraftField<T>,
+    field: Omit<CraftField<T>, 'ɵreads'>,
     customValueControl: CraftValueControl<unknown> | null = null,
     customCheckboxControl: CraftCheckboxControl | null = null,
     createEffect?: CraftNodeEffectFactory,
@@ -739,7 +741,8 @@ export class CraftFieldBinding<T> {
 /** Mounts the complete native/custom-control field synchronization contract. */
 export function bindCraftField<T>(
   element: HTMLElement,
-  field: CraftField<T>,
+  // Either view of a field: the binding restores the direct reads itself.
+  field: Omit<CraftField<T>, 'ɵreads'>,
   renderer: CraftDomAdapter,
   injector: CraftInjector,
   customValueControl: CraftValueControl<unknown> | null = null,
@@ -768,6 +771,11 @@ export type BoundCraftFieldDirective<Field> = CraftNodeDirective<
         ? Resolved
         : Field
     >
+  > &
+  CraftNodeDirectiveYieldsCarrier<
+    Field extends (...args: never[]) => infer Result
+      ? CraftCallbackYields<Result>
+      : never
   > &
   CraftFieldExceptionSourceCarrier;
 
@@ -798,7 +806,8 @@ type CraftFieldValueOf<Field> = Field extends {
 /**
  * A service shortcut to a field selector (`View.loginForm.form.selectEmail`):
  * the selector runs at mount, in the node's injector, so a service-driven
- * template binds a selected field without the service republishing it.
+ * template binds a selected field without the service republishing it. That
+ * service has to be provided, like one read by an attribute.
  */
 export function CraftFieldDirective<
   Selector extends () => Generator<

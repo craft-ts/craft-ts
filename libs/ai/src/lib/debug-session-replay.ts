@@ -39,6 +39,10 @@ import {
   type ReplayTargetResolver,
   validateReplaySnapshot,
 } from './debug-session-orchestrator';
+import {
+  CRAFT_DEBUG_REPLAY_DATE_QUERY_PARAM,
+  CRAFT_DEBUG_REPLAY_QUERY_PARAM,
+} from './debug-session-replay-signals';
 
 export type ReplayValidation =
   | Readonly<{
@@ -637,8 +641,13 @@ function isReplayDestinationCurrent(href: unknown): boolean {
     const recorded = new URL(href, location.href);
     const current = new URL(location.href);
     if (recorded.origin !== current.origin) return false;
-    recorded.searchParams.delete('craft-debug-replay');
-    current.searchParams.delete('craft-debug-replay');
+    for (const marker of [
+      CRAFT_DEBUG_REPLAY_QUERY_PARAM,
+      CRAFT_DEBUG_REPLAY_DATE_QUERY_PARAM,
+    ]) {
+      recorded.searchParams.delete(marker);
+      current.searchParams.delete(marker);
+    }
     return (
       recorded.pathname === current.pathname &&
       (!recorded.search || recorded.search === current.search) &&
@@ -1801,11 +1810,18 @@ export function createReplayController(
       isRecord(route) && typeof route['routePath'] === 'string'
         ? JSON.stringify([route['routeCollection'], route['routePath']])
         : undefined;
+    // The pointer can already be over a page that loads: its first action is
+    // then recorded before its activation. A page activated before the session
+    // reached it published that activation too early to be collected here.
+    const startup = options.launch?.pageActivated
+      ? session.events.find((event) => event.kind === 'route-activation')
+      : undefined;
     const missing = (): string | undefined => {
       const seen = published().map(routeKey);
       for (const event of session.events) {
         if (
           event.kind !== 'route-activation' ||
+          event === startup ||
           event.sequence <= from.sequence ||
           !isRecord(event.payload)
         )
@@ -3306,6 +3322,41 @@ export function createReplayController(
     );
     let verifiedEvent: SendContextEvent | undefined;
     lastReplayedOwners = replayedMethodOwners;
+    /**
+     * The root calls recorded after a dispatched action that its handlers did
+     * not make. Looked at before the state they produce: a missing call is the
+     * cause, and a state gap its consequence.
+     */
+    const missingRecordedCalls = async (
+      recorded: readonly SendContextEvent[],
+    ): Promise<Omit<ReplayDifference, 'recovery'> | undefined> => {
+      if (!dispatchNatively || !options.observedEvents) return undefined;
+      const expectedCalls = [
+        ...new Set(rootReplayInvocationEvents(recorded).map(invocationAddress)),
+      ];
+      const observedAddresses = () =>
+        new Set(
+          (options.observedEvents?.() ?? [])
+            .slice(observedBefore)
+            .filter(isReplayInvocationEvent)
+            .map(invocationAddress),
+        );
+      let observed = observedAddresses();
+      while (
+        expectedCalls.some((address) => !observed.has(address)) &&
+        realDateNow() < settleDeadline
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        observed = observedAddresses();
+      }
+      const missing = expectedCalls.filter((address) => !observed.has(address));
+      if (missing.length === 0) return undefined;
+      return {
+        eventId: event.id,
+        expected: { calls: expectedCalls },
+        actual: { calls: [...observed].sort(), missing },
+      };
+    };
     for (const intervalEvent of intervalEvents) {
       if (intervalEvent.kind === 'route-load') {
         if (!(await waitForPlaybackTime(timeOf(intervalEvent))))
@@ -3448,6 +3499,17 @@ export function createReplayController(
           0,
         );
         if (hasReplayStateDifference(intervalEvent.state, actualState)) {
+          const missingCalls = await missingRecordedCalls(
+            intervalEvents.filter(
+              (candidate) => candidate.sequence < intervalEvent.sequence,
+            ),
+          );
+          if (missingCalls)
+            return reportDifference(
+              missingCalls,
+              intervalEvent.state,
+              cursor + 1,
+            );
           return reportDifference(
             {
               eventId: intervalEvent.id,
@@ -3471,43 +3533,11 @@ export function createReplayController(
       }
     }
     if (!(await settleNavigations(followingInteraction))) return undefined;
-    if (dispatchNatively && options.observedEvents) {
-      // The handlers ran: the root calls recorded after this action must be
-      // among the calls they made — checked before the state they produce,
-      // since a missing call is the cause and a state gap its consequence. A button whose handler no longer calls the
-      // method, or calls another one, stops here.
-      const expectedCalls = [
-        ...new Set(
-          rootReplayInvocationEvents(intervalEvents).map(invocationAddress),
-        ),
-      ];
-      const observedAddresses = () =>
-        new Set(
-          (options.observedEvents?.() ?? [])
-            .slice(observedBefore)
-            .filter(isReplayInvocationEvent)
-            .map(invocationAddress),
-        );
-      let observed = observedAddresses();
-      while (
-        expectedCalls.some((address) => !observed.has(address)) &&
-        realDateNow() < settleDeadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        observed = observedAddresses();
-      }
-      const missing = expectedCalls.filter((address) => !observed.has(address));
-      if (missing.length > 0)
-        return reportDifference(
-          {
-            eventId: event.id,
-            expected: { calls: expectedCalls },
-            actual: { calls: [...observed].sort(), missing },
-          },
-          undefined,
-          cursor + 1,
-        );
-    }
+    // A button whose handler no longer calls the method, or calls another one,
+    // stops here.
+    const missingCalls = await missingRecordedCalls(intervalEvents);
+    if (missingCalls)
+      return reportDifference(missingCalls, undefined, cursor + 1);
     if (verifiedEvent && options.readState) {
       // Replayed calls and the responses they consumed may still be settling.
       const actualState = await settleReplayState(

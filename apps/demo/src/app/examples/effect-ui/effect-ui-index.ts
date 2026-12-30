@@ -104,6 +104,12 @@ const EXAMPLES: readonly Entry[] = [
   },
 ];
 
+const ENTRY_ROWS = EXAMPLES.map((entry) => ({
+  ...entry,
+  effectUiLabel: `Effect UI: ${entry.effectUi}`,
+  craftLabel: `Craft: ${entry.craft}`,
+}));
+
 const EffectUiIndex = craftComponent('EffectUiIndex', () =>
   section({ class: example.page, 'data-testid': 'effect-index' }, [
     heading({ class: example.title }, 'Effect UI examples in Craft'),
@@ -113,7 +119,7 @@ const EffectUiIndex = craftComponent('EffectUiIndex', () =>
     ),
     ul(
       { class: example.list },
-      forNode(EXAMPLES, { track: (entry) => entry.to }, (entry) =>
+      forNode(ENTRY_ROWS, { track: (entry) => entry.to }, (entry) =>
         article(
           { class: example.item },
           div({ class: example.stack }, [
@@ -127,10 +133,10 @@ const EffectUiIndex = craftComponent('EffectUiIndex', () =>
               }),
             ),
             span({ class: example.hint }, function* () {
-              return `Effect UI: ${(yield* entry()).effectUi}`;
+              return (yield* entry()).effectUiLabel;
             }),
             span({ class: example.hint }, function* () {
-              return `Craft: ${(yield* entry()).craft}`;
+              return (yield* entry()).craftLabel;
             }),
           ]),
         ),

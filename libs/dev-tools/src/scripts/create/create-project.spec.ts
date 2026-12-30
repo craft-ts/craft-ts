@@ -1357,12 +1357,14 @@ describe('createCraftProject', () => {
     expect(
       await readFile(join(result.directory, 'src/i18n/runtime.ts'), 'utf8'),
     ).toContain('createI18nRuntime<typeof locales>({');
-    expect(
-      await readFile(
-        join(result.directory, '.github/workflows/ci.yml'),
-        'utf8',
-      ),
-    ).toContain('npm run i18n:check');
+    const workflow = await readFile(
+      join(result.directory, '.github/workflows/ci.yml'),
+      'utf8',
+    );
+    expect(workflow).toContain('npm run i18n:test');
+    // `typecheck` already compiles the tsconfig `craft i18n check` compiles.
+    expect(workflow).toContain('npm run typecheck\n');
+    expect(workflow).not.toContain('npm run i18n:check');
     // The starter's architecture check refuses a method nothing calls.
     expect(
       await readFile(join(result.directory, 'src/app/app.ts'), 'utf8'),

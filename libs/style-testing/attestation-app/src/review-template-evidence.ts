@@ -78,7 +78,12 @@ export const { ReviewTemplateEvidenceView, provideReviewTemplateEvidenceView } =
       const renderSites = deepYieldable(
         yield* craftPrivate(
           craftComputed('reviewTemplateRenderSites', function* () {
-            return (yield* inputs.sourceDetail())?.renderSites ?? [];
+            return ((yield* inputs.sourceDetail())?.renderSites ?? []).map(
+              (site) => ({
+                ...site,
+                location: `${site.file}:${site.line}`,
+              }),
+            );
           }),
         ),
       );
@@ -318,7 +323,7 @@ export const ReviewTemplateEvidence = craftComponent(
                             class: templateEvidence.sourceLocation,
                           },
                           function* () {
-                            return `${(yield* site()).file}:${(yield* site()).line}`;
+                            return (yield* site()).location;
                           },
                         ),
                         a(

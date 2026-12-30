@@ -89,6 +89,8 @@ export interface RenderContext {
   readonly hydration?: HydrationCursor;
   readonly emitHydrationKeys?: boolean;
   readonly ssr?: CraftSsrCoordinator;
+  /** Where component names are unique, when the render tree has its own. */
+  readonly scopeNames?: Map<string, object>;
   /** Replay targets of the render tree this context belongs to. */
   readonly replayTargets?: ɵCraftReplayTargetTree;
   /** What the renderer resolved once for `injector`; see {@link ambientOf}. */
@@ -248,6 +250,7 @@ class RenderEnvironment {
   hydration: HydrationCursor | undefined;
   emitHydrationKeys: boolean | undefined;
   ssr: CraftSsrCoordinator | undefined;
+  scopeNames: Map<string, object> | undefined;
   replayTargets: ɵCraftReplayTargetTree | undefined;
   ambient: RenderAmbient | undefined;
 
@@ -271,6 +274,7 @@ class RenderEnvironment {
     this.hydration = source.hydration;
     this.emitHydrationKeys = source.emitHydrationKeys;
     this.ssr = source.ssr;
+    this.scopeNames = source.scopeNames;
     this.replayTargets = source.replayTargets;
     this.ambient = source.ambient;
   }
@@ -363,6 +367,9 @@ class RenderContextState implements RenderContext {
   }
   get ssr(): CraftSsrCoordinator | undefined {
     return this.environment.ssr;
+  }
+  get scopeNames(): Map<string, object> | undefined {
+    return this.environment.scopeNames;
   }
   get replayTargets(): ɵCraftReplayTargetTree | undefined {
     return this.environment.replayTargets;

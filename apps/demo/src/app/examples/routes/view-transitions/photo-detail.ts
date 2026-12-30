@@ -15,6 +15,7 @@ import {
   craftService,
   CraftRouterLink,
   type CraftServiceInput,
+  deepYieldable,
 } from '@craft-ts/core';
 import { findPhoto, type Photo } from './photos';
 import { assign } from '@craft-ts/style';
@@ -73,10 +74,7 @@ const ViewTransitionsDetailComponent = craftComponent(
     ).pipe(CraftRouterLink({ to: 'view-transitions' })),
     ifNode(
       'hasPhoto',
-      function* () {
-        const { hasPhoto } = yield* PhotoDetailView();
-        return yield* hasPhoto();
-      },
+      PhotoDetailView.hasPhoto,
       () =>
         article({ class: vt.detail }, [
           span(
@@ -91,24 +89,21 @@ const ViewTransitionsDetailComponent = craftComponent(
                 };
               },
             },
-            span({ class: vt.heroEmoji }, function* () {
-              const { currentPhoto } = yield* PhotoDetailView();
-              return (yield* currentPhoto()).emoji;
-            }),
+            span(
+              { class: vt.heroEmoji },
+              deepYieldable(PhotoDetailView.currentPhoto).emoji,
+            ),
           ),
           div({ class: vt.body }, [
-            p({ class: vt.subtitle }, function* () {
-              const { currentPhoto } = yield* PhotoDetailView();
-              return (yield* currentPhoto()).subtitle;
-            }),
-            heading({ class: example.title }, function* () {
-              const { currentPhotoTitle } = yield* PhotoDetailView();
-              return yield* currentPhotoTitle();
-            }),
-            p(function* () {
-              const { currentPhoto } = yield* PhotoDetailView();
-              return (yield* currentPhoto()).description;
-            }),
+            p(
+              { class: vt.subtitle },
+              deepYieldable(PhotoDetailView.currentPhoto).subtitle,
+            ),
+            heading(
+              { class: example.title },
+              PhotoDetailView.currentPhotoTitle,
+            ),
+            p(deepYieldable(PhotoDetailView.currentPhoto).description),
           ]),
         ]),
       () => p(PhotoDetailView.noPhotoMessage),

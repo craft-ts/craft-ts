@@ -28,6 +28,7 @@ export type {
 } from './lib/stream-kernel/craft-stream-carrier';
 export type { CraftStreamPipe as ɵCraftStreamPipe } from './lib/stream-kernel/craft-stream-pipe.generated';
 export { ɵinjectCraftSecurityPolicy } from './lib/craft-security';
+export { inputReadersOf as ɵinputReadersOf } from './lib/craft-service/input-readers';
 export { ɵisCraftCommonHttpHeader } from './lib/craft-http-headers';
 export { matchesResourceOriginPattern as ɵmatchesResourceOriginPattern } from './lib/craft-resource-origin';
 export {
@@ -123,6 +124,7 @@ export {
   ɵonReserveChange,
   ɵwhenAwake,
   ɵcraftPrivateCell,
+  ɵcraftRunWasReached,
 } from './lib/host/craft-signal';
 export type { ɵCraftPrivateCell, ɵReserve } from './lib/host/craft-signal';
 export { ɵinjectCraftHost, ɵwriteCssStyle } from './lib/host/craft-dom';
@@ -257,6 +259,8 @@ export type {
 export type {
   RenamedReactiveValueMembers as ɵRenamedReactiveValueMembers,
   ShortcutMemberCarrier as ɵShortcutMemberCarrier,
+  ShortcutSignature as ɵShortcutSignature,
+  ShortcutSignatureCarrier as ɵShortcutSignatureCarrier,
 } from './lib/craft-primitive-gen';
 export type { RegisterForDirectValue as ɵRegisterForDirectValue } from './lib/craft-register-for';
 export type {
@@ -331,3 +335,21 @@ export {
 export { ɵkeepTemplateFieldState } from './lib/form/field-state-attributes';
 // Named by the declarations of a package that exports a `craftAwait` program.
 export { ɵCRAFT_PROMISE_AWAIT_REQUEST_MARKER } from './lib/craft-generator-runtime';
+// Behind `a('name', …)` and `handleNavigations(children, …)` in `@craft-ts/component`.
+export {
+  ɵcraftNamedLink,
+  ɵCRAFT_NAMED_LINK,
+  ɵCraftNavigationNames,
+  ɵprovideCraftNavigations,
+} from './lib/craft-navigation';
+export type {
+  CraftAnswerChoice as ɵCraftAnswerChoice,
+  CraftAnsweredNavigationKeys as ɵCraftAnsweredNavigationKeys,
+  CraftAnswersCheck as ɵCraftAnswersCheck,
+  CraftAnswerYields as ɵCraftAnswerYields,
+  CraftNavigationsAskedFromAbove as ɵCraftNavigationsAskedFromAbove,
+  CraftNavigationsOfDeps as ɵCraftNavigationsOfDeps,
+  CraftRefusedTable as ɵCraftRefusedTable,
+  CraftTableContext as ɵCraftTableContext,
+  CraftTableRefusal as ɵCraftTableRefusal,
+} from './lib/craft-navigation';

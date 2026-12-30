@@ -34,6 +34,7 @@ import {
   isCraftException,
   mutation,
   query,
+  deepYieldable,
 } from '@craft-ts/core';
 import {
   AdminDesk,
@@ -121,6 +122,15 @@ export const { AdminView, provideAdminView } = craftService(
     const tokenOf = function* () {
       return (yield* session.currentSession())?.token ?? '';
     };
+    yield* craftComputed('sessionSubtitle', function* () {
+      return `Session de ${(yield* session.currentSession())?.user.name ?? ''} · le serveur vérifie les droits à chaque action.`;
+    });
+    yield* craftComputed('pendingDraftLabel', function* () {
+      const name = (yield* desk.productDraft())?.name.trim();
+      return name
+        ? `Brouillon de « ${name} » non enregistré.`
+        : 'Brouillon non enregistré.';
+    });
     // Le serveur a le dernier mot : une session expirée renvoie à l'écran de
     // connexion avec la raison ; un refus de droits s'affiche comme une erreur.
     const leaveOnAuthFailure = function* (result: unknown) {
@@ -268,7 +278,8 @@ export const { AdminView, provideAdminView } = craftService(
 );
 
 const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
-  const { adminStore, adminAction } = yield* AdminView();
+  const { adminStore, adminAction, sessionSubtitle, pendingDraftLabel } =
+    yield* AdminView();
   const session = yield* Session();
   const desk = yield* AdminDesk();
   const draft = desk.productDraft;
@@ -334,7 +345,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
       // A list a user (and an e2e test) finds by its name, not by its class.
       { class: 'admin-table', role: 'list', 'aria-label': 'Produits' },
       forNode(
-        adminStore.products,
+        deepYieldable(adminStore.products),
         {
           track: (product) => product.id,
           empty: () =>
@@ -361,9 +372,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
               ),
             ),
             div({ class: 'admin-row-main' }, [
-              strong(function* () {
-                return (yield* product()).name;
-              }),
+              strong(product.name),
               span({ class: 'muted' }, function* () {
                 const value = yield* product();
                 return `${categoryName(yield* adminStore.categories(), value.categoryId)} · ${value.kind === 'formule' ? `formule, ${value.groups.length} groupe(s)` : 'produit simple'}`;
@@ -511,7 +520,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
       div(
         { class: 'admin-table' },
         forNode(
-          adminStore.categories,
+          deepYieldable(adminStore.categories),
           { track: (category) => category.id },
           (category) =>
             div({ class: 'admin-row' }, [
@@ -533,9 +542,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                 ),
               ),
               div({ class: 'admin-row-main' }, [
-                strong(function* () {
-                  return (yield* category()).name;
-                }),
+                strong(category.name),
                 span({ class: 'muted' }, function* () {
                   return (yield* category()).description || 'Sans description';
                 }),
@@ -897,14 +904,12 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   },
                 },
                 forNode(
-                  adminStore.categories,
+                  deepYieldable(adminStore.categories),
                   { track: (category) => category.id },
                   (category) =>
                     option(
                       {
-                        value: function* () {
-                          return (yield* category()).id;
-                        },
+                        value: category.id,
                         selected: function* () {
                           return (
                             (yield* draft())?.categoryId ===
@@ -912,9 +917,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                           );
                         },
                       },
-                      function* () {
-                        return (yield* category()).name;
-                      },
+                      category.name,
                     ),
                 ),
               ),
@@ -968,7 +971,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                   ),
                 ]),
                 forNode(
-                  draftGroups,
+                  deepYieldable(draftGroups),
                   {
                     track: (group) => group.id,
                     empty: () =>
@@ -984,25 +987,21 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                         select(
                           'group-category',
                           {
-                            value: function* () {
-                              return (yield* group()).categoryId;
-                            },
+                            value: group.categoryId,
                             *change(event) {
                               yield* draft.changeGroupCategory(
-                                (yield* group()).id,
+                                yield* group.id(),
                                 event.currentTarget.value,
                               );
                             },
                           },
                           forNode(
-                            adminStore.categories,
+                            deepYieldable(adminStore.categories),
                             { track: (category) => category.id },
                             (category) =>
                               option(
                                 {
-                                  value: function* () {
-                                    return (yield* category()).id;
-                                  },
+                                  value: category.id,
                                   selected: function* () {
                                     return (
                                       (yield* group()).categoryId ===
@@ -1010,9 +1009,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                                     );
                                   },
                                 },
-                                function* () {
-                                  return (yield* category()).name;
-                                },
+                                category.name,
                               ),
                           ),
                         ),
@@ -1023,12 +1020,10 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                           type: 'number',
                           min: '0',
                           step: '1',
-                          value: function* () {
-                            return (yield* group()).min;
-                          },
+                          value: group.min,
                           *input(event) {
                             yield* draft.changeGroupMin(
-                              (yield* group()).id,
+                              yield* group.id(),
                               event.currentTarget.value,
                             );
                           },
@@ -1040,12 +1035,10 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                           type: 'number',
                           min: '1',
                           step: '1',
-                          value: function* () {
-                            return (yield* group()).max;
-                          },
+                          value: group.max,
                           *input(event) {
                             yield* draft.changeGroupMax(
-                              (yield* group()).id,
+                              yield* group.id(),
                               event.currentTarget.value,
                             );
                           },
@@ -1058,7 +1051,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
                           class: 'icon-button danger',
                           'aria-label': 'Retirer ce groupe',
                           *click() {
-                            yield* draft.removeGroup((yield* group()).id);
+                            yield* draft.removeGroup(yield* group.id());
                           },
                         },
                         '✕',
@@ -1128,9 +1121,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
       div([
         span({ class: 'eyebrow' }, 'Atelier · gestion'),
         heading({ class: 'page-title' }, 'Administration'),
-        p({ class: 'subtitle' }, function* () {
-          return `Session de ${(yield* session.currentSession())?.user.name ?? ''} · le serveur vérifie les droits à chaque action.`;
-        }),
+        p({ class: 'subtitle' }, sessionSubtitle),
       ]),
       div({ class: 'admin-head-actions' }, [
         a(
@@ -1205,12 +1196,7 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
       },
       () =>
         div({ class: 'notice pending-draft', role: 'status' }, [
-          span(function* () {
-            const name = (yield* draft())?.name.trim();
-            return name
-              ? `Brouillon de « ${name} » non enregistré.`
-              : 'Brouillon non enregistré.';
-          }),
+          span(pendingDraftLabel),
           button(
             'resume-draft',
             {
@@ -1286,14 +1272,23 @@ const AdminDashboard = craftComponent('EcommerceAdminDashboard', function* () {
   ]);
 }).pipe(withProviders(() => [provideAdminView()]));
 
+const { AdminAccessView } = craftService(
+  { name: 'adminAccessView', providedIn: 'function' },
+  function* () {
+    const session = yield* Session();
+    yield* craftComputed('deniedMessage', function* () {
+      return `La session ouverte est celle de ${(yield* session.currentSession())?.user.name ?? ''}, un compte client. Le serveur refuserait toute modification du catalogue.`;
+    });
+  },
+);
+
 const AdminPage = craftComponent('EcommerceAdminPage', function* () {
   const session = yield* Session();
+  const { deniedMessage } = yield* AdminAccessView();
   return main([
     ifNode(
       'admin-access',
-      function* () {
-        return yield* session.isStaff();
-      },
+      session.isStaff,
       () => headingSection(AdminDashboard()),
       () =>
         ifNode(
@@ -1305,9 +1300,7 @@ const AdminPage = craftComponent('EcommerceAdminPage', function* () {
             div({ class: 'empty-state' }, [
               span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🔒'),
               heading({ class: 'page-title' }, 'Accès réservé à l’équipe'),
-              p({ class: 'lead' }, function* () {
-                return `La session ouverte est celle de ${(yield* session.currentSession())?.user.name ?? ''}, un compte client. Le serveur refuserait toute modification du catalogue.`;
-              }),
+              p({ class: 'lead' }, deniedMessage),
               div({ class: 'hero-actions center' }, [
                 button(
                   'switch-account',

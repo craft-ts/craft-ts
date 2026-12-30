@@ -6,6 +6,7 @@ useSnippetHarness();
 
 // #region route
 import {
+  craftAppConfig,
   craftRoute,
   craftRoutes,
   craftService,
@@ -14,6 +15,7 @@ import {
   provideCraftRouter,
   query,
   craftRouteHead,
+  withProviders,
 } from '@craft-ts/core';
 import {
   craftComponent,
@@ -47,6 +49,7 @@ export const { shelterRoutes } = craftRoutes('shelter', [
     head: craftRouteHead(function* () {
       const animal = yield* (yield* AnimalDetails()).animal.settledValue();
       return {
+        lang: 'en',
         title: `${animal.name} | Shelter`,
         description: animal.summary,
         canonical: `/animals/${animal.id}`,
@@ -62,13 +65,13 @@ export const { shelterRoutes } = craftRoutes('shelter', [
 
 const App = craftComponent('ShelterApp', () => CraftRouterOutlet());
 
-export const config = {
-  providers: [
+export const config = craftAppConfig().pipe(
+  withProviders(() => [
     provideCraftRootComponent(App),
     provideCraftRouter(shelterRoutes.toRoutes()),
     provideCraftPublicOrigin('https://shelter.example'),
-  ],
-};
+  ]),
+);
 // #endregion route
 
 // #region server
@@ -79,14 +82,16 @@ export async function renderDocument(
   cspNonce: string,
   securityPolicy: CraftSecurityPolicyInput,
 ) {
-  const { html, headHtml } = await renderCraft({
+  const { html, headHtml, htmlLang } = await renderCraft({
     config,
     url,
     cspNonce,
     securityPolicy,
   });
+  // `htmlLang` is not escaped. A language tag holds nothing but these characters.
+  const lang = htmlLang?.match(/^[a-z\d-]+$/i)?.[0] ?? 'en';
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
   <head>
     <meta charset="UTF-8" />
     ${headHtml}
@@ -117,7 +122,41 @@ export const alternates = alternatesFor(i18n, {
 });
 // #endregion alternates
 
+// #region lang
+import { state } from '@craft-ts/core';
+
+export const { Language } = craftService(
+  { name: 'Language', providedIn: 'global' },
+  function* () {
+    yield* state('active', 'fr' as 'fr' | 'en');
+  },
+);
+
+export const localizedHead = craftRouteHead(function* () {
+  return { lang: yield* (yield* Language()).active() };
+});
+// #endregion lang
+
+const { localizedRoutes } = craftRoutes('localized', [
+  { path: 'localized', component: AnimalPage, head: localizedHead },
+]);
+
 describe('guide/routing/head.md', () => {
+  it('gives the server the active language', async () => {
+    const { htmlLang } = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(App),
+          provideCraftRouter(localizedRoutes.toRoutes()),
+        ],
+      },
+      url: '/localized',
+      securityPolicy: { transfer: { mode: 'allowlist', allow: [] } },
+    });
+
+    expect(htmlLang).toBe('fr');
+  });
+
   it('writes the head of the animal in the server document', async () => {
     const document = await renderDocument('/animals/42', 'r4nd0m', {
       transfer: { mode: 'allowlist', allow: [] },
@@ -126,6 +165,7 @@ describe('guide/routing/head.md', () => {
     expect(document).toContain(
       '<title data-craft-head="title">Rex | Shelter</title>',
     );
+    expect(document).toContain('<html lang="en">');
     expect(document).toContain('href="https://shelter.example/animals/42"');
     expect(document).toContain('nonce="r4nd0m"');
   });

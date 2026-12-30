@@ -4,6 +4,7 @@ import {
   craftMethod,
   state,
   type Provider,
+  type EmptyComponentDependencies,
 } from '@craft-ts/core';
 import { ɵinjectCraftHydrationRuntime } from '@craft-ts/core/internal';
 import {
@@ -44,7 +45,7 @@ const Scheme = craftComponent('Scheme', function* () {
 });
 
 function config(
-  root: CraftComponent<object>,
+  root: CraftComponent<object, EmptyComponentDependencies>,
   providers: readonly Provider[] = [],
 ) {
   return { providers: [provideCraftRootComponent(root), ...providers] };
@@ -53,7 +54,7 @@ function config(
 const apps: { destroy(): void }[] = [];
 
 function start(
-  root: CraftComponent<object>,
+  root: CraftComponent<object, EmptyComponentDependencies>,
   providers: readonly Provider[] = [],
 ) {
   const app = startCraft({ config: config(root, providers) });

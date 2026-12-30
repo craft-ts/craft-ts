@@ -599,13 +599,30 @@ function redactRecordedValue(
           isSensitive(current['key'], entry)
         )
           return [key, withhold(current['key'], entry)];
-        return isSensitive(key, entry)
-          ? [key, withhold(key, entry)]
+        if (isSensitive(key, entry)) return [key, withhold(key, entry)];
+        // The payload of a captured exception is free text, often a copy of an
+        // error message: it is read as one.
+        return key === 'payload' &&
+          typeof current['$craftException'] === 'string'
+          ? [key, redactExceptionText(visit(entry))]
           : [key, visit(entry)];
       }),
     );
   };
   return visit(value);
+}
+
+/** Every text of an already redacted exception payload, read as a message. */
+function redactExceptionText(value: unknown): unknown {
+  if (typeof value === 'string') return redactSensitiveText(value);
+  if (Array.isArray(value)) return value.map(redactExceptionText);
+  if (!isRecord(value) || value instanceof Date) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      redactExceptionText(entry),
+    ]),
+  );
 }
 
 /** The value a source named after a secret emitted, with or without wrapper. */

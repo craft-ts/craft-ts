@@ -1,3 +1,7 @@
+---
+description: "Read server data with query, which tracks loading and failures and reloads when its params change."
+---
+
 # query
 
 `query` fetches data and owns its whole lifecycle — loading, resolved,
@@ -1119,6 +1123,11 @@ is aborted with it, so one that writes belongs in a `mutation` or an
 Use `craftAwait` inside a generator loader to await a third-party SDK or browser
 API. Pass the loader's `abortSignal` to the SDK; rejected promises become typed
 `CRAFT_PROMISE_REJECTED` exceptions.
+
+An HTTP request does not need it: a loader already waits for the request it
+returns, so write `return yield* CraftHttpClient.get(…)`. The
+[`no-redundant-craft-await`](/guide/routing/oxlint-rules#return-an-http-request-without-craftawait)
+Oxlint rule reports the wrapper.
 
 ```ts
 loader: function* ({ params, abortSignal }) {

@@ -1,3 +1,7 @@
+---
+description: "Test the behaviour of a component through its service, and its rendering with the template test utilities."
+---
+
 # Testing components
 
 A component is one function, so the seam is no longer inside it: it is the
@@ -20,6 +24,9 @@ import {
 
 Each also exposes a `.byRegister(...)` form, which makes the services used by
 the rendered code explicit.
+
+Component names must be unique within one render, not across renders: test files
+that share a process (`isolate: false`) may each declare their own `Host`.
 
 ## The component's service
 
@@ -251,4 +258,4 @@ you think, that a list item renders its label. That is its own page:
 - [Testing services](/guide/testing/services)
 - [Browser boundaries](/guide/testing/browser-boundaries)
 - [Architecture rules](/guide/testing/architecture) — constraints on the whole app graph
-- [Routing setup](/guide/routing/setup) — route DI proofs from `ComponentDepsOf`
+- [Routing setup](/guide/routing/setup) — how providers are checked at the start call

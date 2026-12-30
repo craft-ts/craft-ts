@@ -14,16 +14,17 @@ import {
   provideCraftRouter,
   withErrorComponent,
   withRouteLoadError,
-  type CanRun,
-  type ComponentDepsOf,
+  craftAppConfig,
+  withProviders,
   type CraftRouteExceptionType,
-  type RouteExceptionComponentCheckedDI,
 } from '@craft-ts/core';
 import {
+  bootstrapCraft,
   craftComponent,
   CraftRouterOutlet,
   heading,
   loadCraftComponent,
+  provideCraftRootComponent,
 } from '@craft-ts/component';
 
 import { MyGlobalErrorScreen } from './global-error-screen';
@@ -80,21 +81,12 @@ export const providers = provideCraftRouter(
   }),
 );
 
-type _CheckGlobalErrorDI = RouteExceptionComponentCheckedDI<
-  ComponentDepsOf<typeof MyGlobalErrorScreen>,
-  'CraftGlobalError',
-  never,
-  'global error component'
->;
-type _CanRunGlobalError = CanRun<_CheckGlobalErrorDI>;
-
-type _CheckRouteLoadErrorDI = RouteExceptionComponentCheckedDI<
-  ComponentDepsOf<typeof MyRouteLoadErrorScreen>,
-  'CraftRouteLoadError' | 'CraftRouteLoadRecovery',
-  never,
-  'route load error component'
->;
-type _CanRunRouteLoadError = CanRun<_CheckRouteLoadErrorDI>;
+// The start call checks the two screens with the services of the app.
+const App = craftComponent('App', () => CraftRouterOutlet());
+export const appConfig = craftAppConfig().pipe(
+  withProviders(() => [provideCraftRootComponent(App), providers]),
+);
+export const start = () => bootstrapCraft({ config: appConfig });
 
 afterEach(() => document.body.replaceChildren());
 

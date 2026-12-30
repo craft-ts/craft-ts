@@ -203,6 +203,8 @@ export {
   svg,
   svgText,
   table,
+  type AnchorTagHelper,
+  type CraftIncompleteLink,
   type TagHelper,
   tbody,
   td,
@@ -223,6 +225,11 @@ export {
   liveRegion,
   skipLink,
 } from './lib/a11y';
+export { handleNavigations } from './lib/handle-navigations';
+export {
+  renameNavigations,
+  type RenameNavigations,
+} from './lib/rename-navigations';
 export * from './lib/a11y-control';
 export * from './lib/testing';
 export { craftScene } from './lib/craft-scene';

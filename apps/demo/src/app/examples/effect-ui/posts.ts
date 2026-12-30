@@ -29,6 +29,7 @@ import {
   query,
   state,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { example } from '../shared/example.style';
 
@@ -112,12 +113,9 @@ const EffectPosts = craftComponent('EffectPosts', () =>
     ul(
       { class: example.list },
       forNode(
-        EffectPostsView.posts.value,
+        deepYieldable(EffectPostsView.posts.value),
         { track: (post) => post.id },
-        (post) =>
-          article({ class: example.item }, function* () {
-            return (yield* post()).title;
-          }),
+        (post) => article({ class: example.item }, post.title),
       ),
     ),
   ]),

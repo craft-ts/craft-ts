@@ -32,6 +32,7 @@ import {
   PortalRenderedNode,
   TemplateRenderedNode,
   HeadingSectionRenderedNode,
+  NavigationsRenderedNode,
 } from './fragment-rendered-nodes';
 import {
   ForRenderedNode,
@@ -190,6 +191,9 @@ export function mountNode(
     }
     case 'heading-section': {
       return new HeadingSectionRenderedNode(node, parent, before, context);
+    }
+    case 'navigations': {
+      return new NavigationsRenderedNode(node, parent, before, context);
     }
     case 'pending': {
       return new PendingRenderedNode(node, parent, before, context);

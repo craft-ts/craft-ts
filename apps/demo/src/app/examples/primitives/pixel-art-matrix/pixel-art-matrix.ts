@@ -16,6 +16,7 @@ import {
   longPress,
   state,
   craftMethod,
+  deepYieldable,
 } from '@craft-ts/core';
 import { assign } from '@craft-ts/style';
 import { example } from '../../shared/example.style';
@@ -33,6 +34,7 @@ const COLORS = ['#0f172a', '#ef4444', '#22c55e', '#3b82f6', '#eab308'];
 const COLOR_SWATCHES = COLORS.map((color) => ({
   color,
   fill: pixelColor(color),
+  chooseLabel: `Color ${color}`,
 }));
 // One past the highest id in the grid: ids stay unique without a counter
 // living outside the state.
@@ -138,10 +140,11 @@ export const { PixelArtMatrixView, providePixelArtMatrixView } = craftService(
       );
       yield* craftMethod('reset', () => set(makeGrid()));
       yield* craftComputed('displayGrid', function* () {
-        return (yield* state()).map((row) =>
-          row.map((cell) => ({
+        return (yield* state()).map((row, rowIndex) =>
+          row.map((cell, columnIndex) => ({
             ...cell,
             fill: pixelColor(cell.color),
+            positionLabel: `Cell ${rowIndex + 1}, ${columnIndex + 1}`,
           })),
         );
       });
@@ -168,7 +171,7 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
             return assign(pixelVars.fill, (yield* swatch()).fill);
           },
           'aria-label': function* () {
-            return `Color ${(yield* swatch()).color}`;
+            return (yield* swatch()).chooseLabel;
           },
           *click() {
             yield* PixelArtMatrixView.activeColor.setColor(
@@ -191,7 +194,7 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
     div(
       { class: pixel.matrix },
       forNode(
-        PixelArtMatrixView.grid.displayGrid,
+        deepYieldable(PixelArtMatrixView.grid.displayGrid),
         { track: trackGridRow },
         (row, rowIndex) =>
           div({ class: pixel.row, 'data-testid': 'matrix-row' }, [
@@ -203,14 +206,12 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
                 style: function* () {
                   return assign(pixelVars.fill, (yield* cell()).fill);
                 },
-                'aria-label': function* () {
-                  return `Cell ${(yield* rowIndex()) + 1}, ${(yield* columnIndex()) + 1}`;
-                },
+                'aria-label': cell.positionLabel,
                 longPressDuration: LONG_PRESS_DURATION_MS,
                 *onLongPress() {
                   yield* PixelArtMatrixView.grid.paintColumn(
                     yield* columnIndex(),
-                    (yield* cell()).color,
+                    yield* cell.color(),
                   );
                 },
                 *click() {
@@ -223,7 +224,7 @@ const PixelArtMatrix = craftComponent('PixelArtMatrix', () =>
                   event.preventDefault();
                   yield* PixelArtMatrixView.grid.paintRow(
                     yield* rowIndex(),
-                    (yield* cell()).color,
+                    yield* cell.color(),
                   );
                 },
               }).pipe(longPress),

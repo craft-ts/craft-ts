@@ -37,26 +37,19 @@ export const TasksPage = craftComponent('TasksPage', () =>
             {
               class: taskList.item,
               'data-done': function* () {
-                const { done } = yield* task();
-                return `${done}`;
+                return `${yield* task.done()}`;
               },
             },
             [
               input('toggleTask', {
                 type: 'checkbox',
                 'aria-label': 'Done',
-                checked: function* () {
-                  const { done } = yield* task();
-                  return done;
-                },
+                checked: task.done,
                 *change() {
                   yield* TaskList.tasks.toggle(yield* task());
                 },
               }),
-              p(function* () {
-                const { title } = yield* task();
-                return title;
-              }),
+              p(task.title),
               button(
                 'removeTask',
                 {

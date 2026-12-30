@@ -65,13 +65,19 @@ export async function renderDeferredApi(): Promise<{
 
 function documentShell(
   // `headHtml` holds the title, description, canonical, Open Graph and JSON-LD of the route.
-  rendered: Readonly<{ html: string; headHtml: string }>,
+  rendered: Readonly<{
+    html: string;
+    headHtml: string;
+    htmlLang: string | undefined;
+  }>,
   assets: RenderAssets,
   status: number,
 ): string {
   const robots = status === 200 ? 'index,follow' : 'noindex,nofollow';
+  // `htmlLang` is not escaped: only what reads as a language tag is written.
+  const lang = rendered.htmlLang?.match(/^[a-z\d-]+$/i)?.[0] ?? 'fr';
   return `<!doctype html>
-<html lang="fr">
+<html lang="${lang}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

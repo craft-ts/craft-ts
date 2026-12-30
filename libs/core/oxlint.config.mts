@@ -15,6 +15,8 @@ export default defineConfig({
       rules: {
         ...craftRules.configs.security.rules,
         'craft-ts/require-craft-service-input-scope': 'error',
+        // In no preset: it only guards these sources.
+        'craft-ts/no-authored-craft-token': 'error',
       },
     },
     {

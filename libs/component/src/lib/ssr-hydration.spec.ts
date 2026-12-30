@@ -2,11 +2,13 @@
 import {
   craftExpose,
   craftService,
+  craftSleep,
   CraftSsrTimeoutError,
   CraftUnhandledSsrResolutionError,
   provideCraftSsrPolicy,
   craftComputed,
   craftRoute,
+  craftRouteTarget,
   craftRoutes,
   provideCraftRouter,
   craftSignal,
@@ -16,7 +18,9 @@ import {
   state,
   type CraftServiceInput,
   craftMethod,
+  withA11yNavigationFocus,
   withProviders,
+  withTransitionTimings,
   runInCraftContext,
 } from '@craft-ts/core';
 import {
@@ -49,9 +53,12 @@ import {
   type Input,
 } from '../index';
 import { slotted } from './async-slot.fixture';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 function configFor(component: CraftComponent<any>) {
-  return { providers: [provideCraftRootComponent(component)] };
+  return uncheckedAppConfig({
+    providers: [provideCraftRootComponent(component)],
+  });
 }
 
 describe('Craft SSR and hydration', () => {
@@ -432,7 +439,7 @@ describe('Craft SSR and hydration', () => {
       providers: [
         provideCraftRootComponent(app),
         provideCraftSsrPolicy({ mode: 'block', timeoutMs: 5 }),
-      ],
+      ] as const,
     };
 
     await expect(
@@ -488,7 +495,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(routeDefault),
           provideCraftSsrPolicy({ mode: 'block' }),
-        ],
+        ] as const,
       },
     });
     expect(routeResult.rootHtml).toContain('route ready');
@@ -530,7 +537,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(localClient),
           provideCraftSsrPolicy({ mode: 'block' }),
-        ],
+        ] as const,
       },
     });
     expect(clientResult.rootHtml).toContain('client shell');
@@ -582,7 +589,7 @@ describe('Craft SSR and hydration', () => {
       providers: [
         provideCraftRootComponent(CraftRouterOutlet),
         ...provideCraftRouter(ssrRoutes.toRoutes()),
-      ],
+      ] as const,
     };
 
     const rendered = await renderCraft({
@@ -630,7 +637,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(CraftRouterOutlet),
           ...provideCraftRouter(scopedRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/lazy',
       securityPolicy: { transfer: { mode: 'legacy' } },
@@ -671,7 +678,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(CraftRouterOutlet),
           ...provideCraftRouter(nestedRoutes.toRoutes()),
-        ],
+        ] as const,
       },
       url: '/parent/child',
       securityPolicy: { transfer: { mode: 'legacy' } },
@@ -724,7 +731,7 @@ describe('Craft SSR and hydration', () => {
         providers: [
           provideCraftRootComponent(CraftRouterOutlet),
           ...provideCraftRouter(hydrationLazyRoutes.toRoutes()),
-        ],
+        ] as const,
       };
     };
 
@@ -794,7 +801,7 @@ describe('Craft SSR and hydration', () => {
           providers: [
             provideCraftRootComponent(CraftRouterOutlet),
             ...provideCraftRouter(missingPolicyRoutes.toRoutes()),
-          ],
+          ] as const,
         },
       }),
     ).rejects.toMatchObject({
@@ -1377,5 +1384,58 @@ describe('transferred values of repeated rows', () => {
     // from this list after hydration with or without any transfer.
     expect(rows[0]).toBe('details of a');
     expect(data).toEqual(['details of a', 'details of b']);
+  });
+});
+
+describe('SSR with navigation focus', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('moves no focus on the server when a skeleton gives way to the page', async () => {
+    const failures: unknown[] = [];
+    const enqueue = globalThis.queueMicrotask;
+    // An error thrown there reaches no promise: only the process sees it.
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((work) =>
+      enqueue(() => {
+        try {
+          work();
+        } catch (error) {
+          failures.push(error);
+        }
+      }),
+    );
+    let skeletons = 0;
+    const skeleton = craftComponent('FocusSkeleton', () => {
+      skeletons += 1;
+      return p('skeleton');
+    });
+    const page = craftComponent('FocusPage', () => p('the page'));
+    const { focusRoutes } = craftRoutes('focus', [
+      craftRoute('slow', {
+        component: page,
+        pendingComponent: craftRouteTarget(skeleton),
+        canActivate: function* () {
+          yield* craftSleep(60);
+          return true;
+        },
+      }),
+    ]);
+    const { rootHtml } = await renderCraft({
+      config: {
+        providers: [
+          provideCraftRootComponent(CraftRouterOutlet),
+          provideCraftRouter(
+            focusRoutes.toRoutes(),
+            withA11yNavigationFocus(),
+            withTransitionTimings({ stayMs: 5, blankMs: 5, pendingMinMs: 5 }),
+          ),
+        ],
+      },
+      url: '/slow',
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(skeletons).toBe(1);
+    expect(rootHtml).toContain('the page');
+    expect(failures).toEqual([]);
   });
 });

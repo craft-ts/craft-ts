@@ -78,6 +78,11 @@ export const behaviorCatalog = {
       "file": "src/client/app.routes.ts"
     },
     {
+      "id": "route:ecommerce:merci/:orderId",
+      "kind": "route",
+      "file": "src/client/app.routes.ts"
+    },
+    {
       "id": "route:ecommerce:paiement",
       "kind": "route",
       "file": "src/client/app.routes.ts"

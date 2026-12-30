@@ -115,8 +115,8 @@ p(translate('order', { amount: 1234.5 }));
 p({ title: translate('order', { amount: 1234.5 }) }, 'Order');
 ```
 
-Both carry the dependency, so the component and route DI checks fail
-compilation if `ClientCurrency` is not provided. Do not drive the reader
+Both carry the dependency, so the start call fails to
+compile if `ClientCurrency` is not provided. Do not drive the reader
 yourself (`yield* translate(...)()`): it renders the same string but the
 dependency disappears from the check.
 

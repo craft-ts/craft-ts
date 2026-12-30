@@ -46,6 +46,18 @@ export const designSystemMocks = defineVisualHttpMocks(
         contentType: 'text/javascript',
       },
     },
+    // So is the debug recorder: it wraps `WebSocket`, which the capture locks,
+    // and an application whose recorder cannot start does not render.
+    {
+      method: 'GET',
+      url: '/src/app/debug-session-entry.ts',
+      mode: 'mock',
+      response: {
+        kind: 'success',
+        body: 'export const provideDemoDebugSessionCapture = () => [];',
+        contentType: 'text/javascript',
+      },
+    },
     {
       method: 'GET',
       url: '/@vite/client',

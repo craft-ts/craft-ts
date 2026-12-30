@@ -4,12 +4,16 @@ import {
   type ComponentDepsCarrier,
   type ComponentDepsOf,
   type ComponentExceptionsCarrier,
+  type CraftNeedsProvider,
+  type CraftRootNeed,
+  type CraftScreenNeed,
   type CraftRouteLazyLoadHelpers,
   type CraftHost,
   type CraftHostNodeOf,
   type CraftHostVocabularyOf,
   type CraftInjector,
   type Provider,
+  type ValueProvider,
   provideCraftHost,
 } from '@craft-ts/core';
 import { ɵcreateCraftChildInjector as createCraftChildInjector } from '@craft-ts/core/internal';
@@ -200,28 +204,44 @@ export function craftComponentRouteData(
   return { craftComponent: component };
 }
 
-export function provideCraftRootComponent(
-  component: CraftComponent<any>,
-): Provider {
-  return provideRootComponentService(component);
+export function provideCraftRootComponent<
+  Component extends CraftComponent<any>,
+>(component: Component): CraftNeedsProvider<CraftRootNeed<Component>> {
+  return provideRootComponentService(component) as ValueProvider;
 }
 
-export function provideCraftGlobalErrorComponent(
-  component: CraftComponent<any>,
-): Provider {
-  return provideGlobalErrorComponentService(component);
+export function provideCraftGlobalErrorComponent<
+  Component extends CraftComponent<any>,
+>(
+  component: Component,
+): CraftNeedsProvider<
+  CraftScreenNeed<Component, 'global error component', 'CraftGlobalError'>
+> {
+  return provideGlobalErrorComponentService(component) as ValueProvider;
 }
 
-export function provideCraftRouteLoadErrorComponent(
-  component: CraftComponent<any>,
-): Provider {
-  return provideRouteLoadErrorComponentService(component);
+export function provideCraftRouteLoadErrorComponent<
+  Component extends CraftComponent<any>,
+>(
+  component: Component,
+): CraftNeedsProvider<
+  CraftScreenNeed<
+    Component,
+    'route load error component',
+    'CraftRouteLoadError' | 'CraftRouteLoadRecovery' | 'CraftGlobalError'
+  >
+> {
+  return provideRouteLoadErrorComponentService(component) as ValueProvider;
 }
 
-export function provideCraftPendingComponent(
-  component: CraftComponent<any>,
-): Provider {
-  return providePendingComponentService(component);
+export function provideCraftPendingComponent<
+  Component extends CraftComponent<any>,
+>(
+  component: Component,
+): CraftNeedsProvider<
+  CraftScreenNeed<Component, 'application pending component'>
+> {
+  return providePendingComponentService(component) as ValueProvider;
 }
 
 export function craftPendingComponentRouteData(

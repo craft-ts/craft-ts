@@ -15,6 +15,7 @@ import {
   provideCraftRootComponent,
   renderCraft,
 } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 type Visitor = 'ana' | 'bob';
 
@@ -49,9 +50,10 @@ async function untilLoads(count: number): Promise<void> {
   }
 }
 
-const configFor = (routes: readonly CraftCompiledRoute[]) => ({
-  providers: [provideCraftRootComponent(App), provideCraftRouter(routes)],
-});
+const configFor = (routes: readonly CraftCompiledRoute[]) =>
+  uncheckedAppConfig({
+    providers: [provideCraftRootComponent(App), provideCraftRouter(routes)],
+  });
 
 /**
  * The routes are compiled once for the process. What `loadChildren` and
@@ -122,12 +124,12 @@ describe('SSR lazy routes', () => {
       },
     );
     const request = renderCraft({
-      config: {
+      config: uncheckedAppConfig({
         providers: [
           provideCraftRootComponent(Redirecting),
           provideCraftRouter(lazyLeftRoutes.toRoutes()),
         ],
-      },
+      }),
       url: '/gone/away',
     });
     // Kept handled until the load has failed.

@@ -39,7 +39,8 @@
       "inputs": [
         "{workspaceRoot}/tsconfig.base.json",
         "{projectRoot}/tsconfig.spec.json",
-        "{projectRoot}/src/**/*.ts"
+        "{projectRoot}/src/**/*.ts",
+        "^production"
       ],
       "options": {
         "command": "node tools/tsc.mjs -p libs/ui/tsconfig.spec.json --noEmit --pretty false"

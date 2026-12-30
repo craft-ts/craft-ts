@@ -72,12 +72,10 @@ const noEphemeralTemplateFormState = require('./no-ephemeral-template-form-state
 const requireFormForInputAction = require('./require-form-for-input-action.cjs');
 const requireCraftFieldsInSubmittedForms = require('./require-craft-fields-in-submitted-forms.cjs');
 const requireAssertExhaustiveRouteExceptions = require('./require-assert-exhaustive-route-exceptions.cjs');
-const requirePendingComponentDiCheck = require('./require-pending-component-di-check.cjs');
 const requireCraftExceptionHandler = require('./require-craft-exception-handler.cjs');
-const requireExceptionComponentDiCheck = require('./require-exception-component-di-check.cjs');
+const noUncheckedAppConfigOutsideTests = require('./no-unchecked-app-config-outside-tests.cjs');
 const requireChildRouteMountCheck = require('./require-child-route-mount-check.cjs');
 const requireLazyLoadWithRetry = require('./require-lazy-load-with-retry.cjs');
-const requireCascadeRouteDiCheck = require('./require-cascade-route-di-check.cjs');
 const craftComponentNameMatch = require('./craft-component-name-match.cjs');
 const craftDirectiveNameMatch = require('./craft-directive-name-match.cjs');
 const templateElementNameUnique = require('./template-element-name-unique.cjs');
@@ -124,6 +122,7 @@ const noAsyncAwait = require('./no-async-await.cjs');
 const requireLoopSleepOrStop = require('./require-loop-sleep-or-stop.cjs');
 const requireGeneratorResourceLoader = require('./require-generator-resource-loader.cjs');
 const noDeadAbortCheckInQueryLoader = require('./no-dead-abort-check-in-query-loader.cjs');
+const noRedundantCraftAwait = require('./no-redundant-craft-await.cjs');
 const requirePrimitiveContext = require('./require-primitive-context.cjs');
 const noThrow = require('./no-throw.cjs');
 const noRenderWrites = require('./no-render-writes.cjs');
@@ -277,13 +276,11 @@ const plugin = {
       requireCraftFieldsInSubmittedForms,
     'require-assert-exhaustive-route-exceptions':
       requireAssertExhaustiveRouteExceptions,
-    'require-pending-component-di-check': requirePendingComponentDiCheck,
     'require-craft-exception-handler': requireCraftExceptionHandler,
     'require-catch-tag-exhaustive-reaction': requireCatchTagExhaustiveReaction,
-    'require-exception-component-di-check': requireExceptionComponentDiCheck,
+    'no-unchecked-app-config-outside-tests': noUncheckedAppConfigOutsideTests,
     'require-child-route-mount-check': requireChildRouteMountCheck,
     'require-lazy-load-with-retry': requireLazyLoadWithRetry,
-    'require-cascade-route-di-check': requireCascadeRouteDiCheck,
     'craft-component-name-match': craftComponentNameMatch,
     'craft-directive-name-match': craftDirectiveNameMatch,
     'template-element-name-unique': templateElementNameUnique,
@@ -318,6 +315,7 @@ const plugin = {
     'require-loop-sleep-or-stop': requireLoopSleepOrStop,
     'require-generator-resource-loader': requireGeneratorResourceLoader,
     'no-dead-abort-check-in-query-loader': noDeadAbortCheckInQueryLoader,
+    'no-redundant-craft-await': noRedundantCraftAwait,
     'require-primitive-context': requirePrimitiveContext,
     'no-throw': noThrow,
     'no-render-writes': noRenderWrites,

@@ -10,7 +10,11 @@ import {
 import { productIdPathParam } from './product-id-path-params';
 import { ShopUi } from './shop-state';
 import { isAvailable } from '../shared/model';
-import { StorefrontView } from './storefront-view';
+import {
+  openProductDataOf,
+  productCardOf,
+  StorefrontView,
+} from './storefront-view';
 
 /** La fiche ouverte, suivie depuis l'URL : passer d'un produit à l'autre réutilise la même page. */
 export const { ProductView, provideProductView } = craftService(
@@ -25,7 +29,11 @@ export const { ProductView, provideProductView } = craftService(
         (product) => product.id === id,
       );
     });
-    yield* craftComputed('relatedProducts', function* () {
+    yield* craftComputed('openProductData', function* () {
+      const current = yield* currentProduct();
+      return current && openProductDataOf(current);
+    });
+    yield* craftComputed('relatedCards', function* () {
       const current = yield* currentProduct();
       if (!current) return [];
       const others = (yield* storeQuery.products()).filter(
@@ -38,7 +46,9 @@ export const { ProductView, provideProductView } = craftService(
         ...others.filter(
           (product) => product.categoryId !== current.categoryId,
         ),
-      ].slice(0, 3);
+      ]
+        .slice(0, 3)
+        .map(productCardOf);
     });
     yield* craftComputed('categoryLabel', function* () {
       const current = yield* currentProduct();

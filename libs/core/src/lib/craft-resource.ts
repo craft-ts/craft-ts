@@ -1,4 +1,5 @@
 import {
+  CraftErrorHandler,
   DestroyRef,
   ɵdataEffect,
   inject,
@@ -24,6 +25,7 @@ import { ɵisCraftRestoringState } from './craft-replay';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { runCraftCleanups } from './lifecycle';
 import { unwrapMethodParams } from './util/method-trigger-nonce';
+import { ɵrestoreCraftError, ɵtoCraftError } from './util/craft-error';
 
 import type {
   ResourceAttemptCancellation,
@@ -107,6 +109,10 @@ export function craftResource<Value, Params>(
     firstParams ??= { params };
   };
   let destroyed = false;
+  const errorHandler =
+    injector.get(CraftErrorHandler, null) ?? new CraftErrorHandler();
+  // A stream can be read again while it still holds the failure it reported.
+  let reportedFailure: { error: unknown } | undefined;
   const destruction = new AbortController();
   let requestVersion = 0;
   let abortController: AbortController | undefined;
@@ -127,10 +133,14 @@ export function craftResource<Value, Params>(
     previousRequestState = undefined;
     craftBatch(() => {
       valueState.set(undefined);
-      errorState.set(error instanceof Error ? error : new Error(String(error)));
+      errorState.set(ɵtoCraftError(error));
       statusState.set('error');
     });
     if (signal) options.attempts?.settle(signal, { error });
+    if (reportedFailure && Object.is(reportedFailure.error, error)) return;
+    reportedFailure = { error };
+    // A thrown value is not part of the typed exceptions: nothing else says it.
+    untracked(() => errorHandler.handleError(error));
   };
 
   // Aborting an attempt is also the moment it is cancelled: the event is
@@ -186,6 +196,7 @@ export function craftResource<Value, Params>(
     stopStream = undefined;
     const controller = new AbortController();
     abortController = controller;
+    reportedFailure = undefined;
     const version = ++requestVersion;
     const previousStatus = statusState();
     previousRequestState = stateBeforeActiveLoad ?? {
@@ -311,6 +322,7 @@ export function craftResource<Value, Params>(
               if ('error' in item) {
                 finishWithError(version, item.error);
               } else {
+                reportedFailure = undefined;
                 craftBatch(() => {
                   valueState.set(item.value);
                   statusState.set('resolved');
@@ -509,9 +521,7 @@ export function craftResource<Value, Params>(
     }
     craftBatch(() => {
       valueState.set(undefined);
-      errorState.set(
-        nextError instanceof Error ? nextError : new Error(String(nextError)),
-      );
+      errorState.set(ɵrestoreCraftError(nextError));
       statusState.set('error');
     });
   };

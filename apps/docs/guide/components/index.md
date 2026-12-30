@@ -1,3 +1,7 @@
+---
+description: "Write components as TypeScript functions, with inputs, outputs, their own providers and no separate template."
+---
+
 # Components
 
 A Craft component is a **function**, not a class. No decorator, no separate
@@ -167,7 +171,7 @@ ternary is the wrong tool for **structure**, is in
 
 To load a component lazily, return its module from the `deferNode` loader and
 name the export with `.pick` — the component's dependency contract then
-reaches the parent's DI proof:
+reaches the check of the parent:
 
 ```ts
 deferNode(({ withRetry }) => withRetry(import('./lazy-message'))).pick(
@@ -245,8 +249,9 @@ for them, then mounts the root component into `<craft-root>` (or the element you
 ## Pitfalls
 
 **Reading a reader outside a binding.** `h1(tasks().length)` evaluates once at
-build time. Pass the reader (`p(tasks.remaining)`) or use a generator:
-`h1(function* () { return yield* tasks.remaining(); })`.
+build time. Pass the reader itself: `p(tasks.remaining)`. A text or a
+calculation composed from readers belongs in a `craftComputed` of the service,
+whose reader you pass the same way.
 
 **Forgetting `track` in `forNode`.** Without a stable identity the renderer cannot
 reuse, move or remove the right node.

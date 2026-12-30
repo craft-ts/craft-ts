@@ -1,3 +1,7 @@
+---
+description: "The principles of CraftTS: declare named state, read dependencies with yield*, and derive the rest."
+---
+
 # The mental model
 
 Three words describe everything `@craft-ts` does: **declare, yield, derive.**
@@ -53,7 +57,7 @@ const doneCount = craftUse(craftComputed('doneCount', function* () {
 ```
 
 `tasks` does not belong to `doneCount`. Closing over `tasks()` would read the
-value and skip the graph. Everything downstream — the route DI check, the
+value and skip the graph. Everything downstream — the start check, the
 testing register, the dependency snapshot — reads the type of **that** entity.
 
 And because you can yield _part_ of a service — `yield* TaskApi.fetchAll()` —

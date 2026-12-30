@@ -9,6 +9,14 @@ const INSERTION_PIPES = new Set([
   'insertStatePipe',
 ]);
 
+/** The primitives called `(name, config, insertion)`, and what composes several. */
+const PIPE_OF = new Map([
+  ['asyncProcess', 'insertAsyncProcessPipe'],
+  ['mutation', 'insertMutationPipe'],
+  ['query', 'insertQueryPipe'],
+]);
+const INSERTION_INDEX = 2;
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -23,12 +31,14 @@ module.exports = {
         "'{{name}}' requires at least two insertions. Remove the pipe wrapper when there is only one insertion.",
       noEmptyInsertion:
         "'{{name}}' cannot contain an empty insertion: remove the member whose generator body yields nothing.",
+      separateInsertions:
+        "'{{name}}' takes one insertion. Compose them with '{{pipe}}': {{name}}(name, config, {{pipe}}(first, second)).",
     },
   },
 
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
-    const pipeBindings = new Map();
+    const bindings = new Map();
     const namespaceBindings = new Set();
 
     return {
@@ -42,8 +52,11 @@ module.exports = {
 
           if (specifier.type === 'ImportSpecifier') {
             const importedName = getIdentifierName(specifier.imported);
-            if (importedName && INSERTION_PIPES.has(importedName)) {
-              pipeBindings.set(specifier.local.name, importedName);
+            if (
+              INSERTION_PIPES.has(importedName) ||
+              PIPE_OF.has(importedName)
+            ) {
+              bindings.set(specifier.local.name, importedName);
             }
             continue;
           }
@@ -55,19 +68,30 @@ module.exports = {
       },
 
       CallExpression(node) {
-        const pipeName = getPipeName(
+        const pipeName = getImportedName(
           node.callee,
-          pipeBindings,
+          bindings,
           namespaceBindings,
         );
-        if (!pipeName) return;
+        if (PIPE_OF.has(pipeName)) {
+          const extra = node.arguments[INSERTION_INDEX + 1];
+          if (extra) {
+            context.report({
+              node: extra,
+              messageId: 'separateInsertions',
+              data: { name: pipeName, pipe: PIPE_OF.get(pipeName) },
+            });
+          }
+          return;
+        }
+        if (!INSERTION_PIPES.has(pipeName)) return;
 
         if (node.arguments.length < 2) {
           context.report({
             node,
             messageId: 'multipleInsertions',
             data: { name: pipeName },
-            ...(node.arguments.length === 1
+            ...(canUnwrap(node)
               ? {
                   fix(fixer) {
                     return fixer.replaceText(
@@ -94,9 +118,26 @@ module.exports = {
   },
 };
 
-function getPipeName(callee, pipeBindings, namespaceBindings) {
+/**
+ * Whether the pipe can be replaced by its only argument. A spread only parses
+ * inside a call, and `function* () {}` does not parse at the start of a
+ * statement.
+ */
+function canUnwrap(call) {
+  if (call.arguments.length !== 1) return false;
+  if (call.arguments[0].type === 'SpreadElement') return false;
+  let current = call.parent;
+  while (current && current.range[0] === call.range[0]) {
+    if (current.type === 'ExpressionStatement') return false;
+    current = current.parent;
+  }
+  return true;
+}
+
+/** The name `@craft-ts/core` exports the callee under. */
+function getImportedName(callee, bindings, namespaceBindings) {
   if (callee.type === 'Identifier') {
-    return pipeBindings.get(callee.name);
+    return bindings.get(callee.name);
   }
 
   if (
@@ -104,8 +145,7 @@ function getPipeName(callee, pipeBindings, namespaceBindings) {
     callee.computed ||
     callee.object.type !== 'Identifier' ||
     callee.property.type !== 'Identifier' ||
-    !namespaceBindings.has(callee.object.name) ||
-    !INSERTION_PIPES.has(callee.property.name)
+    !namespaceBindings.has(callee.object.name)
   ) {
     return undefined;
   }

@@ -8,6 +8,7 @@ import {
   createCraftRenderIdentity,
   createServerPlatform,
   serializeCraftTransferSnapshot,
+  type CheckedAppConfig,
   type CraftInjector,
   type CraftSecurityPolicy,
   type CraftSecurityPolicyInput,
@@ -29,6 +30,7 @@ import {
 import {
   ɵcreateCraftApplicationInjector,
   ɵrunCraftAppInitializers,
+  type CraftBootConfig,
 } from './bootstrap';
 import { runInCraftContext } from '@craft-ts/core';
 import {
@@ -50,10 +52,13 @@ import { CRAFT_COMPONENT, type CraftComponent, type PropsOf } from './types';
 
 export const CRAFT_TRANSFER_SCRIPT_ID = '__CRAFT_TRANSFER__';
 
-export type RenderCraftOptions = Readonly<{
-  config: { readonly providers: readonly unknown[] };
+export type RenderCraftOptions<
+  Config = CraftBootConfig,
+  Props extends object = object,
+> = Readonly<{
+  config: Config;
   url?: string;
-  props?: object;
+  props?: Props;
   timeoutMs?: number;
   signal?: AbortSignal;
   includeSnapshotScript?: boolean;
@@ -78,11 +83,29 @@ export type RenderCraftResult = Readonly<{
    * write inside `<head>`; `''` when no route says anything. Not part of `html`.
    */
   headHtml: string;
+  /**
+   * The `lang` of the routes on screen, to write on `<html>`. Not escaped:
+   * escape or check it as any attribute value.
+   */
+  htmlLang: string | undefined;
   snapshot: CraftTransferSnapshot;
 }>;
 
 /** Renders one fully isolated Craft application request to deterministic HTML. */
-export async function renderCraft(
+export async function renderCraft<
+  const Config extends CraftBootConfig,
+  Props extends object = {},
+>(
+  options: RenderCraftOptions<
+    CheckedAppConfig<Config, Extract<keyof Props, string>>,
+    Props
+  >,
+): Promise<RenderCraftResult> {
+  return renderCraftApp(options as RenderCraftOptions);
+}
+
+/** `renderCraft` for a config whose needs nothing checks. */
+async function renderCraftApp(
   options: RenderCraftOptions,
 ): Promise<RenderCraftResult> {
   const requestedPolicy = options.securityPolicy
@@ -177,13 +200,12 @@ export async function renderCraft(
       store: ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE),
       origin: ɵinjectCraftPublicOrigin(),
     }));
-    const headHtml = serializeHead(
-      head.store.render({
-        document: null,
-        origin: head.origin,
-        nonce: options.cspNonce ?? null,
-      }),
-    );
+    const { tags, lang: htmlLang } = head.store.render({
+      document: null,
+      origin: head.origin,
+      nonce: options.cspNonce ?? null,
+    });
+    const headHtml = serializeHead(tags);
     // The browser reads it back for `formResult`, along with its snapshot.
     const formHtml =
       options.includeSnapshotScript === false
@@ -204,6 +226,7 @@ export async function renderCraft(
       rootHtml,
       portalHtml,
       headHtml,
+      htmlLang,
       snapshot,
     };
   } finally {
@@ -235,7 +258,7 @@ export async function renderToString<Component extends CraftComponent<any>>(
   component: Component,
   options: RenderToStringOptions<Component> = {},
 ): Promise<string> {
-  const result = await renderCraft({
+  const result = await renderCraftApp({
     config: {
       providers: [
         provideCraftRootComponent(component),

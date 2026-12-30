@@ -75,9 +75,9 @@ Decision page: `/guide/concepts/choose-primitive`.
 5. **Forms** derive from `state` + `insertForm`. Validators are `cRequired`, `cEmail`, `cMinLength`, … Submit through `insertFormSubmit` + a `mutation`. Failures are `craftException` values. Search terms `form`, `formulaire`, `validation`, `submit`, `field`, and `FormData` map to these APIs; native `FormData` is an interoperability boundary, not the form state model.
 6. **Services:** `craftService({ name, providedIn }, function* () { ... })`. Consume
    the generated `X()` helper, typically `yield* X(...)`.
-7. **Routes:** `craftRoutes(name, [...])`, load Craft components with `loadCraftComponent`, and derive per-route contracts with `ComponentDepsOf`. Every routed component has a `RouteCheckedDI` / `CanRun` check. Checks do not cross a `loadChildren` boundary.
+7. **Routes:** `craftRoutes(name, [...])`, load Craft components with `loadCraftComponent`, and write no DI proof: the call that starts the app (`bootstrapCraft` and its siblings) checks every route. Pass `routes.toRoutes()` directly, never annotated as `CraftCompiledRoute[]`.
 8. **Templates:** `ifNode` / `matchNode` / `forNode` / `deferNode`, not `@if` / `@for`. Interactive helpers take a unique literal local name: `button('save', { type: 'button', ... }, 'Save')`. The name is `data-craft-name` and must be unique in the app (`assertInteractiveElementNamed`).
-9. **Keep DI checks derived.** Use `ComponentDepsOf` instead of maintaining a separate component dependency alias. Keep `_Check*` / `_CanRun*` blocks in sync with route collections.
+9. **Keep the start check on.** Provide what its error message names. Never silence it with `any`; `uncheckedAppConfig` is for tests only.
 10. **Keep component factories declarative.** Do not declare `craftComputed(...)` in `craftComponent(...)`; put reactive derivations in a `craftService(...)` view model and let the component render its exposed readers.
 11. **Call a component output with `yield* emitOutput(inputs.pick, value)`.** A direct call drops a handler written as a generator.
 12. **Pass a reader to a child component, not a value read in the factory.** The factory runs once, so that value never changes.
@@ -86,7 +86,7 @@ Decision page: `/guide/concepts/choose-primitive`.
 
 Install `@craft-ts/dev-tools` and enable the `craft-ts/*` Oxlint rules. They are the compiler's partner: a missing route check or a raw `inject()` should fail CI, not production. The generated README documents `npm run lint`, `typecheck`, `test`, `architecture`, and `e2e`.
 
-The `architecture/` suite is the graph contract: unique HTTP, unique identities, armed route DI proofs, folder lanes. Scaffold it at app start (`craft-ts-architecture-tests`, `craft-migrate-architecture`). During a feature, run it. Do not add an architecture rule for the feature. Add a new `it()` only to freeze a spotted smell so it cannot recur.
+The `architecture/` suite is the graph contract: unique HTTP, unique identities, exhaustive route exception handling, folder lanes. Scaffold it at app start (`craft-ts-architecture-tests`, `craft-migrate-architecture`). During a feature, run it. Do not add an architecture rule for the feature. Add a new `it()` only to freeze a spotted smell so it cannot recur.
 
 ## Default compositions
 

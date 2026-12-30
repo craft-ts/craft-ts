@@ -18,7 +18,10 @@
  * - an i18n translator or reader carries the `CRAFT_I18N_TRANSLATION` proof:
  *   building a reader yields nothing, and a reader is a pure read when its
  *   bound dependency is a reactive read and its message resolves no service
- *   (no DI-aware token in its `CRAFT_COMPONENT_DEPS`).
+ *   (no DI-aware token in its message);
+ * - the readers given to that translation as parameters run with it, so each
+ *   one is proven the same way: a reactive read, or a generator of this file
+ *   that only reads.
  *
  * Resolving any other service is not accepted: it can instantiate the
  * implementation — and its transitive dependencies, a `craftEffect` or a
@@ -30,6 +33,7 @@
  * when everything it calls is one. An imported generator stays refused.
  */
 
+const ts = require('typescript');
 const { findVariable } = require('./craft-handle-utils.cjs');
 
 const REACTIVE_READ_BRAND = 'RAW_REACTIVE_VALUE';
@@ -75,6 +79,8 @@ const COMPUTED_READ_MESSAGES = {
     'Craft computed callbacks may only read reactive Craft values; `{{call}}` resolves a service, and nothing proves that resolving it is a pure read. Resolving a service can instantiate its implementation inside the computation, with transitive dependencies such as a craftEffect or a write, and neither its contract nor its dependency map proves that it has none. Resolve it in the enclosing service body (`const value = yield* Service()`) and read that value inside the computed.',
   unprovenTranslationDependency:
     'Craft computed callbacks may only read reactive Craft values; `{{call}}` reads a translation whose translator is bound to a dependency that is not a reactive Craft read, so nothing proves that reading it is pure. Bind the translator to a `state`, `craftComputed` or input reader (`runtime.bind(language)`).',
+  unprovenTranslationParameter:
+    'Craft computed callbacks may only read reactive Craft values; `{{call}}` reads a translation whose parameter {{parameter}} is a reader that is not proven to be a pure read, and reading the translation runs it. Give a `state`, `craftComputed` or input reader, or a generator of this file that only reads.',
   unprovenTranslationServices:
     'Craft computed callbacks may only read reactive Craft values; `{{call}}` renders a message whose DI-aware tokens resolve {{services}} inside the computation, and resolving a service is not proven to be a pure read. Read this translation in a template binding instead, or give these tokens a formatter that resolves no service.',
 };
@@ -133,7 +139,7 @@ function createComputedReadSafety(context) {
     const type = getCalleeType(node);
     if (isReactiveReadType(type)) return undefined;
 
-    const translation = checkTranslation(node, type);
+    const translation = checkTranslation(node, type, visiting);
     if (translation !== NOT_A_TRANSLATION) return translation;
 
     if (isKnownAsyncApi(node) || isKnownWriteMethod(node)) {
@@ -251,7 +257,7 @@ function createComputedReadSafety(context) {
     );
   }
 
-  function checkTranslation(node, type) {
+  function checkTranslation(node, type, visiting) {
     const proof = propertyType(type, I18N_TRANSLATION_BRAND);
     if (!proof) return NOT_A_TRANSLATION;
 
@@ -272,7 +278,22 @@ function createComputedReadSafety(context) {
       };
     }
 
-    const services = componentDependencyNames(type);
+    const parameter = unprovenParameter(
+      node,
+      propertyType(proof, 'readers'),
+      visiting,
+    );
+    if (parameter) {
+      return {
+        messageId: 'unprovenTranslationParameter',
+        data: { call: callName(node), parameter },
+      };
+    }
+
+    const services = propertyNames(
+      propertyType(proof, 'messageDependencies') ??
+        propertyType(type, COMPONENT_DEPS_BRAND),
+    );
     if (services.length > 0) {
       return {
         messageId: 'unprovenTranslationServices',
@@ -286,12 +307,75 @@ function createComputedReadSafety(context) {
     return undefined;
   }
 
-  function componentDependencyNames(type) {
-    const deps = propertyType(type, COMPONENT_DEPS_BRAND);
-    if (!deps) return [];
+  function propertyNames(type) {
+    if (!type) return [];
     return checker
-      .getPropertiesOfType(deps)
+      .getPropertiesOfType(type)
       .map((property) => String(property.escapedName));
+  }
+
+  /**
+   * Which reader parameter of a translation is not proven to be a read. The
+   * parameters written at the call are judged one by one; when they cannot be
+   * found, every reader the type announces has to be a reactive read.
+   */
+  function unprovenParameter(node, readers, visiting) {
+    // No reader was given: the type of the union is `never`.
+    if (!readers || readers.flags & ts.TypeFlags.Never) return undefined;
+
+    const written = writtenParameters(node.callee);
+    if (!written) {
+      const parts = readers.isUnion?.() ? readers.types : [readers];
+      return parts.every(isReactiveReadType) ? undefined : 'of the call';
+    }
+
+    const unproven = written.find(
+      (property) => !isProvenParameter(property.value, visiting),
+    );
+    return unproven ? `\`${sourceCode.getText(unproven.key)}\`` : undefined;
+  }
+
+  function isProvenParameter(value, visiting) {
+    const tsNode = nodeMap.get(value);
+    const type = tsNode && checker.getTypeAtLocation(tsNode);
+    if (!type) return false;
+    const parts = type.isUnion?.() ? type.types : [type];
+    // A plain value is read by no one.
+    if (parts.every((part) => !part.getCallSignatures().length)) {
+      return !(type.flags & ANY_OR_UNKNOWN_FLAGS);
+    }
+    if (parts.every(isReactiveReadType)) return true;
+    if (value.type === 'FunctionExpression') {
+      return (
+        value.generator &&
+        !value.async &&
+        onlyReads(value, value.body, visiting)
+      );
+    }
+    return isLocalRead(value, visiting);
+  }
+
+  /** The `{ name: value }` of `t(key, params)`, when it is written in sight. */
+  function writtenParameters(callee) {
+    const call = constInitializer(callee);
+    if (call?.type !== 'CallExpression') return undefined;
+    const params = constInitializer(call.arguments[1]);
+    if (params?.type !== 'ObjectExpression') return undefined;
+    return params.properties.every(
+      (property) => property.type === 'Property' && !property.computed,
+    )
+      ? params.properties
+      : undefined;
+  }
+
+  function constInitializer(node) {
+    if (node?.type !== 'Identifier') return node;
+    const variable = findVariable(node, sourceCode);
+    if (variable?.defs.length !== 1) return undefined;
+    const [definition] = variable.defs;
+    return definition.type === 'Variable' && definition.parent?.kind === 'const'
+      ? definition.node.init
+      : undefined;
   }
 
   /** The non-nullable type of the first property whose name contains `name`. */
@@ -473,6 +557,7 @@ function createComputedReadSafety(context) {
 }
 
 const NOT_A_TRANSLATION = Symbol('not-a-translation');
+const ANY_OR_UNKNOWN_FLAGS = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
 
 module.exports = {
   COMPUTED_READ_MESSAGES,

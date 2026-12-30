@@ -2,7 +2,7 @@
 import { craftComponent } from '../component';
 import { craftSignal, provideCraftSecurityPolicy } from '@craft-ts/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideCraftRootComponent } from '../craft-host-tokens';
+import { provideCraftRootComponent } from '../bridge';
 import { hydrateCraft } from '../hydrate';
 import { button, customElement, div, h, img } from '../hyperscript';
 import { safeResourceUrl } from '../security';
@@ -287,7 +287,7 @@ describe('resource origins: the injected policy is the single source of truth', 
       ]),
     );
     const config = {
-      providers: [provideCraftRootComponent(App), allowAvatars()],
+      providers: [provideCraftRootComponent(App), allowAvatars()] as const,
     };
 
     const rendered = await renderCraft({ config });

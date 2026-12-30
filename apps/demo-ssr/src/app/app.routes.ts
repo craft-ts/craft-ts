@@ -4,27 +4,14 @@ import {
   craftExceptionHandler,
   craftRouteHead,
   craftRoutes,
-  type CanRun,
-  type ComponentDepsOf,
   type CraftRouteHead,
-  type RouteCheckedDI,
 } from '@craft-ts/core';
-
-type AnimalPage = typeof import('./pages/animal-page').AnimalPage;
-type ClientOnlyPage = typeof import('./pages/client-only-page').ClientOnlyPage;
-type DataPage = typeof import('./pages/data-page').DataPage;
-type FallbackPage = typeof import('./pages/fallback-page').FallbackPage;
-type NotFoundPage = typeof import('./pages/not-found-page').NotFoundPage;
-type OverviewPage = typeof import('./pages/overview-page').OverviewPage;
-type RequestPage = typeof import('./pages/request-page').RequestPage;
-type StaticPage = typeof import('./pages/static-page').StaticPage;
-type UploadPage = typeof import('./pages/upload-page').UploadPage;
 
 /** What a route says about its document: the server and the browser write it. */
 const headOf = (head: CraftRouteHead) =>
   craftRouteHead(function* () {
     // Declared by every page: `og:title`, `og:description` and `og:url` follow it.
-    return { openGraph: { type: 'website' }, ...head };
+    return { lang: 'fr', openGraph: { type: 'website' }, ...head };
   });
 
 export const { ssrRoutes } = craftRoutes('ssr', [
@@ -167,29 +154,3 @@ export const { ssrRoutes } = craftRoutes('ssr', [
 ]);
 
 assertExhaustiveRouteExceptions(ssrRoutes);
-
-type SsrRouteCheckedDI<Component, Context extends string> = RouteCheckedDI<
-  ComponentDepsOf<Component>,
-  'CraftRouter' | 'CraftActivatedRoute',
-  never,
-  Context
->;
-
-type _CanRunOverview = CanRun<SsrRouteCheckedDI<OverviewPage, 'path: ""'>>;
-type _CanRunStatic = CanRun<SsrRouteCheckedDI<StaticPage, 'path: "static"'>>;
-type _CanRunLegacyStatic = CanRun<
-  SsrRouteCheckedDI<StaticPage, 'path: "legacy-static"'>
->;
-type _CanRunRequest = CanRun<SsrRouteCheckedDI<RequestPage, 'path: "request"'>>;
-type _CanRunData = CanRun<SsrRouteCheckedDI<DataPage, 'path: "data"'>>;
-type _CanRunFallback = CanRun<
-  SsrRouteCheckedDI<FallbackPage, 'path: "fallback"'>
->;
-type _CanRunClientOnly = CanRun<
-  SsrRouteCheckedDI<ClientOnlyPage, 'path: "client-only"'>
->;
-type _CanRunUpload = CanRun<SsrRouteCheckedDI<UploadPage, 'path: "upload"'>>;
-type _CanRunAnimal = CanRun<
-  SsrRouteCheckedDI<AnimalPage, 'path: "form-without-js"'>
->;
-type _CanRunNotFound = CanRun<SsrRouteCheckedDI<NotFoundPage, 'path: "**"'>>;

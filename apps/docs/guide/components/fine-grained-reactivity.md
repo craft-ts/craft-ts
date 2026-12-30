@@ -124,10 +124,8 @@ ifNode(
   () => p('Your cart is empty.'),
 );
 
-forNode(items, { track: (item) => item.id }, (item) =>
-  p(function* () {
-    return (yield* item()).name;
-  }),
+forNode(deepYieldable(items), { track: (item) => item.id }, (item) =>
+  p(item.name),
 );
 ```
 
@@ -150,14 +148,8 @@ ifNode(
   () => p('No books found.'),
 );
 
-forNode(rows, { track: (row) => row.id }, (row) =>
-  ifNode(
-    'rowOn',
-    function* () {
-      return (yield* row()).on;
-    },
-    () => li('on'),
-  ),
+forNode(deepYieldable(rows), { track: (row) => row.id }, (row) =>
+  ifNode('rowOn', row.on, () => li('on')),
 );
 ```
 
@@ -242,6 +234,51 @@ Leave it off for a view that is rarely reopened, for one that must close a
 resource when it leaves, for rows whose keys are never used again, and for a
 view that contains a router outlet: the pages it loads are not suspended.
 
+### What a block mounts must not write what the block read
+
+A block renders in one pass: it reads its condition or its values, then mounts
+its content. If that content writes, while it mounts, a state the block has
+already read, the block does not render again for that write. A branch can
+stay open although its condition became false, and a text can keep the old
+value.
+
+```ts
+const Panel = craftComponent('Panel', function* () {
+  // Runs while the ifNode below is still mounting the panel.
+  yield* craftEffect('closeIt', () => {
+    closed.set(true);
+  });
+  return p('panel');
+});
+
+ifNode(
+  'showPanel',
+  function* () {
+    return !closed();
+  },
+  () => Panel({}),
+);
+```
+
+In development, an `ifNode` or a `matchNode` that was written to in this way
+says so:
+
+```text
+[craft render] component:Page > ifNode "showPanel" had read a state that was
+written while it rendered, most often by a component it was mounting. A block
+does not render again for that write: if the write changed what it chose, the
+branch it shows is out of date.
+```
+
+It is said once for a block of the source, and never in production. The block
+only knows that it was written to, not whether its condition changed: a write
+that leaves the condition as it was is reported too. A text that is out of
+date, in a row or in a component body, is not reported.
+
+Write from an event handler, a method or a mutation, or derive the value with
+`craftComputed`: a state written after the mount is seen by the block like any
+other change.
+
 ### Progressive `forNode` rendering
 
 See the dedicated [Progressive `forNode` rendering](/guide/components/schedule-for)
@@ -251,10 +288,8 @@ guide for the complete usage and trade-offs.
 batching on the `forNode` node itself:
 
 ```ts
-forNode(items, { track: (item) => item.id }, (item) =>
-  p(function* () {
-    return (yield* item()).name;
-  }),
+forNode(deepYieldable(items), { track: (item) => item.id }, (item) =>
+  p(item.name),
 ).pipe(
   scheduleFor({
     enabled: true,

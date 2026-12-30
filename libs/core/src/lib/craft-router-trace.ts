@@ -18,6 +18,7 @@ export type CraftRouterTraceStage =
   | 'match'
   | 'guard'
   | 'holdUntil'
+  | 'navigateWhen'
   | 'exceptionHandler';
 
 export type CraftRouterTraceContext = Readonly<{
@@ -30,6 +31,8 @@ export type CraftRouterTraceContext = Readonly<{
     skipLocationChange?: boolean;
   }>;
   stage?: CraftRouterTraceStage;
+  /** The name of the reaction, for the stage `navigateWhen`. */
+  reaction?: string;
   routePhase?: CraftRoutePhase;
   url?: string;
 }>;

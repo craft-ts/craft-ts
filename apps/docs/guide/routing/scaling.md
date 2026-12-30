@@ -1,34 +1,13 @@
 # Scaling routes
 
-`RouteCheckedDI` validates one routed component at a time. Its cost does not
-grow with the number of sibling routes, so a large route file keeps the same
-DI safety as a small one.
+The [start call](/guide/routing/setup) checks every route, screen and root
+component, including the lazy child collections. You write no check per route,
+and a route file needs nothing to grow.
 
 ::: tip Keep route ownership clear
 Use `loadChildren` when a feature deserves its own lazy boundary or team
-ownership. Every route file remains independently checked.
+ownership.
 :::
-
-## One proof per route file
-
-`ValidateCascadeRoutesFile` checks every route of a collection in one alias.
-Each route is compared with what its mount point provides (the names and values
-you pass) and with what the route itself provides: its `.withProviders(...)`,
-its path params and its data. Nothing has to be listed by hand:
-
-```ts
-import { type CanRun, type ValidateCascadeRoutesFile } from '@craft-ts/core';
-
-export const { appRoutes } = craftRoutes('app', [ … ]);
-
-type _CanRunAppRoutes = CanRun<
-  ValidateCascadeRoutesFile<
-    AppProvidedNames | 'CraftRouter' | 'CraftActivatedRoute',
-    AppProvidedValues,
-    typeof appRoutes
-  >
->;
-```
 
 The error names the broken route:
 
@@ -37,49 +16,15 @@ Missing provider for the craftServiceUserDetailView service in path: "craft-serv
 Input "userId" is not provided in path: "users"
 ```
 
-The demo proves its 41 routes with one such alias. The type budget
-(`npm run type-budget`) checks a file of 200 sibling routes. Beyond about 300
-routes in one collection, the proof exceeds TypeScript's instantiation limit:
-split the collection with `loadChildren`, or prove each route separately.
-
-TypeScript can also give up on a branch of a proof without reporting it: an
+TypeScript can give up on a branch of a check without reporting it: an
 instantiation past five million steps, or a union too large to compare, is
 skipped silently. `npm run type-limits` checks the demo with a trace and fails
 when the check hits one of these limits (it takes a few minutes).
 
-## Large route files
-
-The per-route check does not recursively instantiate the complete route tuple.
-Add one `RouteCheckedDI` / `CanRun` pair for each routed component:
-
-```ts
-import { type CanRun, type RouteCheckedDI } from '@craft-ts/core';
-
-type _CheckItem0 = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./item-0'))['default']>,
-  AppProvidedNames,
-  AppProvidedValues,
-  'Item0Component'
->;
-type _CanRunItem0 = CanRun<_CheckItem0>;
-
-type _CheckItem1 = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./item-1'))['default']>,
-  AppProvidedNames,
-  AppProvidedValues,
-  'Item1Component'
->;
-type _CanRunItem1 = CanRun<_CheckItem1>;
-```
-
-If a component starts depending on a service that is not provided, or expects
-an input that the route does not supply, its `CanRun` alias becomes a
-TypeScript error in the route file.
-
 ## What discharges a requirement
 
 A route or a component cannot mount when a service it asks for is not provided
-by an ancestor. The proof discharges a requirement in exactly two ways:
+by an ancestor. The check discharges a requirement in exactly two ways:
 
 | Requirement                                                 | Discharged by                                                                                                 |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -96,16 +41,16 @@ What does **not** discharge a requirement:
   another service of the same shape);
 - a service that carries no member at all on the Effect side: it is
   indistinguishable from a Craft service, so only its name can discharge it.
-  The proof fails closed.
+  The check fails closed.
 
 So one provider with an open output in an application's `withProviders` cannot
-turn the proof off: a service nobody provides is still refused with
+turn the check off: a service nobody provides is still refused with
 `Missing provider for the B service in path: "page". Fix: withProviders(() => [provideB()])`. The type budget keeps this
 (`empty-provider-refuses` in `npm run type-budget`).
 
-## When a proof cannot be computed
+## When a check cannot be computed
 
-A DI proof never answers `true` when it has nothing to prove. Each case below
+The check never passes when it has nothing to check. Each case below
 fails with a message naming the problem:
 
 | Situation                                                                                                  | Message                                                                                        |
@@ -118,41 +63,41 @@ fails with a message naming the problem:
 | The provider or input names widened to `string`                                                            | `Available provider names widened to string; …` / `Available input names widened to string; …` |
 
 A deep page does not need any of this. Each component computes its contract
-once, so the cost of the proof stays the same per nesting level. Seal the
+once, so the cost of the check stays the same per nesting level. Seal the
 components that cross a boundary (export, slot, `forNode` row) with
 [`sealComponent`](/guide/components/composition-boundaries) to keep that true
 where a parent compares children.
 
-## Mount the compiled routes with an explicit type
+## Do not annotate the compiled route list
 
-The type of a `craftRoutes(...)` collection is the costliest type of an
-application: it carries every routed component and its dependencies. The
-TypeScript 7 compiler checks files on several threads, and each thread that
-reads `typeof demoRoutes` infers the whole collection again.
+An annotation such as `const list: readonly CraftCompiledRoute[] =
+routes.toRoutes()` used to keep the router config cheap to type. It is now
+refused: the annotated type says nothing about the routes, so nothing could be
+checked.
 
-The application config only needs the compiled list. Export it from the route
-file with an explicit type, and mount that:
-
-```ts
-// app.routes.ts
-export const { demoRoutes } = craftRoutes('demo', [ … ]);
-
-export const demoRouteList: readonly CraftCompiledRoute[] =
-  demoRoutes.toRoutes();
+```text
+The routes given to provideCraftRouter(...) are not visible to the type check. Fix: pass routes.toRoutes() directly, without annotating the list as CraftCompiledRoute[]
 ```
 
+Pass the list directly:
+
 ```ts
-// app.config.ts
-import { demoRouteList } from './app.routes';
+import { App } from './app';
+import { demoRoutes } from './app.routes';
 
 export const appConfig = craftAppConfig().pipe(
-  withProviders(() => [provideCraftRouter(demoRouteList)]),
+  withProviders(() => [
+    provideCraftRootComponent(App),
+    provideCraftRouter(demoRoutes.toRoutes()),
+  ]),
 );
 ```
 
-The config file reads the annotation and stops there. In the demo, this removes
-one complete inference of the route collection, about 5 million type
-instantiations.
+Reading the routes there costs little: on the demo application, less than 1% more
+type instantiations than the hand-written proofs it replaces, measured on one
+thread. A compiler that runs several threads can check the config in more than
+one of them, which uses more memory: up to 30% more on the demo. If the check
+becomes heavy, split the routes into files joined by `loadChildren`, as below.
 
 ## Scaling to hundreds of routes
 
@@ -175,15 +120,51 @@ craftRoute('billing', {
 }),
 ```
 
-The child file declares its own routes and its own per-route checks. A parent
-proof never covers a component inside a `loadChildren` collection.
+The child file only declares its routes. The start call follows `loadChildren`
+and checks them with what the app and the parent routes provide.
 
-::: tip Threading the parent DI context
-The second and third `RouteCheckedDI` parameters are the names and values
-provided at the route's mount point — app providers plus ancestor route
-providers. When an ancestor adds providers, re-export that cumulative context
-and pass it to the child route checks.
-:::
+A service provided by the **component** of a parent route is not seen by the
+child routes: declare it on the parent route. The error screen of a child route
+that the parent displays is not verified.
+
+### How many routes the start call can check
+
+The cost of the check is the sum of the costs of the routes: twice as many
+routes cost twice as much. TypeScript allows about five million instantiations
+for one expression, and the start call is one expression. It checks every
+collection it reaches, so the nested ones count too:
+
+| Application                                                                   | Cost of the start call | Share of the limit |
+| ----------------------------------------------------------------------------- | ---------------------- | ------------------ |
+| 1,000 routes that need nothing                                                | 0.9 million            | 18 %               |
+| 500 routes with services, parameters, guards, pending and error screens       | 1.6 million            | 32 %               |
+| 1,436 such routes: 500 in the main collection, the others nested three levels | 4.2 million            | 84 %               |
+
+These figures come from generated applications of forty services. Yours depends
+on what its pages, guards and screens read. `npm run type-budget` keeps the
+first two (`start-minimal-routes` and `start-realistic-routes`).
+
+### `TS2589` on `bootstrapCraft`
+
+```text
+error TS2589: Type instantiation is excessively deep and possibly infinite.
+```
+
+On `bootstrapCraft`, `hydrateCraft`, `renderCraft` or `startCraft`, this error
+means that TypeScript stopped before the end of the check. It is not about one
+of your routes, and no message can name one: the compiler writes this error
+itself. The start call is refused, never accepted by mistake.
+
+Splitting the routes into files joined by `loadChildren` does not lower this
+cost, because the start call follows them. What helps:
+
+1. Update `@craft-ts/core`: up to 0.23.0 the cost grew with the square of the
+   length of a collection, and the error came at about 400 short routes, or
+   between 100 and 200 real ones.
+2. Look for a tree of routes nested about a hundred levels deep, which stops
+   TypeScript whatever the number of routes.
+3. Beyond that, split the application into two, each one with its own start
+   call.
 
 ## Pinning a lazy child to its mount path (`.withParent` + `assertChildRouteMounts`)
 
@@ -246,10 +227,8 @@ Notes:
 
 ## A route level is a collection: no inline `children`
 
-The unit CraftTS checks is the **collection**, not the route.
-`require-cascade-route-di-check` asks for one cascade DI check per
-`craftRoutes`, and `require-child-route-mount-check` pins a child collection to
-its parent. A `craftRoute(...)` written inline in `children` is not a
+The unit CraftTS checks is the **collection**, not the route:
+`require-child-route-mount-check` pins a child collection to its parent. A `craftRoute(...)` written inline in `children` is not a
 collection: compiling it would open a level of routes that escapes both
 invariants by construction. Worse, an inline child was never compiled at all,
 so its `canActivate`, `holdUntil`, `pathParams`, `pendingComponent`,
@@ -282,13 +261,12 @@ and building the routes throws
 `Route "parent" declares the child route "child" inline…` for a route written
 outside the typing.
 
-What allowing it inline would cost: a level with no cascade DI check, no
-parent/child mount pin, and a second way to declare a nested route next to
+What allowing it inline would cost: a level with no parent/child mount pin, and a second way to declare a nested route next to
 `children: childRoutes.toRoutes()` and `loadChildren`.
 
 ## See Also
 
 - [Setup](/guide/routing/setup)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` catches a routed component with no check
+- [Architecture rules](/guide/testing/architecture) — assertions on the static graph
 - [Route providers](/guide/routing/route-providers)
 - [Composition boundaries: `sealComponent`](/guide/components/composition-boundaries)

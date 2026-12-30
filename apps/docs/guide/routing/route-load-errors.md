@@ -222,28 +222,14 @@ given to `withRouteLoadError(...)`.
 
 ## DI checks
 
-Route-load error components participate in the same generated DI checks as other error surfaces.
-The Oxlint rule `craft-ts/require-exception-component-di-check` generates
-`RouteExceptionComponentCheckedDI` checks for:
-
-- global `withRouteLoadError(...)` components;
-- route-local `provideRouteLoadErrorComponent(...)` components.
-
-Run Oxlint with `--fix` after adding or changing a route-load error component:
-
-```bash
-npx nx lint your-app --fix
-```
-
-Do not hand-maintain the generated `_Check*DI` blocks.
-
-[Architecture tests](/guide/testing/architecture#assertroutediproofs)
-(`assertRouteDiProofs`) fail if a registered route-load error screen has no
-armed `RouteExceptionComponentCheckedDI`.
+The [start call](/guide/routing/setup) checks route-load error components, global
+(`withRouteLoadError(...)`) and route-local, like every other screen. A missing
+service is named:
+`Missing provider for the X service in the route load error component of path: "local"`.
 
 ## See Also
 
 - [Routing setup](/guide/routing/setup) — `withRetry` on lazy imports
 - [Global error component](/guide/routing/global-error-component)
 - [Non-blocking navigation](/guide/routing/pending-ui)
-- [Architecture rules](/guide/testing/architecture) — `assertRouteDiProofs` keeps the error-screen proof armed
+- [Architecture rules](/guide/testing/architecture) — assertions on the static graph

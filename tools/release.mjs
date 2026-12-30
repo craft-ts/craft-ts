@@ -227,9 +227,11 @@ export function releaseGroupProblems({ nxReleaseProjects, manifests }) {
           continue;
         }
         if (!releasedNames.has(dependency)) continue;
-        if (range === '*' || range === expectedRange) continue;
+        // The release only rewrites the ranges of the packages it publishes: any
+        // other one would hold a stale version once the release is under way.
+        if (range === '*' || (released && range === expectedRange)) continue;
         problems.push(
-          `${path} (${field}) asks ${dependency}@${range}; expected ${expectedRange}${released ? '' : " or '*'"}.`,
+          `${path} (${field}) asks ${dependency}@${range}; expected ${released ? expectedRange : "'*'"}.`,
         );
       }
     }

@@ -73,7 +73,7 @@ describe('demo-ssr architecture', () => {
     assertNoAppConfigRouteCycles(graph.graph);
   });
 
-  it('requires a DI proof on every routed component', () => {
+  it('requires exhaustive route exception handling', () => {
     assertRouteDiProofs(graph.graph);
   });
 

@@ -1,3 +1,4 @@
+import { ɵcreateResourceExceptionReplay } from './resource-exception-replay';
 import {
   createResourceAttemptEvents,
   type ResourceAttemptEvents,
@@ -3250,6 +3251,12 @@ function createQueryRef<
       : undefined;
 
   const attempts = createResourceAttemptEvents<QueryState>();
+  const exceptionReplay = ɵcreateResourceExceptionReplay({
+    setLoaderException,
+    setParamsException: (exception) => methodParamsException.set(exception),
+    target: () => resourceTarget,
+    currentException: () => exceptions().list[0],
+  });
   const wrappedLoader =
     'loader' in queryConfig && queryConfig.loader
       ? ((async (param: QueryLoaderParams<QueryParams>) => {
@@ -3269,6 +3276,7 @@ function createQueryRef<
               : methodInvocationHostTags.get(methodSequence);
           const loaderParam = { ...param, params: rawParams } as typeof param;
           setLoaderException(undefined, getIdentifierFromParams(rawParams));
+          const noteException = exceptionReplay.attempt();
 
           try {
             const executeLoader = () =>
@@ -3294,7 +3302,7 @@ function createQueryRef<
             if (step.kind === 'shortCircuit') {
               attempts.noteFailure(param.abortSignal, step.exception);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
+              noteException(
                 enrichResourceException(step.exception, {
                   scope: 'loader',
                   identifier: exceptionId,
@@ -3316,7 +3324,7 @@ function createQueryRef<
             if (isCraftException(result)) {
               attempts.noteFailure(param.abortSignal, result);
               const exceptionId = getIdentifierFromParams(rawParams);
-              setLoaderException(
+              noteException(
                 enrichResourceException(result, {
                   scope: 'loader',
                   identifier: exceptionId,
@@ -3345,7 +3353,7 @@ function createQueryRef<
               if (!parsed.accepted) {
                 attempts.noteFailure(param.abortSignal, parsed.exception);
                 const exceptionId = getIdentifierFromParams(rawParams);
-                setLoaderException(
+                noteException(
                   enrichResourceException(parsed.exception, {
                     scope: 'loader',
                     identifier: exceptionId,
@@ -3365,7 +3373,7 @@ function createQueryRef<
             }
 
             const successId = getIdentifierFromParams(rawParams);
-            setLoaderException(undefined, successId);
+            noteException(undefined, successId);
             if (!param.abortSignal.aborted && invocationHostTags)
               ɵnotifyQueryMethodInvocation({
                 hostTags: invocationHostTags,
@@ -3591,6 +3599,7 @@ function createQueryRef<
         : ɵcreatePrimitiveResourceRuntimeContext(
             'query',
             resourceTarget as any,
+            exceptionReplay,
           ),
       name,
       attempts.events,

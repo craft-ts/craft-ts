@@ -6,6 +6,7 @@
 
 import { CRAFT_NODE } from '../vnode';
 import {
+  ɵinputReadersOf,
   ɵrunCraftCleanups,
   ɵcraftEffectRef,
   ɵcurrentReserve,
@@ -201,7 +202,7 @@ export class ComponentRenderedNode implements RenderedNode {
     const ownScope = scopeIdFor(
       definition.scopeDefinition,
       definition.name,
-      context.ssr?.scopeNames,
+      context.scopeNames ?? context.ssr?.scopeNames,
     );
     this.traceState = { renderCount: 0 };
     const componentRenderContext = childContext(context, {
@@ -529,7 +530,11 @@ export class ComponentRenderedNode implements RenderedNode {
     reportUnreadInputs(
       this.component[CRAFT_COMPONENT].name,
       this.inputsHandler.unreadKeys(),
-      this.component[CRAFT_COMPONENT].template,
+      [
+        this.component[CRAFT_COMPONENT].template,
+        // The inputs object itself, as `withProviders((inputs) => …)` got it.
+        ...ɵinputReadersOf(this.templateArgs[0] as object),
+      ],
     );
   }
 

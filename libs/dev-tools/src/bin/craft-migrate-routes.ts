@@ -46,7 +46,8 @@ function parseArgs(argv: string[]): CliOptions {
         process.exit(0);
         break;
       default:
-        if (argument.startsWith('-')) throw new Error(`Unknown argument: ${argument}`);
+        if (argument.startsWith('-'))
+          throw new Error(`Unknown argument: ${argument}`);
         files.push(argument);
     }
   }
@@ -65,7 +66,7 @@ Options:
   --check                      Fail when legacy Routes collections remain.
   --collection-name <name>    Override the inferred craftRoutes name.
   --parent-mount <path>        Pin the collection with ParentRoutes<path>.
-  --parent-names <a,b>         Named providers inherited at the mount point.
+  --parent-names <a,b>         Ignored: the start call checks providers.
   --json <path>                Write the complete migration report as JSON.
   --fail-on-manual             Fail when manual diagnostics are emitted.
 `);

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { hydrateCraft, renderCraft } from '@craft-ts/component';
-import { provideComponentRegister, runInCraftContext } from '@craft-ts/core';
+import {
+  provideComponentRegister,
+  runInCraftContext,
+  withProviders,
+} from '@craft-ts/core';
 import { ɵinjectCraftPrimitiveRegistry } from '@craft-ts/core/internal';
 import { appConfig } from './app/app.config';
 import { DEMO_SECURITY_POLICY } from './app/security-policy';
@@ -104,7 +108,7 @@ describe('CraftTS SSR hydration and lazy routes', () => {
   it('keeps transferring when server and client draw other ordinals', async () => {
     window.history.replaceState({}, '', '/data');
     const rendered = await renderCraft({
-      config: drawingOrdinals(appConfig, 3),
+      config: appConfig.pipe(withProviders(() => [drawingOrdinals(3)])),
       url: '/data',
       securityPolicy: DEMO_SECURITY_POLICY,
     });
@@ -122,7 +126,7 @@ describe('CraftTS SSR hydration and lazy routes', () => {
 
     document.body.innerHTML = rendered.html;
     const hydrated = hydrateCraft({
-      config: drawingOrdinals(appConfig, 7),
+      config: appConfig.pipe(withProviders(() => [drawingOrdinals(7)])),
       host: document.querySelector('craft-root') ?? undefined,
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -140,15 +144,7 @@ describe('CraftTS SSR hydration and lazy routes', () => {
   });
 });
 
-function drawingOrdinals(
-  config: { readonly providers: readonly unknown[] },
-  stride: number,
-) {
+function drawingOrdinals(stride: number) {
   let ordinal = 0;
-  return {
-    providers: [
-      ...config.providers,
-      provideComponentRegister({ next: () => (ordinal += stride) }),
-    ],
-  };
+  return provideComponentRegister({ next: () => (ordinal += stride) });
 }

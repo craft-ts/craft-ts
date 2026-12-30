@@ -1,3 +1,7 @@
+---
+description: "Type-checked translations: a missing key or locale entry and a wrong parameter fail before the application runs."
+---
+
 # Type-safe i18n
 
 `@craft-ts/i18n` is the CraftTS i18n integration. The catalogue remains a plain
@@ -45,12 +49,16 @@ A key is its dotted path: `order.total` reaches
 - [Tokens](./tokens.md) — the shipped semantic tokens, and how to add your own.
 - [The runtime](./runtime.md) — `createI18nRuntime`, `t`, `bind`, lazy locales.
 
-Two checks belong in CI, and `craft create` wires both:
+Two checks belong in CI:
 
 ```bash
-npm run i18n:check
+npm run typecheck
 npm run i18n:test
 ```
+
+`npm run i18n:check` type-checks `tsconfig.app.json` and nothing else. It is
+there for a project whose CI does not already type-check it; a project generated
+by `craft create` does, so its workflow leaves it out.
 
 A working example lives in the demo, at `apps/demo/src/app/examples/i18n/`.
 
@@ -78,10 +86,11 @@ position, so `p('Total: ' + t('cart.total'))`, ``span(`Total: ${amount}`)``,
 a children array are reported too. It also follows local helpers and label
 tables when their results feed presentation fields such as `label`, `kind`,
 `text`, `meta` or `hint`; this catches copy prepared in a view model before the
-component renders it. An imported helper cannot be followed: it is reported when
-the lint has type information and the call returns a `string`, whatever the
-helper is called. A call without arguments reads state and is not reported.
-Without types the rule says nothing about it. Only what carries letters counts: `first + ' ' + last`
+component renders it. With type information, a call to an imported helper is
+followed into its module: it is reported when its body returns written text (a
+literal, a template, a label table), whatever the helper is called. A price, a
+date or an identifier is data and is not reported, and neither is a helper whose
+body is not available. Only what carries letters counts: `first + ' ' + last`
 is glue between values, not copy. Dynamic business values, `i18n.t(...)`, its
 key and parameters, a generator child and catalogue files are accepted. Server files and tests are excluded so
 technical messages and assertions can remain literal. The rule stays separate

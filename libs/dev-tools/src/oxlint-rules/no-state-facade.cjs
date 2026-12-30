@@ -55,9 +55,16 @@ function isCallableStateFacadeInterface(body) {
 }
 
 function hasMutationMembers(type) {
+  // A type literal lists its members in `members`, an interface in `body`. The
+  // other parts of an intersection (a function type, a reference) list none.
+  const members =
+    type.type === 'TSTypeLiteral'
+      ? type.members
+      : type.type === 'TSInterfaceBody'
+        ? type.body
+        : [];
   const methods = new Set(
-    // A type literal lists its members in `members`, an interface in `body`.
-    (type.members ?? type.body)
+    members
       .map((member) => getMemberName(member.key))
       .filter((name) => MUTATION_METHODS.has(name)),
   );

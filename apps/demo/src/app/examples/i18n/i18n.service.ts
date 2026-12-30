@@ -1,4 +1,9 @@
-import { craftComputed, craftService, state, craftMethod } from '@craft-ts/core';
+import {
+  craftComputed,
+  craftService,
+  state,
+  craftMethod,
+} from '@craft-ts/core';
 import {
   compactNumber,
   dateLong,
@@ -55,7 +60,6 @@ export const { ClientCurrency, provideClientCurrency } = craftService(
         });
       },
     );
-
   },
 );
 
@@ -189,6 +193,11 @@ const englishCatalog = defineCatalog({
       one: msg`${orderCount} item is in the order.`,
       other: msg`${orderCount} items are in the order.`,
     }),
+    cart: plural(orderCount, {
+      one: msg`Your cart holds ${orderCount} item.`,
+      other: msg`Your cart holds ${orderCount} items.`,
+    }),
+    addToCart: msg`Add one item`,
     status: msg`Order status: ${orderStatus}.`,
     metrics: msg`Revenue ${revenue}, ${visitorCount} visitors and a ${conversionRate} conversion rate.`,
     dates: msg`Short date: ${shortDate}; timestamp: ${timestamp}.`,
@@ -213,6 +222,12 @@ const frenchCatalog = defineLocaleLike(englishLocale, 'fr-FR', {
       many: msg`${orderCount} articles sont dans la commande.`,
       other: msg`${orderCount} articles sont dans la commande.`,
     }),
+    cart: plural(orderCount, {
+      one: msg`Votre panier contient ${orderCount} article.`,
+      many: msg`Votre panier contient ${orderCount} articles.`,
+      other: msg`Votre panier contient ${orderCount} articles.`,
+    }),
+    addToCart: msg`Ajouter un article`,
     status: msg`Statut de la commande : ${orderStatus}.`,
     metrics: msg`${visitorCount} visiteurs, un revenu de ${revenue} et un taux de conversion de ${conversionRate}.`,
     dates: msg`Date courte : ${shortDate} ; horodatage : ${timestamp}.`,

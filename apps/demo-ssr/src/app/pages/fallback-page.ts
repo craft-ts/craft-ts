@@ -1,5 +1,6 @@
 import {
   article,
+  content,
   craftComponent,
   div,
   h2,
@@ -16,7 +17,7 @@ import {
   query,
   settled,
 } from '@craft-ts/core';
-import { page } from './page-layout';
+import { PageLayout } from './page-layout';
 import { page as pageStyle } from '../ssr-lab.style';
 
 export const { SsrFallbackPageView, provideSsrFallbackPageView } = craftService(
@@ -42,43 +43,53 @@ export const { SsrFallbackPageView, provideSsrFallbackPageView } = craftService(
 );
 
 export const FallbackPage = craftComponent('SsrFallbackPage', () =>
-  page(
-    'Route SSR : `fallback`',
-    'Shell serveur, contenu différé',
-    'Le serveur rend la structure et le pending block. La query est autorisée à démarrer côté serveur, mais la page peut répondre avec son fallback sans la bloquer.',
-    [
-      asyncStateNode(SsrFallbackPageView.deferredData, {
-        loading: () =>
-          div({ class: pageStyle.pendingBox }, [
-            span('Le bloc différé arrive après le rendu…'),
-            div({ class: pageStyle.skeleton }),
+  PageLayout({
+    eyebrow: 'Route SSR : `fallback`',
+    heading: 'Shell serveur, contenu différé',
+    intro:
+      'Le serveur rend la structure et le pending block. La query est autorisée à démarrer côté serveur, mais la page peut répondre avec son fallback sans la bloquer.',
+    body: content(() =>
+      div({ class: pageStyle.waitingSections }, [
+        asyncStateNode(SsrFallbackPageView.deferredData, {
+          loading: () =>
+            div({ class: pageStyle.pendingBox }, [
+              span('Le bloc différé arrive après le rendu…'),
+              div({ class: pageStyle.skeleton }),
+            ]),
+          exception: {
+            HttpError: () =>
+              p(
+                { class: pageStyle.muted },
+                'Le bloc différé est indisponible.',
+              ),
+          },
+        }),
+        section({ class: pageStyle.grid }, [
+          article({ class: pageStyle.card, 'data-ssrCard': 'accent' }, [
+            span(
+              { class: pageStyle.badge, 'data-ssrBadge': 'fallback' },
+              'SSR fallback',
+            ),
+            h2({ class: pageStyle.cardTitle }, 'Le shell est immédiat'),
+            p(
+              { class: pageStyle.text },
+              'Le titre et cette carte sont dans la réponse initiale.',
+            ),
+            span(SsrFallbackPageView.message).pipe(
+              pendingNode({ ssr: 'fallback' }),
+            ),
           ]),
-      }),
-      section({ class: pageStyle.grid }, [
-        article({ class: pageStyle.card, 'data-ssrCard': 'accent' }, [
-          span(
-            { class: pageStyle.badge, 'data-ssrBadge': 'fallback' },
-            'SSR fallback',
-          ),
-          h2({ class: pageStyle.cardTitle }, 'Le shell est immédiat'),
-          p(
-            { class: pageStyle.text },
-            'Le titre et cette carte sont dans la réponse initiale.',
-          ),
-          span(SsrFallbackPageView.message).pipe(
-            pendingNode({ ssr: 'fallback' }),
-          ),
-        ]),
-        article({ class: pageStyle.card }, [
-          h2({ class: pageStyle.cardTitle }, 'Quand choisir ce mode ?'),
-          p(
-            { class: pageStyle.text },
-            'Pour un widget secondaire qui peut apparaître après le premier rendu sans bloquer le document.',
-          ),
+          article({ class: pageStyle.card }, [
+            h2({ class: pageStyle.cardTitle }, 'Quand choisir ce mode ?'),
+            p(
+              { class: pageStyle.text },
+              'Pour un widget secondaire qui peut apparaître après le premier rendu sans bloquer le document.',
+            ),
+          ]),
         ]),
       ]),
-    ],
-  ),
+    ),
+  }),
 ).pipe(withProviders(() => [provideSsrFallbackPageView()]));
 
 function hasMessage(value: unknown): value is { message: string } {

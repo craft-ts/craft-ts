@@ -1,6 +1,12 @@
 import { craftComponent, div, span, type Input } from '@craft-ts/component';
 import { assign, unit } from '@craft-ts/style';
 import { alert, meter, meterVars } from './components.style';
+import {
+  craftComputed,
+  craftService,
+  withProviders,
+  type CraftServiceInput,
+} from '@craft-ts/core';
 
 /** A banner whose accent colour is one variable written by the tone axis. */
 export const DsAlert = craftComponent(
@@ -20,6 +26,21 @@ export const DsAlert = craftComponent(
 );
 
 export type DsAlert = typeof DsAlert;
+
+const { DsMeterView, provideDsMeterView } = craftService(
+  { name: 'dsMeterView', providedIn: 'toProvide' },
+  function* (inputs: {
+    readonly $provided: {
+      readonly value: CraftServiceInput<number>;
+      readonly caption: CraftServiceInput<string>;
+    };
+  }) {
+    const { value, caption } = inputs.$provided;
+    yield* craftComputed('label', function* () {
+      return `${yield* caption()} — ${yield* value()}%`;
+    });
+  },
+);
 
 /** A progress meter whose dynamic width is emitted through a custom property. */
 export const DsMeter = craftComponent(
@@ -48,10 +69,12 @@ export const DsMeter = craftComponent(
           }),
         ],
       ),
-      span({ class: meter.label }, function* () {
-        return `${yield* inputs.caption()} — ${yield* inputs.value()}%`;
-      }),
+      span({ class: meter.label }, DsMeterView.label),
     ]),
+).pipe(
+  withProviders(({ value, caption }) => [
+    provideDsMeterView({ value, caption }),
+  ]),
 );
 
 export type DsMeter = typeof DsMeter;

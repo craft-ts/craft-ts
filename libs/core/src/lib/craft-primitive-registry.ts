@@ -45,6 +45,8 @@ export type CraftPrimitiveEntry = Readonly<{
   read(): unknown;
   write(value: unknown): void;
   restoreError?(error: unknown): void;
+  /** Puts a recorded Craft exception back, for a replay. */
+  restoreException?(marker: CraftExceptionMarker): void;
   status?(): string;
   error?(): unknown;
   /**
@@ -114,6 +116,19 @@ function craftExceptionMarker(exception: unknown): CraftExceptionMarker {
 }
 
 /**
+ * An error of any realm. The `DOMException` of an iframe is no instance of this
+ * `Error`, and its name and message are getters a plain copy would lose.
+ */
+function isErrorObject(value: object): value is Error {
+  return (
+    value instanceof Error ||
+    /^\[object (Error|DOMException)\]$/.test(
+      Object.prototype.toString.call(value),
+    )
+  );
+}
+
+/**
  * A copy that survives JSON: errors keep their name and message, cycles and
  * functions are dropped, an invalid Date becomes the string `'Invalid Date'`
  * (what `String()` gives it) instead of failing the whole capture.
@@ -131,7 +146,7 @@ function toJsonSafe(value: unknown, seen: WeakSet<object>): unknown {
   if (seen.has(value)) return undefined;
   seen.add(value);
   try {
-    if (value instanceof Error) {
+    if (isErrorObject(value)) {
       return { name: value.name, message: value.message };
     }
     if (value instanceof Date)
@@ -345,7 +360,16 @@ class CraftPrimitiveRegistryState {
     snapshot: CraftPrimitiveSnapshot,
     metadata?: CraftPrimitiveRestoreMetadata,
   ): void {
-    for (const [address, value] of Object.entries(snapshot)) {
+    // A thrown error leaves no readable value: its address is only in the
+    // metadata.
+    const failures = Object.keys(metadata ?? {}).filter(
+      (address) =>
+        !(address in snapshot) && metadata?.[address]?.error !== undefined,
+    );
+    for (const [address, value] of [
+      ...Object.entries(snapshot),
+      ...failures.map((address) => [address, undefined] as const),
+    ]) {
       this.replaySnapshotValues.set(address, value);
       const result = metadata?.[address];
       if (result) this.replaySnapshotMetadata.set(address, result);
@@ -486,7 +510,21 @@ class CraftPrimitiveRegistryState {
     value: unknown,
     metadata?: Readonly<{ status?: string; error?: unknown }>,
   ): void {
-    if (metadata?.status === 'error' && entry.restoreError) {
+    // A replay also says how the primitive ended. `write` cannot put a failure
+    // back: it ignores markers, so that a snapshot or a checkpoint never does.
+    const failed =
+      metadata?.status === 'exception' || metadata?.status === 'error';
+    if (
+      metadata?.status === 'exception' &&
+      entry.restoreException &&
+      ɵisCraftExceptionMarker(value)
+    ) {
+      ɵwithCraftReplay(() => entry.restoreException?.(value));
+    } else if (
+      failed &&
+      entry.restoreError &&
+      (metadata.status === 'error' || metadata.error !== undefined)
+    ) {
       ɵwithCraftReplay(() => entry.restoreError!(metadata.error));
     } else {
       ɵwithCraftReplay(() => entry.write(value));
@@ -547,6 +585,7 @@ type RegisterOptions = Readonly<{
   read(): unknown;
   write(value: unknown): void;
   restoreError?(error: unknown): void;
+  restoreException?(marker: CraftExceptionMarker): void;
   reload?(): boolean;
   status?(): string;
   error?(): unknown;
@@ -629,6 +668,9 @@ export function ɵregisterCraftPrimitive(
       read: options.read,
       write: options.write,
       ...(options.restoreError ? { restoreError: options.restoreError } : {}),
+      ...(options.restoreException
+        ? { restoreException: options.restoreException }
+        : {}),
       ...(options.reload ? { reload: options.reload } : {}),
       ...(options.status ? { status: options.status } : {}),
       ...(options.error ? { error: options.error } : {}),
@@ -653,16 +695,24 @@ export function ɵregisterCraftPrimitive(
     options.kind !== 'queryParams'
       ? (options.injector ?? ɵcurrentInjector())
       : undefined;
-  let previous: Readonly<{ value: unknown; status?: string; error?: unknown }>;
+  type Observed = Readonly<{
+    value: unknown;
+    status?: string;
+    error?: unknown;
+    exception?: unknown;
+  }>;
+  const observe = (): Observed => ({
+    value: options.read(),
+    ...(options.status ? { status: options.status() } : {}),
+    ...(options.error ? { error: options.error() } : {}),
+    ...(options.exception ? { exception: options.exception() } : {}),
+  });
+  let previous: Observed;
   let hasPrevious = false;
   try {
     // Only changeWatch owns these dependencies. Subscribing the registering
     // component here would recreate an inline query whenever it settles.
-    previous = untracked(() => ({
-      value: options.read(),
-      ...(options.status ? { status: options.status() } : {}),
-      ...(options.error ? { error: options.error() } : {}),
-    }));
+    previous = untracked(observe);
     hasPrevious = true;
   } catch {
     // An unsettled resource becomes observable once its value is readable.
@@ -670,17 +720,9 @@ export function ɵregisterCraftPrimitive(
   const changeWatch = effectInjector
     ? ɵdataEffect(
         () => {
-          let current: Readonly<{
-            value: unknown;
-            status?: string;
-            error?: unknown;
-          }>;
+          let current: Observed;
           try {
-            current = {
-              value: options.read(),
-              ...(options.status ? { status: options.status() } : {}),
-              ...(options.error ? { error: options.error() } : {}),
-            };
+            current = observe();
           } catch {
             return;
           }
@@ -692,14 +734,16 @@ export function ɵregisterCraftPrimitive(
           if (
             Object.is(previous.value, current.value) &&
             previous.status === current.status &&
-            Object.is(previous.error, current.error)
+            Object.is(previous.error, current.error) &&
+            Object.is(previous.exception, current.exception)
           )
             return;
           previous = current;
           if (
             options.kind !== 'state' &&
             current.status !== 'resolved' &&
-            current.status !== 'error'
+            current.status !== 'error' &&
+            current.status !== 'exception'
           )
             return;
           registry.publishChange(address);

@@ -134,6 +134,7 @@ function createWorld(keepStoredFor = 60_000) {
     UsersCache,
     UsersList,
     UserDetail,
+    provideUsersCache,
     providers: () => [
       provideUsersCache(),
       provideUsersList(),
@@ -370,7 +371,8 @@ describe('insertEntityCacheStorage', () => {
   describe('types', () => {
     const cacheWorld = createWorld();
     type UsersCache = typeof cacheWorld.UsersCache;
-    const provideCache = cacheWorld.providers()[0];
+    // Named, not `providers()[0]`: that entry could be any of the three.
+    const provideCache = cacheWorld.provideUsersCache();
     const providePersister = provideStoragePersister(function* () {
       return yield* LocalStoragePersister();
     });

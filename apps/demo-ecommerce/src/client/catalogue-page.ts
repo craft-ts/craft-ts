@@ -22,12 +22,17 @@ import {
   craftSleep,
   isCraftException,
   query,
+  deepYieldable,
 } from '@craft-ts/core';
 import { searchCatalog } from './api';
 import { Cart, PromoClock } from './shop-state';
 import { catalogueQueryParams } from './catalogue-query-params';
 import { pricingOf } from './pricing';
-import { StorefrontView, provideStorefrontView } from './storefront-view';
+import {
+  productCardOf,
+  provideStorefrontView,
+  StorefrontView,
+} from './storefront-view';
 import { productCard, promoBanner } from './storefront-parts';
 
 /** Le catalogue n'a pas répondu : ce n'est pas « aucun résultat ». */
@@ -37,7 +42,7 @@ const catalogUnavailable = () =>
 export const { SearchView, provideSearchView } = craftService(
   { name: 'searchView', providedIn: 'toProvide' },
   function* () {
-    yield* query(
+    const searchQuery = yield* query(
       'searchQuery',
       {
         params: function* () {
@@ -63,14 +68,21 @@ export const { SearchView, provideSearchView } = craftService(
         // minimal de l'indicateur, et un clic sur la page affichée y échouerait.
         yield* craftComputed('shownPage', function* () {
           const found = yield* resource.value();
+          const page = found?.page ?? 1;
+          const pageCount = found?.pageCount ?? 1;
+          const total = found?.total ?? 0;
           return {
-            page: found?.page ?? 1,
-            pageCount: found?.pageCount ?? 1,
-            total: found?.total ?? 0,
+            page,
+            pageCount,
+            total,
+            summaryLabel: `Page ${page} sur ${pageCount} · ${total} produit${total > 1 ? 's' : ''}`,
           };
         });
       },
     );
+    yield* craftComputed('foundCards', function* () {
+      return (yield* searchQuery.settledValue()).items.map(productCardOf);
+    });
   },
 );
 
@@ -78,7 +90,7 @@ export const CataloguePage = craftComponent(
   'EcommerceCataloguePage',
   function* () {
     const { storeQuery } = yield* StorefrontView();
-    const { searchQuery } = yield* SearchView();
+    const { searchQuery, foundCards } = yield* SearchView();
     const cart = yield* Cart();
     const filters = yield* catalogueQueryParams();
     const { promoNow } = yield* PromoClock();
@@ -95,12 +107,6 @@ export const CataloguePage = craftComponent(
         ? wanted
         : 'all';
     });
-    const visibleProducts = yield* craftComputed(
-      'visibleProducts',
-      function* () {
-        return (yield* searchQuery.settledValue()).items;
-      },
-    );
     const firstLoad = yield* craftComputed('firstLoad', function* () {
       return (yield* searchQuery.status()) === 'loading';
     });
@@ -121,9 +127,7 @@ export const CataloguePage = craftComponent(
           type: 'search',
           'aria-label': 'Rechercher un produit',
           placeholder: 'Rechercher un produit',
-          value: function* () {
-            return yield* filters.q();
-          },
+          value: filters.q,
           input(event) {
             const value = event.currentTarget.value;
             return filters.search(value);
@@ -153,7 +157,7 @@ export const CataloguePage = craftComponent(
             'Tout',
           ),
           forNode(
-            storeQuery.categories,
+            deepYieldable(storeQuery.categories),
             { track: (category) => category.id },
             (category) =>
               button(
@@ -167,12 +171,10 @@ export const CataloguePage = craftComponent(
                       : 'false';
                   },
                   *click() {
-                    yield* filters.choose((yield* category()).id);
+                    yield* filters.choose(yield* category.id());
                   },
                 },
-                function* () {
-                  return (yield* category()).name;
-                },
+                category.name,
               ),
           ),
         ],
@@ -215,22 +217,17 @@ export const CataloguePage = craftComponent(
                 div(
                   { class: 'grid' },
                   forNode(
-                    visibleProducts,
+                    deepYieldable(foundCards),
                     {
-                      track: (product) => product.id,
+                      track: (card) => card.product.id,
                       empty: () =>
                         p(
                           { class: 'empty-note' },
                           'Aucun produit ne correspond.',
                         ),
                     },
-                    (product) =>
-                      productCard(
-                        cart,
-                        pricing,
-                        storeQuery.categories,
-                        product,
-                      ),
+                    (card) =>
+                      productCard(cart, pricing, storeQuery.categories, card),
                   ),
                 ),
                 nav(
@@ -254,11 +251,10 @@ export const CataloguePage = craftComponent(
                       },
                       '← Précédente',
                     ),
-                    span({ 'aria-live': 'polite' }, function* () {
-                      const { page, pageCount, total } =
-                        yield* searchQuery.shownPage();
-                      return `Page ${page} sur ${pageCount} · ${total} produit${total > 1 ? 's' : ''}`;
-                    }),
+                    span(
+                      { 'aria-live': 'polite' },
+                      deepYieldable(searchQuery.shownPage).summaryLabel,
+                    ),
                     button(
                       'next-page',
                       {

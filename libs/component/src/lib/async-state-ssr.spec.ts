@@ -31,14 +31,16 @@ it('honours the route policy even when only a remote indicator owns the read', a
     ]);
   });
   await expect(
-    renderCraft({ config: { providers: [provideCraftRootComponent(app)] } }),
+    renderCraft({
+      config: { providers: [provideCraftRootComponent(app)] as const },
+    }),
   ).rejects.toBeInstanceOf(CraftUnhandledSsrResolutionError);
   const result = await renderCraft({
     config: {
       providers: [
         provideCraftRootComponent(app),
         provideCraftSsrPolicy({ mode: 'block' }),
-      ],
+      ] as const,
     },
   });
   expect(result.rootHtml).toContain('ready');
@@ -79,7 +81,7 @@ it('never waits for idle and resumes a blocking read on a business failure', asy
       providers: [
         provideCraftRootComponent(app),
         provideCraftSsrPolicy({ mode: 'block', timeoutMs: 500 }),
-      ],
+      ] as const,
     },
   });
   expect(result.rootHtml).toContain('idle');

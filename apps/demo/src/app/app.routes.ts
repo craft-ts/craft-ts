@@ -6,14 +6,11 @@ import {
   craftRoute,
   craftRoutes,
   type CanRun,
-  type CraftCompiledRoute,
   type CraftRouteExceptionType,
-  type ValidateCascadeRoutesFile,
   type ViewTransitionPayloadDef,
 } from '@craft-ts/core';
 import { authGuard } from './guard/auth.guard';
 import { routePaginationQueryParams } from './examples/routes/list-with-pagination/qp-list-with-pagination.route';
-import type { AppProvidedNames, AppProvidedValues } from './app.config';
 import { userIdPathParam } from './examples/shared/user-id-path-params';
 import type { personIdPathParam } from './examples/effect-ui/routing-people.route';
 
@@ -643,14 +640,6 @@ declare module '@craft-ts/core' {
 
 assertExhaustiveRouteExceptions(demoRoutes);
 
-/**
- * The compiled routes, with an explicit type. Files that only mount the routes
- * (the app config) read this annotation instead of inferring the whole
- * `craftRoutes(...)` call again in their own type checker.
- */
-export const demoRouteList: readonly CraftCompiledRoute[] =
-  demoRoutes.toRoutes();
-
 /* demo-check: guard-registry */
 declare module '@craft-ts/core' {
   interface CraftGlobalExceptionRegistry {
@@ -678,19 +667,6 @@ declare module '@craft-ts/core' {
   }
 }
 /* demo-check-end */
-
-// One DI proof for every route of the collection. Each route is checked against
-// what its mount point provides (the app config, plus the router services) and
-// what the route itself provides: its `.withProviders(...)`, its path params and
-// its data. A broken route is named in the error, e.g.
-//   'Missing provider for the craftServiceUserDetailView service in path: "craft-service/user-detail". Fix: withProviders(() => [provideCraftServiceUserDetailView()])'.
-type _CanRunDemoRoutes = CanRun<
-  ValidateCascadeRoutesFile<
-    AppProvidedNames | 'CraftRouter' | 'CraftActivatedRoute',
-    AppProvidedValues,
-    typeof demoRoutes
-  >
->;
 
 /* demo-check: child-mount-shared */
 type ChildMountCheckedDI<

@@ -77,7 +77,8 @@
       "inputs": [
         "{projectRoot}/tsconfig.json",
         "{projectRoot}/tsconfig.architecture.json",
-        "{projectRoot}/architecture/**/*.ts"
+        "{projectRoot}/architecture/**/*.ts",
+        "^production"
       ],
       "cache": true,
       "options": {

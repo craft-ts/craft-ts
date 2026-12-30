@@ -19,6 +19,7 @@ import {
   on$,
   source$,
   state,
+  deepYieldable,
 } from '@craft-ts/core';
 import { buttonUi } from '@craft-ts/ui/style';
 import { example } from '../../shared/example.style';
@@ -47,6 +48,8 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
             return (yield* state()).map((cell, index) => ({
               index,
               label: `${cell.name}: ${cell.actions} action(s)`,
+              testId: `cell-${index}`,
+              actionTestId: `record-cell-action-${index}`,
             }));
           });
         },
@@ -54,6 +57,9 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
     );
 
     yield* state('pipedCount', 0, function* (context) {
+      yield* craftComputed('countLabel', function* () {
+        return `Compteur : ${yield* context.state()}`;
+      });
       yield* craftPipe(
         context,
         function* ({ update }) {
@@ -67,7 +73,10 @@ export const { ReplayMethodsView, provideReplayMethodsView } = craftService(
       );
     });
     const replaySource = yield* source$('replaySource');
-    yield* state('sourceCount', 0, function* ({ update }) {
+    yield* state('sourceCount', 0, function* ({ state: received, update }) {
+      yield* craftComputed('receivedLabel', function* () {
+        return `Événements reçus : ${yield* received()}`;
+      });
       yield* on$(replaySource, () => update((count) => count + 1));
     });
     yield* craftMethod('emitReplaySource', function* () {
@@ -95,32 +104,26 @@ const ReplayMethods = craftComponent('ReplayMethods', () =>
       div(
         { class: example.stack },
         forNode(
-          ReplayMethodsView.cells.cellSummaries,
+          deepYieldable(ReplayMethodsView.cells.cellSummaries),
           { track: (item) => item.index },
           (item) =>
             div(
               {
                 class: example.toolbar,
-                'data-testid': function* () {
-                  return `cell-${(yield* item()).index}`;
-                },
+                'data-testid': item.testId,
               },
               [
-                span(function* () {
-                  return (yield* item()).label;
-                }),
+                span(item.label),
                 button(
                   'recordCellAction',
                   {
                     class: buttonUi.root,
                     'data-variant': 'secondary',
                     type: 'button',
-                    'data-testid': function* () {
-                      return `record-cell-action-${(yield* item()).index}`;
-                    },
+                    'data-testid': item.actionTestId,
                     click: function* () {
                       yield* ReplayMethodsView.cells.recordCellAction(
-                        (yield* item()).index,
+                        yield* item.index(),
                       );
                     },
                   },
@@ -138,10 +141,7 @@ const ReplayMethods = craftComponent('ReplayMethods', () =>
         'Le second membre appelle la méthode exposée par le premier. Rejoue les deux boutons, notamment l’appel composé.',
       ),
       div({ class: example.toolbar }, [
-        span(function* () {
-          const { pipedCount } = yield* ReplayMethodsView();
-          return `Compteur : ${yield* pipedCount()}`;
-        }),
+        span(ReplayMethodsView.pipedCount.countLabel),
         button(
           'pipe-add-one',
           {
@@ -173,10 +173,7 @@ const ReplayMethods = craftComponent('ReplayMethods', () =>
         'Cette action émet sur une source Craft ; son compteur confirme que le consommateur a reçu l’événement.',
       ),
       div({ class: example.toolbar }, [
-        span(function* () {
-          const { sourceCount } = yield* ReplayMethodsView();
-          return `Événements reçus : ${yield* sourceCount()}`;
-        }),
+        span(ReplayMethodsView.sourceCount.receivedLabel),
         button(
           'source-emit',
           {

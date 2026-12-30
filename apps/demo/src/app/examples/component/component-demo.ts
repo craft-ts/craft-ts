@@ -17,6 +17,9 @@ import {
   isGenerator,
   state,
   craftMethod,
+  craftComputed,
+  deepYieldable,
+  type CraftServiceInput,
 } from '@craft-ts/core';
 import { componentUi } from './component-demos.style';
 import { buttonUi } from '@craft-ts/ui/style';
@@ -31,6 +34,20 @@ interface DemoUser {
   readonly name: string;
 }
 
+// The label belongs to the card, not to the list: a list that builds new row
+// objects renders every existing card again each time one user is added.
+const { UserCardView, provideUserCardView } = craftService(
+  { name: 'userCardView', providedIn: 'toProvide' },
+  function* (inputs: {
+    readonly $provided: { readonly user: CraftServiceInput<DemoUser> };
+  }) {
+    const { user } = inputs.$provided;
+    yield* craftComputed('removeLabel', function* () {
+      return `Remove ${(yield* user()).name}`;
+    });
+  },
+);
+
 const userCard = craftComponent(
   'userCard',
   (inputs: {
@@ -40,14 +57,10 @@ const userCard = craftComponent(
     div(
       {
         class: componentUi.user,
-        'data-user-id': function* () {
-          return (yield* inputs.user()).id;
-        },
+        'data-user-id': deepYieldable(inputs.user).id,
       },
       [
-        span(function* () {
-          return (yield* inputs.user()).name;
-        }),
+        span(deepYieldable(inputs.user).name),
         button(
           'removeUser',
           {
@@ -57,15 +70,13 @@ const userCard = craftComponent(
             *click() {
               yield* emitRemove(inputs.onRemove, yield* inputs.user());
             },
-            'aria-label': function* () {
-              return `Remove ${(yield* inputs.user()).name}`;
-            },
+            'aria-label': UserCardView.removeLabel,
           },
           'Remove',
         ),
       ],
     ),
-);
+).pipe(withProviders(({ user }) => [provideUserCardView({ user })]));
 
 export const { ComponentDemoView, provideComponentDemoView } = craftService(
   { name: 'componentDemoView', providedIn: 'toProvide' },

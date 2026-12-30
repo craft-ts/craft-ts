@@ -7,13 +7,13 @@ import {
 type ArchitectureGraph = ReturnType<typeof createArchitectureGraph>;
 
 // #region example
-export function keepEveryRouteDiProofArmed(graph: ArchitectureGraph) {
+export function keepExceptionHandlingComplete(graph: ArchitectureGraph) {
   assertRouteDiProofs(graph.graph);
 }
 // #endregion example
 
 describe('guide/testing/architecture/route-di-proofs.md #example', () => {
   it('keeps the documented assertion type-safe', () => {
-    expect(keepEveryRouteDiProofArmed).toEqual(expect.any(Function));
+    expect(keepExceptionHandlingComplete).toEqual(expect.any(Function));
   });
 });

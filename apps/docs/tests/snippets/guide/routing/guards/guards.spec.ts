@@ -4,6 +4,7 @@ import { renderCraftComponent } from '@craft-ts/component/testing';
 import {
   craftUse,
   provideCraftRouter,
+  type CraftCompiledRoute,
   type CraftRouteExceptionType,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
@@ -196,10 +197,12 @@ const { CurrentUser, provideCurrentUser } = craftService(
 );
 
 const ProfilePage = craftComponent('ProfilePage', () =>
-  heading(function* () {
-    const user = yield* CurrentUser();
-    return `Profile of ${user.name}`;
-  }),
+  heading([
+    'Profile of ',
+    function* () {
+      return (yield* CurrentUser()).name;
+    },
+  ]),
 );
 
 export const { profileRoutes } = craftRoutes('profile', [
@@ -249,7 +252,7 @@ export const { betaRoutes } = craftRoutes('beta', [
 ]);
 // #endregion can-match
 
-async function mount(routes: ReturnType<typeof adminRoutes.toRoutes>) {
+async function mount(routes: CraftCompiledRoute[]) {
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: provideCraftRouter(routes) as never,
   });

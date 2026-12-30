@@ -125,6 +125,8 @@ Each handler receives a context and returns an outcome constructor:
 A redirect and `stay()` **replace** the history entry of the refused address, so Back does not
 return to it. No [navigation blocker](./navigation-behaviour.md#block-a-navigation-router-block) holds
 them. A navigation the handler calls itself (`navigate`, `navigateByUrl`) is an ordinary one.
+A blocker can therefore hold it: with `noop()` after it, the page of a live guard that refuses would
+stay on screen. Answer a refusal with a redirect, and keep unsaved work with `insertPersisted`.
 
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
@@ -193,11 +195,9 @@ from the routes becomes circular as soon as a page uses `CraftRouterLink`.
 }
 ```
 
-The descriptor is checked independently with the O(1)
-`RouteExceptionComponentCheckedDI`; it is not part of the routed component's
-`RouteCheckedDI` proof.
-[Architecture tests](/guide/testing/architecture#assertroutediproofs) fail if
-that proof is missing or not armed with `CanRun`.
+The [start call](/guide/routing/setup) checks the component of the descriptor with
+the services of the route. A missing one is named with its screen:
+`Missing provider for the X service in the USER_DISABLED screen of path: "users/:userId"`.
 
 ### Handler using a craft service
 
@@ -210,7 +210,7 @@ that proof is missing or not armed with `CanRun`.
 }
 ```
 
-Dependencies yielded by handlers participate in route DI checking, like dependencies yielded by
+Dependencies yielded by handlers participate in the route check, like dependencies yielded by
 guards and held queries.
 
 ## Exhaustiveness

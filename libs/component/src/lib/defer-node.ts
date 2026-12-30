@@ -1,4 +1,4 @@
-import { CRAFT_NODE } from './render/vnode';
+import { ɵpipeableNode } from './render/vnode';
 import type { CraftComponent, PropsOf } from './types';
 import type { ComponentDepsOf, CraftLazyLoadHelpers } from '@craft-ts/core';
 import type {
@@ -178,14 +178,13 @@ function createDeferNode<Loaded>(
       );
     });
 
-  return {
+  return ɵpipeableNode({
     kind: 'defer',
-    [CRAFT_NODE]: true,
     loader,
     resolve,
     trigger: options.trigger ?? 'idle',
     placeholder: options.placeholder,
     loading: options.loading,
     error: options.error,
-  };
+  });
 }

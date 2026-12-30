@@ -1,21 +1,9 @@
 # Pending UI, view transitions & exhaustive exceptions
 
-## Verifying a pending component's DI
+## Pending and error screen dependencies
 
-A pending skeleton is a real component that injects things such as route params, a payload, or
-monitoring. Verify it independently with the per-component `RouteCheckedDI`:
-
-```ts
-type _CheckPendingDI = RouteCheckedDI<
-  ComponentDepsOf<(typeof import('./user-skeleton'))['default']>,
-  'UserUserIdParams',
-  AppValues,
-  'pending component: user/:userId'
->;
-type _CanRunPending = CanRun<_CheckPendingDI>;
-```
-
-The Oxlint rule `require-pending-component-di-check` generates and refreshes this block on `--fix`.
+The call that starts the app checks them. Write no proof: provide what its message names
+(`... in the pending component of path: "..."`).
 
 ## View transitions and exhaustive exceptions
 

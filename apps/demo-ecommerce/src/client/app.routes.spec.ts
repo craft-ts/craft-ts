@@ -112,16 +112,35 @@ describe('demo e-commerce pages', () => {
       timeout: 5_000,
     });
   const button = (name: string) =>
-    vi.waitFor(() => {
-      const found = [
-        ...element.querySelectorAll<HTMLButtonElement>('button'),
-      ].find(
-        (candidate) =>
-          candidate.textContent?.trim() === name && !candidate.disabled,
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
+    vi.waitFor(
+      () => {
+        const found = [
+          ...element.querySelectorAll<HTMLButtonElement>('button'),
+        ].find(
+          (candidate) =>
+            candidate.textContent?.trim() === name && !candidate.disabled,
+        );
+        expect(found).toBeDefined();
+        return found!;
+      },
+      { timeout: 5_000 },
+    );
+  const addCroissant = async () => {
+    open('/produit/croissant');
+    const add = await vi.waitFor(
+      () => {
+        const found = [...element.querySelectorAll('button')].find(
+          (candidate) =>
+            candidate.textContent?.trim().startsWith('Ajouter au panier'),
+        );
+        expect(found).toBeDefined();
+        return found!;
+      },
+      { timeout: 5_000 },
+    );
+    add.click();
+    CraftTestBed.tick();
+  };
 
   it.each([
     ['/', 'Du bon, tout simplement.'],
@@ -157,6 +176,36 @@ describe('demo e-commerce pages', () => {
     expect(card('Espresso')).not.toContain('Promo');
   });
 
+  it('links each card to its product page, a formula to its composer', async () => {
+    open('/');
+    await shows('Espresso');
+    const links = (name: string) => {
+      const card = [...element.querySelectorAll('.card')].find(
+        (candidate) =>
+          candidate.querySelector('.card-title')?.textContent === name,
+      );
+      return [...(card?.querySelectorAll('a') ?? [])].map((link) => [
+        link.getAttribute('aria-label') ?? link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]);
+    };
+
+    expect(links('Espresso')).toEqual([
+      ['Voir Espresso', '/produit/espresso'],
+      ['Espresso', '/produit/espresso'],
+    ]);
+    expect(links('La pause café')).toEqual([
+      ['Voir La pause café', '/formule/pause-cafe'],
+      ['La pause café', '/formule/pause-cafe'],
+      ['Composer →', '/formule/pause-cafe'],
+    ]);
+
+    element.querySelector<HTMLAnchorElement>('.card a.add-button')?.click();
+    CraftTestBed.tick();
+    await shows('Composez votre formule');
+    expect(window.location.pathname).toBe('/formule/pause-cafe');
+  });
+
   it('signs a member of the team in, then out', async () => {
     const [account] = demoAccounts;
     open('/connexion');
@@ -186,16 +235,7 @@ describe('demo e-commerce pages', () => {
       return (await response.json()).lines;
     };
 
-    open('/produit/croissant');
-    const add = await vi.waitFor(() => {
-      const found = [...element.querySelectorAll('button')].find((candidate) =>
-        candidate.textContent?.trim().startsWith('Ajouter au panier'),
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
-    add.click();
-    CraftTestBed.tick();
+    await addCroissant();
 
     await vi.waitFor(
       async () =>
@@ -204,6 +244,25 @@ describe('demo e-commerce pages', () => {
         ]),
       { timeout: 5_000 },
     );
+  }, 20_000);
+
+  it('goes to the thanks page once the order is placed, which Back does not undo', async () => {
+    await addCroissant();
+    open('/panier');
+    await shows('Croissant pur beurre');
+    open('/paiement');
+    (await button('Confirmer la commande')).click();
+    CraftTestBed.tick();
+
+    await shows('Merci pour votre commande');
+    const [, orderId] = window.location.pathname.match(/^\/merci\/(.+)$/) ?? [];
+    expect(element.textContent).toContain(
+      `Commande ${orderId?.slice(-5).toUpperCase()} · 2,40\u00a0€. Elle vous attend au comptoir.`,
+    );
+
+    window.history.back();
+    await shows('Votre panier est encore vide');
+    expect(window.location.pathname).toBe('/panier');
   }, 20_000);
 
   it('says why an order was refused, and keeps the cart', async () => {
@@ -217,16 +276,7 @@ describe('demo e-commerce pages', () => {
         : serverFetch(input, init),
     );
 
-    open('/produit/croissant');
-    const add = await vi.waitFor(() => {
-      const found = [...element.querySelectorAll('button')].find((candidate) =>
-        candidate.textContent?.trim().startsWith('Ajouter au panier'),
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
-    add.click();
-    CraftTestBed.tick();
+    await addCroissant();
 
     open('/paiement');
     (await button('Confirmer la commande')).click();
@@ -252,16 +302,7 @@ describe('demo e-commerce pages', () => {
       return response;
     });
 
-    open('/produit/croissant');
-    const add = await vi.waitFor(() => {
-      const found = [...element.querySelectorAll('button')].find((candidate) =>
-        candidate.textContent?.trim().startsWith('Ajouter au panier'),
-      );
-      expect(found).toBeDefined();
-      return found!;
-    });
-    add.click();
-    CraftTestBed.tick();
+    await addCroissant();
 
     open('/paiement');
     (await button('Confirmer la commande')).click();

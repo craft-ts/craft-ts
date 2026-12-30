@@ -1,3 +1,7 @@
+---
+description: "Create a CraftTS application with craft create: routing, a typed API example, linting, tests and architecture checks."
+---
+
 # Create a CraftTS project
 
 Use `craft create` to generate a framework-independent CraftTS application

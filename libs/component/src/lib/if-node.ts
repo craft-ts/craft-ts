@@ -1,4 +1,4 @@
-import { CRAFT_NODE } from './render/vnode';
+import { ɵpipeableNode } from './render/vnode';
 import { YIELDABLE_VALUE, type NamedYieldableValue } from '@craft-ts/core';
 import type { Yieldable } from '@craft-ts/core';
 import type {
@@ -148,15 +148,14 @@ export function ifNode(
     throw new Error('ifNode(...) requires a condition and a true branch.');
   }
 
-  return {
+  return ɵpipeableNode({
     kind: 'if',
-    [CRAFT_NODE]: true,
     condition: condition as () => boolean,
     conditionName,
     whenTrue: whenTrue as () => CraftNodeChildren,
     whenFalse: falseBranch as (() => CraftNodeChildren) | undefined,
     ...(options?.keepAlive ? { keepAlive: true as const } : {}),
-  };
+  });
 }
 
 function getConditionName(condition: unknown): string {

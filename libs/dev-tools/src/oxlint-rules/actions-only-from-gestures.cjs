@@ -337,7 +337,8 @@ module.exports = {
     function yieldedByInsertion(call) {
       let node = call.parent;
       while (node && !isFunction(node)) node = node.parent;
-      return node !== undefined && roleOf(node) === 'insertion';
+      // At module level the walk ends on the `null` parent of `Program`.
+      return Boolean(node) && roleOf(node) === 'insertion';
     }
 
     function configOfPrimitive(object) {

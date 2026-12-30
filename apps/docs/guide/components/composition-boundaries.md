@@ -103,16 +103,16 @@ application rather than a library.
 
 ## What a sealed component keeps
 
-| Contract                                                  | Still checked on a sealed component                    |
-| --------------------------------------------------------- | ------------------------------------------------------ |
-| Props and required inputs                                 | yes: a missing input is still a compile error          |
-| Dependency contract (`ComponentDepsOf`, `RouteCheckedDI`) | yes: the component and every parent rendering it       |
-| Initialization exceptions                                 | yes: rendering it without `catchNode` is still refused |
-| Field exceptions                                          | yes                                                    |
-| `heading()` need                                          | yes: the parent must still wrap it in `headingSection` |
-| Style channels and content requirements                   | yes                                                    |
-| `.pipe(...)`                                              | yes, with the same operators and checks                |
-| Typed locators / template contracts reaching _into_ it    | no, they stop at the sealed boundary                   |
+| Contract                                               | Still checked on a sealed component                    |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| Props and required inputs                              | yes: a missing input is still a compile error          |
+| Dependency contract (`ComponentDepsOf`, start check)   | yes: the component and every parent rendering it       |
+| Initialization exceptions                              | yes: rendering it without `catchNode` is still refused |
+| Field exceptions                                       | yes                                                    |
+| `heading()` need                                       | yes: the parent must still wrap it in `headingSection` |
+| Style channels and content requirements                | yes                                                    |
+| `.pipe(...)`                                           | yes, with the same operators and checks                |
+| Typed locators / template contracts reaching _into_ it | no, they stop at the sealed boundary                   |
 
 ## When to seal
 
@@ -178,7 +178,7 @@ After:
 export const Panel = sealComponent(PanelImpl);
 ```
 
-Why it matters: `CraftComponent<Props>` has no dependency contract. A DI proof
+Why it matters: `CraftComponent<Props>` has no dependency contract. A check
 on that component, or on any component rendering it, used to answer `true`
 even with a provider missing. It now fails with:
 
@@ -200,6 +200,6 @@ Never write the `CraftComponent<…>` arguments yourself.
 ## See Also
 
 - [Components](/guide/components/)
-- [Scaling routes](/guide/routing/scaling): DI proofs and when they fail closed
+- [Scaling routes](/guide/routing/scaling): route checks and when they fail closed
 - [Testing components](/guide/testing/components)
 - [Oxlint rules](/guide/routing/oxlint-rules)

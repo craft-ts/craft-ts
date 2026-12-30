@@ -124,6 +124,11 @@ const guideSidebar: readonly SidebarEntry[] = [
     items: [
       { text: 'Setup', link: '/guide/routing/setup' },
       { text: 'CLI automation', link: '/guide/routing/automation' },
+      { text: 'Named navigations', link: '/guide/routing/named-navigations' },
+      {
+        text: 'Automatic navigations',
+        link: '/guide/routing/automatic-navigations',
+      },
       { text: 'Route providers', link: '/guide/routing/route-providers' },
       { text: 'Route guards', link: '/guide/routing/guards' },
       {
@@ -410,6 +415,7 @@ const resourcesSidebar: readonly SidebarEntry[] = [
     text: 'Resources',
     items: [
       { text: 'CraftTS Cloud (early access)', link: '/resources/cloud' },
+      { text: 'Status and limits', link: '/resources/status' },
       { text: 'Examples', link: '/resources/examples' },
       { text: 'Coding agents', link: '/resources/ai-agents' },
       { text: 'Migration', link: '/resources/migration' },
@@ -426,6 +432,7 @@ const resourcesSidebar: readonly SidebarEntry[] = [
         link: '/guide/migration/production-mode',
       },
       { text: 'Benchmarks', link: '/resources/benchmarks' },
+      { text: 'CraftTS and Angular', link: '/resources/angular' },
       { text: 'Press kit', link: '/resources/press-kit' },
       { text: 'Backlog', link: '/resources/backlog' },
     ],
@@ -501,6 +508,7 @@ const nav: readonly NavEntry[] = [
     activeMatch: '^/resources/',
     items: [
       { text: 'CraftTS Cloud (early access)', link: '/resources/cloud' },
+      { text: 'Status and limits', link: '/resources/status' },
       { text: 'Examples', link: '/resources/examples' },
       { text: 'Migration', link: '/resources/migration' },
       { text: 'Benchmarks', link: '/resources/benchmarks' },
@@ -533,13 +541,35 @@ export const siteAt = (base: string): SiteConfig => ({
 });
 
 /**
- * What `llms.txt` says before it lists the pages. It speaks to a coding agent, not to a
- * reader, so it is not the site's own title and description.
+ * What `llms.txt` says before it lists the pages: what CraftTS is, then two ways
+ * in, to evaluate it or to write code with it. `version` is the one of the
+ * published core package, `linkOf` gives the address of a page from its route.
  */
-export const LLMS_INTRO = {
-  title: '@craft-ts/core',
+export const llmsIntro = (
+  version: string,
+  linkOf: (route: string) => string,
+) => ({
+  title: 'CraftTS',
   description:
-    'Type-safe Craft applications. Declare. Yield. Derive. Compile — no surprises. Coding agents should start here, then follow linked markdown pages or use the @craft-ts/mcp server. The architecture/ suite is the graph contract — scaffold at bootstrap, run during a feature, encode a smell so it cannot recur.',
-  details:
-    'After importing @craft-ts/core, run `npx -y @craft-ts/mcp` and read /resources/ai-agents. In local development, the open development tab is driven by the function-registry MCP tool `page` — see /guide/ai/dev-page. yield* every Craft reader. Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Keep authored application code within the Craft primitives and service model.',
-} as const;
+    'CraftTS is an open-source TypeScript frontend framework: components, state, server data, forms, routing, SSR and testing. Missing providers and unhandled failures can be checked by the compiler, route by route.',
+  details: [
+    `- Version: ${version}. Pre-1.0: the API can change between minor versions.`,
+    '- Source: https://github.com/craft-ts/craft-ts (npm: @craft-ts/core)',
+    '- It is not an Angular library.',
+    '',
+    '## Evaluating CraftTS',
+    '',
+    `- [Status and limits](${linkOf('/resources/status')}): what ships, what is missing, and under which condition the compiler checks.`,
+    `- [Benchmarks](${linkOf('/resources/benchmarks')}): what is measured, and against which frameworks.`,
+    `- [Generators](${linkOf('/guide/concepts/generators')}): why dependencies are read with yield*.`,
+    `- [CraftTS and Angular](${linkOf('/resources/angular')}): the two compared, with sources.`,
+    '',
+    '## Writing CraftTS code',
+    '',
+    `- After installing @craft-ts/core, run \`npx -y @craft-ts/mcp\` and read [Coding agents](${linkOf('/resources/ai-agents')}).`,
+    `- In local development, the open development tab is driven by the function-registry MCP tool \`page\`: see [the dev page](${linkOf('/guide/ai/dev-page')}).`,
+    '- yield* every Craft reader.',
+    '- Scaffold architecture/ at bootstrap and run it during a feature; do not add an architecture rule for the feature. Encode a smell there so it cannot recur.',
+    '- Keep authored application code within the Craft primitives and service model.',
+  ].join('\n'),
+});

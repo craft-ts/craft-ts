@@ -1,3 +1,7 @@
+---
+description: "Test which parts of an application may depend on each other, from its static graph, without starting it."
+---
+
 # Architecture rules
 
 Architecture tests answer one question:
@@ -257,7 +261,7 @@ import {
 
 `analyzeDependencyGraph` reads the application sources with the TypeScript
 program — routes, services, components, HTTP calls, `craftUnique` identities,
-route DI proofs (`CanRun`, `RouteCheckedDI`) —
+hand-written DI proofs where a project still has them —
 and builds a graph of nodes and edges.
 
 `createArchitectureGraph` wraps that graph with typed lookups. Names come from
@@ -268,11 +272,11 @@ A rule is then a Vitest assertion on those lookups. The suite lives next to
 `e2e/`, in an `architecture/` folder, and runs in Node — no `TestBed`, no
 browser.
 
-Oxlint already forbids local slips (`inject`, raw `HttpClient`) and can generate
-the route proof blocks. Architecture tests catch **graph-wide** slips those
+Oxlint already forbids local slips (`inject`, raw `HttpClient`). Architecture
+tests catch **graph-wide** slips those
 rules cannot see: a feature leaking into another, an endpoint called from two
-APIs, a duplicate storage key, a route or `app.config` error screen whose DI
-proof was never armed. See [Oxlint rules](/guide/routing/oxlint-rules).
+APIs, a duplicate storage key, a route collection that lost its exception
+assert. See [Oxlint rules](/guide/routing/oxlint-rules).
 
 ## The graph vocabulary
 
@@ -315,7 +319,7 @@ be treated as interchangeable dependency arrows:
 | `loads`, `renders`, `contains`, `provides`  | Structural ownership or composition                              | Which component does a route load? Which service is provided by a route or component? |
 | `depends-on`, `calls`                       | A unit reaches another unit or invokes a boundary/method         | Can this feature depend on that feature? Who calls HTTP or a mutation?                |
 | `reads`, `writes`, `subscribes`, `triggers` | Data-flow and reactive behaviour                                 | Is a computed pure? Does a mutation refresh a query?                                  |
-| `checks`, `uses-property`                   | Proof and member-level usage                                     | Is a route DI proof armed? Which service member is actually selected?                 |
+| `checks`, `uses-property`                   | Proof and member-level usage                                     | Is exception coverage asserted? Which service member is actually selected?            |
 | Extension relations                         | Backend-specific facts, for example `exposes-data`, `flows-data` | Can a classified value reach an external output?                                      |
 
 The direction matters: `from --kind--> to` is the fact asserted by the
@@ -350,13 +354,13 @@ tests](/guide/testing/components) and e2e tests.
 Start at the smallest graph level that expresses the invariant, then widen only
 when the invariant is genuinely architectural:
 
-| Granularity      | Example assertion                                                     | Best for                                   |
-| ---------------- | --------------------------------------------------------------------- | ------------------------------------------ |
-| Node property    | every `unique` is static; every interactive element has a name        | Presence, identity and declaration rules   |
-| Direct edge      | a `mutation` has a `triggers` edge to a query                         | Required relationships and ownership       |
-| Neighbourhood    | a service calling HTTP is a `browserBoundary`                         | Local boundary policies                    |
-| Path or subgraph | no exclusive path links `admin` and `checkout`; no `depends-on` cycle | Feature isolation, reachability and cycles |
-| Whole graph      | every endpoint is unique; every route has its DI proof                | Global invariants and completeness         |
+| Granularity      | Example assertion                                                       | Best for                                   |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| Node property    | every `unique` is static; every interactive element has a name          | Presence, identity and declaration rules   |
+| Direct edge      | a `mutation` has a `triggers` edge to a query                           | Required relationships and ownership       |
+| Neighbourhood    | a service calling HTTP is a `browserBoundary`                           | Local boundary policies                    |
+| Path or subgraph | no exclusive path links `admin` and `checkout`; no `depends-on` cycle   | Feature isolation, reachability and cycles |
+| Whole graph      | every endpoint is unique; every route collection asserts its exceptions | Global invariants and completeness         |
 
 The public API mirrors those levels: use `graph.nodes(kind)` and
 `graph.edges(kind)` for typed collections, `node.incoming()` / `node.outgoing()`
@@ -380,17 +384,48 @@ npx craft-migrate-architecture \
 
 That writes `tsconfig.graph.json`, `tsconfig.architecture.json`,
 `vitest.architecture.config.ts`, the `architecture/` suite (loader, catalog,
-baseline rules, and an `architecture.spec.ts`), an
+the `rules/` specs, and an `architecture.spec.ts` calling
+`assertArchitecture`), an
 Nx `architecture` target or a `package.json` script, and ignores the generated
 catalog in the nearest Oxlint config. `--write` overwrites the scaffold.
 `--check` fails when the suite is missing or the generated tooling files
 drifted. `craft-migrate --write` runs this as its last step.
 
-Keep the rules and app-specific lookups in one `architecture.spec.ts` file when
-the graph is expensive to analyze. `loadArchitectureGraph()` caches only within
-one Vitest worker; separate spec files rebuild the TypeScript graph separately.
-The three demo apps use this single-file layout, which performs one graph
-analysis per app run.
+Analysing the graph is the expensive part of the suite, so the generated files
+pay for it as rarely as they can. The Vitest config runs every spec file in one
+process that keeps its modules (`isolate: false`, `maxWorkers: 1`), so
+`loadArchitectureGraph()` loads the graph once per run. Across runs, the graph
+is read back from `~/.cache/craft-ts` (under `XDG_CACHE_HOME` when set) as long
+as neither the TypeScript program nor the analyser changed. A CI job that starts
+from an empty home builds it once unless that directory is kept. Set
+`NX_SKIP_NX_CACHE=true` to build it again.
+
+Spec files that share a process also share module state: keep mutable state
+inside the tests.
+
+### Spec files you can remove
+
+Earlier versions of the migrator also wrote a spec file for seven rules that
+`assertArchitecture` already runs, with the same `error` severity. Those files
+ignore `waivers.ts`, so a waiver that satisfied `architecture.spec.ts` still
+failed there. They are no longer generated, and the migrator never deletes a
+file of yours. In `architecture/rules/`, you can remove:
+
+| File                                 | Rule name for a waiver        |
+| ------------------------------------ | ----------------------------- |
+| `craft-unique.spec.ts`               | `craft-unique`                |
+| `http-endpoint-unique.spec.ts`       | `http-endpoint-unique`        |
+| `craft-computed-pure.spec.ts`        | `craft-computed-pure`         |
+| `primitive-method-usage.spec.ts`     | `primitive-methods-used-once` |
+| `no-unused-primitive-method.spec.ts` | `no-unused-primitive-methods` |
+| `no-dependency-cycles.spec.ts`       | `no-dependency-cycles`        |
+| `mutation-react-on.spec.ts`          | `mutation-react-on`           |
+
+Before removing them, check that `architecture.spec.ts` calls
+`assertArchitecture` without switching any of these rules off. If you edited one
+of the files, for example with an `allow` list for `mutation-react-on`, move
+that exception to [a waiver](#waivers) first. The helpers themselves are still
+exported.
 
 ### 1. Analysis tsconfig
 
@@ -453,6 +488,10 @@ export default defineConfig(() => ({
     testTimeout: 180_000,
     hookTimeout: 180_000,
     include: ['architecture/**/*.spec.ts'],
+    // Every spec file reads the same graph: one process that keeps its modules
+    // loads it once for the whole run.
+    isolate: false,
+    maxWorkers: 1,
   },
 }));
 ```
@@ -465,11 +504,12 @@ accordingly; `beforeAll` uses `hookTimeout`.
 ```typescript
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { env } from 'node:process';
 import {
-  analyzeDependencyGraph,
   architectureCatalogToTypeScript,
   buildArchitectureCatalog,
   createArchitectureGraph,
+  loadCachedDependencyGraph,
   mergeStyleDump,
 } from '@craft-ts/dev-tools';
 import { loadStyleDump } from '@craft-ts/style/vite';
@@ -478,11 +518,17 @@ import { architectureCatalog } from './catalog';
 const workspaceRoot = resolve(import.meta.dirname, '../../..');
 const catalogPath = join(import.meta.dirname, 'catalog.ts');
 
+let cached: ReturnType<typeof createArchitectureGraph> | undefined;
+
 export async function loadArchitectureGraph() {
-  const graph = analyzeDependencyGraph({
-    rootDir: workspaceRoot,
-    tsConfigFilePath: 'apps/your-app/tsconfig.graph.json',
-  });
+  if (cached) return cached;
+  const { graph } = await loadCachedDependencyGraph(
+    {
+      rootDir: workspaceRoot,
+      tsConfigFilePath: 'apps/your-app/tsconfig.graph.json',
+    },
+    { enabled: env['NX_SKIP_NX_CACHE'] !== 'true' },
+  );
   writeFileSync(
     catalogPath,
     `// Generated. Do not edit.\n${architectureCatalogToTypeScript(buildArchitectureCatalog(graph))}`,
@@ -490,10 +536,11 @@ export async function loadArchitectureGraph() {
   // The style half: every *.style.ts, evaluated by the same code the build
   // runs. The catalog stays built from the code graph alone.
   const styleDump = await loadStyleDump(join(workspaceRoot, 'apps/your-app/src'));
-  return createArchitectureGraph(
+  cached = createArchitectureGraph(
     mergeStyleDump(graph, styleDump),
     architectureCatalog,
   );
+  return cached;
 }
 ```
 
@@ -594,34 +641,34 @@ prevents and the smallest useful test. Start with the [declarative
 baseline](/guide/testing/architecture/declarative-baseline), then add the
 rules that express your application's boundaries.
 
-| Helper                                                                                             | Fails when                                                                                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                                                                                                 |
-| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | two Craft services share a name, or two primitives of one service or component do                                                                                                                                                                      |
-| [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                                                                                               |
-| `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                                                                                             |
-| [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                                                                                             |
-| [`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)             | an exposed primitive insertion method is used from more than one call site                                                                                                                                                                             |
-| [`assertNoUnusedPrimitiveMethods`](/guide/testing/architecture/unused-primitive-method)            | an exposed primitive insertion method has no call site anywhere in the project                                                                                                                                                                         |
-| [`assertNoDependencyCycles`](/guide/testing/architecture/dependency-cycles)                        | a directed cycle exists on `depends-on` (services, components, computeds)                                                                                                                                                                              |
-| [`assertMutationHasReactOn`](/guide/testing/architecture/mutation-reactions)                       | a `mutation` has no query `insertReactOnMutation` edge (`allow` skips named fire-and-forget mutations)                                                                                                                                                 |
-| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service                                                                           |
-| [`assertDeclarativeArchitecture`](/guide/testing/architecture/declarative-baseline)                | any of the baseline checks fail                                                                                                                                                                                                                        |
-| [`assertRouteDiProofs`](/guide/testing/architecture/route-di-proofs)                               | a routed component, pending UI or error screen has no armed `CanRun` mapper, a collection is missing `assertExhaustiveRouteExceptions`, or `app.config.ts` registers a global / route-load error screen without its `RouteExceptionComponentCheckedDI` |
-| [`assertRouteComponentsInSeparateFiles`](/guide/testing/architecture/route-component-files)        | a route loads its page component from the routing file, or multiple routed page components share one component file                                                                                                                                    |
-| `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                                                                                                   |
-| [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                                                                                             |
-| [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                                                                                                      |
-| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache` or `insertPersisted` is used without wrapping the identity in `craftUnique`                                                                                                                                             |
-| [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                                                                                                        |
-| [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                                                                                           |
-| [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                                                                                                       |
-| [`assertInteractiveElementNamed`](/guide/testing/architecture/interactive-element-names)           | an interactive element lacks a literal name or duplicates a `data-craft-name`                                                                                                                                                                          |
-| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                                                                                              |
-| [`assertQueryMutationHasServerState`](/guide/testing/architecture/server-state-loader)             | a `query` or `mutation` does not reach an allowed server-state boundary                                                                                                                                                                                |
-| [`assertPrimitiveLoaderRequirements`](/guide/testing/architecture/primitive-loader-requirements)   | a selected primitive does not declare an allowed dependency boundary                                                                                                                                                                                   |
-| [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state) | a `query` or `asyncProcess` params graph depends on a `state` instead of URL-backed `queryParams`                                                                                                                                                      |
-| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership)      | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                                                                                           |
+| Helper                                                                                             | Fails when                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`assertCraftUnique`](/guide/testing/architecture/unique-identities)                               | the same `craftUnique` identity appears twice, or the argument is not a static literal                                                                                       |
+| [`assertRuntimeEntityNamesUnique`](/guide/testing/architecture/runtime-entity-names)               | two Craft services share a name, or two primitives of one service or component do                                                                                            |
+| [`assertHttpEndpointUnique`](/guide/testing/architecture/http-endpoint-ownership)                  | the same HTTP verb+URL is called from more than one site                                                                                                                     |
+| `assertVisualHappyPathArchitecture`                                                                | a routed page, mobile/desktop viewport, or Craft HTTP endpoint has no successful visual happy-path fixture                                                                   |
+| [`assertCraftComputedPure`](/guide/testing/architecture/computed-purity)                           | a `craftComputed` `calls` a method or `writes` a `source$`                                                                                                                   |
+| [`assertPrimitiveMethodsUsedOnce`](/guide/testing/architecture/primitive-method-usage)             | an exposed primitive insertion method is used from more than one call site                                                                                                   |
+| [`assertNoUnusedPrimitiveMethods`](/guide/testing/architecture/unused-primitive-method)            | an exposed primitive insertion method has no call site anywhere in the project                                                                                               |
+| [`assertNoDependencyCycles`](/guide/testing/architecture/dependency-cycles)                        | a directed cycle exists on `depends-on` (services, components, computeds)                                                                                                    |
+| [`assertMutationHasReactOn`](/guide/testing/architecture/mutation-reactions)                       | a `mutation` has no query `insertReactOnMutation` edge (`allow` skips named fire-and-forget mutations)                                                                       |
+| [`assertInputActionForms`](/guide/testing/architecture/declarative-baseline)                       | a button directly triggers an input-dependent mutation or async process instead of using the form submission boundary, including when the primitive is declared in a service |
+| [`assertDeclarativeArchitecture`](/guide/testing/architecture/declarative-baseline)                | any of the baseline checks fail                                                                                                                                              |
+| [`assertRouteDiProofs`](/guide/testing/architecture/route-di-proofs)                               | a route collection is missing `assertExhaustiveRouteExceptions`                                                                                                              |
+| [`assertRouteComponentsInSeparateFiles`](/guide/testing/architecture/route-component-files)        | a route loads its page component from the routing file, or multiple routed page components share one component file                                                          |
+| `assertLazyRouteTargetsStayLazy`                                                                   | a route's dynamic import target is statically reachable from an application entry point or another lazy route target                                                         |
+| [`assertPathBoundaries`](/guide/testing/architecture/path-boundaries)                              | a `depends-on` (or opted-in `calls`) crosses a folder allowlist / denylist                                                                                                   |
+| [`noExclusiveLink(a, b)`](/guide/testing/architecture/exclusive-links)                             | the only path between two branches is a leak, not a shared kernel                                                                                                            |
+| [`assertPersistedPrimitiveHasUnique`](/guide/testing/architecture/persisted-identities)            | a persisted `insertQueryCache` or `insertPersisted` is used without wrapping the identity in `craftUnique`                                                                   |
+| [`assertInsertSelectUnique`](/guide/testing/architecture/insert-select-keys)                       | the same `insertSelect` key appears twice on one host primitive                                                                                                              |
+| [`assertCraftEffectNoNetwork`](/guide/testing/architecture/craft-effect-network)                   | a `craftEffect` `calls` HTTP or a `mutation`                                                                                                                                 |
+| [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture/craft-effect-imperative-sync)    | a `craftEffect` writes a `state` / `source$` or triggers a `query` / `mutation` / `asyncProcess`                                                                             |
+| [`assertInteractiveElementNamed`](/guide/testing/architecture/interactive-element-names)           | an interactive element lacks a literal name or duplicates a `data-craft-name`                                                                                                |
+| [`assertMetricThresholds`](/guide/testing/architecture/metric-thresholds)                          | **opt-in:** a selected node exceeds a team-defined complexity, size or coupling threshold                                                                                    |
+| [`assertQueryMutationHasServerState`](/guide/testing/architecture/server-state-loader)             | a `query` or `mutation` does not reach an allowed server-state boundary                                                                                                      |
+| [`assertPrimitiveLoaderRequirements`](/guide/testing/architecture/primitive-loader-requirements)   | a selected primitive does not declare an allowed dependency boundary                                                                                                         |
+| [`assertResourceParamsPreferQueryParams`](/guide/testing/architecture/resource-params-query-state) | a `query` or `asyncProcess` params graph depends on a `state` instead of URL-backed `queryParams`                                                                            |
+| [`assertQueryParamsRouteOwnership`](/guide/testing/architecture/query-params-route-ownership)      | a `queryParams` primitive is outside its route, or its service is not provided by that route                                                                                 |
 
 ### `noExclusiveLink`
 
@@ -838,6 +885,21 @@ assertDeclarativeArchitecture(graph.graph, {
 `'off'` does not run the rule, and the waivers written for it are then not
 read, so they are not reported as stale.
 
+### `no-event-only-craft-method`: off by default
+
+The Oxlint rule `craft-ts/no-event-only-craft-method` reports these wrappers in
+the editor, so `assertArchitecture` no longer checks them a second time. Turn the
+graph check on in a project that does not run that lint:
+
+```typescript
+assertArchitecture(graph.graph, {
+  severity: { 'no-event-only-craft-method': 'error' },
+  waivers: architectureWaiverList,
+});
+```
+
+While it is off, a waiver written for it has no effect: you can remove it.
+
 ### `client-storage-write-ownership`: review overlapping writes
 
 The architecture report warns when two independent operations derive a new
@@ -1000,33 +1062,35 @@ The CLI runs the built-in graph assertions; it does not execute the project's
 Vitest architecture suite. When wiring a quality gate, run the suite as well
 if it adds project-specific assertions.
 
+#### Run it beside the lint
+
+On a large application, start the lint and the architecture suite at the same
+time instead of one after the other. Neither slows the other down: each keeps
+about one core busy. On an application of 280,000 lines, with 4 cores:
+
+|                     |  Time | Peak memory |
+| ------------------- | ----: | ----------: |
+| One after the other | 480 s |     4.6 GiB |
+| In parallel         | 217 s |     7.3 GiB |
+
+Memory is the limit. On a machine with 8 GB, use two separate CI jobs: they do
+the same work without sharing the memory.
+
 ### `assertRouteDiProofs`
 
-The routing DI contract is type-level by design. `CanRun`, `RouteCheckedDI` and
-`RouteExceptionComponentCheckedDI` are unused aliases unless they stay in the
-file: comment one out and TypeScript still compiles. That is the one fragile
-step in an otherwise compile-time guarantee.
-
-This helper makes that step a test failure. It walks the static graph and
-requires every routed component — including lazy `loadChildren` collections,
-which a parent proof never covers — every pending or error screen, and every
-`craftAppConfig` error surface to be hooked to an armed mapper. A mapper
-without `CanRun` is dead: the graph indexes it, then this rule fails.
-TypeScript still judges whether a dependency is provided; the architecture
-suite judges whether that judgement was invoked.
+`assertExhaustiveRouteExceptions(routes)` is what makes the type check refuse an
+unhandled exception code. It is a line you can delete without a compile error,
+so this assertion walks the static graph and requires it on every route
+collection, lazy `loadChildren` collections included.
 
 ```typescript
-it('requires a DI proof on every routed component and app-config error screen', () => {
+it('requires exhaustive route exception handling', () => {
   assertRouteDiProofs(graph.graph);
 });
 ```
 
-A missing proof, an unarmed mapper, a pending/error screen without its own
-`RouteCheckedDI`, a collection without `assertExhaustiveRouteExceptions`, or an
-`app.config.ts` that registers `provideCraftGlobalErrorComponent` /
-`provideCraftRouteLoadErrorComponent` (or `withErrorComponent` /
-`withRouteLoadError`) without an armed `RouteExceptionComponentCheckedDI` fails
-with the file:line of the hole.
+It asks for no DI proof. Services and inputs are checked by
+[the start call](/guide/routing/setup).
 
 ### `assertRouteComponentsInSeparateFiles`
 
@@ -1077,9 +1141,7 @@ export const UserPage = craftComponent(
   'UserPage',
   function* () {
     const { userId } = yield* UserService();
-    return div(function* () {
-      return yield* userId();
-    });
+    return div(userId);
   },
 );
 ```
@@ -1127,9 +1189,7 @@ export const UserPage = craftComponent(
   'UserPage',
   function* () {
     const { userId } = yield* UserService();
-    return div(function* () {
-      return yield* userId();
-    });
+    return div(userId);
   },
 );
 ```
@@ -1436,9 +1496,8 @@ the new name typechecks.
 `static: false` and `assertCraftUnique` fails — the graph cannot prove
 uniqueness.
 
-**A commented `CanRun` still type-checks.** Unused aliases are not errors.
-`assertRouteDiProofs` is the CI counterpart — that is the whole point of the
-helper.
+**A deleted `assertExhaustiveRouteExceptions` still type-checks.**
+`assertRouteDiProofs` is the CI counterpart.
 
 **These tests are not e2e.** They never boot the app. Pair them with
 [service](/guide/testing/services) and [component](/guide/testing/components)

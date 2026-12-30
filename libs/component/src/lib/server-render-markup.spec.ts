@@ -12,18 +12,20 @@ import {
   textarea,
   type CraftComponent,
 } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
 
 let names = 0;
-const configFor = (template: () => unknown) => ({
-  providers: [
-    provideCraftRootComponent(
-      craftComponent(
-        `ServerMarkup${++names}`,
-        template as never,
-      ) as CraftComponent<any>,
-    ),
-  ],
-});
+const configFor = (template: () => unknown) =>
+  uncheckedAppConfig({
+    providers: [
+      provideCraftRootComponent(
+        craftComponent(
+          `ServerMarkup${++names}`,
+          template as never,
+        ) as CraftComponent<any>,
+      ),
+    ],
+  });
 
 /** The server HTML as the HTML parser reads it, before any script. */
 async function parsed(template: () => unknown) {

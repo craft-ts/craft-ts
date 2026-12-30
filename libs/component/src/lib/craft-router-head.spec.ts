@@ -26,6 +26,7 @@ const Animal = page('ANIMAL');
 const Failed = page('FAILED');
 
 const label = signal('first');
+const activeLanguage = signal('de');
 
 /** A query each test decides the outcome of. */
 let answer: (result: 'ok' | 'locked') => void = () => undefined;
@@ -643,5 +644,115 @@ describe('head of a route', () => {
     await app.settle();
     expect(document.title).toBe('Nest first');
     expect(attribute('description', 'content')).toBe('Open first');
+  });
+});
+
+const { langRoutes } = craftRoutes('lang', [
+  { path: '', component: Home },
+  {
+    path: 'site',
+    component: Shell,
+    head: craftRouteHead(function* () {
+      return { lang: 'en' };
+    }),
+    children: craftRoutes('langSite', [
+      { path: 'plain', component: Plain },
+      {
+        path: 'empty',
+        component: Animal,
+        head: craftRouteHead(function* () {
+          return { lang: '' };
+        }),
+      },
+      {
+        path: 'french',
+        component: Animal,
+        head: craftRouteHead(function* () {
+          return { lang: 'fr' };
+        }),
+      },
+      {
+        path: 'active',
+        component: Animal,
+        head: craftRouteHead(function* () {
+          return { lang: activeLanguage() };
+        }),
+      },
+    ]).langSiteRoutes.toRoutes(),
+  },
+]);
+
+const LangApp = craftComponent('RouteHeadLangApp', () =>
+  div([CraftRouterOutlet({})]),
+);
+
+describe('lang of a route', () => {
+  const root = document.documentElement;
+  let view: Awaited<ReturnType<typeof renderCraftComponent>>;
+
+  beforeEach(async () => {
+    activeLanguage.set('de');
+    root.lang = 'es';
+    window.history.replaceState(null, '', '/');
+    view = await renderCraftComponent(LangApp, {
+      providers: [provideCraftRouter(langRoutes.toRoutes())],
+    });
+  });
+
+  afterEach(() => {
+    view.destroy();
+    root.removeAttribute('lang');
+  });
+
+  const visit = async (url: string) => {
+    await runInCraftContext(
+      view.injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    ).navigateByUrl(url);
+  };
+
+  it('writes the lang of the deepest route that gives one', async () => {
+    await visit('/site/plain');
+    await vi.waitFor(() => expect(root.lang).toBe('en'));
+    await visit('/site/french');
+    await vi.waitFor(() => expect(root.lang).toBe('fr'));
+    await visit('/site/empty');
+    await vi.waitFor(() => expect(root.lang).toBe('en'));
+  });
+
+  it('brings the original lang back once no route gives one', async () => {
+    await visit('/site/french');
+    await vi.waitFor(() => expect(root.lang).toBe('fr'));
+
+    await visit('/');
+
+    await vi.waitFor(() => expect(root.lang).toBe('es'));
+  });
+
+  it('removes the attribute of a document that had none', async () => {
+    root.removeAttribute('lang');
+    await visit('/site/french');
+    await vi.waitFor(() => expect(root.lang).toBe('fr'));
+
+    await visit('/');
+
+    await vi.waitFor(() => expect(root.hasAttribute('lang')).toBe(false));
+  });
+
+  it('follows a reactive lang', async () => {
+    await visit('/site/active');
+    await vi.waitFor(() => expect(root.lang).toBe('de'));
+
+    activeLanguage.set('it');
+
+    await vi.waitFor(() => expect(root.lang).toBe('it'));
+  });
+
+  it('leaves a lang written by the application while no route gives one', async () => {
+    root.lang = 'pt';
+
+    await visit('/');
+
+    expect(root.lang).toBe('pt');
   });
 });

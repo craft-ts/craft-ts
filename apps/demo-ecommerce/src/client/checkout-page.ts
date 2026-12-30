@@ -19,12 +19,12 @@ import {
   CraftRouterLink,
   craftComputed,
   craftService,
-  isCraftException,
+  deepYieldable,
 } from '@craft-ts/core';
 import { euros, failureOf, lineKey } from './shop-format';
 import { Cart, PromoClock } from './shop-state';
 import { pricingOf } from './pricing';
-import { StorefrontView, provideStorefrontView } from './storefront-view';
+import { StorefrontView } from './storefront-view';
 
 export const { CheckoutPageView, provideCheckoutPageView } = craftService(
   { name: 'checkoutPageView', providedIn: 'toProvide' },
@@ -37,16 +37,6 @@ export const { CheckoutPageView, provideCheckoutPageView } = craftService(
       storeQuery.products,
       promoNow,
     );
-    const placedOrder = yield* craftComputed('placedOrder', function* () {
-      const result = yield* placeOrderProcess.value();
-      return result && !isCraftException(result) ? result : undefined;
-    });
-    yield* craftComputed('confirmationLabel', function* () {
-      const order = yield* placedOrder();
-      return order
-        ? `Commande ${order.id.slice(-5).toUpperCase()} · ${euros(order.total)}. Elle vous attend au comptoir.`
-        : '';
-    });
     yield* craftComputed('checkoutLines', function* () {
       const lines = yield* cart.cartLines();
       const products = yield* storeQuery.products();
@@ -91,98 +81,65 @@ export const CheckoutPage = craftComponent(
     const { placeOrderProcess } = yield* StorefrontView();
     const cart = yield* Cart();
     const checkout = yield* CheckoutPageView();
+    const checkoutLines = deepYieldable(checkout.checkoutLines);
     return main([
-      ifNode(
-        'order-placed',
-        function* () {
-          return (yield* checkout.placedOrder()) !== undefined;
-        },
-        () =>
-          div({ class: 'empty-state success' }, [
-            span({ class: 'empty-emoji', 'aria-hidden': 'true' }, '🎉'),
-            span({ class: 'eyebrow' }, 'Merci pour votre commande'),
-            heading({ class: 'page-title' }, 'C’est tout bon !'),
-            p({ class: 'lead' }, checkout.confirmationLabel),
-            a(
-              'confirmation-shop',
-              { class: 'button' },
-              'Revenir à la boutique',
-            ).pipe(CraftRouterLink({ to: 'catalogue' })),
-          ]),
-        () =>
-          div([
-            span({ class: 'eyebrow' }, 'Paiement fictif'),
-            heading({ class: 'page-title' }, 'On y est presque'),
-            p(
-              { class: 'subtitle' },
-              'Aucune donnée bancaire n’est demandée. Le stock est revérifié au moment de confirmer.',
-            ),
-            div({ class: 'cart-layout' }, [
-              div({ class: 'panel' }, [
-                heading(
-                  { level: 2, class: 'summary-title' },
-                  'Retrait au comptoir',
-                ),
-                p(
-                  { class: 'muted' },
-                  'atelier. · 12 rue des Lilas · ouvert de 7 h à 19 h. Votre commande est prête en 15 minutes.',
-                ),
-                ul(
-                  { class: 'checkout-lines' },
-                  forNode(
-                    checkout.checkoutLines,
-                    {
-                      track: (line) => lineKey(line.line),
-                      empty: () =>
-                        li({ class: 'muted' }, 'Votre panier est vide.'),
-                    },
-                    (line) =>
-                      li([
-                        span(function* () {
-                          return (yield* line()).nameLabel;
-                        }),
-                        span({ class: 'price' }, function* () {
-                          return (yield* line()).totalLabel;
-                        }),
-                      ]),
-                  ),
-                ),
-              ]),
-              aside({ class: 'summary' }, [
-                div({ class: 'summary-total' }, [
-                  span('À régler au comptoir'),
-                  strong(checkout.totalLabel),
-                ]),
-                button(
-                  'confirm-order',
-                  {
-                    type: 'button',
-                    class: 'button button-block',
-                    disabled: checkout.confirmDisabled,
-                    *click() {
-                      const lines = yield* cart.cartLines();
-                      if (lines.length) yield* placeOrderProcess.mutate(lines);
-                    },
-                  },
-                  checkout.confirmLabel,
-                ),
-                ifNode(placeOrderProcess.hasException, () =>
-                  p(
-                    { class: 'notice error', role: 'alert' },
-                    checkout.failureLabel,
-                  ),
-                ),
-                a(
-                  'cancel-checkout',
-                  { class: 'text-link center' },
-                  '← Retour au panier',
-                ).pipe(CraftRouterLink({ to: 'panier' })),
-              ]),
-            ]),
-          ]),
+      span({ class: 'eyebrow' }, 'Paiement fictif'),
+      heading({ class: 'page-title' }, 'On y est presque'),
+      p(
+        { class: 'subtitle' },
+        'Aucune donnée bancaire n’est demandée. Le stock est revérifié au moment de confirmer.',
       ),
+      div({ class: 'cart-layout' }, [
+        div({ class: 'panel' }, [
+          heading({ level: 2, class: 'summary-title' }, 'Retrait au comptoir'),
+          p(
+            { class: 'muted' },
+            'atelier. · 12 rue des Lilas · ouvert de 7 h à 19 h. Votre commande est prête en 15 minutes.',
+          ),
+          ul(
+            { class: 'checkout-lines' },
+            forNode(
+              checkoutLines,
+              {
+                track: (line) => lineKey(line.line),
+                empty: () => li({ class: 'muted' }, 'Votre panier est vide.'),
+              },
+              (line) =>
+                li([
+                  span(line.nameLabel),
+                  span({ class: 'price' }, line.totalLabel),
+                ]),
+            ),
+          ),
+        ]),
+        aside({ class: 'summary' }, [
+          div({ class: 'summary-total' }, [
+            span('À régler au comptoir'),
+            strong(checkout.totalLabel),
+          ]),
+          button(
+            'confirm-order',
+            {
+              type: 'button',
+              class: 'button button-block',
+              disabled: checkout.confirmDisabled,
+              *click() {
+                const lines = yield* cart.cartLines();
+                if (lines.length) yield* placeOrderProcess.mutate(lines);
+              },
+            },
+            checkout.confirmLabel,
+          ),
+          ifNode(placeOrderProcess.hasException, () =>
+            p({ class: 'notice error', role: 'alert' }, checkout.failureLabel),
+          ),
+          a(
+            'cancel-checkout',
+            { class: 'text-link center' },
+            '← Retour au panier',
+          ).pipe(CraftRouterLink({ to: 'panier' })),
+        ]),
+      ]),
     ]);
   },
-).pipe(
-  withProviders(() => [provideStorefrontView(), provideCheckoutPageView()]),
-);
+).pipe(withProviders(() => [provideCheckoutPageView()]));
