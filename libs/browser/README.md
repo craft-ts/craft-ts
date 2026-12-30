@@ -112,6 +112,16 @@ const { ShareLink, provideShareLink } = craftService(
       }),
     });
     yield* craftComputed('label', function* () {
+      const failure = (yield* copy.exceptions()).loader?._tag;
+      if (failure) {
+        // One message per tag: a missing one does not compile.
+        const messages: Record<typeof failure, string> = {
+          CLIPBOARD_UNAVAILABLE: 'Copy is not available here',
+          CLIPBOARD_DENIED: 'Copy refused by the browser',
+          CLIPBOARD_WRITE_FAILED: 'Copy failed',
+        };
+        return messages[failure];
+      }
       const copied =
         (yield* copy.status()) === 'resolved' &&
         (yield* confirmation.status()) === 'loading';
@@ -128,9 +138,13 @@ export const CopyLink = craftComponent('CopyLink', () =>
 ).pipe(withProviders(() => [provideShareLink()]));
 ```
 
-- It fails with `CLIPBOARD_UNAVAILABLE` (server, insecure context, old browser)
-  or `CLIPBOARD_DENIED` (the browser refused the write), both typed in
-  `copy.exceptions()`.
+- Its failures are typed in `copy.exceptions()`:
+  - `CLIPBOARD_UNAVAILABLE`: no clipboard (server, insecure context, old
+    browser);
+  - `CLIPBOARD_DENIED`: the browser refused the permission (`NotAllowedError`),
+    with the refusal in `payload.cause`;
+  - `CLIPBOARD_WRITE_FAILED`: the write failed for any other reason, with that
+    reason in `payload.cause`.
 - A debug session records that the mutation ran and how it ended, not its
   argument. A text you keep in a `state` is recorded like any other state.
 - While a replay is under way, `copyText` succeeds without writing. Once the
@@ -147,6 +161,7 @@ const browser = createFakeBrowser({
 });
 browser.resize({ width: 900, height: 800 });
 browser.windowListenerCount('resize'); // listeners still attached
+browser.setClipboard({ rejects: new TypeError('defect') }); // write failed
 browser.setClipboard('granted');
 browser.clipboardWrites; // the texts written so far
 ```
@@ -292,7 +307,9 @@ export const Panel = craftComponent('Panel', () =>
 - `elementSize` reports the content box, one task after the layout, so that
   resizing from the handler does not loop.
 - `elementVisibility` takes `rootSelector` (an ancestor), `rootMargin` and
-  `threshold`.
+  `threshold`. A value the browser refuses, here or in `reachEnd`, is a defect
+  of the program: an uncaught `Error` names the directive, the option and the
+  value.
 - `reachEnd` signals once each time the element comes into view. While
   `reachEndEnabled` is false, nothing is observed; turning it true looks again.
 - `dismissable` asks for a dismissal on Escape, or on a press released outside;

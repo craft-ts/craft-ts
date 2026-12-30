@@ -47,10 +47,10 @@ export type ResourceLike = {
 
 /** The union of `craftException`s a resource may carry (its loader/params exceptions). */
 export type ResourceExceptionUnion<R> = R extends {
-  exceptions: YieldableReactiveValue<{ list: (infer Exception)[] }>;
+  exceptions: YieldableReactiveValue<{ list: readonly (infer Exception)[] }>;
 }
   ? Extract<Exception, AnyCraftException>
-  : R extends { exceptions: Signal<{ list: (infer Exception)[] }> }
+  : R extends { exceptions: Signal<{ list: readonly (infer Exception)[] }> }
     ? Extract<Exception, AnyCraftException>
     : never;
 

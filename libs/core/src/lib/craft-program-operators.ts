@@ -1,6 +1,8 @@
 import {
   isCraftException,
   type AnyCraftException,
+  type CraftExceptionBrand,
+  type CraftExceptionMeta,
   type ExcludeByCode,
   type ExtractCraftException,
   type StripCraftException,
@@ -23,6 +25,7 @@ import {
   isGenerator,
   type RuntimeGuardAwaitRequest,
 } from './craft-generator-runtime';
+import type { CraftTechnicalExceptionPayloads } from './craft-technical-exceptions';
 
 // ---------------------------------------------------------------------------
 // Program operators, composed through a craft program's `.pipe(...)`:
@@ -87,6 +90,50 @@ export type HandlerExceptions<HYielded, HOutput> = Extract<
   ExtractCraftGenExceptions<HYielded> | ExtractCraftException<HOutput>,
   AnyCraftException
 >;
+
+type CatchTagPayload<Code> = Code extends keyof CraftTechnicalExceptionPayloads
+  ? CraftTechnicalExceptionPayloads[Code]
+  : unknown;
+
+/**
+ * What a `catchTag` handler receives: the exception tagged `Code`. Its payload
+ * is typed for the exceptions the core raises itself, `unknown` otherwise.
+ * Unlike `AnyCraftException` it has no string index, so a property that does
+ * not exist (`code`) is refused.
+ */
+export type CatchTagException<Code extends string> = CraftExceptionBrand<
+  CatchTagPayload<Code>
+> &
+  CraftExceptionMeta<Code> & {
+    readonly [K in Code]: CatchTagPayload<K>;
+  };
+
+/**
+ * The tags a program or stream yielding `Yielded` can raise. Any `string` when
+ * its exceptions are not known (`any` or `unknown` yields).
+ */
+export type CraftReachableTags<Yielded> = [unknown] extends [Yielded]
+  ? string
+  : [unknown] extends [ExtractCraftGenExceptions<Yielded>]
+    ? string
+    : Extract<ExtractCraftGenExceptions<Yielded>, AnyCraftException>['_tag'];
+
+/**
+ * Refuses, at the `.pipe` site, tags the program cannot raise: the program
+ * parameter then requires the property named `Problem`, listing them.
+ *
+ * Nothing is refused when the program's exceptions are not known (`any` or
+ * `unknown` yields), nor when the tags are only known as `string`.
+ */
+export type CraftReachableTagsCheck<
+  Yielded,
+  Tags extends string,
+  Problem extends string,
+> = string extends Tags
+  ? unknown
+  : [Exclude<Tags, CraftReachableTags<Yielded>>] extends [never]
+    ? unknown
+    : { [K in Problem]: Exclude<Tags, CraftReachableTags<Yielded>> };
 
 const RETRY_REQUIRES_PROGRAM_ERROR_MESSAGE =
   'retry(...) needs a re-invocable craft program (a craftGen invocation or a .pipe stage); a bare generator cannot be replayed.';
@@ -180,20 +227,27 @@ type ExhaustiveHandlersExceptions<Handlers> = {
 
 interface CatchTagOperator {
   /**
-   * Catches the program's `craftException` of `code`: the handler generator
-   * runs in its place (its yields — craft services, nested programs,
+   * Catches the program's `craftException` tagged `Code` (its `_tag`): the
+   * handler generator receives that exception (`_tag` + `payload`) and runs in
+   * its place (its yields — craft services, nested programs,
    * `craftUntilSettled` — are relayed to the driver, so its dependencies stay
-   * tracked) and its success value widens the program's. `code` is removed
+   * tracked) and its success value widens the program's. `Code` is removed
    * from the program's exception union; exceptions the handler itself
-   * produces are added to it.
+   * produces are added to it. A tag the program cannot raise is a compile
+   * error at the `.pipe` application site.
    */
   <const Code extends string, HYielded, HOutput>(
     code: Code,
     handler: (
-      exception: AnyCraftException & { code: Code },
+      exception: CatchTagException<Code>,
     ) => Generator<HYielded, HOutput, unknown>,
   ): <YIn, AIn>(
-    program: Generator<YIn, AIn, unknown>,
+    program: Generator<YIn, AIn, unknown> &
+      CraftReachableTagsCheck<
+        YIn,
+        Code,
+        'catchTag handles a tag the program cannot raise'
+      >,
   ) => Generator<
     | StripGenExceptionMarkers<YIn>
     | StripGenExceptionMarkers<HYielded>
@@ -267,14 +321,15 @@ export const catchTag: CatchTagOperator = Object.assign(
 /**
  * Retry policy for {@link retry}:
  * - `times` — maximum number of *re*-executions after the initial attempt;
- * - `while` — only retry these exception codes (all when omitted);
+ * - `while` — only retry these exception tags (all when omitted); a tag the
+ *   program cannot raise is a compile error at the `.pipe` application site;
  * - `backoff`/`delayMs` — wait between attempts: `delayMs` flat (`'none'`,
  *   the default), `delayMs * attempt` (`'linear'`) or `delayMs * 2^(attempt-1)`
  *   (`'exponential'`). No wait when `delayMs` is omitted.
  */
-export type CraftRetryPolicy = {
+export type CraftRetryPolicy<Tag extends string = string> = {
   times: number;
-  while?: string[];
+  while?: Tag[];
   backoff?: 'none' | 'linear' | 'exponential';
   delayMs?: number;
   schedule?: CraftTemporalSchedule;
@@ -318,11 +373,18 @@ function delayAwaitRequest(delayMs: number): RuntimeTemporalAwaitRequest {
  * synchronous context (`craftUse`, live guard re-check) the suspension raises
  * the driver's usual await-not-supported/pending behaviour.
  */
-export function retry(
-  policy: CraftRetryPolicy,
+export function retry<const Tag extends string = never>(
+  policy: CraftRetryPolicy<Tag>,
 ): <YIn, AIn>(
-  program: Generator<YIn, AIn, unknown>,
+  program: Generator<YIn, AIn, unknown> &
+    CraftReachableTagsCheck<
+      YIn,
+      Tag,
+      'retry.while lists a tag the program cannot raise'
+    >,
 ) => Generator<YIn | RuntimeTemporalAwaitRequest, AIn, unknown> {
+  const retried: ReadonlyArray<string> | undefined = policy.while;
+
   return <YIn, AIn>(program: Generator<YIn, AIn, unknown>) =>
     (function* (): Generator<YIn | RuntimeTemporalAwaitRequest, AIn, unknown> {
       let attempt = 0;
@@ -337,7 +399,7 @@ export function retry(
             throw error;
           }
 
-          if (policy.while && !policy.while.includes(error.exception._tag)) {
+          if (retried && !retried.includes(error.exception._tag)) {
             throw error;
           }
 

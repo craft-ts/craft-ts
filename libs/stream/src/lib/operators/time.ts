@@ -2,6 +2,7 @@ import {
   craftException,
   type CraftException,
   type CraftGenExceptionMarker,
+  type CraftReachableTags,
   type CraftRetryPolicy,
   type CraftTemporalSchedule,
   type RuntimeTemporalAwaitRequest,
@@ -232,7 +233,23 @@ export function timeout(
  * Resubscribes and re-runs the source when it ends with a typed exception that
  * the policy allows — same policy as the program `retry`. Past `times`
  * attempts the exception goes through. Defects are never retried.
+ *
+ * A tag of `while` the stream cannot raise is a compile error. The stream's
+ * yields are read from the `.pipe` slot: applied directly to a stream, a policy
+ * with `while` leaves them `unknown`.
  */
+export function retry(policy: CraftRetryPolicy<never> | number): TimeOperator;
+/** A policy whose tags are only known as `string` is not checked. */
+export function retry<Tag extends string>(
+  policy:
+    | number
+    | (CraftRetryPolicy<Tag> & (string extends Tag ? unknown : never)),
+): TimeOperator;
+export function retry<YIn, const Tag extends CraftReachableTags<YIn>>(
+  policy: CraftRetryPolicy<Tag>,
+): <A>(
+  stream: CraftStream<A, YIn>,
+) => CraftStream<A, YIn | RuntimeTemporalAwaitRequest>;
 export function retry(policy: CraftRetryPolicy | number): TimeOperator {
   const resolved: CraftRetryPolicy =
     typeof policy === 'number' ? { times: policy } : policy;

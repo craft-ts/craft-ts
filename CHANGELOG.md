@@ -1,3 +1,37 @@
+## Unreleased
+
+### ⚠️ Breaking changes
+
+- **browser: `copyText` has a third failure, `CLIPBOARD_WRITE_FAILED`.**
+  `CLIPBOARD_DENIED` now means only that the browser refused the permission
+  (`NotAllowedError`); every other rejection or throw of the write is
+  `CLIPBOARD_WRITE_FAILED`. Both carry the reason in `payload.cause`, typed in
+  `copy.exceptions()` (a `catchTag` handler sees it as `unknown`). A
+  `catchTag.exhaustive`, a `Record` of messages or route exception handlers that
+  list the tags no longer compile: add `CLIPBOARD_WRITE_FAILED`.
+- **`catchTag`: the handler receives `_tag`, not `code`.** `exception.code` was
+  typed but always `undefined` at runtime; it no longer compiles. Write
+  `exception._tag`. `exception.payload` is now typed for `CRAFT_PROMISE_REJECTED`,
+  `CRAFT_LAZY_LOAD_ERROR` and `CRAFT_ROUTE_LOAD_ERROR`.
+- **A tag that cannot be raised is refused** by `catchTag('X', …)` and by
+  `retry({ while: ['X'] })`, for programs and (`retry`) for streams. Fix the
+  spelling or remove the stage.
+  - This includes `return yield* CraftHttpClient.get(…).pipe(…)`: the exceptions
+    of an HTTP call are raised after the program returns, so `catchTag` and
+    `retry` never saw them. Write
+    `return yield* craftUntilSettled(CraftHttpClient.get(…))` inside the program.
+    A generic `HttpError` (network, decoding) is then rethrown as an error.
+  - `CraftRetryPolicy` takes the tag type as an optional parameter.
+- **A resource typed with a readonly exception list** (`ResourceLike`) now gives
+  `craftUntilSettled` the exceptions `AnyCraftException` instead of `never`: a
+  route that awaits it must handle them.
+- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler with `catchTag`. An asynchronous program such as `copyText` cannot run in a handler (it throws there, although it compiles): call a method that starts a `mutation`, and read `copy.exceptions()`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
+
+### 📝 Notes
+
+- **browser:** an invalid `rootSelector`, `rootMargin` or `threshold` of `elementVisibility` or `reachEnd` now throws an `Error` naming the directive, the option and its value, with the browser's error as `cause`.
+- **browser:** the fake browser rejects a copy with the cause you choose: `createFakeBrowser({ clipboard: { rejects: new TypeError('defect') } })`.
+
 ## 0.25.0 (2026-12-30)
 
 ### ⚠️ Breaking changes

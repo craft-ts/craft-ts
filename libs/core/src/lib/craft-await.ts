@@ -7,10 +7,14 @@ import {
 
 export const CRAFT_PROMISE_REJECTED_CODE = 'CRAFT_PROMISE_REJECTED' as const;
 
+export interface CraftPromiseRejectedPayload {
+  readonly cause: unknown;
+}
+
 function promiseRejected(cause: unknown) {
   return craftException(
     { _tag: CRAFT_PROMISE_REJECTED_CODE, scope: 'CraftAwait' },
-    { cause },
+    { cause } satisfies CraftPromiseRejectedPayload,
   );
 }
 

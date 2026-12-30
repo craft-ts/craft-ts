@@ -756,10 +756,10 @@ type PipedNodeWithoutPending<
         >;
 
 /**
- * The services a node directive reads once mounted, `never` when it states
- * none: the node then keeps its own dependencies untouched.
+ * What a node directive yields once mounted, `never` when it states nothing:
+ * the node then keeps its own dependencies and exceptions untouched.
  */
-type CraftNodeDirectiveDependencies<Directive> =
+type CraftNodeDirectiveYielded<Directive> =
   typeof CRAFT_NODE_DIRECTIVE_YIELDS extends keyof Directive
     ? Directive extends {
         readonly [CRAFT_NODE_DIRECTIVE_YIELDS]?: infer Yielded;
@@ -768,9 +768,16 @@ type CraftNodeDirectiveDependencies<Directive> =
         ? never
         : IsAny<Yielded> extends true
           ? never
-          : ServiceDependencyMapFromYielded<Yielded>
+          : Yielded
       : never
     : never;
+
+/** The services a node directive reads once mounted. */
+type CraftNodeDirectiveDependencies<Directive> = [
+  CraftNodeDirectiveYielded<Directive>,
+] extends [never]
+  ? never
+  : ServiceDependencyMapFromYielded<CraftNodeDirectiveYielded<Directive>>;
 
 /** A link with an address of its own no longer asks for the one of its name. */
 type DependenciesOnceLinked<
@@ -808,7 +815,8 @@ export type PipedCraftNodeDirective<
   string,
   FieldExceptions | FieldValidationCasesOf<Directive>,
   PendingSources,
-  SettledExceptions
+  | SettledExceptions
+  | YieldedExceptionCodes<CraftNodeDirectiveYielded<Directive>>
 >;
 
 export type CraftNodePipe<
@@ -1879,6 +1887,12 @@ export type CraftNodeChildrenPendingSources<Value> = DemandsOf<
   CraftNodeChildrenAsyncSources<Value>
 >;
 
+/** The codes a generator may raise, read from what it yields. */
+type YieldedExceptionCodes<Yielded> = Extract<
+  ExtractCraftGenExceptions<Yielded>,
+  { readonly _tag: string }
+>['_tag'];
+
 type CraftNodeDirectSettledExceptions<Value> =
   IsAny<Value> extends true
     ? never
@@ -1886,10 +1900,7 @@ type CraftNodeDirectSettledExceptions<Value> =
       // template context an async `craftComputed` is projected to a generator
       // callback, so the same markers arrive on its yields instead.
       | CraftSettledCodesOf<Value>
-        | Extract<
-            ExtractCraftGenExceptions<ChildBindingYielded<Value>>,
-            { readonly _tag: string }
-          >['_tag']
+        | YieldedExceptionCodes<ChildBindingYielded<Value>>
         | (Value extends CraftNodeSettledExceptionsCarrier<infer Codes>
             ? string extends Codes
               ? never
