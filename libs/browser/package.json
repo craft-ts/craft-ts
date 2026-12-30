@@ -1,7 +1,6 @@
 {
   "name": "@craft-ts/browser",
-  "version": "0.21.0",
-  "private": true,
+  "version": "0.26.0",
   "description": "Typed, craft-native browser sources — server value, hydration, cleanup and replay included",
   "author": "Romain Geffrault",
   "license": "MIT",
@@ -22,7 +21,7 @@
     "typescript"
   ],
   "peerDependencies": {
-    "@craft-ts/core": "*"
+    "@craft-ts/core": "^0.26.0"
   },
   "engines": {
     "node": ">=24.11.0"

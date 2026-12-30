@@ -103,7 +103,13 @@ let runningWatchers = 0;
 const watcherFailures: unknown[] = [];
 
 function raiseWatcherFailures(): void {
-  if (runningWatchers || batchDepth || !watcherFailures.length || runningDue) {
+  if (
+    runningWatchers ||
+    flushedRuns ||
+    batchDepth ||
+    !watcherFailures.length ||
+    runningDue
+  ) {
     return;
   }
   const [first, ...rest] = watcherFailures.splice(0);
@@ -545,6 +551,13 @@ function createEffect(
         return;
       }
       return cleanup && isolateCleanup(cleanup);
+    } catch (error) {
+      // The first run belongs to whoever creates the effect. A later one runs
+      // in a flush, where a throw leaves the queued effects asleep: a binding
+      // that breaks would stop the updates of its siblings.
+      if (!rerun) throw error;
+      watcherFailures.push(error);
+      return undefined;
     } finally {
       activeRerun = outer;
       if (rerun) flushedRuns--;

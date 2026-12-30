@@ -26,7 +26,16 @@ import {
 } from '../release.mjs';
 import { run, runOrFail } from './run.mjs';
 
-const keys = ['core', 'component', 'style', 'i18n', 'stream', 'ui', 'ai'];
+const keys = [
+  'core',
+  'component',
+  'style',
+  'i18n',
+  'stream',
+  'browser',
+  'ui',
+  'ai',
+];
 export const testedPackages = releasePackages.filter(({ key }) =>
   keys.includes(key),
 );

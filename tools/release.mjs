@@ -43,6 +43,13 @@ export const releasePackages = [
     distRoot: 'dist/libs/stream',
   },
   {
+    key: 'browser',
+    name: '@craft-ts/browser',
+    project: 'craft-ts-browser',
+    sourceManifest: 'libs/browser/package.json',
+    distRoot: 'dist/libs/browser',
+  },
+  {
     key: 'dev_tools',
     name: '@craft-ts/dev-tools',
     project: 'dev-tools',

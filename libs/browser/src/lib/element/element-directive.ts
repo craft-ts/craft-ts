@@ -2,6 +2,7 @@ import {
   executeYieldable,
   isCraftDevMode,
   type CraftNodeDirectiveContext,
+  type CraftPlatform,
 } from '@craft-ts/core';
 import {
   ɵinjectCraftPlatform,
@@ -12,7 +13,10 @@ import {
 import { ɵinjectCraftBrowserConfig } from '../browser-config';
 
 /** @internal Call it while mounting: it injects. */
-export function ɵisServer(platform = ɵinjectCraftPlatform()): boolean {
+export function ɵisServer(
+  // Annotated: the inferred type expands into core files no consumer can import.
+  platform: CraftPlatform | null = ɵinjectCraftPlatform(),
+): boolean {
   return (
     platform?.kind === 'server' || (!platform && typeof window === 'undefined')
   );

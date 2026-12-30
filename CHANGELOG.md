@@ -1,4 +1,8 @@
-## Unreleased
+## 0.26.0 (2026-12-30)
+
+### 🚀 Features
+
+- **browser:** first publication of `@craft-ts/browser`: media queries, `preferredColorScheme`, `preferredReducedMotion` and `windowSize` as read-only values with a mandatory `server` value; `copyText`; the element directives `elementSize`, `elementVisibility`, `reachEnd`, `focusOnMount` and `dismissable` (`@craft-ts/browser/element`); `createFakeBrowser` and `createFakeElementBrowser` (`@craft-ts/browser/testing`).
 
 ### ⚠️ Breaking changes
 
@@ -25,14 +29,52 @@
 - **A resource typed with a readonly exception list** (`ResourceLike`) now gives
   `craftUntilSettled` the exceptions `AnyCraftException` instead of `never`: a
   route that awaits it must handle them.
-- **component, core, browser:** an exception raised by the handler of a node directive (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) is now counted like one raised by a `click`: with nothing to handle it, the component is refused (`ERROR_settled_read_exception_not_caught_by_a_catchNode`). `div().pipe(dismissable({ onDismiss: () => copyText('a') }))` used to compile. Handle it in the handler with `catchTag`. An asynchronous program such as `copyText` cannot run in a handler (it throws there, although it compiles): call a method that starts a `mutation`, and read `copy.exceptions()`. A `catchNode` above satisfies the compiler too, but it does not receive the exception of a handler at run time, for a directive as for a `click`: prefer the handler.
+- **component, core, browser: an exception raised by a handler must be caught in the handler**, with `catchTag`. This covers DOM events such as `click`, node directives (`dismissable`, `elementVisibility`, `reachEnd`, `elementSize`, `swipe`, `drag`, `eventAction`) and the `Output`s of a component. A `catchNode` or an `asyncStateNode` above never received it, and no longer satisfies the compiler: `ERROR_handler_exception_must_be_caught_in_the_handler` names the tag. It also applies when only one branch raises, `click: () => (ok ? save() : undefined)`.
+- **component, core, browser: a handler that returns a program that waits is refused**, with `ERROR_handler_cannot_wait`. `click: () => copyText('a')` used to compile, then threw. Call a method that starts a `mutation`, and read its `exceptions()`.
 
 ### 📝 Notes
 
 - **core, ai:** a debug session records the failures of a `query`, a `mutation` and an `asyncProcess` without `identifier`, and its replay shows them: returned `craftException`, refused params and thrown error, without running the loader. Recordings made before still replay, and show no failure. Comparing such an old recording with a newer baseline reports the missing failure as a divergence. The texts of a recorded exception payload are masked like error messages.
 - **core:** an error thrown by the loader or the stream of a `query`, `mutation` or `asyncProcess` is no longer silent: it goes to `CraftErrorHandler` (`console.error` by default), once. A thrown value that is not an `Error` is now kept as the `cause` of the resource's error. Tests that expect a quiet console with a throwing loader see this output.
+- **component, core:** a binding that throws while the page updates no longer freezes the others. The bindings that read the same value kept their old content, and a server render with the `block` policy waited until its timeout. They are now updated, and the error is still raised by the write that caused it.
+- **component, core:** a loader that throws during a server render with the `block` policy no longer leaves an unhandled rejection, which stops a Node server by default. When a component breaks on the end of a load, its error goes to `CraftErrorHandler`.
 - **browser:** an invalid `rootSelector`, `rootMargin` or `threshold` of `elementVisibility` or `reachEnd` now throws an `Error` naming the directive, the option and its value, with the browser's error as `cause`.
 - **browser:** the fake browser rejects a copy with the cause you choose: `createFakeBrowser({ clipboard: { rejects: new TypeError('defect') } })`.
+
+### Liste des commits
+
+#### 🚀 Features
+
+- **component:** say in development when a block was written to while it rendered ([42605a645](https://github.com/craft-ts/craft-ts/commit/42605a645))
+
+#### 🩹 Fixes
+
+- ⚠️ **browser:** report precise copy and observation failures ([2e63570d7](https://github.com/craft-ts/craft-ts/commit/2e63570d7))
+- **browser:** keep the element directive declarations inside the package ([a85f4b927](https://github.com/craft-ts/craft-ts/commit/a85f4b927))
+- ⚠️ **component, core, browser:** refuse a handler that raises or waits ([cd45b8760](https://github.com/craft-ts/craft-ts/commit/cd45b8760))
+- **core:** run the cleanup of an effect stopped during its own run ([06c2feedc](https://github.com/craft-ts/craft-ts/commit/06c2feedc))
+- **core:** move no focus when the router renders on the server ([4c59a694f](https://github.com/craft-ts/craft-ts/commit/4c59a694f))
+- ⚠️ **core:** count the exceptions of node directive handlers ([4cd303121](https://github.com/craft-ts/craft-ts/commit/4cd303121))
+- **core:** report an error thrown by a resource loader ([9fca4f7c6](https://github.com/craft-ts/craft-ts/commit/9fca4f7c6))
+- ⚠️ **core:** type catchTag handlers with \_tag and refuse unreachable tags ([ce0a45087](https://github.com/craft-ts/craft-ts/commit/ce0a45087))
+- **core:** show the failure of a mutation in a replay ([6e9e6e9d3](https://github.com/craft-ts/craft-ts/commit/6e9e6e9d3))
+- **core:** record the name and message of an error of another realm ([a18322bf1](https://github.com/craft-ts/craft-ts/commit/a18322bf1))
+- **core:** keep sibling bindings and SSR alive when a reader throws ([5bedb6082](https://github.com/craft-ts/craft-ts/commit/5bedb6082))
+
+#### ⚠️ Breaking Changes
+
+- **component, core, browser:** refuse a handler that raises or waits ([cd45b8760](https://github.com/craft-ts/craft-ts/commit/cd45b8760))
+- **browser:** report precise copy and observation failures ([2e63570d7](https://github.com/craft-ts/craft-ts/commit/2e63570d7))
+- **core:** type catchTag handlers with \_tag and refuse unreachable tags ([ce0a45087](https://github.com/craft-ts/craft-ts/commit/ce0a45087))
+  `exception.code` no longer compiles in a catchTag handler,
+  nor does a tag the program cannot raise. See the CHANGELOG.
+- **core:** count the exceptions of node directive handlers ([4cd303121](https://github.com/craft-ts/craft-ts/commit/4cd303121))
+  a directive handler that may raise needs a catchNode above
+  or has to catch the exception itself.
+
+### ❤️ Thank You
+
+- Romain
 
 ## 0.25.0 (2026-12-30)
 

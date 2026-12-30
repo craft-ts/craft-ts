@@ -107,6 +107,10 @@ const guideSidebar: readonly SidebarEntry[] = [
       { text: 'Server functions', link: '/guide/app/server-functions' },
       { text: 'File uploads', link: '/guide/app/file-uploads' },
       {
+        text: 'Browser values and element directives',
+        link: '/guide/app/browser',
+      },
+      {
         text: 'Forms without JavaScript',
         link: '/guide/app/forms-without-javascript',
       },
@@ -484,6 +488,10 @@ const nav: readonly NavEntry[] = [
       {
         text: '@craft-ts/dev-tools',
         link: 'https://www.npmjs.com/package/@craft-ts/dev-tools',
+      },
+      {
+        text: '@craft-ts/browser',
+        link: 'https://www.npmjs.com/package/@craft-ts/browser',
       },
       {
         text: '@craft-ts/style',

@@ -126,16 +126,38 @@ export function craftResource<Value, Params>(
       }
     | undefined;
 
+  /**
+   * Publishes the end of an attempt. A reader runs as soon as the state is
+   * written, and may throw: one that reads a settled value throws the failure
+   * again. Nobody awaits this publication, so what readers throw goes to the
+   * error handler. Left alone it is an unhandled rejection, which stops a Node
+   * server.
+   */
+  const publishOutcome = (write: () => void, failure?: Error): void => {
+    try {
+      craftBatch(write);
+    } catch (thrown) {
+      // The failure itself is reported by `finishWithError`.
+      if (thrown === failure) return;
+      const errors: unknown[] =
+        thrown instanceof AggregateError ? thrown.errors : [thrown];
+      for (const error of new Set(errors)) {
+        if (error !== failure) untracked(() => errorHandler.handleError(error));
+      }
+    }
+  };
+
   const finishWithError = (version: number, error: unknown): void => {
     const signal = abortController?.signal;
     if (destroyed || version !== requestVersion || signal?.aborted) return;
     requestActive = false;
     previousRequestState = undefined;
-    craftBatch(() => {
+    const failure = ɵtoCraftError(error);
+    publishOutcome(() => {
       valueState.set(undefined);
-      errorState.set(ɵtoCraftError(error));
+      errorState.set(failure);
       statusState.set('error');
-    });
+    }, failure);
     if (signal) options.attempts?.settle(signal, { error });
     if (reportedFailure && Object.is(reportedFailure.error, error)) return;
     reportedFailure = { error };
@@ -260,7 +282,7 @@ export function craftResource<Value, Params>(
           }
           requestActive = false;
           previousRequestState = undefined;
-          craftBatch(() => {
+          publishOutcome(() => {
             valueState.set(value);
             statusState.set('resolved');
             options.onLoaderResolved?.(value, params, controller.signal);
@@ -323,7 +345,7 @@ export function craftResource<Value, Params>(
                 finishWithError(version, item.error);
               } else {
                 reportedFailure = undefined;
-                craftBatch(() => {
+                publishOutcome(() => {
                   valueState.set(item.value);
                   statusState.set('resolved');
                 });

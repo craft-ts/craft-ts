@@ -41,7 +41,10 @@ import {
 import {
   ɵCRAFT_NAMED_LINK,
   ɵCraftNavigationNames,
+  type ɵCRAFT_NODE_DIRECTIVE_READS,
+  type ɵCraftWaitRequest,
 } from '@craft-ts/core/internal';
+import type { HostEventName } from './host-properties';
 import type {
   NavigationNames,
   RenamedNavigations,
@@ -86,6 +89,8 @@ import {
   type MutationDemand,
   type MutationFailure,
   type HandledStateToken,
+  type HandlerFailure,
+  type HandlerWait,
   type ShownState,
   type HandledTwiceOf,
   type DemandsOf,
@@ -541,8 +546,68 @@ export type VisiblePhaseProperty =
 type PropsAsyncSources<Props extends object> = {
   [Key in keyof Props]: Key extends VisiblePhaseProperty
     ? CraftNodeChildrenAsyncSources<Props[Key]>
-    : CraftNodeChildrenDemandedSources<Props[Key]>;
+    :
+        | CraftNodeChildrenDemandedSources<Props[Key]>
+        | (Key extends HandlerProperty ? HandlerFailures<Props[Key]> : never);
 }[keyof Props];
+
+/** The properties of an element whose function is a handler, not a reader. */
+type HandlerProperty =
+  | keyof GlobalEventHandlersEventMap
+  | `on${Capitalize<string>}`;
+
+/**
+ * The refused outcomes of a handler, one result of a union at a time: a branch
+ * that returns a program beside a branch that returns nothing still runs it.
+ */
+type HandlerFailures<Handler> =
+  IsAny<Handler> extends true
+    ? never
+    : Handler extends (...args: never[]) => infer Result
+      ? ResultFailures<Result>
+      : never;
+
+type ResultFailures<Result> =
+  IsAny<Result> extends true
+    ? never
+    : Result extends Generator<infer Yielded, unknown, never>
+      ? YieldedFailures<Yielded>
+      : never;
+
+/** Waiting comes first: caught or not, a program that waits cannot run there. */
+type YieldedFailures<Yielded> =
+  IsAny<Yielded> extends true
+    ? never
+    : [Extract<Yielded, ɵCraftWaitRequest>] extends [never]
+      ? HandlerFailure<YieldedExceptionCodes<Yielded>>
+      : HandlerWait;
+
+/**
+ * The same outcomes for the handlers given to a component: the events its call
+ * forwards to the root element, and its `Output`s. What is declared to return a
+ * program is not one of them: the component reads it (an `Input`, content) or
+ * runs it, and answers for it.
+ */
+export type ComponentCallHandlerFailures<
+  CallProps extends object,
+  InputProps extends object,
+> = {
+  [Key in keyof CallProps]: Key extends
+    | HostEventName
+    | `on${Capitalize<HostEventName>}`
+    ? HandlerFailures<CallProps[Key]>
+    : Key extends keyof InputProps
+      ? NonNullable<InputProps[Key]> extends (
+          ...args: never[]
+        ) => infer Declared
+        ? [Extract<Declared, Generator<unknown, unknown, never>>] extends [
+            never,
+          ]
+          ? HandlerFailures<CallProps[Key]>
+          : never
+        : never
+      : never;
+}[keyof CallProps];
 
 type ElementNodeSettledExceptions<
   Props extends object,
@@ -551,7 +616,9 @@ type ElementNodeSettledExceptions<
 > =
   | SettledExceptions
   | CraftNodeChildrenSettledExceptions<Children>
-  | CraftNodeChildrenSettledExceptions<Props[keyof Props]>;
+  | CraftNodeChildrenSettledExceptions<
+      Props[Exclude<keyof Props, HandlerProperty>]
+    >;
 
 export interface ElementNodeBase<
   Dependencies extends object = {},
@@ -759,25 +826,32 @@ type PipedNodeWithoutPending<
  * What a node directive yields once mounted, `never` when it states nothing:
  * the node then keeps its own dependencies and exceptions untouched.
  */
-type CraftNodeDirectiveYielded<Directive> =
-  typeof CRAFT_NODE_DIRECTIVE_YIELDS extends keyof Directive
-    ? Directive extends {
-        readonly [CRAFT_NODE_DIRECTIVE_YIELDS]?: infer Yielded;
-      }
-      ? [Yielded] extends [never]
+type CraftNodeDirectiveYielded<
+  Directive,
+  Carrier extends
+    | typeof CRAFT_NODE_DIRECTIVE_YIELDS
+    | typeof ɵCRAFT_NODE_DIRECTIVE_READS,
+> = Carrier extends keyof Directive
+  ? Directive extends {
+      readonly [Key in Carrier]?: infer Yielded;
+    }
+    ? [Yielded] extends [never]
+      ? never
+      : IsAny<Yielded> extends true
         ? never
-        : IsAny<Yielded> extends true
-          ? never
-          : Yielded
-      : never
-    : never;
+        : Yielded
+    : never
+  : never;
 
 /** The services a node directive reads once mounted. */
-type CraftNodeDirectiveDependencies<Directive> = [
-  CraftNodeDirectiveYielded<Directive>,
-] extends [never]
+type CraftNodeDirectiveDependencies<
+  Directive,
+  Yielded =
+    | CraftNodeDirectiveYielded<Directive, typeof CRAFT_NODE_DIRECTIVE_YIELDS>
+    | CraftNodeDirectiveYielded<Directive, typeof ɵCRAFT_NODE_DIRECTIVE_READS>,
+> = [Yielded] extends [never]
   ? never
-  : ServiceDependencyMapFromYielded<CraftNodeDirectiveYielded<Directive>>;
+  : ServiceDependencyMapFromYielded<Yielded>;
 
 /** A link with an address of its own no longer asks for the one of its name. */
 type DependenciesOnceLinked<
@@ -814,9 +888,14 @@ export type PipedCraftNodeDirective<
   Exceptions,
   string,
   FieldExceptions | FieldValidationCasesOf<Directive>,
-  PendingSources,
+  | PendingSources
+  | YieldedFailures<
+      CraftNodeDirectiveYielded<Directive, typeof CRAFT_NODE_DIRECTIVE_YIELDS>
+    >,
   | SettledExceptions
-  | YieldedExceptionCodes<CraftNodeDirectiveYielded<Directive>>
+  | YieldedExceptionCodes<
+      CraftNodeDirectiveYielded<Directive, typeof ɵCRAFT_NODE_DIRECTIVE_READS>
+    >
 >;
 
 export type CraftNodePipe<

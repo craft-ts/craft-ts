@@ -6,7 +6,10 @@ import {
   type CraftNodeDirective,
   type CraftNodeDirectiveYieldsCarrier,
 } from '@craft-ts/core';
-import { ɵinjectCraftNodeEffectFactoryIn } from '@craft-ts/core/internal';
+import {
+  ɵinjectCraftNodeEffectFactoryIn,
+  type ɵCraftNodeDirectiveReadsCarrier,
+} from '@craft-ts/core/internal';
 import {
   ɵattachWhenLive,
   ɵemit,
@@ -51,9 +54,8 @@ export function reachEnd<
       onReachEnd: (element: Element) => ReachResult;
     }>,
 ): CraftNodeDirective<Readonly<Record<never, never>>> &
-  CraftNodeDirectiveYieldsCarrier<
-    CraftCallbackYields<ReachResult> | CraftCallbackYields<EnabledResult>
-  > {
+  CraftNodeDirectiveYieldsCarrier<CraftCallbackYields<ReachResult>> &
+  ɵCraftNodeDirectiveReadsCarrier<CraftCallbackYields<EnabledResult>> {
   return craftNodeDirective('reachEnd', [], (context) => {
     if (ɵisServer()) return;
     const { element, injector } = context;

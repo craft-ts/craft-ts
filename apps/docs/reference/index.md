@@ -12,15 +12,18 @@ Coding agents: [llms.txt](https://craft-ts.github.io/craft/llms.txt) and
 
 ## Entry points
 
-| Import                    | What it holds                                                                                                          |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `@craft-ts/core`          | The application API: primitives, services, DI, routing, forms, the client of server functions                          |
-| `@craft-ts/core/server`   | Server functions, their middlewares, layers and HTTP, Lambda and Worker adapters                                       |
-| `@craft-ts/core/testing`  | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`                                  |
-| `@craft-ts/core/devtools` | `provideCraftDevTools`, the MCP bridge methods, the page actor and the browser DevTools hook — development builds only |
-| `@craft-ts/core/internal` | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code                                |
-| `@craft-ts/ai`            | The AI overlay, debug-session recording, replay and guided resume — never loaded by core                               |
-| `@craft-ts/ai/style`      | The AI launcher's style tokens, importable from a `*.style.ts`                                                         |
+| Import                      | What it holds                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@craft-ts/core`            | The application API: primitives, services, DI, routing, forms, the client of server functions                          |
+| `@craft-ts/core/server`     | Server functions, their middlewares, layers and HTTP, Lambda and Worker adapters                                       |
+| `@craft-ts/core/testing`    | The test harness: `CraftTestBed`, the service test helpers, `mockHttpRequestForRoute`                                  |
+| `@craft-ts/core/devtools`   | `provideCraftDevTools`, the MCP bridge methods, the page actor and the browser DevTools hook — development builds only |
+| `@craft-ts/core/internal`   | `ɵ`-prefixed hooks the other `@craft-ts/*` packages build on — not for application code                                |
+| `@craft-ts/ai`              | The AI overlay, debug-session recording, replay and guided resume — never loaded by core                               |
+| `@craft-ts/ai/style`        | The AI launcher's style tokens, importable from a `*.style.ts`                                                         |
+| `@craft-ts/browser`         | Browser values, `copyText` and `provideCraftBrowser`                                                                   |
+| `@craft-ts/browser/element` | Node directives for one element                                                                                        |
+| `@craft-ts/browser/testing` | Fake browsers for tests                                                                                                |
 
 ## Primitives
 
@@ -327,6 +330,18 @@ without `craftStyle` from `@craft-ts/style/vite` in the Vite config. See
 
 The same questions are MCP tools — `style_impact`, `style_matrix`,
 `style_debt` — see [the same questions from an agent](/guide/style/testing#the-same-questions-from-an-agent).
+
+## Browser
+
+| Symbol                                                                                                                                                       | What it does                                       | Page                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------- |
+| `mediaQuery`, `preferredColorScheme`, `preferredReducedMotion`, `CraftColorScheme`                                                                           | Media queries as read-only values                  | [Browser values](/guide/app/browser#read-a-browser-value)               |
+| `windowSize`, `CraftWindowSize`                                                                                                                              | The window size                                    | [Browser values](/guide/app/browser#read-a-browser-value)               |
+| `copyText`                                                                                                                                                   | Writes to the clipboard, with three typed failures | [Copy a text](/guide/app/browser#copy-a-text)                           |
+| `provideCraftBrowser`, `CraftBrowserOptions`, `CraftBrowserEnvironment`, `CraftMediaQueryList`                                                               | Recording, replay and the injected environment     | [Record and replay](/guide/app/browser#record-and-replay)               |
+| `elementSize`, `elementVisibility`, `reachEnd`, `focusOnMount`, `dismissable` (`@craft-ts/browser/element`)                                                  | Node directives for one element                    | [Element directives](/guide/app/browser#element-directives)             |
+| `CraftElementSize`, `CraftElementVisibility`, `CraftVisibilityOptions`, `CraftDismissal` (`@craft-ts/browser/element`)                                       | What the directives take and report                | [Element directives](/guide/app/browser#element-directives)             |
+| `createFakeBrowser`, `createFakeElementBrowser`, `CraftFakeBrowser`, `CraftFakeElementBrowser`, `CraftFakeIntersectionOptions` (`@craft-ts/browser/testing`) | Fake browsers for tests                            | [Test with a fake browser](/guide/app/browser#test-with-a-fake-browser) |
 
 ## Internationalisation
 
