@@ -254,6 +254,13 @@ component must handle its initialization exception with `catchTag`, make the
 handler perform a real action that updates the view model so the template can
 show the result. Use `catchNode.exhaustive` for an initialization fallback.
 
+An exception raised by an event handler (a `click`, a node directive, an
+`Output`) is caught **in that handler**, with `catchTag`. The handler runs
+outside of the rendering, so no `catchNode` receives it, and a component that
+leaves it uncaught does not compile. A handler cannot wait either: to run an
+asynchronous program, call a method that starts a `mutation` and read its
+`exceptions()`.
+
 Before — all four HTTP errors are swallowed, so the component cannot tell the
 user what happened:
 
