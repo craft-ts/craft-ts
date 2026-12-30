@@ -240,10 +240,14 @@ class CraftPrimitiveRegistryState {
       ? address
       : undefined;
     const normalizedAddress = ɵnormalizePrimitiveAddress(address);
-    const hasEquivalentLivePrimitive = [...this.entries.keys()].some(
-      (candidate) =>
-        ɵnormalizePrimitiveAddress(candidate) === normalizedAddress,
-    );
+    const hasEquivalentLivePrimitive =
+      // Only a snapshot has a value to withhold, and most sessions have none:
+      // do not walk every live primitive for each one created.
+      this.replaySnapshotValues.size > 0 &&
+      [...this.entries.keys()].some(
+        (candidate) =>
+          ɵnormalizePrimitiveAddress(candidate) === normalizedAddress,
+      );
     // A normalized replay address can identify a primitive only across
     // lifetimes. While an equivalent instance is still registered, the value
     // belongs to that instance; a route swap may create its replacement
