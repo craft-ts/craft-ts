@@ -236,6 +236,33 @@ describe('craftEffect', () => {
     expect(component.cleanups).toEqual([0, 1]);
   });
 
+  it.each([
+    ['its first run', 1],
+    ['a later run', 0],
+  ])(
+    'should invoke cleanup once when its owner is destroyed during %s',
+    (_, initial) => {
+      const owner = createCraftChildInjector([], lastInjector);
+      const count = signal(initial);
+      const log: string[] = [];
+      owner.run(() =>
+        craftUse(
+          craftEffect('destroys-its-owner', (onCleanup) => {
+            const current = count();
+            onCleanup(() => log.push(`cleanup ${current}`));
+            if (current === 1) owner.destroy();
+            log.push(`end ${current}`);
+          }),
+        ),
+      );
+      count.set(1);
+      count.set(2);
+
+      expect(log.slice(-2)).toEqual(['end 1', 'cleanup 1']);
+      expect(log.filter((entry) => entry === 'cleanup 1')).toHaveLength(1);
+    },
+  );
+
   it('names the effect whose generator returns no function to run', () => {
     class InvalidComponent {
       readonly fx = craftUse(

@@ -412,6 +412,20 @@ export function ɵcraftDetachedEffect(
 // with an hydration mismatch).
 let flushedRuns = 0;
 
+// alien-signals sets it on a running subscriber when something that run has
+// already read is written. The kernel does not run the subscriber again.
+const RECURSED = 8;
+
+/**
+ * Whether a value the running effect has read was written while it ran. The
+ * kernel will not run it again for that write: what it made of the old value
+ * stays.
+ */
+export function ɵcraftRunWasReached(): boolean {
+  const running = getActiveSub();
+  return running !== undefined && (running.flags & RECURSED) !== 0;
+}
+
 /** Re-runs of ONE effect inside one publication before it is called a cycle. */
 const MAX_RERUNS_PER_PUBLICATION = 100;
 // One outermost write or batch, with every effect it wakes.
@@ -448,6 +462,7 @@ function createEffect(
   naming?: ɵEffectNaming,
 ): () => void {
   let first = true;
+  let stopped = false;
   // Created at the first re-run: an effect that never re-runs pays nothing.
   let reruns: EffectReruns | undefined;
   const stop = effect(() => {
@@ -474,6 +489,12 @@ function createEffect(
     if (rerun) activeRerun = reruns;
     try {
       const cleanup = fn();
+      if (cleanup && stopped) {
+        // Stopped by its own run: the kernel looked for a cleanup when it
+        // stopped the effect, and will not look again.
+        untracked(isolateCleanup(cleanup));
+        return;
+      }
       return cleanup && isolateCleanup(cleanup);
     } finally {
       activeRerun = outer;
@@ -482,6 +503,7 @@ function createEffect(
   });
   drainHeldBatchEnds();
   return () => {
+    stopped = true;
     stop();
     raiseWatcherFailures();
   };
