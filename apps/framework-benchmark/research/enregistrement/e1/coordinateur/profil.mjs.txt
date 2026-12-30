@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Coordinateur : où passe le temps de script de la navigation vers « brouillon ».
+// Profil CPU du navigateur, constructions non minifiées pour garder les noms.
+//   N=200 node profil.mjs
+import { writeFile } from 'node:fs/promises';
+import { chromium } from '@playwright/test';
+import { commandes, construire, fermerServeurs } from '../../../../apps/framework-benchmark/research/enregistrement/e1/commun.mjs';
+const N = Number(process.env.N ?? 200);
+const browser = await chromium.launch();
+function preparerPage({ jeux, lignes }) {
+  window.fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    return new Response(jeux[url.searchParams.get('etat')], { headers: { 'content-type': 'application/json' } });
+  };
+  window.__quand = (pret, agir = () => undefined) => new Promise((done) => {
+    const observer = new MutationObserver(() => finir());
+    const finir = () => { if (!pret()) return false; observer.disconnect(); void document.body.offsetHeight; done(performance.now()); return true; };
+    observer.observe(document, { childList: true, subtree: true }); agir(); finir();
+  });
+  window.__liste = window.__quand(() => document.getElementsByClassName('ligne').length === lignes);
+}
+const out = {};
+try {
+  for (const mode of ['complet', 'rapide']) {
+    const v = await construire(`profil-${mode}`, mode, [], { minify: false });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await page.addInitScript(preparerPage, { jeux: { ouvertes: JSON.stringify(commandes('ouvertes', N)), closes: JSON.stringify(commandes('closes', N)) }, lignes: N });
+    await page.goto(`${v.url}?n=${N}`);
+    await page.evaluate(() => window.__liste);
+    await page.waitForTimeout(200);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
+    await cdp.send('Profiler.start');
+    const mur = await page.evaluate(async (n) => {
+      const debut = performance.now();
+      return (await window.__quand(() => document.querySelectorAll('.brouillon li').length === n, () => document.querySelector('[data-craft-name="nav-brouillon"]').click())) - debut;
+    }, N);
+    const { profile } = await cdp.send('Profiler.stop');
+    const dt = profile.timeDeltas; const self = new Map();
+    const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+    profile.samples.forEach((id, i) => { self.set(id, (self.get(id) ?? 0) + dt[i] / 1000); });
+    const parFonction = new Map(); let total = 0;
+    for (const [id, ms] of self) {
+      const n = byId.get(id); const f = n.callFrame;
+      const nom = `${f.functionName || '(anonyme)'} ${f.url.split('/').pop() || ''}:${f.lineNumber}`;
+      if (['(idle)', '(program)'].includes(f.functionName)) continue;
+      parFonction.set(nom, (parFonction.get(nom) ?? 0) + ms); total += ms;
+    }
+    const top = [...parFonction].sort((a, b) => b[1] - a[1]).slice(0, 28).map(([n, ms]) => `${ms.toFixed(1).padStart(6)} ms  ${n}`);
+    out[mode] = { mur, total, top };
+    console.log(`\n== ${mode} : mur ${mur.toFixed(1)} ms, script échantillonné ${total.toFixed(1)} ms`);
+    console.log(top.join('\n'));
+    await context.close();
+  }
+  await writeFile(new URL(`./profil-n${N}.json`, import.meta.url), JSON.stringify(out, null, 1) + '\n');
+} finally { await browser.close(); await fermerServeurs(); }

@@ -1,0 +1,73 @@
+import * as o from './outils.mjs';
+import { writeFileSync } from 'node:fs';
+const {clic,champ,porte}=o;
+const lib=['libérer',async()=>{porte.file.splice(0).forEach(f=>f());},'attend'];
+const C=(n,k=0)=>[`${n}[${k}]`,clic(n,k)];
+const T=(t)=>[`tape ${t}`,async p=>{await champ(p).press('End');for(const c of t)await champ(p).press(c);}];
+const D=(t)=>[`tape vite ${t}`,async p=>{await champ(p).press('End');await champ(p).pressSequentially(t);}];
+const scen={
+ routeEnChargement:[C('plus',1),C('filtre-closes'),C('nav-brouillon'),T('A'),lib,T('B'),C('nav-commandes'),lib,C('plus',1)],
+ clicsEnChargement:[C('filtre-closes'),C('filtre-ouvertes'),lib,C('plus',2),C('filtre-closes'),lib,C('details',1)],
+ filtresRepetes:[C('filtre-closes'),C('filtre-ouvertes'),C('filtre-closes'),C('filtre-ouvertes'),C('filtre-closes'),lib,C('plus',0),C('details',0)],
+ revenir:[C('nav-brouillon'),T('AB'),C('nav-commandes'),lib,C('nav-commandes'),C('plus',0),C('nav-brouillon'),C('nav-brouillon'),T('C'),C('nav-commandes'),lib,C('expedier',0)],
+ frappe:[C('nav-brouillon'),D('AB3C'),D('zZ'),['efface',p=>champ(p).press('Backspace')],['milieu',async p=>{await champ(p).press('Home');await champ(p).press('Z');await champ(p).press('1');await champ(p).press('Y');}],['vide',p=>champ(p).fill('')],D('ENCREPAPIER')],
+ articles:[C('nav-brouillon'),C('voir',1),C('retirer'),C('voir',0),C('ajouter'),C('voir',2),C('retirer'),C('retirer'),C('retirer'),C('retirer'),C('ajouter'),C('voir',0),C('ajouter'),C('voir',1),C('retirer'),C('voir',0)],
+ routesVite:[['4 routes',async p=>{await p.evaluate(()=>{const b=n=>document.querySelector(`[data-craft-name="${n}"]`);b('nav-brouillon').click();b('nav-commandes').click();b('nav-brouillon').click();});}],lib,T('A'),['retour navigateur',p=>p.goBack()],lib,['avant navigateur',p=>p.goForward()],lib],
+};
+// marches au hasard : la suite de gestes est tiree sur la page complete puis imposee
+function alea(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+async function jouer(variante,gestes,{gate,seed,instables,n=25,sonde='1'}={}){
+  porte.active=false;porte.file.length=0;
+  const {page,errors,fermer}=await o.ouvrir(variante,sonde);
+  porte.active=!!gate;
+  const lectures=[await o.lire(page,'montage')];const faits=[];
+  const r=seed===undefined?null:alea(seed);
+  const total=gestes?gestes.length:n;let arret;
+  for(let i=0;i<total;i++){
+    let g;
+    if(gestes) g=gestes[i];
+    else {
+      const cibles=await page.evaluate(()=>{const c={};return [...document.querySelectorAll('#mount button')].map(b=>{const n=b.dataset.craftName;c[n]=(c[n]??-1)+1;return [n,c[n]];}).concat(document.querySelector('#mount input')?[['champ',0],['champ',0],['champ',0]]:[]);});
+      let L=cibles.filter(([n])=>instables||n!=='voir');
+      if(gate&&porte.file.length&&r()<.35) g=lib;
+      else {const [nom,k]=L[Math.floor(r()*L.length)];const t=['A','3','ZQ','b'][Math.floor(r()*4)];g=nom==='champ'?T(t):C(nom,k);}
+    }
+    faits.push(g);
+    try{await g[1](page);await page.waitForTimeout(40);
+      if(!gate) await page.waitForFunction(()=>!document.querySelector('.attente'));
+      if(g===lib) await page.waitForTimeout(60);
+      await page.waitForTimeout(30);
+      lectures.push(await o.lire(page,g[0]));}catch(e){arret=g[0]+' '+String(e).slice(0,200);break;}
+  }
+  const json=await page.evaluate(()=>window.__sonde.session());
+  porte.file.splice(0).forEach(f=>f());porte.active=false;
+  const err=errors.slice();errors.length=0;await fermer();
+  return {lectures,json,faits,arret,err};
+}
+const complet=await o.construire('complet','complet');const rapide=await o.construire('rapide','rapide');
+const bilan=[];
+async function cas(nom,gestes,opt){
+  const a=await jouer(complet,gestes,opt);
+  const b=await jouer(rapide,a.faits,{...opt,seed:undefined});
+  const l=o.comparerLectures(a,b.lectures.length===a.lectures.length?b:{lectures:a.lectures.map((x,i)=>b.lectures[i]??{dom:'',adresses:[],etats:[],nom:''})});
+  const d=o.differencesEntre(a.json,b.json);
+  const res={nom,gestes:a.faits.map(g=>g[0]),arretC:a.arret,arretR:b.arret,errC:a.err,errR:b.err,dom:l.domDifferents,adr:l.adressesDifferentes,etats:l.etatsDifferents,premierEtat:l.premierEtat,premierDom:l.premierDom,premiereAdresse:l.premiereAdresse,adrN:l.adressesComparees,etatsN:l.etatsComparees,diffs:d.length,d0:d.slice(0,2),reperes:Math.max(...b.lectures.map(x=>x.reperes))};
+  const R=[];
+  for(const x of [a,b]){try{R.push(await o.rejouer(complet,x));}catch(e){R.push({jet:String(e).slice(0,300)});}}
+  const [p,q]=R;
+  res.rejeu=R.map(r=>r.jet??`${r.jouees}/${r.etapes} dom!=${r.domDifferents.length} ec${r.ecarts} err${r.erreurs} al${r.alertes} rest${r.restaurations} passe=${r.passe}`);
+  res.rejeuEgal=JSON.stringify([p.jet,p.doms,p.journal,p.domDifferents,p.jouees])===JSON.stringify([q.jet,q.doms,q.journal,q.domDifferents,q.jouees]);
+  res.detail=p.passe?undefined:{c:p.domDifferents,r:q.domDifferents,e:p.premiereErreur,ec:p.premierEcart,j:p.journal?.slice(0,3)};
+  bilan.push(res);
+  const ok=!res.dom.length&&!res.adr.length&&!res.etats.length&&!res.diffs&&res.rejeuEgal&&!a.arret&&!b.arret&&!a.err.length&&!b.err.length;
+  console.log(ok?'ok   ':'DIFF ',nom,`dom${res.dom.length} adr${res.adr.length}/${res.adrN} et${res.etats.length}/${res.etatsN} diffs${res.diffs} rejeuEgal=${res.rejeuEgal}`,res.rejeu.join(' | '),a.arret??'',b.arret??'',a.err[0]?.slice(0,150)??'',b.err[0]?.slice(0,150)??'');
+}
+const ne=process.argv[2]??'tout';
+try{
+ if(ne==='tout'||ne==='scen') for(const [n,g] of Object.entries(scen)) await cas(n,g,{gate:true});
+ if(ne==='tout'||ne==='scen') for(const [n,g] of Object.entries(scen).slice(0,4)) await cas(n+'-corr',g,{gate:true,sonde:'corr'});
+ if(ne==='tout'||ne==='alea') {for(let s=1;s<=8;s++) await cas('stable#'+s,null,{seed:s});
+ for(let s=101;s<=108;s++) await cas('instables#'+s,null,{seed:s,instables:true,n:30});
+ for(let s=201;s<=206;s++) await cas('chargement#'+s,null,{seed:s,instables:true,gate:true,n:30});}
+ if(ne==='tout'||ne==='det') for(const v of [complet,rapide]) for(const s of ['1','corr']){const x=await o.enregistrer(v,'entier',s),y=await o.enregistrer(v,'entier',s);const d=o.differencesEntre(x.json,y.json);console.log('determinisme',v.label,s,d.length,'diffs; lectures egales',JSON.stringify(x.lectures.map(({sequence,...r})=>r))===JSON.stringify(y.lectures.map(({sequence,...r})=>r)));}
+}finally{writeFileSync(new URL('./bilan-'+ne+'.json',import.meta.url),JSON.stringify(bilan,null,1));await o.browser.close();await o.fermerServeurs();}

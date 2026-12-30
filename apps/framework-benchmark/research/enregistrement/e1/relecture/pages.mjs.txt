@@ -1,0 +1,62 @@
+import {writeFileSync} from 'node:fs';
+import * as o from './outils.mjs';
+const src=(await import('node:fs')).readFileSync(new URL('./w/../orig/e1/page/main.ts.txt',import.meta.url),'utf8');
+const snap=src.slice(src.indexOf('globalThis.__bench ??='),src.indexOf('bootstrapCraft({'));
+const pre=`// @ts-nocheck
+import { bootstrapCraft, provideCraftRootComponent, craftComponent, button, div, forNode, h1, ifNode, input, textarea, li, p, span, ul } from '@craft-ts/component';
+import { craftAppConfig, craftMethod, craftService, craftUse, state, withProviders } from '@craft-ts/core';
+const svc=(name,etat,init)=>craftService({name,providedIn:'toProvide'},function*(){yield* state(etat,init,function*({update,set}){yield* craftMethod('inc',()=>update(n=>n+1));yield* craftMethod('mettre',(v)=>set(v));yield* craftMethod('faire',(f)=>update(f));});});
+const {Compteur,provideCompteur}=svc('compteur','n',0);
+const {Alpha,provideAlpha}=svc('alpha','a',0);
+const {Beta,provideBeta}=svc('beta','b',0);
+const {Liste,provideListe}=svc('liste','l',[{id:7,nom:'sept'},{id:8,nom:'huit'},{id:9,nom:'neuf'}]);
+const P=()=>[provideCompteur(),provideAlpha(),provideBeta(),provideListe()];
+const plus=()=>button('inc',{type:'button',*click(){yield* Compteur.n.inc();}},'inc');
+`;
+const post=`\n${snap}
+bootstrapCraft({host:document.getElementById('mount'),mode:'production',config:craftAppConfig().pipe(withProviders(()=>[provideCraftRootComponent(App)]))});`;
+const local=`const Local=craftComponent('Local',function*(){const s=yield* state('s',0,function*({update}){yield* craftMethod('m',()=>update(n=>n+1));});return button('loc',{type:'button',*click(){yield* s.m();}},function*(){return 's '+(yield* s());});});\n`;
+const app=(corps)=>`const App=craftComponent('App',()=>div({},[${corps}])).pipe(withProviders(P));`;
+const pages={
+ simpleSignal:[`const S=craftComponent('S',()=>{const n=craftUse(Compteur.n());return p({},'n '+n);});${app('plus(),S()')}`,['inc','inc']],
+ enfantRelance:[local+`const G=craftComponent('G',function*(){const n=yield* Compteur.n();return div({},[span({},'n '+n),Local()]);});${app('plus(),G()')}`,['loc','inc','loc']],
+ corpsRelanceEtat:[`const G=craftComponent('G',function*(){const n=yield* Compteur.n();const s=yield* state('s',0,function*({update}){yield* craftMethod('m',()=>update(n=>n+1));});return div({},[span({},'n '+n),button('loc',{type:'button',*click(){yield* s.m();}},function*(){return 's '+(yield* s());})]);});${app('plus(),G(),Compteur.n')}`.replace(',Compteur.n]',']'),['loc','inc','loc']],
+ primitive:[`const T=craftComponent('T',({titre})=>p({},function*(){return 't '+(yield* titre());}));${app("T({titre:'bonjour'})")}`,[]],
+ primitiveTexte:[`const T=craftComponent('T',({titre})=>p({},titre));${app("T({titre:'bonjour'})")}`,[]],
+ primitiveConcat:[`const T=craftComponent('T',({titre})=>p({title:titre},['t ',titre]));${app("T({titre:42})")}`,[]],
+ classeService:[`${app(`plus(),p({class:function*(){return 'c'+(yield* Alpha.a());},title:function*(){return 't'+(yield* Beta.b());}},'x')`)}`,['inc']],
+ classeVide:[`${app(`plus(),p({class:function*(){return (yield* Compteur.n())%2?'pair':'';}},'x'),p({class:function*(){return (yield* Compteur.n())%2?undefined:'z';}},'y'),p({class:''},'s')`)}`,['inc','inc']],
+ caseRefusee:[`${app(`plus(),input('case',{type:'checkbox',checked:function*(){return (yield* Compteur.n())>1;},*change(){}}),textarea('zone',{value:function*(){return 'v'+(yield* Compteur.n());},*input(){}}),span({},function*(){return String(yield* Compteur.n());})`)}`,['case','zone','inc','inc','case','zone']],
+ sansGestionnaire:[`${app(`plus(),input('champ',{type:'text',value:function*(){return 'v'+(yield* Compteur.n());}})`)}`,['champ','inc','champ']],
+ valeurFixe:[`${app(`plus(),input('champ',{type:'text',value:'fixe',*input(){}})`)}`,['champ']],
+ ordreLignes:[local+`const L=craftComponent('L',function*({x}){const s=yield* state('s',0,function*({update}){yield* craftMethod('m',()=>update(n=>n+1));});return li({},[button('ligne',{type:'button',*click(){yield* s.m();}},function*(){return (yield* x()).nom+' '+(yield* s());}),Local()]);});${app(`button('inverse',{type:'button',*click(){yield* Liste.l.faire(l=>[...l].reverse());}},'inv'),button('retire',{type:'button',*click(){yield* Liste.l.faire(l=>l.slice(1));}},'ret'),button('ajoute',{type:'button',*click(){yield* Liste.l.faire(l=>[{id:20+l.length,nom:'neuf'},...l]);}},'aj'),ul(forNode(function*(){return yield* Liste.l();},{track:c=>c.id},(x)=>L({x})))`)}`,['ligne','loc','inverse','ligne','ajoute','loc','retire','inverse','ligne']],
+ elementChange:[`const L=craftComponent('L',({x})=>li({},function*(){return (yield* x()).nom;}));${app(`button('renomme',{type:'button',*click(){yield* Liste.l.faire(l=>l.map(c=>({...c,nom:c.nom+'!'})));}},'r'),ul(forNode(function*(){return yield* Liste.l();},{track:c=>c.id},(x)=>L({x})))`)}`,['renomme','renomme']],
+ ligneEtatRenommee:[`const L=craftComponent('L',function*({x}){const s=yield* state('s',0,function*({update}){yield* craftMethod('m',()=>update(n=>n+1));});return li({},[button('ligne',{type:'button',*click(){yield* s.m();}},function*(){return (yield* x()).nom+' '+(yield* s());}),ifNode('o',function*(){return (yield* s())>0;},()=>span({},'ouvert'))]);});${app(`button('renomme',{type:'button',*click(){yield* Liste.l.faire(l=>l.map((c,i)=>i?c:({...c,nom:c.nom+'!'})));}},'r'),ul(forNode(function*(){return yield* Liste.l();},{track:c=>c.id},(x)=>L({x})))`)}`,['ligne','renomme','ligne','renomme']],
+ conditionFausse:[local+app(`plus(),ifNode('c',function*(){return (yield* Compteur.n())%2===0;},()=>Local(),()=>Local())`),['loc','inc','loc','inc']],
+ corpsNul:[local+`const G=craftComponent('G',function*(){const n=yield* Compteur.n();return n%2?Local():[];});${app('plus(),G()')}`,['inc','loc','inc','inc']],
+ deuxPages:[local+`const Autre=craftComponent('Autre',()=>p({},'autre'));const G=craftComponent('G',function*(){const n=yield* Compteur.n();return n<2?Local():Autre();});${app('plus(),G()')}`,['loc','inc','inc','loc']],
+};
+const seul=process.argv.slice(2);const bilan={};
+for(const [nom,[corps,gestes]] of Object.entries(pages)){
+ if(seul.length&&!seul.includes(nom))continue;
+ writeFileSync(new URL(`./pages/${nom}.ts`,import.meta.url),pre+corps+post);
+ const res={};
+ for(const mode of ['complet','rapide']){
+  const v=await o.construire(mode+'-'+nom,mode,[],{source:nom});
+  const c=await o.browser.newContext();const page=await c.newPage();const err=[];page.setDefaultTimeout(1500);
+  page.on('pageerror',e=>err.push(e.message.slice(0,140)));
+  await page.goto(v.url+'?sonde=1');await page.waitForTimeout(150);
+  const L=[];const lire=async(n)=>{try{L.push(await o.lire(page,n));}catch(e){L.push({nom:n,dom:'ILLISIBLE '+String(e).slice(0,90),adresses:[],etats:[],reperes:-1});}};
+  await lire('montage');
+  for(const g of gestes){try{const t=page.locator(`#mount [data-craft-name="${g}"]`).first();if(['champ','zone'].includes(g)){await t.press('End');await t.press('Q');}else await t.click();}catch(e){err.push('geste '+g+' impossible');}await page.waitForTimeout(50);await lire(g);}
+  let json;try{json=await page.evaluate(()=>window.__sonde.session());}catch{}
+  res[mode]={lectures:L,err,json};await c.close();
+ }
+ const a=res.complet,b=res.rapide;const l=o.comparerLectures(a,b);
+ let d='?';try{d=o.differencesEntre(a.json,b.json).length;}catch{}
+ console.log((l.domDifferents.length||l.adressesDifferentes.length||l.etatsDifferents.length||d||a.err.length||b.err.length)?'DIFF':'ok  ',nom,'dom',l.domDifferents.join(',')||0,'adr',l.adressesDifferentes.join(',')||0,'etats',l.etatsDifferents.join(',')||0,'enr',d,'| errC',a.err.join(' ; ')||'-','| errR',b.err.join(' ; ')||'-');
+ if(l.premierDom)console.log('   C',l.premierDom.complet.slice(0,300),'\n   R',l.premierDom.autre.slice(0,300));
+ if(l.premierEtat)console.log('   E',JSON.stringify(l.premierEtat));
+ if(l.premiereAdresse)console.log('   A',JSON.stringify(l.premiereAdresse));
+}
+await o.browser.close();await o.fermerServeurs();

@@ -1,0 +1,37 @@
+{
+  "passes": 15,
+  "n": 200,
+  "navigateur": "159.0.8154.112",
+  "medianes": {
+    "complet": {
+      "demarrage": 109.6999999997206,
+      "brouillon": 128.39999999990687,
+      "retour": 58.799999999813735
+    },
+    "rapide": {
+      "demarrage": 87,
+      "brouillon": 114.5,
+      "retour": 47.5
+    },
+    "rapide-copie": {
+      "demarrage": 88.09999999962747,
+      "brouillon": 114.40000000037253,
+      "retour": 48
+    },
+    "complet sonde": {
+      "demarrage": 135.79999999981374,
+      "brouillon": 143.10000000009313,
+      "retour": 72.79999999981374
+    },
+    "rapide sonde": {
+      "demarrage": 110.20000000018626,
+      "brouillon": 127.3000000002794,
+      "retour": 58.700000000186265
+    },
+    "rapide-copie sonde": {
+      "demarrage": 110.79999999981374,
+      "brouillon": 126.20000000018626,
+      "retour": 59.60000000009313
+    }
+  }
+}

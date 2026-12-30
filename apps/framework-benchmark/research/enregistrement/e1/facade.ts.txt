@@ -1,0 +1,208 @@
+// Façade de la sonde E1, la même pour les deux modes : elle exporte un
+// `bootstrapCraft` qui ajoute les fournisseurs d'enregistrement au vrai
+// démarrage du mode, puis pose `globalThis.__sonde`. Copie de `../facade.ts.txt`
+// avec la capture de `fetch` et les résultats HTTP au rejeu. `prepare.mjs`
+// remplace `__MOTEUR__`, `__DEPOT__` et `ACTIF`.
+import { bootstrapCraft as amorcer } from '__MOTEUR__';
+import {
+  provideCorrelationIdTracking,
+  runInCraftContext,
+} from '@craft-ts/core';
+import {
+  ɵcaptureCraftReplayTarget as capturer,
+  ɵresolveCraftReplayTarget as resoudre,
+  ɵinjectCraftPrimitiveRegistry,
+  ɵsetCraftReplayMode,
+} from '@craft-ts/core/internal';
+import {
+  ɵadvanceCraftHttpReplay,
+  ɵinstallCraftHttpReplay,
+} from '__DEPOT__/libs/core/src/lib/craft-http-trace.ts';
+import { provideCraftDebugSessionCapture } from '__DEPOT__/libs/ai/src/lib/send-context-to-ai.ts';
+import { connectDebugSessionFetchCapture } from '__DEPOT__/libs/ai/src/lib/debug-session-fetch-capture.ts';
+import { provideSendContextEventSource, ɵinjectSendContextSession } from '__DEPOT__/libs/ai/src/lib/send-context-session.ts';
+import {
+  createReplayController,
+  getReplaySteps,
+} from '__DEPOT__/libs/ai/src/lib/debug-session-replay.ts';
+
+/** `actif` : enregistre sans qu'on le demande dans l'URL (mesures). */
+const ACTIF: boolean = false;
+/** `?sonde=1` enregistre ; `?sonde=corr` ajoute corrélation, survol, focus. */
+const param = new URLSearchParams(location.search).get('sonde');
+const enregistre = ACTIF || param !== null;
+const g = globalThis as any;
+let session: any;
+
+/**
+ * Les requêtes enregistrées par la capture de `fetch`, en résultats que
+ * `CraftHttpClient` consomme au rejeu. Celle du montage (avant le premier
+ * geste) est faite par la page de rejeu avant le début : elle est écartée.
+ * Le pont officiel ne prend que la source `craft-http-client`, absente en
+ * production.
+ */
+function resultatsHttp(events: readonly any[]): any[] {
+  const debut = events.find((e) => e.kind === 'dom')?.sequence ?? 0;
+  return events.flatMap((depart) => {
+    if (
+      depart.kind !== 'http' ||
+      depart.phase !== 'started' ||
+      depart.sequence <= debut ||
+      depart.payload?.source !== 'browser-fetch'
+    )
+      return [];
+    const fin = events.find(
+      (e) =>
+        e.kind === 'http' &&
+        e.phase !== 'started' &&
+        e.operationId === depart.operationId,
+    );
+    if (!fin) return [];
+    const url = new URL(depart.payload.url, location.href);
+    // Un échec, ou un statut d'erreur, ne passe pas par `JSON.parse`.
+    const echec = fin.phase === 'failed' || fin.response.status >= 400;
+    return [
+      {
+        context: {
+          method: depart.payload.method,
+          url: url.pathname + url.search,
+        },
+        elapsedMs: fin.globalElapsedMs ?? fin.elapsedMs ?? fin.timestamp,
+        phase: echec ? 'failed' : 'succeeded',
+        response: echec ? fin.response : JSON.parse(fin.response.body),
+      },
+    ];
+  });
+}
+
+export function bootstrapCraft(options: any): any {
+  const app = amorcer(
+    enregistre
+      ? {
+          ...options,
+          config: {
+            ...options.config,
+            providers: [
+              ...options.config.providers,
+              ...(param === 'corr' ? provideCorrelationIdTracking() : []),
+              ...provideCraftDebugSessionCapture({
+                recording: true,
+                captureInputValues: true,
+                captureHover: param === 'corr',
+                captureFocusActive: param === 'corr',
+              }),
+              provideSendContextEventSource((s: any) =>
+                connectDebugSessionFetchCapture(s),
+              ),
+            ],
+          },
+        }
+      : options,
+  );
+  if (enregistre)
+    session = runInCraftContext(app.injector, () =>
+      ɵinjectSendContextSession(),
+    );
+  const registre = runInCraftContext(app.injector, () =>
+    ɵinjectCraftPrimitiveRegistry(),
+  );
+  const mount = () => document.getElementById('mount')!;
+  g.__sonde = {
+    session: () => session?.exportSessionJson(),
+    etats: () => registre.list().map((e: any) => e.address),
+    /** Une ligne par élément de `#mount` : son adresse et sa résolution. */
+    adresses: () =>
+      [...mount().querySelectorAll('*')].map((element) => {
+        const target = capturer(element)!;
+        const found: any = resoudre(target);
+        return [
+          element.localName,
+          `${target.componentPath}/${target.localTargetPath}`,
+          target.stability ?? 'stable',
+          found.status +
+            (found.element === undefined
+              ? ''
+              : found.element === element
+                ? '='
+                : '!'),
+        ].join(' ');
+      }),
+    /** Commentaires `craft-…` : seul l'interpréteur actuel en écrit. */
+    reperesMoteur: () => {
+      const walker = document.createTreeWalker(mount(), NodeFilter.SHOW_COMMENT);
+      let count = 0;
+      while (walker.nextNode())
+        if ((walker.currentNode as Comment).data.startsWith('craft-')) count++;
+      return count;
+    },
+    /** « Rejouer en mode complet » : voir README.md. */
+    rejouer: async (json: string) => {
+      const recorded = JSON.parse(json);
+      const journal: any[] = [];
+      const steps = getReplaySteps(recorded.events);
+      ɵsetCraftReplayMode(true);
+      const restoreHttp = ɵinstallCraftHttpReplay(resultatsHttp(recorded.events));
+      const controller = createReplayController(recorded, {
+        onTimelineAdvance: async (ms: number) => {
+          ɵadvanceCraftHttpReplay(ms);
+          await Promise.resolve();
+          await Promise.resolve();
+        },
+        mode: 'interaction',
+        stateSource: 'recomputed',
+        interactionTargetTimeoutMs: 300,
+        observedEvents: () => session?.events ?? [],
+        readState: () => registre.capture(),
+        restoreState: (state: any, event: any) => {
+          journal.push({
+            type: 'restauration',
+            m: `${event?.sequence} ${event?.name}`,
+          });
+          registre.restore(state);
+        },
+        onError: (m: string) => journal.push({ type: 'erreur', m }),
+        onWarning: (m: string) => journal.push({ type: 'alerte', m }),
+      } as any);
+      const initial = g.__bench.snapshot();
+      const etapes: any[] = [];
+      let jouees = 0;
+      try {
+        while (controller.index() < steps.length) {
+          const index = controller.index();
+          const event: any = steps[index];
+          // Ce que vaut l'adresse enregistrée juste avant que le pas soit joué.
+          const target = event.payload?.replayTarget;
+          let cible: any;
+          if (target !== undefined) {
+            const found: any = resoudre(target);
+            const selector = event.payload.selector;
+            cible = {
+              status: found.status,
+              memeQueSelecteur:
+                found.element !== undefined &&
+                typeof selector === 'string' &&
+                document.querySelector(selector) === found.element,
+            };
+          }
+          const ecart = await controller.step();
+          etapes.push({
+            id: event.id,
+            kind: event.kind,
+            name: event.name,
+            dom: g.__bench.snapshot(),
+            ...(cible ? { cible } : {}),
+            ...(ecart ? { ecart } : {}),
+          });
+          if (controller.index() === index) break;
+        }
+        jouees = controller.index();
+      } finally {
+        controller.stop();
+        restoreHttp();
+        ɵsetCraftReplayMode(false);
+      }
+      return { total: steps.length, jouees, initial, etapes, journal };
+    },
+  };
+  return app;
+}

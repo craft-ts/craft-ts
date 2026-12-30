@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Coordinateur : de quoi est fait le temps de la page « Commandes ». Pour chaque
+// mode, le temps de script, de style et de mise en page du fil principal
+// (compteurs du navigateur, protocole CDP) pendant le démarrage, la navigation
+// vers « brouillon » et le retour. Constructions minifiées, fetch immédiat.
+//   PASSES=15 N=200 node decompose.mjs
+import { writeFile } from 'node:fs/promises';
+import { chromium } from '@playwright/test';
+import {
+  commandes,
+  construire,
+  fermerServeurs,
+} from '../../../../apps/framework-benchmark/research/enregistrement/e1/commun.mjs';
+
+const PASSES = Number(process.env.PASSES ?? 15);
+const N = Number(process.env.N ?? 200);
+const browser = await chromium.launch();
+
+function preparerPage({ jeux, lignes }) {
+  window.fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    return new Response(jeux[url.searchParams.get('etat')], {
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  window.__quand = (pret, agir = () => undefined) =>
+    new Promise((done) => {
+      const observer = new MutationObserver(() => finir());
+      const finir = () => {
+        if (!pret()) return false;
+        observer.disconnect();
+        const hauteur = document.body.offsetHeight;
+        done(performance.now() + hauteur * 0);
+        return true;
+      };
+      observer.observe(document, { childList: true, subtree: true });
+      agir();
+      finir();
+    });
+  window.__liste = window.__quand(
+    () => document.getElementsByClassName('ligne').length === lignes,
+  );
+}
+
+async function relever(variante) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const lire = async () => {
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    const m = Object.fromEntries(metrics.map((x) => [x.name, x.value * 1000]));
+    return { script: m.ScriptDuration, mise: m.LayoutDuration + m.RecalcStyleDuration, tache: m.TaskDuration };
+  };
+  const delta = (a, b) => ({ script: b.script - a.script, mise: b.mise - a.mise, tache: b.tache - a.tache });
+  await page.addInitScript(preparerPage, {
+    jeux: {
+      ouvertes: JSON.stringify(commandes('ouvertes', N)),
+      closes: JSON.stringify(commandes('closes', N)),
+    },
+    lignes: N,
+  });
+  const m0 = await lire();
+  await page.goto(`${variante.url}?n=${N}`);
+  await page.evaluate(() => window.__liste);
+  const m1 = await lire();
+  const phase = async (nom, pretSource) => {
+    await page.evaluate(() => new Promise((d) => requestAnimationFrame(() => setTimeout(d, 50))));
+    const a = await lire();
+    const mur = await page.evaluate(
+      async ({ nom, pretSource }) => {
+        const pret = new Function(`return (${pretSource})`)();
+        const debut = performance.now();
+        return (await window.__quand(pret, () => document.querySelector(`[data-craft-name="${nom}"]`).click())) - debut;
+      },
+      { nom, pretSource },
+    );
+    const b = await lire();
+    return { mur, ...delta(a, b) };
+  };
+  const brouillon = await phase('nav-brouillon', `() => document.querySelectorAll('.brouillon li').length === ${N}`);
+  const retour = await phase('nav-commandes', `() => !document.querySelector('.brouillon') && document.getElementsByClassName('ligne').length === ${N}`);
+  await context.close();
+  return { demarrage: delta(m0, m1), brouillon, retour };
+}
+
+const med = (v) => { const s = [...v].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+try {
+  const variantes = [];
+  for (const [label, mode] of [['complet', 'complet'], ['rapide', 'rapide'], ['rapide-copie', 'rapide']])
+    variantes.push(await construire(`mesure-${label}`, mode, [], { minify: true }));
+  const brut = [];
+  for (let passe = 0; passe < PASSES; passe++) {
+    const ordre = passe % 2 ? [...variantes].reverse() : variantes;
+    for (const v of ordre) brut.push({ passe, variante: v.label.replace('mesure-', ''), ...(await relever(v)) });
+  }
+  const medianes = {};
+  for (const v of variantes) {
+    const nom = v.label.replace('mesure-', '');
+    const rows = brut.filter((r) => r.variante === nom);
+    medianes[nom] = {};
+    for (const ph of ['demarrage', 'brouillon', 'retour'])
+      medianes[nom][ph] = Object.fromEntries(
+        Object.keys(rows[0][ph]).map((k) => [k, Math.round(med(rows.map((r) => r[ph][k])) * 10) / 10]),
+      );
+  }
+  await writeFile(new URL(`./decompose-n${N}.json`, import.meta.url), JSON.stringify({ passes: PASSES, n: N, medianes, brut }, null, 1) + '\n');
+  for (const [nom, m] of Object.entries(medianes)) for (const [ph, x] of Object.entries(m)) console.log(nom.padEnd(13), ph.padEnd(10), JSON.stringify(x));
+} finally {
+  await browser.close();
+  await fermerServeurs();
+}
