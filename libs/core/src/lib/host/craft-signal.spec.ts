@@ -7,6 +7,7 @@ import {
   craftWatch,
   isCraftSignal,
   untracked,
+  ɵcraftDetachedEffect,
 } from './craft-signal';
 import { RAW_REACTIVE_VALUE } from '../reactive-read';
 
@@ -132,6 +133,45 @@ describe('craftWatch failure isolation', () => {
     expect(other).toHaveBeenLastCalledWith(2);
     first.destroy();
     second.destroy();
+  });
+
+  it('isolates the effects of the renderer the same way', () => {
+    const source = craftSignal(0);
+    const seen: string[] = [];
+    const stops = ['a', 'b', 'c'].map((id) =>
+      ɵcraftDetachedEffect(() => {
+        const value = source();
+        if (value === 1 && id !== 'c') throw new Error(`failed ${id}`);
+        seen.push(`${id}${value}`);
+      }),
+    );
+    seen.length = 0;
+
+    expect(() => source.set(1)).toThrow(AggregateError);
+    expect(seen).toEqual(['c1']);
+
+    source.set(2);
+    expect(seen).toEqual(['c1', 'a2', 'b2', 'c2']);
+    stops.forEach((stop) => stop());
+  });
+
+  it('raises the failure of an effect woken from another one at the outer write', () => {
+    const source = craftSignal(0);
+    const relayed = craftSignal(0);
+    const after = vi.fn();
+    const stops = [
+      ɵcraftDetachedEffect(() => {
+        relayed.set(source());
+        after(source());
+      }),
+      ɵcraftDetachedEffect(() => {
+        if (relayed() === 1) throw new Error('woken');
+      }),
+    ];
+
+    expect(() => source.set(1)).toThrow('woken');
+    expect(after).toHaveBeenLastCalledWith(1);
+    stops.forEach((stop) => stop());
   });
 
   it('aggregates several failures of one publication', () => {
