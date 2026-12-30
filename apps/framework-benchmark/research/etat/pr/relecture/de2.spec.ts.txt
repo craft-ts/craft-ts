@@ -1,0 +1,50 @@
+// @ts-nocheck
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs'; import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);
+const V = process.env.VAR, NB = +(process.env.NB ?? 6000), T0 = '/tmp/claude-0/s/797446161097/scratchpad/wt-registre/tmp/allegements/v/';
+const charge = async (v) => { const b = T0 + v + '/libs/core/src/lib/'; const p = {};
+  for (const f of ['host/craft-compat', 'host/craft-signal', 'state', 'craft-method', 'craft-computed', 'craft-use', 'craft-service', 'mutation', 'query', 'async-process', 'host/craft-test-bed', 'with-providers', 'setup-craft-service-test', 'craft-effect', 'craft-primitive-registry', 'craft-method-replay-registry', 'take-app-snapshot']) try { p[f] = await import(/* @vite-ignore */ b + f + '.ts'); } catch (e) { if (f !== 'craft-effect') throw e; }
+  const c = p['host/craft-compat'], s = p['host/craft-signal']; return { ...c, craftSignal: s.craftSignal, reserve: s, state: p.state.state, craftMethod: p['craft-method'].craftMethod, craftComputed: p['craft-computed'].craftComputed, craftUse: p['craft-use'].craftUse, craftService: p['craft-service'].craftService, TAGS: p['craft-service'].ɵHOST_TAG_LIST, HOTE: p['craft-service'].ɵinjectHostName, mutation: p.mutation.mutation, query: p.query.query, asyncProcess: p['async-process'].asyncProcess, bed: p['host/craft-test-bed'].CraftTestBed, withProviders: p['with-providers'].withProviders, setup: p['setup-craft-service-test'].setupCraftServiceTest, reg: p['craft-primitive-registry'].ɵinjectCraftPrimitiveRegistry, rej: p['craft-method-replay-registry'].ɵinjectCraftMethodReplayRegistry, snap: p['take-app-snapshot'].ɵinjectAppSnapshotRegistry }; };
+const rng = (s) => () => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e.message ?? e).slice(0, 80); } };
+function joue(L, P, ou) {
+  const l = []; l.push = (x) => { if (l.length > 600) return 0; return Array.prototype.push.call(l, x); }; const s = L.craftSignal(0); const u = L.craftUse; const Jeton = new L.CraftToken('J'); const S = {}; const methodes = {}; const enfants = {}; let total = 0; const enCours = new Set();
+  const bye = (n) => L.inject(L.DestroyRef).onDestroy(() => l.push('fin ' + n)); 
+  const tags = () => lu(() => (L.inject(L.TAGS, { optional: true }) ?? []).join('/').replace(/#\d+/g, '#'));
+  const corps = function* (noeuds, ctx) { for (const x of noeuds) { const nom = x.t + x.id;
+      if (x.t === 'bye') bye(nom);
+      else if (x.t === 'effet') L.effect(() => { l.push(nom + ':' + s()); });
+      else if (x.t === 'etat') { const g = L.state(nom, x.id, function* () { l.push(tags()); yield* corps(x.f, true); }); if (x.p) yield* g.pipe(L.withProviders(() => [{ provide: Jeton, useValue: nom }])); else yield* g; }
+      else if (x.t === 'mut') yield* L.mutation(nom, { params: (a) => a, loader: function* () { return 1; } }, function* () { yield* corps(x.f, true); });
+      else if (x.t === 'req') yield* L.query(nom, { params: function* () { return undefined; }, loader: function* () { return 1; } }, function* () { yield* corps(x.f, true); });
+      else if (x.t === 'proc') yield* L.asyncProcess(nom, { params: (a) => a, loader: function* () { return 1; } }, function* () { yield* corps(x.f, true); });
+      else if (x.t === 'meth') { let nb = 0; const m = yield* L.craftMethod(nom, function* () { if (nb++ > 1 || total++ > 40) return; l.push('appel ' + nom + ' ' + tags() + ' ' + lu(() => L.HOTE()) + ' ' + lu(() => L.inject(Jeton, { optional: true }))); yield* corps(x.f, false); }); methodes[x.id] = m; if (x.a) { const r = m(); if (r?.next) yield* r; } }
+      else if (x.t === 'serv') { const cle = x.k + x.portee; if (enCours.has(cle)) continue; const d = (S[x.k + x.portee] ??= L.craftService({ name: 'S' + x.k + x.portee, providedIn: x.portee }, function* () { enCours.add(cle); bye('service ' + cle); try { yield* corps(x.f, false); } finally { enCours.delete(cle); } })); yield* d['S' + x.k + x.portee](); }
+      else if (x.t === 'enfant') { const e = L.CraftInjector.create({ providers: [], parent: L.inject(L.CraftInjector) }); enfants[x.id] = e; L.runInCraftContext(e, () => u((function* () { yield* corps(x.f, false); })())); if (x.d) e.destroy(); }
+      else if (x.t === 'tard') { const inj = L.inject(L.CraftInjector); L.inject(L.DestroyRef).onDestroy(() => { l.push('tard ' + (lu(() => { L.runInCraftContext(inj, () => u((function* () { yield* corps(x.f, false); })())); return 'cree'; }))); }); }
+      else if (x.t === 'tardm') { L.inject(L.DestroyRef).onDestroy(() => { s.set(L.untracked(() => s()) + 1); l.push('appel tard ' + lu(() => { const r = methodes[x.m]?.(); if (r?.next) u(r); return 'fait'; })); }); }
+  } };
+  const lance = () => u((function* () { yield* corps(P.f, false); })());
+  let detruit, dans;
+  if (ou === 'injecteur') { const i = L.CraftInjector.create({ providers: [] }); dans = (f) => L.runInCraftContext(i, f); detruit = () => i.destroy(); }
+  else if (ou === 'bed') { L.bed.resetTestingModule(); dans = (f) => L.bed.runInCraftContext(f); detruit = () => L.bed.resetTestingModule(); }
+  else { const { injector } = L.setup(); dans = (f) => injector.run(f); detruit = () => (injector.destroy ? injector.destroy() : L.bed.resetTestingModule()); }
+  l.push('creation ' + lu(() => { dans(lance); return 'ok'; }));
+  for (const [q, a] of P.apres) { l.push('|'); if (q === 'm') lu(() => dans(() => { const r = methodes[a]?.(); if (r?.next) u(r); })); else if (q === 'M') lu(() => { const r = methodes[a]?.(); if (r?.next) u(r); }); else if (q === 'd') lu(() => enfants[a]?.destroy()); else if (q === 's') s.set(s() + 1); }
+  l.push(lu(() => dans(() => [L.reg().list().map((e) => e.address).join(), L.rej().addresses().join(), JSON.stringify(L.snap().snapshot())])));
+  l.push('destruction'); l.push('=> ' + lu(() => { detruit(); return 'ok'; })); s.set(100); l.push(lu(() => { for (const m of Object.values(methodes)) { const r = m(); if (r?.next) u(r); } return 'apres'; })); s.set(200); return l;
+}
+function tire(g) { const r = rng(g), n = (k) => Math.floor(r() * k); let id = 0; const ids = [];
+  const T = ['bye', 'bye', 'bye', 'effet', 'etat', 'etat', 'etat', 'meth', 'meth', 'meth', 'mut', 'req', 'proc', 'serv', 'enfant', 'tardm', ...(process.env.TARD === '1' ? ['tard'] : [])];
+  const f = (p) => Array.from({ length: 1 + n(p > 2 ? 1 : 4) }, () => { const t = p > 3 ? 'bye' : T[n(T.length)]; const x = { t, id: ++id }; if (t === 'meth') { ids.push(id); x.a = n(3) === 0; } if (t === 'etat') x.p = n(5) === 0; if (t === 'serv') { x.k = n(3); x.portee = ['global', 'function'][n(2)]; } if (t === 'enfant') x.d = n(4) === 0; if (t === 'tardm') x.m = 1 + n(8); if (!['bye', 'effet', 'tardm'].includes(t)) x.f = f(p + 1); return x; });
+  const P = { f: f(0) }; P.apres = Array.from({ length: n(6) }, () => [['m', 'M', 'd', 's'][n(4)], 1 + n(Math.max(1, id))]); return P; }
+it('de', async () => { const A = await charge('main'), B = await charge(V), out = {};
+  for (const ou of ['injecteur', 'service', 'bed']) { const o = (out[ou] = { total: 0, n: 0, multi: 0, ex: [], err: {} });
+    const norm = (a) => JSON.parse(JSON.stringify(a).replace(/function#\d+/g, 'function#')); const net = (a) => (process.env.TRI === '1' ? norm(a).sort() : norm(a));
+    const diff = (P) => JSON.stringify(net(joue(A, P, ou))) !== JSON.stringify(net(joue(B, P, ou)));
+    const reduit = (P) => { for (let chg = true; chg; ) { chg = false; const visite = (liste, refait) => { for (let k = liste.length - 1; k >= 0; k--) { const Q = refait(liste.filter((_, j) => j !== k)); if (diff(Q)) { P = Q; return true; } if (liste[k].f) { const R = refait([...liste.slice(0, k), ...liste[k].f, ...liste.slice(k + 1)]); if (diff(R)) { P = R; return true; } if (visite(liste[k].f, (z) => refait(liste.map((x, j) => (j === k ? { ...x, f: z } : x))))) return true; } } return false; };
+        if (visite(P.f, (z) => ({ ...P, f: z }))) chg = true; else for (let k = 0; k < P.apres.length; k++) { const Q = { ...P, apres: P.apres.filter((_, j) => j !== k) }; if (diff(Q)) { P = Q; chg = true; break; } } } return P; };
+    const vus = new Set();
+    for (let g = 1; g <= NB; g++) { const P = tire(g * 90007 + 13); o.total++; if (process.env.DBG) require('node:fs').writeFileSync('/tmp/claude-0/s/797446161097/scratchpad/wt-registre/tmp/allegements/out/courant.json', ou + g + JSON.stringify(P)); const a = joue(A, P, ou); const c = a[0].startsWith('creation') ? a[0] : a.find((x) => String(x).startsWith('creation')); o.err[c] = (o.err[c] ?? 0) + 1; if (diff(P)) { o.n++; if (o.n <= 25) { const Q = reduit(P), s = JSON.stringify(Q); if (!vus.has(s)) { vus.add(s); o.ex.push([s, joue(A, Q, ou), joue(B, Q, ou)]); } } } }
+    o.ex.sort((x, y) => x[0].length - y[0].length); }
+  writeFileSync(process.env.SORTIE, JSON.stringify(out)); }, 600000);

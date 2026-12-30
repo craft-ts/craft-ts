@@ -1,0 +1,11 @@
+import { expect, it } from 'vitest';
+import { craftMethod } from './craft-method';
+import { craftUse } from './craft-use';
+import { CraftInjector, effect, runInCraftContext } from './host/craft-compat';
+import { craftBatch } from './host/craft-signal';
+import { state } from './state';
+const run = (f: () => void) => runInCraftContext(CraftInjector.create({ providers: [] }), f);
+const mk = () => craftUse(state('count', 0, function* ({ set }) { yield* craftMethod('to', (v: number) => set(v)); }));
+it('10a: a-b-a in a batch, read at the end', () => run(() => { const n = mk(); const seen: number[] = []; effect(() => { seen.push(craftUse(n())); }); craftBatch(() => { craftUse(n.to(1)); craftUse(n.to(0)); craftUse(n()); }); expect(seen).toEqual([0]); }));
+it('10b: an effect that replaces the initial value, then the initial value again', () => run(() => { const n = mk(); effect(() => { if (craftUse(n()) === 0) craftUse(n.to(2)); }); craftUse(n.to(0)); expect(craftUse(n())).toBe(0); }));
+it('2a: reader of exceptions that writes', () => run(() => { const n = mk(); const seen: number[] = []; effect(() => { craftUse(Reflect.get(n, 'exceptions')()); craftUse(n.to(3)); }); effect(() => { seen.push(craftUse(n())); }); craftUse(n.to(1)); expect(seen).toEqual([3, 1, 3]); }));
