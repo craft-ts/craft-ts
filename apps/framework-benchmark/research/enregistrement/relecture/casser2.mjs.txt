@@ -1,0 +1,131 @@
+import { construire, ouvrir, enregistrer, comparerSessions, comparerA, rejouer, fin, ENTIER, STABLE, browser } from './lib.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { build, preview } from 'vite';
+const repo = '/home/user/craft-ts';
+const ici = `${repo}/tmp/enregistrement/relecture`;
+const complet = await construire('complet', 'complet');
+const rapide = await construire('rapide', 'rapide');
+const mesServeurs = [];
+async function construireA(label, mode, racineApp, entree, patchFacade) {
+  const root = `${ici}/racines/${label}`;
+  execFileSync(process.execPath, [`${repo}/apps/framework-benchmark/research/enregistrement/prepare.mjs`, root, mode, 'facade']);
+  if (patchFacade) {
+    const f = `${root}/libs/facade.ts`;
+    writeFileSync(f, patchFacade(readFileSync(f, 'utf8')));
+  }
+  const lib = (p) => `${root}/libs/${p}`;
+  const outDir = `${ici}/dist/${label}`;
+  await build({
+    configFile: false, root: racineApp, logLevel: 'error',
+    resolve: { alias: {
+      '@craft-ts/core/testing': lib('core/src/testing.ts'), '@craft-ts/core/devtools': lib('core/src/devtools.ts'),
+      '@craft-ts/core/internal': lib('core/src/internal.ts'), '@craft-ts/core': lib('core/src/index.ts'),
+      '@craft-ts/component': lib('component/src/index.ts'), '@craft-ts/style': lib('style/src/index.ts') } },
+    build: { outDir, emptyOutDir: false, minify: false, rolldownOptions: { input: { page: `${racineApp}/${entree}` } } },
+  });
+  const server = await preview({ configFile: false, root: racineApp, logLevel: 'error', build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
+  mesServeurs.push(server);
+  return { label, mode, url: `http://127.0.0.1:${server.httpServer.address().port}/${entree.replace('index.html', '')}` };
+}
+function rng(seed) { let s = seed; return () => (s = (s * 48271) % 2147483647) / 2147483647; }
+const OPS = ['toggle-one', 'counter', 'filter', 'sort', 'tab', 'theme', 'toggle-menu', 'read-all', 'density', 'noop', 'remount'];
+async function marcheAdresses(b, seed, n) {
+  const r = rng(seed * 104729); r();
+  const { page, fermer } = await ouvrir(b);
+  const lire = async (step) => ({ step, ...(await page.evaluate(() => ({ dom: window.__bench.snapshot(), adresses: window.__sonde.adresses() }))) });
+  const etats = [await lire('mount')];
+  for (let k = 0; k < n; k++) {
+    let nom;
+    if (r() < 0.35) {
+      nom = OPS[Math.floor(r() * OPS.length)];
+      // Un clic hors du banc a pu avancer la revision : __bench.run l'attend.
+      await page.evaluate((a) => { window.__bench.revision = Number(document.querySelector('[data-page-root]').dataset.revision); return window.__bench.run(a); }, nom);
+    } else {
+      const total = await page.evaluate(() => document.querySelectorAll('#mount button').length);
+      const i = Math.floor(r() * total);
+      nom = `bouton ${i}`;
+      await page.evaluate((x) => document.querySelectorAll('#mount button')[x].click(), i);
+    }
+    await page.waitForTimeout(15);
+    etats.push(await lire(nom));
+  }
+  await fermer();
+  return etats;
+}
+try {
+  for (let s = 1; s <= 6; s++) {
+    const a = await marcheAdresses(complet, s, 40);
+    const b = await marcheAdresses(rapide, s, 40);
+    const c = comparerA(a, b);
+    console.log('marche adresses', s, c.etats, 'etats', c.adressesComparees, 'adresses, etats differents', c.etatsDifferents, 'remontages', a.filter((x) => x.step === 'remount').length, JSON.stringify(c.exemple ?? null));
+  }
+  // Session enregistree apres un remontage (nouvelle application, meme page).
+  {
+    const avant = ['remontage', (p) => p.evaluate(() => window.__bench.run('remount'))];
+    const res = {};
+    for (const b of [complet, rapide]) res[b.label] = await enregistrer(b, [avant, ...STABLE]);
+    const c = comparerSessions(res.complet.json, res.rapide.json);
+    console.log('apres remontage : gestesDiff', c.gestesDifferents, 'horsRangs', c.differencesHorsRangsInstance, 'dom', res.complet.apres.filter((g, i) => g.dom !== res.rapide.apres[i].dom).length);
+    for (const k of ['complet', 'rapide']) {
+      const r = await rejouer(complet, res[k].json, res[k]);
+      console.log(' rejeu', k, `${r.jouees}/${r.etapes}`, 'dom', r.domDifferents.length, 'alertes', r.alertes, 'ecarts', r.ecarts);
+    }
+  }
+  // Facon pont : etat initial restaure, stateSource recorded ; et CurrentUser modifie puis restaure.
+  {
+    const bench = `${repo}/apps/framework-benchmark`;
+    const pont = await construireA('complet-pont', 'complet', bench, 'craft-page/index.html', (s) =>
+      s.replace("stateSource: 'recomputed'", "stateSource: 'recorded'")
+        .replace('g.__sonde = {', 'g.__registre = registre;\n  g.__sonde = {')
+        .replace('const initial = g.__bench.snapshot();', 'if (recorded.initialSnapshot) registre.restore(recorded.initialSnapshot);\n      const initial = g.__bench.snapshot();'));
+    for (const b of [complet, rapide]) {
+      for (const [nom, gestes] of [['stable', STABLE], ['entier', ENTIER]]) {
+        const e = await enregistrer(b, gestes);
+        const r = await rejouer(pont, e.json, e);
+        console.log('facon pont, session', b.label, nom, `${r.jouees}/${r.etapes}`, 'dom', r.domDifferents.length, 'alertes', r.alertes, 'ecarts', r.ecarts, 'erreurs', r.erreurs, 'restaurations', r.restaurations);
+      }
+      const e = await enregistrer(b, STABLE.slice(0, 2));
+      const { page, fermer } = await ouvrir(pont);
+      console.log(' CurrentUser modifie puis restaure par la session', b.label, await page.evaluate((json) => {
+        const snap = JSON.parse(json).initialSnapshot;
+        const cle = Object.keys(window.__registre.capture()).find((k) => k.includes('CurrentUser'));
+        window.__registre.restore({ [cle]: { id: 9, name: 'Autre', role: 'x' } });
+        const m = document.querySelector('.user-menu__name');
+        const avant = m.textContent;
+        window.__registre.restore(snap);
+        return `${avant} -> ${m.textContent}`;
+      }, e.json));
+      await fermer();
+    }
+  }
+  // Mini-page : etat local a un composant, saisie refusee.
+  const mini = `${ici}/mini`;
+  for (const variante of ['generateur', 'direct', 'refus']) {
+    for (const mode of ['complet', 'rapide']) {
+      const b = await construireA(`mini-${mode}`, mode, mini, 'index.html');
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const errs = [];
+      page.on('pageerror', (e) => errs.push(e.message));
+      page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+      await page.goto(`${b.url}?sonde=1&v=${variante}`);
+      await page.waitForTimeout(300);
+      const lu = {};
+      try {
+        lu.dom = await page.evaluate(() => document.getElementById('mount').textContent);
+        if (variante === 'refus') {
+          await page.locator('#mount input').first().pressSequentially('ab1', { timeout: 2000 });
+          lu.valeur = await page.inputValue('#mount input');
+        } else await page.locator('#mount button').nth(1).click({ timeout: 2000 });
+        lu.apres = await page.evaluate(() => document.getElementById('mount').textContent);
+        lu.session = await page.evaluate(() => JSON.parse(window.__sonde.session()).events.filter((e) => e.kind !== 'performance').map((e) => `${e.kind} ${e.payload?.address ?? JSON.stringify(e.payload?.replayTarget?.componentPath)}`));
+      } catch (e) { lu.erreur = String(e.message).slice(0, 200); }
+      console.log('mini', variante, mode, JSON.stringify(lu), errs.slice(0, 2).map((x) => x.slice(0, 300)));
+      await context.close();
+    }
+  }
+} finally {
+  for (const s of mesServeurs) await new Promise((d) => s.httpServer.close(d));
+  await fin();
+}

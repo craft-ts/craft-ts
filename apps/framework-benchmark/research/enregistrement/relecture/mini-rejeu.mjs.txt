@@ -1,0 +1,34 @@
+// Reprend les constructions mini-* : enregistre dans chaque mode, rejoue en complet.
+import { chromium } from '@playwright/test';
+import { preview } from 'vite';
+const ici = '/home/user/craft-ts/tmp/enregistrement/relecture';
+const browser = await chromium.launch();
+const servers = [];
+const url = {};
+for (const mode of ['complet', 'rapide']) {
+  const s = await preview({ configFile: false, root: `${ici}/mini`, logLevel: 'error', build: { outDir: `${ici}/dist/mini-${mode}` }, preview: { host: '127.0.0.1', port: 0 } });
+  servers.push(s);
+  url[mode] = `http://127.0.0.1:${s.httpServer.address().port}/`;
+}
+async function ouvrir(mode, v) {
+  const page = await (await browser.newContext()).newPage();
+  await page.addInitScript(() => {
+    window.__bench = { snapshot: () => { const m = document.getElementById('mount'); return `${m.textContent} | ${[...m.querySelectorAll('input')].map((i) => i.value)}`; } };
+  });
+  await page.goto(`${url[mode]}?sonde=1&v=${v}`);
+  await page.waitForFunction(() => window.__sonde);
+  return page;
+}
+for (const v of ['direct', 'refus'])
+  for (const mode of ['complet', 'rapide']) {
+    const p = await ouvrir(mode, v);
+    if (v === 'direct') { await p.locator('#mount button').nth(1).click(); await p.locator('#mount button').nth(2).click(); await p.locator('#mount button').nth(1).click(); }
+    else await p.locator('#mount input').nth(1).pressSequentially('c1d');
+    await p.waitForTimeout(50);
+    const [fin, json] = await p.evaluate(() => [window.__bench.snapshot(), window.__sonde.session()]);
+    const q = await ouvrir('complet', v);
+    const r = await q.evaluate((j) => window.__sonde.rejouer(j), json);
+    console.log(v, 'session', mode, '\n  origine', fin, '\n  rejeu  ', r.etapes.at(-1)?.dom, `${r.jouees}/${r.total}`, JSON.stringify(r.journal).slice(0, 600), JSON.stringify(r.etapes.find((e) => e.ecart)?.ecart ?? null).slice(0, 500));
+  }
+for (const s of servers) await new Promise((d) => s.httpServer.close(d));
+await browser.close();

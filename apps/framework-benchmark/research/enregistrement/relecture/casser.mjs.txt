@@ -1,0 +1,140 @@
+import {
+  construire, ouvrir, enregistrer, comparerSessions, rejouer, fin, ENTIER,
+} from './lib.mjs';
+import { writeFileSync } from 'node:fs';
+const complet = await construire('complet', 'complet');
+const rapide = await construire('rapide', 'rapide');
+const SEL = '#mount button, #mount input, #mount select, #mount textarea, #mount a';
+const out = {};
+const court = (v) => JSON.stringify(v)?.slice(0, 200);
+const resume = (c) => ({
+  ev: c.evenements, dom: c.evenementsDom.rapide, gestesDiff: c.gestesDifferents,
+  diff: c.differences, horsRangs: c.differencesHorsRangsInstance,
+  ex: c.listeDifferences.slice(0, 6).map((d) => ({ path: d.path, c: court(d.complet), r: court(d.rapide) })),
+});
+const rj = (r) => ({
+  passe: r.passe, j: `${r.jouees}/${r.etapes}`, dom: r.domDifferents, sansPas: r.gestesSansPas,
+  ec: r.ecarts, err: r.erreurs, al: r.alertes, rest: r.restaurations,
+  cib: Object.fromEntries(Object.entries(r.cibles).filter(([, v]) => v)),
+  journal: r.passe ? undefined : r.journal.slice(0, 4),
+  ecart: r.premierEcart?.slice(0, 400),
+});
+async function scenario(nom, gestes, sonde = '1') {
+  try {
+    const a = await enregistrer(complet, gestes, sonde);
+    const b = await enregistrer(rapide, gestes, sonde);
+    const c = comparerSessions(a.json, b.json);
+    const domDiff = a.apres.filter((g, i) => g.dom !== b.apres[i].dom).map((g) => g.name);
+    const rc = await rejouer(complet, a.json, a);
+    const rr = await rejouer(complet, b.json, b);
+    const o = (out[nom] = {
+      gestes: gestes.map((g) => g[0]), domDiff, c1: resume(c),
+      rejeuComplet: rj(rc), rejeuRapide: rj(rr),
+      memeReleve: JSON.stringify(rj(rc)) === JSON.stringify(rj(rr)),
+    });
+    console.log(nom, '| domDiff', domDiff.length, 'gestesDiff', c.gestesDifferents, 'horsRangs',
+      c.differencesHorsRangsInstance, 'evDom', c.evenementsDom.rapide,
+      '| complet', rc.passe, o.rejeuComplet.j, 'dom', rc.domDifferents.length, 'al', rc.alertes,
+      '| rapide', rr.passe, o.rejeuRapide.j, 'dom', rr.domDifferents.length, 'al', rr.alertes,
+      'sansPas', rr.gestesSansPas.length, JSON.stringify(o.rejeuRapide.cib), 'meme', o.memeReleve);
+  } catch (e) {
+    out[nom] = { erreur: String(e.stack).slice(0, 800) };
+    console.log(nom, 'ERREUR', String(e.message).slice(0, 500));
+  }
+}
+const agir = (i, kind, v) => async (page) => {
+  const h = (await page.$$(SEL))[i];
+  if (kind === 'click') await h.click();
+  else if (kind === 'fill') await h.fill(v);
+  else if (kind === 'select') await h.selectOption({ index: v });
+  else if (kind === 'taper') await h.type(v);
+  else if (kind === 'clavier') { await h.focus(); await page.keyboard.press(v); }
+  else if (kind === 'dbl') await h.dblclick();
+  else throw Error(kind);
+};
+function rng(seed) {
+  let s = seed;
+  return () => (s = (s * 48271) % 2147483647) / 2147483647;
+}
+/** Marche aleatoire : tiree a blanc dans le moteur complet, puis reprise telle quelle. */
+async function marche(seed, n, stableSeul) {
+  const r = rng(seed * 7919);
+  r();
+  const { page, fermer } = await ouvrir(complet);
+  const g = [];
+  while (g.length < n) {
+    const infos = await page.evaluate((sel) => {
+      const L = window.__sonde.adresses();
+      const all = [...document.querySelectorAll('#mount *')];
+      return [...document.querySelectorAll(sel)].map((e) => ({
+        tag: e.localName, type: e.type, cl: e.className,
+        txt: (e.title || e.textContent || '').slice(0, 20),
+        inst: L[all.indexOf(e)].includes('unstable'),
+      }));
+    }, SEL);
+    const fam = {};
+    infos.forEach((x, i) => {
+      if (x.tag === 'a' || (stableSeul && x.inst)) return;
+      const k = `${x.tag}${x.type}${x.cl.split(' ').slice(0, 2).join('.')}`;
+      (fam[k] ??= []).push(i);
+    });
+    const ks = Object.keys(fam);
+    const f = fam[ks[Math.floor(r() * ks.length)]];
+    const i = f[Math.floor(r() * f.length)];
+    const x = infos[i];
+    let act;
+    if (x.tag === 'select') act = ['select', Math.floor(r() * 3)];
+    else if (x.tag === 'textarea' || (x.tag === 'input' && x.type !== 'checkbox'))
+      act = r() < 0.4 ? ['fill', ['', 'Zoe', 'a b'][Math.floor(r() * 3)]] : ['taper', `x${Math.floor(r() * 99)}`];
+    else {
+      const q = r();
+      act = q < 0.7 ? ['click'] : q < 0.85 ? ['clavier', 'Space'] : ['dbl'];
+    }
+    const fn = agir(i, ...act);
+    await fn(page);
+    await page.waitForTimeout(30);
+    g.push([`${act.join(':')} ${x.tag}.${x.cl} ${x.txt}#${i}${x.inst ? ' (I)' : ''}`, fn]);
+  }
+  await fermer();
+  return g;
+}
+const ev = (fn) => (p) => p.evaluate(fn);
+try {
+  for (const [n, b] of [['complet', complet], ['rapide', rapide]])
+    for (const s of ['1', 'corr']) {
+      const x = await enregistrer(b, ENTIER, s);
+      const y = await enregistrer(b, ENTIER, s);
+      const c = comparerSessions(x.json, y.json);
+      out[`determinisme ${n} ${s}`] = resume(c);
+      console.log('determinisme', n, s, 'gestes', c.gestesDifferents, 'differences', c.differences,
+        'dom', x.apres.filter((g, i) => g.dom !== y.apres[i].dom).length);
+    }
+  await scenario('deux gestes meme tache', [
+    ['sort+sort', ev(() => { const b = document.querySelectorAll('.sort-header button'); b[3].click(); b[4].click(); })],
+    ['star+flag', ev(() => { const b = document.querySelectorAll('tbody tr')[3].querySelectorAll('.cell--actions button'); b[1].click(); b[2].click(); })],
+    ['filtre+etoile', ev(() => { document.querySelectorAll('.chip')[2].click(); document.querySelectorAll('tbody tr')[1].querySelectorAll('.cell--actions button')[1].click(); })],
+    ['onglet+onglet', ev(() => { const t = document.querySelectorAll('.tab'); t[2].click(); t[0].click(); })],
+    ['menu x3', ev(() => { const t = document.querySelector('.user-menu__toggle'); t.click(); t.click(); t.click(); })],
+  ]);
+  await scenario('gestes enchaines sans attente', [0, 1, 2, 3].map((i) => [`bloc${i}`, async (p) => {
+    await p.click('.user-menu__toggle');
+    await p.click('.bell');
+    await p.click(`.chip >> nth=${i}`);
+  }]));
+  await scenario('liens', [
+    ['nav', (p) => p.click('.nav-link >> nth=1')], ['bell', (p) => p.click('.bell')],
+    ['pied', (p) => p.click('.footer-link >> nth=0')], ['menu', (p) => p.click('.user-menu__toggle')],
+    ['entree menu', (p) => p.click('.menu-item a >> nth=0')],
+  ]);
+  await scenario('clavier et libelle', [
+    ['enter champ', async (p) => { await p.focus('.form-field >> nth=0 >> input'); await p.keyboard.press('Enter'); }],
+    ['enter bouton', async (p) => { await p.focus('.bell'); await p.keyboard.press('Enter'); }],
+    ['libelle', (p) => p.click('.board-column >> nth=2 >> .card >> nth=1 >> .task-toggle span')],
+  ]);
+  for (let s = 1; s <= 8; s++) await scenario(`marche stable ${s}`, await marche(s, 35, true));
+  for (let s = 101; s <= 106; s++) await scenario(`marche libre ${s}`, await marche(s, 35, false));
+  await scenario('marche libre corr 201', await marche(201, 35, false), 'corr');
+} finally {
+  writeFileSync('/home/user/craft-ts/tmp/enregistrement/relecture/casser.json', JSON.stringify(out, null, 1));
+  await fin();
+}

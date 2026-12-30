@@ -1,0 +1,36 @@
+// @ts-nocheck
+import {
+  bootstrapCraft, provideCraftRootComponent, craftComponent, button, div, forNode, input, span,
+} from '@craft-ts/component';
+import { craftAppConfig, craftMethod, craftUse, state, withProviders } from '@craft-ts/core';
+
+const compteur = () =>
+  state('n', 0, function* ({ update }) {
+    yield* craftMethod('inc', () => update((v) => v + 1));
+  });
+const vue = (n) => button('plus', { type: 'button', *click() { yield* n.inc(); } }, function* () { return `n=${yield* n()};`; });
+const Generateur = craftComponent('Local', function* () {
+  const n = yield* compteur();
+  return vue(n);
+});
+const Direct = craftComponent('Local', () => vue(craftUse(compteur())));
+const Refus = craftComponent('Refus', () => {
+  const t = craftUse(state('t', 'ab', function* ({ update }) {
+    // Refuse tout chiffre.
+    yield* craftMethod('ecrire', (v) => update((old) => (/\d/.test(v) ? old : v)));
+  }));
+  return div([
+    input('champ', { type: 'text', value: t, *input(e) { yield* t.ecrire(e.currentTarget.value); } }),
+    span({}, t),
+  ]);
+});
+const v = new URLSearchParams(location.search).get('v');
+const C = v === 'generateur' ? Generateur : v?.startsWith('direct') ? Direct : Refus;
+const App = craftComponent('App', () =>
+  div(forNode(['a', 'b', 'c'], { track: (x, i) => (v === 'direct-inst' ? i : x) }, () => C({}))),
+);
+bootstrapCraft({
+  host: document.getElementById('mount'),
+  mode: 'production',
+  config: craftAppConfig().pipe(withProviders(() => [provideCraftRootComponent(App)])),
+});

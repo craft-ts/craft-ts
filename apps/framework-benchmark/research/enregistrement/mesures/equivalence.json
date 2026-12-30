@@ -1,0 +1,12 @@
+{
+  "equivalence": {
+    "1": {
+      "steps": 47,
+      "domNodes": 2580
+    },
+    "2": {
+      "steps": 47,
+      "domNodes": 4789
+    }
+  }
+}

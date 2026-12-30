@@ -1,0 +1,23 @@
+// Extrait les fonctions de verif.mjs (sans ses controles) en module.
+import { readFileSync, writeFileSync } from 'node:fs';
+const repo = '/home/user/craft-ts';
+const bench = `${repo}/apps/framework-benchmark`;
+let s = readFileSync(`${bench}/research/enregistrement/verif.mjs`, 'utf8');
+s = s.slice(0, s.indexOf('// -- Contrôles ---'));
+const r = (a, b) => {
+  if (!s.includes(a)) throw Error(a);
+  s = s.replace(a, () => b);
+};
+r(
+  'const here = dirname(fileURLToPath(import.meta.url));',
+  `const here = '${bench}/research/enregistrement';`,
+);
+r("'../../production-only.mjs'", `'${bench}/production-only.mjs'`);
+r("join(repo, 'tmp/enregistrement')", "join(repo, 'tmp/enregistrement/relecture')");
+r("join(here, 'mesures')", "join(tmp, 'mesures')");
+r('emptyOutDir: true', 'emptyOutDir: false');
+s += `
+export {construire,ouvrir,enregistrer,comparerSessions,comparerA,rejouer,normaliser,differencesEntre,lisser,parcoursA,browser,ENTIER,STABLE,BANC};
+export async function fin(){await browser.close();for(const v of servers)await new Promise(d=>v.httpServer.close(d));}
+`;
+writeFileSync(`${repo}/tmp/enregistrement/relecture/lib.mjs`, s);
