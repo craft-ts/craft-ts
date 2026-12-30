@@ -88,12 +88,13 @@ unobserved, with a warning in dev mode.
 ### Failures in a handler
 
 Handle an exception raised in a directive handler in the handler itself. A
-`catchNode` above the element satisfies the compiler, but does not receive it.
+`catchNode` above the element does not receive it, and the compiler refuses the
+component.
 
 <<< @/tests/snippets/guide/app/browser/handler-exceptions.spec.ts#handler
 
 A handler runs synchronously. Do not call `copyText`, or any asynchronous
-program, from it: it compiles, then throws. Call a method that starts a
+program, from it: the compiler refuses it. Call a method that starts a
 `mutation`, as the `click` of the copy example does, and read its failures in
 `copy.exceptions()`.
 
