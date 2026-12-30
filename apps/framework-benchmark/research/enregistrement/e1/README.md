@@ -41,6 +41,8 @@ Le fichier porte `// @ts-nocheck` : ses types ne sont pas vérifiés.
 | `mesures/decomposition-*` | script, style et mise en page par phase (compteurs du navigateur) |
 | `mesures/profil-n200*`    | profil CPU de la navigation vers `brouillon`                      |
 | `mesures/reference-banc*` | page du banc, 15 passes, avec la variante élargie                 |
+| `registre-pr.mjs`         | la page construite sur `main` et sur la branche du correctif      |
+| `mesures/registre-pr-*`   | trois séries de la page et deux du banc, pour la PR 270           |
 | `coordinateur/`           | les deux scripts de décomposition et de profil                    |
 | `relecture/`              | essais du relecteur : 22 marches, 7 scénarios, 17 petites pages   |
 
@@ -234,6 +236,31 @@ toucher à `libs/` (`mesures/registre-n200.json`, 15 passes) :
   Chaque ligne est un composant à état et à corps générateur : ce que la
   variante a dû reprendre (injecteur par instance, effet et injecteur de passe
   par corps) et ce que le cœur fait pour créer un état pèsent dans les deux modes.
+
+### Le correctif, dans la PR 270
+
+Romain a demandé la PR : [craft-ts/craft-ts#270](https://github.com/craft-ts/craft-ts/pull/270).
+Une condition dans `register` (`this.replaySnapshotValues.size > 0 &&`), dix
+tests. Pendant un rejeu, le code exécuté est celui d'avant.
+
+`registre-pr.mjs` construit la page sur les sources de `main` et sur celles de la
+branche. Du clic à l'affichage de la seconde page, médianes de 15 passes en ms :
+
+| Série                         | `main` | Sa copie | Branche | Écart |
+| ----------------------------- | -----: | -------: | ------: | ----: |
+| 1, machine encore chargée     |  142,1 |    140,1 |    51,4 | −64 % |
+| 2                             |  146,6 |    143,3 |    50,6 | −65 % |
+| 3, cinq chargements par passe |  159,0 |    165,1 |    61,4 | −61 % |
+
+**La règle de lecture écrite d'avance n'est pas satisfaite** : au moins 50 % de
+gain à chaque passe, le temps de la branche majoré de trois fois le plus grand
+écart du témoin. Cet écart vaut 15, 86 et 27 % : la machine, relancée entre-temps,
+est plus instable qu'au début de la journée. Sans majoration, chaque passe de la
+série 1 gagne entre 58 et 67 %.
+
+Page du banc : même DOM sur 47 états ; médiane du montage +0,3 % puis +3,4 % sur
+deux séries, dans l'écart du témoin. Une passe isolée de la première série monte
+à 258 ms et ne se reproduit pas.
 
 ## Ce qu'il resterait à écrire pour un mode rapide entier
 

@@ -1,0 +1,1556 @@
+{
+  "passes": 15,
+  "charges": 5,
+  "n": 200,
+  "navigateur": "159.0.8154.112",
+  "domsDistincts": 1,
+  "medianes": {
+    "main": {
+      "demarrage": 142,
+      "brouillon": 159,
+      "retour": 80
+    },
+    "copie": {
+      "demarrage": 141.7,
+      "brouillon": 165.1,
+      "retour": 81.8
+    },
+    "correctif": {
+      "demarrage": 147,
+      "brouillon": 61.4,
+      "retour": 80.3
+    }
+  },
+  "brut": [
+    {
+      "passe": 0,
+      "variante": "main",
+      "demarrage": 142,
+      "brouillon": 159,
+      "retour": 80,
+      "charges": [
+        {
+          "demarrage": 142,
+          "brouillon": 153.69999999995343,
+          "retour": 80
+        },
+        {
+          "demarrage": 131,
+          "brouillon": 181.39999999990687,
+          "retour": 78.19999999995343
+        },
+        {
+          "demarrage": 168.60000000009313,
+          "brouillon": 184.60000000009313,
+          "retour": 76.5
+        },
+        {
+          "demarrage": 128.70000000018626,
+          "brouillon": 153.0999999998603,
+          "retour": 83.60000000009313
+        },
+        {
+          "demarrage": 173.69999999995343,
+          "brouillon": 159,
+          "retour": 121.9000000001397
+        }
+      ]
+    },
+    {
+      "passe": 0,
+      "variante": "copie",
+      "demarrage": 141.70000000018626,
+      "brouillon": 175.9000000001397,
+      "retour": 83,
+      "charges": [
+        {
+          "demarrage": 138.69999999995343,
+          "brouillon": 175.9000000001397,
+          "retour": 78.5
+        },
+        {
+          "demarrage": 141.5,
+          "brouillon": 196.19999999995343,
+          "retour": 83
+        },
+        {
+          "demarrage": 141.70000000018626,
+          "brouillon": 159.5,
+          "retour": 75.30000000004657
+        },
+        {
+          "demarrage": 182.80000000004657,
+          "brouillon": 159.10000000009313,
+          "retour": 98.20000000018626
+        },
+        {
+          "demarrage": 193.39999999990687,
+          "brouillon": 179.20000000018626,
+          "retour": 96.4000000001397
+        }
+      ]
+    },
+    {
+      "passe": 0,
+      "variante": "correctif",
+      "demarrage": 158.69999999995343,
+      "brouillon": 60.89999999990687,
+      "retour": 79.9000000001397,
+      "charges": [
+        {
+          "demarrage": 186,
+          "brouillon": 88.5,
+          "retour": 91.79999999981374
+        },
+        {
+          "demarrage": 147.10000000009313,
+          "brouillon": 60.89999999990687,
+          "retour": 84.89999999990687
+        },
+        {
+          "demarrage": 168.69999999995343,
+          "brouillon": 59.199999999953434,
+          "retour": 79.9000000001397
+        },
+        {
+          "demarrage": 158.69999999995343,
+          "brouillon": 64.80000000004657,
+          "retour": 77.10000000009313
+        },
+        {
+          "demarrage": 138.89999999990687,
+          "brouillon": 58.5,
+          "retour": 76.30000000004657
+        }
+      ]
+    },
+    {
+      "passe": 1,
+      "variante": "correctif",
+      "demarrage": 152,
+      "brouillon": 61.39999999990687,
+      "retour": 96.4000000001397,
+      "charges": [
+        {
+          "demarrage": 134.19999999995343,
+          "brouillon": 59.300000000046566,
+          "retour": 96.4000000001397
+        },
+        {
+          "demarrage": 158.19999999995343,
+          "brouillon": 61.39999999990687,
+          "retour": 79.19999999995343
+        },
+        {
+          "demarrage": 157.9000000001397,
+          "brouillon": 61.4000000001397,
+          "retour": 96.80000000004657
+        },
+        {
+          "demarrage": 150.19999999995343,
+          "brouillon": 58.5,
+          "retour": 97.9000000001397
+        },
+        {
+          "demarrage": 152,
+          "brouillon": 68.69999999995343,
+          "retour": 79.30000000004657
+        }
+      ]
+    },
+    {
+      "passe": 1,
+      "variante": "copie",
+      "demarrage": 148.0999999998603,
+      "brouillon": 169.60000000009313,
+      "retour": 84.19999999995343,
+      "charges": [
+        {
+          "demarrage": 154.4000000001397,
+          "brouillon": 183.5999999998603,
+          "retour": 74.89999999990687
+        },
+        {
+          "demarrage": 164.80000000004657,
+          "brouillon": 169,
+          "retour": 84.19999999995343
+        },
+        {
+          "demarrage": 144.69999999995343,
+          "brouillon": 164.0999999998603,
+          "retour": 127.10000000009313
+        },
+        {
+          "demarrage": 144,
+          "brouillon": 207.19999999995343,
+          "retour": 100.30000000004657
+        },
+        {
+          "demarrage": 148.0999999998603,
+          "brouillon": 169.60000000009313,
+          "retour": 78.29999999981374
+        }
+      ]
+    },
+    {
+      "passe": 1,
+      "variante": "main",
+      "demarrage": 170.5,
+      "brouillon": 187.79999999981374,
+      "retour": 93.39999999990687,
+      "charges": [
+        {
+          "demarrage": 170.89999999990687,
+          "brouillon": 187.79999999981374,
+          "retour": 93.39999999990687
+        },
+        {
+          "demarrage": 160.30000000004657,
+          "brouillon": 173.29999999981374,
+          "retour": 82.69999999995343
+        },
+        {
+          "demarrage": 148.89999999990687,
+          "brouillon": 209.60000000009313,
+          "retour": 91.5
+        },
+        {
+          "demarrage": 210.4000000001397,
+          "brouillon": 218.30000000004657,
+          "retour": 96.0999999998603
+        },
+        {
+          "demarrage": 170.5,
+          "brouillon": 160.69999999995343,
+          "retour": 133.80000000004657
+        }
+      ]
+    },
+    {
+      "passe": 2,
+      "variante": "main",
+      "demarrage": 159.80000000004657,
+      "brouillon": 170.89999999990687,
+      "retour": 92.5999999998603,
+      "charges": [
+        {
+          "demarrage": 166.5,
+          "brouillon": 160.10000000009313,
+          "retour": 83.69999999995343
+        },
+        {
+          "demarrage": 159.70000000018626,
+          "brouillon": 170.69999999995343,
+          "retour": 146.5999999998603
+        },
+        {
+          "demarrage": 146.19999999995343,
+          "brouillon": 193.39999999990687,
+          "retour": 93.30000000004657
+        },
+        {
+          "demarrage": 191.5,
+          "brouillon": 170.89999999990687,
+          "retour": 75.89999999990687
+        },
+        {
+          "demarrage": 159.80000000004657,
+          "brouillon": 240.5,
+          "retour": 92.5999999998603
+        }
+      ]
+    },
+    {
+      "passe": 2,
+      "variante": "copie",
+      "demarrage": 168.30000000004657,
+      "brouillon": 180.80000000004657,
+      "retour": 82,
+      "charges": [
+        {
+          "demarrage": 172.10000000009313,
+          "brouillon": 178.5999999998603,
+          "retour": 82.89999999990687
+        },
+        {
+          "demarrage": 168.30000000004657,
+          "brouillon": 165.80000000004657,
+          "retour": 81.30000000004657
+        },
+        {
+          "demarrage": 144.80000000004657,
+          "brouillon": 181.5,
+          "retour": 82
+        },
+        {
+          "demarrage": 176.69999999995343,
+          "brouillon": 180.80000000004657,
+          "retour": 103.9000000001397
+        },
+        {
+          "demarrage": 160.89999999990687,
+          "brouillon": 216.39999999990687,
+          "retour": 76.39999999990687
+        }
+      ]
+    },
+    {
+      "passe": 2,
+      "variante": "correctif",
+      "demarrage": 173,
+      "brouillon": 87.9000000001397,
+      "retour": 98.60000000009313,
+      "charges": [
+        {
+          "demarrage": 173,
+          "brouillon": 60.199999999953434,
+          "retour": 98.60000000009313
+        },
+        {
+          "demarrage": 212.39999999990687,
+          "brouillon": 87.9000000001397,
+          "retour": 124.19999999995343
+        },
+        {
+          "demarrage": 146,
+          "brouillon": 91.60000000009313,
+          "retour": 83.5
+        },
+        {
+          "demarrage": 137.5,
+          "brouillon": 55.5,
+          "retour": 73.30000000004657
+        },
+        {
+          "demarrage": 187.5,
+          "brouillon": 99.29999999981374,
+          "retour": 169.19999999995343
+        }
+      ]
+    },
+    {
+      "passe": 3,
+      "variante": "correctif",
+      "demarrage": 159,
+      "brouillon": 69.10000000009313,
+      "retour": 87.5999999998603,
+      "charges": [
+        {
+          "demarrage": 159,
+          "brouillon": 67.69999999995343,
+          "retour": 87.5999999998603
+        },
+        {
+          "demarrage": 144.80000000004657,
+          "brouillon": 70.29999999981374,
+          "retour": 109.79999999981374
+        },
+        {
+          "demarrage": 165.30000000004657,
+          "brouillon": 72.0999999998603,
+          "retour": 113.80000000004657
+        },
+        {
+          "demarrage": 191,
+          "brouillon": 69.10000000009313,
+          "retour": 81.9000000001397
+        },
+        {
+          "demarrage": 149.0999999998603,
+          "brouillon": 63.699999999953434,
+          "retour": 79.20000000018626
+        }
+      ]
+    },
+    {
+      "passe": 3,
+      "variante": "copie",
+      "demarrage": 165.29999999981374,
+      "brouillon": 174.60000000009313,
+      "retour": 97.30000000004657,
+      "charges": [
+        {
+          "demarrage": 166.0999999998603,
+          "brouillon": 194.5,
+          "retour": 81.30000000004657
+        },
+        {
+          "demarrage": 149,
+          "brouillon": 158.79999999981374,
+          "retour": 100.20000000018626
+        },
+        {
+          "demarrage": 165.29999999981374,
+          "brouillon": 165.39999999990687,
+          "retour": 100.5999999998603
+        },
+        {
+          "demarrage": 173.19999999995343,
+          "brouillon": 174.60000000009313,
+          "retour": 84.79999999981374
+        },
+        {
+          "demarrage": 150.19999999995343,
+          "brouillon": 175.80000000004657,
+          "retour": 97.30000000004657
+        }
+      ]
+    },
+    {
+      "passe": 3,
+      "variante": "main",
+      "demarrage": 176.30000000004657,
+      "brouillon": 165.5,
+      "retour": 99.19999999995343,
+      "charges": [
+        {
+          "demarrage": 176.30000000004657,
+          "brouillon": 163,
+          "retour": 88.5
+        },
+        {
+          "demarrage": 222,
+          "brouillon": 199.89999999990687,
+          "retour": 156.5
+        },
+        {
+          "demarrage": 207.0999999998603,
+          "brouillon": 200.60000000009313,
+          "retour": 99.19999999995343
+        },
+        {
+          "demarrage": 171.69999999995343,
+          "brouillon": 164.5,
+          "retour": 93.5999999998603
+        },
+        {
+          "demarrage": 161.80000000004657,
+          "brouillon": 165.5,
+          "retour": 101.5999999998603
+        }
+      ]
+    },
+    {
+      "passe": 4,
+      "variante": "main",
+      "demarrage": 148.9000000001397,
+      "brouillon": 157.0999999998603,
+      "retour": 81.70000000018626,
+      "charges": [
+        {
+          "demarrage": 175.5,
+          "brouillon": 166.20000000018626,
+          "retour": 78.69999999995343
+        },
+        {
+          "demarrage": 147.39999999990687,
+          "brouillon": 186.30000000004657,
+          "retour": 94.60000000009313
+        },
+        {
+          "demarrage": 161.30000000004657,
+          "brouillon": 157.0999999998603,
+          "retour": 118.5
+        },
+        {
+          "demarrage": 148.9000000001397,
+          "brouillon": 154.19999999995343,
+          "retour": 81.70000000018626
+        },
+        {
+          "demarrage": 137.80000000004657,
+          "brouillon": 149.0999999998603,
+          "retour": 76.89999999990687
+        }
+      ]
+    },
+    {
+      "passe": 4,
+      "variante": "copie",
+      "demarrage": 142.0999999998603,
+      "brouillon": 152.39999999990687,
+      "retour": 73.5,
+      "charges": [
+        {
+          "demarrage": 160.5,
+          "brouillon": 172.10000000009313,
+          "retour": 69.20000000018626
+        },
+        {
+          "demarrage": 137.39999999990687,
+          "brouillon": 146.39999999990687,
+          "retour": 72.0999999998603
+        },
+        {
+          "demarrage": 134.10000000009313,
+          "brouillon": 144.70000000018626,
+          "retour": 88.69999999995343
+        },
+        {
+          "demarrage": 142.0999999998603,
+          "brouillon": 169.5,
+          "retour": 73.5
+        },
+        {
+          "demarrage": 149.5999999998603,
+          "brouillon": 152.39999999990687,
+          "retour": 97
+        }
+      ]
+    },
+    {
+      "passe": 4,
+      "variante": "correctif",
+      "demarrage": 133.4000000001397,
+      "brouillon": 59.4000000001397,
+      "retour": 77.89999999990687,
+      "charges": [
+        {
+          "demarrage": 131.30000000004657,
+          "brouillon": 58.9000000001397,
+          "retour": 71.60000000009313
+        },
+        {
+          "demarrage": 153.80000000004657,
+          "brouillon": 62.60000000009313,
+          "retour": 76.39999999990687
+        },
+        {
+          "demarrage": 131.70000000018626,
+          "brouillon": 65.89999999990687,
+          "retour": 80.60000000009313
+        },
+        {
+          "demarrage": 133.4000000001397,
+          "brouillon": 50.800000000046566,
+          "retour": 77.89999999990687
+        },
+        {
+          "demarrage": 137,
+          "brouillon": 59.4000000001397,
+          "retour": 85.80000000004657
+        }
+      ]
+    },
+    {
+      "passe": 5,
+      "variante": "correctif",
+      "demarrage": 146.70000000018626,
+      "brouillon": 61.700000000186265,
+      "retour": 83.5,
+      "charges": [
+        {
+          "demarrage": 141.80000000004657,
+          "brouillon": 47.60000000009313,
+          "retour": 71.30000000004657
+        },
+        {
+          "demarrage": 151.30000000004657,
+          "brouillon": 67.60000000009313,
+          "retour": 92.80000000004657
+        },
+        {
+          "demarrage": 146.70000000018626,
+          "brouillon": 60.9000000001397,
+          "retour": 96.4000000001397
+        },
+        {
+          "demarrage": 139.89999999990687,
+          "brouillon": 62.199999999953434,
+          "retour": 83.5
+        },
+        {
+          "demarrage": 161.5999999998603,
+          "brouillon": 61.700000000186265,
+          "retour": 76.30000000004657
+        }
+      ]
+    },
+    {
+      "passe": 5,
+      "variante": "copie",
+      "demarrage": 135.80000000004657,
+      "brouillon": 157.9000000001397,
+      "retour": 75.80000000004657,
+      "charges": [
+        {
+          "demarrage": 135.80000000004657,
+          "brouillon": 157.9000000001397,
+          "retour": 71.70000000018626
+        },
+        {
+          "demarrage": 131.0999999998603,
+          "brouillon": 157.89999999990687,
+          "retour": 75.80000000004657
+        },
+        {
+          "demarrage": 144.0999999998603,
+          "brouillon": 165.70000000018626,
+          "retour": 81
+        },
+        {
+          "demarrage": 129,
+          "brouillon": 148.39999999990687,
+          "retour": 75.80000000004657
+        },
+        {
+          "demarrage": 149.19999999995343,
+          "brouillon": 201,
+          "retour": 76.69999999995343
+        }
+      ]
+    },
+    {
+      "passe": 5,
+      "variante": "main",
+      "demarrage": 133.5,
+      "brouillon": 149.60000000009313,
+      "retour": 71.69999999995343,
+      "charges": [
+        {
+          "demarrage": 135.9000000001397,
+          "brouillon": 200.19999999995343,
+          "retour": 78.20000000018626
+        },
+        {
+          "demarrage": 133.5,
+          "brouillon": 149.60000000009313,
+          "retour": 75.4000000001397
+        },
+        {
+          "demarrage": 150.29999999981374,
+          "brouillon": 157.30000000004657,
+          "retour": 71.69999999995343
+        },
+        {
+          "demarrage": 132.80000000004657,
+          "brouillon": 141.30000000004657,
+          "retour": 70.79999999981374
+        },
+        {
+          "demarrage": 122.10000000009313,
+          "brouillon": 145.5,
+          "retour": 67.5
+        }
+      ]
+    },
+    {
+      "passe": 6,
+      "variante": "main",
+      "demarrage": 131,
+      "brouillon": 145.20000000018626,
+      "retour": 72.69999999995343,
+      "charges": [
+        {
+          "demarrage": 124,
+          "brouillon": 145.20000000018626,
+          "retour": 68.0999999998603
+        },
+        {
+          "demarrage": 131,
+          "brouillon": 144.80000000004657,
+          "retour": 71.5
+        },
+        {
+          "demarrage": 132.39999999990687,
+          "brouillon": 153.4000000001397,
+          "retour": 72.69999999995343
+        },
+        {
+          "demarrage": 132.19999999995343,
+          "brouillon": 145.80000000004657,
+          "retour": 72.89999999990687
+        },
+        {
+          "demarrage": 130.20000000018626,
+          "brouillon": 140.80000000004657,
+          "retour": 73.0999999998603
+        }
+      ]
+    },
+    {
+      "passe": 6,
+      "variante": "copie",
+      "demarrage": 147.0999999998603,
+      "brouillon": 167.19999999995343,
+      "retour": 81.80000000004657,
+      "charges": [
+        {
+          "demarrage": 137,
+          "brouillon": 150.80000000004657,
+          "retour": 72
+        },
+        {
+          "demarrage": 139.89999999990687,
+          "brouillon": 168.19999999995343,
+          "retour": 91.9000000001397
+        },
+        {
+          "demarrage": 147.0999999998603,
+          "brouillon": 147.69999999995343,
+          "retour": 75.29999999981374
+        },
+        {
+          "demarrage": 154.5,
+          "brouillon": 183.9000000001397,
+          "retour": 126.5999999998603
+        },
+        {
+          "demarrage": 159.39999999990687,
+          "brouillon": 167.19999999995343,
+          "retour": 81.80000000004657
+        }
+      ]
+    },
+    {
+      "passe": 6,
+      "variante": "correctif",
+      "demarrage": 144.10000000009313,
+      "brouillon": 64.60000000009313,
+      "retour": 80.29999999981374,
+      "charges": [
+        {
+          "demarrage": 144.10000000009313,
+          "brouillon": 64.5,
+          "retour": 79.10000000009313
+        },
+        {
+          "demarrage": 137.60000000009313,
+          "brouillon": 64.5,
+          "retour": 75.80000000004657
+        },
+        {
+          "demarrage": 134.89999999990687,
+          "brouillon": 65.39999999990687,
+          "retour": 102.19999999995343
+        },
+        {
+          "demarrage": 156.30000000004657,
+          "brouillon": 64.60000000009313,
+          "retour": 80.29999999981374
+        },
+        {
+          "demarrage": 194.39999999990687,
+          "brouillon": 76.19999999995343,
+          "retour": 104.10000000009313
+        }
+      ]
+    },
+    {
+      "passe": 7,
+      "variante": "correctif",
+      "demarrage": 149.0999999998603,
+      "brouillon": 67.70000000018626,
+      "retour": 95.10000000009313,
+      "charges": [
+        {
+          "demarrage": 159.79999999981374,
+          "brouillon": 74.30000000004657,
+          "retour": 128.80000000004657
+        },
+        {
+          "demarrage": 148.39999999990687,
+          "brouillon": 54.699999999953434,
+          "retour": 97.10000000009313
+        },
+        {
+          "demarrage": 149.0999999998603,
+          "brouillon": 67.70000000018626,
+          "retour": 81.79999999981374
+        },
+        {
+          "demarrage": 139.29999999981374,
+          "brouillon": 57.10000000009313,
+          "retour": 95.10000000009313
+        },
+        {
+          "demarrage": 154.10000000009313,
+          "brouillon": 68.10000000009313,
+          "retour": 72.89999999990687
+        }
+      ]
+    },
+    {
+      "passe": 7,
+      "variante": "copie",
+      "demarrage": 139.10000000009313,
+      "brouillon": 146.8000000002794,
+      "retour": 84.5,
+      "charges": [
+        {
+          "demarrage": 142.19999999995343,
+          "brouillon": 177,
+          "retour": 80.69999999995343
+        },
+        {
+          "demarrage": 137.5999999998603,
+          "brouillon": 143.10000000009313,
+          "retour": 93.8000000002794
+        },
+        {
+          "demarrage": 139.10000000009313,
+          "brouillon": 144.89999999990687,
+          "retour": 81.3000000002794
+        },
+        {
+          "demarrage": 132.89999999990687,
+          "brouillon": 146.8000000002794,
+          "retour": 87.89999999990687
+        },
+        {
+          "demarrage": 145.60000000009313,
+          "brouillon": 152.29999999981374,
+          "retour": 84.5
+        }
+      ]
+    },
+    {
+      "passe": 7,
+      "variante": "main",
+      "demarrage": 155.20000000018626,
+      "brouillon": 202.39999999990687,
+      "retour": 88.10000000009313,
+      "charges": [
+        {
+          "demarrage": 138.29999999981374,
+          "brouillon": 202.39999999990687,
+          "retour": 79.5
+        },
+        {
+          "demarrage": 159.3000000002794,
+          "brouillon": 202.70000000018626,
+          "retour": 93.3000000002794
+        },
+        {
+          "demarrage": 158.90000000037253,
+          "brouillon": 211.5,
+          "retour": 88.10000000009313
+        },
+        {
+          "demarrage": 155.20000000018626,
+          "brouillon": 175,
+          "retour": 97.89999999990687
+        },
+        {
+          "demarrage": 143.70000000018626,
+          "brouillon": 158.1999999997206,
+          "retour": 78.5
+        }
+      ]
+    },
+    {
+      "passe": 8,
+      "variante": "main",
+      "demarrage": 137.5,
+      "brouillon": 153.6999999997206,
+      "retour": 74,
+      "charges": [
+        {
+          "demarrage": 130.29999999981374,
+          "brouillon": 150.79999999981374,
+          "retour": 73.79999999981374
+        },
+        {
+          "demarrage": 137.5,
+          "brouillon": 155.20000000018626,
+          "retour": 124.60000000009313
+        },
+        {
+          "demarrage": 143.39999999990687,
+          "brouillon": 153.6999999997206,
+          "retour": 77
+        },
+        {
+          "demarrage": 143.90000000037253,
+          "brouillon": 191.5,
+          "retour": 73.89999999990687
+        },
+        {
+          "demarrage": 126,
+          "brouillon": 149.6999999997206,
+          "retour": 74
+        }
+      ]
+    },
+    {
+      "passe": 8,
+      "variante": "copie",
+      "demarrage": 138.79999999981374,
+      "brouillon": 166.10000000009313,
+      "retour": 78.89999999990687,
+      "charges": [
+        {
+          "demarrage": 128.29999999981374,
+          "brouillon": 150.10000000009313,
+          "retour": 74.79999999981374
+        },
+        {
+          "demarrage": 138.79999999981374,
+          "brouillon": 159,
+          "retour": 90.39999999990687
+        },
+        {
+          "demarrage": 150.5,
+          "brouillon": 173.8000000002794,
+          "retour": 78.89999999990687
+        },
+        {
+          "demarrage": 146,
+          "brouillon": 222.5,
+          "retour": 76.29999999981374
+        },
+        {
+          "demarrage": 137.6999999997206,
+          "brouillon": 166.10000000009313,
+          "retour": 111
+        }
+      ]
+    },
+    {
+      "passe": 8,
+      "variante": "correctif",
+      "demarrage": 137.60000000009313,
+      "brouillon": 63.1999999997206,
+      "retour": 76.3000000002794,
+      "charges": [
+        {
+          "demarrage": 129,
+          "brouillon": 70.5,
+          "retour": 72.10000000009313
+        },
+        {
+          "demarrage": 143.8000000002794,
+          "brouillon": 52.10000000009313,
+          "retour": 100.10000000009313
+        },
+        {
+          "demarrage": 140.79999999981374,
+          "brouillon": 63.1999999997206,
+          "retour": 76.3000000002794
+        },
+        {
+          "demarrage": 135.70000000018626,
+          "brouillon": 53.40000000037253,
+          "retour": 73.5
+        },
+        {
+          "demarrage": 137.60000000009313,
+          "brouillon": 68.10000000009313,
+          "retour": 76.6999999997206
+        }
+      ]
+    },
+    {
+      "passe": 9,
+      "variante": "correctif",
+      "demarrage": 147,
+      "brouillon": 56,
+      "retour": 76.1999999997206,
+      "charges": [
+        {
+          "demarrage": 133.39999999990687,
+          "brouillon": 56,
+          "retour": 83.29999999981374
+        },
+        {
+          "demarrage": 150.89999999990687,
+          "brouillon": 61.5,
+          "retour": 74.20000000018626
+        },
+        {
+          "demarrage": 152.10000000009313,
+          "brouillon": 58.5,
+          "retour": 76.1999999997206
+        },
+        {
+          "demarrage": 147,
+          "brouillon": 51.3000000002794,
+          "retour": 73.79999999981374
+        },
+        {
+          "demarrage": 129.09999999962747,
+          "brouillon": 53,
+          "retour": 76.60000000009313
+        }
+      ]
+    },
+    {
+      "passe": 9,
+      "variante": "copie",
+      "demarrage": 131.8000000002794,
+      "brouillon": 150.60000000009313,
+      "retour": 77.5,
+      "charges": [
+        {
+          "demarrage": 131.8000000002794,
+          "brouillon": 146.90000000037253,
+          "retour": 77.5
+        },
+        {
+          "demarrage": 123.5,
+          "brouillon": 150.60000000009313,
+          "retour": 99.70000000018626
+        },
+        {
+          "demarrage": 135.1999999997206,
+          "brouillon": 155.89999999990687,
+          "retour": 74.8000000002794
+        },
+        {
+          "demarrage": 139.20000000018626,
+          "brouillon": 152.10000000009313,
+          "retour": 71.90000000037253
+        },
+        {
+          "demarrage": 130.60000000009313,
+          "brouillon": 149.10000000009313,
+          "retour": 86
+        }
+      ]
+    },
+    {
+      "passe": 9,
+      "variante": "main",
+      "demarrage": 136,
+      "brouillon": 159,
+      "retour": 74.89999999990687,
+      "charges": [
+        {
+          "demarrage": 134.60000000009313,
+          "brouillon": 188.79999999981374,
+          "retour": 76.90000000037253
+        },
+        {
+          "demarrage": 141.79999999981374,
+          "brouillon": 260.70000000018626,
+          "retour": 82.79999999981374
+        },
+        {
+          "demarrage": 159.39999999990687,
+          "brouillon": 159,
+          "retour": 74.89999999990687
+        },
+        {
+          "demarrage": 126.8000000002794,
+          "brouillon": 144,
+          "retour": 70.89999999990687
+        },
+        {
+          "demarrage": 136,
+          "brouillon": 147.70000000018626,
+          "retour": 65.70000000018626
+        }
+      ]
+    },
+    {
+      "passe": 10,
+      "variante": "main",
+      "demarrage": 136.79999999981374,
+      "brouillon": 156.90000000037253,
+      "retour": 77.5,
+      "charges": [
+        {
+          "demarrage": 129,
+          "brouillon": 152.20000000018626,
+          "retour": 84.29999999981374
+        },
+        {
+          "demarrage": 136.79999999981374,
+          "brouillon": 144.79999999981374,
+          "retour": 77.5
+        },
+        {
+          "demarrage": 132,
+          "brouillon": 162.79999999981374,
+          "retour": 111.29999999981374
+        },
+        {
+          "demarrage": 172,
+          "brouillon": 156.90000000037253,
+          "retour": 74.1999999997206
+        },
+        {
+          "demarrage": 144.1999999997206,
+          "brouillon": 164.39999999990687,
+          "retour": 74
+        }
+      ]
+    },
+    {
+      "passe": 10,
+      "variante": "copie",
+      "demarrage": 146.79999999981374,
+      "brouillon": 165.10000000009313,
+      "retour": 88.79999999981374,
+      "charges": [
+        {
+          "demarrage": 146.79999999981374,
+          "brouillon": 165.10000000009313,
+          "retour": 125.79999999981374
+        },
+        {
+          "demarrage": 164.10000000009313,
+          "brouillon": 160.29999999981374,
+          "retour": 73.5
+        },
+        {
+          "demarrage": 145.79999999981374,
+          "brouillon": 163.5,
+          "retour": 84.60000000009313
+        },
+        {
+          "demarrage": 151.1999999997206,
+          "brouillon": 186.60000000009313,
+          "retour": 96.20000000018626
+        },
+        {
+          "demarrage": 140.5,
+          "brouillon": 240.79999999981374,
+          "retour": 88.79999999981374
+        }
+      ]
+    },
+    {
+      "passe": 10,
+      "variante": "correctif",
+      "demarrage": 140.60000000009313,
+      "brouillon": 63.1999999997206,
+      "retour": 86.89999999990687,
+      "charges": [
+        {
+          "demarrage": 132.60000000009313,
+          "brouillon": 79.70000000018626,
+          "retour": 101.60000000009313
+        },
+        {
+          "demarrage": 139.5,
+          "brouillon": 72.20000000018626,
+          "retour": 86.89999999990687
+        },
+        {
+          "demarrage": 147.79999999981374,
+          "brouillon": 50.39999999990687,
+          "retour": 82.40000000037253
+        },
+        {
+          "demarrage": 140.60000000009313,
+          "brouillon": 60.8000000002794,
+          "retour": 97
+        },
+        {
+          "demarrage": 143.29999999981374,
+          "brouillon": 63.1999999997206,
+          "retour": 79.60000000009313
+        }
+      ]
+    },
+    {
+      "passe": 11,
+      "variante": "correctif",
+      "demarrage": 151.39999999990687,
+      "brouillon": 61.200000000186265,
+      "retour": 81,
+      "charges": [
+        {
+          "demarrage": 169.8000000002794,
+          "brouillon": 61.700000000186265,
+          "retour": 81
+        },
+        {
+          "demarrage": 151.39999999990687,
+          "brouillon": 54.1999999997206,
+          "retour": 94.60000000009313
+        },
+        {
+          "demarrage": 139.89999999990687,
+          "brouillon": 54.10000000009313,
+          "retour": 72.09999999962747
+        },
+        {
+          "demarrage": 132.5,
+          "brouillon": 61.200000000186265,
+          "retour": 81.89999999990687
+        },
+        {
+          "demarrage": 181.39999999990687,
+          "brouillon": 76,
+          "retour": 74.5
+        }
+      ]
+    },
+    {
+      "passe": 11,
+      "variante": "copie",
+      "demarrage": 136.3000000002794,
+      "brouillon": 157.5,
+      "retour": 70.6999999997206,
+      "charges": [
+        {
+          "demarrage": 128.10000000009313,
+          "brouillon": 160.29999999981374,
+          "retour": 77.89999999990687
+        },
+        {
+          "demarrage": 138.39999999990687,
+          "brouillon": 197.70000000018626,
+          "retour": 70.59999999962747
+        },
+        {
+          "demarrage": 136.3000000002794,
+          "brouillon": 148,
+          "retour": 74.59999999962747
+        },
+        {
+          "demarrage": 127.89999999990687,
+          "brouillon": 157.5,
+          "retour": 70.10000000009313
+        },
+        {
+          "demarrage": 153.5,
+          "brouillon": 150.79999999981374,
+          "retour": 70.6999999997206
+        }
+      ]
+    },
+    {
+      "passe": 11,
+      "variante": "main",
+      "demarrage": 129.10000000009313,
+      "brouillon": 146.29999999981374,
+      "retour": 74.70000000018626,
+      "charges": [
+        {
+          "demarrage": 128.60000000009313,
+          "brouillon": 146.29999999981374,
+          "retour": 65.29999999981374
+        },
+        {
+          "demarrage": 123.1999999997206,
+          "brouillon": 145.10000000009313,
+          "retour": 74.70000000018626
+        },
+        {
+          "demarrage": 129.10000000009313,
+          "brouillon": 145.90000000037253,
+          "retour": 70.79999999981374
+        },
+        {
+          "demarrage": 151.5,
+          "brouillon": 176.6999999997206,
+          "retour": 80.3000000002794
+        },
+        {
+          "demarrage": 155.3000000002794,
+          "brouillon": 180.20000000018626,
+          "retour": 76.70000000018626
+        }
+      ]
+    },
+    {
+      "passe": 12,
+      "variante": "main",
+      "demarrage": 130,
+      "brouillon": 181.5,
+      "retour": 75.5,
+      "charges": [
+        {
+          "demarrage": 121.79999999981374,
+          "brouillon": 149.10000000009313,
+          "retour": 70.79999999981374
+        },
+        {
+          "demarrage": 130,
+          "brouillon": 142.60000000009313,
+          "retour": 63.40000000037253
+        },
+        {
+          "demarrage": 125.79999999981374,
+          "brouillon": 213.89999999990687,
+          "retour": 85.89999999990687
+        },
+        {
+          "demarrage": 157.89999999990687,
+          "brouillon": 181.60000000009313,
+          "retour": 77.3000000002794
+        },
+        {
+          "demarrage": 135.29999999981374,
+          "brouillon": 181.5,
+          "retour": 75.5
+        }
+      ]
+    },
+    {
+      "passe": 12,
+      "variante": "copie",
+      "demarrage": 131.3000000002794,
+      "brouillon": 152.70000000018626,
+      "retour": 74.3000000002794,
+      "charges": [
+        {
+          "demarrage": 133.79999999981374,
+          "brouillon": 151.1999999997206,
+          "retour": 74.3000000002794
+        },
+        {
+          "demarrage": 122.10000000009313,
+          "brouillon": 152.70000000018626,
+          "retour": 95
+        },
+        {
+          "demarrage": 138.89999999990687,
+          "brouillon": 154.59999999962747,
+          "retour": 91.8000000002794
+        },
+        {
+          "demarrage": 131.3000000002794,
+          "brouillon": 142.39999999990687,
+          "retour": 68.39999999990687
+        },
+        {
+          "demarrage": 129.39999999990687,
+          "brouillon": 179.10000000009313,
+          "retour": 73.39999999990687
+        }
+      ]
+    },
+    {
+      "passe": 12,
+      "variante": "correctif",
+      "demarrage": 148,
+      "brouillon": 56.299999999813735,
+      "retour": 79.90000000037253,
+      "charges": [
+        {
+          "demarrage": 132.1999999997206,
+          "brouillon": 54.39999999990687,
+          "retour": 126.60000000009313
+        },
+        {
+          "demarrage": 138.3000000002794,
+          "brouillon": 56.299999999813735,
+          "retour": 76.39999999990687
+        },
+        {
+          "demarrage": 185.10000000009313,
+          "brouillon": 53.700000000186265,
+          "retour": 78.29999999981374
+        },
+        {
+          "demarrage": 150.70000000018626,
+          "brouillon": 64.79999999981374,
+          "retour": 96.5
+        },
+        {
+          "demarrage": 148,
+          "brouillon": 58.799999999813735,
+          "retour": 79.90000000037253
+        }
+      ]
+    },
+    {
+      "passe": 13,
+      "variante": "correctif",
+      "demarrage": 136.10000000009313,
+      "brouillon": 59.6999999997206,
+      "retour": 77.3000000002794,
+      "charges": [
+        {
+          "demarrage": 134.89999999990687,
+          "brouillon": 51.39999999990687,
+          "retour": 72.79999999981374
+        },
+        {
+          "demarrage": 134.3000000002794,
+          "brouillon": 54.39999999990687,
+          "retour": 71.6999999997206
+        },
+        {
+          "demarrage": 136.10000000009313,
+          "brouillon": 62.799999999813735,
+          "retour": 77.3000000002794
+        },
+        {
+          "demarrage": 142.29999999981374,
+          "brouillon": 61.6999999997206,
+          "retour": 78.5
+        },
+        {
+          "demarrage": 157.8000000002794,
+          "brouillon": 59.6999999997206,
+          "retour": 108.60000000009313
+        }
+      ]
+    },
+    {
+      "passe": 13,
+      "variante": "copie",
+      "demarrage": 175.60000000009313,
+      "brouillon": 184.8000000002794,
+      "retour": 82.89999999990687,
+      "charges": [
+        {
+          "demarrage": 206.3000000002794,
+          "brouillon": 177.6999999997206,
+          "retour": 113.3000000002794
+        },
+        {
+          "demarrage": 160.29999999981374,
+          "brouillon": 184.8000000002794,
+          "retour": 82.89999999990687
+        },
+        {
+          "demarrage": 175.60000000009313,
+          "brouillon": 170.10000000009313,
+          "retour": 79.20000000018626
+        },
+        {
+          "demarrage": 177.8000000002794,
+          "brouillon": 242.89999999990687,
+          "retour": 82.10000000009313
+        },
+        {
+          "demarrage": 159,
+          "brouillon": 212.29999999981374,
+          "retour": 90.10000000009313
+        }
+      ]
+    },
+    {
+      "passe": 13,
+      "variante": "main",
+      "demarrage": 166,
+      "brouillon": 196.39999999990687,
+      "retour": 85.89999999990687,
+      "charges": [
+        {
+          "demarrage": 190.70000000018626,
+          "brouillon": 177,
+          "retour": 124.39999999990687
+        },
+        {
+          "demarrage": 190.29999999981374,
+          "brouillon": 260.1999999997206,
+          "retour": 89.89999999990687
+        },
+        {
+          "demarrage": 158.5,
+          "brouillon": 165.90000000037253,
+          "retour": 85.89999999990687
+        },
+        {
+          "demarrage": 166,
+          "brouillon": 214.79999999981374,
+          "retour": 82.5
+        },
+        {
+          "demarrage": 147.60000000009313,
+          "brouillon": 196.39999999990687,
+          "retour": 79.70000000018626
+        }
+      ]
+    },
+    {
+      "passe": 14,
+      "variante": "main",
+      "demarrage": 153.29999999981374,
+      "brouillon": 166,
+      "retour": 93.70000000018626,
+      "charges": [
+        {
+          "demarrage": 167.10000000009313,
+          "brouillon": 249.89999999990687,
+          "retour": 93.70000000018626
+        },
+        {
+          "demarrage": 148.09999999962747,
+          "brouillon": 163.59999999962747,
+          "retour": 105.5
+        },
+        {
+          "demarrage": 134.1999999997206,
+          "brouillon": 154.10000000009313,
+          "retour": 74.29999999981374
+        },
+        {
+          "demarrage": 155.20000000018626,
+          "brouillon": 179.09999999962747,
+          "retour": 80.70000000018626
+        },
+        {
+          "demarrage": 153.29999999981374,
+          "brouillon": 166,
+          "retour": 125.90000000037253
+        }
+      ]
+    },
+    {
+      "passe": 14,
+      "variante": "copie",
+      "demarrage": 138.09999999962747,
+      "brouillon": 146.5,
+      "retour": 71.5,
+      "charges": [
+        {
+          "demarrage": 145,
+          "brouillon": 144.39999999990687,
+          "retour": 72.90000000037253
+        },
+        {
+          "demarrage": 139.5,
+          "brouillon": 150.6999999997206,
+          "retour": 71
+        },
+        {
+          "demarrage": 138.09999999962747,
+          "brouillon": 156.10000000009313,
+          "retour": 75.6999999997206
+        },
+        {
+          "demarrage": 134.29999999981374,
+          "brouillon": 146.5,
+          "retour": 71.5
+        },
+        {
+          "demarrage": 125.3000000002794,
+          "brouillon": 143,
+          "retour": 67.39999999990687
+        }
+      ]
+    },
+    {
+      "passe": 14,
+      "variante": "correctif",
+      "demarrage": 127.70000000018626,
+      "brouillon": 49.8000000002794,
+      "retour": 75.39999999990687,
+      "charges": [
+        {
+          "demarrage": 124.5,
+          "brouillon": 49.8000000002794,
+          "retour": 75.39999999990687
+        },
+        {
+          "demarrage": 123.6999999997206,
+          "brouillon": 55.5,
+          "retour": 72.3000000002794
+        },
+        {
+          "demarrage": 141,
+          "brouillon": 48.299999999813735,
+          "retour": 68.5
+        },
+        {
+          "demarrage": 127.70000000018626,
+          "brouillon": 47.60000000009313,
+          "retour": 76.29999999981374
+        },
+        {
+          "demarrage": 127.8000000002794,
+          "brouillon": 55,
+          "retour": 79
+        }
+      ]
+    }
+  ]
+}
