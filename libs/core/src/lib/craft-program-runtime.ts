@@ -19,6 +19,11 @@ import {
   ɵBIND_LOAD_SIGNAL,
   type ɵLoadBoundValue,
 } from './craft-generator-runtime';
+import {
+  isReactiveReadRequest,
+  type ReactiveReadRequest,
+} from './reactive-read';
+import { isCraftNotSettled } from './craft-settled';
 import { injectFnWrapper } from './fn-wrapper';
 import {
   isTemporalAwaitRequest,
@@ -140,7 +145,33 @@ export type CraftProgramPumpOptions = {
   temporalRuntime?: CraftTemporalRuntime;
   /** Told the {@link RuntimeGuardAwaitRequest} key of each resource waited for. */
   onSettleAwait?: (key: object) => void;
+  /**
+   * Answers the reads the program asks with `yield*`, `resolve` making the read.
+   * `retryAfter` suspends the program on its `yield`: the same read is made
+   * again once that promise resolves. What it throws is raised in the program,
+   * where a `try` or a `catchTag` may take it, except `CraftNotSettled`.
+   */
+  readReactive?: (
+    request: ReactiveReadRequest,
+    resolve: () => unknown,
+  ) => { value: unknown } | { retryAfter: PromiseLike<unknown> };
 };
+
+const RETRIED_YIELD = Symbol('retried-yield');
+
+function isRetriedYield(
+  value: unknown,
+): value is { readonly [RETRIED_YIELD]: unknown } {
+  return typeof value === 'object' && value !== null && RETRIED_YIELD in value;
+}
+
+/**
+ * The `resumeValue` that makes `request` again, for a program left suspended on
+ * it because its `readReactive` threw.
+ */
+export function ɵretriedYield(request: ReactiveReadRequest): unknown {
+  return { [RETRIED_YIELD]: request };
+}
 
 function isLoadBoundValue(value: unknown): value is ɵLoadBoundValue {
   return typeof value === 'function' && ɵBIND_LOAD_SIGNAL in value;
@@ -193,7 +224,10 @@ export function pumpCraftProgramSync(
       resumeWith = resumeWith.value;
     }
 
-    let current = iterator.next(resumeWith as never);
+    // A read to make again: the generator is still suspended on its `yield`.
+    let current: IteratorResult<unknown, unknown> = isRetriedYield(resumeWith)
+      ? { done: false, value: resumeWith[RETRIED_YIELD] }
+      : iterator.next(resumeWith as never);
 
     while (!current.done) {
       const yielded = current.value;
@@ -215,6 +249,41 @@ export function pumpCraftProgramSync(
         isTemporalAwaitRequest(yielded)
       ) {
         return { kind: 'await', request: yielded };
+      }
+
+      if (options.readReactive && isReactiveReadRequest(yielded)) {
+        let answer: ReturnType<typeof options.readReactive>;
+        try {
+          answer = options.readReactive(yielded, () => {
+            const read = resolveCraftGeneratorYield(
+              yielded,
+              injector,
+              'function',
+            );
+            return read.handled ? read.value : undefined;
+          });
+        } catch (failure) {
+          // Not there yet is not a failure: the program never sees it.
+          if (isCraftNotSettled(failure)) throw failure;
+          current = iterator.throw(failure);
+          continue;
+        }
+        if ('retryAfter' in answer) {
+          return {
+            kind: 'await',
+            request: {
+              [GUARD_AWAIT_REQUEST_MARKER]: true,
+              kind: 'promise',
+              value: answer.retryAfter.then(() => ({
+                [RETRIED_YIELD]: yielded,
+              })),
+            },
+          };
+        }
+        current = iterator.next(
+          bindLoadSignal(answer.value, options.requestSignal) as never,
+        );
+        continue;
       }
 
       const resolution = resolveCraftGeneratorYield(

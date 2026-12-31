@@ -131,6 +131,38 @@ declare module '@craft-ts/core' {
   }
 }
 
+// #region settled
+import { craftService } from '@craft-ts/core';
+
+const { Account } = craftService(
+  { name: 'Account', providedIn: 'global' },
+  function* () {
+    yield* query('current', {
+      params: () => 'me' as const,
+      loader: async () => ({ active: true }),
+    });
+  },
+);
+
+export const { accountRoutes } = craftRoutes('account', [
+  craftRoute(
+    'account',
+    {
+      ...page('Account'),
+      canActivate: function* () {
+        const me = yield* Account.current.settledValue();
+        return me.active ? true : craftException({ _tag: 'INACTIVE_USER' });
+      },
+    },
+    {
+      INACTIVE_USER: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/inactive');
+      }),
+    },
+  ),
+]);
+// #endregion settled
+
 // #region defined
 // A bare signal keeps the snippet short; the reader of a `state` works too.
 // oxlint-disable-next-line craft-ts/no-direct-craft-reactivity
@@ -181,6 +213,7 @@ describe('guide/routing/guards.md, async guards', () => {
         ...userRoutes.toRoutes(),
         ...memberRoutes.toRoutes(),
         ...vaultRoutes.toRoutes(),
+        ...accountRoutes.toRoutes(),
       ]) as never,
     });
     const router = rendered.injector.run(() => ɵinjectCraftRouterRuntime());
@@ -195,6 +228,7 @@ describe('guide/routing/guards.md, async guards', () => {
     ['/users/locked', 'Password'],
     ['/members/ada', 'Member'],
     ['/members/bob', 'Inactive'],
+    ['/account', 'Account'],
   ])('%s shows %s', async (url, title) => {
     expect(await visit(url)).toBe(title);
   });

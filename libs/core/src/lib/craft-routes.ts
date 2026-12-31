@@ -1278,6 +1278,28 @@ type RouteChildrenDefinitionCheck<Def> = Def extends {
       }
   : unknown;
 
+declare const CAN_DEACTIVATE_IS_NEVER_CALLED: unique symbol;
+
+// Distributed over a union of definitions, so one member declaring the key is
+// enough. `canDeactivate?: undefined` is the same as leaving it out.
+type DeclaredCanDeactivate<Def> = Def extends unknown
+  ? 'canDeactivate' extends keyof Def
+    ? Exclude<Def['canDeactivate'], undefined>
+    : never
+  : never;
+
+/**
+ * Compile-time refusal of `canDeactivate`: the router has no such step, so the function would never run.
+ */
+type RouteCanDeactivateDefinitionCheck<Def> = [
+  DeclaredCanDeactivate<Def>,
+] extends [never]
+  ? unknown
+  : {
+      readonly canDeactivate: '`canDeactivate` does not exist and is never called: hold the page back from inside it with `router.block({ when })`.';
+      readonly [CAN_DEACTIVATE_IS_NEVER_CALLED]: true;
+    };
+
 // Loose runtime type for the merged `handleExceptions` map (the precise, exhaustive
 // shape is enforced by `craftRoute()`'s 3-arg overload at the call site, and by
 // `assertExhaustiveRouteExceptions` as a safety net for the 2-arg form).
@@ -4140,6 +4162,7 @@ export function craftRoute<
     PathParamsDefinitionCheck<Path, Def> &
     QueryParamsDefinitionsCheck<Def> &
     RouteHoldUntilDefinitionCheck<Def> &
+    RouteCanDeactivateDefinitionCheck<Def> &
     RouteChildrenDefinitionCheck<Def> &
     ComponentDepsCarrier<Deps> &
     RouteChildrenInput<Children, Loaded> &
@@ -4185,6 +4208,7 @@ export function craftRoute<
     PathParamsDefinitionCheck<Path, Def> &
     QueryParamsDefinitionsCheck<Def> &
     RouteHoldUntilDefinitionCheck<Def> &
+    RouteCanDeactivateDefinitionCheck<Def> &
     RouteChildrenDefinitionCheck<Def> &
     ComponentDepsCarrier<Deps> &
     RouteChildrenInput<Children, Loaded> &
