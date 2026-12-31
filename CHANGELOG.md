@@ -26,6 +26,22 @@
   Exception codes are asked for the same way, with a `catchNode` or an
   `exception` handler.
 
+  Event handlers and the `method` of a `mutation` that read through a service
+  are concerned too, although they render nothing. Answer the loading on the
+  template with `noFeedback`. An exception code takes two answers: catch it in
+  the handler with `catchTag`, and give the source an `exception` handler.
+
+  ```ts
+  // before: compiles
+  button({ *click() { yield* select(yield* View.rows()); } }, 'Pick');
+
+  // after
+  div([
+    asyncStateNode(Users.list, { busy: noFeedback('the button waits') }),
+    button({ *click() { yield* select(yield* View.rows()); } }, 'Pick'),
+  ]);
+  ```
+
 - **core: a `state` or `queryParams` member cannot take a name its readers could
   not reach.** `apply`, `bind`, `toString`, `then`, `__proto__`, `exceptions`,
   `hasException` and, for `state` only, `hasSchema` are refused where they are
@@ -48,6 +64,9 @@
 
 ### 🩹 Fixes
 
+- **core: an async derived value exposed under another name can be read.**
+  `craftExpose('total', count)` in the insertion of a `state` or a `query` typed
+  the member `never` for `yield* s.total()`.
 - **A route exception handler with a type argument is named.**
   `craftExceptionHandler<E>(…)` forgets what the handler returns, and the
   application was refused for the unknown dependency contract of a component,

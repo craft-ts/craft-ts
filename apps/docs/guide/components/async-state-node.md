@@ -253,6 +253,39 @@ div([
 ]);
 ```
 
+The same holds for an event handler and for the `method` of a `mutation` that
+read through a service, although they render nothing. When the value is known to
+be there by the time they run, say so on the template with
+`asyncStateNode(Users.list, { busy: noFeedback('the button waits') })`.
+`asyncStateNode.observe` is not enough, since it answers nothing.
+
+An exception code takes two answers, one for the handler and one for the source:
+
+```typescript
+const greet = craftGen(function* () {
+  return yield* Welcome.greeting(); // derives from `Profile.user`
+});
+
+div([
+  asyncStateNode(Profile.user, {
+    busy: noFeedback('the button waits'),
+    exception: { NOT_FOUND: () => p('No profile') },
+  }),
+  button(
+    {
+      *click() {
+        yield* greet().pipe(
+          catchTag('NOT_FOUND', function* () {
+            return '';
+          }),
+        );
+      },
+    },
+    'Greet',
+  ),
+]);
+```
+
 ## Runtime behaviour
 
 When a component-level handler answers a state, the data slot stays **empty**
