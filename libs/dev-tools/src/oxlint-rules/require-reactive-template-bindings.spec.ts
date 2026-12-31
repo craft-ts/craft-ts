@@ -518,6 +518,40 @@ describe('require-reactive-template-bindings', () => {
 
     expect(messages).toEqual([ARITHMETIC, COMPOSED, ARITHMETIC]);
   });
+  it('reads an identifier input of a component like an element identifier', async () => {
+    const messages = await lintFixture(`${DECLARATIONS}
+      declare function Field(inputs: unknown): unknown;
+
+      craftComponent('Demo', () =>
+        div([
+          Field({ inputId: function* () { return \`row-\${yield* label()}\`; } }),
+          Field({ id: function* () { return 'row-' + (yield* label()); } }),
+          Field({ labelIds: function* () { return \`\${yield* label()}-label\`; } }),
+          Field({ 'aria-describedby': function* () { return \`\${yield* label()}-hint\`; } }),
+        ]),
+      );
+    `);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('still reports displayed text and calculations given to a component', async () => {
+    const messages = await lintFixture(`${DECLARATIONS}
+      declare function Field(inputs: unknown): unknown;
+
+      craftComponent('Demo', () =>
+        div([
+          Field({ title: function* () { return \`Row \${yield* label()}\`; } }),
+          Field({ name: function* () { return \`Row \${yield* label()}\`; } }),
+          Field({ paid: function* () { return \`Row \${yield* label()}\`; } }),
+          Field({ nextId: function* () { return (yield* count()) + 1; } }),
+        ]),
+      );
+    `);
+
+    expect(messages).toEqual([COMPOSED, COMPOSED, COMPOSED, ARITHMETIC]);
+  });
+
 });
 
 const DECLARATIONS = `

@@ -10,6 +10,8 @@
   `set(badge.ink, theme.ink)` in a sheet.
 - **style: a `many()` or `csv()` variable registers its initial values.** The
   `@property` block held `[object Object]`, which the build refuses.
+- **lint: `require-reactive-template-bindings` accepts composed identifiers
+  given to a component** (`Field({ inputId })`), as it does on an element.
 
 ## 0.26.0 (2026-12-30)
 
