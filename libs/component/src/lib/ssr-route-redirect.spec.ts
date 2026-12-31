@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { craftRoutes, provideCraftRouter } from '@craft-ts/core';
-import { describe, expect, it } from 'vitest';
+import {
+  craftRoutes,
+  craftService,
+  craftUntilSettled,
+  provideCraftRouter,
+  query,
+} from '@craft-ts/core';
+import { describe, expect, it, vi } from 'vitest';
 import {
   craftComponent,
   CraftRouterOutlet,
@@ -44,5 +50,44 @@ describe('SSR route redirection', () => {
     const { rootHtml } = await renderCraft({ config, url: '/go' });
 
     expect(rootHtml).toContain('page reached');
+  });
+
+  it('reports once a source that fails while the redirection reads it', async () => {
+    const down = new Error('down');
+    const { SsrRedirectDown } = craftService(
+      { name: 'SsrRedirectDown', providedIn: 'global' },
+      function* () {
+        yield* query('failed', {
+          params: () => 'k' as const,
+          loader: async (): Promise<string> => {
+            throw down;
+          },
+        });
+      },
+    );
+    const { downRoutes } = craftRoutes('down', [
+      {
+        path: 'go',
+        redirectTo: function* () {
+          return yield* craftUntilSettled((yield* SsrRedirectDown()).failed);
+        },
+      },
+    ] as never) as unknown as {
+      downRoutes: { toRoutes(): Parameters<typeof provideCraftRouter>[0] };
+    };
+    const config = uncheckedAppConfig({
+      providers: [
+        provideCraftRootComponent(App),
+        provideCraftRouter(downRoutes.toRoutes()),
+      ],
+    });
+    const logged = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    await renderCraft({ config, url: '/go' });
+
+    expect(logged.mock.calls).toEqual([[down]]);
+    logged.mockRestore();
   });
 });

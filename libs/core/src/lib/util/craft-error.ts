@@ -35,3 +35,15 @@ export function ɵrestoreCraftError(recorded: unknown): Error {
   }
   return ɵtoCraftError(recorded);
 }
+
+/** The failures a source has reported, not yet met again by a `redirectTo`. */
+const reportedFailures = new WeakSet<Error>();
+
+export function ɵmarkCraftFailureReported(failure: Error): void {
+  reportedFailures.add(failure);
+}
+
+/** Whether a source has just reported `error`: asked once per report. */
+export function ɵtakeReportedCraftFailure(error: unknown): boolean {
+  return error instanceof Error && reportedFailures.delete(error);
+}

@@ -23,6 +23,7 @@ import {
   ɵredirectBackError,
   ɵredirectLoopError,
 } from './craft-redirect-limit';
+import { ɵtakeReportedCraftFailure } from './util/craft-error';
 import {
   isCraftLoadingFeature,
   provideCraftLoading,
@@ -1163,7 +1164,10 @@ function provideCraftRouterRuntime(
           .catch((error: unknown) => {
             if (signal.aborted) return;
             redirections = [];
-            errorHandler.handleError(error);
+            // The source it read may have reported it already.
+            if (!ɵtakeReportedCraftFailure(error)) {
+              errorHandler.handleError(error);
+            }
           })
           .finally(() => {
             // A redirection that reaches no address ends its navigation here.
