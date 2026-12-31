@@ -99,7 +99,11 @@ import {
   type CraftNavigationBlocker,
   type CraftNavigationBlockerOptions,
 } from './craft-navigation-blocker';
-import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
+import {
+  executeGeneratorCompatibleFactoryAsync,
+  type CraftProgramSettledStep,
+} from './craft-program-runtime';
+import { CraftNotSettled } from './craft-settled';
 import {
   assertCompiledSteps,
   buildPathFromTemplate,
@@ -878,14 +882,22 @@ async function resolveFunctionRedirectTo(
           name: 'CraftRedirectTo',
         })
       : parent;
-  const settled = await executeGeneratorCompatibleFactoryAsync({
-    factory: redirectTo as (...args: unknown[]) => unknown,
-    thisArg: undefined,
-    getInjector: () => injector,
-    args: [],
-    invalidYieldErrorMessage:
-      'craft redirectTo can only yield craftService dependencies, exposed dependency helpers, or an craftUntilSettled/craftUntilDefined await request.',
-  });
+  let settled: CraftProgramSettledStep;
+  try {
+    settled = await executeGeneratorCompatibleFactoryAsync({
+      factory: redirectTo as (...args: unknown[]) => unknown,
+      thisArg: undefined,
+      getInjector: () => injector,
+      args: [],
+      invalidYieldErrorMessage:
+        'craft redirectTo can only yield craftService dependencies, exposed dependency helpers, or an craftUntilSettled/craftUntilDefined await request.',
+    });
+  } catch (error) {
+    // A source read here is not there yet: the watch that read it runs the
+    // redirection again once it settles.
+    if (error instanceof CraftNotSettled) return null;
+    throw error;
+  }
   if (settled.kind !== 'done') {
     return null;
   }

@@ -69,6 +69,9 @@
 
 ### 🩹 Fixes
 
+- **router: a `redirectTo` that reads a source still loading no longer leaves an
+  unhandled `CraftNotSettled` rejection.** The redirection runs again once the
+  source settles, as before.
 - **core: a service member named `call`, `valueOf`, `toLocaleString`,
   `hasOwnProperty`, `isPrototypeOf` or `propertyIsEnumerable` is reached through
   its service.** `yield* Level.call()` type-checked and returned what the
