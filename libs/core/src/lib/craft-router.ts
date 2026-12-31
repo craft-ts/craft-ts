@@ -130,6 +130,7 @@ import {
   type CraftLocation as RuntimeCraftLocation,
 } from './host/craft-router-runtime';
 import {
+  craftBatch,
   craftSignal,
   craftWatch,
   untracked,
@@ -889,7 +890,14 @@ function fillRedirectParams(
         : segment;
     })
     .join('/');
-  return `${filled.startsWith('/') ? '' : '/'}${filled}${answer.slice(path.length)}`;
+  // One leading slash: `//a` would name another host, which no history takes.
+  return `/${filled.replace(/^[/\\]+/, '')}${answer.slice(path.length)}`;
+}
+
+/** The address as a browser reads it back, to tell it is the one asked for. */
+function asRead(address: string): string {
+  const { pathname, search, hash } = new URL(address, 'http://craft');
+  return `${pathname}${search}${hash}`;
 }
 
 /**
@@ -1081,9 +1089,10 @@ function provideCraftRouterRuntime(
         return release;
       };
       // The addresses redirected by a `redirectTo` function since a page was
-      // last reached, and where the latest one led.
+      // last reached, and the history entry the latest one wrote. The entry is
+      // told apart as an object: an address is not always read back as written.
       let redirections: string[] = [];
-      let redirectedTo: string | undefined;
+      let redirectedTo: RuntimeCraftLocation | undefined;
       // Stops the redirection of the address just left at its next wait.
       let redirecting: AbortController | undefined;
       // Runs the `redirectTo` function of a match, once, if it has one.
@@ -1097,7 +1106,8 @@ function provideCraftRouterRuntime(
           redirections = [];
           return false;
         }
-        if (url !== redirectedTo) redirections = [];
+        // Any other entry was asked for by someone else: count from zero.
+        if (from !== redirectedTo) redirections = [];
         leaveAddress();
         redirecting = new AbortController();
         const { signal } = redirecting;
@@ -1128,7 +1138,7 @@ function provideCraftRouterRuntime(
               return;
             }
             const target = fillRedirectParams(redirectUrl, matched.params);
-            if (target === url) {
+            if (asRead(target) === asRead(url)) {
               // `matched` differs when a `redirectTo` string led to it.
               const through =
                 matched.pathname === from.pathname ? [] : [matched.pathname];
@@ -1144,9 +1154,12 @@ function provideCraftRouterRuntime(
               redirections = [];
               return;
             }
-            redirectedTo = target;
+            // The watch runs once the entry it wrote is known.
+            craftBatch(() => {
+              history.replace(target, history.getState());
+              redirectedTo = history.get();
+            });
             moved = true;
-            history.replace(target, history.getState());
           })
           .catch((error: unknown) => {
             if (!signal.aborted) errorHandler.handleError(error);
