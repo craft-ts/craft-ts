@@ -6,6 +6,7 @@
 - **core: a `state` or `queryParams` member named `name`, `length`, `caller` or `arguments` works.** Creating the primitive used to throw `Cannot assign to read only property`.
 - **component: a function under an unknown element key that returns nothing is reported.** `div({ advance: () => … })` runs while rendering; the console now says so, once per key and tag.
 - **router: a redirection that leads back to the refused address now warns.** The outlet still stays empty, since a refused page must not stay on screen.
+- **forms: a custom control is touched when the focus leaves it.** Controls declared with `provideCraftFieldValueControl` or `provideCraftFieldCheckboxControl` stayed `craft-untouched`, so errors shown on touched fields never appeared.
 
 ## 0.26.0 (2026-12-30)
 
