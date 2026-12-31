@@ -57,7 +57,7 @@ export interface CssVarSpec<Syntax extends string, Value> {
  * `var(…)`, which `@property` refuses. `declaration` is what a token has and a
  * value does not.
  */
-export type NotAVariable = { readonly declaration?: never };
+type NotAVariable = { readonly declaration?: never };
 
 export interface CssVarKind<Syntax extends string, Value> {
   (
