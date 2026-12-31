@@ -2,6 +2,19 @@
 
 ### 🩹 Fixes
 
+- core: a page left before it appears, for a redirection that reaches no address (`''`, an error, an exception, a loop) or for a `loadChildren` that fails, is no longer waited for: its link leaves the `pending` status. `getCurrentNavigation()` also answers `null` once a `loadChildren` has ended, whether it loaded or failed.
+- **core, component: a navigation called while a page is drawn is matched.** A
+  page whose body navigates during its first drawing changed the address but
+  could leave the target unshown, until a later, unrelated update. The target is
+  now shown, at a navigation, at the first load, after a guard and on the
+  server. Loops are bounded: after 20 pages in a row that navigate while being
+  drawn, with none that stays, the navigations of the next one are ignored, and
+  reported once to the error handler. All the calls of one page count for one,
+  and going to the address already shown does not count. The last page drawn
+  stays, at its own address, and the application keeps navigating. A page behind
+  a guard is drawn again when its query changes: components of such a page that
+  write different queries at every drawing are cut this way. A page left while being drawn during hydration is reported as a hydration mismatch,
+  then replaced by the page the server rendered.
 - **router: the failure of a source read by `redirectTo` is reported once.** The
   source reported it, then the redirection reported it again. A later visit that
   reads the failed source still reports it, once.

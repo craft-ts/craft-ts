@@ -475,3 +475,18 @@ it('reports a chain cut halfway more than 20 times in a row', async () => {
 
   expect(reported).toHaveLength(1);
 });
+
+it.each([
+  ['succeeds', '/lazy/a', async () => [{ path: 'a', component: Page }]],
+  ['ends on no route', '/lazy/none', async () => []],
+])(
+  'has no navigation in progress once loadChildren %s',
+  async (_, address, loadChildren) => {
+    const { router } = start([{ path: 'lazy', loadChildren }]);
+
+    await router.navigateByUrl(address);
+    await after(30);
+
+    expect(router.getCurrentNavigation()).toBeNull();
+  },
+);

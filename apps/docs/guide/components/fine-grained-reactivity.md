@@ -279,6 +279,17 @@ Write from an event handler, a method or a mutation, or derive the value with
 `craftComputed`: a state written after the mount is seen by the block like any
 other change.
 
+The router outlet is not such a block. A page that navigates while the outlet
+draws it is replaced by the target. After 20 pages in a row that navigate while
+being drawn, with none that stays, the navigations of the next one are ignored,
+and reported once to the error handler. All the calls of one page count for one:
+a list whose rows each write their query is not a loop. Going to the address
+already shown does not count either.
+
+A page behind a guard is drawn again when its query changes. If its components
+write different queries at every drawing, such a page never stays, and it is cut
+in the same way: write the query from an event, a method or the guard.
+
 ### Progressive `forNode` rendering
 
 See the dedicated [Progressive `forNode` rendering](/guide/components/schedule-for)

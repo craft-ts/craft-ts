@@ -125,6 +125,7 @@ export {
   ɵwhenAwake,
   ɵcraftPrivateCell,
   ɵcraftRunWasReached,
+  ɵcraftRunAgainIfReached,
   ɵcraftWatchValue,
 } from './lib/host/craft-signal';
 export type { ɵCraftPrivateCell, ɵReserve } from './lib/host/craft-signal';
@@ -359,3 +360,4 @@ export type {
   CraftTableContext as ɵCraftTableContext,
   CraftTableRefusal as ɵCraftTableRefusal,
 } from './lib/craft-navigation';
+export { ɵcraftDraw, ɵcraftNextPage } from './lib/craft-drawing';

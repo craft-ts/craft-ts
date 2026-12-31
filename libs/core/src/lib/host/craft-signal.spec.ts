@@ -8,6 +8,7 @@ import {
   isCraftSignal,
   untracked,
   ɵcraftDetachedEffect,
+  ɵcraftRunAgainIfReached,
   ɵcraftRunWasReached,
   ɵcraftWatchValue,
 } from './craft-signal';
@@ -451,5 +452,180 @@ describe('ɵcraftWatchValue', () => {
     watch.destroy();
 
     expect(seen).toEqual([0, 1]);
+  });
+});
+
+describe('ɵcraftRunAgainIfReached', () => {
+  /** An effect that writes, up to `to`, what it has just read. */
+  function climbing(to = 3, asks = true) {
+    const value = craftSignal(0);
+    const seen: number[] = [];
+    const run = () => {
+      if (asks) ɵcraftRunAgainIfReached();
+      seen.push(value());
+      if (value() < to) value.set(value() + 1);
+    };
+    return { value, seen, run };
+  }
+  const writeElsewhere = () => craftSignal(0).set(1);
+
+  it('runs again after a write of what the run has read', () => {
+    const { seen, run } = climbing();
+    const stop = ɵcraftDetachedEffect(run);
+
+    expect(seen).toEqual([0, 1, 2, 3]);
+    stop();
+  });
+
+  it('leaves alone an effect that does not ask', () => {
+    const { value, seen, run } = climbing(3, false);
+    const stop = ɵcraftDetachedEffect(run);
+
+    expect([seen, value()]).toEqual([[0], 1]);
+    stop();
+  });
+
+  it('runs again once a batch is over', () => {
+    const { seen, run } = climbing();
+    let inside: number[] = [];
+    craftBatch(() => {
+      ɵcraftDetachedEffect(run);
+      inside = [...seen];
+    });
+
+    expect([inside, seen]).toEqual([[0], [0, 1, 2, 3]]);
+  });
+
+  it('runs again when created inside another effect', () => {
+    const { seen, run } = climbing();
+    ɵcraftDetachedEffect(() => {
+      ɵcraftDetachedEffect(run);
+    });
+
+    expect(seen).toEqual([0, 1, 2, 3]);
+  });
+
+  it('does not run again once stopped', () => {
+    const { value, seen, run } = climbing();
+    const go = craftSignal(false);
+    const stop: () => void = ɵcraftDetachedEffect(() => {
+      if (!go()) return ɵcraftRunAgainIfReached();
+      run();
+      stop();
+    });
+
+    go.set(true);
+    value.set(10);
+
+    expect(seen).toEqual([0]);
+  });
+
+  it('gives the failure of a first run to its creator, and forgets it', () => {
+    const { seen, run } = climbing();
+
+    expect(() =>
+      ɵcraftDetachedEffect(() => {
+        run();
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    writeElsewhere();
+
+    expect(seen).toEqual([0]);
+  });
+
+  it('raises once the failure of the run it asked for', () => {
+    const value = craftSignal(0);
+    const go = craftSignal(false);
+    let runs = 0;
+    const stop = ɵcraftDetachedEffect(() => {
+      ɵcraftRunAgainIfReached();
+      runs++;
+      if (!go()) return;
+      if (value() === 0) value.set(1);
+      else throw new Error('boom');
+    });
+
+    expect(() => go.set(true)).toThrow('boom');
+    expect(runs).toBe(3);
+
+    expect(writeElsewhere).not.toThrow();
+    expect(writeElsewhere).not.toThrow();
+    expect(runs).toBe(3);
+    stop();
+  });
+
+  it('runs again in the publication where another effect fails', () => {
+    const go = craftSignal(false);
+    const { value, seen, run } = climbing(2);
+    ɵcraftDetachedEffect(() => {
+      if (go()) throw new Error('boom');
+    });
+    ɵcraftDetachedEffect(() => {
+      ɵcraftRunAgainIfReached();
+      if (go()) run();
+    });
+
+    expect(() => go.set(true)).toThrow('boom');
+
+    expect([seen, value()]).toEqual([[0, 1, 2], 2]);
+  });
+
+  it('keeps the effect it creates when the run it asked for makes another one fail', () => {
+    const poison = craftSignal(false);
+    const value = craftSignal(0);
+    let runs = 0;
+    ɵcraftDetachedEffect(() => {
+      if (poison()) throw new Error('boom');
+    });
+
+    expect(() =>
+      ɵcraftDetachedEffect(() => {
+        ɵcraftRunAgainIfReached();
+        runs++;
+        if (value() === 0) value.set(1);
+        else if (value() === 1) poison.set(true);
+      }),
+    ).toThrow('boom');
+    value.set(5);
+
+    expect(runs).toBe(3);
+  });
+
+  /** Writes for ever what it reads, while `on`. */
+  function endless(on: () => boolean) {
+    const value = craftSignal(0);
+    let runs = 0;
+    const run = () => {
+      ɵcraftRunAgainIfReached();
+      runs++;
+      if (on()) value.set(value() + 1);
+    };
+    return { run, runs: () => runs };
+  }
+
+  it.each([
+    ['at its creation', (create: () => void) => create()],
+    ['after the batch it is created in', craftBatch],
+  ])('stops a run that never ends %s', (_, wrap) => {
+    const { run, runs } = endless(() => true);
+
+    expect(() => wrap(() => void ɵcraftDetachedEffect(run))).toThrow(
+      'Reactive cycle',
+    );
+    expect(runs()).toBe(101);
+    expect(writeElsewhere).not.toThrow();
+    expect(runs()).toBe(101);
+  });
+
+  it('stops a run that never ends at the write that starts it', () => {
+    const go = craftSignal(false);
+    const { run, runs } = endless(go);
+    const stop = ɵcraftDetachedEffect(run);
+
+    expect(() => go.set(true)).toThrow('Reactive cycle');
+    expect(runs()).toBe(102);
+    expect(writeElsewhere).not.toThrow();
+    stop();
   });
 });

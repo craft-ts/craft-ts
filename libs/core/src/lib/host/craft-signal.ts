@@ -103,7 +103,11 @@ let runningWatchers = 0;
 const watcherFailures: unknown[] = [];
 
 function raiseWatcherFailures(): void {
+  drainOwedRuns?.();
+  // While owed runs are running, what fails waits for the last of them: a
+  // throw here would leave the others behind.
   if (
+    runningOwed ||
     runningWatchers ||
     flushedRuns ||
     batchDepth ||
@@ -498,6 +502,8 @@ let flushedRuns = 0;
 // alien-signals sets it on a running subscriber when something that run has
 // already read is written. The kernel does not run the subscriber again.
 const RECURSED = 8;
+// And this one while the subscriber runs.
+const RUNNING = 4;
 
 /**
  * Whether a value the running effect has read was written while it ran. The
@@ -507,6 +513,82 @@ const RECURSED = 8;
 export function ɵcraftRunWasReached(): boolean {
   const running = getActiveSub();
   return running !== undefined && (running.flags & RECURSED) !== 0;
+}
+
+// Everything an asked run needs is built by the first effect that asks: an
+// application where none does, one without a router, does not ship it.
+type AfterRun = (naming?: ɵEffectNaming) => void;
+// Set by the run of the effect on top of the stack, when it asked.
+let asked: AfterRun | undefined;
+const askers = new WeakMap<object, () => void>();
+// Read through a call: TypeScript would otherwise hold that the run, which it
+// does not see writing `asked`, left it empty.
+function takeAsked(): AfterRun | undefined {
+  const taken = asked;
+  asked = undefined;
+  return taken;
+}
+// Runs owed; each answers whether it is done with.
+const owedRuns: (() => boolean)[] = [];
+let runningOwed = false;
+let drainOwedRuns: (() => void) | undefined;
+
+/**
+ * Asks for the running effect to run once more, after this run, if what it has
+ * read is written before it is over. For an effect that draws what may write
+ * what it reads: the outlet of a router, and nothing else so far.
+ */
+export function ɵcraftRunAgainIfReached(): void {
+  const running = getActiveSub();
+  if (running === undefined) return;
+  let ask = askers.get(running);
+  if (!ask) {
+    const wake = craftSignal(0);
+    // Runs asked for in a row, each reached in turn.
+    let inARow = 0;
+    const after: AfterRun = (naming) => {
+      if (!ɵcraftRunWasReached()) {
+        inARow = 0;
+        return;
+      }
+      owedRuns.push(() => {
+        // Asked from inside a first run, which nothing counts: not yet.
+        if (running.flags & RUNNING) return false;
+        if (++inARow > MAX_RERUNS_PER_PUBLICATION) {
+          inARow = 0;
+          watcherFailures.push(
+            new CraftReactiveCycleError(naming?.ɵeffectName() ?? 'an effect'),
+          );
+        } else {
+          // Nothing hears it once the effect is stopped.
+          wake.update((turn) => turn + 1);
+        }
+        return true;
+      });
+    };
+    ask = () => {
+      wake();
+      asked = after;
+    };
+    askers.set(running, ask);
+    drainOwedRuns = runOwed;
+  }
+  ask();
+}
+
+/** Runs what is owed once no effect is in the way, one after the other. */
+function runOwed(): void {
+  if (runningOwed || flushedRuns || runningWatchers) return;
+  if (batchDepth || runningDue) return;
+  runningOwed = true;
+  try {
+    for (let index = 0; index < owedRuns.length; ) {
+      if (owedRuns[index]?.()) owedRuns.splice(index, 1);
+      else index++;
+    }
+  } finally {
+    runningOwed = false;
+  }
 }
 
 /** Re-runs of ONE effect inside one publication before it is called a cycle. */
@@ -577,8 +659,11 @@ function createEffect(
     }
     const outer = activeRerun;
     if (rerun) activeRerun = reruns;
+    const outerAsked = takeAsked();
     try {
       const cleanup = fn();
+      // `fn` left the effect as it found it: the kernel marked this one.
+      takeAsked()?.(naming);
       if (cleanup && stopped) {
         // Stopped by its own run: the kernel looked for a cleanup when it
         // stopped the effect, and will not look again.
@@ -594,11 +679,14 @@ function createEffect(
       watcherFailures.push(error);
       return undefined;
     } finally {
+      asked = outerAsked;
       activeRerun = outer;
       if (rerun) flushedRuns--;
     }
   });
   drainHeldBatchEnds();
+  // What the runs owed here throw is raised now, to the creator.
+  if (owedRuns.length) raiseWatcherFailures();
   return () => {
     stopped = true;
     stop();

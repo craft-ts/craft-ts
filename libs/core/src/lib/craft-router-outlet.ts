@@ -513,6 +513,8 @@ export class CraftRouterOutletController {
     } else if (state === 'stay') {
       this.state.set(this.displayedComponent() ? 'loaded' : 'idle');
     }
+    // Nothing more is waited for: the address may end nowhere.
+    this.routeActivationTracker.release(this);
   }
 
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
@@ -1023,7 +1025,9 @@ export class CraftRouterOutletController {
       } finally {
         if (page) page.state = 'rendered';
       }
-      onCommit?.();
+      // The page may have navigated while being drawn: what follows would
+      // answer for the activation that replaced it.
+      if (this._navId === activationId) onCommit?.();
       return true;
     };
 
