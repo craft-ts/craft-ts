@@ -221,8 +221,9 @@ goes for `queryParams`, where only `hasSchema` is free. A `query`, a `mutation`
 and an `asyncProcess` refuse `apply`, `bind`, `toString`, `then` and
 `__proto__`; the three other names are yours there. The members of
 `insertByIdentifierQuery` are read on the selected resource and are not checked.
-A name computed at run time (`string`) is not checked either, and neither are
-the callers of a helper that is generic over the insertion or over a member name.
+A name computed at run time (`string`) is not checked either. Nor is a helper
+that is generic over the insertion or over a member name: neither the names its
+callers pass nor the ones it writes itself are reported.
 
 **Keep slices granular.** One `state` per coherent concern. A single object
 holding five unrelated things makes every consumer depend on all five.

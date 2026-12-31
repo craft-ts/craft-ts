@@ -57,9 +57,10 @@
   reference inside the service: rename them too.
 
   The members of `insertByIdentifierQuery` are read on the selected resource and
-  are not checked. A computed `string` name is not checked either, nor are the
-  callers of a helper that is generic over the insertion or over a member name:
-  the helper compiles, and a reserved name passed to it is not reported.
+  are not checked, and neither is a computed `string` name. A helper that is
+  generic over the insertion or over a member name compiles, but nothing is
+  checked there: a reserved name is not reported, whether a caller passes it or
+  the helper writes it itself.
 
   ```ts
   // before: compiles, a click on `Level.level.apply()` writes nothing
