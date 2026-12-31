@@ -16,6 +16,7 @@ import { kind } from './kinds.ts';
 import { palette } from './tokens/palette.ts';
 import { space } from './tokens/scales.ts';
 import { unit } from './tokens/units.ts';
+import { math } from './values.ts';
 import { bg, color, p } from './props/index.ts';
 
 beforeEach(resetCssVarRegistry);
@@ -95,6 +96,31 @@ describe('a registered initial value must be computationally independent', () =>
         pad: kind.length(unit.px(8)),
       }),
     ).not.toThrow();
+  });
+});
+
+describe('an initial value cannot read another variable', () => {
+  it('refuses it at the declaration, naming both variables', () => {
+    const theme = cssVars('theme', {
+      ink: kind.color(palette.text.strong),
+      gap: kind.length(unit.px(8)),
+    });
+
+    expect(() =>
+      // @ts-expect-error a variable is not an initial value
+      cssVars('badge', { ink: kind.color(theme.ink) }),
+    ).toThrow(/'--badge-ink'.*'var\(--theme-ink\)'.*set\(/s);
+  });
+
+  it('refuses a variable hidden in a fallback or a math function', () => {
+    const theme = cssVars('theme', { gap: kind.length(unit.px(8)) });
+
+    expect(() =>
+      cssVars('a', { gap: kind.length(theme.gap.or(unit.px(4))) }),
+    ).toThrow(/computationally independent/);
+    expect(() =>
+      cssVars('b', { gap: kind.length(math.max(theme.gap, unit.px(4))) }),
+    ).toThrow(/computationally independent/);
   });
 });
 

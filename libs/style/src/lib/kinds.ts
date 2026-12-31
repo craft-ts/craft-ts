@@ -52,8 +52,18 @@ export interface CssVarSpec<Syntax extends string, Value> {
   readonly inherits: boolean;
 }
 
+/**
+ * A variable token cannot be the initial value of another variable: it reads
+ * `var(…)`, which `@property` refuses. `declaration` is what a token has and a
+ * value does not.
+ */
+export type NotAVariable = { readonly declaration?: never };
+
 export interface CssVarKind<Syntax extends string, Value> {
-  (initial: Value, options?: CssVarOptions): CssVarSpec<Syntax, Value>;
+  (
+    initial: Value & NotAVariable,
+    options?: CssVarOptions,
+  ): CssVarSpec<Syntax, Value>;
   readonly syntax: Syntax;
   /** Type-only inference site; nothing reads it at runtime. */
   readonly __value?: Value;

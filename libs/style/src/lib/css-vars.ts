@@ -173,6 +173,11 @@ export function defineVarTokens<
         `cssVars: '${name}' registers a <length> with the initial value '${initialValue}', which is not computationally independent. @property refuses relative units there, and the browser drops the whole registration without a word — the variable then resolves to nothing wherever it is read. Give the initial value an absolute unit (unit.px(...)) and keep the relative one for what writes the variable.`,
       );
     }
+    if (initialValue.includes('var(')) {
+      throw new Error(
+        `cssVars: '${name}' registers the initial value '${initialValue}', which reads another variable. @property requires a computationally independent initial value and refuses var(). Give '${name}' the value itself (a palette token, unit.px(...)), and point it at the other variable in a sheet: set(${prefix}.${key}, other.variable).`,
+      );
+    }
     const initialProvenance = (
       spec.initial as { readonly provenance?: ColorProvenance }
     ).provenance;

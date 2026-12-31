@@ -1,3 +1,14 @@
+## Unreleased
+
+### 🩹 Fixes
+
+- **style: `cssVars` refuses a variable as the initial value of another one.**
+  `kind.color(theme.ink)` compiled, then the build failed in the CSS minifier,
+  and a build without it silently lost the `@property` registration. It is now a
+  type error, and `cssVars` throws, naming both variables, for a `var()` reached
+  through `.or()` or `math.max()`. Give the variable the value itself and write
+  `set(badge.ink, theme.ink)` in a sheet.
+
 ## 0.26.0 (2026-12-30)
 
 ### 🚀 Features
