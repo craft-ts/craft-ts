@@ -8,10 +8,7 @@ import type {
   Unsubscribable,
   YieldableReactiveValue,
 } from '@craft-ts/core';
-import {
-  ɵcraftWatchValue,
-  ɵRAW_REACTIVE_VALUE,
-} from '@craft-ts/core/internal';
+import { ɵcraftWatchValue, ɵRAW_REACTIVE_VALUE } from '@craft-ts/core/internal';
 import {
   captureStreamContext,
   createCraftStream,

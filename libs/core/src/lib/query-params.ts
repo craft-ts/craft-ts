@@ -1104,10 +1104,11 @@ function createQueryParamsRef<
     value: undefined,
   });
   assignMembers(queryParamsCallable, { ...props, ...insertionResults });
-  const queryParamsOutput = Object.assign(
-    queryParamsCallable,
-    { hasException, exceptions, _config: config },
-  ) as unknown as QueryParamsOutput<QueryParamsType, {}, QueryParamsState>;
+  const queryParamsOutput = Object.assign(queryParamsCallable, {
+    hasException,
+    exceptions,
+    _config: config,
+  }) as unknown as QueryParamsOutput<QueryParamsType, {}, QueryParamsState>;
 
   const snapshotRegistry = ɵinjectAppSnapshotRegistryIn(injector);
   const hostTagList: readonly string[] =

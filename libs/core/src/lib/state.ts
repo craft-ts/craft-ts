@@ -948,28 +948,20 @@ function createStateRef<StateType>(
     },
   );
 
-  assignMembers(
-    readonlyStateSignal,
-    insertionsOutput.exposedInsertionsOutput,
-  );
-  const stateOutput = Object.assign(
-    readonlyStateSignal,
-    {
-      hasSchema: craftSignal(schema !== undefined),
-      exceptions: craftComputed(() => {
-        // Keep the exception signal reactive when a derived source changes.
-        stateSignal();
-        const parse = latestStateException
-          ? { state: latestStateException }
-          : {};
-        return { list: Object.values(parse), parse };
-      }),
-      hasException: craftComputed(() => {
-        stateSignal();
-        return latestStateException !== undefined;
-      }),
-    },
-  ) as unknown as StateOutput<StateType, {}>;
+  assignMembers(readonlyStateSignal, insertionsOutput.exposedInsertionsOutput);
+  const stateOutput = Object.assign(readonlyStateSignal, {
+    hasSchema: craftSignal(schema !== undefined),
+    exceptions: craftComputed(() => {
+      // Keep the exception signal reactive when a derived source changes.
+      stateSignal();
+      const parse = latestStateException ? { state: latestStateException } : {};
+      return { list: Object.values(parse), parse };
+    }),
+    hasException: craftComputed(() => {
+      stateSignal();
+      return latestStateException !== undefined;
+    }),
+  }) as unknown as StateOutput<StateType, {}>;
 
   for (const property of getDeepYieldablePropertyInsertions(insertions)) {
     const exposedName = `deepYieldable${property.charAt(0).toUpperCase()}${property.slice(1)}`;
