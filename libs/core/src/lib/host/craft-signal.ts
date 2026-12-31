@@ -104,7 +104,10 @@ const watcherFailures: unknown[] = [];
 
 function raiseWatcherFailures(): void {
   runAskedAgain();
+  // While owed runs are running, what fails waits for the last of them: a
+  // throw here would leave the others behind.
   if (
+    runningOwed ||
     runningWatchers ||
     flushedRuns ||
     batchDepth ||
@@ -665,10 +668,22 @@ function createEffect(
     }
   });
   drainHeldBatchEnds();
-  runAskedAgain();
-  return () => {
+  const dispose = () => {
     stopped = true;
     stop();
+  };
+  // What the runs owed here throw is raised now, to the creator, who then has
+  // no handle to stop the effect with.
+  if (owedRuns.length) {
+    try {
+      raiseWatcherFailures();
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+  }
+  return () => {
+    dispose();
     raiseWatcherFailures();
   };
 }
