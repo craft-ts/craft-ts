@@ -200,26 +200,30 @@ export type CraftSettledReadMarkers<
  * through a service (`yield* View.total()`).
  */
 export type CraftReadMarkersOf<V> =
-  // A guard for the checker only; a bare brand would mean `Exceptions = never`.
-  V extends CraftSettledBrand<string, unknown>
-    ? V extends CraftSettledBrand<
-        infer Source,
-        infer Exceptions,
-        infer ReloadSources,
-        infer IdleSources,
-        string,
-        infer DataSources
-      >
-      ? CraftSettledReadMarkers<
-          Source,
-          Exceptions,
-          ReloadSources,
-          IdleSources,
-          SettledOriginsOf<V>,
-          DataSources
+  // An `any` value matches every branch below and would yield markers naming
+  // any source and any code, absorbing those of the reads beside it.
+  0 extends 1 & V
+    ? never
+    : // A guard for the checker only; a bare brand would mean `Exceptions = never`.
+      V extends CraftSettledBrand<string, unknown>
+      ? V extends CraftSettledBrand<
+          infer Source,
+          infer Exceptions,
+          infer ReloadSources,
+          infer IdleSources,
+          string,
+          infer DataSources
         >
-      : never
-    : never;
+        ? CraftSettledReadMarkers<
+            Source,
+            Exceptions,
+            ReloadSources,
+            IdleSources,
+            SettledOriginsOf<V>,
+            DataSources
+          >
+        : never
+      : never;
 
 /** A settled reader that can be consumed directly with `yield* reader()`. */
 export type CraftSettledYieldableValue<

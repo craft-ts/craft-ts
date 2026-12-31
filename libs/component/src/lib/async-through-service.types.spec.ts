@@ -1,6 +1,7 @@
 import {
   craftComputed,
   craftException,
+  craftExpose,
   craftService,
   query,
 } from '@craft-ts/core';
@@ -58,6 +59,26 @@ const { Summary } = craftService(
   function* () {
     yield* craftComputed('label', function* () {
       return `${yield* View.count()} users`;
+    });
+  },
+);
+
+// A member typed `any`, and one whose value only is `any`.
+const { Loose } = craftService(
+  { name: 'Loose', providedIn: 'toProvide' },
+  function* () {
+    yield* craftExpose('anyv', null as any);
+    yield* query('raw', {
+      params: () => 1,
+      loader: async () => null as any,
+    });
+  },
+);
+const { Raw } = craftService(
+  { name: 'Raw', providedIn: 'toProvide' },
+  function* () {
+    yield* craftComputed('rawValue', function* () {
+      return yield* Loose.raw.settledValue();
     });
   },
 );
@@ -125,5 +146,37 @@ describe('a phase read through another service', () => {
         ul(forNode(View.rows, track, () => li('x'))),
       ]);
     expectTypeOf<Errors<typeof _handled>>().toEqualTypeOf<unknown>();
+  });
+
+  it('is not erased by a neighbouring member typed any', () => {
+    const _computed = () => {
+      const label = craftComputed('label', function* () {
+        return (
+          String(yield* Loose.anyv()) +
+          (yield* Profile.user.settledValue()).name
+        );
+      });
+      return div([span(label)]);
+    };
+    expectTypeOf<ComponentTemplateErrors<typeof _computed>>().toHaveProperty(
+      'ERROR_settled_read_exception_not_caught_by_a_catchNode',
+    );
+    const _binding = () =>
+      div([
+        span(function* () {
+          return (
+            String(yield* Loose.anyv()) +
+            (yield* Users.list.settledValue()).length
+          );
+        }),
+      ]);
+    expectTypeOf<Errors<typeof _binding>>().toEqualTypeOf<Loading>();
+  });
+
+  it('keeps the phases of a source whose value is any', () => {
+    const _text = () => div([span(Raw.rawValue)]);
+    expectTypeOf<Errors<typeof _text>>().toHaveProperty(
+      'ERROR_async_source_loading_without_a_handler',
+    );
   });
 });
