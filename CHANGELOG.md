@@ -2,6 +2,15 @@
 
 ### 🩹 Fixes
 
+- **core: a navigation called while a page is drawn is matched.** A page whose
+  body navigates during its first drawing changed the address but could leave
+  the target unshown: the router matched the new address only at a later,
+  unrelated update. It is now matched as soon as the current one is. Two pages
+  that send to each other at every drawing now stop with a reactive cycle error.
+  One case is still open: a page drawn by the outlet's own template (at the
+  first load, on the server, or after a guard) that navigates to a page ready at
+  once is still not replaced on screen. Navigate from an event, a method or a
+  route guard there.
 - **core: a route guard that reads `settledValue()` waits for the data.**
   `yield* query.settledValue()` in `canMatch`, `canActivate` or `holdUntil`
   compiled, then left a blank screen with no error when the value was not there

@@ -131,7 +131,7 @@ import {
 } from './host/craft-router-runtime';
 import {
   craftSignal,
-  craftWatch,
+  ɵcraftWatchValue,
   untracked,
   type CraftSignal,
   type CraftWritableSignal,
@@ -854,12 +854,17 @@ function commitCraftMatch(
   resolved: CraftMatch | null,
   titleStrategy: CraftTitleStrategy,
   headStore: ɵCraftHeadStore,
-): void {
+): boolean {
   match.set(resolved);
-  if (resolved && serializeLocation(resolved) !== serializeLocation(location)) {
+  // A page drawn by the line above may have navigated: its address wins.
+  const replaced =
+    !!resolved &&
+    serializeLocation(resolved) !== serializeLocation(location) &&
+    serializeLocation(history.get()) === serializeLocation(location);
+  if (resolved && replaced) {
     history.replace(serializeLocation(resolved), history.getState());
   }
-  if (!resolved) return;
+  if (!resolved) return false;
   headStore.rememberTitle(ɵreadBrowserDocumentTitle());
   // With a `head`, the title is written once the page shows.
   const hasHead = resolved.routes.some(
@@ -868,6 +873,7 @@ function commitCraftMatch(
   if (!headStore.ownsTitle(hasHead)) {
     titleStrategy.updateTitle(matchToRouterStateSnapshot(resolved));
   }
+  return replaced;
 }
 
 /**
@@ -1177,8 +1183,12 @@ function provideCraftRouterRuntime(
         hydrationRuntime?.track('route redirection', followed);
         return true;
       };
-      const watching = craftWatch(() => {
-        const nextLocation = location();
+      // The address as the match watch itself rewrote it: already matched.
+      let rewritten: CraftLocation | undefined;
+      // A page is drawn while its match is committed, and may navigate from
+      // there: the address it writes is matched once this run is over.
+      const matchAddress = (nextLocation: CraftLocation) => {
+        if (nextLocation === rewritten) return;
         const current = ++generation;
         leaveNavigation?.();
         redirecting?.abort();
@@ -1247,7 +1257,7 @@ function provideCraftRouterRuntime(
           return;
         }
         if (redirect(syncMatch, nextLocation, current)) return;
-        commitCraftMatch(
+        const replaced = commitCraftMatch(
           match,
           history,
           nextLocation,
@@ -1255,8 +1265,12 @@ function provideCraftRouterRuntime(
           titleStrategy,
           headStore,
         );
+        if (replaced) rewritten = untracked(location);
         clearChildrenLoadError(environmentInjector);
         state.navigation.current = null;
+      };
+      const watching = ɵcraftWatchValue(location, matchAddress, {
+        name: 'the router match',
       });
       inject(DestroyRef).onDestroy(() => {
         // What is still on its way must not move the address any more.
