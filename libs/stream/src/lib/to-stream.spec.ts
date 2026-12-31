@@ -12,7 +12,7 @@ import {
   ɵcreateCraftChildInjector as createCraftChildInjector,
 } from '@craft-ts/core/internal';
 import { CraftTestBed as TestBed } from '@craft-ts/core/testing';
-import { toStream, type CraftStream } from '../index';
+import { toChanges, toStream, type CraftStream } from '../index';
 
 function owner() {
   return createCraftChildInjector([], TestBed.inject(CraftInjector));
@@ -131,5 +131,65 @@ describe('toStream(reader)', () => {
     injector.destroy();
     runInCraftContext(owner(), () => craftUse(count.setTo(9)));
     expect(seen).toEqual([0, 7]);
+  });
+
+  for (const [name, stream, opening] of [
+    ['toStream', toStream, [0]],
+    ['toChanges', toChanges, []],
+  ] as const) {
+    it(`${name} delivers a value its own listener wrote, after the listener returns`, () => {
+      runInCraftContext(owner(), () => {
+        const count = counter();
+        const seen: string[] = [];
+        stream(count).subscribe({
+          next: (value) => {
+            seen.push(`in ${value}`);
+            if (value === 1) craftUse(count.setTo(2));
+            seen.push(`out ${value}`);
+          },
+        });
+
+        craftUse(count.setTo(1));
+        craftUse(count.setTo(9));
+        expect(seen).toEqual(
+          [...opening, 1, 2, 9].flatMap((value) => [
+            `in ${value}`,
+            `out ${value}`,
+          ]),
+        );
+      });
+    });
+  }
+
+  it('delivers a value written by the listener of the value held at subscription', () => {
+    runInCraftContext(owner(), () => {
+      const count = counter();
+      const seen: number[] = [];
+      toStream(count).subscribe({
+        next: (value) => {
+          seen.push(value);
+          if (value < 3) craftUse(count.setTo(value + 1));
+        },
+      });
+      expect(seen).toEqual([0, 1, 2, 3]);
+    });
+  });
+
+  it('refuses a listener that writes a new value at every delivery', () => {
+    runInCraftContext(owner(), () => {
+      const count = counter();
+      const seen: number[] = [];
+      toChanges(count).subscribe({
+        next: (value) => {
+          seen.push(value);
+          craftUse(count.setTo(value + 1));
+        },
+      });
+
+      expect(() => craftUse(count.setTo(1))).toThrow(
+        'Reactive cycle: toChanges',
+      );
+      expect(seen).toHaveLength(100);
+    });
   });
 });

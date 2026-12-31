@@ -362,6 +362,36 @@ export function craftWatch(
 }
 
 /**
+ * A {@link craftWatch} that hands each value of `read` to `deliver`, without
+ * losing the one `deliver` writes itself: the kernel does not run an effect
+ * again for a write made while it runs, so the value is read again once
+ * `deliver` returns. A `deliver` that changes it at every call is a cycle.
+ */
+export function ɵcraftWatchValue<T>(
+  read: () => T,
+  deliver: (value: T) => void,
+  options: { readonly name: string; readonly skipCurrent?: boolean },
+): { destroy(): void } {
+  let starting = true;
+  return craftWatch(() => {
+    let value = read();
+    if (starting) {
+      starting = false;
+      if (options.skipCurrent) return;
+    }
+    for (let count = 1; ; count++) {
+      untracked(() => deliver(value));
+      const latest = untracked(read);
+      if (Object.is(latest, value)) return;
+      if (count === MAX_RERUNS_PER_PUBLICATION) {
+        throw new CraftReactiveCycleError(options.name);
+      }
+      value = latest;
+    }
+  });
+}
+
+/**
  * {@link craftWatch} for an effect that belongs to the view it is created in:
  * it is suspended while that view is kept in reserve (see {@link ɵReserve}).
  * A plain `craftWatch` never is: it is the plumbing of primitives and streams,

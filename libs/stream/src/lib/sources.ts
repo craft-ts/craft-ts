@@ -8,9 +8,8 @@ import type {
   Unsubscribable,
   YieldableReactiveValue,
 } from '@craft-ts/core';
-import { craftUntracked } from '@craft-ts/core';
 import {
-  ɵcraftWatch as craftWatch,
+  ɵcraftWatchValue,
   ɵRAW_REACTIVE_VALUE,
 } from '@craft-ts/core/internal';
 import {
@@ -109,7 +108,8 @@ type ReactiveValueSource =
 /**
  * Watches a reactive value. A watch is an effect: it runs now, then once per
  * change that survives the batch it is written in — a write of the value it
- * already holds, or a batch that ends where it began, wakes nothing.
+ * already holds, or a batch that ends where it began, wakes nothing. A value
+ * written by the listener itself is delivered once the listener returns.
  * `emitCurrent` decides whether that first run is delivered.
  */
 function watchReactiveValue(
@@ -120,14 +120,9 @@ function watchReactiveValue(
     // A craft reader carries the signal it reads; a plain signal is its own.
     const signal =
       ɵRAW_REACTIVE_VALUE in value ? value[ɵRAW_REACTIVE_VALUE] : value;
-    let starting = true;
-    const watch = craftWatch(() => {
-      const next = signal();
-      if (starting) {
-        starting = false;
-        if (!emitCurrent) return;
-      }
-      craftUntracked(() => sink.next(next));
+    const watch = ɵcraftWatchValue(signal, (next) => sink.next(next), {
+      name: emitCurrent ? 'toStream' : 'toChanges',
+      skipCurrent: !emitCurrent,
     });
     return { unsubscribe: () => watch.destroy() };
   });
