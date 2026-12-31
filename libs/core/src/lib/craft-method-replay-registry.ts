@@ -3,7 +3,11 @@ import {
   CraftInjector,
   runInCraftContext,
 } from './host/craft-compat';
-import { ɵHOST_TAG_LIST, ɵcraftValueService } from './craft-service';
+import {
+  ɵHOST_TAG_LIST,
+  ɵwithoutReactiveMembers,
+  ɵcraftValueService,
+} from './craft-service';
 
 export type CraftReplayMethod = (
   receiver: unknown,
@@ -84,7 +88,7 @@ function normalizeReplayMethodAddress(address: string): string {
 
 const craftMethodReplayRegistryService = ɵcraftValueService(
   { name: 'CraftMethodReplayRegistry', providedIn: 'global' },
-  () => new CraftMethodReplayRegistryState(),
+  () => ɵwithoutReactiveMembers(new CraftMethodReplayRegistryState()),
 ) as unknown as {
   CraftMethodReplayRegistry: () => Generator<
     never,

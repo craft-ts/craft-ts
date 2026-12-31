@@ -66,6 +66,7 @@ import {
   createYieldableInsertionMethod,
   isCraftMethod,
   isNonYieldableInsertionMethod,
+  markYieldableValue,
   yieldableInvocation,
   type BrandReactiveProperties,
   type YieldableInsertionMethods,
@@ -96,6 +97,7 @@ import {
   isYieldableReactiveValue,
   rawReactiveValue,
   nameInsertedReactiveValue,
+  RAW_REACTIVE_VALUE,
   type DeepYieldableReactiveValue,
   type DeepYieldableReaderOf,
   type YieldableReactiveValue,
@@ -614,12 +616,56 @@ export function state(
   const name = isNamed ? nameOrStateConfig : 'state';
   const config = isNamed ? stateConfig : nameOrStateConfig;
   return isNamed
-    ? createLazyNamedPrimitiveGen(name, (scopeProviders) =>
-        createStateRef(name, config, scopeProviders, ...insertions),
+    ? createLazyNamedPrimitiveGen(
+        name,
+        (scopeProviders) => {
+          const ref = createStateRef(
+            name,
+            config,
+            scopeProviders,
+            ...insertions,
+          );
+          // The raw signal is no public member, so no facade will name it: it
+          // keeps the name that naming the members used to give it.
+          markYieldableValue(rawReactiveValue(ref), String(RAW_REACTIVE_VALUE));
+          return ref;
+        },
+        // The facade names each public member when it is read: naming them here
+        // would build a facade for every one of them, and read the state.
+        { markMembers: false },
       )
     : createPrimitiveGen(
         untracked(() => createStateRef(name, config, [], ...[])),
       );
+}
+
+/**
+ * A member most states are never asked for: its signal is created when it is
+ * first read, then kept like any other member.
+ */
+function defineOnFirstRead(
+  target: object,
+  key: string,
+  create: () => unknown,
+): void {
+  let created = false;
+  let value: unknown;
+  Object.defineProperty(target, key, {
+    get: () => {
+      if (!created) {
+        created = true;
+        value = create();
+      }
+      return value;
+    },
+    // Still writable, as the data property it stands for.
+    set: (next: unknown) => {
+      created = true;
+      value = next;
+    },
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 function createStateRef<StateType>(
@@ -960,19 +1006,27 @@ function createStateRef<StateType>(
   );
 
   assignMembers(readonlyStateSignal, insertionsOutput.exposedInsertionsOutput);
-  const stateOutput = Object.assign(readonlyStateSignal, {
-    hasSchema: craftSignal(schema !== undefined),
-    exceptions: craftComputed(() => {
+  const stateOutput = readonlyStateSignal as unknown as StateOutput<
+    StateType,
+    {}
+  >;
+  defineOnFirstRead(stateOutput, 'hasSchema', () =>
+    craftSignal(schema !== undefined),
+  );
+  defineOnFirstRead(stateOutput, 'exceptions', () =>
+    craftComputed(() => {
       // Keep the exception signal reactive when a derived source changes.
       stateSignal();
       const parse = latestStateException ? { state: latestStateException } : {};
       return { list: Object.values(parse), parse };
     }),
-    hasException: craftComputed(() => {
+  );
+  defineOnFirstRead(stateOutput, 'hasException', () =>
+    craftComputed(() => {
       stateSignal();
       return latestStateException !== undefined;
     }),
-  }) as unknown as StateOutput<StateType, {}>;
+  );
 
   for (const property of getDeepYieldablePropertyInsertions(insertions)) {
     const exposedName = `deepYieldable${property.charAt(0).toUpperCase()}${property.slice(1)}`;

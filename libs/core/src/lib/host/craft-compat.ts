@@ -8,6 +8,7 @@ import {
   createCraftInjector,
   getCurrentCraftInjector,
   ɵcreateChildFromProviderSet,
+  ɵextendCraftProviders,
   ɵprepareCraftProviders,
   type CraftInjector as CraftInjectorApi,
   type CraftInjectToken,
@@ -694,6 +695,51 @@ export function ɵcreatePreparedChildInjector(
     child.ɵonDestroy?.(() => ɵdestroyCraftDestroyRef(destroyRef));
   }
   return child;
+}
+
+/** `prepared` with `providers` of one injector added to them. */
+export function ɵextendChildInjectorProviders(
+  prepared: ɵCraftProviderSet,
+  providers: readonly unknown[],
+): ɵCraftProviderSet {
+  return ɵextendCraftProviders(prepared, toCraftProviders(providers));
+}
+
+/**
+ * Whether `injector` is destroyed with the `DestroyRef` that `ambient` answers:
+ * that ref is the one attached to an injector above `injector`, which destroys
+ * its children before it calls the ref. Registering the destruction of a child
+ * of `injector` on it would then be done twice. An owner that closes that ref
+ * before it destroys itself is the exception: the order then comes from the ref.
+ */
+export function ɵendsWithDestroyRefOf(
+  ambient: CraftInjector,
+  injector: CraftInjector,
+): boolean {
+  type Declaring = DestroyRefHolder & {
+    ɵdeclared?(token: object): CraftProvider | undefined;
+    ɵclosesDestroyRefFirst?: true;
+  };
+  let owner: Declaring | null | undefined = ambient;
+  let declared: CraftProvider | undefined;
+  while (owner) {
+    // Not a native injector: nothing says what it does of its children.
+    if (!owner.ɵdeclared) return false;
+    declared = owner.ɵdeclared(DestroyRef);
+    if (declared) break;
+    owner = owner.ɵparent;
+  }
+  if (!owner || !declared || owner.ɵclosesDestroyRefFirst) return false;
+  const attached =
+    declared === ATTACHED_DESTROY_REF ||
+    ('useValue' in declared && declared.useValue === owner.ɵdestroyRef);
+  if (!attached) return false;
+  let current: Declaring | null | undefined = injector;
+  while (current && current !== owner) {
+    if (!current.ɵdeclared) return false;
+    current = current.ɵparent;
+  }
+  return current === owner;
 }
 
 /** What the creator of `injector` attached to it, if anything. */

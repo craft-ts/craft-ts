@@ -90,6 +90,9 @@ class CraftTestBedRuntime {
         createCraftInjector([]),
         'CraftTestBed',
       );
+      // disposeInjector closes its DestroyRef first: what is created under it
+      // still registers its destruction there.
+      Object.assign(this.injector, { ɵclosesDestroyRefFirst: true });
     }
     return this.injector;
   }
