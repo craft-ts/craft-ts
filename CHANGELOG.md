@@ -51,10 +51,15 @@
   On `state`, `queryParams`, `query`, `mutation` and `asyncProcess`, `apply`,
   `bind`, `toString`, `then` and `__proto__` are refused where they are declared,
   and the message names the member. `state` and `queryParams` also refuse
-  `exceptions` and `hasException`, and `state` refuses `hasSchema`. Through the service, such a member
-  compiled and then did nothing, or read the value the primitive sets itself.
-  `apply`, `bind`, `toString` and `then` did work from the reference inside the
-  service: rename them too.
+  `exceptions` and `hasException`, and `state` refuses `hasSchema`. Through the
+  service, such a member compiled and then did nothing, or read the value the
+  primitive sets itself. `apply`, `bind`, `toString` and `then` did work from the
+  reference inside the service: rename them too.
+
+  The members of `insertByIdentifierQuery` are read on the selected resource and
+  are not checked. A computed `string` name is not checked either, nor are the
+  callers of a helper that is generic over the insertion or over a member name:
+  the helper compiles, and a reserved name passed to it is not reported.
 
   ```ts
   // before: compiles, a click on `Level.level.apply()` writes nothing

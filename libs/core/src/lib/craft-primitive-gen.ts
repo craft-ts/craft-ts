@@ -223,20 +223,29 @@ export type ShortcutReservedMemberName =
   | 'then'
   | '__proto__';
 
+/** The names among `Reserved` that the yields expose, one yield at a time. */
+type ReservedNamesIn<Yielded, Reserved extends string> =
+  Yielded extends CraftExposeRequest<infer Name, unknown>
+    ? Name extends Reserved
+      ? Name
+      : never
+    : never;
+
 /**
  * Refuses, where a primitive is declared, a member its readers could not reach.
  * A computed name of type `string` is accepted.
+ *
+ * A helper generic over the insertion or over a member name stays accepted, and
+ * its callers are not checked. That holds only with this double test: as long as
+ * the yields are unresolved, TypeScript drops the refusal branch of
+ * `… extends never`. A single `[Names] extends [never] ? unknown : message`
+ * refuses such helpers. The specs of `reserved-member-names` cover them.
  */
-export type RefuseReservedMembers<
-  Yielded,
-  Reserved extends string,
-> = 0 extends 1 & Yielded
-  ? unknown
-  : // No `infer` in this test: a reusable insertion that is still generic keeps
-    // part of its yields unresolved, and must stay assignable.
-    [Extract<Yielded, CraftExposeRequest<Reserved, unknown>>] extends [never]
-    ? unknown
-    : `ERROR: rename the member '${Extract<Yielded, CraftExposeRequest<Reserved, unknown>>['name']}', its readers could not reach it`;
+export type RefuseReservedMembers<Yielded, Reserved extends string> = (
+  [ReservedNamesIn<Yielded, Reserved>] extends [never] ? true : never
+) extends never
+  ? `ERROR: rename the member '${ReservedNamesIn<Yielded, Reserved>}', its readers could not reach it`
+  : unknown;
 
 /**
  * {@link RefuseReservedMembers} carried by the primitive's `name`, for a
@@ -244,16 +253,13 @@ export type RefuseReservedMembers<
  * stops at its first wrong argument. The refusal is wrapped in an object so that
  * the intersection with the name keeps the message.
  */
-export type RefuseReservedMembersOnName<
-  Yielded,
-  Reserved extends string,
-> = 0 extends 1 & Yielded
-  ? unknown
-  : [Extract<Yielded, CraftExposeRequest<Reserved, unknown>>] extends [never]
-    ? unknown
-    : {
-        readonly refused: `ERROR: rename the member '${Extract<Yielded, CraftExposeRequest<Reserved, unknown>>['name']}', its readers could not reach it`;
-      };
+export type RefuseReservedMembersOnName<Yielded, Reserved extends string> = (
+  [ReservedNamesIn<Yielded, Reserved>] extends [never] ? true : never
+) extends never
+  ? {
+      readonly refused: `ERROR: rename the member '${ReservedNamesIn<Yielded, Reserved>}', its readers could not reach it`;
+    }
+  : unknown;
 
 /**
  * Return type of the named craft primitives: a {@link CraftPrimitiveGen}

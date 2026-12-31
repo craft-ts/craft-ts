@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { asyncProcess } from './async-process';
 import { craftComputed } from './craft-computed';
 import { craftMethod } from './craft-method';
@@ -404,5 +404,116 @@ describe('a member name the types refuse', () => {
       });
     };
     expect([_declarations, _composed, _accepted]).toHaveLength(3);
+  });
+});
+
+describe('a generic helper around a primitive', () => {
+  it('compiles with a generic insertion, member name and primitive name', () => {
+    const loader = async () => 1;
+    const method = (value: number) => value;
+    const config = { params: () => 1, loader };
+    const more = function* () {
+      yield* craftMethod('more', () => 1);
+    };
+    type Insertion<Yielded> = (
+      context: any,
+    ) => Generator<Yielded, void, unknown>;
+
+    const _insertion = <Yielded, const Name extends string>(
+      name: Name,
+      insertion: Insertion<Yielded>,
+    ) => {
+      query('q', config, insertion);
+      query(name, { method, loader }, insertion);
+      mutation('m', { method, loader }, insertion);
+      mutation(name, { method, loader }, insertion);
+      asyncProcess('a', { method, loader }, insertion);
+      asyncProcess(name, { method, loader }, insertion);
+      state('s', 1, insertion);
+      state(name, 1, insertion);
+      queryParams('p', { state: {} }, insertion);
+      queryParams(name, { state: {} }, insertion);
+    };
+    const _memberName = <
+      const Member extends string,
+      const Name extends string,
+    >(
+      member: Member,
+      name: Name,
+    ) => {
+      const insertion = function* () {
+        yield* craftMethod(member, () => 1);
+      };
+      query('q', config, insertion);
+      query(name, config, insertion);
+      mutation('m', { method, loader }, insertion);
+      mutation(name, { method, loader }, insertion);
+      asyncProcess('a', { method, loader }, insertion);
+      asyncProcess(name, { method, loader }, insertion);
+      state('s', 1, insertion);
+      state(name, 1, insertion);
+      queryParams('p', { state: {} }, insertion);
+      queryParams(name, { state: {} }, insertion);
+    };
+    // Names built from a type parameter, and a generic insertion composed with
+    // members of the helper.
+    const _built = <Yielded, const Member extends string, Value>(
+      insertion: Insertion<Yielded>,
+      member: Member,
+      value: Value,
+    ) => {
+      const built = function* () {
+        yield* craftMethod(`${member}Loading`, () => 1);
+        yield* craftComputed(member, () => 1);
+        yield* craftExpose(`${member}Value`, value);
+      };
+      const composed = function* (context: any) {
+        yield* insertion(context);
+        yield* craftMethod('extra', () => 1);
+      };
+      query('q', config, built);
+      query('q', config, composed);
+      query('q', config, insertQueryPipe(insertion, built));
+      mutation('m', { method, loader }, built);
+      mutation('m', { method, loader }, composed);
+      asyncProcess('a', { method, loader }, built);
+      asyncProcess('a', { method, loader }, composed);
+      state('s', value, built);
+      state('s', value, composed);
+      state('s', 1, insertStatePipe(insertion, built));
+      queryParams('p', { state: {} }, built);
+      queryParams('p', { state: {} }, composed);
+    };
+    const _typedMembers = () => {
+      const wrapQuery = <Yielded>(insertion: Insertion<Yielded>) =>
+        query('q', config, insertion);
+      const wrapMember = <const Member extends string>(member: Member) =>
+        state('s', 1, function* () {
+          yield* craftMethod(member, () => 1);
+        });
+      const fromInsertion = craftUse(wrapQuery(more));
+      const fromName = craftUse(wrapMember('more'));
+      expectTypeOf(fromInsertion.more).toBeFunction();
+      expectTypeOf(fromInsertion.more).not.toBeAny();
+      expectTypeOf(fromName.more).toBeFunction();
+      expectTypeOf(fromName.more).not.toBeAny();
+      expectTypeOf(fromName).not.toHaveProperty('nope');
+    };
+    const _union = (member: 'then' | 'more') =>
+      mutation(
+        'm',
+        { method, loader },
+        // @ts-expect-error rename the member 'then'
+        function* () {
+          yield* craftMethod(member, () => 1);
+        },
+      );
+    expect([
+      _insertion,
+      _memberName,
+      _built,
+      _typedMembers,
+      _union,
+    ]).toHaveLength(5);
   });
 });
