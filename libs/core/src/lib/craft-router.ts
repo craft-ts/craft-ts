@@ -889,8 +889,9 @@ function watchImmediateRejection() {
 
 /**
  * The address to go to, the exception the redirection let out, or the read it
- * stopped on after an `await`. A source read before any `await` gives `null`:
- * the watch that runs the redirection tracked it, and runs it again.
+ * stopped on after an `await`, or behind a promise of its own. A source read
+ * before any `await` gives `null`: the watch that runs the redirection tracked
+ * it, and runs it again.
  */
 async function resolveFunctionRedirectTo(
   match: CraftMatch,
@@ -1117,7 +1118,7 @@ function provideCraftRouterRuntime(
               if (redirectUrl instanceof CraftNotSettled) {
                 errorHandler.handleError(
                   new Error(
-                    `[craft router] redirectTo of "${serializeLocation(nextLocation)}" read "${redirectUrl.source}" after an await, before it had a value: the redirection does not run again by itself. Wait for the source first, with yield* craftUntilSettled(...).`,
+                    `[craft router] redirectTo of "${serializeLocation(nextLocation)}" read "${redirectUrl.source}" after an await or behind another promise, before it had a value: the redirection may not run again by itself. Wait for the source first, with yield* craftUntilSettled(...).`,
                   ),
                 );
                 return;

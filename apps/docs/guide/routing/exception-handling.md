@@ -281,7 +281,9 @@ start and names the handler to correct.
 `await`, reading a source still loading is enough: the function runs again, from
 its first line, once the source settles. After an `await`, nothing tracks the
 read: the page stays, and the error handler of the router names the route and the
-source. Wait for the source instead of reading it:
+source. It also does when the read sits in another `async` function, called before
+any `await`, although the redirection then runs again. Wait for the source instead
+of reading it:
 
 ```ts
 redirectTo: function* () {

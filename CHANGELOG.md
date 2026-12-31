@@ -165,7 +165,9 @@
   unhandled `CraftNotSettled` rejection**, when the read comes before any
   `await`: the redirection runs again once the source settles, as before. After
   an `await` it does not run again, as before, and the error handler of the
-  router now says so, with the route and the source. Wait for the source first:
+  router now says so, with the route and the source. It also reports a read made
+  in another `async` function called before any `await`, although that one does run
+  again. Wait for the source first:
   `yield* craftUntilSettled(yield* Profile.user())`.
 - **router: an exception that leaves a `redirectTo` is published as the global
   error.** The navigation did nothing and said nothing. It still does not move,
