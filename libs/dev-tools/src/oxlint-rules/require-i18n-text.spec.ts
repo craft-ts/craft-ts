@@ -365,4 +365,47 @@ const other = { label: i18n.t('row'), side: 'observed' };`);
     );
     expect(messages).toEqual([]);
   });
+
+  it('follows only the property that is read from an object', async () => {
+    const messages = await lint(`
+      craftComputed('hex', function* () { return { type: 'hex', value: yield* fill() }.value; });
+      const row = { type: 'swatch', name: fill };
+      p(row.name);
+      p({ type: 'hex', value: amount }['value']);
+    `);
+    expect(messages).toEqual([]);
+  });
+
+  it('still reports the copy of the property that is read', async () => {
+    const messages = await lint(`
+      const row = { type: 'swatch', name: 'Primary colour' };
+      p(row.name);
+      p({ title: 'Hello', id }.title);
+      p({ ...defaults, title: 'Hello' }.id);
+      p(LABELS[kind]);
+      const LABELS = { done: 'Finished' };
+    `);
+    expect(messages).toHaveLength(4);
+  });
+
+  it('does not treat a CSS colour as copy', async () => {
+    const messages = await lint(`
+      craftComputed('shown', function* () { return (yield* fill()) === '' ? '#ffffff' : 'transparent'; });
+      craftComputed('ink', () => (on ? 'currentColor' : 'rgb(0 0 0 / 50%)'));
+      craftComputed('accent', () => (on ? 'hsl(210, 40%, 50%)' : '#FFF8'));
+      const swatch = { kind: '#172033', label: 'oklch(62% 0.2 250)' };
+    `);
+    expect(messages).toEqual([]);
+  });
+
+  it('still reports text that only looks like a colour', async () => {
+    const messages = await lint(`
+      p('#hello');
+      p('Transparent');
+      p('rgb is a colour model');
+      p('#12345');
+    `);
+    expect(messages).toHaveLength(3);
+  });
 });
+

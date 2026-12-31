@@ -12,6 +12,8 @@
   `@property` block held `[object Object]`, which the build refuses.
 - **lint: `require-reactive-template-bindings` accepts composed identifiers
   given to a component** (`Field({ inputId })`), as it does on an element.
+- **lint: `require-i18n-text` ignores CSS colours** and, when one property of an
+  object is read, checks that property only.
 
 ## 0.26.0 (2026-12-30)
 
