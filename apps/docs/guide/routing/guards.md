@@ -419,6 +419,15 @@ When a `canActivate` guard returns an **object**, it becomes the route's
 
 <<< @/tests/snippets/guide/routing/guards/guards.spec.ts#can-match
 
+## Leaving a page: there is no `canDeactivate` {#no-can-deactivate}
+
+A route guard decides who comes in. Nothing on a route decides who may leave:
+`canDeactivate` does not exist, and `craftRoute` refuses it at compile time.
+
+To hold a page back, block the navigation from inside it with
+[`router.block({ when })`](/guide/routing/navigation-behaviour#block-a-navigation-router-block).
+It reads the state of the page, and also covers closing the tab.
+
 ## Async guards {#async-guards}
 
 The guards above are **synchronous** — every `craftGen` resolves in one pass. To decide based on data

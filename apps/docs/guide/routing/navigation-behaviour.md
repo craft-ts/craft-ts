@@ -15,6 +15,9 @@ and — unless `beforeUnload: false` — closing or reloading the tab (the brows
 shows its own confirmation). `when` is asked on every attempt and may read
 signals.
 
+This is how a page holds its visitor back: a route has no `canDeactivate` guard,
+and `craftRoute` refuses one.
+
 ```ts
 const router = yield* CraftRouter();
 const leave = router.block({ when: profile.form.dirty });

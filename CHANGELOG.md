@@ -10,6 +10,11 @@
 
 ### ⚠️ Breaking changes
 
+- **core: `craftRoute` refuses `canDeactivate`.** The router has no such step:
+  the function compiled and was never called, so the visitor left the page
+  anyway. Both forms of `craftRoute` now report it. Migration: remove the key
+  and call `router.block({ when })` from the page.
+
 - **core, component: a `yield*` of an `any` value is refused.** It typed every
   yield `any`, so no provider was asked for the services read beside it. The
   error is `ERROR_untyped_yield`: on `craftComponent` for a template, on
