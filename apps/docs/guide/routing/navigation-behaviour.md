@@ -26,6 +26,9 @@ It is `true` when a page is reached, the one a redirection leads to included, an
   shown by the error component;
 - another navigation replaces it, Back and Forward included, or the application
   is destroyed;
+- the outlet that waits for the page is removed, and no other takes over;
+- a `NavigationStart` listener calls it: the navigation the listener was told
+  about writes its address last;
 - a blocker holds it: the answer comes at once, and `proceed()` returns a new
   promise that waits;
 - the address asked for is already on the way (same path and query): the first
@@ -49,6 +52,12 @@ The same holds in a guard, a source or a `loadChildren` that the target page
 waits for: call `navigateByUrl` without awaiting it. With fake timers, advance
 the clock before awaiting.
 
+In a `loadChildren`, or a service it reads, nothing reports the mistake: the
+outlet stays empty, with no message, until the visitor goes elsewhere. Meanwhile
+the same link answers `false` and changes nothing. Once the visitor has left,
+coming back shows the page. See
+[Do not await a navigation in `loadChildren`](/guide/routing/scaling#do-not-await-a-navigation-in-loadchildren).
+
 Two cases answer without waiting:
 
 - a named navigation that goes back to the previous page of the application
@@ -67,6 +76,8 @@ is reported. The count starts again once the router rests, or at a navigation
 called from anywhere else, so asking again and again for a slow page is never
 counted. To redirect, prefer returning the redirection over calling a navigation.
 A plain `async` function that navigates after its own `await` is not counted.
+The count does not tell a loop from a long chain: more than 20 guards that each
+navigate to the next page are cut too, as more than 20 redirections are.
 
 ## Block a navigation: `router.block`
 

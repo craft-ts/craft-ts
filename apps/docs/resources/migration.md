@@ -323,6 +323,8 @@ export const { appRoutes } = craftRoutes('app', [
   from the query. On a server, `renderCraft` rejects with its exception.
 - The type check does not see the services read here: provide them in the
   application config.
+- Do not await a navigation here, or in a service read here:
+  [the outlet would stay empty](/guide/routing/scaling#do-not-await-a-navigation-in-loadchildren).
 - Write the `craftRoute(...)` calls inside `craftRoutes(...)`, as above: the
   dependency graph then shows them as one route, `page:<dynamic>`.
 

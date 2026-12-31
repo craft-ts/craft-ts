@@ -45,8 +45,11 @@
   `loadChildren`, `loadComponent`, redirections and the page on screen. It is
   `true` when the page is reached, and `false` when the navigation was refused,
   blocked, replaced by another one, sent nowhere, failed, or asked for an
-  address already on the way (the first call keeps the outcome). It still
-  answers at once when nothing waits.
+  address already on the way (the first call keeps the outcome). It is `false`
+  too when the outlet that waits is removed, and for a call made by a
+  `NavigationStart` listener. It still answers at once when nothing waits.
+  Awaiting it in a `loadChildren`, or a service it reads, leaves the outlet
+  empty: call it without awaiting.
 
   A call that was awaited to mean "the address is written" may now last, and
   answer `false`:

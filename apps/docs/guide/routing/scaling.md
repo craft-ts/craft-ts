@@ -127,6 +127,26 @@ A service provided by the **component** of a parent route is not seen by the
 child routes: declare it on the parent route. The error screen of a child route
 that the parent displays is not verified.
 
+### Do not await a navigation in `loadChildren`
+
+The page of a child route waits for these routes. A `loadChildren`, or a service
+it reads, that awaits a navigation to one of them waits for itself: the outlet
+stays empty, with no error and no message, until the visitor goes elsewhere.
+
+```ts
+// Freezes
+loadChildren: async () => {
+  await router.navigateByUrl('/billing/invoices');
+  return billingRoutes.toRoutes();
+},
+
+// Call it, and do not wait for its answer
+loadChildren: async () => {
+  void router.navigateByUrl('/billing/invoices');
+  return billingRoutes.toRoutes();
+},
+```
+
 ### How many routes the start call can check
 
 The cost of the check is the sum of the costs of the routes: twice as many
