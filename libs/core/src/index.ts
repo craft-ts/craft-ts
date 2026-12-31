@@ -1204,6 +1204,7 @@ export {
   type CraftSettledBrand,
   type CraftSettledSignal,
   type CraftSettledReadMarkers,
+  type CraftReadMarkersOf,
   type CraftSettledYieldableValue,
   type CraftSettledSourcesOf,
   type CraftSettledReloadSourcesOf,

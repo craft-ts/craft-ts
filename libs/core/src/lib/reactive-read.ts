@@ -2,11 +2,7 @@ import { isIteratorLike } from './craft-generator-markers';
 import { isCraftSignal, type CraftSignal as Signal } from './host/craft-signal';
 import { inject, type CraftToken, type Provider } from './host/craft-compat';
 import type { SourceBranded } from './util/util';
-import type {
-  CraftSettledBrand,
-  CraftSettledReadMarkers,
-  SettledOriginsOf,
-} from './craft-settled';
+import type { CraftReadMarkersOf } from './craft-settled';
 import {
   ɵinsertionMarker,
   type CraftInsertionMarkerRequest,
@@ -388,23 +384,7 @@ export type YieldableReactiveSignal<
 > = YieldableReactiveValue<
   Value extends Signal<infer State> ? State : never,
   Name,
-  Value extends CraftSettledBrand<
-    infer Source,
-    infer Exceptions,
-    infer ReloadSources,
-    infer IdleSources,
-    string,
-    infer DataSources
-  >
-    ? CraftSettledReadMarkers<
-        Source,
-        Exceptions,
-        ReloadSources,
-        IdleSources,
-        SettledOriginsOf<Value>,
-        DataSources
-      >
-    : never
+  CraftReadMarkersOf<Value>
 > &
   SignalExtraMembers<Value>;
 

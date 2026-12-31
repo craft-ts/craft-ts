@@ -240,6 +240,19 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | `ERROR_async_state_answered_inside_a_pendingNode`                | an answer placed under a boundary that hides it, e.g. `users:loading`     |
 | `ERROR_async_feedback_without_a_slot`                            | a loading feedback with no `asyncSlot` on an ancestor                     |
 
+The obligations follow the value through services. A member read through a
+service, with `yield* View.rows()` in a computation or in a template binding,
+asks for the same answers as the source it derives from, and the message names
+that source, however many services stand between them.
+
+```typescript
+// `View.rows` derives from the query `list` of `Users`.
+div([
+  asyncStateNode(Users.list, { busy: () => p('Loading…') }),
+  ul(forNode(View.rows, { track: (user) => user.id }, (user) => li(user.name))),
+]);
+```
+
 ## Runtime behaviour
 
 When a component-level handler answers a state, the data slot stays **empty**

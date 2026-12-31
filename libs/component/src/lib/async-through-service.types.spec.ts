@@ -1,0 +1,129 @@
+import {
+  craftComputed,
+  craftException,
+  craftService,
+  query,
+} from '@craft-ts/core';
+import { describe, expectTypeOf, it } from 'vitest';
+import { asyncStateNode, div, forNode, li, span, ul } from '../index';
+import type { ComponentTemplateErrors } from './component';
+
+type Errors<Template> = ComponentTemplateErrors<Template>;
+
+const { Users } = craftService(
+  { name: 'Users', providedIn: 'toProvide' },
+  function* () {
+    yield* query('list', {
+      params: () => 1,
+      loader: async () => [{ id: 'a' }],
+    });
+  },
+);
+
+const { View } = craftService(
+  { name: 'View', providedIn: 'toProvide' },
+  function* () {
+    yield* craftComputed('rows', function* () {
+      return (yield* Users.list.settledValue()).filter((user) => user.id);
+    });
+    yield* craftComputed('count', function* () {
+      return (yield* Users.list.settledValue()).length;
+    });
+  },
+);
+
+const { Profile } = craftService(
+  { name: 'Profile', providedIn: 'toProvide' },
+  function* () {
+    yield* query('user', {
+      params: () => '1',
+      loader: function* () {
+        if (Math.random() > 2) return craftException({ _tag: 'NOT_FOUND' });
+        return { name: 'Ada' };
+      },
+    });
+  },
+);
+const { Welcome } = craftService(
+  { name: 'Welcome', providedIn: 'toProvide' },
+  function* () {
+    yield* craftComputed('greeting', function* () {
+      return `Hello ${(yield* Profile.user.settledValue()).name}`;
+    });
+  },
+);
+
+const { Summary } = craftService(
+  { name: 'Summary', providedIn: 'toProvide' },
+  function* () {
+    yield* craftComputed('label', function* () {
+      return `${yield* View.count()} users`;
+    });
+  },
+);
+
+const track = { track: (user: { id: string }) => user.id };
+
+describe('a phase read through another service', () => {
+  type Loading = {
+    readonly ERROR_async_source_loading_without_a_handler: 'list';
+  } & {
+    readonly ERROR_async_source_reloaded_without_a_reloading_handler: 'list';
+  };
+
+  it('is required when read directly', () => {
+    const _direct = () =>
+      div([ul(forNode(Users.list.settledValue, track, () => li('x')))]);
+    expectTypeOf<Errors<typeof _direct>>().toEqualTypeOf<Loading>();
+  });
+
+  it('is required when a second service derives from it', () => {
+    const _through = () => div([ul(forNode(View.rows, track, () => li('x')))]);
+    expectTypeOf<Errors<typeof _through>>().toEqualTypeOf<Loading>();
+    const _text = () => div([span(View.count)]);
+    expectTypeOf<Errors<typeof _text>>().toEqualTypeOf<Loading>();
+  });
+
+  it('is required three services away from the source', () => {
+    const _text = () => div([span(Summary.label)]);
+    expectTypeOf<Errors<typeof _text>>().toEqualTypeOf<Loading>();
+  });
+
+  it('is required by a generator binding reading through the shortcut', () => {
+    const _settled = () =>
+      div([
+        span(function* () {
+          return (yield* Users.list.settledValue()).length;
+        }),
+      ]);
+    expectTypeOf<Errors<typeof _settled>>().toEqualTypeOf<Loading>();
+  });
+
+  it('requires the exception codes of the source as well', () => {
+    const _text = () => div([span(Welcome.greeting)]);
+    expectTypeOf<ComponentTemplateErrors<typeof _text>>().toHaveProperty(
+      'ERROR_settled_read_exception_not_caught_by_a_catchNode',
+    );
+  });
+
+  it('requires the exception codes in a generator binding', () => {
+    const _greeting = () =>
+      div([
+        span(function* () {
+          return yield* Welcome.greeting();
+        }),
+      ]);
+    expectTypeOf<ComponentTemplateErrors<typeof _greeting>>().toHaveProperty(
+      'ERROR_settled_read_exception_not_caught_by_a_catchNode',
+    );
+  });
+
+  it('can be handled where the derived value is rendered', () => {
+    const _handled = () =>
+      div([
+        asyncStateNode(Users.list, { busy: () => span('…') }),
+        ul(forNode(View.rows, track, () => li('x'))),
+      ]);
+    expectTypeOf<Errors<typeof _handled>>().toEqualTypeOf<unknown>();
+  });
+});

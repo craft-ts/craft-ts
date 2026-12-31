@@ -1,4 +1,13 @@
-import { craftComponent, div, h, p, heading, a } from '@craft-ts/component';
+import {
+  a,
+  asyncStateNode,
+  craftComponent,
+  div,
+  h,
+  heading,
+  noFeedback,
+  p,
+} from '@craft-ts/component';
 import { CraftRouterLink } from '@craft-ts/core';
 import { example } from '../../shared/example.style';
 import { SlowReport } from './slow-report';
@@ -9,6 +18,9 @@ const SlowPageComponent = craftComponent('SlowPageComponent', () =>
     p(
       'The slow guard finished and the route held on the report. This component was mounted only after both settled.',
     ),
+    asyncStateNode(SlowReport.slowReport, {
+      busy: noFeedback('The route holds until the report is settled.'),
+    }),
     h('dl', { class: example.definitions }, [
       h('dt', { class: example.term }, 'Report generated at'),
       // The route's `holdUntil` names this very query: it is already settled

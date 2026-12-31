@@ -1,5 +1,31 @@
 ## Unreleased
 
+### ⚠️ Breaking changes
+
+- **core: reading a member through its service keeps the obligations of its
+  source.** A `craftComputed` of a service, or a generator binding, that read a
+  derived value as `yield* View.rows()` compiled without any `asyncStateNode` or
+  `catchNode`, although the source could still be loading or fail. The template
+  now asks for them, and the message names the source to answer (`list` below).
+
+  ```ts
+  // View.rows is a craftComputed reading Users.list.settledValue()
+
+  // before: compiles, nothing answers the loading of `list`
+  div([ul(forNode(View.rows, track, row))]);
+
+  // after: answer the source where the derived value is rendered
+  div([
+    asyncStateNode(Users.list, { busy: () => p('Loading…') }),
+    ul(forNode(View.rows, track, row)),
+  ]);
+  ```
+
+  When something else already guarantees the value (a route that holds until it
+  is settled), say so: `asyncStateNode(Users.list, { busy: noFeedback('…') })`.
+  Exception codes are asked for the same way, with a `catchNode` or an
+  `exception` handler.
+
 ### 🩹 Fixes
 
 - **A route exception handler with a type argument is named.**
