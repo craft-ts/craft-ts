@@ -166,7 +166,7 @@ export type NamedPrimitive<Name extends string, Ref> = Ref extends {
   ? Ref
   : Ref extends { readonly [DEEP_YIELDABLE]: true }
     ? Ref
-    : Ref extends YieldableReactiveValue<infer State, any, any>
+    : Ref extends YieldableReactiveValue<infer State, any, unknown>
       ? RenamedReactiveValueMembers<Ref> &
           YieldableReactiveValue<State, Name, ReaderYieldsOf<Ref>>
       : Ref extends Signal<any>
