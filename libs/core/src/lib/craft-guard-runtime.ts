@@ -5,6 +5,7 @@ import {
   untracked,
 } from './host/craft-compat';
 import type { CraftRouter, CraftUrlTree } from './craft-router';
+import { runCraftCleanups } from './lifecycle';
 
 /**
  * The router surface the route chain actually uses — the three navigation
@@ -277,47 +278,80 @@ export function evaluateCraftGuardSync(
  * What answers a read may also change what the run read before it, in any order:
  * the run goes on in a microtask, once every watch has seen the change, and only
  * if none of them gave it up.
+ *
+ * What a run creates lives in an injector of its own, released once the run is
+ * replaced, given up, or the page left. A shared service it is the first to ask
+ * for belongs to the injector that provides it, and stays.
  */
 export function ɵwatchCraftLiveGuard(
   start: () => Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   awaited: ReadonlySet<object> | undefined,
-  decide: (result: CraftGuardSyncResult) => void,
+  /**
+   * What it returns keeps alive what the run created: an exception may hold a
+   * query of the guard. `true` leaves it to `injector`, for an exception that
+   * stays on screen.
+   */
+  decide: (result: CraftGuardSyncResult) => Promise<boolean> | undefined,
 ): { destroy(): void } {
   const restarts = craftSignal(0);
-  // The watches that carry the current run on, one for each wait it met.
-  let waits: { destroy(): void }[] = [];
-  let run = 0;
+  let current: LiveGuardRun | undefined;
   const giveUp = () => {
-    run += 1;
-    for (const wait of waits) wait.destroy();
-    waits = [];
+    const run = current;
+    current = undefined;
+    if (!run) return;
+    untracked(() =>
+      runCraftCleanups([
+        ...run.waits.map((wait) => () => wait.destroy()),
+        () => {
+          if (!run.deciding) run.scope.destroy();
+        },
+      ]),
+    );
+  };
+
+  const settle = (run: LiveGuardRun, result: CraftGuardSyncResult) => {
+    const decided = (kept: boolean) => {
+      run.deciding = kept;
+      if (!kept && run !== current) run.scope.destroy();
+    };
+    let decision: Promise<boolean> | undefined;
+    run.deciding = true;
+    try {
+      decision = decide(result);
+    } finally {
+      if (!decision) decided(false);
+    }
+    void decision?.then(decided, (error) => {
+      decided(false);
+      throw error;
+    });
   };
 
   const advance = (
+    run: LiveGuardRun,
     iterator: Generator<unknown, unknown, unknown>,
     resume?: unknown,
   ) => {
-    const owner = run;
     let request: ReactiveReadRequest | undefined;
     const result = evaluateCraftGuardSync(
       iterator,
-      injector,
+      run.scope,
       awaited,
       resume,
       (left) => (request = left),
     );
     // The guard itself may have left the page.
-    if (owner !== run) return;
-    if (request) waitFor(iterator, request);
-    else decide(result);
+    if (run !== current) return;
+    if (request) waitFor(run, iterator, request);
+    else settle(run, result);
   };
 
   const waitFor = (
+    run: LiveGuardRun,
     iterator: Generator<unknown, unknown, unknown>,
     request: ReactiveReadRequest,
   ) => {
-    const owner = run;
     const ready = computed(() => !suspensionOf(request));
     const due = craftSignal(false);
     let scheduled = false;
@@ -327,7 +361,7 @@ export function ɵwatchCraftLiveGuard(
         if (scheduled || !ready()) return;
         scheduled = true;
         queueMicrotask(() => {
-          if (owner === run) due.set(true);
+          if (run === current) due.set(true);
         });
         return;
       }
@@ -337,25 +371,47 @@ export function ɵwatchCraftLiveGuard(
         return;
       }
       resumed = true;
-      advance(iterator, ɵretriedYield(request));
+      advance(run, iterator, ɵretriedYield(request));
     });
-    waits.push(wait);
+    run.waits.push(wait);
   };
 
   const watch = runInCraftContext(injector, () =>
     craftWatch(() => {
       restarts();
-      giveUp();
-      advance(start());
+      // The page is being taken down.
+      if (injector.destroyed) return;
+      try {
+        giveUp();
+      } finally {
+        // A cleanup that fails does not spare the guard its new judgement.
+        current = {
+          scope: CraftInjector.create({
+            providers: [],
+            parent: injector,
+            name: 'CraftLiveGuardRun',
+          }),
+          waits: [],
+          deciding: false,
+        };
+        advance(current, start());
+      }
     }),
   );
   return {
-    destroy: () => {
-      watch.destroy();
-      giveUp();
-    },
+    destroy: () => runCraftCleanups([() => watch.destroy(), giveUp]),
   };
 }
+
+/** One judgement of a live guard. */
+type LiveGuardRun = {
+  /** Owns what the guard creates during it. */
+  readonly scope: CraftInjector;
+  /** The watches that carry it on, one for each wait it met. */
+  readonly waits: { destroy(): void }[];
+  /** What it decided still needs what it created. */
+  deciding: boolean;
+};
 
 // ---------------------------------------------------------------------------
 // Non-blocking route chain driver.

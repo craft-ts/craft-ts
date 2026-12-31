@@ -2,11 +2,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftComputed } from './craft-computed';
-import { craftException } from './craft-exception';
+import { craftException, type AnyCraftException } from './craft-exception';
 import { craftGen } from './craft-gen';
 import { withTransitionTimings } from './craft-pending';
 import { createServerPlatform, provideCraftPlatform } from './craft-platform';
-import { craftExceptionHandler } from './craft-route-exceptions';
+import {
+  craftExceptionHandler,
+  type CraftExceptionHandler,
+} from './craft-route-exceptions';
 import { craftRoute, craftRoutes } from './craft-routes';
 import {
   provideCraftRouter,
@@ -23,9 +26,15 @@ import {
 } from './craft-settled';
 import { craftUntilSettled } from './craft-until-settled';
 import { craftUse } from './craft-use';
-import { type Type } from './host/craft-compat';
-import { craftBatch, craftSignal, craftWatch } from './host/craft-signal';
+import { DestroyRef, inject, type Type } from './host/craft-compat';
+import {
+  craftBatch,
+  craftSignal,
+  craftWatch,
+  untracked,
+} from './host/craft-signal';
 import { CraftTestBed } from './host/craft-test-bed';
+import { insertReloadInterval } from './insert-reload-interval';
 import { query } from './query';
 import { rawReactiveFacade } from './reactive-read';
 
@@ -34,6 +43,7 @@ type Account = { pro: boolean };
 class Page {}
 class Login {}
 class Other {}
+class Refused {}
 
 /** A loader the test answers, one deferred answer per load. */
 function deferred() {
@@ -92,7 +102,12 @@ function sources() {
 type Step = 'canMatch' | 'canActivate' | 'holdUntil';
 type Guard = () => Generator<unknown, unknown, unknown>;
 
-const goneToLogin = {
+type Handlers = Record<
+  'GONE' | 'NOT_PRO',
+  CraftExceptionHandler<AnyCraftException>
+>;
+
+const goneToLogin: Handlers = {
   GONE: craftExceptionHandler(function* ({ redirectUrl }) {
     return redirectUrl('/login');
   }),
@@ -105,7 +120,7 @@ function open(
   step: Step,
   guard: Guard,
   server = false,
-  handlers: typeof goneToLogin = goneToLogin,
+  handlers: Handlers = goneToLogin,
 ) {
   const page = <Component>(component: Type<Component>) => ({
     loadComponent: async () => component,
@@ -620,7 +635,7 @@ function answers() {
   return { first, second, Answers };
 }
 
-const displayed = async (guard: Guard, handlers?: typeof goneToLogin) => {
+const displayed = async (guard: Guard, handlers?: Handlers) => {
   const outlet = open('canActivate', guard, false, handlers)();
   await flush();
   expect(screen(outlet)).toBe('/page loaded Page');
@@ -746,6 +761,309 @@ describe('a live guard whose answer comes with a change of what it read before',
     await flush();
 
     expect(screen(outlet)).toBe('/other loaded Other');
+  });
+});
+
+describe('what a live guard creates', () => {
+  /** A guard body that says which of its runs are still alive. */
+  const tracked = () => {
+    const alive: boolean[] = [];
+    return {
+      alive,
+      track: () => {
+        const run = alive.push(true) - 1;
+        inject(DestroyRef).onDestroy(() => (alive[run] = false));
+      },
+    };
+  };
+
+  it('does not load more and more as its params change', async () => {
+    const id = craftSignal(0);
+    let loads = 0;
+    const outlet = await displayed(function* () {
+      const me = yield* query('inline', {
+        params: () => id(),
+        loader: async () => ({ pro: ++loads > 0 }),
+      });
+      return allow((yield* me.settledValue()).pro);
+    });
+    await flush();
+    const totals = [loads];
+    for (let change = 1; change <= 5; change += 1) {
+      id.set(change);
+      await flush();
+      totals.push(loads);
+    }
+
+    expect(screen(outlet)).toBe('/page loaded Page');
+    // The query of the entry, the one of the last run, and the new one.
+    expect(totals).toEqual([2, 5, 8, 11, 14, 17]);
+
+    await router().navigateByUrl('/other');
+    await flush();
+    const left = loads;
+    id.set(6);
+    await flush();
+    expect(loads).toBe(left);
+  });
+
+  it('does not load more and more with a reload interval', async () => {
+    let loads = 0;
+    await displayed(function* () {
+      const me = yield* query(
+        'inline',
+        { params: () => 'me', loader: async () => ({ pro: ++loads > 0 }) },
+        insertReloadInterval(15),
+      );
+      return allow((yield* me.settledValue()).pro);
+    });
+    for (let turn = 0; turn < 10; turn += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    await router().navigateByUrl('/other');
+    await flush();
+    const left = loads;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(loads).toBe(left);
+    // Around 40 here, against more than 80 when each run adds its own interval.
+    expect(left).toBeLessThanOrEqual(60);
+  });
+
+  it('is released once replaced, given up or left, the entry excepted', async () => {
+    const version = craftSignal(0);
+    const { first, Answers } = answers();
+    const { alive, track } = tracked();
+    await displayed(function* () {
+      track();
+      if (version() < 2) return true;
+      return allow(yield* Answers.one());
+    });
+    expect(alive).toEqual([true, true]);
+    version.set(1);
+    expect(alive).toEqual([true, false, true]);
+    version.set(2);
+    version.set(3);
+    expect(alive).toEqual([true, false, false, false, true]);
+    first.set(true);
+    await flush();
+    expect(alive).toEqual([true, false, false, false, true]);
+
+    await router().navigateByUrl('/other');
+    await flush();
+    expect(alive).toEqual([false, false, false, false, false]);
+  });
+
+  it.each(['read by the guard', 'read by a computed of the guard'])(
+    'does not own a shared service first %s',
+    async (reader) => {
+      const { role, owner, rights, Perm } = liveSources();
+      const version = craftSignal(0);
+      const outlet = await displayed(function* () {
+        if (role() === 'admin') return true;
+        version();
+        if (reader === 'read by the guard') {
+          return allow((yield* Perm.rights.settledValue()).pro);
+        }
+        const pro = yield* craftComputed('pro', function* () {
+          return (yield* Perm.rights.settledValue()).pro;
+        });
+        return allow(yield* pro());
+      });
+      role.set('guest');
+      await flush();
+      rights.last().ok(true);
+      await flush();
+      version.set(1);
+      await flush();
+      expect(rights.loads).toHaveLength(1);
+
+      owner.set('someone else');
+      await flush();
+      expect(rights.loads).toHaveLength(2);
+      rights.last().ok(false);
+      await flush();
+
+      expect(screen(outlet)).toBe('/login loaded Login');
+    },
+  );
+
+  it('does not own what a shared service creates for it', async () => {
+    const { byId, id, Users } = liveSources();
+    const version = craftSignal(0);
+    const outlet = await displayed(function* () {
+      if (version() === 0) return true;
+      return allow(yield* Users.current());
+    });
+    // The service is there: the next run is the first to ask for `b` and `c`.
+    CraftTestBed.runInCraftContext(() => craftUse(Users()));
+    version.set(1);
+    await flush();
+    byId.last().ok(true);
+    await flush();
+    for (const next of ['b', 'c']) {
+      id.set(next);
+      await flush();
+      byId.last().ok(true);
+      await flush();
+    }
+    version.set(2);
+    await flush();
+    expect(byId.loads).toHaveLength(3);
+    expect(screen(outlet)).toBe('/page loaded Page');
+
+    id.set('b');
+    await flush();
+    id.set('d');
+    await flush();
+    byId.last().ok(false);
+    await flush();
+    expect(screen(outlet)).toBe('/login loaded Login');
+  });
+
+  it('does not own the resource a shared query creates when the guard calls it', async () => {
+    type Ask = { text: string; page: number };
+    const { Search } = craftService(
+      { name: 'Search', providedIn: 'global' },
+      function* () {
+        yield* query('byText', {
+          method: (ask: Ask) => ask,
+          identifier: ({ text }: Ask) => text,
+          equalParams: 'default',
+          loader: async ({ params }: { params: Ask }) =>
+            `${params.text} ${params.page}`,
+        });
+      },
+    );
+    const version = craftSignal(0);
+    await displayed(function* () {
+      const search = yield* Search();
+      if (version() === 1) {
+        untracked(() =>
+          rawReactiveFacade(search.byText).call({ text: 'x', page: 1 }),
+        );
+      }
+      return true;
+    });
+    version.set(1);
+    await flush();
+    version.set(2);
+    await flush();
+    const { byText } = CraftTestBed.runInCraftContext(() => craftUse(Search()));
+    const selected = rawReactiveFacade(byText).select('x');
+    const resource = selected && rawReactiveFacade(selected);
+    expect(resource?.value()).toBe('x 1');
+    // A released resource does not load again.
+    rawReactiveFacade(byText).call({ text: 'x', page: 2 });
+    await flush();
+    expect(resource?.value()).toBe('x 2');
+  });
+
+  it('stays for the page when it comes from the entry', async () => {
+    const id = craftSignal('a');
+    const seen: string[] = [];
+    let entry: (() => unknown) | undefined;
+    await displayed(function* () {
+      const me = yield* query('inline', {
+        params: () => id(),
+        loader: async ({ params }: { params: string }) => {
+          seen.push(params);
+          return params;
+        },
+      });
+      const raw = rawReactiveFacade(me);
+      entry ??= () => raw.value();
+      yield* me.settledValue();
+      return { me };
+    });
+    id.set('b');
+    await flush();
+    id.set('c');
+    await flush();
+
+    expect(entry?.()).toBe('c');
+  });
+
+  it.each(['replaced', 'left'])(
+    'stays for the exception handler when the run is %s before it runs',
+    async (how) => {
+      const role = craftSignal('admin');
+      const version = craftSignal(0);
+      const { alive, track } = tracked();
+      const handled: boolean[][] = [];
+      await displayed(
+        function* () {
+          track();
+          version();
+          if (role() === 'admin') return true;
+          return craftException({ _tag: 'NOT_PRO' });
+        },
+        {
+          ...goneToLogin,
+          NOT_PRO: craftExceptionHandler(function* ({ stay }) {
+            handled.push([...alive]);
+            return stay();
+          }),
+        },
+      );
+      role.set('guest');
+      if (how === 'replaced') version.set(1);
+      else void router().navigateByUrl('/other');
+      expect(handled).toEqual([]);
+      await flush();
+
+      expect(handled[0]?.[2]).toBe(true);
+      expect(alive[2]).toBe(false);
+    },
+  );
+
+  it('stays while the screen shows its exception', async () => {
+    const role = craftSignal('admin');
+    const version = craftSignal(0);
+    const { alive, track } = tracked();
+    const outlet = await displayed(
+      function* () {
+        track();
+        version();
+        if (role() === 'admin') return true;
+        return craftException({ _tag: 'NOT_PRO' });
+      },
+      {
+        ...goneToLogin,
+        NOT_PRO: craftExceptionHandler(function* ({ renderComponent }) {
+          return renderComponent({ component: Refused });
+        }),
+      },
+    );
+    role.set('guest');
+    await flush();
+    expect(screen(outlet)).toBe('/page error Refused');
+    version.set(1);
+    await flush();
+    expect(alive[2]).toBe(true);
+
+    await router().navigateByUrl('/other');
+    await flush();
+    expect(alive).toEqual(alive.map(() => false));
+  });
+
+  it('judges again even if releasing the last run fails', async () => {
+    const role = craftSignal('admin');
+    let runs = 0;
+    const outlet = await displayed(function* () {
+      // The one after the entry: the first run a change replaces.
+      if (++runs === 2) {
+        inject(DestroyRef).onDestroy(() => {
+          throw new Error('cleanup');
+        });
+      }
+      return allow(role() === 'admin');
+    });
+
+    expect(() => role.set('guest')).toThrow('cleanup');
+    await flush();
+
+    expect(screen(outlet)).toBe('/login loaded Login');
   });
 });
 
