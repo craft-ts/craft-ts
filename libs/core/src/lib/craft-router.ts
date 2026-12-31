@@ -1229,6 +1229,8 @@ function provideCraftRouterRuntime(
                 headStore,
               );
               clearChildrenLoadError(environmentInjector);
+              // The page may have navigated while being drawn.
+              if (current === generation) state.navigation.current = null;
             },
             (error: unknown) => {
               // A newer navigation replaced this one: the page does not need
