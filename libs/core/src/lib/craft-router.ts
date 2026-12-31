@@ -1094,7 +1094,7 @@ function provideCraftRouterRuntime(
       // last reached, and where the latest one led.
       let redirections: string[] = [];
       let redirectedTo: string | undefined;
-      craftWatch(() => {
+      const watching = craftWatch(() => {
         const nextLocation = location();
         const current = ++generation;
         leaveNavigation?.();
@@ -1211,6 +1211,11 @@ function provideCraftRouterRuntime(
         );
         clearChildrenLoadError(environmentInjector);
         state.navigation.current = null;
+      });
+      inject(DestroyRef).onDestroy(() => {
+        // What is still on its way must not move the address any more.
+        generation++;
+        watching.destroy();
       });
       return match;
     }) as unknown as CraftSignal<CraftMatch | null>) as unknown as Provider,
