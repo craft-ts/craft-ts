@@ -35,6 +35,8 @@ import {
   type CraftPrimitiveGen,
   type InsertionOutputs,
   type NamedCraftPrimitiveGen,
+  type RefuseReservedMembers,
+  type ShortcutReservedMemberName,
 } from './craft-primitive-gen';
 import type {
   CompleteServiceDependencyMapFromYielded,
@@ -522,7 +524,11 @@ export function queryParams<
     InsertionOutputs<Insertion1Yielded>,
     {},
     Insertion1Yielded
-  >,
+  > &
+    RefuseReservedMembers<
+      Insertion1Yielded,
+      ShortcutReservedMemberName | 'exceptions' | 'hasException'
+    >,
 ): NamedCraftPrimitiveGen<
   Name,
   QueryParamsOutput<

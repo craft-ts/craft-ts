@@ -2,11 +2,7 @@ import { isIteratorLike } from './craft-generator-markers';
 import { isCraftSignal, type CraftSignal as Signal } from './host/craft-signal';
 import { inject, type CraftToken, type Provider } from './host/craft-compat';
 import type { SourceBranded } from './util/util';
-import type {
-  CraftSettledBrand,
-  CraftSettledReadMarkers,
-  SettledOriginsOf,
-} from './craft-settled';
+import type { CraftReadMarkersOf } from './craft-settled';
 import {
   ɵinsertionMarker,
   type CraftInsertionMarkerRequest,
@@ -388,23 +384,7 @@ export type YieldableReactiveSignal<
 > = YieldableReactiveValue<
   Value extends Signal<infer State> ? State : never,
   Name,
-  Value extends CraftSettledBrand<
-    infer Source,
-    infer Exceptions,
-    infer ReloadSources,
-    infer IdleSources,
-    string,
-    infer DataSources
-  >
-    ? CraftSettledReadMarkers<
-        Source,
-        Exceptions,
-        ReloadSources,
-        IdleSources,
-        SettledOriginsOf<Value>,
-        DataSources
-      >
-    : never
+  CraftReadMarkersOf<Value>
 > &
   SignalExtraMembers<Value>;
 
@@ -428,7 +408,7 @@ export type YieldableReactiveAction<Action extends (...args: any[]) => any> = ((
 
 /** Recursively restores the raw signal-shaped contract used by Craft internals. */
 export type RawReactiveProperties<Shape> =
-  Shape extends YieldableReactiveValue<infer Value, any>
+  Shape extends YieldableReactiveValue<infer Value, any, unknown>
     ? Signal<Value>
     : Shape extends { readonly [RAW_REACTIVE_ACTION]: infer Action }
       ? Action
@@ -449,7 +429,7 @@ export type YieldableReactiveProperties<Shape> = Shape extends SourceBranded
   ? Shape extends Signal<any>
     ? YieldableReactiveSignal<Shape, string>
     : Shape
-  : Shape extends YieldableReactiveValue<any, any>
+  : Shape extends YieldableReactiveValue<any, any, unknown>
     ? Shape
     : Shape extends Signal<any>
       ? YieldableReactiveSignal<Shape, string>
@@ -477,13 +457,13 @@ export type YieldableReactiveObject<Shape> = {
         ? YieldableReactiveSignal<Shape[Key], Key extends string ? Key : string>
         : Shape[Key]
       : Shape[Key] extends Signal<any>
-        ? Shape[Key] extends YieldableReactiveValue<any, any>
+        ? Shape[Key] extends YieldableReactiveValue<any, any, unknown>
           ? Shape[Key]
           : YieldableReactiveSignal<
               Shape[Key],
               Key extends string ? Key : string
             >
-        : Shape[Key] extends YieldableReactiveValue<any, any>
+        : Shape[Key] extends YieldableReactiveValue<any, any, unknown>
           ? Shape[Key]
           : Shape[Key] extends (...args: any[]) => any
             ? Key extends 'select' | 'selectOrCreate'

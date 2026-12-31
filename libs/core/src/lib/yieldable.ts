@@ -144,7 +144,7 @@ type YieldsOfMethod<Fn> = Fn extends {
 export type YieldableInsertionMethodOf<Fn> =
   Fn extends NonYieldableInsertionMethod<any, any>
     ? Fn
-    : Fn extends YieldableReactiveValue<any, any>
+    : Fn extends YieldableReactiveValue<any, any, unknown>
       ? Fn
       : Fn extends Signal<any>
         ? Fn

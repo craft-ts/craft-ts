@@ -2,6 +2,71 @@
 
 ### ⚠️ Breaking changes
 
+- **core: reading a member through its service keeps the obligations of its
+  source.** A `craftComputed` of a service, or a generator binding, that read a
+  derived value as `yield* View.rows()` compiled without any `asyncStateNode` or
+  `catchNode`, although the source could still be loading or fail. The template
+  now asks for them, and the message names the source to answer (`list` below).
+
+  ```ts
+  // View.rows is a craftComputed reading Users.list.settledValue()
+
+  // before: compiles, nothing answers the loading of `list`
+  div([ul(forNode(View.rows, track, row))]);
+
+  // after: answer the source where the derived value is rendered
+  div([
+    asyncStateNode(Users.list, { busy: () => p('Loading…') }),
+    ul(forNode(View.rows, track, row)),
+  ]);
+  ```
+
+  When something else already guarantees the value (a route that holds until it
+  is settled), say so: `asyncStateNode(Users.list, { busy: noFeedback('…') })`.
+  Exception codes are asked for the same way, with a `catchNode` or an
+  `exception` handler.
+
+  Event handlers and the `method` of a `mutation` that read through a service
+  are concerned too, although they render nothing. Answer the loading on the
+  template with `noFeedback`. An exception code takes two answers: catch it in
+  the handler with `catchTag`, and give the source an `exception` handler.
+
+  ```ts
+  // before: compiles
+  button({ *click() { yield* select(yield* View.rows()); } }, 'Pick');
+
+  // after
+  div([
+    asyncStateNode(Users.list, { busy: noFeedback('the button waits') }),
+    button({ *click() { yield* select(yield* View.rows()); } }, 'Pick'),
+  ]);
+  ```
+
+  Route guards (`canActivate`, `canMatch`) and the `params` of a `query` that a
+  route holds with `holdUntil` are concerned for exception codes: reading a value
+  that can raise `NOT_FOUND` now asks the route for a `craftExceptionHandler` of
+  that code (`ERROR_unhandled_or_extra_route_exceptions`).
+
+- **core: a `state` or `queryParams` member cannot take a name its readers could
+  not reach.** `apply`, `bind`, `toString`, `then`, `__proto__`, `exceptions`,
+  `hasException` and, for `state` only, `hasSchema` are refused where they are
+  declared, and the message names the member. Through the service, such a member
+  compiled and then did nothing, or read the value the primitive sets itself.
+  `apply`, `bind`, `toString` and `then` did work from the reference inside the
+  service: rename them too.
+
+  ```ts
+  // before: compiles, a click on `Level.level.apply()` writes nothing
+  yield* craftMethod('apply', function* () {
+    yield* set(5);
+  });
+
+  // after
+  yield* craftMethod('applyLevel', function* () {
+    yield* set(5);
+  });
+  ```
+
 - **core: effects created in the same turn as a `state` run in the order they
   have when created later.** Creating a named state read its value once, to
   name its members. Until the end of that turn, the effects that read the value
@@ -24,6 +89,9 @@
 
 ### 🩹 Fixes
 
+- **core: an async derived value exposed under another name can be read.**
+  `craftExpose('total', count)` in the insertion of a `state` or a `query` typed
+  the member `never` for `yield* s.total()`.
 - **A route exception handler with a type argument is named.**
   `craftExceptionHandler<E>(…)` forgets what the handler returns, and the
   application was refused for the unknown dependency contract of a component,

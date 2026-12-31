@@ -213,6 +213,13 @@ whose second argument is that source — not a second `state` kept in sync by an
 effect. [`assertCraftEffectNoImperativeSync`](/guide/testing/architecture#assertcrafteffectnoimperativesync)
 fails the architecture suite when an effect writes another primitive.
 
+**Some member names are refused.** A state is a function, and its own members
+cannot be named `apply`, `bind`, `toString`, `then`, `__proto__`, `exceptions`,
+`hasException` or `hasSchema`: a reader of the service would not reach them. The
+insertion that declares one does not compile, and the message names it. The same
+goes for `queryParams`, where only `hasSchema` is free. A name computed at run
+time (`string`) is not checked.
+
 **Keep slices granular.** One `state` per coherent concern. A single object
 holding five unrelated things makes every consumer depend on all five.
 
