@@ -1,3 +1,13 @@
+## Unreleased
+
+### 🩹 Fixes
+
+- **A route exception handler with a type argument is named.**
+  `craftExceptionHandler<E>(…)` forgets what the handler returns, and the
+  application was refused for the unknown dependency contract of a component,
+  even when the handler only redirected. It is still refused, and the message now
+  says to remove the type argument.
+
 ## 0.26.0 (2026-12-30)
 
 ### 🚀 Features

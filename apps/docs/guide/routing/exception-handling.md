@@ -251,6 +251,11 @@ Declared business exceptions remain routable in both forms.
 **A handler cannot suspend.** It may `yield*` services, but not
 `craftUntilSettled` / `craftUntilDefined`.
 
+**A handler takes no type argument.** The exception is inferred from the code
+the handler is declared under. With one (`craftExceptionHandler<E>(…)`),
+TypeScript cannot infer what the handler returns, so the application refuses to
+start and names the handler to correct.
+
 **Over-covering is an error too.** A handler for a code nothing can produce fails
 the exhaustiveness assert, same as a missing one.
 

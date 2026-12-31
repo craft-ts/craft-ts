@@ -95,6 +95,7 @@ import type {
   CraftExceptionComponentInput,
   CraftPendingComponentInput,
   CraftExceptionHandler,
+  CraftExceptionOutcome,
   RouteExceptionUnion,
 } from './craft-route-exceptions';
 import { getServiceMetaData, ɵcraftValueService } from './craft-service';
@@ -2286,12 +2287,29 @@ type RouteScreenNeeds<RouteDefinition> =
               ? never
               : CraftScreenNeed<
                   Component,
-                  `${Extract<Code, string>} screen`,
+                  `${Extract<Code, string>} ${HandlerScreenKind<Handlers[Code]>}`,
                   'CraftGlobalError'
                 >
             : never;
         }[keyof Handlers]
       : never);
+
+/**
+ * What a handler's screen is called. A handler whose return type was forgotten
+ * (a type argument on `craftExceptionHandler` leaves the other one to its
+ * default) is named apart, so the message can say what to correct.
+ */
+type HandlerScreenKind<Handler> = Handler extends (
+  ...args: never[]
+) => Generator<infer Yielded, infer Outcome, never>
+  ? IsAnyContract<Yielded> extends true
+    ? 'screen'
+    : unknown extends Yielded
+      ? CraftExceptionOutcome extends Outcome
+        ? 'exception handler'
+        : 'screen'
+      : 'screen'
+  : 'screen';
 
 /** The components a handler gives to `renderComponent(...)`. */
 type RenderedByHandler<Handler> = Handler extends (
