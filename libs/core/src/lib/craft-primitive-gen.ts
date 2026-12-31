@@ -392,9 +392,9 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
   ref: Ref,
   options?: {
     /**
-     * `false` for a ref that is already named and must not be read at
-     * creation — reading the members of a computed's reactive value
-     * evaluates it (`craftComputed`, `craftMethod`, `craftEffect`).
+     * `false` for a ref whose members are named elsewhere and must not be read
+     * at creation — reading the members of a reactive value evaluates it
+     * (`state`, `craftComputed`, `craftMethod`, `craftEffect`).
      */
     markMembers?: boolean;
   },
