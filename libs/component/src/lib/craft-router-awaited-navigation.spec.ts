@@ -446,14 +446,14 @@ describe('a wait closed by something else', () => {
   it('true to the navigation shown when a listener navigates at NavigationStart', async () => {
     const app = await setup(page({}));
     let inner: ReturnType<typeof app.go> | undefined;
-    const listening = app.router.events.subscribe((event) => {
+    const listening = app.router.events?.subscribe((event) => {
       if (event.type === 'NavigationStart' && event.url === '/p') {
         inner ??= app.go('/other');
       }
     });
     const outer = app.go('/p');
     await app.settle();
-    listening.unsubscribe();
+    listening?.unsubscribe();
     expect(outer).toEqual({ value: true, view: 'PAGE', url: '/p' });
     expect(inner?.value).toBe(false);
   });
@@ -462,11 +462,11 @@ describe('a wait closed by something else', () => {
     const app = await setup(page({ canActivate: accept }));
     const answer = app.go('/p');
     await app.settle();
-    const listening = app.router.events.subscribe(() => {
+    const listening = app.router.events?.subscribe(() => {
       throw new Error('listener boom');
     });
     expect(() => app.router.navigateByUrl('/p')).toThrow('listener boom');
-    listening.unsubscribe();
+    listening?.unsubscribe();
     await app.open();
     expect(answer.value).toBe(true);
   });
