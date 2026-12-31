@@ -176,7 +176,7 @@ it('an outlet inside a page runs again without drawing its parent again', async 
 });
 
 it('a bounded ping-pong with View Transitions', async () => {
-  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   let sent = 0;
   const sending = (text: string, address: string) =>
     craftComponent(`EffectsSending${count++}`, function* () {

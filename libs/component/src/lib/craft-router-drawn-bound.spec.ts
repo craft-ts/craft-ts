@@ -132,7 +132,8 @@ function pingPong(limit: number, guarded = false) {
 
 /** Where `sent` navigations from `/p` end. */
 const endOf = (sent: number) => (sent % 2 ? ['/q', 'Q'] : ['/p', 'P']);
-const errorsOf = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+const errorsOf = () =>
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
 const bounded = (errors: ReturnType<typeof errorsOf>) =>
   errors.mock.calls.filter((call) =>
     String(call).includes('while being drawn'),
@@ -275,6 +276,7 @@ describe('a server page that navigates at every drawing to a refused page', () =
 
     expect(rootHtml).toContain('START');
     expect(guards).toBeLessThanOrEqual(21);
+    expect(bounded(errors)).toHaveLength(1);
   });
 });
 
