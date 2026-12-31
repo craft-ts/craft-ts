@@ -18,7 +18,7 @@ import {
 import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
 import {
-  evaluateCraftGuardSync,
+  ɵwatchCraftLiveGuard,
   type RouteChainOutcome,
 } from './craft-guard-runtime';
 import {
@@ -1303,32 +1303,31 @@ export class CraftRouterOutletController {
     for (const level of levelsToRun(scope.levels)) {
       const { guard, reactiveGuards } = level.meta;
       if (reactiveGuards === false || !guard) continue;
-      const watch = runInCraftContext(level.injector, () =>
-        craftWatch(() => {
+      const watch = ɵwatchCraftLiveGuard(
+        () => {
           const { route, state } = stepSnapshots(
             untracked(level.match),
             level.reads,
           );
-          const result = evaluateCraftGuardSync(
-            guard(route as never, state as never),
-            level.injector,
-            level.awaited,
-          );
-
-          if (this._frozen) return;
+          return guard(route as never, state as never);
+        },
+        level.injector,
+        level.awaited,
+        (result) => {
+          if (this._frozen) return undefined;
           if (result.kind === 'refused') {
             const { outcome } = result;
             untracked(() => this.applyOutcome(outcome, level));
-            return;
+            return undefined;
           }
-          if (result.kind !== 'exception') return;
+          if (result.kind !== 'exception') return undefined;
 
           // As above: what the handling reads, the address first, is not what
           // the guard depends on.
-          untracked(
-            () => void this.handleReactiveException(result.exception, level),
+          return untracked(() =>
+            this.handleReactiveException(result.exception, level),
           );
-        }),
+        },
       );
       this._reactiveWatches.push(watch);
     }
@@ -1432,10 +1431,11 @@ export class CraftRouterOutletController {
     });
   }
 
+  /** Answers whether the exception is on screen from now on. */
   private async handleReactiveException(
     exception: AnyCraftException,
     level: CraftRouteLevel & { readonly meta: CraftRouteMeta },
-  ): Promise<void> {
+  ): Promise<boolean> {
     const navId = this._navId;
     this._refusalsUnderWay++;
     try {
@@ -1451,7 +1451,13 @@ export class CraftRouterOutletController {
         'active',
       );
       // Left meanwhile: the answer is about a page that is gone.
-      if (this._navId === navId) this.applyOutcome(outcome, level, true);
+      if (this._navId !== navId) return false;
+      this.applyOutcome(outcome, level, true);
+      return (
+        outcome.kind === 'render' ||
+        outcome.kind === 'global' ||
+        outcome.kind === 'thrownError'
+      );
     } finally {
       this._refusalsUnderWay--;
       // The page stays: what made it leave by itself in the meantime counts.

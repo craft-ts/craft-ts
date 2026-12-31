@@ -5,8 +5,17 @@
 - **core: a route guard that reads `settledValue()` waits for the data.**
   `yield* query.settledValue()` in `canMatch`, `canActivate` or `holdUntil`
   compiled, then left a blank screen with no error when the value was not there
-  yet. The stage now waits, then goes on from that read. A live `canActivate`
-  follows the shared sources it read on entry.
+  yet. The stage now waits, then goes on from that read, and a server render
+  starts each query it waits for. A live `canActivate` does the same with a
+  source it meets after the page is displayed, then follows it. A failure of the
+  source is raised at the read, where `try` and `catchTag` take it. An answer
+  that also changes what the guard read before the wait starts a new judgement
+  instead of closing the page with the old one.
+- **core: a live guard releases what it created.** A query created in the body
+  of a live `canActivate` stayed active until the page was left, so each change
+  loaded one more query than the last. It is now released when the guard runs
+  again or the page is left. What the guard created on entry stays with the
+  page, and shared services are not touched.
 
 ### ⚠️ Breaking changes
 

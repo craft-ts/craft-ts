@@ -5,6 +5,7 @@ import {
   untracked,
 } from './host/craft-compat';
 import type { CraftRouter, CraftUrlTree } from './craft-router';
+import { runCraftCleanups } from './lifecycle';
 
 /**
  * The router surface the route chain actually uses — the three navigation
@@ -26,14 +27,19 @@ import {
   type CraftRoutePhase,
 } from './craft-route-exceptions';
 import { isGenerator, isGuardAwaitRequest } from './craft-generator-runtime';
-import { isCraftNotSettled, ɵwithSettledReadObserver } from './craft-settled';
+import { isCraftNotSettled } from './craft-settled';
+import { craftSignal, craftWatch } from './host/craft-signal';
 import { ɵinjectCraftPlatform } from './craft-platform';
-import { ɵwithActiveReactiveReader } from './reactive-read';
+import {
+  ɵwithActiveReactiveReader,
+  type ReactiveReadRequest,
+} from './reactive-read';
 import { waitUntilTrue } from './stream-kernel';
 import {
   driveCraftProgramAsync,
   isResourceSettled,
   pumpCraftProgramSync,
+  ɵretriedYield,
   type CraftProgramPumpOptions,
   type CraftProgramSettledStep,
   type CraftProgramStep,
@@ -47,10 +53,19 @@ const GUARD_PUMP_OPTIONS: CraftProgramPumpOptions = {
   invalidYieldErrorMessage: GUARD_INVALID_YIELD_ERROR_MESSAGE,
 };
 
+/** What keeps a read from answering: `undefined` once it no longer suspends. */
+function suspensionOf({ identity, read }: ReactiveReadRequest) {
+  try {
+    ɵwithActiveReactiveReader(identity, read);
+  } catch (failure) {
+    if (isCraftNotSettled(failure)) return failure;
+  }
+  return undefined;
+}
+
 /**
  * At the entry of a page, and in a `redirectTo`, a read that has no value yet suspends the stage, then
- * is made again. `awaited` is told every source the stage reads that way, one
- * already there included.
+ * is made again.
  */
 export function ɵentryPumpOptions(
   injector: CraftInjector,
@@ -59,60 +74,25 @@ export function ɵentryPumpOptions(
   return {
     ...GUARD_PUMP_OPTIONS,
     onSettleAwait: (key) => awaited?.add(key),
-    readReactive: ({ identity, read }, resolve) => {
+    readReactive: (request, resolve) => {
       try {
-        return {
-          value: ɵwithSettledReadObserver(
-            (notice) => awaited?.add(notice),
-            resolve,
-          ),
-        };
+        return { value: resolve() };
       } catch (error) {
         if (!isCraftNotSettled(error)) throw error;
         // A server render starts a query only when something needs it.
         runInCraftContext(injector, () =>
           ɵinjectCraftPlatform(),
         )?.serverResources?.decide(error.source, 'block');
-        // Over once the read no longer suspends, whatever it then gives: a
-        // resolved source may still be held back, and a computed may go on to
-        // wait for another one.
-        const readable = computed(() => {
-          try {
-            ɵwithActiveReactiveReader(identity, read);
-          } catch (failure) {
-            return !isCraftNotSettled(failure);
-          }
-          return true;
+        // Over once the read no longer suspends, whatever it then gives, since a
+        // resolved source may still be held back. Over too when it suspends on
+        // another source, which a computed reads next: that one must be decided
+        // in its turn.
+        const moved = computed(() => {
+          const now = suspensionOf(request);
+          return !now || now.source !== error.source;
         });
-        return { retryAfter: waitUntilTrue(readable, injector) };
+        return { retryAfter: waitUntilTrue(moved, injector) };
       }
-    },
-  };
-}
-
-/**
- * A live run follows what the page waited for when it was entered. A source it
- * did not know, such as a query the guard creates at each run, is probed without
- * subscribing to it: following it would start the next one, without end.
- */
-function livePumpOptions(
-  awaited: ReadonlySet<object>,
-): CraftProgramPumpOptions {
-  return {
-    ...GUARD_PUMP_OPTIONS,
-    readReactive: ({ identity, read }, resolve) => {
-      try {
-        untracked(() => ɵwithActiveReactiveReader(identity, read));
-      } catch (error) {
-        if (
-          isCraftNotSettled(error) &&
-          error.settledNotice &&
-          !awaited.has(error.settledNotice)
-        ) {
-          throw error;
-        }
-      }
-      return { value: resolve() };
     },
   };
 }
@@ -193,13 +173,30 @@ export type CraftGuardSyncResult =
 // the guard already waited for when the page was entered. Any other one is new
 // at each run, such as a query the guard creates: following it would start the
 // next one, without end. It is not even read, so that nothing subscribes to it.
+//
+// A read that has no value yet throws `CraftNotSettled` and leaves the program
+// on its `yield`: `suspended` is told which one. It is probed without
+// subscribing, so that the run which creates a query is not the one its answer
+// starts again.
 function pumpPastSettled(
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   awaited: ReadonlySet<object>,
+  resume: unknown,
+  suspended: ((request: ReactiveReadRequest) => void) | undefined,
 ): CraftProgramStep {
-  const options = livePumpOptions(awaited);
-  let step = pumpCraftProgramSync(iterator, injector, options);
+  const options: CraftProgramPumpOptions = {
+    ...GUARD_PUMP_OPTIONS,
+    readReactive: (request, resolve) => {
+      const waiting = untracked(() => suspensionOf(request));
+      if (waiting) {
+        suspended?.(request);
+        throw waiting;
+      }
+      return { value: resolve() };
+    },
+  };
+  let step = pumpCraftProgramSync(iterator, injector, options, resume);
   while (step.kind === 'await') {
     const { request } = step;
     if (
@@ -220,13 +217,17 @@ function pumpPastSettled(
  * re-check. Pumping the generator reads the craft signals it yields synchronously,
  * so an enclosing `effect` tracks them. A `craftUntilSettled` or
  * `craftUntilDefined` on a resource waited for at entry is passed once settled;
- * any other await yields `'pending'` (no suspension).
+ * any other await, and a read without a value yet, yield `'pending'`.
  */
 export function evaluateCraftGuardSync(
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   /** What the guard waited for when the page was entered. */
   awaited: ReadonlySet<object> = new Set(),
+  /** Goes on with a run left on a read. */
+  resume?: unknown,
+  /** Told the read the run is left on, without a value yet. */
+  suspended?: (request: ReactiveReadRequest) => void,
 ): CraftGuardSyncResult {
   let step: CraftProgramStep;
   try {
@@ -240,7 +241,7 @@ export function evaluateCraftGuardSync(
       },
       () =>
         runInCraftContext(injector, () =>
-          pumpPastSettled(iterator, injector, awaited),
+          pumpPastSettled(iterator, injector, awaited, resume, suspended),
         ),
     );
   } catch (error) {
@@ -267,6 +268,150 @@ export function evaluateCraftGuardSync(
     ? { kind: 'refused', outcome: refusal }
     : { kind: 'valid', value: step.value };
 }
+
+/**
+ * Judges a guard again after each change, its page on screen. A run that meets a
+ * read without a value stays on it and goes on from there once it answers: what
+ * it already did, a query it created included, is not done again. A change to
+ * anything it read before gives that run up and starts a new one.
+ *
+ * What answers a read may also change what the run read before it, in any order:
+ * the run goes on in a microtask, once every watch has seen the change, and only
+ * if none of them gave it up.
+ *
+ * What a run creates lives in an injector of its own, released once the run is
+ * replaced, given up, or the page left. A shared service it is the first to ask
+ * for belongs to the injector that provides it, and stays.
+ */
+export function ɵwatchCraftLiveGuard(
+  start: () => Generator<unknown, unknown, unknown>,
+  injector: CraftInjector,
+  awaited: ReadonlySet<object> | undefined,
+  /**
+   * What it returns keeps alive what the run created: an exception may hold a
+   * query of the guard. `true` leaves it to `injector`, for an exception that
+   * stays on screen.
+   */
+  decide: (result: CraftGuardSyncResult) => Promise<boolean> | undefined,
+): { destroy(): void } {
+  const restarts = craftSignal(0);
+  let current: LiveGuardRun | undefined;
+  const giveUp = () => {
+    const run = current;
+    current = undefined;
+    if (!run) return;
+    untracked(() =>
+      runCraftCleanups([
+        ...run.waits.map((wait) => () => wait.destroy()),
+        () => {
+          if (!run.deciding) run.scope.destroy();
+        },
+      ]),
+    );
+  };
+
+  const settle = (run: LiveGuardRun, result: CraftGuardSyncResult) => {
+    const decided = (kept: boolean) => {
+      run.deciding = kept;
+      if (!kept && run !== current) run.scope.destroy();
+    };
+    let decision: Promise<boolean> | undefined;
+    run.deciding = true;
+    try {
+      decision = decide(result);
+    } finally {
+      if (!decision) decided(false);
+    }
+    void decision?.then(decided, (error) => {
+      decided(false);
+      throw error;
+    });
+  };
+
+  const advance = (
+    run: LiveGuardRun,
+    iterator: Generator<unknown, unknown, unknown>,
+    resume?: unknown,
+  ) => {
+    let request: ReactiveReadRequest | undefined;
+    const result = evaluateCraftGuardSync(
+      iterator,
+      run.scope,
+      awaited,
+      resume,
+      (left) => (request = left),
+    );
+    // The guard itself may have left the page.
+    if (run !== current) return;
+    if (request) waitFor(run, iterator, request);
+    else settle(run, result);
+  };
+
+  const waitFor = (
+    run: LiveGuardRun,
+    iterator: Generator<unknown, unknown, unknown>,
+    request: ReactiveReadRequest,
+  ) => {
+    const ready = computed(() => !suspensionOf(request));
+    const due = craftSignal(false);
+    let scheduled = false;
+    let resumed = false;
+    const wait = craftWatch(() => {
+      if (!due()) {
+        if (scheduled || !ready()) return;
+        scheduled = true;
+        queueMicrotask(() => {
+          if (run === current) due.set(true);
+        });
+        return;
+      }
+      // Something read since the wait has changed.
+      if (resumed) {
+        restarts.set(untracked(restarts) + 1);
+        return;
+      }
+      resumed = true;
+      advance(run, iterator, ɵretriedYield(request));
+    });
+    run.waits.push(wait);
+  };
+
+  const watch = runInCraftContext(injector, () =>
+    craftWatch(() => {
+      restarts();
+      // The page is being taken down.
+      if (injector.destroyed) return;
+      try {
+        giveUp();
+      } finally {
+        // A cleanup that fails does not spare the guard its new judgement.
+        current = {
+          scope: CraftInjector.create({
+            providers: [],
+            parent: injector,
+            name: 'CraftLiveGuardRun',
+          }),
+          waits: [],
+          deciding: false,
+        };
+        advance(current, start());
+      }
+    }),
+  );
+  return {
+    destroy: () => runCraftCleanups([() => watch.destroy(), giveUp]),
+  };
+}
+
+/** One judgement of a live guard. */
+type LiveGuardRun = {
+  /** Owns what the guard creates during it. */
+  readonly scope: CraftInjector;
+  /** The watches that carry it on, one for each wait it met. */
+  readonly waits: { destroy(): void }[];
+  /** What it decided still needs what it created. */
+  deciding: boolean;
+};
 
 // ---------------------------------------------------------------------------
 // Non-blocking route chain driver.
