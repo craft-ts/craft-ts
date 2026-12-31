@@ -229,7 +229,8 @@ export async function expectRouteToSettle(
       );
       if (!router)
         throw new Error('expectRouteToSettle: no router is provided.');
-      await router.navigateByUrl(url);
+      // Not awaited: a page that waits, for ever maybe, is judged as it is.
+      void router.navigateByUrl(url);
     },
   });
 }

@@ -95,6 +95,17 @@ describe('page actor', () => {
     expect(result.error).toContain('ambiguous');
   });
 
+  it('does not wait for ever on the answer of a goto', async () => {
+    const root = page('<button data-craft-name="a">A</button>');
+    const result = await applyCraftPageActions(
+      root,
+      [{ goto: '/held' }, { id: 'a' }],
+      () => new Promise(() => undefined),
+      { timeoutMs: 100 },
+    );
+    expect(result).toEqual({});
+  });
+
   it('reads the visible notices: alerts, status, live regions, error and notice texts', () => {
     const root = page(`
       <div role="alert">  Paiement   refusé  </div>

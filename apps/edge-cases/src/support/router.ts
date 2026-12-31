@@ -46,9 +46,9 @@ export async function mountRouter(
     () => ɵinjectCraftRouterRuntime()!,
   );
   const go = async (to: string) => {
-    const result = await router.navigateByUrl(to);
+    // Pas attendue : la réponse vient avec la page, que des tests retiennent.
+    void router.navigateByUrl(to);
     await settleRouter(rendered.flush);
-    return result;
   };
   const text = () => rendered.element.textContent ?? '';
   return { rendered, router, go, text, location: () => window.location.pathname + window.location.search };

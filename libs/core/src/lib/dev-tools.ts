@@ -15,6 +15,7 @@ import {
 import { collectCraftPageControls } from './dev-tools-page-actor';
 import { provideCraftDevToolsHook } from './dev-tools-hook';
 import { ɵprovideCraftFunctionRegistry } from './dev-tools-registry';
+import { ɵcraftNavigationWithin } from './craft-navigation-within';
 import { ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { ɵcraftRandomUUID } from './craft-random-runtime';
 import { ɵmarkCraftDevToolingSocket } from './craft-dev-tooling-sockets';
@@ -193,7 +194,12 @@ function provideCraftMcpPageBridge(
     const destroyRef = inject(DestroyRef);
     const router = ɵinjectCraftRouterRuntime();
     const navigate = async (path: string): Promise<void> => {
-      if (router) await router.navigateByUrl(path);
+      // A page can wait for ever: the bridge answers with what it shows.
+      if (router)
+        await ɵcraftNavigationWithin(
+          router.navigateByUrl(path),
+          NAVIGATION_ANSWER_LIMIT_MS,
+        );
       else globalThis.location.assign(path);
     };
     destroyRef.onDestroy(
@@ -201,6 +207,8 @@ function provideCraftMcpPageBridge(
     );
   });
 }
+
+const NAVIGATION_ANSWER_LIMIT_MS = 5_000;
 
 /** How long registry changes are batched before one snapshot is sent. */
 const SNAPSHOT_DELAY_MS = 250;

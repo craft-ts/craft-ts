@@ -1,5 +1,6 @@
 import { maskForAgent, maskTextForAgent } from './guided-resume-agent-view';
 import {
+  ɵcraftNavigationWithin,
   ɵinjectCraftMethodReplayRegistry,
   ɵinjectCraftPrimitiveRegistry,
 } from '@craft-ts/core/internal';
@@ -512,7 +513,7 @@ async function executeStep(
       const target = resolveValue(step['route'], context, runtime);
       if (typeof target !== 'string')
         throw new Error('goto.route must be a path.');
-      await runtime.navigate(target);
+      await ɵcraftNavigationWithin(runtime.navigate(target), timeoutMs);
       await waitFor({ route: target }, context, runtime, timeoutMs);
       return;
     }

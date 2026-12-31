@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { withProviders, craftService, query } from '@craft-ts/core';
+import {
+  withProviders,
+  craftRoutes,
+  craftService,
+  query,
+} from '@craft-ts/core';
 import { ɵloopGuardOf } from '@craft-ts/core/internal';
 import { craftComponent } from './component';
 import { div, p } from './hyperscript';
@@ -142,6 +147,24 @@ describe('expectRouteToSettle', () => {
     const { Page } = sessionsPage();
     const routes = [{ path: 'sessions', component: Page as never }];
     const report = await expectRouteToSettle(routes, '/sessions', {
+      settleMs: 100,
+    });
+    expect(report.settled).toBe(true);
+  });
+
+  it('judges a page whose guard never answers', async () => {
+    const { Page } = sessionsPage();
+    const { heldSessionsRoutes } = craftRoutes('heldSessions', [
+      {
+        path: 'sessions',
+        component: Page as never,
+        canActivate: () => new Promise<boolean>(() => undefined),
+      },
+    ] as never) as unknown as {
+      heldSessionsRoutes: { toRoutes(): object[] };
+    };
+    const routes = heldSessionsRoutes.toRoutes();
+    const report = await expectRouteToSettle(routes as never, '/sessions', {
       settleMs: 100,
     });
     expect(report.settled).toBe(true);
