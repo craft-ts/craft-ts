@@ -1,0 +1,137 @@
+import { ɵcraftAppState } from './host/craft-app-state';
+
+/** One `navigate()` or `navigateByUrl()` whose answer is not given yet. */
+export interface ɵCraftNavigationWait {
+  /** The address asked for, without its anchor. */
+  readonly address: string;
+  /** What the answer will be: the router and the outlets set it to `false`. */
+  value: boolean;
+  readonly answer: Promise<boolean>;
+  readonly resolve: (value: boolean) => void;
+}
+
+/** An address as two waits are compared: its anchor names the same page. */
+export function ɵcraftPageAddress(url: string): string {
+  const { pathname, search } = new URL(
+    `http://craft${url.startsWith('/') ? '' : '/'}${url}`,
+  );
+  return `${pathname}${search}`;
+}
+
+function createWait(address: string): ɵCraftNavigationWait {
+  let resolve!: (value: boolean) => void;
+  const answer = new Promise<boolean>((done) => (resolve = done));
+  return { address, value: true, answer, resolve };
+}
+
+/**
+ * The one wait under way of an application. It ends once the router has handled
+ * the address it shows and nothing holds any more, at the next navigation, or
+ * with the application.
+ */
+function createCraftNavigationSettle() {
+  let pending: ɵCraftNavigationWait | null = null;
+  let waiting = false;
+  let scheduled = false;
+  let destroyed = false;
+  /** Absent while nothing matches the addresses: nobody would ever answer. */
+  let location: (() => unknown) | undefined;
+  /** The location the router has handled last. */
+  let handled: unknown;
+
+  const close = (value: boolean) => {
+    const wait = pending;
+    pending = null;
+    wait?.resolve(value);
+  };
+  const idle = () => !waiting && handled === location?.();
+  /**
+   * A microtask later: a redirection, or a refusal that goes back, holds nothing
+   * for an instant between two addresses.
+   */
+  const check = () => {
+    if (!pending || scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      if (pending && idle()) close(pending.value);
+    });
+  };
+
+  return {
+    get pending() {
+      return pending;
+    },
+    watch(
+      read: () => unknown,
+      tracker: {
+        subscribeWaiting(listener: (waiting: boolean) => void): () => void;
+      },
+    ): () => void {
+      location = read;
+      destroyed = false;
+      const stop = tracker.subscribeWaiting((value) => {
+        waiting = value;
+        if (!value) check();
+      });
+      return () => {
+        stop();
+        location = undefined;
+        destroyed = true;
+        close(false);
+      };
+    },
+    handled(value: unknown): void {
+      handled = value;
+      check();
+    },
+    /** `wait`: only if the failure is about the one under way. */
+    fail(wait: ɵCraftNavigationWait | null = pending): void {
+      if (wait && wait === pending) wait.value = false;
+    },
+    close,
+    /**
+     * A navigation to `url` starts, `shown` being the address of the router.
+     * Returns what to call once the address is written: it gives the answer.
+     * `answers` is the wait of the activation a guard answers for.
+     */
+    begin(
+      url: string,
+      shown: string,
+      answers: ɵCraftNavigationWait | null | undefined,
+    ): () => Promise<boolean> {
+      const now = (value: boolean) => () => Promise.resolve(value);
+      if (!location) return now(!destroyed);
+      if (answers !== undefined) {
+        // Another activation sends the visitor elsewhere.
+        if (answers !== pending) close(false);
+        return now(true);
+      }
+      const address = ɵcraftPageAddress(url);
+      // Already on the way: the first call keeps the outcome. A guard that
+      // waited for its own page would never be answered otherwise.
+      if (
+        pending &&
+        (address === pending.address || address === ɵcraftPageAddress(shown))
+      ) {
+        return now(false);
+      }
+      close(false);
+      const wait = createWait(address);
+      pending = wait;
+      return () => {
+        if (pending === wait && idle()) close(wait.value);
+        return wait.answer;
+      };
+    },
+  };
+}
+
+export type ɵCraftNavigationSettle = ReturnType<
+  typeof createCraftNavigationSettle
+>;
+
+export const ɵCRAFT_NAVIGATION_SETTLE = ɵcraftAppState(
+  'CraftNavigationSettle',
+  createCraftNavigationSettle,
+);

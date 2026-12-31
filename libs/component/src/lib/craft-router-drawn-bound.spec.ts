@@ -399,6 +399,7 @@ describe.each([
   // A page behind a guard is drawn again for a new query: 25 queries written by
   // one page are then written again by the next, for ever.
   const loops = (guard: boolean) => guard && end === '/w?n=24';
+  const every = Array.from({ length: 25 }, (_, i) => String(i));
 
   it.each(places.filter(([, , guard]) => !loops(guard)))(
     '%s: all are followed, at each visit',
@@ -409,13 +410,13 @@ describe.each([
       if (!load) await app.go('/w');
       await app.settle();
 
-      expect([app.router.url, answers.filter(Boolean).length]).toEqual([
-        end,
-        answers.length,
-      ]);
+      // `false` also says "replaced" or "already on the way": what tells a call
+      // was followed is that the bound refused none, and that all are answered.
+      expect([app.router.url, Object.keys(answers)]).toEqual([end, every]);
+      answers.length = 0;
       await app.go('/other');
       await app.go('/w');
-      expect([app.router.url, answers.includes(false)]).toEqual([end, false]);
+      expect([app.router.url, Object.keys(answers)]).toEqual([end, every]);
       expect(bounded(errors)).toHaveLength(0);
     },
   );

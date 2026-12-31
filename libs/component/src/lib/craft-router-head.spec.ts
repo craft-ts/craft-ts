@@ -295,7 +295,8 @@ async function open(url = '/home', providers: unknown[] = []) {
     await rendered.flush();
   };
   const go = async (to: string) => {
-    await router.navigateByUrl(to);
+    // The answer comes with the page, which some of these tests hold back.
+    void router.navigateByUrl(to);
     await settle();
   };
   await settle();

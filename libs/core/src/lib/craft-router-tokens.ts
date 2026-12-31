@@ -1,4 +1,5 @@
 import { ɵcraftValueService } from './craft-service';
+import type { ɵCraftNavigationWait } from './craft-navigation-settle';
 import { ɵcraftAppState } from './host/craft-app-state';
 import type {
   CraftCompiledRoute,
@@ -54,6 +55,13 @@ export type CraftNavigationExtras = {
   preserveFragment?: boolean;
   /** Internal: the answer of a guard, which no navigation blocker may hold. */
   ɵignoreBlockers?: true;
+  /**
+   * Internal: the answer of a guard, with the wait of the activation it answers
+   * for. It does not open a wait of its own.
+   */
+  ɵanswers?: ɵCraftNavigationWait | null;
+  /** Internal: called when a navigation blocker holds this navigation. */
+  ɵonHeld?: () => void;
 };
 
 export type CraftNavigation = { extras?: CraftNavigationExtras };

@@ -168,6 +168,7 @@ const CRAFT_NAVIGATE_WHEN = ɵcraftAppState('CraftNavigateWhen', () => {
       return;
     }
     navigating = true;
+    let held = false;
     try {
       executeCraftRouterTrace(
         level.injector,
@@ -183,12 +184,15 @@ const CRAFT_NAVIGATE_WHEN = ɵcraftAppState('CraftNavigateWhen', () => {
             ...destination,
             // Nobody asked for this step: Back must not lead to it.
             replaceUrl: destination.replaceUrl ?? true,
+            ɵonHeld: () => (held = true),
           }),
-      ).then(
+      ).catch((error: unknown) => errorHandler.handleError(error));
+      // Not the answer, which waits for the page: what else is ready goes on.
+      queueMicrotask(() => {
         // Held by a blocker: the user decides, nothing else takes its place.
-        (gone) => (gone ? schedule() : ready.clear()),
-        (error: unknown) => errorHandler.handleError(error),
-      );
+        if (held) ready.clear();
+        else schedule();
+      });
     } finally {
       navigating = false;
     }

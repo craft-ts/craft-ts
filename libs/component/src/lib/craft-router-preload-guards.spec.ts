@@ -191,7 +191,8 @@ async function mount(routes: unknown[], home: unknown = Home) {
     return text();
   };
   const go = async (url: string) => {
-    await router.navigateByUrl(url);
+    // The answer comes with the page, which some of these tests hold back.
+    void router.navigateByUrl(url);
     return settle();
   };
   await settle(2);

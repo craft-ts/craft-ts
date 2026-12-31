@@ -164,6 +164,11 @@ import {
   CRAFT_ADDRESS_LEFT_LISTENERS,
 } from './craft-router-tokens';
 
+import {
+  ɵCRAFT_NAVIGATION_SETTLE,
+  ɵcraftPageAddress,
+  type ɵCraftNavigationSettle,
+} from './craft-navigation-settle';
 export {
   createBrowserHistory,
   createMemoryHistory,
@@ -1085,6 +1090,10 @@ function provideCraftRouterRuntime(
       const tracker = ɵinjectCraftRouteActivationTracker();
       const state = inject(CRAFT_ROUTER_MEMORY);
       state.match.set(match);
+      const settle = ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE);
+      inject(DestroyRef).onDestroy(
+        settle.watch(() => untracked(location), tracker),
+      );
       const addressLeft = ɵinjectCraftAppState(CRAFT_ADDRESS_LEFT_LISTENERS);
       // What the outlets still wait for belongs to the address just left.
       const leaveAddress = () =>
@@ -1184,6 +1193,7 @@ function provideCraftRouterRuntime(
             // A redirection that reaches no address ends its navigation here.
             if (current === generation && !moved) {
               state.navigation.current = null;
+              settle.fail();
             }
             redirected();
           });
@@ -1200,6 +1210,7 @@ function provideCraftRouterRuntime(
         // One pass only: the same object may come back for a later visit.
         const own = rewritten;
         rewritten = undefined;
+        settle.handled(nextLocation);
         if (nextLocation === own) return;
         const current = ++generation;
         leaveNavigation?.();
@@ -1224,6 +1235,7 @@ function provideCraftRouterRuntime(
                 clearChildrenLoadError(environmentInjector);
                 return;
               }
+              if (!resolved) settle.fail();
               commitCraftMatch(
                 match,
                 history,
@@ -1242,6 +1254,7 @@ function provideCraftRouterRuntime(
               if (current !== generation) return;
               redirections = [];
               state.navigation.current = null;
+              settle.fail();
               throw error;
             },
           );
@@ -1273,6 +1286,7 @@ function provideCraftRouterRuntime(
           return;
         }
         if (redirect(syncMatch, nextLocation, current)) return;
+        if (!syncMatch) settle.fail();
         const replaced = commitCraftMatch(
           match,
           history,
@@ -1283,7 +1297,10 @@ function provideCraftRouterRuntime(
         );
         if (replaced) {
           const after = untracked(location);
-          if (after !== nextLocation) rewritten = after;
+          if (after !== nextLocation) {
+            rewritten = after;
+            settle.handled(after);
+          }
         }
         clearChildrenLoadError(environmentInjector);
         state.navigation.current = null;
@@ -1321,6 +1338,7 @@ function provideCraftRouterRuntime(
           ɵinjectCraftRouteActivationTracker(),
           (error) => errorHandler.handleError(error),
         ),
+        ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
       );
       const win = ɵinjectCraftPlatform()?.window ?? globalThis.window;
       if (scrollRestoration && win) {
@@ -1354,6 +1372,7 @@ function createNativeCraftRouter(
   chainRunner?: typeof runCraftRouteChainAsync,
   temporal?: CraftTemporalRuntime,
   allowsDrawn: (url: string, shown: () => string) => boolean = () => true,
+  settle?: ɵCraftNavigationSettle,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
@@ -1361,9 +1380,14 @@ function createNativeCraftRouter(
   // `commit` emits the router events for Craft-initiated navigations. A
   // browser back/forward changes history without going through `commit`, so
   // report those location changes through the same event stream.
+  let address = ɵcraftPageAddress(serializeLocation(history.get()));
   history.listen((next, source) => {
-    if (source !== 'browser') return;
     const url = serializeLocation(next);
+    const left = address;
+    address = ɵcraftPageAddress(url);
+    if (source !== 'browser') return;
+    // The visitor goes elsewhere in the history: what was waited for is given up.
+    if (address !== left) settle?.close(false);
     const id = ++navigationId;
     for (const listener of listeners) {
       listener({
@@ -1485,6 +1509,7 @@ function createNativeCraftRouter(
       url !== serializeLocation(location()) &&
       gate.hold(url, extras)
     ) {
+      extras?.ɵonHeld?.();
       return Promise.resolve(false);
     }
     return commitNow(url, extras);
@@ -1504,21 +1529,33 @@ function createNativeCraftRouter(
         }
       : extras;
     navigation.current = { extras: withVt };
+    const answer = settle?.begin(
+      url,
+      untracked(() => serializeLocation(location())),
+      extras?.ɵanswers,
+    );
     const id = ++navigationId;
-    for (const listener of listeners) {
-      listener({ type: 'NavigationStart', url, navigationId: id });
+    let written = false;
+    try {
+      for (const listener of listeners) {
+        listener({ type: 'NavigationStart', url, navigationId: id });
+      }
+      if (withVt?.skipLocationChange) {
+        history.skip(url, withVt.state ?? null);
+      } else if (withVt?.replaceUrl) {
+        history.replace(url, withVt.state ?? null);
+      } else {
+        history.push(url, withVt?.state ?? null);
+      }
+      for (const listener of listeners) {
+        listener({ type: 'NavigationEnd', url, navigationId: id });
+      }
+      written = true;
+    } finally {
+      // The caller gets the error: nothing is left to answer.
+      if (!written) settle?.close(false);
     }
-    if (withVt?.skipLocationChange) {
-      history.skip(url, withVt.state ?? null);
-    } else if (withVt?.replaceUrl) {
-      history.replace(url, withVt.state ?? null);
-    } else {
-      history.push(url, withVt?.state ?? null);
-    }
-    for (const listener of listeners) {
-      listener({ type: 'NavigationEnd', url, navigationId: id });
-    }
-    return Promise.resolve(true);
+    return answer ? answer() : Promise.resolve(true);
   };
 
   const router: CraftRouter = {

@@ -589,7 +589,7 @@ describe('CraftRouterOutlet', () => {
     const router = craftRouter();
     const payload = { name: 'photo-1', image: null };
 
-    await router.navigateByUrl('/view-transitions/42', {
+    const arrived = router.navigateByUrl('/view-transitions/42', {
       state: { [CRAFT_VIEW_TRANSITION_STATE_KEY]: payload },
     });
 
@@ -607,6 +607,7 @@ describe('CraftRouterOutlet', () => {
     resolveChildren([{ path: ':photoId', component: TargetCmp }]);
     await flush();
 
+    expect(await arrived).toBe(true);
     expect(outlet.targetComponent()).toBe(TargetCmp);
     expect(
       CraftTestBed.runInCraftContext(() => ɵinjectCraftViewTransition()()),

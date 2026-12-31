@@ -171,11 +171,12 @@ describe('redirectTo waits where it stands', () => {
       },
     ]);
 
-    await router.navigateByUrl('/go');
+    const arrived = router.navigateByUrl('/go');
     await after(30);
     answer(false);
     await after(30);
 
+    expect(await arrived).toBe(false);
     expect(router.url).toBe('/go');
     expect(globalError()).toMatchObject({ _tag: 'NOT_FOUND' });
     expect(reported).toEqual([]);

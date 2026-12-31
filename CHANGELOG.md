@@ -35,6 +35,43 @@
 
 ### ⚠️ Breaking changes
 
+- **router: `navigate()` and `navigateByUrl()` answer once the navigation is
+  over.** The promise waits for the guards, `redirectTo`, `holdUntil`,
+  `loadChildren`, `loadComponent`, redirections and the page on screen. It is
+  `true` when the page is reached, and `false` when the navigation was refused,
+  blocked, replaced by another one, sent nowhere, failed, or asked for an
+  address already on the way (the first call keeps the outcome). It still
+  answers at once when nothing waits.
+
+  A call that was awaited to mean "the address is written" may now last, and
+  answer `false`:
+
+  ```ts
+  // before
+  await router.navigateByUrl('/orders');
+  focusFirstOrder();
+  // after
+  if (!(await router.navigateByUrl('/orders'))) return;
+  focusFirstOrder();
+  ```
+
+  Code that awaits the navigation before doing what the target page waits for
+  (a guard, a source, the routes of a `loadChildren`) now waits for itself:
+
+  ```ts
+  // before
+  await router.navigateByUrl('/account');
+  session.restore();
+  // after
+  const arrived = router.navigateByUrl('/account');
+  session.restore();
+  await arrived;
+  ```
+
+  With fake timers, advance the clock before awaiting the answer. A named
+  navigation that goes back to the previous page of the application
+  (`history.back()`) keeps answering at once.
+
 - **router: a `redirectTo` function is never run again.** An ordinary or `async`
   function that reads a source with no value yet cannot wait for it: the page
   stays, and the error handler of the router names the route and the source.
