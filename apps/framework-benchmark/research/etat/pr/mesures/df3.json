@@ -54,6 +54,24 @@
         "{\"etats\":[\"schemaD\",\"schema\"],\"effets\":[{\"lit\":[[0,\"has\"],[1,\"exc\"]],\"cond\":false,\"vue\":false,\"ecrit\":[[1,0],[0,\"+-2\"]]},{\"lit\":[[1,\"has\"],[1,\"n\"]],\"cond\":false,\"vue\":false,\"ecrit\":null}],\"ops\":[[\"ecrit\",[1,2]]]}",
         "{\"etats\":[\"schema\",\"derive\"],\"effets\":[{\"lit\":[[0,\"n\"],[1,\"dbl\"]],\"cond\":true,\"vue\":false,\"ecrit\":[[1,2]]},{\"lit\":[[1,\"exc\"],[0,\"exc\"],[1,\"exc\"]],\"cond\":true,\"vue\":false,\"ecrit\":null}],\"ops\":[[\"ecrit\",[0,\"+2\"]],[\"ecrit\",[1,3]]]}"
       ]
+    },
+    "après fusion de main d017195f : main, un tour plus tard / la branche, même tour": {
+      "valeurs": 0,
+      "ordre": 0,
+      "exemples": []
+    },
+    "après fusion : la branche, même tour / la branche, un tour plus tard": {
+      "valeurs": 0,
+      "ordre": 0,
+      "exemples": []
+    },
+    "après fusion : main, même tour / la branche, même tour (les écarts a et b)": {
+      "valeurs": 825,
+      "ordre": 845,
+      "exemples": [
+        "{\"etats\":[\"schemaD\",\"schema\"],\"effets\":[{\"lit\":[[0,\"has\"],[1,\"exc\"]],\"cond\":false,\"vue\":false,\"ecrit\":[[1,0],[0,\"+-2\"]]},{\"lit\":[[1,\"has\"],[1,\"n\"]],\"cond\":false,\"vue\":false,\"ecrit\":null}],\"ops\":[[\"ecrit\",[1,2]]]}",
+        "{\"etats\":[\"schema\",\"derive\"],\"effets\":[{\"lit\":[[0,\"n\"],[1,\"dbl\"]],\"cond\":true,\"vue\":false,\"ecrit\":[[1,2]]},{\"lit\":[[1,\"exc\"],[0,\"exc\"],[1,\"exc\"]],\"cond\":true,\"vue\":false,\"ecrit\":null}],\"ops\":[[\"ecrit\",[0,\"+2\"]],[\"ecrit\",[1,3]]]}"
+      ]
     }
   }
 }

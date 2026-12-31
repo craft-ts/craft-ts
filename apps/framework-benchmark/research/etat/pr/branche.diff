@@ -1,10 +1,10 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 2503e215..e52d1f5a 100644
+index a8c63628..b362a350 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -1,3 +1,27 @@
-+## Unreleased
-+
+@@ -1,5 +1,27 @@
+ ## Unreleased
+ 
 +### ⚠️ Breaking changes
 +
 +- **core: effects created in the same turn as a `state` run in the order they
@@ -27,9 +27,9 @@ index 2503e215..e52d1f5a 100644
 +  Assigning one on the state throws at the assignment; it used to throw at the
 +  next read. Replace it on a copy: `{ ...count, hasException: fake }`.
 +
- ## 0.26.0 (2026-12-30)
+ ### 🩹 Fixes
  
- ### 🚀 Features
+ - **A route exception handler with a type argument is named.**
 diff --git a/libs/core/src/lib/craft-method-replay-registry.ts b/libs/core/src/lib/craft-method-replay-registry.ts
 index 927a20d5..0bb194f7 100644
 --- a/libs/core/src/lib/craft-method-replay-registry.ts
@@ -493,7 +493,7 @@ index 159d9412..01c6609b 100644
      return this.injector;
    }
 diff --git a/libs/core/src/lib/state.ts b/libs/core/src/lib/state.ts
-index cc69f2f4..27dc826c 100644
+index 109c933f..097928d6 100644
 --- a/libs/core/src/lib/state.ts
 +++ b/libs/core/src/lib/state.ts
 @@ -64,6 +64,7 @@ import {
@@ -512,7 +512,7 @@ index cc69f2f4..27dc826c 100644
    type DeepYieldableReactiveValue,
    type DeepYieldableReaderOf,
    type YieldableReactiveValue,
-@@ -602,14 +604,58 @@ export function state(
+@@ -603,14 +605,58 @@ export function state(
    const name = isNamed ? nameOrStateConfig : 'state';
    const config = isNamed ? stateConfig : nameOrStateConfig;
    return isNamed
@@ -573,42 +573,35 @@ index cc69f2f4..27dc826c 100644
  function createStateRef<StateType>(
    name: string,
    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-@@ -950,22 +996,24 @@ function createStateRef<StateType>(
-   const stateOutput = Object.assign(
-     readonlyStateSignal,
-     insertionsOutput.exposedInsertionsOutput,
--    {
--      hasSchema: craftSignal(schema !== undefined),
--      exceptions: craftComputed(() => {
--        // Keep the exception signal reactive when a derived source changes.
--        stateSignal();
--        const parse = latestStateException
--          ? { state: latestStateException }
--          : {};
--        return { list: Object.values(parse), parse };
--      }),
--      hasException: craftComputed(() => {
--        stateSignal();
--        return latestStateException !== undefined;
--      }),
--    },
-   ) as unknown as StateOutput<StateType, {}>;
+@@ -949,19 +995,27 @@ function createStateRef<StateType>(
+   );
+ 
+   assignMembers(readonlyStateSignal, insertionsOutput.exposedInsertionsOutput);
+-  const stateOutput = Object.assign(readonlyStateSignal, {
+-    hasSchema: craftSignal(schema !== undefined),
+-    exceptions: craftComputed(() => {
++  const stateOutput = readonlyStateSignal as unknown as StateOutput<
++    StateType,
++    {}
++  >;
 +  defineOnFirstRead(stateOutput, 'hasSchema', () =>
 +    craftSignal(schema !== undefined),
 +  );
 +  defineOnFirstRead(stateOutput, 'exceptions', () =>
 +    craftComputed(() => {
-+      // Keep the exception signal reactive when a derived source changes.
-+      stateSignal();
-+      const parse = latestStateException ? { state: latestStateException } : {};
-+      return { list: Object.values(parse), parse };
-+    }),
+       // Keep the exception signal reactive when a derived source changes.
+       stateSignal();
+       const parse = latestStateException ? { state: latestStateException } : {};
+       return { list: Object.values(parse), parse };
+     }),
+-    hasException: craftComputed(() => {
 +  );
 +  defineOnFirstRead(stateOutput, 'hasException', () =>
 +    craftComputed(() => {
-+      stateSignal();
-+      return latestStateException !== undefined;
-+    }),
+       stateSignal();
+       return latestStateException !== undefined;
+     }),
+-  }) as unknown as StateOutput<StateType, {}>;
 +  );
  
    for (const property of getDeepYieldablePropertyInsertions(insertions)) {

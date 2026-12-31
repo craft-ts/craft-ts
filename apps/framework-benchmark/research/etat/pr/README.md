@@ -183,3 +183,34 @@ reste à 5,1 à 5,3 fois Solid au démarrage, 4,8 à 5,4 fois à l'aller.
 Banc étroit (`mesures/banc-final.json`), ms par millier : état nu 33,3 puis 14,8 ;
 avec une méthode 53,1 puis 21,7 (témoin 45,0) ; première lecture 1,4 puis 1,9.
 Octets vivants par état à une méthode : 11 392 puis 6 754.
+
+## Remise à jour sur `main` (31 décembre 2026)
+
+La PR 274, fusionnée entre-temps, touchait `state.ts` et le journal des versions.
+`main` (`d017195f`) est fusionné dans la branche ; les deux conflits gardent les
+deux côtés (`assignMembers` de `main`, puis les trois statuts créés à la lecture).
+`branche.diff` est l'écart au nouveau `main`.
+
+- Les 39 tests : 14 échouent sur le nouveau `main`, 25 passent, comme avant.
+- Tirage de 15 000 programmes face au nouveau `main` (`mesures/df3.json`) : `main`
+  un tour plus tard contre la branche, 0 ; la branche contre elle-même un tour
+  plus tard, 0 ; `main` dans le même tour contre la branche, 825 et 845.
+- Quinze étapes de la CI à 0 (26 projets ; suite racine 487 fichiers, 5 757
+  tests). Budget de taille tenu sans être relevé : `core: state` 23 106 octets
+  gzip, soit +509 sur la référence (+2,3 %, pour 3 % de tolérance). Page du banc
+  identique sur 47 états, page à lignes au même DOM.
+- Un message `[craft render]` dans la CI : il vient d'un test de la documentation
+  arrivé avec `main`, qui écrit exprès un nom d'événement faux.
+
+Deux séries de 15 passes à cinq chargements, face au nouveau `main`
+(`mesures/page-n200-final2-*.json`). La machine a redémarré : les temps sont plus
+hauts des deux côtés.
+
+| Variante       | Démarrage        | Aller            | Retour           |
+| -------------- | ---------------- | ---------------- | ---------------- |
+| `main`         | 177,1 et 177,8   | 73,8 et 73,8     | 97,9 et 99,0     |
+| **la branche** | −14,9 et −13,9 % | −21,3 et −21,5 % | −24,5 et −27,1 % |
+| Solid          | 28,9 et 29,8     | 11,1 et 11,8     | 14,3 et 14,3     |
+
+Écart médian du témoin : 3,2 et 3,2 % ; 5,0 et 7,0 % ; 7,4 et 5,9 %. **Lisible aux
+trois moments dans les deux séries.** La branche est à 5,1 à 5,2 fois Solid.
