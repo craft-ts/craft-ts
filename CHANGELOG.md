@@ -42,6 +42,11 @@
   ]);
   ```
 
+  Route guards (`canActivate`, `canMatch`) and the `params` of a `query` that a
+  route holds with `holdUntil` are concerned for exception codes: reading a value
+  that can raise `NOT_FOUND` now asks the route for a `craftExceptionHandler` of
+  that code (`ERROR_unhandled_or_extra_route_exceptions`).
+
 - **core: a `state` or `queryParams` member cannot take a name its readers could
   not reach.** `apply`, `bind`, `toString`, `then`, `__proto__`, `exceptions`,
   `hasException` and, for `state` only, `hasSchema` are refused where they are
