@@ -143,7 +143,12 @@
 - **router: a `redirectTo` that reads a source still loading no longer leaves an
   unhandled `CraftNotSettled` rejection.** The redirection runs again once the
   source settles, also when it is read after an `await`, where it used to stay
-  on the previous page for good. It runs again from its first line. A read that
+  on the previous page for good. It runs again from its first line, so a write
+  placed before the read is sent again. The same source is waited for once per
+  navigation (once more for a source created anew at each run): a redirection
+  that starts it again itself is stopped and reported to the error handler,
+  where it used to loop, without an `await` included. The providers of the route
+  are kept from one run to the next. A read that
   gives no handle on its source (a query by identifier with no entry yet) cannot
   be waited for after an `await`: the error handler of the router says so.
 - **router: an exception that leaves a `redirectTo` is published as the global
