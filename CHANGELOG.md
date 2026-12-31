@@ -14,6 +14,10 @@
 - **A missing member read by `params` is reported once.** Reading a member that
   does not exist in the `params` of a `query` added `TS2589` ("Type instantiation
   is excessively deep") and a refusal about `navigate` on top of the `TS2339`.
+- **A waiting or error screen no longer renders child routes.** A
+  `CraftRouterOutlet` inside the `pendingComponent` or the error screen of a
+  route rendered the child route and ran its guards while the parent was still
+  being checked, and even after the parent guard had refused. It now stays empty.
 
 ## 0.26.0 (2026-12-30)
 
