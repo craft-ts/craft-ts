@@ -11,6 +11,9 @@
   reported `Missing provider` for a service that the component of a parent route
   provides, although the child page reads it at run time. Guards, loaders and
   route providers of the child run outside that component and are still refused.
+- **A missing member read by `params` is reported once.** Reading a member that
+  does not exist in the `params` of a `query` added `TS2589` ("Type instantiation
+  is excessively deep") and a refusal about `navigate` on top of the `TS2339`.
 
 ## 0.26.0 (2026-12-30)
 
