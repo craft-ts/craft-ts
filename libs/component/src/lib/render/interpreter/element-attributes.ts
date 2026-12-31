@@ -663,6 +663,33 @@ function textOf(event: Event): unknown {
   return (event.target as { readonly value?: unknown } | null)?.value;
 }
 
+const reportedCallbackKeys = new Set<string>();
+
+/**
+ * `div({ advance: () => … })` types, since any attribute name does: the function
+ * is read as the attribute's value, so it runs while rendering. A key the element
+ * has no property for, and a reader returning nothing, is a callback somebody
+ * expected to be called later.
+ */
+function reportCallbackAsAttribute(element: NativeElement, key: string): void {
+  // Hyphens and `for` are attributes; a custom element or SVG has its own names.
+  if (key === 'for' || key.includes('-')) return;
+  if (typeof HTMLElement === 'undefined') return;
+  if (!(element instanceof HTMLElement) || element.localName.includes('-')) {
+    return;
+  }
+  const lowerKey = key.toLowerCase();
+  for (const property in element) {
+    if (property.toLowerCase() === lowerKey) return;
+  }
+  const place = `"${key}" on <${element.localName}>`;
+  if (reportedCallbackKeys.has(place)) return;
+  reportedCallbackKeys.add(place);
+  console.warn(
+    `[craft render] ${place} is not an event or a property of this element, so its function ran while rendering, to give the value of an attribute, and returned nothing. Name an event (\`click\`, \`onClick\`) to run it later, or return null if it is an attribute to remove.`,
+  );
+}
+
 /**
  * An attribute bound to a template value: its effect resolves the value and
  * writes the attribute when it changed.
@@ -709,6 +736,9 @@ export class AttributeBinding {
       effectName,
       () => {
         const value = resolveTemplateValue(this.source, this.context);
+        if (value === undefined && !this.initialized) {
+          reportCallbackAsAttribute(this.element, this.key);
+        }
         if (!this.initialized || !Object.is(this.previous, value)) {
           this.previous = value;
           this.initialized = true;
