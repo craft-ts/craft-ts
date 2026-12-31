@@ -129,6 +129,7 @@ import {
   type CraftCompiledRoute,
   type CraftLocation as RuntimeCraftLocation,
 } from './host/craft-router-runtime';
+import { ɵcreateDrawnNavigationBound } from './craft-drawn-navigation-bound';
 import {
   craftSignal,
   ɵcraftWatchValue,
@@ -855,12 +856,15 @@ function commitCraftMatch(
   titleStrategy: CraftTitleStrategy,
   headStore: ɵCraftHeadStore,
 ): boolean {
+  // `get()` of an application's history may lag behind what it announced:
+  // only a change of its answer tells that the address moved.
+  const before = serializeLocation(history.get());
   match.set(resolved);
   // A page drawn by the line above may have navigated: its address wins.
   const replaced =
     !!resolved &&
     serializeLocation(resolved) !== serializeLocation(location) &&
-    serializeLocation(history.get()) === serializeLocation(location);
+    serializeLocation(history.get()) === before;
   if (resolved && replaced) {
     history.replace(serializeLocation(resolved), history.getState());
   }
@@ -1189,7 +1193,10 @@ function provideCraftRouterRuntime(
       // A page is drawn while its match is committed, and may navigate from
       // there: the address it writes is matched once this run is over.
       const matchAddress = (nextLocation: CraftLocation) => {
-        if (nextLocation === rewritten) return;
+        // One pass only: the same object may come back for a later visit.
+        const own = rewritten;
+        rewritten = undefined;
+        if (nextLocation === own) return;
         const current = ++generation;
         leaveNavigation?.();
         redirecting?.abort();
@@ -1268,7 +1275,10 @@ function provideCraftRouterRuntime(
           titleStrategy,
           headStore,
         );
-        if (replaced) rewritten = untracked(location);
+        if (replaced) {
+          const after = untracked(location);
+          if (after !== nextLocation) rewritten = after;
+        }
         clearChildrenLoadError(environmentInjector);
         state.navigation.current = null;
       };
@@ -1288,6 +1298,9 @@ function provideCraftRouterRuntime(
     ) as unknown as Provider,
     provideCraftRouterRuntimeValue((() => {
       const { navigation, preparedChains } = inject(CRAFT_ROUTER_MEMORY);
+      const errorHandler =
+        inject(CraftErrorHandler, { optional: true }) ??
+        new CraftErrorHandler();
       const router = createNativeCraftRouter(
         injectCraftHistory(),
         injectCraftLocation(),
@@ -1298,6 +1311,10 @@ function provideCraftRouterRuntime(
         inject(CraftInjector),
         ɵinjectCraftRouteChainRunner(),
         ɵinjectCraftTemporalRuntime(),
+        ɵcreateDrawnNavigationBound(
+          ɵinjectCraftRouteActivationTracker(),
+          (error) => errorHandler.handleError(error),
+        ),
       );
       const win = ɵinjectCraftPlatform()?.window ?? globalThis.window;
       if (scrollRestoration && win) {
@@ -1330,6 +1347,7 @@ function createNativeCraftRouter(
   rootInjector?: CraftInjector,
   chainRunner?: typeof runCraftRouteChainAsync,
   temporal?: CraftTemporalRuntime,
+  allowsDrawn: (url: string) => boolean = () => true,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
@@ -1452,6 +1470,7 @@ function createNativeCraftRouter(
     extras?: CraftNavigationExtras,
   ): Promise<boolean> => {
     const url = toCraftRouterUrl(inputUrl, useHashLocation);
+    if (!allowsDrawn(url)) return Promise.resolve(false);
     if (extras?.ɵignoreBlockers) {
       // Whatever was held was about the page the guard has just answered for.
       gate.release();

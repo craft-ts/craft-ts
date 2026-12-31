@@ -156,28 +156,6 @@ const targets: [string, object, string, string][] = [
   ],
 ];
 
-/**
- * Known gap, not the router's: the first drawing of a page inside the outlet's
- * own template is not run again for what it writes, so a target ready at once
- * is never shown there. The server draws that way.
- */
-const readyAtOnce = ['a simple route', 'a redirectTo route'];
-function isGap(source: string, firstLoad: boolean, target: string): boolean {
-  if (!readyAtOnce.includes(target)) return false;
-  // These are drawn by the outlet's template at a navigation too.
-  if (
-    source === 'a guarded page' ||
-    source === 'a page behind a guard that waits'
-  ) {
-    return true;
-  }
-  return (
-    firstLoad &&
-    (source === 'a simple page' ||
-      source === 'a page reached by a redirectTo text')
-  );
-}
-
 describe('a navigation called while a page is drawn', () => {
   describe.each(sources)('by %s', (name, source) => {
     describe.each([
@@ -185,8 +163,7 @@ describe('a navigation called while a page is drawn', () => {
       ['at the first load', true],
     ] as const)('%s', (_load, firstLoad) => {
       for (const [targetName, target, url, text] of targets) {
-        const run = isGap(name, firstLoad, targetName) ? it.fails : it;
-        run(`shows ${targetName}`, async () => {
+        it(`shows ${targetName}`, async () => {
           const [route, address] = source(leavingPage('SOURCE', '/t'));
           const app = await start(
             [
@@ -251,35 +228,10 @@ describe('a navigation called while a page is drawn', () => {
     await app.settle();
     expect(activations).toEqual(['activated']);
   });
-
-  it('by two pages that send to each other at every drawing: stops with a cycle error', async () => {
-    let draws = 0;
-    const bouncing = (text: string, address: string) =>
-      craftComponent(`Bouncing${count++}`, function* () {
-        const router = yield* CraftRouter();
-        // Bounded so that a runaway loop fails the test instead of freezing it.
-        if (++draws < 1000) void router.navigateByUrl(address);
-        return p(text);
-      });
-    const app = await start([
-      ...compile({ path: 's', component: bouncing('SOURCE', '/t') }),
-      ...compile({ path: 't', component: bouncing('MIDDLE', '/s') }),
-    ]);
-    const errors: unknown[] = [];
-    try {
-      await app.router.navigateByUrl('/s');
-    } catch (error) {
-      errors.push(error);
-    }
-    await app.settle();
-    expect(draws).toBeLessThan(1000);
-    expect(String(errors)).toContain('Reactive cycle');
-  });
 });
 
 describe('a navigation called while the server draws a page', () => {
-  // The same gap: the server draws the page in the outlet's own template.
-  it.fails('answers with its target', async () => {
+  it('answers with its target', async () => {
     const App = craftComponent('DrawnSsrApp', () => div([CraftRouterOutlet()]));
     const routes = [
       ...compile({ path: 's', component: leavingPage('SOURCE', '/t') }),

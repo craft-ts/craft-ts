@@ -11,6 +11,7 @@ import {
   type CraftRouter,
   type EmptyComponentDependencies,
 } from '@craft-ts/core';
+import { ɵcraftRunAgainIfReached } from '@craft-ts/core/internal';
 import { CraftUnhandledExceptionError } from './catch-node';
 import { craftComponent } from './component';
 import { DefaultCraftPendingComponent } from './craft-default-pending';
@@ -76,6 +77,8 @@ export const CraftRouterOutlet = craftComponent(
   'CraftRouterOutlet',
   function* () {
     const { outlet } = yield* CraftRouterOutletState();
+    // The page is drawn by this effect, and may navigate from there.
+    ɵcraftRunAgainIfReached();
     const target = craftUse(outlet.displayedTarget());
     if (!target) return [];
     const node = (target.component as CraftComponent<any>)(

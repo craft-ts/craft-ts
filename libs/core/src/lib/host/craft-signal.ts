@@ -103,6 +103,7 @@ let runningWatchers = 0;
 const watcherFailures: unknown[] = [];
 
 function raiseWatcherFailures(): void {
+  runAskedAgain();
   if (
     runningWatchers ||
     flushedRuns ||
@@ -509,6 +510,43 @@ export function ɵcraftRunWasReached(): boolean {
   return running !== undefined && (running.flags & RECURSED) !== 0;
 }
 
+/** What wakes each effect that asked to run again. */
+const wakes = new WeakMap<object, CraftWritableSignal<number>>();
+// Set by the run of the effect on top of the stack, when it asked.
+let askedWake: CraftWritableSignal<number> | undefined;
+// Runs owed; each answers whether it is done with.
+const owedRuns: (() => boolean)[] = [];
+let runningOwed = false;
+
+/**
+ * Asks for the running effect to run once more, after this run, if what it has
+ * read is written before it is over. For an effect that draws what may write
+ * what it reads: the outlet of a router, and nothing else so far.
+ */
+export function ɵcraftRunAgainIfReached(): void {
+  const running = getActiveSub();
+  if (running === undefined) return;
+  let wake = wakes.get(running);
+  if (!wake) wakes.set(running, (wake = craftSignal(0)));
+  wake();
+  askedWake = wake;
+}
+
+/** Runs what is owed once no effect is in the way, one after the other. */
+function runAskedAgain(): void {
+  if (!owedRuns.length || runningOwed || flushedRuns || runningWatchers) return;
+  if (batchDepth || runningDue) return;
+  runningOwed = true;
+  try {
+    for (let index = 0; index < owedRuns.length; ) {
+      if (owedRuns[index]!()) owedRuns.splice(index, 1);
+      else index++;
+    }
+  } finally {
+    runningOwed = false;
+  }
+}
+
 /** Re-runs of ONE effect inside one publication before it is called a cycle. */
 const MAX_RERUNS_PER_PUBLICATION = 100;
 // One outermost write or batch, with every effect it wakes.
@@ -555,6 +593,25 @@ function createEffect(
   let stopped = false;
   // Created at the first re-run: an effect that never re-runs pays nothing.
   let reruns: EffectReruns | undefined;
+  let running = false;
+  // Runs asked for in a row, each reached in turn.
+  let askedInARow = 0;
+  const runAgain = (wake: CraftWritableSignal<number>) => {
+    owedRuns.push(() => {
+      if (stopped) return true;
+      // Asked from inside a first run, which nothing counts: not yet.
+      if (running) return false;
+      if (++askedInARow > MAX_RERUNS_PER_PUBLICATION) {
+        askedInARow = 0;
+        watcherFailures.push(
+          new CraftReactiveCycleError(naming?.ɵeffectName() ?? 'an effect'),
+        );
+        return true;
+      }
+      wake.update((turn) => turn + 1);
+      return true;
+    });
+  };
   const stop = effect(() => {
     const rerun = !first;
     first = false;
@@ -577,8 +634,15 @@ function createEffect(
     }
     const outer = activeRerun;
     if (rerun) activeRerun = reruns;
+    const outerAsked = askedWake;
+    askedWake = undefined;
+    running = true;
     try {
       const cleanup = fn();
+      // `fn` left the effect as it found it: the kernel marked this one.
+      const wake: CraftWritableSignal<number> | undefined = askedWake;
+      if (wake && ɵcraftRunWasReached()) runAgain(wake);
+      else askedInARow = 0;
       if (cleanup && stopped) {
         // Stopped by its own run: the kernel looked for a cleanup when it
         // stopped the effect, and will not look again.
@@ -594,11 +658,14 @@ function createEffect(
       watcherFailures.push(error);
       return undefined;
     } finally {
+      running = false;
+      askedWake = outerAsked;
       activeRerun = outer;
       if (rerun) flushedRuns--;
     }
   });
   drainHeldBatchEnds();
+  runAskedAgain();
   return () => {
     stopped = true;
     stop();

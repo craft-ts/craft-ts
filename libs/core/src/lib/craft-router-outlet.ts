@@ -1025,7 +1025,9 @@ export class CraftRouterOutletController {
       } finally {
         if (page) page.state = 'rendered';
       }
-      onCommit?.();
+      // The page may have navigated while being drawn: what follows would
+      // answer for the activation that replaced it.
+      if (this._navId === activationId) onCommit?.();
       return true;
     };
 

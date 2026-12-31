@@ -6,7 +6,7 @@ import {
   type CraftProgramSettledStep,
   type ResolveGeneratorResult,
 } from '@craft-ts/core';
-import { ɵexecuteFactoryIn } from '@craft-ts/core/internal';
+import { ɵcraftDraw, ɵexecuteFactoryIn } from '@craft-ts/core/internal';
 import type {
   ComponentDefinition,
   ComponentFactory,
@@ -101,25 +101,27 @@ export function renderCraftComponentTemplate(
   onServiceResolved?: (instance: unknown) => void,
   fnAdapter?: FnFactoryAdapter,
 ): CraftNodeChildren {
-  let children: unknown = executeCraftComponentFactory(
-    definition.template as ComponentFactory,
-    args as Parameters<ComponentFactory>,
-    injector,
-    onServiceResolved,
-    fnAdapter,
-  );
-
-  while (isGenerator(children)) {
-    const pending = children;
-    children = executeCraftComponentFactory(
-      (() => pending) as ComponentFactory,
-      [] as Parameters<ComponentFactory>,
+  return ɵcraftDraw(() => {
+    let children: unknown = executeCraftComponentFactory(
+      definition.template as ComponentFactory,
+      args as Parameters<ComponentFactory>,
       injector,
       onServiceResolved,
       fnAdapter,
     );
-  }
 
-  const rendered = children as CraftNodeChildren;
-  return applyHostPropsToChildren(rendered, hostProps);
+    while (isGenerator(children)) {
+      const pending = children;
+      children = executeCraftComponentFactory(
+        (() => pending) as ComponentFactory,
+        [] as Parameters<ComponentFactory>,
+        injector,
+        onServiceResolved,
+        fnAdapter,
+      );
+    }
+
+    const rendered = children as CraftNodeChildren;
+    return applyHostPropsToChildren(rendered, hostProps);
+  });
 }
