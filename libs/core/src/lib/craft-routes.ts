@@ -1018,7 +1018,7 @@ type RouteResolvedMissingProviderMap<
 > = Simplify<
   StripRouteProvidedDepsMap<
     MissingProviderMap<ComponentDepsMap<RouteDefinition>>,
-    | InheritedServiceNames
+    | RenderedServiceNames<InheritedServiceNames>
     | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
   >
 >;
@@ -2079,7 +2079,29 @@ type RouteInheritedServiceNames<
   InheritedServiceNames extends string,
 > =
   | InheritedServiceNames
-  | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>;
+  | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
+  | `${ComponentScopeMark}${RouteComponentProvidedNames<RouteDefinition>}`;
+
+/**
+ * What the component of a route provides reaches what renders inside it: the
+ * pages and screens of the child routes. Their guards, loaders and route
+ * providers run outside of it. The mark keeps these names out of everything
+ * that reads the inherited names as they are.
+ */
+type ComponentScopeMark = 'ɵcomponent:';
+
+type RouteComponentProvidedNames<RouteDefinition> =
+  ProvidedMap<ComponentDepsMap<RouteDefinition>> extends infer Provided
+    ? IsAnyContract<Provided> extends true
+      ? never
+      : string extends keyof Provided
+        ? never
+        : Extract<keyof Provided, string>
+    : never;
+
+/** The inherited names, as the components rendered under the route read them. */
+type RenderedServiceNames<Names extends string> =
+  Names extends `${ComponentScopeMark}${infer Name}` ? Name : Names;
 
 type RouteInheritedPublicProperties<
   RouteDefinition,
@@ -2240,7 +2262,7 @@ type RouteScreens<
             Label,
             RouteDefinition,
             RouteCollectionName,
-            InheritedServiceNames | Names,
+            RenderedServiceNames<InheritedServiceNames> | Names,
             InheritedPublicProperties
           >
         : never

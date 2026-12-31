@@ -7,6 +7,10 @@
   application was refused for the unknown dependency contract of a component,
   even when the handler only redirected. It is still refused, and the message now
   says to remove the type argument.
+- **A child route reads what its parent component provides.** The start check
+  reported `Missing provider` for a service that the component of a parent route
+  provides, although the child page reads it at run time. Guards, loaders and
+  route providers of the child run outside that component and are still refused.
 
 ## 0.26.0 (2026-12-30)
 

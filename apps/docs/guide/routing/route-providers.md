@@ -209,6 +209,14 @@ Run `craft-migrate-providers --write` to rewrite older route declarations into t
 A component, a primitive and the app use the same operator, `.pipe(withProviders(() => [...]))`: see
 [where to declare providers](/guide/app/service-scopes#where-to-declare-providers).
 
+## Child routes of a component that provides
+
+A child page renders inside the outlet of its parent component, so it reads what
+that component provides, and the start check counts it. This holds for the pages
+and the pending, error and exception screens of the child routes. A child guard,
+loader, `holdUntil` or route provider runs outside of the component: provide what
+it needs on the parent route instead.
+
 ## See Also
 
 - [Setup](/guide/routing/setup) — how routes are checked
