@@ -26,6 +26,26 @@
   Exception codes are asked for the same way, with a `catchNode` or an
   `exception` handler.
 
+- **core: a `state` or `queryParams` member cannot take a name its readers could
+  not reach.** `apply`, `bind`, `toString`, `then`, `__proto__`, `exceptions`,
+  `hasException` and, for `state` only, `hasSchema` are refused where they are
+  declared, and the message names the member. Through the service, such a member
+  compiled and then did nothing, or read the value the primitive sets itself.
+  `apply`, `bind`, `toString` and `then` did work from the reference inside the
+  service: rename them too.
+
+  ```ts
+  // before: compiles, a click on `Level.level.apply()` writes nothing
+  yield* craftMethod('apply', function* () {
+    yield* set(5);
+  });
+
+  // after
+  yield* craftMethod('applyLevel', function* () {
+    yield* set(5);
+  });
+  ```
+
 ### 🩹 Fixes
 
 - **A route exception handler with a type argument is named.**

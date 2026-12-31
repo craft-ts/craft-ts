@@ -202,6 +202,34 @@ export interface CraftExposeRequest<Name extends string, Ref> {
 }
 
 /**
+ * Member names the service shortcut keeps for itself: reading a member so named
+ * through a service never reaches it.
+ */
+export type ShortcutReservedMemberName =
+  | 'apply'
+  | 'bind'
+  | 'toString'
+  | 'then'
+  | '__proto__';
+
+/**
+ * Refuses, where a primitive is declared, a member its readers could not reach.
+ * A computed name of type `string` is accepted.
+ */
+export type RefuseReservedMembers<
+  Yielded,
+  Reserved extends string,
+> = 0 extends 1 & Yielded
+  ? unknown
+  : Extract<Yielded, CraftExposeRequest<Reserved, unknown>> extends infer Found
+    ? [Found] extends [never]
+      ? unknown
+      : Found extends CraftExposeRequest<infer Name, unknown>
+        ? `ERROR: rename the member '${Name}', its readers could not reach it`
+        : unknown
+    : unknown;
+
+/**
  * Return type of the named craft primitives: a {@link CraftPrimitiveGen}
  * resolving to the primitive reference itself (see {@link NamedPrimitive}) that
  * also yields a {@link CraftExposeRequest} — inside a `craftService`, the

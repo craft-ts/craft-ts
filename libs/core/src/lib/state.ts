@@ -30,6 +30,8 @@ import {
   createPrimitiveGen,
   type CraftPrimitiveGen,
   type PipeableNamedCraftPrimitiveGen,
+  type RefuseReservedMembers,
+  type ShortcutReservedMemberName,
 } from './craft-primitive-gen';
 import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
@@ -271,6 +273,13 @@ type StateTrackedDependencies<
   ServiceDependencyMapFromValues<Insertions>
 >;
 
+/** A state sets the last three itself, over a member of the same name. */
+type ReservedStateMemberName =
+  | ShortcutReservedMemberName
+  | 'exceptions'
+  | 'hasException'
+  | 'hasSchema';
+
 /** `never` for `any`, so that an overload taking `T & NotAny<T>` refuses it. */
 type NotAny<T> = 0 extends 1 & T ? never : unknown;
 
@@ -494,7 +503,8 @@ export function state<
     {},
     {},
     Insertion1Yielded
-  >,
+  > &
+    RefuseReservedMembers<Insertion1Yielded, ReservedStateMemberName>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<
@@ -522,7 +532,8 @@ export function state<
     {},
     {},
     Insertion1Yielded
-  >,
+  > &
+    RefuseReservedMembers<Insertion1Yielded, ReservedStateMemberName>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   StateOutput<
