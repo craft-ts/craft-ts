@@ -388,9 +388,26 @@ type RoutePathOf<RouteDefinition> = RouteDefinition extends {
   ? Path
   : string;
 
+// The codes a `redirectTo` generator lets out. No handler runs for a redirect:
+// the navigation would do nothing, with no error.
+type RouteRedirectToCodes<RouteDefinition> = RouteDefinition extends {
+  redirectTo: infer Field;
+}
+  ? CraftExceptionCodes<Extract<RouteFieldExceptions<Field>, AnyCraftException>>
+  : never;
+
+type RouteExceptionsError<RouteDefinition> = [
+  RouteRedirectToCodes<RouteDefinition>,
+] extends [never]
+  ? RouteHandlerExceptionsError<RouteDefinition>
+  : {
+      route: RoutePathOf<RouteDefinition>;
+      redirectToRaises: RouteRedirectToCodes<RouteDefinition>;
+    };
+
 // `never` when a route's handlers cover exactly its reachable codes; otherwise an
 // object describing the missing or unexpected codes (surfaced in the type error).
-type RouteExceptionsError<RouteDefinition> = [
+type RouteHandlerExceptionsError<RouteDefinition> = [
   RouteReachableCodes<RouteDefinition>,
 ] extends [never]
   ? never
@@ -484,20 +501,27 @@ export type AssertRoutesYieldsTyped<RoutesApp> = RoutesApp extends {
 export type AssertRoutesExceptionsHandled<RoutesApp> = RoutesApp extends {
   readonly _routes: infer Routes;
 }
-  ? [Exclude<CollectRouteExceptionsErrors<Routes>, never>] extends [never]
-    ? unknown
-    : {
+  ? // Double test: inside a generic function, where a route is not known yet,
+    // TypeScript drops the refusal branch and the collection stays assignable.
+    (
+      [Exclude<CollectRouteExceptionsErrors<Routes>, never>] extends [never]
+        ? true
+        : never
+    ) extends never
+    ? {
         ERROR_unhandled_or_extra_route_exceptions: Exclude<
           CollectRouteExceptionsErrors<Routes>,
           never
         >;
       }
+    : unknown
   : unknown;
 
 /**
  * Asserts (at compile time) that every route's `handleExceptions` covers exactly
  * the exception codes reachable from its component and its
- * `canActivate` / `canMatch` / `holdUntil`.
+ * `canActivate` / `canMatch` / `holdUntil`, and that no `redirectTo` lets an
+ * exception out.
  * A missing or extra code makes `routes` un-assignable, surfacing the offending
  * route + codes in the error.
  *

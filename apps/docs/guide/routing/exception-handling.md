@@ -237,6 +237,23 @@ assertExhaustiveRouteExceptions(demoRoutes);
 A missing code (e.g. the query behind `holdUntil` can raise `USER_DISABLED` but no handler) **and** an extra code (a
 handler for a code nothing can produce) are both type errors, naming the offending route + codes.
 
+No handler runs for a `redirectTo`: an exception that leaves it cancels the navigation and only
+reaches the [global error](./global-error-component.md). The same assertion refuses it
+(`redirectToRaises`), so answer it inside the redirect:
+
+```ts
+redirectTo: function* () {
+  return yield* craftGen(function* () {
+    const user = yield* Profile.user.settledValue();
+    return user.isAdmin ? '/admin' : '/home';
+  })().pipe(
+    catchTag('NOT_FOUND', function* () {
+      return '/login';
+    }),
+  );
+},
+```
+
 ## Pitfalls
 
 **`HttpError` appears or disappears depending on the `craftUntilSettled` form.**

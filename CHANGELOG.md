@@ -110,6 +110,34 @@
   });
   ```
 
+- **router: a `redirectTo` that lets an exception out is refused.** No handler
+  runs for a redirect, so the navigation does nothing and draws nothing: the
+  exception only reaches `CraftGlobalError()`.
+  `assertExhaustiveRouteExceptions` now reports `redirectToRaises`. Catch the
+  code inside the redirect.
+
+  An assertion inside a generic function compiles, including one over what a
+  guard yields, which was refused before. The routes that are not known there are
+  not checked, neither there nor at the callers; the others still are.
+
+  ```ts
+  // before: compiles, stays on the previous page when the user is not found
+  redirectTo: function* () {
+    return (yield* Profile.user.settledValue()).isAdmin ? '/admin' : '/home';
+  },
+
+  // after
+  redirectTo: function* () {
+    return yield* craftGen(function* () {
+      return (yield* Profile.user.settledValue()).isAdmin ? '/admin' : '/home';
+    })().pipe(
+      catchTag('NOT_FOUND', function* () {
+        return '/login';
+      }),
+    );
+  },
+  ```
+
 ### 🩹 Fixes
 
 - **router: a `redirectTo` that reads a source still loading no longer leaves an
