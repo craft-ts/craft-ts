@@ -71,6 +71,7 @@ it('renders a page whose guard reads two sources through a computed', async () =
       ] as const,
     },
     url: '/reports',
+    securityPolicy: { transfer: { mode: 'allowlist', allow: [] } },
     timeoutMs: 1000,
   });
 

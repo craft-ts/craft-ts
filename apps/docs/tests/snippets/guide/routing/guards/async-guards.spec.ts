@@ -139,7 +139,7 @@ const { Account } = craftService(
   function* () {
     yield* query('current', {
       params: () => 'me' as const,
-      loader: async (): Promise<User> => ({ active: true }),
+      loader: async () => ({ active: true }),
     });
   },
 );
