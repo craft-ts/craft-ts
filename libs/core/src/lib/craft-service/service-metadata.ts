@@ -111,16 +111,14 @@ export function isShortcutMethod(member: unknown): boolean {
  * a member of the service output, however deep, so `name`, `length` or
  * `prototype` of the underlying function must not shadow a member. `call` is
  * not reserved either: it is how a method-based query is triggered
- * (`View.userQuery.call(params)`). `constructor` stays reserved: the types give
- * every shortcut the one of a function.
+ * (`View.userQuery.call(params)`).
  */
 export function isReservedShortcutProperty(property: string): boolean {
   return (
     property === 'then' ||
     property === 'apply' ||
     property === 'bind' ||
-    property === 'toString' ||
-    property === 'constructor'
+    property === 'toString'
   );
 }
 

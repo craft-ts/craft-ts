@@ -659,7 +659,8 @@ function createYieldPathShortcut(
       }
       if (
         typeof property !== 'string' ||
-        isReservedShortcutProperty(property)
+        isReservedShortcutProperty(property) ||
+        property === 'constructor'
       ) {
         return Reflect.get(target, property, receiver);
       }
