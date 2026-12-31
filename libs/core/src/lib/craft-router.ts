@@ -1114,7 +1114,6 @@ function provideCraftRouterRuntime(
           redirections = [];
           return false;
         }
-        leaveAddress();
         redirecting = new AbortController();
         const { signal } = redirecting;
         // Outside the watch: what the function reads is not followed, so
@@ -1125,6 +1124,8 @@ function provideCraftRouterRuntime(
             : resolveFunctionRedirectTo(matched, environmentInjector, signal),
         );
         const redirected = holdNavigation(redirection);
+        // After the hold above, so that the wait never looks over in between.
+        leaveAddress();
         let moved = false;
         const followed = redirection
           .then((redirectUrl) => {
@@ -1198,7 +1199,6 @@ function provideCraftRouterRuntime(
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
         );
         if (pending) {
-          leaveAddress();
           // `loadChildren` may read a query: that must not make this watch depend on it.
           const loading = untracked(() =>
             ɵmatchCraftRoutesAsync(
@@ -1228,6 +1228,7 @@ function provideCraftRouterRuntime(
               // these routes any more, so their failure is not its failure.
               if (current !== generation) return;
               redirections = [];
+              state.navigation.current = null;
               throw error;
             },
           );
@@ -1236,6 +1237,8 @@ function provideCraftRouterRuntime(
           // After the commit above, where the outlet takes over the wait.
           const loaded = holdNavigation(loading);
           void loading.then(loaded, loaded);
+          // After the hold above, so that the wait never looks over in between.
+          leaveAddress();
           ssrRuntime?.track('route children', loading);
           hydrationRuntime?.track('route children', loading);
           loading.catch((error: unknown) => {

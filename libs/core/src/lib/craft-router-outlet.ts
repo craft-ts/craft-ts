@@ -513,6 +513,8 @@ export class CraftRouterOutletController {
     } else if (state === 'stay') {
       this.state.set(this.displayedComponent() ? 'loaded' : 'idle');
     }
+    // Nothing more is waited for: the address may end nowhere.
+    this.routeActivationTracker.release(this);
   }
 
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {

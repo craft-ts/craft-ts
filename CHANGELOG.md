@@ -2,6 +2,7 @@
 
 ### 🩹 Fixes
 
+- core: a page left before it appears, for a redirection that reaches no address (`''`, an error, an exception, a loop) or for a `loadChildren` that fails, is no longer waited for: its link leaves the `pending` status. `getCurrentNavigation()` also answers `null` after a failed `loadChildren`.
 - **core: a navigation called while a page is drawn is matched.** A page whose
   body navigates during its first drawing changed the address but could leave
   the target unshown: the router matched the new address only at a later,
